@@ -133,6 +133,7 @@ public final class Tremor {
         game.addListener(tremor.wasteland.Wasteland::onChangedDimension);
         game.addListener(tremor.wasteland.Wasteland::onServerStopped);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
+        game.addListener(tremor.wasteland.WastelandScene::onChunkLoadOld);
         // The oil's own drops and sounds (client side of the tick), instead of water's.
         game.addListener(tremor.fluid.OilEffects::onPlayerTick);
         game.addListener(TremorSwitch::onServerTick);

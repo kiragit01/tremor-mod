@@ -186,6 +186,10 @@ public final class Wasteland {
                                         com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed")))))
                 .then(Commands.literal("leave").executes(Wasteland::leaveCommand))
                 .then(Commands.literal("status").executes(Wasteland::statusCommand))
+                .then(Commands.literal("check").executes(ctx -> checkCommand(ctx, 80))
+                        .then(Commands.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 200))
+                                .executes(ctx -> checkCommand(ctx, com.mojang.brigadier.arguments.IntegerArgumentType
+                                        .getInteger(ctx, "radius")))))
                 .then(Commands.literal("look")
                         .then(Commands.literal("plain").executes(ctx -> lookCommand(ctx, TremorWastelandPayload.LOOK_PLAIN)))
                         .then(Commands.literal("oil").executes(ctx -> lookCommand(ctx, TremorWastelandPayload.LOOK_OIL)))
@@ -196,6 +200,24 @@ public final class Wasteland {
                                                     .getInteger(ctx, "ticks");
                                             return lookCommand(ctx, TremorWastelandPayload.LOOK_CHAOS);
                                         }))));
+    }
+
+    /**
+     * Counts the neighbouring columns round the way out (or the player, before there is one) whose surfaces differ by
+     * more than two layers: on this plain there should be none, the abyss's edge aside.
+     */
+    private static int checkCommand(CommandContext<CommandSourceStack> ctx, int radius) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        ServerLevel level = player.server.getLevel(KEY);
+        if (level == null) {
+            return 0;
+        }
+        Event e = event;
+        boolean hole = e != null && e.waveStart >= 0;
+        int cx = hole ? e.holeX : player.getBlockX(), cz = hole ? e.holeZ : player.getBlockZ();
+        String text = "Wasteland check: " + WastelandScene.check(level, cx, cz, radius, 2);
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     private static int lookCommand(CommandContext<CommandSourceStack> ctx, int to) throws CommandSyntaxException {
@@ -267,6 +289,7 @@ public final class Wasteland {
             return;
         }
         e.ticks++;
+        WastelandScene.repaint(level, e.holeX, e.holeZ, e.waveStart >= 0);
         if (e.forming != null && !e.forming.tick(level)) {
             e.forming = null;
         }
@@ -363,6 +386,8 @@ public final class Wasteland {
         e.originZ = player.getZ() - e.dirZ * WAVE_BEHIND;
         e.holeX = (int) Math.floor(player.getX() + e.dirX * HOLE_AHEAD);
         e.holeZ = (int) Math.floor(player.getZ() + e.dirZ * HOLE_AHEAD);
+        // Whatever an earlier run left there (the level is saved) is put back to the plain first.
+        WastelandScene.restore(level, e.holeX, e.holeZ);
         e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, e.seed);
         e.lid = e.forming.lid;
         lastHole = new int[]{e.holeX, e.holeZ};
@@ -476,6 +501,8 @@ public final class Wasteland {
 
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) {
         event = null;
+        lastHole = null;
+        WastelandScene.onServerStopped();
     }
 
     private static void blackout(ServerPlayer player, boolean dark, int fadeTicks) {

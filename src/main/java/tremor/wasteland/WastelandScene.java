@@ -44,7 +44,12 @@ public final class WastelandScene {
     static final double SPREAD_SPEED = 4;
     /** Everything the scene can touch lies within this radius and these heights. */
     /** How wide the shore round the pool is, where the ground comes down to the oil (blocks). */
-    static final double SHORE = 12;
+    static final double SHORE = 26;
+    /**
+     * Ground settles toward the oil at this many layers a tick: the stain spreads at {@value #SPREAD_SPEED} blocks a
+     * second, so the settling front is a slope of 1.25 layers a block.
+     */
+    static final double SETTLE_RATE = 0.25;
     private static final int AREA = (int) (POOL_OUTER + POOL_RAGGED + 1.5 + SHORE + 2);
     private static final int LOW = TOP - BASIN_DEPTH - 1;
     private static final int HIGH = TOP + 4;
@@ -139,6 +144,120 @@ public final class WastelandScene {
         chunk.setUnsaved(true);
     }
 
+    /**
+     * Chunks of the wasteland loaded from disk this session but not yet checked against the plain: the dimension's
+     * chunks are saved by the game, so a chunk may still hold an earlier run's pool, or a plain painted by an earlier
+     * version of these rules, which met the plain painted now in a step of a whole block. Each is put back to the plain
+     * once per session, a few a tick, through ordinary block writes (light and clients follow).
+     */
+    private static final java.util.ArrayDeque<Long> stale = new java.util.ArrayDeque<>();
+    private static final Set<Long> checked = new HashSet<>();
+
+    /** A chunk of the wasteland loaded from disk: to be checked against the plain ({@link #repaint}). */
+    public static void onChunkLoadOld(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+        if (!event.isNewChunk() && event.getLevel() instanceof ServerLevel level && level.dimension() == Wasteland.KEY
+                && checked.add(event.getChunk().getPos().toLong())) {
+            stale.add(event.getChunk().getPos().toLong());
+        }
+    }
+
+    public static void onServerStopped() {
+        stale.clear();
+        checked.clear();
+    }
+
+    /**
+     * Puts a few stale chunks back to the plain, but not within reach of the way out forming now ({@code hx, hz}; any
+     * value far off for none), which is the scene's own.
+     */
+    static void repaint(ServerLevel level, int hx, int hz, boolean forming) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int n = 0; n < 2 && !stale.isEmpty(); n++) {
+            long chunk = stale.poll();
+            int bx = net.minecraft.world.level.ChunkPos.getX(chunk) * 16, bz = net.minecraft.world.level.ChunkPos.getZ(chunk) * 16;
+            if (!level.hasChunk(bx >> 4, bz >> 4)) {
+                checked.remove(chunk); // checked when it loads again
+                continue;
+            }
+            for (int x = bx; x < bx + 16; x++) {
+                for (int z = bz; z < bz + 16; z++) {
+                    if (forming && Math.hypot(x - hx, z - hz) <= AREA - 0.5) { // inside: put back as the way out began
+                        continue;
+                    }
+                    for (int y = SHAFT_FLOOR - 1; y <= HIGH; y++) {
+                        put(level, pos.set(x, y, z), plain(x, y, z));
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * The height of the surface at a column in eighths of a block over the bottom of the plain's top block (the oil's
+     * bed counts 13/16), or NaN where it is the abyss or the oil running into it.
+     */
+    static double surfaceEighths(ServerLevel level, int x, int z) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = HIGH; y >= TOP; y--) {
+            BlockState state = level.getBlockState(pos.set(x, y, z));
+            if (state.isAir() || state.is(Blocks.LIGHT)) {
+                continue;
+            }
+            if (state.getBlock() instanceof WastelandLayerBlock) {
+                return (y - TOP) * 8 + state.getValue(WastelandLayerBlock.LAYERS);
+            }
+            if (state.is(TremorBlocks.OIL_BED.get())) {
+                return (y - TOP) * 8 + 6.5;
+            }
+            if (!state.getFluidState().isEmpty()) {
+                return Double.NaN;
+            }
+            return (y - TOP) * 8 + 8;
+        }
+        return Double.NaN;
+    }
+
+    /**
+     * Neighbouring columns within {@code radius} of (cx, cz) whose surfaces differ by more than {@code limit} eighths
+     * (the abyss left out): how many pairs, and the worst few as text.
+     */
+    static String check(ServerLevel level, int cx, int cz, int radius, double limit) {
+        int pairs = 0, bad = 0;
+        List<double[]> worst = new ArrayList<>();
+        for (int x = cx - radius; x <= cx + radius; x++) {
+            for (int z = cz - radius; z <= cz + radius; z++) {
+                if (Math.hypot(x - cx, z - cz) > radius || !level.hasChunk(x >> 4, z >> 4)) {
+                    continue;
+                }
+                double h = surfaceEighths(level, x, z);
+                for (int[] d : new int[][]{{1, 0}, {0, 1}}) {
+                    if (!level.hasChunk((x + d[0]) >> 4, (z + d[1]) >> 4)) {
+                        continue;
+                    }
+                    double g = surfaceEighths(level, x + d[0], z + d[1]);
+                    if (Double.isNaN(h) || Double.isNaN(g)) {
+                        continue;
+                    }
+                    pairs++;
+                    if (Math.abs(h - g) > limit) {
+                        bad++;
+                        worst.add(new double[]{Math.abs(h - g), x, z, x + d[0], z + d[1]});
+                    }
+                }
+            }
+        }
+        worst.sort((a, b) -> Double.compare(b[0], a[0]));
+        StringBuilder text = new StringBuilder(String.format(java.util.Locale.ROOT,
+                "%d of %d neighbouring pairs within %d of %d %d differ by more than %.0f eighths", bad, pairs, radius,
+                cx, cz, limit));
+        for (int i = 0; i < Math.min(5, worst.size()); i++) {
+            double[] w = worst.get(i);
+            text.append(String.format(java.util.Locale.ROOT, "; %.1f at %d %d / %d %d", w[0], (int) w[1], (int) w[2],
+                    (int) w[3], (int) w[4]));
+        }
+        return text.toString();
+    }
+
     /** Puts the plain back over everything a way out formed around (cx, cz) could have touched. */
     static void restore(ServerLevel level, int cx, int cz) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -171,8 +290,8 @@ public final class WastelandScene {
      * then the shaft opens from the top down over {@value #SHAFT_TICKS} ticks; from tick
      * {@value #SPREAD_START} the oil spreads outward from the shaft's edge, running over it, at {@value #SPREAD_SPEED} blocks a second, its edge
      * fraying (noise on the radius and a per-block hash, so single cells turn a moment before or after their
-     * neighbours), with a few black drops along it. Ahead of the stain the ground settles toward the oil's level one
-     * layer at a time, each column at its own moment: under the pool it sinks flat before the oil takes it, and round
+     * neighbours), with a few black drops along it. Ahead of the stain the ground settles toward the oil's level as
+     * a gentle slope running outward with it ({@link #SETTLE_RATE}), never a step between neighbours: under the pool it sinks flat before the oil takes it, and round
      * the pool a shore forms ({@link #SHORE} blocks wide), the dunes coming gently down to a frayed beach of layers at
      * the oil's own level, mixed with ground on its outer side.
      */
@@ -190,10 +309,10 @@ public final class WastelandScene {
         /**
          * The columns that settle (the pool's and the shore's), sorted by the tick each starts at: packed x/z, its
          * height now and to come in eighths of a block over the bottom of the plain's top block (8 = the flat plain,
-         * 7 = a layer block at the oil's level), and how many ticks apart it loses its layers.
+         * 7 = a layer block at the oil's level), and the tick by which it has settled.
          */
         private final long[] settle;
-        private final int[] height, target, start, every;
+        private final int[] height, target, start;
         private final List<Integer> settling = new ArrayList<>();
         private int next, nextSettle, ticks;
 
@@ -230,7 +349,8 @@ public final class WastelandScene {
                     double outer = PoolEdge.outer(angle, phase) + (hash(x * 5, z * 11) - 0.5) * 1.6;
                     int now = 8 + relief(x, z);
                     if (r > outer) {
-                        double beyond = r - outer;
+                        // From the smooth outline: the per-cell fraying of the edge would make the shore's slope jitter.
+                        double beyond = r - PoolEdge.outer(angle, phase);
                         if (beyond > SHORE) {
                             continue;
                         }
@@ -243,11 +363,12 @@ public final class WastelandScene {
                             to = hash(z, x) < 0.5 ? 7 : 8;
                         } else {
                             double s = Math.min(1, (beyond - 2) / (SHORE - 2));
-                            to = 8 + (int) Math.round((now - 8) * s * s * (3 - 2 * s));
+                            // Linear: an even slope of at most 24 layers over the shore's width, no steeper anywhere.
+                            to = 8 + (int) Math.round((now - 8) * s);
                         }
                         if (to < now) {
-                            int edge = turnTick(outer, angle, x, z);
-                            settleCols.add(new int[]{x, z, now, to, edge - (now - to) * 2 - 10});
+                            // Done by the time the stain reaches the edge here: a gentle slope running outward with it.
+                            settleCols.add(new int[]{x, z, now, to, settleTick(outer, angle)});
                         }
                         continue;
                     }
@@ -260,7 +381,7 @@ public final class WastelandScene {
                     int tick = turnTick(r, angle, x, z);
                     poolCols.add(new long[]{BlockPos.asLong(x, TOP, z), tick});
                     if (now > 8) {
-                        settleCols.add(new int[]{x, z, now, 8, tick - (now - 8) * 2 - 4});
+                        settleCols.add(new int[]{x, z, now, 8, settleTick(r, angle)});
                     }
                 }
             }
@@ -277,22 +398,28 @@ public final class WastelandScene {
                 pool[i] = poolCols.get(i)[0];
                 poolTick[i] = (int) poolCols.get(i)[1];
             }
-            settleCols.sort(Comparator.comparingInt(c -> c[4]));
+            settleCols.sort(Comparator.comparingDouble(c -> c[4] - (c[2] - c[3]) / SETTLE_RATE));
             int n = settleCols.size();
             settle = new long[n];
             height = new int[n];
             target = new int[n];
             start = new int[n];
-            every = new int[n];
             for (int i = 0; i < n; i++) {
                 int[] c = settleCols.get(i);
                 settle[i] = BlockPos.asLong(c[0], TOP, c[1]);
                 height[i] = c[2];
                 target[i] = c[3];
                 start[i] = c[4];
-                // Neighbours lose their layers out of step: one a tick, or one every other tick.
-                every[i] = hash(c[0] * 3, c[1] * 7) < 0.5 ? 1 : 2;
             }
+        }
+
+        /**
+         * The tick by which the ground this far from the hole at this angle has settled: a little before the stain
+         * reaches it, smooth in space (no per-cell hash), so that neighbouring columns settle nearly together.
+         */
+        private int settleTick(double r, double angle) {
+            double reach = r - SHAFT_RADIUS + 3 * ragged(angle, phase + 31, 4.7);
+            return (int) Math.round(SPREAD_START + Math.max(0, reach) / SPREAD_SPEED * 20 - 8);
         }
 
         /** The tick the stain reaches a cell this far from the hole at this angle. */
@@ -318,7 +445,8 @@ public final class WastelandScene {
                 }
                 shaftOpen[i] = Math.min(shaftOpen[i], target);
             }
-            while (nextSettle < settle.length && start[nextSettle] <= ticks) {
+            while (nextSettle < settle.length
+                    && start[nextSettle] - (height[nextSettle] - target[nextSettle]) / SETTLE_RATE <= ticks) {
                 settling.add(nextSettle++);
             }
             for (int k = settling.size() - 1; k >= 0; k--) {
@@ -329,8 +457,11 @@ public final class WastelandScene {
                     settling.remove(k);
                     continue;
                 }
-                if ((ticks - start[i]) % every[i] == 0 && height[i] > target[i]) {
-                    height[i]--;
+                // A steady slope of SETTLE_SLOPE layers a block running outward with the stain: SETTLE_RATE a tick.
+                int aim = Math.max(target[i], Math.min(height[i],
+                        target[i] + (int) Math.floor((start[i] - ticks) * SETTLE_RATE)));
+                if (aim < height[i]) {
+                    height[i] = aim;
                     column(level, BlockPos.getX(settle[i]), BlockPos.getZ(settle[i]), height[i], pos);
                 }
                 if (height[i] <= target[i]) {

@@ -1,0 +1,30 @@
+# The ground round the pool, checked: no two neighbouring columns may differ by more than two layers, the abyss aside
+# (/tremor wasteland check), while the stain spreads and once the pool has formed. Seed 7.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-ground.txt
+render 14
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tremor wasteland check 100
+cmd tp @s 0.5 66 -40.5 180 3
+wait 3
+cmd tremor wasteland status
+wait 120
+cmd tremor wasteland check 85
+cmd tp @s 0.5 66 -110.5 180 3
+waitchunks
+wait 200
+cmd tremor wasteland check 85
+screenshot g1_pool_from_the_plain
+cmd tp @s 0.5 64.6 -125.5 180 2
+wait 5
+screenshot g2_pool_low
+cmd tremor wasteland leave
+cmd gamemode survival
+hud on
+quit
