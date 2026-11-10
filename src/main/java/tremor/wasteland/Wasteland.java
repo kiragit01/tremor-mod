@@ -280,7 +280,8 @@ public final class Wasteland {
             return;
         }
         e.advance(player, level.getGameTime());
-        if (e.field(level.getGameTime(), player).at(player.getX(), player.getY(), player.getZ()) >= CATCH_HEIGHT) {
+        // A spectator or a creative player (a camera for a film) is not caught.
+        if (!player.isSpectator() && !player.isCreative() && e.field(level.getGameTime(), player).at(player.getX(), player.getY(), player.getZ()) >= CATCH_HEIGHT) {
             blackout(player, true, CAUGHT_DARK_TICKS);
             change(e, player, Phase.CAUGHT);
             return;

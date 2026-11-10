@@ -1,11 +1,16 @@
-# The wasteland prototype as a film. Seed 7 fixes the side the wave comes from (it comes from yaw 0, the hole forms
-# toward yaw 180), the facing on arrival and where the bottom gives way (26.6 blocks from the hole).
-# The calm plain with its dunes and petals; the wave starts as the player walks off: the light comes up far ahead and
-# the stain of oil spreads; the wave comes out of the haze behind; the run; the oil's edge close up; the hop across with
-# the wave behind; the drop into the deep oil; black.
+# The wasteland prototype as a film. Seed 7 fixes the side the wave comes from (from yaw 0; the hole forms toward
+# yaw 180, about 210 blocks from the arrival), the facing on arrival and where the bottom gives way (26.6 blocks from
+# the hole). Stills (01..15) and sequences shot at /tick rate 5 one or two ticks apart, named <letter><number>:
+#   c  toward the hole as the light comes up and the stain spreads (every tick)
+#   a  from the player's place, walking backward, the wave from the haze until near (every 2 ticks)
+#   d  running to the shore with the wave at the heels, looking back now and then (every tick)
+#   e  in the oil, turning round: the ring along the shore watching (every tick)
+#   f  the drop and the sinking (every tick)
+#   b  a second entry: a fixed view from the side, a spectator near the wave's end looking along its line, as it
+#      passes (every tick)
+# then the oil taking one who stands still, and the finished shore.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-film.txt
 render 14
-# Start from the overworld, so that the end of the event brings the player back there.
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
 waitchunks
 cmd gamemode survival
@@ -20,79 +25,914 @@ screenshot 01_calm_plain_petals
 look 120 1
 wait 20
 screenshot 02_calm_relief_low
-# 40 blocks from the arrival the wave starts; the player is already running toward where the hole will form.
+look 200 0.5
+wait 5
+screenshot 02b_relief_low_along
 look 180 3
 press forward+sprint
 waitfor 300 wasteland: WAVE
+cmd tremor wasteland status
+cmd tick rate 5
+screenshot c000
+screenshot c001
+screenshot c002
+screenshot c003
+screenshot c004
+screenshot c005
+screenshot c006
+screenshot c007
+screenshot c008
+screenshot c009
+screenshot c010
+screenshot c011
+screenshot c012
+screenshot c013
+screenshot c014
+screenshot c015
+screenshot c016
+screenshot c017
+screenshot c018
+screenshot c019
+screenshot c020
+screenshot c021
+screenshot c022
+screenshot c023
+screenshot c024
+screenshot c025
+screenshot c026
+screenshot c027
+screenshot c028
+screenshot c029
+screenshot c030
+screenshot c031
+screenshot c032
+screenshot c033
+screenshot c034
+screenshot c035
+screenshot c036
+screenshot c037
+screenshot c038
+screenshot c039
+screenshot c040
+screenshot c041
+screenshot c042
+screenshot c043
+screenshot c044
+screenshot c045
+screenshot c046
+screenshot c047
+screenshot c048
+screenshot c049
+screenshot c050
+screenshot c051
+screenshot c052
+screenshot c053
+screenshot c054
+screenshot c055
+screenshot c056
+screenshot c057
+screenshot c058
+screenshot c059
+screenshot c060
+screenshot c061
+screenshot c062
+screenshot c063
+screenshot c064
+screenshot c065
+screenshot c066
+screenshot c067
+screenshot c068
+screenshot c069
+screenshot c070
+screenshot c071
+screenshot c072
+screenshot c073
+screenshot c074
+screenshot c075
+screenshot c076
+screenshot c077
+screenshot c078
+screenshot c079
+screenshot c080
+screenshot c081
+screenshot c082
+screenshot c083
+screenshot c084
+screenshot c085
+screenshot c086
+screenshot c087
+screenshot c088
+screenshot c089
+screenshot c090
+screenshot c091
+screenshot c092
+screenshot c093
+screenshot c094
+screenshot c095
+screenshot c096
+screenshot c097
+screenshot c098
+screenshot c099
+cmd tick rate 20
+screenshot 03_light_up_stain
+# a: turn round and walk backward, looking at the wave.
+look 0 4
+release
+press back
+pops on
+cmd tick rate 5
+wait 1
+screenshot a000
+wait 1
+screenshot a001
+wait 1
+screenshot a002
+wait 1
+screenshot a003
+wait 1
+screenshot a004
+wait 1
+screenshot a005
+wait 1
+screenshot a006
+wait 1
+screenshot a007
+wait 1
+screenshot a008
+wait 1
+screenshot a009
+wait 1
+screenshot a010
+wait 1
+screenshot a011
+wait 1
+screenshot a012
+wait 1
+screenshot a013
+wait 1
+screenshot a014
+wait 1
+screenshot a015
+wait 1
+screenshot a016
+wait 1
+screenshot a017
+wait 1
+screenshot a018
+wait 1
+screenshot a019
+wait 1
+screenshot a020
+wait 1
+screenshot a021
+wait 1
+screenshot a022
+wait 1
+screenshot a023
+wait 1
+screenshot a024
+wait 1
+screenshot a025
+wait 1
+screenshot a026
+wait 1
+screenshot a027
+wait 1
+screenshot a028
+wait 1
+screenshot a029
+wait 1
+screenshot a030
+wait 1
+screenshot a031
+wait 1
+screenshot a032
+wait 1
+screenshot a033
+wait 1
+screenshot a034
+wait 1
+screenshot a035
+wait 1
+screenshot a036
+wait 1
+screenshot a037
+wait 1
+screenshot a038
+wait 1
+screenshot a039
+wait 1
+screenshot a040
+wait 1
+screenshot a041
+wait 1
+screenshot a042
+wait 1
+screenshot a043
+wait 1
+screenshot a044
+wait 1
+screenshot a045
+wait 1
+screenshot a046
+wait 1
+screenshot a047
+wait 1
+screenshot a048
+wait 1
+screenshot a049
+wait 1
+screenshot a050
+wait 1
+screenshot a051
+wait 1
+screenshot a052
+wait 1
+screenshot a053
+wait 1
+screenshot a054
+wait 1
+screenshot a055
+wait 1
+screenshot a056
+wait 1
+screenshot a057
+wait 1
+screenshot a058
+wait 1
+screenshot a059
+wait 1
+screenshot a060
+wait 1
+screenshot a061
+wait 1
+screenshot a062
+wait 1
+screenshot a063
+wait 1
+screenshot a064
+wait 1
+screenshot a065
+wait 1
+screenshot a066
+wait 1
+screenshot a067
+wait 1
+screenshot a068
+wait 1
+screenshot a069
+wait 1
+screenshot a070
+wait 1
+screenshot a071
+wait 1
+screenshot a072
+wait 1
+screenshot a073
+wait 1
+screenshot a074
+wait 1
+screenshot a075
+wait 1
+screenshot a076
+wait 1
+screenshot a077
+wait 1
+screenshot a078
+wait 1
+screenshot a079
+wait 1
+screenshot a080
+wait 1
+screenshot a081
+wait 1
+screenshot a082
+wait 1
+screenshot a083
+wait 1
+screenshot a084
+wait 1
+screenshot a085
+wait 1
+screenshot a086
+wait 1
+screenshot a087
+wait 1
+screenshot a088
+wait 1
+screenshot a089
+wait 1
+screenshot a090
+wait 1
+screenshot a091
+wait 1
+screenshot a092
+wait 1
+screenshot a093
+wait 1
+screenshot a094
+wait 1
+screenshot a095
+wait 1
+screenshot a096
+wait 1
+screenshot a097
+wait 1
+screenshot a098
+wait 1
+screenshot a099
+cmd tick rate 20
+bench wave_in_view 20
+screenshot 06_wave_near
+pops off
 cmd data get entity @s Pos
 cmd tremor wasteland status
+log --- run for the shore
+look 180 3
+press forward+sprint
+wait 60
 pops on
-wait 10
-screenshot 03_wave_starts_looking_ahead
-wait 30
-screenshot 04_light_comes_up
-wait 30
-screenshot 04b_light_up_far
-wait 20
-screenshot 05_stain_spreading_far
-wait 110
+cmd tick rate 5
+screenshot d000
+screenshot d001
+screenshot d002
+screenshot d003
+screenshot d004
+screenshot d005
+screenshot d006
+screenshot d007
+screenshot d008
+screenshot d009
+screenshot d010
+screenshot d011
+screenshot d012
+screenshot d013
+screenshot d014
+screenshot d015
+screenshot d016
+screenshot d017
 view front
-bench wave_in_view 20
-screenshot 06_wave_out_of_the_haze
+screenshot d018
+screenshot d019
+screenshot d020
+screenshot d021
+screenshot d022
+screenshot d023
+screenshot d024
 view first
+screenshot d025
+screenshot d026
+screenshot d027
+screenshot d028
+screenshot d029
+screenshot d030
+screenshot d031
+screenshot d032
+screenshot d033
+screenshot d034
+screenshot d035
+screenshot d036
+screenshot d037
+screenshot d038
+screenshot d039
+screenshot d040
+screenshot d041
+screenshot d042
+screenshot d043
+screenshot d044
+screenshot d045
+screenshot d046
+screenshot d047
+screenshot d048
+screenshot d049
+view front
+screenshot d050
+screenshot d051
+screenshot d052
+screenshot d053
+screenshot d054
+screenshot d055
+screenshot d056
+view first
+screenshot d057
+screenshot d058
+screenshot d059
+screenshot d060
+screenshot d061
+screenshot d062
+screenshot d063
+screenshot d064
+screenshot d065
+screenshot d066
+screenshot d067
+screenshot d068
+screenshot d069
+screenshot d070
+screenshot d071
+screenshot d072
+screenshot d073
+screenshot d074
+screenshot d075
+screenshot d076
+screenshot d077
+screenshot d078
+screenshot d079
+screenshot d080
+screenshot d081
+view front
+screenshot d082
+screenshot d083
+screenshot d084
+screenshot d085
+screenshot d086
+screenshot d087
+screenshot d088
+view first
+screenshot d089
+screenshot d090
+screenshot d091
+screenshot d092
+screenshot d093
+screenshot d094
+screenshot d095
+screenshot d096
+screenshot d097
+screenshot d098
+screenshot d099
+view first
+cmd tick rate 20
+pops off
 cmd data get entity @s Pos
-wait 110
-screenshot 07_pool_ahead
-view front
-wait 2
-screenshot 08_running_look_back
-view first
-wait 26
+cmd tremor wasteland status
 look 180 30
 wait 2
 screenshot 09_oil_edge_close
 look 180 3
-log --- reaching the oil
-cmd data get entity @s Pos
-# A few steps wading (slow) before hopping, so the wave is closer at the drop.
+# Wading in, never standing still in the oil (it takes one who stands), then a hop further in.
 press forward
-wait 16
+wait 30
 press forward+sprint+jump
-wait 24
+wait 30
 view front
 wait 2
-screenshot 10_hopping_look_back
+screenshot 10_in_the_oil_look_back
 view first
-wait 6
-screenshot 10b_pool_toward_the_hole
-cmd data get entity @s Pos
-waitfor 400 wasteland: (SINKING|CAUGHT)
+press forward
+wait 160
 cmd data get entity @s Pos
 cmd tremor wasteland status
-release
+cmd tick rate 5
+look -180.0 4
+screenshot e000
+look -176.4 4
+screenshot e001
+look -172.8 4
+screenshot e002
+look -169.2 4
+screenshot e003
+look -165.6 4
+screenshot e004
+look -162.0 4
+screenshot e005
+look -158.4 4
+screenshot e006
+look -154.8 4
+screenshot e007
+look -151.2 4
+screenshot e008
+look -147.6 4
+screenshot e009
+look -144.0 4
+screenshot e010
+look -140.4 4
+screenshot e011
+look -136.8 4
+screenshot e012
+look -133.2 4
+screenshot e013
+look -129.6 4
+screenshot e014
+look -126.0 4
+screenshot e015
+look -122.4 4
+screenshot e016
+look -118.8 4
+screenshot e017
+look -115.2 4
+screenshot e018
+look -111.6 4
+screenshot e019
+look -108.0 4
+screenshot e020
+look -104.4 4
+screenshot e021
+look -100.8 4
+screenshot e022
+look -97.2 4
+screenshot e023
+look -93.6 4
+screenshot e024
+look -90.0 4
+screenshot e025
+look -86.4 4
+screenshot e026
+look -82.8 4
+screenshot e027
+look -79.2 4
+screenshot e028
+look -75.6 4
+screenshot e029
+look -72.0 4
+screenshot e030
+look -68.4 4
+screenshot e031
+look -64.8 4
+screenshot e032
+look -61.2 4
+screenshot e033
+look -57.6 4
+screenshot e034
+look -54.0 4
+screenshot e035
+look -50.4 4
+screenshot e036
+look -46.8 4
+screenshot e037
+look -43.2 4
+screenshot e038
+look -39.6 4
+screenshot e039
+look -36.0 4
+screenshot e040
+look -32.4 4
+screenshot e041
+look -28.8 4
+screenshot e042
+look -25.2 4
+screenshot e043
+look -21.6 4
+screenshot e044
+look -18.0 4
+screenshot e045
+look -14.4 4
+screenshot e046
+look -10.8 4
+screenshot e047
+look -7.2 4
+screenshot e048
+look -3.6 4
+screenshot e049
+look 0.0 4
+screenshot e050
+look 3.6 4
+screenshot e051
+look 7.2 4
+screenshot e052
+look 10.8 4
+screenshot e053
+look 14.4 4
+screenshot e054
+look 18.0 4
+screenshot e055
+look 21.6 4
+screenshot e056
+look 25.2 4
+screenshot e057
+look 28.8 4
+screenshot e058
+look 32.4 4
+screenshot e059
+look 36.0 4
+screenshot e060
+look 39.6 4
+screenshot e061
+look 43.2 4
+screenshot e062
+look 46.8 4
+screenshot e063
+look 50.4 4
+screenshot e064
+look 54.0 4
+screenshot e065
+look 57.6 4
+screenshot e066
+look 61.2 4
+screenshot e067
+look 64.8 4
+screenshot e068
+look 68.4 4
+screenshot e069
+look 72.0 4
+screenshot e070
+look 75.6 4
+screenshot e071
+look 79.2 4
+screenshot e072
+look 82.8 4
+screenshot e073
+look 86.4 4
+screenshot e074
+look 90.0 4
+screenshot e075
+look 93.6 4
+screenshot e076
+look 97.2 4
+screenshot e077
+look 100.8 4
+screenshot e078
+look 104.4 4
+screenshot e079
+look 108.0 4
+screenshot e080
+look 111.6 4
+screenshot e081
+look 115.2 4
+screenshot e082
+look 118.8 4
+screenshot e083
+look 122.4 4
+screenshot e084
+look 126.0 4
+screenshot e085
+look 129.6 4
+screenshot e086
+look 133.2 4
+screenshot e087
+look 136.8 4
+screenshot e088
+look 140.4 4
+screenshot e089
+look 144.0 4
+screenshot e090
+look 147.6 4
+screenshot e091
+look 151.2 4
+screenshot e092
+look 154.8 4
+screenshot e093
+look 158.4 4
+screenshot e094
+look 162.0 4
+screenshot e095
+look 165.6 4
+screenshot e096
+look 169.2 4
+screenshot e097
+look 172.8 4
+screenshot e098
+look 176.4 4
+screenshot e099
+cmd tick rate 20
+look 180 3
+press forward+sprint+jump
+wait 20
+cmd tick rate 5
+screenshot f000
+screenshot f001
+screenshot f002
+screenshot f003
+screenshot f004
+screenshot f005
+screenshot f006
+screenshot f007
+screenshot f008
+screenshot f009
+screenshot f010
+screenshot f011
+screenshot f012
+screenshot f013
+screenshot f014
+screenshot f015
+screenshot f016
+screenshot f017
+screenshot f018
+screenshot f019
+screenshot f020
+screenshot f021
+screenshot f022
+screenshot f023
+screenshot f024
+screenshot f025
+screenshot f026
+screenshot f027
+screenshot f028
+screenshot f029
+screenshot f030
+screenshot f031
+screenshot f032
+screenshot f033
+screenshot f034
+screenshot f035
+screenshot f036
+screenshot f037
+screenshot f038
+screenshot f039
+screenshot f040
+screenshot f041
+screenshot f042
+screenshot f043
+screenshot f044
+screenshot f045
+screenshot f046
+screenshot f047
+screenshot f048
+screenshot f049
+screenshot f050
+screenshot f051
+screenshot f052
+screenshot f053
+screenshot f054
+screenshot f055
+screenshot f056
+screenshot f057
+screenshot f058
+screenshot f059
 look 180 -50
-wait 10
-screenshot 11_under_the_oil
-wait 50
-screenshot 12_black
+screenshot f060
+screenshot f061
+screenshot f062
+screenshot f063
+screenshot f064
+screenshot f065
+screenshot f066
+screenshot f067
+screenshot f068
+screenshot f069
+screenshot f070
+screenshot f071
+screenshot f072
+screenshot f073
+screenshot f074
+screenshot f075
+screenshot f076
+screenshot f077
+screenshot f078
+screenshot f079
+screenshot f080
+screenshot f081
+screenshot f082
+screenshot f083
+screenshot f084
+screenshot f085
+screenshot f086
+screenshot f087
+screenshot f088
+screenshot f089
+screenshot f090
+screenshot f091
+screenshot f092
+screenshot f093
+screenshot f094
+screenshot f095
+screenshot f096
+screenshot f097
+screenshot f098
+screenshot f099
+cmd tick rate 20
+release
+cmd tremor wasteland status
+wait 80
+cmd data get entity @s Dimension
+
+# ---- b: a second entry, the wave passing a fixed camera beside its end ----
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 66 -40.5 0 2
+waitfor 100 wasteland: WAVE
+cmd tremor wasteland status
+cmd tp @s 118.5 66 -40.5 90 2
+waitchunks
+wait 170
+pops on
+bench wave_from_the_side 40
+cmd tick rate 5
+screenshot b000
+screenshot b001
+screenshot b002
+screenshot b003
+screenshot b004
+screenshot b005
+screenshot b006
+screenshot b007
+screenshot b008
+screenshot b009
+screenshot b010
+screenshot b011
+screenshot b012
+screenshot b013
+screenshot b014
+screenshot b015
+screenshot b016
+screenshot b017
+screenshot b018
+screenshot b019
+screenshot b020
+screenshot b021
+screenshot b022
+screenshot b023
+screenshot b024
+screenshot b025
+screenshot b026
+screenshot b027
+screenshot b028
+screenshot b029
+screenshot b030
+screenshot b031
+screenshot b032
+screenshot b033
+screenshot b034
+screenshot b035
+screenshot b036
+screenshot b037
+screenshot b038
+screenshot b039
+screenshot b040
+screenshot b041
+screenshot b042
+screenshot b043
+screenshot b044
+screenshot b045
+screenshot b046
+screenshot b047
+screenshot b048
+screenshot b049
+screenshot b050
+screenshot b051
+screenshot b052
+screenshot b053
+screenshot b054
+screenshot b055
+screenshot b056
+screenshot b057
+screenshot b058
+screenshot b059
+screenshot b060
+screenshot b061
+screenshot b062
+screenshot b063
+screenshot b064
+screenshot b065
+screenshot b066
+screenshot b067
+screenshot b068
+screenshot b069
+screenshot b070
+screenshot b071
+screenshot b072
+screenshot b073
+screenshot b074
+screenshot b075
+screenshot b076
+screenshot b077
+screenshot b078
+screenshot b079
+screenshot b080
+screenshot b081
+screenshot b082
+screenshot b083
+screenshot b084
+screenshot b085
+screenshot b086
+screenshot b087
+screenshot b088
+screenshot b089
+screenshot b090
+screenshot b091
+screenshot b092
+screenshot b093
+screenshot b094
+screenshot b095
+screenshot b096
+screenshot b097
+screenshot b098
+screenshot b099
+cmd tick rate 20
 pops off
-wait 60
+# ---- the oil takes one who stands still (well outside the drop about the middle) ----
+cmd gamemode survival
+cmd tp @s 0.5 64.2 -175.5 180 10
+waitfor 100 wasteland: (SINKING|CAUGHT)
+screenshot 11_taken_standing_still
+cmd tremor wasteland status
+wait 100
 cmd data get entity @s Dimension
 
 # ---- the finished shore, after the event, as a spectator: from above and from low down ----
 cmd gamemode spectator
-cmd execute in tremor:wasteland run tp @s 4.5 66 -189.5 90 70
+cmd execute in tremor:wasteland run tp @s 4.5 66 -209.5 90 70
 wait 40
 waitchunks
 screenshot 12b_abyss_from_the_edge
-cmd execute in tremor:wasteland run tp @s 0.5 80 -128.5 180 50
+cmd execute in tremor:wasteland run tp @s 0.5 80 -148.5 180 50
 wait 40
 waitchunks
 screenshot 13_shore_from_above
-cmd tp @s 6.5 64.6 -136.5 160 4
+cmd tp @s 6.5 64.6 -156.5 160 4
 wait 20
 screenshot 14_shore_low
-cmd tp @s 20.5 64.6 -140.5 200 4
+cmd tp @s 20.5 64.6 -160.5 200 4
 wait 20
 screenshot 15_shore_low_dunes
 cmd gamemode survival
