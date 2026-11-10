@@ -21,7 +21,9 @@ import tremor.core.noise.PerlinNoise;
  * of it grows from nothing over the first seconds, and every term is continuous in space and time, so nothing pops.
  * Away from the player it fades out toward the edge of the drawn region, so it rises out of the plain there, and it
  * fades out sideways at both ends of a front about {@code 2 HALF_WIDTH} wide, ragged. Dust is shaken off the face
- * near the viewer ({@link #heaves}). Height does not depend on {@code y}: the plain is flat. Pure math, immutable.
+ * near the viewer ({@link #heaves}). It does not go into the pool of oil round the hole: there the field is nothing;
+ * it closes round it as a ring of hills along the shore that watches the player ({@link #ring}), and what is left of
+ * the ridge dies away once it has passed the pool. Height does not depend on {@code y}: the plain is flat. Pure math, immutable.
  */
 public final class FrontField implements GroundField {
     /** The crest wanders between these (blocks): about 16 high on average, a wall that towers over the player. */
@@ -62,6 +64,24 @@ public final class FrontField implements GroundField {
      * (beyond it the haze hides it), each spot this wide and as busy as a hill whose peak moves a block a second.
      */
     static final double DUST_SPACING = 22, DUST_REACH = 100, DUST_RADIUS = 5, DUST_RATE = 1;
+    /**
+     * The ring round the pool: hills along the shore {@code RING_BACK} blocks back from the oil's edge, rising steeply
+     * on the oil's side ({@code RING_IN}) and falling away gently outside ({@code RING_OUT}), {@code RING_FAR} high on
+     * the far side from the player and {@code RING_NEAR} on the side nearest them, {@code RING_HILLS} of them round the
+     * shore, twice as many toward the player; each part rises as the front comes to it, over {@code RING_RISE} blocks of
+     * its travel (blocks).
+     */
+    static final double RING_BACK = 6, RING_IN = 3.5, RING_OUT = 6, RING_FAR = 6, RING_NEAR = 16, RING_RISE = 25;
+    static final int RING_HILLS = 16;
+    /** Within this far of the hole the pool and its ring shape the ground (blocks). */
+    static final double POOL_REACH = PoolEdge.OUTER + PoolEdge.RAGGED + 2.4 + RING_BACK + 3 * RING_OUT;
+    /** Inside the oil the field is nothing; it comes back over POOL_RAMP blocks beyond the oil's edge, from a block out. */
+    static final double POOL_MARGIN = 1, POOL_RAMP = 4;
+    /**
+     * The travelling ridge dies away once its crest is past {@code RIDGE_DIES} blocks short of the hole (along its
+     * line), over {@code RIDGE_DYING} blocks of travel: a few seconds.
+     */
+    static final double RIDGE_DIES = 10, RIDGE_DYING = 70;
     /** Enough for the plain's low relief over and under the scan's centre. */
     public static final int SCAN_HEIGHT = 5;
 
@@ -69,6 +89,8 @@ public final class FrontField implements GroundField {
     private final Vec3 scanCenter;
     private final double viewX, viewZ, scanRadius, viewNear, viewFar;
     private final double[] bumpS, bumpAhead, bumpHeight;
+    /** The hole (NaN: none), the pool's noise, the way the player lies from the hole and how much the ring watches. */
+    private final double holeX, holeZ, poolPhase, watchAngle, watch, ridge;
 
     /**
      * @param originX    where the front line crosses its axis when the wave starts
@@ -77,13 +99,15 @@ public final class FrontField implements GroundField {
      *                   before: its pace changes, it never steps back
      * @param seed       picks the swarm and the noise of the crest
      * @param ageSeconds seconds since the wave started (negative: not yet, nothing)
+     * @param holeX      the hole the pool of oil lies round ({@link PoolEdge}): the wave does not go into it but rings
+     *                   it; NaN for none
      * @param scanCenter centre of the region scanned for the ground (near the player)
      * @param viewer     where the player is: the wave fades out toward the scan's edge around it ({@link #FOLLOW},
      *                   {@link #VIEW_BAND}); null for no fading
      * @param scanRadius radius of the region scanned, more than {@code FOLLOW + VIEW_BAND}
      */
     public FrontField(double originX, double originZ, double dirX, double dirZ, double travelled, long seed,
-                      double ageSeconds, Vec3 scanCenter, Vec3 viewer, double scanRadius) {
+                      double ageSeconds, double holeX, double holeZ, Vec3 scanCenter, Vec3 viewer, double scanRadius) {
         double len = Math.hypot(dirX, dirZ);
         if (!(len > 0) || !Double.isFinite(travelled) || !Double.isFinite(ageSeconds)
                 || !(scanRadius > FOLLOW + VIEW_BAND)) {
@@ -101,6 +125,21 @@ public final class FrontField implements GroundField {
         this.scanRadius = scanRadius;
         this.viewFar = scanRadius - FOLLOW;
         this.viewNear = viewFar - VIEW_BAND;
+        this.holeX = holeX;
+        this.holeZ = holeZ;
+        this.poolPhase = PoolEdge.phase(seed);
+        if (Double.isNaN(holeX) || viewer == null) {
+            watchAngle = 0;
+            watch = 0;
+        } else {
+            double px = viewer.x() - holeX, pz = viewer.z() - holeZ;
+            watchAngle = Math.atan2(pz, px);
+            // Right over the hole the player lies no way in particular: the ring watches all round evenly there.
+            watch = smooth(Math.hypot(px, pz) / 12);
+        }
+        double holeAlong = Double.isNaN(holeX) ? Double.POSITIVE_INFINITY
+                : (holeX - originX) * this.dirX + (holeZ - originZ) * this.dirZ;
+        this.ridge = 1 - smooth((travelled - holeAlong + RIDGE_DIES) / RIDGE_DYING);
         double g = Math.max(0, Math.min(1, ageSeconds / GROW_SECONDS));
         this.grow = g * g * (3 - 2 * g);
         SplittableRandom random = new SplittableRandom(seed);
@@ -147,10 +186,6 @@ public final class FrontField implements GroundField {
         if (grow <= 0) {
             return 0;
         }
-        double d = ahead(x, z);
-        if (d > REACH_AHEAD || d < -REACH_BEHIND) {
-            return 0;
-        }
         double view = 1;
         if (!Double.isNaN(viewX)) {
             double r = Math.hypot(x - viewX, z - viewZ);
@@ -159,6 +194,25 @@ public final class FrontField implements GroundField {
             }
             double v = Math.max(0, Math.min(1, (viewFar - r) / (viewFar - viewNear)));
             view = v * v * (3 - 2 * v);
+        }
+        double front = ridge > 0 ? front(x, z) : 0, ring = 0;
+        if (!Double.isNaN(holeX)) {
+            double hx = x - holeX, hz = z - holeZ, r = Math.hypot(hx, hz);
+            if (r < POOL_REACH) {
+                double angle = Math.atan2(hz, hx), edge = PoolEdge.outer(angle, poolPhase);
+                double dry = smooth((r - edge - POOL_MARGIN) / POOL_RAMP);
+                front *= dry;
+                ring = dry > 0 ? dry * ring(angle, r - edge - RING_BACK, edge) : 0;
+            }
+        }
+        return Math.max(front * ridge, ring) * grow * view;
+    }
+
+    /** The travelling ridge and its swarm, before the growth and the fading near the edge of the view. */
+    private double front(double x, double z) {
+        double d = ahead(x, z);
+        if (d > REACH_AHEAD || d < -REACH_BEHIND) {
+            return 0;
         }
         double s = (x - originX) * -dirZ + (z - originZ) * dirX;
         if (Math.abs(s) >= HALF_WIDTH + SIDE_RAGGED) {
@@ -178,7 +232,43 @@ public final class FrontField implements GroundField {
                 h = Math.max(h, bumpHeight[i] * Math.exp(-r2));
             }
         }
-        return h * grow * view * side;
+        return h * side;
+    }
+
+    /**
+     * The ring at a point of the shore: {@code q} blocks outward of the line its hills stand on, at this angle round
+     * the hole, whose oil reaches {@code edge} there. Its hills stand tallest and closest together on the side the
+     * player is on (twice as many there, the ones between swelling up as the player comes), and follow the player
+     * round smoothly;
+     * each part has risen as far as the front has come to it.
+     */
+    private double ring(double angle, double q, double edge) {
+        double w = q < 0 ? q / RING_IN : q / RING_OUT;
+        if (w * w > 16) {
+            return 0;
+        }
+        double ringR = edge + RING_BACK;
+        double along = (holeX + ringR * Math.cos(angle) - originX) * dirX
+                + (holeZ + ringR * Math.sin(angle) - originZ) * dirZ;
+        double rise = smooth((travelled + FACE - along) / RING_RISE);
+        if (rise <= 0) {
+            return 0;
+        }
+        double off = Math.IEEEremainder(angle - watchAngle, 2 * Math.PI);
+        double near = (1 + Math.cos(off)) / 2;
+        near *= near * watch;
+        double height = RING_FAR + (RING_NEAR - RING_FAR) * near;
+        // The hills stand still; toward the player more of them swell up between, rather than sliding after them.
+        double hills = 0.6 + 0.4 * Math.cos(RING_HILLS * angle) * (1 - near)
+                + 0.4 * Math.cos(2 * RING_HILLS * angle) * near;
+        double alive = 0.85 + 0.15 * PerlinNoise.noise(Math.cos(angle) * 3 + 0.17, Math.sin(angle) * 3 + age * 0.15,
+                seedZ + 91.3);
+        return height * hills * alive * Math.exp(-w * w) * rise;
+    }
+
+    private static double smooth(double v) {
+        v = Math.max(0, Math.min(1, v));
+        return v * v * (3 - 2 * v);
     }
 
     /** The highest the crest can be, times the growth. */
@@ -192,6 +282,9 @@ public final class FrontField implements GroundField {
     public double ahead(double x, double y, double z) {
         double d = ahead(x, z);
         double s = (x - originX) * -dirZ + (z - originZ) * dirX;
+        if (!Double.isNaN(holeX) && Math.hypot(x - holeX, z - holeZ) < POOL_REACH) {
+            return CREST_MAX;
+        }
         return d < -REACH_BEHIND || d > 2 * scanRadius || Math.abs(s) > HALF_WIDTH + SIDE_RAGGED ? 0 : CREST_MAX;
     }
 
@@ -235,8 +328,10 @@ public final class FrontField implements GroundField {
         double along = travelled + FACE / 2;
         for (double s = -HALF_WIDTH + SIDE_FADE / 2; s <= HALF_WIDTH - SIDE_FADE / 2; s += DUST_SPACING) {
             double x = originX + dirX * along - dirZ * s, z = originZ + dirZ * along + dirX * s;
-            if (Math.hypot(x - viewX, z - viewZ) < Math.min(DUST_REACH, viewNear)) {
-                out.add(new Heave(new Vec3(x, scanCenter.y(), z), DUST_RADIUS, DUST_RATE * grow));
+            boolean inPool = !Double.isNaN(holeX) && Math.hypot(x - holeX, z - holeZ)
+                    < PoolEdge.outer(Math.atan2(z - holeZ, x - holeX), poolPhase) + POOL_MARGIN + POOL_RAMP / 2;
+            if (ridge > 0 && !inPool && Math.hypot(x - viewX, z - viewZ) < Math.min(DUST_REACH, viewNear)) {
+                out.add(new Heave(new Vec3(x, scanCenter.y(), z), DUST_RADIUS, DUST_RATE * grow * ridge));
             }
         }
         return out;

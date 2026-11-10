@@ -13,7 +13,7 @@ class FrontFieldTest {
 
     /** A front starting at z = 216 and moving toward -z, as in the wasteland. */
     private static FrontField field(double age) {
-        return new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, new Vec3(0, 64, 100), null, 72);
+        return new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, Double.NaN, Double.NaN, new Vec3(0, 64, 100), null, 72);
     }
 
     /** Where along z the front line is at that age. */
@@ -66,7 +66,7 @@ class FrontFieldTest {
     @Test
     void fadesAwayFromTheViewer() {
         Vec3 viewer = new Vec3(0.5, 64, frontZ(10) - 20);
-        FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED * 10, SEED, 10, viewer, viewer, 84);
+        FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED * 10, SEED, 10, Double.NaN, Double.NaN, viewer, viewer, 84);
         assertEquals(field(10).at(0.5, 64, frontZ(10)), f.at(0.5, 64, frontZ(10)), 1e-9);
         assertEquals(0, f.at(84 - FrontField.FOLLOW + 1, 64, frontZ(10)));
         assertEquals(0, field(10).at(FrontField.HALF_WIDTH + FrontField.SIDE_RAGGED + 1, 64, frontZ(10)));
@@ -80,8 +80,8 @@ class FrontFieldTest {
 
     private static void withinBoundsAndSmooth(Vec3 viewer) {
         for (double age = 0; age <= 20; age += 0.37) {
-            FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, new Vec3(0, 64, 100), viewer, 72);
-            FrontField g = new FrontField(0.5, 216.5, 0, -1, SPEED * (age + 0.05), SEED, age + 0.05, new Vec3(0, 64, 100), viewer, 72);
+            FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, Double.NaN, Double.NaN, new Vec3(0, 64, 100), viewer, 72);
+            FrontField g = new FrontField(0.5, 216.5, 0, -1, SPEED * (age + 0.05), SEED, age + 0.05, Double.NaN, Double.NaN, new Vec3(0, 64, 100), viewer, 72);
             double fz = frontZ(age);
             for (double x = -50; x <= 50; x += 1.3) {
                 for (double z = fz - 55; z <= fz + 45; z += 0.9) {
@@ -92,6 +92,70 @@ class FrontFieldTest {
                     // The face (8 blocks, up to 22 high) passes at 14 blocks a second: up to ~1.7 a tick there.
                     assertTrue(Math.abs(g.at(x, 64, z) - h) < 2.0, "step in time at " + x + "," + z + " age " + age);
                 }
+            }
+        }
+    }
+
+    /** A hole 116 blocks down the front's way, its pool round it; the player at {@code viewer}. */
+    private static FrontField withPool(double travelled, Vec3 viewer) {
+        return new FrontField(0.5, 216.5, 0, -1, travelled, SEED, travelled / SPEED, 0.5, 100.5, viewer, viewer, 200);
+    }
+
+    private static double edge(double angle) {
+        return PoolEdge.outer(angle, PoolEdge.phase(SEED));
+    }
+
+    @Test
+    void nothingInTheOil() {
+        Vec3 viewer = new Vec3(0.5, 64, 130.5);
+        for (double travelled = 0; travelled <= 300; travelled += 7) {
+            FrontField f = withPool(travelled, viewer);
+            for (double a = -Math.PI; a < Math.PI; a += 0.05) {
+                for (double r = 0; r < edge(a) + FrontField.POOL_MARGIN; r += 1.5) {
+                    assertEquals(0, f.at(0.5 + r * Math.cos(a), 64, 100.5 + r * Math.sin(a)), "r " + r + " a " + a);
+                }
+            }
+        }
+    }
+
+    /** The ring's height at an angle round the hole, at its hills' line. */
+    private static double ringAt(FrontField f, double a) {
+        double r = edge(a) + FrontField.RING_BACK, best = 0;
+        // The highest within a few degrees: the hills along the shore leave gaps between them.
+        for (double da = -0.25; da <= 0.25; da += 0.01) {
+            best = Math.max(best, f.at(0.5 + r * Math.cos(a + da), 64, 100.5 + r * Math.sin(a + da)));
+        }
+        return best;
+    }
+
+    @Test
+    void theRingRisesInTheOrderTheFrontComesAndWatchesThePlayer() {
+        // The near shore (+z, the way the wave comes from) rises before the far shore (-z).
+        Vec3 viewer = new Vec3(0.5, 64, 120.5);
+        FrontField midway = withPool(216 - 100 + 5, viewer);
+        assertTrue(ringAt(midway, Math.PI / 2) > 3, "near shore " + ringAt(midway, Math.PI / 2));
+        assertEquals(0, ringAt(midway, -Math.PI / 2), 1e-9);
+        // Long after: all round, tallest on the player's side, and the ridge beyond the pool gone.
+        FrontField after = withPool(216 - 100 + 160, viewer);
+        double near = ringAt(after, Math.PI / 2), far = ringAt(after, -Math.PI / 2);
+        assertTrue(far > 2 && near > 2 * far, "near " + near + " far " + far);
+        assertEquals(0, after.at(0.5, 64, 100.5 - 60 - 40), 1e-9);
+        assertEquals(0, after.at(90.5, 64, 100.5 - 60), 1e-9);
+        // The player walks round to the other side: the ring turns with them.
+        FrontField turned = withPool(216 - 100 + 160, new Vec3(0.5, 64, 80.5));
+        assertTrue(ringAt(turned, -Math.PI / 2) > 2 * ringAt(turned, Math.PI / 2));
+    }
+
+    @Test
+    void theRingIsSmoothAsThePlayerMoves() {
+        for (double a = -Math.PI; a < Math.PI; a += 0.1) {
+            Vec3 p = new Vec3(0.5 + 20 * Math.cos(a), 64, 100.5 + 20 * Math.sin(a));
+            Vec3 q = new Vec3(0.5 + 20 * Math.cos(a + 0.01), 64, 100.5 + 20 * Math.sin(a + 0.01));
+            FrontField f = withPool(400, p), g = withPool(400, q);
+            for (double b = -Math.PI; b < Math.PI; b += 0.07) {
+                double r = edge(b) + FrontField.RING_BACK;
+                double x = 0.5 + r * Math.cos(b), z = 100.5 + r * Math.sin(b);
+                assertTrue(Math.abs(f.at(x, 64, z) - g.at(x, 64, z)) < 0.5, "at " + b + " player at " + a);
             }
         }
     }
