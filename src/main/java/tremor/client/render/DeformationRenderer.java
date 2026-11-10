@@ -2123,7 +2123,10 @@ public final class DeformationRenderer {
                 boolean wall = frameWall && col.inZone && !col.inBump && !frameWarp && col.axis == Direction.UP;
                 // A copy of a thin layer under the top of the wall is drawn as a whole block of it.
                 float stretch = wall && mesh.top() > 0.05f && mesh.top() < 0.99f ? 1 / mesh.top() : 1;
-                if (wall && col.wallStack >= 0) {
+                // By the camera the wall is drawn whole, every face and the insides of the copies it is in: a player it
+                // swallows sees blocks all round, never the hollow inside of a shell.
+                boolean byCamera = wall && bx * bx + bz * bz < WALL_WHOLE * WALL_WHOLE;
+                if (wall && col.wallStack >= 0 && !byCamera) {
                     // The wall's copies below the lowest of its four neighbours are inside it, never seen.
                     stack = Math.min(stack, col.wallStack);
                 }
@@ -2137,8 +2140,11 @@ public final class DeformationRenderer {
                     if (chaos) {
                         double off = col.h - k;
                         VertexList any = chaosPool.get(chaosPick(col.x, col.z, k));
-                        frameVertices += any.emitCulled(consumer, bx, by + (float) off, bz, hidden(col, k, off),
-                                Column.stackGrow(grow, k));
+                        frameVertices += any.emitCulled(consumer, bx, by + (float) off, bz,
+                                byCamera ? 0 : hidden(col, k, off), Column.stackGrow(grow, k));
+                        if (byCamera) {
+                            emitInsideIfIn(consumer, any, bx, by + (float) off, bz);
+                        }
                         continue;
                     }
                     if (wall && frameOil && k >= crust && unit(col.x, col.z, k + 1) >= FLECK) {
@@ -2146,7 +2152,10 @@ public final class DeformationRenderer {
                         if (oil != null) {
                             double off = col.h - k;
                             frameVertices += oil.emitCulled(consumer, bx, by + (float) off, bz,
-                                    hidden(col, k, off), Column.stackGrow(grow, k));
+                                    byCamera ? 0 : hidden(col, k, off), Column.stackGrow(grow, k));
+                            if (byCamera) {
+                                emitInsideIfIn(consumer, oil, bx, by + (float) off, bz);
+                            }
                         }
                         continue;
                     }
@@ -2154,6 +2163,10 @@ public final class DeformationRenderer {
                         double off = col.h - k;
                         mesh.emitStretched(consumer, bx, by + (float) off, bz, Column.stackGrow(grow, k), stretch);
                         frameVertices += mesh.size();
+                        if (byCamera && within(bx, by + (float) off, bz, INSIDE_MARGIN)) {
+                            mesh.emitInside(consumer, bx, by + (float) off, bz, insideShade, stretch);
+                            frameVertices += mesh.size();
+                        }
                         continue;
                     }
                     if (frameWarp) {
@@ -2226,6 +2239,8 @@ public final class DeformationRenderer {
 
     /** Within this distance (blocks) of the camera a copy draws all its faces ({@link #draw}). */
     private static final float NEAR_CAMERA = 2;
+    /** Within this far of the camera (blocks, across) the wasteland's wall is drawn whole, insides and all. */
+    private static final float WALL_WHOLE = 4;
     /**
      * A copy the camera is this near (blocks) is drawn inside out too: the view begins a little in front of the camera
      * (the near plane), inside the copy beside the one it is in when it stands by its edge.

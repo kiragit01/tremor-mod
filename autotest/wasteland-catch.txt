@@ -1,0 +1,93 @@
+# The wave catching a player who stands facing it (seed 7, chaos look): shot every tick at a tick rate of 5 from a
+# second or so before the catch until black. No frame may show the sky or the plain through blocks, or a hollow inside.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-catch.txt
+render 14
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor wasteland look chaos
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd tp @s 0.5 66 -40.5 0 8
+wait 3
+cmd tremor wasteland status
+wait 222
+cmd tick rate 5
+screenshot catch_000
+screenshot catch_001
+screenshot catch_002
+screenshot catch_003
+screenshot catch_004
+screenshot catch_005
+screenshot catch_006
+screenshot catch_007
+screenshot catch_008
+screenshot catch_009
+screenshot catch_010
+screenshot catch_011
+screenshot catch_012
+screenshot catch_013
+screenshot catch_014
+screenshot catch_015
+screenshot catch_016
+screenshot catch_017
+screenshot catch_018
+screenshot catch_019
+screenshot catch_020
+screenshot catch_021
+screenshot catch_022
+screenshot catch_023
+screenshot catch_024
+screenshot catch_025
+screenshot catch_026
+screenshot catch_027
+screenshot catch_028
+screenshot catch_029
+screenshot catch_030
+screenshot catch_031
+screenshot catch_032
+screenshot catch_033
+screenshot catch_034
+screenshot catch_035
+screenshot catch_036
+screenshot catch_037
+screenshot catch_038
+screenshot catch_039
+screenshot catch_040
+screenshot catch_041
+screenshot catch_042
+screenshot catch_043
+screenshot catch_044
+screenshot catch_045
+screenshot catch_046
+screenshot catch_047
+screenshot catch_048
+screenshot catch_049
+screenshot catch_050
+screenshot catch_051
+screenshot catch_052
+screenshot catch_053
+screenshot catch_054
+screenshot catch_055
+screenshot catch_056
+screenshot catch_057
+screenshot catch_058
+screenshot catch_059
+screenshot catch_060
+screenshot catch_061
+screenshot catch_062
+screenshot catch_063
+screenshot catch_064
+screenshot catch_065
+screenshot catch_066
+screenshot catch_067
+screenshot catch_068
+screenshot catch_069
+cmd tick rate 20
+wait 40
+cmd data get entity @s Dimension
+hud on
+quit

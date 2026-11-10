@@ -67,6 +67,8 @@ public final class Wasteland {
     /** The client hears where the wave is this often (ticks). */
     static final int REPORT_TICKS = 5;
     static final double CATCH_HEIGHT = 1.5;
+    /** The ground this high under the player starts the fade of being caught (blocks). */
+    static final double CLOSING_HEIGHT = 0.15;
     static final double DROP_MIN = 20, DROP_MAX = 29;
     static final int LID_TICKS = 40;
     /** The oil takes a player who has not moved more than STILL_RADIUS blocks for STILL_TICKS. */
@@ -111,6 +113,8 @@ public final class Wasteland {
         final FrontTrajectory trajectory = new FrontTrajectory();
         /** Where the player was last tick, for their speed. */
         double lastX, lastZ;
+        /** Whether the screen is going dark as the wave closes over the player. */
+        boolean closing;
         /** Where the player has stood still since, and for how many ticks. */
         double stillX, stillZ;
         int stillTicks;
@@ -308,8 +312,18 @@ public final class Wasteland {
         }
         e.advance(player, level.getGameTime());
         // A spectator or a creative player (a camera for a film) is not caught.
-        if (!player.isSpectator() && !player.isCreative() && e.field(level.getGameTime(), player).at(player.getX(), player.getY(), player.getZ()) >= CATCH_HEIGHT) {
+        double under = player.isSpectator() || player.isCreative() ? 0
+                : e.field(level.getGameTime(), player).at(player.getX(), player.getY(), player.getZ());
+        if (!e.closing && under >= CLOSING_HEIGHT) {
+            // The ground starts to rise under the player: the screen starts going dark now, so that it is nearly
+            // black by the time the wall has closed over their head (blocks filling the view, not a cut to black).
+            e.closing = true;
             blackout(player, true, CAUGHT_DARK_TICKS);
+        } else if (e.closing && under < CLOSING_HEIGHT / 3) {
+            e.closing = false;
+            blackout(player, false, CAUGHT_DARK_TICKS);
+        }
+        if (under >= CATCH_HEIGHT) {
             change(e, player, Phase.CAUGHT);
             return;
         }

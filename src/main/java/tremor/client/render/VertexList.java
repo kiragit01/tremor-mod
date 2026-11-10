@@ -194,6 +194,11 @@ final class VertexList implements VertexConsumer {
      * outward normal. Quads only (4 vertices each, as the chunk layers are).
      */
     void emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade) {
+        emitInside(out, dx, dy, dz, shade, 1);
+    }
+
+    /** {@link #emitInside}, stretched upward by {@code sy} as {@link #emitStretched} does. */
+    void emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade, float sy) {
         float[] d = data;
         float pull = 2 * INSET_HALF;
         for (int q = 0; q + 4 <= size; q += 4) {
@@ -202,7 +207,7 @@ final class VertexList implements VertexConsumer {
             for (int j = 3; j >= 0; j--) {
                 int o = (q + j) * STRIDE;
                 float x = d[o] + (0.5f - d[o]) * pull;
-                float y = d[o + 1] + (0.5f - d[o + 1]) * pull;
+                float y = d[o + 1] * sy + (0.5f - d[o + 1] * sy) * pull;
                 float z = d[o + 2] + (0.5f - d[o + 2]) * pull;
                 int colour = scale(Float.floatToRawIntBits(d[o + 8]), factor);
                 out.addVertex(x + dx, y + dy, z + dz, tinted ? tint(colour, INSIDE) : colour, d[o + 3],
