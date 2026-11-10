@@ -12,7 +12,7 @@ import tremor.core.noise.PerlinNoise;
  * running ahead of it that the wall keeps swallowing and letting out again. With {@code d} how far a point lies ahead
  * of the front line now and {@code s} where it lies along the line, the height is
  * <pre>
- * grow(age) · max( crest(s, t) · profile(d),  max_i bump_i(p, t) )
+ * grow(age) · max( crest(s, t) · profile(d) + spires(s, d, t),  max_i bump_i(p, t) )
  * </pre>
  * where the profile rises steeply in front of the crest and falls away gently behind it, the crest wanders between
  * {@value #CREST_MIN} and {@value #CREST_MAX} blocks along the front and in time (Perlin noise), and every bump of the
@@ -26,26 +26,36 @@ import tremor.core.noise.PerlinNoise;
  * the ridge dies away once it has passed the pool. Height does not depend on {@code y}: the plain is flat. Pure math, immutable.
  */
 public final class FrontField implements GroundField {
-    /** The crest wanders between these (blocks): about 16 high on average, a wall that towers over the player. */
-    public static final double CREST_MIN = 11;
-    public static final double CREST_MAX = 22;
-    /** Width of the steep face in front of the crest (Gaussian, blocks), wide enough to read as a slope of ground. */
-    public static final double FACE = 8;
-    /** Width of the long back behind the crest (Gaussian, blocks). */
-    public static final double BACK = 20;
+    /** The crest wanders between these (blocks): about 34 high on average, a wall that towers over the player. */
+    public static final double CREST_MIN = 26;
+    public static final double CREST_MAX = 44;
+    /** Width of the steep face in front of the crest (Gaussian, blocks): it towers. */
+    public static final double FACE = 10;
+    /** Width of the back behind the crest (Gaussian, blocks). */
+    public static final double BACK = 16;
+    /**
+     * Narrow spires tearing the crest's silhouette: SPIRES of them, each rising up to SPIRE_MAX blocks over the crest
+     * and sinking back over SPIRE_LIFE_MIN..SPIRE_LIFE_MAX seconds, then resting a while and rising again somewhere
+     * else along the front (hashed); SPIRE_WIDTH_MIN..MAX wide along the front (Gaussian), SPIRE_DEPTH across it.
+     */
+    static final int SPIRES = 30;
+    static final double SPIRE_MAX = 12, SPIRE_LIFE_MIN = 1, SPIRE_LIFE_MAX = 2;
+    static final double SPIRE_WIDTH_MIN = 1.3, SPIRE_WIDTH_MAX = 2.4, SPIRE_DEPTH = 3;
+    /** The highest the field can be anywhere. */
+    public static final double MAX = CREST_MAX + SPIRE_MAX;
     /** Seconds the whole field takes to grow from nothing. */
     public static final double GROW_SECONDS = 3;
     /** Beyond this far ahead of the front, and this far behind it, nothing is left to draw (blocks). */
-    static final double REACH_AHEAD = 40;
+    static final double REACH_AHEAD = 45;
     static final double REACH_BEHIND = 70;
     /** The swarm runs this far ahead of the crest, the distance swinging between the two (blocks). */
     static final double SWARM_NEAR = 6;
     static final double SWARM_FAR = 22;
     /** How far along the front, either side of its origin, the swarm is scattered (blocks). */
     static final double SWARM_SPAN = 95;
-    static final double BUMP_WIDTH = 4;
-    static final double BUMP_MIN = 4;
-    static final double BUMP_MAX = 9;
+    static final double BUMP_WIDTH = 5;
+    static final double BUMP_MIN = 8;
+    static final double BUMP_MAX = 16;
     /** The largest region scanned for the ground (blocks); the client takes less with a shorter render distance. */
     public static final double MAX_SCAN_RADIUS = 200;
     /**
@@ -71,7 +81,7 @@ public final class FrontField implements GroundField {
      * shore, twice as many toward the player; each part rises as the front comes to it, over {@code RING_RISE} blocks of
      * its travel (blocks).
      */
-    static final double RING_BACK = 6, RING_IN = 3.5, RING_OUT = 6, RING_FAR = 6, RING_NEAR = 16, RING_RISE = 25;
+    static final double RING_BACK = 6, RING_IN = 3.5, RING_OUT = 6, RING_FAR = 10, RING_NEAR = 26, RING_RISE = 25;
     static final int RING_HILLS = 16;
     /** Within this far of the hole the pool and its ring shape the ground (blocks). */
     static final double POOL_REACH = PoolEdge.OUTER + PoolEdge.RAGGED + 2.4 + RING_BACK + 3 * RING_OUT;
@@ -89,6 +99,8 @@ public final class FrontField implements GroundField {
     private final Vec3 scanCenter;
     private final double viewX, viewZ, scanRadius, viewNear, viewFar;
     private final double[] bumpS, bumpAhead, bumpHeight;
+    /** The spires now: where along the front, how high and how wide (none at height 0). */
+    private final double[] spireS, spireHeight, spireWidth;
     /** The hole (NaN: none), the pool's noise, the way the player lies from the hole and how much the ring watches. */
     private final double holeX, holeZ, poolPhase, watchAngle, watch, ridge;
 
@@ -159,6 +171,47 @@ public final class FrontField implements GroundField {
             // A hill breathes a little as it runs; never below the least height of the swarm.
             bumpHeight[i] = height * (0.9 + 0.1 * Math.sin(bob * ageSeconds + swingPhase));
         }
+        spireS = new double[SPIRES];
+        spireHeight = new double[SPIRES];
+        spireWidth = new double[SPIRES];
+        spires(seed, ageSeconds);
+    }
+
+    /**
+     * Each spire slot lives in cycles of its own length: it rises and sinks over the first part of a cycle
+     * (sin², so it grows and shrinks and is nothing at both ends) and rests for the rest; every cycle puts it at a new
+     * hashed place along the front and gives it a new height, which changes only while it is nothing.
+     */
+    private void spires(long seed, double age) {
+        for (int i = 0; i < SPIRES; i++) {
+            long slot = mix(seed ^ (i * 0x9E3779B97F4A7C15L));
+            double life = SPIRE_LIFE_MIN + (SPIRE_LIFE_MAX - SPIRE_LIFE_MIN) * unit(slot);
+            double cycle = life * (1.4 + 0.8 * unit(slot >>> 7));
+            double at = Math.max(0, age) / cycle + unit(slot >>> 13);
+            long n = (long) Math.floor(at);
+            double u = (at - n) * cycle / life;
+            long h = mix(slot + n * 0xC2B2AE3D27D4EB4FL);
+            double rise = u < 1 ? Math.sin(Math.PI * u) : 0;
+            spireS[i] = (2 * unit(h) - 1) * (HALF_WIDTH - SIDE_FADE / 2);
+            spireHeight[i] = SPIRE_MAX * (0.4 + 0.6 * unit(h >>> 9)) * rise * rise;
+            spireWidth[i] = SPIRE_WIDTH_MIN + (SPIRE_WIDTH_MAX - SPIRE_WIDTH_MIN) * unit(h >>> 17);
+        }
+    }
+
+    private static long mix(long h) {
+        h = (h ^ (h >>> 33)) * 0xFF51AFD7ED558CCDL;
+        h = (h ^ (h >>> 33)) * 0xC4CEB9FE1A85EC53L;
+        return h ^ (h >>> 33);
+    }
+
+    /** 0..1 from the low bits of a hash. */
+    private static double unit(long h) {
+        return (h & 0xFFFFFF) / (double) 0x1000000;
+    }
+
+    /** How much is left of the travelling ridge: 1 until it has passed the pool, then dying away to 0. */
+    public double ridge() {
+        return ridge;
     }
 
     /** How far the point lies ahead of the front line now (negative: behind it). */
@@ -218,13 +271,22 @@ public final class FrontField implements GroundField {
         if (Math.abs(s) >= HALF_WIDTH + SIDE_RAGGED) {
             return 0;
         }
-        double edge = HALF_WIDTH + SIDE_RAGGED * PerlinNoise.noise(s / 13 + 0.41, age * 0.2, seedZ + 57.3);
-        double side = Math.max(0, Math.min(1, (edge - Math.abs(s)) / SIDE_FADE));
+        if (along == null) {
+            tabulate();
+        }
+        // Everything that depends only on the place along the front, from the tables (linear between their steps).
+        double f = (s + HALF_WIDTH + SIDE_RAGGED) / TABLE_STEP;
+        int i0 = Math.min((int) f, along[0].length - 2);
+        double t = f - i0;
+        double side = along[0][i0] + (along[0][i0 + 1] - along[0][i0]) * t;
         if (side <= 0) {
             return 0;
         }
-        side = side * side * (3 - 2 * side);
-        double h = crest(s) * profile(d);
+        double h = (along[1][i0] + (along[1][i0 + 1] - along[1][i0]) * t) * profile(d);
+        double across = d / SPIRE_DEPTH;
+        if (across * across < 16) {
+            h += (along[2][i0] + (along[2][i0 + 1] - along[2][i0]) * t) * Math.exp(-across * across);
+        }
         for (int i = 0; i < bumpS.length; i++) {
             double ds = s - bumpS[i], dd = d - bumpAhead[i];
             double r2 = (ds * ds + dd * dd) / (BUMP_WIDTH * BUMP_WIDTH);
@@ -233,6 +295,36 @@ public final class FrontField implements GroundField {
             }
         }
         return h * side;
+    }
+
+    /** Steps of the tables along the front (blocks): fine enough for the narrowest spire. */
+    static final double TABLE_STEP = 0.25;
+    /** Along the front, this frame: the sideways fade at its ends, the crest's height, the spires' height. */
+    private double[][] along;
+
+    /**
+     * Fills the tables of what depends only on the place along the front, once per frame (the field is evaluated at
+     * tens of thousands of columns a frame, and the noise and the spires are the costly part).
+     */
+    private void tabulate() {
+        int n = (int) Math.ceil(2 * (HALF_WIDTH + SIDE_RAGGED) / TABLE_STEP) + 2;
+        double[][] t = new double[3][n];
+        for (int i = 0; i < n; i++) {
+            double s = i * TABLE_STEP - HALF_WIDTH - SIDE_RAGGED;
+            double edge = HALF_WIDTH + SIDE_RAGGED * PerlinNoise.noise(s / 13 + 0.41, age * 0.2, seedZ + 57.3);
+            double side = Math.max(0, Math.min(1, (edge - Math.abs(s)) / SIDE_FADE));
+            t[0][i] = side * side * (3 - 2 * side);
+            t[1][i] = crest(s);
+            double spike = 0;
+            for (int k = 0; k < SPIRES; k++) {
+                double w = (s - spireS[k]) / spireWidth[k];
+                if (spireHeight[k] > 0 && w * w < 16) {
+                    spike = Math.max(spike, spireHeight[k] * Math.exp(-w * w));
+                }
+            }
+            t[2][i] = spike;
+        }
+        along = t;
     }
 
     /**
@@ -274,7 +366,7 @@ public final class FrontField implements GroundField {
     /** The highest the crest can be, times the growth. */
     @Override
     public double maxHeight() {
-        return CREST_MAX * grow;
+        return MAX * grow;
     }
 
     /** Everything near the front or ahead of it is about to be lifted by the wall at its highest. */
@@ -283,9 +375,9 @@ public final class FrontField implements GroundField {
         double d = ahead(x, z);
         double s = (x - originX) * -dirZ + (z - originZ) * dirX;
         if (!Double.isNaN(holeX) && Math.hypot(x - holeX, z - holeZ) < POOL_REACH) {
-            return CREST_MAX;
+            return MAX;
         }
-        return d < -REACH_BEHIND || d > 2 * scanRadius || Math.abs(s) > HALF_WIDTH + SIDE_RAGGED ? 0 : CREST_MAX;
+        return d < -REACH_BEHIND || d > 2 * scanRadius || Math.abs(s) > HALF_WIDTH + SIDE_RAGGED ? 0 : MAX;
     }
 
     @Override

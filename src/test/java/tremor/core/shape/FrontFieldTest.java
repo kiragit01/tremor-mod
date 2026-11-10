@@ -26,7 +26,7 @@ class FrontFieldTest {
         assertEquals(0, field(0).at(0, 64, 216.5));
         FrontField f = field(10);
         for (double x = -60; x <= 60; x += 3) {
-            assertEquals(0, f.at(x, 64, frontZ(10) - 45), "far ahead at x " + x);
+            assertEquals(0, f.at(x, 64, frontZ(10) - 50), "far ahead at x " + x);
         }
     }
 
@@ -36,7 +36,7 @@ class FrontFieldTest {
         // Within the full width of the front; it fades out toward its ends.
         for (double x = -50; x <= 50; x += 2) {
             double h = f.at(x, 64, frontZ(10));
-            assertTrue(h >= FrontField.CREST_MIN - 1e-9 && h <= FrontField.CREST_MAX + 1e-9, "crest " + h + " at x " + x);
+            assertTrue(h >= FrontField.CREST_MIN - 1e-9 && h <= FrontField.MAX + 1e-9, "crest " + h + " at x " + x);
         }
     }
 
@@ -87,10 +87,10 @@ class FrontFieldTest {
                 for (double z = fz - 55; z <= fz + 45; z += 0.9) {
                     double h = f.at(x, 64, z);
                     assertTrue(h >= 0 && h <= f.maxHeight() + 1e-9, "bounds " + h + " max " + f.maxHeight());
-                    assertTrue(Math.abs(f.at(x + 0.05, 64, z) - h) < 0.25, "step in x at " + x + "," + z);
-                    assertTrue(Math.abs(f.at(x, 64, z + 0.05) - h) < 0.25, "step in z at " + x + "," + z);
-                    // The face (8 blocks, up to 22 high) passes at 14 blocks a second: up to ~1.7 a tick there.
-                    assertTrue(Math.abs(g.at(x, 64, z) - h) < 2.0, "step in time at " + x + "," + z + " age " + age);
+                    assertTrue(Math.abs(f.at(x + 0.05, 64, z) - h) < 0.6, "step in x at " + x + "," + z);
+                    assertTrue(Math.abs(f.at(x, 64, z + 0.05) - h) < 0.6, "step in z at " + x + "," + z);
+                    // The face (10 blocks, up to 44 high, spires on it) passes at 14 blocks a second: up to ~4 a tick there.
+                    assertTrue(Math.abs(g.at(x, 64, z) - h) < 6.0, "step in time at " + x + "," + z + " age " + age);
                 }
             }
         }

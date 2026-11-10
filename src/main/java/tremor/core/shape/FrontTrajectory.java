@@ -18,7 +18,7 @@ public final class FrontTrajectory {
      * hills): the gaps above are measured from there, since the crest itself at 8 blocks would already have caught
      * them.
      */
-    public static final double LEAD = 28;
+    public static final double LEAD = 31;
     public static final double ACCEL = 4;
     /** Extra speed for every block a second the player is slower than a sprint. */
     static final double CHASE = 3;
