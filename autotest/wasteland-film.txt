@@ -290,8 +290,9 @@ cmd tremor wasteland status
 log --- run for the shore
 look 180 3
 release
-press forward+sprint
-wait 140
+# Hopping as well: a step of the shore stopped a plain sprint here.
+press forward+sprint+jump
+wait 120
 pops on
 cmd tick rate 5
 screenshot d000
@@ -422,7 +423,7 @@ screenshot 10_in_the_oil_look_back
 view first
 release
 press forward
-wait 160
+wait 30
 cmd data get entity @s Pos
 cmd tremor wasteland status
 cmd tick rate 5

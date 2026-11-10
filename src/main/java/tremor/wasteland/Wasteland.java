@@ -111,8 +111,9 @@ public final class Wasteland {
         WastelandScene.Forming forming;
         int holeX, holeZ;
         final FrontTrajectory trajectory = new FrontTrajectory();
-        /** Where the player was last tick, for their speed. */
-        double lastX, lastZ;
+        /** Where the player was {@code speedTicks} ago, and how fast they ran over the last half second. */
+        double lastX, lastZ, runSpeed = FrontTrajectory.SPRINT;
+        int speedTicks;
         /** Whether the screen is going dark as the wave closes over the player. */
         boolean closing;
         /** Where the player has stood still since, and for how many ticks. */
@@ -145,9 +146,14 @@ public final class Wasteland {
             double ahead = (p.getX() - originX) * dirX + (p.getZ() - originZ) * dirZ - trajectory.travelled();
             double dx = p.getX() - (holeX + 0.5), dz = p.getZ() - (holeZ + 0.5);
             double toOil = Math.hypot(dx, dz) - PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(seed));
-            double speed = Math.hypot(p.getX() - lastX, p.getZ() - lastZ) * 20;
-            lastX = p.getX();
-            lastZ = p.getZ();
+            // Measured over half a second: the client's moves may reach the server unevenly from tick to tick.
+            if (++speedTicks >= 10) {
+                runSpeed = Math.hypot(p.getX() - lastX, p.getZ() - lastZ) * 20 / speedTicks;
+                lastX = p.getX();
+                lastZ = p.getZ();
+                speedTicks = 0;
+            }
+            double speed = runSpeed;
             trajectory.step(0.05, ahead, toOil, speed);
             if (gameTime % 20 == 0) {
                 // For the film's report: how the wave keeps to the runner.
