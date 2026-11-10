@@ -159,4 +159,34 @@ class FrontFieldTest {
             }
         }
     }
+
+    /** The renderer leaves out whatever {@code mayRaise} rules out: none of it may be lifted into sight. */
+    @Test
+    void mayRaiseNeverRulesOutGroundInSight() {
+        Vec3 viewer = new Vec3(0.5, 64, 130.5);
+        java.util.SplittableRandom random = new java.util.SplittableRandom(3);
+        int ruledOut = 0, kept = 0;
+        for (double travelled = 0; travelled <= 300; travelled += 23) {
+            // Straight down the axis with the pool, and a slanting one with the carpet.
+            FrontField[] fields = {withPool(travelled, viewer), new FrontField(-80.5, 190.5, 0.6, -0.8, travelled, SEED,
+                    travelled / SPEED, 0.5, 100.5, true, viewer, viewer, 200)};
+            for (FrontField f : fields) {
+                for (int k = 0; k < 400; k++) {
+                    double minX = random.nextInt(-200, 200) + 0.5, minZ = random.nextInt(-100, 300) + 0.5;
+                    double maxX = minX + 7, maxZ = minZ + 7;
+                    if (f.mayRaise(minX, minZ, maxX, maxZ)) {
+                        kept++;
+                        continue;
+                    }
+                    ruledOut++;
+                    for (double x = minX; x <= maxX; x += 0.5) {
+                        for (double z = minZ; z <= maxZ; z += 0.5) {
+                            assertTrue(f.at(x, 64, z) < BumpShape.RENDER_THRESHOLD, "lifted at " + x + "," + z);
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(ruledOut > 1000 && kept > 1000, "ruled out " + ruledOut + ", kept " + kept);
+    }
 }
