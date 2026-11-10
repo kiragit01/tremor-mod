@@ -32,6 +32,23 @@ public final class AbyssLight {
     private static final double CORE_ALPHA = 0.32;
     private static final float RED = 1.0F, GREEN = 0.9F, BLUE = 0.72F;
     private static final double GROW_SECONDS = 2, BREATH_SECONDS = 4, BREATH = 0.1;
+    /**
+     * From far off the pillar would thin to a faint hair against the pale sky: its core is never narrower on screen
+     * than this many pixels (the shells round it widened alike), which first happens about a hundred blocks away.
+     */
+    private static final double MIN_CORE_PIXELS = 6;
+    /**
+     * Brighter the farther: as it was up to the first distance (blocks), and from the second on brighter by this share
+     * of itself (1: twice as bright), so it is noticed against the pale sky.
+     */
+    private static final double BRIGHT_NEAR = 60, BRIGHT_FAR = 170, FAR_BRIGHTNESS = 1;
+    /**
+     * The haze fades an added light out wholly, its opacity and its colour alike, so that from the start point the
+     * pillar kept a twentieth of itself. From afar it is hazed as if it stood nearer: never more than {@code HAZE_INTO}
+     * of the way into the haze, by drawing it with the haze pushed out up to {@code HAZE_PUSH} times; once the wall's
+     * thick haze closes in, it still sinks into it.
+     */
+    private static final double HAZE_INTO = 0.4, HAZE_PUSH = 1.6;
 
     private AbyssLight() {
     }
@@ -64,6 +81,17 @@ public final class AbyssLight {
         // Sideways across the view, so every shell faces the camera.
         float rx = (float) (len < 1e-3 ? 1 : -z / len), rz = (float) (len < 1e-3 ? 0 : x / len);
         float bottom = (float) (s.holeY() + FOOT - cam.y);
+        // A pixel's size at the pillar's distance: the projection's vertical scale and the window's height in pixels.
+        double pixel = 2 * len / (event.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight());
+        double widen = Math.max(1, MIN_CORE_PIXELS * pixel / (2 * HALF_WIDTH_MIN));
+        double far = Math.max(0, Math.min(1, (len - BRIGHT_NEAR) / (BRIGHT_FAR - BRIGHT_NEAR)));
+        far = far * far * (3 - 2 * far);
+        double bright = 1 + FAR_BRIGHTNESS * far;
+        float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
+        double push = Math.min(HAZE_PUSH, Math.max(1, len / (fogStart + HAZE_INTO * (fogEnd - fogStart))));
+        push = 1 + (push - 1) * far;
+        RenderSystem.setShaderFogStart((float) (fogStart * push));
+        RenderSystem.setShaderFogEnd((float) (fogEnd * push));
         // Fixed in place and growing only in brightness, so the soft foot is never squeezed into an edge.
         float height = (float) (TOP - FOOT);
         Matrix4fStack view = RenderSystem.getModelViewStack();
@@ -75,8 +103,8 @@ public final class AbyssLight {
         VertexConsumer out = buffers.getBuffer(RenderType.lightning());
         for (int i = 0; i < SHELLS; i++) {
             double share = i / (double) (SHELLS - 1);
-            float w = (float) (HALF_WIDTH_MIN + (HALF_WIDTH_MAX - HALF_WIDTH_MIN) * share);
-            double alpha = CORE_ALPHA * Math.pow(1 - share * 0.85, 2) / SHELLS * 2.2 * breath * grow;
+            float w = (float) ((HALF_WIDTH_MIN + (HALF_WIDTH_MAX - HALF_WIDTH_MIN) * share) * widen);
+            double alpha = CORE_ALPHA * Math.pow(1 - share * 0.85, 2) / SHELLS * 2.2 * breath * grow * bright;
             for (int j = 0; j < SEGMENTS; j++) {
                 float f0 = j / (float) SEGMENTS, f1 = (j + 1) / (float) SEGMENTS;
                 float y0 = bottom + height * f0, y1 = bottom + height * f1;
@@ -94,6 +122,8 @@ public final class AbyssLight {
             }
         }
         buffers.endBatch(RenderType.lightning());
+        RenderSystem.setShaderFogStart(fogStart);
+        RenderSystem.setShaderFogEnd(fogEnd);
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }
