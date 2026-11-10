@@ -689,7 +689,6 @@ screenshot f056
 screenshot f057
 screenshot f058
 screenshot f059
-look 180 -50
 screenshot f060
 screenshot f061
 screenshot f062
