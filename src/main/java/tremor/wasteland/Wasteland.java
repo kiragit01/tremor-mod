@@ -27,6 +27,8 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
 import tremor.core.shape.FrontField;
+import tremor.core.shape.FrontTrajectory;
+import tremor.core.shape.PoolEdge;
 import tremor.network.TremorBlackoutPayload;
 import tremor.network.TremorWastelandPayload;
 
@@ -56,9 +58,14 @@ public final class Wasteland {
     static final double CALM_WALK = 40;
     static final int CALM_TICKS = 30 * 20;
     /** The wave starts this far behind the player and the hole forms this far ahead of them (blocks). */
-    static final double WAVE_BEHIND = 260;
-    static final double HOLE_AHEAD = 150;
-    static final double WAVE_SPEED = 14;
+    /**
+     * Close enough that a sprinter, keeping ahead of a wave coming at 14 blocks a second, has it at their heels by the
+     * time they reach the oil ({@link FrontTrajectory}); far enough that it comes out of the haze.
+     */
+    static final double WAVE_BEHIND = 200;
+    static final double HOLE_AHEAD = 170;
+    /** The client hears where the wave is this often (ticks). */
+    static final int REPORT_TICKS = 5;
     static final double CATCH_HEIGHT = 1.5;
     static final double DROP_MIN = 20, DROP_MAX = 29;
     static final int LID_TICKS = 40;
@@ -96,6 +103,9 @@ public final class Wasteland {
         /** The way out forming in front of the player; null before the wave. */
         WastelandScene.Forming forming;
         int holeX, holeZ;
+        final FrontTrajectory trajectory = new FrontTrajectory();
+        /** Where the player was last tick, for their speed. */
+        double lastX, lastZ;
 
         Event(ServerPlayer p, long seed) {
             player = p.getUUID();
@@ -113,8 +123,28 @@ public final class Wasteland {
         /** The wave now, as the player's client draws it around the player. */
         FrontField field(long gameTime, ServerPlayer p) {
             tremor.core.math.Vec3 at = new tremor.core.math.Vec3(p.getX(), WastelandScene.TOP + 1, p.getZ());
-            return new FrontField(originX, originZ, dirX, dirZ, WAVE_SPEED, seed, (gameTime - waveStart) / 20.0, at,
-                    at, FrontField.MAX_SCAN_RADIUS);
+            return new FrontField(originX, originZ, dirX, dirZ, trajectory.travelled(), seed,
+                    (gameTime - waveStart) / 20.0, at, at, FrontField.MAX_SCAN_RADIUS);
+        }
+
+        /** Moves the wave on by a tick after the player, and tells the client every few ticks. */
+        void advance(ServerPlayer p, long gameTime) {
+            double ahead = (p.getX() - originX) * dirX + (p.getZ() - originZ) * dirZ - trajectory.travelled();
+            double dx = p.getX() - (holeX + 0.5), dz = p.getZ() - (holeZ + 0.5);
+            double toOil = Math.hypot(dx, dz) - PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(seed));
+            double speed = Math.hypot(p.getX() - lastX, p.getZ() - lastZ) * 20;
+            lastX = p.getX();
+            lastZ = p.getZ();
+            trajectory.step(0.05, ahead, toOil, speed);
+            if (gameTime % 20 == 0) {
+                // For the film's report: how the wave keeps to the runner.
+                Tremor.LOGGER.info(String.format(java.util.Locale.ROOT,
+                        "wasteland front: speed %.2f, player %.1f ahead of the crest (%.1f of its lead), %.1f from the"
+                                + " oil, running %.2f", trajectory.speed(), ahead, ahead - FrontTrajectory.LEAD, toOil, speed));
+            }
+            if (gameTime % REPORT_TICKS == 0) {
+                send(this, p);
+            }
         }
     }
 
@@ -171,9 +201,10 @@ public final class Wasteland {
         Event e = event;
         String text = e == null ? "Wasteland: no event" : String.format(java.util.Locale.ROOT,
                 "Wasteland: %s, tick %d, dropAt %.1f, arrival yaw %.0f, wave from yaw %.0f (look there for it), hole at %s,"
-                        + " lid %d cells", e.phase, e.ticks, e.dropAt, e.arriveYaw,
+                        + " lid %d cells, front %.1f at %.2f b/s", e.phase, e.ticks, e.dropAt, e.arriveYaw,
                 Math.toDegrees(Math.atan2(Math.cos(e.waveAngle), -Math.sin(e.waveAngle))),
-                e.waveStart < 0 ? "not yet" : e.holeX + " " + e.holeZ, e.lid.size());
+                e.waveStart < 0 ? "not yet" : e.holeX + " " + e.holeZ, e.lid.size(), e.trajectory.travelled(),
+                e.trajectory.speed());
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
@@ -242,6 +273,7 @@ public final class Wasteland {
             }
             return;
         }
+        e.advance(player, level.getGameTime());
         if (e.field(level.getGameTime(), player).at(player.getX(), player.getY(), player.getZ()) >= CATCH_HEIGHT) {
             blackout(player, true, CAUGHT_DARK_TICKS);
             change(e, player, Phase.CAUGHT);
@@ -270,10 +302,13 @@ public final class Wasteland {
         e.lid = e.forming.lid;
         lastHole = new int[]{e.holeX, e.holeZ};
         e.waveStart = level.getGameTime();
+        e.lastX = player.getX();
+        e.lastZ = player.getZ();
         change(e, player, Phase.WAVE);
     }
 
     private static void sinking(Event e, ServerPlayer player, ServerLevel level) {
+        e.advance(player, level.getGameTime());
         if (e.ticks <= LID_TICKS) {
             // The bottom goes under the player wherever the player is: the oil's bed turns to the oil itself, and
             // the shallow oil becomes the deep oil under it.
@@ -306,7 +341,12 @@ public final class Wasteland {
         e.ticks = 0;
         // For the autotest's waitfor; hidden on a film shot with the HUD off.
         player.displayClientMessage(Component.literal("wasteland: " + phase), true);
-        int code = switch (phase) {
+        send(e, player);
+    }
+
+    /** The phase and where the wave is now, to the client. */
+    private static void send(Event e, ServerPlayer player) {
+        int code = switch (e.phase) {
             case ENTERING -> TremorWastelandPayload.NONE;
             case CALM -> TremorWastelandPayload.CALM;
             case WAVE -> TremorWastelandPayload.WAVE;
@@ -314,7 +354,7 @@ public final class Wasteland {
             case CAUGHT -> TremorWastelandPayload.CAUGHT;
         };
         PacketDistributor.sendToPlayer(player, new TremorWastelandPayload(code, e.waveStart, e.originX, e.originZ,
-                e.dirX, e.dirZ, WAVE_SPEED, e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5));
+                e.dirX, e.dirZ, e.trajectory.travelled(), e.trajectory.speed(), player.level().getGameTime(), e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5));
     }
 
     // ---- the end ----

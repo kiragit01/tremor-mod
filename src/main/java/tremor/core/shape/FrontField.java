@@ -65,7 +65,7 @@ public final class FrontField implements GroundField {
     /** Enough for the plain's low relief over and under the scan's centre. */
     public static final int SCAN_HEIGHT = 5;
 
-    private final double originX, originZ, dirX, dirZ, speed, age, grow, seedZ;
+    private final double originX, originZ, dirX, dirZ, travelled, age, grow, seedZ;
     private final Vec3 scanCenter;
     private final double viewX, viewZ, scanRadius, viewNear, viewFar;
     private final double[] bumpS, bumpAhead, bumpHeight;
@@ -73,7 +73,8 @@ public final class FrontField implements GroundField {
     /**
      * @param originX    where the front line crosses its axis when the wave starts
      * @param dirX       direction the front moves in (horizontal; normalised here)
-     * @param speed      blocks per second
+     * @param travelled  how far the front line has moved from its origin ({@link FrontTrajectory}), never less than
+     *                   before: its pace changes, it never steps back
      * @param seed       picks the swarm and the noise of the crest
      * @param ageSeconds seconds since the wave started (negative: not yet, nothing)
      * @param scanCenter centre of the region scanned for the ground (near the player)
@@ -81,18 +82,18 @@ public final class FrontField implements GroundField {
      *                   {@link #VIEW_BAND}); null for no fading
      * @param scanRadius radius of the region scanned, more than {@code FOLLOW + VIEW_BAND}
      */
-    public FrontField(double originX, double originZ, double dirX, double dirZ, double speed, long seed,
+    public FrontField(double originX, double originZ, double dirX, double dirZ, double travelled, long seed,
                       double ageSeconds, Vec3 scanCenter, Vec3 viewer, double scanRadius) {
         double len = Math.hypot(dirX, dirZ);
-        if (!(len > 0) || !Double.isFinite(speed) || !Double.isFinite(ageSeconds)
+        if (!(len > 0) || !Double.isFinite(travelled) || !Double.isFinite(ageSeconds)
                 || !(scanRadius > FOLLOW + VIEW_BAND)) {
-            throw new IllegalArgumentException("bad front: dir " + dirX + "," + dirZ + " speed " + speed);
+            throw new IllegalArgumentException("bad front: dir " + dirX + "," + dirZ + " travelled " + travelled);
         }
         this.originX = originX;
         this.originZ = originZ;
         this.dirX = dirX / len;
         this.dirZ = dirZ / len;
-        this.speed = speed;
+        this.travelled = travelled;
         this.age = ageSeconds;
         this.scanCenter = Objects.requireNonNull(scanCenter, "scanCenter");
         this.viewX = viewer == null ? Double.NaN : viewer.x();
@@ -123,7 +124,7 @@ public final class FrontField implements GroundField {
 
     /** How far the point lies ahead of the front line now (negative: behind it). */
     public double ahead(double x, double z) {
-        return (x - originX) * dirX + (z - originZ) * dirZ - speed * age;
+        return (x - originX) * dirX + (z - originZ) * dirZ - travelled;
     }
 
     /** The crest's height at a place along the front, now, before the growth: {@value #CREST_MIN}..{@value #CREST_MAX}. */
@@ -227,11 +228,11 @@ public final class FrontField implements GroundField {
     /** Spots along the moving face, near the viewer, that shake dust off as the ground rises under them. */
     @Override
     public List<Heave> heaves() {
-        if (grow <= 0 || speed <= 0 || Double.isNaN(viewX)) {
+        if (grow <= 0 || Double.isNaN(viewX)) {
             return List.of();
         }
         List<Heave> out = new java.util.ArrayList<>();
-        double along = speed * age + FACE / 2;
+        double along = travelled + FACE / 2;
         for (double s = -HALF_WIDTH + SIDE_FADE / 2; s <= HALF_WIDTH - SIDE_FADE / 2; s += DUST_SPACING) {
             double x = originX + dirX * along - dirZ * s, z = originZ + dirZ * along + dirX * s;
             if (Math.hypot(x - viewX, z - viewZ) < Math.min(DUST_REACH, viewNear)) {

@@ -8,6 +8,7 @@ import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import tremor.core.shape.FrontField;
+import tremor.core.shape.FrontTrajectory;
 import tremor.network.TremorWastelandPayload;
 import tremor.wasteland.Wasteland;
 
@@ -42,6 +43,8 @@ public final class WastelandGround {
      * rises nearly as fast as the pop check allows.
      */
     private static final double CATCH_UP = 1.04;
+    /** Where the wave is drawn, eased after the server's reports. */
+    private static final FrontTrajectory.Follower follower = new FrontTrajectory.Follower();
 
     private WastelandGround() {
     }
@@ -52,9 +55,14 @@ public final class WastelandGround {
     }
 
     public static void accept(TremorWastelandPayload payload) {
+        boolean same = payload.phase() == state.phase();
         state = payload;
-        sinkTicks = 0;
-        calmLeft = payload.phase() == TremorWastelandPayload.CALM ? 1 : Math.min(calmLeft, 1);
+        follower.report(payload.travelled(), payload.speed(), payload.reportTime() / 20.0);
+        if (!same) {
+            // Reports of where the wave is come every few ticks in the same phase; only a new phase starts things.
+            sinkTicks = 0;
+            calmLeft = payload.phase() == TremorWastelandPayload.CALM ? 1 : Math.min(calmLeft, 1);
+        }
     }
 
     /** The wave around the local player at {@code gameTime} (plus the partial tick), or null if there is none. */
@@ -64,6 +72,7 @@ public final class WastelandGround {
         if (!s.waving() || mc.player == null || mc.level == null || mc.level.dimension() != Wasteland.KEY) {
             anchor = null;
             clock = Double.NaN;
+            follower.reset();
             return null;
         }
         Vec3 p = mc.player.getPosition(partialTick);
@@ -74,8 +83,10 @@ public final class WastelandGround {
         }
         double radius = Math.min(FrontField.MAX_SCAN_RADIUS, mc.options.getEffectiveRenderDistance() * 16 - SCAN_MARGIN);
         // Before the wave starts the field is there with nothing raised, so its region is scanned by the time it comes.
-        double age = s.waveStart() < 0 ? -1 : (clock(gameTime) - s.waveStart()) / 20.0;
-        return new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), s.speed(), s.seed(), age, anchor, here,
+        double time = clock(gameTime);
+        double age = s.waveStart() < 0 ? -1 : (time - s.waveStart()) / 20.0;
+        double travelled = s.waveStart() < 0 ? 0 : follower.at(time / 20.0);
+        return new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), travelled, s.seed(), age, anchor, here,
                 radius);
     }
 

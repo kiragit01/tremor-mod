@@ -13,7 +13,7 @@ class FrontFieldTest {
 
     /** A front starting at z = 216 and moving toward -z, as in the wasteland. */
     private static FrontField field(double age) {
-        return new FrontField(0.5, 216.5, 0, -1, SPEED, SEED, age, new Vec3(0, 64, 100), null, 72);
+        return new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, new Vec3(0, 64, 100), null, 72);
     }
 
     /** Where along z the front line is at that age. */
@@ -66,7 +66,7 @@ class FrontFieldTest {
     @Test
     void fadesAwayFromTheViewer() {
         Vec3 viewer = new Vec3(0.5, 64, frontZ(10) - 20);
-        FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED, SEED, 10, viewer, viewer, 84);
+        FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED * 10, SEED, 10, viewer, viewer, 84);
         assertEquals(field(10).at(0.5, 64, frontZ(10)), f.at(0.5, 64, frontZ(10)), 1e-9);
         assertEquals(0, f.at(84 - FrontField.FOLLOW + 1, 64, frontZ(10)));
         assertEquals(0, field(10).at(FrontField.HALF_WIDTH + FrontField.SIDE_RAGGED + 1, 64, frontZ(10)));
@@ -80,8 +80,8 @@ class FrontFieldTest {
 
     private static void withinBoundsAndSmooth(Vec3 viewer) {
         for (double age = 0; age <= 20; age += 0.37) {
-            FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED, SEED, age, new Vec3(0, 64, 100), viewer, 72);
-            FrontField g = new FrontField(0.5, 216.5, 0, -1, SPEED, SEED, age + 0.05, new Vec3(0, 64, 100), viewer, 72);
+            FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, new Vec3(0, 64, 100), viewer, 72);
+            FrontField g = new FrontField(0.5, 216.5, 0, -1, SPEED * (age + 0.05), SEED, age + 0.05, new Vec3(0, 64, 100), viewer, 72);
             double fz = frontZ(age);
             for (double x = -50; x <= 50; x += 1.3) {
                 for (double z = fz - 55; z <= fz + 45; z += 0.9) {

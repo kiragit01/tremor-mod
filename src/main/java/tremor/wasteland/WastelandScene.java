@@ -16,6 +16,7 @@ import tremor.block.TremorBlocks;
 import tremor.block.WastelandLayerBlock;
 import tremor.fluid.TremorFluids;
 import tremor.core.noise.PerlinNoise;
+import tremor.core.shape.PoolEdge;
 
 /**
  * The wasteland's ground: the plain with its patches and dunes (painted into new chunks), and the way out that forms
@@ -32,8 +33,8 @@ public final class WastelandScene {
     /** The shaft's floor: almost the bottom of the world, never seen. */
     static final int SHAFT_FLOOR = 2;
     /** The pool of oil reaches this far from the hole, its edge wandering in and out by up to POOL_RAGGED (blocks). */
-    static final double POOL_OUTER = 48;
-    static final double POOL_RAGGED = 4;
+    static final double POOL_OUTER = PoolEdge.OUTER;
+    static final double POOL_RAGGED = PoolEdge.RAGGED;
     /** The deep basin under the pool reaches this far, wandering by up to BASIN_RAGGED. */
     static final double BASIN_OUTER = 34;
     static final double BASIN_RAGGED = 1.5;
@@ -199,7 +200,7 @@ public final class WastelandScene {
         Forming(ServerLevel level, int hx, int hz, long seed) {
             this.hx = hx;
             this.hz = hz;
-            this.phase = (seed & 0xFFFF) / 97.0;
+            this.phase = PoolEdge.phase(seed);
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             BlockState deep = TremorBlocks.OIL.get().defaultBlockState();
             List<long[]> shaftCols = new ArrayList<>();
@@ -226,9 +227,7 @@ public final class WastelandScene {
                     }
                     double angle = Math.atan2(dz, dx);
                     // The final edge wanders with the angle and frays cell by cell, so no run of it is straight.
-                    double outer = POOL_OUTER + POOL_RAGGED * ragged(angle, phase + 11, 2.1)
-                            + 1.5 * ragged(angle, phase + 23, 6.3) + 0.9 * ragged(angle, phase + 41, 17)
-                            + (hash(x * 5, z * 11) - 0.5) * 1.6;
+                    double outer = PoolEdge.outer(angle, phase) + (hash(x * 5, z * 11) - 0.5) * 1.6;
                     int now = 8 + relief(x, z);
                     if (r > outer) {
                         double beyond = r - outer;
@@ -388,10 +387,8 @@ public final class WastelandScene {
         return ((h ^ (h >>> 32)) >>> 11) * 0x1.0p-53;
     }
 
-    /** A ragged edge: noise around the circle, -1..1, closed (the same at -pi and pi). */
     private static double ragged(double angle, double phase, double scale) {
-        return Math.max(-1, Math.min(1, 1.4 * PerlinNoise.noise(Math.cos(angle) * scale + phase,
-                Math.sin(angle) * scale + phase * 0.7, phase * 0.3)));
+        return PoolEdge.ragged(angle, phase, scale);
     }
 
     private static void put(ServerLevel level, BlockPos pos, BlockState state) {
