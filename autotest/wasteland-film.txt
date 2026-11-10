@@ -293,6 +293,9 @@ release
 # Hopping as well: a step of the shore stopped a plain sprint here.
 press forward+sprint+jump
 wait 120
+# A plain sprint again for the last stretch: hopping would carry the player deep into the oil.
+release
+press forward+sprint
 pops on
 cmd tick rate 5
 screenshot d000
@@ -410,20 +413,13 @@ look 180 30
 wait 2
 screenshot 09_oil_edge_close
 look 180 3
-# Wading in, never standing still in the oil (it takes one who stands), then a hop further in.
+# In the oil already (never standing still there: it takes one who stands); turn round at once, wading.
 release
 press forward
-wait 30
-release
-press forward+sprint+jump
-wait 30
 view front
 wait 2
 screenshot 10_in_the_oil_look_back
 view first
-release
-press forward
-wait 30
 cmd data get entity @s Pos
 cmd tremor wasteland status
 cmd tick rate 5
