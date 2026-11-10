@@ -99,6 +99,44 @@ public final class TremorBlocks {
                     .isViewBlocking((state, level, pos) -> true)
                     .isSuffocating((state, level, pos) -> false));
 
+    /**
+     * The tender pink ground of the wasteland ({@code tremor.wasteland}): it only lies in that dimension, so it drops
+     * nothing and is very hard to dig; its steps are as quiet as the plain is silent.
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND =
+            BLOCKS.registerSimpleBlock("wasteland_ground", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PINK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.WOOL)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** The paler patches of the wasteland's ground: the same ground, another look. */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_PALE =
+            BLOCKS.registerSimpleBlock("wasteland_ground_pale", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PINK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.WOOL)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /**
+     * The black oil around the hole of the wasteland: a layer one pixel thick (a carpet's model and shape, its bottom
+     * face culled against the ground under it, so nothing flickers) that only wets the feet: nothing collides with it,
+     * nothing breaks it by hand.
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.CarpetBlock> OIL_FILM =
+            BLOCKS.registerBlock("oil_film", net.minecraft.world.level.block.CarpetBlock::new,
+                    BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_BLACK)
+                            .strength(-1.0F, BLAST_PROOF)
+                            .sound(SoundType.MUD)
+                            .noCollission()
+                            .noOcclusion()
+                            .noLootTable()
+                            .pushReaction(PushReaction.DESTROY)
+                            .isValidSpawn((state, level, pos, type) -> false));
+
     /** What a {@link #QUICKSAND} was. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuicksandBlockEntity>>
             QUICKSAND_ENTITY = BLOCK_ENTITIES.register("quicksand",
