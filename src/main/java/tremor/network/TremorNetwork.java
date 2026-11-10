@@ -28,6 +28,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.MarksCounter.accept(payload));
         registrar.playToClient(TremorWastelandPayload.TYPE, TremorWastelandPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.wasteland.WastelandGround.accept(payload));
+        registrar.playToClient(TremorDepthPayload.TYPE, TremorDepthPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.depth.DepthClient.accept(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.DebugProbeHud.accept(payload));
     }

@@ -134,6 +134,12 @@ public final class Tremor {
         game.addListener(tremor.wasteland.Wasteland::onServerStopped);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoadOld);
+        // The Depth, a prototype of the first frame of 1.5.0's second act, entered by a debug command.
+        game.addListener(tremor.depth.Depth::onServerTick);
+        game.addListener(tremor.depth.Depth::onPlayerLoggedOut);
+        game.addListener(tremor.depth.Depth::onLivingDeath);
+        game.addListener(tremor.depth.Depth::onChangedDimension);
+        game.addListener(tremor.depth.Depth::onServerStopping);
         // The oil's own drops and sounds (client side of the tick), instead of water's.
         game.addListener(tremor.fluid.OilEffects::onPlayerTick);
         game.addListener(TremorSwitch::onServerTick);

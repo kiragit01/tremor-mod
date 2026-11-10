@@ -1,0 +1,407 @@
+package tremor.depth;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+
+import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.ArgumentBuilder;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LightBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import tremor.Tremor;
+import tremor.core.depth.DepthMotion;
+import tremor.network.TremorBlackoutPayload;
+import tremor.network.TremorDepthPayload;
+
+/**
+ * The Depth, a prototype of the first frame of 1.5.0's second act, for one player at a time, entered by a debug command
+ * (or from the end of the wasteland) and kept only in memory: water with no bottom and no sky, the player's lantern
+ * finding nothing; then a creature too vast to see whole comes out of the dark beside them, slides, opens an eye on
+ * them, and goes. The client plays the scene from the time it started ({@link TremorDepthPayload},
+ * {@link tremor.core.depth.DepthMotion}); here the player is moved there and back under black, kept breathing, and
+ * carries the lantern: a few waterlogged light blocks along the way they look, moved as the view moves.
+ */
+public final class Depth {
+    public static final ResourceKey<Level> KEY =
+            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth"));
+
+    /** Where the player arrives: 40 blocks under the surface, 159 over the floor; the creature comes on the +z side. */
+    public static final double ARRIVE_X = 0.5, ARRIVE_Y = 160, ARRIVE_Z = 0.5;
+    static final int FADE_IN_TICKS = 20;
+    /** Dark after the move, for the chunks around to arrive. */
+    static final int ARRIVE_TICKS = 30;
+    static final int FADE_OUT_TICKS = 20;
+    /** The lantern: how far along the view each light sits (blocks) and how bright it is, the brightest nearest. */
+    static final double[] BEAM_AT = {2, 5, 8, 11};
+    static final int[] BEAM_LEVEL = {13, 11, 9, 7};
+    static final int BEAM_TICKS = 2;
+
+    enum Phase { ENTERING, INSIDE, ENDING }
+
+    private static Event event;
+    /** True while this class moves its player across dimensions, so that the move does not end the event. */
+    private static boolean moving;
+    private static int visibility = 48, skin = TremorDepthPayload.EATEN;
+
+    private static final class Event {
+        final UUID player;
+        final ResourceKey<Level> fromLevel;
+        final Vec3 fromPos;
+        Phase phase = Phase.ENTERING;
+        int ticks;
+        long start = -1;
+        String part = "";
+        /** The lantern's lights now, by place, and their levels. */
+        final Map<BlockPos, Integer> lights = new HashMap<>();
+
+        Event(ServerPlayer p, ResourceKey<Level> fromLevel, Vec3 fromPos) {
+            player = p.getUUID();
+            this.fromLevel = fromLevel;
+            this.fromPos = fromPos;
+        }
+    }
+
+    private Depth() {
+    }
+
+    public static boolean is(Level level) {
+        return level.dimension() == KEY;
+    }
+
+    // ---- commands ----
+
+    /** {@code /tremor depth enter [visibility] [flesh|eaten] | leave | status | look <visibility> [skin] | at <seconds>} */
+    public static LiteralArgumentBuilder<CommandSourceStack> command() {
+        return Commands.literal("depth")
+                .then(Commands.literal("enter").executes(Depth::enterCommand).then(settings(Depth::enterCommand)))
+                .then(Commands.literal("look").then(settings(Depth::lookCommand)))
+                .then(Commands.literal("at").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 200))
+                        .executes(Depth::atCommand)))
+                .then(Commands.literal("leave").executes(Depth::leaveCommand))
+                .then(Commands.literal("status").executes(Depth::statusCommand));
+    }
+
+    private interface Run {
+        int run(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException;
+    }
+
+    /** {@code <visibility> [flesh|eaten]}, kept for the next scene too, then {@code run}. */
+    private static ArgumentBuilder<CommandSourceStack, ?> settings(Run run) {
+        return Commands.argument("visibility", IntegerArgumentType.integer(8, 160))
+                .executes(ctx -> settings(ctx, -1, run))
+                .then(Commands.literal("flesh").executes(ctx -> settings(ctx, TremorDepthPayload.FLESH, run)))
+                .then(Commands.literal("eaten").executes(ctx -> settings(ctx, TremorDepthPayload.EATEN, run)));
+    }
+
+    private static int settings(CommandContext<CommandSourceStack> ctx, int skinTo, Run run) throws CommandSyntaxException {
+        visibility = IntegerArgumentType.getInteger(ctx, "visibility");
+        if (skinTo >= 0) {
+            skin = skinTo;
+        }
+        return run.run(ctx);
+    }
+
+    private static int enterCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (event != null) {
+            ctx.getSource().sendFailure(Component.literal("The Depth is already in use"));
+            return 0;
+        }
+        if (player.server.getLevel(KEY) == null) {
+            ctx.getSource().sendFailure(Component.literal("The Depth dimension is missing"));
+            return 0;
+        }
+        event = new Event(player, player.level().dimension(), player.position());
+        blackout(player, true, FADE_IN_TICKS);
+        ctx.getSource().sendSuccess(() -> Component.literal("Into the Depth: visibility " + visibility + ", "
+                + skinName()), false);
+        return 1;
+    }
+
+    /**
+     * Into the Depth from a screen already black (the end of the wasteland), the way back being where the player came
+     * from before that: the move is now, the scene starts once the chunks around have come.
+     */
+    public static void enterFromDark(ServerPlayer player, ResourceKey<Level> fromLevel, Vec3 fromPos) {
+        if (event != null || player.server.getLevel(KEY) == null) {
+            return;
+        }
+        event = new Event(player, fromLevel, fromPos);
+        event.ticks = FADE_IN_TICKS - 1;
+    }
+
+    private static int lookCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (event != null && event.player.equals(player.getUUID())) {
+            send(event, player);
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: visibility " + visibility + ", " + skinName()),
+                false);
+        return 1;
+    }
+
+    /** Moves the scene to {@code seconds} after its start (a film's shortcut). */
+    private static int atCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Event e = event;
+        if (e == null || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("Not in the Depth's scene"));
+            return 0;
+        }
+        double seconds = DoubleArgumentType.getDouble(ctx, "seconds");
+        e.start = player.level().getGameTime() - Math.round(seconds * 20);
+        send(e, player);
+        return 1;
+    }
+
+    private static int leaveCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (event == null || !event.player.equals(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("Not in the Depth"));
+            return 0;
+        }
+        bringBack(player);
+        blackout(player, false, FADE_OUT_TICKS);
+        return 1;
+    }
+
+    private static int statusCommand(CommandContext<CommandSourceStack> ctx) {
+        Event e = event;
+        String text;
+        if (e == null) {
+            text = "Depth: no event; visibility " + visibility + ", " + skinName();
+        } else {
+            double t = e.start < 0 ? 0 : (ctx.getSource().getLevel().getGameTime() - e.start) / 20.0;
+            text = String.format(java.util.Locale.ROOT, "Depth: %s, %s at %.1f s, visibility %d, %s, lantern %d lights",
+                    e.phase, DepthMotion.phase(t), t, visibility, skinName(), e.lights.size());
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    private static String skinName() {
+        return skin == TremorDepthPayload.FLESH ? "flesh" : "eaten";
+    }
+
+    // ---- the timeline ----
+
+    public static void onServerTick(ServerTickEvent.Post tick) {
+        Event e = event;
+        if (e == null) {
+            return;
+        }
+        MinecraftServer server = tick.getServer();
+        ServerPlayer player = server.getPlayerList().getPlayer(e.player);
+        ServerLevel level = server.getLevel(KEY);
+        if (player == null || level == null) {
+            event = null;
+            return;
+        }
+        e.ticks++;
+        switch (e.phase) {
+            case ENTERING -> {
+                if (e.ticks == FADE_IN_TICKS) {
+                    moving = true;
+                    try {
+                        // The player's own view is kept: the mod never turns their head.
+                        player.teleportTo(level, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, Set.of(), player.getYRot(), player.getXRot());
+                    } finally {
+                        moving = false;
+                    }
+                    player.setDeltaMovement(Vec3.ZERO);
+                    player.resetFallDistance();
+                    breathe(player);
+                    send(e, player);
+                } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
+                    blackout(player, false, FADE_OUT_TICKS);
+                    e.phase = Phase.INSIDE;
+                    e.start = level.getGameTime();
+                    send(e, player);
+                }
+            }
+            case INSIDE -> {
+                double t = (level.getGameTime() - e.start) / 20.0;
+                String part = DepthMotion.phase(t);
+                if (!part.equals(e.part)) {
+                    e.part = part;
+                    // For the autotest's waitfor; hidden on a film shot with the HUD off.
+                    player.displayClientMessage(Component.literal("depth: " + part), true);
+                    Tremor.LOGGER.info("depth: {} at {} s", part, String.format(java.util.Locale.ROOT, "%.1f", t));
+                }
+                if (e.ticks % 20 == 0) {
+                    breathe(player);
+                }
+                if (e.ticks % BEAM_TICKS == 0) {
+                    beam(e, player, level);
+                }
+                if (t >= DepthMotion.END) {
+                    clearBeam(e, level);
+                    e.phase = Phase.ENDING;
+                    e.ticks = 0;
+                    blackout(player, true, FADE_OUT_TICKS);
+                }
+            }
+            case ENDING -> {
+                if (e.ticks == FADE_OUT_TICKS + 2) {
+                    bringBack(player);
+                    blackout(player, false, FADE_OUT_TICKS);
+                }
+            }
+        }
+    }
+
+    /** The player does not drown here: water breathing, without its swirls or its icon. */
+    private static void breathe(ServerPlayer player) {
+        player.addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING, 60, 0, false, false, false));
+        player.setAirSupply(player.getMaxAirSupply());
+    }
+
+    /**
+     * Moves the lantern's lights to where the player looks now: each a waterlogged light block in a block of open water
+     * (never in anything else), the brightest nearest; those no longer wanted are water again, so it never leaves light
+     * behind. Written without neighbour updates: nothing round them needs to know, only the light.
+     */
+    private static void beam(Event e, ServerPlayer player, ServerLevel level) {
+        Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
+        Map<BlockPos, Integer> wanted = new HashMap<>();
+        for (int n = 0; n < BEAM_AT.length; n++) {
+            BlockPos pos = BlockPos.containing(eye.add(look.scale(BEAM_AT[n])));
+            wanted.merge(pos, BEAM_LEVEL[n], Math::max);
+        }
+        for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
+            if (!wanted.containsKey(old.getKey()) && level.getBlockState(old.getKey()).is(Blocks.LIGHT)) {
+                level.setBlock(old.getKey(), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        }
+        e.lights.clear();
+        for (Map.Entry<BlockPos, Integer> want : wanted.entrySet()) {
+            BlockPos pos = want.getKey();
+            BlockState here = level.getBlockState(pos);
+            BlockState light = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, want.getValue())
+                    .setValue(LightBlock.WATERLOGGED, true);
+            if (here == light) {
+                e.lights.put(pos, want.getValue());
+            } else if (here.is(Blocks.WATER) && here.getFluidState().isSource() || here.is(Blocks.LIGHT)) {
+                level.setBlock(pos, light, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                e.lights.put(pos, want.getValue());
+            }
+        }
+    }
+
+    private static void clearBeam(Event e, ServerLevel level) {
+        for (BlockPos pos : e.lights.keySet()) {
+            if (level.getBlockState(pos).is(Blocks.LIGHT)) {
+                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+        }
+        e.lights.clear();
+    }
+
+    private static void send(Event e, ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : -1,
+                visibility, skin, ARRIVE_X, ARRIVE_Y, ARRIVE_Z));
+    }
+
+    // ---- the end ----
+
+    /** Ends the event and moves its player back where they came from, the screen left as it is. */
+    private static void bringBack(ServerPlayer player) {
+        Event e = event;
+        event = null;
+        PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
+        if (e == null) {
+            return;
+        }
+        ServerLevel level = player.server.getLevel(KEY);
+        if (level != null) {
+            clearBeam(e, level);
+        }
+        ServerLevel back = player.server.getLevel(e.fromLevel);
+        if (back == null) {
+            back = player.server.overworld();
+        }
+        moving = true;
+        try {
+            player.teleportTo(back, e.fromPos.x, e.fromPos.y, e.fromPos.z, Set.of(), player.getYRot(), player.getXRot());
+        } finally {
+            moving = false;
+        }
+        player.removeEffect(MobEffects.WATER_BREATHING);
+        player.setDeltaMovement(Vec3.ZERO);
+        player.hurtMarked = true;
+        player.resetFallDistance();
+        player.setAirSupply(player.getMaxAirSupply());
+    }
+
+    /** Ends the event where the player is, the lantern put out. */
+    private static void drop(ServerPlayer player) {
+        Event e = event;
+        event = null;
+        ServerLevel level = player.server.getLevel(KEY);
+        if (e != null && level != null) {
+            clearBeam(e, level);
+        }
+        PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
+        blackout(player, false, 0);
+    }
+
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent logout) {
+        if (event != null && event.player.equals(logout.getEntity().getUUID())
+                && logout.getEntity() instanceof ServerPlayer player) {
+            bringBack(player);
+        }
+    }
+
+    public static void onLivingDeath(LivingDeathEvent death) {
+        if (event != null && event.player.equals(death.getEntity().getUUID())
+                && death.getEntity() instanceof ServerPlayer player) {
+            drop(player);
+        }
+    }
+
+    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent change) {
+        if (!moving && event != null && event.player.equals(change.getEntity().getUUID())
+                && change.getFrom() == KEY && change.getEntity() instanceof ServerPlayer player) {
+            drop(player);
+        }
+    }
+
+    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent stopping) {
+        Event e = event;
+        ServerLevel level = stopping.getServer().getLevel(KEY);
+        if (e != null && level != null) {
+            // Before the level is saved: no light left standing in the water.
+            clearBeam(e, level);
+        }
+        event = null;
+    }
+
+    private static void blackout(ServerPlayer player, boolean dark, int fadeTicks) {
+        PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(dark, fadeTicks));
+    }
+}
