@@ -20,7 +20,7 @@ import tremor.core.noise.PerlinNoise;
 /**
  * The wasteland's ground: the plain with its patches and dunes (painted into new chunks), and the way out that forms
  * in front of the player when the wave appears ({@link Forming}): an abyss flush with the pool (a ragged shaft going
- * down almost to the bottom of the world, lit from within; the column of light over it is the client's,
+ * down almost to the bottom of the world; the pillar of light over it is the client's,
  * {@code tremor.client.wasteland.AbyssLight}), and around it a wide shallow pool of black oil ({@code oil_bed}, sunk a
  * little into the plain) spreading out from the shaft's edge and running over it down the walls, whose inner part
  * lies over a deep basin of the oil. {@link #restore} puts the plain back where the last one formed.
@@ -167,7 +167,7 @@ public final class WastelandScene {
     /**
      * A way out forming around the hole at (hx, hz), over ticks on the server: what nobody sees is put in place at once
      * (the walls of the shaft in ground, the basin of oil under the inner part of the pool, under a lid of ground);
-     * then the shaft opens from the top down over {@value #SHAFT_TICKS} ticks and is lit from within; from tick
+     * then the shaft opens from the top down over {@value #SHAFT_TICKS} ticks; from tick
      * {@value #SPREAD_START} the oil spreads outward from the shaft's edge, running over it, at {@value #SPREAD_SPEED} blocks a second, its edge
      * fraying (noise on the radius and a per-block hash, so single cells turn a moment before or after their
      * neighbours), with a few black drops along it. Ahead of the stain the ground settles toward the oil's level one
@@ -318,12 +318,6 @@ public final class WastelandScene {
                             y == TOP ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS);
                 }
                 shaftOpen[i] = Math.min(shaftOpen[i], target);
-            }
-            if (ticks == SHAFT_TICKS + 4) {
-                // Light from within: invisible light blocks down the middle of the shaft light its walls and the falls.
-                for (int y = TOP - 2; y > SHAFT_FLOOR; y -= 6) {
-                    put(level, pos.set(hx, y, hz), Blocks.LIGHT.defaultBlockState());
-                }
             }
             while (nextSettle < settle.length && start[nextSettle] <= ticks) {
                 settling.add(nextSettle++);

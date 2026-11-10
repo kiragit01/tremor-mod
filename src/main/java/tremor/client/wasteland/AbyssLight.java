@@ -15,17 +15,18 @@ import tremor.network.TremorWastelandPayload;
 import tremor.wasteland.Wasteland;
 
 /**
- * The light over the wasteland's abyss: a soft column rising out of it, nested translucent shells added onto what is
- * behind them, bright and about a block wide at the core, faint and about {@code 2 * HALF_WIDTH_MAX} wide outside,
- * fading to nothing some {@value #HEIGHT} blocks up, warm white, breathing slowly; it grows up out of the ground as the
- * shaft opens. Each shell is a quad turned to face the camera about the vertical axis. A few soft motes rise out of the
- * abyss. Drawn from the payload's hole and wave start; seen from far, through the haze (which only halves it at 150
- * blocks).
+ * The light over the wasteland's abyss: a soft pillar hanging over it, nested translucent shells added onto what is
+ * behind them, bright and about a block wide at the core, faint and about {@code 2 * HALF_WIDTH_MAX} wide outside, warm
+ * white, breathing slowly, coming up from nothing as the shaft opens. It never touches the oil or the abyss: the black
+ * oil swallows all light, so a column standing in it looks cut off. It begins {@value #FOOT} blocks over the pool,
+ * fades in over {@value #FADE_IN} blocks, is brightest from about 13 to {@value #PEAK} blocks up and fades to nothing at
+ * {@value #TOP}, soft at both ends. Each shell is a quad turned to face the camera about the vertical axis. Very few
+ * motes rise from the pillar's foot. Drawn from the payload's hole and wave start; seen from far, through the haze.
  */
 public final class AbyssLight {
-    /** Where the column starts below the plain (inside the shaft) and how high over it it fades out. */
-    private static final double BELOW = 6, HEIGHT = 50;
-    private static final int SHELLS = 7, SEGMENTS = 12;
+    /** Heights over the pool: the pillar's foot, how far it fades in, where it starts fading out, its top. */
+    private static final double FOOT = 5, FADE_IN = 8, PEAK = 18, TOP = 60;
+    private static final int SHELLS = 7, SEGMENTS = 30;
     private static final double HALF_WIDTH_MIN = 0.5, HALF_WIDTH_MAX = 2.0;
     /** The core's opacity; the outer shells are fainter. */
     private static final double CORE_ALPHA = 0.32;
@@ -62,8 +63,9 @@ public final class AbyssLight {
         double len = Math.hypot(x, z);
         // Sideways across the view, so every shell faces the camera.
         float rx = (float) (len < 1e-3 ? 1 : -z / len), rz = (float) (len < 1e-3 ? 0 : x / len);
-        float bottom = (float) (s.holeY() - BELOW - cam.y);
-        float height = (float) ((HEIGHT + BELOW) * grow);
+        float bottom = (float) (s.holeY() + FOOT - cam.y);
+        // Fixed in place and growing only in brightness, so the soft foot is never squeezed into an edge.
+        float height = (float) (TOP - FOOT);
         Matrix4fStack view = RenderSystem.getModelViewStack();
         view.pushMatrix();
         view.identity();
@@ -96,13 +98,16 @@ public final class AbyssLight {
         RenderSystem.applyModelViewMatrix();
     }
 
-    /** Along the column: rising out of the abyss, fading to nothing at the top. */
+    /** Along the pillar ({@code f} 0 at its foot, 1 at its top): soft in from nothing, soft out to nothing. */
     private static double fade(float f) {
-        double in = Math.min(1, f / 0.08);
-        return in * Math.pow(1 - f, 1.6);
+        double h = f * (TOP - FOOT);
+        double in = Math.min(1, h / FADE_IN);
+        in = in * in * (3 - 2 * in);
+        double out = h <= PEAK - FOOT ? 1 : Math.pow(1 - (h - (PEAK - FOOT)) / (TOP - PEAK), 1.6);
+        return in * out;
     }
 
-    /** A few soft motes rising slowly out of the abyss. */
+    /** Now and then a soft mote rising slowly from the pillar's foot; nothing bright at the surface. */
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         double age = age(0);
@@ -111,9 +116,9 @@ public final class AbyssLight {
         }
         TremorWastelandPayload s = WastelandGround.state();
         var random = mc.player.getRandom();
-        if (random.nextFloat() < 0.15F) {
+        if (random.nextFloat() < 0.03F) {
             double a = random.nextDouble() * Math.PI * 2, r = random.nextDouble() * 2.2;
-            mc.level.addParticle(ParticleTypes.END_ROD, s.holeX() + Math.cos(a) * r, s.holeY() - 3,
+            mc.level.addParticle(ParticleTypes.END_ROD, s.holeX() + Math.cos(a) * r, s.holeY() + FOOT,
                     s.holeZ() + Math.sin(a) * r, 0, 0.04 + random.nextDouble() * 0.03, 0);
         }
     }
