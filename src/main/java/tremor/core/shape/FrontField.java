@@ -20,31 +20,30 @@ import tremor.core.noise.PerlinNoise;
  * them, rather than the sum, keeps the bound honest and lets the wall swallow a hill without growing out of it. All
  * of it grows from nothing over the first seconds, and every term is continuous in space and time, so nothing pops.
  * Away from the player it fades out toward the edge of the drawn region, so it rises out of the plain there, and it
- * fades out sideways at both ends of a front about {@code 2 HALF_WIDTH} wide, ragged. Height does not depend on {@code y}: the plain is flat. Pure math, immutable.
+ * fades out sideways at both ends of a front about {@code 2 HALF_WIDTH} wide, ragged. Dust is shaken off the face
+ * near the viewer ({@link #heaves}). Height does not depend on {@code y}: the plain is flat. Pure math, immutable.
  */
 public final class FrontField implements GroundField {
-    public static final double CREST_MIN = 4;
-    public static final double CREST_MAX = 9;
-    /**
-     * Width of the steep face in front of the crest (Gaussian, blocks). At 14 blocks a second a narrower face rises
-     * under a point faster than a block a tick, which the renderer's pop check counts as jumps at any frame rate.
-     */
-    public static final double FACE = 6;
-    /** Width of the gentle back behind the crest (Gaussian, blocks). */
-    public static final double BACK = 10;
+    /** The crest wanders between these (blocks): about 16 high on average, a wall that towers over the player. */
+    public static final double CREST_MIN = 11;
+    public static final double CREST_MAX = 22;
+    /** Width of the steep face in front of the crest (Gaussian, blocks), wide enough to read as a slope of ground. */
+    public static final double FACE = 8;
+    /** Width of the long back behind the crest (Gaussian, blocks). */
+    public static final double BACK = 20;
     /** Seconds the whole field takes to grow from nothing. */
     public static final double GROW_SECONDS = 3;
     /** Beyond this far ahead of the front, and this far behind it, nothing is left to draw (blocks). */
     static final double REACH_AHEAD = 40;
-    static final double REACH_BEHIND = 50;
+    static final double REACH_BEHIND = 70;
     /** The swarm runs this far ahead of the crest, the distance swinging between the two (blocks). */
     static final double SWARM_NEAR = 6;
-    static final double SWARM_FAR = 30;
+    static final double SWARM_FAR = 22;
     /** How far along the front, either side of its origin, the swarm is scattered (blocks). */
-    static final double SWARM_SPAN = 60;
-    static final double BUMP_WIDTH = 3;
-    static final double BUMP_MIN = 2;
-    static final double BUMP_MAX = 4;
+    static final double SWARM_SPAN = 95;
+    static final double BUMP_WIDTH = 4;
+    static final double BUMP_MIN = 4;
+    static final double BUMP_MAX = 9;
     /** The largest region scanned for the ground (blocks); the client takes less with a shorter render distance. */
     public static final double MAX_SCAN_RADIUS = 200;
     /**
@@ -57,7 +56,12 @@ public final class FrontField implements GroundField {
      * The wave is not endless sideways: full within about HALF_WIDTH - SIDE_FADE of its axis, nothing beyond about
      * HALF_WIDTH (blocks), the ends ragged by up to SIDE_RAGGED.
      */
-    static final double HALF_WIDTH = 80, SIDE_FADE = 25, SIDE_RAGGED = 8;
+    static final double HALF_WIDTH = 110, SIDE_FADE = 30, SIDE_RAGGED = 10;
+    /**
+     * Dust is shaken off the moving face at points this far apart along the front, within this far of the viewer
+     * (beyond it the haze hides it), each spot this wide and as busy as a hill whose peak moves a block a second.
+     */
+    static final double DUST_SPACING = 22, DUST_REACH = 100, DUST_RADIUS = 5, DUST_RATE = 1;
     /** Enough for the plain's low relief over and under the scan's centre. */
     public static final int SCAN_HEIGHT = 5;
 
@@ -100,7 +104,7 @@ public final class FrontField implements GroundField {
         this.grow = g * g * (3 - 2 * g);
         SplittableRandom random = new SplittableRandom(seed);
         this.seedZ = random.nextDouble(0, 200);
-        int n = 10 + random.nextInt(5);
+        int n = 16 + random.nextInt(7);
         bumpS = new double[n];
         bumpAhead = new double[n];
         bumpHeight = new double[n];
@@ -220,8 +224,20 @@ public final class FrontField implements GroundField {
         return 0;
     }
 
+    /** Spots along the moving face, near the viewer, that shake dust off as the ground rises under them. */
     @Override
     public List<Heave> heaves() {
-        return List.of();
+        if (grow <= 0 || speed <= 0 || Double.isNaN(viewX)) {
+            return List.of();
+        }
+        List<Heave> out = new java.util.ArrayList<>();
+        double along = speed * age + FACE / 2;
+        for (double s = -HALF_WIDTH + SIDE_FADE / 2; s <= HALF_WIDTH - SIDE_FADE / 2; s += DUST_SPACING) {
+            double x = originX + dirX * along - dirZ * s, z = originZ + dirZ * along + dirX * s;
+            if (Math.hypot(x - viewX, z - viewZ) < Math.min(DUST_REACH, viewNear)) {
+                out.add(new Heave(new Vec3(x, scanCenter.y(), z), DUST_RADIUS, DUST_RATE * grow));
+            }
+        }
+        return out;
     }
 }

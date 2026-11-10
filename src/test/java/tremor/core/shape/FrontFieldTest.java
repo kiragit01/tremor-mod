@@ -89,8 +89,8 @@ class FrontFieldTest {
                     assertTrue(h >= 0 && h <= f.maxHeight() + 1e-9, "bounds " + h + " max " + f.maxHeight());
                     assertTrue(Math.abs(f.at(x + 0.05, 64, z) - h) < 0.25, "step in x at " + x + "," + z);
                     assertTrue(Math.abs(f.at(x, 64, z + 0.05) - h) < 0.25, "step in z at " + x + "," + z);
-                    // The face (6 blocks, up to 9 high) passes at 14 blocks a second: up to ~0.9 a tick there.
-                    assertTrue(Math.abs(g.at(x, 64, z) - h) < 1.3, "step in time at " + x + "," + z + " age " + age);
+                    // The face (8 blocks, up to 22 high) passes at 14 blocks a second: up to ~1.7 a tick there.
+                    assertTrue(Math.abs(g.at(x, 64, z) - h) < 2.0, "step in time at " + x + "," + z + " age " + age);
                 }
             }
         }
