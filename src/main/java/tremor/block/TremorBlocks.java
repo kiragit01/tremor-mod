@@ -120,22 +120,36 @@ public final class TremorBlocks {
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
 
+    /** Layers of the pink ground for the plain's soft relief ({@link WastelandLayerBlock}). */
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER = BLOCKS.registerBlock("wasteland_layer",
+            WastelandLayerBlock::new, BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PINK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.WOOL)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** Layers of the pale ground. */
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER_PALE = BLOCKS.registerBlock(
+            "wasteland_layer_pale", WastelandLayerBlock::new, BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PINK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.WOOL)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
     /**
-     * The black oil around the hole of the wasteland: a layer one pixel thick (a carpet's model and shape, its bottom
-     * face culled against the ground under it, so nothing flickers) that only wets the feet: nothing collides with it,
-     * nothing breaks it by hand.
+     * The black oil around the hole of the wasteland ({@link OilBedBlock}): a waterlogged bed sunk a little into the
+     * plain. Nothing breaks it by hand, it drops nothing, its steps are quiet.
      */
-    public static final DeferredBlock<net.minecraft.world.level.block.CarpetBlock> OIL_FILM =
-            BLOCKS.registerBlock("oil_film", net.minecraft.world.level.block.CarpetBlock::new,
-                    BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.COLOR_BLACK)
-                            .strength(-1.0F, BLAST_PROOF)
-                            .sound(SoundType.MUD)
-                            .noCollission()
-                            .noOcclusion()
-                            .noLootTable()
-                            .pushReaction(PushReaction.DESTROY)
-                            .isValidSpawn((state, level, pos, type) -> false));
+    public static final DeferredBlock<OilBedBlock> OIL_BED = BLOCKS.registerBlock("oil_bed", OilBedBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(-1.0F, BLAST_PROOF)
+                    .sound(SoundType.WOOL)
+                    .noLootTable()
+                    .pushReaction(PushReaction.BLOCK)
+                    .isValidSpawn((state, level, pos, type) -> false));
 
     /** What a {@link #QUICKSAND} was. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuicksandBlockEntity>>

@@ -53,7 +53,8 @@ public final class FrontField implements GroundField {
      * scan's centre lags behind the viewer (by up to {@code SCAN_RADIUS - VIEW_FAR}).
      */
     public static final double VIEW_NEAR = 44, VIEW_FAR = 60;
-    public static final int SCAN_HEIGHT = 3;
+    /** Enough for the plain's low relief over and under the scan's centre. */
+    public static final int SCAN_HEIGHT = 5;
 
     private final double originX, originZ, dirX, dirZ, speed, age, grow, seedZ;
     private final Vec3 scanCenter;

@@ -33,9 +33,10 @@ import tremor.network.TremorWastelandPayload;
 /**
  * The wasteland, a prototype of the opening act of 1.5.0, for one player at a time, entered by a debug command and
  * kept only in memory: a silent pink plain under a soft blue sky, a lit hole far ahead, a wave of the creature's hills
- * coming out of the haze behind and driving the player to it, and around the hole a black pond under a film of oil
- * whose lid gives way under the player, who sinks into the black. The screen goes dark and the player is brought back
- * where they came from (the next act will begin there). Caught by the wave first, the player is brought back too.
+ * coming out of the haze behind and driving the player to it, and around the hole a wide shallow pool of black oil
+ * whose inner part gives way under the player, who sinks into the deep black water under it. The screen goes dark and
+ * the player is brought back where they came from (the next act will begin there). Caught by the wave first, the
+ * player is brought back too.
  * <p>
  * The phases run on the server tick; the client hears of every change ({@link TremorWastelandPayload}), draws the wave
  * from it the same way the server measures it ({@link FrontField}) and pulls its own player down while sinking (the
@@ -47,7 +48,7 @@ public final class Wasteland {
 
     /** The scene's centre: the hole. */
     static final int CX = 0, CZ = 0;
-    static final int START_DISTANCE = 96;
+    static final int START_DISTANCE = 140;
     static final int FADE_IN_TICKS = 20;
     /** Dark after the move, for the chunks around to arrive. */
     static final int ARRIVE_TICKS = 30;
@@ -152,7 +153,8 @@ public final class Wasteland {
     private static int statusCommand(CommandContext<CommandSourceStack> ctx) {
         Event e = event;
         String text = e == null ? "Wasteland: no event" : String.format(java.util.Locale.ROOT,
-                "Wasteland: %s, tick %d, dropAt %.1f, lid %d cells", e.phase, e.ticks, e.dropAt, e.lid.size());
+                "Wasteland: %s, tick %d, dropAt %.1f, lid %d cells, pool edge on the way in %.1f", e.phase, e.ticks,
+                e.dropAt, e.lid.size(), WastelandScene.poolEdgeOnTheWayIn());
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
@@ -188,13 +190,15 @@ public final class Wasteland {
 
     private static void entering(Event e, ServerPlayer player, ServerLevel level) {
         if (e.ticks == FADE_IN_TICKS) {
-            e.lid = WastelandScene.build(level, CX, CZ, e.seed);
+            e.lid = WastelandScene.build(level, CX, CZ);
             e.startX = CX + 0.5;
             e.startZ = CZ + 0.5 + START_DISTANCE;
             moving = true;
             try {
                 // Facing the hole: yaw 180 looks toward -z.
-                player.teleportTo(level, e.startX, WastelandScene.TOP + 1, e.startZ, Set.of(), 180, 0);
+                player.teleportTo(level, e.startX,
+                        WastelandScene.surface((int) Math.floor(e.startX), (int) Math.floor(e.startZ)), e.startZ, Set.of(),
+                        180, 0);
             } finally {
                 moving = false;
             }
@@ -225,15 +229,15 @@ public final class Wasteland {
             return;
         }
         if (Math.hypot(player.getX() - hx, player.getZ() - hz) <= e.dropAt
-                && level.getBlockState(player.blockPosition()).is(TremorBlocks.OIL_FILM.get())) {
+                && level.getBlockState(player.blockPosition()).is(TremorBlocks.OIL_BED.get())) {
             change(e, player, Phase.SINKING);
         }
     }
 
     private static void sinking(Event e, ServerPlayer player, ServerLevel level) {
         if (e.ticks <= LID_TICKS) {
-            // The lid goes under the player wherever the player is: the ground turns to water and the film over it
-            // is gone (a film turned to water would stand above the plain and spill over it).
+            // The lid goes under the player wherever the player is: the oil's bed turns to plain water, and the
+            // shallow oil becomes the deep black water under it.
             int r = (int) Math.ceil(LID_RADIUS);
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (int dx = -r; dx <= r; dx++) {
@@ -244,12 +248,8 @@ public final class Wasteland {
                         continue;
                     }
                     pos.set(x, WastelandScene.TOP, z);
-                    if (!level.getFluidState(pos).isSource()) {
+                    if (!level.getBlockState(pos).is(Blocks.WATER)) {
                         level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
-                    }
-                    pos.setY(WastelandScene.TOP + 1);
-                    if (!level.getBlockState(pos).isAir()) {
-                        level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
                     }
                 }
             }

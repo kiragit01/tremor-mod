@@ -1,5 +1,6 @@
-# The wasteland prototype as a film: the calm plain, the wave out of the haze, the run to the hole, the drop into the
-# black water and the blackout. Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-film.txt
+# The wasteland prototype as a film: the calm plain and its dunes, the wave out of the haze, the run to the hole, the
+# hop across the black oil, the drop into the black water and the blackout; then, in a second visit, the oil's edge
+# close up and the speeds in it measured. Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-film.txt
 waitchunks
 cmd gamemode survival
 cmd effect clear @s
@@ -13,6 +14,9 @@ screenshot 01_calm_toward_hole
 look 0 3
 wait 5
 screenshot 02_calm_back
+look 115 1
+wait 5
+screenshot 03_relief_along_the_plain
 look 180 3
 # 24 blocks toward the hole start the wave.
 hold forward 130
@@ -21,36 +25,68 @@ cmd data get entity @s Pos
 look 0 2
 pops on
 wait 330
-screenshot 03_wave_through_haze
+screenshot 04_wave_through_haze
 wait 62
-screenshot 04_wave_near
+screenshot 05_wave_near
 cmd data get entity @s Pos
 # Run for the hole, with a look back over the shoulder midway.
 look 180 3
 press forward+sprint
-wait 90
+wait 100
 view front
 wait 4
-screenshot 05_running_look_back
+screenshot 06_running_look_back
 view first
-wait 90
+wait 100
+log --- reaching the oil
 cmd data get entity @s Pos
-release
-wait 3
-look 180 30
-screenshot 06_on_the_film
 cmd tremor wasteland status
-press forward
-waitfor 200 wasteland: SINKING
+# Across the oil hopping, a look back midway.
+press forward+sprint+jump
+wait 60
+view front
+wait 4
+screenshot 07_hopping_look_back
+view first
+cmd data get entity @s Pos
+waitfor 400 wasteland: (SINKING|CAUGHT)
+cmd data get entity @s Pos
 release
 look 180 -50
 wait 10
 cmd tremor wasteland status
-screenshot 07_under_black_water
+screenshot 08_under_black_water
 wait 50
-screenshot 08_black
+screenshot 09_black
 pops off
 wait 60
 cmd data get entity @s Dimension
+
+# ---- second visit: the oil's edge close up, and how fast one crosses it walking and hopping ----
+cmd tremor wasteland enter
+wait 80
+waitchunks
+# The pool ends 46 blocks from the hole on this side: from inside it, crouching, looking back at its edge, where the
+# ground stands two pixels over the black.
+press sneak
+cmd tp @s 0.5 63.8125 44.5 0 22
+wait 20
+waitchunks
+screenshot 10_oil_edge_close
+release
+cmd tp @s 0.5 63.8125 40.5 180 3
+wait 20
+screenshot 11_standing_in_oil
+log --- walking in the oil, 60 ticks
+cmd data get entity @s Pos
+hold forward+sprint 60
+cmd data get entity @s Pos
+log --- hopping in the oil, 60 ticks
+press forward+sprint+jump
+wait 60
+cmd data get entity @s Pos
+release
+cmd tremor wasteland leave
+wait 40
 hud on
 quit

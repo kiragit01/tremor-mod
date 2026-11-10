@@ -29,6 +29,11 @@ public final class WastelandGround {
     /** The wave's own clock (game ticks), see {@link #clock}; NaN until the first frame of a wave. */
     private static double clock = Double.NaN;
     private static long clockNanos;
+    /**
+     * How much faster than real time the wave's clock may run to catch up: barely, since the steepest face already
+     * rises nearly as fast as the pop check allows.
+     */
+    private static final double CATCH_UP = 1.04;
 
     private WastelandGround() {
     }
@@ -69,7 +74,7 @@ public final class WastelandGround {
         if (Double.isNaN(clock) || Math.abs(gameTime - clock) > 40) {
             clock = gameTime;
         } else {
-            clock += Math.max(0, Math.min(gameTime - clock, elapsed * 1.25));
+            clock += Math.max(0, Math.min(gameTime - clock, elapsed * CATCH_UP));
         }
         return clock;
     }
