@@ -51,8 +51,19 @@ class DepthBodyTest {
         assertEquals(vis + DepthMotion.BEYOND, DepthMotion.gap(5, vis), 1e-9);
         assertEquals(DepthMotion.WALL_GAP, DepthMotion.gap(40, vis), 1e-9);
         assertEquals(px, DepthMotion.headX(53, px) - DepthBody.EYE_U, 1e-9);
-        assertEquals(0, DepthMotion.eyeOpen(50), 1e-9);
-        assertEquals(1, DepthMotion.eyeOpen(DepthMotion.OPEN_AT + DepthMotion.OPEN_SECONDS), 1e-9);
-        assertEquals(0, DepthMotion.eyeOpen(DepthMotion.END), 1e-9);
+        assertEquals(0, DepthMotion.eyeLid(50), 1e-9);
+        double quiver = 0;
+        for (double t = 50.5; t < DepthMotion.OPEN_AT; t += 0.01) {
+            quiver = Math.max(quiver, DepthMotion.eyeLid(t));
+        }
+        assertTrue(quiver > 0.05 && quiver <= DepthMotion.QUIVER + 1e-9, "quiver " + quiver);
+        // Too wide at tick 5, settled by tick 8, then blinking now and then.
+        assertTrue(DepthMotion.eyeLid(DepthMotion.OPEN_AT + 0.25) > DepthMotion.LID_OPEN);
+        assertEquals(DepthMotion.LID_OPEN, DepthMotion.eyeLid(DepthMotion.OPEN_AT + 0.4), 1e-9);
+        double shut = 1;
+        for (double t = DepthMotion.OPEN_AT + 1; t < DepthMotion.OPEN_AT + 8; t += 0.05) {
+            shut = Math.min(shut, DepthMotion.eyeLid(t) / DepthMotion.LID_OPEN);
+        }
+        assertTrue(shut < 0.1, "it blinks");
     }
 }

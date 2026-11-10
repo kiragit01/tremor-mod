@@ -18,8 +18,11 @@ public final class DepthBody {
     public static final double RADIUS = 142;
     /** Where the head's rounding ends and where the tail begins to taper ({@code u}). */
     public static final double HEAD = 70, TAIL = 230;
-    /** The eye: its middle along the body, its radius, and the plane of skin cells it lies in ({@code w} cell). */
-    public static final double EYE_U = 75, EYE_RADIUS = 4.5;
+    /**
+     * The eye: its middle along the body, its width (blocks; its height is 7/12 of that) and the plane of skin cells
+     * its lids lie in ({@code w} cell).
+     */
+    public static final double EYE_U = 75, EYE_WIDTH = 12;
     public static final int EYE_K = -142;
     /** Its side toward the player ({@code -w}, level): the angle {@code atan2(v, w)} of the eye's middle. */
     public static final double EYE_THETA = Math.PI;
@@ -71,8 +74,17 @@ public final class DepthBody {
     public static double eyeMask(double u, double theta) {
         double turn = Math.abs(Math.IEEEremainder(theta - EYE_THETA, 2 * Math.PI));
         double d = Math.hypot(u - EYE_U, RADIUS * turn);
-        double t = Math.max(0, Math.min(1, (16 - d) / 9));
+        double t = Math.max(0, Math.min(1, (22 - d) / 10));
         return t * t * (3 - 2 * t);
+    }
+
+    /**
+     * Half the height of the eye's almond window {@code a} blocks along the body from its middle, for an eye
+     * {@code width} wide; 0 or less outside it.
+     */
+    public static double eyeHalf(double a, double width) {
+        double x = 2 * a / width;
+        return width * 7 / 24 * (1 - x * x);
     }
 
     /** The radius of the surface at {@code u} and angle {@code theta = atan2(v, w)} (blocks). */

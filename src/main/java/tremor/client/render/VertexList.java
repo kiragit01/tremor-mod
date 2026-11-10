@@ -162,6 +162,32 @@ final class VertexList implements VertexConsumer {
         return emitted;
     }
 
+    /**
+     * {@link #emitCulled} at the light {@code light} (packed) instead of the light it was baked with: a copy that takes
+     * the light of the place it is drawn at (the Depth's creature, black in the dark, lit where the lantern falls),
+     * its colour times {@code shade}.
+     */
+    int emitLit(VertexConsumer out, float dx, float dy, float dz, int hidden, int light, float shade) {
+        byte[] face = hidden == 0 ? null : faces();
+        float[] d = data;
+        int emitted = 0;
+        for (int q = 0; q + 4 <= size; q += 4) {
+            if (face != null) {
+                int f = face[q >> 2];
+                if (f >= 0 && (hidden >> f & 1) != 0) {
+                    continue;
+                }
+            }
+            for (int i = q, o = q * STRIDE; i < q + 4; i++, o += STRIDE) {
+                int colour = Float.floatToRawIntBits(d[o + 8]);
+                out.addVertex(d[o] + dx, d[o + 1] + dy, d[o + 2] + dz, tint(shade < 1 ? scale(colour, shade) : colour),
+                        d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY, light, d[o + 5], d[o + 6], d[o + 7]);
+            }
+            emitted += 4;
+        }
+        return emitted;
+    }
+
     /** {@link #faces}, worked out again if vertices were recorded since. */
     private byte[] faces() {
         if (faced == size) {

@@ -30,14 +30,14 @@ import tremor.network.TremorDepthPayload;
 /**
  * The Depth as its player's client sees it ({@link Depth}): the scene's state from the server, the water's fog (as far
  * as the visibility in use, its colour lighter and bluer looking up and black looking down, eased), the marine snow
- * drifting round the player, and the gentle push away from the creature's side. The creature itself is drawn by
- * {@link tremor.client.render.DepthRenderer}.
+ * drifting round the player, the player floating at their depth, and the gentle push away from the creature's side;
+ * the creature itself is drawn by {@link tremor.client.render.DepthRenderer}.
  */
 public final class DepthClient {
     public static final ResourceLocation EFFECTS = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth");
     /** The fog's colour looking straight down, level and straight up. */
     private static final float[] DOWN = {0.0f, 0.002f, 0.006f}, LEVEL = {0.010f, 0.030f, 0.055f},
-            UP = {0.075f, 0.165f, 0.250f};
+            UP = {0.075f, 0.165f, 0.250f}, SHALLOW = {0.20f, 0.38f, 0.52f};
     /** How fast the fog's colour follows the view (time constant, seconds): a sense of light, not a switch. */
     private static final double COLOUR_EASE = 0.6;
     /** Marine snow: how far round the camera it drifts (blocks) and how much of it at a time. */
@@ -114,9 +114,16 @@ public final class DepthClient {
         float[] to = look >= 0 ? UP : DOWN;
         double s = Math.abs(look);
         s = s * s * (3 - 2 * s);
-        event.setRed((float) (LEVEL[0] + (to[0] - LEVEL[0]) * s));
-        event.setGreen((float) (LEVEL[1] + (to[1] - LEVEL[1]) * s));
-        event.setBlue((float) (LEVEL[2] + (to[2] - LEVEL[2]) * s));
+        // Nearer the surface the whole water grows paler, up to its daylight just under it.
+        double shallow = Math.max(0, Math.min(1, (event.getCamera().getPosition().y - Depth.ARRIVE_Y) / 40));
+        shallow *= shallow;
+        for (int c = 0; c < 3; c++) {
+            double deep = LEVEL[c] + (to[c] - LEVEL[c]) * s;
+            float v = (float) (deep + (SHALLOW[c] - deep) * shallow);
+            if (c == 0) event.setRed(v);
+            else if (c == 1) event.setGreen(v);
+            else event.setBlue(v);
+        }
     }
 
     /** A few new specks of marine snow every tick round the camera. */
@@ -146,6 +153,15 @@ public final class DepthClient {
     public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
         if (!(event.getEntity() instanceof LocalPlayer player) || player.isSpectator()) {
             return;
+        }
+        if (!here()) {
+            return;
+        }
+        if (player.isInWater() && !player.getAbilities().flying && !player.input.jumping && !player.input.shiftKeyDown) {
+            // The player floats where they are, neither sinking nor rising (the water's own pull is 0.005 a tick):
+            // the scene is played round the depth they arrived at.
+            Vec3 m = player.getDeltaMovement();
+            player.setDeltaMovement(m.x, m.y * 0.5 + 0.005, m.z);
         }
         double t = time(0);
         if (!(t >= 0)) {
@@ -216,10 +232,25 @@ public final class DepthClient {
         }
     }
 
-    /** No clouds (the surface is near), no rain, a plain sky above the water lit by a sun at mid-morning. */
+    /**
+     * Nothing of vanilla's sky (no sun, moon, stars, clouds, glow of dawn, rain): above the water one even pale tone,
+     * the biome's fog colour, and from below a soft brighter area as the fog's colour lightens looking up. The fixed
+     * time of day stays in the dimension type, for shader packs to take the light's direction from.
+     */
     private static final class Sky extends DimensionSpecialEffects {
         Sky() {
-            super(Float.NaN, true, SkyType.NORMAL, false, false);
+            super(Float.NaN, false, SkyType.NONE, false, false);
+        }
+
+        @Override
+        public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix,
+                                 Camera camera, Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
+            return true;
+        }
+
+        @Override
+        public float[] getSunriseColor(float timeOfDay, float partialTicks) {
+            return null;
         }
 
         @Override

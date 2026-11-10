@@ -58,7 +58,7 @@ public final class Depth {
     static final int FADE_OUT_TICKS = 20;
     /** The lantern: how far along the view each light sits (blocks) and how bright it is, the brightest nearest. */
     static final double[] BEAM_AT = {2, 5, 8, 11};
-    static final int[] BEAM_LEVEL = {13, 11, 9, 7};
+    static final int[] BEAM_LEVEL = {15, 14, 13, 12};
     static final int BEAM_TICKS = 2;
 
     enum Phase { ENTERING, INSIDE, ENDING }
@@ -67,6 +67,8 @@ public final class Depth {
     /** True while this class moves its player across dimensions, so that the move does not end the event. */
     private static boolean moving;
     private static int visibility = 48, skin = TremorDepthPayload.EATEN;
+    /** The eye's width ({@code /tremor depth eye}), for the owner to choose. */
+    private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
 
     private static final class Event {
         final UUID player;
@@ -102,6 +104,8 @@ public final class Depth {
                 .then(Commands.literal("look").then(settings(Depth::lookCommand)))
                 .then(Commands.literal("at").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 200))
                         .executes(Depth::atCommand)))
+                .then(Commands.literal("eye").then(Commands.argument("width", DoubleArgumentType.doubleArg(4, 32))
+                        .executes(Depth::eyeCommand)))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
                 .then(Commands.literal("status").executes(Depth::statusCommand));
     }
@@ -162,6 +166,16 @@ public final class Depth {
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: visibility " + visibility + ", " + skinName()),
                 false);
+        return 1;
+    }
+
+    private static int eyeCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        eyeWidth = DoubleArgumentType.getDouble(ctx, "width");
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (event != null && event.player.equals(player.getUUID())) {
+            send(event, player);
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the eye " + eyeWidth + " blocks wide"), false);
         return 1;
     }
 
@@ -324,7 +338,7 @@ public final class Depth {
 
     private static void send(Event e, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : -1,
-                visibility, skin, ARRIVE_X, ARRIVE_Y, ARRIVE_Z));
+                visibility, skin, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth));
     }
 
     // ---- the end ----

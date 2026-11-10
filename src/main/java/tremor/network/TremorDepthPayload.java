@@ -15,11 +15,12 @@ import tremor.Tremor;
  * @param visibility how far one sees under water (blocks)
  * @param skin       {@link #FLESH} or {@link #EATEN}
  * @param x          where the player arrived, which the scene is laid out round
+ * @param eye        the eye's width (blocks)
  */
-public record TremorDepthPayload(long start, int visibility, int skin, double x, double y, double z)
+public record TremorDepthPayload(long start, int visibility, int skin, double x, double y, double z, double eye)
         implements CustomPacketPayload {
     public static final int EATEN = 0, FLESH = 1;
-    public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(-1, 48, EATEN, 0, 0, 0);
+    public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(-1, 48, EATEN, 0, 0, 0, 12);
 
     public static final Type<TremorDepthPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth"));
@@ -34,11 +35,12 @@ public record TremorDepthPayload(long start, int visibility, int skin, double x,
         buf.writeDouble(x);
         buf.writeDouble(y);
         buf.writeDouble(z);
+        buf.writeDouble(eye);
     }
 
     private static TremorDepthPayload read(FriendlyByteBuf buf) {
         return new TremorDepthPayload(buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readDouble(),
-                buf.readDouble(), buf.readDouble());
+                buf.readDouble(), buf.readDouble(), buf.readDouble());
     }
 
     public boolean active() {

@@ -13,7 +13,27 @@ package tremor.core.depth;
  */
 public final class DepthMotion {
     public static final double VOID_END = 20, DRIFT_END = 30, SLIDE_START = 36, SLIDE_END = 50;
-    public static final double OPEN_AT = 51, OPEN_SECONDS = 0.33, LEAVE_AT = 56.5, CLOSE_SECONDS = 0.8;
+    public static final double OPEN_AT = 51, LEAVE_AT = 56.5;
+    /** How far each lid draws back in the eye's middle when open (blocks), and the quiver's before it opens. */
+    public static final double LID_OPEN = 3.5, QUIVER = 0.1, QUIVER_SECONDS = 0.5;
+    /**
+     * The opening, tick by tick from {@link #OPEN_AT}: sudden but seen, fast at first, a little too wide at tick 5,
+     * settled by tick 8 (shares of {@link #LID_OPEN}).
+     */
+    private static final double[] OPENING = {0, 0.42, 0.72, 0.9, 1.0, 1.07, 1.04, 1.01, 1.0};
+    /** When it blinks, seconds after it opened: every 3 to 6 seconds, the same every run. */
+    private static final double[] BLINKS;
+
+    static {
+        java.util.Random random = new java.util.Random(0xB11C);
+        double[] at = new double[16];
+        double t = 0;
+        for (int n = 0; n < at.length; n++) {
+            t += 3 + random.nextDouble() * 3;
+            at[n] = t;
+        }
+        BLINKS = at;
+    }
     /** The end of the scene: the screen goes black from here. */
     public static final double END = 77;
     /** How far the side lies from the player as a wall, and how far beyond sight before it comes. */
@@ -62,15 +82,45 @@ public final class DepthMotion {
         return py + 1.1 * Math.sin(2 * Math.PI * t / 11) + 0.5 * Math.sin(2 * Math.PI * t / 7.3 + 1);
     }
 
-    /** How far the eye is open, 0..1: suddenly (in a third of a second), and shut again as the body goes off. */
-    public static double eyeOpen(double t) {
+    /**
+     * How far each lid has drawn back from the eye's middle line at {@code t} (blocks, in the middle of the eye; less
+     * toward its corners): shut until, half a second before it opens, the crease quivers (the lids part by a fifth of a
+     * block and close, twice, unevenly); then it snaps open over 6 ticks ({@link #OPENING}) and stays open, following
+     * the player out of sight, blinking now and then (shut in 2 ticks, open in 3).
+     */
+    public static double eyeLid(double t) {
+        double q = t - (OPEN_AT - QUIVER_SECONDS);
         if (t < OPEN_AT) {
+            if (q < 0) {
+                return 0;
+            }
+            double first = bump(q, 0.04, 0.18), second = 0.7 * bump(q, 0.27, 0.43);
+            return QUIVER * Math.max(first, second);
+        }
+        double ticks = (t - OPEN_AT) * 20;
+        double open;
+        if (ticks >= OPENING.length - 1) {
+            open = 1;
+        } else {
+            int k = (int) ticks;
+            open = OPENING[k] + (OPENING[k + 1] - OPENING[k]) * (ticks - k);
+        }
+        for (double blink : BLINKS) {
+            double b = ticks - (blink * 20 + OPENING.length);
+            if (b >= 0 && b < 5) {
+                open *= b < 2 ? 1 - b / 2 : (b - 2) / 3;
+            }
+        }
+        return LID_OPEN * open;
+    }
+
+    /** A soft bump from 0 up to 1 and back between {@code from} and {@code to}. */
+    private static double bump(double x, double from, double to) {
+        if (x <= from || x >= to) {
             return 0;
         }
-        double o = Math.min(1, (t - OPEN_AT) / OPEN_SECONDS);
-        o = 1 - (1 - o) * (1 - o); // fast at first, settling
-        double shut = smooth((t - LEAVE_AT - 1.0) / CLOSE_SECONDS);
-        return o * (1 - shut);
+        double s = Math.sin(Math.PI * (x - from) / (to - from));
+        return s * s;
     }
 
     /** The name of the part of the scene at {@code t}, for the logs and the film's script. */

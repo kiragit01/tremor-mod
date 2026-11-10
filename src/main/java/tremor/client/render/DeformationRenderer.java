@@ -2306,6 +2306,24 @@ public final class DeformationRenderer {
         return (int) (unit(x * 31 + (int) slot, z * 17 - (int) (slot >>> 7), 3000 + k) * chaosPool.size());
     }
 
+    /** The chaos look's pool of block meshes (baked on first use), for the Depth's creature too ({@link DepthRenderer}). */
+    static List<VertexList> chaosPool(ClientLevel level) {
+        if (chaosPool == null) {
+            chaosPool = bakeChaosPool(level);
+        }
+        return chaosPool;
+    }
+
+    /** The solid mesh of {@code state} as the chaos pool's are baked (full light, which a draw may replace). */
+    static VertexList bakeSolid(ClientLevel level, BlockState state) {
+        Map<RenderType, VertexList> meshes = new HashMap<>();
+        probe.set(level, 15, 0);
+        bakeBlock(Minecraft.getInstance().getBlockRenderer(), level, state, BlockPos.ZERO, meshes);
+        probe.set(null, 0, 0);
+        VertexList solid = meshes.get(RenderType.solid());
+        return solid != null ? solid : new VertexList();
+    }
+
     private static List<VertexList> bakeChaosPool(ClientLevel level) {
         List<VertexList> pool = new ArrayList<>();
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
@@ -2463,7 +2481,7 @@ public final class DeformationRenderer {
         }
     }
 
-    private static MultiBufferSource.BufferSource buffers() {
+    static MultiBufferSource.BufferSource buffers() {
         if (buffers == null) {
             SequencedMap<RenderType, ByteBufferBuilder> fixed = new LinkedHashMap<>();
             for (RenderType layer : RenderType.chunkBufferLayers()) {

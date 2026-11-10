@@ -163,6 +163,16 @@ public final class TremorBlocks {
             "oil_mass", BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1.0F, BLAST_PROOF)
                     .noLootTable());
 
+    /**
+     * The flesh of the Depth's creature (four kinds) and its scars: never placed in the world, only there to give the
+     * renderer models for the creature's skin in its {@code flesh} look ({@code tremor.client.render.DepthRenderer}).
+     */
+    public static final java.util.List<DeferredBlock<net.minecraft.world.level.block.Block>> DEPTH_FLESH =
+            java.util.stream.Stream.of("depth_flesh_1", "depth_flesh_2", "depth_flesh_3", "depth_flesh_4", "depth_scar")
+                    .map(name -> BLOCKS.registerSimpleBlock(name, BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_RED).strength(-1.0F, BLAST_PROOF).noLootTable()))
+                    .toList();
+
     /** The black oil as a liquid in the level ({@link tremor.fluid.TremorFluids}). */
     public static final DeferredBlock<net.minecraft.world.level.block.LiquidBlock> OIL = BLOCKS.registerBlock("oil",
             properties -> new net.minecraft.world.level.block.LiquidBlock(tremor.fluid.TremorFluids.OIL.get(),
