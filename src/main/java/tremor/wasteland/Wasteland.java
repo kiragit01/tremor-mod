@@ -116,6 +116,8 @@ public final class Wasteland {
         int speedTicks;
         /** Whether the screen is going dark as the wave closes over the player. */
         boolean closing;
+        /** Whether the sinking leads on into the Depth ({@code tremor.depth.Depth}) instead of home. */
+        boolean toDepth;
         /** Where the player has stood still since, and for how many ticks. */
         double stillX, stillZ;
         int stillTicks;
@@ -180,10 +182,13 @@ public final class Wasteland {
     /** {@code /tremor wasteland <enter|leave|status>} */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("wasteland")
-                .then(Commands.literal("enter").executes(ctx -> enterCommand(ctx, null))
+                .then(Commands.literal("enter").executes(ctx -> enterCommand(ctx, null, false))
+                        .then(Commands.literal("depth").executes(ctx -> enterCommand(ctx, null, true)))
                         .then(Commands.argument("seed", com.mojang.brigadier.arguments.LongArgumentType.longArg())
                                 .executes(ctx -> enterCommand(ctx,
-                                        com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed")))))
+                                        com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed"), false))
+                                .then(Commands.literal("depth").executes(ctx -> enterCommand(ctx,
+                                        com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed"), true)))))
                 .then(Commands.literal("leave").executes(Wasteland::leaveCommand))
                 .then(Commands.literal("status").executes(Wasteland::statusCommand))
                 .then(Commands.literal("check").executes(ctx -> checkCommand(ctx, 80))
@@ -234,8 +239,12 @@ public final class Wasteland {
         return 1;
     }
 
-    /** @param seed fixes the side the wave comes from, the facing on arrival and the drop (a film); null: random */
-    private static int enterCommand(CommandContext<CommandSourceStack> ctx, Long seed) throws CommandSyntaxException {
+    /**
+     * @param seed    fixes the side the wave comes from, the facing on arrival and the drop (a film); null: random
+     * @param toDepth whether the end of the sinking leads on into the Depth under black instead of home
+     */
+    private static int enterCommand(CommandContext<CommandSourceStack> ctx, Long seed, boolean toDepth)
+            throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (event != null) {
             ctx.getSource().sendFailure(Component.literal("The wasteland is already in use"));
@@ -246,6 +255,7 @@ public final class Wasteland {
             return 0;
         }
         event = new Event(player, seed != null ? seed : player.getRandom().nextLong());
+        event.toDepth = toDepth;
         blackout(player, true, FADE_IN_TICKS);
         ctx.getSource().sendSuccess(() -> Component.literal("Into the wasteland"), false);
         return 1;
@@ -420,6 +430,11 @@ public final class Wasteland {
         }
         if (e.ticks == SINK_DARK_AT) {
             blackout(player, true, SINK_DARK_TICKS);
+        } else if (e.ticks >= SINK_TICKS && e.toDepth) {
+            // On into the Depth while the screen is black, the way home being where the player came from.
+            event = null;
+            PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
+            tremor.depth.Depth.enterFromDark(player, e.fromLevel, e.fromPos);
         } else if (e.ticks >= SINK_TICKS) {
             bringBack(player);
             blackout(player, false, FADE_OUT_TICKS);
