@@ -1,0 +1,182 @@
+# The wave in its chaos look (every copy a random block changing all the time), the default: the three judging
+# stills (from the player's eye with the crest about 100 and 30 blocks behind, and from the side) at frozen moments,
+# a close low look at the skirt of the wave rising through the dunes' layers, and, entering again with the same seed,
+# the 80-frame sequence shot every tick at a tick rate of 5 from the player's place as the wave comes near. A spectator
+# stands where the player was as the wave began (seed 7: it comes from +z along -z at 14 blocks a second).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-chaos.txt
+render 14
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor wasteland look chaos
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 65.6 -40.5 0 4
+wait 3
+cmd tremor wasteland status
+wait 137
+cmd tick freeze
+wait 3
+screenshot look_chaos_1_crest_100_behind
+cmd tick unfreeze
+wait 80
+cmd tick freeze
+wait 3
+screenshot look_chaos_2_crest_30_behind
+cmd tp @s -29.5 65.6 -40.5 0 4
+wait 3
+screenshot look_chaos_2x_crest_30_behind_left
+cmd tp @s 30.5 65.6 -40.5 0 4
+wait 3
+screenshot look_chaos_2y_crest_30_behind_right
+cmd tp @s 0.5 65.6 -40.5 0 -15
+wait 3
+screenshot look_chaos_2b_crest_30_behind_up
+cmd tick unfreeze
+# The skirt: low, close, looking at the foot of the face as it comes over the dunes.
+cmd tp @s 12.5 64.4 -52.5 20 8
+cmd tick rate 5
+screenshot skirt_chaos_00
+screenshot skirt_chaos_01
+screenshot skirt_chaos_02
+screenshot skirt_chaos_03
+screenshot skirt_chaos_04
+screenshot skirt_chaos_05
+screenshot skirt_chaos_06
+screenshot skirt_chaos_07
+screenshot skirt_chaos_08
+screenshot skirt_chaos_09
+screenshot skirt_chaos_10
+screenshot skirt_chaos_11
+screenshot skirt_chaos_12
+screenshot skirt_chaos_13
+screenshot skirt_chaos_14
+screenshot skirt_chaos_15
+screenshot skirt_chaos_16
+screenshot skirt_chaos_17
+screenshot skirt_chaos_18
+screenshot skirt_chaos_19
+screenshot skirt_chaos_20
+screenshot skirt_chaos_21
+screenshot skirt_chaos_22
+screenshot skirt_chaos_23
+screenshot skirt_chaos_24
+screenshot skirt_chaos_25
+screenshot skirt_chaos_26
+screenshot skirt_chaos_27
+screenshot skirt_chaos_28
+screenshot skirt_chaos_29
+cmd tick rate 20
+bench wall_chaos_near 20
+cmd tp @s 118.5 66 -160.5 90 2
+waitchunks
+wait 60
+bench wall_chaos_side 20
+cmd tick freeze
+wait 3
+screenshot look_chaos_5_side
+cmd tp @s 30.5 75 -150.5 60 10
+wait 3
+screenshot look_chaos_6_side_nearer
+cmd tick unfreeze
+cmd tremor wasteland leave
+wait 60
+cmd gamemode survival
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 65.6 -40.5 0 4
+wait 3
+wait 197
+cmd tick rate 5
+screenshot seq_chaos_000
+screenshot seq_chaos_001
+screenshot seq_chaos_002
+screenshot seq_chaos_003
+screenshot seq_chaos_004
+screenshot seq_chaos_005
+screenshot seq_chaos_006
+screenshot seq_chaos_007
+screenshot seq_chaos_008
+screenshot seq_chaos_009
+screenshot seq_chaos_010
+screenshot seq_chaos_011
+screenshot seq_chaos_012
+screenshot seq_chaos_013
+screenshot seq_chaos_014
+screenshot seq_chaos_015
+screenshot seq_chaos_016
+screenshot seq_chaos_017
+screenshot seq_chaos_018
+screenshot seq_chaos_019
+screenshot seq_chaos_020
+screenshot seq_chaos_021
+screenshot seq_chaos_022
+screenshot seq_chaos_023
+screenshot seq_chaos_024
+screenshot seq_chaos_025
+screenshot seq_chaos_026
+screenshot seq_chaos_027
+screenshot seq_chaos_028
+screenshot seq_chaos_029
+screenshot seq_chaos_030
+screenshot seq_chaos_031
+screenshot seq_chaos_032
+screenshot seq_chaos_033
+screenshot seq_chaos_034
+screenshot seq_chaos_035
+screenshot seq_chaos_036
+screenshot seq_chaos_037
+screenshot seq_chaos_038
+screenshot seq_chaos_039
+screenshot seq_chaos_040
+screenshot seq_chaos_041
+screenshot seq_chaos_042
+screenshot seq_chaos_043
+screenshot seq_chaos_044
+screenshot seq_chaos_045
+screenshot seq_chaos_046
+screenshot seq_chaos_047
+screenshot seq_chaos_048
+screenshot seq_chaos_049
+screenshot seq_chaos_050
+screenshot seq_chaos_051
+screenshot seq_chaos_052
+screenshot seq_chaos_053
+screenshot seq_chaos_054
+screenshot seq_chaos_055
+screenshot seq_chaos_056
+screenshot seq_chaos_057
+screenshot seq_chaos_058
+screenshot seq_chaos_059
+screenshot seq_chaos_060
+screenshot seq_chaos_061
+screenshot seq_chaos_062
+screenshot seq_chaos_063
+screenshot seq_chaos_064
+screenshot seq_chaos_065
+screenshot seq_chaos_066
+screenshot seq_chaos_067
+screenshot seq_chaos_068
+screenshot seq_chaos_069
+screenshot seq_chaos_070
+screenshot seq_chaos_071
+screenshot seq_chaos_072
+screenshot seq_chaos_073
+screenshot seq_chaos_074
+screenshot seq_chaos_075
+screenshot seq_chaos_076
+screenshot seq_chaos_077
+screenshot seq_chaos_078
+screenshot seq_chaos_079
+cmd tick rate 20
+cmd tremor wasteland leave
+wait 60
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+hud on
+quit

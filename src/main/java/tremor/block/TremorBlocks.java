@@ -155,6 +155,14 @@ public final class TremorBlocks {
                     .pushReaction(PushReaction.BLOCK)
                     .isValidSpawn((state, level, pos, type) -> false));
 
+    /**
+     * The creature's oil as a whole block: never placed in the world, only there to give the renderer a model for the
+     * body of the wasteland's wave under its crust of ground.
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> OIL_MASS = BLOCKS.registerSimpleBlock(
+            "oil_mass", BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1.0F, BLAST_PROOF)
+                    .noLootTable());
+
     /** The black oil as a liquid in the level ({@link tremor.fluid.TremorFluids}). */
     public static final DeferredBlock<net.minecraft.world.level.block.LiquidBlock> OIL = BLOCKS.registerBlock("oil",
             properties -> new net.minecraft.world.level.block.LiquidBlock(tremor.fluid.TremorFluids.OIL.get(),

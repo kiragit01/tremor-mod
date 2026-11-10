@@ -301,6 +301,33 @@ public final class DeformationRenderer {
     private static boolean frameWarp;
     /** This frame's ground if it is a hill swallowing a player, its copies drawn whole ({@link #draw}); else null. */
     private static AwakeningField frameSwallowing;
+    /**
+     * Whether this frame's ground is the wasteland's wave ({@link tremor.core.shape.FrontField}): a wall tens of blocks
+     * high, whose columns are drawn only where they can be seen and dark under their skin ({@link #wallShade}).
+     */
+    private static boolean frameWall;
+    /**
+     * The look of the wall (the owner compares them): its own ground all through, or a crust of ground
+     * {@code CRUST_MIN..CRUST_MAX} copies thick (by a hash of the column) over a body of the creature's oil, with a
+     * rare fleck of ground in it (FLECK of the copies, by a hash of the column and the copy's index from the top, so
+     * the crust rides on the surface as the column rises).
+     */
+    private static final int CRUST_MIN = 1, CRUST_MAX = 4;
+    private static final double FLECK = 0.03;
+    private static boolean frameOil, frameChaos;
+    private static int frameChaosTicks;
+    private static long frameTick;
+    /**
+     * The chaos look's pool: the game's solid full-cube blocks with a plain model and no biome tint, each baked once
+     * (solid layer, full daylight: the wasteland's plain is lit evenly) so that a copy changing its block only picks
+     * another ready mesh; null until first needed, empty if none was found.
+     */
+    private static List<VertexList> chaosPool;
+    /**
+     * Copies the wall may draw in a frame at most: only the ones that can be seen count, but a wall 220 blocks wide
+     * and tens high still needs many more than the Awakening's bound.
+     */
+    private static final int WALL_BUDGET = 16000;
     /** Distance from the camera at which the budget cut an Awakening's ground off ({@link RenderBudget}); NaN: none. */
     private static double frameCut = Double.NaN;
     private static double camX, camY, camZ;
@@ -593,6 +620,15 @@ public final class DeformationRenderer {
         bumps(level, partialTick, tick);
         GroundField ground = ground(level, (double) tick + partialTick, partialTick, tick);
         frameSwallowing = AwakeningGround.swallowing(ground);
+        frameWall = ground instanceof tremor.core.shape.FrontField;
+        int look = tremor.client.wasteland.WastelandGround.state().look();
+        frameOil = frameWall && look == tremor.network.TremorWastelandPayload.LOOK_OIL;
+        frameChaos = frameWall && look == tremor.network.TremorWastelandPayload.LOOK_CHAOS;
+        frameChaosTicks = Math.max(1, tremor.client.wasteland.WastelandGround.state().chaosTicks());
+        frameTick = tick;
+        if (frameChaos && chaosPool == null) {
+            chaosPool = bakeChaosPool(level);
+        }
         if (frameBumps.isEmpty() && ground == null && frameBridges.isEmpty()) {
             return false;
         }
@@ -714,15 +750,21 @@ public final class DeformationRenderer {
             total += col.cost();
         }
         frameCut = Double.NaN;
+        markWall();
         int budget = ground != null ? TremorConfig.CLIENT.awakeningBlocks()
                 : TremorConfig.CLIENT.deformedBlocks();
+        if (frameWall) {
+            budget = Math.max(budget, WALL_BUDGET);
+        }
         if (total > budget) {
             trim(budget, ground != null);
         }
         LevelVoxelView seams = source.begin(level);
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
-            col.cross = frameWarp || col.fill ? null : seam(seams, col, ground);
+            // The wall stands on a flat plain, its stacks covering each other's sides: no seams (they drew its own
+            // ground over the body whatever the look, and cost a good part of the frame).
+            col.cross = frameWarp || col.fill || frameWall && col.inZone && !col.inBump ? null : seam(seams, col, ground);
             col.drawnStamp = frameStamp;
         }
         if (frameWarp) {
@@ -2073,7 +2115,42 @@ public final class DeformationRenderer {
                 // its stacks, and the faces left out showed its blocks hollow (the user, on the edge of a ledge).
                 boolean whole = col.inZone && frameSwallowing != null
                         && frameSwallowing.hill(col.cx, col.cy, col.cz) >= BumpShape.RENDER_THRESHOLD;
+                boolean wall = frameWall && col.inZone && !col.inBump && !frameWarp && col.axis == Direction.UP;
+                // A copy of a thin layer under the top of the wall is drawn as a whole block of it.
+                float stretch = wall && mesh.top() > 0.05f && mesh.top() < 0.99f ? 1 / mesh.top() : 1;
+                if (wall && col.wallStack >= 0) {
+                    // The wall's copies below the lowest of its four neighbours are inside it, never seen.
+                    stack = Math.min(stack, col.wallStack);
+                }
+                VertexList oil = wall && frameOil ? col.oilMeshes.get(layer) : null;
+                int crust = CRUST_MIN + (int) (unit(col.x, col.z, 0) * (CRUST_MAX - CRUST_MIN + 1));
+                boolean chaos = wall && frameChaos && !chaosPool.isEmpty();
+                if (chaos && layer != RenderType.solid()) {
+                    stack = 0; // the pool is all solid: nothing of this column in the other layers
+                }
                 for (int k = 0; k < stack; k++) {
+                    if (chaos) {
+                        double off = col.h - k;
+                        VertexList any = chaosPool.get(chaosPick(col.x, col.z, k));
+                        frameVertices += any.emitCulled(consumer, bx, by + (float) off, bz, hidden(col, k, off),
+                                Column.stackGrow(grow, k));
+                        continue;
+                    }
+                    if (wall && frameOil && k >= crust && unit(col.x, col.z, k + 1) >= FLECK) {
+                        // The body under the crust: the creature's oil, a whole block (none in this layer: nothing).
+                        if (oil != null) {
+                            double off = col.h - k;
+                            frameVertices += oil.emitCulled(consumer, bx, by + (float) off, bz,
+                                    hidden(col, k, off), Column.stackGrow(grow, k));
+                        }
+                        continue;
+                    }
+                    if (wall && k > 0 && stretch != 1) {
+                        double off = col.h - k;
+                        mesh.emitStretched(consumer, bx, by + (float) off, bz, Column.stackGrow(grow, k), stretch);
+                        frameVertices += mesh.size();
+                        continue;
+                    }
                     if (frameWarp) {
                         emitWarped(consumer, mesh, col, k, bx, by, bz, 0, 0, 0);
                         frameVertices += mesh.size();
@@ -2117,7 +2194,9 @@ public final class DeformationRenderer {
                     VertexList.kind = VertexList.STACK;
                 }
             }
-            if (deco != null) {
+            // The wall carries no riding layer: the real one stays on the ground and is swallowed as the column rises
+            // through it (a layer over the wall's blocks hid them).
+            if (deco != null && !(frameWall && col.inZone && !col.inBump)) {
                 if (frameWarp) {
                     emitWarped(consumer, deco, col, 0, bx, by, bz, ax, ay, az);
                 } else {
@@ -2160,6 +2239,95 @@ public final class DeformationRenderer {
      * (under the copy over it), and a side where the column beside it is drawn this frame along the same axis, of a
      * whole opaque block too, and as high: the block and the stack there cover from its foot to {@code h + 1}.
      */
+    /**
+     * Works out, for every column of the wall about to be drawn, how many of its copies can be seen
+     * ({@link Column#wallStack}), before the budget is applied, so that only those count against it.
+     */
+    private static void markWall() {
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            col.wallStack = -1;
+            col.wallStamp = frameWall ? frameStamp : 0;
+        }
+        if (!frameWall) {
+            return;
+        }
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (col.inZone && !col.inBump && !col.fill && col.axis == Direction.UP) {
+                col.wallStack = (int) Math.ceil(col.h - lowestNeighbour(col)) + 1;
+            }
+        }
+    }
+
+    /**
+     * The lowest height among the four columns beside {@code col} (across its axis) about to be drawn this frame; 0
+     * if any of them is not, so that the whole stack is drawn there.
+     */
+    private static double lowestNeighbour(Column col) {
+        double low = Double.POSITIVE_INFINITY;
+        for (Direction d : Direction.Plane.HORIZONTAL) {
+            Column side = columns.get(VoxelPos.pack(col.x + d.getStepX(), col.y, col.z + d.getStepZ()));
+            if (side == null || side.wallStamp != frameStamp || side.axis != col.axis || side.fill) {
+                return 0;
+            }
+            low = Math.min(low, side.h);
+        }
+        return Math.max(0, low);
+    }
+
+    /**
+     * Which block of the chaos pool copy {@code k} (from the top) of a column is now: every copy has its own period,
+     * half to one and a half times the chosen one, and its own phase, so they never all change in one tick.
+     */
+    private static int chaosPick(int x, int z, int k) {
+        double period = frameChaosTicks * (0.5 + unit(x, z, 1000 + k));
+        long slot = (long) Math.floor((frameTick + period * unit(x, z, 2000 + k)) / period);
+        return (int) (unit(x * 31 + (int) slot, z * 17 - (int) (slot >>> 7), 3000 + k) * chaosPool.size());
+    }
+
+    private static List<VertexList> bakeChaosPool(ClientLevel level) {
+        List<VertexList> pool = new ArrayList<>();
+        BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
+        net.minecraft.client.color.block.BlockColors colours = Minecraft.getInstance().getBlockColors();
+        BlockPos at = BlockPos.ZERO;
+        probe.set(level, 15, 0);
+        for (net.minecraft.world.level.block.Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
+            BlockState state = block.defaultBlockState();
+            if (state.isAir() || !state.getFluidState().isEmpty() || state.hasBlockEntity()
+                    || state.getRenderShape() != RenderShape.MODEL
+                    || !state.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, at)
+                    || !net.minecraft.world.level.block.Block.isShapeFullBlock(state.getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, at))) {
+                continue;
+            }
+            int tinted;
+            try {
+                tinted = colours.getColor(state, null, null, 0);
+            } catch (RuntimeException e) {
+                tinted = 0;
+            }
+            if (tinted != -1) {
+                continue; // coloured by the biome (grass, leaves): would come out grey here
+            }
+            Map<RenderType, VertexList> meshes = new HashMap<>();
+            bakeBlock(dispatcher, level, state, at, meshes);
+            if (meshes.size() == 1 && meshes.get(RenderType.solid()) != null && meshes.get(RenderType.solid()).size() > 0) {
+                pool.add(meshes.get(RenderType.solid()));
+            }
+        }
+        probe.set(null, 0, 0);
+        tremor.Tremor.LOGGER.info("wasteland chaos pool: {} blocks", pool.size());
+        return pool;
+    }
+
+    /** A hash of a column and a number, 0..1. */
+    private static double unit(int x, int z, int n) {
+        long h = x * 0x9E3779B97F4A7C15L ^ z * 0xC2B2AE3D27D4EB4FL ^ n * 0x165667B19E3779F9L;
+        h = (h ^ (h >>> 31)) * 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        return (h >>> 11) * 0x1.0p-53;
+    }
+
     private static int hidden(Column col, int k, double off) {
         if (!col.cube) {
             return 0;
@@ -2249,6 +2417,12 @@ public final class DeformationRenderer {
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
         probe.set(level, col.skyLight, col.blockLight);
         bakeBlock(dispatcher, level, state, source, col.meshes);
+        col.oilMeshes.clear();
+        if (level.dimension() == tremor.wasteland.Wasteland.KEY && !col.fill) {
+            // The body of the wave, should it rise here: a block of the creature's oil, lit as the column is.
+            bakeBlock(dispatcher, level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState(), source,
+                    col.oilMeshes);
+        }
         // Grass, flowers and snow layers ride on top of the ground they grow on.
         if (!col.fill && col.axis == Direction.UP && deco != null && !deco.isAir() && deco.getRenderShape() == RenderShape.MODEL
                 && !deco.hasBlockEntity() && deco.getFluidState().isEmpty()

@@ -16,10 +16,18 @@ import tremor.Tremor;
  * @param travelled how far the front has moved from its origin at game time {@code reportTime}, moving on at
  *                  {@code speed} blocks a second ({@link tremor.core.shape.FrontTrajectory}); reported every few ticks
  * @param holeX     where the hole is (its centre), for the drawing to know where the scene is
+ * @param look      how the wave's body is drawn: {@link #LOOK_PLAIN}, {@link #LOOK_OIL} or {@link #LOOK_CHAOS}
+ * @param chaosTicks in the chaos look, about how often each copy changes its block (ticks)
  */
 public record TremorWastelandPayload(int phase, long waveStart, double originX, double originZ, double dirX,
-                                     double dirZ, double travelled, double speed, long reportTime, long seed, double holeX, double holeY, double holeZ)
+                                     double dirZ, double travelled, double speed, long reportTime, long seed, double holeX, double holeY, double holeZ,
+                                     int look, int chaosTicks)
         implements CustomPacketPayload {
+    /**
+     * The wave's body all its own ground, or a crust of ground over the creature's oil, or every copy a random block
+     * changing all the time.
+     */
+    public static final int LOOK_PLAIN = 0, LOOK_OIL = 1, LOOK_CHAOS = 2;
     public static final int NONE = 0;
     public static final int CALM = 1;
     public static final int WAVE = 2;
@@ -27,7 +35,7 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
     public static final int CAUGHT = 4;
 
     public static final TremorWastelandPayload INACTIVE = new TremorWastelandPayload(NONE, -1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
-            0, 0);
+            0, 0, LOOK_CHAOS, 8);
 
     public static final Type<TremorWastelandPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland"));
@@ -49,13 +57,15 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
         buf.writeDouble(holeX);
         buf.writeDouble(holeY);
         buf.writeDouble(holeZ);
+        buf.writeVarInt(look);
+        buf.writeVarInt(chaosTicks);
     }
 
     private static TremorWastelandPayload read(FriendlyByteBuf buf) {
         return new TremorWastelandPayload(buf.readVarInt(), buf.readLong(), buf.readDouble(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readLong(), buf.readLong(),
                 buf.readDouble(),
-                buf.readDouble(), buf.readDouble());
+                buf.readDouble(), buf.readDouble(), buf.readVarInt(), buf.readVarInt());
     }
 
     /** Whether the wave's field is to be built: from the arrival on, before the wave starts too. */

@@ -78,6 +78,12 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.WastelandGround::onLoggingOut);
         game.addListener(tremor.client.wasteland.AbyssLight::onRenderLevelStage);
         game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);
+        // After the haze above: the wave darkens and closes it as it comes, moves the air and shakes the view.
+        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
+                tremor.client.wasteland.WaveDread::onRenderFog);
+        game.addListener(EventPriority.LOWEST, tremor.client.wasteland.WaveDread::onComputeFogColor);
+        game.addListener(tremor.client.wasteland.WaveDread::onComputeCameraAngles);
+        game.addListener(tremor.client.wasteland.WaveDread::onClientTick);
         // No running in the hollow: the sprint key is let go before the player's tick, a sprint stopped after it
         // (and a sprint's push taken off a jump).
         game.addListener(tremor.client.hollow.HollowStride::onPlayerTickPre);

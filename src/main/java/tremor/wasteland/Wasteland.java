@@ -84,6 +84,8 @@ public final class Wasteland {
     private static Event event;
     /** True while this class moves its player across dimensions, so that the move does not end the event. */
     private static boolean moving;
+    /** How the wave's body is drawn ({@code /tremor wasteland look}), for the owner to compare. */
+    private static int look = TremorWastelandPayload.LOOK_CHAOS, chaosTicks = 8;
     /** Where the last way out formed, to put the plain back there at the next entry; null if none yet. */
     private static int[] lastHole;
 
@@ -172,7 +174,31 @@ public final class Wasteland {
                                 .executes(ctx -> enterCommand(ctx,
                                         com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed")))))
                 .then(Commands.literal("leave").executes(Wasteland::leaveCommand))
-                .then(Commands.literal("status").executes(Wasteland::statusCommand));
+                .then(Commands.literal("status").executes(Wasteland::statusCommand))
+                .then(Commands.literal("look")
+                        .then(Commands.literal("plain").executes(ctx -> lookCommand(ctx, TremorWastelandPayload.LOOK_PLAIN)))
+                        .then(Commands.literal("oil").executes(ctx -> lookCommand(ctx, TremorWastelandPayload.LOOK_OIL)))
+                        .then(Commands.literal("chaos").executes(ctx -> lookCommand(ctx, TremorWastelandPayload.LOOK_CHAOS))
+                                .then(Commands.argument("ticks", com.mojang.brigadier.arguments.IntegerArgumentType
+                                        .integer(1, 200)).executes(ctx -> {
+                                            chaosTicks = com.mojang.brigadier.arguments.IntegerArgumentType
+                                                    .getInteger(ctx, "ticks");
+                                            return lookCommand(ctx, TremorWastelandPayload.LOOK_CHAOS);
+                                        }))));
+    }
+
+    private static int lookCommand(CommandContext<CommandSourceStack> ctx, int to) throws CommandSyntaxException {
+        look = to;
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (event != null && event.player.equals(player.getUUID())) {
+            send(event, player);
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("The wave's look: " + switch (to) {
+            case TremorWastelandPayload.LOOK_OIL -> "a crust of ground over oil";
+            case TremorWastelandPayload.LOOK_CHAOS -> "chaos, every " + chaosTicks + " ticks or so";
+            default -> "plain ground";
+        }), false);
+        return 1;
     }
 
     /** @param seed fixes the side the wave comes from, the facing on arrival and the drop (a film); null: random */
@@ -372,7 +398,7 @@ public final class Wasteland {
             case CAUGHT -> TremorWastelandPayload.CAUGHT;
         };
         PacketDistributor.sendToPlayer(player, new TremorWastelandPayload(code, e.waveStart, e.originX, e.originZ,
-                e.dirX, e.dirZ, e.trajectory.travelled(), e.trajectory.speed(), player.level().getGameTime(), e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5));
+                e.dirX, e.dirZ, e.trajectory.travelled(), e.trajectory.speed(), player.level().getGameTime(), e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5, look, chaosTicks));
     }
 
     // ---- the end ----

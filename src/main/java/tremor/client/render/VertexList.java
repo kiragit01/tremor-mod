@@ -56,6 +56,38 @@ final class VertexList implements VertexConsumer {
         return tinted ? tint(argb, kind) : argb;
     }
 
+    /** The highest y of any vertex (block-local), worked out again if vertices were recorded since. */
+    float top() {
+        if (topped != size) {
+            top = 0;
+            for (int i = 0; i < size; i++) {
+                top = Math.max(top, data[i * STRIDE + 1]);
+            }
+            topped = size;
+        }
+        return top;
+    }
+
+    private float top;
+    private int topped = -1;
+
+    /**
+     * {@link #emit}, stretched upward by {@code sy} from the bottom of the voxel: a copy of a thin layer drawn as a whole
+     * block, under the top copy of a stack that would otherwise be a ladder of thin slabs with gaps between them.
+     */
+    void emitStretched(VertexConsumer out, float dx, float dy, float dz, float grow, float sy) {
+        float[] d = data;
+        float s = 1 + 2 * grow, c = 0.5f - 0.5f * s;
+        dx += c;
+        dy += c;
+        dz += c;
+        for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
+            out.addVertex(d[o] * s + dx, d[o + 1] * sy * s + dy, d[o + 2] * s + dz,
+                    tint(Float.floatToRawIntBits(d[o + 8])), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                    Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+        }
+    }
+
     private static int tint(int argb, int kind) {
         int r = argb >> 16 & 0xFF, g = argb >> 8 & 0xFF, b = argb & 0xFF;
         switch (kind) {

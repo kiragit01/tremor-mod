@@ -87,8 +87,12 @@ public final class WastelandGround {
         double age = s.waveStart() < 0 ? -1 : (time - s.waveStart()) / 20.0;
         double travelled = s.waveStart() < 0 ? 0 : follower.at(time / 20.0);
         double holeX = s.waveStart() < 0 ? Double.NaN : s.holeX(), holeZ = s.waveStart() < 0 ? Double.NaN : s.holeZ();
-        return new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), travelled, s.seed(), age, holeX, holeZ, anchor, here,
-                radius);
+        FrontField field = new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), travelled, s.seed(), age, holeX,
+                holeZ, anchor, here, radius);
+        if (s.waveStart() >= 0) {
+            WaveDread.frame(field, p.x, p.z, travelled);
+        }
+        return field;
     }
 
     /**

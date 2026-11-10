@@ -59,6 +59,14 @@ final class Column {
     boolean cube;
     /** The frame it was last drawn in (a frame's {@code stamp}). */
     int drawnStamp;
+    /**
+     * The wasteland's wall: the frame this column was last marked as one of its columns, and how many copies of it
+     * can be seen (from the lowest of its neighbours up; the rest are inside the wall), or -1 to draw them all.
+     */
+    int wallStamp;
+    int wallStack = -1;
+    /** In the wasteland: the copy of the creature's oil the wall's body is drawn in under its crust, by layer. */
+    final java.util.Map<net.minecraft.client.renderer.RenderType, VertexList> oilMeshes = new java.util.HashMap<>();
     /** Tells the columns of two collections of a bump apart, within {@code DeformationRenderer.collect} only. */
     int mark;
     /** A bump raised it before it was baked: how it comes up is settled in the frame it is first drawn. */
@@ -196,6 +204,7 @@ final class Column {
 
     /** Copies drawn: the stack filling the gap down to the original (one for a fill cell), plus the decoration. */
     int cost() {
-        return (meshes.isEmpty() ? 0 : fill ? 1 : (int) Math.ceil(h)) + (decoMeshes.isEmpty() ? 0 : 1);
+        int stack = wallStack >= 0 ? Math.min(wallStack, (int) Math.ceil(h)) : (int) Math.ceil(h);
+        return (meshes.isEmpty() ? 0 : fill ? 1 : stack) + (decoMeshes.isEmpty() ? 0 : 1);
     }
 }
