@@ -366,6 +366,32 @@ public final class WastelandScene {
         }
     }
 
+    /** How far round a player who stood still in the oil the deep oil is made under the bed (blocks). */
+    static final double SINK_RADIUS = 4.5;
+
+    /**
+     * The deep oil made at once under the bed round a player who stood still in the shallow oil, where there was none
+     * (out of sight, so no basin has to lie ready under the whole pool); its cells join the lid the drop opens. Not by
+     * the shaft, whose walls would let it run in.
+     */
+    static void sinkUnder(ServerLevel level, Set<Long> lid, double px, double pz, int hx, int hz) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        BlockState deep = TremorBlocks.OIL.get().defaultBlockState();
+        int r = (int) Math.ceil(SINK_RADIUS);
+        for (int x = (int) Math.floor(px) - r; x <= (int) Math.floor(px) + r; x++) {
+            for (int z = (int) Math.floor(pz) - r; z <= (int) Math.floor(pz) + r; z++) {
+                if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) > SINK_RADIUS || Math.hypot(x - hx, z - hz) <= SHAFT_RADIUS + 2.5
+                        || !level.getBlockState(pos.set(x, TOP, z)).is(TremorBlocks.OIL_BED.get())) {
+                    continue;
+                }
+                for (int y = TOP - BASIN_DEPTH; y < TOP; y++) {
+                    put(level, pos.set(x, y, z), deep);
+                }
+                lid.add(BlockPos.asLong(x, TOP, z));
+            }
+        }
+    }
+
     /**
      * Writes a column of the plain to a height in eighths of a block over the bottom of its top block: whole blocks of
      * ground, a layer block for the rest, air above.

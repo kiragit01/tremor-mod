@@ -69,6 +69,9 @@ public final class Wasteland {
     static final double CATCH_HEIGHT = 1.5;
     static final double DROP_MIN = 20, DROP_MAX = 29;
     static final int LID_TICKS = 40;
+    /** The oil takes a player who has not moved more than STILL_RADIUS blocks for STILL_TICKS. */
+    static final double STILL_RADIUS = 0.5;
+    static final int STILL_TICKS = 40;
     static final double LID_RADIUS = 2.5;
     static final int SINK_TICKS = 80;
     static final int SINK_DARK_AT = 20;
@@ -106,6 +109,9 @@ public final class Wasteland {
         final FrontTrajectory trajectory = new FrontTrajectory();
         /** Where the player was last tick, for their speed. */
         double lastX, lastZ;
+        /** Where the player has stood still since, and for how many ticks. */
+        double stillX, stillZ;
+        int stillTicks;
 
         Event(ServerPlayer p, long seed) {
             player = p.getUUID();
@@ -279,8 +285,19 @@ public final class Wasteland {
             change(e, player, Phase.CAUGHT);
             return;
         }
-        if (Math.hypot(player.getX() - (e.holeX + 0.5), player.getZ() - (e.holeZ + 0.5)) <= e.dropAt
-                && level.getBlockState(player.blockPosition()).is(TremorBlocks.OIL_BED.get())) {
+        boolean inOil = level.getBlockState(player.blockPosition()).is(TremorBlocks.OIL_BED.get());
+        if (Math.hypot(player.getX() - e.stillX, player.getZ() - e.stillZ) > STILL_RADIUS) {
+            e.stillX = player.getX();
+            e.stillZ = player.getZ();
+            e.stillTicks = 0;
+        } else {
+            e.stillTicks++;
+        }
+        if (inOil && e.stillTicks >= STILL_TICKS) {
+            // The oil itself takes one who stands: the deep oil is made under them, and the bed gives way as below.
+            WastelandScene.sinkUnder(level, e.lid, player.getX(), player.getZ(), e.holeX, e.holeZ);
+            change(e, player, Phase.SINKING);
+        } else if (inOil && Math.hypot(player.getX() - (e.holeX + 0.5), player.getZ() - (e.holeZ + 0.5)) <= e.dropAt) {
             change(e, player, Phase.SINKING);
         }
     }
