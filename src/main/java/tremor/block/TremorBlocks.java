@@ -123,6 +123,8 @@ public final class TremorBlocks {
     /** Layers of the pink ground for the plain's soft relief ({@link WastelandLayerBlock}). */
     public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER = BLOCKS.registerBlock("wasteland_layer",
             WastelandLayerBlock::new, BlockBehaviour.Properties.of()
+                    // Solid for fluids, however thin: the oil never washes a layer away.
+                    .forceSolidOn()
                     .mapColor(MapColor.COLOR_PINK)
                     .strength(50.0F, BLAST_PROOF)
                     .sound(SoundType.WOOL)
@@ -132,6 +134,8 @@ public final class TremorBlocks {
     /** Layers of the pale ground. */
     public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER_PALE = BLOCKS.registerBlock(
             "wasteland_layer_pale", WastelandLayerBlock::new, BlockBehaviour.Properties.of()
+                    // Solid for fluids, however thin: the oil never washes a layer away.
+                    .forceSolidOn()
                     .mapColor(MapColor.COLOR_PINK)
                     .strength(50.0F, BLAST_PROOF)
                     .sound(SoundType.WOOL)

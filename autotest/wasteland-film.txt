@@ -31,7 +31,9 @@ wait 10
 screenshot 03_wave_starts_looking_ahead
 wait 30
 screenshot 04_light_comes_up
-wait 50
+wait 30
+screenshot 04b_light_up_far
+wait 20
 screenshot 05_stain_spreading_far
 wait 110
 view front
@@ -61,6 +63,8 @@ view front
 wait 2
 screenshot 10_hopping_look_back
 view first
+wait 6
+screenshot 10b_pool_toward_the_hole
 cmd data get entity @s Pos
 waitfor 400 wasteland: (SINKING|CAUGHT)
 cmd data get entity @s Pos
@@ -77,6 +81,10 @@ cmd data get entity @s Dimension
 
 # ---- the finished shore, after the event, as a spectator: from above and from low down ----
 cmd gamemode spectator
+cmd execute in tremor:wasteland run tp @s 4.5 66 -189.5 90 70
+wait 40
+waitchunks
+screenshot 12b_abyss_from_the_edge
 cmd execute in tremor:wasteland run tp @s 0.5 80 -128.5 180 50
 wait 40
 waitchunks

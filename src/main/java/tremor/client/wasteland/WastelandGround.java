@@ -46,6 +46,11 @@ public final class WastelandGround {
     private WastelandGround() {
     }
 
+    /** The event as the client last heard of it. */
+    public static TremorWastelandPayload state() {
+        return state;
+    }
+
     public static void accept(TremorWastelandPayload payload) {
         state = payload;
         sinkTicks = 0;

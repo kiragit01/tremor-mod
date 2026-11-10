@@ -53,13 +53,13 @@ public final class TremorFluids {
     private TremorFluids() {
     }
 
-    /** Thick: it creeps a short way, slowly. */
+    /** Thick: it creeps a short way, and runs down a fall at about three blocks a second. */
     private static BaseFlowingFluid.Properties properties() {
         return new BaseFlowingFluid.Properties(OIL_TYPE, OIL, FLOWING_OIL)
                 .block(TremorBlocks.OIL)
                 .slopeFindDistance(2)
                 .levelDecreasePerBlock(2)
-                .tickRate(20)
+                .tickRate(6)
                 .explosionResistance(100);
     }
 

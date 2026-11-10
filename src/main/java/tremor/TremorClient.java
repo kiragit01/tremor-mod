@@ -76,6 +76,8 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.WastelandGround::onMovementInput);
         game.addListener(tremor.client.wasteland.WastelandGround::onPlayerTickPre);
         game.addListener(tremor.client.wasteland.WastelandGround::onLoggingOut);
+        game.addListener(tremor.client.wasteland.AbyssLight::onRenderLevelStage);
+        game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);
         // No running in the hollow: the sprint key is let go before the player's tick, a sprint stopped after it
         // (and a sprint's push taken off a jump).
         game.addListener(tremor.client.hollow.HollowStride::onPlayerTickPre);

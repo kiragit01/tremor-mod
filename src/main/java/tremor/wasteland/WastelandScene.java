@@ -14,20 +14,23 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import tremor.block.TremorBlocks;
 import tremor.block.WastelandLayerBlock;
+import tremor.fluid.TremorFluids;
 import tremor.core.noise.PerlinNoise;
 
 /**
  * The wasteland's ground: the plain with its patches and dunes (painted into new chunks), and the way out that forms
- * in front of the player when the wave appears ({@link Forming}): the lit hole (a ragged shaft with a beacon on the
- * bottom, its beam seen from afar), a rim of ground round it, and around that a wide shallow pool of black oil
- * ({@code oil_bed}, sunk a little into the plain) spreading out from the rim, whose inner part lies over a deep basin of
- * the oil. {@link #restore} puts the plain back where the last one formed.
+ * in front of the player when the wave appears ({@link Forming}): an abyss flush with the pool (a ragged shaft going
+ * down almost to the bottom of the world, lit from within; the column of light over it is the client's,
+ * {@code tremor.client.wasteland.AbyssLight}), and around it a wide shallow pool of black oil ({@code oil_bed}, sunk a
+ * little into the plain) spreading out from the shaft's edge and running over it down the walls, whose inner part
+ * lies over a deep basin of the oil. {@link #restore} puts the plain back where the last one formed.
  */
 public final class WastelandScene {
     /** The plain's top block. */
     static final int TOP = 63;
-    static final double SHAFT_RADIUS = 2.4;
-    static final int SHAFT_DEPTH = 24;
+    static final double SHAFT_RADIUS = 3;
+    /** The shaft's floor: almost the bottom of the world, never seen. */
+    static final int SHAFT_FLOOR = 2;
     /** The pool of oil reaches this far from the hole, its edge wandering in and out by up to POOL_RAGGED (blocks). */
     static final double POOL_OUTER = 48;
     static final double POOL_RAGGED = 4;
@@ -42,7 +45,7 @@ public final class WastelandScene {
     /** How wide the shore round the pool is, where the ground comes down to the oil (blocks). */
     static final double SHORE = 12;
     private static final int AREA = (int) (POOL_OUTER + POOL_RAGGED + 1.5 + SHORE + 2);
-    private static final int LOW = TOP - SHAFT_DEPTH - 2;
+    private static final int LOW = TOP - BASIN_DEPTH - 1;
     private static final int HIGH = TOP + 4;
 
     /** The relief of the plain: its highest (blocks). */
@@ -144,7 +147,9 @@ public final class WastelandScene {
                     continue;
                 }
                 int x = cx + dx, z = cz + dz;
-                for (int y = LOW; y <= HIGH; y++) {
+                // Only the shaft and its walls go deeper than the basin.
+                int from = Math.hypot(dx, dz) <= SHAFT_RADIUS + 2.5 ? SHAFT_FLOOR - 1 : LOW;
+                for (int y = from; y <= HIGH; y++) {
                     put(level, pos.set(x, y, z), plain(x, y, z));
                 }
             }
@@ -161,9 +166,9 @@ public final class WastelandScene {
 
     /**
      * A way out forming around the hole at (hx, hz), over ticks on the server: what nobody sees is put in place at once
-     * (the beacon on its base deep down, the basin of oil under the inner part of the pool, under a lid of ground);
-     * then the shaft opens from the top down over {@value #SHAFT_TICKS} ticks and the light comes up; from tick
-     * {@value #SPREAD_START} the oil spreads outward from the rim at {@value #SPREAD_SPEED} blocks a second, its edge
+     * (the walls of the shaft in ground, the basin of oil under the inner part of the pool, under a lid of ground);
+     * then the shaft opens from the top down over {@value #SHAFT_TICKS} ticks and is lit from within; from tick
+     * {@value #SPREAD_START} the oil spreads outward from the shaft's edge, running over it, at {@value #SPREAD_SPEED} blocks a second, its edge
      * fraying (noise on the radius and a per-block hash, so single cells turn a moment before or after their
      * neighbours), with a few black drops along it. Ahead of the stain the ground settles toward the oil's level one
      * layer at a time, each column at its own moment: under the pool it sinks flat before the oil takes it, and round
@@ -211,17 +216,23 @@ public final class WastelandScene {
                         shaftCols.add(new long[]{x, z});
                         continue;
                     }
-                    // A rim of ground one block wide: no oil beside the shaft, or it would pour into it.
-                    boolean rim = shaft(dx + 1, dz) || shaft(dx - 1, dz) || shaft(dx, dz + 1) || shaft(dx, dz - 1);
+                    // The shaft's walls: ground all the way down, so the basin never pours into it; on top of them the
+                    // oil's bed, whose oil runs over the edge.
+                    boolean wall = shaft(dx + 1, dz) || shaft(dx - 1, dz) || shaft(dx, dz + 1) || shaft(dx, dz - 1);
+                    if (wall) {
+                        for (int y = SHAFT_FLOOR; y < TOP; y++) {
+                            put(level, pos.set(x, y, z), groundAt(x, z));
+                        }
+                    }
                     double angle = Math.atan2(dz, dx);
                     // The final edge wanders with the angle and frays cell by cell, so no run of it is straight.
                     double outer = POOL_OUTER + POOL_RAGGED * ragged(angle, phase + 11, 2.1)
                             + 1.5 * ragged(angle, phase + 23, 6.3) + 0.9 * ragged(angle, phase + 41, 17)
                             + (hash(x * 5, z * 11) - 0.5) * 1.6;
                     int now = 8 + relief(x, z);
-                    if (rim || r > outer) {
+                    if (r > outer) {
                         double beyond = r - outer;
-                        if (rim || beyond > SHORE) {
+                        if (beyond > SHORE) {
                             continue;
                         }
                         // The shore: a frayed beach one to two cells wide at the oil's level, mixed with ground on
@@ -243,7 +254,7 @@ public final class WastelandScene {
                     }
                     if (r <= BASIN_OUTER + BASIN_RAGGED * ragged(angle, phase + 5, 1.7)) {
                         lid.add(BlockPos.asLong(x, TOP, z));
-                        for (int y = TOP - BASIN_DEPTH; y < TOP; y++) {
+                        for (int y = TOP - BASIN_DEPTH; !wall && y < TOP; y++) {
                             put(level, pos.set(x, y, z), deep);
                         }
                     }
@@ -254,13 +265,6 @@ public final class WastelandScene {
                     }
                 }
             }
-            int bottom = TOP - SHAFT_DEPTH + 1;
-            for (int dx = -1; dx <= 1; dx++) {
-                for (int dz = -1; dz <= 1; dz++) {
-                    put(level, pos.set(hx + dx, bottom - 1, hz + dz), Blocks.IRON_BLOCK.defaultBlockState());
-                }
-            }
-            put(level, pos.set(hx, bottom, hz), Blocks.BEACON.defaultBlockState());
             shaft = new long[shaftCols.size()];
             shaftOpen = new int[shaftCols.size()];
             for (int i = 0; i < shaft.length; i++) {
@@ -294,7 +298,7 @@ public final class WastelandScene {
 
         /** The tick the stain reaches a cell this far from the hole at this angle. */
         private int turnTick(double r, double angle, int x, int z) {
-            double reach = r - SHAFT_RADIUS - 1 + 3 * ragged(angle, phase + 31, 4.7);
+            double reach = r - SHAFT_RADIUS + 3 * ragged(angle, phase + 31, 4.7);
             return (int) Math.max(SPREAD_START, SPREAD_START + Math.round(Math.max(0, reach) / SPREAD_SPEED * 20
                     + (hash(x, z) - 0.5) * 8));
         }
@@ -303,22 +307,35 @@ public final class WastelandScene {
         boolean tick(ServerLevel level) {
             ticks++;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            int bottom = TOP - SHAFT_DEPTH + 1;
             for (int i = 0; i < shaft.length; i++) {
                 int x = BlockPos.getX(shaft[i]), z = BlockPos.getZ(shaft[i]);
-                // Each column opens a little behind or ahead of the others, from the top down to the beacon.
+                // Each column opens a little behind or ahead of the others, from the top down to the floor.
                 double share = Math.min(1, Math.max(0, (ticks + (hash(x, z) - 0.5) * 6) / SHAFT_TICKS));
-                int target = (int) Math.round(HIGH + 1 - share * (HIGH - bottom));
+                int target = (int) Math.round(HIGH + 1 - share * (HIGH + 1 - SHAFT_FLOOR));
                 for (int y = shaftOpen[i] - 1; y >= target; y--) {
-                    put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
+                    // At the plain's top the neighbours hear of it: an oil bed beside it starts to run over the edge.
+                    level.setBlock(pos.set(x, y, z), Blocks.AIR.defaultBlockState(),
+                            y == TOP ? Block.UPDATE_ALL : Block.UPDATE_CLIENTS);
                 }
                 shaftOpen[i] = Math.min(shaftOpen[i], target);
+            }
+            if (ticks == SHAFT_TICKS + 4) {
+                // Light from within: invisible light blocks down the middle of the shaft light its walls and the falls.
+                for (int y = TOP - 2; y > SHAFT_FLOOR; y -= 6) {
+                    put(level, pos.set(hx, y, hz), Blocks.LIGHT.defaultBlockState());
+                }
             }
             while (nextSettle < settle.length && start[nextSettle] <= ticks) {
                 settling.add(nextSettle++);
             }
             for (int k = settling.size() - 1; k >= 0; k--) {
                 int i = settling.get(k);
+                // A cell the oil has already taken settles no further (a high dune by the shaft is taken early).
+                if (level.getBlockState(pos.set(BlockPos.getX(settle[i]), TOP, BlockPos.getZ(settle[i])))
+                        .is(TremorBlocks.OIL_BED.get())) {
+                    settling.remove(k);
+                    continue;
+                }
                 if ((ticks - start[i]) % every[i] == 0 && height[i] > target[i]) {
                     height[i]--;
                     column(level, BlockPos.getX(settle[i]), BlockPos.getZ(settle[i]), height[i], pos);
@@ -336,6 +353,14 @@ public final class WastelandScene {
                     put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
                 }
                 level.setBlock(pos.set(x, TOP, z), bed, Block.UPDATE_CLIENTS);
+                // A bed at the open edge starts its oil running down the shaft.
+                for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    if (level.getBlockState(pos.set(x, TOP, z).move(side)).isAir()) {
+                        level.scheduleTick(pos.set(x, TOP, z), TremorFluids.OIL.get(),
+                                TremorFluids.OIL.get().getTickDelay(level));
+                        break;
+                    }
+                }
                 if (turned++ % 6 == 0) {
                     level.sendParticles(ParticleTypes.SQUID_INK, x + 0.5, TOP + 1.0, z + 0.5, 2, 0.3, 0.05, 0.3, 0.02);
                 }
