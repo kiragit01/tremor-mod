@@ -32,9 +32,9 @@ import tremor.network.TremorWastelandPayload;
 
 /**
  * The wasteland, a prototype of the opening act of 1.5.0, for one player at a time, entered by a debug command and
- * kept only in memory: a silent pink plain under a soft blue sky, a lit hole far ahead, a wave of the creature's hills
- * coming out of the haze behind and driving the player to it, and around the hole a wide shallow pool of black oil
- * whose inner part gives way under the player, who sinks into the deep black water under it. The screen goes dark and
+ * kept only in memory: a silent pink plain under a soft blue sky where the player wanders; then a wave of the
+ * creature's hills coming out of the haze behind them, and far ahead of them a lit hole forming, around it a wide
+ * shallow pool of black oil spreading, whose inner part gives way under the player, who sinks into the deep black water under it. The screen goes dark and
  * the player is brought back where they came from (the next act will begin there). Caught by the wave first, the
  * player is brought back too.
  * <p>
@@ -46,16 +46,18 @@ public final class Wasteland {
     public static final ResourceKey<Level> KEY =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland"));
 
-    /** The scene's centre: the hole. */
-    static final int CX = 0, CZ = 0;
-    static final int START_DISTANCE = 140;
+    /** Where the player arrives, facing a random way. */
+    static final double ARRIVE_X = 0.5, ARRIVE_Z = 0.5;
     static final int FADE_IN_TICKS = 20;
     /** Dark after the move, for the chunks around to arrive. */
     static final int ARRIVE_TICKS = 30;
     static final int FADE_OUT_TICKS = 20;
-    static final double CALM_WALK = 24;
+    /** The calm ends after CALM_TICKS, or once the player is CALM_WALK blocks from where they arrived. */
+    static final double CALM_WALK = 40;
     static final int CALM_TICKS = 30 * 20;
+    /** The wave starts this far behind the player and the hole forms this far ahead of them (blocks). */
     static final double WAVE_BEHIND = 260;
+    static final double HOLE_AHEAD = 150;
     static final double WAVE_SPEED = 14;
     static final double CATCH_HEIGHT = 1.5;
     static final double DROP_MIN = 20, DROP_MAX = 29;
@@ -72,6 +74,8 @@ public final class Wasteland {
     private static Event event;
     /** True while this class moves its player across dimensions, so that the move does not end the event. */
     private static boolean moving;
+    /** Where the last way out formed, to put the plain back there at the next entry; null if none yet. */
+    private static int[] lastHole;
 
     private static final class Event {
         final UUID player;
@@ -80,12 +84,18 @@ public final class Wasteland {
         final float fromYaw, fromPitch;
         final long seed;
         final double dropAt;
+        /** The side the wave comes from (radians) and the way the player faces on arrival (degrees). */
+        final double waveAngle;
+        final float arriveYaw;
         Phase phase = Phase.ENTERING;
         int ticks;
         Set<Long> lid = Set.of();
         double startX, startZ;
         long waveStart = -1;
-        double originX, originZ, dirX, dirZ;
+        double originX, originZ, dirX, dirZ = 1;
+        /** The way out forming in front of the player; null before the wave. */
+        WastelandScene.Forming forming;
+        int holeX, holeZ;
 
         Event(ServerPlayer p, long seed) {
             player = p.getUUID();
@@ -94,7 +104,10 @@ public final class Wasteland {
             fromYaw = p.getYRot();
             fromPitch = p.getXRot();
             this.seed = seed;
-            dropAt = DROP_MIN + new java.util.Random(seed).nextDouble() * (DROP_MAX - DROP_MIN);
+            java.util.Random random = new java.util.Random(seed);
+            dropAt = DROP_MIN + random.nextDouble() * (DROP_MAX - DROP_MIN);
+            waveAngle = random.nextDouble() * 2 * Math.PI;
+            arriveYaw = random.nextFloat() * 360 - 180;
         }
 
         /** The wave now, as the player's client draws it around the player. */
@@ -118,12 +131,16 @@ public final class Wasteland {
     /** {@code /tremor wasteland <enter|leave|status>} */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("wasteland")
-                .then(Commands.literal("enter").executes(Wasteland::enterCommand))
+                .then(Commands.literal("enter").executes(ctx -> enterCommand(ctx, null))
+                        .then(Commands.argument("seed", com.mojang.brigadier.arguments.LongArgumentType.longArg())
+                                .executes(ctx -> enterCommand(ctx,
+                                        com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed")))))
                 .then(Commands.literal("leave").executes(Wasteland::leaveCommand))
                 .then(Commands.literal("status").executes(Wasteland::statusCommand));
     }
 
-    private static int enterCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    /** @param seed fixes the side the wave comes from, the facing on arrival and the drop (a film); null: random */
+    private static int enterCommand(CommandContext<CommandSourceStack> ctx, Long seed) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (event != null) {
             ctx.getSource().sendFailure(Component.literal("The wasteland is already in use"));
@@ -133,7 +150,7 @@ public final class Wasteland {
             ctx.getSource().sendFailure(Component.literal("The wasteland dimension is missing"));
             return 0;
         }
-        event = new Event(player, player.getRandom().nextLong());
+        event = new Event(player, seed != null ? seed : player.getRandom().nextLong());
         blackout(player, true, FADE_IN_TICKS);
         ctx.getSource().sendSuccess(() -> Component.literal("Into the wasteland"), false);
         return 1;
@@ -153,8 +170,10 @@ public final class Wasteland {
     private static int statusCommand(CommandContext<CommandSourceStack> ctx) {
         Event e = event;
         String text = e == null ? "Wasteland: no event" : String.format(java.util.Locale.ROOT,
-                "Wasteland: %s, tick %d, dropAt %.1f, lid %d cells, pool edge on the way in %.1f", e.phase, e.ticks,
-                e.dropAt, e.lid.size(), WastelandScene.poolEdgeOnTheWayIn());
+                "Wasteland: %s, tick %d, dropAt %.1f, arrival yaw %.0f, wave from yaw %.0f (look there for it), hole at %s,"
+                        + " lid %d cells", e.phase, e.ticks, e.dropAt, e.arriveYaw,
+                Math.toDegrees(Math.atan2(Math.cos(e.waveAngle), -Math.sin(e.waveAngle))),
+                e.waveStart < 0 ? "not yet" : e.holeX + " " + e.holeZ, e.lid.size());
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
@@ -174,6 +193,9 @@ public final class Wasteland {
             return;
         }
         e.ticks++;
+        if (e.forming != null && !e.forming.tick(level)) {
+            e.forming = null;
+        }
         switch (e.phase) {
             case ENTERING -> entering(e, player, level);
             case CALM, WAVE -> running(e, player, level);
@@ -190,21 +212,18 @@ public final class Wasteland {
 
     private static void entering(Event e, ServerPlayer player, ServerLevel level) {
         if (e.ticks == FADE_IN_TICKS) {
-            e.lid = WastelandScene.build(level, CX, CZ);
-            e.startX = CX + 0.5;
-            e.startZ = CZ + 0.5 + START_DISTANCE;
-            // Where the wave will come from is known from the arrival, so the client scans its ground before it comes.
-            double len = Math.hypot(CX + 0.5 - e.startX, CZ + 0.5 - e.startZ);
-            e.dirX = (CX + 0.5 - e.startX) / len;
-            e.dirZ = (CZ + 0.5 - e.startZ) / len;
-            e.originX = e.startX - e.dirX * WAVE_BEHIND;
-            e.originZ = e.startZ - e.dirZ * WAVE_BEHIND;
+            // An empty plain: whatever formed last time is put back as it was.
+            if (lastHole != null) {
+                WastelandScene.restore(level, lastHole[0], lastHole[1]);
+                lastHole = null;
+            }
+            e.startX = ARRIVE_X;
+            e.startZ = ARRIVE_Z;
             moving = true;
             try {
-                // Facing the hole: yaw 180 looks toward -z.
                 player.teleportTo(level, e.startX,
                         WastelandScene.surface((int) Math.floor(e.startX), (int) Math.floor(e.startZ)), e.startZ, Set.of(),
-                        180, 0);
+                        e.arriveYaw, 0);
             } finally {
                 moving = false;
             }
@@ -217,22 +236,41 @@ public final class Wasteland {
     }
 
     private static void running(Event e, ServerPlayer player, ServerLevel level) {
-        double hx = CX + 0.5, hz = CZ + 0.5;
         if (e.phase == Phase.CALM) {
-            double walked = Math.hypot(e.startX - hx, e.startZ - hz) - Math.hypot(player.getX() - hx, player.getZ() - hz);
-            if (walked >= CALM_WALK || e.ticks >= CALM_TICKS) {
-                e.waveStart = level.getGameTime();
-                change(e, player, Phase.WAVE);
+            if (Math.hypot(player.getX() - e.startX, player.getZ() - e.startZ) >= CALM_WALK || e.ticks >= CALM_TICKS) {
+                startWave(e, player, level);
             }
-        } else if (e.field(level.getGameTime(), player).at(player.getX(), player.getY(), player.getZ()) >= CATCH_HEIGHT) {
+            return;
+        }
+        if (e.field(level.getGameTime(), player).at(player.getX(), player.getY(), player.getZ()) >= CATCH_HEIGHT) {
             blackout(player, true, CAUGHT_DARK_TICKS);
             change(e, player, Phase.CAUGHT);
             return;
         }
-        if (Math.hypot(player.getX() - hx, player.getZ() - hz) <= e.dropAt
+        if (Math.hypot(player.getX() - (e.holeX + 0.5), player.getZ() - (e.holeZ + 0.5)) <= e.dropAt
                 && level.getBlockState(player.blockPosition()).is(TremorBlocks.OIL_BED.get())) {
             change(e, player, Phase.SINKING);
         }
+    }
+
+    /**
+     * The creatures appear on some side of the player, wherever they are, the side they look at included: the wave
+     * starts {@value #WAVE_BEHIND} blocks from them and runs toward them and on; the way out forms {@value #HOLE_AHEAD}
+     * blocks from them on the other side.
+     */
+    private static void startWave(Event e, ServerPlayer player, ServerLevel level) {
+        double angle = e.waveAngle;
+        e.dirX = Math.cos(angle);
+        e.dirZ = Math.sin(angle);
+        e.originX = player.getX() - e.dirX * WAVE_BEHIND;
+        e.originZ = player.getZ() - e.dirZ * WAVE_BEHIND;
+        e.holeX = (int) Math.floor(player.getX() + e.dirX * HOLE_AHEAD);
+        e.holeZ = (int) Math.floor(player.getZ() + e.dirZ * HOLE_AHEAD);
+        e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, e.seed);
+        e.lid = e.forming.lid;
+        lastHole = new int[]{e.holeX, e.holeZ};
+        e.waveStart = level.getGameTime();
+        change(e, player, Phase.WAVE);
     }
 
     private static void sinking(Event e, ServerPlayer player, ServerLevel level) {
@@ -276,7 +314,7 @@ public final class Wasteland {
             case CAUGHT -> TremorWastelandPayload.CAUGHT;
         };
         PacketDistributor.sendToPlayer(player, new TremorWastelandPayload(code, e.waveStart, e.originX, e.originZ,
-                e.dirX, e.dirZ, WAVE_SPEED, e.seed, CX + 0.5, WastelandScene.TOP + 1, CZ + 0.5));
+                e.dirX, e.dirZ, WAVE_SPEED, e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5));
     }
 
     // ---- the end ----
