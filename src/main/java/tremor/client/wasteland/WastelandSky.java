@@ -18,9 +18,11 @@ import tremor.Tremor;
 import tremor.wasteland.Wasteland;
 
 /**
- * What the wasteland shows above the plain: a plain soft blue sky (the biome's colour), no clouds, no rain; and the
- * soft haze the wave comes out of ({@link #onRenderFog}), the biome's pale fog colour, only in that dimension. The
- * dimension type {@code tremor:wasteland} names these effects.
+ * What the wasteland shows above the plain: nothing but one even soft tone, the colour of the haze at that moment (no
+ * sun, moon, stars, glow of dawn, clouds, horizon band or rain), so the sky follows the haze as it turns rose-grey
+ * when the wall nears ({@code WaveDread}) and the two never meet in a seam; and the soft haze the wave comes out of
+ * ({@link #onRenderFog}), the biome's pale fog colour, only in that dimension. The dimension type
+ * {@code tremor:wasteland} names these effects.
  */
 public final class WastelandSky extends DimensionSpecialEffects {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland");
@@ -28,7 +30,7 @@ public final class WastelandSky extends DimensionSpecialEffects {
     static final float HAZE_FAR = 220;
 
     private WastelandSky() {
-        super(Float.NaN, true, SkyType.NORMAL, false, false);
+        super(Float.NaN, true, SkyType.NONE, false, false);
     }
 
     /** Registers the effects under {@link #ID} (mod bus). */
@@ -38,7 +40,7 @@ public final class WastelandSky extends DimensionSpecialEffects {
 
     /**
      * The haze over the terrain: from {@value #HAZE_NEAR} to {@value #HAZE_FAR} blocks, so the wave comes out of it
-     * from afar; the sky keeps vanilla's fog and stays plain blue.
+     * from afar.
      */
     public static void onRenderFog(ViewportEvent.RenderFog event) {
         Minecraft mc = Minecraft.getInstance();
@@ -63,6 +65,16 @@ public final class WastelandSky extends DimensionSpecialEffects {
     @Override
     public boolean isFoggyAt(int x, int y) {
         return false;
+    }
+
+    /**
+     * Nothing of the sky is drawn, so the background stays the colour the frame was cleared with, which is the haze's
+     * own: vanilla clears with the fog colour, after the colour events (the wave's rose-grey among them).
+     */
+    @Override
+    public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix, Camera camera,
+                             Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
+        return true;
     }
 
     /** No glow of a dawn or dusk: it is always noon. */
