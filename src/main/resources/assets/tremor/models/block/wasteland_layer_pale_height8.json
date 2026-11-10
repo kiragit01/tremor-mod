@@ -1,5 +1,6 @@
 {
   "parent": "minecraft:block/block",
+  "ambientocclusion": false,
   "textures": {
     "particle": "tremor:block/wasteland_ground_pale",
     "texture": "tremor:block/wasteland_ground_pale"
@@ -44,7 +45,8 @@
             16
           ],
           "texture": "#texture",
-          "cullface": "north"
+          "cullface": "north",
+          "shade": false
         },
         "south": {
           "uv": [
@@ -54,7 +56,8 @@
             16
           ],
           "texture": "#texture",
-          "cullface": "south"
+          "cullface": "south",
+          "shade": false
         },
         "west": {
           "uv": [
@@ -64,7 +67,8 @@
             16
           ],
           "texture": "#texture",
-          "cullface": "west"
+          "cullface": "west",
+          "shade": false
         },
         "east": {
           "uv": [
@@ -74,7 +78,8 @@
             16
           ],
           "texture": "#texture",
-          "cullface": "east"
+          "cullface": "east",
+          "shade": false
         }
       }
     }
