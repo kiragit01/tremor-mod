@@ -1,6 +1,7 @@
-# The wasteland prototype as a film: the calm plain and its dunes, the wave out of the haze, the run to the hole, the
-# hop across the black oil, the drop into the black water and the blackout; then, in a second visit, the oil's edge
+# The wasteland prototype as a film: the calm plain and its dunes, the wave out of the far haze, the run to the hole,
+# the hop across the black oil, the drop into the deep oil and the blackout; then, in a second visit, the oil's edge
 # close up and the speeds in it measured. Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-film.txt
+render 14
 waitchunks
 cmd gamemode survival
 cmd effect clear @s
@@ -18,44 +19,47 @@ look 115 1
 wait 5
 screenshot 03_relief_along_the_plain
 look 180 3
-# 24 blocks toward the hole start the wave.
+# 24 blocks toward the hole start the wave, 260 blocks behind the start, at 14 blocks a second.
 hold forward 130
 cmd tremor wasteland status
 cmd data get entity @s Pos
 look 0 2
 pops on
-wait 330
+wait 135
 screenshot 04_wave_through_haze
-wait 62
-screenshot 05_wave_near
+# Run for the hole the moment it shows, with looks back over the shoulder.
+log --- running
 cmd data get entity @s Pos
-# Run for the hole, with a look back over the shoulder midway.
 look 180 3
 press forward+sprint
-wait 100
-view front
-wait 4
-screenshot 06_running_look_back
-view first
-wait 100
-log --- reaching the oil
-cmd data get entity @s Pos
-cmd tremor wasteland status
-# Across the oil hopping, a look back midway.
-press forward+sprint+jump
 wait 60
 view front
-wait 4
+bench wave_in_view 30
+screenshot 05_running_look_back
+view first
+wait 70
+view front
+bench wave_near 20
+screenshot 06_running_look_back_near
+view first
+wait 60
+log --- reaching the oil
+cmd data get entity @s Pos
+# Across the oil hopping, a look back midway.
+press forward+sprint+jump
+wait 30
+view front
+wait 2
 screenshot 07_hopping_look_back
 view first
 cmd data get entity @s Pos
 waitfor 400 wasteland: (SINKING|CAUGHT)
 cmd data get entity @s Pos
+cmd tremor wasteland status
 release
 look 180 -50
 wait 10
-cmd tremor wasteland status
-screenshot 08_under_black_water
+screenshot 08_under_the_oil
 wait 50
 screenshot 09_black
 pops off
@@ -79,11 +83,29 @@ wait 20
 screenshot 11_standing_in_oil
 log --- walking in the oil, 60 ticks
 cmd data get entity @s Pos
-hold forward+sprint 60
+hold forward 60
 cmd data get entity @s Pos
-log --- hopping in the oil, 60 ticks
+log --- hopping in the oil (forward, sprint and jump held), 60 ticks
 press forward+sprint+jump
 wait 60
+cmd data get entity @s Pos
+release
+cmd tp @s 0.5 64 50.5 180 3
+wait 10
+log --- sprint-hopping from dry ground into the oil, 60 ticks
+cmd data get entity @s Pos
+press forward+sprint+jump
+wait 60
+cmd data get entity @s Pos
+release
+log --- in the deep oil: doing nothing 40 ticks, then holding jump 40 ticks
+cmd tp @s 0.5 57 8.5 180 3
+wait 2
+cmd data get entity @s Pos
+wait 40
+cmd data get entity @s Pos
+press jump
+wait 40
 cmd data get entity @s Pos
 release
 cmd tremor wasteland leave

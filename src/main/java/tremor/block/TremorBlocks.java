@@ -139,17 +139,30 @@ public final class TremorBlocks {
                     .isValidSpawn((state, level, pos, type) -> false));
 
     /**
-     * The black oil around the hole of the wasteland ({@link OilBedBlock}): a waterlogged bed sunk a little into the
-     * plain. Nothing breaks it by hand, it drops nothing, its steps are quiet.
+     * The black oil around the hole of the wasteland ({@link OilBedBlock}): a bed sunk a little into the plain, always
+     * holding the oil. Nothing breaks it by hand, it drops nothing, its steps are thick and wet.
      */
     public static final DeferredBlock<OilBedBlock> OIL_BED = BLOCKS.registerBlock("oil_bed", OilBedBlock::new,
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_BLACK)
                     .strength(-1.0F, BLAST_PROOF)
-                    .sound(SoundType.WOOL)
+                    .sound(tremor.fluid.OilEffects.BED_SOUND)
                     .noLootTable()
                     .pushReaction(PushReaction.BLOCK)
                     .isValidSpawn((state, level, pos, type) -> false));
+
+    /** The black oil as a liquid in the level ({@link tremor.fluid.TremorFluids}). */
+    public static final DeferredBlock<net.minecraft.world.level.block.LiquidBlock> OIL = BLOCKS.registerBlock("oil",
+            properties -> new net.minecraft.world.level.block.LiquidBlock(tremor.fluid.TremorFluids.OIL.get(),
+                    properties), BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .replaceable()
+                    .noCollission()
+                    .strength(100.0F)
+                    .pushReaction(PushReaction.DESTROY)
+                    .noLootTable()
+                    .liquid()
+                    .sound(SoundType.EMPTY));
 
     /** What a {@link #QUICKSAND} was. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuicksandBlockEntity>>

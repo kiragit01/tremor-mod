@@ -44,6 +44,7 @@ import java.util.stream.Collectors;
  * graphics &lt;fast|fancy|fabulous&gt;  switch the graphics mode (rebuilds the level renderer, follow with waitchunks)
  * fps &lt;limit&gt;                  frame rate limit: a multiple of 10 in 10..260, 260 = unlimited (vanilla's option only
  *                              stores steps of 10 and would silently round anything else down)
+ * render &lt;chunks&gt;              render distance in chunks, 2..32 (follow with waitchunks)
  * bench &lt;label&gt; &lt;ticks&gt;       measure frame times over that many client ticks
  * screenshot &lt;name&gt;            save the next frame as screenshots/&lt;name&gt;.png in the report directory
  * log &lt;text&gt;                   write a line to the report
@@ -79,7 +80,7 @@ record Script(Path path, List<Step> steps) {
     static final int FPS_UNLIMITED = 260;
 
     enum Kind {
-        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, VIEW, LOOK, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, BENCH, SCREENSHOT, LOG, CONFIG, WAITFOR, QUIT,
+        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, VIEW, LOOK, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, LOG, CONFIG, WAITFOR, QUIT,
         INVALID
     }
 
@@ -320,6 +321,14 @@ record Script(Path path, List<Step> steps) {
                                 + "): " + args[0]);
                     }
                     yield Step.of(line, source, Kind.FPS, "", limit);
+                }
+                case "render" -> {
+                    expectArgs(args, 1, 1, "render <chunks: 2..32>");
+                    int chunks = parseInt(args[0], 2);
+                    if (chunks > 32) {
+                        throw new IllegalArgumentException("render distance must be within [2, 32]: " + args[0]);
+                    }
+                    yield Step.of(line, source, Kind.RENDER, "", chunks);
                 }
                 case "bench" -> {
                     expectArgs(args, 2, 2, "bench <label> <ticks>");

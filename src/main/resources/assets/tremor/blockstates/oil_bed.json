@@ -1,9 +1,6 @@
 {
   "variants": {
-    "waterlogged=true": {
-      "model": "tremor:block/oil_bed"
-    },
-    "waterlogged=false": {
+    "": {
       "model": "tremor:block/oil_bed"
     }
   }

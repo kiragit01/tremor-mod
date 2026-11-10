@@ -53,9 +53,9 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
                 buf.readDouble(), buf.readDouble());
     }
 
-    /** Whether the wave has started and is to be drawn. */
+    /** Whether the wave's field is to be built: from the arrival on, before the wave starts too. */
     public boolean waving() {
-        return phase >= WAVE && waveStart >= 0;
+        return phase >= CALM;
     }
 
     @Override

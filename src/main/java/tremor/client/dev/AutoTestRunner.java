@@ -848,6 +848,10 @@ final class AutoTestRunner {
                 mc.levelRenderer.allChanged();
                 report.line("graphics: " + mc.options.graphicsMode().get());
             }
+            case RENDER -> {
+                mc.options.renderDistance().set(step.number());
+                report.line("render distance: " + mc.options.getEffectiveRenderDistance() + " chunks");
+            }
             case FPS -> {
                 // The option stores steps of 10 and maps anything else (Script only lets multiples of 10 through)
                 // down; the window's limit is what the render loop uses, so report that one.

@@ -19,18 +19,17 @@ import tremor.core.noise.PerlinNoise;
  * swarm sits at its own place along the front, a slowly swinging distance ahead of the crest. Taking the highest of
  * them, rather than the sum, keeps the bound honest and lets the wall swallow a hill without growing out of it. All
  * of it grows from nothing over the first seconds, and every term is continuous in space and time, so nothing pops.
- * Away from the player it fades out ({@link #VIEW_NEAR}..{@link #VIEW_FAR}), so it rises out of the plain where the
- * drawn region ends. Height does not depend on {@code y}: the plain is flat. Pure math, immutable.
+ * Away from the player it fades out toward the edge of the drawn region, so it rises out of the plain there, and it
+ * fades out sideways at both ends of a front about {@code 2 HALF_WIDTH} wide, ragged. Height does not depend on {@code y}: the plain is flat. Pure math, immutable.
  */
 public final class FrontField implements GroundField {
     public static final double CREST_MIN = 4;
     public static final double CREST_MAX = 9;
     /**
-     * Width of the steep face in front of the crest (Gaussian, blocks): no narrower, or the face of a crest at its
-     * highest rises under a point faster than 0.6 blocks a tick at the wave's speed, which the renderer's pop check
-     * counts as a jump.
+     * Width of the steep face in front of the crest (Gaussian, blocks). At 14 blocks a second a narrower face rises
+     * under a point faster than a block a tick, which the renderer's pop check counts as jumps at any frame rate.
      */
-    public static final double FACE = 3.5;
+    public static final double FACE = 6;
     /** Width of the gentle back behind the crest (Gaussian, blocks). */
     public static final double BACK = 10;
     /** Seconds the whole field takes to grow from nothing. */
@@ -42,23 +41,29 @@ public final class FrontField implements GroundField {
     static final double SWARM_NEAR = 6;
     static final double SWARM_FAR = 30;
     /** How far along the front, either side of its origin, the swarm is scattered (blocks). */
-    static final double SWARM_SPAN = 36;
+    static final double SWARM_SPAN = 60;
     static final double BUMP_WIDTH = 3;
     static final double BUMP_MIN = 2;
     static final double BUMP_MAX = 4;
-    public static final double SCAN_RADIUS = 72;
+    /** The largest region scanned for the ground (blocks); the client takes less with a shorter render distance. */
+    public static final double MAX_SCAN_RADIUS = 200;
     /**
-     * The wave fades out between these distances from the viewer (blocks), so it rises out of the plain as it comes
-     * into the drawn region instead of being cut off at its edge; the outer one stays within the scan wherever the
-     * scan's centre lags behind the viewer (by up to {@code SCAN_RADIUS - VIEW_FAR}).
+     * The scan's centre follows the viewer once the viewer is this far from it (blocks), and the wave fades out over
+     * {@code VIEW_BAND} blocks up to this far inside the scan's edge, so it rises out of the plain as it comes into the
+     * drawn region instead of being cut off there, wherever the centre lags behind the viewer.
      */
-    public static final double VIEW_NEAR = 44, VIEW_FAR = 60;
+    public static final double FOLLOW = 24, VIEW_BAND = 20;
+    /**
+     * The wave is not endless sideways: full within about HALF_WIDTH - SIDE_FADE of its axis, nothing beyond about
+     * HALF_WIDTH (blocks), the ends ragged by up to SIDE_RAGGED.
+     */
+    static final double HALF_WIDTH = 80, SIDE_FADE = 25, SIDE_RAGGED = 8;
     /** Enough for the plain's low relief over and under the scan's centre. */
     public static final int SCAN_HEIGHT = 5;
 
     private final double originX, originZ, dirX, dirZ, speed, age, grow, seedZ;
     private final Vec3 scanCenter;
-    private final double viewX, viewZ;
+    private final double viewX, viewZ, scanRadius, viewNear, viewFar;
     private final double[] bumpS, bumpAhead, bumpHeight;
 
     /**
@@ -68,13 +73,15 @@ public final class FrontField implements GroundField {
      * @param seed       picks the swarm and the noise of the crest
      * @param ageSeconds seconds since the wave started (negative: not yet, nothing)
      * @param scanCenter centre of the region scanned for the ground (near the player)
-     * @param viewer     where the player is: the wave fades out from {@value #VIEW_NEAR} to {@value #VIEW_FAR} blocks
-     *                   around it; null for no fading
+     * @param viewer     where the player is: the wave fades out toward the scan's edge around it ({@link #FOLLOW},
+     *                   {@link #VIEW_BAND}); null for no fading
+     * @param scanRadius radius of the region scanned, more than {@code FOLLOW + VIEW_BAND}
      */
     public FrontField(double originX, double originZ, double dirX, double dirZ, double speed, long seed,
-                      double ageSeconds, Vec3 scanCenter, Vec3 viewer) {
+                      double ageSeconds, Vec3 scanCenter, Vec3 viewer, double scanRadius) {
         double len = Math.hypot(dirX, dirZ);
-        if (!(len > 0) || !Double.isFinite(speed) || !Double.isFinite(ageSeconds)) {
+        if (!(len > 0) || !Double.isFinite(speed) || !Double.isFinite(ageSeconds)
+                || !(scanRadius > FOLLOW + VIEW_BAND)) {
             throw new IllegalArgumentException("bad front: dir " + dirX + "," + dirZ + " speed " + speed);
         }
         this.originX = originX;
@@ -86,6 +93,9 @@ public final class FrontField implements GroundField {
         this.scanCenter = Objects.requireNonNull(scanCenter, "scanCenter");
         this.viewX = viewer == null ? Double.NaN : viewer.x();
         this.viewZ = viewer == null ? Double.NaN : viewer.z();
+        this.scanRadius = scanRadius;
+        this.viewFar = scanRadius - FOLLOW;
+        this.viewNear = viewFar - VIEW_BAND;
         double g = Math.max(0, Math.min(1, ageSeconds / GROW_SECONDS));
         this.grow = g * g * (3 - 2 * g);
         SplittableRandom random = new SplittableRandom(seed);
@@ -139,13 +149,22 @@ public final class FrontField implements GroundField {
         double view = 1;
         if (!Double.isNaN(viewX)) {
             double r = Math.hypot(x - viewX, z - viewZ);
-            if (r >= VIEW_FAR) {
+            if (r >= viewFar) {
                 return 0;
             }
-            double v = Math.max(0, Math.min(1, (VIEW_FAR - r) / (VIEW_FAR - VIEW_NEAR)));
+            double v = Math.max(0, Math.min(1, (viewFar - r) / (viewFar - viewNear)));
             view = v * v * (3 - 2 * v);
         }
         double s = (x - originX) * -dirZ + (z - originZ) * dirX;
+        if (Math.abs(s) >= HALF_WIDTH + SIDE_RAGGED) {
+            return 0;
+        }
+        double edge = HALF_WIDTH + SIDE_RAGGED * PerlinNoise.noise(s / 13 + 0.41, age * 0.2, seedZ + 57.3);
+        double side = Math.max(0, Math.min(1, (edge - Math.abs(s)) / SIDE_FADE));
+        if (side <= 0) {
+            return 0;
+        }
+        side = side * side * (3 - 2 * side);
         double h = crest(s) * profile(d);
         for (int i = 0; i < bumpS.length; i++) {
             double ds = s - bumpS[i], dd = d - bumpAhead[i];
@@ -154,7 +173,7 @@ public final class FrontField implements GroundField {
                 h = Math.max(h, bumpHeight[i] * Math.exp(-r2));
             }
         }
-        return h * grow * view;
+        return h * grow * view * side;
     }
 
     /** The highest the crest can be, times the growth. */
@@ -167,7 +186,8 @@ public final class FrontField implements GroundField {
     @Override
     public double ahead(double x, double y, double z) {
         double d = ahead(x, z);
-        return d < -REACH_BEHIND || d > 2 * SCAN_RADIUS ? 0 : CREST_MAX;
+        double s = (x - originX) * -dirZ + (z - originZ) * dirX;
+        return d < -REACH_BEHIND || d > 2 * scanRadius || Math.abs(s) > HALF_WIDTH + SIDE_RAGGED ? 0 : CREST_MAX;
     }
 
     @Override
@@ -177,7 +197,7 @@ public final class FrontField implements GroundField {
 
     @Override
     public double scanRadius() {
-        return SCAN_RADIUS;
+        return scanRadius;
     }
 
     @Override

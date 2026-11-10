@@ -17,8 +17,8 @@ import tremor.wasteland.Wasteland;
  * while sinking ({@link #onPlayerTickPre}), done here because the player's motion is the client's.
  */
 public final class WastelandGround {
-    /** The scanned region follows the player once the player is this far from its centre. */
-    private static final double FOLLOW = FrontField.SCAN_RADIUS - FrontField.VIEW_FAR;
+    /** The scan stays this far inside the terrain the client has loaded (blocks). */
+    private static final double SCAN_MARGIN = 24;
     /** Pulled down toward this speed (blocks a tick), eased in over {@value #PULL_EASE_TICKS} ticks. */
     private static final double PULL_SPEED = 0.25;
     private static final int PULL_EASE_TICKS = 10;
@@ -26,6 +26,14 @@ public final class WastelandGround {
     private static TremorWastelandPayload state = TremorWastelandPayload.INACTIVE;
     private static tremor.core.math.Vec3 anchor;
     private static int sinkTicks;
+    /**
+     * The calm's petals drifting in the air, as a share of their full rate: 1 while calm, thinning out to nothing over
+     * {@value #PETALS_FADE_TICKS} ticks once the wave begins.
+     */
+    private static double calmLeft;
+    private static final int PETALS_FADE_TICKS = 100;
+    /** Petals a tick at the full rate (a handful a second), within this far around the player and this high. */
+    private static final double PETALS_PER_TICK = 0.25, PETALS_REACH = 24, PETALS_HIGH = 10;
     /** The wave's own clock (game ticks), see {@link #clock}; NaN until the first frame of a wave. */
     private static double clock = Double.NaN;
     private static long clockNanos;
@@ -41,6 +49,7 @@ public final class WastelandGround {
     public static void accept(TremorWastelandPayload payload) {
         state = payload;
         sinkTicks = 0;
+        calmLeft = payload.phase() == TremorWastelandPayload.CALM ? 1 : Math.min(calmLeft, 1);
     }
 
     /** The wave around the local player at {@code gameTime} (plus the partial tick), or null if there is none. */
@@ -55,11 +64,14 @@ public final class WastelandGround {
         Vec3 p = mc.player.getPosition(partialTick);
         // On the plain whatever the player does: falling into the pond does not move the scan down.
         tremor.core.math.Vec3 here = new tremor.core.math.Vec3(p.x, s.holeY(), p.z);
-        if (anchor == null || anchor.distanceSquared(here) > FOLLOW * FOLLOW) {
+        if (anchor == null || anchor.distanceSquared(here) > FrontField.FOLLOW * FrontField.FOLLOW) {
             anchor = here;
         }
-        return new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), s.speed(), s.seed(),
-                (clock(gameTime) - s.waveStart()) / 20.0, anchor, here);
+        double radius = Math.min(FrontField.MAX_SCAN_RADIUS, mc.options.getEffectiveRenderDistance() * 16 - SCAN_MARGIN);
+        // Before the wave starts the field is there with nothing raised, so its region is scanned by the time it comes.
+        double age = s.waveStart() < 0 ? -1 : (clock(gameTime) - s.waveStart()) / 20.0;
+        return new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), s.speed(), s.seed(), age, anchor, here,
+                radius);
     }
 
     /**
@@ -87,9 +99,27 @@ public final class WastelandGround {
         }
     }
 
-    /** While sinking, the player is pulled down, the pull eased in so that nothing jerks. */
+    /**
+     * Before the wave a sparse drift of cherry petals in the still air around the player, at all heights up to
+     * {@value #PETALS_HIGH} blocks, never thick enough to look like snowfall; it stops spawning as the wave begins and
+     * the petals in the air live out their time. While sinking, the player is pulled down, the pull eased in so that
+     * nothing jerks.
+     */
     public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
-        if (state.phase() != TremorWastelandPayload.SINKING || !(event.getEntity() instanceof LocalPlayer player)) {
+        if (!(event.getEntity() instanceof LocalPlayer player) || player.level().dimension() != Wasteland.KEY) {
+            return;
+        }
+        if (state.phase() != TremorWastelandPayload.CALM && calmLeft > 0) {
+            calmLeft = Math.max(0, calmLeft - 1.0 / PETALS_FADE_TICKS);
+        }
+        var random = player.getRandom();
+        if (calmLeft > 0 && random.nextDouble() < PETALS_PER_TICK * calmLeft) {
+            double a = random.nextDouble() * Math.PI * 2, r = Math.sqrt(random.nextDouble()) * PETALS_REACH;
+            player.level().addParticle(net.minecraft.core.particles.ParticleTypes.CHERRY_LEAVES,
+                    player.getX() + Math.cos(a) * r, player.getY() + 1 + random.nextDouble() * (PETALS_HIGH - 1),
+                    player.getZ() + Math.sin(a) * r, 0, 0, 0);
+        }
+        if (state.phase() != TremorWastelandPayload.SINKING) {
             return;
         }
         sinkTicks++;
@@ -103,5 +133,6 @@ public final class WastelandGround {
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         state = TremorWastelandPayload.INACTIVE;
         anchor = null;
+        calmLeft = 0;
     }
 }

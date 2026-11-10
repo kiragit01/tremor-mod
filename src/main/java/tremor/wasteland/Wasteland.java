@@ -55,10 +55,10 @@ public final class Wasteland {
     static final int FADE_OUT_TICKS = 20;
     static final double CALM_WALK = 24;
     static final int CALM_TICKS = 30 * 20;
-    static final double WAVE_BEHIND = 120;
-    static final double WAVE_SPEED = 5.2;
+    static final double WAVE_BEHIND = 260;
+    static final double WAVE_SPEED = 14;
     static final double CATCH_HEIGHT = 1.5;
-    static final double DROP_MIN = 6, DROP_MAX = 10;
+    static final double DROP_MIN = 20, DROP_MAX = 29;
     static final int LID_TICKS = 40;
     static final double LID_RADIUS = 2.5;
     static final int SINK_TICKS = 80;
@@ -101,7 +101,7 @@ public final class Wasteland {
         FrontField field(long gameTime, ServerPlayer p) {
             tremor.core.math.Vec3 at = new tremor.core.math.Vec3(p.getX(), WastelandScene.TOP + 1, p.getZ());
             return new FrontField(originX, originZ, dirX, dirZ, WAVE_SPEED, seed, (gameTime - waveStart) / 20.0, at,
-                    at);
+                    at, FrontField.MAX_SCAN_RADIUS);
         }
     }
 
@@ -193,6 +193,12 @@ public final class Wasteland {
             e.lid = WastelandScene.build(level, CX, CZ);
             e.startX = CX + 0.5;
             e.startZ = CZ + 0.5 + START_DISTANCE;
+            // Where the wave will come from is known from the arrival, so the client scans its ground before it comes.
+            double len = Math.hypot(CX + 0.5 - e.startX, CZ + 0.5 - e.startZ);
+            e.dirX = (CX + 0.5 - e.startX) / len;
+            e.dirZ = (CZ + 0.5 - e.startZ) / len;
+            e.originX = e.startX - e.dirX * WAVE_BEHIND;
+            e.originZ = e.startZ - e.dirZ * WAVE_BEHIND;
             moving = true;
             try {
                 // Facing the hole: yaw 180 looks toward -z.
@@ -215,11 +221,6 @@ public final class Wasteland {
         if (e.phase == Phase.CALM) {
             double walked = Math.hypot(e.startX - hx, e.startZ - hz) - Math.hypot(player.getX() - hx, player.getZ() - hz);
             if (walked >= CALM_WALK || e.ticks >= CALM_TICKS) {
-                double len = Math.hypot(hx - e.startX, hz - e.startZ);
-                e.dirX = (hx - e.startX) / len;
-                e.dirZ = (hz - e.startZ) / len;
-                e.originX = e.startX - e.dirX * WAVE_BEHIND;
-                e.originZ = e.startZ - e.dirZ * WAVE_BEHIND;
                 e.waveStart = level.getGameTime();
                 change(e, player, Phase.WAVE);
             }
@@ -236,8 +237,8 @@ public final class Wasteland {
 
     private static void sinking(Event e, ServerPlayer player, ServerLevel level) {
         if (e.ticks <= LID_TICKS) {
-            // The lid goes under the player wherever the player is: the oil's bed turns to plain water, and the
-            // shallow oil becomes the deep black water under it.
+            // The bottom goes under the player wherever the player is: the oil's bed turns to the oil itself, and
+            // the shallow oil becomes the deep oil under it.
             int r = (int) Math.ceil(LID_RADIUS);
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (int dx = -r; dx <= r; dx++) {
@@ -248,8 +249,8 @@ public final class Wasteland {
                         continue;
                     }
                     pos.set(x, WastelandScene.TOP, z);
-                    if (!level.getBlockState(pos).is(Blocks.WATER)) {
-                        level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_ALL);
+                    if (!level.getBlockState(pos).is(TremorBlocks.OIL.get())) {
+                        level.setBlock(pos, TremorBlocks.OIL.get().defaultBlockState(), Block.UPDATE_ALL);
                     }
                 }
             }

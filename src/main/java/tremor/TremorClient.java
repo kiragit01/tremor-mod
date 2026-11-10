@@ -32,6 +32,7 @@ public final class TremorClient {
         tremor.client.ProbeTool.init();
         modBus.addListener(tremor.client.hollow.HollowSky::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.wasteland.WastelandSky::onRegisterDimensionEffects);
+        modBus.addListener(tremor.client.OilClient::onRegisterClientExtensions);
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(DeformationRenderer::onRenderLevelStage);

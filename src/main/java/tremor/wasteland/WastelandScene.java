@@ -15,7 +15,7 @@ import tremor.core.noise.PerlinNoise;
 /**
  * Builds the wasteland's scene around its centre with plain block writes: the lit hole (a ragged shaft with a beacon
  * on the bottom, its beam seen from afar), a rim of ground round it, and around that a wide shallow pool of black oil
- * (waterlogged {@code oil_bed}, sunk a little into the plain) whose inner part lies over a deep basin of black water.
+ * ({@code oil_bed}, sunk a little into the plain) whose inner part lies over a deep basin of the oil.
  * Every build first puts the plain back over the whole area it can touch, so nothing of the last run is left.
  */
 public final class WastelandScene {
@@ -27,7 +27,7 @@ public final class WastelandScene {
     static final double POOL_OUTER = 48;
     static final double POOL_RAGGED = 4;
     /** The deep basin under the pool reaches this far, wandering by up to BASIN_RAGGED. */
-    static final double BASIN_OUTER = 14;
+    static final double BASIN_OUTER = 34;
     static final double BASIN_RAGGED = 1.5;
     static final int BASIN_DEPTH = 14;
     /** The shape of the hole and the pool is the same on every visit for now (the wave and the drop vary). */
@@ -144,7 +144,7 @@ public final class WastelandScene {
         Set<Long> lid = new HashSet<>();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState oil = TremorBlocks.OIL_BED.get().defaultBlockState();
-        BlockState water = Blocks.WATER.defaultBlockState();
+        BlockState deep = TremorBlocks.OIL.get().defaultBlockState();
         BlockState air = Blocks.AIR.defaultBlockState();
         for (int dx = -AREA; dx <= AREA; dx++) {
             for (int dz = -AREA; dz <= AREA; dz++) {
@@ -174,7 +174,7 @@ public final class WastelandScene {
                     } else if (y == TOP && inPool) {
                         state = oil;
                     } else if (inBasin && y >= TOP - BASIN_DEPTH) {
-                        state = water;
+                        state = deep;
                     } else {
                         state = y > TOP - GROUND_LAYERS ? groundAt(cx + dx, cz + dz) : Blocks.DEEPSLATE.defaultBlockState();
                     }

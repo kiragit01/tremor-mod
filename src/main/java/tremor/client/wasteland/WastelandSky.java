@@ -24,9 +24,8 @@ import tremor.wasteland.Wasteland;
  */
 public final class WastelandSky extends DimensionSpecialEffects {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland");
-    static final float HAZE_NEAR = 48;
-    static final float HAZE_FAR = 128;
-    static final float BLACK_WATER_FAR = 6;
+    static final float HAZE_NEAR = 80;
+    static final float HAZE_FAR = 220;
 
     private WastelandSky() {
         super(Float.NaN, true, SkyType.NORMAL, false, false);
@@ -39,24 +38,19 @@ public final class WastelandSky extends DimensionSpecialEffects {
 
     /**
      * The haze over the terrain: from {@value #HAZE_NEAR} to {@value #HAZE_FAR} blocks, so the wave comes out of it
-     * from afar; the sky keeps vanilla's fog and stays plain blue. Under water the black closes in.
+     * from afar; the sky keeps vanilla's fog and stays plain blue.
      */
     public static void onRenderFog(ViewportEvent.RenderFog event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.level.dimension() != Wasteland.KEY || event.getMode() != FogRenderer.FogMode.FOG_TERRAIN) {
             return;
         }
-        FogType fluid = event.getCamera().getFluidInCamera();
-        if (fluid == FogType.WATER) {
-            // The pond is black and dark inside: its water (black by the biome) closes in a few blocks around.
-            event.setNearPlaneDistance(0);
-            event.setFarPlaneDistance(BLACK_WATER_FAR);
-        } else if (fluid == FogType.NONE) {
-            event.setNearPlaneDistance(HAZE_NEAR);
-            event.setFarPlaneDistance(HAZE_FAR);
-        } else {
+        // Inside the oil (or any fluid) its own fog stays.
+        if (event.getCamera().getFluidInCamera() != FogType.NONE || tremor.client.OilClient.cameraInOil(event.getCamera())) {
             return;
         }
+        event.setNearPlaneDistance(HAZE_NEAR);
+        event.setFarPlaneDistance(HAZE_FAR);
         event.setFogShape(FogShape.CYLINDER);
         event.setCanceled(true);
     }

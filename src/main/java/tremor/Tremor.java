@@ -51,6 +51,7 @@ public final class Tremor {
         TremorSounds.register(modBus);
         tremor.effect.TremorEffects.register(modBus);
         TremorBlocks.register(modBus);
+        tremor.fluid.TremorFluids.register(modBus);
         tremor.item.TremorItems.register(modBus);
         // A dispenser shoots resonance arrows ringing (a modded arrow is not one it knows by itself).
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(() ->
@@ -132,6 +133,8 @@ public final class Tremor {
         game.addListener(tremor.wasteland.Wasteland::onChangedDimension);
         game.addListener(tremor.wasteland.Wasteland::onServerStopped);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
+        // The oil's own drops and sounds (client side of the tick), instead of water's.
+        game.addListener(tremor.fluid.OilEffects::onPlayerTick);
         game.addListener(TremorSwitch::onServerTick);
         game.addListener(HollowManager::onPlayerLoggedOut);
         game.addListener(HollowManager::onServerStopped);
