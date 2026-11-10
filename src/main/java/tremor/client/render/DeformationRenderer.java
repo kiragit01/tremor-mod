@@ -1105,6 +1105,9 @@ public final class DeformationRenderer {
     private static GroundField ground(ClientLevel level, double gameTime, float partialTick, long tick) {
         GroundField ground = HollowGround.frame(gameTime, partialTick);
         if (ground == null) {
+            ground = tremor.client.wasteland.WastelandGround.frame(gameTime, partialTick);
+        }
+        if (ground == null) {
             ground = AwakeningGround.frame(gameTime);
         }
         if (ground == null || !nearCamera(ground)) {

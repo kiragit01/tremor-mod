@@ -125,6 +125,13 @@ public final class Tremor {
         game.addListener(tremor.debug.DebugProbe::onServerStopped);
         // The hollow (SPEC 9, 12): its events, and the rules inside it.
         game.addListener(HollowManager::onServerTick);
+        // The wasteland, a prototype of 1.5.0's opening act, entered by a debug command.
+        game.addListener(tremor.wasteland.Wasteland::onServerTick);
+        game.addListener(tremor.wasteland.Wasteland::onPlayerLoggedOut);
+        game.addListener(tremor.wasteland.Wasteland::onLivingDeath);
+        game.addListener(tremor.wasteland.Wasteland::onChangedDimension);
+        game.addListener(tremor.wasteland.Wasteland::onServerStopped);
+        game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
         game.addListener(TremorSwitch::onServerTick);
         game.addListener(HollowManager::onPlayerLoggedOut);
         game.addListener(HollowManager::onServerStopped);

@@ -31,6 +31,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.QuicksandRenderer::onRegisterRenderers);
         tremor.client.ProbeTool.init();
         modBus.addListener(tremor.client.hollow.HollowSky::onRegisterDimensionEffects);
+        modBus.addListener(tremor.client.wasteland.WastelandSky::onRegisterDimensionEffects);
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(DeformationRenderer::onRenderLevelStage);
@@ -68,6 +69,12 @@ public final class TremorClient {
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.hollow.HollowFog::onRenderFog);
         game.addListener(EventPriority.LOWEST, tremor.client.hollow.HollowFog::onComputeFogColor);
+        // The wasteland prototype: its haze, and the pull into the black water.
+        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
+                tremor.client.wasteland.WastelandSky::onRenderFog);
+        game.addListener(tremor.client.wasteland.WastelandGround::onMovementInput);
+        game.addListener(tremor.client.wasteland.WastelandGround::onPlayerTickPre);
+        game.addListener(tremor.client.wasteland.WastelandGround::onLoggingOut);
         // No running in the hollow: the sprint key is let go before the player's tick, a sprint stopped after it
         // (and a sprint's push taken off a jump).
         game.addListener(tremor.client.hollow.HollowStride::onPlayerTickPre);

@@ -1,0 +1,56 @@
+# The wasteland prototype as a film: the calm plain, the wave out of the haze, the run to the hole, the drop into the
+# black water and the blackout. Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-film.txt
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor wasteland enter
+wait 80
+waitchunks
+look 180 3
+wait 10
+screenshot 01_calm_toward_hole
+look 0 3
+wait 5
+screenshot 02_calm_back
+look 180 3
+# 24 blocks toward the hole start the wave.
+hold forward 130
+cmd tremor wasteland status
+cmd data get entity @s Pos
+look 0 2
+pops on
+wait 330
+screenshot 03_wave_through_haze
+wait 62
+screenshot 04_wave_near
+cmd data get entity @s Pos
+# Run for the hole, with a look back over the shoulder midway.
+look 180 3
+press forward+sprint
+wait 90
+view front
+wait 4
+screenshot 05_running_look_back
+view first
+wait 90
+cmd data get entity @s Pos
+release
+wait 3
+look 180 30
+screenshot 06_on_the_film
+cmd tremor wasteland status
+press forward
+waitfor 200 wasteland: SINKING
+release
+look 180 -50
+wait 10
+cmd tremor wasteland status
+screenshot 07_under_black_water
+wait 50
+screenshot 08_black
+pops off
+wait 60
+cmd data get entity @s Dimension
+hud on
+quit
