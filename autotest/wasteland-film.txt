@@ -5,6 +5,8 @@
 # the wave behind; the drop into the deep oil; black.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-film.txt
 render 14
+# Start from the overworld, so that the end of the event brings the player back there.
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
 waitchunks
 cmd gamemode survival
 cmd effect clear @s
@@ -72,5 +74,20 @@ screenshot 12_black
 pops off
 wait 60
 cmd data get entity @s Dimension
+
+# ---- the finished shore, after the event, as a spectator: from above and from low down ----
+cmd gamemode spectator
+cmd execute in tremor:wasteland run tp @s 0.5 80 -128.5 180 50
+wait 40
+waitchunks
+screenshot 13_shore_from_above
+cmd tp @s 6.5 64.6 -136.5 160 4
+wait 20
+screenshot 14_shore_low
+cmd tp @s 20.5 64.6 -140.5 200 4
+wait 20
+screenshot 15_shore_low_dunes
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
 hud on
 quit
