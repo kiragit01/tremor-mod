@@ -41,12 +41,22 @@ public final class FrontField implements GroundField {
     static final int SPIRES = 30;
     static final double SPIRE_MAX = 12, SPIRE_LIFE_MIN = 1, SPIRE_LIFE_MAX = 2;
     static final double SPIRE_WIDTH_MIN = 1.3, SPIRE_WIDTH_MAX = 2.4, SPIRE_DEPTH = 3;
+    /**
+     * The carpet running ahead of the wall (only looks: the chaos look draws each of its columns as a changing random
+     * block): within CARPET_REACH blocks ahead of the crest the ground is lifted a hair, CARPET_LOW growing to
+     * CARPET_HIGH toward the wall's foot (CARPET_FULL ahead of the crest); a column has caught it once the crest is
+     * within its own distance, hashed between CARPET_FULL and CARPET_REACH, so it frays out ahead and thickens toward
+     * the wall, and a caught column stays caught as the wall comes on.
+     */
+    // The face itself lifts the ground to a player's catching height some 18 blocks ahead of the crest, so the carpet
+    // is all caught from there and frays out to 45, where a running player can see it under their feet.
+    static final double CARPET_REACH = 45, CARPET_FULL = 18, CARPET_LOW = 0.12, CARPET_HIGH = 0.4, CARPET_MASK = 0.6;
     /** The highest the field can be anywhere. */
     public static final double MAX = CREST_MAX + SPIRE_MAX;
     /** Seconds the whole field takes to grow from nothing. */
     public static final double GROW_SECONDS = 3;
     /** Beyond this far ahead of the front, and this far behind it, nothing is left to draw (blocks). */
-    static final double REACH_AHEAD = 45;
+    static final double REACH_AHEAD = 46;
     static final double REACH_BEHIND = 70;
     /** The swarm runs this far ahead of the crest, the distance swinging between the two (blocks). */
     static final double SWARM_NEAR = 6;
@@ -103,6 +113,7 @@ public final class FrontField implements GroundField {
     private final double[] spireS, spireHeight, spireWidth;
     /** The hole (NaN: none), the pool's noise, the way the player lies from the hole and how much the ring watches. */
     private final double holeX, holeZ, poolPhase, watchAngle, watch, ridge;
+    private final boolean carpet;
 
     /**
      * @param originX    where the front line crosses its axis when the wave starts
@@ -113,13 +124,16 @@ public final class FrontField implements GroundField {
      * @param ageSeconds seconds since the wave started (negative: not yet, nothing)
      * @param holeX      the hole the pool of oil lies round ({@link PoolEdge}): the wave does not go into it but rings
      *                   it; NaN for none
+     * @param carpet     whether the carpet runs ahead of the wall ({@link #CARPET_REACH}): looks only
      * @param scanCenter centre of the region scanned for the ground (near the player)
      * @param viewer     where the player is: the wave fades out toward the scan's edge around it ({@link #FOLLOW},
      *                   {@link #VIEW_BAND}); null for no fading
      * @param scanRadius radius of the region scanned, more than {@code FOLLOW + VIEW_BAND}
      */
     public FrontField(double originX, double originZ, double dirX, double dirZ, double travelled, long seed,
-                      double ageSeconds, double holeX, double holeZ, Vec3 scanCenter, Vec3 viewer, double scanRadius) {
+                      double ageSeconds, double holeX, double holeZ, boolean carpet, Vec3 scanCenter, Vec3 viewer,
+                      double scanRadius) {
+        this.carpet = carpet;
         double len = Math.hypot(dirX, dirZ);
         if (!(len > 0) || !Double.isFinite(travelled) || !Double.isFinite(ageSeconds)
                 || !(scanRadius > FOLLOW + VIEW_BAND)) {
@@ -286,6 +300,17 @@ public final class FrontField implements GroundField {
         double across = d / SPIRE_DEPTH;
         if (across * across < 16) {
             h += (along[2][i0] + (along[2][i0 + 1] - along[2][i0]) * t) * Math.exp(-across * across);
+        }
+        if (carpet && d > 0) {
+            // Hashed by the column, so a column catches the carpet whole, at its own distance; one that has not caught
+            // it yet is not drawn even under the faint tail of the face, so the chaos frays out ahead.
+            long c = mix((long) Math.floor(x) * 0x9E3779B97F4A7C15L ^ (long) Math.floor(z) * 0xC2B2AE3D27D4EB4FL);
+            if (d < CARPET_FULL + (CARPET_REACH - CARPET_FULL) * unit(c)) {
+                double near = Math.max(0, Math.min(1, (CARPET_REACH - d) / (CARPET_REACH - CARPET_FULL)));
+                h = Math.max(h, CARPET_LOW + (CARPET_HIGH - CARPET_LOW) * near);
+            } else if (h < CARPET_MASK) {
+                h = 0;
+            }
         }
         for (int i = 0; i < bumpS.length; i++) {
             double ds = s - bumpS[i], dd = d - bumpAhead[i];

@@ -2,7 +2,7 @@
 # yaw 180, about 210 blocks from the arrival), the facing on arrival and where the bottom gives way (26.6 blocks from
 # the hole). Stills (01..15) and sequences shot at /tick rate 5 one or two ticks apart, named <letter><number>:
 #   c  toward the hole as the light comes up and the stain spreads (every tick)
-#   a  from the player's place, walking backward, the wave from the haze until near (every 2 ticks)
+#   a  from the player's place, walking backward, the wave from the haze until nearer (every 2 ticks)
 #   d  running to the shore with the wave at the heels, looking back now and then (every tick)
 #   e  in the oil, turning round: the ring along the shore watching (every tick)
 #   f  the drop and the sinking (every tick)
@@ -281,66 +281,6 @@ wait 1
 screenshot a068
 wait 1
 screenshot a069
-wait 1
-screenshot a070
-wait 1
-screenshot a071
-wait 1
-screenshot a072
-wait 1
-screenshot a073
-wait 1
-screenshot a074
-wait 1
-screenshot a075
-wait 1
-screenshot a076
-wait 1
-screenshot a077
-wait 1
-screenshot a078
-wait 1
-screenshot a079
-wait 1
-screenshot a080
-wait 1
-screenshot a081
-wait 1
-screenshot a082
-wait 1
-screenshot a083
-wait 1
-screenshot a084
-wait 1
-screenshot a085
-wait 1
-screenshot a086
-wait 1
-screenshot a087
-wait 1
-screenshot a088
-wait 1
-screenshot a089
-wait 1
-screenshot a090
-wait 1
-screenshot a091
-wait 1
-screenshot a092
-wait 1
-screenshot a093
-wait 1
-screenshot a094
-wait 1
-screenshot a095
-wait 1
-screenshot a096
-wait 1
-screenshot a097
-wait 1
-screenshot a098
-wait 1
-screenshot a099
 cmd tick rate 20
 bench wave_in_view 20
 screenshot 06_wave_near
@@ -349,8 +289,9 @@ cmd data get entity @s Pos
 cmd tremor wasteland status
 log --- run for the shore
 look 180 3
+release
 press forward+sprint
-wait 60
+wait 140
 pops on
 cmd tick rate 5
 screenshot d000
@@ -469,14 +410,17 @@ wait 2
 screenshot 09_oil_edge_close
 look 180 3
 # Wading in, never standing still in the oil (it takes one who stands), then a hop further in.
+release
 press forward
 wait 30
+release
 press forward+sprint+jump
 wait 30
 view front
 wait 2
 screenshot 10_in_the_oil_look_back
 view first
+release
 press forward
 wait 160
 cmd data get entity @s Pos
@@ -684,6 +628,7 @@ look 176.4 4
 screenshot e099
 cmd tick rate 20
 look 180 3
+release
 press forward+sprint+jump
 wait 20
 cmd tick rate 5

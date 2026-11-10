@@ -132,7 +132,8 @@ public final class Wasteland {
         FrontField field(long gameTime, ServerPlayer p) {
             tremor.core.math.Vec3 at = new tremor.core.math.Vec3(p.getX(), WastelandScene.TOP + 1, p.getZ());
             return new FrontField(originX, originZ, dirX, dirZ, trajectory.travelled(), seed,
-                    (gameTime - waveStart) / 20.0, holeX + 0.5, holeZ + 0.5, at, at, FrontField.MAX_SCAN_RADIUS);
+                    (gameTime - waveStart) / 20.0, holeX + 0.5, holeZ + 0.5, false, at, at,
+                    FrontField.MAX_SCAN_RADIUS);
         }
 
         /** Moves the wave on by a tick after the player, and tells the client every few ticks. */

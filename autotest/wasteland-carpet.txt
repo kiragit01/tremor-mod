@@ -1,0 +1,113 @@
+# The carpet of the chaos look: the ground ahead of the wall turning into flickering random blocks, frayed far ahead
+# and thickening toward the wall. A spectator runs (5.6 blocks a second, moved a step a tick) ahead of the wave from
+# where the player was as it began, looking at the ground under and ahead of their feet, the crest from about 45 to
+# 10 blocks behind; shot every tick at a tick rate of 5, two looks back on the way (seed 7).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-carpet.txt
+render 14
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor wasteland look chaos
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 65.6 -40.5 180 35
+wait 3
+wait 184
+bench carpet_on 20
+cmd tick rate 5
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_000
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_001
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_002
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_003
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_004
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_005
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_006
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_007
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_008
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_009
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_010
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_011
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_012
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_013
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_014
+cmd tp @s ~ ~ ~-0.56
+cmd tp @s ~ ~ ~ 0 10
+screenshot carpet_seq_015_back
+cmd tp @s ~ ~ ~ 180 35
+screenshot carpet_seq_015
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_016
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_017
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_018
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_019
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_020
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_021
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_022
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_023
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_024
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_025
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_026
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_027
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_028
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_029
+cmd tp @s ~ ~ ~-0.56
+cmd tp @s ~ ~ ~ 0 10
+screenshot carpet_seq_030_back
+cmd tp @s ~ ~ ~ 180 35
+screenshot carpet_seq_030
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_031
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_032
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_033
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_034
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_035
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_036
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_037
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_038
+cmd tp @s ~ ~ ~-0.56
+screenshot carpet_seq_039
+cmd tick rate 20
+cmd tremor wasteland leave
+wait 60
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+hud on
+quit

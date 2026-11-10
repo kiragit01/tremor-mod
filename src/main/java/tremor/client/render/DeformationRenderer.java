@@ -746,6 +746,11 @@ public final class DeformationRenderer {
             }
             // From here on its height is the one it is drawn at: it starts from its block (BumpShape.shown).
             col.h = BumpShape.shown(col.h);
+            if (frameChaos && col.inZone && !col.inBump && col.decoState != null
+                    && col.decoState.getBlock() instanceof tremor.block.WastelandLayerBlock) {
+                // A dune's layer lies on this ground: the changing copy takes its place, just over its top.
+                col.h = Math.max(col.h, col.decoState.getValue(tremor.block.WastelandLayerBlock.LAYERS) / 8.0 + 0.02);
+            }
             drawn.add(col);
             total += col.cost();
         }

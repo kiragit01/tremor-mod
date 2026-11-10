@@ -88,7 +88,7 @@ public final class WastelandGround {
         double travelled = s.waveStart() < 0 ? 0 : follower.at(time / 20.0);
         double holeX = s.waveStart() < 0 ? Double.NaN : s.holeX(), holeZ = s.waveStart() < 0 ? Double.NaN : s.holeZ();
         FrontField field = new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), travelled, s.seed(), age, holeX,
-                holeZ, anchor, here, radius);
+                holeZ, s.look() == TremorWastelandPayload.LOOK_CHAOS, anchor, here, radius);
         if (s.waveStart() >= 0) {
             WaveDread.frame(field, p.x, p.z, travelled);
         }
