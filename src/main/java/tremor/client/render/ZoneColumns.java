@@ -129,6 +129,8 @@ final class ZoneColumns {
      * the columns new to a bump do. Nothing of the ground comes at once.
      */
     private final Map<Column, double[]> rising = new HashMap<>();
+    /** Columns whose height the last {@link #evaluate} worked out (frame statistics). */
+    int evaluated;
     /** The game time of the last {@link #evaluate}, for the rise; NaN before the first. */
     private double fadeAt = Double.NaN;
 
@@ -209,6 +211,7 @@ final class ZoneColumns {
         if (!rising.isEmpty()) {
             rising.values().removeIf(share -> (share[0] += step) >= 1);
         }
+        evaluated = 0;
         double margin = ground.maxHeight() + 1; // the copies move up to maxHeight; a plant rides one block out
         for (int c = 0, nc = cells.size(); c < nc; c++) {
             Cell cell = cells.get(c);
@@ -216,6 +219,7 @@ final class ZoneColumns {
                 continue;
             }
             List<Column> columns = cell.columns;
+            evaluated += columns.size();
             for (int i = 0, n = columns.size(); i < n; i++) {
                 Column col = columns.get(i);
                 double h = ground.at(col.cx, col.cy, col.cz);

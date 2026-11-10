@@ -1166,6 +1166,8 @@ final class AutoTestRunner {
                 r.renderer().frames(), r.renderer().avgMillis(), RenderStats.avgPrepareMillis(),
                 RenderStats.avgUploadMillis(),
                 r.renderer().avgCopies(), r.renderer().avgVertices()));
+        report.raw(String.format(Locale.ROOT, "  columns     avg %.0f heights evaluated | avg %.0f drawn raised",
+                RenderStats.avgEvaluated(), RenderStats.avgRaised()));
         RenderStats.Motion motion = r.renderer().motion();
         if (motion.frames() > 0) {
             report.raw(String.format(Locale.ROOT,

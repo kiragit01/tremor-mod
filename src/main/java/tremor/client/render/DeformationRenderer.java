@@ -569,6 +569,7 @@ public final class DeformationRenderer {
             frameReady = prepare(event);
             if (frameReady) {
                 RenderStats.recordPrepare(System.nanoTime() - start);
+                RenderStats.recordColumns(zone.evaluated, drawn.size());
                 for (RenderType layer : OPAQUE) {
                     draw(layer);
                 }
@@ -635,6 +636,7 @@ public final class DeformationRenderer {
 
         frameStamp++;
         frameColumns.clear();
+        zone.evaluated = 0;
         double now = (double) tick + partialTick; // in doubles: a long and a float add as floats (ClientTremor)
         for (int b = 0; b < frameBumps.size(); b++) {
             Bump bump = frameBumps.get(b);
