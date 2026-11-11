@@ -23,7 +23,7 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import org.joml.Matrix4f;
 import tremor.Tremor;
 import tremor.core.depth.DepthBody;
-import tremor.core.depth.DepthMotion;
+import tremor.core.depth.DepthChase;
 import tremor.core.depth.DepthRoute;
 import tremor.depth.Depth;
 import tremor.network.TremorDepthPayload;
@@ -65,9 +65,37 @@ public final class DepthClient {
     private static DepthRoute route;
     private static long routeSeed;
 
-    /** How far along the route the creature's head is at {@code t}: nothing of the route behind it is left. */
-    public static double eatenTo(double t) {
-        return Double.NEGATIVE_INFINITY;
+    /** Seconds since the creature set off along the route after the player, or NaN if it has not. */
+    public static double chaseTime(float partialTick) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (!state.active() || state.chase() < 0 || !here()) {
+            return Double.NaN;
+        }
+        return (level.getGameTime() + (double) partialTick - state.chase()) / 20.0;
+    }
+
+    /** Where the creature's body lies at {@code t} (seconds into the scene): the first frame's pose, or on the route. */
+    public static DepthChase.Pose pose(double t, float partialTick) {
+        double c = chaseTime(partialTick);
+        DepthRoute r = route();
+        if (r != null && c >= 0) {
+            return DepthChase.pose(r, c);
+        }
+        return DepthChase.scene(t, state.x(), state.y(), state.z(), state.visibility());
+    }
+
+    /** How far along the route the creature's head is: nothing of the route behind it is left. */
+    public static double eatenTo(float partialTick) {
+        double c = chaseTime(partialTick);
+        DepthRoute r = route();
+        return r != null && c >= 0 ? DepthChase.head(r, c) : Double.NEGATIVE_INFINITY;
+    }
+
+    /** How much is left of shelter {@code i} (1 whole, 0 gone). */
+    public static double shelterLeft(int i, float partialTick) {
+        double c = chaseTime(partialTick);
+        DepthRoute r = route();
+        return r != null && c >= 0 ? DepthChase.left(r, i, c) : 1;
     }
 
     /** This run's route, or null if the scene does not go on into play. */
@@ -190,12 +218,13 @@ public final class DepthClient {
         if (!(t >= 0)) {
             return;
         }
-        double vis = state.visibility();
-        double hx = DepthMotion.headX(t, state.x()), ay = DepthMotion.axisY(t, state.y()),
-                az = DepthMotion.axisZ(t, state.z(), vis);
+        DepthChase.Pose pose = pose(t, 0);
         Vec3 p = player.position().add(0, player.getBbHeight() / 2, 0);
-        double u = hx - p.x, v = p.y - ay, w = p.z - az;
-        if (u < 0 || u > DepthBody.LENGTH) {
+        double[] b = pose.body(p.x, p.y, p.z);
+        double u = b[0], v = b[1], w = b[2];
+        // Not off its head's front while it comes: what that reaches is caught (on the server), not pushed aside.
+        double from = chaseTime(0) >= 0 ? DepthBody.HEAD : 0;
+        if (u < from || u > DepthBody.LENGTH) {
             return;
         }
         double out = DepthBody.outside(u, v, w);
@@ -204,7 +233,11 @@ public final class DepthClient {
         }
         double r = Math.max(1e-6, Math.hypot(v, w));
         double push = 0.04 * Math.min(3, (PUSH_FROM - out) / PUSH_FROM);
-        player.setDeltaMovement(player.getDeltaMovement().add(0, v / r * push, w / r * push));
+        // Across the body, out from its axis, in the world.
+        double[] up = pose.up(), side = pose.side();
+        double py = v / r * push, pz = w / r * push;
+        player.setDeltaMovement(player.getDeltaMovement().add(up[0] * py + side[0] * pz, up[1] * py + side[1] * pz,
+                up[2] * py + side[2] * pz));
     }
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {

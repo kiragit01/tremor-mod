@@ -1,0 +1,73 @@
+# A quick look at the Depth's chase (route seed 7): the creature coming head-on with its maw opening, seen from under
+# the first shelter, until it catches; then from along the next leg, the first shelter eaten.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-chase-check.txt
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud on
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+waitfor 40 depth: CHASE
+cmd tp @s 15.0 163.0 -41.0
+lookat 7 160 -20
+wait 40
+screenshot c01_chase_2s
+cmd tremor depth status
+wait 60
+screenshot c02_chase_5s
+wait 40
+screenshot c03_chase_7s
+wait 40
+screenshot c04_chase_9s
+bench maw_9s 20
+wait 20
+screenshot c05_chase_11s
+wait 20
+screenshot c06_chase_12s
+wait 10
+screenshot c07_chase_125s
+cmd tremor depth status
+waitfor 200 depth: CAUGHT
+screenshot c08_caught
+waitfor 200 swallowed
+wait 30
+screenshot c09_back
+log --- the first shelter eaten, from along the next leg
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+waitfor 40 depth: CHASE
+cmd tremor depth chase 11
+cmd tp @s 12.3 171 -66
+lookat 15 169 -41
+wait 40
+screenshot e01_shelter_before
+wait 50
+screenshot e02_shelter_eaten_start
+wait 10
+screenshot e03_shelter_eaten_half
+wait 10
+screenshot e04_shelter_eaten_end
+wait 20
+screenshot e05_shelter_gone
+cmd tremor depth status
+wait 60
+screenshot e06_maw_close
+bench maw_close 20
+waitfor 200 depth: CAUGHT
+waitfor 200 swallowed
+wait 30
+quit

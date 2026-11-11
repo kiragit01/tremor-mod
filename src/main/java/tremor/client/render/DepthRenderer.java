@@ -17,6 +17,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
 import tremor.client.depth.DepthClient;
 import tremor.core.depth.DepthBody;
+import tremor.core.depth.DepthChase;
 import tremor.core.depth.DepthMotion;
 import tremor.core.depth.DepthRoute;
 import tremor.core.depth.DepthShelter;
@@ -59,6 +60,9 @@ public final class DepthRenderer {
     private static int copies, vertices;
     private static List<VertexList> pool;
     private static boolean fleshSkin;
+    /** Where the body lies this frame, and the world's axis it moves along most (0 x, 1 y, 2 z). */
+    private static DepthChase.Pose pose;
+    private static int slideAxis;
     private static long tick;
 
     private DepthRenderer() {
@@ -90,15 +94,23 @@ public final class DepthRenderer {
         bake(level);
         TremorDepthPayload s = DepthClient.state();
         double vis = s.visibility();
-        double hx = DepthMotion.headX(t, s.x()), ay = DepthMotion.axisY(t, s.y()), az = DepthMotion.axisZ(t, s.z(), vis);
         Vec3 cam = event.getCamera().getPosition();
         camX = cam.x;
         camY = cam.y;
         camZ = cam.z;
-        cu = hx - camX;
-        cv = camY - ay;
-        cw = camZ - az;
-        Vector3f look = event.getCamera().getLookVector();
+        // Everything of the body is worked out in its own axes round the camera and turned into the world as it is
+        // emitted ({@link Turned}): x along it toward the head (-u), y its up, z its side.
+        pose = DepthClient.pose(t, partialTick);
+        double[] camera = pose.body(camX, camY, camZ);
+        cu = camera[0];
+        cv = camera[1];
+        cw = camera[2];
+        Vector3f lookWorld = event.getCamera().getLookVector();
+        Vector3f look = new Vector3f((float) dot(lookWorld, pose.f()), (float) dot(lookWorld, pose.up()),
+                (float) dot(lookWorld, pose.side()));
+        double[] f = pose.f();
+        slideAxis = Math.abs(f[0]) >= Math.abs(f[1]) && Math.abs(f[0]) >= Math.abs(f[2]) ? 0
+                : Math.abs(f[2]) >= Math.abs(f[1]) ? 2 : 1;
         fleshSkin = s.skin() == TremorDepthPayload.FLESH;
         pool = fleshSkin ? flesh : DeformationRenderer.chaosPool(level);
         tick = level.getGameTime();
@@ -107,7 +119,8 @@ public final class DepthRenderer {
         double lid = DepthMotion.eyeLid(t);
         eyeWidth = s.eye();
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
-        VertexConsumer out = buffers.getBuffer(RenderType.solid());
+        VertexConsumer out = turned(buffers.getBuffer(RenderType.solid()));
+        double mawOpen = maw(partialTick);
         double vis2 = vis * vis, thick2 = THICK * THICK;
         int from = Math.max(0, (int) Math.floor(cu - vis)), to = Math.min(DepthBody.LENGTH - 1, (int) Math.ceil(cu + vis));
         for (int i = from; i <= to; i++) {
@@ -126,7 +139,7 @@ public final class DepthRenderer {
                         continue;
                     }
                     boolean window = (k == DepthBody.EYE_K || k == DepthBody.EYE_K + 1) && inEye(i, j, 0);
-                    if (window) {
+                    if (window || mawOpen > 0 && i < MAW_DEEP && inMaw(j + 0.5, k + 0.5, mawOpen, -0.3)) {
                         continue; // the lids are drawn with the eye, and nothing stands behind them but the eye
                     }
                     // Round the window the skin is a socket: its sides toward the eye show once the lids part.
@@ -141,13 +154,17 @@ public final class DepthRenderer {
         if (eyeInSight) {
             lids(out, lid);
         }
+        if (mawOpen > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
+            mawInside(out, mawOpen);
+            teeth(out, mawOpen, t);
+        }
         buffers.endBatch(RenderType.solid());
         if (eyeInSight) {
             eye();
         } else {
             irisAt = -1;
         }
-        route(event.getCamera(), t);
+        route(event.getCamera(), t, partialTick);
         RenderStats.record(System.nanoTime() - start, copies, vertices);
     }
 
@@ -167,7 +184,7 @@ public final class DepthRenderer {
      * its pocket and soft glows round it, the widest twice as wide as the shell, so the dark shell stands against it
      * from any side; seen as far as the fog lets it.
      */
-    private static void route(net.minecraft.client.Camera camera, double t) {
+    private static void route(net.minecraft.client.Camera camera, double t, float partialTick) {
         DepthRoute r = DepthClient.route();
         if (r == null || t < DepthMotion.END) {
             return;
@@ -175,9 +192,9 @@ public final class DepthRenderer {
         double show = smooth((t - DepthMotion.END) / ROUTE_FADE);
         Vector3f left = camera.getLeftVector(), up = camera.getUpVector();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentEmissive(GLOW));
+        VertexConsumer out = buffers.getBuffer(RenderType.eyes(GLOW));
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
-            double alive = show;
+            double alive = show * DepthClient.shelterLeft(i, partialTick);
             if (alive <= 0.003) {
                 continue;
             }
@@ -185,12 +202,12 @@ public final class DepthRenderer {
                     + 0.3 - camY, z = Math.floor(r.z(i)) + DepthShelter.POCKET_Z - camZ;
             // A slow uneven breathing of the light, each its own.
             double breath = 0.9 + 0.1 * Math.sin(t * 1.3 + i * 2.1) * Math.sin(t * 0.47 + i);
-            billboard(out, left, up, x, y, z, 1.1, WARM_R, WARM_G, WARM_B, (float) (0.9 * alive * breath));
-            billboard(out, left, up, x, y, z, 7, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.5 * alive * breath));
-            billboard(out, left, up, x, y, z, 17, WARM_R, WARM_G * 0.85f, WARM_B * 0.7f, (float) (0.5 * alive * breath));
+            billboard(out, left, up, x, y, z, 1.4, WARM_R, WARM_G, WARM_B, (float) (0.9 * alive * breath));
+            billboard(out, left, up, x, y, z, 7, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.45 * alive * breath));
+            billboard(out, left, up, x, y, z, 17, WARM_R, WARM_G * 0.85f, WARM_B * 0.7f, (float) (0.35 * alive * breath));
         }
         buffers.endBatch();
-        line(r, t, show, buffers, left, up);
+        line(r, t, show, buffers, left, up, DepthClient.eatenTo(partialTick));
         buffers.endBatch();
     }
 
@@ -230,9 +247,8 @@ public final class DepthRenderer {
      * blocks, only within sight. Behind the creature's head nothing of it is left.
      */
     private static void line(DepthRoute r, double t, double show, MultiBufferSource.BufferSource buffers,
-                             Vector3f left, Vector3f up) {
+                             Vector3f left, Vector3f up, double eaten) {
         double reach = DepthClient.state().visibility() + 4, reach2 = reach * reach;
-        double eaten = DepthClient.eatenTo(t);
         VertexConsumer rope = buffers.getBuffer(RenderType.lines());
         int ropeColour = net.minecraft.util.FastColor.ARGB32.colorFromFloat((float) (0.5 * show), 0.5f, 0.47f, 0.4f);
         double[] p = new double[3], q = new double[3];
@@ -258,7 +274,7 @@ public final class DepthRenderer {
             }
         }
         buffers.endBatch(RenderType.lines());
-        VertexConsumer glows = buffers.getBuffer(RenderType.entityTranslucentEmissive(GLOW));
+        VertexConsumer glows = buffers.getBuffer(RenderType.eyes(GLOW));
         for (int leg = 0; leg + 1 < r.count(); leg++) {
             double len = r.s(leg + 1) - r.s(leg);
             for (double d = LINE_LIGHTS / 2; d < len - 1; d += LINE_LIGHTS) {
@@ -278,12 +294,16 @@ public final class DepthRenderer {
         }
     }
 
-    /** A square facing the camera, {@code size} wide, its middle at {@code (x, y, z)} from the camera. */
+    /**
+     * A square of soft light facing the camera, {@code size} wide, its middle at {@code (x, y, z)} from the camera:
+     * added to what is behind it (the game's glowing eyes' way), so it lights the dark and the fog fades it to nothing.
+     */
     private static void billboard(VertexConsumer out, Vector3f left, Vector3f up, double x, double y, double z,
                                   double size, float r, float g, float b, float a) {
         float h = (float) size / 2;
         float lx = left.x() * h, ly = left.y() * h, lz = left.z() * h, ux = up.x() * h, uy = up.y() * h, uz = up.z() * h;
-        int colour = net.minecraft.util.FastColor.ARGB32.colorFromFloat(a, r, g, b);
+        // Added, not blended: the strength goes into the colour.
+        int colour = net.minecraft.util.FastColor.ARGB32.colorFromFloat(1, r * a, g * a, b * a);
         float cx = (float) x, cy = (float) y, cz = (float) z;
         glowVertex(out, cx + lx + ux, cy + ly + uy, cz + lz + uz, colour, 0, 0);
         glowVertex(out, cx + lx - ux, cy + ly - uy, cz + lz - uz, colour, 0, 1);
@@ -296,29 +316,54 @@ public final class DepthRenderer {
                 0, 1, 0);
     }
 
+    private static double dot(Vector3f a, double[] b) {
+        return a.x() * b[0] + a.y() * b[1] + a.z() * b[2];
+    }
+
+    /** A consumer that turns what it is given from the body's axes into the world's. */
+    private static VertexConsumer turned(VertexConsumer to) {
+        return new Turned().set(to, pose.f(), pose.up(), pose.side());
+    }
+
+    /** The world position of a point given from the camera in the body's axes. */
+    private static double[] world(double x, double y, double z) {
+        double[] f = pose.f(), up = pose.up(), side = pose.side();
+        return new double[]{camX + x * f[0] + y * up[0] + z * side[0], camY + x * f[1] + y * up[1] + z * side[1],
+                camZ + x * f[2] + y * up[2] + z * side[2]};
+    }
+
     /** One copy, its middle at {@code (x, y, z) + 0.5} from the camera, at the light there (at least {@code minBlock}). */
     private static void emit(VertexConsumer out, VertexList mesh, double x, double y, double z, int hidden, int minBlock) {
+        emit(out, mesh, x, y, z, hidden, minBlock, 1);
+    }
+
+    /** {@link #emit}, its colour times {@code dim} besides. */
+    private static void emit(VertexConsumer out, VertexList mesh, double x, double y, double z, int hidden, int minBlock,
+                             double dim) {
         int light = light(x + 0.5, y + 0.5, z + 0.5, minBlock);
         // The game's darkest light still shows a block faintly; the creature is to be black where nothing lights it,
         // so a copy's colour fades toward black as the block light at it goes below DARK_BELOW.
-        float shade = (float) Math.min(1, 0.1 + 0.9 * (light & 0xFFFF) / (DARK_BELOW * 16.0));
+        float shade = (float) (dim * Math.min(1, 0.1 + 0.9 * (light & 0xFFFF) / (DARK_BELOW * 16.0)));
         vertices += mesh.emitLit(out, (float) x, (float) y, (float) z, hidden, light, shade);
         copies++;
     }
 
     /**
-     * The world's light at a copy's middle (from the camera): the block light eased between the two blocks it lies
-     * across along x (the way the body slides), so a sliding copy's light glides with it instead of stepping.
+     * The world's light at a copy's middle (from the camera, in the body's axes): the block light eased between the two
+     * blocks it lies across along the way the body slides, so a sliding copy's light glides with it instead of
+     * stepping.
      */
     private static int light(double x, double y, double z, int minBlock) {
-        double wx = camX + x - 0.5;
-        int bx = (int) Math.floor(wx), by = (int) Math.floor(camY + y), bz = (int) Math.floor(camZ + z);
-        double f = wx - bx;
+        double[] w = world(x, y, z);
+        // Eased along the world's axis the body slides along most.
+        w[slideAxis] -= 0.5;
+        int bx = (int) Math.floor(w[0]), by = (int) Math.floor(w[1]), bz = (int) Math.floor(w[2]);
+        double fr = w[slideAxis] - Math.floor(w[slideAxis]);
         pos.set(bx, by, bz);
         int b0 = level.getBrightness(LightLayer.BLOCK, pos), sky = level.getBrightness(LightLayer.SKY, pos);
-        pos.set(bx + 1, by, bz);
+        pos.set(bx + (slideAxis == 0 ? 1 : 0), by + (slideAxis == 1 ? 1 : 0), bz + (slideAxis == 2 ? 1 : 0));
         int b1 = level.getBrightness(LightLayer.BLOCK, pos);
-        int block = (int) Math.round((b0 + (b1 - b0) * f) * 16);
+        int block = (int) Math.round((b0 + (b1 - b0) * fr) * 16);
         return Math.max(block, minBlock * 16) | sky << 20;
     }
 
@@ -347,6 +392,103 @@ public final class DepthRenderer {
                 + 0.5 * Math.sin((u + s) / 9.0);
         int kind = (int) Math.floor((n + 2.5) / 5 * 4 + (unit(i, j, k, 5) - 0.5) * 0.6);
         return Math.max(0, Math.min(3, kind));
+    }
+
+    // ---- the maw ----
+
+    /** The maw: its radius when wide open, how deep its throat goes (blocks), and the pale blocks of its teeth. */
+    private static final double MAW_RADIUS = 12;
+    private static final int MAW_DEEP = 16;
+    /** The teeth are never darker than this block light: pale, they ring the hole even beyond the beam. */
+    private static final int TEETH_LIGHT = 8;
+    private static List<VertexList> teethMeshes;
+    /** Seconds after it set off when its head first came within {@link DepthChase#MAW_NEAR} of the player; NaN: not yet. */
+    private static double mawSince = Double.NaN;
+
+    /** How far open the maw is now, 0..1: shut while the head is far, opening over two seconds once it is near. */
+    private static double maw(float partialTick) {
+        double c = DepthClient.chaseTime(partialTick);
+        if (!(c >= 0) || c < mawSince) {
+            mawSince = Double.NaN;
+            return 0;
+        }
+        // The camera is -cu ahead of the head's tip.
+        if (Double.isNaN(mawSince) && -cu < DepthChase.MAW_NEAR) {
+            mawSince = c;
+        }
+        return Double.isNaN(mawSince) ? 0 : DepthChase.maw(c - mawSince);
+    }
+
+    /** The maw's rim's radius round the head's axis at the angle {@code theta}: uneven, never a circle. */
+    private static double rim(double theta, double open) {
+        return MAW_RADIUS * open * (1 + 0.12 * Math.sin(3 * theta + 1) + 0.07 * Math.sin(7 * theta + 2.3));
+    }
+
+    /** Whether {@code (v, w)} across the head lies within the maw's rim grown by {@code grow}. */
+    private static boolean inMaw(double v, double w, double open, double grow) {
+        return Math.hypot(v, w) < rim(Math.atan2(v, w), open) + grow;
+    }
+
+    /** How far back from the tip the head's blunt front lies at {@code r} from its axis. */
+    private static double front(double r) {
+        double a = Math.min(1, r / DepthBody.RADIUS);
+        return DepthBody.HEAD * (1 - Math.sqrt(1 - a * a));
+    }
+
+    /**
+     * Inside the maw: a throat narrowing a little as it goes {@link #MAW_DEEP} blocks in, closed at the back, its copies
+     * drawn darker the deeper they are (from three fifths of the light at them at the rim to a tenth at the back), so
+     * the hole is darker than the skin round it and black in its depth.
+     */
+    private static void mawInside(VertexConsumer out, double open) {
+        for (int d = 0; d <= MAW_DEEP; d++) {
+            double narrow = 1 - 0.4 * d / MAW_DEEP;
+            double most = MAW_RADIUS * open * 1.2 * narrow + 0.5;
+            int n = Math.max(8, (int) Math.ceil(2 * Math.PI * most));
+            for (int a = 0; a < n; a++) {
+                double theta = 2 * Math.PI * a / n, r = rim(theta, open) * narrow + 0.5;
+                double u = front(r) + d, v = r * Math.sin(theta), w = r * Math.cos(theta);
+                emit(out, skin(d, a, 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, 0.6 - 0.5 * d / MAW_DEEP);
+            }
+        }
+        double back = MAW_RADIUS * open * (1 - 0.4) + 0.5;
+        for (int a = (int) -Math.ceil(back); a <= back; a++) {
+            for (int b = (int) -Math.ceil(back); b <= back; b++) {
+                double v = a + 0.5, w = b + 0.5;
+                if (Math.hypot(v, w) < rim(Math.atan2(v, w), open) * 0.6 + 0.5) {
+                    double u = front(Math.hypot(v, w)) + MAW_DEEP + 1;
+                    emit(out, skin(MAW_DEEP + 1, a, b + 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, 0.1);
+                }
+            }
+        }
+    }
+
+    /**
+     * The teeth: three uneven rows of pale blocks round the rim, each tooth a run of copies pointing in toward the axis
+     * and a little forward, the inner row's fangs two to six long, the outer ones one or two; the rows work slowly, turning a little one way and the
+     * other and drawing in and out, and sink back into the head as the maw shuts. Never darker than a faint light, so
+     * they ring the black hole even beyond the beam.
+     */
+    private static void teeth(VertexConsumer out, double open, double t) {
+        for (int row = 0; row < 3; row++) {
+            double turn = (row % 2 == 0 ? 1 : -1) * 0.025 * t + 0.12 * Math.sin(t * 0.31 + row * 1.9);
+            double work = (row == 0 ? 0.4 : 0.25) * Math.sin(t * 0.9 + row * 2.1);
+            double ring = MAW_RADIUS * open + 0.4 + row * 1.3;
+            int n = Math.max(6, (int) (2 * Math.PI * ring / 1.7));
+            for (int k = 0; k < n; k++) {
+                double theta = 2 * Math.PI * (k + 0.6 * (unit(row, k, 0, 7) - 0.5)) / n + turn;
+                double base = rim(theta, open) + 0.4 + row * 1.3;
+                // The inner row's fangs reach far in, so the maw shows as teeth even from within the beam's reach.
+                int length = row == 0 ? 2 + (int) (unit(row, k, 0, 8) * 5) : 1 + (int) (unit(row, k, 0, 8) * (3 - row));
+                for (int m = 0; m < length; m++) {
+                    double r = Math.max(0, base - m * 0.9 - work);
+                    double u = front(base) - 0.6 - m * 0.35 + (1 - open) * 3;
+                    double v = r * Math.sin(theta), w = r * Math.cos(theta);
+                    VertexList mesh = teethMeshes.get((int) (unit(row, k, m, 9) * teethMeshes.size()));
+                    emit(out, mesh, cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, TEETH_LIGHT);
+                }
+            }
+        }
     }
 
     /** Whether cell {@code (i, j)} lies within the eye's almond window grown by {@code grow} blocks. */
@@ -402,8 +544,8 @@ public final class DepthRenderer {
         double scale = eyeWidth / DepthBody.EYE_WIDTH;
         double w = eyeWidth, h = eyeWidth * 7 / 12, plane = DepthBody.EYE_K + 1;
         // The light just in front of the eye.
-        pos.set((int) Math.floor(camX + cu - DepthBody.EYE_U), (int) Math.floor(camY - cv),
-                (int) Math.floor(camZ + DepthBody.EYE_K - 1 - cw));
+        double[] at = world(cu - DepthBody.EYE_U, -cv, DepthBody.EYE_K - 1 - cw);
+        pos.set((int) Math.floor(at[0]), (int) Math.floor(at[1]), (int) Math.floor(at[2]));
         int block = level.getBrightness(LightLayer.BLOCK, pos), sky = level.getBrightness(LightLayer.SKY, pos);
         int light = Math.max(block, EYE_GLOW) << 4 | sky << 20;
         boolean beam = block >= BEAM_ON;
@@ -425,18 +567,18 @@ public final class DepthRenderer {
         }
         irisAt = now;
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        quad(buffers.getBuffer(RenderType.entityCutoutNoCull(SCLERA)), DepthBody.EYE_U, 0, w, h, plane, light, 1);
+        quad(turned(buffers.getBuffer(RenderType.entityCutoutNoCull(SCLERA))), DepthBody.EYE_U, 0, w, h, plane, light, 1);
         double iw = w / 2;
-        quad(buffers.getBuffer(RenderType.entityCutoutNoCull(WIDE)), DepthBody.EYE_U + irisA, irisB, iw, iw,
+        quad(turned(buffers.getBuffer(RenderType.entityCutoutNoCull(WIDE))), DepthBody.EYE_U + irisA, irisB, iw, iw,
                 plane - 0.02, light, 1);
         buffers.endBatch();
         if (slit > 0.01) {
-            quad(buffers.getBuffer(RenderType.entityTranslucent(SLIT)), DepthBody.EYE_U + irisA, irisB, iw, iw,
+            quad(turned(buffers.getBuffer(RenderType.entityTranslucent(SLIT))), DepthBody.EYE_U + irisA, irisB, iw, iw,
                     plane - 0.03, light, (float) slit);
         }
         if (glint > 0.01) {
             double g = 0.5 * scale;
-            quad(buffers.getBuffer(RenderType.entityTranslucent(GLINT)), DepthBody.EYE_U + irisA + 1.0 * scale
+            quad(turned(buffers.getBuffer(RenderType.entityTranslucent(GLINT))), DepthBody.EYE_U + irisA + 1.0 * scale
                     - 0.5 * tx / len * scale, irisB + 1.25 * scale, g, g, plane - 0.04, 0xF000F0, (float) glint);
         }
         buffers.endBatch();
@@ -472,6 +614,12 @@ public final class DepthRenderer {
         flesh = new ArrayList<>();
         for (var block : tremor.block.TremorBlocks.DEPTH_FLESH) {
             flesh.add(DeformationRenderer.bakeSolid(level, block.get().defaultBlockState()));
+        }
+        teethMeshes = new ArrayList<>();
+        for (var block : new net.minecraft.world.level.block.Block[]{net.minecraft.world.level.block.Blocks.BONE_BLOCK,
+                net.minecraft.world.level.block.Blocks.CALCITE, net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK,
+                net.minecraft.world.level.block.Blocks.SMOOTH_QUARTZ, net.minecraft.world.level.block.Blocks.DIORITE}) {
+            teethMeshes.add(DeformationRenderer.bakeSolid(level, block.defaultBlockState()));
         }
     }
 

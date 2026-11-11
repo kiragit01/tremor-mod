@@ -35,6 +35,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
+import tremor.core.depth.DepthChase;
 import tremor.core.depth.DepthMotion;
 import tremor.core.depth.DepthRoute;
 import tremor.core.depth.DepthShelter;
@@ -91,6 +92,8 @@ public final class Depth {
         final DepthRoute route;
         /** Game time the creature set off after the player along the route; -1: not yet. */
         long chase = -1;
+        /** What the player is told when brought back at the end of a run in play. */
+        String said;
         Phase phase = Phase.ENTERING;
         int ticks;
         long start = -1;
@@ -133,6 +136,8 @@ public final class Depth {
                         .executes(Depth::atCommand)))
                 .then(Commands.literal("eye").then(Commands.argument("width", DoubleArgumentType.doubleArg(4, 32))
                         .executes(Depth::eyeCommand)))
+                .then(Commands.literal("chase").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 600))
+                        .executes(Depth::chaseCommand)))
                 .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
                         .executes(Depth::seedCommand)))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
@@ -229,6 +234,19 @@ public final class Depth {
         return 1;
     }
 
+    /** Sets the creature on its way as if it had set off {@code seconds} ago (a film's shortcut). */
+    private static int chaseCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Event e = event;
+        if (e == null || !e.playing || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("Not on the Depth's route"));
+            return 0;
+        }
+        e.chase = player.level().getGameTime() - Math.round(DoubleArgumentType.getDouble(ctx, "seconds") * 20);
+        send(e, player);
+        return 1;
+    }
+
     /** Fixes the next run's route (a film's, so that its script knows where the shelters are). */
     private static int seedCommand(CommandContext<CommandSourceStack> ctx) {
         long seed = LongArgumentType.getLong(ctx, "seed");
@@ -280,6 +298,11 @@ public final class Depth {
                             e.route.z(i)));
                 }
                 text += route;
+                if (e.chase >= 0) {
+                    double tc = (ctx.getSource().getLevel().getGameTime() - e.chase) / 20.0;
+                    text += String.format(java.util.Locale.ROOT, "; the creature %.1f s on its way, its head %.1f blocks along",
+                            tc, DepthChase.head(e.route, tc));
+                }
             }
         }
         String said = text;
@@ -358,6 +381,9 @@ public final class Depth {
                     e.playing = true;
                     player.removeEffect(MobEffects.WATER_BREATHING);
                 }
+                if (e.playing && e.phase == Phase.INSIDE) {
+                    play(e, player, level);
+                }
                 if (t >= DepthMotion.END && !e.play) {
                     clearBeam(e, level);
                     e.phase = Phase.ENDING;
@@ -366,9 +392,17 @@ public final class Depth {
                 }
             }
             case ENDING -> {
+                if (e.playing) {
+                    // The creature goes on eating while the screen goes black.
+                    breakShelters(e, level);
+                }
                 if (e.ticks == FADE_OUT_TICKS + 2) {
+                    String said = e.said;
                     bringBack(player);
                     blackout(player, false, FADE_OUT_TICKS);
+                    if (said != null) {
+                        player.sendSystemMessage(Component.literal(said));
+                    }
                 }
             }
         }
@@ -410,6 +444,87 @@ public final class Depth {
                 e.lights.put(pos, want.getValue());
             }
         }
+    }
+
+    // ---- the play: the chase ----
+
+    /**
+     * The route after the first frame: the creature sets off when the player reaches the first shelter
+     * ({@link DepthChase}); from then on its head eats each shelter it reaches, and its front catches the player.
+     */
+    private static void play(Event e, ServerPlayer player, ServerLevel level) {
+        long now = level.getGameTime();
+        if (e.chase < 0) {
+            if (inShelter(e, player, 1)) {
+                e.chase = now;
+                send(e, player);
+                Tremor.LOGGER.info("depth: the creature sets off after the player");
+            }
+            return;
+        }
+        breakShelters(e, level);
+        double tc = (now - e.chase) / 20.0;
+        Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
+        if (DepthChase.pose(e.route, tc).catches(c.x, c.y, c.z)) {
+            Tremor.LOGGER.info("depth: caught {} s after the creature set off, {} blocks along the route", String.format(
+                    java.util.Locale.ROOT, "%.1f", tc), String.format(java.util.Locale.ROOT, "%.1f", DepthChase.head(e.route, tc)));
+            finish(e, player, level, "The Depth swallowed you", "CAUGHT");
+        }
+    }
+
+    /** Whether the player's head is in the pocket of shelter {@code i}. */
+    private static boolean inShelter(Event e, ServerPlayer player, int i) {
+        Vec3 eye = player.getEyePosition();
+        double x = Math.floor(e.route.x(i)) + DepthShelter.POCKET_X, y = Math.floor(e.route.y(i)) + DepthShelter.POCKET_Y,
+                z = Math.floor(e.route.z(i)) + DepthShelter.POCKET_Z;
+        return eye.distanceToSqr(x, y, z) < 2.0 * 2.0;
+    }
+
+    /**
+     * Each shelter the creature's head has reached breaks up over {@link DepthChase#BREAK}: its blocks go from the
+     * outside in, each with the game's breaking particles and sound, its light dimming as they go and out with the
+     * last, the pocket water again.
+     */
+    private static void breakShelters(Event e, ServerLevel level) {
+        if (e.chase < 0) {
+            return;
+        }
+        double tc = (level.getGameTime() - e.chase) / 20.0;
+        for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
+            java.util.List<BlockPos> blocks = e.shelters.get(i);
+            double left = DepthChase.left(e.route, i, tc);
+            if (blocks == null || blocks.isEmpty() || left >= 1) {
+                continue;
+            }
+            // Outside first: the list runs from the inside out.
+            int keep = (int) Math.floor(blocks.size() * left);
+            while (blocks.size() > keep) {
+                BlockPos pos = blocks.remove(blocks.size() - 1);
+                BlockState was = level.getBlockState(pos);
+                if (!was.isAir() && !was.is(Blocks.LIGHT) && !was.is(Blocks.WATER)) {
+                    level.levelEvent(2001, pos, Block.getId(was));
+                }
+                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+            int light = (int) Math.round(SHELTER_LIGHT * left);
+            for (BlockPos pos : blocks) {
+                BlockState here = level.getBlockState(pos);
+                if (here.is(Blocks.LIGHT) && !here.getValue(LightBlock.WATERLOGGED) && here.getValue(LightBlock.LEVEL) != light) {
+                    level.setBlock(pos, light > 0 ? here.setValue(LightBlock.LEVEL, light) : Blocks.AIR.defaultBlockState(),
+                            Block.UPDATE_CLIENTS);
+                }
+            }
+        }
+    }
+
+    /** The end of a run in play: the screen goes black, then the player is brought back and told {@code said}. */
+    private static void finish(Event e, ServerPlayer player, ServerLevel level, String said, String part) {
+        clearBeam(e, level);
+        e.phase = Phase.ENDING;
+        e.ticks = 0;
+        e.said = said;
+        player.displayClientMessage(Component.literal("depth: " + part), true);
+        blackout(player, true, FADE_OUT_TICKS);
     }
 
     /** The dark blocks the shelters are built of: each shelter takes three of them. */
