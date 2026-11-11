@@ -44,6 +44,8 @@ public final class DepthClient {
     /** Marine snow: how far round the camera it drifts (blocks) and how much of it at a time. */
     private static final double SNOW_RADIUS = 16;
     private static final int SNOW_PER_TICK = 2;
+    /** None nearer the camera than this (blocks), coming in from nothing out to {@link #SNOW_FULL}: never in the face. */
+    private static final double SNOW_NEAR = 5, SNOW_FULL = 9;
     /** Closer than this to the creature's side (blocks) the player is pushed away from it, harder the closer. */
     private static final double PUSH_FROM = 3.5;
 
@@ -255,7 +257,7 @@ public final class DepthClient {
                 x = random.nextDouble() * 2 - 1;
                 y = random.nextDouble() * 2 - 1;
                 z = random.nextDouble() * 2 - 1;
-            } while (x * x + y * y + z * z > 1);
+            } while (x * x + y * y + z * z > 1 || x * x + y * y + z * z < SNOW_NEAR * SNOW_NEAR / (SNOW_RADIUS * SNOW_RADIUS));
             double px = c.x + x * SNOW_RADIUS, py = c.y + y * SNOW_RADIUS, pz = c.z + z * SNOW_RADIUS;
             if (mc.level.getFluidState(net.minecraft.core.BlockPos.containing(px, py, pz)).isEmpty()) {
                 continue;
@@ -446,7 +448,11 @@ public final class DepthClient {
         @Override
         public void tick() {
             super.tick();
-            alpha = peak * Math.min(1, Math.min(age / 40f, (lifetime - age) / 50f));
+            // Faded by its distance from the camera too, which moves: nothing drifts up close.
+            Vec3 c = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            double d = Math.sqrt(c.distanceToSqr(x, y, z));
+            double near = Math.max(0, Math.min(1, (d - SNOW_NEAR) / (SNOW_FULL - SNOW_NEAR)));
+            alpha = (float) (peak * Math.min(1, Math.min(age / 40f, (lifetime - age) / 50f)) * near * near * (3 - 2 * near));
         }
 
         @Override

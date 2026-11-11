@@ -252,12 +252,15 @@ public final class OilRenderer {
     }
 
     private static final net.minecraft.resources.ResourceLocation EYE_GLOW =
-            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/eye_glow.png");
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/oil_eye.png");
+    /** Each eye's texture is 4 texels a side (a bright 2 by 2 in a dimmer ring), drawn at the game's 16 to a block. */
+    private static final double EYE_SIZE = 4 / 16.0;
 
     /**
      * The two white dots: in front of its head toward the camera, a little apart, a touch above its middle; out for an
-     * instant every few seconds, at uneven times. Each is a soft round glow drawn over everything, so nothing cuts it
-     * with a straight edge, and only if the camera can see the place it is at (no rock between). {@code squash} is how
+     * instant every few seconds, at uneven times. Each is hard pixels at the game's grain, a bright 2 by 2 texels in a
+     * ring of dimmer ones, turned to the camera and drawn over everything, and only if the camera can see the place
+     * it is at (no rock between). {@code squash} is how
      * much of their height is left (1 open, a third: narrowed to slits), {@code tremble} how far they shake (blocks).
      */
     private record Eye(Vec3 head, double time, float alpha, double squash, double tremble) {
@@ -303,13 +306,12 @@ public final class OilRenderer {
                 continue; // behind rock: not seen
             }
             Vec3 e = at.subtract(cam);
-            dot(glow, left, camUp, e, 0.17, 0.17 * squash, 1, 1, 1, alpha);
-            dot(glow, left, camUp, e, 0.55, 0.55 * (0.4 + 0.6 * squash), 0.9f, 0.95f, 1, 0.3f * alpha);
+            dot(glow, left, camUp, e, EYE_SIZE, EYE_SIZE * squash, 1, 1, 1, alpha);
         }
         buffers.endBatch();
     }
 
-    /** A soft dot facing the camera, {@code w} wide and {@code h} high, its strength in its colour (it is added). */
+    /** A square facing the camera, {@code w} wide and {@code h} high, its strength in its colour (it is added). */
     private static void dot(VertexConsumer out, Vector3f left, Vector3f up, Vec3 c, double w, double h, float r, float g,
                             float b, float a) {
         float lx = left.x() * (float) w / 2, ly = left.y() * (float) w / 2, lz = left.z() * (float) w / 2;
