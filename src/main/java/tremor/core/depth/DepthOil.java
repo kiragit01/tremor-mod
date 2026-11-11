@@ -11,7 +11,8 @@ import java.util.Set;
 /**
  * The creature of black oil in the tunnels ({@link DepthTunnels}): a body some {@value #BODY} cells long whose head
  * goes the quickest way to the player through the tunnels' cells at {@value #SPEED} blocks a second, its body the last
- * cells the head passed through. Rock in its way it takes if it must: a wall one block thick between two open cells
+ * cells the head passed through. (The brief's 3.3 took a sprint-swim for 3.9, as in open water; through these winding
+ * tunnels, corners and all, a real sprint-swim makes some 3.3, so the creature goes at 2.8, the same share of it.) Rock in its way it takes if it must: a wall one block thick between two open cells
  * costs it {@value #ROCK_1} of a second (the block goes black, then turns to oil and it flows through), two blocks
  * {@code ROCK_1 + ROCK_2} (one after the other), three or more it cannot take. Its way is always the quickest counting
  * these costs, so at the tunnels' loops it comes through the rock. Rock it has once turned to oil stays open.
@@ -21,7 +22,7 @@ import java.util.Set;
  * Times are seconds.
  */
 public final class DepthOil {
-    public static final double SPEED = 3.3, ROCK_1 = 0.5, ROCK_2 = 2.0, RETREAT = 2, RETREAT_MAX = 6;
+    public static final double SPEED = 2.8, ROCK_1 = 0.5, ROCK_2 = 2.0, RETREAT = 2, RETREAT_MAX = 6;
     public static final int BODY = 20;
     /** Whoever its head comes within this many blocks of is caught. */
     public static final double CATCH = 1.2;

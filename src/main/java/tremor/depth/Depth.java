@@ -67,6 +67,12 @@ public final class Depth {
     /** The lantern: how far along the view each light sits (blocks) and how bright it is, the brightest nearest. */
     static final double[] BEAM_AT = {2, 5, 8, 11};
     static final int[] BEAM_LEVEL = {15, 14, 13, 12};
+    /** The ultraviolet beam lights almost nothing: its lights' levels. */
+    static final int[] UV_LEVEL = {3, 3, 2, 2};
+    /** The ultraviolet: seconds of it in a full charge, seconds for the charge to come back while it is off. */
+    static final double UV_SECONDS = 5, UV_BACK = 10;
+    /** How far along the view the ultraviolet holds the oil, and the half angle of its narrow cone (degrees). */
+    static final double UV_REACH = 10, UV_CONE = 12;
     static final int BEAM_TICKS = 2;
 
     enum Phase { ENTERING, INSIDE, ENDING }
@@ -83,6 +89,12 @@ public final class Depth {
     private static boolean nextPlay = true;
     /** The next run's route seed, if one was asked for ({@code /tremor depth seed}); otherwise a new one every run. */
     private static Long nextSeed;
+    /**
+     * Whether the client swims the player through the tunnels itself ({@code /tremor depth pilot}): a film's tool, so
+     * that a scripted swim follows the winding way and breathes at the pockets as a player who breathes only what is
+     * needed would.
+     */
+    private static boolean pilot;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
     /** The eye's width ({@code /tremor depth eye}), for the owner to choose. */
@@ -124,6 +136,15 @@ public final class Depth {
         long inTunnels = -1;
         /** The oil creature, once it has set off from the hole. */
         DepthOil oil;
+        /** Whether the lantern is on ultraviolet, what is left of its charge (0..1), and whether it holds the oil now. */
+        boolean uv, held;
+        double charge = 1;
+        /** Game time the player's head came out of the water in the cave and the tunnel's mouth began to fall in; -1:
+         * not yet. The blocks that fall, each with the second it goes at. */
+        long collapse = -1;
+        boolean sealed;
+        final java.util.List<BlockPos> falls = new java.util.ArrayList<>();
+        final java.util.List<Double> fallAt = new java.util.ArrayList<>();
         /** The cells its body fills now, and what each held before the oil came. */
         final java.util.Set<BlockPos> body = new java.util.HashSet<>();
         final Map<BlockPos, BlockState> under = new HashMap<>();
@@ -199,6 +220,12 @@ public final class Depth {
                                 .executes(ctx -> tunnelsCommand(ctx, LongArgumentType.getLong(ctx, "seed")))))
                 .then(Commands.literal("way").then(Commands.argument("index", IntegerArgumentType.integer(0, 400))
                         .executes(Depth::wayCommand)))
+                .then(Commands.literal("uv").executes(Depth::uvCommand))
+                .then(Commands.literal("pilot").executes(ctx -> {
+                    pilot = !pilot;
+                    ctx.getSource().sendSuccess(() -> Component.literal("The Depth: pilot " + (pilot ? "on" : "off")), false);
+                    return 1;
+                }))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
                 .then(Commands.literal("status").executes(Depth::statusCommand));
     }
@@ -484,7 +511,11 @@ public final class Depth {
                     player.removeEffect(MobEffects.WATER_BREATHING);
                 }
                 if (e.playing && e.phase == Phase.INSIDE) {
+                    charge(e, player);
                     play(e, player, level);
+                }
+                if (e.playing && e.phase == Phase.INSIDE) {
+                    sendOil(e, player);
                 }
                 if (t >= DepthMotion.END && !e.play) {
                     clearBeam(e, level);
@@ -527,7 +558,7 @@ public final class Depth {
         for (int n = 0; n < BEAM_AT.length; n++) {
             BlockPos pos = BlockPos.containing(eye.add(look.scale(BEAM_AT[n])));
             if (!e.keep.contains(pos)) {
-                wanted.merge(pos, BEAM_LEVEL[n], Math::max);
+                wanted.merge(pos, e.uv ? UV_LEVEL[n] : BEAM_LEVEL[n], Math::max);
             }
         }
         for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
@@ -714,7 +745,13 @@ public final class Depth {
         BlockPos mouth = BlockPos.containing(e.route.x(h), e.route.y(h), e.route.z(h));
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0).subtract(Vec3.atCenterOf(mouth));
         double in = c.x * n[0] + c.z * n[1], across = -c.x * n[1] + c.z * n[0];
-        return in > 0 && Math.abs(across) < 0.8 && Math.abs(c.y) < 0.8;
+        if (in > 0 && Math.abs(across) < 0.8 && Math.abs(c.y) < 0.8) {
+            return true;
+        }
+        // Or anywhere further in (a film's jump straight into the tunnels).
+        double[] cell = e.cells(player.position().add(0, player.getBbHeight() / 2, 0));
+        return cell[2] >= 1 && e.tunnels().kind((int) Math.floor(cell[0]), (int) Math.floor(cell[1]),
+                (int) Math.floor(cell[2])) == DepthTunnels.WATER;
     }
 
     /** The dark stones of the tunnels' rock: the wall's own. */
@@ -769,12 +806,32 @@ public final class Depth {
         long now = level.getGameTime();
         double t = (now - e.inTunnels) / 20.0;
         Vec3 centre = player.position().add(0, player.getBbHeight() / 2, 0);
-        if (t >= DepthOil.DELAY) {
+        if (e.collapse < 0) {
+            double[] eye = e.cells(player.getEyePosition());
+            if (e.tunnels().inCaveAir(eye[0], eye[1], eye[2])) {
+                startCollapse(e, level, t);
+            }
+        }
+        boolean sealed = e.collapse >= 0 && (now - e.collapse) / 20.0 >= SEAL;
+        if (e.collapse >= 0) {
+            collapse(e, player, level);
+            if (e.phase != Phase.INSIDE) {
+                return;
+            }
+        }
+        if ((now - e.inTunnels) % 20 == 0) {
+            // For the report: where the player and the oil are along the way, every second.
+            Tremor.LOGGER.info("depth: {} s, the player at cell {} of the way, air {}, the oil at {}{}",
+                    String.format(java.util.Locale.ROOT, "%.0f", t), along(e, e.cells(centre)), player.getAirSupply(),
+                    e.oil == null ? "the hole, not yet out" : along(e, e.oil.headPosition()), e.uv ? ", ultraviolet" : "");
+        }
+        if (t >= DepthOil.DELAY && !sealed) {
             if (e.oil == null) {
                 e.oil = new DepthOil(e.tunnels());
                 Tremor.LOGGER.info("depth: the oil sets off from the hole");
             }
-            e.oil.step(0.05, target(e, player), false);
+            e.held = e.uv && holds(e, player, level);
+            e.oil.step(0.05, target(e, player), e.held);
             oil(e, level);
             double[] c = e.cells(centre);
             if (e.oil.catches(c[0], c[1], c[2])) {
@@ -784,7 +841,179 @@ public final class Depth {
                 return;
             }
         }
-        sendOil(e, player);
+    }
+
+    /** The tunnel's mouth falls in over this long (seconds); then the black, and home. */
+    static final double SEAL = 2.0, OUT = 2.6;
+
+    /**
+     * The player's head is out of the water in the cave: the rock over the tunnel's mouth is to break and drop and seal
+     * it, block after block at uneven times over {@link #SEAL}, the nearest over the mouth first. Only the inner layer of
+     * the cave's rock above the pool's surface goes (never beside the water, which would flow out after it), so the cave
+     * stays closed.
+     */
+    private static void startCollapse(Event e, ServerLevel level, double t) {
+        e.collapse = level.getGameTime();
+        java.util.List<int[]> way = e.tunnels().way();
+        int[] top = way.get(way.size() - 1);
+        Map<Long, Integer> cells = e.tunnels().cells();
+        java.util.List<long[]> picks = new java.util.ArrayList<>();
+        for (Map.Entry<Long, Integer> c : cells.entrySet()) {
+            long k = c.getKey();
+            int a = DepthTunnels.a(k), b = DepthTunnels.b(k), kk = DepthTunnels.k(k);
+            double flat = Math.hypot(a - top[0], kk - top[2]);
+            if (c.getValue() != DepthTunnels.ROCK || b < top[1] + 3 || flat > 1.9) {
+                continue;
+            }
+            boolean inner = false;
+            for (int[] d : DepthTunnels.NEIGHBOURS) {
+                int n = cells.getOrDefault(DepthTunnels.key(a + d[0], b + d[1], kk + d[2]), -1);
+                inner |= n == DepthTunnels.CAVE_AIR || n == DepthTunnels.CAVE_LIGHT;
+            }
+            if (inner) {
+                picks.add(new long[]{k, Math.round(flat * 100)});
+            }
+        }
+        picks.sort((x, y) -> Long.compare(x[1], y[1]));
+        java.util.Random random = new java.util.Random(e.seed ^ 0xFA11L);
+        for (int n = 0; n < picks.size(); n++) {
+            e.falls.add(e.cell(picks.get(n)[0]));
+            // Nearest the mouth first, each at its own uneven moment, the last a little before the seal.
+            e.fallAt.add(Math.min(SEAL - 0.3, (SEAL - 0.5) * n / Math.max(1, picks.size()) + random.nextDouble() * 0.45));
+        }
+        Tremor.LOGGER.info("depth: out in the cave {} s into the tunnels, the oil's head {}; {} blocks to fall",
+                String.format(java.util.Locale.ROOT, "%.1f", t), e.oil == null ? "not yet out"
+                        : String.format(java.util.Locale.ROOT, "%.1f blocks behind", e.world(e.oil.headPosition())
+                        .distanceTo(e.world(new double[]{top[0] + 0.5, top[1] + 0.5, top[2] + 0.5}))), e.falls.size());
+    }
+
+    /**
+     * The fall: each block of rock over the mouth breaks at its moment (the game's breaking sound and specks) and drops
+     * as a falling block, with dust off the ceiling; at {@link #SEAL} the shaft's top is stone, whatever came down, and
+     * the oil stops there; a little later the black, and home: You got out.
+     */
+    private static void collapse(Event e, ServerPlayer player, ServerLevel level) {
+        double tc = (level.getGameTime() - e.collapse) / 20.0;
+        for (int n = 0; n < e.falls.size(); n++) {
+            BlockPos pos = e.falls.get(n);
+            if (e.fallAt.get(n) < 0 || tc < e.fallAt.get(n)) {
+                continue;
+            }
+            e.fallAt.set(n, -1.0);
+            BlockState was = level.getBlockState(pos);
+            if (was.isAir() || !was.getFluidState().isEmpty()) {
+                continue;
+            }
+            level.levelEvent(2001, pos, Block.getId(was));
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, was), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
+                    10, 0.6, 0.1, 0.6, 0);
+            net.minecraft.world.entity.item.FallingBlockEntity fall =
+                    net.minecraft.world.entity.item.FallingBlockEntity.fall(level, pos, was);
+            fall.disableDrop();
+        }
+        if (tc < SEAL + 0.6 && level.getGameTime() % 3 == 0) {
+            // Dust sifting off the cave's roof all the while.
+            Vec3 roof = e.world(e.tunnels().caveAir()).add(0, 1.5, 0);
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, Blocks.COBBLED_DEEPSLATE.defaultBlockState()),
+                    roof.x, roof.y, roof.z, 4, 2.0, 0.3, 2.0, 0);
+        }
+        java.util.List<int[]> way = e.tunnels().way();
+        int[] top = way.get(way.size() - 1);
+        if (tc >= SEAL && !e.sealed) {
+            e.sealed = true;
+            // Sealed: the shaft's top three cells and the pool's floor over it are stone, the oil held under it.
+            for (int b = top[1] - 2; b <= top[1] + 1; b++) {
+                BlockPos pos = e.cell(top[0], b, top[2]);
+                e.body.remove(pos);
+                place(level, pos, Blocks.COBBLED_DEEPSLATE.defaultBlockState());
+                e.built.add(pos);
+            }
+        }
+        if (tc >= OUT && e.phase == Phase.INSIDE) {
+            Tremor.LOGGER.info("depth: out");
+            finish(e, player, level, "You got out", "OUT");
+        }
+    }
+
+    /**
+     * Whether the ultraviolet beam is on the creature's head: within {@link #UV_REACH} blocks along the player's view, in
+     * a narrow cone round it, with no rock between.
+     */
+    private static boolean holds(Event e, ServerPlayer player, ServerLevel level) {
+        Vec3 eye = player.getEyePosition(), head = e.world(e.oil.headPosition()), to = head.subtract(eye);
+        double d = to.length();
+        if (d > UV_REACH || d < 1e-3 || player.getLookAngle().dot(to.scale(1 / d)) < Math.cos(Math.toRadians(UV_CONE))) {
+            return false;
+        }
+        var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, head,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(eye) > d - 0.6;
+    }
+
+    /** The ultraviolet's charge runs down while it is on and comes back while it is off; spent, the beam is light again. */
+    private static void charge(Event e, ServerPlayer player) {
+        if (e.uv) {
+            e.charge -= 0.05 / UV_SECONDS;
+            if (e.charge <= 0) {
+                e.charge = 0;
+                e.uv = false;
+                player.displayClientMessage(Component.literal("Lantern: light (the ultraviolet is spent)"), true);
+            }
+        } else {
+            e.charge = Math.min(1, e.charge + 0.05 / UV_BACK);
+        }
+    }
+
+    /**
+     * The swap-hands key, while in the Depth's play, turns the lantern between its ordinary beam and ultraviolet (no
+     * hands are swapped); the action bar says which is on.
+     */
+    public static void onSwapHands(net.neoforged.neoforge.event.entity.living.LivingSwapItemsEvent.Hands swap) {
+        if (event != null && event.player.equals(swap.getEntity().getUUID()) && event.playing && event.phase == Phase.INSIDE
+                && swap.getEntity() instanceof ServerPlayer player) {
+            swap.setCanceled(true);
+            toggleUv(event, player);
+        }
+    }
+
+    private static void toggleUv(Event e, ServerPlayer player) {
+        if (!e.uv && e.charge < 0.05) {
+            player.displayClientMessage(Component.literal("Lantern: light (the ultraviolet is spent)"), true);
+            return;
+        }
+        e.uv = !e.uv;
+        player.displayClientMessage(Component.literal(e.uv ? "Lantern: ultraviolet" : "Lantern: light"), true);
+        Tremor.LOGGER.info("depth: the lantern on {}", e.uv ? "ultraviolet" : "light");
+    }
+
+    /** {@code /tremor depth uv}: the swap-hands key's toggle, for a film's script. */
+    private static int uvCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Event e = event;
+        if (e == null || !e.playing || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("Not in the Depth's play"));
+            return 0;
+        }
+        toggleUv(e, player);
+        return 1;
+    }
+
+    /** Where along the way a point in cells is: the index of the nearest cell of the way within two cells, or -1. */
+    private static int along(Event e, double[] c) {
+        java.util.List<int[]> way = e.tunnels().way();
+        int best = -1;
+        double bestD = 4;
+        for (int i = 0; i < way.size(); i++) {
+            int[] w = way.get(i);
+            double d = Math.pow(w[0] + 0.5 - c[0], 2) + Math.pow(w[1] + 0.5 - c[1], 2) + Math.pow(w[2] + 0.5 - c[2], 2);
+            if (d < bestD) {
+                bestD = d;
+                best = i;
+            }
+        }
+        return best;
     }
 
     /**
@@ -868,20 +1097,34 @@ public final class Depth {
 
     private static void sendOil(Event e, ServerPlayer player) {
         if (e.oil == null) {
-            PacketDistributor.sendToPlayer(player, TremorOilPayload.NONE);
+            PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.uv, false,
+                    (float) e.charge, e.collapse, new long[0], pilot));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
         long[] body = e.oil.body().stream().mapToLong(c -> e.cell(c).asLong()).toArray();
-        PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), false,
-                false, 1, -1, body));
+        PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.uv,
+                e.held, (float) e.charge, e.collapse, body, pilot));
     }
 
-    /** Water again wherever this run built. */
+    /** Water again wherever this run built (and wherever in the tunnels a falling block came to rest). */
     private static void unbuild(Event e, ServerLevel level) {
         for (BlockPos pos : e.built) {
             if (!level.getBlockState(pos).is(Blocks.WATER)) {
                 level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        if (e.collapse >= 0) {
+            for (net.minecraft.world.entity.item.FallingBlockEntity fall : level.getEntitiesOfClass(
+                    net.minecraft.world.entity.item.FallingBlockEntity.class,
+                    new net.minecraft.world.phys.AABB(e.mouth).inflate(400))) {
+                fall.discard();
+            }
+            for (long c : e.tunnels().cells().keySet()) {
+                BlockPos pos = e.cell(c);
+                if (!level.getBlockState(pos).is(Blocks.WATER)) {
+                    level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+                }
             }
         }
         e.built.clear();

@@ -16,8 +16,8 @@ import java.util.Set;
  * winding gently up, down and sideways, and coming up at its end through a short shaft into a cave with air.
  * Along it:
  * <ul>
- *     <li>air pockets: small rough chambers right over the way, two high, with room for one player's head in air
- *     when they stop under it, and a faint light; the first some 15 blocks in (the player comes in from the open water
+ *     <li>air pockets: small rough chambers over the way, got into up a neck one cell high, with room for one
+ *     player's head in air, and a faint light; the first some 15 blocks in (the player comes in from the open water
  *     with little air left), then every 30 to 40;</li>
  *     <li>forks, a few blocks before some of the pockets: one branch is the way, from which the pocket's light can just
  *     be made out, the other a dead end of 6 to 10 blocks;</li>
@@ -198,6 +198,8 @@ public final class DepthTunnels {
         }
         forkList.sort((x, y) -> Integer.compare(x.at, y.at));
         boolean[] straight = new boolean[LENGTH + 1];
+        // Straight on out of the wall's hole for a few cells before it first wanders.
+        mark(straight, 0, DepthWall.TUNNEL + 3);
         for (int p : pocketList) {
             mark(straight, p - 2, p + 2);
         }
@@ -340,8 +342,9 @@ public final class DepthTunnels {
             }
             deadEnds.add(dead);
         }
-        // The pockets: a rough chamber of air right over the way, two high, a faint light in its top: a player stops
-        // under it and their head is in the air.
+        // The pockets: a neck of water one cell high up from the way and a rough chamber of air over it, two high, a
+        // faint light in its top: a player stops under it and rises, and their head is in the air (standing in the
+        // tunnel with their head in a chamber right over it, they could not get down into the swim again).
         int[] pocketAt = pocketList.stream().mapToInt(Integer::intValue).toArray();
         List<double[]> pocketAir = new ArrayList<>();
         for (int p : pocketAt) {
@@ -350,17 +353,20 @@ public final class DepthTunnels {
                 return null;
             }
             List<int[]> air = new ArrayList<>();
-            air.add(new int[]{c[0], c[1] + 1, c[2]});
             air.add(new int[]{c[0], c[1] + 2, c[2]});
+            air.add(new int[]{c[0], c[1] + 3, c[2]});
             for (int da = -1; da <= 1; da++) {
                 for (int dk = -1; dk <= 1; dk++) {
                     if ((da != 0 || dk != 0) && r.nextDouble() < 0.4) {
-                        air.add(new int[]{c[0] + da, c[1] + 1, c[2] + dk});
+                        air.add(new int[]{c[0] + da, c[1] + 2, c[2] + dk});
                         if (r.nextDouble() < 0.5) {
-                            air.add(new int[]{c[0] + da, c[1] + 2, c[2] + dk});
+                            air.add(new int[]{c[0] + da, c[1] + 3, c[2] + dk});
                         }
                     }
                 }
+            }
+            if (cells.put(key(c[0], c[1] + 1, c[2]), WATER) != null) {
+                return null;
             }
             int[] light = air.get(air.size() - 1);
             for (int[] a : air) {
@@ -368,7 +374,7 @@ public final class DepthTunnels {
                     return null;
                 }
             }
-            pocketAir.add(new double[]{c[0] + 0.5, c[1] + 1.5, c[2] + 0.5});
+            pocketAir.add(new double[]{c[0] + 0.5, c[1] + 2.5, c[2] + 0.5});
         }
         // The cave: a rough lump of air some seven blocks across over a pool, the shaft coming up through the
         // pool's floor near its edge.
@@ -450,7 +456,7 @@ public final class DepthTunnels {
             }
         }
         cells.putAll(rock);
-        double[] caveMiddle = {top[0] + 0.5 + off[0] * 0.5, top[1] + 4.5, top[2] + 0.5 + off[2] * 0.5};
+        double[] caveMiddle = {top[0] + 0.5 + off[0], top[1] + 4.5, top[2] + 0.5 + off[2]};
         return new DepthTunnels(way, deadEnds, pocketAt, forkAt, loopRanges, cells, pocketAir, caveMiddle);
     }
 

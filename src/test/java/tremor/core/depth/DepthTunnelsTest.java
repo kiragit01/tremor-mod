@@ -65,8 +65,9 @@ class DepthTunnelsTest {
             assertTrue(DepthTunnels.LENGTH + DepthTunnels.SHAFT - pockets[pockets.length - 1] <= 40, "seed " + seed);
             for (int p : pockets) {
                 int[] c = t.way().get(p);
-                int air = t.kind(c[0], c[1] + 1, c[2]);
-                assertTrue(air == DepthTunnels.POCKET_AIR || air == DepthTunnels.POCKET_LIGHT, "the air over the way");
+                assertEquals(DepthTunnels.WATER, t.kind(c[0], c[1] + 1, c[2]), "the neck");
+                int air = t.kind(c[0], c[1] + 2, c[2]);
+                assertTrue(air == DepthTunnels.POCKET_AIR || air == DepthTunnels.POCKET_LIGHT, "the air over the neck");
             }
             assertTrue(t.forks().length >= 2 && t.forks().length <= 3, "seed " + seed);
             for (List<int[]> dead : t.deadEnds()) {
@@ -179,8 +180,9 @@ class DepthTunnelsTest {
 
     /** The pace of a run, for the tests and for the report ({@code main}). */
     static final class Pace {
-        /** A sprint-swim as measured in the Depth, blocks a second; air in ticks, used one a tick, back four. */
-        static final double SWIM = 3.9;
+        /** A sprint-swim through the winding tunnels as measured (corners and all), blocks a second; air in ticks, used
+         * one a tick, back four. */
+        static final double SWIM = 3.3;
 
         /**
          * The margins (seconds) of a player who goes in with {@code air} ticks of air, sprint-swims the way and breathes
@@ -221,8 +223,8 @@ class DepthTunnelsTest {
                 if (air < need) {
                     double arrive = DepthOil.DELAY + times.get(key(way.get(to))) + lag;
                     double stopped = now;
-                    // Stop under the chamber, the head up into the air, breathe, down again and on: half a second
-                    // of stopping and starting each way.
+                    // Stop under the neck, up into the air, breathe, down again and on: half a second of stopping
+                    // and rising, half a second of sinking and setting off again.
                     now += 0.5;
                     air = Math.max(air - 10, 0);
                     now += (need + 10 - air) / 80;

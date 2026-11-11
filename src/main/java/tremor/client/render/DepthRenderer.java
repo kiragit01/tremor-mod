@@ -212,8 +212,8 @@ public final class DepthRenderer {
         int h = r.hole();
         double hx = Math.floor(r.x(h)) + 0.5 + n[0] * 2.2 - camX, hy = Math.floor(r.y(h)) + 0.5 - camY,
                 hz = Math.floor(r.z(h)) + 0.5 + n[1] * 2.2 - camZ;
-        billboard(out, left, up, hx, hy, hz, 1.2, WARM_R, WARM_G, WARM_B, (float) (0.8 * show));
-        billboard(out, left, up, hx, hy, hz, 4, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.35 * show));
+        // Small and deep in, now that the hole goes on into the tunnels: a glow, not a lit wall closing it.
+        billboard(out, left, up, hx + n[0] * 1.5, hy, hz + n[1] * 1.5, 0.6, WARM_R, WARM_G, WARM_B, (float) (0.7 * show));
         buffers.endBatch();
         line(r, t, show, buffers, left, up, DepthClient.eatenTo(partialTick));
         buffers.endBatch();

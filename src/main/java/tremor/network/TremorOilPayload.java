@@ -19,12 +19,13 @@ import tremor.Tremor;
  * @param charge   what is left of the ultraviolet's charge, 0..1
  * @param collapse game time the tunnel's mouth began to fall in behind the player in the cave; -1: not yet
  * @param body     the blocks its body fills ({@link net.minecraft.core.BlockPos#asLong}), the head's last
+ * @param pilot    whether the client swims the player through the tunnels itself (a film's tool, never in play)
  */
 public record TremorOilPayload(boolean on, double x, double y, double z, boolean inRock, boolean uv, boolean held,
-                               float charge, long collapse, long[] body)
+                               float charge, long collapse, long[] body, boolean pilot)
         implements CustomPacketPayload {
     public static final TremorOilPayload NONE = new TremorOilPayload(false, 0, 0, 0, false, false, false, 1, -1,
-            new long[0]);
+            new long[0], false);
 
     public static final Type<TremorOilPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_oil"));
@@ -43,11 +44,13 @@ public record TremorOilPayload(boolean on, double x, double y, double z, boolean
         buf.writeFloat(charge);
         buf.writeLong(collapse);
         buf.writeLongArray(body);
+        buf.writeBoolean(pilot);
     }
 
     private static TremorOilPayload read(FriendlyByteBuf buf) {
         return new TremorOilPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
-                buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readLong(), buf.readLongArray());
+                buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readLong(), buf.readLongArray(),
+                buf.readBoolean());
     }
 
     @Override

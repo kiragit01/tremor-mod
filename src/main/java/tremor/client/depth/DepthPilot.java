@@ -1,0 +1,173 @@
+package tremor.client.depth;
+
+import java.util.List;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
+import tremor.core.depth.DepthTunnels;
+
+/**
+ * A film's tool, never part of play ({@code /tremor depth pilot}): the client swims the player through the Depth's
+ * tunnels as a player who breathes only what is needed would, so a scripted run follows the winding way at a real
+ * sprint-swim and its times are a real player's. It holds the keys and turns the view toward a point a little ahead
+ * along the way (never faster than a quick turn of the head); at a pocket, if the air left would not last to the next
+ * one (or the cave) with a couple of seconds over, it stops, rises up the neck into the air, breathes until it would,
+ * sinks again and swims on; in the cave, with its head out of the water, it lets go.
+ */
+final class DepthPilot {
+    private enum Mode { SWIM, RISE, BREATHE, SINK, OUT }
+
+    /** How far ahead along the way it aims (cells), and the most it turns the view in a tick (degrees). */
+    private static final double AHEAD = 1.4, TURN = 16;
+    private static Mode mode = Mode.SWIM;
+    private static int index, pocketDone = -1, modeTicks, need;
+    private static boolean driving;
+
+    private DepthPilot() {
+    }
+
+    static void tick(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        DepthTunnels t = DepthClient.tunnels();
+        boolean on = DepthClient.oil().pilot() && DepthClient.state().active() && t != null && p != null;
+        if (!on) {
+            if (driving) {
+                keys(mc.options, false, false, false, false);
+                driving = false;
+            }
+            if (!on) {
+                mode = Mode.SWIM;
+                index = 0;
+                pocketDone = -1;
+            }
+            return;
+        }
+        driving = true;
+        List<int[]> way = t.way();
+        double[] c = DepthClient.cellOf(p.getX(), p.getY() + p.getBbHeight() / 2, p.getZ());
+        double[] eye = DepthClient.cellOf(p.getX(), p.getEyeY(), p.getZ());
+        int[] at = way.get(index);
+        boolean lost = Math.pow(at[0] + 0.5 - c[0], 2) + Math.pow(at[1] + 0.5 - c[1], 2) + Math.pow(at[2] + 0.5 - c[2], 2) > 9;
+        // Put somewhere further on (a film's jump), it finds its place along the whole way.
+        for (int i = lost && c[2] > 0 ? 0 : index; i < (lost && c[2] > 0 ? way.size() : Math.min(way.size(), index + 4)); i++) {
+            int[] w = way.get(i);
+            if (Math.pow(w[0] + 0.5 - c[0], 2) + Math.pow(w[1] + 0.5 - c[1], 2) + Math.pow(w[2] + 0.5 - c[2], 2) < 0.8 * 0.8) {
+                index = i;
+            }
+        }
+        modeTicks++;
+        Options o = mc.options;
+        switch (mode) {
+            case SWIM -> {
+                int next = nextStop(t, index);
+                if (isPocket(t, index) && pocketDone != index) {
+                    need = (int) Math.round((next - index) / 3.3 * 20 + 40);
+                    if (p.getAirSupply() < need) {
+                        set(Mode.RISE);
+                        return;
+                    }
+                    pocketDone = index;
+                }
+                if (t.inCaveAir(eye[0], eye[1], eye[2])) {
+                    set(Mode.OUT);
+                    keys(o, false, false, false, false);
+                    return;
+                }
+                // Up the shaft, then aside over the pool toward the cave's middle, away from the mouth.
+                double[] middle = t.caveAir();
+                double[] aim = index >= way.size() - 1 ? new double[]{middle[0], way.get(index)[1] + 3.2, middle[2]}
+                        : ahead(way, c);
+                steer(p, aim);
+                keys(o, true, true, false, false);
+            }
+            case RISE -> {
+                int[] w = way.get(index);
+                steer(p, new double[]{w[0] + 0.5, w[1] + 3, w[2] + 0.5 + 0.01});
+                keys(o, false, false, true, false);
+                int kind = t.kind((int) Math.floor(eye[0]), (int) Math.floor(eye[1]), (int) Math.floor(eye[2]));
+                if (kind == DepthTunnels.POCKET_AIR || kind == DepthTunnels.POCKET_LIGHT || modeTicks > 40) {
+                    set(Mode.BREATHE);
+                }
+            }
+            case BREATHE -> {
+                keys(o, false, false, false, false);
+                if (p.getAirSupply() >= Math.min(p.getMaxAirSupply(), need + 10)) {
+                    set(Mode.SINK);
+                }
+            }
+            case SINK -> {
+                keys(o, false, false, false, true);
+                int[] w = way.get(index);
+                if (p.isUnderWater() && c[1] < w[1] + 0.9 || modeTicks > 30) {
+                    pocketDone = index;
+                    set(Mode.SWIM);
+                }
+            }
+            case OUT -> {
+                // Out: it turns slowly round to the mouth behind, to see it fall in.
+                int[] top = way.get(way.size() - 1);
+                steer(p, new double[]{top[0] + 0.5, top[1] + 1, top[2] + 0.5}, 2.5);
+            }
+        }
+    }
+
+    private static void set(Mode m) {
+        mode = m;
+        modeTicks = 0;
+    }
+
+    private static boolean isPocket(DepthTunnels t, int i) {
+        for (int p : t.pockets()) {
+            if (p == i) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The next place to breathe after cell {@code i}: the next pocket, or the cave. */
+    private static int nextStop(DepthTunnels t, int i) {
+        for (int p : t.pockets()) {
+            if (p > i) {
+                return p;
+            }
+        }
+        return t.way().size() + 2;
+    }
+
+    /** The point {@link #AHEAD} cells further along the way than the player at {@code c} (in cells). */
+    private static double[] ahead(List<int[]> way, double[] c) {
+        int i = Math.min(index, way.size() - 2);
+        int[] a = way.get(i), b = way.get(i + 1);
+        double f = (c[0] - a[0] - 0.5) * (b[0] - a[0]) + (c[1] - a[1] - 0.5) * (b[1] - a[1]) + (c[2] - a[2] - 0.5) * (b[2] - a[2]);
+        double along = Math.min(way.size() - 1, i + Math.max(0, Math.min(1, f)) + AHEAD);
+        int j = (int) Math.floor(along);
+        int[] p = way.get(j), q = way.get(Math.min(way.size() - 1, j + 1));
+        double g = along - j;
+        return new double[]{p[0] + 0.5 + (q[0] - p[0]) * g, p[1] + 0.5 + (q[1] - p[1]) * g, p[2] + 0.5 + (q[2] - p[2]) * g};
+    }
+
+    /** Turns the view toward a point in cells, no faster than {@link #TURN} a tick. */
+    private static void steer(LocalPlayer p, double[] cell) {
+        steer(p, cell, TURN);
+    }
+
+    private static void steer(LocalPlayer p, double[] cell, double turn) {
+        double[] w = DepthClient.tunnelPoint(cell[0], cell[1], cell[2]);
+        Vec3 to = new Vec3(w[0], w[1], w[2]).subtract(p.getEyePosition());
+        float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+        float pitch = (float) Math.toDegrees(-Math.atan2(to.y, Math.hypot(to.x, to.z)));
+        float dy = net.minecraft.util.Mth.wrapDegrees(yaw - p.getYRot());
+        p.setYRot(p.getYRot() + (float) Math.max(-turn, Math.min(turn, dy)));
+        p.setXRot(p.getXRot() + (float) Math.max(-turn, Math.min(turn, pitch - p.getXRot())));
+    }
+
+    private static void keys(Options o, boolean forward, boolean sprint, boolean jump, boolean sneak) {
+        o.keyUp.setDown(forward);
+        o.keySprint.setDown(sprint);
+        o.keyJump.setDown(jump);
+        o.keyShift.setDown(sneak);
+    }
+}

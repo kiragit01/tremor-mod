@@ -99,18 +99,24 @@ public final class OilRenderer {
         }
         TremorOilPayload oil = DepthClient.oil(), before = DepthClient.oilBefore();
         Minecraft mc = Minecraft.getInstance();
-        if (!oil.on() || !DepthClient.here() || mc.level == null) {
+        if (!DepthClient.here() || mc.level == null) {
+            return;
+        }
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Vec3 cam = event.getCamera().getPosition();
+        double time = (mc.level.getGameTime() + pt) / 20.0;
+        if (oil.collapse() >= 0) {
+            lastGap(event, cam, time, (mc.level.getGameTime() + pt - oil.collapse()) / 20.0);
+        }
+        if (!oil.on()) {
             return;
         }
         if (bakedFor != mc.level || mass == null) {
             bakedFor = mc.level;
             mass = DeformationRenderer.bakeSolid(mc.level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
         }
-        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        Vec3 cam = event.getCamera().getPosition();
         Vec3 head = new Vec3(before.x() + (oil.x() - before.x()) * pt, before.y() + (oil.y() - before.y()) * pt,
                 before.z() + (oil.z() - before.z()) * pt);
-        double time = (mc.level.getGameTime() + pt) / 20.0;
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         // Over every cell of its body, black.
@@ -139,8 +145,26 @@ public final class OilRenderer {
         }
         buffers.endBatch(RenderType.solid());
         if (!oil.inRock()) {
-            eyes(event, head, cam, time);
+            eyes(event, head, cam, time, 1);
         }
+    }
+
+    /**
+     * As the tunnel's mouth falls in behind the player, in the last gap the two white dots show for a moment, a block
+     * and a half down the shaft, and are gone.
+     */
+    private static void lastGap(RenderLevelStageEvent event, Vec3 cam, double time, double since) {
+        double show = Math.min(smooth((since - 1.1) / 0.2), smooth((1.85 - since) / 0.15));
+        double[] top = DepthClient.shaftTop();
+        if (show <= 0 || top == null) {
+            return;
+        }
+        eyes(event, new Vec3(top[0], top[1] - 1.4, top[2]), cam, time, (float) show);
+    }
+
+    private static double smooth(double x) {
+        double t = Math.max(0, Math.min(1, x));
+        return t * t * (3 - 2 * t);
     }
 
     /** One black copy of the oil, its middle at {@code (x, y, z)} from the camera, grown on every side by {@code grow}. */
@@ -152,7 +176,7 @@ public final class OilRenderer {
      * The two white dots: in front of its head toward the camera, a little apart, a touch above its middle; out for an
      * instant every few seconds, at uneven times.
      */
-    private static void eyes(RenderLevelStageEvent event, Vec3 head, Vec3 cam, double time) {
+    private static void eyes(RenderLevelStageEvent event, Vec3 head, Vec3 cam, double time, float alpha) {
         double period = 3.7, cycle = Math.floor(time / period), local = time - cycle * period;
         double blinkAt = 0.3 + 2.8 * hash((long) cycle);
         if (local > blinkAt && local < blinkAt + 0.13) {
@@ -172,8 +196,8 @@ public final class OilRenderer {
         VertexConsumer glow = buffers.getBuffer(RenderType.eyes(DepthRenderer.GLOW));
         for (int s = -1; s <= 1; s += 2) {
             Vec3 e = middle.add(side.scale(0.15 * s)).subtract(cam);
-            DepthRenderer.billboard(glow, left, camUp, e.x, e.y, e.z, 0.1, 1, 1, 1, 1);
-            DepthRenderer.billboard(glow, left, camUp, e.x, e.y, e.z, 0.32, 0.9f, 0.95f, 1, 0.35f);
+            DepthRenderer.billboard(glow, left, camUp, e.x, e.y, e.z, 0.1, 1, 1, 1, alpha);
+            DepthRenderer.billboard(glow, left, camUp, e.x, e.y, e.z, 0.32, 0.9f, 0.95f, 1, 0.35f * alpha);
         }
         buffers.endBatch();
     }

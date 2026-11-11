@@ -130,6 +130,52 @@ public final class DepthClient {
         return route;
     }
 
+    private static tremor.core.depth.DepthTunnels tunnels;
+    private static long tunnelsSeed;
+
+    /** This run's tunnels behind the wall's hole, or null if the scene does not go on into play. */
+    public static tremor.core.depth.DepthTunnels tunnels() {
+        if (route() == null) {
+            return null;
+        }
+        if (tunnels == null || tunnelsSeed != state.seed()) {
+            tunnels = tremor.core.depth.DepthTunnels.of(state.seed());
+            tunnelsSeed = state.seed();
+        }
+        return tunnels;
+    }
+
+    /** The world point of a point in the tunnels' cells, or null if there are none. */
+    public static double[] tunnelPoint(double a, double b, double k) {
+        DepthRoute r = route();
+        if (r == null) {
+            return null;
+        }
+        int[] facing = tremor.core.depth.DepthWall.facing(r);
+        int h = r.hole();
+        double[] w = tremor.core.depth.DepthTunnels.worldPoint(facing, a, b, k);
+        return new double[]{Math.floor(r.x(h)) + w[0], Math.floor(r.y(h)) + w[1], Math.floor(r.z(h)) + w[2]};
+    }
+
+    /** The point in the tunnels' cells of a world point (there must be a route). */
+    public static double[] cellOf(double x, double y, double z) {
+        DepthRoute r = route();
+        int[] facing = tremor.core.depth.DepthWall.facing(r);
+        int h = r.hole();
+        return tremor.core.depth.DepthTunnels.cellPoint(facing, x - Math.floor(r.x(h)), y - Math.floor(r.y(h)),
+                z - Math.floor(r.z(h)));
+    }
+
+    /** The middle of the top cell of the shaft into the cave, in the world, or null. */
+    public static double[] shaftTop() {
+        tremor.core.depth.DepthTunnels t = tunnels();
+        if (t == null) {
+            return null;
+        }
+        int[] top = t.way().get(t.way().size() - 1);
+        return tunnelPoint(top[0] + 0.5, top[1] + 0.5, top[2] + 0.5);
+    }
+
     /** Whether the client's level is the Depth. */
     public static boolean here() {
         ClientLevel level = Minecraft.getInstance().level;
@@ -216,6 +262,93 @@ public final class DepthClient {
             }
             mc.particleEngine.add(new Snow(mc.level, px, py, pz, random));
         }
+        uvMotes(mc);
+        DepthPilot.tick(mc);
+    }
+
+    /**
+     * The ultraviolet's faint violet shimmer: a few motes along the beam, out to its reach, each glowing a moment and
+     * fading.
+     */
+    private static void uvMotes(Minecraft mc) {
+        if (!oil.uv()) {
+            return;
+        }
+        Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+        RandomSource random = mc.level.random;
+        for (int n = 0; n < 4; n++) {
+            double along = 1.2 + random.nextDouble() * 9;
+            double spread = 0.08 * along;
+            double x = eye.x + look.x * along + (random.nextDouble() - 0.5) * spread;
+            double y = eye.y + look.y * along + (random.nextDouble() - 0.5) * spread;
+            double z = eye.z + look.z * along + (random.nextDouble() - 0.5) * spread;
+            if (!mc.level.getBlockState(net.minecraft.core.BlockPos.containing(x, y, z)).isSolid()) {
+                mc.particleEngine.add(new Mote(mc.level, x, y, z, random));
+            }
+        }
+    }
+
+    /** A mote of the ultraviolet: a tiny violet glint, at full brightness, there and gone within a second. */
+    private static final class Mote extends TextureSheetParticle {
+        private final float peak;
+
+        Mote(ClientLevel level, double x, double y, double z, RandomSource random) {
+            super(level, x, y, z);
+            setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager()
+                    .getTexture(TextureAtlas.LOCATION_PARTICLES))
+                    .getSprite(ResourceLocation.withDefaultNamespace("generic_0")));
+            lifetime = 10 + random.nextInt(14);
+            quadSize = 0.02f + random.nextFloat() * 0.03f;
+            setColor(0.62f + random.nextFloat() * 0.1f, 0.3f + random.nextFloat() * 0.1f, 1.0f);
+            peak = 0.35f + random.nextFloat() * 0.35f;
+            alpha = 0;
+            xd = (random.nextDouble() - 0.5) * 0.01;
+            yd = (random.nextDouble() - 0.5) * 0.01;
+            zd = (random.nextDouble() - 0.5) * 0.01;
+            friction = 1;
+            gravity = 0;
+            hasPhysics = false;
+        }
+
+        @Override
+        public void tick() {
+            super.tick();
+            alpha = peak * Math.min(1, Math.min(age / 4f, (lifetime - age) / 6f));
+        }
+
+        @Override
+        protected int getLightColor(float partialTick) {
+            return 0xF000F0;
+        }
+
+        @Override
+        public ParticleRenderType getRenderType() {
+            return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
+        }
+    }
+
+    /**
+     * The ultraviolet's charge, a small violet bar over the hearts while in the Depth's play: brighter while it is on,
+     * dim while it comes back.
+     */
+    public static void onRegisterGuiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
+        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR,
+                ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_uv"), DepthClient::uvBar);
+    }
+
+    private static void uvBar(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.options.hideGui || mc.player == null || !here() || !state.active() || state.tunnels() < 0
+                && !oil.uv() && oil.charge() >= 1) {
+            return;
+        }
+        int width = 81, x = g.guiWidth() / 2 - 91, y = g.guiHeight() - 50;
+        int filled = Math.round(width * Math.max(0, Math.min(1, oil.charge())));
+        g.fill(x - 1, y - 1, x + width + 1, y + 4, 0xB0000000);
+        g.fill(x, y, x + width, y + 3, 0xFF1A1030);
+        double pulse = oil.uv() ? 0.8 + 0.2 * Math.sin(System.nanoTime() / 1.2e8) : 0.55;
+        int r = (int) (150 * pulse), gr = (int) (80 * pulse), b = (int) (255 * pulse);
+        g.fill(x, y, x + filled, y + 3, 0xFF000000 | r << 16 | gr << 8 | b);
     }
 
     /** The player is never let into the creature: near its side they are pushed gently out across it. */

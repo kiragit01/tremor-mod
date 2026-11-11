@@ -985,6 +985,10 @@ final class AutoTestRunner {
 
     private void pressKeys(Set<Script.HoldKey> keys) {
         for (Script.HoldKey key : keys) {
+            if (key == Script.HoldKey.SWAP && !mapping(key).isDown()) {
+                // The game acts on a click of this key, not on its being held: one press, one click.
+                KeyMapping.click(mapping(key).getKey());
+            }
             mapping(key).setDown(true);
         }
     }
@@ -1028,6 +1032,7 @@ final class AutoTestRunner {
             case DROP -> options.keyDrop;
             case USE -> options.keyUse;
             case PROBE_ADD -> tremor.client.ProbeTool.ADD;
+            case SWAP -> options.keySwapOffhand;
         };
     }
 
