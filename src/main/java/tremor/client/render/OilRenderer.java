@@ -178,15 +178,19 @@ public final class OilRenderer {
             float grow = (float) (0.02 + 0.05 * Math.sin(time * 5.3 + n * 1.9) * Math.sin(time * 2.1 + n));
             black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow);
         }
-        // Two smaller lumps leading it, each wandering a little off its middle, so its front is never a flat square.
-        for (int n = 0; n < 2; n++) {
-            double lead = n == 0 ? 0.26 : 0.12, wob = n == 0 ? 0.12 : 0.09;
-            Vec3 at = head.add(way.scale(lead + 0.05 * Math.sin(time * 3.7 + n)))
-                    .add(across.scale(wob * Math.sin(time * 2.3 + n * 2.6)))
-                    .add(over.scale(wob * Math.sin(time * 1.9 + n * 4.1)));
-            float grow = (float) ((n == 0 ? -0.2 : -0.1) + 0.04 * Math.sin(time * 4.4 + n * 3));
+        // Lumps reaching forward along one side of the way, then another (the side eased from one hashed angle to the
+        // next every second or so), the rest closing in behind them: never a plug filling the whole way at once.
+        double slot = time / 1.3, f0 = slot - Math.floor(slot);
+        double from = 2 * Math.PI * hash((long) Math.floor(slot) * 7 + 3), to = 2 * Math.PI * hash((long) Math.floor(slot + 1) * 7 + 3);
+        double turn = from + Math.IEEEremainder(to - from, 2 * Math.PI) * f0 * f0 * (3 - 2 * f0);
+        for (int n = 0; n < 3; n++) {
+            double lead = (n == 0 ? 0.95 : n == 1 ? 0.6 : 0.3) + 0.12 * Math.sin(time * 3.1 + n * 2);
+            double phi = turn + n * 0.5, off = 0.33 - 0.06 * n;
+            Vec3 at = head.add(way.scale(lead)).add(across.scale(off * Math.cos(phi))).add(over.scale(off * Math.sin(phi)));
+            float grow = (float) ((n == 0 ? -0.25 : n == 1 ? -0.17 : -0.1) + 0.04 * Math.sin(time * 4.4 + n * 3));
             black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow);
         }
+        dabs(out, oil.stains(), cam, head, (mc.level.getGameTime() + pt));
         buffers.endBatch(RenderType.solid());
         // Under the ultraviolet its eyes narrow to slits and tremble while the beam holds it, and (if the glow is on)
         // a faint violet sheen crawls over its front: both eased in and out.
@@ -223,6 +227,74 @@ public final class OilRenderer {
     }
 
     /** One black copy of the oil, its middle at {@code (x, y, z)} from the camera, grown on every side by {@code grow}. */
+    /** The dabs are drawn over this long (seconds) before a block goes black, and only this near the camera. */
+    private static final double DAB_WINDOW = 1.2, DAB_NEAR = 14;
+    /** Each face's two axes across it, the first crossed with the second giving its outward normal. */
+    private static final int[][][] FACE_AXES = {
+            {{1, 0, 0}, {0, 0, 1}}, {{0, 0, 1}, {1, 0, 0}}, {{0, 1, 0}, {1, 0, 0}},
+            {{1, 0, 0}, {0, 1, 0}}, {{0, 0, 1}, {0, 1, 0}}, {{0, 1, 0}, {0, 0, 1}}};
+
+    /**
+     * The oil's stain coming over the rock: on every face of a block going black that the camera can see, small dabs of
+     * pure black snapped to the texel grid, more of them and bigger the nearer the block's turn, the first near the side
+     * the oil comes from (the head's side); a hair above the face, hard-edged, nothing fading. Nothing for blocks
+     * already black.
+     */
+    private static void dabs(VertexConsumer out, long[] stains, Vec3 cam, Vec3 head, double ticks) {
+        var level = Minecraft.getInstance().level;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int n = 0; n + 1 < stains.length; n += 2) {
+            BlockPos p = BlockPos.of(stains[n]);
+            double progress = 1 - (stains[n + 1] - ticks) / (20 * DAB_WINDOW);
+            if (progress <= 0 || cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) > DAB_NEAR * DAB_NEAR
+                    || level.getBlockState(p).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                continue;
+            }
+            Vec3 toHead = head.subtract(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                if (level.getBlockState(at.setWithOffset(p, d)).isSolid()) {
+                    continue;
+                }
+                double fx = p.getX() + 0.5 + d.getStepX() * 0.5, fy = p.getY() + 0.5 + d.getStepY() * 0.5,
+                        fz = p.getZ() + 0.5 + d.getStepZ() * 0.5;
+                if ((cam.x - fx) * d.getStepX() + (cam.y - fy) * d.getStepY() + (cam.z - fz) * d.getStepZ() <= 0) {
+                    continue; // the camera is behind this face
+                }
+                int[] a = FACE_AXES[d.ordinal()][0], b = FACE_AXES[d.ordinal()][1];
+                double ha = toHead.x * a[0] + toHead.y * a[1] + toHead.z * a[2], hb = toHead.x * b[0] + toHead.y * b[1] + toHead.z * b[2];
+                // The dabs' rows run from the face's edge toward the head.
+                boolean alongA = Math.abs(ha) >= Math.abs(hb);
+                boolean fromHigh = alongA ? ha > 0 : hb > 0;
+                double ox = p.getX() + (d.getStepX() > 0 ? 1.002 : d.getStepX() < 0 ? -0.002 : 0) - cam.x;
+                double oy = p.getY() + (d.getStepY() > 0 ? 1.002 : d.getStepY() < 0 ? -0.002 : 0) - cam.y;
+                double oz = p.getZ() + (d.getStepZ() > 0 ? 1.002 : d.getStepZ() < 0 ? -0.002 : 0) - cam.z;
+                for (int[] r : tremor.core.depth.DepthLook.dabs(stains[n] * 6 + d.ordinal(), progress)) {
+                    // r: across from r[0] to r[2], along (from the oil's side) from r[1] to r[3], in texels.
+                    double along0 = fromHigh ? 16 - r[3] : r[1], along1 = fromHigh ? 16 - r[1] : r[3];
+                    double a0 = (alongA ? along0 : r[0]) / 16, a1 = (alongA ? along1 : r[2]) / 16;
+                    double b0 = (alongA ? r[0] : along0) / 16, b1 = (alongA ? r[2] : along1) / 16;
+                    dab(out, ox, oy, oz, a, b, a0, a1, b0, b1, d);
+                }
+            }
+        }
+    }
+
+    /** One dab: the rectangle {@code [a0, a1] x [b0, b1]} of a face (in blocks along its axes), black, both ways round. */
+    private static void dab(VertexConsumer out, double ox, double oy, double oz, int[] a, int[] b, double a0, double a1,
+                            double b0, double b1, net.minecraft.core.Direction d) {
+        double[][] c = {{a0, b0}, {a1, b0}, {a1, b1}, {a0, b1}};
+        float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
+        for (int pass = 0; pass < 2; pass++) {
+            for (int k = 0; k < 4; k++) {
+                double[] q = c[pass == 0 ? k : 3 - k];
+                float x = (float) (ox + a[0] * q[0] + b[0] * q[1]), y = (float) (oy + a[1] * q[0] + b[1] * q[1]),
+                        z = (float) (oz + a[2] * q[0] + b[2] * q[1]);
+                out.addVertex(x, y, z, 0xFF000000, 0, 0, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                        0xF000F0, nx, ny, nz);
+            }
+        }
+    }
+
     private static void black(VertexConsumer out, double x, double y, double z, float grow) {
         mass.emitShaded(out, (float) x - 0.5f, (float) y - 0.5f, (float) z - 0.5f, grow, 0);
     }

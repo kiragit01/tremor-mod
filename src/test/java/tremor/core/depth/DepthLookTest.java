@@ -87,4 +87,27 @@ class DepthLookTest {
         assertTrue(most > 0.15 && most < 0.45, "swell " + most);
         assertTrue(step < 0.15, "neighbours differ by little: " + step);
     }
+
+    @Test
+    void theOilsStainRunsInThinVeinsAndGoesBlackPatchByPatchInDabs() {
+        int veins = 0, cells = 0;
+        double least = 9, most = 0;
+        for (int x = 0; x < 40; x++) {
+            for (int z = 0; z < 40; z++) {
+                cells++;
+                veins += DepthLook.vein(x, 0, z, 7) ? 1 : 0;
+                double d = DepthLook.stainDelay(x, 0, z, 7);
+                least = Math.min(least, d);
+                most = Math.max(most, d);
+                double lead = DepthLook.veinLead(x, 0, z, 7);
+                assertTrue(lead >= 2 && lead <= 5);
+            }
+        }
+        assertTrue(veins > cells / 30 && veins < cells / 4, "veins " + veins + " of " + cells);
+        assertTrue(least < 0.5 && most > 1.5, "patches and islands: " + least + ".." + most);
+        assertTrue(DepthLook.dabs(12345L, 0.05).size() < DepthLook.dabs(12345L, 0.9).size());
+        for (int[] d : DepthLook.dabs(999L, 1)) {
+            assertTrue(d[0] >= 0 && d[1] >= 0 && d[2] <= 16 && d[3] <= 16 && d[2] > d[0] && d[3] > d[1]);
+        }
+    }
 }

@@ -202,6 +202,75 @@ public final class DepthLook {
         return new int[]{(int) Math.floor(unit(slot, eye, 1, 32) * 3) - 1, (int) Math.floor(unit(slot, eye, 2, 33) * 3) - 1};
     }
 
+    // ---- the oil's stain on the rock: veins running ahead, patches after, dabs over each face ----
+
+    /**
+     * Whether rock block {@code (x, y, z)} lies on one of the oil's veins in run {@code seed}: thin wandering paths a
+     * block wide along walls, floor and roof, branching where they meet (where a slow noise crosses its middle).
+     */
+    public static boolean vein(int x, int y, int z, long seed) {
+        int s = (int) seed;
+        return Math.abs(noise3(x * 0.27, y * 0.27, z * 0.27, s) - 0.5) < 0.05;
+    }
+
+    /** How far ahead of the oil's head (blocks) a vein's stain runs at {@code (x, y, z)}: 2 to 5, hashed per run. */
+    public static double veinLead(int x, int y, int z, long seed) {
+        return 2 + 3 * noise3(x * 0.15 + 40, y * 0.15, z * 0.15, (int) seed + 7);
+    }
+
+    /**
+     * How long after the oil's body comes beside it rock block {@code (x, y, z)} goes black (seconds): patch by patch
+     * (a slow noise plus a little of its own), a few islands holding out a second or two more.
+     */
+    public static double stainDelay(int x, int y, int z, long seed) {
+        int s = (int) seed;
+        double d = 0.2 + 1.0 * noise3(x * 0.5, y * 0.5, z * 0.5, s + 3) + 0.25 * unit(x, y, z, s + 4);
+        return unit(x, y, z, s + 5) < 0.12 ? d + 1 + unit(x, y, z, s + 6) : d;
+    }
+
+    /** The most dabs on one face. */
+    public static final int DABS = 24;
+
+    /**
+     * The dabs of black on a face going black, at {@code progress} (0 the first, 1 the face as good as covered), the
+     * oil coming from texel row 0 (the face's grid turned so): rectangles snapped to the 16-a-block texel grid, 1 to 4
+     * by 1 to 6, the first near the side the oil comes from and a few flung further on, each growing a texel or two
+     * after it appears. As {u0, v0, u1, v1} in texels.
+     */
+    public static java.util.List<int[]> dabs(long key, double progress) {
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        for (int n = 0; n < DABS; n++) {
+            double appear = Math.pow(unit((int) key, (int) (key >>> 32), n, 41), 0.8);
+            if (appear > progress) {
+                continue;
+            }
+            boolean flung = unit((int) key, (int) (key >>> 32), n, 42) < 0.15;
+            double reach = flung ? 16 : 16 * Math.min(1, 0.25 + appear);
+            int w = 1 + (int) (unit((int) key, n, 1, 43) * 4), h = 1 + (int) (unit((int) key, n, 2, 44) * 6);
+            int grow = (int) Math.min(2, (progress - appear) * 6);
+            int u0 = (int) (unit((int) key, n, 3, 45) * (16 - w)), v0 = (int) (unit((int) key, n, 4, 46) * Math.max(1, reach - h));
+            out.add(new int[]{Math.max(0, u0 - grow / 2), Math.max(0, v0 - grow / 2), Math.min(16, u0 + w + grow),
+                    Math.min(16, v0 + h + grow)});
+        }
+        return out;
+    }
+
+    /** Smooth noise in space, 0..1, from hashed values at whole points eased between. */
+    public static double noise3(double x, double y, double z, int seed) {
+        int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y), z0 = (int) Math.floor(z);
+        double tx = x - x0, ty = y - y0, tz = z - z0;
+        tx = tx * tx * (3 - 2 * tx);
+        ty = ty * ty * (3 - 2 * ty);
+        tz = tz * tz * (3 - 2 * tz);
+        double sum = 0;
+        for (int c = 0; c < 8; c++) {
+            int a = c & 1, b = c >> 1 & 1, d = c >> 2 & 1;
+            double wgt = (a == 1 ? tx : 1 - tx) * (b == 1 ? ty : 1 - ty) * (d == 1 ? tz : 1 - tz);
+            sum += wgt * unit(x0 + a, y0 + b, z0 + d, seed + 50);
+        }
+        return sum;
+    }
+
     /** Smooth noise over the plane, 0..1, from hashed values at whole points eased between. */
     public static double noise(double x, double y) {
         int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);

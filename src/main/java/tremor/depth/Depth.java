@@ -156,6 +156,8 @@ public final class Depth {
         final java.util.List<Double> fallAt = new java.util.ArrayList<>();
         /** The cells its body fills now, and what each held before the oil came. */
         final java.util.Set<BlockPos> body = new java.util.HashSet<>();
+        /** Rock the oil's stain is coming to, and the game tick it goes black at (the client dabs it till then). */
+        final Map<BlockPos, Long> stainDue = new HashMap<>();
         final Map<BlockPos, BlockState> under = new HashMap<>();
 
         Event(ServerPlayer p, ResourceKey<Level> fromLevel, Vec3 fromPos) {
@@ -1339,15 +1341,74 @@ public final class Depth {
                 Tremor.LOGGER.info("depth: the oil comes through the rock at {} {} {}", pos.getX(), pos.getY(), pos.getZ());
             }
             e.built.add(pos);
+            // The rock beside it goes black patch by patch, each block after its own delay, never as a ring.
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
-                stain(e, level, pos.relative(d));
+                BlockPos b = pos.relative(d);
+                schedule(e, level, b, level.getGameTime() + Math.round(20 * (STAIN_DABS
+                        + tremor.core.depth.DepthLook.stainDelay(b.getX(), b.getY(), b.getZ(), e.seed))));
             }
         }
         e.body.clear();
         e.body.addAll(now);
+        veins(e, level);
+        for (var it = e.stainDue.entrySet().iterator(); it.hasNext(); ) {
+            var due = it.next();
+            if (due.getValue() <= level.getGameTime()) {
+                stain(e, level, due.getKey());
+                it.remove();
+            }
+        }
         long black = e.oil.blackening();
         if (black != DepthOil.NONE) {
             stain(e, level, e.cell(black));
+        }
+    }
+
+    /** How long (seconds) the client dabs a block of rock with black before it goes black. */
+    private static final double STAIN_DABS = 0.4;
+
+    /** Rock at {@code pos} (if it is rock the stain can take) is to go black at game tick {@code at}, or sooner. */
+    private static void schedule(Event e, ServerLevel level, BlockPos pos, long at) {
+        BlockState here = level.getBlockState(pos);
+        if (here.isAir() || !here.getFluidState().isEmpty() || here.is(Blocks.LIGHT)
+                || here.is(tremor.block.TremorBlocks.OIL_MASS.get()) || !here.isSolid()) {
+            return;
+        }
+        e.stainDue.merge(pos.immutable(), at, Math::min);
+    }
+
+    /**
+     * The veins: rock on one of the run's vein paths within its lead (2 to 5 blocks) of the oil's head, toward the
+     * player, and open to the tunnel, is stained ahead of the body, a trail of dabs before it fills.
+     */
+    private static void veins(Event e, ServerLevel level) {
+        if (e.oil.inRock()) {
+            return;
+        }
+        Vec3 head = e.world(e.oil.headPosition());
+        BlockPos centre = BlockPos.containing(head);
+        long now = level.getGameTime();
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dy = -5; dy <= 5; dy++) {
+                for (int dz = -5; dz <= 5; dz++) {
+                    BlockPos b = centre.offset(dx, dy, dz);
+                    if (e.stainDue.containsKey(b) || !tremor.core.depth.DepthLook.vein(b.getX(), b.getY(), b.getZ(), e.seed)) {
+                        continue;
+                    }
+                    double d = Math.sqrt(head.distanceToSqr(b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5));
+                    if (d > tremor.core.depth.DepthLook.veinLead(b.getX(), b.getY(), b.getZ(), e.seed)) {
+                        continue;
+                    }
+                    boolean open = false;
+                    for (net.minecraft.core.Direction dir : net.minecraft.core.Direction.values()) {
+                        BlockState n = level.getBlockState(b.relative(dir));
+                        open |= !n.getFluidState().isEmpty() || n.isAir();
+                    }
+                    if (open) {
+                        schedule(e, level, b, now + Math.round(20 * (STAIN_DABS + 0.6 * d / 5)));
+                    }
+                }
+            }
         }
     }
 
@@ -1365,13 +1426,21 @@ public final class Depth {
     private static void sendOil(Event e, ServerPlayer player) {
         if (e.oil == null) {
             PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.uv, false,
-                    (float) e.charge, e.collapse, new long[0], pilot, glow));
+                    (float) e.charge, e.collapse, new long[0], pilot, glow, new long[0]));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
         long[] body = e.oil.body().stream().mapToLong(c -> e.cell(c).asLong()).toArray();
+        // The stains coming near the player: place and the tick it goes black, in pairs.
+        java.util.List<Long> pairs = new java.util.ArrayList<>();
+        for (var due : e.stainDue.entrySet()) {
+            if (pairs.size() < 800 && due.getKey().distSqr(player.blockPosition()) < 24 * 24) {
+                pairs.add(due.getKey().asLong());
+                pairs.add(due.getValue());
+            }
+        }
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.uv,
-                e.held, (float) e.charge, e.collapse, body, pilot, glow));
+                e.held, (float) e.charge, e.collapse, body, pilot, glow, pairs.stream().mapToLong(Long::longValue).toArray()));
     }
 
     /** Water again wherever this run built (and wherever in the tunnels a falling block came to rest). */
