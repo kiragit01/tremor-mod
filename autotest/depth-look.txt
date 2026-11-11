@@ -1,17 +1,14 @@
-# The Depth's creature in its second look, for the owner to choose from, shot close (6 to 8 blocks). Frame
-# sequences at /tick rate 5, named <sequence><number>:
+# The Depth's creature, third pass. Frame sequences at /tick rate 5, named <sequence><number>:
 #   wa   the flank breathing in the beam, slick, 7 blocks off, a frame every two ticks (from 30.5 s, the body still)
-#   wb1..wb4  the four skins (slick, basalt, hide, glass), 7 blocks off, a frame a tick
-#   wc   the body gliding past, its curve above, a frame a tick (from 38 s): no block comes or goes at once
-#   pa, pb, pc  the eye as black, white, deep: the flank shut and the funnel opening (000-009, from
-#        50.6 s), the camera swimming past 7 blocks off so the funnel is seen travelling after it, the view held on a
-#        fixed point (010-029, a frame every three ticks), the beam turned slowly onto the pupil: the throat tightens,
-#        the lens narrows (030-041, every two ticks), and the funnel filling back as the body leaves (042-065, every
-#        tick); a bench of the frame time with the funnel in view
-#   pd   a look straight into deep, from 7 blocks
-#   oa   the oil's eyes coming down a tunnel, the walls lit by them (the tunnels film's tb: seed 7)
-# HUD off, the debug status lines off (/tremor depth quiet on), command feedback off. Every jump in the scene's time
-# (depth at) is made between sequences; the view is turned only slowly.
+#   ws1..ws4  one still of each skin (slick, basalt, hide, glass) from 3 blocks, straight at the flank
+#   wc   the body gliding past, its curve above, a frame a tick (from 38 s)
+#   pa   the eye: the funnel opening (000-009, from 50.6 s), the camera swimming round it in a wide arc 9 blocks off,
+#        the view held on it, so the white pupil is seen keeping on the player (010-039, a frame every three ticks),
+#        the beam on the pupil (040-049, every two ticks), the funnel filling back as the body leaves (050-073)
+#   oa   the oil coming down a tunnel, its veins running ahead and the rock going black in dabs (the tunnels film's
+#        tb: seed 7, a look back down a straight stretch)
+# The skin's pops (copies coming or going where they could be seen) are logged by the client as "depth pops" with the
+# scene's time; the bench funnel_48 gives the frame time with the funnel in view.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-look.txt
 render 10
 cmd gamerule sendCommandFeedback false
@@ -24,7 +21,6 @@ cmd tremor depth enter 48 slick scene
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
 cmd tremor depth glint on
-cmd tremor depth specks off
 cmd tremor depth smooth on
 waitchunks
 # The skin is worked out once on the client, away from the render thread: give it time.
@@ -154,159 +150,35 @@ wait 1
 screenshot wa058
 wait 1
 screenshot wa059
-wait 1
-screenshot wa060
-wait 1
-screenshot wa061
-wait 1
-screenshot wa062
-wait 1
-screenshot wa063
-wait 1
-screenshot wa064
-wait 1
-screenshot wa065
-wait 1
-screenshot wa066
-wait 1
-screenshot wa067
-wait 1
-screenshot wa068
-wait 1
-screenshot wa069
-wait 1
-screenshot wa070
-wait 1
-screenshot wa071
-wait 1
-screenshot wa072
-wait 1
-screenshot wa073
-wait 1
-screenshot wa074
-wait 1
-screenshot wa075
-wait 1
-screenshot wa076
-wait 1
-screenshot wa077
-wait 1
-screenshot wa078
-wait 1
-screenshot wa079
 cmd tick rate 20
-log --- wb1: slick
+log --- ws1: slick from 3 blocks
 cmd tremor depth look 48 slick
 cmd tremor depth at 32
-cmd tp @s 0.5 160 5.5
-look -15 2
-wait 10
-cmd tick rate 5
-screenshot wb1_000
-screenshot wb1_001
-screenshot wb1_002
-screenshot wb1_003
-screenshot wb1_004
-screenshot wb1_005
-screenshot wb1_006
-screenshot wb1_007
-screenshot wb1_008
-screenshot wb1_009
-screenshot wb1_010
-screenshot wb1_011
-screenshot wb1_012
-screenshot wb1_013
-screenshot wb1_014
-screenshot wb1_015
-screenshot wb1_016
-screenshot wb1_017
-screenshot wb1_018
-screenshot wb1_019
-cmd tick rate 20
-log --- wb2: basalt
+cmd tp @s 0.5 160 9.5
+look 0 0
+wait 15
+screenshot ws1
+log --- ws2: basalt from 3 blocks
 cmd tremor depth look 48 basalt
 cmd tremor depth at 32
-cmd tp @s 0.5 160 5.5
-look -15 2
-wait 10
-cmd tick rate 5
-screenshot wb2_000
-screenshot wb2_001
-screenshot wb2_002
-screenshot wb2_003
-screenshot wb2_004
-screenshot wb2_005
-screenshot wb2_006
-screenshot wb2_007
-screenshot wb2_008
-screenshot wb2_009
-screenshot wb2_010
-screenshot wb2_011
-screenshot wb2_012
-screenshot wb2_013
-screenshot wb2_014
-screenshot wb2_015
-screenshot wb2_016
-screenshot wb2_017
-screenshot wb2_018
-screenshot wb2_019
-cmd tick rate 20
-log --- wb3: hide
+cmd tp @s 0.5 160 9.5
+look 0 0
+wait 15
+screenshot ws2
+log --- ws3: hide from 3 blocks
 cmd tremor depth look 48 hide
 cmd tremor depth at 32
-cmd tp @s 0.5 160 5.5
-look -15 2
-wait 10
-cmd tick rate 5
-screenshot wb3_000
-screenshot wb3_001
-screenshot wb3_002
-screenshot wb3_003
-screenshot wb3_004
-screenshot wb3_005
-screenshot wb3_006
-screenshot wb3_007
-screenshot wb3_008
-screenshot wb3_009
-screenshot wb3_010
-screenshot wb3_011
-screenshot wb3_012
-screenshot wb3_013
-screenshot wb3_014
-screenshot wb3_015
-screenshot wb3_016
-screenshot wb3_017
-screenshot wb3_018
-screenshot wb3_019
-cmd tick rate 20
-log --- wb4: glass
+cmd tp @s 0.5 160 9.5
+look 0 0
+wait 15
+screenshot ws3
+log --- ws4: glass from 3 blocks
 cmd tremor depth look 48 glass
 cmd tremor depth at 32
-cmd tp @s 0.5 160 5.5
-look -15 2
-wait 10
-cmd tick rate 5
-screenshot wb4_000
-screenshot wb4_001
-screenshot wb4_002
-screenshot wb4_003
-screenshot wb4_004
-screenshot wb4_005
-screenshot wb4_006
-screenshot wb4_007
-screenshot wb4_008
-screenshot wb4_009
-screenshot wb4_010
-screenshot wb4_011
-screenshot wb4_012
-screenshot wb4_013
-screenshot wb4_014
-screenshot wb4_015
-screenshot wb4_016
-screenshot wb4_017
-screenshot wb4_018
-screenshot wb4_019
-cmd tick rate 20
+cmd tp @s 0.5 160 9.5
+look 0 0
+wait 15
+screenshot ws4
 log --- wc: the body gliding, its curve above
 cmd tremor depth look 48 slick
 cmd tremor depth at 38
@@ -345,10 +217,9 @@ screenshot wc027
 screenshot wc028
 screenshot wc029
 cmd tick rate 20
-log --- pa: the black funnel
-cmd tremor depth eye black
-cmd tp @s 5.5 160 5.5
-lookat 0.5 160 12.5
+log --- pa: the eye
+cmd tp @s -4.0 160.5 4.7
+lookat 0.5 159.5 12.5
 cmd tremor depth at 50.6
 wait 1
 cmd tick rate 5
@@ -362,102 +233,120 @@ screenshot pa006
 screenshot pa007
 screenshot pa008
 screenshot pa009
-cmd tp @s 5.50 160.00 5.5
-lookat 0.5 160 12.5
+cmd tp @s -4.00 160.50 4.71
+lookat 0.5 159.5 12.5
 screenshot pa010
-cmd tp @s 4.87 160.08 5.5
-lookat 0.5 160 12.5
+cmd tp @s -3.57 160.66 4.47
+lookat 0.5 159.5 12.5
 screenshot pa011
-cmd tp @s 4.24 160.16 5.5
-lookat 0.5 160 12.5
+cmd tp @s -3.13 160.82 4.26
+lookat 0.5 159.5 12.5
 screenshot pa012
-cmd tp @s 3.61 160.24 5.5
-lookat 0.5 160 12.5
+cmd tp @s -2.68 160.98 4.08
+lookat 0.5 159.5 12.5
 screenshot pa013
-cmd tp @s 2.97 160.32 5.5
-lookat 0.5 160 12.5
+cmd tp @s -2.22 161.13 3.92
+lookat 0.5 159.5 12.5
 screenshot pa014
-cmd tp @s 2.34 160.39 5.5
-lookat 0.5 160 12.5
+cmd tp @s -1.75 161.27 3.79
+lookat 0.5 159.5 12.5
 screenshot pa015
-cmd tp @s 1.71 160.47 5.5
-lookat 0.5 160 12.5
+cmd tp @s -1.28 161.41 3.68
+lookat 0.5 159.5 12.5
 screenshot pa016
-cmd tp @s 1.08 160.55 5.5
-lookat 0.5 160 12.5
+cmd tp @s -0.80 161.53 3.59
+lookat 0.5 159.5 12.5
 screenshot pa017
-cmd tp @s 0.45 160.63 5.5
-lookat 0.5 160 12.5
+cmd tp @s -0.31 161.64 3.54
+lookat 0.5 159.5 12.5
 screenshot pa018
-cmd tp @s -0.18 160.71 5.5
-lookat 0.5 160 12.5
+cmd tp @s 0.18 161.74 3.51
+lookat 0.5 159.5 12.5
 screenshot pa019
-cmd tp @s -0.82 160.79 5.5
-lookat 0.5 160 12.5
+cmd tp @s 0.66 161.83 3.50
+lookat 0.5 159.5 12.5
 screenshot pa020
-cmd tp @s -1.45 160.87 5.5
-lookat 0.5 160 12.5
+cmd tp @s 1.15 161.89 3.52
+lookat 0.5 159.5 12.5
 screenshot pa021
-cmd tp @s -2.08 160.95 5.5
-lookat 0.5 160 12.5
+cmd tp @s 1.63 161.95 3.57
+lookat 0.5 159.5 12.5
 screenshot pa022
-cmd tp @s -2.71 161.03 5.5
-lookat 0.5 160 12.5
+cmd tp @s 2.12 161.98 3.65
+lookat 0.5 159.5 12.5
 screenshot pa023
-cmd tp @s -3.34 161.11 5.5
-lookat 0.5 160 12.5
+cmd tp @s 2.59 162.00 3.75
+lookat 0.5 159.5 12.5
 screenshot pa024
-cmd tp @s -3.97 161.18 5.5
-lookat 0.5 160 12.5
+cmd tp @s 3.06 162.00 3.87
+lookat 0.5 159.5 12.5
 screenshot pa025
-cmd tp @s -4.61 161.26 5.5
-lookat 0.5 160 12.5
+cmd tp @s 3.53 161.98 4.02
+lookat 0.5 159.5 12.5
 screenshot pa026
-cmd tp @s -5.24 161.34 5.5
-lookat 0.5 160 12.5
+cmd tp @s 3.98 161.95 4.20
+lookat 0.5 159.5 12.5
 screenshot pa027
-cmd tp @s -5.87 161.42 5.5
-lookat 0.5 160 12.5
+cmd tp @s 4.43 161.89 4.40
+lookat 0.5 159.5 12.5
 screenshot pa028
-cmd tp @s -6.50 161.50 5.5
-lookat 0.5 160 12.5
+cmd tp @s 4.86 161.83 4.63
+lookat 0.5 159.5 12.5
 screenshot pa029
-lookat 0.50 160.00 12.5
+cmd tp @s 5.28 161.74 4.87
+lookat 0.5 159.5 12.5
 screenshot pa030
-lookat -0.67 160.25 12.5
+cmd tp @s 5.68 161.64 5.14
+lookat 0.5 159.5 12.5
 screenshot pa031
-lookat -1.83 160.50 12.5
+cmd tp @s 6.08 161.53 5.43
+lookat 0.5 159.5 12.5
 screenshot pa032
-lookat -3.00 160.75 12.5
+cmd tp @s 6.45 161.41 5.75
+lookat 0.5 159.5 12.5
 screenshot pa033
-lookat -4.17 161.00 12.5
+cmd tp @s 6.81 161.27 6.08
+lookat 0.5 159.5 12.5
 screenshot pa034
-lookat -5.33 161.25 12.5
+cmd tp @s 7.14 161.13 6.43
+lookat 0.5 159.5 12.5
 screenshot pa035
-lookat -6.50 161.50 12.5
+cmd tp @s 7.46 160.98 6.80
+lookat 0.5 159.5 12.5
 screenshot pa036
-lookat -6.50 161.50 12.5
+cmd tp @s 7.76 160.82 7.18
+lookat 0.5 159.5 12.5
 screenshot pa037
-lookat -6.50 161.50 12.5
+cmd tp @s 8.04 160.66 7.58
+lookat 0.5 159.5 12.5
 screenshot pa038
-lookat -6.50 161.50 12.5
+cmd tp @s 8.29 160.50 8.00
+lookat 0.5 159.5 12.5
 screenshot pa039
-lookat -6.50 161.50 12.5
+look 60.00 0.00
 screenshot pa040
-lookat -6.50 161.50 12.5
+look 52.50 0.00
 screenshot pa041
+look 45.00 0.00
+screenshot pa042
+look 37.50 0.00
+screenshot pa043
+look 30.00 0.00
+screenshot pa044
+look 22.50 0.00
+screenshot pa045
+look 15.00 0.00
+screenshot pa046
+look 7.50 0.00
+screenshot pa047
+look 0.00 0.00
+screenshot pa048
+look 0.00 0.00
+screenshot pa049
 cmd tick rate 20
 bench funnel_48 10
-wait 8
+wait 10
 cmd tick rate 5
-screenshot pa042
-screenshot pa043
-screenshot pa044
-screenshot pa045
-screenshot pa046
-screenshot pa047
-screenshot pa048
-screenshot pa049
 screenshot pa050
 screenshot pa051
 screenshot pa052
@@ -474,303 +363,18 @@ screenshot pa062
 screenshot pa063
 screenshot pa064
 screenshot pa065
+screenshot pa066
+screenshot pa067
+screenshot pa068
+screenshot pa069
+screenshot pa070
+screenshot pa071
+screenshot pa072
+screenshot pa073
 cmd tick rate 20
-log --- pb: the white funnel
-cmd tremor depth eye white
-cmd tp @s 5.5 160 5.5
-lookat 0.5 160 12.5
-cmd tremor depth at 50.6
-wait 1
-cmd tick rate 5
-screenshot pb000
-screenshot pb001
-screenshot pb002
-screenshot pb003
-screenshot pb004
-screenshot pb005
-screenshot pb006
-screenshot pb007
-screenshot pb008
-screenshot pb009
-cmd tp @s 5.50 160.00 5.5
-lookat 0.5 160 12.5
-screenshot pb010
-cmd tp @s 4.87 160.08 5.5
-lookat 0.5 160 12.5
-screenshot pb011
-cmd tp @s 4.24 160.16 5.5
-lookat 0.5 160 12.5
-screenshot pb012
-cmd tp @s 3.61 160.24 5.5
-lookat 0.5 160 12.5
-screenshot pb013
-cmd tp @s 2.97 160.32 5.5
-lookat 0.5 160 12.5
-screenshot pb014
-cmd tp @s 2.34 160.39 5.5
-lookat 0.5 160 12.5
-screenshot pb015
-cmd tp @s 1.71 160.47 5.5
-lookat 0.5 160 12.5
-screenshot pb016
-cmd tp @s 1.08 160.55 5.5
-lookat 0.5 160 12.5
-screenshot pb017
-cmd tp @s 0.45 160.63 5.5
-lookat 0.5 160 12.5
-screenshot pb018
-cmd tp @s -0.18 160.71 5.5
-lookat 0.5 160 12.5
-screenshot pb019
-cmd tp @s -0.82 160.79 5.5
-lookat 0.5 160 12.5
-screenshot pb020
-cmd tp @s -1.45 160.87 5.5
-lookat 0.5 160 12.5
-screenshot pb021
-cmd tp @s -2.08 160.95 5.5
-lookat 0.5 160 12.5
-screenshot pb022
-cmd tp @s -2.71 161.03 5.5
-lookat 0.5 160 12.5
-screenshot pb023
-cmd tp @s -3.34 161.11 5.5
-lookat 0.5 160 12.5
-screenshot pb024
-cmd tp @s -3.97 161.18 5.5
-lookat 0.5 160 12.5
-screenshot pb025
-cmd tp @s -4.61 161.26 5.5
-lookat 0.5 160 12.5
-screenshot pb026
-cmd tp @s -5.24 161.34 5.5
-lookat 0.5 160 12.5
-screenshot pb027
-cmd tp @s -5.87 161.42 5.5
-lookat 0.5 160 12.5
-screenshot pb028
-cmd tp @s -6.50 161.50 5.5
-lookat 0.5 160 12.5
-screenshot pb029
-lookat 0.50 160.00 12.5
-screenshot pb030
-lookat -0.67 160.25 12.5
-screenshot pb031
-lookat -1.83 160.50 12.5
-screenshot pb032
-lookat -3.00 160.75 12.5
-screenshot pb033
-lookat -4.17 161.00 12.5
-screenshot pb034
-lookat -5.33 161.25 12.5
-screenshot pb035
-lookat -6.50 161.50 12.5
-screenshot pb036
-lookat -6.50 161.50 12.5
-screenshot pb037
-lookat -6.50 161.50 12.5
-screenshot pb038
-lookat -6.50 161.50 12.5
-screenshot pb039
-lookat -6.50 161.50 12.5
-screenshot pb040
-lookat -6.50 161.50 12.5
-screenshot pb041
-cmd tick rate 20
-wait 10
-wait 8
-cmd tick rate 5
-screenshot pb042
-screenshot pb043
-screenshot pb044
-screenshot pb045
-screenshot pb046
-screenshot pb047
-screenshot pb048
-screenshot pb049
-screenshot pb050
-screenshot pb051
-screenshot pb052
-screenshot pb053
-screenshot pb054
-screenshot pb055
-screenshot pb056
-screenshot pb057
-screenshot pb058
-screenshot pb059
-screenshot pb060
-screenshot pb061
-screenshot pb062
-screenshot pb063
-screenshot pb064
-screenshot pb065
-cmd tick rate 20
-log --- pc: the deep funnel
-cmd tremor depth eye deep
-cmd tp @s 5.5 160 5.5
-lookat 0.5 160 12.5
-cmd tremor depth at 50.6
-wait 1
-cmd tick rate 5
-screenshot pc000
-screenshot pc001
-screenshot pc002
-screenshot pc003
-screenshot pc004
-screenshot pc005
-screenshot pc006
-screenshot pc007
-screenshot pc008
-screenshot pc009
-cmd tp @s 5.50 160.00 5.5
-lookat 0.5 160 12.5
-screenshot pc010
-cmd tp @s 4.87 160.08 5.5
-lookat 0.5 160 12.5
-screenshot pc011
-cmd tp @s 4.24 160.16 5.5
-lookat 0.5 160 12.5
-screenshot pc012
-cmd tp @s 3.61 160.24 5.5
-lookat 0.5 160 12.5
-screenshot pc013
-cmd tp @s 2.97 160.32 5.5
-lookat 0.5 160 12.5
-screenshot pc014
-cmd tp @s 2.34 160.39 5.5
-lookat 0.5 160 12.5
-screenshot pc015
-cmd tp @s 1.71 160.47 5.5
-lookat 0.5 160 12.5
-screenshot pc016
-cmd tp @s 1.08 160.55 5.5
-lookat 0.5 160 12.5
-screenshot pc017
-cmd tp @s 0.45 160.63 5.5
-lookat 0.5 160 12.5
-screenshot pc018
-cmd tp @s -0.18 160.71 5.5
-lookat 0.5 160 12.5
-screenshot pc019
-cmd tp @s -0.82 160.79 5.5
-lookat 0.5 160 12.5
-screenshot pc020
-cmd tp @s -1.45 160.87 5.5
-lookat 0.5 160 12.5
-screenshot pc021
-cmd tp @s -2.08 160.95 5.5
-lookat 0.5 160 12.5
-screenshot pc022
-cmd tp @s -2.71 161.03 5.5
-lookat 0.5 160 12.5
-screenshot pc023
-cmd tp @s -3.34 161.11 5.5
-lookat 0.5 160 12.5
-screenshot pc024
-cmd tp @s -3.97 161.18 5.5
-lookat 0.5 160 12.5
-screenshot pc025
-cmd tp @s -4.61 161.26 5.5
-lookat 0.5 160 12.5
-screenshot pc026
-cmd tp @s -5.24 161.34 5.5
-lookat 0.5 160 12.5
-screenshot pc027
-cmd tp @s -5.87 161.42 5.5
-lookat 0.5 160 12.5
-screenshot pc028
-cmd tp @s -6.50 161.50 5.5
-lookat 0.5 160 12.5
-screenshot pc029
-lookat 0.50 160.00 12.5
-screenshot pc030
-lookat -0.67 160.25 12.5
-screenshot pc031
-lookat -1.83 160.50 12.5
-screenshot pc032
-lookat -3.00 160.75 12.5
-screenshot pc033
-lookat -4.17 161.00 12.5
-screenshot pc034
-lookat -5.33 161.25 12.5
-screenshot pc035
-lookat -6.50 161.50 12.5
-screenshot pc036
-lookat -6.50 161.50 12.5
-screenshot pc037
-lookat -6.50 161.50 12.5
-screenshot pc038
-lookat -6.50 161.50 12.5
-screenshot pc039
-lookat -6.50 161.50 12.5
-screenshot pc040
-lookat -6.50 161.50 12.5
-screenshot pc041
-cmd tick rate 20
-wait 10
-wait 8
-cmd tick rate 5
-screenshot pc042
-screenshot pc043
-screenshot pc044
-screenshot pc045
-screenshot pc046
-screenshot pc047
-screenshot pc048
-screenshot pc049
-screenshot pc050
-screenshot pc051
-screenshot pc052
-screenshot pc053
-screenshot pc054
-screenshot pc055
-screenshot pc056
-screenshot pc057
-screenshot pc058
-screenshot pc059
-screenshot pc060
-screenshot pc061
-screenshot pc062
-screenshot pc063
-screenshot pc064
-screenshot pc065
-cmd tick rate 20
-log --- pd: straight into the deep funnel
-cmd tremor depth eye deep
-cmd tp @s -6.5 160 5.5
-look 0 0
-cmd tremor depth at 52
-wait 30
-cmd tick rate 5
-screenshot pd000
-wait 1
-screenshot pd001
-wait 1
-screenshot pd002
-wait 1
-screenshot pd003
-wait 1
-screenshot pd004
-wait 1
-screenshot pd005
-wait 1
-screenshot pd006
-wait 1
-screenshot pd007
-wait 1
-screenshot pd008
-wait 1
-screenshot pd009
-wait 1
-screenshot pd010
-wait 1
-screenshot pd011
-wait 1
-cmd tick rate 20
-cmd tremor depth eye black
 cmd tremor depth leave
 wait 100
-log --- oa: the oil's eyes down a tunnel
+log --- oa: the oil down a tunnel, its veins ahead
 cmd tremor depth tunnels 7
 wait 60
 waitchunks

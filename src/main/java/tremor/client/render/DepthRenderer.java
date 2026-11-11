@@ -810,7 +810,8 @@ public final class DepthRenderer {
             pupilB += (on[1] - pupilB) * kp;
             double u = mid[0] + lensU + pupilA, b = lensS + pupilB;
             // On the lens's face, a hair out of it: the face lies half a block out from the lens's middle.
-            pupilAt = world(cu - u, mid[1] + b * cos + 0.56 * sin - cv, mid[2] - b * sin + 0.56 * cos - cw);
+            pupilBody = new double[]{u, mid[1] + b * cos + 0.53 * sin, mid[2] - b * sin + 0.53 * cos};
+            pupilAt = world(cu - u, pupilBody[1] - cv, pupilBody[2] - cw);
             double px = pupilAt[0] - camX, py = pupilAt[1] - camY, pz = pupilAt[2] - camZ, pd = Math.sqrt(px * px + py * py + pz * pz);
             double along = (px * lookWorld.x() + py * lookWorld.y() + pz * lookWorld.z()) / Math.max(1e-6, pd);
             beam = pd < BEAM_REACH && along > BEAM_COS;
@@ -855,28 +856,36 @@ public final class DepthRenderer {
         }
     }
 
+    /** The pupil's middle on the lens's face, in the body's space (u, v, w). */
+    private static double[] pupilBody;
+
     /**
-     * The pupil: a spot of pure white on the lens, hard-edged, turned to the camera at the lens's point nearest it,
+     * The pupil: a spot of pure white lying flat on the lens's face, hard-edged, at the lens's point nearest the camera,
      * drawn added at full brightness with the fog held off it, so neither the world's light nor the water greys it.
      * It casts no light.
      */
     private static void pupil() {
-        if (funnelOpen <= 0.3 || pupilAt == null) {
+        if (funnelOpen <= 0.3 || pupilBody == null) {
             return;
         }
-        Minecraft mc = Minecraft.getInstance();
-        Vector3f left = mc.gameRenderer.getMainCamera().getLeftVector(), up = mc.gameRenderer.getMainCamera().getUpVector();
-        // Just in front of the lens's face toward the camera, so the black never cuts it.
-        double px = pupilAt[0] - camX, py = pupilAt[1] - camY, pz = pupilAt[2] - camZ, pd = Math.sqrt(px * px + py * py + pz * pz);
-        double pull = Math.min(0.12, pd * 0.05) / Math.max(1e-6, pd);
         double size = DepthLook.PUPIL * (1 - (1 - DepthLook.PUPIL_SHRUNK) * smooth(shrink)) * smooth((funnelOpen - 0.3) / 0.7);
+        double h = size / 2, sin = Math.sin(funnelTheta), cos = Math.cos(funnelTheta);
         float fogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart();
         float fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(Float.MAX_VALUE / 2);
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(Float.MAX_VALUE);
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer out = buffers.getBuffer(RenderType.eyes(PUPIL));
-        billboard(out, left, up, px * (1 - pull), py * (1 - pull), pz * (1 - pull), size * (1 - pull), 1, 1, 1, 1);
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = turned(buffers.getBuffer(RenderType.eyes(PUPIL)));
+        double[][] corner = {{-h, -h, 0, 1}, {h, -h, 1, 1}, {h, h, 1, 0}, {-h, h, 0, 0}};
+        int white = net.minecraft.util.FastColor.ARGB32.colorFromFloat(1, 1, 1, 1);
+        for (int pass = 0; pass < 2; pass++) {
+            for (int n = 0; n < 4; n++) {
+                double[] c = corner[pass == 0 ? n : 3 - n];
+                // Along the body and round it, in the lens's face (the emitted x runs against u).
+                double u = pupilBody[0] + c[0], v = pupilBody[1] + c[1] * cos, w = pupilBody[2] - c[1] * sin;
+                glowVertex(out, (float) (cu - u), (float) (v - cv), (float) (w - cw), white, (float) c[2], (float) c[3]);
+            }
+        }
         buffers.endBatch();
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
