@@ -244,6 +244,23 @@ final class VertexList implements VertexConsumer {
     }
 
     /** An ARGB colour with red, green and blue times {@code factor} (clamped), alpha kept. */
+    /**
+     * {@link #emit(VertexConsumer, float, float, float, float)}, its colour times {@code shade} (0: black, whatever the
+     * light: the Depth's oil creature, which reflects none).
+     */
+    void emitShaded(VertexConsumer out, float dx, float dy, float dz, float grow, float shade) {
+        float[] d = data;
+        float s = 1 + 2 * grow, c = 0.5f - 0.5f * s;
+        dx += c;
+        dy += c;
+        dz += c;
+        for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
+            out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
+                    tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                    Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+        }
+    }
+
     private static int scale(int argb, float factor) {
         int r = Math.min(255, Math.round((argb >> 16 & 0xFF) * factor));
         int g = Math.min(255, Math.round((argb >> 8 & 0xFF) * factor));

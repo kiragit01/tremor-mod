@@ -169,7 +169,7 @@ public final class DepthRenderer {
         RenderStats.record(System.nanoTime() - start, copies, vertices);
     }
 
-    private static final ResourceLocation GLOW = tex("glow");
+    static final ResourceLocation GLOW = tex("glow");
     /** The shelters' light: warm, faint. */
     private static final float WARM_R = 1.0f, WARM_G = 0.68f, WARM_B = 0.36f;
     /** How long the route takes to come out of the dark once the first frame is over (seconds). */
@@ -312,7 +312,7 @@ public final class DepthRenderer {
      * A square of soft light facing the camera, {@code size} wide, its middle at {@code (x, y, z)} from the camera:
      * added to what is behind it (the game's glowing eyes' way), so it lights the dark and the fog fades it to nothing.
      */
-    private static void billboard(VertexConsumer out, Vector3f left, Vector3f up, double x, double y, double z,
+    static void billboard(VertexConsumer out, Vector3f left, Vector3f up, double x, double y, double z,
                                   double size, float r, float g, float b, float a) {
         float h = (float) size / 2;
         float lx = left.x() * h, ly = left.y() * h, lz = left.z() * h, ux = up.x() * h, uy = up.y() * h, uz = up.z() * h;

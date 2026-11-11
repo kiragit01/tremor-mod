@@ -56,10 +56,30 @@ public final class DepthClient {
 
     public static void accept(TremorDepthPayload payload) {
         state = payload;
+        if (!payload.active() || payload.tunnels() < 0) {
+            oil = oilBefore = tremor.network.TremorOilPayload.NONE;
+        }
     }
 
     public static TremorDepthPayload state() {
         return state;
+    }
+
+    private static tremor.network.TremorOilPayload oil = tremor.network.TremorOilPayload.NONE, oilBefore = oil;
+
+    /** The oil creature in the tunnels, every tick: the one before is kept, to draw its head between the two. */
+    public static void acceptOil(tremor.network.TremorOilPayload payload) {
+        oilBefore = oil.on() ? oil : payload;
+        oil = payload;
+    }
+
+    /** The oil creature now, and a tick before. */
+    public static tremor.network.TremorOilPayload oil() {
+        return oil;
+    }
+
+    public static tremor.network.TremorOilPayload oilBefore() {
+        return oilBefore;
     }
 
     private static DepthRoute route;
@@ -242,6 +262,7 @@ public final class DepthClient {
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         state = TremorDepthPayload.INACTIVE;
+        oil = oilBefore = tremor.network.TremorOilPayload.NONE;
     }
 
     /**

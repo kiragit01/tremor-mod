@@ -1,0 +1,186 @@
+package tremor.client.render;
+
+import java.util.ArrayDeque;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Vector3f;
+import tremor.client.depth.DepthClient;
+import tremor.network.TremorOilPayload;
+
+/**
+ * Draws the oil creature in the Depth's tunnels ({@link tremor.core.depth.DepthOil}, owned by the server). Its body is
+ * real oil in the world; over each of its cells a black copy of the {@code oil_mass} block a hair larger, so the water's
+ * own face at the oil's edge (blue, see-through) never tints it: it reflects no light at all. Its front flows instead of
+ * stepping from block to block: a few copies at fractions of a block along its way, bulging and drawing in a little,
+ * glide down the tunnel ahead of the real blocks, with a few black specks before them. Its eyes are two small white
+ * dots at its head, at full brightness whatever the light, a little apart, turned to the player, now and then blinking,
+ * not drawn while the head is inside rock.
+ */
+public final class OilRenderer {
+    /** Where the head was, tick by tick, newest last: the copies behind the head follow its way. */
+    private static final ArrayDeque<Vec3> trail = new ArrayDeque<>();
+    private static VertexList mass;
+    private static ClientLevel bakedFor;
+    private static boolean wasInRock;
+
+    private OilRenderer() {
+    }
+
+    /** The head's way, and specks of black ahead of it (and a burst where it comes out of rock). */
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        TremorOilPayload oil = DepthClient.oil();
+        if (mc.level == null || mc.isPaused() || !oil.on() || !DepthClient.here()) {
+            trail.clear();
+            return;
+        }
+        Vec3 head = new Vec3(oil.x(), oil.y(), oil.z());
+        if (trail.isEmpty() || trail.peekLast().distanceToSqr(head) > 1e-6) {
+            trail.addLast(head);
+            while (trail.size() > 12) {
+                trail.removeFirst();
+            }
+        }
+        Vec3 way = way();
+        var random = mc.level.random;
+        int specks = wasInRock && !oil.inRock() ? 10 : way.lengthSqr() > 0 && random.nextFloat() < 0.6f ? 1 : 0;
+        wasInRock = oil.inRock();
+        for (int n = 0; n < specks; n++) {
+            Vec3 at = head.add(way.scale(0.55)).add((random.nextDouble() - 0.5) * 0.5, (random.nextDouble() - 0.5) * 0.5,
+                    (random.nextDouble() - 0.5) * 0.5);
+            Vec3 v = way.scale(0.04 + random.nextDouble() * 0.04);
+            mc.level.addParticle(ParticleTypes.SQUID_INK, at.x, at.y, at.z, v.x, v.y, v.z);
+        }
+    }
+
+    /** The way the head is going (a unit vector), or zero if it stands. */
+    private static Vec3 way() {
+        if (trail.size() < 2) {
+            return Vec3.ZERO;
+        }
+        Vec3 last = trail.peekLast(), before = null;
+        for (var it = trail.descendingIterator(); it.hasNext(); ) {
+            Vec3 p = it.next();
+            if (p.distanceToSqr(last) > 0.04) {
+                before = p;
+                break;
+            }
+        }
+        return before == null ? Vec3.ZERO : last.subtract(before).normalize();
+    }
+
+    /** A point {@code back} blocks behind the newest along the head's way (the trail), or the oldest if it is short. */
+    private static Vec3 behind(Vec3 head, double back) {
+        Vec3 p = head;
+        for (var it = trail.descendingIterator(); it.hasNext(); ) {
+            Vec3 q = it.next();
+            double d = p.distanceTo(q);
+            if (d >= back && d > 0) {
+                return p.add(q.subtract(p).scale(back / d));
+            }
+            back -= d;
+            p = q;
+        }
+        return p;
+    }
+
+    public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            return;
+        }
+        TremorOilPayload oil = DepthClient.oil(), before = DepthClient.oilBefore();
+        Minecraft mc = Minecraft.getInstance();
+        if (!oil.on() || !DepthClient.here() || mc.level == null) {
+            return;
+        }
+        if (bakedFor != mc.level || mass == null) {
+            bakedFor = mc.level;
+            mass = DeformationRenderer.bakeSolid(mc.level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
+        }
+        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        Vec3 cam = event.getCamera().getPosition();
+        Vec3 head = new Vec3(before.x() + (oil.x() - before.x()) * pt, before.y() + (oil.y() - before.y()) * pt,
+                before.z() + (oil.z() - before.z()) * pt);
+        double time = (mc.level.getGameTime() + pt) / 20.0;
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
+        VertexConsumer out = buffers.getBuffer(RenderType.solid());
+        // Over every cell of its body, black.
+        for (long c : oil.body()) {
+            BlockPos p = BlockPos.of(c);
+            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, 0.012f);
+        }
+        // Its front: copies along its way behind the head and one a little ahead, each swelling and drawing in.
+        Vec3 way = way();
+        Vec3 across = way.cross(new Vec3(0, 1, 0));
+        across = across.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : across.normalize();
+        Vec3 over = across.cross(way).lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : across.cross(way).normalize();
+        for (int n = 0; n < 3; n++) {
+            Vec3 at = behind(head, n * 0.33);
+            float grow = (float) (0.02 + 0.05 * Math.sin(time * 5.3 + n * 1.9) * Math.sin(time * 2.1 + n));
+            black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow);
+        }
+        // Two smaller lumps leading it, each wandering a little off its middle, so its front is never a flat square.
+        for (int n = 0; n < 2; n++) {
+            double lead = n == 0 ? 0.26 : 0.12, wob = n == 0 ? 0.12 : 0.09;
+            Vec3 at = head.add(way.scale(lead + 0.05 * Math.sin(time * 3.7 + n)))
+                    .add(across.scale(wob * Math.sin(time * 2.3 + n * 2.6)))
+                    .add(over.scale(wob * Math.sin(time * 1.9 + n * 4.1)));
+            float grow = (float) ((n == 0 ? -0.2 : -0.1) + 0.04 * Math.sin(time * 4.4 + n * 3));
+            black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow);
+        }
+        buffers.endBatch(RenderType.solid());
+        if (!oil.inRock()) {
+            eyes(event, head, cam, time);
+        }
+    }
+
+    /** One black copy of the oil, its middle at {@code (x, y, z)} from the camera, grown on every side by {@code grow}. */
+    private static void black(VertexConsumer out, double x, double y, double z, float grow) {
+        mass.emitShaded(out, (float) x - 0.5f, (float) y - 0.5f, (float) z - 0.5f, grow, 0);
+    }
+
+    /**
+     * The two white dots: in front of its head toward the camera, a little apart, a touch above its middle; out for an
+     * instant every few seconds, at uneven times.
+     */
+    private static void eyes(RenderLevelStageEvent event, Vec3 head, Vec3 cam, double time) {
+        double period = 3.7, cycle = Math.floor(time / period), local = time - cycle * period;
+        double blinkAt = 0.3 + 2.8 * hash((long) cycle);
+        if (local > blinkAt && local < blinkAt + 0.13) {
+            return;
+        }
+        Vec3 to = cam.subtract(head);
+        if (to.lengthSqr() < 1e-6) {
+            return;
+        }
+        to = to.normalize();
+        Vec3 side = to.cross(new Vec3(0, 1, 0));
+        side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
+        Vec3 up = side.cross(to).normalize();
+        Vec3 middle = head.add(to.scale(0.64)).add(up.scale(0.06));
+        Vector3f left = event.getCamera().getLeftVector(), camUp = event.getCamera().getUpVector();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer glow = buffers.getBuffer(RenderType.eyes(DepthRenderer.GLOW));
+        for (int s = -1; s <= 1; s += 2) {
+            Vec3 e = middle.add(side.scale(0.15 * s)).subtract(cam);
+            DepthRenderer.billboard(glow, left, camUp, e.x, e.y, e.z, 0.1, 1, 1, 1, 1);
+            DepthRenderer.billboard(glow, left, camUp, e.x, e.y, e.z, 0.32, 0.9f, 0.95f, 1, 0.35f);
+        }
+        buffers.endBatch();
+    }
+
+    private static double hash(long n) {
+        long h = n * 0x9E3779B97F4A7C15L;
+        h = (h ^ (h >>> 31)) * 0xBF58476D1CE4E5B9L;
+        return ((h ^ (h >>> 29)) >>> 11) * 0x1.0p-53;
+    }
+}
