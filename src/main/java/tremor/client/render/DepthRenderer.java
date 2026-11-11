@@ -221,7 +221,8 @@ public final class DepthRenderer {
                         boolean near = dent != 0 || d2 < 32 * 32;
                         for (int m = 1; m <= steps; m++) {
                             VertexList mesh = skin(i, j, k + 31 * m);
-                            double cx = ox - e[0] * m, cy = oy + e[1] * m, cz = oz + e[2] * m;
+                            // Inward: against the outward step (the emitted x runs against u).
+                            double cx = ox + e[0] * m, cy = oy - e[1] * m, cz = oz - e[2] * m;
                             if (near) {
                                 emitSmooth(out, mesh, cx, cy, cz, below, dim * fade(dent + m));
                             } else {
