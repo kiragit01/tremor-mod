@@ -18,6 +18,8 @@ import org.joml.Vector3f;
 import tremor.client.depth.DepthClient;
 import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthMotion;
+import tremor.core.depth.DepthRoute;
+import tremor.core.depth.DepthShelter;
 import tremor.network.TremorDepthPayload;
 
 /**
@@ -145,7 +147,66 @@ public final class DepthRenderer {
         } else {
             irisAt = -1;
         }
+        route(event.getCamera(), t);
         RenderStats.record(System.nanoTime() - start, copies, vertices);
+    }
+
+    private static final ResourceLocation GLOW = tex("glow");
+    /** The shelters' light: warm, faint. */
+    private static final float WARM_R = 1.0f, WARM_G = 0.68f, WARM_B = 0.36f;
+    /** How long the route takes to come out of the dark once the first frame is over (seconds). */
+    private static final double ROUTE_FADE = 3;
+
+    private static double smooth(double x) {
+        double t = Math.max(0, Math.min(1, x));
+        return t * t * (3 - 2 * t);
+    }
+
+    /**
+     * The route as the client draws it, after the first frame: each shelter's faint warm light, a small bright core in
+     * its pocket and a wide soft glow round it, wider than the shell, so the dark shell stands against it from any
+     * side; seen as far as the fog lets it.
+     */
+    private static void route(net.minecraft.client.Camera camera, double t) {
+        DepthRoute r = DepthClient.route();
+        if (r == null || t < DepthMotion.END) {
+            return;
+        }
+        double show = smooth((t - DepthMotion.END) / ROUTE_FADE);
+        Vector3f left = camera.getLeftVector(), up = camera.getUpVector();
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(RenderType.entityTranslucentEmissive(GLOW));
+        for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
+            double alive = show;
+            if (alive <= 0.003) {
+                continue;
+            }
+            double x = Math.floor(r.x(i)) + DepthShelter.POCKET_X - camX, y = Math.floor(r.y(i)) + DepthShelter.POCKET_Y
+                    + 0.3 - camY, z = Math.floor(r.z(i)) + DepthShelter.POCKET_Z - camZ;
+            // A slow uneven breathing of the light, each its own.
+            double breath = 0.9 + 0.1 * Math.sin(t * 1.3 + i * 2.1) * Math.sin(t * 0.47 + i);
+            billboard(out, left, up, x, y, z, 1.1, WARM_R, WARM_G, WARM_B, (float) (0.9 * alive * breath));
+            billboard(out, left, up, x, y, z, 9, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.28 * alive * breath));
+        }
+        buffers.endBatch();
+    }
+
+    /** A square facing the camera, {@code size} wide, its middle at {@code (x, y, z)} from the camera. */
+    private static void billboard(VertexConsumer out, Vector3f left, Vector3f up, double x, double y, double z,
+                                  double size, float r, float g, float b, float a) {
+        float h = (float) size / 2;
+        float lx = left.x() * h, ly = left.y() * h, lz = left.z() * h, ux = up.x() * h, uy = up.y() * h, uz = up.z() * h;
+        int colour = net.minecraft.util.FastColor.ARGB32.colorFromFloat(a, r, g, b);
+        float cx = (float) x, cy = (float) y, cz = (float) z;
+        glowVertex(out, cx + lx + ux, cy + ly + uy, cz + lz + uz, colour, 0, 0);
+        glowVertex(out, cx + lx - ux, cy + ly - uy, cz + lz - uz, colour, 0, 1);
+        glowVertex(out, cx - lx - ux, cy - ly - uy, cz - lz - uz, colour, 1, 1);
+        glowVertex(out, cx - lx + ux, cy - ly + uy, cz - lz + uz, colour, 1, 0);
+    }
+
+    private static void glowVertex(VertexConsumer out, float x, float y, float z, int colour, float u, float v) {
+        out.addVertex(x, y, z, colour, u, v, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 0xF000F0,
+                0, 1, 0);
     }
 
     /** One copy, its middle at {@code (x, y, z) + 0.5} from the camera, at the light there (at least {@code minBlock}). */

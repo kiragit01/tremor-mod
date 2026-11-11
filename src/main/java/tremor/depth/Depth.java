@@ -37,6 +37,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.core.depth.DepthMotion;
 import tremor.core.depth.DepthRoute;
+import tremor.core.depth.DepthShelter;
 import tremor.network.TremorBlackoutPayload;
 import tremor.network.TremorDepthPayload;
 
@@ -96,6 +97,10 @@ public final class Depth {
         String part = "";
         /** In play, past the first frame: the route has begun and the air is real. */
         boolean playing;
+        /** Every block this run built in the water (shelters, the wall), to be water again at its end. */
+        final java.util.List<BlockPos> built = new java.util.ArrayList<>();
+        /** Each shelter's blocks by its number on the route, outside last. */
+        final Map<Integer, java.util.List<BlockPos>> shelters = new HashMap<>();
         /** The lantern's lights now, by place, and their levels. */
         final Map<BlockPos, Integer> lights = new HashMap<>();
 
@@ -322,6 +327,9 @@ public final class Depth {
                     player.setDeltaMovement(Vec3.ZERO);
                     player.resetFallDistance();
                     breathe(player);
+                    if (e.play) {
+                        buildShelters(e, level);
+                    }
                     send(e, player);
                 } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
                     blackout(player, false, FADE_OUT_TICKS);
@@ -385,7 +393,7 @@ public final class Depth {
             wanted.merge(pos, BEAM_LEVEL[n], Math::max);
         }
         for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
-            if (!wanted.containsKey(old.getKey()) && level.getBlockState(old.getKey()).is(Blocks.LIGHT)) {
+            if (!wanted.containsKey(old.getKey()) && ownLight(level.getBlockState(old.getKey()))) {
                 level.setBlock(old.getKey(), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
         }
@@ -397,16 +405,61 @@ public final class Depth {
                     .setValue(LightBlock.WATERLOGGED, true);
             if (here == light) {
                 e.lights.put(pos, want.getValue());
-            } else if (here.is(Blocks.WATER) && here.getFluidState().isSource() || here.is(Blocks.LIGHT)) {
+            } else if (here.is(Blocks.WATER) && here.getFluidState().isSource() || ownLight(here)) {
                 level.setBlock(pos, light, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 e.lights.put(pos, want.getValue());
             }
         }
     }
 
+    /** The dark blocks the shelters are built of: each shelter takes three of them. */
+    private static final Block[] SHELL = {Blocks.DEEPSLATE, Blocks.COBBLED_DEEPSLATE, Blocks.BLACKSTONE, Blocks.BASALT,
+            Blocks.TUFF, Blocks.CRACKED_DEEPSLATE_BRICKS, Blocks.DEEPSLATE_TILES, Blocks.SMOOTH_BASALT, Blocks.MUD,
+            Blocks.POLISHED_BLACKSTONE};
+    /** The faint warm light in each shelter's pocket. */
+    static final int SHELTER_LIGHT = 10;
+
+    /**
+     * Builds the route's shelters ({@link DepthShelter}) under the black of arrival, so none appears in sight. Written
+     * without neighbour updates, so the water round them stays as it is and never flows into the pockets.
+     */
+    private static void buildShelters(Event e, ServerLevel level) {
+        for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
+            BlockPos origin = BlockPos.containing(e.route.x(i), e.route.y(i), e.route.z(i));
+            java.util.Random pick = new java.util.Random(e.seed ^ i * 0x5DEECE66DL);
+            Block[] palette = {SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)]};
+            java.util.List<BlockPos> blocks = new java.util.ArrayList<>();
+            for (int[] c : DepthShelter.cells(e.seed, i)) {
+                BlockPos pos = origin.offset(c[0], c[1], c[2]);
+                BlockState state = c[3] == DepthShelter.AIR ? Blocks.AIR.defaultBlockState()
+                        : c[3] == DepthShelter.LIGHT ? Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, SHELTER_LIGHT)
+                        : palette[c[3]].defaultBlockState();
+                level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+                e.built.add(pos);
+                blocks.add(pos);
+            }
+            e.shelters.put(i, blocks);
+        }
+    }
+
+    /** Water again wherever this run built. */
+    private static void unbuild(Event e, ServerLevel level) {
+        for (BlockPos pos : e.built) {
+            if (!level.getBlockState(pos).is(Blocks.WATER)) {
+                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+            }
+        }
+        e.built.clear();
+    }
+
+    /** A light of the lantern's: waterlogged, unlike the dry light in a shelter's pocket, which it must never take. */
+    private static boolean ownLight(BlockState state) {
+        return state.is(Blocks.LIGHT) && state.getValue(LightBlock.WATERLOGGED);
+    }
+
     private static void clearBeam(Event e, ServerLevel level) {
         for (BlockPos pos : e.lights.keySet()) {
-            if (level.getBlockState(pos).is(Blocks.LIGHT)) {
+            if (ownLight(level.getBlockState(pos))) {
                 level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
         }
@@ -431,6 +484,7 @@ public final class Depth {
         ServerLevel level = player.server.getLevel(KEY);
         if (level != null) {
             clearBeam(e, level);
+            unbuild(e, level);
         }
         ServerLevel back = player.server.getLevel(e.fromLevel);
         if (back == null) {
@@ -456,6 +510,7 @@ public final class Depth {
         ServerLevel level = player.server.getLevel(KEY);
         if (e != null && level != null) {
             clearBeam(e, level);
+            unbuild(e, level);
         }
         PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
         blackout(player, false, 0);
@@ -486,8 +541,9 @@ public final class Depth {
         Event e = event;
         ServerLevel level = stopping.getServer().getLevel(KEY);
         if (e != null && level != null) {
-            // Before the level is saved: no light left standing in the water.
+            // Before the level is saved: no light or shelter left standing in the water.
             clearBeam(e, level);
+            unbuild(e, level);
         }
         event = null;
     }

@@ -173,9 +173,11 @@ public final class DepthClient {
         if (!here()) {
             return;
         }
-        if (player.isInWater() && !player.getAbilities().flying && !player.input.jumping && !player.input.shiftKeyDown) {
+        if (player.isInWater() && !player.getAbilities().flying && !player.input.jumping && !player.input.shiftKeyDown
+                && !player.isSwimming()) {
             // The player floats where they are, neither sinking nor rising (the water's own pull is 0.005 a tick):
-            // the scene is played round the depth they arrived at.
+            // the scene is played round the depth they arrived at. Not while sprint-swimming, which goes up and down
+            // the way the player looks, along the route.
             Vec3 m = player.getDeltaMovement();
             player.setDeltaMovement(m.x, m.y * 0.5 + 0.005, m.z);
         }
