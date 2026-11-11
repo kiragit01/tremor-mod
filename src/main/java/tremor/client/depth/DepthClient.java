@@ -424,7 +424,7 @@ public final class DepthClient {
      * where it is (the lantern finds it) and never quite black.
      */
     private static final class Snow extends TextureSheetParticle {
-        private final float peak;
+        private final float peak, size;
 
         Snow(ClientLevel level, double x, double y, double z, RandomSource random) {
             super(level, x, y, z);
@@ -432,10 +432,11 @@ public final class DepthClient {
                     .getTexture(TextureAtlas.LOCATION_PARTICLES))
                     .getSprite(ResourceLocation.withDefaultNamespace("generic_0")));
             lifetime = 160 + random.nextInt(200);
-            quadSize = 0.025f + random.nextFloat() * 0.04f;
+            size = quadSize = 0.025f + random.nextFloat() * 0.04f;
             float g = 0.8f + random.nextFloat() * 0.15f;
             setColor(g, g + 0.03f, g + 0.06f);
-            peak = 0.55f + random.nextFloat() * 0.4f;
+            // Never opaque: a third of what it was.
+            peak = 0.18f + random.nextFloat() * 0.13f;
             alpha = 0;
             xd = (random.nextDouble() - 0.5) * 0.008;
             yd = -0.002 - random.nextDouble() * 0.004;
@@ -453,6 +454,8 @@ public final class DepthClient {
             double d = Math.sqrt(c.distanceToSqr(x, y, z));
             double near = Math.max(0, Math.min(1, (d - SNOW_NEAR) / (SNOW_FULL - SNOW_NEAR)));
             alpha = (float) (peak * Math.min(1, Math.min(age / 40f, (lifetime - age) / 50f)) * near * near * (3 - 2 * near));
+            // And no large ones near the camera: the nearer, the smaller.
+            quadSize = (float) (size * Math.min(1, d / 12));
         }
 
         @Override
