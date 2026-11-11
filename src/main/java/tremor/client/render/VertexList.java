@@ -188,6 +188,43 @@ final class VertexList implements VertexConsumer {
         return emitted;
     }
 
+    /** The light and shade at a corner of a copy, given where it is drawn (from the camera). */
+    interface Corners {
+        /** Packed light at {@code (x, y, z)}. */
+        int light(float x, float y, float z);
+
+        /** The colour's factor at {@code (x, y, z)}. */
+        float shade(float x, float y, float z);
+    }
+
+    /**
+     * {@link #emitLit}, each corner taking its own light and shade from {@code corners} where it is drawn: smooth light
+     * eased across blocks, and darkening that runs over many blocks without steps.
+     */
+    int emitCorners(VertexConsumer out, float dx, float dy, float dz, int hidden, Corners corners, float shade) {
+        byte[] face = hidden == 0 ? null : faces();
+        float[] d = data;
+        int emitted = 0;
+        for (int q = 0; q + 4 <= size; q += 4) {
+            if (face != null) {
+                int f = face[q >> 2];
+                if (f >= 0 && (hidden >> f & 1) != 0) {
+                    continue;
+                }
+            }
+            for (int i = q, o = q * STRIDE; i < q + 4; i++, o += STRIDE) {
+                float x = d[o] + dx, y = d[o + 1] + dy, z = d[o + 2] + dz;
+                // Taken a little out along the face, so a corner's light is the water's in front of it.
+                float lx = x + d[o + 5] * 0.5f, ly = y + d[o + 6] * 0.5f, lz = z + d[o + 7] * 0.5f;
+                int colour = scale(Float.floatToRawIntBits(d[o + 8]), shade * corners.shade(lx, ly, lz));
+                out.addVertex(x, y, z, tint(colour), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                        corners.light(lx, ly, lz), d[o + 5], d[o + 6], d[o + 7]);
+            }
+            emitted += 4;
+        }
+        return emitted;
+    }
+
     /** {@link #faces}, worked out again if vertices were recorded since. */
     private byte[] faces() {
         if (faced == size) {

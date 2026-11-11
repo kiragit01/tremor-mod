@@ -100,12 +100,9 @@ public final class Depth {
     private static boolean glow = true;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
-    /** The eye's width ({@code /tremor depth eye <width>}) and look ({@code /tremor depth eye amber|pale|cold|dark}). */
+    /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and way ({@code /tremor depth eye pit|shine|gaze}). */
     private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
-    private static int eyeLook = tremor.core.depth.DepthLook.AMBER;
-    /** The glowing socket's lights: along the eye from its middle (blocks), and their level when it is wide open. */
-    private static final double[] EYE_LIGHTS_AT = {-3.5, 0, 3.5};
-    private static final int EYE_LIGHT = 12;
+    private static int eyeLook = tremor.core.depth.DepthLook.PIT;
 
     private static final class Event {
         final UUID player;
@@ -619,7 +616,7 @@ public final class Depth {
                 wanted.merge(pos, e.uv ? UV_LEVEL[n] : BEAM_LEVEL[n], Math::max);
             }
         }
-        eyeLights(e, level, wanted);
+        eyeLights(e, player, level, wanted);
         for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
             if (!wanted.containsKey(old.getKey()) && ownLight(level.getBlockState(old.getKey()))) {
                 level.setBlock(old.getKey(), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
@@ -640,31 +637,67 @@ public final class Depth {
         }
     }
 
+    /** Where the server keeps the funnel on the flank (eased after the player as the client does), NaN before it opens. */
+    private static double funnelU = Double.NaN, funnelTheta;
+
     /**
-     * The glowing eye gives real light: while it is open in the first frame, a few lights in its socket, moving with
-     * the body, as bright as it is open, so the water and the flank round it are lit and shaders have a true source.
+     * The eye's real light, and the lantern's kept out of the body: while the first frame lasts, the lantern lights no
+     * place deeper than a block under the creature's skin (so the funnel's throat is black by real lack of light);
+     * and the {@code gaze} funnel lights itself from within (a source deep in the throat, bright at the bottom, dim at
+     * the lip) and, once open toward the player, sends a weak beam of real light to them along the line from its mouth.
      */
-    private static void eyeLights(Event e, ServerLevel level, Map<BlockPos, Integer> wanted) {
+    private static void eyeLights(Event e, ServerPlayer player, ServerLevel level, Map<BlockPos, Integer> wanted) {
         double t = (level.getGameTime() - e.start) / 20.0;
-        if (!tremor.core.depth.DepthLook.glows(eyeLook) || t >= DepthMotion.END) {
-            return;
-        }
-        double open = DepthMotion.eyeLid(t) / DepthMotion.LID_OPEN;
-        int lightLevel = (int) Math.round(EYE_LIGHT * Math.min(1, open));
-        if (lightLevel < 2) {
+        if (t >= DepthMotion.END || e.chase >= 0) {
             return;
         }
         var pose = tremor.core.depth.DepthChase.scene(t, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, visibility);
-        double[] f = pose.f(), up = pose.up(), side = pose.side();
-        double w = tremor.core.depth.DepthBody.EYE_K + 1.5;
-        for (double a : EYE_LIGHTS_AT) {
-            double u = tremor.core.depth.DepthBody.EYE_U + a;
-            BlockPos pos = BlockPos.containing(pose.x() - u * f[0] + w * side[0], pose.y() - u * f[1] + w * side[1],
-                    pose.z() - u * f[2] + w * side[2]);
-            if (!e.keep.contains(pos)) {
-                wanted.merge(pos, lightLevel, Math::max);
+        wanted.keySet().removeIf(p -> {
+            double[] b = pose.body(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
+            return tremor.core.depth.DepthBody.outside(b[0], b[1], b[2]) < -1;
+        });
+        double open = tremor.core.depth.DepthLook.funnelOpen(t);
+        Vec3 eye = player.getEyePosition();
+        double[] cam = pose.body(eye.x, eye.y, eye.z);
+        double[] target = tremor.core.depth.DepthLook.funnelTarget(cam[0], cam[1], cam[2]);
+        if (open <= 0 || Double.isNaN(funnelU)) {
+            funnelU = target[0];
+            funnelTheta = target[1];
+        } else {
+            double k = 1 - Math.exp(-BEAM_TICKS / 20.0 / 0.45);
+            funnelU += (target[0] - funnelU) * k;
+            funnelTheta += Math.IEEEremainder(target[1] - funnelTheta, 2 * Math.PI) * k;
+        }
+        if (eyeLook != tremor.core.depth.DepthLook.GAZE || open < 0.3) {
+            return;
+        }
+        double[] bottom = tremor.core.depth.DepthLook.throatBottom(funnelU, funnelTheta, open);
+        double rim = tremor.core.depth.DepthBody.radius(funnelU, funnelTheta);
+        // Within: bright at the bottom, a step dimmer half way up the throat.
+        for (double[] at : new double[][]{{0, 15}, {tremor.core.depth.DepthLook.FUNNEL_DEEP * open * 0.45, 10}}) {
+            double r = rim - tremor.core.depth.DepthLook.FUNNEL_DEEP * open + 1 + at[0];
+            wanted.merge(blockAt(pose, funnelU, r * Math.sin(funnelTheta), r * Math.cos(funnelTheta)),
+                    (int) Math.round(at[1] * open), Math::max);
+        }
+        // Out to the player: weaker lights along the line from the mouth, every three blocks.
+        if (open > 0.9) {
+            double mu = funnelU, mv = (rim + 1) * Math.sin(funnelTheta), mw = (rim + 1) * Math.cos(funnelTheta);
+            double du = cam[0] - mu, dv = cam[1] - mv, dw = cam[2] - mw, len = Math.sqrt(du * du + dv * dv + dw * dw);
+            for (double a = 0; a < len - 1; a += 3) {
+                double f = a / len;
+                BlockPos pos = blockAt(pose, mu + du * f, mv + dv * f, mw + dw * f);
+                if (!e.keep.contains(pos)) {
+                    wanted.merge(pos, Math.max(4, 8 - (int) (a / 4)), Math::max);
+                }
             }
         }
+    }
+
+    /** The block at a point of the body's space. */
+    private static BlockPos blockAt(tremor.core.depth.DepthChase.Pose pose, double u, double v, double w) {
+        double[] f = pose.f(), up = pose.up(), side = pose.side();
+        return BlockPos.containing(pose.x() - u * f[0] + v * up[0] + w * side[0],
+                pose.y() - u * f[1] + v * up[1] + w * side[1], pose.z() - u * f[2] + v * up[2] + w * side[2]);
     }
 
     // ---- the play: the chase ----

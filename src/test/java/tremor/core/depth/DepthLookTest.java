@@ -8,17 +8,16 @@ import org.junit.jupiter.api.Test;
 class DepthLookTest {
     @Test
     void scarsAreAFewPercentOfTheSkinInRaggedClumps() {
-        int cells = 0, scars = 0, nextToScar = 0, crying = 0;
+        int cells = 0, scars = 0, nextToScar = 0;
         for (int i = 100; i < 400; i++) {
             for (int a = 0; a < 360; a++) {
                 double theta = Math.toRadians(a);
                 int j = (int) Math.floor(140 * Math.sin(theta)), k = (int) Math.floor(140 * Math.cos(theta));
                 cells++;
-                int s = DepthLook.scar(i, j, k);
+                int s = DepthLook.scar(i, j, k, 5);
                 if (s >= 0) {
                     scars++;
-                    crying += s == 4 ? 1 : 0;
-                    if (DepthLook.scar(i + 1, j, k) >= 0) {
+                    if (DepthLook.scar(i + 1, j, k, 5) >= 0) {
                         nextToScar++;
                     }
                 }
@@ -27,7 +26,6 @@ class DepthLookTest {
         double share = (double) scars / cells;
         assertTrue(share > 0.01 && share < 0.07, "scar share " + share);
         assertTrue(nextToScar > scars / 2, "clumped: " + nextToScar + " of " + scars);
-        assertTrue(crying > 0 && crying < scars * 0.15, "crying obsidian sparingly: " + crying + " of " + scars);
     }
 
     @Test
@@ -53,38 +51,36 @@ class DepthLookTest {
     }
 
     @Test
-    void theEyesOpeningIsARaggedAlmondAbout13By7AndThePupilNeverLeavesIt() {
-        double width = DepthBody.EYE_WIDTH;
-        int minI = 999, maxI = -999, minJ = 999, maxJ = -999, cells = 0;
-        for (int i = 50; i < 100; i++) {
-            for (int j = -10; j < 10; j++) {
-                if (DepthLook.window(i, j, width)) {
-                    cells++;
-                    minI = Math.min(minI, i);
-                    maxI = Math.max(maxI, i);
-                    minJ = Math.min(minJ, j);
-                    maxJ = Math.max(maxJ, j);
-                    // Every cell of the opening belongs to its column's upper or lower lid.
-                    assertTrue(j >= 0 ? j < DepthLook.lidRows(i, true, width) : -j <= DepthLook.lidRows(i, false, width));
-                }
-            }
+    void theFunnelSteepensToADeepThroatWithALipAndFollowsTheFlank() {
+        assertEquals(0, DepthLook.funnelDepth(3, 0, 1.5), 1e-9);
+        assertEquals(DepthLook.FUNNEL_DEEP, DepthLook.funnelDepth(1, 1, 1.5), 1e-9);
+        double last = DepthLook.FUNNEL_DEEP;
+        for (double r = 1.6; r < DepthLook.FUNNEL_R; r += 0.25) {
+            double d = DepthLook.funnelDepth(r, 1, 1.5);
+            assertTrue(d <= last && d >= 0, "the bowl only rises toward the rim at " + r);
+            last = d;
         }
-        int wide = maxI - minI + 1, high = maxJ - minJ + 1;
-        assertTrue(wide >= 11 && wide <= 14, "wide " + wide);
-        assertTrue(high >= 6 && high <= 9, "high " + high);
-        assertTrue(cells > 40 && cells < 90, "cells " + cells);
-        for (int eye = 0; eye < DepthLook.EYES.length; eye++) {
-            for (double a = 0; a < 2 * Math.PI; a += 0.3) {
-                double[] at = DepthLook.pupilTarget(eye, 40 * Math.cos(a), 40 * Math.sin(a), -15, width);
-                for (double[] c : DepthLook.pupil(eye)) {
-                    double u = at[0] + c[0] + 0.5, v = at[1] + c[1] + 0.5;
-                    assertTrue(Math.abs(v) < DepthBody.eyeHalf(Math.abs(u), width) + 1.6,
-                            DepthLook.EYES[eye] + " pupil out of its socket at " + a);
-                }
-            }
+        assertTrue(DepthLook.funnelDepth(DepthLook.FUNNEL_R + 1.2, 1, 1.5) < 0, "a lip round the rim");
+        assertEquals(0, DepthLook.funnelDepth(DepthLook.FUNNEL_R + 5, 1, 1.5), 1e-9);
+        assertTrue(DepthLook.funnelDepth(1, 1, DepthLook.THROAT_TIGHT) < DepthLook.FUNNEL_DEEP, "the tight throat is narrower");
+        assertEquals(0, DepthLook.funnelOpen(DepthMotion.OPEN_AT - 0.1), 1e-9);
+        assertEquals(1, DepthLook.funnelOpen(DepthMotion.OPEN_AT + 0.2), 1e-9);
+        assertEquals(0, DepthLook.funnelOpen(DepthMotion.LEAVE_AT + 1), 1e-9);
+        double[] at = DepthLook.funnelTarget(150, 0, -200);
+        assertEquals(150, at[0], 1e-9);
+        assertEquals(Math.PI, Math.abs(at[1]), 1e-9);
+        assertTrue(DepthLook.funnelTarget(10, 0, -200)[0] > DepthBody.HEAD, "kept off the head's rounding");
+    }
+
+    @Test
+    void theSkinBreathesAboutHalfABlockAndSmoothly() {
+        double most = 0, step = 0;
+        for (double u = 100; u < 200; u += 0.5) {
+            double b = DepthLook.breath(u, 30, 4.2);
+            most = Math.max(most, Math.abs(b));
+            step = Math.max(step, Math.abs(b - DepthLook.breath(u + 1, 30, 4.2)));
         }
-        assertEquals(12, DepthLook.pupil(DepthLook.AMBER).length);
-        assertEquals(10, DepthLook.pupil(DepthLook.PALE).length);
-        assertEquals(9, DepthLook.pupil(DepthLook.COLD).length);
+        assertTrue(most > 0.15 && most < 0.45, "swell " + most);
+        assertTrue(step < 0.15, "neighbours differ by little: " + step);
     }
 }

@@ -216,6 +216,9 @@ public final class DepthBody {
         return (smooth >>> 10 & 0xFFF) / 1024.0 - 2;
     }
 
+    /** How much higher a neighbour must stand to hide a block's side face, so the breath never opens a slit. */
+    private static final double BREATH_MARGIN = 0.3;
+
     /** The unit steps of each face's direction in {@code (u, v, w)}: west is +u (the body's u runs against x). */
     private static final int[][] STEP = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
 
@@ -290,7 +293,8 @@ public final class DepthBody {
             }
             int[] e = STEP[d];
             int other = find(slices, i + e[0], j + e[1], k + e[2]);
-            if (other != 0 && drawn(other) && face(other) == face && shift(other) >= shift(smooth) - 0.01) {
+            // With a margin: the skin breathes, and neighbours' heights shift against each other by a little.
+            if (other != 0 && drawn(other) && face(other) == face && shift(other) >= shift(smooth) + BREATH_MARGIN) {
                 hidden |= 1 << d;
             }
         }

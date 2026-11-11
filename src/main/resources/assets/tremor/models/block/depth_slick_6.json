@@ -1,6 +1,6 @@
 {
   "parent": "minecraft:block/cube_all",
   "textures": {
-    "all": "tremor:block/depth_socket_amber"
+    "all": "tremor:block/depth_slick_6"
   }
 }

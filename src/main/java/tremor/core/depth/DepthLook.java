@@ -1,22 +1,21 @@
 package tremor.core.depth;
 
 /**
- * How the dark skins of the Depth's creature look, cell by cell (the renderer draws what this decides): which of a
- * family's tiles a cell takes, where the scars of what it ate lie (rare ragged clumps of vanilla's darkest blocks), how
- * much of the lantern's glint it catches, and where its faint specks are.
+ * How the dark skins of the Depth's creature look, cell by cell (the renderer draws what this decides): which way a
+ * cell's tile is turned, where the scars of what it ate lie (rare ragged clumps of vanilla's darkest blocks), how much
+ * of the lantern's glint it catches, where its faint specks are, how it breathes, and its eye: the hide caving into a
+ * funnel that follows the player.
  */
 public final class DepthLook {
-    /** The scars' blocks, in the renderer's order: deepslate, blackstone, basalt, obsidian, crying obsidian. */
-    public static final int SCAR_KINDS = 5;
     /** How wide the scars' clumps are (blocks between the noise's points). */
     private static final double CLUMP = 7;
     /** The noise above which a cell is scar, give or take its own jitter: a few percent of the skin. */
-    private static final double SCAR_ABOVE = 0.87, JITTER = 0.12;
+    private static final double SCAR_ABOVE = 0.9, JITTER = 0.12;
     /**
      * The glint's steps of brightness: the skin's own in the beam, and the two brighter ones of the band, by how near
      * the cell's normal turns to the lantern (the camera): cosines of about 7 and 4 degrees.
      */
-    public static final double BASE = 0.66, MID = 0.83, TOP = 1.0;
+    public static final double BASE = 0.85, MID = 0.93, TOP = 1.0;
     private static final double MID_COS = 0.9925, TOP_COS = 0.9976;
     /** One cell in this many carries a speck. */
     public static final int SPECK_EVERY = 40;
@@ -24,22 +23,28 @@ public final class DepthLook {
     private DepthLook() {
     }
 
-    /** Which of a family's {@code tiles} tiles cell {@code (i, j, k)} takes: at random, so none visibly repeats. */
+    /**
+     * Which way cell {@code (i, j, k)}'s tile is turned and mirrored, of {@code tiles} (a family's one seamless tile in
+     * its eight orientations): at random, so no grid shows and no cell differs from its neighbour in brightness.
+     */
     public static int tile(int i, int j, int k, int tiles) {
         return Math.min(tiles - 1, (int) (unit(i, j, k, 11) * tiles));
     }
 
-    /** The scar's kind at cell {@code (i, j, k)} ({@code 0..}{@link #SCAR_KINDS}{@code -1}), or -1 where there is none. */
-    public static int scar(int i, int j, int k) {
+    /**
+     * The scar at cell {@code (i, j, k)}: which of a family's {@code kinds} scar blocks (vanilla's, of the skin's own
+     * brightness), or -1 where there is none.
+     */
+    public static int scar(int i, int j, int k, int kinds) {
         double s = Math.atan2(j + 0.5, k + 0.5) * DepthBody.RADIUS;
         double n = noise((i + 0.5) / CLUMP, s / CLUMP) + (unit(i, j, k, 13) - 0.5) * JITTER;
         if (n < SCAR_ABOVE) {
             return -1;
         }
-        // Each clump mostly of one block, crying obsidian sparingly.
+        // Each clump mostly of one block.
         double pick = 0.7 * unit((int) Math.floor((i + 0.5) / CLUMP), (int) Math.floor(s / CLUMP), 0, 14)
                 + 0.3 * unit(i, j, k, 15);
-        return pick < 0.27 ? 0 : pick < 0.52 ? 1 : pick < 0.74 ? 2 : pick < 0.95 ? 3 : 4;
+        return Math.min(kinds - 1, (int) (pick * kinds));
     }
 
     /**
@@ -66,116 +71,88 @@ public final class DepthLook {
         return 0.12 + 0.3 * Math.max(0, wave) * Math.max(0, wave);
     }
 
-    // ---- the eye: an opening in the skin, a socket, a pupil of blocks ----
-
-    /** The eye's looks: three that glow from the socket, and the dark one, whose pale pupil only the lantern shows. */
-    public static final int AMBER = 0, PALE = 1, COLD = 2, DARK = 3;
-    public static final String[] EYES = {"amber", "pale", "cold", "dark"};
-    /** How deep the socket goes behind the skin (cells). */
-    public static final int SOCKET = 3;
-
-    public static boolean glows(int eye) {
-        return eye != DARK;
-    }
+    // ---- the skin breathing ----
 
     /**
-     * Whether skin cell {@code (i, j)} of the eye's plane lies in its opening, an almond {@code width} wide along the
-     * body (and 7/12 of that high) with a ragged, stepped edge: each column's top and bottom are hashed by up to a third
-     * of a cell, so the opening is never neat.
+     * How far the skin stands out of its rest at {@code u} along the body and {@code s} round it (blocks of arc) at
+     * {@code t} seconds: a slow swell about half a block high and some 25 blocks long travelling along the body, a
+     * breath every seven seconds or so, its phase wandering over the body, and smaller uneven heaves over it.
      */
-    public static boolean window(int i, int j, double width) {
-        double a = Math.abs(i + 0.5 - DepthBody.EYE_U);
-        double h = DepthBody.eyeHalf(a, width) + (unit(i, j >= 0 ? 1 : 0, 0, 21) - 0.5) * 0.6;
-        return h > 0.6 && Math.abs(j + 0.5) < h;
+    public static double breath(double u, double s, double t) {
+        double phase = 2 * Math.PI * noise(u / 41 + 7, s / 41);
+        double swell = 0.25 * Math.sin(2 * Math.PI * (u / 25 - t / 7.0) + 2 * phase);
+        double heave = 0.22 * (noise(u / 8 + t * 0.11, s / 8 - t * 0.07) - 0.5);
+        return swell + heave;
     }
 
-    /** Whether cell {@code (i, j)} is no opening but touches it face to face: the socket's walls behind the skin. */
-    public static boolean wall(int i, int j, double width) {
-        return !window(i, j, width) && (window(i - 1, j, width) || window(i + 1, j, width) || window(i, j - 1, width)
-                || window(i, j + 1, width));
+    /** A slow darkening over the body, smooth across blocks: a shade factor about 1 (0.84..1.1). */
+    public static double mottle(double u, double s) {
+        return 0.84 + 0.26 * noise(u / 17 + 3, s / 17 + 5);
     }
 
-    /** How many cells of column {@code i}'s opening lie above its middle line ({@code upper}) or below it. */
-    public static int lidRows(int i, boolean upper, double width) {
-        int n = 0;
-        for (int j = upper ? 0 : -1; Math.abs(j) < 12; j += upper ? 1 : -1) {
-            if (!window(i, j, width)) {
-                break;
-            }
-            n++;
+    // ---- the eye: the hide caving into a funnel that follows the player ----
+
+    /**
+     * The eye's ways: {@code pit} (the funnel alone), {@code shine} (deep in it something answers the lantern),
+     * {@code gaze} (light comes out of it).
+     */
+    public static final int PIT = 0, SHINE = 1, GAZE = 2;
+    public static final String[] EYES = {"pit", "shine", "gaze"};
+    /** The funnel: how far across its rim (radius, blocks), its throat (radius, wide and tight), how deep it goes. */
+    public static final double FUNNEL_R = 7.5, THROAT_WIDE = 1.5, THROAT_TIGHT = 0.8, FUNNEL_DEEP = 14;
+    /** The lip's swelling round the rim: how far out of the rim it reaches (blocks) and how high it stands. */
+    private static final double LIP = 2.5, LIP_HIGH = 0.45;
+    /** It opens over this long (seconds) and fills back slower. */
+    public static final double FUNNEL_OPENING = 0.15, FUNNEL_CLOSING = 0.8;
+
+    /**
+     * How far the hide is pushed in (blocks, negative: out) at {@code r} blocks from the funnel's middle, the funnel
+     * {@code open} (0..1) with its throat {@code throat} blocks round: a bowl steepening to the throat, the throat as deep
+     * as {@link #FUNNEL_DEEP}, a slight lip swelling round the rim.
+     */
+    public static double funnelDepth(double r, double open, double throat) {
+        if (open <= 0) {
+            return 0;
         }
-        return n;
-    }
-
-    /**
-     * The pupil of eye look {@code eye}: its cells' lower corners from its middle across the opening, along the body
-     * ({@code u}) and up ({@code v}): a level bar about 7 by 2 with stepped ends (amber), an upright slit 2 by 6 with
-     * stepped ends (pale), a square 3 by 3 (cold), a pale mass 3 by 3 short of two corners (dark).
-     */
-    public static double[][] pupil(int eye) {
-        java.util.List<double[]> cells = new java.util.ArrayList<>();
-        switch (eye) {
-            case AMBER -> {
-                for (int a = 0; a < 6; a++) {
-                    cells.add(new double[]{-2.5 + a, 0});
-                    cells.add(new double[]{-3.5 + a, -1});
-                }
-            }
-            case PALE -> {
-                for (int b = 0; b < 5; b++) {
-                    cells.add(new double[]{-1, -3 + b});
-                    cells.add(new double[]{0, -2 + b});
-                }
-            }
-            default -> {
-                for (int a = 0; a < 3; a++) {
-                    for (int b = 0; b < 3; b++) {
-                        if (eye == DARK && (a == 0 && b == 2 || a == 2 && b == 0)) {
-                            continue;
-                        }
-                        cells.add(new double[]{-1.5 + a, -1.5 + b});
-                    }
-                }
-            }
+        if (r <= throat) {
+            return FUNNEL_DEEP * open;
         }
-        return cells.toArray(new double[0][]);
-    }
-
-    /**
-     * How far the pupil draws in, along the body and up, when the lantern's beam is full on it: its cells slide toward
-     * its middle by these shares (the bar grows thinner, the slit narrower, the masses smaller).
-     */
-    public static double[] narrowing(int eye) {
-        return switch (eye) {
-            case AMBER -> new double[]{0.15, 0.5};
-            case PALE -> new double[]{0.5, 0.1};
-            default -> new double[]{0.4, 0.4};
-        };
-    }
-
-    /**
-     * Where the pupil's middle goes in the socket (along the body, up), for the camera {@code (tu, tv, tw)} from the
-     * eye's middle: toward it, as the guardian's eye slides, never so far that the pupil leaves the opening's middle
-     * ellipse ({@code width} wide, 7/12 of that high, less the pupil's own size).
-     */
-    public static double[] pupilTarget(int eye, double tu, double tv, double tw, double width) {
-        double[][] cells = pupil(eye);
-        double minU = 9, maxU = -9, minV = 9, maxV = -9;
-        for (double[] c : cells) {
-            minU = Math.min(minU, c[0]);
-            maxU = Math.max(maxU, c[0] + 1);
-            minV = Math.min(minV, c[1]);
-            maxV = Math.max(maxV, c[1] + 1);
+        if (r < FUNNEL_R) {
+            double a = (FUNNEL_R - r) / (FUNNEL_R - throat);
+            return FUNNEL_DEEP * open * Math.pow(a, 2.4);
         }
-        double au = Math.max(0.2, width / 2 - (maxU - minU) / 2 - 0.8), av = Math.max(0.2, width * 7 / 24 - (maxV - minV) / 2 - 0.6);
-        double len = Math.max(1e-6, Math.sqrt(tu * tu + tv * tv + tw * tw));
-        double a = tu / len * au * 1.8, b = tv / len * av * 1.8;
-        double e = Math.sqrt(a * a / (au * au) + b * b / (av * av));
-        return e > 1 ? new double[]{a / e, b / e} : new double[]{a, b};
+        if (r < FUNNEL_R + LIP) {
+            return -LIP_HIGH * open * Math.sin(Math.PI * (r - FUNNEL_R) / LIP);
+        }
+        return 0;
+    }
+
+    /** How far open the funnel is at {@code t} seconds into the scene: opening at its time, filling back as it leaves. */
+    public static double funnelOpen(double t) {
+        double opened = Math.max(0, Math.min(1, (t - DepthMotion.OPEN_AT) / FUNNEL_OPENING));
+        double closed = Math.max(0, Math.min(1, (t - DepthMotion.LEAVE_AT) / FUNNEL_CLOSING));
+        double o = opened * (1 - closed);
+        return o * o * (3 - 2 * o);
+    }
+
+    /**
+     * Where the funnel wants to be for a camera at {@code (cu, cv, cw)} in the body's space: the point of the flank
+     * nearest it, along the body ({@code u}) and round it ({@code theta}), kept on the full body away from the head's
+     * rounding and the tail's taper.
+     */
+    public static double[] funnelTarget(double cu, double cv, double cw) {
+        double u = Math.max(DepthBody.HEAD + 3, Math.min(DepthBody.TAIL - 12, cu));
+        return new double[]{u, Math.atan2(cv, cw)};
+    }
+
+    /** The point at the bottom of the throat in the body's space, the funnel at {@code (u, theta)}, {@code open}. */
+    public static double[] throatBottom(double u, double theta, double open) {
+        double r = DepthBody.radius(u, theta) - FUNNEL_DEEP * open + 3;
+        return new double[]{u, r * Math.sin(theta), r * Math.cos(theta)};
     }
 
     /** Smooth noise over the plane, 0..1, from hashed values at whole points eased between. */
-    static double noise(double x, double y) {
+    public static double noise(double x, double y) {
         int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);
         double tx = x - x0, ty = y - y0;
         tx = tx * tx * (3 - 2 * tx);

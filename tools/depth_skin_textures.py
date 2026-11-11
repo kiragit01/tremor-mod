@@ -1,8 +1,8 @@
-"""Draws the dark skins of the Depth's creature (tremor:depth_<family>_1..5 for slick, basalt, hide and glass), its
-eye's socket linings (tremor:depth_socket_amber, _pale, _cold) and bone-pale pupil (tremor:depth_pupil_bone), and its
+"""Draws the dark skins of the Depth's creature (tremor:depth_<family>_1..8 for slick, basalt, hide and glass) and its
 specks, and writes their blockstates and models: 16x16 tiles in the vanilla manner, each family a palette of a few steps taken
 from vanilla's dark blocks (obsidian, basalt, tuff, sculk, soul soil, dark oak), laid over with noise pixel by pixel,
-never a flat fill or a gradient. Five tiles a family, so that no tile visibly repeats over the body.
+never a flat fill or a gradient. One seamless tile a family (as vanilla's stone is one texture), written in its
+eight orientations so the renderer can turn and mirror it per cell: no cell differs from its neighbour in brightness.
 
 Usage: python tools/depth_skin_textures.py  (needs Pillow; writes into src/main/resources/assets/tremor)
 Deterministic: the same files on every run.
@@ -14,7 +14,7 @@ import random
 from PIL import Image
 
 SIZE = 16
-TILES = 5
+TILES = 8  # one seamless tile, in its four quarter-turns and their mirrors
 ROOT = os.path.join(os.path.dirname(__file__), '..', 'src', 'main', 'resources', 'assets', 'tremor')
 
 # Palettes, darkest first, read off vanilla's own textures and pushed a step toward each family's colour.
@@ -28,7 +28,7 @@ GLASS_CHIP = ['5f43a0', '8d70d0']  # crying obsidian's violet, rare
 
 
 # How much each family's palette is lifted over vanilla's (obsidian itself reads as pure black at the lantern's edge).
-LIFT = {'slick': 1.9, 'basalt': 1.35, 'hide': 1.45, 'glass': 1.9}
+LIFT = {'slick': 3.4, 'basalt': 2.1, 'hide': 2.2, 'glass': 3.4}
 
 
 def rgb(h, lift=1.0):
@@ -76,23 +76,23 @@ def tile(field, palette, rng, grain):
 
 def slick(rng):
     broad, fine = value_noise(rng, 3, 3), value_noise(rng, 8, 8)
-    img = tile(lambda x, y: 0.1 + 0.55 * broad[y][x] + 0.3 * fine[y][x], SLICK, rng, 0.22)
+    img = tile(lambda x, y: 0.25 + 0.2 * broad[y][x] + 0.4 * fine[y][x], SLICK, rng, 0.3)
     sprinkle(img, rng, SLICK_CATCH, rng.randint(2, 4))
     return img
 
 
 def basalt(rng):
     # Streaks along the tile's x, which on the body's flank runs along its length.
-    rows, cross = value_noise(rng, 2, 9), value_noise(rng, 5, 5)
-    return tile(lambda x, y: 0.15 + 0.6 * rows[y][x] + 0.2 * cross[y][x], BASALT, rng, 0.2)
+    rows, cross = value_noise(rng, 2, 8), value_noise(rng, 8, 8)
+    return tile(lambda x, y: 0.25 + 0.35 * rows[y][x] + 0.25 * cross[y][x], BASALT, rng, 0.28)
 
 
 def hide(rng):
     cells, fine = value_noise(rng, 4, 4), value_noise(rng, 8, 8)
 
     def leather(x, y):
-        crease = abs(cells[y][x] - 0.5) < 0.05
-        return 0.3 + 0.35 * fine[y][x] + 0.25 * cells[y][x] - (0.3 if crease else 0)
+        crease = abs(cells[y][x] - 0.5) < 0.04
+        return 0.3 + 0.4 * fine[y][x] + 0.15 * cells[y][x] - (0.15 if crease else 0)
     img = tile(leather, HIDE, rng, 0.2)
     sprinkle(img, rng, HIDE_SPECK, rng.randint(3, 6))
     return img
@@ -101,7 +101,7 @@ def hide(rng):
 def glass(rng):
     # Obsidian's smooth lumps: a few broad facets of their own shade, under finer noise and grain.
     seeds = [(rng.uniform(0, SIZE), rng.uniform(0, SIZE), rng.random()) for _ in range(5)]
-    fine = value_noise(rng, 6, 6)
+    fine = value_noise(rng, 8, 8)
 
     def facet(x, y):
         best, val = 1e9, 0
@@ -111,7 +111,7 @@ def glass(rng):
             d = dx * dx + dy * dy
             if d < best:
                 best, val = d, v
-        return 0.15 + 0.5 * val + 0.2 * fine[y][x]
+        return 0.25 + 0.2 * val + 0.4 * fine[y][x]
     img = tile(facet, GLASS, rng, 0.25)
     if rng.random() < 0.6:
         sprinkle(img, rng, GLASS_CHIP, rng.randint(1, 2), avoid_edge=True)
@@ -120,30 +120,6 @@ def glass(rng):
 
 LIFTING = 1.0
 FAMILIES = {'slick': slick, 'basalt': basalt, 'hide': hide, 'glass': glass}
-
-
-# The eye's socket linings, as a froglight seen through water: each a palette from a vanilla froglight or lantern,
-# darkest first, under noise with a darker frame round the tile (the froglight's own), so the blocks read as blocks.
-SOCKETS = {
-    'amber': ['8a5a1c', 'a8732a', 'c18b3c', 'd7a658', 'e9c27a', 'f4d996'],  # ochre froglight, deeper
-    'pale': ['8f8878', 'aca493', 'c4bca8', 'd8d0bb', 'e6dfcc', 'f1ebdc'],  # pearlescent froglight toward bone
-    'cold': ['1f5a66', '2c7381', '3f8f9b', '58aab2', '7cc4c6', 'a6dcd8'],  # sea lantern toward cyan
-}
-BONE = ['8f8a76', 'aaa48e', 'c2bca5', 'd4ceb8', 'dedac5', 'e6e2d2']  # bone block, dirtied
-
-
-def socket(rng, palette):
-    broad, fine = value_noise(rng, 4, 4), value_noise(rng, 8, 8)
-
-    def field(x, y):
-        frame = x in (0, SIZE - 1) or y in (0, SIZE - 1)
-        return 0.25 + 0.45 * broad[y][x] + 0.3 * fine[y][x] - (0.15 if frame else 0)
-    return tile(field, palette, rng, 0.25)
-
-
-def bone(rng):
-    broad, pits = value_noise(rng, 4, 4), value_noise(rng, 8, 8)
-    return tile(lambda x, y: 0.35 + 0.5 * broad[y][x] - (0.35 if pits[y][x] > 0.78 else 0), BONE, rng, 0.2)
 
 
 def write_json(path, data):
@@ -157,20 +133,16 @@ def main():
     rng = random.Random(1506)
     for family, draw in FAMILIES.items():
         LIFTING = LIFT[family]
+        base = draw(rng)
         for n in range(1, TILES + 1):
             name = 'depth_%s_%d' % (family, n)
-            draw(rng).save(os.path.join(ROOT, 'textures', 'block', name + '.png'))
+            turned = base.rotate(90 * ((n - 1) % 4))
+            (turned.transpose(Image.FLIP_LEFT_RIGHT) if n > 4 else turned).save(
+                os.path.join(ROOT, 'textures', 'block', name + '.png'))
             write_json(os.path.join(ROOT, 'blockstates', name + '.json'),
                        {'variants': {'': {'model': 'tremor:block/' + name}}})
             write_json(os.path.join(ROOT, 'models', 'block', name + '.json'),
                        {'parent': 'minecraft:block/cube_all', 'textures': {'all': 'tremor:block/' + name}})
-    LIFTING = 1.0
-    eye = [('depth_socket_' + name, socket(rng, pal)) for name, pal in SOCKETS.items()] + [('depth_pupil_bone', bone(rng))]
-    for name, img in eye:
-        img.save(os.path.join(ROOT, 'textures', 'block', name + '.png'))
-        write_json(os.path.join(ROOT, 'blockstates', name + '.json'), {'variants': {'': {'model': 'tremor:block/' + name}}})
-        write_json(os.path.join(ROOT, 'models', 'block', name + '.json'),
-                   {'parent': 'minecraft:block/cube_all', 'textures': {'all': 'tremor:block/' + name}})
     # The speck: a few pixels on black, added to the face they lie on (black adds nothing), never a soft spot.
     img = Image.new('RGB', (SIZE, SIZE))
     for x, y, c in [(7, 6, 'd8d0b8'), (8, 6, '9c9480'), (6, 9, '9c9480'), (10, 10, 'c8c0a4')]:
