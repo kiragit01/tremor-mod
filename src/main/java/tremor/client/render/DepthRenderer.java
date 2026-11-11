@@ -175,6 +175,11 @@ public final class DepthRenderer {
                         // Shifted along its own outward axis onto the smooth surface ({@link DepthBody#drawn}).
                         int sm = slice[2][n];
                         if (!DepthBody.drawn(sm)) {
+                            // A cell covered along its own axis stays where it is, its open faces only: where the
+                            // shifted blocks round it part (where the surface turns from one axis to another) it fills
+                            // the gap, and elsewhere it lies hidden under them.
+                            int hidden = d2 < thick2 || rim ? 0 : ~DepthBody.open(p) & 63;
+                            emit(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, hidden, 0, dim);
                             continue;
                         }
                         int face = DepthBody.face(sm);
@@ -665,7 +670,7 @@ public final class DepthRenderer {
         boolean glow = DepthLook.glows(eyeLook);
         VertexList lining = glow ? eyeMeshes.get(eyeLook) : oilMesh;
         // Deeper is dimmer: the walls at full light, the back a few steps under, so the socket reads as a hollow.
-        int[] light = glow ? new int[]{15, 15, 13, 10} : new int[4];
+        int[] light = glow ? new int[]{15, 15, 14, 12} : new int[4];
         double half = eyeWidth / 2, h = eyeWidth * 7 / 24 + 1;
         for (int i = (int) Math.floor(DepthBody.EYE_U - half) - 1; i < DepthBody.EYE_U + half + 1; i++) {
             for (int j = (int) -Math.ceil(h); j < h; j++) {
