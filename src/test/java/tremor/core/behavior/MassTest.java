@@ -73,6 +73,28 @@ class MassTest {
     }
 
     @Test
+    void aTremorDividesIntoHalvesKeepingTheBigger() {
+        assertArrayEquals(new int[]{5, 4}, Mass.halves(9));
+        assertArrayEquals(new int[]{1, 1}, Mass.halves(2));
+        assertArrayEquals(new int[]{2, 1}, Mass.halves(3));
+    }
+
+    @Test
+    void theHalfCrawlsAwayToASideNeverStraightOn() {
+        // Heading +x: its sides are -z (left) and +z (right).
+        double[] left = Mass.away(10, 20, 1, 0, 2, 0.2, 0, 0.5);
+        assertEquals(10, left[0], 1e-9);
+        assertEquals(20 - Mass.AWAY_SIDES * 2, left[1], 1e-9);
+        double[] right = Mass.away(10, 20, 1, 0, 2, 0.8, 1, 0.5);
+        assertEquals(20 + Mass.AWAY_SIDES * 2 + Mass.AWAY_MORE, right[1], 1e-9);
+        for (double turn = 0; turn <= 1; turn += 0.25) {
+            double[] to = Mass.away(0, 0, 1, 0, 2, 0.9, 0.5, turn);
+            double sideways = Math.abs(to[1]) / Math.hypot(to[0], to[1]);
+            assertTrue(sideways >= Math.cos(Mass.AWAY_TURN) - 1e-9, "more to the side than ahead or behind");
+        }
+    }
+
+    @Test
     void easedStartsAndEndsGentlyAndStaysInside() {
         assertEquals(1, Mass.eased(1, 3, -1), 1e-9);
         assertEquals(1, Mass.eased(1, 3, 0), 1e-9);

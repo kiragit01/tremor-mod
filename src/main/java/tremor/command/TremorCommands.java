@@ -182,6 +182,7 @@ public final class TremorCommands {
                 .then(Commands.literal("merge").executes(ctx -> merge(ctx, MERGE_RADIUS))
                         .then(Commands.argument("radius", DoubleArgumentType.doubleArg(1, 1000))
                                 .executes(ctx -> merge(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
+                .then(Commands.literal("split").executes(TremorCommands::split))
                 .then(Commands.literal("echo").executes(TremorCommands::echo))
                 .then(Commands.literal("ambush").executes(TremorCommands::ambush)
                         .then(Commands.literal("stop").executes(TremorCommands::ambushStop)))
@@ -295,6 +296,42 @@ public final class TremorCommands {
         }
         answer(source, () -> Component.literal(count + " tremors go to each other to join, pair by pair, into one"));
         return count;
+    }
+
+    /**
+     * {@code /tremor split}: the nearest tremor of mass above 1 that is not joining divides now, as it does by itself
+     * after a calm while ({@link tremor.entity.Joining#divide}).
+     */
+    private static int split(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        TremorRuntime heavy = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (TremorRuntime runtime : TremorManager.runtimes(source.getLevel())) {
+            TremorEntity entity = runtime.entity();
+            if (entity != null && entity.mass() > 1 && tremor.entity.Joining.free(runtime)) {
+                Vec3 at = entity.crawler().position();
+                double d = source.getPosition().distanceToSqr(at.x(), at.y(), at.z());
+                if (d < best) {
+                    best = d;
+                    heavy = runtime;
+                }
+            }
+        }
+        if (heavy == null) {
+            source.sendFailure(Component.literal("No tremor heavier than 1 that is free to divide"));
+            return 0;
+        }
+        TremorEntity entity = heavy.entity();
+        int mass = entity.mass();
+        TremorEntity half = tremor.entity.Joining.divide(heavy);
+        if (half == null) {
+            source.sendFailure(Component.literal("Tremor #" + entity.instance() + " has no room to divide here"));
+            return 0;
+        }
+        answer(source, () -> Component.literal(String.format(Locale.ROOT, "Tremor #%d of mass %d divides: it keeps "
+                + "%d, tremor #%d of mass %d grows out of it", entity.instance(), mass, entity.mass(), half.instance(),
+                half.mass())));
+        return half.instance();
     }
 
     /** {@code /tremor ambush}: the nearest tremor lies in wait where it is ({@link TremorRuntime#lurk}). */

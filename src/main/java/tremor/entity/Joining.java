@@ -24,8 +24,9 @@ import java.util.UUID;
  * that pair, and once their centres are within {@link Mass#CONTACT_SIDES} side lengths of the bigger hill they flow
  * together over {@link Mass#FLOW_TICKS}: the heavier (the older if they weigh the same) grows to the size of both
  * masses while the other crawls into it and shrinks to nothing, and is then removed. They join by themselves when
- * {@link Mass#joinsByItself} says so, or by {@code /tremor merge}. Nothing of it is saved: a join under way when the
- * world is saved is lost (and one saved mid-flow comes back as both tremors). Server thread only.
+ * {@link Mass#joinsByItself} says so, or by {@code /tremor merge}. A heavy tremor divides again once it has been calm
+ * for a while ({@link #divide}), or by {@code /tremor split}. Nothing of a join is saved: one under way when the world
+ * is saved is lost (and one saved mid-flow comes back as both tremors). Server thread only.
  */
 public final class Joining {
     /** Game ticks between two new aims of tremors going to each other: the one they go to moves on meanwhile. */
@@ -110,8 +111,75 @@ public final class Joining {
             }
         }
         TremorEntity x = a.entity(), y = b.entity();
-        return x != null && y != null && Mass.wouldJoin(x.stage(), a.quarry(), x.mass(), y.stage(), b.quarry(),
-                y.mass());
+        return x != null && y != null && (x.brood() != 0 && x.brood() == y.brood() || Mass.wouldJoin(x.stage(), a.quarry(), x.mass(), y.stage(), b.quarry(),
+                y.mass()));
+    }
+
+    /**
+     * Divides the runtime's tremor (of mass above 1; the caller checked it is {@link #free}): it shrinks over
+     * {@link Mass#FLOW_TICKS} to the size of the half it keeps while a new tremor of the other half grows out of it
+     * from nothing and crawls away to one side ({@link Mass#away}), the reverse of joining. The new one is as the old
+     * one was (natural or not, its anger, its brain on or off, its parameters); the two share a brood and do not keep
+     * apart. Returns the new tremor, or null if there was no room for one.
+     */
+    public static TremorEntity divide(TremorRuntime parent) {
+        ServerLevel level = parent.level();
+        long now = level.getGameTime();
+        TremorEntity p = parent.entity();
+        Vec3 at = p.crawler().position();
+        TremorEntity c = TremorManager.spawn(level, BlockPos.containing(at.x(), at.y(), at.z()), p.natural(), false);
+        TremorRuntime child = c == null ? null : TremorManager.byInstance(level, c.instance());
+        if (child == null) {
+            return null;
+        }
+        for (Param param : Param.values()) {
+            if (p.params().isOverridden(param)) {
+                c.params().set(param, p.params().get(param));
+            }
+        }
+        child.setAnger(p.anger());
+        child.setAi(p.aiEnabled());
+        child.holdAnger(parent.angerHeld());
+        int brood = p.brood() != 0 ? p.brood() : p.instance();
+        p.setBrood(brood);
+        c.setBrood(brood);
+        int[] halves = Mass.halves(p.mass());
+        Tremor.LOGGER.info("Tremor #{} of mass {} divides: it keeps {}, tremor #{} of mass {} grows out of it",
+                p.instance(), p.mass(), halves[0], c.instance(), halves[1]);
+        double side = p.shape().sigmaSide();
+        p.setMass(halves[0]);
+        p.easeMass(p.shownMass(), halves[0], now);
+        c.setMass(halves[1]);
+        c.easeMass(0, halves[1], now);
+        p.calmSince = -1;
+        Vec3 forward = p.crawler().forward();
+        double[] to = Mass.away(at.x(), at.z(), forward.x(), forward.z(), side, level.random.nextDouble(),
+                level.random.nextDouble(), level.random.nextDouble());
+        long goal = child.snap(BlockPos.containing(to[0], at.y() + 1, to[1]));
+        if (goal != SurfaceGraph.NO_NODE) {
+            child.moveTo(goal, null);
+        }
+        return c;
+    }
+
+    /**
+     * A heavy tremor that has been calm (DORMANT and free, not in a frenzy) for {@link Mass#CALM_TICKS} divides
+     * ({@link #divide}); each half begins to count again.
+     */
+    private static void calm(ServerLevel level, long now) {
+        for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+            TremorEntity entity = runtime.entity();
+            if (entity == null) {
+                continue;
+            }
+            if (entity.stage() != tremor.core.behavior.Stage.DORMANT || entity.frenzy() || !free(runtime)) {
+                entity.calmSince = -1;
+            } else if (entity.calmSince < 0) {
+                entity.calmSince = now;
+            } else if (entity.mass() > 1 && now - entity.calmSince >= Mass.CALM_TICKS && !entity.massEasing(now)) {
+                divide(runtime);
+            }
+        }
     }
 
     /** After the level's tremors have moved: joins go on, new ones start, the groups of commands go on pairing. */
@@ -129,6 +197,7 @@ public final class Joining {
         if (now % LOOK_TICKS == 0) {
             look(level, now);
         }
+        calm(level, now);
     }
 
     /** Forgets every join (the server stops). */
@@ -144,7 +213,7 @@ public final class Joining {
     }
 
     /** Whether the runtime's tremor may start joining: there, not leaving, not taken by an Awakening, not busy. */
-    private static boolean free(TremorRuntime runtime) {
+    public static boolean free(TremorRuntime runtime) {
         TremorEntity entity = runtime.entity();
         if (entity == null || entity.leaving() || entity.absorbed() || runtime.absorbed()) {
             return false;

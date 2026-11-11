@@ -75,6 +75,35 @@ public final class Mass {
         return best;
     }
 
+    /** A heavy tremor divides once it has been DORMANT, its calmest stage, this long (game ticks: 30 seconds). */
+    public static final int CALM_TICKS = 30 * 20;
+    /** The half that divides off crawls this many side lengths ({@code sigmaSide}) of the heavy hill away... */
+    static final double AWAY_SIDES = 3;
+    /** ...and up to this many blocks more, by chance. */
+    static final double AWAY_MORE = 3;
+    /** ...to one side, turned up to this much (radians) to the front or back by chance: never the same way twice. */
+    static final double AWAY_TURN = Math.toRadians(35);
+
+    /** The masses a tremor of {@code mass} divides into: the half it keeps (the bigger one) and the half that goes. */
+    public static int[] halves(int mass) {
+        return new int[]{(mass + 1) / 2, mass / 2};
+    }
+
+    /**
+     * Where the half that divides off a tremor at {@code x, z} heading {@code forwardX, forwardZ} crawls to: to one
+     * side of it ({@code side} below 0.5 its left, else its right), {@link #AWAY_SIDES} side lengths ({@code sigmaSide},
+     * of the dividing hill) away and up to {@link #AWAY_MORE} more ({@code more}, 0..1), turned by {@code turn} (0..1:
+     * up to {@link #AWAY_TURN} to the back, to the front). Returns {@code {x, z}}.
+     */
+    public static double[] away(double x, double z, double forwardX, double forwardZ, double sigmaSide, double side,
+                                double more, double turn) {
+        double length = Math.hypot(forwardX, forwardZ);
+        double heading = length < 1e-9 ? 0 : Math.atan2(forwardZ, forwardX);
+        double angle = heading + (side < 0.5 ? -Math.PI / 2 : Math.PI / 2) + (turn * 2 - 1) * AWAY_TURN;
+        double distance = AWAY_SIDES * sigmaSide + AWAY_MORE * more;
+        return new double[]{x + Math.cos(angle) * distance, z + Math.sin(angle) * distance};
+    }
+
     private static boolean hunting(Stage stage) {
         return stage == Stage.HUNTING || stage == Stage.AWAKENING;
     }
