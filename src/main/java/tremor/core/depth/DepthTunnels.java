@@ -39,6 +39,8 @@ public final class DepthTunnels {
     public static final int LENGTH = 170;
     /** How high the shaft into the cave climbs, and how thick the rock round everything is. */
     public static final int SHAFT = 4, SHELL = 2;
+    /** How far round the shaft's top the cave's pool reaches (cells); past it is the cave's floor. */
+    public static final double POOL = 2.3;
     /** How high and low the way may wander from the hole (the cave over its end stays under the surface). */
     public static final int UP = 3, DOWN = -10;
 
@@ -393,7 +395,9 @@ public final class DepthTunnels {
                             + 0.08 * Math.sin(2 * up + bump[2]);
                     double d = Math.sqrt(dx * dx / (rx * rx) + dy * dy / (ry * ry) + dz * dz / (rz * rz));
                     boolean forced = a == top[0] && k == top[2] && b <= top[1] + 3;
-                    if (d < lump || forced) {
+                    // The pool is only round the shaft; elsewhere the cave's floor stands at its surface, to climb out on.
+                    boolean pool = Math.hypot(a - top[0], k - top[2]) <= POOL;
+                    if ((d < lump || forced) && (b > top[1] + 2 || pool)) {
                         int kind = b <= top[1] + 2 ? CAVE_WATER : CAVE_AIR;
                         if (cells.put(key(a, b, k), kind) != null) {
                             return null;
@@ -405,9 +409,9 @@ public final class DepthTunnels {
                 }
             }
         }
-        // Two dim lights high in the cave, so the fall of the rock can be seen.
+        // Four dim lights high in the cave, so the fall of the rock can be seen.
         caveAirCells.sort((x, y) -> Integer.compare(y[1], x[1]));
-        for (int n = 0; n < 2 && n < caveAirCells.size(); n++) {
+        for (int n = 0; n < 4 && n < caveAirCells.size(); n++) {
             int[] c = caveAirCells.get(r.nextInt(Math.max(1, caveAirCells.size() / 3)));
             cells.put(key(c[0], c[1], c[2]), CAVE_LIGHT);
         }

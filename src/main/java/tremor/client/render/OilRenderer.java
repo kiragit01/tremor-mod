@@ -150,16 +150,17 @@ public final class OilRenderer {
     }
 
     /**
-     * As the tunnel's mouth falls in behind the player, in the last gap the two white dots show for a moment, a block
-     * and a half down the shaft, and are gone.
+     * As the roof falls into the pool behind the player, in the last gap the two white dots show for half a second
+     * under the water over the shaft, and are covered.
      */
     private static void lastGap(RenderLevelStageEvent event, Vec3 cam, double time, double since) {
-        double show = Math.min(smooth((since - 1.1) / 0.2), smooth((1.85 - since) / 0.15));
+        double show = Math.min(smooth((since - 1.9) / 0.12), smooth((2.45 - since) / 0.12));
         double[] top = DepthClient.shaftTop();
         if (show <= 0 || top == null) {
             return;
         }
-        eyes(event, new Vec3(top[0], top[1] - 1.4, top[2]), cam, time, (float) show, 1, 0);
+        // Under the water at the bottom of the pool, in the last gap between the fallen blocks.
+        eyes(event, new Vec3(top[0], top[1] + 0.6, top[2]), cam, time, (float) show, 1, 0);
     }
 
     private static double smooth(double x) {

@@ -207,6 +207,23 @@ public final class DepthRenderer {
             billboard(out, left, up, x, y, z, 7, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.55 * alive * breath));
             billboard(out, left, up, x, y, z, 17, WARM_R, WARM_G * 0.85f, WARM_B * 0.7f, (float) (0.5 * alive * breath));
         }
+        // The cave at the tunnels' end: a warm glow round each of its lights, dim, as a shelter's pocket.
+        tremor.core.depth.DepthTunnels tunnels = DepthClient.tunnels();
+        if (tunnels != null && DepthClient.state().tunnels() >= 0) {
+            for (var c : tunnels.cells().entrySet()) {
+                if (c.getValue() != tremor.core.depth.DepthTunnels.CAVE_LIGHT) {
+                    continue;
+                }
+                long k = c.getKey();
+                double[] w = DepthClient.tunnelPoint(tremor.core.depth.DepthTunnels.a(k) + 0.5,
+                        tremor.core.depth.DepthTunnels.b(k) + 0.5, tremor.core.depth.DepthTunnels.k(k) + 0.5);
+                double breath = 0.9 + 0.1 * Math.sin(t * 1.1 + k % 7);
+                billboard(out, left, up, w[0] - camX, w[1] - camY, w[2] - camZ, 1.2, WARM_R, WARM_G, WARM_B,
+                        (float) (0.8 * breath));
+                billboard(out, left, up, w[0] - camX, w[1] - camY, w[2] - camZ, 6, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f,
+                        (float) (0.32 * breath));
+            }
+        }
         // The hole's faint light from within, seen through its mouth.
         int[] n = DepthWall.facing(r);
         int h = r.hole();

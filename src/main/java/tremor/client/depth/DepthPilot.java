@@ -17,7 +17,7 @@ import tremor.core.depth.DepthTunnels;
  * sinks again and swims on; in the cave, with its head out of the water, it lets go.
  */
 final class DepthPilot {
-    private enum Mode { SWIM, RISE, BREATHE, SINK, OUT }
+    private enum Mode { SWIM, RISE, BREATHE, SINK, CLIMB, OUT }
 
     /** How far ahead along the way it aims (cells), and the most it turns the view in a tick (degrees). */
     private static final double AHEAD = 1.4, TURN = 16;
@@ -71,8 +71,7 @@ final class DepthPilot {
                     pocketDone = index;
                 }
                 if (t.inCaveAir(eye[0], eye[1], eye[2])) {
-                    set(Mode.OUT);
-                    keys(o, false, false, false, false);
+                    set(Mode.CLIMB);
                     return;
                 }
                 // Up the shaft, then aside over the pool toward the cave's middle, away from the mouth.
@@ -105,10 +104,22 @@ final class DepthPilot {
                     set(Mode.SWIM);
                 }
             }
-            case OUT -> {
-                // Out: it turns slowly round to the mouth behind, to see it fall in.
+            case CLIMB -> {
+                // Out of the pool onto the cave's floor, away from the shaft.
                 int[] top = way.get(way.size() - 1);
-                steer(p, new double[]{top[0] + 0.5, top[1] + 1, top[2] + 0.5}, 5);
+                double[] middle = t.caveAir();
+                double dx = middle[0] - top[0] - 0.5, dz = middle[2] - top[2] - 0.5, len = Math.max(1e-6, Math.hypot(dx, dz));
+                steer(p, new double[]{top[0] + 0.5 + dx / len * 3.4, top[1] + 3.6, top[2] + 0.5 + dz / len * 3.4});
+                keys(o, true, false, true, false);
+                if (p.onGround() && !p.isInWater() && modeTicks > 3 || modeTicks > 60) {
+                    keys(o, false, false, false, false);
+                    set(Mode.OUT);
+                }
+            }
+            case OUT -> {
+                // Out: it turns slowly round to the pool behind and looks down into it, the lantern on it, and holds.
+                int[] top = way.get(way.size() - 1);
+                steer(p, new double[]{top[0] + 0.5, top[1] + 2.4, top[2] + 0.5}, 6);
             }
         }
     }

@@ -91,6 +91,7 @@ public final class TremorClient {
                 tremor.client.depth.DepthClient::onRenderFog);
         game.addListener(EventPriority.LOWEST, tremor.client.depth.DepthClient::onComputeFogColor);
         game.addListener(tremor.client.depth.DepthClient::onClientTick);
+        game.addListener(tremor.client.depth.DepthClient::onCameraAngles);
         game.addListener(tremor.client.depth.DepthClient::onPlayerTickPre);
         game.addListener(tremor.client.depth.DepthClient::onLoggingOut);
         game.addListener(tremor.client.render.DepthRenderer::onRenderLevelStage);

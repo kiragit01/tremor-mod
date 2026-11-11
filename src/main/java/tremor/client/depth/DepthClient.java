@@ -351,6 +351,25 @@ public final class DepthClient {
         g.fill(x, y, x + filled, y + 3, 0xFF000000 | r << 16 | gr << 8 | b);
     }
 
+    /**
+     * While the cave's roof falls the view shakes a little, fading out (cosmetic, on the client only, added to wherever
+     * the player looks).
+     */
+    public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || !here() || oil.collapse() < 0) {
+            return;
+        }
+        double since = (level.getGameTime() + event.getPartialTick() - oil.collapse()) / 20.0;
+        double amp = 0.7 * Math.max(0, 1 - since / 3.4) * Math.min(1, since / 0.2);
+        if (amp <= 0) {
+            return;
+        }
+        event.setYaw(event.getYaw() + (float) (amp * Math.sin(since * 37)));
+        event.setPitch(event.getPitch() + (float) (amp * Math.sin(since * 29 + 1)));
+        event.setRoll(event.getRoll() + (float) (0.5 * amp * Math.sin(since * 43 + 2)));
+    }
+
     /** The player is never let into the creature: near its side they are pushed gently out across it. */
     public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
         if (!(event.getEntity() instanceof LocalPlayer player) || player.isSpectator()) {

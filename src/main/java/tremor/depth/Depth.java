@@ -143,6 +143,9 @@ public final class Depth {
          * not yet. The blocks that fall, each with the second it goes at. */
         long collapse = -1;
         boolean sealed;
+        /** Game time the player's head came out in the cave, and they stood on its floor out of the pool; -1: not yet. */
+        long out = -1, leftPool = -1;
+        final java.util.List<net.minecraft.world.entity.item.FallingBlockEntity> falling = new java.util.ArrayList<>();
         final java.util.List<BlockPos> falls = new java.util.ArrayList<>();
         final java.util.List<Double> fallAt = new java.util.ArrayList<>();
         /** The cells its body fills now, and what each held before the oil came. */
@@ -757,7 +760,7 @@ public final class Depth {
     /** The dark stones of the tunnels' rock: the wall's own. */
     private static final Block[] ROCK = WALL;
     /** The faint light of a pocket in the tunnels, and of the cave at their end. */
-    static final int POCKET_LIGHT = 11, CAVE_LIGHT = 12;
+    static final int POCKET_LIGHT = 11, CAVE_LIGHT = 13;
 
     /**
      * Builds the tunnels behind the hole ({@link DepthTunnels}) under the black of arrival: their water, air and lights,
@@ -806,11 +809,21 @@ public final class Depth {
         long now = level.getGameTime();
         double t = (now - e.inTunnels) / 20.0;
         Vec3 centre = player.position().add(0, player.getBbHeight() / 2, 0);
-        if (e.collapse < 0) {
+        if (e.out < 0) {
             double[] eye = e.cells(player.getEyePosition());
             if (e.tunnels().inCaveAir(eye[0], eye[1], eye[2])) {
-                startCollapse(e, level, t);
+                e.out = now;
+                Tremor.LOGGER.info("depth: the head out in the cave {} s into the tunnels, the oil's head {}",
+                        String.format(java.util.Locale.ROOT, "%.1f", t), e.oil == null ? "not yet out"
+                                : "at cell " + along(e, e.oil.headPosition()) + " of the way");
             }
+        }
+        if (e.out >= 0 && e.leftPool < 0 && !player.isInWater() && player.onGround()) {
+            e.leftPool = now;
+        }
+        if (e.out >= 0 && e.collapse < 0 && (e.leftPool >= 0 && now - e.leftPool >= FALL_AFTER_POOL * 20
+                || now - e.out >= FALL_AFTER_OUT * 20)) {
+            startCollapse(e, level, t);
         }
         boolean sealed = e.collapse >= 0 && (now - e.collapse) / 20.0 >= SEAL;
         if (e.collapse >= 0) {
@@ -843,54 +856,73 @@ public final class Depth {
         }
     }
 
-    /** The tunnel's mouth falls in over this long (seconds); then the black, and home. */
-    static final double SEAL = 2.0, OUT = 3.6;
+    /**
+     * The end: the roof over the pool falls this long after the player has climbed out of the pool onto the cave's
+     * floor (time to turn and see it), or this long after their head came out, whichever is first; it comes down over
+     * {@link #FALL} seconds, the shaft is sealed at {@link #SEAL}, and at {@link #OUT} the black. How many pieces fall.
+     */
+    static final double FALL_AFTER_POOL = 1.2, FALL_AFTER_OUT = 4.0, FALL = 2.5, SEAL = 2.7, OUT = 3.6;
+    static final int PIECES = 26;
 
     /**
-     * The player's head is out of the water in the cave: the rock over the tunnel's mouth is to break and drop and seal
-     * it, block after block at uneven times over {@link #SEAL}, the nearest over the mouth first. Only the inner layer of
-     * the cave's rock above the pool's surface goes (never beside the water, which would flow out after it), so the cave
-     * stays closed.
+     * The roof over the pool comes down into it: {@link #PIECES} falling blocks of the cave's own rock at uneven moments
+     * over {@link #FALL} seconds, spreading outward from over the shaft. First the inner layer of the roof over the pool
+     * (the outer layer stays, so the cave stays closed); then, if that is not enough, more pieces breaking off the roof
+     * from just under it, so that they heap up and fill the pool, standing above the water here and there.
      */
     private static void startCollapse(Event e, ServerLevel level, double t) {
         e.collapse = level.getGameTime();
         java.util.List<int[]> way = e.tunnels().way();
         int[] top = way.get(way.size() - 1);
         Map<Long, Integer> cells = e.tunnels().cells();
-        java.util.List<long[]> picks = new java.util.ArrayList<>();
+        java.util.Random random = new java.util.Random(e.seed ^ 0xFA11L);
+        java.util.List<long[]> roof = new java.util.ArrayList<>(), under = new java.util.ArrayList<>();
         for (Map.Entry<Long, Integer> c : cells.entrySet()) {
             long k = c.getKey();
             int a = DepthTunnels.a(k), b = DepthTunnels.b(k), kk = DepthTunnels.k(k);
             double flat = Math.hypot(a - top[0], kk - top[2]);
-            if (c.getValue() != DepthTunnels.ROCK || b < top[1] + 3 || flat > 1.9) {
+            if (flat > DepthTunnels.POOL + 0.4 || b < top[1] + 3) {
                 continue;
             }
-            boolean inner = false;
-            for (int[] d : DepthTunnels.NEIGHBOURS) {
-                int n = cells.getOrDefault(DepthTunnels.key(a + d[0], b + d[1], kk + d[2]), -1);
-                inner |= n == DepthTunnels.CAVE_AIR || n == DepthTunnels.CAVE_LIGHT;
+            int above = cells.getOrDefault(DepthTunnels.key(a, b + 1, kk), -1);
+            int below = cells.getOrDefault(DepthTunnels.key(a, b - 1, kk), -1);
+            boolean air = c.getValue() == DepthTunnels.CAVE_AIR;
+            // Sorted outward from over the shaft, a little shuffled.
+            long order = Math.round((flat + random.nextDouble() * 0.8) * 100);
+            if (c.getValue() == DepthTunnels.ROCK && (below == DepthTunnels.CAVE_AIR || below == DepthTunnels.CAVE_LIGHT)) {
+                roof.add(new long[]{k, order});
+            } else if (air && above == DepthTunnels.ROCK) {
+                under.add(new long[]{k, order});
             }
-            if (inner) {
-                picks.add(new long[]{k, Math.round(flat * 100)});
-            }
+        }
+        roof.sort((x, y) -> Long.compare(x[1], y[1]));
+        under.sort((x, y) -> Long.compare(x[1], y[1]));
+        java.util.List<long[]> picks = new java.util.ArrayList<>(roof);
+        for (int n = 0; picks.size() < PIECES && !under.isEmpty() && n < under.size() * 2; n++) {
+            picks.add(under.get(n % under.size()));
+        }
+        while (picks.size() > PIECES) {
+            picks.remove(picks.size() - 1);
         }
         picks.sort((x, y) -> Long.compare(x[1], y[1]));
-        java.util.Random random = new java.util.Random(e.seed ^ 0xFA11L);
         for (int n = 0; n < picks.size(); n++) {
             e.falls.add(e.cell(picks.get(n)[0]));
-            // Nearest the mouth first, each at its own uneven moment, the last a little before the seal.
-            e.fallAt.add(Math.min(SEAL - 0.3, (SEAL - 0.5) * n / Math.max(1, picks.size()) + random.nextDouble() * 0.45));
+            e.fallAt.add(Math.min(FALL - 0.1, (FALL - 0.4) * n / Math.max(1, picks.size()) + random.nextDouble() * 0.35));
         }
-        Tremor.LOGGER.info("depth: out in the cave {} s into the tunnels, the oil's head {}; {} blocks to fall",
-                String.format(java.util.Locale.ROOT, "%.1f", t), e.oil == null ? "not yet out"
-                        : String.format(java.util.Locale.ROOT, "%.1f blocks behind", e.world(e.oil.headPosition())
-                        .distanceTo(e.world(new double[]{top[0] + 0.5, top[1] + 0.5, top[2] + 0.5}))), e.falls.size());
+        Vec3 pool = e.world(new double[]{top[0] + 0.5, top[1] + 2.5, top[2] + 0.5});
+        // A low rumble as it begins.
+        level.playSound(null, pool.x, pool.y, pool.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 0.4f);
+        Tremor.LOGGER.info("depth: the roof falls {} s into the tunnels, {} pieces", String.format(java.util.Locale.ROOT,
+                "%.1f", t), e.falls.size());
     }
 
     /**
-     * The fall: each block of rock over the mouth breaks at its moment (the game's breaking sound and specks) and drops
-     * as a falling block, with dust off the ceiling; at {@link #SEAL} the shaft's top is stone, whatever came down, and
-     * the oil stops there; a little later the black, and home: You got out.
+     * The fall: each piece breaks off the roof at its moment (the game's breaking specks and sound, dust of its own
+     * colour) and drops as a falling block; where it lands a splash while there is water to hit and a puff of its dust;
+     * a piece that would come to rest in the player's own cells breaks into specks instead, so they are never buried.
+     * Dust sifts off the roof all the while and the rumble rolls on. At {@link #SEAL} the shaft's top is stone and the
+     * oil held under it; at {@link #OUT} the black, and home: You got out.
      */
     private static void collapse(Event e, ServerPlayer player, ServerLevel level) {
         double tc = (level.getGameTime() - e.collapse) / 20.0;
@@ -901,30 +933,75 @@ public final class Depth {
             }
             e.fallAt.set(n, -1.0);
             BlockState was = level.getBlockState(pos);
-            if (was.isAir() || !was.getFluidState().isEmpty()) {
+            boolean fromAir = was.isAir();
+            if (fromAir) {
+                // A piece breaking off the roof just over this cell: the roof's own stone.
+                BlockState roof = level.getBlockState(pos.above());
+                was = roof.isAir() || !roof.getFluidState().isEmpty() ? Blocks.COBBLED_DEEPSLATE.defaultBlockState() : roof;
+                level.setBlock(pos, was, Block.UPDATE_CLIENTS);
+            } else if (!was.getFluidState().isEmpty()) {
                 continue;
             }
-            level.levelEvent(2001, pos, Block.getId(was));
+            level.levelEvent(2001, fromAir ? pos.above() : pos, Block.getId(was));
             level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, was), pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5,
-                    10, 0.6, 0.1, 0.6, 0);
+                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, was), pos.getX() + 0.5, pos.getY() + 0.9,
+                    pos.getZ() + 0.5, 8, 0.5, 0.1, 0.5, 0);
             net.minecraft.world.entity.item.FallingBlockEntity fall =
                     net.minecraft.world.entity.item.FallingBlockEntity.fall(level, pos, was);
             fall.disableDrop();
+            e.falling.add(fall);
         }
-        if (tc < SEAL + 0.6 && level.getGameTime() % 3 == 0) {
+        net.minecraft.world.phys.AABB keep = player.getBoundingBox().inflate(0.35, 0.6, 0.35);
+        for (java.util.Iterator<net.minecraft.world.entity.item.FallingBlockEntity> it = e.falling.iterator(); it.hasNext(); ) {
+            var fall = it.next();
+            BlockState state = fall.getBlockState();
+            if (fall.isAlive() && fall.getBoundingBox().intersects(keep)) {
+                // It would come to rest on the player: it breaks into specks instead.
+                level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                        net.minecraft.core.particles.ParticleTypes.BLOCK, state), fall.getX(), fall.getY() + 0.5, fall.getZ(),
+                        24, 0.3, 0.3, 0.3, 0.05);
+                fall.discard();
+                it.remove();
+                continue;
+            }
+            if (!fall.isAlive()) {
+                // Landed: a splash while there is water to hit, and a puff of its own dust.
+                BlockPos at = fall.blockPosition();
+                if (level.getBlockState(at.above()).is(Blocks.WATER) || fall.isInWater()) {
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, fall.getX(), at.getY() + 1.3,
+                            fall.getZ(), 30, 0.4, 0.1, 0.4, 0.1);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.BUBBLE, fall.getX(), at.getY() + 0.5,
+                            fall.getZ(), 16, 0.4, 0.4, 0.4, 0.05);
+                    level.playSound(null, at, net.minecraft.sounds.SoundEvents.GENERIC_SPLASH,
+                            net.minecraft.sounds.SoundSource.BLOCKS, 0.5f, 0.7f + level.random.nextFloat() * 0.3f);
+                }
+                level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                        net.minecraft.core.particles.ParticleTypes.BLOCK, state), fall.getX(), at.getY() + 1, fall.getZ(),
+                        14, 0.4, 0.2, 0.4, 0.02);
+                level.playSound(null, at, net.minecraft.sounds.SoundEvents.DEEPSLATE_BREAK,
+                        net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 0.6f);
+                it.remove();
+            }
+        }
+        if (tc < FALL + 0.8 && level.getGameTime() % 3 == 0) {
             // Dust sifting off the cave's roof all the while.
             Vec3 roof = e.world(e.tunnels().caveAir()).add(0, 1.5, 0);
             level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                     net.minecraft.core.particles.ParticleTypes.FALLING_DUST, Blocks.COBBLED_DEEPSLATE.defaultBlockState()),
-                    roof.x, roof.y, roof.z, 4, 2.0, 0.3, 2.0, 0);
+                    roof.x, roof.y, roof.z, 5, 2.0, 0.3, 2.0, 0);
+        }
+        if (tc < FALL && level.getGameTime() % 16 == 0) {
+            // The rumble rolls on.
+            Vec3 pool = e.world(e.tunnels().caveAir());
+            level.playSound(null, pool.x, pool.y, pool.z, net.minecraft.sounds.SoundEvents.DEEPSLATE_BREAK,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 0.4f);
         }
         java.util.List<int[]> way = e.tunnels().way();
         int[] top = way.get(way.size() - 1);
         if (tc >= SEAL && !e.sealed) {
             e.sealed = true;
-            // Sealed: the shaft's top three cells and the pool's floor over it are stone, the oil held under it.
-            for (int b = top[1] - 2; b <= top[1] + 1; b++) {
+            // Sealed: the shaft's top three cells are stone under the heap, the oil held under it.
+            for (int b = top[1] - 2; b <= top[1]; b++) {
                 BlockPos pos = e.cell(top[0], b, top[2]);
                 e.body.remove(pos);
                 place(level, pos, Blocks.COBBLED_DEEPSLATE.defaultBlockState());
