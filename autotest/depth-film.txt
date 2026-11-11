@@ -18,7 +18,7 @@ cmd gamemode survival
 cmd effect clear @s
 hud off
 # ---- eaten ----
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48 eaten scene
 waitfor 200 depth: VOID
 waitchunks
 wait 40
@@ -829,7 +829,7 @@ cmd tick rate 20
 wait 80
 cmd data get entity @s Dimension
 # ---- flesh ----
-cmd tremor depth enter 48 flesh
+cmd tremor depth enter 48 flesh scene
 waitfor 200 depth: VOID
 waitchunks
 wait 40
@@ -1640,7 +1640,7 @@ cmd tick rate 20
 wait 80
 cmd data get entity @s Dimension
 # ---- stills at five visibilities, eaten ----
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48 eaten scene
 waitfor 200 depth: VOID
 waitchunks
 cmd tremor depth look 16

@@ -6,7 +6,7 @@ cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
 waitchunks
 cmd gamemode survival
 hud off
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48 eaten scene
 wait 70
 waitchunks
 cmd tremor depth status

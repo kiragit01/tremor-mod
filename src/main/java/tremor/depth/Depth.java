@@ -67,6 +67,12 @@ public final class Depth {
     /** True while this class moves its player across dimensions, so that the move does not end the event. */
     private static boolean moving;
     private static int visibility = 48, skin = TremorDepthPayload.EATEN;
+    /**
+     * Whether the next scene goes on into play (the default): the player breathes only until the route begins, then
+     * vanilla's air runs down as always. {@code scene} on the command keeps the first frame alone, breathing to its
+     * end, for the older films.
+     */
+    private static boolean nextPlay = true;
     /** The eye's width ({@code /tremor depth eye}), for the owner to choose. */
     private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
 
@@ -74,10 +80,13 @@ public final class Depth {
         final UUID player;
         final ResourceKey<Level> fromLevel;
         final Vec3 fromPos;
+        final boolean play;
         Phase phase = Phase.ENTERING;
         int ticks;
         long start = -1;
         String part = "";
+        /** In play, past the first frame: the route has begun and the air is real. */
+        boolean playing;
         /** The lantern's lights now, by place, and their levels. */
         final Map<BlockPos, Integer> lights = new HashMap<>();
 
@@ -85,6 +94,7 @@ public final class Depth {
             player = p.getUUID();
             this.fromLevel = fromLevel;
             this.fromPos = fromPos;
+            this.play = nextPlay;
         }
     }
 
@@ -100,8 +110,8 @@ public final class Depth {
     /** {@code /tremor depth enter [visibility] [flesh|eaten] | leave | status | look <visibility> [skin] | at <seconds>} */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("depth")
-                .then(Commands.literal("enter").executes(Depth::enterCommand).then(settings(Depth::enterCommand)))
-                .then(Commands.literal("look").then(settings(Depth::lookCommand)))
+                .then(Commands.literal("enter").executes(ctx -> enter(ctx, true)).then(settings(Depth::enterCommand, true)))
+                .then(Commands.literal("look").then(settings(Depth::lookCommand, false)))
                 .then(Commands.literal("at").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 200))
                         .executes(Depth::atCommand)))
                 .then(Commands.literal("eye").then(Commands.argument("width", DoubleArgumentType.doubleArg(4, 32))
@@ -114,23 +124,43 @@ public final class Depth {
         int run(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException;
     }
 
-    /** {@code <visibility> [flesh|eaten]}, kept for the next scene too, then {@code run}. */
-    private static ArgumentBuilder<CommandSourceStack, ?> settings(Run run) {
-        return Commands.argument("visibility", IntegerArgumentType.integer(8, 160))
-                .executes(ctx -> settings(ctx, -1, run))
-                .then(Commands.literal("flesh").executes(ctx -> settings(ctx, TremorDepthPayload.FLESH, run)))
-                .then(Commands.literal("eaten").executes(ctx -> settings(ctx, TremorDepthPayload.EATEN, run)));
+    /**
+     * {@code <visibility> [flesh|eaten]}, kept for the next scene too, then {@code run}; with {@code modes}, a last
+     * {@code scene} may follow (the first frame alone, as the older films want it).
+     */
+    private static ArgumentBuilder<CommandSourceStack, ?> settings(Run run, boolean modes) {
+        ArgumentBuilder<CommandSourceStack, ?> vis = Commands.argument("visibility", IntegerArgumentType.integer(8, 160))
+                .executes(ctx -> settings(ctx, -1, run, true));
+        for (int s : new int[]{TremorDepthPayload.FLESH, TremorDepthPayload.EATEN}) {
+            ArgumentBuilder<CommandSourceStack, ?> skinArg = Commands.literal(s == TremorDepthPayload.FLESH ? "flesh" : "eaten")
+                    .executes(ctx -> settings(ctx, s, run, true));
+            if (modes) {
+                skinArg.then(Commands.literal("scene").executes(ctx -> settings(ctx, s, run, false)));
+            }
+            vis.then(skinArg);
+        }
+        if (modes) {
+            vis.then(Commands.literal("scene").executes(ctx -> settings(ctx, -1, run, false)));
+        }
+        return vis;
     }
 
-    private static int settings(CommandContext<CommandSourceStack> ctx, int skinTo, Run run) throws CommandSyntaxException {
+    private static int settings(CommandContext<CommandSourceStack> ctx, int skinTo, Run run, boolean play)
+            throws CommandSyntaxException {
         visibility = IntegerArgumentType.getInteger(ctx, "visibility");
         if (skinTo >= 0) {
             skin = skinTo;
         }
+        nextPlay = play;
         return run.run(ctx);
     }
 
     private static int enterCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        return enter(ctx, nextPlay);
+    }
+
+    private static int enter(CommandContext<CommandSourceStack> ctx, boolean play) throws CommandSyntaxException {
+        nextPlay = play;
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (event != null) {
             ctx.getSource().sendFailure(Component.literal("The Depth is already in use"));
@@ -143,7 +173,7 @@ public final class Depth {
         event = new Event(player, player.level().dimension(), player.position());
         blackout(player, true, FADE_IN_TICKS);
         ctx.getSource().sendSuccess(() -> Component.literal("Into the Depth: visibility " + visibility + ", "
-                + skinName()), false);
+                + skinName() + (play ? ", play" : ", the scene alone")), false);
         return 1;
     }
 
@@ -155,6 +185,7 @@ public final class Depth {
         if (event != null || player.server.getLevel(KEY) == null) {
             return;
         }
+        nextPlay = true;
         event = new Event(player, fromLevel, fromPos);
         event.ticks = FADE_IN_TICKS - 1;
     }
@@ -268,13 +299,18 @@ public final class Depth {
                     player.displayClientMessage(Component.literal("depth: " + part), true);
                     Tremor.LOGGER.info("depth: {} at {} s", part, String.format(java.util.Locale.ROOT, "%.1f", t));
                 }
-                if (e.ticks % 20 == 0) {
+                if (e.ticks % 20 == 0 && !(e.play && t >= DepthMotion.END)) {
                     breathe(player);
                 }
                 if (e.ticks % BEAM_TICKS == 0) {
                     beam(e, player, level);
                 }
-                if (t >= DepthMotion.END) {
+                if (e.play && t >= DepthMotion.END && !e.playing) {
+                    // The first frame is over: from here the air is vanilla's, running down under water as always.
+                    e.playing = true;
+                    player.removeEffect(MobEffects.WATER_BREATHING);
+                }
+                if (t >= DepthMotion.END && !e.play) {
                     clearBeam(e, level);
                     e.phase = Phase.ENDING;
                     e.ticks = 0;
