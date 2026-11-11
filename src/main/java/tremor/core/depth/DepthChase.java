@@ -2,17 +2,20 @@ package tremor.core.depth;
 
 /**
  * The creature coming back along the route ({@link DepthRoute}) after the player, head-on: it sets off when the player
- * reaches the first shelter, its head {@value #BEHIND} blocks back along the route (beyond sight), and comes on evenly,
+ * reaches the first shelter, its head {@value #BEHIND} blocks back along the route (far in the fog, beyond the beam),
+ * and comes on evenly,
  * relentlessly, at {@value #SPEED} blocks a second: 4.6 to the 5.6 the brief takes a sprint-swim for, of vanilla's
  * real sprint-swim ({@link DepthRoute#SWIM}), so the player gains on it only while swimming and every second spent
  * breathing costs ground. It eats every shelter its head reaches and catches whoever is within {@value #CATCH} blocks
- * of its front. Times are seconds since it set off.
+ * of its front. Set off from there, it reaches each shelter some 8 to 5 seconds after a player who breathes no more
+ * than they need has left it, so it is seen behind, 20 to 30 blocks off, swallowing the shelter they were just in.
+ * Times are seconds since it set off.
  * <p>
  * Where the body is ({@link Pose}): its head on the route, facing along it, the body lying back along that heading;
  * in the first frame the same pose stands for {@link DepthMotion}'s, the body along the world's x.
  */
 public final class DepthChase {
-    public static final double SPEED = 3.2, BEHIND = 50, CATCH = 3;
+    public static final double SPEED = 3.2, BEHIND = 36, CATCH = 3;
     /** Its maw opens when its head is within this many blocks of the player, over {@code MAW_SECONDS}. */
     public static final double MAW_NEAR = 40, MAW_SECONDS = 2;
     /** How long a shelter takes to break up once the head reaches it (seconds). */

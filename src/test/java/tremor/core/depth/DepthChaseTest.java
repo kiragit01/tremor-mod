@@ -17,7 +17,7 @@ class DepthChaseTest {
         assertEquals(route.length(), DepthChase.head(route, 1e4), 1e-9);
         // Slower than a sprint-swim, by the brief's 4.6 to 5.6.
         assertEquals(4.6 / 5.6, DepthChase.SPEED / DepthRoute.SWIM, 0.01);
-        assertTrue(DepthChase.BEHIND > 48, "out of sight at the usual visibility when it sets off");
+        assertTrue(DepthChase.BEHIND >= 3 * 48 / 4, "far in the fog at the usual visibility when it sets off");
     }
 
     @Test
