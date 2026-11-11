@@ -760,7 +760,7 @@ public final class TremorRuntime {
             PacketDistributor.sendToPlayer(player, TremorStatePayload.absent(data.lastInstance(), level.getGameTime()));
             return;
         }
-        PacketDistributor.sendToPlayer(player, new TremorShapePayload(entity.instance(), entity.params().bumpParams()));
+        PacketDistributor.sendToPlayer(player, new TremorShapePayload(entity.instance(), entity.shape()));
         PacketDistributor.sendToPlayer(player, state(entity));
     }
 
@@ -1035,7 +1035,7 @@ public final class TremorRuntime {
 
     private void paramsChanged(TremorEntity entity, double diveCostBefore) {
         data.setDirty();
-        BumpParams shape = entity.params().bumpParams();
+        BumpParams shape = entity.shape();
         if (!shape.equals(sentShape)) {
             sendShape(entity);
         }
@@ -1440,13 +1440,13 @@ public final class TremorRuntime {
     }
 
     private void sendShape(TremorEntity entity) {
-        sentShape = entity.params().bumpParams();
+        sentShape = entity.shape();
         PacketDistributor.sendToPlayersInDimension(level, new TremorShapePayload(entity.instance(), sentShape));
     }
 
     private void sync(TremorEntity entity) {
-        if (!entity.params().bumpParams().equals(sentShape)) {
-            sendShape(entity); // config reload
+        if (!entity.shape().equals(sentShape)) {
+            sendShape(entity); // config reload, or a hill growing or shrinking to a new mass
         }
         TremorStatePayload state = state(entity);
         Vec3 p = entity.crawler().position();

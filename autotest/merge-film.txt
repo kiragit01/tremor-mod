@@ -639,11 +639,11 @@ cmd execute positioned 300 201 -878 run tremor hold on
 wait 20
 cmd tremor merge
 waitfor 2400 Tremors joined into tremor #[0-9]+, mass 9
-cmd tremor goto 300 200 -898
+cmd tremor goto 300 200 -892
 wait 300
 cmd tremor info
 log --- l: mass 9 up over the ledge
-cmd tp @s 318.5 212.0 -888.5 135 16
+cmd tp @s 306.5 207.5 -900.5 135 29
 wait 40
 pops on
 cmd tick rate 5
