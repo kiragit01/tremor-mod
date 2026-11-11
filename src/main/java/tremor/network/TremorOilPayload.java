@@ -1,0 +1,57 @@
+package tremor.network;
+
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.ResourceLocation;
+import tremor.Tremor;
+
+/**
+ * The oil creature in the Depth's tunnels ({@code tremor.core.depth.DepthOil}) as its player's client needs it, sent
+ * every tick while the player is in the tunnels: the server owns the creature, the client draws its flowing front, its
+ * eyes, the lantern's ultraviolet and its charge, and the tunnel's mouth falling in.
+ *
+ * @param on       whether the creature is on its way (its head is somewhere in the tunnels)
+ * @param x        where its head is (world)
+ * @param inRock   whether its head is inside what was rock (its eyes are not seen)
+ * @param uv       whether the lantern is on ultraviolet
+ * @param held     whether the ultraviolet holds it now
+ * @param charge   what is left of the ultraviolet's charge, 0..1
+ * @param collapse game time the tunnel's mouth began to fall in behind the player in the cave; -1: not yet
+ * @param body     the blocks its body fills ({@link net.minecraft.core.BlockPos#asLong}), the head's last
+ */
+public record TremorOilPayload(boolean on, double x, double y, double z, boolean inRock, boolean uv, boolean held,
+                               float charge, long collapse, long[] body)
+        implements CustomPacketPayload {
+    public static final TremorOilPayload NONE = new TremorOilPayload(false, 0, 0, 0, false, false, false, 1, -1,
+            new long[0]);
+
+    public static final Type<TremorOilPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_oil"));
+
+    public static final StreamCodec<FriendlyByteBuf, TremorOilPayload> STREAM_CODEC =
+            StreamCodec.ofMember(TremorOilPayload::write, TremorOilPayload::read);
+
+    private void write(FriendlyByteBuf buf) {
+        buf.writeBoolean(on);
+        buf.writeDouble(x);
+        buf.writeDouble(y);
+        buf.writeDouble(z);
+        buf.writeBoolean(inRock);
+        buf.writeBoolean(uv);
+        buf.writeBoolean(held);
+        buf.writeFloat(charge);
+        buf.writeLong(collapse);
+        buf.writeLongArray(body);
+    }
+
+    private static TremorOilPayload read(FriendlyByteBuf buf) {
+        return new TremorOilPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readLong(), buf.readLongArray());
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

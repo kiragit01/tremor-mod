@@ -37,12 +37,14 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.core.depth.DepthChase;
 import tremor.core.depth.DepthMotion;
+import tremor.core.depth.DepthOil;
 import tremor.core.depth.DepthRoute;
 import tremor.core.depth.DepthShelter;
 import tremor.core.depth.DepthTunnels;
 import tremor.core.depth.DepthWall;
 import tremor.network.TremorBlackoutPayload;
 import tremor.network.TremorDepthPayload;
+import tremor.network.TremorOilPayload;
 
 /**
  * The Depth, a prototype of the first frame of 1.5.0's second act, for one player at a time, entered by a debug command
@@ -120,6 +122,11 @@ public final class Depth {
         final BlockPos mouth;
         /** Game time the player swam into the hole; -1: not yet. */
         long inTunnels = -1;
+        /** The oil creature, once it has set off from the hole. */
+        DepthOil oil;
+        /** The cells its body fills now, and what each held before the oil came. */
+        final java.util.Set<BlockPos> body = new java.util.HashSet<>();
+        final Map<BlockPos, BlockState> under = new HashMap<>();
 
         Event(ServerPlayer p, ResourceKey<Level> fromLevel, Vec3 fromPos) {
             player = p.getUUID();
@@ -753,8 +760,121 @@ public final class Depth {
         level.getFluidTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(pos));
     }
 
-    /** The tunnels, each tick from the player swimming into the hole. */
+    /**
+     * The tunnels, each tick from the player swimming into the hole: {@link DepthOil#DELAY} later the oil creature sets
+     * off from the hole after them; its body is real oil in the tunnel, the rock beside it goes black, and whoever its
+     * head reaches is caught.
+     */
     private static void tunnels(Event e, ServerPlayer player, ServerLevel level) {
+        long now = level.getGameTime();
+        double t = (now - e.inTunnels) / 20.0;
+        Vec3 centre = player.position().add(0, player.getBbHeight() / 2, 0);
+        if (t >= DepthOil.DELAY) {
+            if (e.oil == null) {
+                e.oil = new DepthOil(e.tunnels());
+                Tremor.LOGGER.info("depth: the oil sets off from the hole");
+            }
+            e.oil.step(0.05, target(e, player), false);
+            oil(e, level);
+            double[] c = e.cells(centre);
+            if (e.oil.catches(c[0], c[1], c[2])) {
+                Tremor.LOGGER.info("depth: the oil caught the player {} s into the tunnels", String.format(java.util.Locale.ROOT,
+                        "%.1f", t));
+                finish(e, player, level, "The oil took you", "CAUGHT");
+                return;
+            }
+        }
+        sendOil(e, player);
+    }
+
+    /**
+     * The cell of the tunnels the creature goes for: the one the player is in, or (in a pocket's air, half out of a
+     * cell) the nearest open one round them.
+     */
+    private static long target(Event e, ServerPlayer player) {
+        Map<Long, Integer> cells = e.tunnels().cells();
+        Vec3 centre = player.position().add(0, player.getBbHeight() / 2, 0);
+        double[] c = e.cells(centre);
+        long best = DepthOil.NONE;
+        double bestD = Double.MAX_VALUE;
+        for (int da = -1; da <= 1; da++) {
+            for (int db = -1; db <= 1; db++) {
+                for (int dk = -1; dk <= 1; dk++) {
+                    int a = (int) Math.floor(c[0]) + da, b = (int) Math.floor(c[1]) + db, k = (int) Math.floor(c[2]) + dk;
+                    long key = DepthTunnels.key(a, b, k);
+                    int kind = cells.getOrDefault(key, -1);
+                    if (kind != DepthTunnels.WATER && kind != DepthTunnels.POCKET_AIR && kind != DepthTunnels.POCKET_LIGHT) {
+                        continue;
+                    }
+                    double d = Math.pow(a + 0.5 - c[0], 2) + Math.pow(b + 0.5 - c[1], 2) + Math.pow(k + 0.5 - c[2], 2);
+                    if (d < bestD) {
+                        bestD = d;
+                        best = key;
+                    }
+                }
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The creature's body in the world: the cells it fills now hold the mod's oil (real blocks of it, so the tunnel
+     * there is opaque black), the cells its tail has left are what they were again (water where it came through rock),
+     * and every block of rock beside its body, or in its way, turns black for the rest of the run.
+     */
+    private static void oil(Event e, ServerLevel level) {
+        java.util.Set<BlockPos> now = new java.util.HashSet<>();
+        for (long c : e.oil.body()) {
+            now.add(e.cell(c));
+        }
+        for (BlockPos pos : e.body) {
+            if (!now.contains(pos)) {
+                BlockState was = e.under.remove(pos);
+                place(level, pos, was == null ? Blocks.WATER.defaultBlockState() : was);
+            }
+        }
+        BlockState oil = tremor.block.TremorBlocks.OIL.get().defaultBlockState();
+        for (BlockPos pos : now) {
+            if (e.body.contains(pos)) {
+                continue;
+            }
+            BlockState here = level.getBlockState(pos);
+            // Rock it came through, or the lantern's light, is water once it has gone.
+            e.under.put(pos, here.isAir() || here.is(Blocks.LIGHT) && !ownLight(here) ? here : Blocks.WATER.defaultBlockState());
+            place(level, pos, oil);
+            e.built.add(pos);
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                stain(e, level, pos.relative(d));
+            }
+        }
+        e.body.clear();
+        e.body.addAll(now);
+        long black = e.oil.blackening();
+        if (black != DepthOil.NONE) {
+            stain(e, level, e.cell(black));
+        }
+    }
+
+    /** Rock at {@code pos} turns black (the creature's oil gone into it): the oil as a block. */
+    private static void stain(Event e, ServerLevel level, BlockPos pos) {
+        BlockState here = level.getBlockState(pos);
+        if (here.isAir() || !here.getFluidState().isEmpty() || here.is(Blocks.LIGHT)
+                || here.is(tremor.block.TremorBlocks.OIL_MASS.get()) || !here.isSolid()) {
+            return;
+        }
+        place(level, pos, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
+        e.built.add(pos);
+    }
+
+    private static void sendOil(Event e, ServerPlayer player) {
+        if (e.oil == null) {
+            PacketDistributor.sendToPlayer(player, TremorOilPayload.NONE);
+            return;
+        }
+        Vec3 head = e.world(e.oil.headPosition());
+        long[] body = e.oil.body().stream().mapToLong(c -> e.cell(c).asLong()).toArray();
+        PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), false,
+                false, 1, -1, body));
     }
 
     /** Water again wherever this run built. */
