@@ -42,8 +42,9 @@ public final class DepthShelter {
         Random random = new Random(seed * 0x9E3779B97F4A7C15L + index * 0x632BE59BD9B4E019L);
         Map<Long, Integer> cells = new HashMap<>();
         // The blob: a lumpy ellipsoid round the pocket, its radius changed by a few broad bumps.
-        double rx = 2.4 + random.nextDouble() * 0.6, ry = 2.2 + random.nextDouble() * 0.6, rz = 2.4 + random.nextDouble() * 0.6;
-        double tilt = random.nextDouble() * 0.5 - 0.25;
+        // Squat or tall, long one way or the other, leaning: no two alike, none a box.
+        double rx = 1.9 + random.nextDouble() * 1.4, ry = 1.7 + random.nextDouble() * 1.8, rz = 1.9 + random.nextDouble() * 1.4;
+        double tilt = random.nextDouble() * 0.9 - 0.45, tiltZ = random.nextDouble() * 0.9 - 0.45;
         double[] bump = new double[6];
         for (int n = 0; n < bump.length; n++) {
             bump[n] = random.nextDouble() * 2 * Math.PI;
@@ -51,10 +52,11 @@ public final class DepthShelter {
         for (int x = -4; x <= 5; x++) {
             for (int y = -3; y <= 5; y++) {
                 for (int z = -4; z <= 5; z++) {
-                    double dx = x + 0.5 - 1, dy = y + 0.5 - 1 + tilt * dx, dz = z + 0.5 - 1;
+                    double dx = x + 0.5 - 1, dy = y + 0.5 - 1 + tilt * dx + tiltZ * (z + 0.5 - 1), dz = z + 0.5 - 1;
                     double a = Math.atan2(dz, dx), b = Math.atan2(dy, Math.hypot(dx, dz));
-                    double lump = 1 + 0.18 * Math.sin(2 * a + bump[0]) * Math.cos(b + bump[1])
-                            + 0.14 * Math.sin(3 * a + bump[2] + 2 * b) + 0.1 * Math.sin(5 * a + bump[3]) * Math.sin(3 * b + bump[4]);
+                    double lump = 1 + 0.3 * Math.sin(2 * a + bump[0]) * Math.cos(b + bump[1])
+                            + 0.22 * Math.sin(3 * a + bump[2] + 2 * b) + 0.16 * Math.sin(5 * a + bump[3]) * Math.sin(3 * b + bump[4])
+                            + 0.12 * Math.sin(4 * b + bump[5]);
                     double r = Math.sqrt(dx * dx / (rx * rx) + dy * dy / (ry * ry) + dz * dz / (rz * rz));
                     if (r < lump) {
                         put(cells, x, y, z, random.nextInt(3));
@@ -85,11 +87,14 @@ public final class DepthShelter {
                 put(cells, (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), kind);
             }
         }
-        // The pocket's walls and roof, whole whatever the bites took.
+        // The pocket's walls and roof, whole whatever the bites took: every cell touching the pocket's side or top
+        // (its edges and corners may go, which the water cannot get through).
         for (int x = -1; x <= 2; x++) {
             for (int y = 0; y <= 2; y++) {
                 for (int z = -1; z <= 2; z++) {
-                    if (!pocket(x, y, z) && !cells.containsKey(key(x, y, z))) {
+                    boolean side = (x == -1 || x == 2) != (z == -1 || z == 2) && y <= 1;
+                    boolean roof = y == 2 && x >= 0 && x <= 1 && z >= 0 && z <= 1;
+                    if ((side || roof) && !cells.containsKey(key(x, y, z))) {
                         put(cells, x, y, z, random.nextInt(3));
                     }
                 }

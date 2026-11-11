@@ -17,9 +17,11 @@ class DepthRouteTest {
             for (int i = 0; i + 1 < r.count(); i++) {
                 double[] d = leg(r, i);
                 double len = Math.sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-                assertTrue(len >= 55 - 1e-9 && len <= 70 + 1e-9, "leg " + len);
+                assertTrue(len >= DepthRoute.LEG_MIN - 1e-9 && len <= DepthRoute.LEG_MAX + 1e-9, "leg " + len);
+                // 10 to 13 seconds of sprint-swim against 15 of air.
+                assertTrue(len / DepthRoute.SWIM >= 9.9 && len / DepthRoute.SWIM <= 13.1, "seconds " + len / DepthRoute.SWIM);
                 assertEquals(len, r.s(i + 1) - r.s(i), 1e-9);
-                assertTrue(Math.abs(d[1]) <= 12 + 1e-9 && Math.abs(d[1]) >= 3 - 1e-9, "dy " + d[1]);
+                assertTrue(Math.abs(d[1]) <= DepthRoute.DY_MAX + 1e-9 && Math.abs(d[1]) >= DepthRoute.DY_MIN - 1e-9, "dy " + d[1]);
                 assertTrue(r.y(i + 1) <= 160 + DepthRoute.ABOVE && r.y(i + 1) >= 160 - DepthRoute.BELOW);
                 assertTrue(flatAngle(first, d) <= 60 + 1e-6, "wanders " + flatAngle(first, d));
                 if (i > 0) {

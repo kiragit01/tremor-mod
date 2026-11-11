@@ -5,8 +5,9 @@ import java.util.Random;
 /**
  * The Depth's route, made anew for every run from a seed: a start (where the first frame's sequence ends), then
  * {@value #SHELTERS} shelters, then the hole in the wall. Each leg is {@value #LEG_MIN} to {@value #LEG_MAX} blocks long
- * (a sprint-swim of 10 to 13 seconds against 15 seconds of air), turned a little to the side of the last (8 to 30
- * degrees) and a little higher or lower (3 to 12 blocks), so it wanders; but it never strays more than
+ * (a sprint-swim of 10 to 13 seconds against 15 seconds of air: vanilla's sprint-swim is {@value #SWIM} blocks a
+ * second, its drag holding it there), turned a little to the side of the last (8 to 30 degrees) and a little higher
+ * or lower (3 to 10 blocks), so it wanders; but it never strays more than
  * {@value #WANDER_DEGREES} degrees from the way it set off, so it never doubles back, and stays within a band of depth
  * round the start, well under the surface and over the floor.
  * <p>
@@ -16,8 +17,10 @@ import java.util.Random;
  */
 public final class DepthRoute {
     public static final int SHELTERS = 7;
-    public static final double LEG_MIN = 55, LEG_MAX = 70;
-    public static final double TURN_MIN_DEGREES = 8, TURN_MAX_DEGREES = 30, DY_MIN = 3, DY_MAX = 12;
+    /** Vanilla's sprint-swim (blocks a second), measured in the Depth: 0.02 a tick of push against a drag of 0.9. */
+    public static final double SWIM = 3.92;
+    public static final double LEG_MIN = 39, LEG_MAX = 51;
+    public static final double TURN_MIN_DEGREES = 8, TURN_MAX_DEGREES = 30, DY_MIN = 3, DY_MAX = 10;
     public static final double WANDER_DEGREES = 60;
     /** How far the route may go above and below the start (blocks): 20 under the surface, far over the floor. */
     public static final double ABOVE = 18, BELOW = 60;
