@@ -1,0 +1,1576 @@
+# The Depth's tunnels as a film (seed 7, visibility 48, the tunnels started at the hole with /tremor depth tunnels).
+# Frame sequences are shot at /tick rate 5, a screenshot every tick or two, named <sequence><number>:
+#   ta  into the hole and down the tunnel, swum by the pilot (HUD on: the air bar and the lantern's bar), to the first
+#       pocket and up into its air
+#   tb  a look back down a straight stretch of 17 cells: the two dots far behind in the black, coming (bench oil_view)
+#   tc  breathing in the first pocket, looking down the neck: the oil rising in the tunnel below (HUD on)
+#   td  ultraviolet on there: it draws back down the tunnel, the walls it leaves gone black; the charge runs out (the bar
+#       empties, HUD on); it comes on
+#   te  at the first loop: the rock beside the player going black and the oil coming through
+#   tf  the last stretch swum by the pilot: up the shaft into the cave, the head out, the tunnel's mouth falling in,
+#       the dots in the last gap; the black, home, You got out
+#   tg  a run in which the player is caught: waiting a little way in, looking back; the black, home, The oil took you
+# The view is turned only by the script or the pilot (a film's tool), slowly, never in a fade; every jump is made
+# between sequences. Command feedback is off so no chat line of the operator's stands in the pictures.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-tunnels.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+log --- ta: into the hole and down the tunnel
+cmd tremor depth seed 7
+cmd tremor depth tunnels 7
+waitfor 200 depth: ROUTE
+waitchunks
+wait 10
+hud on
+look 180 0
+cmd tremor depth pilot
+wait 4
+cmd tick rate 5
+screenshot ta000
+wait 1
+screenshot ta001
+wait 1
+screenshot ta002
+wait 1
+screenshot ta003
+wait 1
+screenshot ta004
+wait 1
+screenshot ta005
+wait 1
+screenshot ta006
+wait 1
+screenshot ta007
+wait 1
+screenshot ta008
+wait 1
+screenshot ta009
+wait 1
+screenshot ta010
+wait 1
+screenshot ta011
+wait 1
+screenshot ta012
+wait 1
+screenshot ta013
+wait 1
+screenshot ta014
+wait 1
+screenshot ta015
+wait 1
+screenshot ta016
+wait 1
+screenshot ta017
+wait 1
+screenshot ta018
+wait 1
+screenshot ta019
+wait 1
+screenshot ta020
+wait 1
+screenshot ta021
+wait 1
+screenshot ta022
+wait 1
+screenshot ta023
+wait 1
+screenshot ta024
+wait 1
+screenshot ta025
+wait 1
+screenshot ta026
+wait 1
+screenshot ta027
+wait 1
+screenshot ta028
+wait 1
+screenshot ta029
+wait 1
+screenshot ta030
+wait 1
+screenshot ta031
+wait 1
+screenshot ta032
+wait 1
+screenshot ta033
+wait 1
+screenshot ta034
+wait 1
+screenshot ta035
+wait 1
+screenshot ta036
+wait 1
+screenshot ta037
+wait 1
+screenshot ta038
+wait 1
+screenshot ta039
+wait 1
+screenshot ta040
+wait 1
+screenshot ta041
+wait 1
+screenshot ta042
+wait 1
+screenshot ta043
+wait 1
+screenshot ta044
+wait 1
+screenshot ta045
+wait 1
+screenshot ta046
+wait 1
+screenshot ta047
+wait 1
+screenshot ta048
+wait 1
+screenshot ta049
+wait 1
+screenshot ta050
+wait 1
+screenshot ta051
+wait 1
+screenshot ta052
+wait 1
+screenshot ta053
+wait 1
+screenshot ta054
+wait 1
+screenshot ta055
+wait 1
+screenshot ta056
+wait 1
+screenshot ta057
+wait 1
+screenshot ta058
+wait 1
+screenshot ta059
+wait 1
+screenshot ta060
+wait 1
+screenshot ta061
+wait 1
+screenshot ta062
+wait 1
+screenshot ta063
+wait 1
+screenshot ta064
+wait 1
+screenshot ta065
+wait 1
+screenshot ta066
+wait 1
+screenshot ta067
+wait 1
+screenshot ta068
+wait 1
+screenshot ta069
+wait 1
+screenshot ta070
+wait 1
+screenshot ta071
+wait 1
+screenshot ta072
+wait 1
+screenshot ta073
+wait 1
+screenshot ta074
+wait 1
+screenshot ta075
+wait 1
+screenshot ta076
+wait 1
+screenshot ta077
+wait 1
+screenshot ta078
+wait 1
+screenshot ta079
+wait 1
+screenshot ta080
+wait 1
+screenshot ta081
+wait 1
+screenshot ta082
+wait 1
+screenshot ta083
+wait 1
+screenshot ta084
+wait 1
+screenshot ta085
+wait 1
+screenshot ta086
+wait 1
+screenshot ta087
+wait 1
+screenshot ta088
+wait 1
+screenshot ta089
+wait 1
+screenshot ta090
+wait 1
+screenshot ta091
+wait 1
+screenshot ta092
+wait 1
+screenshot ta093
+wait 1
+screenshot ta094
+wait 1
+screenshot ta095
+wait 1
+screenshot ta096
+wait 1
+screenshot ta097
+wait 1
+screenshot ta098
+wait 1
+screenshot ta099
+wait 1
+screenshot ta100
+wait 1
+screenshot ta101
+wait 1
+screenshot ta102
+wait 1
+screenshot ta103
+wait 1
+screenshot ta104
+wait 1
+screenshot ta105
+wait 1
+screenshot ta106
+wait 1
+screenshot ta107
+wait 1
+screenshot ta108
+wait 1
+screenshot ta109
+wait 1
+screenshot ta110
+wait 1
+screenshot ta111
+wait 1
+screenshot ta112
+wait 1
+screenshot ta113
+wait 1
+screenshot ta114
+wait 1
+screenshot ta115
+wait 1
+screenshot ta116
+wait 1
+screenshot ta117
+wait 1
+screenshot ta118
+wait 1
+screenshot ta119
+wait 1
+screenshot ta120
+wait 1
+screenshot ta121
+wait 1
+screenshot ta122
+wait 1
+screenshot ta123
+wait 1
+screenshot ta124
+wait 1
+screenshot ta125
+wait 1
+screenshot ta126
+wait 1
+screenshot ta127
+wait 1
+screenshot ta128
+wait 1
+screenshot ta129
+wait 1
+screenshot ta130
+wait 1
+screenshot ta131
+wait 1
+screenshot ta132
+wait 1
+screenshot ta133
+wait 1
+screenshot ta134
+wait 1
+screenshot ta135
+wait 1
+screenshot ta136
+wait 1
+screenshot ta137
+wait 1
+screenshot ta138
+wait 1
+screenshot ta139
+cmd tremor depth pilot
+release
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+log --- tb: a look back
+cmd tremor depth seed 7
+cmd tremor depth tunnels 7
+waitfor 200 depth: ROUTE
+waitchunks
+wait 10
+hud off
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tremor depth way 2
+wait 1
+cmd tremor depth way 26
+look 0.00 0.00
+wait 186
+bench oil_view 10
+cmd tick rate 5
+screenshot tb000
+wait 2
+screenshot tb001
+wait 2
+screenshot tb002
+wait 2
+screenshot tb003
+wait 2
+screenshot tb004
+wait 2
+screenshot tb005
+wait 2
+screenshot tb006
+wait 2
+screenshot tb007
+wait 2
+screenshot tb008
+wait 2
+screenshot tb009
+wait 2
+screenshot tb010
+wait 2
+screenshot tb011
+wait 2
+screenshot tb012
+wait 2
+screenshot tb013
+wait 2
+screenshot tb014
+wait 2
+screenshot tb015
+wait 2
+screenshot tb016
+wait 2
+screenshot tb017
+wait 2
+screenshot tb018
+wait 2
+screenshot tb019
+wait 2
+screenshot tb020
+wait 2
+screenshot tb021
+wait 2
+screenshot tb022
+wait 2
+screenshot tb023
+wait 2
+screenshot tb024
+wait 2
+screenshot tb025
+wait 2
+screenshot tb026
+wait 2
+screenshot tb027
+wait 2
+screenshot tb028
+wait 2
+screenshot tb029
+wait 2
+screenshot tb030
+wait 2
+screenshot tb031
+wait 2
+screenshot tb032
+wait 2
+screenshot tb033
+wait 2
+screenshot tb034
+wait 2
+screenshot tb035
+wait 2
+screenshot tb036
+wait 2
+screenshot tb037
+wait 2
+screenshot tb038
+wait 2
+screenshot tb039
+wait 2
+screenshot tb040
+wait 2
+screenshot tb041
+wait 2
+screenshot tb042
+wait 2
+screenshot tb043
+wait 2
+screenshot tb044
+wait 2
+screenshot tb045
+wait 2
+screenshot tb046
+wait 2
+screenshot tb047
+wait 2
+screenshot tb048
+wait 2
+screenshot tb049
+wait 2
+screenshot tb050
+wait 2
+screenshot tb051
+wait 2
+screenshot tb052
+wait 2
+screenshot tb053
+wait 2
+screenshot tb054
+wait 2
+screenshot tb055
+wait 2
+screenshot tb056
+wait 2
+screenshot tb057
+wait 2
+screenshot tb058
+wait 2
+screenshot tb059
+wait 2
+screenshot tb060
+wait 2
+screenshot tb061
+wait 2
+screenshot tb062
+wait 2
+screenshot tb063
+wait 2
+screenshot tb064
+wait 2
+screenshot tb065
+wait 2
+screenshot tb066
+wait 2
+screenshot tb067
+wait 2
+screenshot tb068
+wait 2
+screenshot tb069
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+log --- tc, td: breathing in the pocket, the oil below, the ultraviolet
+cmd tremor depth seed 7
+cmd tremor depth tunnels 7
+waitfor 200 depth: ROUTE
+waitchunks
+wait 10
+hud on
+cmd effect clear @s
+cmd tremor depth way 2
+wait 1
+cmd tremor depth way 16
+cmd tp @s ~ ~0.85 ~
+look 0.00 88.00
+wait 160
+cmd tick rate 5
+screenshot tc000
+wait 2
+screenshot tc001
+wait 2
+screenshot tc002
+wait 2
+screenshot tc003
+wait 2
+screenshot tc004
+wait 2
+screenshot tc005
+wait 2
+screenshot tc006
+wait 2
+screenshot tc007
+wait 2
+screenshot tc008
+wait 2
+screenshot tc009
+wait 2
+screenshot tc010
+wait 2
+screenshot tc011
+wait 2
+screenshot tc012
+wait 2
+screenshot tc013
+wait 2
+screenshot tc014
+wait 2
+screenshot tc015
+cmd tremor depth uv
+screenshot td000
+wait 2
+screenshot td001
+wait 2
+screenshot td002
+wait 2
+screenshot td003
+wait 2
+screenshot td004
+wait 2
+screenshot td005
+wait 2
+screenshot td006
+wait 2
+screenshot td007
+wait 2
+screenshot td008
+wait 2
+screenshot td009
+wait 2
+screenshot td010
+wait 2
+screenshot td011
+wait 2
+screenshot td012
+wait 2
+screenshot td013
+wait 2
+screenshot td014
+wait 2
+screenshot td015
+wait 2
+screenshot td016
+wait 2
+screenshot td017
+wait 2
+screenshot td018
+wait 2
+screenshot td019
+wait 2
+screenshot td020
+wait 2
+screenshot td021
+wait 2
+screenshot td022
+wait 2
+screenshot td023
+wait 2
+screenshot td024
+wait 2
+screenshot td025
+wait 2
+screenshot td026
+wait 2
+screenshot td027
+wait 2
+screenshot td028
+wait 2
+screenshot td029
+wait 2
+screenshot td030
+wait 2
+screenshot td031
+wait 2
+screenshot td032
+wait 2
+screenshot td033
+wait 2
+screenshot td034
+wait 2
+screenshot td035
+wait 2
+screenshot td036
+wait 2
+screenshot td037
+wait 2
+screenshot td038
+wait 2
+screenshot td039
+wait 2
+screenshot td040
+wait 2
+screenshot td041
+wait 2
+screenshot td042
+wait 2
+screenshot td043
+wait 2
+screenshot td044
+wait 2
+screenshot td045
+wait 2
+screenshot td046
+wait 2
+screenshot td047
+wait 2
+screenshot td048
+wait 2
+screenshot td049
+wait 2
+screenshot td050
+wait 2
+screenshot td051
+wait 2
+screenshot td052
+wait 2
+screenshot td053
+wait 2
+screenshot td054
+wait 2
+screenshot td055
+wait 2
+screenshot td056
+wait 2
+screenshot td057
+wait 2
+screenshot td058
+wait 2
+screenshot td059
+wait 2
+screenshot td060
+wait 2
+screenshot td061
+wait 2
+screenshot td062
+wait 2
+screenshot td063
+wait 2
+screenshot td064
+wait 2
+screenshot td065
+wait 2
+screenshot td066
+wait 2
+screenshot td067
+wait 2
+screenshot td068
+wait 2
+screenshot td069
+wait 2
+screenshot td070
+wait 2
+screenshot td071
+wait 2
+screenshot td072
+wait 2
+screenshot td073
+wait 2
+screenshot td074
+wait 2
+screenshot td075
+wait 2
+screenshot td076
+wait 2
+screenshot td077
+wait 2
+screenshot td078
+wait 2
+screenshot td079
+wait 2
+screenshot td080
+wait 2
+screenshot td081
+wait 2
+screenshot td082
+wait 2
+screenshot td083
+wait 2
+screenshot td084
+wait 2
+screenshot td085
+wait 2
+screenshot td086
+wait 2
+screenshot td087
+wait 2
+screenshot td088
+wait 2
+screenshot td089
+wait 2
+screenshot td090
+wait 2
+screenshot td091
+wait 2
+screenshot td092
+wait 2
+screenshot td093
+wait 2
+screenshot td094
+wait 2
+screenshot td095
+wait 2
+screenshot td096
+wait 2
+screenshot td097
+wait 2
+screenshot td098
+wait 2
+screenshot td099
+wait 2
+screenshot td100
+wait 2
+screenshot td101
+wait 2
+screenshot td102
+wait 2
+screenshot td103
+wait 2
+screenshot td104
+wait 2
+screenshot td105
+wait 2
+screenshot td106
+wait 2
+screenshot td107
+wait 2
+screenshot td108
+wait 2
+screenshot td109
+wait 2
+screenshot td110
+wait 2
+screenshot td111
+wait 2
+screenshot td112
+wait 2
+screenshot td113
+wait 2
+screenshot td114
+wait 2
+screenshot td115
+wait 2
+screenshot td116
+wait 2
+screenshot td117
+wait 2
+screenshot td118
+wait 2
+screenshot td119
+wait 2
+screenshot td120
+wait 2
+screenshot td121
+wait 2
+screenshot td122
+wait 2
+screenshot td123
+wait 2
+screenshot td124
+wait 2
+screenshot td125
+wait 2
+screenshot td126
+wait 2
+screenshot td127
+wait 2
+screenshot td128
+wait 2
+screenshot td129
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+log --- te: the rock going black and the oil coming through
+cmd tremor depth seed 7
+cmd tremor depth tunnels 7
+waitfor 200 depth: ROUTE
+waitchunks
+wait 10
+hud off
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tremor depth way 2
+wait 1
+cmd tremor depth way 36
+look -10.00 4.00
+wait 300
+cmd tick rate 5
+look -10.00 4.00
+screenshot te000
+wait 1
+look -10.62 4.00
+screenshot te001
+wait 1
+look -11.25 4.00
+screenshot te002
+wait 1
+look -11.88 4.00
+screenshot te003
+wait 1
+look -12.50 4.00
+screenshot te004
+wait 1
+look -13.12 4.00
+screenshot te005
+wait 1
+look -13.75 4.00
+screenshot te006
+wait 1
+look -14.38 4.00
+screenshot te007
+wait 1
+look -15.00 4.00
+screenshot te008
+wait 1
+look -15.62 4.00
+screenshot te009
+wait 1
+look -16.25 4.00
+screenshot te010
+wait 1
+look -16.88 4.00
+screenshot te011
+wait 1
+look -17.50 4.00
+screenshot te012
+wait 1
+look -18.12 4.00
+screenshot te013
+wait 1
+look -18.75 4.00
+screenshot te014
+wait 1
+look -19.38 4.00
+screenshot te015
+wait 1
+look -20.00 4.00
+screenshot te016
+wait 1
+look -20.62 4.00
+screenshot te017
+wait 1
+look -21.25 4.00
+screenshot te018
+wait 1
+look -21.88 4.00
+screenshot te019
+wait 1
+look -22.50 4.00
+screenshot te020
+wait 1
+look -23.12 4.00
+screenshot te021
+wait 1
+look -23.75 4.00
+screenshot te022
+wait 1
+look -24.38 4.00
+screenshot te023
+wait 1
+look -25.00 4.00
+screenshot te024
+wait 1
+look -25.62 4.00
+screenshot te025
+wait 1
+look -26.25 4.00
+screenshot te026
+wait 1
+look -26.88 4.00
+screenshot te027
+wait 1
+look -27.50 4.00
+screenshot te028
+wait 1
+look -28.12 4.00
+screenshot te029
+wait 1
+look -28.75 4.00
+screenshot te030
+wait 1
+look -29.38 4.00
+screenshot te031
+wait 1
+look -30.00 4.00
+screenshot te032
+wait 1
+look -30.62 4.00
+screenshot te033
+wait 1
+look -31.25 4.00
+screenshot te034
+wait 1
+look -31.88 4.00
+screenshot te035
+wait 1
+look -32.50 4.00
+screenshot te036
+wait 1
+look -33.12 4.00
+screenshot te037
+wait 1
+look -33.75 4.00
+screenshot te038
+wait 1
+look -34.38 4.00
+screenshot te039
+wait 1
+look -35.00 4.00
+screenshot te040
+wait 1
+look -35.00 4.00
+screenshot te041
+wait 1
+look -35.00 4.00
+screenshot te042
+wait 1
+look -35.00 4.00
+screenshot te043
+wait 1
+look -35.00 4.00
+screenshot te044
+wait 1
+look -35.00 4.00
+screenshot te045
+wait 1
+look -35.00 4.00
+screenshot te046
+wait 1
+look -35.00 4.00
+screenshot te047
+wait 1
+look -35.00 4.00
+screenshot te048
+wait 1
+look -35.00 4.00
+screenshot te049
+wait 1
+look -35.00 4.00
+screenshot te050
+wait 1
+look -35.00 4.00
+screenshot te051
+wait 1
+look -35.00 4.00
+screenshot te052
+wait 1
+look -35.00 4.00
+screenshot te053
+wait 1
+look -35.00 4.00
+screenshot te054
+wait 1
+look -35.00 4.00
+screenshot te055
+wait 1
+look -35.00 4.00
+screenshot te056
+wait 1
+look -35.00 4.00
+screenshot te057
+wait 1
+look -35.00 4.00
+screenshot te058
+wait 1
+look -35.00 4.00
+screenshot te059
+wait 1
+look -35.00 4.00
+screenshot te060
+wait 1
+look -35.00 4.00
+screenshot te061
+wait 1
+look -35.00 4.00
+screenshot te062
+wait 1
+look -35.00 4.00
+screenshot te063
+wait 1
+look -35.00 4.00
+screenshot te064
+wait 1
+look -35.00 4.00
+screenshot te065
+wait 1
+look -35.00 4.00
+screenshot te066
+wait 1
+look -35.00 4.00
+screenshot te067
+wait 1
+look -35.00 4.00
+screenshot te068
+wait 1
+look -35.00 4.00
+screenshot te069
+wait 1
+look -35.00 4.00
+screenshot te070
+wait 1
+look -35.00 4.00
+screenshot te071
+wait 1
+look -35.00 4.00
+screenshot te072
+wait 1
+look -35.00 4.00
+screenshot te073
+wait 1
+look -35.00 4.00
+screenshot te074
+wait 1
+look -35.00 4.00
+screenshot te075
+wait 1
+look -35.00 4.00
+screenshot te076
+wait 1
+look -35.00 4.00
+screenshot te077
+wait 1
+look -35.00 4.00
+screenshot te078
+wait 1
+look -35.00 4.00
+screenshot te079
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+log --- tf: the cave and the tunnel falling in
+cmd tremor depth seed 7
+cmd tremor depth tunnels 7
+waitfor 200 depth: ROUTE
+waitchunks
+wait 10
+hud off
+cmd effect clear @s
+cmd tremor depth way 2
+wait 1
+cmd tremor depth way 162
+look 270 0
+cmd tremor depth pilot
+wait 2
+cmd tick rate 5
+screenshot tf000
+wait 1
+screenshot tf001
+wait 1
+screenshot tf002
+wait 1
+screenshot tf003
+wait 1
+screenshot tf004
+wait 1
+screenshot tf005
+wait 1
+screenshot tf006
+wait 1
+screenshot tf007
+wait 1
+screenshot tf008
+wait 1
+screenshot tf009
+wait 1
+screenshot tf010
+wait 1
+screenshot tf011
+wait 1
+screenshot tf012
+wait 1
+screenshot tf013
+wait 1
+screenshot tf014
+wait 1
+screenshot tf015
+wait 1
+screenshot tf016
+wait 1
+screenshot tf017
+wait 1
+screenshot tf018
+wait 1
+screenshot tf019
+wait 1
+screenshot tf020
+wait 1
+screenshot tf021
+wait 1
+screenshot tf022
+wait 1
+screenshot tf023
+wait 1
+screenshot tf024
+wait 1
+screenshot tf025
+wait 1
+screenshot tf026
+wait 1
+screenshot tf027
+wait 1
+screenshot tf028
+wait 1
+screenshot tf029
+wait 1
+screenshot tf030
+wait 1
+screenshot tf031
+wait 1
+screenshot tf032
+wait 1
+screenshot tf033
+wait 1
+screenshot tf034
+wait 1
+screenshot tf035
+wait 1
+screenshot tf036
+wait 1
+screenshot tf037
+wait 1
+screenshot tf038
+wait 1
+screenshot tf039
+wait 1
+screenshot tf040
+wait 1
+screenshot tf041
+wait 1
+screenshot tf042
+wait 1
+screenshot tf043
+wait 1
+screenshot tf044
+wait 1
+screenshot tf045
+wait 1
+screenshot tf046
+wait 1
+screenshot tf047
+wait 1
+screenshot tf048
+wait 1
+screenshot tf049
+wait 1
+screenshot tf050
+wait 1
+screenshot tf051
+wait 1
+screenshot tf052
+wait 1
+screenshot tf053
+wait 1
+screenshot tf054
+wait 1
+screenshot tf055
+wait 1
+screenshot tf056
+wait 1
+screenshot tf057
+wait 1
+screenshot tf058
+wait 1
+screenshot tf059
+wait 1
+screenshot tf060
+wait 1
+screenshot tf061
+wait 1
+screenshot tf062
+wait 1
+screenshot tf063
+wait 1
+screenshot tf064
+wait 1
+screenshot tf065
+wait 1
+screenshot tf066
+wait 1
+screenshot tf067
+wait 1
+screenshot tf068
+wait 1
+screenshot tf069
+wait 1
+screenshot tf070
+wait 1
+screenshot tf071
+wait 1
+screenshot tf072
+wait 1
+screenshot tf073
+wait 1
+screenshot tf074
+wait 1
+screenshot tf075
+wait 1
+screenshot tf076
+wait 1
+screenshot tf077
+wait 1
+screenshot tf078
+wait 1
+screenshot tf079
+wait 1
+screenshot tf080
+wait 1
+screenshot tf081
+wait 1
+screenshot tf082
+wait 1
+screenshot tf083
+wait 1
+screenshot tf084
+wait 1
+screenshot tf085
+wait 1
+screenshot tf086
+wait 1
+screenshot tf087
+wait 1
+screenshot tf088
+wait 1
+screenshot tf089
+wait 1
+screenshot tf090
+wait 1
+screenshot tf091
+wait 1
+screenshot tf092
+wait 1
+screenshot tf093
+wait 1
+screenshot tf094
+wait 1
+screenshot tf095
+wait 1
+screenshot tf096
+wait 1
+screenshot tf097
+wait 1
+screenshot tf098
+wait 1
+screenshot tf099
+wait 1
+screenshot tf100
+wait 1
+screenshot tf101
+wait 1
+screenshot tf102
+wait 1
+screenshot tf103
+wait 1
+screenshot tf104
+wait 1
+screenshot tf105
+wait 1
+screenshot tf106
+wait 1
+screenshot tf107
+wait 1
+screenshot tf108
+wait 1
+screenshot tf109
+wait 1
+screenshot tf110
+wait 1
+screenshot tf111
+wait 1
+screenshot tf112
+wait 1
+screenshot tf113
+wait 1
+screenshot tf114
+wait 1
+screenshot tf115
+wait 1
+screenshot tf116
+wait 1
+screenshot tf117
+wait 1
+screenshot tf118
+wait 1
+screenshot tf119
+wait 1
+screenshot tf120
+wait 1
+screenshot tf121
+wait 1
+screenshot tf122
+wait 1
+screenshot tf123
+wait 1
+screenshot tf124
+wait 1
+screenshot tf125
+wait 1
+screenshot tf126
+wait 1
+screenshot tf127
+wait 1
+screenshot tf128
+wait 1
+screenshot tf129
+wait 1
+screenshot tf130
+wait 1
+screenshot tf131
+wait 1
+screenshot tf132
+wait 1
+screenshot tf133
+wait 1
+screenshot tf134
+wait 1
+screenshot tf135
+wait 1
+screenshot tf136
+wait 1
+screenshot tf137
+wait 1
+screenshot tf138
+wait 1
+screenshot tf139
+wait 1
+screenshot tf140
+wait 1
+screenshot tf141
+wait 1
+screenshot tf142
+wait 1
+screenshot tf143
+wait 1
+screenshot tf144
+wait 1
+screenshot tf145
+wait 1
+screenshot tf146
+wait 1
+screenshot tf147
+wait 1
+screenshot tf148
+wait 1
+screenshot tf149
+wait 1
+screenshot tf150
+wait 1
+screenshot tf151
+wait 1
+screenshot tf152
+wait 1
+screenshot tf153
+wait 1
+screenshot tf154
+wait 1
+screenshot tf155
+wait 1
+screenshot tf156
+wait 1
+screenshot tf157
+wait 1
+screenshot tf158
+wait 1
+screenshot tf159
+wait 1
+screenshot tf160
+wait 1
+screenshot tf161
+wait 1
+screenshot tf162
+wait 1
+screenshot tf163
+wait 1
+screenshot tf164
+wait 1
+screenshot tf165
+wait 1
+screenshot tf166
+wait 1
+screenshot tf167
+wait 1
+screenshot tf168
+wait 1
+screenshot tf169
+wait 1
+screenshot tf170
+wait 1
+screenshot tf171
+wait 1
+screenshot tf172
+wait 1
+screenshot tf173
+wait 1
+screenshot tf174
+wait 1
+screenshot tf175
+wait 1
+screenshot tf176
+wait 1
+screenshot tf177
+wait 1
+screenshot tf178
+wait 1
+screenshot tf179
+wait 1
+screenshot tf180
+wait 1
+screenshot tf181
+wait 1
+screenshot tf182
+wait 1
+screenshot tf183
+wait 1
+screenshot tf184
+wait 1
+screenshot tf185
+wait 1
+screenshot tf186
+wait 1
+screenshot tf187
+wait 1
+screenshot tf188
+wait 1
+screenshot tf189
+cmd tremor depth pilot
+release
+cmd tick rate 20
+wait 50
+screenshot tf_home
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+log --- tg: caught
+cmd tremor depth seed 7
+cmd tremor depth tunnels 7
+waitfor 200 depth: ROUTE
+waitchunks
+wait 10
+hud on
+cmd tremor depth way 2
+wait 1
+cmd tremor depth way 14
+look 0.00 0.00
+wait 150
+cmd tick rate 5
+screenshot tg000
+wait 2
+screenshot tg001
+wait 2
+screenshot tg002
+wait 2
+screenshot tg003
+wait 2
+screenshot tg004
+wait 2
+screenshot tg005
+wait 2
+screenshot tg006
+wait 2
+screenshot tg007
+wait 2
+screenshot tg008
+wait 2
+screenshot tg009
+wait 2
+screenshot tg010
+wait 2
+screenshot tg011
+wait 2
+screenshot tg012
+wait 2
+screenshot tg013
+wait 2
+screenshot tg014
+wait 2
+screenshot tg015
+wait 2
+screenshot tg016
+wait 2
+screenshot tg017
+wait 2
+screenshot tg018
+wait 2
+screenshot tg019
+wait 2
+screenshot tg020
+wait 2
+screenshot tg021
+wait 2
+screenshot tg022
+wait 2
+screenshot tg023
+wait 2
+screenshot tg024
+wait 2
+screenshot tg025
+wait 2
+screenshot tg026
+wait 2
+screenshot tg027
+wait 2
+screenshot tg028
+wait 2
+screenshot tg029
+wait 2
+screenshot tg030
+wait 2
+screenshot tg031
+wait 2
+screenshot tg032
+wait 2
+screenshot tg033
+wait 2
+screenshot tg034
+wait 2
+screenshot tg035
+wait 2
+screenshot tg036
+wait 2
+screenshot tg037
+wait 2
+screenshot tg038
+wait 2
+screenshot tg039
+wait 2
+screenshot tg040
+wait 2
+screenshot tg041
+wait 2
+screenshot tg042
+wait 2
+screenshot tg043
+wait 2
+screenshot tg044
+wait 2
+screenshot tg045
+wait 2
+screenshot tg046
+wait 2
+screenshot tg047
+wait 2
+screenshot tg048
+wait 2
+screenshot tg049
+wait 2
+screenshot tg050
+wait 2
+screenshot tg051
+wait 2
+screenshot tg052
+wait 2
+screenshot tg053
+wait 2
+screenshot tg054
+wait 2
+screenshot tg055
+wait 2
+screenshot tg056
+wait 2
+screenshot tg057
+wait 2
+screenshot tg058
+wait 2
+screenshot tg059
+cmd tick rate 20
+wait 50
+screenshot tg_home
+cmd gamerule sendCommandFeedback true
+quit

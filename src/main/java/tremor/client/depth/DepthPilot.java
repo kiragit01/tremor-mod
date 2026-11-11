@@ -108,7 +108,7 @@ final class DepthPilot {
             case OUT -> {
                 // Out: it turns slowly round to the mouth behind, to see it fall in.
                 int[] top = way.get(way.size() - 1);
-                steer(p, new double[]{top[0] + 0.5, top[1] + 1, top[2] + 0.5}, 2.5);
+                steer(p, new double[]{top[0] + 0.5, top[1] + 1, top[2] + 0.5}, 5);
             }
         }
     }

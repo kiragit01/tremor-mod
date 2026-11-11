@@ -757,7 +757,7 @@ public final class Depth {
     /** The dark stones of the tunnels' rock: the wall's own. */
     private static final Block[] ROCK = WALL;
     /** The faint light of a pocket in the tunnels, and of the cave at their end. */
-    static final int POCKET_LIGHT = 11, CAVE_LIGHT = 9;
+    static final int POCKET_LIGHT = 11, CAVE_LIGHT = 12;
 
     /**
      * Builds the tunnels behind the hole ({@link DepthTunnels}) under the black of arrival: their water, air and lights,
@@ -844,7 +844,7 @@ public final class Depth {
     }
 
     /** The tunnel's mouth falls in over this long (seconds); then the black, and home. */
-    static final double SEAL = 2.0, OUT = 2.6;
+    static final double SEAL = 2.0, OUT = 3.6;
 
     /**
      * The player's head is out of the water in the cave: the rock over the tunnel's mouth is to break and drop and seal
