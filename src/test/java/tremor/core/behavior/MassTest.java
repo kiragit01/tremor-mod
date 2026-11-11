@@ -59,6 +59,14 @@ class MassTest {
     }
 
     @Test
+    void twoGoingToEachOtherSlowDownAsTheyNear() {
+        assertEquals(Mass.MEET_SPEED, Mass.meetingSpeed(6, 6.6), 1e-9);
+        assertEquals(Mass.MEET_SPEED, Mass.meetingSpeed(6.6, 6.6), 1e-9);
+        assertTrue(Mass.meetingSpeed(10, 6.6) < Mass.meetingSpeed(16, 6.6));
+        assertTrue(Mass.meetingSpeed(30, 6.6) > 10, "from far off the speed of its stage is the limit");
+    }
+
+    @Test
     void theHeavierKeepsThenTheOlder() {
         assertTrue(Mass.firstKeeps(3, 9, 1, 2));
         assertFalse(Mass.firstKeeps(1, 2, 3, 9));

@@ -39,6 +39,10 @@ public final class Joining {
     static final int GONE_TICKS = 40;
     /** Game ticks between two looks for tremors that join by themselves. */
     static final int LOOK_TICKS = 20;
+    /** Game ticks the half that divides off crawls away before its hill begins to grow out of the ground. */
+    static final int SPLIT_LAG_TICKS = 16;
+    /** The one flowing in crawls at least this fast (blocks a second), so that it does arrive. */
+    static final double MIN_FLOW_SPEED = 0.5;
 
     /** Two tremors joining: going to each other, then ({@link #keeper} set) flowing together since {@link #since}. */
     private static final class Join {
@@ -138,6 +142,9 @@ public final class Joining {
             }
         }
         child.setAnger(p.anger());
+        if (c.stage() != p.stage()) {
+            child.forceStage(p.stage()); // the anger alone may fall short of a stage held since it was reached
+        }
         child.setAi(p.aiEnabled());
         child.holdAnger(parent.angerHeld());
         int brood = p.brood() != 0 ? p.brood() : p.instance();
@@ -150,7 +157,9 @@ public final class Joining {
         p.setMass(halves[0]);
         p.easeMass(p.shownMass(), halves[0], now);
         c.setMass(halves[1]);
-        c.easeMass(0, halves[1], now);
+        // It begins to grow a little after it set off: grown in the middle of the one it leaves, the two hills drawn
+        // one on top of the other rose into a tower (the film).
+        c.easeMass(0, halves[1], now + SPLIT_LAG_TICKS);
         p.calmSince = -1;
         Vec3 forward = p.crawler().forward();
         double[] to = Mass.away(at.x(), at.z(), forward.x(), forward.z(), side, level.random.nextDouble(),
@@ -189,6 +198,11 @@ public final class Joining {
         for (Join join : List.copyOf(joins)) {
             if (step(join, now)) {
                 joins.remove(join);
+                for (TremorRuntime runtime : List.of(join.a, join.b)) {
+                    if (runtime.entity() != null) {
+                        runtime.entity().speedCap = Double.POSITIVE_INFINITY; // free to crawl as fast as it likes
+                    }
+                }
             }
         }
         for (Group group : List.copyOf(groups(level))) {
@@ -305,8 +319,9 @@ public final class Joining {
             }
             TremorEntity x = join.a.entity(), y = join.b.entity();
             boolean aKeeps = Mass.firstKeeps(x.mass(), x.instance(), y.mass(), y.instance());
-            double side = (aKeeps ? x : y).shape().sigmaSide();
-            if (horizontal(x, y) <= Mass.CONTACT_SIDES * side) {
+            double contact = Mass.CONTACT_SIDES * (aKeeps ? x : y).shape().sigmaSide(), distance = horizontal(x, y);
+            x.speedCap = y.speedCap = Mass.meetingSpeed(distance, contact);
+            if (distance <= contact) {
                 flow(join, aKeeps ? join.a : join.b, aKeeps ? join.b : join.a, now);
             } else if ((now - join.since) % AIM_TICKS == 0) {
                 aim(join);
@@ -354,6 +369,8 @@ public final class Joining {
         k.setMass(mass);
         k.easeMass(k.shownMass(), mass, now);
         g.easeMass(g.shownMass(), 0, now);
+        g.speedCap = Math.max(MIN_FLOW_SPEED, horizontal(k, g) / (Mass.FLOW_TICKS / 20.0));
+        k.speedCap = 0; // it brakes where it is, slow by now (Mass.meetingSpeed): the other comes into it
         keeper.stop();
         goTo(giver, k);
     }

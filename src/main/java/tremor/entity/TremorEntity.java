@@ -72,6 +72,11 @@ public final class TremorEntity {
     private int brood;
     /** Game time since which it has been calm (DORMANT and free), or -1; it divides after a while (Joining). Not saved. */
     long calmSince = -1;
+    /**
+     * Its top speed while it flows into another (blocks a second, Joining): so slow that it arrives as its hill is
+     * gone, never sooner, else the two hills stack into a tower. Not saved.
+     */
+    double speedCap = Double.POSITIVE_INFINITY;
 
     /**
      * A new entity standing at {@code position} (a surface voxel centre) with the surface normal there.
@@ -228,7 +233,8 @@ public final class TremorEntity {
 
     /**
      * Its hill goes from the size of mass {@code from} to that of {@code to} over {@link Mass#FLOW_TICKS} from
-     * {@code now}, eased at both ends ({@link #tickMass}), so that it never jumps in size.
+     * {@code now} (which may lie ahead: it keeps {@code from} until then), eased at both ends ({@link #tickMass}), so
+     * that it never jumps in size.
      */
     public void easeMass(double from, double to, long now) {
         massFrom = from;

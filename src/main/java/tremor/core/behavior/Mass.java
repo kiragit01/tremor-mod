@@ -24,12 +24,27 @@ public final class Mass {
     /** Two tremors join by themselves only into a tremor at most this heavy. */
     public static final int MAX_JOINED = 9;
     /**
-     * Two joining tremors flow together once their centres are within this many side lengths ({@code sigmaSide}) of
-     * the bigger one's hill: the hills already run into each other there.
+     * Two joining tremors flow together once their centres are within this many {@code sigmaSide} of the bigger one's
+     * hill: one and a half of its widths across (two {@code sigmaSide}). Nearer, the two hills, drawn one on top of the
+     * other, rose into a tower higher than either while the one flowing in still had most of its height (the film).
      */
-    public static final double CONTACT_SIDES = 1.5;
+    public static final double CONTACT_SIDES = 3;
+
+    /** Two going to each other to join slow down to this (blocks a second) by the time they flow together... */
+    static final double MEET_SPEED = 1;
+    /** ...each gaining a block a second of top speed for every this many blocks they are farther apart than that. */
+    static final double MEET_SLOWING = 2;
 
     private Mass() {
+    }
+
+    /**
+     * The top speed (blocks a second) of a tremor going to another to join, {@code distance} apart, which flow together
+     * at {@code contact}: from far off as fast as it likes, slowing as they near, so that they do not rush into each
+     * other and stack their hills into a tower before one has begun to shrink (the film).
+     */
+    public static double meetingSpeed(double distance, double contact) {
+        return MEET_SPEED + Math.max(0, distance - contact) / MEET_SLOWING;
     }
 
     /**

@@ -546,6 +546,7 @@ final class TremorMind {
             speed *= TremorConfig.COMMON.frenzySpeedFactor.getAsDouble();
             acceleration *= TremorConfig.COMMON.frenzySpeedFactor.getAsDouble();
         }
+        speed = Math.min(speed, entity.speedCap);
         return new MotionParams(speed, acceleration,
                 base.normalSmoothingSeconds(), amplitude, base.amplitudeSmoothingSeconds());
     }
