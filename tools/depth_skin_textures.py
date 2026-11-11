@@ -1,5 +1,6 @@
-"""Draws the dark skins of the Depth's creature (tremor:depth_<family>_1..5 for slick, basalt, hide and glass) and
-writes their blockstates and models: 16x16 tiles in the vanilla manner, each family a palette of a few steps taken
+"""Draws the dark skins of the Depth's creature (tremor:depth_<family>_1..5 for slick, basalt, hide and glass), its
+eye's socket linings (tremor:depth_socket_amber, _pale, _cold) and bone-pale pupil (tremor:depth_pupil_bone), and its
+specks, and writes their blockstates and models: 16x16 tiles in the vanilla manner, each family a palette of a few steps taken
 from vanilla's dark blocks (obsidian, basalt, tuff, sculk, soul soil, dark oak), laid over with noise pixel by pixel,
 never a flat fill or a gradient. Five tiles a family, so that no tile visibly repeats over the body.
 
@@ -121,6 +122,30 @@ LIFTING = 1.0
 FAMILIES = {'slick': slick, 'basalt': basalt, 'hide': hide, 'glass': glass}
 
 
+# The eye's socket linings, as a froglight seen through water: each a palette from a vanilla froglight or lantern,
+# darkest first, under noise with a darker frame round the tile (the froglight's own), so the blocks read as blocks.
+SOCKETS = {
+    'amber': ['8a5a1c', 'a8732a', 'c18b3c', 'd7a658', 'e9c27a', 'f4d996'],  # ochre froglight, deeper
+    'pale': ['8f8878', 'aca493', 'c4bca8', 'd8d0bb', 'e6dfcc', 'f1ebdc'],  # pearlescent froglight toward bone
+    'cold': ['1f5a66', '2c7381', '3f8f9b', '58aab2', '7cc4c6', 'a6dcd8'],  # sea lantern toward cyan
+}
+BONE = ['8f8a76', 'aaa48e', 'c2bca5', 'd4ceb8', 'dedac5', 'e6e2d2']  # bone block, dirtied
+
+
+def socket(rng, palette):
+    broad, fine = value_noise(rng, 4, 4), value_noise(rng, 8, 8)
+
+    def field(x, y):
+        frame = x in (0, SIZE - 1) or y in (0, SIZE - 1)
+        return 0.25 + 0.45 * broad[y][x] + 0.3 * fine[y][x] - (0.15 if frame else 0)
+    return tile(field, palette, rng, 0.25)
+
+
+def bone(rng):
+    broad, pits = value_noise(rng, 4, 4), value_noise(rng, 8, 8)
+    return tile(lambda x, y: 0.35 + 0.5 * broad[y][x] - (0.35 if pits[y][x] > 0.78 else 0), BONE, rng, 0.2)
+
+
 def write_json(path, data):
     with open(path, 'w', newline='\n') as f:
         json.dump(data, f, indent=2)
@@ -139,6 +164,13 @@ def main():
                        {'variants': {'': {'model': 'tremor:block/' + name}}})
             write_json(os.path.join(ROOT, 'models', 'block', name + '.json'),
                        {'parent': 'minecraft:block/cube_all', 'textures': {'all': 'tremor:block/' + name}})
+    LIFTING = 1.0
+    eye = [('depth_socket_' + name, socket(rng, pal)) for name, pal in SOCKETS.items()] + [('depth_pupil_bone', bone(rng))]
+    for name, img in eye:
+        img.save(os.path.join(ROOT, 'textures', 'block', name + '.png'))
+        write_json(os.path.join(ROOT, 'blockstates', name + '.json'), {'variants': {'': {'model': 'tremor:block/' + name}}})
+        write_json(os.path.join(ROOT, 'models', 'block', name + '.json'),
+                   {'parent': 'minecraft:block/cube_all', 'textures': {'all': 'tremor:block/' + name}})
     # The speck: a few pixels on black, added to the face they lie on (black adds nothing), never a soft spot.
     img = Image.new('RGB', (SIZE, SIZE))
     for x, y, c in [(7, 6, 'd8d0b8'), (8, 6, '9c9480'), (6, 9, '9c9480'), (10, 10, 'c8c0a4')]:

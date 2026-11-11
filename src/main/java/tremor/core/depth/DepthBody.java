@@ -22,7 +22,7 @@ public final class DepthBody {
      * The eye: its middle along the body, its width (blocks; its height is 7/12 of that) and the plane of skin cells
      * its lids lie in ({@code w} cell).
      */
-    public static final double EYE_U = 75, EYE_WIDTH = 12;
+    public static final double EYE_U = 75, EYE_WIDTH = 13;
     public static final int EYE_K = -142;
     /** Its side toward the player ({@code -w}, level): the angle {@code atan2(v, w)} of the eye's middle. */
     public static final double EYE_THETA = Math.PI;

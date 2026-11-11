@@ -17,10 +17,11 @@ public final class DepthMotion {
     /** How far each lid draws back in the eye's middle when open (blocks), and the quiver's before it opens. */
     public static final double LID_OPEN = 3.5, QUIVER = 0.1, QUIVER_SECONDS = 0.5;
     /**
-     * The opening, tick by tick from {@link #OPEN_AT}: sudden but seen, fast at first, a little too wide at tick 5,
-     * settled by tick 8 (shares of {@link #LID_OPEN}).
+     * The opening, tick by tick from {@link #OPEN_AT}: over three ticks, sudden but seen (shares of {@link #LID_OPEN}).
      */
-    private static final double[] OPENING = {0, 0.22, 0.47, 0.72, 0.92, 1.07, 1.04, 1.01, 1.0};
+    private static final double[] OPENING = {0, 0.38, 0.78, 1.0};
+    /** A blink: shut over this many ticks, the same way it opens but slower, and open again over these. */
+    private static final double BLINK_SHUT = 6, BLINK_OPEN = 3;
     /** When it blinks, seconds after it opened: every 3 to 6 seconds, the same every run. */
     private static final double[] BLINKS;
 
@@ -90,8 +91,8 @@ public final class DepthMotion {
     /**
      * How far each lid has drawn back from the eye's middle line at {@code t} (blocks, in the middle of the eye; less
      * toward its corners): shut until, half a second before it opens, the crease quivers (the lids part by a fifth of a
-     * block and close, twice, unevenly); then it snaps open over 6 ticks ({@link #OPENING}) and stays open, following
-     * the player out of sight, blinking now and then (shut in 2 ticks, open in 3).
+     * block and close, twice, unevenly); then it snaps open over 3 ticks ({@link #OPENING}) and stays open, following
+     * the player out of sight, blinking now and then (shut in 6 ticks, open in 3).
      */
     public static double eyeLid(double t) {
         double q = t - (OPEN_AT - QUIVER_SECONDS);
@@ -112,8 +113,8 @@ public final class DepthMotion {
         }
         for (double blink : BLINKS) {
             double b = ticks - (blink * 20 + OPENING.length);
-            if (b >= 0 && b < 5) {
-                open *= b < 2 ? 1 - b / 2 : (b - 2) / 3;
+            if (b >= 0 && b < BLINK_SHUT + BLINK_OPEN) {
+                open *= b < BLINK_SHUT ? 1 - b / BLINK_SHUT : (b - BLINK_SHUT) / BLINK_OPEN;
             }
         }
         return LID_OPEN * open;

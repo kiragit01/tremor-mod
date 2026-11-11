@@ -100,8 +100,12 @@ public final class Depth {
     private static boolean glow = true;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
-    /** The eye's width ({@code /tremor depth eye}), for the owner to choose. */
+    /** The eye's width ({@code /tremor depth eye <width>}) and look ({@code /tremor depth eye amber|pale|cold|dark}). */
     private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
+    private static int eyeLook = tremor.core.depth.DepthLook.AMBER;
+    /** The glowing socket's lights: along the eye from its middle (blocks), and their level when it is wide open. */
+    private static final double[] EYE_LIGHTS_AT = {-3.5, 0, 3.5};
+    private static final int EYE_LIGHT = 12;
 
     private static final class Event {
         final UUID player;
@@ -217,8 +221,8 @@ public final class Depth {
                 .then(Commands.literal("look").then(settings(Depth::lookCommand, false)))
                 .then(Commands.literal("at").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 200))
                         .executes(Depth::atCommand)))
-                .then(Commands.literal("eye").then(Commands.argument("width", DoubleArgumentType.doubleArg(4, 32))
-                        .executes(Depth::eyeCommand)))
+                .then(eyeLooks(Commands.literal("eye").then(Commands.argument("width", DoubleArgumentType.doubleArg(4, 32))
+                        .executes(Depth::eyeCommand))))
                 .then(Commands.literal("chase").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 600))
                         .executes(Depth::chaseCommand)))
                 .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
@@ -345,6 +349,23 @@ public final class Depth {
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: visibility " + visibility + ", " + skinName()),
                 false);
         return 1;
+    }
+
+    private static LiteralArgumentBuilder<CommandSourceStack> eyeLooks(LiteralArgumentBuilder<CommandSourceStack> eye) {
+        for (int n = 0; n < tremor.core.depth.DepthLook.EYES.length; n++) {
+            int look = n;
+            eye.then(Commands.literal(tremor.core.depth.DepthLook.EYES[n]).executes(ctx -> {
+                eyeLook = look;
+                ServerPlayer player = ctx.getSource().getPlayerOrException();
+                if (event != null && event.player.equals(player.getUUID())) {
+                    send(event, player);
+                }
+                ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the eye "
+                        + tremor.core.depth.DepthLook.EYES[look]), false);
+                return 1;
+            }));
+        }
+        return eye;
     }
 
     private static int eyeCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -598,6 +619,7 @@ public final class Depth {
                 wanted.merge(pos, e.uv ? UV_LEVEL[n] : BEAM_LEVEL[n], Math::max);
             }
         }
+        eyeLights(e, level, wanted);
         for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
             if (!wanted.containsKey(old.getKey()) && ownLight(level.getBlockState(old.getKey()))) {
                 level.setBlock(old.getKey(), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
@@ -614,6 +636,33 @@ public final class Depth {
             } else if (here.is(Blocks.WATER) && here.getFluidState().isSource() || ownLight(here)) {
                 level.setBlock(pos, light, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 e.lights.put(pos, want.getValue());
+            }
+        }
+    }
+
+    /**
+     * The glowing eye gives real light: while it is open in the first frame, a few lights in its socket, moving with
+     * the body, as bright as it is open, so the water and the flank round it are lit and shaders have a true source.
+     */
+    private static void eyeLights(Event e, ServerLevel level, Map<BlockPos, Integer> wanted) {
+        double t = (level.getGameTime() - e.start) / 20.0;
+        if (!tremor.core.depth.DepthLook.glows(eyeLook) || t >= DepthMotion.END) {
+            return;
+        }
+        double open = DepthMotion.eyeLid(t) / DepthMotion.LID_OPEN;
+        int lightLevel = (int) Math.round(EYE_LIGHT * Math.min(1, open));
+        if (lightLevel < 2) {
+            return;
+        }
+        var pose = tremor.core.depth.DepthChase.scene(t, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, visibility);
+        double[] f = pose.f(), up = pose.up(), side = pose.side();
+        double w = tremor.core.depth.DepthBody.EYE_K + 1.5;
+        for (double a : EYE_LIGHTS_AT) {
+            double u = tremor.core.depth.DepthBody.EYE_U + a;
+            BlockPos pos = BlockPos.containing(pose.x() - u * f[0] + w * side[0], pose.y() - u * f[1] + w * side[1],
+                    pose.z() - u * f[2] + w * side[2]);
+            if (!e.keep.contains(pos)) {
+                wanted.merge(pos, lightLevel, Math::max);
             }
         }
     }
@@ -1312,7 +1361,7 @@ public final class Depth {
 
     private static void send(Event e, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : -1,
-                visibility, skin | lookFlags, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
+                visibility, skin | lookFlags | eyeLook << 8, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
     }
 
     // ---- the end ----

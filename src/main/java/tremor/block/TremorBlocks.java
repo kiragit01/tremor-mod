@@ -186,6 +186,16 @@ public final class TremorBlocks {
                             .toList())
                     .toList();
 
+    /**
+     * The Depth creature's eye: the glowing linings of its socket (amber, pale, cold) and the bone-pale pupil of its
+     * dark look, drawn by {@code tools/depth_skin_textures.py}; model-only, as the flesh.
+     */
+    public static final java.util.List<DeferredBlock<net.minecraft.world.level.block.Block>> DEPTH_EYE =
+            java.util.stream.Stream.of("depth_socket_amber", "depth_socket_pale", "depth_socket_cold", "depth_pupil_bone")
+                    .map(name -> BLOCKS.registerSimpleBlock(name, BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.COLOR_BLACK).strength(-1.0F, BLAST_PROOF).noLootTable()))
+                    .toList();
+
     /** The black oil as a liquid in the level ({@link tremor.fluid.TremorFluids}). */
     public static final DeferredBlock<net.minecraft.world.level.block.LiquidBlock> OIL = BLOCKS.registerBlock("oil",
             properties -> new net.minecraft.world.level.block.LiquidBlock(tremor.fluid.TremorFluids.OIL.get(),

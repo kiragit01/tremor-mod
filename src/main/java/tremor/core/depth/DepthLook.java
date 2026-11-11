@@ -66,6 +66,114 @@ public final class DepthLook {
         return 0.12 + 0.3 * Math.max(0, wave) * Math.max(0, wave);
     }
 
+    // ---- the eye: an opening in the skin, a socket, a pupil of blocks ----
+
+    /** The eye's looks: three that glow from the socket, and the dark one, whose pale pupil only the lantern shows. */
+    public static final int AMBER = 0, PALE = 1, COLD = 2, DARK = 3;
+    public static final String[] EYES = {"amber", "pale", "cold", "dark"};
+    /** How deep the socket goes behind the skin (cells). */
+    public static final int SOCKET = 3;
+
+    public static boolean glows(int eye) {
+        return eye != DARK;
+    }
+
+    /**
+     * Whether skin cell {@code (i, j)} of the eye's plane lies in its opening, an almond {@code width} wide along the
+     * body (and 7/12 of that high) with a ragged, stepped edge: each column's top and bottom are hashed by up to a third
+     * of a cell, so the opening is never neat.
+     */
+    public static boolean window(int i, int j, double width) {
+        double a = Math.abs(i + 0.5 - DepthBody.EYE_U);
+        double h = DepthBody.eyeHalf(a, width) + (unit(i, j >= 0 ? 1 : 0, 0, 21) - 0.5) * 0.6;
+        return h > 0.6 && Math.abs(j + 0.5) < h;
+    }
+
+    /** Whether cell {@code (i, j)} is no opening but touches it face to face: the socket's walls behind the skin. */
+    public static boolean wall(int i, int j, double width) {
+        return !window(i, j, width) && (window(i - 1, j, width) || window(i + 1, j, width) || window(i, j - 1, width)
+                || window(i, j + 1, width));
+    }
+
+    /** How many cells of column {@code i}'s opening lie above its middle line ({@code upper}) or below it. */
+    public static int lidRows(int i, boolean upper, double width) {
+        int n = 0;
+        for (int j = upper ? 0 : -1; Math.abs(j) < 12; j += upper ? 1 : -1) {
+            if (!window(i, j, width)) {
+                break;
+            }
+            n++;
+        }
+        return n;
+    }
+
+    /**
+     * The pupil of eye look {@code eye}: its cells' lower corners from its middle across the opening, along the body
+     * ({@code u}) and up ({@code v}): a level bar about 7 by 2 with stepped ends (amber), an upright slit 2 by 6 with
+     * stepped ends (pale), a square 3 by 3 (cold), a pale mass 3 by 3 short of two corners (dark).
+     */
+    public static double[][] pupil(int eye) {
+        java.util.List<double[]> cells = new java.util.ArrayList<>();
+        switch (eye) {
+            case AMBER -> {
+                for (int a = 0; a < 6; a++) {
+                    cells.add(new double[]{-2.5 + a, 0});
+                    cells.add(new double[]{-3.5 + a, -1});
+                }
+            }
+            case PALE -> {
+                for (int b = 0; b < 5; b++) {
+                    cells.add(new double[]{-1, -3 + b});
+                    cells.add(new double[]{0, -2 + b});
+                }
+            }
+            default -> {
+                for (int a = 0; a < 3; a++) {
+                    for (int b = 0; b < 3; b++) {
+                        if (eye == DARK && (a == 0 && b == 2 || a == 2 && b == 0)) {
+                            continue;
+                        }
+                        cells.add(new double[]{-1.5 + a, -1.5 + b});
+                    }
+                }
+            }
+        }
+        return cells.toArray(new double[0][]);
+    }
+
+    /**
+     * How far the pupil draws in, along the body and up, when the lantern's beam is full on it: its cells slide toward
+     * its middle by these shares (the bar grows thinner, the slit narrower, the masses smaller).
+     */
+    public static double[] narrowing(int eye) {
+        return switch (eye) {
+            case AMBER -> new double[]{0.15, 0.5};
+            case PALE -> new double[]{0.5, 0.1};
+            default -> new double[]{0.4, 0.4};
+        };
+    }
+
+    /**
+     * Where the pupil's middle goes in the socket (along the body, up), for the camera {@code (tu, tv, tw)} from the
+     * eye's middle: toward it, as the guardian's eye slides, never so far that the pupil leaves the opening's middle
+     * ellipse ({@code width} wide, 7/12 of that high, less the pupil's own size).
+     */
+    public static double[] pupilTarget(int eye, double tu, double tv, double tw, double width) {
+        double[][] cells = pupil(eye);
+        double minU = 9, maxU = -9, minV = 9, maxV = -9;
+        for (double[] c : cells) {
+            minU = Math.min(minU, c[0]);
+            maxU = Math.max(maxU, c[0] + 1);
+            minV = Math.min(minV, c[1]);
+            maxV = Math.max(maxV, c[1] + 1);
+        }
+        double au = Math.max(0.2, width / 2 - (maxU - minU) / 2 - 0.8), av = Math.max(0.2, width * 7 / 24 - (maxV - minV) / 2 - 0.6);
+        double len = Math.max(1e-6, Math.sqrt(tu * tu + tv * tv + tw * tw));
+        double a = tu / len * au * 1.8, b = tv / len * av * 1.8;
+        double e = Math.sqrt(a * a / (au * au) + b * b / (av * av));
+        return e > 1 ? new double[]{a / e, b / e} : new double[]{a, b};
+    }
+
     /** Smooth noise over the plane, 0..1, from hashed values at whole points eased between. */
     static double noise(double x, double y) {
         int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);

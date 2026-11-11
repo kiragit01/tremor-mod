@@ -51,4 +51,40 @@ class DepthLookTest {
             }
         }
     }
+
+    @Test
+    void theEyesOpeningIsARaggedAlmondAbout13By7AndThePupilNeverLeavesIt() {
+        double width = DepthBody.EYE_WIDTH;
+        int minI = 999, maxI = -999, minJ = 999, maxJ = -999, cells = 0;
+        for (int i = 50; i < 100; i++) {
+            for (int j = -10; j < 10; j++) {
+                if (DepthLook.window(i, j, width)) {
+                    cells++;
+                    minI = Math.min(minI, i);
+                    maxI = Math.max(maxI, i);
+                    minJ = Math.min(minJ, j);
+                    maxJ = Math.max(maxJ, j);
+                    // Every cell of the opening belongs to its column's upper or lower lid.
+                    assertTrue(j >= 0 ? j < DepthLook.lidRows(i, true, width) : -j <= DepthLook.lidRows(i, false, width));
+                }
+            }
+        }
+        int wide = maxI - minI + 1, high = maxJ - minJ + 1;
+        assertTrue(wide >= 11 && wide <= 14, "wide " + wide);
+        assertTrue(high >= 6 && high <= 9, "high " + high);
+        assertTrue(cells > 40 && cells < 90, "cells " + cells);
+        for (int eye = 0; eye < DepthLook.EYES.length; eye++) {
+            for (double a = 0; a < 2 * Math.PI; a += 0.3) {
+                double[] at = DepthLook.pupilTarget(eye, 40 * Math.cos(a), 40 * Math.sin(a), -15, width);
+                for (double[] c : DepthLook.pupil(eye)) {
+                    double u = at[0] + c[0] + 0.5, v = at[1] + c[1] + 0.5;
+                    assertTrue(Math.abs(v) < DepthBody.eyeHalf(Math.abs(u), width) + 1.6,
+                            DepthLook.EYES[eye] + " pupil out of its socket at " + a);
+                }
+            }
+        }
+        assertEquals(12, DepthLook.pupil(DepthLook.AMBER).length);
+        assertEquals(10, DepthLook.pupil(DepthLook.PALE).length);
+        assertEquals(9, DepthLook.pupil(DepthLook.COLD).length);
+    }
 }

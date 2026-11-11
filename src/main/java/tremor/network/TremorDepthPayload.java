@@ -15,7 +15,7 @@ import tremor.Tremor;
  * @param visibility how far one sees under water (blocks)
  * @param skin       the skin's family ({@link #FLESH}, {@link #EATEN}, ...) in its low four bits, and the look's
  *                   switches over it: {@link #VOXEL} (the old staircase skin instead of the smooth one),
- *                   {@link #GLINT}, {@link #SPECKS}
+ *                   {@link #GLINT}, {@link #SPECKS}, and from bit 8 the eye's look ({@link #eye})
  * @param x          where the player arrived, which the scene is laid out round
  * @param eye        the eye's width (blocks)
  * @param play       whether the scene goes on into play: the route ({@link tremor.core.depth.DepthRoute}) after the
@@ -39,6 +39,11 @@ public record TremorDepthPayload(long start, int visibility, int skin, double x,
 
     public static int family(int skin) {
         return skin & 15;
+    }
+
+    /** The eye's look ({@code tremor.core.depth.DepthLook#AMBER}...), packed from bit 8 over the skin. */
+    public static int eye(int skin) {
+        return skin >>> 8 & 15;
     }
     public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(-1, 48, EATEN, 0, 0, 0, 12, false, 0, -1, -1);
 
