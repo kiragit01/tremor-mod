@@ -148,6 +148,8 @@ public final class Depth {
         boolean sealed;
         /** Game time the player's head came out in the cave, and they stood on its floor out of the pool; -1: not yet. */
         long out = -1, leftPool = -1;
+        /** Which pockets the player has left behind and the oil has reached (bits), for the report. */
+        long leftPocket, oilPocket;
         final java.util.List<net.minecraft.world.entity.item.FallingBlockEntity> falling = new java.util.ArrayList<>();
         final java.util.List<BlockPos> falls = new java.util.ArrayList<>();
         final java.util.List<Double> fallAt = new java.util.ArrayList<>();
@@ -838,6 +840,21 @@ public final class Depth {
                 return;
             }
         }
+        // For the report: when the player leaves each pocket behind, and when the oil's head reaches it.
+        int[] pockets = e.tunnels().pockets();
+        int me = along(e, e.cells(centre)), it = e.oil == null ? -1 : along(e, e.oil.headPosition());
+        for (int n = 0; n < pockets.length; n++) {
+            if (me > pockets[n] + 1 && (e.leftPocket & 1L << n) == 0) {
+                e.leftPocket |= 1L << n;
+                Tremor.LOGGER.info("depth: the player leaves pocket {} (cell {}) at {} s", n + 1, pockets[n],
+                        String.format(java.util.Locale.ROOT, "%.2f", t));
+            }
+            if (it >= pockets[n] && (e.oilPocket & 1L << n) == 0) {
+                e.oilPocket |= 1L << n;
+                Tremor.LOGGER.info("depth: the oil reaches pocket {} (cell {}) at {} s", n + 1, pockets[n],
+                        String.format(java.util.Locale.ROOT, "%.2f", t));
+            }
+        }
         if ((now - e.inTunnels) % 20 == 0) {
             // For the report: where the player and the oil are along the way, every second.
             Tremor.LOGGER.info("depth: {} s, the player at cell {} of the way, air {}, the oil at {}{}",
@@ -1027,7 +1044,10 @@ public final class Depth {
     private static boolean holds(Event e, ServerPlayer player, ServerLevel level) {
         Vec3 eye = player.getEyePosition(), head = e.world(e.oil.headPosition()), to = head.subtract(eye);
         double d = to.length();
-        if (d > UV_REACH || d < 1e-3 || player.getLookAngle().dot(to.scale(1 / d)) < Math.cos(Math.toRadians(UV_CONE))) {
+        Vec3 look = player.getLookAngle();
+        double along = to.dot(look), off = to.subtract(look.scale(along)).length();
+        // A narrow cone, but never narrower than the beam's own width close by (a block and a half across).
+        if (d > UV_REACH || along <= 0 || off > Math.max(along * Math.tan(Math.toRadians(UV_CONE)), 0.75)) {
             return false;
         }
         var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, head,

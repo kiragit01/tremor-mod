@@ -1,0 +1,28 @@
+# A whole run through the Depth's tunnels at the normal tick rate (seed 7), swum by the pilot, which uses the
+# ultraviolet from the pockets and when the oil comes close; the lantern is first switched with the swap-hands key.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-run.txt
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud on
+cmd tremor depth tunnels 7
+waitfor 200 depth: ROUTE
+waitchunks
+wait 10
+look 180 0
+press swap
+wait 5
+release
+wait 10
+press swap
+wait 5
+release
+wait 10
+cmd tremor depth pilot
+waitfor 2400 depth: (OUT|CAUGHT)
+wait 60
+screenshot run_end
+cmd tremor depth pilot
+release
+quit

@@ -17,8 +17,9 @@ import java.util.Set;
  * {@code ROCK_1 + ROCK_2} (one after the other), three or more it cannot take. Its way is always the quickest counting
  * these costs, so at the tunnels' loops it comes through the rock. Rock it has once turned to oil stays open.
  * <p>
- * While the ultraviolet lantern's beam is on its head ({@link #step} with {@code held}) it cannot come on and draws back
- * the way it came at {@value #RETREAT} blocks a second, up to {@value #RETREAT_MAX} blocks each time the beam finds it.
+ * While the ultraviolet lantern's beam is on its head ({@link #step} with {@code held}) it cannot come on; found by the
+ * beam it draws back the way it came at {@value #RETREAT} blocks a second, the whole {@value #RETREAT_MAX} blocks even
+ * if the beam loses it on the way, and comes on again only when that is done and the beam is off it.
  * Times are seconds.
  */
 public final class DepthOil {
@@ -40,6 +41,7 @@ public final class DepthOil {
     private double into, dwell;
     private int inRock, nextRock;
     private double retreated;
+    private boolean fleeing;
     public static final long NONE = Long.MIN_VALUE;
 
     /** A creature at the start of {@code tunnels}' way, its body one cell long. */
@@ -66,9 +68,18 @@ public final class DepthOil {
      */
     public void step(double dt, long target, boolean held) {
         if (held) {
+            fleeing = true;
+        }
+        // Found by the beam, it flees the whole of its draw-back even once out of the beam (round a corner, down a
+        // neck): it fears the light; found again on the way back, it draws back afresh.
+        if (fleeing && retreated < RETREAT_MAX - 1e-9) {
             drawBack(dt);
             return;
         }
+        if (held) {
+            return;
+        }
+        fleeing = false;
         retreated = 0;
         double left = dt;
         while (left > 1e-9) {
