@@ -151,6 +151,24 @@ public final class DepthLook {
         return new double[]{u, r * Math.sin(theta), r * Math.cos(theta)};
     }
 
+    // ---- the oil creature's eyes ----
+
+    /**
+     * Whether oil eye {@code eye} (0 or 1) is shut at {@code seconds} of game time: each blinks on its own now and then,
+     * for a moment, at uneven times (the server puts out its light by the same rule).
+     */
+    public static boolean oilEyeShut(int eye, double seconds) {
+        double period = eye == 0 ? 3.7 : 4.9, cycle = Math.floor(seconds / period), local = seconds - cycle * period;
+        double at = 0.3 + (period - 0.6) * unit((int) cycle, eye, 0, 31);
+        return local > at && local < at + 0.13;
+    }
+
+    /** How far oil eye {@code eye} has wandered from its place at {@code seconds}, in texels across and up (-1..1). */
+    public static int[] oilEyeWander(int eye, double seconds) {
+        int slot = (int) Math.floor(seconds / (0.6 + 0.25 * eye));
+        return new int[]{(int) Math.floor(unit(slot, eye, 1, 32) * 3) - 1, (int) Math.floor(unit(slot, eye, 2, 33) * 3) - 1};
+    }
+
     /** Smooth noise over the plane, 0..1, from hashed values at whole points eased between. */
     public static double noise(double x, double y) {
         int x0 = (int) Math.floor(x), y0 = (int) Math.floor(y);

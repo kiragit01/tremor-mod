@@ -253,14 +253,14 @@ public final class OilRenderer {
 
     private static final net.minecraft.resources.ResourceLocation EYE_GLOW =
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/oil_eye.png");
-    /** Each eye's texture is 4 texels a side (a bright 2 by 2 in a dimmer ring), drawn at the game's 16 to a block. */
-    private static final double EYE_SIZE = 4 / 16.0;
+    /** Each eye is one texel at the game's 16 to a block. */
+    private static final double TEXEL = 1 / 16.0;
 
     /**
      * The two white dots: in front of its head toward the camera, a little apart, a touch above its middle; out for an
-     * instant every few seconds, at uneven times. Each is hard pixels at the game's grain, a bright 2 by 2 texels in a
-     * ring of dimmer ones, turned to the camera and drawn over everything, and only if the camera can see the place
-     * it is at (no rock between). {@code squash} is how
+     * instant now and then, each on its own. Each is a single hard texel of white at the game's grain, uneven (one a
+     * texel higher, the other brighter, each wandering a texel or so), drawn over everything, and only if the camera can
+     * see the place it is at (no rock between). Their real light is the server's, two weak light blocks ahead of the head. {@code squash} is how
      * much of their height is left (1 open, a third: narrowed to slits), {@code tremble} how far they shake (blocks).
      */
     private record Eye(Vec3 head, double time, float alpha, double squash, double tremble) {
@@ -276,11 +276,6 @@ public final class OilRenderer {
 
     private static void drawEyes(RenderLevelStageEvent event, Vec3 head, Vec3 cam, double time, float alpha, double squash,
                                  double tremble) {
-        double period = 3.7, cycle = Math.floor(time / period), local = time - cycle * period;
-        double blinkAt = 0.3 + 2.8 * hash((long) cycle);
-        if (local > blinkAt && local < blinkAt + 0.13) {
-            return;
-        }
         Vec3 to = cam.subtract(head);
         if (to.lengthSqr() < 1e-6) {
             return;
@@ -298,7 +293,14 @@ public final class OilRenderer {
         VertexConsumer glow = buffers.getBuffer(GlowType.onTop(EYE_GLOW));
         var level = Minecraft.getInstance().level;
         for (int s = -1; s <= 1; s += 2) {
-            Vec3 at = middle.add(side.scale(0.15 * s));
+            int which = s < 0 ? 0 : 1;
+            if (tremor.core.depth.DepthLook.oilEyeShut(which, time)) {
+                continue; // each blinks on its own
+            }
+            // Uneven: the one a texel higher, the other brighter, each wandering a texel or so on its own.
+            int[] wander = tremor.core.depth.DepthLook.oilEyeWander(which, time);
+            Vec3 at = middle.add(side.scale(0.15 * s + wander[0] * TEXEL))
+                    .add(up.scale((which == 0 ? TEXEL : 0) + wander[1] * TEXEL));
             var hit = level.clip(new net.minecraft.world.level.ClipContext(cam, at,
                     net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE,
                     net.minecraft.world.phys.shapes.CollisionContext.empty()));
@@ -306,7 +308,8 @@ public final class OilRenderer {
                 continue; // behind rock: not seen
             }
             Vec3 e = at.subtract(cam);
-            dot(glow, left, camUp, e, EYE_SIZE, EYE_SIZE * squash, 1, 1, 1, alpha);
+            float bright = which == 1 ? 1f : 0.72f;
+            dot(glow, left, camUp, e, TEXEL, TEXEL * squash, bright, bright, bright, alpha);
         }
         buffers.endBatch();
     }

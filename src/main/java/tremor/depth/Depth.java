@@ -617,6 +617,7 @@ public final class Depth {
             }
         }
         eyeLights(e, player, level, wanted);
+        oilEyeLights(e, player, level, wanted);
         for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
             if (!wanted.containsKey(old.getKey()) && ownLight(level.getBlockState(old.getKey()))) {
                 level.setBlock(old.getKey(), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
@@ -689,6 +690,37 @@ public final class Depth {
                 if (!e.keep.contains(pos)) {
                     wanted.merge(pos, Math.max(4, 8 - (int) (a / 4)), Math::max);
                 }
+            }
+        }
+    }
+
+    /** The oil creature's eyes' light: weak, one block each just ahead of its head toward the player. */
+    private static final int OIL_EYE_LIGHT = 5;
+
+    /**
+     * The oil creature's eyes give a little real light: two weak light blocks just ahead of its head in the water,
+     * moving with it, each out while that eye blinks, so the tunnel's walls near its head are faintly lit and the lit
+     * patch is seen coming.
+     */
+    private static void oilEyeLights(Event e, ServerPlayer player, ServerLevel level, Map<BlockPos, Integer> wanted) {
+        if (e.oil == null || e.oil.inRock()) {
+            return;
+        }
+        Vec3 head = e.world(e.oil.headPosition()), to = player.getEyePosition().subtract(head);
+        if (to.lengthSqr() < 1e-6) {
+            return;
+        }
+        to = to.normalize();
+        Vec3 side = to.cross(new Vec3(0, 1, 0));
+        side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
+        double seconds = level.getGameTime() / 20.0;
+        for (int which = 0; which < 2; which++) {
+            if (tremor.core.depth.DepthLook.oilEyeShut(which, seconds)) {
+                continue;
+            }
+            BlockPos pos = BlockPos.containing(head.add(to.scale(0.9)).add(side.scale(which == 0 ? -0.45 : 0.45)));
+            if (!e.keep.contains(pos)) {
+                wanted.merge(pos, OIL_EYE_LIGHT, Math::max);
             }
         }
     }
