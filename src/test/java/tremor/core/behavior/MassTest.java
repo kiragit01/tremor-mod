@@ -1,6 +1,9 @@
 package tremor.core.behavior;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -40,6 +43,33 @@ class MassTest {
         assertEquals(0, none.amplitude(), 1e-9);
         assertTrue(none.sigmaFront() > 0 && none.sigmaSide() > 0);
         assertEquals(1, Mass.speedScale(0.2), 1e-9, "a hill still growing crawls no faster than one of mass 1");
+    }
+
+    @Test
+    void twoHuntingTheSamePlayerNearEachOtherJoin() {
+        String p = "player", q = "other";
+        assertTrue(Mass.joinsByItself(Stage.HUNTING, p, 1, Stage.AWAKENING, p, 1, 16));
+        assertFalse(Mass.joinsByItself(Stage.HUNTING, p, 1, Stage.HUNTING, p, 1, 16.5), "too far");
+        assertFalse(Mass.joinsByItself(Stage.ALERT, p, 1, Stage.HUNTING, p, 1, 5), "one only alert");
+        assertFalse(Mass.joinsByItself(Stage.HUNTING, p, 1, Stage.HUNTING, q, 1, 5), "after different players");
+        assertFalse(Mass.joinsByItself(Stage.HUNTING, null, 1, Stage.HUNTING, null, 1, 5), "after nobody");
+        assertTrue(Mass.joinsByItself(Stage.HUNTING, p, 4, Stage.HUNTING, p, 5, 5));
+        assertFalse(Mass.joinsByItself(Stage.HUNTING, p, 5, Stage.HUNTING, p, 5, 5), "heavier than nine");
+        assertTrue(Mass.wouldJoin(Stage.HUNTING, p, 1, Stage.HUNTING, p, 1), "however far");
+    }
+
+    @Test
+    void theHeavierKeepsThenTheOlder() {
+        assertTrue(Mass.firstKeeps(3, 9, 1, 2));
+        assertFalse(Mass.firstKeeps(1, 2, 3, 9));
+        assertTrue(Mass.firstKeeps(2, 4, 2, 7));
+        assertFalse(Mass.firstKeeps(2, 7, 2, 4));
+    }
+
+    @Test
+    void theNearestTwoJoinFirst() {
+        assertArrayEquals(new int[]{1, 2}, Mass.nearestPair(new double[][]{{0, 0}, {20, 0}, {24, 3}, {-15, 0}}));
+        assertNull(Mass.nearestPair(new double[][]{{0, 0}}));
     }
 
     @Test

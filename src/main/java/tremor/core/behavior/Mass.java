@@ -19,7 +19,64 @@ public final class Mass {
     /** Game ticks a hill takes to grow or shrink to a new mass (two seconds), eased at both ends ({@link #eased}). */
     public static final int FLOW_TICKS = 40;
 
+    /** Two tremors join by themselves only this near each other (blocks, horizontally). */
+    public static final double JOIN_DISTANCE = 16;
+    /** Two tremors join by themselves only into a tremor at most this heavy. */
+    public static final int MAX_JOINED = 9;
+    /**
+     * Two joining tremors flow together once their centres are within this many side lengths ({@code sigmaSide}) of
+     * the bigger one's hill: the hills already run into each other there.
+     */
+    public static final double CONTACT_SIDES = 1.5;
+
     private Mass() {
+    }
+
+    /**
+     * Whether two tremors would join by themselves wherever they are: both hunting or angrier, after the same player
+     * (the last one each heard; {@code null} for none, which is nobody's), together no heavier than
+     * {@link #MAX_JOINED}. While this holds they do not keep apart ({@link Crowding}): else they would never come near
+     * enough to join.
+     */
+    public static boolean wouldJoin(Stage a, Object quarryA, int massA, Stage b, Object quarryB, int massB) {
+        return hunting(a) && hunting(b) && quarryA != null && quarryA.equals(quarryB) && massA + massB <= MAX_JOINED;
+    }
+
+    /** {@link #wouldJoin}, and they are within {@link #JOIN_DISTANCE} of each other ({@code distance}, blocks). */
+    public static boolean joinsByItself(Stage a, Object quarryA, int massA, Stage b, Object quarryB, int massB,
+                                        double distance) {
+        return distance <= JOIN_DISTANCE && wouldJoin(a, quarryA, massA, b, quarryB, massB);
+    }
+
+    /**
+     * Of two joining tremors, whether the first is the one that stays and grows while the other flows into it: the
+     * heavier, the older (lower instance number) if they weigh the same.
+     */
+    public static boolean firstKeeps(int massA, int instanceA, int massB, int instanceB) {
+        return massA != massB ? massA > massB : instanceA < instanceB;
+    }
+
+    /**
+     * The two of {@code xz} (each {@code {x, z}}) nearest to each other, as their indices, the lower first; null for
+     * fewer than two. A command's group of tremors joins pair by pair, the nearest two first, so none crawls far.
+     */
+    public static int[] nearestPair(double[][] xz) {
+        int[] best = null;
+        double bestDistance = Double.POSITIVE_INFINITY;
+        for (int i = 0; i < xz.length; i++) {
+            for (int j = i + 1; j < xz.length; j++) {
+                double d = Math.hypot(xz[i][0] - xz[j][0], xz[i][1] - xz[j][1]);
+                if (d < bestDistance) {
+                    bestDistance = d;
+                    best = new int[]{i, j};
+                }
+            }
+        }
+        return best;
+    }
+
+    private static boolean hunting(Stage stage) {
+        return stage == Stage.HUNTING || stage == Stage.AWAKENING;
     }
 
     /** The height of a hill of {@code mass}: the configured {@code height} times the square root of the mass, at most {@link #MAX_HEIGHT}. */

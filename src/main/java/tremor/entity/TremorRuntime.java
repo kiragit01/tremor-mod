@@ -491,6 +491,12 @@ public final class TremorRuntime {
         return entity == null ? "no tremor" : mind(entity).ambushState(level.getGameTime());
     }
 
+    /** The player the entity heard last ({@link TremorMind#quarry}), or null. */
+    UUID quarry() {
+        TremorEntity entity = this.entity;
+        return entity == null ? null : mind(entity).quarry();
+    }
+
     /** Another entity came too near: this one gives way to {@code other} ({@link TremorMind#yieldTo}). */
     void yieldTo(TremorEntity other) {
         TremorEntity entity = this.entity;

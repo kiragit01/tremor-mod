@@ -1,0 +1,336 @@
+package tremor.entity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import tremor.Tremor;
+import tremor.core.behavior.Mass;
+import tremor.core.graph.SurfaceGraph;
+import tremor.core.math.Vec3;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Tremors joining into one bigger tremor (a prototype for 1.5.0: several tremors are one being with a mass,
+ * {@link Mass}). Two that join go to each other, the rules that keep tremors apart ({@link TremorManager}) waived for
+ * that pair, and once their centres are within {@link Mass#CONTACT_SIDES} side lengths of the bigger hill they flow
+ * together over {@link Mass#FLOW_TICKS}: the heavier (the older if they weigh the same) grows to the size of both
+ * masses while the other crawls into it and shrinks to nothing, and is then removed. They join by themselves when
+ * {@link Mass#joinsByItself} says so, or by {@code /tremor merge}. Nothing of it is saved: a join under way when the
+ * world is saved is lost (and one saved mid-flow comes back as both tremors). Server thread only.
+ */
+public final class Joining {
+    /** Game ticks between two new aims of tremors going to each other: the one they go to moves on meanwhile. */
+    static final int AIM_TICKS = 10;
+    /** Two tremors that have not met after this long (game ticks) stop going to each other: something is between them. */
+    static final int GIVE_UP_TICKS = 60 * 20;
+    /** The one flowing in is removed once its hill is this low (blocks), when nobody can tell it from the ground. */
+    static final double GONE_HEIGHT = 0.02;
+    /** ...or at the latest this long (game ticks) after its hill reached the size of nothing. */
+    static final int GONE_TICKS = 40;
+    /** Game ticks between two looks for tremors that join by themselves. */
+    static final int LOOK_TICKS = 20;
+
+    /** Two tremors joining: going to each other, then ({@link #keeper} set) flowing together since {@link #since}. */
+    private static final class Join {
+        final TremorRuntime a, b;
+        final Group group;
+        long since;
+        TremorRuntime keeper, giver;
+
+        Join(TremorRuntime a, TremorRuntime b, Group group, long now) {
+            this.a = a;
+            this.b = b;
+            this.group = group;
+            this.since = now;
+        }
+
+        boolean has(TremorRuntime r) {
+            return r == a || r == b;
+        }
+    }
+
+    /** The tremors of one {@code /tremor merge}, joining pair by pair into one; who asked is told when it is done. */
+    private static final class Group {
+        final List<TremorRuntime> members;
+        final UUID requester;
+
+        Group(List<TremorRuntime> members, UUID requester) {
+            this.members = members;
+            this.requester = requester;
+        }
+    }
+
+    private static final Map<ResourceKey<Level>, List<Join>> JOINS = new HashMap<>();
+    private static final Map<ResourceKey<Level>, List<Group>> GROUPS = new HashMap<>();
+
+    private Joining() {
+    }
+
+    /**
+     * {@code /tremor merge}: every tremor within {@code radius} of {@code at} that is free (not leaving, not taken by
+     * an Awakening, not joining already) joins the others, pair by pair, into one. Returns how many there are; nothing
+     * happens for fewer than two.
+     */
+    public static int merge(ServerLevel level, Vec3 at, double radius, UUID requester) {
+        List<TremorRuntime> members = new ArrayList<>();
+        for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+            TremorEntity entity = runtime.entity();
+            if (free(runtime) && entity.crawler().position().distance(at) <= radius) {
+                members.add(runtime);
+            }
+        }
+        if (members.size() >= 2) {
+            GROUPS.computeIfAbsent(level.dimension(), key -> new ArrayList<>()).add(new Group(members, requester));
+        }
+        return members.size();
+    }
+
+    /**
+     * Whether two tremors may stay near each other however near they are ({@link TremorManager}'s crowding): they are
+     * joining, they are of the same {@code /tremor merge}, or they would join by themselves once near enough.
+     */
+    static boolean together(TremorRuntime a, TremorRuntime b) {
+        for (Join join : joins(a.level())) {
+            if (join.has(a) && join.has(b)) {
+                return true;
+            }
+        }
+        for (Group group : groups(a.level())) {
+            if (group.members.contains(a) && group.members.contains(b)) {
+                return true;
+            }
+        }
+        TremorEntity x = a.entity(), y = b.entity();
+        return x != null && y != null && Mass.wouldJoin(x.stage(), a.quarry(), x.mass(), y.stage(), b.quarry(),
+                y.mass());
+    }
+
+    /** After the level's tremors have moved: joins go on, new ones start, the groups of commands go on pairing. */
+    static void tick(ServerLevel level) {
+        long now = level.getGameTime();
+        List<Join> joins = joins(level);
+        for (Join join : List.copyOf(joins)) {
+            if (step(join, now)) {
+                joins.remove(join);
+            }
+        }
+        for (Group group : List.copyOf(groups(level))) {
+            pair(level, group, now);
+        }
+        if (now % LOOK_TICKS == 0) {
+            look(level, now);
+        }
+    }
+
+    /** Forgets every join (the server stops). */
+    static void clear() {
+        JOINS.clear();
+        GROUPS.clear();
+    }
+
+    /** Forgets the joins of a level (it unloads). */
+    static void forget(ServerLevel level) {
+        JOINS.remove(level.dimension());
+        GROUPS.remove(level.dimension());
+    }
+
+    /** Whether the runtime's tremor may start joining: there, not leaving, not taken by an Awakening, not busy. */
+    private static boolean free(TremorRuntime runtime) {
+        TremorEntity entity = runtime.entity();
+        if (entity == null || entity.leaving() || entity.absorbed() || runtime.absorbed()) {
+            return false;
+        }
+        for (Join join : joins(runtime.level())) {
+            if (join.has(runtime)) {
+                return false;
+            }
+        }
+        for (Group group : groups(runtime.level())) {
+            if (group.members.contains(runtime)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** Whether the runtime's tremor can go on joining: there, not leaving, not taken by an Awakening. */
+    private static boolean present(TremorRuntime runtime) {
+        TremorEntity entity = runtime.entity();
+        return entity != null && !entity.leaving() && !entity.absorbed() && !runtime.absorbed();
+    }
+
+    /** Pairs of free tremors that join by themselves ({@link Mass#joinsByItself}) start going to each other. */
+    private static void look(ServerLevel level, long now) {
+        List<TremorRuntime> free = new ArrayList<>();
+        for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+            if (free(runtime) && !runtime.entity().frenzy()) {
+                free.add(runtime);
+            }
+        }
+        for (int i = 0; i < free.size(); i++) {
+            for (int j = i + 1; j < free.size(); j++) {
+                TremorRuntime a = free.get(i), b = free.get(j);
+                TremorEntity x = a.entity(), y = b.entity();
+                if (x != null && y != null && free(a) && free(b) && Mass.joinsByItself(x.stage(), a.quarry(), x.mass(),
+                        y.stage(), b.quarry(), y.mass(), horizontal(x, y))) {
+                    start(level, new Join(a, b, null, now), "both after the same player");
+                }
+            }
+        }
+    }
+
+    /** A group of a command with no join under way joins its nearest two; done, it tells who asked. */
+    private static void pair(ServerLevel level, Group group, long now) {
+        group.members.removeIf(runtime -> !present(runtime));
+        for (Join join : joins(level)) {
+            if (join.group == group) {
+                return;
+            }
+        }
+        if (group.members.size() < 2) {
+            groups(level).remove(group);
+            TremorEntity last = group.members.isEmpty() ? null : group.members.get(0).entity();
+            tell(level, group.requester, last == null ? "The tremors to join are gone"
+                    : "Tremors joined into tremor #" + last.instance() + ", mass " + last.mass());
+            return;
+        }
+        double[][] xz = new double[group.members.size()][];
+        for (int i = 0; i < xz.length; i++) {
+            Vec3 at = group.members.get(i).entity().crawler().position();
+            xz[i] = new double[]{at.x(), at.z()};
+        }
+        int[] nearest = Mass.nearestPair(xz);
+        start(level, new Join(group.members.get(nearest[0]), group.members.get(nearest[1]), group, now), "a command");
+    }
+
+    private static void start(ServerLevel level, Join join, String why) {
+        joins(level).add(join);
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d and tremor #%d go to each other to join (%s), %.0f "
+                        + "blocks apart", join.a.entity().instance(), join.b.entity().instance(), why,
+                horizontal(join.a.entity(), join.b.entity())));
+        aim(join);
+    }
+
+    /** One tick of a join; true once it is over (done, or given up). */
+    private static boolean step(Join join, long now) {
+        if (join.keeper == null) {
+            if (!present(join.a) || !present(join.b) || now - join.since > GIVE_UP_TICKS) {
+                stop(join.a);
+                stop(join.b);
+                if (join.group != null && present(join.a) && present(join.b)) {
+                    // They cannot meet: the command gives up rather than send the same two again and again.
+                    groups(join.a.level()).remove(join.group);
+                    tell(join.a.level(), join.group.requester, "The tremors to join could not reach each other");
+                }
+                Tremor.LOGGER.info("Two tremors going to each other to join no longer do");
+                return true;
+            }
+            TremorEntity x = join.a.entity(), y = join.b.entity();
+            boolean aKeeps = Mass.firstKeeps(x.mass(), x.instance(), y.mass(), y.instance());
+            double side = (aKeeps ? x : y).shape().sigmaSide();
+            if (horizontal(x, y) <= Mass.CONTACT_SIDES * side) {
+                flow(join, aKeeps ? join.a : join.b, aKeeps ? join.b : join.a, now);
+            } else if ((now - join.since) % AIM_TICKS == 0) {
+                aim(join);
+            }
+            return false;
+        }
+        TremorEntity keeper = join.keeper.entity(), giver = join.giver.entity();
+        if (giver == null) {
+            return true; // removed meanwhile: the keeper grows on to its new size all the same
+        }
+        if (keeper == null || keeper.leaving() || keeper.absorbed()) {
+            // Nothing left to flow into: the one flowing in grows back to its own size.
+            giver.easeMass(giver.shownMass(), giver.mass(), now);
+            stop(join.giver);
+            return true;
+        }
+        if (!giver.massEasing(now) && (giver.crawler().amplitude() < GONE_HEIGHT
+                || now - join.since > Mass.FLOW_TICKS + GONE_TICKS)) {
+            Tremor.LOGGER.info("Tremor #{} has flowed into tremor #{}, which is now of mass {}", giver.instance(),
+                    keeper.instance(), keeper.mass());
+            TremorManager.despawn(join.giver);
+            if (join.group != null) {
+                join.group.members.remove(join.giver);
+            }
+            return true;
+        }
+        if ((now - join.since) % AIM_TICKS == 0) {
+            goTo(join.giver, keeper);
+        }
+        return false;
+    }
+
+    /**
+     * They flow together: the keeper stops and grows to the size of both masses while the giver crawls into it and
+     * shrinks to nothing, both over {@link Mass#FLOW_TICKS}. The keeper has the whole mass from now on.
+     */
+    private static void flow(Join join, TremorRuntime keeper, TremorRuntime giver, long now) {
+        join.keeper = keeper;
+        join.giver = giver;
+        join.since = now;
+        TremorEntity k = keeper.entity(), g = giver.entity();
+        int mass = k.mass() + g.mass();
+        Tremor.LOGGER.info("Tremor #{} flows into tremor #{}: mass {} and {} make {}", g.instance(), k.instance(),
+                g.mass(), k.mass(), mass);
+        k.setMass(mass);
+        k.easeMass(k.shownMass(), mass, now);
+        g.easeMass(g.shownMass(), 0, now);
+        keeper.stop();
+        goTo(giver, k);
+    }
+
+    /** Each goes for where the other is now. */
+    private static void aim(Join join) {
+        TremorEntity x = join.a.entity(), y = join.b.entity();
+        goTo(join.a, y);
+        goTo(join.b, x);
+    }
+
+    /** The runtime's tremor heads for where {@code other} is (a {@code goto}, which sounds do not override). */
+    private static void goTo(TremorRuntime runtime, TremorEntity other) {
+        Vec3 at = other.crawler().position();
+        long goal = runtime.snap(BlockPos.containing(at.x(), at.y(), at.z()));
+        if (goal != SurfaceGraph.NO_NODE) {
+            runtime.moveTo(goal, null);
+        }
+    }
+
+    /** Drops the goto a join gave it, if it is still there. */
+    private static void stop(TremorRuntime runtime) {
+        TremorEntity entity = runtime.entity();
+        if (entity != null && entity.targetKind() == TremorEntity.TargetKind.MANUAL) {
+            runtime.stop();
+        }
+    }
+
+    private static void tell(ServerLevel level, UUID player, String message) {
+        ServerPlayer receiver = player == null ? null : level.getServer().getPlayerList().getPlayer(player);
+        if (receiver != null) {
+            receiver.sendSystemMessage(Component.literal(message));
+        }
+        Tremor.LOGGER.info(message);
+    }
+
+    private static double horizontal(TremorEntity a, TremorEntity b) {
+        Vec3 p = a.crawler().position();
+        return TremorManager.horizontal(b, p.x(), p.z());
+    }
+
+    private static List<Join> joins(ServerLevel level) {
+        return JOINS.computeIfAbsent(level.dimension(), key -> new ArrayList<>());
+    }
+
+    private static List<Group> groups(ServerLevel level) {
+        return GROUPS.computeIfAbsent(level.dimension(), key -> new ArrayList<>());
+    }
+}

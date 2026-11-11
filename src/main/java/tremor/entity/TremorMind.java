@@ -278,8 +278,17 @@ final class TremorMind {
 
     /** {@code player} made a sound at {@code at} that the entity heard. */
     void heardPlayer(UUID player, Vec3 at, long now) {
+        quarry = player;
         perch.heard(player, at, now);
     }
+
+    /** The player it heard last, the one it is after when it hunts (two after the same may join, Joining); or null. */
+    UUID quarry() {
+        return quarry;
+    }
+
+    /** {@link #quarry}. Not saved. */
+    private UUID quarry;
 
     /**
      * {@code /tremor spawn near}: it comes for {@code player}, sensing where they are every second (kept at least

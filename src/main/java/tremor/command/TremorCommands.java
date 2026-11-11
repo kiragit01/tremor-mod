@@ -179,6 +179,9 @@ public final class TremorCommands {
                                 .executes(ctx -> voice(ctx, DoubleArgumentType.getDouble(ctx, "db"), false))
                                 .then(Commands.literal("whisper").executes(ctx -> voice(ctx,
                                         DoubleArgumentType.getDouble(ctx, "db"), true)))))
+                .then(Commands.literal("merge").executes(ctx -> merge(ctx, MERGE_RADIUS))
+                        .then(Commands.argument("radius", DoubleArgumentType.doubleArg(1, 1000))
+                                .executes(ctx -> merge(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
                 .then(Commands.literal("echo").executes(TremorCommands::echo))
                 .then(Commands.literal("ambush").executes(TremorCommands::ambush)
                         .then(Commands.literal("stop").executes(TremorCommands::ambushStop)))
@@ -271,6 +274,27 @@ public final class TremorCommands {
                 ? "Short tremor answers above the hotbar, not in the chat (/tremor probe quiet off)"
                 : "Tremor answers in the chat"));
         return quiet ? 1 : 0;
+    }
+
+    /** {@code /tremor merge}: the radius around whoever runs it when none is given (blocks). */
+    private static final double MERGE_RADIUS = 48;
+
+    /**
+     * {@code /tremor merge [radius]}: every tremor within the radius of whoever runs it joins the others, pair by
+     * pair, into one ({@link tremor.entity.Joining}); for trying and filming. Who ran it is told when it is done.
+     */
+    private static int merge(CommandContext<CommandSourceStack> ctx, double radius) {
+        CommandSourceStack source = ctx.getSource();
+        net.minecraft.world.phys.Vec3 p = source.getPosition();
+        UUID requester = source.getEntity() instanceof ServerPlayer player ? player.getUUID() : null;
+        int count = tremor.entity.Joining.merge(source.getLevel(), new Vec3(p.x, p.y, p.z), radius, requester);
+        if (count < 2) {
+            source.sendFailure(Component.literal(String.format(Locale.ROOT, "%s free tremor within %.0f blocks: "
+                    + "nothing to join", count == 0 ? "No" : "Only one", radius)));
+            return 0;
+        }
+        answer(source, () -> Component.literal(count + " tremors go to each other to join, pair by pair, into one"));
+        return count;
     }
 
     /** {@code /tremor ambush}: the nearest tremor lies in wait where it is ({@link TremorRuntime#lurk}). */

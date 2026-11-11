@@ -2,6 +2,7 @@ package tremor.core.behavior;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BiPredicate;
 
 /**
  * Entities do not stay near each other (there is one for each part of the world where players are,
@@ -36,6 +37,14 @@ public final class Crowding {
      * others); none if {@code distance} is not above 0.
      */
     public static List<Yield> yields(List<Entity> entities, double distance) {
+        return yields(entities, distance, (a, b) -> false);
+    }
+
+    /**
+     * {@link #yields(List, double)}, except that two for which {@code together} holds (in either order) stay near each
+     * other: two that are joining into one ({@link Mass}), or that are about to.
+     */
+    public static List<Yield> yields(List<Entity> entities, double distance, BiPredicate<Entity, Entity> together) {
         List<Yield> yields = new ArrayList<>();
         if (!(distance > 0)) {
             return yields;
@@ -48,7 +57,7 @@ public final class Crowding {
             for (int j = i + 1; j < entities.size() && !gone[i]; j++) {
                 Entity a = entities.get(i);
                 Entity b = entities.get(j);
-                if (gone[j] || Math.hypot(a.x() - b.x(), a.z() - b.z()) > distance) {
+                if (gone[j] || Math.hypot(a.x() - b.x(), a.z() - b.z()) > distance || together.test(a, b)) {
                     continue;
                 }
                 Entity yielder = yielder(a, b);

@@ -218,6 +218,7 @@ public final class TremorManager {
             if (runtimes != null && (runtimes.isEmpty() || runtimes.get(0).level() == level)) {
                 RUNTIMES.remove(level.dimension());
             }
+            Joining.forget(level); // joins are not saved
         }
     }
 
@@ -228,6 +229,7 @@ public final class TremorManager {
             for (TremorRuntime runtime : runtimes(level)) {
                 runtime.tick();
             }
+            Joining.tick(level);
             if (level.getGameTime() % CROWD_INTERVAL == 0) {
                 crowd(runtimes(level));
             }
@@ -257,7 +259,9 @@ public final class TremorManager {
                 byInstance.put(entity.instance(), runtime);
             }
         }
-        for (Crowding.Yield yield : Crowding.yields(entities, TremorConfig.COMMON.spawn.crowdDistance.get())) {
+        // Two joining into one, or about to, do not keep apart (Joining).
+        for (Crowding.Yield yield : Crowding.yields(entities, TremorConfig.COMMON.spawn.crowdDistance.get(),
+                (a, b) -> Joining.together(byInstance.get(a.instance()), byInstance.get(b.instance())))) {
             byInstance.get(yield.instance()).yieldTo(byInstance.get(yield.to()).entity());
         }
     }
@@ -320,6 +324,7 @@ public final class TremorManager {
     public static void onServerStopping(ServerStoppingEvent event) {
         RUNTIMES.values().forEach(runtimes -> runtimes.forEach(TremorRuntime::markDirty));
         RUNTIMES.clear();
+        Joining.clear();
         WorldTerrain.clearAll();
     }
 }
