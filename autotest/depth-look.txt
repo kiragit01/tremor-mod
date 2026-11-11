@@ -1,16 +1,15 @@
-# The Depth's creature in its new look, for the owner to choose from. Frame sequences are shot at /tick rate 5, a frame
-# a tick unless said, named <sequence><number>:
-#   va   the same stretch of flank gliding past in the beam, 12 blocks off (from 38 s), with the old staircase skin
-#        (va000-019) and then the smooth one (va020-039), basalt, glint off; benches of the frame time for both, at
-#        visibility 48 and 96
-#   vb1..vb4  the four dark skins (slick, basalt, hide, glass), the same view, glint on
-#   vc   slick with the glint off (vc000-014) and then on (vc015-029), a frame every two ticks
-#   vd   the body leaving into the dark with the specks on (slick), a frame every two ticks, from 64 s
-#   ea, eb, ec, ed  each eye (amber, pale, cold, dark): shut and its quiver, the opening (from 50.6 s; 000-019), then
-#        the camera swimming sideways and up past it 15 blocks off, the beam held a little below it so the pupil is seen
-#        following (020-059), then the beam turned slowly onto the pupil (060-079)
-#   ee   amber from 6 blocks, the beam on it
-#   oa   the oil's new eyes coming down a tunnel (the tunnels film's tb: seed 7, a look back down a straight stretch)
+# The Depth's creature in its second look, for the owner to choose from, shot close (6 to 8 blocks). Frame
+# sequences at /tick rate 5, named <sequence><number>:
+#   wa   the flank breathing in the beam, slick, 7 blocks off, a frame every two ticks (from 30.5 s, the body still)
+#   wb1..wb4  the four skins (slick, basalt, hide, glass), 7 blocks off, a frame a tick
+#   wc   the body gliding past, its curve above, a frame a tick (from 38 s): no block comes or goes at once
+#   pa, pb, pc  the eye as black, white, deep: the flank shut and the funnel opening (000-009, from
+#        50.6 s), the camera swimming past 7 blocks off so the funnel is seen travelling after it, the view held on a
+#        fixed point (010-029, a frame every three ticks), the beam turned slowly onto the pupil: the throat tightens,
+#        the lens narrows (030-041, every two ticks), and the funnel filling back as the body leaves (042-065, every
+#        tick); a bench of the frame time with the funnel in view
+#   pd   a look straight into deep, from 7 blocks
+#   oa   the oil's eyes coming down a tunnel, the walls lit by them (the tunnels film's tb: seed 7)
 # HUD off, the debug status lines off (/tremor depth quiet on), command feedback off. Every jump in the scene's time
 # (depth at) is made between sequences; the view is turned only slowly.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-look.txt
@@ -21,1141 +20,757 @@ waitchunks
 cmd gamemode survival
 cmd effect clear @s
 hud off
-cmd tremor depth enter 48 basalt scene
+cmd tremor depth enter 48 slick scene
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
-cmd tremor depth glint off
+cmd tremor depth glint on
 cmd tremor depth specks off
-cmd tremor depth eye amber
+cmd tremor depth smooth on
 waitchunks
 # The skin is worked out once on the client, away from the render thread: give it time.
 wait 200
-log --- va: staircase against smooth
-cmd tremor depth smooth off
-cmd tremor depth at 38
-look 0 0
-wait 30
-bench va_voxel_48 40
-cmd tremor depth smooth on
-wait 5
-bench va_smooth_48 40
-cmd tremor depth look 96
-cmd tremor depth smooth off
+log --- wa: the flank breathing
+cmd tremor depth at 30.5
+cmd tp @s 0.5 160 5.5
+look 0 2
 wait 10
-bench va_voxel_96 40
-cmd tremor depth smooth on
-wait 10
-bench va_smooth_96 40
-cmd tremor depth look 48
-cmd tremor depth smooth off
-cmd tremor depth at 38
-wait 20
 cmd tick rate 5
-screenshot va000
-screenshot va001
-screenshot va002
-screenshot va003
-screenshot va004
-screenshot va005
-screenshot va006
-screenshot va007
-screenshot va008
-screenshot va009
-screenshot va010
-screenshot va011
-screenshot va012
-screenshot va013
-screenshot va014
-screenshot va015
-screenshot va016
-screenshot va017
-screenshot va018
-screenshot va019
+screenshot wa000
+wait 1
+screenshot wa001
+wait 1
+screenshot wa002
+wait 1
+screenshot wa003
+wait 1
+screenshot wa004
+wait 1
+screenshot wa005
+wait 1
+screenshot wa006
+wait 1
+screenshot wa007
+wait 1
+screenshot wa008
+wait 1
+screenshot wa009
+wait 1
+screenshot wa010
+wait 1
+screenshot wa011
+wait 1
+screenshot wa012
+wait 1
+screenshot wa013
+wait 1
+screenshot wa014
+wait 1
+screenshot wa015
+wait 1
+screenshot wa016
+wait 1
+screenshot wa017
+wait 1
+screenshot wa018
+wait 1
+screenshot wa019
+wait 1
+screenshot wa020
+wait 1
+screenshot wa021
+wait 1
+screenshot wa022
+wait 1
+screenshot wa023
+wait 1
+screenshot wa024
+wait 1
+screenshot wa025
+wait 1
+screenshot wa026
+wait 1
+screenshot wa027
+wait 1
+screenshot wa028
+wait 1
+screenshot wa029
+wait 1
+screenshot wa030
+wait 1
+screenshot wa031
+wait 1
+screenshot wa032
+wait 1
+screenshot wa033
+wait 1
+screenshot wa034
+wait 1
+screenshot wa035
+wait 1
+screenshot wa036
+wait 1
+screenshot wa037
+wait 1
+screenshot wa038
+wait 1
+screenshot wa039
+wait 1
+screenshot wa040
+wait 1
+screenshot wa041
+wait 1
+screenshot wa042
+wait 1
+screenshot wa043
+wait 1
+screenshot wa044
+wait 1
+screenshot wa045
+wait 1
+screenshot wa046
+wait 1
+screenshot wa047
+wait 1
+screenshot wa048
+wait 1
+screenshot wa049
+wait 1
+screenshot wa050
+wait 1
+screenshot wa051
+wait 1
+screenshot wa052
+wait 1
+screenshot wa053
+wait 1
+screenshot wa054
+wait 1
+screenshot wa055
+wait 1
+screenshot wa056
+wait 1
+screenshot wa057
+wait 1
+screenshot wa058
+wait 1
+screenshot wa059
+wait 1
+screenshot wa060
+wait 1
+screenshot wa061
+wait 1
+screenshot wa062
+wait 1
+screenshot wa063
+wait 1
+screenshot wa064
+wait 1
+screenshot wa065
+wait 1
+screenshot wa066
+wait 1
+screenshot wa067
+wait 1
+screenshot wa068
+wait 1
+screenshot wa069
+wait 1
+screenshot wa070
+wait 1
+screenshot wa071
+wait 1
+screenshot wa072
+wait 1
+screenshot wa073
+wait 1
+screenshot wa074
+wait 1
+screenshot wa075
+wait 1
+screenshot wa076
+wait 1
+screenshot wa077
+wait 1
+screenshot wa078
+wait 1
+screenshot wa079
 cmd tick rate 20
-cmd tremor depth smooth on
-cmd tremor depth at 38
-wait 20
-cmd tick rate 5
-screenshot va020
-screenshot va021
-screenshot va022
-screenshot va023
-screenshot va024
-screenshot va025
-screenshot va026
-screenshot va027
-screenshot va028
-screenshot va029
-screenshot va030
-screenshot va031
-screenshot va032
-screenshot va033
-screenshot va034
-screenshot va035
-screenshot va036
-screenshot va037
-screenshot va038
-screenshot va039
-cmd tick rate 20
-log --- vb: the four dark skins, glint on
-cmd tremor depth glint on
+log --- wb1: slick
 cmd tremor depth look 48 slick
-cmd tremor depth at 38
-wait 20
+cmd tremor depth at 32
+cmd tp @s 0.5 160 5.5
+look -15 2
+wait 10
 cmd tick rate 5
-screenshot vb1_000
-screenshot vb1_001
-screenshot vb1_002
-screenshot vb1_003
-screenshot vb1_004
-screenshot vb1_005
-screenshot vb1_006
-screenshot vb1_007
-screenshot vb1_008
-screenshot vb1_009
-screenshot vb1_010
-screenshot vb1_011
-screenshot vb1_012
-screenshot vb1_013
-screenshot vb1_014
-screenshot vb1_015
+screenshot wb1_000
+screenshot wb1_001
+screenshot wb1_002
+screenshot wb1_003
+screenshot wb1_004
+screenshot wb1_005
+screenshot wb1_006
+screenshot wb1_007
+screenshot wb1_008
+screenshot wb1_009
+screenshot wb1_010
+screenshot wb1_011
+screenshot wb1_012
+screenshot wb1_013
+screenshot wb1_014
+screenshot wb1_015
+screenshot wb1_016
+screenshot wb1_017
+screenshot wb1_018
+screenshot wb1_019
 cmd tick rate 20
+log --- wb2: basalt
 cmd tremor depth look 48 basalt
-cmd tremor depth at 38
-wait 20
+cmd tremor depth at 32
+cmd tp @s 0.5 160 5.5
+look -15 2
+wait 10
 cmd tick rate 5
-screenshot vb2_000
-screenshot vb2_001
-screenshot vb2_002
-screenshot vb2_003
-screenshot vb2_004
-screenshot vb2_005
-screenshot vb2_006
-screenshot vb2_007
-screenshot vb2_008
-screenshot vb2_009
-screenshot vb2_010
-screenshot vb2_011
-screenshot vb2_012
-screenshot vb2_013
-screenshot vb2_014
-screenshot vb2_015
+screenshot wb2_000
+screenshot wb2_001
+screenshot wb2_002
+screenshot wb2_003
+screenshot wb2_004
+screenshot wb2_005
+screenshot wb2_006
+screenshot wb2_007
+screenshot wb2_008
+screenshot wb2_009
+screenshot wb2_010
+screenshot wb2_011
+screenshot wb2_012
+screenshot wb2_013
+screenshot wb2_014
+screenshot wb2_015
+screenshot wb2_016
+screenshot wb2_017
+screenshot wb2_018
+screenshot wb2_019
 cmd tick rate 20
+log --- wb3: hide
 cmd tremor depth look 48 hide
-cmd tremor depth at 38
-wait 20
+cmd tremor depth at 32
+cmd tp @s 0.5 160 5.5
+look -15 2
+wait 10
 cmd tick rate 5
-screenshot vb3_000
-screenshot vb3_001
-screenshot vb3_002
-screenshot vb3_003
-screenshot vb3_004
-screenshot vb3_005
-screenshot vb3_006
-screenshot vb3_007
-screenshot vb3_008
-screenshot vb3_009
-screenshot vb3_010
-screenshot vb3_011
-screenshot vb3_012
-screenshot vb3_013
-screenshot vb3_014
-screenshot vb3_015
+screenshot wb3_000
+screenshot wb3_001
+screenshot wb3_002
+screenshot wb3_003
+screenshot wb3_004
+screenshot wb3_005
+screenshot wb3_006
+screenshot wb3_007
+screenshot wb3_008
+screenshot wb3_009
+screenshot wb3_010
+screenshot wb3_011
+screenshot wb3_012
+screenshot wb3_013
+screenshot wb3_014
+screenshot wb3_015
+screenshot wb3_016
+screenshot wb3_017
+screenshot wb3_018
+screenshot wb3_019
 cmd tick rate 20
+log --- wb4: glass
 cmd tremor depth look 48 glass
-cmd tremor depth at 38
-wait 20
+cmd tremor depth at 32
+cmd tp @s 0.5 160 5.5
+look -15 2
+wait 10
 cmd tick rate 5
-screenshot vb4_000
-screenshot vb4_001
-screenshot vb4_002
-screenshot vb4_003
-screenshot vb4_004
-screenshot vb4_005
-screenshot vb4_006
-screenshot vb4_007
-screenshot vb4_008
-screenshot vb4_009
-screenshot vb4_010
-screenshot vb4_011
-screenshot vb4_012
-screenshot vb4_013
-screenshot vb4_014
-screenshot vb4_015
+screenshot wb4_000
+screenshot wb4_001
+screenshot wb4_002
+screenshot wb4_003
+screenshot wb4_004
+screenshot wb4_005
+screenshot wb4_006
+screenshot wb4_007
+screenshot wb4_008
+screenshot wb4_009
+screenshot wb4_010
+screenshot wb4_011
+screenshot wb4_012
+screenshot wb4_013
+screenshot wb4_014
+screenshot wb4_015
+screenshot wb4_016
+screenshot wb4_017
+screenshot wb4_018
+screenshot wb4_019
 cmd tick rate 20
-log --- vc: slick, glint off then on
+log --- wc: the body gliding, its curve above
 cmd tremor depth look 48 slick
-cmd tremor depth glint off
 cmd tremor depth at 38
-wait 20
+cmd tp @s 0.5 160 5.5
+look 0 -35
+wait 10
 cmd tick rate 5
-screenshot vc000
-wait 1
-screenshot vc001
-wait 1
-screenshot vc002
-wait 1
-screenshot vc003
-wait 1
-screenshot vc004
-wait 1
-screenshot vc005
-wait 1
-screenshot vc006
-wait 1
-screenshot vc007
-wait 1
-screenshot vc008
-wait 1
-screenshot vc009
-wait 1
-screenshot vc010
-wait 1
-screenshot vc011
-wait 1
-screenshot vc012
-wait 1
-screenshot vc013
-wait 1
-screenshot vc014
-cmd tremor depth glint on
-wait 1
-screenshot vc015
-wait 1
-screenshot vc016
-wait 1
-screenshot vc017
-wait 1
-screenshot vc018
-wait 1
-screenshot vc019
-wait 1
-screenshot vc020
-wait 1
-screenshot vc021
-wait 1
-screenshot vc022
-wait 1
-screenshot vc023
-wait 1
-screenshot vc024
-wait 1
-screenshot vc025
-wait 1
-screenshot vc026
-wait 1
-screenshot vc027
-wait 1
-screenshot vc028
-wait 1
-screenshot vc029
+screenshot wc000
+screenshot wc001
+screenshot wc002
+screenshot wc003
+screenshot wc004
+screenshot wc005
+screenshot wc006
+screenshot wc007
+screenshot wc008
+screenshot wc009
+screenshot wc010
+screenshot wc011
+screenshot wc012
+screenshot wc013
+screenshot wc014
+screenshot wc015
+screenshot wc016
+screenshot wc017
+screenshot wc018
+screenshot wc019
+screenshot wc020
+screenshot wc021
+screenshot wc022
+screenshot wc023
+screenshot wc024
+screenshot wc025
+screenshot wc026
+screenshot wc027
+screenshot wc028
+screenshot wc029
 cmd tick rate 20
-log --- vd: leaving into the dark, specks on
-cmd tremor depth specks on
-cmd tremor depth at 64
-look -10 0
-wait 20
-cmd tick rate 5
-screenshot vd000
-wait 1
-screenshot vd001
-wait 1
-screenshot vd002
-wait 1
-screenshot vd003
-wait 1
-screenshot vd004
-wait 1
-screenshot vd005
-wait 1
-screenshot vd006
-wait 1
-screenshot vd007
-wait 1
-screenshot vd008
-wait 1
-screenshot vd009
-wait 1
-screenshot vd010
-wait 1
-screenshot vd011
-wait 1
-screenshot vd012
-wait 1
-screenshot vd013
-wait 1
-screenshot vd014
-wait 1
-screenshot vd015
-wait 1
-screenshot vd016
-wait 1
-screenshot vd017
-wait 1
-screenshot vd018
-wait 1
-screenshot vd019
-wait 1
-screenshot vd020
-wait 1
-screenshot vd021
-wait 1
-screenshot vd022
-wait 1
-screenshot vd023
-wait 1
-screenshot vd024
-wait 1
-screenshot vd025
-wait 1
-screenshot vd026
-wait 1
-screenshot vd027
-wait 1
-screenshot vd028
-wait 1
-screenshot vd029
-wait 1
-screenshot vd030
-wait 1
-screenshot vd031
-wait 1
-screenshot vd032
-wait 1
-screenshot vd033
-wait 1
-screenshot vd034
-wait 1
-screenshot vd035
-wait 1
-screenshot vd036
-wait 1
-screenshot vd037
-wait 1
-screenshot vd038
-wait 1
-screenshot vd039
-wait 1
-screenshot vd040
-wait 1
-screenshot vd041
-wait 1
-screenshot vd042
-wait 1
-screenshot vd043
-wait 1
-screenshot vd044
-wait 1
-screenshot vd045
-wait 1
-screenshot vd046
-wait 1
-screenshot vd047
-wait 1
-screenshot vd048
-wait 1
-screenshot vd049
-wait 1
-screenshot vd050
-wait 1
-screenshot vd051
-wait 1
-screenshot vd052
-wait 1
-screenshot vd053
-wait 1
-screenshot vd054
-wait 1
-screenshot vd055
-wait 1
-screenshot vd056
-wait 1
-screenshot vd057
-wait 1
-screenshot vd058
-wait 1
-screenshot vd059
-cmd tick rate 20
-cmd tremor depth specks off
-log --- ea: the amber eye
-cmd tremor depth eye amber
-cmd tp @s 0.5 160 0.5
-lookat 0.5 159.0 12.5
+log --- pa: the black funnel
+cmd tremor depth eye black
+cmd tp @s 5.5 160 5.5
+lookat 0.5 160 12.5
 cmd tremor depth at 50.6
 wait 1
 cmd tick rate 5
-screenshot ea000
-screenshot ea001
-screenshot ea002
-screenshot ea003
-screenshot ea004
-screenshot ea005
-screenshot ea006
-screenshot ea007
-screenshot ea008
-screenshot ea009
-screenshot ea010
-screenshot ea011
-screenshot ea012
-screenshot ea013
-screenshot ea014
-screenshot ea015
-screenshot ea016
-screenshot ea017
-screenshot ea018
-screenshot ea019
-cmd tp @s -9.50 157.50 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea020
-cmd tp @s -8.99 157.63 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea021
-cmd tp @s -8.47 157.76 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea022
-cmd tp @s -7.96 157.88 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea023
-cmd tp @s -7.45 158.01 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea024
-cmd tp @s -6.94 158.14 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea025
-cmd tp @s -6.42 158.27 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea026
-cmd tp @s -5.91 158.40 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea027
-cmd tp @s -5.40 158.53 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea028
-cmd tp @s -4.88 158.65 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea029
-cmd tp @s -4.37 158.78 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea030
-cmd tp @s -3.86 158.91 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea031
-cmd tp @s -3.35 159.04 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea032
-cmd tp @s -2.83 159.17 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea033
-cmd tp @s -2.32 159.29 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea034
-cmd tp @s -1.81 159.42 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea035
-cmd tp @s -1.29 159.55 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea036
-cmd tp @s -0.78 159.68 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea037
-cmd tp @s -0.27 159.81 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea038
-cmd tp @s 0.24 159.94 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea039
-cmd tp @s 0.76 160.06 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea040
-cmd tp @s 1.27 160.19 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea041
-cmd tp @s 1.78 160.32 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea042
-cmd tp @s 2.29 160.45 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea043
-cmd tp @s 2.81 160.58 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea044
-cmd tp @s 3.32 160.71 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea045
-cmd tp @s 3.83 160.83 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea046
-cmd tp @s 4.35 160.96 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea047
-cmd tp @s 4.86 161.09 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea048
-cmd tp @s 5.37 161.22 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea049
-cmd tp @s 5.88 161.35 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea050
-cmd tp @s 6.40 161.47 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea051
-cmd tp @s 6.91 161.60 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea052
-cmd tp @s 7.42 161.73 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea053
-cmd tp @s 7.94 161.86 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea054
-cmd tp @s 8.45 161.99 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea055
-cmd tp @s 8.96 162.12 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea056
-cmd tp @s 9.47 162.24 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea057
-cmd tp @s 9.99 162.37 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea058
-cmd tp @s 10.50 162.50 -2.50
-lookat 0.5 155.50 12.5
-screenshot ea059
-lookat 0.5 155.50 12.5
-screenshot ea060
-lookat 0.5 155.94 12.5
-screenshot ea061
-lookat 0.5 156.39 12.5
-screenshot ea062
-lookat 0.5 156.83 12.5
-screenshot ea063
-lookat 0.5 157.28 12.5
-screenshot ea064
-lookat 0.5 157.72 12.5
-screenshot ea065
-lookat 0.5 158.17 12.5
-screenshot ea066
-lookat 0.5 158.61 12.5
-screenshot ea067
-lookat 0.5 159.06 12.5
-screenshot ea068
-lookat 0.5 159.50 12.5
-screenshot ea069
-lookat 0.5 159.50 12.5
-screenshot ea070
-lookat 0.5 159.50 12.5
-screenshot ea071
-lookat 0.5 159.50 12.5
-screenshot ea072
-lookat 0.5 159.50 12.5
-screenshot ea073
-lookat 0.5 159.50 12.5
-screenshot ea074
-lookat 0.5 159.50 12.5
-screenshot ea075
-lookat 0.5 159.50 12.5
-screenshot ea076
-lookat 0.5 159.50 12.5
-screenshot ea077
-lookat 0.5 159.50 12.5
-screenshot ea078
-lookat 0.5 159.50 12.5
-screenshot ea079
+screenshot pa000
+screenshot pa001
+screenshot pa002
+screenshot pa003
+screenshot pa004
+screenshot pa005
+screenshot pa006
+screenshot pa007
+screenshot pa008
+screenshot pa009
+cmd tp @s 5.50 160.00 5.5
+lookat 0.5 160 12.5
+screenshot pa010
+cmd tp @s 4.87 160.08 5.5
+lookat 0.5 160 12.5
+screenshot pa011
+cmd tp @s 4.24 160.16 5.5
+lookat 0.5 160 12.5
+screenshot pa012
+cmd tp @s 3.61 160.24 5.5
+lookat 0.5 160 12.5
+screenshot pa013
+cmd tp @s 2.97 160.32 5.5
+lookat 0.5 160 12.5
+screenshot pa014
+cmd tp @s 2.34 160.39 5.5
+lookat 0.5 160 12.5
+screenshot pa015
+cmd tp @s 1.71 160.47 5.5
+lookat 0.5 160 12.5
+screenshot pa016
+cmd tp @s 1.08 160.55 5.5
+lookat 0.5 160 12.5
+screenshot pa017
+cmd tp @s 0.45 160.63 5.5
+lookat 0.5 160 12.5
+screenshot pa018
+cmd tp @s -0.18 160.71 5.5
+lookat 0.5 160 12.5
+screenshot pa019
+cmd tp @s -0.82 160.79 5.5
+lookat 0.5 160 12.5
+screenshot pa020
+cmd tp @s -1.45 160.87 5.5
+lookat 0.5 160 12.5
+screenshot pa021
+cmd tp @s -2.08 160.95 5.5
+lookat 0.5 160 12.5
+screenshot pa022
+cmd tp @s -2.71 161.03 5.5
+lookat 0.5 160 12.5
+screenshot pa023
+cmd tp @s -3.34 161.11 5.5
+lookat 0.5 160 12.5
+screenshot pa024
+cmd tp @s -3.97 161.18 5.5
+lookat 0.5 160 12.5
+screenshot pa025
+cmd tp @s -4.61 161.26 5.5
+lookat 0.5 160 12.5
+screenshot pa026
+cmd tp @s -5.24 161.34 5.5
+lookat 0.5 160 12.5
+screenshot pa027
+cmd tp @s -5.87 161.42 5.5
+lookat 0.5 160 12.5
+screenshot pa028
+cmd tp @s -6.50 161.50 5.5
+lookat 0.5 160 12.5
+screenshot pa029
+lookat 0.50 160.00 12.5
+screenshot pa030
+lookat -0.67 160.25 12.5
+screenshot pa031
+lookat -1.83 160.50 12.5
+screenshot pa032
+lookat -3.00 160.75 12.5
+screenshot pa033
+lookat -4.17 161.00 12.5
+screenshot pa034
+lookat -5.33 161.25 12.5
+screenshot pa035
+lookat -6.50 161.50 12.5
+screenshot pa036
+lookat -6.50 161.50 12.5
+screenshot pa037
+lookat -6.50 161.50 12.5
+screenshot pa038
+lookat -6.50 161.50 12.5
+screenshot pa039
+lookat -6.50 161.50 12.5
+screenshot pa040
+lookat -6.50 161.50 12.5
+screenshot pa041
 cmd tick rate 20
-log --- eb: the pale eye
-cmd tremor depth eye pale
-cmd tp @s 0.5 160 0.5
-lookat 0.5 159.0 12.5
+bench funnel_48 10
+wait 8
+cmd tick rate 5
+screenshot pa042
+screenshot pa043
+screenshot pa044
+screenshot pa045
+screenshot pa046
+screenshot pa047
+screenshot pa048
+screenshot pa049
+screenshot pa050
+screenshot pa051
+screenshot pa052
+screenshot pa053
+screenshot pa054
+screenshot pa055
+screenshot pa056
+screenshot pa057
+screenshot pa058
+screenshot pa059
+screenshot pa060
+screenshot pa061
+screenshot pa062
+screenshot pa063
+screenshot pa064
+screenshot pa065
+cmd tick rate 20
+log --- pb: the white funnel
+cmd tremor depth eye white
+cmd tp @s 5.5 160 5.5
+lookat 0.5 160 12.5
 cmd tremor depth at 50.6
 wait 1
 cmd tick rate 5
-screenshot eb000
-screenshot eb001
-screenshot eb002
-screenshot eb003
-screenshot eb004
-screenshot eb005
-screenshot eb006
-screenshot eb007
-screenshot eb008
-screenshot eb009
-screenshot eb010
-screenshot eb011
-screenshot eb012
-screenshot eb013
-screenshot eb014
-screenshot eb015
-screenshot eb016
-screenshot eb017
-screenshot eb018
-screenshot eb019
-cmd tp @s -9.50 157.50 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb020
-cmd tp @s -8.99 157.63 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb021
-cmd tp @s -8.47 157.76 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb022
-cmd tp @s -7.96 157.88 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb023
-cmd tp @s -7.45 158.01 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb024
-cmd tp @s -6.94 158.14 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb025
-cmd tp @s -6.42 158.27 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb026
-cmd tp @s -5.91 158.40 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb027
-cmd tp @s -5.40 158.53 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb028
-cmd tp @s -4.88 158.65 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb029
-cmd tp @s -4.37 158.78 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb030
-cmd tp @s -3.86 158.91 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb031
-cmd tp @s -3.35 159.04 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb032
-cmd tp @s -2.83 159.17 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb033
-cmd tp @s -2.32 159.29 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb034
-cmd tp @s -1.81 159.42 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb035
-cmd tp @s -1.29 159.55 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb036
-cmd tp @s -0.78 159.68 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb037
-cmd tp @s -0.27 159.81 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb038
-cmd tp @s 0.24 159.94 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb039
-cmd tp @s 0.76 160.06 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb040
-cmd tp @s 1.27 160.19 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb041
-cmd tp @s 1.78 160.32 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb042
-cmd tp @s 2.29 160.45 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb043
-cmd tp @s 2.81 160.58 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb044
-cmd tp @s 3.32 160.71 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb045
-cmd tp @s 3.83 160.83 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb046
-cmd tp @s 4.35 160.96 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb047
-cmd tp @s 4.86 161.09 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb048
-cmd tp @s 5.37 161.22 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb049
-cmd tp @s 5.88 161.35 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb050
-cmd tp @s 6.40 161.47 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb051
-cmd tp @s 6.91 161.60 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb052
-cmd tp @s 7.42 161.73 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb053
-cmd tp @s 7.94 161.86 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb054
-cmd tp @s 8.45 161.99 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb055
-cmd tp @s 8.96 162.12 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb056
-cmd tp @s 9.47 162.24 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb057
-cmd tp @s 9.99 162.37 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb058
-cmd tp @s 10.50 162.50 -2.50
-lookat 0.5 155.50 12.5
-screenshot eb059
-lookat 0.5 155.50 12.5
-screenshot eb060
-lookat 0.5 155.94 12.5
-screenshot eb061
-lookat 0.5 156.39 12.5
-screenshot eb062
-lookat 0.5 156.83 12.5
-screenshot eb063
-lookat 0.5 157.28 12.5
-screenshot eb064
-lookat 0.5 157.72 12.5
-screenshot eb065
-lookat 0.5 158.17 12.5
-screenshot eb066
-lookat 0.5 158.61 12.5
-screenshot eb067
-lookat 0.5 159.06 12.5
-screenshot eb068
-lookat 0.5 159.50 12.5
-screenshot eb069
-lookat 0.5 159.50 12.5
-screenshot eb070
-lookat 0.5 159.50 12.5
-screenshot eb071
-lookat 0.5 159.50 12.5
-screenshot eb072
-lookat 0.5 159.50 12.5
-screenshot eb073
-lookat 0.5 159.50 12.5
-screenshot eb074
-lookat 0.5 159.50 12.5
-screenshot eb075
-lookat 0.5 159.50 12.5
-screenshot eb076
-lookat 0.5 159.50 12.5
-screenshot eb077
-lookat 0.5 159.50 12.5
-screenshot eb078
-lookat 0.5 159.50 12.5
-screenshot eb079
+screenshot pb000
+screenshot pb001
+screenshot pb002
+screenshot pb003
+screenshot pb004
+screenshot pb005
+screenshot pb006
+screenshot pb007
+screenshot pb008
+screenshot pb009
+cmd tp @s 5.50 160.00 5.5
+lookat 0.5 160 12.5
+screenshot pb010
+cmd tp @s 4.87 160.08 5.5
+lookat 0.5 160 12.5
+screenshot pb011
+cmd tp @s 4.24 160.16 5.5
+lookat 0.5 160 12.5
+screenshot pb012
+cmd tp @s 3.61 160.24 5.5
+lookat 0.5 160 12.5
+screenshot pb013
+cmd tp @s 2.97 160.32 5.5
+lookat 0.5 160 12.5
+screenshot pb014
+cmd tp @s 2.34 160.39 5.5
+lookat 0.5 160 12.5
+screenshot pb015
+cmd tp @s 1.71 160.47 5.5
+lookat 0.5 160 12.5
+screenshot pb016
+cmd tp @s 1.08 160.55 5.5
+lookat 0.5 160 12.5
+screenshot pb017
+cmd tp @s 0.45 160.63 5.5
+lookat 0.5 160 12.5
+screenshot pb018
+cmd tp @s -0.18 160.71 5.5
+lookat 0.5 160 12.5
+screenshot pb019
+cmd tp @s -0.82 160.79 5.5
+lookat 0.5 160 12.5
+screenshot pb020
+cmd tp @s -1.45 160.87 5.5
+lookat 0.5 160 12.5
+screenshot pb021
+cmd tp @s -2.08 160.95 5.5
+lookat 0.5 160 12.5
+screenshot pb022
+cmd tp @s -2.71 161.03 5.5
+lookat 0.5 160 12.5
+screenshot pb023
+cmd tp @s -3.34 161.11 5.5
+lookat 0.5 160 12.5
+screenshot pb024
+cmd tp @s -3.97 161.18 5.5
+lookat 0.5 160 12.5
+screenshot pb025
+cmd tp @s -4.61 161.26 5.5
+lookat 0.5 160 12.5
+screenshot pb026
+cmd tp @s -5.24 161.34 5.5
+lookat 0.5 160 12.5
+screenshot pb027
+cmd tp @s -5.87 161.42 5.5
+lookat 0.5 160 12.5
+screenshot pb028
+cmd tp @s -6.50 161.50 5.5
+lookat 0.5 160 12.5
+screenshot pb029
+lookat 0.50 160.00 12.5
+screenshot pb030
+lookat -0.67 160.25 12.5
+screenshot pb031
+lookat -1.83 160.50 12.5
+screenshot pb032
+lookat -3.00 160.75 12.5
+screenshot pb033
+lookat -4.17 161.00 12.5
+screenshot pb034
+lookat -5.33 161.25 12.5
+screenshot pb035
+lookat -6.50 161.50 12.5
+screenshot pb036
+lookat -6.50 161.50 12.5
+screenshot pb037
+lookat -6.50 161.50 12.5
+screenshot pb038
+lookat -6.50 161.50 12.5
+screenshot pb039
+lookat -6.50 161.50 12.5
+screenshot pb040
+lookat -6.50 161.50 12.5
+screenshot pb041
 cmd tick rate 20
-log --- ec: the cold eye
-cmd tremor depth eye cold
-cmd tp @s 0.5 160 0.5
-lookat 0.5 159.0 12.5
+wait 10
+wait 8
+cmd tick rate 5
+screenshot pb042
+screenshot pb043
+screenshot pb044
+screenshot pb045
+screenshot pb046
+screenshot pb047
+screenshot pb048
+screenshot pb049
+screenshot pb050
+screenshot pb051
+screenshot pb052
+screenshot pb053
+screenshot pb054
+screenshot pb055
+screenshot pb056
+screenshot pb057
+screenshot pb058
+screenshot pb059
+screenshot pb060
+screenshot pb061
+screenshot pb062
+screenshot pb063
+screenshot pb064
+screenshot pb065
+cmd tick rate 20
+log --- pc: the deep funnel
+cmd tremor depth eye deep
+cmd tp @s 5.5 160 5.5
+lookat 0.5 160 12.5
 cmd tremor depth at 50.6
 wait 1
 cmd tick rate 5
-screenshot ec000
-screenshot ec001
-screenshot ec002
-screenshot ec003
-screenshot ec004
-screenshot ec005
-screenshot ec006
-screenshot ec007
-screenshot ec008
-screenshot ec009
-screenshot ec010
-screenshot ec011
-screenshot ec012
-screenshot ec013
-screenshot ec014
-screenshot ec015
-screenshot ec016
-screenshot ec017
-screenshot ec018
-screenshot ec019
-cmd tp @s -9.50 157.50 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec020
-cmd tp @s -8.99 157.63 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec021
-cmd tp @s -8.47 157.76 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec022
-cmd tp @s -7.96 157.88 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec023
-cmd tp @s -7.45 158.01 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec024
-cmd tp @s -6.94 158.14 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec025
-cmd tp @s -6.42 158.27 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec026
-cmd tp @s -5.91 158.40 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec027
-cmd tp @s -5.40 158.53 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec028
-cmd tp @s -4.88 158.65 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec029
-cmd tp @s -4.37 158.78 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec030
-cmd tp @s -3.86 158.91 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec031
-cmd tp @s -3.35 159.04 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec032
-cmd tp @s -2.83 159.17 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec033
-cmd tp @s -2.32 159.29 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec034
-cmd tp @s -1.81 159.42 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec035
-cmd tp @s -1.29 159.55 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec036
-cmd tp @s -0.78 159.68 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec037
-cmd tp @s -0.27 159.81 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec038
-cmd tp @s 0.24 159.94 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec039
-cmd tp @s 0.76 160.06 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec040
-cmd tp @s 1.27 160.19 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec041
-cmd tp @s 1.78 160.32 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec042
-cmd tp @s 2.29 160.45 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec043
-cmd tp @s 2.81 160.58 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec044
-cmd tp @s 3.32 160.71 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec045
-cmd tp @s 3.83 160.83 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec046
-cmd tp @s 4.35 160.96 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec047
-cmd tp @s 4.86 161.09 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec048
-cmd tp @s 5.37 161.22 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec049
-cmd tp @s 5.88 161.35 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec050
-cmd tp @s 6.40 161.47 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec051
-cmd tp @s 6.91 161.60 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec052
-cmd tp @s 7.42 161.73 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec053
-cmd tp @s 7.94 161.86 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec054
-cmd tp @s 8.45 161.99 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec055
-cmd tp @s 8.96 162.12 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec056
-cmd tp @s 9.47 162.24 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec057
-cmd tp @s 9.99 162.37 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec058
-cmd tp @s 10.50 162.50 -2.50
-lookat 0.5 155.50 12.5
-screenshot ec059
-lookat 0.5 155.50 12.5
-screenshot ec060
-lookat 0.5 155.94 12.5
-screenshot ec061
-lookat 0.5 156.39 12.5
-screenshot ec062
-lookat 0.5 156.83 12.5
-screenshot ec063
-lookat 0.5 157.28 12.5
-screenshot ec064
-lookat 0.5 157.72 12.5
-screenshot ec065
-lookat 0.5 158.17 12.5
-screenshot ec066
-lookat 0.5 158.61 12.5
-screenshot ec067
-lookat 0.5 159.06 12.5
-screenshot ec068
-lookat 0.5 159.50 12.5
-screenshot ec069
-lookat 0.5 159.50 12.5
-screenshot ec070
-lookat 0.5 159.50 12.5
-screenshot ec071
-lookat 0.5 159.50 12.5
-screenshot ec072
-lookat 0.5 159.50 12.5
-screenshot ec073
-lookat 0.5 159.50 12.5
-screenshot ec074
-lookat 0.5 159.50 12.5
-screenshot ec075
-lookat 0.5 159.50 12.5
-screenshot ec076
-lookat 0.5 159.50 12.5
-screenshot ec077
-lookat 0.5 159.50 12.5
-screenshot ec078
-lookat 0.5 159.50 12.5
-screenshot ec079
+screenshot pc000
+screenshot pc001
+screenshot pc002
+screenshot pc003
+screenshot pc004
+screenshot pc005
+screenshot pc006
+screenshot pc007
+screenshot pc008
+screenshot pc009
+cmd tp @s 5.50 160.00 5.5
+lookat 0.5 160 12.5
+screenshot pc010
+cmd tp @s 4.87 160.08 5.5
+lookat 0.5 160 12.5
+screenshot pc011
+cmd tp @s 4.24 160.16 5.5
+lookat 0.5 160 12.5
+screenshot pc012
+cmd tp @s 3.61 160.24 5.5
+lookat 0.5 160 12.5
+screenshot pc013
+cmd tp @s 2.97 160.32 5.5
+lookat 0.5 160 12.5
+screenshot pc014
+cmd tp @s 2.34 160.39 5.5
+lookat 0.5 160 12.5
+screenshot pc015
+cmd tp @s 1.71 160.47 5.5
+lookat 0.5 160 12.5
+screenshot pc016
+cmd tp @s 1.08 160.55 5.5
+lookat 0.5 160 12.5
+screenshot pc017
+cmd tp @s 0.45 160.63 5.5
+lookat 0.5 160 12.5
+screenshot pc018
+cmd tp @s -0.18 160.71 5.5
+lookat 0.5 160 12.5
+screenshot pc019
+cmd tp @s -0.82 160.79 5.5
+lookat 0.5 160 12.5
+screenshot pc020
+cmd tp @s -1.45 160.87 5.5
+lookat 0.5 160 12.5
+screenshot pc021
+cmd tp @s -2.08 160.95 5.5
+lookat 0.5 160 12.5
+screenshot pc022
+cmd tp @s -2.71 161.03 5.5
+lookat 0.5 160 12.5
+screenshot pc023
+cmd tp @s -3.34 161.11 5.5
+lookat 0.5 160 12.5
+screenshot pc024
+cmd tp @s -3.97 161.18 5.5
+lookat 0.5 160 12.5
+screenshot pc025
+cmd tp @s -4.61 161.26 5.5
+lookat 0.5 160 12.5
+screenshot pc026
+cmd tp @s -5.24 161.34 5.5
+lookat 0.5 160 12.5
+screenshot pc027
+cmd tp @s -5.87 161.42 5.5
+lookat 0.5 160 12.5
+screenshot pc028
+cmd tp @s -6.50 161.50 5.5
+lookat 0.5 160 12.5
+screenshot pc029
+lookat 0.50 160.00 12.5
+screenshot pc030
+lookat -0.67 160.25 12.5
+screenshot pc031
+lookat -1.83 160.50 12.5
+screenshot pc032
+lookat -3.00 160.75 12.5
+screenshot pc033
+lookat -4.17 161.00 12.5
+screenshot pc034
+lookat -5.33 161.25 12.5
+screenshot pc035
+lookat -6.50 161.50 12.5
+screenshot pc036
+lookat -6.50 161.50 12.5
+screenshot pc037
+lookat -6.50 161.50 12.5
+screenshot pc038
+lookat -6.50 161.50 12.5
+screenshot pc039
+lookat -6.50 161.50 12.5
+screenshot pc040
+lookat -6.50 161.50 12.5
+screenshot pc041
 cmd tick rate 20
-log --- ed: the dark eye
-cmd tremor depth eye dark
-cmd tp @s 0.5 160 0.5
-lookat 0.5 159.0 12.5
-cmd tremor depth at 50.6
+wait 10
+wait 8
+cmd tick rate 5
+screenshot pc042
+screenshot pc043
+screenshot pc044
+screenshot pc045
+screenshot pc046
+screenshot pc047
+screenshot pc048
+screenshot pc049
+screenshot pc050
+screenshot pc051
+screenshot pc052
+screenshot pc053
+screenshot pc054
+screenshot pc055
+screenshot pc056
+screenshot pc057
+screenshot pc058
+screenshot pc059
+screenshot pc060
+screenshot pc061
+screenshot pc062
+screenshot pc063
+screenshot pc064
+screenshot pc065
+cmd tick rate 20
+log --- pd: straight into the deep funnel
+cmd tremor depth eye deep
+cmd tp @s -6.5 160 5.5
+look 0 0
+cmd tremor depth at 52
+wait 30
+cmd tick rate 5
+screenshot pd000
 wait 1
-cmd tick rate 5
-screenshot ed000
-screenshot ed001
-screenshot ed002
-screenshot ed003
-screenshot ed004
-screenshot ed005
-screenshot ed006
-screenshot ed007
-screenshot ed008
-screenshot ed009
-screenshot ed010
-screenshot ed011
-screenshot ed012
-screenshot ed013
-screenshot ed014
-screenshot ed015
-screenshot ed016
-screenshot ed017
-screenshot ed018
-screenshot ed019
-cmd tp @s -9.50 157.50 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed020
-cmd tp @s -8.99 157.63 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed021
-cmd tp @s -8.47 157.76 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed022
-cmd tp @s -7.96 157.88 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed023
-cmd tp @s -7.45 158.01 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed024
-cmd tp @s -6.94 158.14 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed025
-cmd tp @s -6.42 158.27 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed026
-cmd tp @s -5.91 158.40 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed027
-cmd tp @s -5.40 158.53 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed028
-cmd tp @s -4.88 158.65 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed029
-cmd tp @s -4.37 158.78 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed030
-cmd tp @s -3.86 158.91 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed031
-cmd tp @s -3.35 159.04 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed032
-cmd tp @s -2.83 159.17 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed033
-cmd tp @s -2.32 159.29 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed034
-cmd tp @s -1.81 159.42 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed035
-cmd tp @s -1.29 159.55 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed036
-cmd tp @s -0.78 159.68 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed037
-cmd tp @s -0.27 159.81 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed038
-cmd tp @s 0.24 159.94 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed039
-cmd tp @s 0.76 160.06 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed040
-cmd tp @s 1.27 160.19 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed041
-cmd tp @s 1.78 160.32 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed042
-cmd tp @s 2.29 160.45 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed043
-cmd tp @s 2.81 160.58 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed044
-cmd tp @s 3.32 160.71 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed045
-cmd tp @s 3.83 160.83 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed046
-cmd tp @s 4.35 160.96 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed047
-cmd tp @s 4.86 161.09 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed048
-cmd tp @s 5.37 161.22 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed049
-cmd tp @s 5.88 161.35 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed050
-cmd tp @s 6.40 161.47 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed051
-cmd tp @s 6.91 161.60 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed052
-cmd tp @s 7.42 161.73 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed053
-cmd tp @s 7.94 161.86 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed054
-cmd tp @s 8.45 161.99 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed055
-cmd tp @s 8.96 162.12 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed056
-cmd tp @s 9.47 162.24 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed057
-cmd tp @s 9.99 162.37 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed058
-cmd tp @s 10.50 162.50 -2.50
-lookat 0.5 155.50 12.5
-screenshot ed059
-lookat 0.5 155.50 12.5
-screenshot ed060
-lookat 0.5 155.94 12.5
-screenshot ed061
-lookat 0.5 156.39 12.5
-screenshot ed062
-lookat 0.5 156.83 12.5
-screenshot ed063
-lookat 0.5 157.28 12.5
-screenshot ed064
-lookat 0.5 157.72 12.5
-screenshot ed065
-lookat 0.5 158.17 12.5
-screenshot ed066
-lookat 0.5 158.61 12.5
-screenshot ed067
-lookat 0.5 159.06 12.5
-screenshot ed068
-lookat 0.5 159.50 12.5
-screenshot ed069
-lookat 0.5 159.50 12.5
-screenshot ed070
-lookat 0.5 159.50 12.5
-screenshot ed071
-lookat 0.5 159.50 12.5
-screenshot ed072
-lookat 0.5 159.50 12.5
-screenshot ed073
-lookat 0.5 159.50 12.5
-screenshot ed074
-lookat 0.5 159.50 12.5
-screenshot ed075
-lookat 0.5 159.50 12.5
-screenshot ed076
-lookat 0.5 159.50 12.5
-screenshot ed077
-lookat 0.5 159.50 12.5
-screenshot ed078
-lookat 0.5 159.50 12.5
-screenshot ed079
+screenshot pd001
+wait 1
+screenshot pd002
+wait 1
+screenshot pd003
+wait 1
+screenshot pd004
+wait 1
+screenshot pd005
+wait 1
+screenshot pd006
+wait 1
+screenshot pd007
+wait 1
+screenshot pd008
+wait 1
+screenshot pd009
+wait 1
+screenshot pd010
+wait 1
+screenshot pd011
+wait 1
 cmd tick rate 20
-log --- ee: amber from 6 blocks
-cmd tremor depth eye amber
-cmd tp @s 0.5 160 6.5
-lookat 0.5 159.5 12.5
-cmd tremor depth at 53
-wait 20
-cmd tick rate 5
-screenshot ee000
-screenshot ee001
-screenshot ee002
-screenshot ee003
-screenshot ee004
-screenshot ee005
-screenshot ee006
-screenshot ee007
-screenshot ee008
-screenshot ee009
-screenshot ee010
-screenshot ee011
-screenshot ee012
-screenshot ee013
-screenshot ee014
-screenshot ee015
-cmd tick rate 20
+cmd tremor depth eye black
 cmd tremor depth leave
 wait 100
-log --- oa: the oil's new eyes down a tunnel
+log --- oa: the oil's eyes down a tunnel
 cmd tremor depth tunnels 7
 wait 60
 waitchunks

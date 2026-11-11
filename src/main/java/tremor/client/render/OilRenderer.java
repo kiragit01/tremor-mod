@@ -29,6 +29,14 @@ public final class OilRenderer {
     /** Where the head was, tick by tick, newest last: the copies behind the head follow its way. */
     private static final ArrayDeque<Vec3> trail = new ArrayDeque<>();
     private static VertexList mass;
+    /**
+     * When each cell of its body was first seen (game seconds), and when each cell that left it went: a cell swells in
+     * from nothing after a delay of its own (up to half a second, hashed), and sinks away, so the black runs ahead on
+     * one side and lags on another and never fills a whole ring on one tick.
+     */
+    private static final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap cellSeen = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap(),
+            cellLeft = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
+    private static final double CELL_GROW = 0.35, CELL_DELAY = 0.5;
     private static ClientLevel bakedFor;
     private static boolean wasInRock;
 
@@ -132,10 +140,33 @@ public final class OilRenderer {
                 before.z() + (oil.z() - before.z()) * pt);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
-        // Over every cell of its body, black.
+        // Over every cell of its body, black: each swelling in after its own delay, and sinking away once left.
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet inBody = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(oil.body());
         for (long c : oil.body()) {
+            if (!cellSeen.containsKey(c)) {
+                cellSeen.put(c, time);
+            }
+            cellLeft.remove(c);
+        }
+        for (var it = cellSeen.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
+            var entry = it.next();
+            long c = entry.getLongKey();
+            if (!inBody.contains(c)) {
+                cellLeft.putIfAbsent(c, time);
+                if (time - cellLeft.get(c) > CELL_GROW) {
+                    it.remove();
+                    cellLeft.remove(c);
+                    continue;
+                }
+            }
+            double in = Math.max(0, Math.min(1, (time - entry.getDoubleValue() - CELL_DELAY * hash(c)) / CELL_GROW));
+            double out2 = cellLeft.containsKey(c) ? Math.max(0, 1 - (time - cellLeft.get(c)) / CELL_GROW) : 1;
+            double size = in * in * (3 - 2 * in) * out2;
+            if (size <= 0.01) {
+                continue;
+            }
             BlockPos p = BlockPos.of(c);
-            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, 0.012f);
+            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, (float) (-0.5 + 0.512 * size));
         }
         // Its front: copies along its way behind the head and one a little ahead, each swelling and drawing in.
         Vec3 way = way();
