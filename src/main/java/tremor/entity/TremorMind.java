@@ -29,6 +29,7 @@ import tremor.core.behavior.ContactZone;
 import tremor.core.behavior.Decision;
 import tremor.core.behavior.DespawnClock;
 import tremor.core.behavior.KeepAway;
+import tremor.core.behavior.Mass;
 import tremor.core.behavior.Seeking;
 import tremor.core.behavior.Stage;
 import tremor.core.behavior.SurfacePicker;
@@ -514,8 +515,10 @@ final class TremorMind {
         MotionParams base = entity.params().motionParams();
         Stage stage = meter.stage();
         boolean yielding = yieldTicks >= 0;
+        // A heavier tremor is higher (Mass), at the size its hill is drawn at while it grows or shrinks.
         double amplitude = entity.absorbed() ? (ambushLook ? Ambush.HEIGHT : 0) : entity.leaving() && !yielding ? 0
-                : base.amplitude() * TremorConfig.COMMON.amplitudeFactor(stage) * (yielding ? yieldShare() : 1);
+                : Mass.height(base.amplitude(), entity.shownMass()) * TremorConfig.COMMON.amplitudeFactor(stage)
+                * (yielding ? yieldShare() : 1);
         if (lurkAt != null) {
             amplitude = Math.min(amplitude, Ambush.HEIGHT); // lying in wait: low (the clients draw it wide)
         }
@@ -527,7 +530,7 @@ final class TremorMind {
                 * (level.dimension() == net.minecraft.world.level.Level.NETHER
                 ? TremorConfig.COMMON.netherSpeedFactor.getAsDouble() : 1)
                 * TremorConfig.COMMON.depth(level, entity.crawler().position().y(),
-                TremorConfig.COMMON.depthSpeedFactor);
+                TremorConfig.COMMON.depthSpeedFactor) * Mass.speedScale(entity.shownMass());
         double acceleration = base.acceleration();
         if (entity.frenzy()) {
             amplitude *= TremorConfig.COMMON.frenzyAmplitudeFactor.getAsDouble();

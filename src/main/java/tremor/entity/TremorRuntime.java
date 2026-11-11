@@ -801,6 +801,7 @@ public final class TremorRuntime {
 
     private void tick(TremorEntity entity) {
         long now = level.getGameTime();
+        entity.tickMass(now); // a hill growing or shrinking goes on doing so, the shape sent with the next sync
         beginPass();
         int depth = entity.params().maxDiveDepth();
         if (depth != graph.maxDiveDepth() || TremorConfig.COMMON.minGroundWidth.get() != graph.minWidth()
