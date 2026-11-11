@@ -65,6 +65,11 @@ public final class DepthClient {
     private static DepthRoute route;
     private static long routeSeed;
 
+    /** How far along the route the creature's head is at {@code t}: nothing of the route behind it is left. */
+    public static double eatenTo(double t) {
+        return Double.NEGATIVE_INFINITY;
+    }
+
     /** This run's route, or null if the scene does not go on into play. */
     public static DepthRoute route() {
         if (!state.play()) {

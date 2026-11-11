@@ -164,8 +164,8 @@ public final class DepthRenderer {
 
     /**
      * The route as the client draws it, after the first frame: each shelter's faint warm light, a small bright core in
-     * its pocket and a wide soft glow round it, wider than the shell, so the dark shell stands against it from any
-     * side; seen as far as the fog lets it.
+     * its pocket and soft glows round it, the widest twice as wide as the shell, so the dark shell stands against it
+     * from any side; seen as far as the fog lets it.
      */
     private static void route(net.minecraft.client.Camera camera, double t) {
         DepthRoute r = DepthClient.route();
@@ -186,9 +186,96 @@ public final class DepthRenderer {
             // A slow uneven breathing of the light, each its own.
             double breath = 0.9 + 0.1 * Math.sin(t * 1.3 + i * 2.1) * Math.sin(t * 0.47 + i);
             billboard(out, left, up, x, y, z, 1.1, WARM_R, WARM_G, WARM_B, (float) (0.9 * alive * breath));
-            billboard(out, left, up, x, y, z, 9, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.28 * alive * breath));
+            billboard(out, left, up, x, y, z, 7, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.5 * alive * breath));
+            billboard(out, left, up, x, y, z, 17, WARM_R, WARM_G * 0.85f, WARM_B * 0.7f, (float) (0.5 * alive * breath));
         }
         buffers.endBatch();
+        line(r, t, show, buffers, left, up);
+        buffers.endBatch();
+    }
+
+    /** The line: how far apart its small lights are (blocks), how much it sags in a leg's middle (of the leg's length). */
+    private static final double LINE_LIGHTS = 4, SAG = 0.035;
+
+    /**
+     * Where the line runs {@code f} of the way along leg {@code leg} (from point {@code leg} of the route, the start or
+     * a shelter's mouth, to the next shelter's mouth or the hole): sagging in the middle, swaying slowly across and a
+     * little up and down, a wave running along it, fixed at both ends. Into {@code into}, world coordinates.
+     */
+    private static void linePoint(DepthRoute r, int leg, double f, double t, double[] into) {
+        double[] a = lineEnd(r, leg), b = lineEnd(r, leg + 1);
+        double dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], len = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double hold = 4 * f * (1 - f);
+        double sway = hold * (0.55 * Math.sin(2 * Math.PI * t / 9.0 + leg * 1.7 - f * 3)
+                + 0.25 * Math.sin(2 * Math.PI * t / 5.3 + leg - f * 7));
+        double bob = hold * 0.25 * Math.sin(2 * Math.PI * t / 7.1 + leg * 0.9 - f * 4);
+        double flat = Math.max(1e-6, Math.hypot(dx, dz)), sx = -dz / flat, sz = dx / flat;
+        into[0] = a[0] + dx * f + sx * sway;
+        into[1] = a[1] + dy * f - SAG * len * hold + bob;
+        into[2] = a[2] + dz * f + sz * sway;
+    }
+
+    /** Where the line is tied at point {@code i} of the route: the start, under a shelter's mouth, the hole. */
+    private static double[] lineEnd(DepthRoute r, int i) {
+        if (i == 0 || i == r.hole()) {
+            return new double[]{r.x(i), r.y(i), r.z(i)};
+        }
+        return new double[]{Math.floor(r.x(i)) + DepthShelter.MOUTH_X, Math.floor(r.y(i)) + DepthShelter.MOUTH_Y - 1.5,
+                Math.floor(r.z(i)) + DepthShelter.MOUTH_Z};
+    }
+
+    /**
+     * The line from the start through every shelter to the hole, drawn by the client alone: a thin faint rope (the
+     * game's line, a couple of pixels wide whatever the distance) with a small dim light every {@link #LINE_LIGHTS}
+     * blocks, only within sight. Behind the creature's head nothing of it is left.
+     */
+    private static void line(DepthRoute r, double t, double show, MultiBufferSource.BufferSource buffers,
+                             Vector3f left, Vector3f up) {
+        double reach = DepthClient.state().visibility() + 4, reach2 = reach * reach;
+        double eaten = DepthClient.eatenTo(t);
+        VertexConsumer rope = buffers.getBuffer(RenderType.lines());
+        int ropeColour = net.minecraft.util.FastColor.ARGB32.colorFromFloat((float) (0.5 * show), 0.5f, 0.47f, 0.4f);
+        double[] p = new double[3], q = new double[3];
+        for (int leg = 0; leg + 1 < r.count(); leg++) {
+            double len = r.s(leg + 1) - r.s(leg);
+            int steps = (int) Math.ceil(len);
+            linePoint(r, leg, 0, t, p);
+            for (int n = 1; n <= steps; n++) {
+                double f = (double) n / steps;
+                linePoint(r, leg, f, t, q);
+                double along = r.s(leg) + len * f;
+                double px = p[0] - camX, py = p[1] - camY, pz = p[2] - camZ;
+                if (along - len / steps >= eaten && px * px + py * py + pz * pz < reach2) {
+                    float nx = (float) (q[0] - p[0]), ny = (float) (q[1] - p[1]), nz = (float) (q[2] - p[2]);
+                    float nl = (float) Math.max(1e-6, Math.sqrt(nx * nx + ny * ny + nz * nz));
+                    rope.addVertex((float) px, (float) py, (float) pz).setColor(ropeColour).setNormal(nx / nl, ny / nl, nz / nl);
+                    rope.addVertex((float) (q[0] - camX), (float) (q[1] - camY), (float) (q[2] - camZ)).setColor(ropeColour)
+                            .setNormal(nx / nl, ny / nl, nz / nl);
+                }
+                double[] swap = p;
+                p = q;
+                q = swap;
+            }
+        }
+        buffers.endBatch(RenderType.lines());
+        VertexConsumer glows = buffers.getBuffer(RenderType.entityTranslucentEmissive(GLOW));
+        for (int leg = 0; leg + 1 < r.count(); leg++) {
+            double len = r.s(leg + 1) - r.s(leg);
+            for (double d = LINE_LIGHTS / 2; d < len - 1; d += LINE_LIGHTS) {
+                if (r.s(leg) + d < eaten) {
+                    continue;
+                }
+                linePoint(r, leg, d / len, t, p);
+                double x = p[0] - camX, y = p[1] - camY, z = p[2] - camZ;
+                if (x * x + y * y + z * z > reach2) {
+                    continue;
+                }
+                // Each light flickers a little at its own pace, never out.
+                double flicker = 0.85 + 0.15 * Math.sin(t * 2.3 + d * 1.7 + leg);
+                billboard(glows, left, up, x, y, z, 0.16, 1.0f, 0.86f, 0.62f, (float) (0.95 * show * flicker));
+                billboard(glows, left, up, x, y, z, 0.8, 1.0f, 0.8f, 0.55f, (float) (0.2 * show * flicker));
+            }
+        }
     }
 
     /** A square facing the camera, {@code size} wide, its middle at {@code (x, y, z)} from the camera. */

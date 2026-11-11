@@ -1,0 +1,63 @@
+# A quick look at the Depth's play (route seed 7): the route coming out of the dark after the first frame, a
+# shelter from outside and inside, the air running down and coming back in the pocket, a sprint-swim's speed.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-play-check.txt
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud on
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+lookat 20 170 -57
+wait 70
+screenshot k01_route_from_start
+cmd tremor depth status
+cmd tp @s 15 168 -42
+lookat 20 170 -57
+wait 30
+screenshot k02_shelter_15_blocks
+cmd tp @s 26 166 -50
+lookat 20 169 -57
+wait 10
+screenshot k03_shelter_other_side
+cmd tp @s 20 163 -57
+look 0 -85
+wait 1
+look 0 -89
+wait 10
+screenshot k04_under_the_throat_up
+look 30 -89
+wait 4
+lookat 20 175 -56.5
+wait 4
+screenshot k04b_under_the_throat_up
+log air run down under water
+cmd tp @s 30 168 -40
+wait 200
+screenshot k05_air_low
+cmd tp @s 20.0 168.3 -57.0
+look 90 10
+wait 40
+screenshot k06_in_pocket_breathing
+wait 40
+screenshot k07_in_pocket_later
+cmd tremor depth status
+log sprint-swim along the first leg
+cmd tp @s 0.5 160 0.5
+lookat 20 166 -57
+wait 5
+press forward+sprint
+wait 100
+cmd tremor depth status
+wait 40
+cmd tremor depth status
+release
+bench route 60
+cmd tremor depth leave
+wait 60
+quit
