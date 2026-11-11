@@ -22,6 +22,20 @@ final class GlowType extends RenderType {
         super(name, format, mode, size, crumbling, sort, setup, clear);
     }
 
+    private static final Map<ResourceLocation, RenderType> SHEENS = new HashMap<>();
+
+    /** Added light on a surface: depth tested (the tunnel hides it), both sides drawn, no depth written. */
+    static RenderType sheen(ResourceLocation texture) {
+        return SHEENS.computeIfAbsent(texture, t -> create("tremor_sheen", DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS, 1536, false, true, CompositeState.builder()
+                        .setShaderState(RENDERTYPE_EYES_SHADER)
+                        .setTextureState(new TextureStateShard(t, false, false))
+                        .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setCullState(NO_CULL)
+                        .createCompositeState(false)));
+    }
+
     static RenderType onTop(ResourceLocation texture) {
         return TYPES.computeIfAbsent(texture, t -> create("tremor_glow_on_top", DefaultVertexFormat.NEW_ENTITY,
                 VertexFormat.Mode.QUADS, 1536, false, true, CompositeState.builder()

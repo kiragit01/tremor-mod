@@ -95,6 +95,9 @@ public final class Depth {
      * needed would.
      */
     private static boolean pilot;
+    /** Whether the oil fluoresces faintly under the ultraviolet ({@code /tremor depth glow on|off}), for the owner to
+     * compare. */
+    private static boolean glow = true;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
     /** The eye's width ({@code /tremor depth eye}), for the owner to choose. */
@@ -224,6 +227,9 @@ public final class Depth {
                 .then(Commands.literal("way").then(Commands.argument("index", IntegerArgumentType.integer(0, 400))
                         .executes(Depth::wayCommand)))
                 .then(Commands.literal("uv").executes(Depth::uvCommand))
+                .then(Commands.literal("glow")
+                        .then(Commands.literal("on").executes(ctx -> glowCommand(ctx, true)))
+                        .then(Commands.literal("off").executes(ctx -> glowCommand(ctx, false))))
                 .then(Commands.literal("pilot").executes(ctx -> {
                     pilot = !pilot;
                     ctx.getSource().sendSuccess(() -> Component.literal("The Depth: pilot " + (pilot ? "on" : "off")), false);
@@ -1065,6 +1071,13 @@ public final class Depth {
         Tremor.LOGGER.info("depth: the lantern on {}", e.uv ? "ultraviolet" : "light");
     }
 
+    private static int glowCommand(CommandContext<CommandSourceStack> ctx, boolean on) {
+        glow = on;
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's glow under ultraviolet " + (on ? "on" : "off")),
+                false);
+        return 1;
+    }
+
     /** {@code /tremor depth uv}: the swap-hands key's toggle, for a film's script. */
     private static int uvCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
@@ -1175,13 +1188,13 @@ public final class Depth {
     private static void sendOil(Event e, ServerPlayer player) {
         if (e.oil == null) {
             PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.uv, false,
-                    (float) e.charge, e.collapse, new long[0], pilot));
+                    (float) e.charge, e.collapse, new long[0], pilot, glow));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
         long[] body = e.oil.body().stream().mapToLong(c -> e.cell(c).asLong()).toArray();
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.uv,
-                e.held, (float) e.charge, e.collapse, body, pilot));
+                e.held, (float) e.charge, e.collapse, body, pilot, glow));
     }
 
     /** Water again wherever this run built (and wherever in the tunnels a falling block came to rest). */

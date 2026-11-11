@@ -144,8 +144,18 @@ public final class OilRenderer {
             black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow);
         }
         buffers.endBatch(RenderType.solid());
+        // Under the ultraviolet its eyes narrow to slits and tremble while the beam holds it, and (if the glow is on)
+        // a faint violet sheen crawls over its front: both eased in and out.
+        long now = System.nanoTime();
+        double dt = easedAt < 0 ? 0 : Math.min(0.25, (now - easedAt) / 1e9);
+        easedAt = now;
+        squash += ((oil.held() ? 1.0 / 3 : 1) - squash) * Math.min(1, dt / 0.07);
+        sheen += ((oil.held() && oil.glow() ? 1 : 0) - sheen) * Math.min(1, dt / 0.1);
+        if (sheen > 0.01) {
+            sheen(event, head, cam, way, time);
+        }
         if (!oil.inRock()) {
-            eyes(event, head, cam, time, 1, 1, 0);
+            eyes(event, head, cam, time, 1, squash, oil.held() ? 0.012 : 0);
         }
     }
 
@@ -171,6 +181,61 @@ public final class OilRenderer {
     /** One black copy of the oil, its middle at {@code (x, y, z)} from the camera, grown on every side by {@code grow}. */
     private static void black(VertexConsumer out, double x, double y, double z, float grow) {
         mass.emitShaded(out, (float) x - 0.5f, (float) y - 0.5f, (float) z - 0.5f, grow, 0);
+    }
+
+    /** How much of the eyes' height is left (eased), how strong the sheen is (eased), and when they were last eased. */
+    private static double squash = 1, sheen;
+    private static long easedAt = -1;
+    private static final net.minecraft.resources.ResourceLocation SHEEN =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/oil_sheen.png");
+
+    /**
+     * The fluorescence: over the creature's front (its head's copies and the first cells of its body) the faces toward
+     * the camera are drawn again a hair larger with a small noise texture in a few violet steps at the game's grain,
+     * added faintly; each face shows one of four frames of the noise and steps to the next at its own time, so the sheen
+     * crawls and shimmers pixel by pixel. Drawn with the depth test, so the tunnel hides it.
+     */
+    private static void sheen(RenderLevelStageEvent event, Vec3 head, Vec3 cam, Vec3 way, double time) {
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(GlowType.sheen(SHEEN));
+        float strength = (float) (0.32 * sheen);
+        int n = 0;
+        for (int i = 0; i < 3; i++) {
+            box(out, behind(head, i * 0.33), cam, 0.53, time, n++, strength);
+        }
+        box(out, head.add(way.scale(0.26)), cam, 0.33, time, n++, strength);
+        long[] body = DepthClient.oil().body();
+        for (int i = body.length - 1; i >= Math.max(0, body.length - 3); i--) {
+            BlockPos p = BlockPos.of(body[i]);
+            box(out, new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5), cam, 0.52, time, n++, strength * 0.7f);
+        }
+        buffers.endBatch();
+    }
+
+    /** The faces toward the camera of a box of half size {@code h} round {@code c}, with the sheen's noise. */
+    private static void box(VertexConsumer out, Vec3 c, Vec3 cam, double h, double time, int which, float strength) {
+        int colour = net.minecraft.util.FastColor.ARGB32.colorFromFloat(1, strength, strength, strength);
+        for (int f = 0; f < 6; f++) {
+            int axis = f / 2, sign = f % 2 == 0 ? 1 : -1;
+            double[] centre = {c.x, c.y, c.z};
+            centre[axis] += sign * h;
+            double[] toCam = {cam.x - centre[0], cam.y - centre[1], cam.z - centre[2]};
+            if (toCam[axis] * sign <= 0) {
+                continue;
+            }
+            int frame = (int) Math.floor(time * 5 + hash(which * 6L + f) * 4) & 3;
+            float u0 = frame / 4f, u1 = (frame + 1) / 4f;
+            int ua = (axis + 1) % 3, va = (axis + 2) % 3;
+            double[][] corners = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+            float[][] uv = {{u0, 0}, {u1, 0}, {u1, 1}, {u0, 1}};
+            for (int k = 0; k < 4; k++) {
+                int kk = sign > 0 ? k : 3 - k;
+                double[] p = centre.clone();
+                p[ua] += corners[kk][0] * h;
+                p[va] += corners[kk][1] * h;
+                vertex(out, (float) (p[0] - cam.x), (float) (p[1] - cam.y), (float) (p[2] - cam.z), colour, uv[kk][0], uv[kk][1]);
+            }
+        }
     }
 
     private static final net.minecraft.resources.ResourceLocation EYE_GLOW =
