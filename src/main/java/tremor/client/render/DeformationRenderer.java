@@ -569,6 +569,7 @@ public final class DeformationRenderer {
             frameReady = prepare(event);
             if (frameReady) {
                 RenderStats.recordPrepare(System.nanoTime() - start);
+                RenderStats.recordColumns(zone.evaluated, drawn.size());
                 for (RenderType layer : OPAQUE) {
                     draw(layer);
                 }
@@ -635,6 +636,7 @@ public final class DeformationRenderer {
 
         frameStamp++;
         frameColumns.clear();
+        zone.evaluated = 0;
         double now = (double) tick + partialTick; // in doubles: a long and a float add as floats (ClientTremor)
         for (int b = 0; b < frameBumps.size(); b++) {
             Bump bump = frameBumps.get(b);
@@ -1213,7 +1215,7 @@ public final class DeformationRenderer {
             double dx = col.cx - camX, dy = col.cy - camY, dz = col.cz - camZ;
             col.distanceSq = dx * dx + dy * dy + dz * dz;
         }
-        drawn.sort(NEAREST_FIRST);
+        sortNearestFirst();
         int used = 0, keep = 0;
         while (keep < drawn.size() && used + drawn.get(keep).cost() <= budget) {
             used += drawn.get(keep++).cost();
@@ -1238,6 +1240,41 @@ public final class DeformationRenderer {
         while (drawn.size() > kept) {
             drawn.removeLast();
         }
+    }
+
+    /** Low bits of a sort key that hold the column's place in {@link #drawn}: up to a million columns. */
+    private static final int KEY_INDEX_BITS = 20;
+    private static long[] sortKeys = new long[0];
+    private static Column[] sortColumns = new Column[0];
+
+    /**
+     * Sorts {@link #drawn} nearest first, as {@code drawn.sort(NEAREST_FIRST)} does, but on primitive keys: the wall
+     * draws tens of thousands of columns, and the comparator chasing each column's distance through memory cost a
+     * few milliseconds a frame. A key is the distance's bits (non-negative doubles order as their bits do) with the
+     * lowest ones replaced by the column's place, so equal distances keep their order, as in a stable sort;
+     * distances that differ by less than a ten-billionth part may come in their old order too, which nobody sees.
+     */
+    private static void sortNearestFirst() {
+        int n = drawn.size();
+        if (n >= 1 << KEY_INDEX_BITS) {
+            drawn.sort(NEAREST_FIRST);
+            return;
+        }
+        if (sortKeys.length < n) {
+            sortKeys = new long[n * 2];
+            sortColumns = new Column[n * 2];
+        }
+        long mask = (1L << KEY_INDEX_BITS) - 1;
+        for (int i = 0; i < n; i++) {
+            Column col = drawn.get(i);
+            sortColumns[i] = col;
+            sortKeys[i] = Double.doubleToRawLongBits(col.distanceSq) & ~mask | i;
+        }
+        java.util.Arrays.sort(sortKeys, 0, n);
+        for (int i = 0; i < n; i++) {
+            drawn.set(i, sortColumns[(int) (sortKeys[i] & mask)]);
+        }
+        java.util.Arrays.fill(sortColumns, 0, n, null);
     }
 
     /** Warp style: the height at the 8 corners of the voxel, from the fields that cover it this frame. */
@@ -2272,10 +2309,53 @@ public final class DeformationRenderer {
         if (!frameWall) {
             return;
         }
+        fillWallGrid();
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
             if (col.inZone && !col.inBump && !col.fill && col.axis == Direction.UP) {
                 col.wallStack = (int) Math.ceil(col.h - lowestNeighbour(col)) + 1;
+            }
+        }
+    }
+
+    /**
+     * The columns about to be drawn that can stand beside a column of the wall ({@link #lowestNeighbour}: upright,
+     * not a fill), by their place across the plain, so that finding the four beside each is an array read instead of
+     * a look into the map of every column (thousands of columns a frame, and the map's misses cost milliseconds).
+     * Where two such columns share a place at different heights, it holds {@link #WALL_GRID_BOTH} and the map is asked.
+     */
+    private static Object[] wallGrid = new Object[0];
+    private static int wallGridX, wallGridZ, wallGridW, wallGridD;
+    private static final Object WALL_GRID_BOTH = new Object();
+
+    private static void fillWallGrid() {
+        int minX = Integer.MAX_VALUE, minZ = Integer.MAX_VALUE, maxX = Integer.MIN_VALUE, maxZ = Integer.MIN_VALUE;
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (col.axis == Direction.UP && !col.fill) {
+                minX = Math.min(minX, col.x);
+                minZ = Math.min(minZ, col.z);
+                maxX = Math.max(maxX, col.x);
+                maxZ = Math.max(maxZ, col.z);
+            }
+        }
+        java.util.Arrays.fill(wallGrid, 0, wallGridW * wallGridD, null);
+        if (minX > maxX) {
+            wallGridW = wallGridD = 0;
+            return;
+        }
+        wallGridX = minX;
+        wallGridZ = minZ;
+        wallGridW = maxX - minX + 1;
+        wallGridD = maxZ - minZ + 1;
+        if (wallGrid.length < wallGridW * wallGridD) {
+            wallGrid = new Object[wallGridW * wallGridD];
+        }
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (col.axis == Direction.UP && !col.fill) {
+                int at = (col.x - wallGridX) * wallGridD + col.z - wallGridZ;
+                wallGrid[at] = wallGrid[at] == null ? col : WALL_GRID_BOTH;
             }
         }
     }
@@ -2287,7 +2367,13 @@ public final class DeformationRenderer {
     private static double lowestNeighbour(Column col) {
         double low = Double.POSITIVE_INFINITY;
         for (Direction d : Direction.Plane.HORIZONTAL) {
-            Column side = columns.get(VoxelPos.pack(col.x + d.getStepX(), col.y, col.z + d.getStepZ()));
+            int x = col.x + d.getStepX(), z = col.z + d.getStepZ(), gx = x - wallGridX, gz = z - wallGridZ;
+            if (gx < 0 || gz < 0 || gx >= wallGridW || gz >= wallGridD) {
+                return 0; // no column that could stand beside it is drawn there
+            }
+            Object held = wallGrid[gx * wallGridD + gz];
+            Column side = held == WALL_GRID_BOTH ? columns.get(VoxelPos.pack(x, col.y, z))
+                    : held != null && ((Column) held).y == col.y ? (Column) held : null;
             if (side == null || side.wallStamp != frameStamp || side.axis != col.axis || side.fill) {
                 return 0;
             }

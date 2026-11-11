@@ -1,6 +1,7 @@
 package tremor.client.render;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.Direction;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.AABB;
 import tremor.core.deform.SurfacePoint;
@@ -69,9 +70,12 @@ final class ZoneColumns {
         double distanceSq;
         /** Whether every column the ground is going to raise has been baked ({@link #prebake}). */
         boolean baked;
+        /** The ways its columns' copies go ({@link Column#axis}), as bits of the directions' ordinals. */
+        int axes;
 
         void add(Column col) {
             columns.add(col);
+            axes |= 1 << col.axis.ordinal();
             minX = Math.min(minX, col.x);
             minY = Math.min(minY, col.y);
             minZ = Math.min(minZ, col.z);
@@ -80,10 +84,19 @@ final class ZoneColumns {
             maxZ = Math.max(maxZ, col.z);
         }
 
-        /** The voxels' box grown by {@code margin} on every side. */
+        /**
+         * The voxels' box grown by {@code margin} on each side its columns' copies go out to, and by a block on the
+         * others: the copies of the wasteland's plain go only up, and a box grown all round took in cells far beside
+         * and below the view, whose heights were worked out for nothing.
+         */
         AABB bounds(double margin) {
-            return new AABB(minX - margin, minY - margin, minZ - margin, maxX + 1 + margin, maxY + 1 + margin,
-                    maxZ + 1 + margin);
+            return new AABB(minX - out(Direction.WEST, margin), minY - out(Direction.DOWN, margin),
+                    minZ - out(Direction.NORTH, margin), maxX + 1 + out(Direction.EAST, margin),
+                    maxY + 1 + out(Direction.UP, margin), maxZ + 1 + out(Direction.SOUTH, margin));
+        }
+
+        private double out(Direction side, double margin) {
+            return (axes & 1 << side.ordinal()) != 0 ? margin : Math.min(1, margin);
         }
 
         /** Squared distance from the point to the nearest voxel centre the box of this cell could hold. */
@@ -129,6 +142,8 @@ final class ZoneColumns {
      * the columns new to a bump do. Nothing of the ground comes at once.
      */
     private final Map<Column, double[]> rising = new HashMap<>();
+    /** Columns whose height the last {@link #evaluate} worked out (frame statistics). */
+    int evaluated;
     /** The game time of the last {@link #evaluate}, for the rise; NaN before the first. */
     private double fadeAt = Double.NaN;
 
@@ -209,13 +224,16 @@ final class ZoneColumns {
         if (!rising.isEmpty()) {
             rising.values().removeIf(share -> (share[0] += step) >= 1);
         }
+        evaluated = 0;
         double margin = ground.maxHeight() + 1; // the copies move up to maxHeight; a plant rides one block out
         for (int c = 0, nc = cells.size(); c < nc; c++) {
             Cell cell = cells.get(c);
-            if (!frustum.isVisible(cell.bounds(margin))) {
-                continue;
+            if (!frustum.isVisible(cell.bounds(margin))
+                    || !ground.mayRaise(cell.minX + 0.5, cell.minZ + 0.5, cell.maxX + 0.5, cell.maxZ + 0.5)) {
+                continue; // out of view, or the field lifts nothing into sight there (column centres are half a block in)
             }
             List<Column> columns = cell.columns;
+            evaluated += columns.size();
             for (int i = 0, n = columns.size(); i < n; i++) {
                 Column col = columns.get(i);
                 double h = ground.at(col.cx, col.cy, col.cz);

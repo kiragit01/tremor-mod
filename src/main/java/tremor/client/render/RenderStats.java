@@ -69,6 +69,25 @@ public final class RenderStats {
         return frames == 0 ? 0 : prepare / 1e6 / frames;
     }
 
+    /** Of the recorded frames: ground columns whose height was worked out, and columns drawn raised. */
+    private static long evaluated, raised;
+
+    /** Columns of the frame's ground whose height was evaluated, and the columns of the frame drawn raised. */
+    public static void recordColumns(int frameEvaluated, int frameRaised) {
+        evaluated += frameEvaluated;
+        raised += frameRaised;
+    }
+
+    /** Average of {@link #recordColumns}' first count over the recorded frames. */
+    public static double avgEvaluated() {
+        return frames == 0 ? 0 : (double) evaluated / frames;
+    }
+
+    /** Average of {@link #recordColumns}' second count over the recorded frames. */
+    public static double avgRaised() {
+        return frames == 0 ? 0 : (double) raised / frames;
+    }
+
     /** Called once per frame with the interpolated bump centre that frame was drawn with. */
     public static void recordCenter(double x, double y, double z, long nowNanos) {
         if (hasLast) {
@@ -109,6 +128,8 @@ public final class RenderStats {
     public static void reset() {
         prepare = 0;
         upload = 0;
+        evaluated = 0;
+        raised = 0;
         frames = 0;
         nanos = 0;
         copies = 0;

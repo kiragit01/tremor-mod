@@ -275,6 +275,42 @@ public final class FrontField implements GroundField {
         return Math.max(front * ridge, ring) * grow * view;
     }
 
+    /**
+     * Behind the crest only its gentle back is left (the swarm runs ahead, the spires stand on the crest), and from
+     * this far behind even the highest crest with a spire on it lifts the ground less than the threshold of drawing.
+     */
+    static final double DRAWN_BEHIND = BACK * Math.sqrt(Math.log(MAX / BumpShape.RENDER_THRESHOLD));
+
+    /**
+     * The wall lifts the ground into sight only in a band across its line, {@link #DRAWN_BEHIND} behind it to
+     * {@link #REACH_AHEAD} ahead and as long as the front with its ragged ends, and in the ring round the pool, both
+     * inside the faded edge of the view. Taken a block wider all round, so a rounding error can never leave out a
+     * column the field lifts.
+     */
+    @Override
+    public boolean mayRaise(double minX, double minZ, double maxX, double maxZ) {
+        if (grow <= 0) {
+            return false;
+        }
+        double cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2, hx = (maxX - minX) / 2 + 1, hz = (maxZ - minZ) / 2 + 1;
+        if (!Double.isNaN(viewX) && nearest(cx, cz, hx, hz, viewX, viewZ) >= viewFar) {
+            return false;
+        }
+        if (!Double.isNaN(holeX) && nearest(cx, cz, hx, hz, holeX, holeZ) < POOL_REACH) {
+            return true;
+        }
+        // Both measures are linear in the place, so over the box they lie within its centre's plus or minus this.
+        double d = ahead(cx, cz), dReach = Math.abs(dirX) * hx + Math.abs(dirZ) * hz;
+        double s = (cx - originX) * -dirZ + (cz - originZ) * dirX, sReach = Math.abs(dirZ) * hx + Math.abs(dirX) * hz;
+        return ridge > 0 && d - dReach <= REACH_AHEAD && d + dReach >= -DRAWN_BEHIND
+                && Math.abs(s) - sReach < HALF_WIDTH + SIDE_RAGGED;
+    }
+
+    /** Distance from a point to the nearest point of a box given by its centre and half sizes. */
+    private static double nearest(double cx, double cz, double hx, double hz, double px, double pz) {
+        return Math.hypot(Math.max(0, Math.abs(px - cx) - hx), Math.max(0, Math.abs(pz - cz) - hz));
+    }
+
     /** The travelling ridge and its swarm, before the growth and the fading near the edge of the view. */
     private double front(double x, double z) {
         double d = ahead(x, z);
