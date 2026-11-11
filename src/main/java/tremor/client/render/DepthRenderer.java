@@ -21,6 +21,7 @@ import tremor.core.depth.DepthChase;
 import tremor.core.depth.DepthMotion;
 import tremor.core.depth.DepthRoute;
 import tremor.core.depth.DepthShelter;
+import tremor.core.depth.DepthWall;
 import tremor.network.TremorDepthPayload;
 
 /**
@@ -206,6 +207,13 @@ public final class DepthRenderer {
             billboard(out, left, up, x, y, z, 7, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.45 * alive * breath));
             billboard(out, left, up, x, y, z, 17, WARM_R, WARM_G * 0.85f, WARM_B * 0.7f, (float) (0.35 * alive * breath));
         }
+        // The hole's faint light from within, seen through its mouth.
+        int[] n = DepthWall.facing(r);
+        int h = r.hole();
+        double hx = Math.floor(r.x(h)) + 0.5 + n[0] * 2.2 - camX, hy = Math.floor(r.y(h)) + 0.5 - camY,
+                hz = Math.floor(r.z(h)) + 0.5 + n[1] * 2.2 - camZ;
+        billboard(out, left, up, hx, hy, hz, 1.2, WARM_R, WARM_G, WARM_B, (float) (0.8 * show));
+        billboard(out, left, up, hx, hy, hz, 4, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.35 * show));
         buffers.endBatch();
         line(r, t, show, buffers, left, up, DepthClient.eatenTo(partialTick));
         buffers.endBatch();
@@ -234,8 +242,14 @@ public final class DepthRenderer {
 
     /** Where the line is tied at point {@code i} of the route: the start, under a shelter's mouth, the hole. */
     private static double[] lineEnd(DepthRoute r, int i) {
-        if (i == 0 || i == r.hole()) {
+        if (i == 0) {
             return new double[]{r.x(i), r.y(i), r.z(i)};
+        }
+        if (i == r.hole()) {
+            // Just in front of the hole's mouth.
+            int[] n = DepthWall.facing(r);
+            return new double[]{Math.floor(r.x(i)) + 0.5 - n[0] * 0.7, Math.floor(r.y(i)) + 0.5,
+                    Math.floor(r.z(i)) + 0.5 - n[1] * 0.7};
         }
         return new double[]{Math.floor(r.x(i)) + DepthShelter.MOUTH_X, Math.floor(r.y(i)) + DepthShelter.MOUTH_Y - 1.5,
                 Math.floor(r.z(i)) + DepthShelter.MOUTH_Z};

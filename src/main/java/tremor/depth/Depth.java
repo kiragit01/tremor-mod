@@ -39,6 +39,7 @@ import tremor.core.depth.DepthChase;
 import tremor.core.depth.DepthMotion;
 import tremor.core.depth.DepthRoute;
 import tremor.core.depth.DepthShelter;
+import tremor.core.depth.DepthWall;
 import tremor.network.TremorBlackoutPayload;
 import tremor.network.TremorDepthPayload;
 
@@ -102,6 +103,8 @@ public final class Depth {
         boolean playing;
         /** Every block this run built in the water (shelters, the wall), to be water again at its end. */
         final java.util.List<BlockPos> built = new java.util.ArrayList<>();
+        /** Lights this run built that the lantern must never take (the hole's). */
+        final java.util.Set<BlockPos> keep = new java.util.HashSet<>();
         /** Each shelter's blocks by its number on the route, outside last. */
         final Map<Integer, java.util.List<BlockPos>> shelters = new HashMap<>();
         /** The lantern's lights now, by place, and their levels. */
@@ -352,6 +355,7 @@ public final class Depth {
                     breathe(player);
                     if (e.play) {
                         buildShelters(e, level);
+                        buildWall(e, level);
                     }
                     send(e, player);
                 } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
@@ -424,7 +428,9 @@ public final class Depth {
         Map<BlockPos, Integer> wanted = new HashMap<>();
         for (int n = 0; n < BEAM_AT.length; n++) {
             BlockPos pos = BlockPos.containing(eye.add(look.scale(BEAM_AT[n])));
-            wanted.merge(pos, BEAM_LEVEL[n], Math::max);
+            if (!e.keep.contains(pos)) {
+                wanted.merge(pos, BEAM_LEVEL[n], Math::max);
+            }
         }
         for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
             if (!wanted.containsKey(old.getKey()) && ownLight(level.getBlockState(old.getKey()))) {
@@ -463,6 +469,12 @@ public final class Depth {
             return;
         }
         breakShelters(e, level);
+        if (through(e, player)) {
+            Tremor.LOGGER.info("depth: through the hole {} s after the creature set off", String.format(java.util.Locale.ROOT,
+                    "%.1f", (now - e.chase) / 20.0));
+            finish(e, player, level, "You got through", "THROUGH");
+            return;
+        }
         double tc = (now - e.chase) / 20.0;
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
         if (DepthChase.pose(e.route, tc).catches(c.x, c.y, c.z)) {
@@ -557,6 +569,46 @@ public final class Depth {
         }
     }
 
+    /** The wall's stones: rough and dark. */
+    private static final Block[] WALL = {Blocks.COBBLED_DEEPSLATE, Blocks.DEEPSLATE, Blocks.BLACKSTONE};
+    /** The faint light at the far end of the hole. */
+    static final int HOLE_LIGHT = 7;
+
+    /**
+     * Builds the wall at the route's end ({@link DepthWall}) under the black of arrival: its face square across the
+     * last leg's way, the hole's mouth at the route's last point.
+     */
+    private static void buildWall(Event e, ServerLevel level) {
+        int[] n = DepthWall.facing(e.route);
+        int h = e.route.hole();
+        BlockPos mouth = BlockPos.containing(e.route.x(h), e.route.y(h), e.route.z(h));
+        for (int[] c : DepthWall.cells(e.seed, visibility)) {
+            // a across (level, to the left going in), b up, k in.
+            BlockPos pos = mouth.offset(-n[1] * c[0] + n[0] * c[2], c[1], n[0] * c[0] + n[1] * c[2]);
+            if (pos.getY() > ARRIVE_Y + 36) {
+                continue; // never out of the water: it stops a few blocks under the surface
+            }
+            BlockState state = c[3] == DepthWall.LIGHT
+                    ? Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, HOLE_LIGHT).setValue(LightBlock.WATERLOGGED, true)
+                    : WALL[c[3]].defaultBlockState();
+            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+            e.built.add(pos);
+            if (c[3] == DepthWall.LIGHT) {
+                e.keep.add(pos);
+            }
+        }
+    }
+
+    /** Whether the player has swum into the hole in the wall. */
+    private static boolean through(Event e, ServerPlayer player) {
+        int[] n = DepthWall.facing(e.route);
+        int h = e.route.hole();
+        BlockPos mouth = BlockPos.containing(e.route.x(h), e.route.y(h), e.route.z(h));
+        Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0).subtract(Vec3.atCenterOf(mouth));
+        double in = c.x * n[0] + c.z * n[1], across = -c.x * n[1] + c.z * n[0];
+        return in > 0 && Math.abs(across) < 0.8 && Math.abs(c.y) < 0.8;
+    }
+
     /** Water again wherever this run built. */
     private static void unbuild(Event e, ServerLevel level) {
         for (BlockPos pos : e.built) {
@@ -565,6 +617,7 @@ public final class Depth {
             }
         }
         e.built.clear();
+        e.keep.clear();
     }
 
     /** A light of the lantern's: waterlogged, unlike the dry light in a shelter's pocket, which it must never take. */
