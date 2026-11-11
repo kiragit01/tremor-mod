@@ -58,8 +58,10 @@ public final class DepthOil {
                 || opened.contains(c);
     }
 
+    /** Rock, or a niche in the tunnel's wall, which it counts as the rock it was. */
     private boolean rock(long c) {
-        return cells.getOrDefault(c, -1) == DepthTunnels.ROCK && !opened.contains(c);
+        int kind = cells.getOrDefault(c, -1);
+        return (kind == DepthTunnels.ROCK || kind == DepthTunnels.NICHE) && !opened.contains(c);
     }
 
     /**
@@ -292,7 +294,7 @@ public final class DepthOil {
             long c = cell(s);
             int run = run(s);
             int kind = cells.getOrDefault(c, -1);
-            if (DepthTunnels.open(kind)) {
+            if (DepthTunnels.open(kind) && kind != DepthTunnels.NICHE) {
                 out.merge(c, top.t, Math::min);
             }
             for (int[] d : DepthTunnels.NEIGHBOURS) {
@@ -302,7 +304,7 @@ public final class DepthOil {
                 int nRun;
                 if (nk == DepthTunnels.WATER || nk == DepthTunnels.POCKET_AIR || nk == DepthTunnels.POCKET_LIGHT) {
                     nRun = 0;
-                } else if (nk == DepthTunnels.ROCK && run < 2) {
+                } else if ((nk == DepthTunnels.ROCK || nk == DepthTunnels.NICHE) && run < 2) {
                     cost += run == 0 ? ROCK_1 : ROCK_2;
                     nRun = run + 1;
                 } else {

@@ -290,6 +290,32 @@ class DepthTunnelsTest {
     }
 
     @Test
+    void nichesDentTheWallsButNeverOpenAWayNorChangeTheCreaturesWay() {
+        int total = 0;
+        for (long seed = 0; seed < 30; seed++) {
+            DepthTunnels t = DepthTunnels.of(seed);
+            int niches = 0;
+            for (Map.Entry<Long, Integer> e : t.cells().entrySet()) {
+                if (e.getValue() != DepthTunnels.NICHE) {
+                    continue;
+                }
+                niches++;
+                long c = e.getKey();
+                int open = 0;
+                for (int[] d : DepthTunnels.NEIGHBOURS) {
+                    int kind = t.kind(DepthTunnels.a(c) + d[0], DepthTunnels.b(c) + d[1], DepthTunnels.k(c) + d[2]);
+                    open += DepthTunnels.open(kind) ? 1 : 0;
+                    assertTrue(kind >= 0, "a niche walled all round");
+                }
+                assertEquals(1, open, "seed " + seed + ": a niche opens from one cell only");
+            }
+            total += niches;
+            assertEquals(DepthOil.times(t.withoutNiches()), DepthOil.times(t), "seed " + seed);
+        }
+        assertTrue(total > 30 * 50, "about one face in six along the way: " + total);
+    }
+
+    @Test
     void printThePace() {
         Pace.main(new String[0]);
     }

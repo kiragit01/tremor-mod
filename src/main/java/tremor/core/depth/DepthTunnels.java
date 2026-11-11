@@ -34,7 +34,7 @@ import java.util.Set;
 public final class DepthTunnels {
     /** Kinds of cell. */
     public static final int WATER = 0, ROCK = 1, POCKET_AIR = 2, POCKET_LIGHT = 3, CAVE_AIR = 4, CAVE_WATER = 5,
-            CAVE_LIGHT = 6;
+            CAVE_LIGHT = 6, NICHE = 7;
     /** Cells of the way from the hole's mouth to the foot of the shaft. */
     public static final int LENGTH = 170;
     /** How high the shaft into the cave climbs, and how thick the rock round everything is. */
@@ -460,6 +460,7 @@ public final class DepthTunnels {
             }
         }
         cells.putAll(rock);
+        niches(r, cells, way, loopRanges, forkAt, pocketAt);
         double[] caveMiddle = {top[0] + 0.5 + off[0], top[1] + 4.5, top[2] + 0.5 + off[2]};
         return new DepthTunnels(way, deadEnds, pocketAt, forkAt, loopRanges, cells, pocketAir, caveMiddle);
     }
@@ -517,6 +518,68 @@ public final class DepthTunnels {
             }
         }
         return true;
+    }
+
+    /**
+     * Dents in the way's walls, floor and roof, so that in the beam it reads as a burrow and not a corridor: niches one
+     * cell deep of water, at about one face in six along the way, never in a loop, by a fork, by a pocket or in the
+     * hole, the shaft or the cave, and never touching any open cell but the one they open from (so no niche ever opens
+     * a second way). Each is cut out of the shell's inner layer, the outer layer staying. The creature counts a niche as
+     * the rock it was ({@link DepthOil}), so its way and its costs are what they would be without them.
+     */
+    private static void niches(Random r, Map<Long, Integer> cells, List<int[]> way, List<int[]> loopRanges, int[] forks,
+                               int[] pockets) {
+        for (int i = DepthWall.TUNNEL + 2; i < LENGTH - 2; i++) {
+            boolean near = false;
+            for (int[] l : loopRanges) {
+                near |= i >= l[0] - 3 && i <= l[1] + 3;
+            }
+            for (int f : forks) {
+                near |= Math.abs(i - f) <= 3;
+            }
+            for (int p : pockets) {
+                near |= Math.abs(i - p) <= 2;
+            }
+            int[] c = way.get(i), prev = way.get(i - 1), next = way.get(i + 1);
+            for (int[] d : NEIGHBOURS) {
+                if (near || r.nextDouble() >= 0.4) {
+                    continue;
+                }
+                int a = c[0] + d[0], b = c[1] + d[1], k = c[2] + d[2];
+                if (a == prev[0] && b == prev[1] && k == prev[2] || a == next[0] && b == next[1] && k == next[2]
+                        || cells.getOrDefault(key(a, b, k), -1) != ROCK) {
+                    continue;
+                }
+                boolean alone = true;
+                for (int da = -1; da <= 1 && alone; da++) {
+                    for (int db = -1; db <= 1 && alone; db++) {
+                        for (int dk = -1; dk <= 1 && alone; dk++) {
+                            int x = a + da, y = b + db, z = k + dk;
+                            if (x == c[0] && y == c[1] && z == c[2] || da == 0 && db == 0 && dk == 0) {
+                                continue;
+                            }
+                            int kind = cells.getOrDefault(key(x, y, z), -1);
+                            boolean face = Math.abs(da) + Math.abs(db) + Math.abs(dk) == 1;
+                            // Any other open cell or niche touching it face to face would open a way or make a hollow,
+                            // not a dent.
+                            if (face && open(kind)) {
+                                alone = false;
+                            }
+                        }
+                    }
+                }
+                if (alone) {
+                    cells.put(key(a, b, k), NICHE);
+                }
+            }
+        }
+    }
+
+    /** These tunnels with every niche rock again: what the creature's way is reckoned over. */
+    DepthTunnels withoutNiches() {
+        Map<Long, Integer> plain = new HashMap<>(cells);
+        plain.replaceAll((k, v) -> v == NICHE ? ROCK : v);
+        return new DepthTunnels(way, deadEnds, pockets, forks, loops, plain, pocketAir, caveAir);
     }
 
     /** The six neighbours of a cell, face to face. */
