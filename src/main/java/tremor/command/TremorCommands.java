@@ -758,8 +758,10 @@ public final class TremorCommands {
         Crawler crawler = entity.crawler();
         long node = runtime.currentNode();
         StringBuilder text = new StringBuilder();
-        text.append(String.format(Locale.ROOT, "Tremor #%d in %s: stage %s%s", entity.instance(),
+        text.append(String.format(Locale.ROOT, "Tremor #%d in %s: stage %s, mass %d%s%s", entity.instance(),
                 source.getLevel().dimension().location(), entity.stage().name().toLowerCase(Locale.ROOT),
+                entity.mass(), entity.massEasing(source.getLevel().getGameTime())
+                        ? String.format(Locale.ROOT, " (drawn at %.2f)", entity.shownMass()) : "",
                 runtime.isPaused() ? " (paused: its chunk is not loaded)" : ""));
         text.append(String.format(Locale.ROOT, "\nAnger %.1f of %.0f; last heard: %s", entity.anger(),
                 TremorEntity.MAX_ANGER, heard(entity.lastHeard(), source.getLevel().getGameTime())));
@@ -778,8 +780,9 @@ public final class TremorCommands {
         text.append(String.format(Locale.ROOT, "\nNormal %s, forward %s", vec(crawler.normal()), vec(crawler.forward())));
         // The stage's cruise speed and bump height (SPEC 8).
         text.append(String.format(Locale.ROOT, "\nSpeed %.2f of %.2f b/s, amplitude %.2f of %.2f%s", crawler.speed(),
-                entity.params().get(Param.SPEED) * TremorConfig.COMMON.speedFactor(entity.stage()),
-                crawler.amplitude(), entity.params().get(Param.AMPLITUDE) * (entity.leaving() || runtime.absorbed()
+                entity.params().get(Param.SPEED) * TremorConfig.COMMON.speedFactor(entity.stage())
+                        * tremor.core.behavior.Mass.speedScale(entity.shownMass()),
+                crawler.amplitude(), entity.shape().amplitude() * (entity.leaving() || runtime.absorbed()
                         ? 0 : TremorConfig.COMMON.amplitudeFactor(entity.stage())),
                 crawler.diving() ? ", diving" : ""));
         BlockPos target = entity.target();
@@ -811,8 +814,8 @@ public final class TremorCommands {
             TremorEntity more = other.entity();
             if (other != runtime && more != null) {
                 Vec3 at = more.crawler().position();
-                text.append(String.format(Locale.ROOT, "\nAlso tremor #%d: %s, %.0f blocks away, at %s",
-                        more.instance(), more.stage().name().toLowerCase(Locale.ROOT),
+                text.append(String.format(Locale.ROOT, "\nAlso tremor #%d: %s, mass %d, %.0f blocks away, at %s",
+                        more.instance(), more.stage().name().toLowerCase(Locale.ROOT), more.mass(),
                         Math.sqrt(source.getPosition().distanceToSqr(at.x(), at.y(), at.z())), vec(at)));
             }
         }
