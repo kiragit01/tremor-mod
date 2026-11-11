@@ -70,6 +70,18 @@ class DepthLookTest {
         assertEquals(150, at[0], 1e-9);
         assertEquals(Math.PI, Math.abs(at[1]), 1e-9);
         assertTrue(DepthLook.funnelTarget(10, 0, -200)[0] > DepthBody.HEAD, "kept off the head's rounding");
+        assertEquals(DepthLook.DEEP_DEEP, DepthLook.funnelDepth(0.5, 1, DepthLook.DEEP_THROAT, DepthLook.DEEP_DEEP), 1e-9);
+        assertTrue(DepthLook.funnelDepth(4, 1, DepthLook.DEEP_THROAT, DepthLook.DEEP_DEEP) < 6, "the deep one's bowl is shallow");
+        // The lens: about 4 by 5, drawn in to a slit about one wide.
+        double wide = 0, slit = 0;
+        for (double[] c : DepthLook.lens(0)) {
+            wide = Math.max(wide, Math.abs(c[0]) + 0.5);
+        }
+        for (double[] c : DepthLook.lens(1)) {
+            slit = Math.max(slit, Math.abs(c[0]) + 0.5);
+        }
+        assertEquals(2, wide, 0.01);
+        assertTrue(slit <= 0.6, "slit " + slit);
     }
 
     @Test

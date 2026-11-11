@@ -286,7 +286,9 @@ public final class DepthBody {
         if (!drawn(smooth)) {
             return smooth;
         }
-        int face = face(smooth), hidden = 1 << (face ^ 1);
+        int face = face(smooth), hidden = 1 << (face ^ 1), lower = 0;
+        int[] out = STEP[face];
+        double s = shift(smooth), drop = 0;
         for (int d = 0; d < 6; d++) {
             if (d >> 1 == face >> 1) {
                 continue;
@@ -294,11 +296,35 @@ public final class DepthBody {
             int[] e = STEP[d];
             int other = find(slices, i + e[0], j + e[1], k + e[2]);
             // With a margin: the skin breathes, and neighbours' heights shift against each other by a little.
-            if (other != 0 && drawn(other) && face(other) == face && shift(other) >= shift(smooth) + BREATH_MARGIN) {
+            if (other != 0 && drawn(other) && face(other) == face && shift(other) >= s + BREATH_MARGIN) {
                 hidden |= 1 << d;
             }
+            // How far the neighbour's outer face lies under this one's: the column must reach below it.
+            double below;
+            if (other != 0 && drawn(other) && face(other) == face) {
+                below = s - shift(other);
+            } else if (other != 0 || inside(i + e[0], j + e[1], k + e[2])) {
+                below = 0; // covered along this axis: its column stands higher
+            } else {
+                int inner = find(slices, i + e[0] - out[0], j + e[1] - out[1], k + e[2] - out[2]);
+                below = inner != 0 && drawn(inner) && face(inner) == face ? s - shift(inner) + 1 : 1 + Math.max(0, s);
+            }
+            if (below > 0.02) {
+                lower |= 1 << d;
+                drop = Math.max(drop, below);
+            }
         }
-        return smooth | hidden << 4;
+        return smooth | hidden << 4 | lower << 22 | (int) Math.min(15, Math.ceil(drop * 4)) << 28;
+    }
+
+    /** The side faces (open bits) of a drawn smooth cell whose neighbour stands lower: its column shows there. */
+    public static int lowerSides(int smooth) {
+        return smooth >>> 22 & 63;
+    }
+
+    /** How far (blocks) a drawn smooth cell's lowest neighbour's outer face lies under its own. */
+    public static double drop(int smooth) {
+        return (smooth >>> 28 & 15) / 4.0;
     }
 
     /** The smooth packing of skin cell {@code (i, j, k)}, or 0 if it is no skin cell. */

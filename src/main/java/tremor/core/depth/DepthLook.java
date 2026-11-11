@@ -93,13 +93,18 @@ public final class DepthLook {
     // ---- the eye: the hide caving into a funnel that follows the player ----
 
     /**
-     * The eye's ways: {@code pit} (the funnel alone), {@code shine} (deep in it something answers the lantern),
-     * {@code gaze} (light comes out of it).
+     * The eye's ways, the funnel the socket of each: {@code black} (a lens of pure unlit black floating in it, a
+     * silhouette that narrows to a slit in the beam), {@code white} (the same lens shining white at the player with real
+     * light), {@code deep} (a throat with no end, and very far down a point of white that turns to the player).
      */
-    public static final int PIT = 0, SHINE = 1, GAZE = 2;
-    public static final String[] EYES = {"pit", "shine", "gaze"};
+    public static final int BLACK = 0, WHITE = 1, DEEP = 2;
+    public static final String[] EYES = {"black", "white", "deep"};
     /** The funnel: how far across its rim (radius, blocks), its throat (radius, wide and tight), how deep it goes. */
     public static final double FUNNEL_R = 7.5, THROAT_WIDE = 1.5, THROAT_TIGHT = 0.8, FUNNEL_DEEP = 14;
+    /** The {@code deep} funnel: its throat's depth (more than any light reaches) and radius. */
+    public static final double DEEP_DEEP = 34, DEEP_THROAT = 1.1;
+    /** The lens: half its width (along the body) and height, half its width drawn to a slit, how far under the rim. */
+    public static final double LENS_A = 2, LENS_B = 2.5, LENS_SLIT = 0.5, LENS_UNDER = 2.5;
     /** The lip's swelling round the rim: how far out of the rim it reaches (blocks) and how high it stands. */
     private static final double LIP = 2.5, LIP_HIGH = 0.45;
     /** It opens over this long (seconds) and fills back slower. */
@@ -111,15 +116,22 @@ public final class DepthLook {
      * as {@link #FUNNEL_DEEP}, a slight lip swelling round the rim.
      */
     public static double funnelDepth(double r, double open, double throat) {
+        return funnelDepth(r, open, throat, FUNNEL_DEEP);
+    }
+
+    /** {@link #funnelDepth(double, double, double)} for a throat {@code deep} blocks deep. */
+    public static double funnelDepth(double r, double open, double throat, double deep) {
         if (open <= 0) {
             return 0;
         }
         if (r <= throat) {
-            return FUNNEL_DEEP * open;
+            return deep * open;
         }
         if (r < FUNNEL_R) {
             double a = (FUNNEL_R - r) / (FUNNEL_R - throat);
-            return FUNNEL_DEEP * open * Math.pow(a, 2.4);
+            // The bowl as the ordinary funnel's, then a deeper throat going on down.
+            double bowl = FUNNEL_DEEP * Math.pow(a, 2.4);
+            return open * (deep > FUNNEL_DEEP && a > 0.75 ? bowl + (deep - FUNNEL_DEEP) * Math.pow((a - 0.75) / 0.25, 3) : bowl);
         }
         if (r < FUNNEL_R + LIP) {
             return -LIP_HIGH * open * Math.sin(Math.PI * (r - FUNNEL_R) / LIP);
@@ -145,10 +157,28 @@ public final class DepthLook {
         return new double[]{u, Math.atan2(cv, cw)};
     }
 
-    /** The point at the bottom of the throat in the body's space, the funnel at {@code (u, theta)}, {@code open}. */
-    public static double[] throatBottom(double u, double theta, double open) {
-        double r = DepthBody.radius(u, theta) - FUNNEL_DEEP * open + 3;
+    /** The point {@code depth} blocks under the skin at the funnel's middle {@code (u, theta)}, in the body's space. */
+    public static double[] under(double u, double theta, double depth) {
+        double r = DepthBody.radius(u, theta) - depth;
         return new double[]{u, r * Math.sin(theta), r * Math.cos(theta)};
+    }
+
+    /**
+     * The lens's cubes, their middles across it (along the body, up), the lens {@code narrow} drawn in (0 round, 1 a
+     * slit): cubes of a block at half-block steps over an ellipse shrunk by half a block, so their union's outline is
+     * smooth (they are pure black or pure white, so where they overlap nothing shows).
+     */
+    public static java.util.List<double[]> lens(double narrow) {
+        double a = LENS_A + (LENS_SLIT - LENS_A) * narrow - 0.5, b = LENS_B - 0.5;
+        java.util.List<double[]> out = new java.util.ArrayList<>();
+        for (double y = -b; y <= b + 1e-9; y += 0.5) {
+            double half = a * Math.sqrt(Math.max(0, 1 - y * y / (b * b)));
+            for (double x = -half; x < half - 1e-9; x += 0.5) {
+                out.add(new double[]{x, y});
+            }
+            out.add(new double[]{half, y});
+        }
+        return out;
     }
 
     // ---- the oil creature's eyes ----

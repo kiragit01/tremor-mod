@@ -136,7 +136,8 @@ def main():
         base = draw(rng)
         for n in range(1, TILES + 1):
             name = 'depth_%s_%d' % (family, n)
-            turned = base.rotate(90 * ((n - 1) % 4))
+            # Basalt's streaks run along the body: only half turns, so they never stand across it.
+            turned = base.rotate(180 * ((n - 1) % 2) if family == 'basalt' else 90 * ((n - 1) % 4))
             (turned.transpose(Image.FLIP_LEFT_RIGHT) if n > 4 else turned).save(
                 os.path.join(ROOT, 'textures', 'block', name + '.png'))
             write_json(os.path.join(ROOT, 'blockstates', name + '.json'),

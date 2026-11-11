@@ -100,9 +100,9 @@ public final class Depth {
     private static boolean glow = true;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
-    /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and way ({@code /tremor depth eye pit|shine|gaze}). */
+    /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and way ({@code /tremor depth eye black|white|deep}). */
     private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
-    private static int eyeLook = tremor.core.depth.DepthLook.PIT;
+    private static int eyeLook = tremor.core.depth.DepthLook.BLACK;
 
     private static final class Event {
         final UUID player;
@@ -644,8 +644,7 @@ public final class Depth {
     /**
      * The eye's real light, and the lantern's kept out of the body: while the first frame lasts, the lantern lights no
      * place deeper than a block under the creature's skin (so the funnel's throat is black by real lack of light);
-     * and the {@code gaze} funnel lights itself from within (a source deep in the throat, bright at the bottom, dim at
-     * the lip) and, once open toward the player, sends a weak beam of real light to them along the line from its mouth.
+     * and the {@code white} lens shines at the player, with a weak beam of real light along the line to them.
      */
     private static void eyeLights(Event e, ServerPlayer player, ServerLevel level, Map<BlockPos, Integer> wanted) {
         double t = (level.getGameTime() - e.start) / 20.0;
@@ -669,27 +668,19 @@ public final class Depth {
             funnelU += (target[0] - funnelU) * k;
             funnelTheta += Math.IEEEremainder(target[1] - funnelTheta, 2 * Math.PI) * k;
         }
-        if (eyeLook != tremor.core.depth.DepthLook.GAZE || open < 0.3) {
+        if (eyeLook != tremor.core.depth.DepthLook.WHITE || open < 0.3) {
             return;
         }
-        double[] bottom = tremor.core.depth.DepthLook.throatBottom(funnelU, funnelTheta, open);
-        double rim = tremor.core.depth.DepthBody.radius(funnelU, funnelTheta);
-        // Within: bright at the bottom, a step dimmer half way up the throat.
-        for (double[] at : new double[][]{{0, 15}, {tremor.core.depth.DepthLook.FUNNEL_DEEP * open * 0.45, 10}}) {
-            double r = rim - tremor.core.depth.DepthLook.FUNNEL_DEEP * open + 1 + at[0];
-            wanted.merge(blockAt(pose, funnelU, r * Math.sin(funnelTheta), r * Math.cos(funnelTheta)),
-                    (int) Math.round(at[1] * open), Math::max);
-        }
-        // Out to the player: weaker lights along the line from the mouth, every three blocks.
-        if (open > 0.9) {
-            double mu = funnelU, mv = (rim + 1) * Math.sin(funnelTheta), mw = (rim + 1) * Math.cos(funnelTheta);
-            double du = cam[0] - mu, dv = cam[1] - mv, dw = cam[2] - mw, len = Math.sqrt(du * du + dv * dv + dw * dw);
-            for (double a = 0; a < len - 1; a += 3) {
-                double f = a / len;
-                BlockPos pos = blockAt(pose, mu + du * f, mv + dv * f, mw + dw * f);
-                if (!e.keep.contains(pos)) {
-                    wanted.merge(pos, Math.max(4, 8 - (int) (a / 4)), Math::max);
-                }
+        // The white lens shines at the player: light just in front of it, and weaker light blocks every three blocks
+        // along the line to the player. Never at the funnel's bottom: the lens floats just under its rim.
+        double[] lens = tremor.core.depth.DepthLook.under(funnelU, funnelTheta, tremor.core.depth.DepthLook.LENS_UNDER - 1.5);
+        double du = cam[0] - lens[0], dv = cam[1] - lens[1], dw = cam[2] - lens[2], len = Math.sqrt(du * du + dv * dv + dw * dw);
+        wanted.merge(blockAt(pose, lens[0], lens[1], lens[2]), (int) Math.round(14 * open), Math::max);
+        for (double a = 3; a < len - 1; a += 3) {
+            double f = a / len;
+            BlockPos pos = blockAt(pose, lens[0] + du * f, lens[1] + dv * f, lens[2] + dw * f);
+            if (!e.keep.contains(pos)) {
+                wanted.merge(pos, Math.max(4, 9 - (int) (a / 3)), Math::max);
             }
         }
     }
@@ -718,9 +709,21 @@ public final class Depth {
             if (tremor.core.depth.DepthLook.oilEyeShut(which, seconds)) {
                 continue;
             }
-            BlockPos pos = BlockPos.containing(head.add(to.scale(0.9)).add(side.scale(which == 0 ? -0.45 : 0.45)));
-            if (!e.keep.contains(pos)) {
-                wanted.merge(pos, OIL_EYE_LIGHT, Math::max);
+            // Shared between the cell the eye is in and the next one along the way it goes, by how far it is through
+            // the cell, so the lit patch on the walls slides instead of stepping a whole cell.
+            Vec3 at = head.add(to.scale(0.9)).add(side.scale(which == 0 ? -0.45 : 0.45));
+            int axis = Math.abs(to.x) >= Math.abs(to.y) && Math.abs(to.x) >= Math.abs(to.z) ? 0 : Math.abs(to.y) >= Math.abs(to.z) ? 1 : 2;
+            double c = axis == 0 ? at.x : axis == 1 ? at.y : at.z, frac = c - Math.floor(c);
+            BlockPos here = BlockPos.containing(at);
+            int step = frac >= 0.5 ? 1 : -1;
+            BlockPos next = here.relative(net.minecraft.core.Direction.Axis.values()[axis], step);
+            double share = Math.abs(frac - 0.5);
+            int toNext = (int) Math.round(OIL_EYE_LIGHT * share), toHere = OIL_EYE_LIGHT - toNext / 2;
+            if (!e.keep.contains(here)) {
+                wanted.merge(here, toHere, Math::max);
+            }
+            if (toNext > 0 && !e.keep.contains(next)) {
+                wanted.merge(next, toNext, Math::max);
             }
         }
     }
