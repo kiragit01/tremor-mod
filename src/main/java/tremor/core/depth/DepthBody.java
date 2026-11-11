@@ -164,10 +164,136 @@ public final class DepthBody {
             skin[2] = oldest;
             markSkin(in[2], in[3], in[4], skin[2]);
             if (i >= 0 && i < LENGTH) {
-                slices[i] = new int[][]{collectSkin(in[1], in[2], in[3]), collectUnder(in[2], skin)};
+                int[] cells = collectSkin(in[1], in[2], in[3]);
+                slices[i] = new int[][]{cells, collectUnder(in[2], skin), null};
+            }
+        }
+        // The smooth skin's shifts, once every slice's cells are known (a neighbour's shift decides a side face).
+        for (int i = 0; i < LENGTH; i++) {
+            int[] cells = slices[i][0], smooth = new int[cells.length];
+            for (int n = 0; n < cells.length; n++) {
+                smooth[n] = shift(i, j(cells[n]), k(cells[n]), open(cells[n]));
+            }
+            slices[i][2] = smooth;
+        }
+        for (int i = 0; i < LENGTH; i++) {
+            int[] cells = slices[i][0], smooth = slices[i][2];
+            for (int n = 0; n < cells.length; n++) {
+                smooth[n] = sides(slices, i, j(cells[n]), k(cells[n]), smooth[n]);
             }
         }
         return slices;
+    }
+
+    // ---- the smooth skin ----
+
+    /**
+     * The smooth skin ({@code [i][2]} of {@link #build}, one int per skin cell of {@code [i][0]}): each block still
+     * square to the body's lattice, but shifted along its own outward axis (the surface normal's dominant one) so its
+     * outer face lies on the smooth surface, as the hill's blocks do; neighbours then differ by fractions of a block and
+     * the flank is a swell of whole blocks, not a staircase. Packed: the outward face (a {@link #DOWN}.. bit's index),
+     * whether the cell is drawn at all (only the outermost along its axis is: a deeper one would stand in the same
+     * place), the faces to leave out, and the shift (blocks, outward positive).
+     */
+    public static boolean drawn(int smooth) {
+        return (smooth & 8) != 0;
+    }
+
+    /** The outward face's index (0 down, 1 up, 2 north, 3 south, 4 west, 5 east, as the open bits). */
+    public static int face(int smooth) {
+        return smooth & 7;
+    }
+
+    /** The faces of a drawn smooth cell to leave out, as open bits. */
+    public static int hidden(int smooth) {
+        return smooth >>> 4 & 63;
+    }
+
+    public static double shift(int smooth) {
+        return (smooth >>> 10 & 0xFFF) / 1024.0 - 2;
+    }
+
+    /** The unit steps of each face's direction in {@code (u, v, w)}: west is +u (the body's u runs against x). */
+    private static final int[][] STEP = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
+
+    /** The gradient of {@link #outside} at {@code (u, v, w)}: the surface's outward normal there, near unit length. */
+    public static double[] normal(double u, double v, double w) {
+        double h = 0.5;
+        return new double[]{(outside(u + h, v, w) - outside(u - h, v, w)) / (2 * h),
+                (outside(u, v + h, w) - outside(u, v - h, w)) / (2 * h),
+                (outside(u, v, w + h) - outside(u, v, w - h)) / (2 * h)};
+    }
+
+    /** Cell {@code (i, j, k)}'s smooth packing without its hidden faces (see {@link #drawn}). */
+    static int shift(int i, int j, int k, int open) {
+        double u = i + 0.5, v = j + 0.5, w = k + 0.5;
+        double[] g = normal(u, v, w);
+        int axis = Math.abs(g[0]) >= Math.abs(g[1]) && Math.abs(g[0]) >= Math.abs(g[2]) ? 0
+                : Math.abs(g[1]) >= Math.abs(g[2]) ? 1 : 2;
+        int face = axis == 0 ? (g[0] > 0 ? 4 : 5) : axis == 1 ? (g[1] > 0 ? 1 : 0) : (g[2] > 0 ? 3 : 2);
+        if ((open & 1 << face) == 0) {
+            return face; // not the outermost along its axis: the cell beyond covers it
+        }
+        // Where the surface crosses the cell's outward line: a few secant steps from its middle.
+        int[] e = STEP[face];
+        double t0 = 0, f0 = outside(u, v, w), t = -f0 / Math.max(0.3, Math.abs(g[axis]));
+        for (int n = 0; n < 4; n++) {
+            double f = outside(u + e[0] * t, v + e[1] * t, w + e[2] * t);
+            if (Math.abs(f) < 1e-4 || f == f0) {
+                break;
+            }
+            double next = t - f * (t - t0) / (f - f0);
+            t0 = t;
+            f0 = f;
+            t = Math.max(-2, Math.min(2, next));
+        }
+        double s = Math.max(-1, Math.min(1, t - 0.5));
+        return face | 8 | (int) Math.round((s + 2) * 1024) << 10;
+    }
+
+    /**
+     * Adds the faces to leave out: the inward one always; a side face only where the lattice neighbour that way is a
+     * drawn cell shifted along the same axis at least as far out, which covers it. Elsewhere it shows, so no gap opens
+     * between two blocks at different heights.
+     */
+    private static int sides(int[][][] slices, int i, int j, int k, int smooth) {
+        if (!drawn(smooth)) {
+            return smooth;
+        }
+        int face = face(smooth), hidden = 1 << (face ^ 1);
+        for (int d = 0; d < 6; d++) {
+            if (d >> 1 == face >> 1) {
+                continue;
+            }
+            int[] e = STEP[d];
+            int other = find(slices, i + e[0], j + e[1], k + e[2]);
+            if (other != 0 && drawn(other) && face(other) == face && shift(other) >= shift(smooth) - 0.01) {
+                hidden |= 1 << d;
+            }
+        }
+        return smooth | hidden << 4;
+    }
+
+    /** The smooth packing of skin cell {@code (i, j, k)}, or 0 if it is no skin cell. */
+    private static int find(int[][][] slices, int i, int j, int k) {
+        if (i < 0 || i >= LENGTH) {
+            return 0;
+        }
+        // The cells are collected row by row: ordered by j, then k.
+        int[] cells = slices[i][0];
+        int want = j * 2048 + k, lo = 0, hi = cells.length - 1;
+        while (lo <= hi) {
+            int mid = (lo + hi) >>> 1, at = j(cells[mid]) * 2048 + k(cells[mid]);
+            if (at == want) {
+                return slices[i][2][mid];
+            }
+            if (at < want) {
+                lo = mid + 1;
+            } else {
+                hi = mid - 1;
+            }
+        }
+        return 0;
     }
 
     /** The cells of slice {@code i} inside the body, as a grid over the square of side {@link #SIDE}. */

@@ -38,6 +38,42 @@ class DepthBodyTest {
     }
 
     @Test
+    void theSmoothSkinPutsEveryDrawnBlocksOuterFaceOnTheSurfaceAndNeighboursDifferByFractions() {
+        int[][][] slices = DepthBody.build();
+        int[][] step = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
+        for (int i : new int[]{20, 75, 150, 300, 500}) {
+            int[] cells = slices[i][0], smooth = slices[i][2];
+            assertEquals(cells.length, smooth.length);
+            int drawn = 0;
+            for (int n = 0; n < cells.length; n++) {
+                int s = smooth[n];
+                if (!DepthBody.drawn(s)) {
+                    continue;
+                }
+                drawn++;
+                int face = DepthBody.face(s);
+                assertTrue((DepthBody.open(cells[n]) & 1 << face) != 0, "drawn only where its outward face is open");
+                assertTrue((DepthBody.hidden(s) & 1 << (face ^ 1)) != 0 && (DepthBody.hidden(s) & 1 << face) == 0);
+                double shift = DepthBody.shift(s);
+                assertTrue(Math.abs(shift) <= 0.75, "shift " + shift + " at " + i);
+                int[] e = step[face];
+                double t = 0.5 + shift;
+                double out = DepthBody.outside(i + 0.5 + e[0] * t, DepthBody.j(cells[n]) + 0.5 + e[1] * t,
+                        DepthBody.k(cells[n]) + 0.5 + e[2] * t);
+                assertTrue(Math.abs(out) < 0.08, "outer face " + out + " off the surface at " + i);
+            }
+            assertTrue(drawn > cells.length / 2, "most of the skin is drawn: " + drawn + " of " + cells.length);
+        }
+        // The eye's skin stays on the lattice, so its lids and window still fit it.
+        for (int n = 0; n < slices[(int) DepthBody.EYE_U][0].length; n++) {
+            int p = slices[(int) DepthBody.EYE_U][0][n];
+            if (DepthBody.j(p) == 0 && DepthBody.k(p) == DepthBody.EYE_K) {
+                assertEquals(0, DepthBody.shift(slices[(int) DepthBody.EYE_U][2][n]), 0.01);
+            }
+        }
+    }
+
+    @Test
     void theMotionNeverJumpsAndBringsTheEyeToThePlayer() {
         double px = 0.5, vis = 48;
         double lastX = DepthMotion.headX(0, px), lastGap = DepthMotion.gap(0, vis);

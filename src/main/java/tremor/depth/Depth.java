@@ -245,6 +245,9 @@ public final class Depth {
                             quiet = false;
                             return 1;
                         })))
+                .then(Commands.literal("smooth")
+                        .then(Commands.literal("on").executes(ctx -> lookFlag(ctx, TremorDepthPayload.VOXEL, false, "smooth skin on")))
+                        .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.VOXEL, true, "smooth skin off"))))
                 .then(Commands.literal("glow")
                         .then(Commands.literal("on").executes(ctx -> glowCommand(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> glowCommand(ctx, false))))
@@ -1119,6 +1122,20 @@ public final class Depth {
         }
     }
 
+    /** The look's switches over the skin ({@link TremorDepthPayload#VOXEL}, ...), for the owner to compare. */
+    private static int lookFlags;
+
+    private static int lookFlag(CommandContext<CommandSourceStack> ctx, int flag, boolean on, String said)
+            throws CommandSyntaxException {
+        lookFlags = on ? lookFlags | flag : lookFlags & ~flag;
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (event != null && event.player.equals(player.getUUID())) {
+            send(event, player);
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: " + said), false);
+        return 1;
+    }
+
     private static int glowCommand(CommandContext<CommandSourceStack> ctx, boolean on) {
         glow = on;
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's glow under ultraviolet " + (on ? "on" : "off")),
@@ -1288,7 +1305,7 @@ public final class Depth {
 
     private static void send(Event e, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : -1,
-                visibility, skin, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
+                visibility, skin | lookFlags, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
     }
 
     // ---- the end ----

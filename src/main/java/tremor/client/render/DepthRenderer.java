@@ -60,7 +60,9 @@ public final class DepthRenderer {
     private static double camX, camY, camZ, cu, cv, cw;
     private static int copies, vertices;
     private static List<VertexList> pool;
-    private static boolean fleshSkin;
+    private static boolean fleshSkin, smoothSkin;
+    /** Each face's unit step in the body's (u, v, w), by the open bits' order (as {@link DepthBody}'s). */
+    private static final int[][] STEP = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
     /** Where the body lies this frame, and the world's axis it moves along most (0 x, 1 y, 2 z). */
     private static DepthChase.Pose pose;
     private static int slideAxis;
@@ -112,7 +114,8 @@ public final class DepthRenderer {
         double[] f = pose.f();
         slideAxis = Math.abs(f[0]) >= Math.abs(f[1]) && Math.abs(f[0]) >= Math.abs(f[2]) ? 0
                 : Math.abs(f[2]) >= Math.abs(f[1]) ? 2 : 1;
-        fleshSkin = s.skin() == TremorDepthPayload.FLESH;
+        fleshSkin = TremorDepthPayload.family(s.skin()) == TremorDepthPayload.FLESH;
+        smoothSkin = (s.skin() & TremorDepthPayload.VOXEL) == 0;
         pool = fleshSkin ? flesh : DeformationRenderer.chaosPool(level);
         tick = level.getGameTime();
         copies = 0;
@@ -128,7 +131,9 @@ public final class DepthRenderer {
             double x = cu - i - 0.5; // the cell's middle from the camera, across the world's x
             int[][] slice = slices[i];
             for (int layer = 0; layer < 2; layer++) {
-                for (int p : slice[layer]) {
+                int[] cells = slice[layer];
+                for (int n = 0; n < cells.length; n++) {
+                    int p = cells[n];
                     int j = DepthBody.j(p), k = DepthBody.k(p);
                     double y = j + 0.5 - cv, z = k + 0.5 - cw;
                     double d2 = x * x + y * y + z * z;
@@ -145,6 +150,19 @@ public final class DepthRenderer {
                     }
                     // Round the window the skin is a socket: its sides toward the eye show once the lids part.
                     boolean rim = lid > 0.02 && k == DepthBody.EYE_K && inEye(i, j, 1.5);
+                    if (smoothSkin && layer == 0) {
+                        // Shifted along its own outward axis onto the smooth surface ({@link DepthBody#drawn}).
+                        int sm = slice[2][n];
+                        if (!DepthBody.drawn(sm)) {
+                            continue;
+                        }
+                        int face = DepthBody.face(sm);
+                        double sh = DepthBody.shift(sm);
+                        int[] e = STEP[face];
+                        int hidden = d2 < thick2 || rim ? 1 << (face ^ 1) : DepthBody.hidden(sm);
+                        emit(out, skin(i, j, k), x - 0.5 - e[0] * sh, y - 0.5 + e[1] * sh, z - 0.5 + e[2] * sh, hidden, 0);
+                        continue;
+                    }
                     int hidden = d2 < thick2 || rim ? 0 : ~DepthBody.open(p) & 63;
                     emit(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, hidden, 0);
                 }
