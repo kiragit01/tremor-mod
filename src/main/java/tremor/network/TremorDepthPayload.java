@@ -14,7 +14,8 @@ import tremor.Tremor;
  * @param start      game time the scene started at (the player out of the black); -1: no scene
  * @param visibility how far one sees under water (blocks)
  * @param skin       the skin's family ({@link #FLESH}, {@link #EATEN}, ...) in its low four bits, and the look's
- *                   switches over it: {@link #VOXEL} (the old staircase skin instead of the smooth one), ...
+ *                   switches over it: {@link #VOXEL} (the old staircase skin instead of the smooth one),
+ *                   {@link #GLINT}, {@link #SPECKS}
  * @param x          where the player arrived, which the scene is laid out round
  * @param eye        the eye's width (blocks)
  * @param play       whether the scene goes on into play: the route ({@link tremor.core.depth.DepthRoute}) after the
@@ -27,9 +28,14 @@ import tremor.Tremor;
 public record TremorDepthPayload(long start, int visibility, int skin, double x, double y, double z, double eye,
                                  boolean play, long seed, long chase, long tunnels)
         implements CustomPacketPayload {
-    public static final int EATEN = 0, FLESH = 1;
-    /** The look's switches, packed over the skin's family. */
-    public static final int VOXEL = 1 << 4;
+    /** The skins' families: the two first ones, then the four dark ones in the order of {@code DEPTH_SKINS}. */
+    public static final int EATEN = 0, FLESH = 1, SLICK = 2, BASALT = 3, HIDE = 4, GLASS = 5;
+    public static final String[] SKIN_NAMES = {"eaten", "flesh", "slick", "basalt", "hide", "glass"};
+    /**
+     * The look's switches, packed over the skin's family: the old staircase skin, the lantern's glint on the dark
+     * skins, their faint specks.
+     */
+    public static final int VOXEL = 1 << 4, GLINT = 1 << 5, SPECKS = 1 << 6;
 
     public static int family(int skin) {
         return skin & 15;

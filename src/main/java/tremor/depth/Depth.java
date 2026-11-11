@@ -248,6 +248,12 @@ public final class Depth {
                 .then(Commands.literal("smooth")
                         .then(Commands.literal("on").executes(ctx -> lookFlag(ctx, TremorDepthPayload.VOXEL, false, "smooth skin on")))
                         .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.VOXEL, true, "smooth skin off"))))
+                .then(Commands.literal("glint")
+                        .then(Commands.literal("on").executes(ctx -> lookFlag(ctx, TremorDepthPayload.GLINT, true, "glint on")))
+                        .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.GLINT, false, "glint off"))))
+                .then(Commands.literal("specks")
+                        .then(Commands.literal("on").executes(ctx -> lookFlag(ctx, TremorDepthPayload.SPECKS, true, "specks on")))
+                        .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.SPECKS, false, "specks off"))))
                 .then(Commands.literal("glow")
                         .then(Commands.literal("on").executes(ctx -> glowCommand(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> glowCommand(ctx, false))))
@@ -271,8 +277,9 @@ public final class Depth {
     private static ArgumentBuilder<CommandSourceStack, ?> settings(Run run, boolean modes) {
         ArgumentBuilder<CommandSourceStack, ?> vis = Commands.argument("visibility", IntegerArgumentType.integer(8, 160))
                 .executes(ctx -> settings(ctx, -1, run, true));
-        for (int s : new int[]{TremorDepthPayload.FLESH, TremorDepthPayload.EATEN}) {
-            ArgumentBuilder<CommandSourceStack, ?> skinArg = Commands.literal(s == TremorDepthPayload.FLESH ? "flesh" : "eaten")
+        for (int sk = 0; sk < TremorDepthPayload.SKIN_NAMES.length; sk++) {
+            int s = sk;
+            ArgumentBuilder<CommandSourceStack, ?> skinArg = Commands.literal(TremorDepthPayload.SKIN_NAMES[s])
                     .executes(ctx -> settings(ctx, s, run, true));
             if (modes) {
                 skinArg.then(Commands.literal("scene").executes(ctx -> settings(ctx, s, run, false)));
@@ -472,7 +479,7 @@ public final class Depth {
     }
 
     private static String skinName() {
-        return skin == TremorDepthPayload.FLESH ? "flesh" : "eaten";
+        return TremorDepthPayload.SKIN_NAMES[skin];
     }
 
     // ---- the timeline ----

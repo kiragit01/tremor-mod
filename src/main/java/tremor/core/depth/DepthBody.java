@@ -165,16 +165,19 @@ public final class DepthBody {
             markSkin(in[2], in[3], in[4], skin[2]);
             if (i >= 0 && i < LENGTH) {
                 int[] cells = collectSkin(in[1], in[2], in[3]);
-                slices[i] = new int[][]{cells, collectUnder(in[2], skin), null};
+                slices[i] = new int[][]{cells, collectUnder(in[2], skin), null, null};
             }
         }
         // The smooth skin's shifts, once every slice's cells are known (a neighbour's shift decides a side face).
         for (int i = 0; i < LENGTH; i++) {
-            int[] cells = slices[i][0], smooth = new int[cells.length];
+            int[] cells = slices[i][0], smooth = new int[cells.length], normals = new int[cells.length];
             for (int n = 0; n < cells.length; n++) {
-                smooth[n] = shift(i, j(cells[n]), k(cells[n]), open(cells[n]));
+                double[] g = normal(i + 0.5, j(cells[n]) + 0.5, k(cells[n]) + 0.5);
+                smooth[n] = shift(i, j(cells[n]), k(cells[n]), open(cells[n]), g);
+                normals[n] = packNormal(g);
             }
             slices[i][2] = smooth;
+            slices[i][3] = normals;
         }
         for (int i = 0; i < LENGTH; i++) {
             int[] cells = slices[i][0], smooth = slices[i][2];
@@ -224,10 +227,9 @@ public final class DepthBody {
                 (outside(u, v, w + h) - outside(u, v, w - h)) / (2 * h)};
     }
 
-    /** Cell {@code (i, j, k)}'s smooth packing without its hidden faces (see {@link #drawn}). */
-    static int shift(int i, int j, int k, int open) {
+    /** Cell {@code (i, j, k)}'s smooth packing without its hidden faces (see {@link #drawn}), its normal {@code g}. */
+    static int shift(int i, int j, int k, int open, double[] g) {
         double u = i + 0.5, v = j + 0.5, w = k + 0.5;
-        double[] g = normal(u, v, w);
         int axis = Math.abs(g[0]) >= Math.abs(g[1]) && Math.abs(g[0]) >= Math.abs(g[2]) ? 0
                 : Math.abs(g[1]) >= Math.abs(g[2]) ? 1 : 2;
         int face = axis == 0 ? (g[0] > 0 ? 4 : 5) : axis == 1 ? (g[1] > 0 ? 1 : 0) : (g[2] > 0 ? 3 : 2);
@@ -249,6 +251,27 @@ public final class DepthBody {
         }
         double s = Math.max(-1, Math.min(1, t - 0.5));
         return face | 8 | (int) Math.round((s + 2) * 1024) << 10;
+    }
+
+    /**
+     * A cell's smooth normal (as {@link #normal(double, double, double)} gives it) packed for {@code [i][3]} of {@link #build} (for the glint): its
+     * {@code v} and {@code w} in 16 bits each; {@code u}, small along the body, follows from them with its sign in the
+     * low bit of {@code v}'s.
+     */
+    static int packNormal(double[] g) {
+        double l = Math.max(1e-9, Math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]));
+        int v = (int) Math.round((g[1] / l + 1) * 16383) << 1 | (g[0] < 0 ? 1 : 0);
+        int w = (int) Math.round((g[2] / l + 1) * 32767);
+        return v | w << 16;
+    }
+
+    /** A normal from {@link #packNormal}, into {@code n} as {@code (u, v, w)}. */
+    public static void normal(int packed, double[] n) {
+        double v = ((packed & 0xFFFF) >>> 1) / 16383.0 - 1, w = (packed >>> 16) / 32767.0 - 1;
+        double u = Math.sqrt(Math.max(0, 1 - v * v - w * w));
+        n[0] = (packed & 1) != 0 ? -u : u;
+        n[1] = v;
+        n[2] = w;
     }
 
     /**

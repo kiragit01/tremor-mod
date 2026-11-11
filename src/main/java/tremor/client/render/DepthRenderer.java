@@ -18,6 +18,7 @@ import org.joml.Vector3f;
 import tremor.client.depth.DepthClient;
 import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthChase;
+import tremor.core.depth.DepthLook;
 import tremor.core.depth.DepthMotion;
 import tremor.core.depth.DepthRoute;
 import tremor.core.depth.DepthShelter;
@@ -47,7 +48,8 @@ public final class DepthRenderer {
 
     private static CompletableFuture<int[][][]> building;
     private static int[][][] slices;
-    private static List<VertexList> flesh;
+    private static List<VertexList> flesh, scars;
+    private static List<List<VertexList>> darkSkins = List.of();
     private static ClientLevel bakedFor;
     /** The iris's place on the eye (eased), how far its pupil is drawn to a slit and how much glint shows, 0..1. */
     private static double irisA, irisB, slit, glint;
@@ -60,7 +62,13 @@ public final class DepthRenderer {
     private static double camX, camY, camZ, cu, cv, cw;
     private static int copies, vertices;
     private static List<VertexList> pool;
-    private static boolean fleshSkin, smoothSkin;
+    private static boolean fleshSkin, smoothSkin, dark, glintOn, specksOn;
+    private static int family;
+    /** The skin's own shade in the beam (the dark skins are drawn a step under full so the glint can rise over it). */
+    private static double skinDim = 1;
+    /** This frame's specks: x, y, z of the cell's corner from the camera, its outward face, its glow. */
+    private static final List<double[]> specks = new ArrayList<>();
+    private static final double[] cellNormal = new double[3];
     /** Each face's unit step in the body's (u, v, w), by the open bits' order (as {@link DepthBody}'s). */
     private static final int[][] STEP = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
     /** Where the body lies this frame, and the world's axis it moves along most (0 x, 1 y, 2 z). */
@@ -114,8 +122,14 @@ public final class DepthRenderer {
         double[] f = pose.f();
         slideAxis = Math.abs(f[0]) >= Math.abs(f[1]) && Math.abs(f[0]) >= Math.abs(f[2]) ? 0
                 : Math.abs(f[2]) >= Math.abs(f[1]) ? 2 : 1;
-        fleshSkin = TremorDepthPayload.family(s.skin()) == TremorDepthPayload.FLESH;
+        family = TremorDepthPayload.family(s.skin());
+        fleshSkin = family == TremorDepthPayload.FLESH;
+        dark = family >= TremorDepthPayload.SLICK && family < TremorDepthPayload.SLICK + darkSkins.size();
         smoothSkin = (s.skin() & TremorDepthPayload.VOXEL) == 0;
+        glintOn = dark && (s.skin() & TremorDepthPayload.GLINT) != 0;
+        specksOn = dark && (s.skin() & TremorDepthPayload.SPECKS) != 0;
+        skinDim = dark ? DepthLook.BASE : 1;
+        specks.clear();
         pool = fleshSkin ? flesh : DeformationRenderer.chaosPool(level);
         tick = level.getGameTime();
         copies = 0;
@@ -150,6 +164,12 @@ public final class DepthRenderer {
                     }
                     // Round the window the skin is a socket: its sides toward the eye show once the lids part.
                     boolean rim = lid > 0.02 && k == DepthBody.EYE_K && inEye(i, j, 1.5);
+                    double dim = skinDim;
+                    if (glintOn && layer == 0) {
+                        DepthBody.normal(slice[3][n], cellNormal);
+                        double dl = Math.max(1e-6, d);
+                        dim = DepthLook.glint(i, j, k, cellNormal[0], cellNormal[1], cellNormal[2], x / dl, -y / dl, -z / dl);
+                    }
                     if (smoothSkin && layer == 0) {
                         // Shifted along its own outward axis onto the smooth surface ({@link DepthBody#drawn}).
                         int sm = slice[2][n];
@@ -160,11 +180,15 @@ public final class DepthRenderer {
                         double sh = DepthBody.shift(sm);
                         int[] e = STEP[face];
                         int hidden = d2 < thick2 || rim ? 1 << (face ^ 1) : DepthBody.hidden(sm);
-                        emit(out, skin(i, j, k), x - 0.5 - e[0] * sh, y - 0.5 + e[1] * sh, z - 0.5 + e[2] * sh, hidden, 0);
+                        double ox = x - 0.5 - e[0] * sh, oy = y - 0.5 + e[1] * sh, oz = z - 0.5 + e[2] * sh;
+                        emit(out, skin(i, j, k), ox, oy, oz, hidden, 0, dim);
+                        if (specksOn && DepthLook.speck(i, j, k)) {
+                            specks.add(new double[]{ox, oy, oz, face, DepthLook.speckGlow(i + 0.5, t, i, j, k)});
+                        }
                         continue;
                     }
                     int hidden = d2 < thick2 || rim ? 0 : ~DepthBody.open(p) & 63;
-                    emit(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, hidden, 0);
+                    emit(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, hidden, 0, dim);
                 }
             }
         }
@@ -178,6 +202,7 @@ public final class DepthRenderer {
             teeth(out, mawOpen, t);
         }
         buffers.endBatch(RenderType.solid());
+        drawSpecks();
         if (eyeInSight) {
             eye();
         } else {
@@ -416,8 +441,47 @@ public final class DepthRenderer {
         return Math.max(block, minBlock * 16) | sky << 20;
     }
 
+    private static final ResourceLocation SPECK = tex("speck");
+
+    /**
+     * The specks: on the outward face of one cell in {@link DepthLook#SPECK_EVERY}, a few pixels of the game's grain
+     * glowing dimly by themselves (the spider's eyes' way: added light, so beyond the beam they still show and the fog
+     * takes them), each pulsing with a slow wave along the body, so a line of faint points shows how far it goes.
+     */
+    private static void drawSpecks() {
+        if (specks.isEmpty()) {
+            return;
+        }
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        VertexConsumer out = turned(buffers.getBuffer(RenderType.eyes(SPECK)));
+        for (double[] sp : specks) {
+            int face = (int) sp[3];
+            int[] e = STEP[face];
+            float g = (float) sp[4];
+            int colour = net.minecraft.util.FastColor.ARGB32.colorFromFloat(1, g, g * 0.95f, g * 0.85f);
+            // The face's middle, a hair out from it, in the emitted axes (x is -u).
+            double cx = sp[0] + 0.5 - e[0] * 0.505, cy = sp[1] + 0.5 + e[1] * 0.505, cz = sp[2] + 0.5 + e[2] * 0.505;
+            // Two half axes across the face.
+            double[] a = face < 4 ? new double[]{0.5, 0, 0} : new double[]{0, 0, 0.5};
+            double[] b = face < 2 ? new double[]{0, 0, 0.5} : new double[]{0, 0.5, 0};
+            glowVertex(out, (float) (cx - a[0] - b[0]), (float) (cy - a[1] - b[1]), (float) (cz - a[2] - b[2]), colour, 0, 1);
+            glowVertex(out, (float) (cx + a[0] - b[0]), (float) (cy + a[1] - b[1]), (float) (cz + a[2] - b[2]), colour, 1, 1);
+            glowVertex(out, (float) (cx + a[0] + b[0]), (float) (cy + a[1] + b[1]), (float) (cz + a[2] + b[2]), colour, 1, 0);
+            glowVertex(out, (float) (cx - a[0] + b[0]), (float) (cy - a[1] + b[1]), (float) (cz - a[2] + b[2]), colour, 0, 0);
+        }
+        buffers.endBatch();
+    }
+
     /** The mesh of skin cell {@code (i, j, k)} in the look in use. */
     private static VertexList skin(int i, int j, int k) {
+        if (dark) {
+            int scar = DepthLook.scar(i, j, k);
+            if (scar >= 0) {
+                return scars.get(scar);
+            }
+            List<VertexList> tiles = darkSkins.get(family - TremorDepthPayload.SLICK);
+            return tiles.get(DepthLook.tile(i, j, k, tiles.size()));
+        }
         if (fleshSkin) {
             return flesh.get(fleshKind(i, j, k));
         }
@@ -566,7 +630,8 @@ public final class DepthRenderer {
                 double crease = (j == 0 || j == -1) ? 0.06 * Math.max(0, 1 - lid / 0.3) : 0;
                 double lift = Math.min(0.08, 0.04 * away) + 0.003 * Math.abs(j + 0.5);
                 emit(out, skin(i, j, DepthBody.EYE_K), cu - i - 1, j + (upper ? away : -away) - cv,
-                        DepthBody.EYE_K - cw + crease - lift, lid > 0.02 ? DepthBody.SOUTH : ~DepthBody.NORTH & 63, 0);
+                        DepthBody.EYE_K - cw + crease - lift, lid > 0.02 ? DepthBody.SOUTH : ~DepthBody.NORTH & 63, 0,
+                        skinDim);
             }
         }
     }
@@ -664,6 +729,20 @@ public final class DepthRenderer {
         flesh = new ArrayList<>();
         for (var block : tremor.block.TremorBlocks.DEPTH_FLESH) {
             flesh.add(DeformationRenderer.bakeSolid(level, block.get().defaultBlockState()));
+        }
+        darkSkins = new ArrayList<>();
+        for (var tiles : tremor.block.TremorBlocks.DEPTH_SKINS) {
+            List<VertexList> meshes = new ArrayList<>();
+            for (var block : tiles) {
+                meshes.add(DeformationRenderer.bakeSolid(level, block.get().defaultBlockState()));
+            }
+            darkSkins.add(meshes);
+        }
+        scars = new ArrayList<>();
+        for (var block : new net.minecraft.world.level.block.Block[]{net.minecraft.world.level.block.Blocks.DEEPSLATE,
+                net.minecraft.world.level.block.Blocks.BLACKSTONE, net.minecraft.world.level.block.Blocks.BASALT,
+                net.minecraft.world.level.block.Blocks.OBSIDIAN, net.minecraft.world.level.block.Blocks.CRYING_OBSIDIAN}) {
+            scars.add(DeformationRenderer.bakeSolid(level, block.defaultBlockState()));
         }
         teethMeshes = new ArrayList<>();
         for (var block : new net.minecraft.world.level.block.Block[]{net.minecraft.world.level.block.Blocks.BONE_BLOCK,
