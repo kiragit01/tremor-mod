@@ -229,6 +229,22 @@ public final class Depth {
                 .then(Commands.literal("way").then(Commands.argument("index", IntegerArgumentType.integer(0, 400))
                         .executes(Depth::wayCommand)))
                 .then(Commands.literal("uv").executes(Depth::uvCommand))
+                .then(Commands.literal("breathe").then(Commands.argument("seconds", IntegerArgumentType.integer(1, 600))
+                        .executes(ctx -> {
+                            // A film's: water breathing without its icon or swirls, for a long wait in the tunnels.
+                            ctx.getSource().getPlayerOrException().addEffect(new MobEffectInstance(MobEffects.WATER_BREATHING,
+                                    IntegerArgumentType.getInteger(ctx, "seconds") * 20, 0, false, false, false));
+                            return 1;
+                        })))
+                .then(Commands.literal("quiet")
+                        .then(Commands.literal("on").executes(ctx -> {
+                            quiet = true;
+                            return 1;
+                        }))
+                        .then(Commands.literal("off").executes(ctx -> {
+                            quiet = false;
+                            return 1;
+                        })))
                 .then(Commands.literal("glow")
                         .then(Commands.literal("on").executes(ctx -> glowCommand(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> glowCommand(ctx, false))))
@@ -507,7 +523,7 @@ public final class Depth {
                 if (!part.equals(e.part)) {
                     e.part = part;
                     // For the autotest's waitfor; hidden on a film shot with the HUD off.
-                    player.displayClientMessage(Component.literal("depth: " + part), true);
+                    status(player, part);
                     Tremor.LOGGER.info("depth: {} at {} s", part, String.format(java.util.Locale.ROOT, "%.1f", t));
                 }
                 if (e.ticks % 20 == 0 && !(e.play && t >= DepthMotion.END)) {
@@ -618,7 +634,7 @@ public final class Depth {
             e.inTunnels = now;
             Tremor.LOGGER.info("depth: into the tunnels{}", e.chase < 0 ? "" : String.format(java.util.Locale.ROOT,
                     " %.1f s after the creature set off", (now - e.chase) / 20.0));
-            player.displayClientMessage(Component.literal("depth: TUNNELS"), true);
+            status(player, "TUNNELS");
             send(e, player);
             return;
         }
@@ -685,7 +701,7 @@ public final class Depth {
         e.phase = Phase.ENDING;
         e.ticks = 0;
         e.said = said;
-        player.displayClientMessage(Component.literal("depth: " + part), true);
+        status(player, part);
         blackout(player, true, FADE_OUT_TICKS);
     }
 
@@ -1091,6 +1107,18 @@ public final class Depth {
         Tremor.LOGGER.info("depth: the lantern on {}", e.uv ? "ultraviolet" : "light");
     }
 
+    /**
+     * Whether the debug status lines ("depth: CHASE" and so on, for the autotest's waitfor) are shown in the action bar;
+     * a film turns them off ({@code /tremor depth quiet on}) so that none stands in its frames. They are logged anyway.
+     */
+    private static boolean quiet;
+
+    private static void status(ServerPlayer player, String part) {
+        if (!quiet) {
+            player.displayClientMessage(Component.literal("depth: " + part), true);
+        }
+    }
+
     private static int glowCommand(CommandContext<CommandSourceStack> ctx, boolean on) {
         glow = on;
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's glow under ultraviolet " + (on ? "on" : "off")),
@@ -1181,6 +1209,9 @@ public final class Depth {
             // Rock it came through, or the lantern's light, is water once it has gone.
             e.under.put(pos, here.isAir() || here.is(Blocks.LIGHT) && !ownLight(here) ? here : Blocks.WATER.defaultBlockState());
             place(level, pos, oil);
+            if (!here.isAir() && here.getFluidState().isEmpty() && !here.is(Blocks.LIGHT)) {
+                Tremor.LOGGER.info("depth: the oil comes through the rock at {} {} {}", pos.getX(), pos.getY(), pos.getZ());
+            }
             e.built.add(pos);
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
                 stain(e, level, pos.relative(d));

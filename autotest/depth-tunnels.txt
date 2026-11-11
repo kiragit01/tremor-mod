@@ -1,27 +1,33 @@
-# The Depth's tunnels as a film (seed 7, visibility 48, the tunnels started at the hole with /tremor depth tunnels).
-# Frame sequences are shot at /tick rate 5, a screenshot every tick or two, named <sequence><number>:
-#   ta  into the hole and down the tunnel, swum by the pilot (HUD on: the air bar and the lantern's bar), to the first
-#       pocket and up into its air
-#   tb  a look back down a straight stretch of 17 cells: the two dots far behind in the black, coming (bench oil_view)
-#   tc  breathing in the first pocket, looking down the neck: the oil rising in the tunnel below (HUD on)
-#   td  ultraviolet on there: it draws back down the tunnel, the walls it leaves gone black; the charge runs out (the bar
-#       empties, HUD on); it comes on
-#   te  at the first loop: the rock beside the player going black and the oil coming through
-#   tf  the last stretch swum by the pilot: up the shaft into the cave, the head out, the tunnel's mouth falling in,
-#       the dots in the last gap; the black, home, You got out
-#   tg  a run in which the player is caught: waiting a little way in, looking back; the black, home, The oil took you
-# The view is turned only by the script or the pilot (a film's tool), slowly, never in a fade; every jump is made
-# between sequences. Command feedback is off so no chat line of the operator's stands in the pictures.
+# The Depth's tunnels as a film (visibility 48; seed 7, and seed 19 for the oil coming through two blocks of rock;
+# every run started at the hole with /tremor depth tunnels). Frame sequences are shot at /tick rate 5, named
+# <sequence><number>:
+#   ta   into the hole and down the tunnel, swum by the pilot, to the first pocket and up into its air (HUD on)
+#   tb   a look back down a straight stretch of 18 cells: the two dots far behind in the black, coming on, and caught
+#        (bench oil_view)
+#   tc   in the first pocket's air, the beam down the neck: the black sliding in under it, the dots turning up (HUD on)
+#   td   the oil coming down a straight stretch in the ordinary beam, then ultraviolet: its eyes narrow and tremble, its
+#        front fluoresces violet, it draws back; the charge runs out, the light comes back, the eyes wide, it comes
+#        (HUD on: the charge bar)
+#   tdn  the same with the glow off (/tremor depth glow off), to compare
+#   te   (seed 19) eight cells along the far leg of a loop, the beam back along it: the roof two blocks thick going black
+#        and the oil welling out of it, the dots as it clears the rock, coming to the catch
+#   tf   the last stretch swum by the pilot: up the shaft into the cave, out onto its floor, turned to the pool, and the
+#        roof falling into it; the black, home, You got out
+#   tg   caught waiting in the tunnel
+# Each ends a few frames after home appears. The debug status lines are off (/tremor depth quiet on) and command
+# feedback is off. The view is turned only by the script or the pilot (a film's tool), never in a fade; every jump is
+# made between sequences.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-tunnels.txt
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
 waitchunks
 cmd gamemode survival
+cmd tremor depth quiet on
+cmd tremor depth glow on
 log --- ta: into the hole and down the tunnel
-cmd tremor depth seed 7
 cmd tremor depth tunnels 7
-waitfor 200 depth: ROUTE
+wait 60
 waitchunks
 wait 10
 hud on
@@ -30,283 +36,144 @@ cmd tremor depth pilot
 wait 4
 cmd tick rate 5
 screenshot ta000
-wait 1
 screenshot ta001
-wait 1
 screenshot ta002
-wait 1
 screenshot ta003
-wait 1
 screenshot ta004
-wait 1
 screenshot ta005
-wait 1
 screenshot ta006
-wait 1
 screenshot ta007
-wait 1
 screenshot ta008
-wait 1
 screenshot ta009
-wait 1
 screenshot ta010
-wait 1
 screenshot ta011
-wait 1
 screenshot ta012
-wait 1
 screenshot ta013
-wait 1
 screenshot ta014
-wait 1
 screenshot ta015
-wait 1
 screenshot ta016
-wait 1
 screenshot ta017
-wait 1
 screenshot ta018
-wait 1
 screenshot ta019
-wait 1
 screenshot ta020
-wait 1
 screenshot ta021
-wait 1
 screenshot ta022
-wait 1
 screenshot ta023
-wait 1
 screenshot ta024
-wait 1
 screenshot ta025
-wait 1
 screenshot ta026
-wait 1
 screenshot ta027
-wait 1
 screenshot ta028
-wait 1
 screenshot ta029
-wait 1
 screenshot ta030
-wait 1
 screenshot ta031
-wait 1
 screenshot ta032
-wait 1
 screenshot ta033
-wait 1
 screenshot ta034
-wait 1
 screenshot ta035
-wait 1
 screenshot ta036
-wait 1
 screenshot ta037
-wait 1
 screenshot ta038
-wait 1
 screenshot ta039
-wait 1
 screenshot ta040
-wait 1
 screenshot ta041
-wait 1
 screenshot ta042
-wait 1
 screenshot ta043
-wait 1
 screenshot ta044
-wait 1
 screenshot ta045
-wait 1
 screenshot ta046
-wait 1
 screenshot ta047
-wait 1
 screenshot ta048
-wait 1
 screenshot ta049
-wait 1
 screenshot ta050
-wait 1
 screenshot ta051
-wait 1
 screenshot ta052
-wait 1
 screenshot ta053
-wait 1
 screenshot ta054
-wait 1
 screenshot ta055
-wait 1
 screenshot ta056
-wait 1
 screenshot ta057
-wait 1
 screenshot ta058
-wait 1
 screenshot ta059
-wait 1
 screenshot ta060
-wait 1
 screenshot ta061
-wait 1
 screenshot ta062
-wait 1
 screenshot ta063
-wait 1
 screenshot ta064
-wait 1
 screenshot ta065
-wait 1
 screenshot ta066
-wait 1
 screenshot ta067
-wait 1
 screenshot ta068
-wait 1
 screenshot ta069
-wait 1
 screenshot ta070
-wait 1
 screenshot ta071
-wait 1
 screenshot ta072
-wait 1
 screenshot ta073
-wait 1
 screenshot ta074
-wait 1
 screenshot ta075
-wait 1
 screenshot ta076
-wait 1
 screenshot ta077
-wait 1
 screenshot ta078
-wait 1
 screenshot ta079
-wait 1
 screenshot ta080
-wait 1
 screenshot ta081
-wait 1
 screenshot ta082
-wait 1
 screenshot ta083
-wait 1
 screenshot ta084
-wait 1
 screenshot ta085
-wait 1
 screenshot ta086
-wait 1
 screenshot ta087
-wait 1
 screenshot ta088
-wait 1
 screenshot ta089
-wait 1
 screenshot ta090
-wait 1
 screenshot ta091
-wait 1
 screenshot ta092
-wait 1
 screenshot ta093
-wait 1
 screenshot ta094
-wait 1
 screenshot ta095
-wait 1
 screenshot ta096
-wait 1
 screenshot ta097
-wait 1
 screenshot ta098
-wait 1
 screenshot ta099
-wait 1
 screenshot ta100
-wait 1
 screenshot ta101
-wait 1
 screenshot ta102
-wait 1
 screenshot ta103
-wait 1
 screenshot ta104
-wait 1
 screenshot ta105
-wait 1
 screenshot ta106
-wait 1
 screenshot ta107
-wait 1
 screenshot ta108
-wait 1
 screenshot ta109
-wait 1
 screenshot ta110
-wait 1
 screenshot ta111
-wait 1
 screenshot ta112
-wait 1
 screenshot ta113
-wait 1
 screenshot ta114
-wait 1
 screenshot ta115
-wait 1
 screenshot ta116
-wait 1
 screenshot ta117
-wait 1
 screenshot ta118
-wait 1
 screenshot ta119
-wait 1
 screenshot ta120
-wait 1
 screenshot ta121
-wait 1
 screenshot ta122
-wait 1
 screenshot ta123
-wait 1
 screenshot ta124
-wait 1
 screenshot ta125
-wait 1
 screenshot ta126
-wait 1
 screenshot ta127
-wait 1
 screenshot ta128
-wait 1
 screenshot ta129
-wait 1
 screenshot ta130
-wait 1
 screenshot ta131
-wait 1
 screenshot ta132
-wait 1
 screenshot ta133
-wait 1
 screenshot ta134
-wait 1
 screenshot ta135
-wait 1
 screenshot ta136
-wait 1
 screenshot ta137
-wait 1
 screenshot ta138
-wait 1
 screenshot ta139
 cmd tremor depth pilot
 release
@@ -314,18 +181,16 @@ cmd tick rate 20
 cmd tremor depth leave
 wait 100
 log --- tb: a look back
-cmd tremor depth seed 7
 cmd tremor depth tunnels 7
-waitfor 200 depth: ROUTE
+wait 60
 waitchunks
 wait 10
 hud off
-cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tremor depth breathe 120
 cmd tremor depth way 2
-wait 1
-cmd tremor depth way 26
+cmd tremor depth way 56
 look 0.00 0.00
-wait 186
+wait 383
 bench oil_view 10
 cmd tick rate 5
 screenshot tb000
@@ -434,89 +299,68 @@ screenshot tb051
 wait 2
 screenshot tb052
 wait 2
-screenshot tb053
-wait 2
-screenshot tb054
-wait 2
-screenshot tb055
-wait 2
-screenshot tb056
-wait 2
-screenshot tb057
-wait 2
-screenshot tb058
-wait 2
-screenshot tb059
-wait 2
-screenshot tb060
-wait 2
-screenshot tb061
-wait 2
-screenshot tb062
-wait 2
-screenshot tb063
-wait 2
-screenshot tb064
-wait 2
-screenshot tb065
-wait 2
-screenshot tb066
-wait 2
-screenshot tb067
-wait 2
-screenshot tb068
-wait 2
-screenshot tb069
 cmd tick rate 20
 cmd tremor depth leave
 wait 100
-log --- tc, td: breathing in the pocket, the oil below, the ultraviolet
-cmd tremor depth seed 7
+log --- tc: the oil under the pocket
 cmd tremor depth tunnels 7
-waitfor 200 depth: ROUTE
+wait 60
 waitchunks
 wait 10
 hud on
-cmd effect clear @s
 cmd tremor depth way 2
-wait 1
-cmd tremor depth way 16
+cmd tremor depth way 14
 cmd tp @s ~ ~0.85 ~
 look 0.00 88.00
-wait 160
+wait 188
 cmd tick rate 5
 screenshot tc000
-wait 2
 screenshot tc001
-wait 2
 screenshot tc002
-wait 2
 screenshot tc003
-wait 2
 screenshot tc004
-wait 2
 screenshot tc005
-wait 2
 screenshot tc006
-wait 2
 screenshot tc007
-wait 2
 screenshot tc008
-wait 2
 screenshot tc009
-wait 2
 screenshot tc010
-wait 2
 screenshot tc011
-wait 2
 screenshot tc012
-wait 2
 screenshot tc013
-wait 2
 screenshot tc014
-wait 2
 screenshot tc015
-cmd tremor depth uv
+screenshot tc016
+screenshot tc017
+screenshot tc018
+screenshot tc019
+screenshot tc020
+screenshot tc021
+screenshot tc022
+screenshot tc023
+screenshot tc024
+screenshot tc025
+screenshot tc026
+screenshot tc027
+screenshot tc028
+screenshot tc029
+screenshot tc030
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+log --- td: the ultraviolet, glow on
+cmd tremor depth tunnels 7
+wait 60
+waitchunks
+wait 10
+cmd tremor depth glow on
+hud on
+cmd tremor depth breathe 120
+cmd tremor depth way 2
+cmd tremor depth way 56
+look 0.00 0.00
+wait 425
+cmd tick rate 5
 screenshot td000
 wait 2
 screenshot td001
@@ -537,6 +381,7 @@ screenshot td008
 wait 2
 screenshot td009
 wait 2
+cmd tremor depth uv
 screenshot td010
 wait 2
 screenshot td011
@@ -743,308 +588,459 @@ screenshot td111
 wait 2
 screenshot td112
 wait 2
-screenshot td113
-wait 2
-screenshot td114
-wait 2
-screenshot td115
-wait 2
-screenshot td116
-wait 2
-screenshot td117
-wait 2
-screenshot td118
-wait 2
-screenshot td119
-wait 2
-screenshot td120
-wait 2
-screenshot td121
-wait 2
-screenshot td122
-wait 2
-screenshot td123
-wait 2
-screenshot td124
-wait 2
-screenshot td125
-wait 2
-screenshot td126
-wait 2
-screenshot td127
-wait 2
-screenshot td128
-wait 2
-screenshot td129
 cmd tick rate 20
 cmd tremor depth leave
 wait 100
-log --- te: the rock going black and the oil coming through
-cmd tremor depth seed 7
+log --- tdn: the ultraviolet, glow off
 cmd tremor depth tunnels 7
-waitfor 200 depth: ROUTE
+wait 60
+waitchunks
+wait 10
+cmd tremor depth glow off
+hud on
+cmd tremor depth breathe 120
+cmd tremor depth way 2
+cmd tremor depth way 56
+look 0.00 0.00
+wait 425
+cmd tick rate 5
+screenshot tdn000
+wait 2
+screenshot tdn001
+wait 2
+screenshot tdn002
+wait 2
+screenshot tdn003
+wait 2
+screenshot tdn004
+wait 2
+screenshot tdn005
+wait 2
+screenshot tdn006
+wait 2
+screenshot tdn007
+wait 2
+screenshot tdn008
+wait 2
+screenshot tdn009
+wait 2
+cmd tremor depth uv
+screenshot tdn010
+wait 2
+screenshot tdn011
+wait 2
+screenshot tdn012
+wait 2
+screenshot tdn013
+wait 2
+screenshot tdn014
+wait 2
+screenshot tdn015
+wait 2
+screenshot tdn016
+wait 2
+screenshot tdn017
+wait 2
+screenshot tdn018
+wait 2
+screenshot tdn019
+wait 2
+screenshot tdn020
+wait 2
+screenshot tdn021
+wait 2
+screenshot tdn022
+wait 2
+screenshot tdn023
+wait 2
+screenshot tdn024
+wait 2
+screenshot tdn025
+wait 2
+screenshot tdn026
+wait 2
+screenshot tdn027
+wait 2
+screenshot tdn028
+wait 2
+screenshot tdn029
+wait 2
+screenshot tdn030
+wait 2
+screenshot tdn031
+wait 2
+screenshot tdn032
+wait 2
+screenshot tdn033
+wait 2
+screenshot tdn034
+wait 2
+screenshot tdn035
+wait 2
+screenshot tdn036
+wait 2
+screenshot tdn037
+wait 2
+screenshot tdn038
+wait 2
+screenshot tdn039
+wait 2
+screenshot tdn040
+wait 2
+screenshot tdn041
+wait 2
+screenshot tdn042
+wait 2
+screenshot tdn043
+wait 2
+screenshot tdn044
+wait 2
+screenshot tdn045
+wait 2
+screenshot tdn046
+wait 2
+screenshot tdn047
+wait 2
+screenshot tdn048
+wait 2
+screenshot tdn049
+wait 2
+screenshot tdn050
+wait 2
+screenshot tdn051
+wait 2
+screenshot tdn052
+wait 2
+screenshot tdn053
+wait 2
+screenshot tdn054
+wait 2
+screenshot tdn055
+wait 2
+screenshot tdn056
+wait 2
+screenshot tdn057
+wait 2
+screenshot tdn058
+wait 2
+screenshot tdn059
+wait 2
+screenshot tdn060
+wait 2
+screenshot tdn061
+wait 2
+screenshot tdn062
+wait 2
+screenshot tdn063
+wait 2
+screenshot tdn064
+wait 2
+screenshot tdn065
+wait 2
+screenshot tdn066
+wait 2
+screenshot tdn067
+wait 2
+screenshot tdn068
+wait 2
+screenshot tdn069
+wait 2
+screenshot tdn070
+wait 2
+screenshot tdn071
+wait 2
+screenshot tdn072
+wait 2
+screenshot tdn073
+wait 2
+screenshot tdn074
+wait 2
+screenshot tdn075
+wait 2
+screenshot tdn076
+wait 2
+screenshot tdn077
+wait 2
+screenshot tdn078
+wait 2
+screenshot tdn079
+wait 2
+screenshot tdn080
+wait 2
+screenshot tdn081
+wait 2
+screenshot tdn082
+wait 2
+screenshot tdn083
+wait 2
+screenshot tdn084
+wait 2
+screenshot tdn085
+wait 2
+screenshot tdn086
+wait 2
+screenshot tdn087
+wait 2
+screenshot tdn088
+wait 2
+screenshot tdn089
+wait 2
+screenshot tdn090
+wait 2
+screenshot tdn091
+wait 2
+screenshot tdn092
+wait 2
+screenshot tdn093
+wait 2
+screenshot tdn094
+wait 2
+screenshot tdn095
+wait 2
+screenshot tdn096
+wait 2
+screenshot tdn097
+wait 2
+screenshot tdn098
+wait 2
+screenshot tdn099
+wait 2
+screenshot tdn100
+wait 2
+screenshot tdn101
+wait 2
+screenshot tdn102
+wait 2
+screenshot tdn103
+wait 2
+screenshot tdn104
+wait 2
+screenshot tdn105
+wait 2
+screenshot tdn106
+wait 2
+screenshot tdn107
+wait 2
+screenshot tdn108
+wait 2
+screenshot tdn109
+wait 2
+screenshot tdn110
+wait 2
+screenshot tdn111
+wait 2
+screenshot tdn112
+wait 2
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+cmd tremor depth glow on
+log --- te: the oil coming through two blocks of rock
+cmd tremor depth tunnels 19
+wait 60
 waitchunks
 wait 10
 hud off
-cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tremor depth breathe 120
 cmd tremor depth way 2
-wait 1
-cmd tremor depth way 36
-look -10.00 4.00
-wait 300
+cmd tremor depth way 93
+look 0.00 -7.00
+wait 587
 cmd tick rate 5
-look -10.00 4.00
 screenshot te000
 wait 1
-look -10.62 4.00
 screenshot te001
 wait 1
-look -11.25 4.00
 screenshot te002
 wait 1
-look -11.88 4.00
 screenshot te003
 wait 1
-look -12.50 4.00
 screenshot te004
 wait 1
-look -13.12 4.00
 screenshot te005
 wait 1
-look -13.75 4.00
 screenshot te006
 wait 1
-look -14.38 4.00
 screenshot te007
 wait 1
-look -15.00 4.00
 screenshot te008
 wait 1
-look -15.62 4.00
 screenshot te009
 wait 1
-look -16.25 4.00
 screenshot te010
 wait 1
-look -16.88 4.00
 screenshot te011
 wait 1
-look -17.50 4.00
 screenshot te012
 wait 1
-look -18.12 4.00
 screenshot te013
 wait 1
-look -18.75 4.00
 screenshot te014
 wait 1
-look -19.38 4.00
 screenshot te015
 wait 1
-look -20.00 4.00
 screenshot te016
 wait 1
-look -20.62 4.00
 screenshot te017
 wait 1
-look -21.25 4.00
 screenshot te018
 wait 1
-look -21.88 4.00
 screenshot te019
 wait 1
-look -22.50 4.00
 screenshot te020
 wait 1
-look -23.12 4.00
 screenshot te021
 wait 1
-look -23.75 4.00
 screenshot te022
 wait 1
-look -24.38 4.00
 screenshot te023
 wait 1
-look -25.00 4.00
 screenshot te024
 wait 1
-look -25.62 4.00
 screenshot te025
 wait 1
-look -26.25 4.00
 screenshot te026
 wait 1
-look -26.88 4.00
 screenshot te027
 wait 1
-look -27.50 4.00
 screenshot te028
 wait 1
-look -28.12 4.00
 screenshot te029
 wait 1
-look -28.75 4.00
 screenshot te030
 wait 1
-look -29.38 4.00
 screenshot te031
 wait 1
-look -30.00 4.00
 screenshot te032
 wait 1
-look -30.62 4.00
 screenshot te033
 wait 1
-look -31.25 4.00
 screenshot te034
 wait 1
-look -31.88 4.00
 screenshot te035
 wait 1
-look -32.50 4.00
 screenshot te036
 wait 1
-look -33.12 4.00
 screenshot te037
 wait 1
-look -33.75 4.00
 screenshot te038
 wait 1
-look -34.38 4.00
 screenshot te039
 wait 1
-look -35.00 4.00
 screenshot te040
 wait 1
-look -35.00 4.00
 screenshot te041
 wait 1
-look -35.00 4.00
 screenshot te042
 wait 1
-look -35.00 4.00
 screenshot te043
 wait 1
-look -35.00 4.00
 screenshot te044
 wait 1
-look -35.00 4.00
 screenshot te045
 wait 1
-look -35.00 4.00
 screenshot te046
 wait 1
-look -35.00 4.00
 screenshot te047
 wait 1
-look -35.00 4.00
 screenshot te048
 wait 1
-look -35.00 4.00
 screenshot te049
 wait 1
-look -35.00 4.00
 screenshot te050
 wait 1
-look -35.00 4.00
 screenshot te051
 wait 1
-look -35.00 4.00
 screenshot te052
 wait 1
-look -35.00 4.00
 screenshot te053
 wait 1
-look -35.00 4.00
 screenshot te054
 wait 1
-look -35.00 4.00
 screenshot te055
 wait 1
-look -35.00 4.00
 screenshot te056
 wait 1
-look -35.00 4.00
 screenshot te057
 wait 1
-look -35.00 4.00
 screenshot te058
 wait 1
-look -35.00 4.00
 screenshot te059
 wait 1
-look -35.00 4.00
 screenshot te060
 wait 1
-look -35.00 4.00
 screenshot te061
 wait 1
-look -35.00 4.00
 screenshot te062
 wait 1
-look -35.00 4.00
 screenshot te063
 wait 1
-look -35.00 4.00
 screenshot te064
 wait 1
-look -35.00 4.00
 screenshot te065
 wait 1
-look -35.00 4.00
 screenshot te066
 wait 1
-look -35.00 4.00
 screenshot te067
 wait 1
-look -35.00 4.00
 screenshot te068
 wait 1
-look -35.00 4.00
 screenshot te069
 wait 1
-look -35.00 4.00
 screenshot te070
 wait 1
-look -35.00 4.00
 screenshot te071
 wait 1
-look -35.00 4.00
 screenshot te072
 wait 1
-look -35.00 4.00
 screenshot te073
 wait 1
-look -35.00 4.00
 screenshot te074
 wait 1
-look -35.00 4.00
 screenshot te075
 wait 1
-look -35.00 4.00
 screenshot te076
 wait 1
-look -35.00 4.00
 screenshot te077
 wait 1
-look -35.00 4.00
 screenshot te078
 wait 1
-look -35.00 4.00
 screenshot te079
+wait 1
+screenshot te080
+wait 1
+screenshot te081
+wait 1
+screenshot te082
+wait 1
+screenshot te083
+wait 1
+screenshot te084
+wait 1
+screenshot te085
+wait 1
+screenshot te086
+wait 1
+screenshot te087
+wait 1
+screenshot te088
+wait 1
+screenshot te089
+wait 1
+screenshot te090
+wait 1
+screenshot te091
+wait 1
 cmd tick rate 20
 cmd tremor depth leave
 wait 100
-log --- tf: the cave and the tunnel falling in
-cmd tremor depth seed 7
+log --- tf: the cave and the roof falling
 cmd tremor depth tunnels 7
-waitfor 200 depth: ROUTE
+wait 60
 waitchunks
 wait 10
 hud off
-cmd effect clear @s
 cmd tremor depth way 2
-wait 1
 cmd tremor depth way 162
 look 270 0
 cmd tremor depth pilot
@@ -1290,165 +1286,22 @@ screenshot tf118
 wait 1
 screenshot tf119
 wait 1
-screenshot tf120
-wait 1
-screenshot tf121
-wait 1
-screenshot tf122
-wait 1
-screenshot tf123
-wait 1
-screenshot tf124
-wait 1
-screenshot tf125
-wait 1
-screenshot tf126
-wait 1
-screenshot tf127
-wait 1
-screenshot tf128
-wait 1
-screenshot tf129
-wait 1
-screenshot tf130
-wait 1
-screenshot tf131
-wait 1
-screenshot tf132
-wait 1
-screenshot tf133
-wait 1
-screenshot tf134
-wait 1
-screenshot tf135
-wait 1
-screenshot tf136
-wait 1
-screenshot tf137
-wait 1
-screenshot tf138
-wait 1
-screenshot tf139
-wait 1
-screenshot tf140
-wait 1
-screenshot tf141
-wait 1
-screenshot tf142
-wait 1
-screenshot tf143
-wait 1
-screenshot tf144
-wait 1
-screenshot tf145
-wait 1
-screenshot tf146
-wait 1
-screenshot tf147
-wait 1
-screenshot tf148
-wait 1
-screenshot tf149
-wait 1
-screenshot tf150
-wait 1
-screenshot tf151
-wait 1
-screenshot tf152
-wait 1
-screenshot tf153
-wait 1
-screenshot tf154
-wait 1
-screenshot tf155
-wait 1
-screenshot tf156
-wait 1
-screenshot tf157
-wait 1
-screenshot tf158
-wait 1
-screenshot tf159
-wait 1
-screenshot tf160
-wait 1
-screenshot tf161
-wait 1
-screenshot tf162
-wait 1
-screenshot tf163
-wait 1
-screenshot tf164
-wait 1
-screenshot tf165
-wait 1
-screenshot tf166
-wait 1
-screenshot tf167
-wait 1
-screenshot tf168
-wait 1
-screenshot tf169
-wait 1
-screenshot tf170
-wait 1
-screenshot tf171
-wait 1
-screenshot tf172
-wait 1
-screenshot tf173
-wait 1
-screenshot tf174
-wait 1
-screenshot tf175
-wait 1
-screenshot tf176
-wait 1
-screenshot tf177
-wait 1
-screenshot tf178
-wait 1
-screenshot tf179
-wait 1
-screenshot tf180
-wait 1
-screenshot tf181
-wait 1
-screenshot tf182
-wait 1
-screenshot tf183
-wait 1
-screenshot tf184
-wait 1
-screenshot tf185
-wait 1
-screenshot tf186
-wait 1
-screenshot tf187
-wait 1
-screenshot tf188
-wait 1
-screenshot tf189
 cmd tremor depth pilot
 release
-cmd tick rate 20
-wait 50
-screenshot tf_home
 cmd tick rate 20
 cmd tremor depth leave
 wait 100
 log --- tg: caught
-cmd tremor depth seed 7
 cmd tremor depth tunnels 7
-waitfor 200 depth: ROUTE
+wait 60
 waitchunks
 wait 10
-hud on
+hud off
+cmd tremor depth breathe 60
 cmd tremor depth way 2
-wait 1
-cmd tremor depth way 14
+cmd tremor depth way 34
 look 0.00 0.00
-wait 150
+wait 317
 cmd tick rate 5
 screenshot tg000
 wait 2
@@ -1506,71 +1359,9 @@ screenshot tg026
 wait 2
 screenshot tg027
 wait 2
-screenshot tg028
-wait 2
-screenshot tg029
-wait 2
-screenshot tg030
-wait 2
-screenshot tg031
-wait 2
-screenshot tg032
-wait 2
-screenshot tg033
-wait 2
-screenshot tg034
-wait 2
-screenshot tg035
-wait 2
-screenshot tg036
-wait 2
-screenshot tg037
-wait 2
-screenshot tg038
-wait 2
-screenshot tg039
-wait 2
-screenshot tg040
-wait 2
-screenshot tg041
-wait 2
-screenshot tg042
-wait 2
-screenshot tg043
-wait 2
-screenshot tg044
-wait 2
-screenshot tg045
-wait 2
-screenshot tg046
-wait 2
-screenshot tg047
-wait 2
-screenshot tg048
-wait 2
-screenshot tg049
-wait 2
-screenshot tg050
-wait 2
-screenshot tg051
-wait 2
-screenshot tg052
-wait 2
-screenshot tg053
-wait 2
-screenshot tg054
-wait 2
-screenshot tg055
-wait 2
-screenshot tg056
-wait 2
-screenshot tg057
-wait 2
-screenshot tg058
-wait 2
-screenshot tg059
 cmd tick rate 20
-wait 50
-screenshot tg_home
+cmd tremor depth leave
+wait 100
+cmd tremor depth quiet off
 cmd gamerule sendCommandFeedback true
 quit

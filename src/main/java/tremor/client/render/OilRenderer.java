@@ -55,8 +55,13 @@ public final class OilRenderer {
         int specks = wasInRock && !oil.inRock() ? 10 : way.lengthSqr() > 0 && random.nextFloat() < 0.6f ? 1 : 0;
         wasInRock = oil.inRock();
         for (int n = 0; n < specks; n++) {
-            Vec3 at = head.add(way.scale(0.55)).add((random.nextDouble() - 0.5) * 0.5, (random.nextDouble() - 0.5) * 0.5,
-                    (random.nextDouble() - 0.5) * 0.5);
+            // Round the edge of its front, never across its middle, where the eyes are (black specks drawn after
+            // them would cut their glow).
+            Vec3 across = way.lengthSqr() > 0 ? way.cross(new Vec3(0, 1, 0)) : new Vec3(1, 0, 0);
+            across = across.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : across.normalize();
+            Vec3 over = across.cross(way).lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : across.cross(way).normalize();
+            double angle = random.nextDouble() * 2 * Math.PI;
+            Vec3 at = head.add(way.scale(0.45)).add(across.scale(0.42 * Math.cos(angle))).add(over.scale(0.42 * Math.sin(angle)));
             Vec3 v = way.scale(0.04 + random.nextDouble() * 0.04);
             mc.level.addParticle(ParticleTypes.SQUID_INK, at.x, at.y, at.z, v.x, v.y, v.z);
         }
@@ -94,6 +99,14 @@ public final class OilRenderer {
     }
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            // The eyes last of all, after the particles too, so no black speck is ever drawn over their glow.
+            for (Eye e : eyesToDraw) {
+                drawEyes(event, e.head, event.getCamera().getPosition(), e.time, e.alpha, e.squash, e.tremble);
+            }
+            eyesToDraw.clear();
+            return;
+        }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
             return;
         }
@@ -247,8 +260,19 @@ public final class OilRenderer {
      * with a straight edge, and only if the camera can see the place it is at (no rock between). {@code squash} is how
      * much of their height is left (1 open, a third: narrowed to slits), {@code tremble} how far they shake (blocks).
      */
+    private record Eye(Vec3 head, double time, float alpha, double squash, double tremble) {
+    }
+
+    private static final java.util.List<Eye> eyesToDraw = new java.util.ArrayList<>();
+
+    /** The eyes to be drawn this frame, after the particles. */
     private static void eyes(RenderLevelStageEvent event, Vec3 head, Vec3 cam, double time, float alpha, double squash,
                              double tremble) {
+        eyesToDraw.add(new Eye(head, time, alpha, squash, tremble));
+    }
+
+    private static void drawEyes(RenderLevelStageEvent event, Vec3 head, Vec3 cam, double time, float alpha, double squash,
+                                 double tremble) {
         double period = 3.7, cycle = Math.floor(time / period), local = time - cycle * period;
         double blinkAt = 0.3 + 2.8 * hash((long) cycle);
         if (local > blinkAt && local < blinkAt + 0.13) {
