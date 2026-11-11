@@ -24,6 +24,7 @@ import org.joml.Matrix4f;
 import tremor.Tremor;
 import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthMotion;
+import tremor.core.depth.DepthRoute;
 import tremor.depth.Depth;
 import tremor.network.TremorDepthPayload;
 
@@ -59,6 +60,21 @@ public final class DepthClient {
 
     public static TremorDepthPayload state() {
         return state;
+    }
+
+    private static DepthRoute route;
+    private static long routeSeed;
+
+    /** This run's route, or null if the scene does not go on into play. */
+    public static DepthRoute route() {
+        if (!state.play()) {
+            return null;
+        }
+        if (route == null || routeSeed != state.seed()) {
+            route = DepthRoute.of(state.seed(), state.x(), state.y(), state.z());
+            routeSeed = state.seed();
+        }
+        return route;
     }
 
     /** Whether the client's level is the Depth. */

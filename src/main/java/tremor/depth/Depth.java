@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -35,6 +36,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.core.depth.DepthMotion;
+import tremor.core.depth.DepthRoute;
 import tremor.network.TremorBlackoutPayload;
 import tremor.network.TremorDepthPayload;
 
@@ -73,6 +75,8 @@ public final class Depth {
      * end, for the older films.
      */
     private static boolean nextPlay = true;
+    /** The next run's route seed, if one was asked for ({@code /tremor depth seed}); otherwise a new one every run. */
+    private static Long nextSeed;
     /** The eye's width ({@code /tremor depth eye}), for the owner to choose. */
     private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
 
@@ -81,6 +85,11 @@ public final class Depth {
         final ResourceKey<Level> fromLevel;
         final Vec3 fromPos;
         final boolean play;
+        /** The route of this run, laid out from the arrival. */
+        final long seed;
+        final DepthRoute route;
+        /** Game time the creature set off after the player along the route; -1: not yet. */
+        long chase = -1;
         Phase phase = Phase.ENTERING;
         int ticks;
         long start = -1;
@@ -95,6 +104,9 @@ public final class Depth {
             this.fromLevel = fromLevel;
             this.fromPos = fromPos;
             this.play = nextPlay;
+            this.seed = nextSeed != null ? nextSeed : new java.util.Random().nextLong();
+            nextSeed = null;
+            this.route = DepthRoute.of(seed, ARRIVE_X, ARRIVE_Y, ARRIVE_Z);
         }
     }
 
@@ -116,6 +128,8 @@ public final class Depth {
                         .executes(Depth::atCommand)))
                 .then(Commands.literal("eye").then(Commands.argument("width", DoubleArgumentType.doubleArg(4, 32))
                         .executes(Depth::eyeCommand)))
+                .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
+                        .executes(Depth::seedCommand)))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
                 .then(Commands.literal("status").executes(Depth::statusCommand));
     }
@@ -210,6 +224,14 @@ public final class Depth {
         return 1;
     }
 
+    /** Fixes the next run's route (a film's, so that its script knows where the shelters are). */
+    private static int seedCommand(CommandContext<CommandSourceStack> ctx) {
+        long seed = LongArgumentType.getLong(ctx, "seed");
+        nextSeed = seed;
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the next route from seed " + seed), false);
+        return 1;
+    }
+
     /** Moves the scene to {@code seconds} after its start (a film's shortcut). */
     private static int atCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
@@ -242,12 +264,30 @@ public final class Depth {
             text = "Depth: no event; visibility " + visibility + ", " + skinName();
         } else {
             double t = e.start < 0 ? 0 : (ctx.getSource().getLevel().getGameTime() - e.start) / 20.0;
-            text = String.format(java.util.Locale.ROOT, "Depth: %s, %s at %.1f s, visibility %d, %s, lantern %d lights, player at y %.2f",
-                    e.phase, DepthMotion.phase(t), t, visibility, skinName(), e.lights.size(),
-                    ctx.getSource().getPosition().y);
+            Vec3 at = ctx.getSource().getPosition();
+            text = String.format(java.util.Locale.ROOT, "Depth: %s, %s at %.1f s, visibility %d, %s, lantern %d lights, player at %.1f %.2f %.1f",
+                    e.phase, part(e, t), t, visibility, skinName(), e.lights.size(), at.x, at.y, at.z);
+            if (e.play) {
+                StringBuilder route = new StringBuilder(String.format(java.util.Locale.ROOT, "; route %d, %.0f blocks:",
+                        e.seed, e.route.length()));
+                for (int i = 1; i < e.route.count(); i++) {
+                    route.append(String.format(java.util.Locale.ROOT, " %.1f %.1f %.1f", e.route.x(i), e.route.y(i),
+                            e.route.z(i)));
+                }
+                text += route;
+            }
         }
-        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        String said = text;
+        ctx.getSource().sendSuccess(() -> Component.literal(said), false);
         return 1;
+    }
+
+    /** The name of the part of the run at {@code t}: the first frame's, then in play the route's. */
+    private static String part(Event e, double t) {
+        if (!e.play || t < DepthMotion.END) {
+            return DepthMotion.phase(t);
+        }
+        return e.chase < 0 ? "ROUTE" : "CHASE";
     }
 
     private static String skinName() {
@@ -292,7 +332,7 @@ public final class Depth {
             }
             case INSIDE -> {
                 double t = (level.getGameTime() - e.start) / 20.0;
-                String part = DepthMotion.phase(t);
+                String part = part(e, t);
                 if (!part.equals(e.part)) {
                     e.part = part;
                     // For the autotest's waitfor; hidden on a film shot with the HUD off.
@@ -375,7 +415,7 @@ public final class Depth {
 
     private static void send(Event e, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : -1,
-                visibility, skin, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth));
+                visibility, skin, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth, e.play, e.seed, e.chase));
     }
 
     // ---- the end ----

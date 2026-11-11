@@ -16,11 +16,16 @@ import tremor.Tremor;
  * @param skin       {@link #FLESH} or {@link #EATEN}
  * @param x          where the player arrived, which the scene is laid out round
  * @param eye        the eye's width (blocks)
+ * @param play       whether the scene goes on into play: the route ({@link tremor.core.depth.DepthRoute}) after the
+ *                   first frame
+ * @param seed       the route's seed
+ * @param chase      game time the creature set off along the route after the player; -1: not yet
  */
-public record TremorDepthPayload(long start, int visibility, int skin, double x, double y, double z, double eye)
+public record TremorDepthPayload(long start, int visibility, int skin, double x, double y, double z, double eye,
+                                 boolean play, long seed, long chase)
         implements CustomPacketPayload {
     public static final int EATEN = 0, FLESH = 1;
-    public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(-1, 48, EATEN, 0, 0, 0, 12);
+    public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(-1, 48, EATEN, 0, 0, 0, 12, false, 0, -1);
 
     public static final Type<TremorDepthPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth"));
@@ -36,11 +41,14 @@ public record TremorDepthPayload(long start, int visibility, int skin, double x,
         buf.writeDouble(y);
         buf.writeDouble(z);
         buf.writeDouble(eye);
+        buf.writeBoolean(play);
+        buf.writeLong(seed);
+        buf.writeLong(chase);
     }
 
     private static TremorDepthPayload read(FriendlyByteBuf buf) {
         return new TremorDepthPayload(buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readDouble(),
-                buf.readDouble(), buf.readDouble(), buf.readDouble());
+                buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readLong(), buf.readLong());
     }
 
     public boolean active() {
