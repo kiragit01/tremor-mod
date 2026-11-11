@@ -20,7 +20,7 @@ public final class DepthMotion {
      * The opening, tick by tick from {@link #OPEN_AT}: sudden but seen, fast at first, a little too wide at tick 5,
      * settled by tick 8 (shares of {@link #LID_OPEN}).
      */
-    private static final double[] OPENING = {0, 0.42, 0.72, 0.9, 1.0, 1.07, 1.04, 1.01, 1.0};
+    private static final double[] OPENING = {0, 0.22, 0.47, 0.72, 0.92, 1.07, 1.04, 1.01, 1.0};
     /** When it blinks, seconds after it opened: every 3 to 6 seconds, the same every run. */
     private static final double[] BLINKS;
 
@@ -40,8 +40,13 @@ public final class DepthMotion {
     public static final double WALL_GAP = 12, BEYOND = 12;
     /** How far it slides back to bring its eye to the player. */
     public static final double SLIDE = 90;
-    /** Going off: its top speed (blocks a second), how long it takes to reach it, and how far it drifts aside meanwhile. */
-    public static final double LEAVE_SPEED = 30, LEAVE_RAMP = 6, LEAVE_DRIFT = 70, LEAVE_DRIFT_SECONDS = 20;
+    /**
+     * Going off: its top speed (blocks a second) and how long it takes to reach it; and how far it drifts aside, from
+     * {@code LEAVE_DRIFT_FROM} seconds after it set off over {@code LEAVE_DRIFT_SECONDS}: it passes in the lantern's
+     * reach for a good while, then the tail narrows and drifts off into the dark.
+     */
+    public static final double LEAVE_SPEED = 15, LEAVE_RAMP = 6, LEAVE_DRIFT = 50, LEAVE_DRIFT_FROM = 12,
+            LEAVE_DRIFT_SECONDS = 8;
 
     private DepthMotion() {
     }
@@ -69,7 +74,7 @@ public final class DepthMotion {
             double far = vis + BEYOND;
             return far + (WALL_GAP - far) * smooth((t - VOID_END) / (DRIFT_END - VOID_END));
         }
-        return WALL_GAP + LEAVE_DRIFT * smooth((t - LEAVE_AT) / LEAVE_DRIFT_SECONDS);
+        return WALL_GAP + LEAVE_DRIFT * smooth((t - LEAVE_AT - LEAVE_DRIFT_FROM) / LEAVE_DRIFT_SECONDS);
     }
 
     /** The world z of the body's axis: the side toward the player is {@link #gap} from them, swaying a little. */

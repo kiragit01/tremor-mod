@@ -211,8 +211,9 @@ public final class Depth {
             text = "Depth: no event; visibility " + visibility + ", " + skinName();
         } else {
             double t = e.start < 0 ? 0 : (ctx.getSource().getLevel().getGameTime() - e.start) / 20.0;
-            text = String.format(java.util.Locale.ROOT, "Depth: %s, %s at %.1f s, visibility %d, %s, lantern %d lights",
-                    e.phase, DepthMotion.phase(t), t, visibility, skinName(), e.lights.size());
+            text = String.format(java.util.Locale.ROOT, "Depth: %s, %s at %.1f s, visibility %d, %s, lantern %d lights, player at y %.2f",
+                    e.phase, DepthMotion.phase(t), t, visibility, skinName(), e.lights.size(),
+                    ctx.getSource().getPosition().y);
         }
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
