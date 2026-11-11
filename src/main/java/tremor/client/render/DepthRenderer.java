@@ -412,7 +412,7 @@ public final class DepthRenderer {
 
     /** The maw: its radius when wide open, how deep its throat goes (blocks), and the pale blocks of its teeth. */
     private static final double MAW_RADIUS = 12;
-    private static final int MAW_DEEP = 16;
+    private static final int MAW_DEEP = 12;
     /** The teeth are never darker than this block light: pale, they ring the hole even beyond the beam. */
     private static final int TEETH_LIGHT = 8;
     private static List<VertexList> teethMeshes;
@@ -450,26 +450,27 @@ public final class DepthRenderer {
     }
 
     /**
-     * Inside the maw: a throat narrowing a little as it goes {@link #MAW_DEEP} blocks in, closed at the back, its copies
-     * drawn darker the deeper they are (from three fifths of the light at them at the rim to a tenth at the back), so
-     * the hole is darker than the skin round it and black in its depth.
+     * Inside the maw: a throat narrowing like a funnel to a quarter of the rim as it goes {@link #MAW_DEEP} blocks in,
+     * closed at the back, so from in front its walls stand in the middle of the view where the lantern's beam reaches
+     * them; its copies drawn darker the deeper they are (from most of the light at them at the rim to a tenth at the
+     * back), so the hole is darker than the skin round it and black in its depth.
      */
     private static void mawInside(VertexConsumer out, double open) {
         for (int d = 0; d <= MAW_DEEP; d++) {
-            double narrow = 1 - 0.4 * d / MAW_DEEP;
+            double narrow = 1 - 0.75 * d / MAW_DEEP;
             double most = MAW_RADIUS * open * 1.2 * narrow + 0.5;
             int n = Math.max(8, (int) Math.ceil(2 * Math.PI * most));
             for (int a = 0; a < n; a++) {
                 double theta = 2 * Math.PI * a / n, r = rim(theta, open) * narrow + 0.5;
                 double u = front(r) + d, v = r * Math.sin(theta), w = r * Math.cos(theta);
-                emit(out, skin(d, a, 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, 0.6 - 0.5 * d / MAW_DEEP);
+                emit(out, skin(d, a, 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, 0.85 - 0.7 * d / MAW_DEEP);
             }
         }
-        double back = MAW_RADIUS * open * (1 - 0.4) + 0.5;
+        double back = MAW_RADIUS * open * (1 - 0.75) + 0.5;
         for (int a = (int) -Math.ceil(back); a <= back; a++) {
             for (int b = (int) -Math.ceil(back); b <= back; b++) {
                 double v = a + 0.5, w = b + 0.5;
-                if (Math.hypot(v, w) < rim(Math.atan2(v, w), open) * 0.6 + 0.5) {
+                if (Math.hypot(v, w) < rim(Math.atan2(v, w), open) * 0.25 + 0.5) {
                     double u = front(Math.hypot(v, w)) + MAW_DEEP + 1;
                     emit(out, skin(MAW_DEEP + 1, a, b + 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, 0.1);
                 }

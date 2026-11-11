@@ -1,0 +1,1110 @@
+# The Depth's play as a film (route seed 7, visibility 48, eaten skin, the HUD on: the air bar is part of the picture).
+# Frame sequences are shot at /tick rate 5, a screenshot every tick or every two ticks, named <sequence><number>:
+#   pa  the first shelter's light and the line coming out of the dark as the first frame ends (a frame a tick, 76 s to 80 s)
+#   pb  the swim along the line to the first shelter (a frame every two ticks), looking up at its throat at the end
+#   pc  breathing in the pocket: the air bar filling (a frame every two ticks)
+#   pd  under the shelter, looking back along the route: the creature coming, its maw opening (a frame every two ticks)
+#   pe  the swim on toward the second shelter, then a look back at the creature eating the first (a frame every two ticks)
+#   pf  the maw close, in the beam (a frame a tick)
+#   pg  the wall and the hole: swimming into it, the end, home and the chat line (a frame every two ticks)
+#   ph  a second run: waiting too long under the first shelter, caught (a frame every two ticks, then every tick)
+# with a bench of the frame time with the maw in view (maw_18, some 18 blocks off). The view is the operator's, turned only slowly; every
+# jump (depth at, depth chase, a teleport) is made between sequences. Command feedback is off so that no chat line
+# from the operator's commands stands in the pictures.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-play.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd gamemode survival
+hud on
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+wait 40
+cmd tp @s 0.5 160 0.5 -160.74 -9.91
+cmd tremor depth at 76
+cmd tick rate 5
+screenshot pa000
+screenshot pa001
+screenshot pa002
+screenshot pa003
+screenshot pa004
+screenshot pa005
+screenshot pa006
+screenshot pa007
+screenshot pa008
+screenshot pa009
+screenshot pa010
+screenshot pa011
+screenshot pa012
+screenshot pa013
+screenshot pa014
+screenshot pa015
+screenshot pa016
+screenshot pa017
+screenshot pa018
+screenshot pa019
+screenshot pa020
+screenshot pa021
+screenshot pa022
+screenshot pa023
+screenshot pa024
+screenshot pa025
+screenshot pa026
+screenshot pa027
+screenshot pa028
+screenshot pa029
+screenshot pa030
+screenshot pa031
+screenshot pa032
+screenshot pa033
+screenshot pa034
+screenshot pa035
+screenshot pa036
+screenshot pa037
+screenshot pa038
+screenshot pa039
+screenshot pa040
+screenshot pa041
+screenshot pa042
+screenshot pa043
+screenshot pa044
+screenshot pa045
+screenshot pa046
+screenshot pa047
+screenshot pa048
+screenshot pa049
+screenshot pa050
+screenshot pa051
+screenshot pa052
+screenshot pa053
+screenshot pa054
+screenshot pa055
+screenshot pa056
+screenshot pa057
+screenshot pa058
+screenshot pa059
+screenshot pa060
+screenshot pa061
+screenshot pa062
+screenshot pa063
+screenshot pa064
+screenshot pa065
+screenshot pa066
+screenshot pa067
+screenshot pa068
+screenshot pa069
+screenshot pa070
+screenshot pa071
+screenshot pa072
+screenshot pa073
+screenshot pa074
+screenshot pa075
+screenshot pa076
+screenshot pa077
+screenshot pa078
+screenshot pa079
+cmd tick rate 20
+cmd tp @s 0.5 160 0.5 -160.74 -9.91
+wait 10
+cmd tick rate 5
+look -160.74 -9.60
+screenshot pb000
+look -160.74 -8.77
+screenshot pb001
+look -160.74 -7.60
+screenshot pb002
+look -160.74 -6.26
+screenshot pb003
+look -160.74 -4.92
+screenshot pb004
+look -160.74 -3.75
+screenshot pb005
+look -160.74 -2.92
+screenshot pb006
+look -160.74 -2.60
+screenshot pb007
+press forward+sprint
+screenshot pb008
+wait 1
+screenshot pb009
+wait 1
+screenshot pb010
+wait 1
+screenshot pb011
+wait 1
+screenshot pb012
+wait 1
+screenshot pb013
+wait 1
+screenshot pb014
+wait 1
+screenshot pb015
+wait 1
+screenshot pb016
+wait 1
+screenshot pb017
+wait 1
+screenshot pb018
+wait 1
+screenshot pb019
+wait 1
+screenshot pb020
+wait 1
+screenshot pb021
+wait 1
+screenshot pb022
+wait 1
+screenshot pb023
+wait 1
+screenshot pb024
+wait 1
+screenshot pb025
+wait 1
+screenshot pb026
+wait 1
+screenshot pb027
+wait 1
+screenshot pb028
+wait 1
+screenshot pb029
+wait 1
+screenshot pb030
+wait 1
+screenshot pb031
+wait 1
+screenshot pb032
+wait 1
+screenshot pb033
+wait 1
+screenshot pb034
+wait 1
+screenshot pb035
+wait 1
+screenshot pb036
+wait 1
+screenshot pb037
+wait 1
+screenshot pb038
+wait 1
+screenshot pb039
+wait 1
+screenshot pb040
+wait 1
+screenshot pb041
+wait 1
+screenshot pb042
+wait 1
+screenshot pb043
+wait 1
+screenshot pb044
+wait 1
+screenshot pb045
+wait 1
+screenshot pb046
+wait 1
+screenshot pb047
+wait 1
+screenshot pb048
+wait 1
+screenshot pb049
+wait 1
+screenshot pb050
+wait 1
+screenshot pb051
+wait 1
+screenshot pb052
+wait 1
+screenshot pb053
+wait 1
+screenshot pb054
+wait 1
+screenshot pb055
+wait 1
+screenshot pb056
+wait 1
+screenshot pb057
+wait 1
+screenshot pb058
+wait 1
+screenshot pb059
+wait 1
+screenshot pb060
+wait 1
+screenshot pb061
+wait 1
+screenshot pb062
+wait 1
+screenshot pb063
+wait 1
+screenshot pb064
+wait 1
+screenshot pb065
+wait 1
+screenshot pb066
+wait 1
+screenshot pb067
+wait 1
+screenshot pb068
+wait 1
+screenshot pb069
+wait 1
+screenshot pb070
+wait 1
+screenshot pb071
+wait 1
+screenshot pb072
+wait 1
+screenshot pb073
+wait 1
+screenshot pb074
+wait 1
+screenshot pb075
+wait 1
+screenshot pb076
+wait 1
+screenshot pb077
+wait 1
+screenshot pb078
+wait 1
+screenshot pb079
+wait 1
+screenshot pb080
+wait 1
+screenshot pb081
+wait 1
+screenshot pb082
+wait 1
+screenshot pb083
+wait 1
+screenshot pb084
+wait 1
+screenshot pb085
+wait 1
+screenshot pb086
+wait 1
+screenshot pb087
+wait 1
+screenshot pb088
+wait 1
+screenshot pb089
+wait 1
+screenshot pb090
+wait 1
+screenshot pb091
+wait 1
+screenshot pb092
+wait 1
+screenshot pb093
+wait 1
+screenshot pb094
+wait 1
+screenshot pb095
+wait 1
+screenshot pb096
+wait 1
+screenshot pb097
+wait 1
+screenshot pb098
+wait 1
+screenshot pb099
+wait 1
+screenshot pb100
+wait 1
+screenshot pb101
+wait 1
+screenshot pb102
+wait 1
+screenshot pb103
+wait 1
+screenshot pb104
+wait 1
+screenshot pb105
+wait 1
+screenshot pb106
+wait 1
+screenshot pb107
+wait 1
+screenshot pb108
+wait 1
+screenshot pb109
+wait 1
+screenshot pb110
+wait 1
+screenshot pb111
+wait 1
+screenshot pb112
+wait 1
+screenshot pb113
+wait 1
+screenshot pb114
+wait 1
+screenshot pb115
+wait 1
+screenshot pb116
+wait 1
+screenshot pb117
+wait 1
+screenshot pb118
+wait 1
+screenshot pb119
+wait 1
+screenshot pb120
+wait 1
+screenshot pb121
+wait 1
+release
+screenshot pb122
+wait 1
+screenshot pb123
+wait 1
+screenshot pb124
+wait 1
+screenshot pb125
+wait 1
+screenshot pb126
+wait 1
+screenshot pb127
+wait 1
+screenshot pb128
+wait 1
+screenshot pb129
+wait 1
+screenshot pb130
+wait 1
+screenshot pb131
+wait 1
+look -160.74 -3.66
+screenshot pb132
+wait 1
+look -160.74 -6.62
+screenshot pb133
+wait 1
+look -160.74 -11.15
+screenshot pb134
+wait 1
+look -160.74 -16.96
+screenshot pb135
+wait 1
+look -160.74 -23.71
+screenshot pb136
+wait 1
+look -160.74 -31.10
+screenshot pb137
+wait 1
+look -160.74 -38.80
+screenshot pb138
+wait 1
+look -160.74 -46.51
+screenshot pb139
+wait 1
+look -160.74 -53.89
+screenshot pb140
+wait 1
+look -160.74 -60.65
+screenshot pb141
+wait 1
+look -160.74 -66.45
+screenshot pb142
+wait 1
+look -160.74 -70.99
+screenshot pb143
+wait 1
+look -160.74 -73.94
+screenshot pb144
+wait 1
+look -160.74 -75.00
+screenshot pb145
+wait 1
+screenshot pb146
+wait 1
+screenshot pb147
+wait 1
+screenshot pb148
+wait 1
+screenshot pb149
+wait 1
+screenshot pb150
+wait 1
+screenshot pb151
+wait 1
+screenshot pb152
+wait 1
+screenshot pb153
+wait 1
+cmd tick rate 20
+cmd tp @s 15.0 168.0 -41.0
+cmd tremor depth chase 0
+cmd tick rate 5
+look -160.74 55.00
+screenshot pc000
+look -157.95 54.67
+screenshot pc001
+look -155.17 54.33
+screenshot pc002
+look -152.42 54.00
+screenshot pc003
+look -149.72 53.67
+screenshot pc004
+look -147.06 53.34
+screenshot pc005
+look -144.47 53.01
+screenshot pc006
+look -141.96 52.69
+screenshot pc007
+look -139.54 52.36
+screenshot pc008
+look -137.23 52.04
+screenshot pc009
+look -135.03 51.73
+screenshot pc010
+look -132.95 51.41
+screenshot pc011
+look -131.01 51.11
+screenshot pc012
+look -129.22 50.80
+screenshot pc013
+look -127.58 50.50
+screenshot pc014
+look -126.10 50.21
+screenshot pc015
+look -124.79 49.92
+screenshot pc016
+look -123.65 49.63
+screenshot pc017
+look -122.70 49.35
+screenshot pc018
+look -121.93 49.08
+screenshot pc019
+look -121.35 48.82
+screenshot pc020
+look -120.96 48.56
+screenshot pc021
+look -120.77 48.31
+screenshot pc022
+look -120.77 48.06
+screenshot pc023
+look -120.96 47.83
+screenshot pc024
+look -121.35 47.60
+screenshot pc025
+look -121.93 47.38
+screenshot pc026
+look -122.70 47.17
+screenshot pc027
+look -123.65 46.96
+screenshot pc028
+look -124.79 46.77
+screenshot pc029
+cmd tp @s 15.0 164.5 -41.0
+look 19.26 7.26
+look 19.26 7.26
+screenshot pd000
+look 19.49 7.44
+screenshot pd001
+look 19.73 7.62
+screenshot pd002
+look 19.96 7.80
+screenshot pd003
+look 20.19 7.97
+screenshot pd004
+look 20.42 8.14
+screenshot pd005
+look 20.64 8.30
+screenshot pd006
+look 20.86 8.45
+screenshot pd007
+look 21.07 8.59
+screenshot pd008
+look 21.28 8.72
+screenshot pd009
+look 21.48 8.84
+screenshot pd010
+look 21.67 8.94
+screenshot pd011
+look 21.85 9.03
+screenshot pd012
+look 22.03 9.11
+screenshot pd013
+bench maw_18 10
+log pd ends about 5.0 s after the creature set off
+look 23.60 6.84
+screenshot pe000
+wait 1
+look 35.40 5.69
+screenshot pe001
+wait 1
+look 52.78 3.99
+screenshot pe002
+wait 1
+look 73.88 1.93
+screenshot pe003
+wait 1
+look 96.84 -0.31
+screenshot pe004
+wait 1
+look 119.81 -2.55
+screenshot pe005
+wait 1
+look 140.91 -4.61
+screenshot pe006
+wait 1
+look 158.29 -6.30
+screenshot pe007
+wait 1
+look 170.08 -7.45
+screenshot pe008
+wait 1
+look 174.43 -7.88
+screenshot pe009
+wait 1
+press forward+sprint
+screenshot pe010
+wait 1
+screenshot pe011
+wait 1
+screenshot pe012
+wait 1
+screenshot pe013
+wait 1
+screenshot pe014
+wait 1
+screenshot pe015
+wait 1
+screenshot pe016
+wait 1
+screenshot pe017
+wait 1
+screenshot pe018
+wait 1
+screenshot pe019
+wait 1
+screenshot pe020
+wait 1
+screenshot pe021
+wait 1
+screenshot pe022
+wait 1
+screenshot pe023
+wait 1
+screenshot pe024
+wait 1
+screenshot pe025
+wait 1
+screenshot pe026
+wait 1
+screenshot pe027
+wait 1
+screenshot pe028
+wait 1
+screenshot pe029
+wait 1
+screenshot pe030
+wait 1
+screenshot pe031
+wait 1
+screenshot pe032
+wait 1
+screenshot pe033
+wait 1
+screenshot pe034
+wait 1
+screenshot pe035
+wait 1
+screenshot pe036
+wait 1
+screenshot pe037
+wait 1
+screenshot pe038
+wait 1
+screenshot pe039
+wait 1
+release
+screenshot pe040
+wait 1
+screenshot pe041
+wait 1
+screenshot pe042
+wait 1
+look 167.76 -7.31
+screenshot pe043
+wait 1
+look 150.18 -5.83
+screenshot pe044
+wait 1
+look 125.33 -3.72
+screenshot pe045
+wait 1
+look 96.84 -1.31
+screenshot pe046
+wait 1
+look 68.36 1.10
+screenshot pe047
+wait 1
+look 43.50 3.21
+screenshot pe048
+wait 1
+look 25.93 4.70
+screenshot pe049
+wait 1
+look 19.26 5.26
+screenshot pe050
+wait 1
+log pe looks back from about 11.2 s; the head reaches the first shelter at 11.25 s
+look 19.26 5.26
+screenshot pe051
+look 19.48 5.26
+screenshot pe052
+look 19.70 5.26
+screenshot pe053
+look 19.91 5.26
+screenshot pe054
+look 20.12 5.26
+screenshot pe055
+look 20.31 5.26
+screenshot pe056
+look 20.50 5.26
+screenshot pe057
+look 20.66 5.26
+screenshot pe058
+look 20.81 5.26
+screenshot pe059
+look 20.94 5.26
+screenshot pe060
+look 21.05 5.26
+screenshot pe061
+look 21.14 5.26
+screenshot pe062
+log pf from about 12.4 s
+screenshot pf000
+screenshot pf001
+screenshot pf002
+screenshot pf003
+screenshot pf004
+screenshot pf005
+screenshot pf006
+screenshot pf007
+cmd tick rate 20
+cmd tremor depth chase 0
+cmd tp @s -19.5 171.2 -331.5 180 3
+waitchunks
+wait 20
+cmd tick rate 5
+screenshot pg000
+wait 1
+screenshot pg001
+wait 1
+screenshot pg002
+wait 1
+screenshot pg003
+wait 1
+screenshot pg004
+wait 1
+screenshot pg005
+wait 1
+look 180.00 2.78
+screenshot pg006
+wait 1
+look 180.00 2.22
+screenshot pg007
+wait 1
+look 180.00 1.50
+screenshot pg008
+wait 1
+look 180.00 0.78
+screenshot pg009
+wait 1
+look 180.00 0.22
+screenshot pg010
+wait 1
+look 180.00 0.00
+screenshot pg011
+wait 1
+press forward+sprint
+screenshot pg012
+wait 1
+screenshot pg013
+wait 1
+screenshot pg014
+wait 1
+screenshot pg015
+wait 1
+screenshot pg016
+wait 1
+screenshot pg017
+wait 1
+screenshot pg018
+wait 1
+screenshot pg019
+wait 1
+screenshot pg020
+wait 1
+screenshot pg021
+wait 1
+screenshot pg022
+wait 1
+screenshot pg023
+wait 1
+screenshot pg024
+wait 1
+screenshot pg025
+wait 1
+screenshot pg026
+wait 1
+screenshot pg027
+wait 1
+screenshot pg028
+wait 1
+screenshot pg029
+wait 1
+screenshot pg030
+wait 1
+screenshot pg031
+wait 1
+screenshot pg032
+wait 1
+screenshot pg033
+wait 1
+screenshot pg034
+wait 1
+screenshot pg035
+wait 1
+screenshot pg036
+wait 1
+screenshot pg037
+wait 1
+screenshot pg038
+wait 1
+screenshot pg039
+wait 1
+screenshot pg040
+wait 1
+screenshot pg041
+wait 1
+screenshot pg042
+wait 1
+screenshot pg043
+wait 1
+screenshot pg044
+wait 1
+screenshot pg045
+wait 1
+screenshot pg046
+wait 1
+screenshot pg047
+wait 1
+screenshot pg048
+wait 1
+screenshot pg049
+wait 1
+screenshot pg050
+wait 1
+screenshot pg051
+wait 1
+screenshot pg052
+wait 1
+screenshot pg053
+wait 1
+screenshot pg054
+wait 1
+screenshot pg055
+wait 1
+screenshot pg056
+wait 1
+release
+screenshot pg057
+wait 1
+screenshot pg058
+wait 1
+screenshot pg059
+wait 1
+screenshot pg060
+wait 1
+screenshot pg061
+wait 1
+screenshot pg062
+wait 1
+screenshot pg063
+wait 1
+screenshot pg064
+wait 1
+screenshot pg065
+wait 1
+screenshot pg066
+wait 1
+screenshot pg067
+wait 1
+screenshot pg068
+wait 1
+screenshot pg069
+wait 1
+screenshot pg070
+wait 1
+screenshot pg071
+wait 1
+screenshot pg072
+wait 1
+screenshot pg073
+wait 1
+screenshot pg074
+wait 1
+screenshot pg075
+wait 1
+screenshot pg076
+wait 1
+screenshot pg077
+wait 1
+screenshot pg078
+wait 1
+screenshot pg079
+wait 1
+screenshot pg080
+wait 1
+screenshot pg081
+wait 1
+screenshot pg082
+wait 1
+screenshot pg083
+wait 1
+screenshot pg084
+wait 1
+screenshot pg085
+wait 1
+screenshot pg086
+wait 1
+screenshot pg087
+wait 1
+screenshot pg088
+wait 1
+screenshot pg089
+wait 1
+screenshot pg090
+wait 1
+screenshot pg091
+wait 1
+screenshot pg092
+wait 1
+screenshot pg093
+wait 1
+screenshot pg094
+wait 1
+screenshot pg095
+wait 1
+screenshot pg096
+wait 1
+screenshot pg097
+wait 1
+screenshot pg098
+wait 1
+screenshot pg099
+wait 1
+screenshot pg100
+wait 1
+screenshot pg101
+wait 1
+cmd tick rate 20
+wait 40
+wait 20
+screenshot pg_home
+log --- a second run: waiting too long under the first shelter
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+waitfor 40 depth: CHASE
+wait 60
+cmd tp @s 15.0 164.5 -41.0 19.26 7.26
+wait 39
+cmd tick rate 5
+look 19.26 7.26
+screenshot ph000
+look 19.49 7.26
+screenshot ph001
+look 19.72 7.26
+screenshot ph002
+look 19.95 7.26
+screenshot ph003
+look 20.17 7.26
+screenshot ph004
+look 20.38 7.26
+screenshot ph005
+look 20.60 7.26
+screenshot ph006
+look 20.80 7.26
+screenshot ph007
+look 20.99 7.26
+screenshot ph008
+look 21.17 7.26
+screenshot ph009
+look 21.35 7.26
+screenshot ph010
+look 21.51 7.26
+screenshot ph011
+look 21.65 7.26
+screenshot ph012
+look 21.78 7.26
+screenshot ph013
+look 21.90 7.26
+screenshot ph014
+look 22.00 7.26
+screenshot ph015
+look 22.09 7.26
+screenshot ph016
+look 22.16 7.26
+screenshot ph017
+look 22.21 7.26
+screenshot ph018
+look 22.24 7.26
+screenshot ph019
+look 22.26 7.26
+screenshot ph020
+look 22.26 7.26
+screenshot ph021
+look 22.24 7.26
+screenshot ph022
+look 22.20 7.26
+screenshot ph023
+look 22.15 7.26
+screenshot ph024
+look 22.08 7.26
+screenshot ph025
+look 21.99 7.26
+screenshot ph026
+look 21.88 7.26
+screenshot ph027
+look 21.76 7.26
+screenshot ph028
+look 21.63 7.26
+screenshot ph029
+look 21.48 7.26
+screenshot ph030
+look 21.32 7.26
+screenshot ph031
+look 21.15 7.26
+screenshot ph032
+look 20.96 7.26
+screenshot ph033
+look 20.77 7.26
+screenshot ph034
+look 20.56 7.26
+screenshot ph035
+look 20.35 7.26
+screenshot ph036
+look 20.13 7.26
+screenshot ph037
+look 19.91 7.26
+screenshot ph038
+look 19.68 7.26
+screenshot ph039
+look 19.45 7.26
+screenshot ph040
+look 19.22 7.26
+screenshot ph041
+look 18.99 7.26
+screenshot ph042
+look 18.76 7.26
+screenshot ph043
+look 18.54 7.26
+screenshot ph044
+look 18.32 7.26
+screenshot ph045
+look 18.10 7.26
+screenshot ph046
+look 17.89 7.26
+screenshot ph047
+look 17.69 7.26
+screenshot ph048
+look 17.50 7.26
+screenshot ph049
+screenshot ph050
+screenshot ph051
+screenshot ph052
+screenshot ph053
+screenshot ph054
+screenshot ph055
+screenshot ph056
+screenshot ph057
+screenshot ph058
+screenshot ph059
+screenshot ph060
+screenshot ph061
+screenshot ph062
+screenshot ph063
+screenshot ph064
+screenshot ph065
+screenshot ph066
+screenshot ph067
+screenshot ph068
+screenshot ph069
+screenshot ph070
+screenshot ph071
+screenshot ph072
+screenshot ph073
+screenshot ph074
+screenshot ph075
+screenshot ph076
+screenshot ph077
+screenshot ph078
+screenshot ph079
+screenshot ph080
+screenshot ph081
+screenshot ph082
+screenshot ph083
+screenshot ph084
+screenshot ph085
+screenshot ph086
+screenshot ph087
+screenshot ph088
+screenshot ph089
+screenshot ph090
+screenshot ph091
+screenshot ph092
+screenshot ph093
+screenshot ph094
+screenshot ph095
+screenshot ph096
+screenshot ph097
+screenshot ph098
+screenshot ph099
+screenshot ph100
+screenshot ph101
+screenshot ph102
+screenshot ph103
+screenshot ph104
+screenshot ph105
+screenshot ph106
+screenshot ph107
+screenshot ph108
+screenshot ph109
+screenshot ph110
+screenshot ph111
+screenshot ph112
+screenshot ph113
+screenshot ph114
+screenshot ph115
+screenshot ph116
+screenshot ph117
+screenshot ph118
+screenshot ph119
+screenshot ph120
+screenshot ph121
+screenshot ph122
+screenshot ph123
+screenshot ph124
+screenshot ph125
+screenshot ph126
+screenshot ph127
+screenshot ph128
+screenshot ph129
+cmd tick rate 20
+wait 40
+wait 20
+screenshot ph_home
+cmd gamerule sendCommandFeedback true
+quit

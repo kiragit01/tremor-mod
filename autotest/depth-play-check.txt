@@ -13,19 +13,19 @@ waitfor 200 depth: VOID
 waitchunks
 cmd tremor depth at 76
 waitfor 100 depth: ROUTE
-lookat 20 170 -57
+lookat 15 169 -41
 wait 70
 screenshot k01_route_from_start
 cmd tremor depth status
-cmd tp @s 15 168 -42
-lookat 20 170 -57
+cmd tp @s 10 168 -26
+lookat 15 169 -41
 wait 30
 screenshot k02_shelter_15_blocks
-cmd tp @s 26 166 -50
-lookat 20 169 -57
+cmd tp @s 22 166 -35
+lookat 15 169 -41
 wait 10
 screenshot k03_shelter_other_side
-cmd tp @s 20 163 -57
+cmd tp @s 15 163 -41
 look 0 -85
 wait 1
 look 0 -89
@@ -33,14 +33,14 @@ wait 10
 screenshot k04_under_the_throat_up
 look 30 -89
 wait 4
-lookat 20 175 -56.5
+lookat 15 175 -40.5
 wait 4
 screenshot k04b_under_the_throat_up
 log air run down under water
-cmd tp @s 30 168 -40
+cmd tp @s 30 168 -20
 wait 200
 screenshot k05_air_low
-cmd tp @s 20.0 168.3 -57.0
+cmd tp @s 15.0 168.0 -41.0
 look 90 10
 wait 40
 screenshot k06_in_pocket_breathing
@@ -49,7 +49,7 @@ screenshot k07_in_pocket_later
 cmd tremor depth status
 log sprint-swim along the first leg
 cmd tp @s 0.5 160 0.5
-lookat 20 166 -57
+lookat 15 165 -41
 wait 5
 press forward+sprint
 wait 100
