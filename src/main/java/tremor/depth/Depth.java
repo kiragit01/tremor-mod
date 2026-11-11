@@ -39,6 +39,7 @@ import tremor.core.depth.DepthChase;
 import tremor.core.depth.DepthMotion;
 import tremor.core.depth.DepthRoute;
 import tremor.core.depth.DepthShelter;
+import tremor.core.depth.DepthTunnels;
 import tremor.core.depth.DepthWall;
 import tremor.network.TremorBlackoutPayload;
 import tremor.network.TremorDepthPayload;
@@ -80,6 +81,8 @@ public final class Depth {
     private static boolean nextPlay = true;
     /** The next run's route seed, if one was asked for ({@code /tremor depth seed}); otherwise a new one every run. */
     private static Long nextSeed;
+    /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
+    private static boolean nextDirect;
     /** The eye's width ({@code /tremor depth eye}), for the owner to choose. */
     private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
 
@@ -109,6 +112,14 @@ public final class Depth {
         final Map<Integer, java.util.List<BlockPos>> shelters = new HashMap<>();
         /** The lantern's lights now, by place, and their levels. */
         final Map<BlockPos, Integer> lights = new HashMap<>();
+        /** Started at the wall's hole ({@code /tremor depth tunnels}): no first frame, no route behind. */
+        final boolean direct;
+        /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
+        private DepthTunnels tunnels;
+        final int[] facing;
+        final BlockPos mouth;
+        /** Game time the player swam into the hole; -1: not yet. */
+        long inTunnels = -1;
 
         Event(ServerPlayer p, ResourceKey<Level> fromLevel, Vec3 fromPos) {
             player = p.getUUID();
@@ -118,6 +129,39 @@ public final class Depth {
             this.seed = nextSeed != null ? nextSeed : new java.util.Random().nextLong();
             nextSeed = null;
             this.route = DepthRoute.of(seed, ARRIVE_X, ARRIVE_Y, ARRIVE_Z);
+            this.direct = nextDirect;
+            nextDirect = false;
+            this.facing = DepthWall.facing(route);
+            int h = route.hole();
+            this.mouth = BlockPos.containing(route.x(h), route.y(h), route.z(h));
+        }
+
+        DepthTunnels tunnels() {
+            if (tunnels == null) {
+                tunnels = DepthTunnels.of(seed);
+            }
+            return tunnels;
+        }
+
+        /** The block of the tunnels' cell {@code (a, b, k)}. */
+        BlockPos cell(int a, int b, int k) {
+            int[] o = DepthTunnels.toWorld(facing, a, b, k);
+            return mouth.offset(o[0], o[1], o[2]);
+        }
+
+        BlockPos cell(long key) {
+            return cell(DepthTunnels.a(key), DepthTunnels.b(key), DepthTunnels.k(key));
+        }
+
+        /** The world point of a point in cells. */
+        Vec3 world(double[] c) {
+            double[] w = DepthTunnels.worldPoint(facing, c[0], c[1], c[2]);
+            return new Vec3(mouth.getX() + w[0], mouth.getY() + w[1], mouth.getZ() + w[2]);
+        }
+
+        /** The point in cells of a world point. */
+        double[] cells(Vec3 p) {
+            return DepthTunnels.cellPoint(facing, p.x - mouth.getX(), p.y - mouth.getY(), p.z - mouth.getZ());
         }
     }
 
@@ -143,6 +187,11 @@ public final class Depth {
                         .executes(Depth::chaseCommand)))
                 .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
                         .executes(Depth::seedCommand)))
+                .then(Commands.literal("tunnels").executes(ctx -> tunnelsCommand(ctx, null))
+                        .then(Commands.argument("seed", LongArgumentType.longArg())
+                                .executes(ctx -> tunnelsCommand(ctx, LongArgumentType.getLong(ctx, "seed")))))
+                .then(Commands.literal("way").then(Commands.argument("index", IntegerArgumentType.integer(0, 400))
+                        .executes(Depth::wayCommand)))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
                 .then(Commands.literal("status").executes(Depth::statusCommand));
     }
@@ -250,6 +299,37 @@ public final class Depth {
         return 1;
     }
 
+    /**
+     * A run started at the wall's hole, for trying and filming the tunnels: the player arrives under black a few blocks
+     * in front of the hole, the first frame and the route behind them skipped, the air real.
+     */
+    private static int tunnelsCommand(CommandContext<CommandSourceStack> ctx, Long seed) throws CommandSyntaxException {
+        if (seed != null) {
+            nextSeed = seed;
+        }
+        nextDirect = true;
+        return enter(ctx, true);
+    }
+
+    /**
+     * Puts the player in cell {@code index} of the tunnels' way, the view kept (a film's shortcut, made between its
+     * sequences).
+     */
+    private static int wayCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Event e = event;
+        if (e == null || !e.play || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("Not in the Depth's play"));
+            return 0;
+        }
+        java.util.List<int[]> way = e.tunnels().way();
+        int[] c = way.get(Math.min(way.size() - 1, IntegerArgumentType.getInteger(ctx, "index")));
+        Vec3 to = e.world(new double[]{c[0] + 0.5, c[1] + 0.2, c[2] + 0.5});
+        player.teleportTo(player.serverLevel(), to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot());
+        player.setDeltaMovement(Vec3.ZERO);
+        return 1;
+    }
+
     /** Fixes the next run's route (a film's, so that its script knows where the shelters are). */
     private static int seedCommand(CommandContext<CommandSourceStack> ctx) {
         long seed = LongArgumentType.getLong(ctx, "seed");
@@ -306,6 +386,12 @@ public final class Depth {
                     text += String.format(java.util.Locale.ROOT, "; the creature %.1f s on its way, its head %.1f blocks along",
                             tc, DepthChase.head(e.route, tc));
                 }
+                DepthTunnels tn = e.tunnels();
+                text += String.format(java.util.Locale.ROOT, "; tunnels from the hole at %d %d %d facing %d %d: pockets %s,"
+                                + " forks %s, loops %s",
+                        e.mouth.getX(), e.mouth.getY(), e.mouth.getZ(), e.facing[0], e.facing[1],
+                        java.util.Arrays.toString(tn.pockets()), java.util.Arrays.toString(tn.forks()),
+                        tn.loops().stream().map(java.util.Arrays::toString).toList());
             }
         }
         String said = text;
@@ -345,8 +431,11 @@ public final class Depth {
                 if (e.ticks == FADE_IN_TICKS) {
                     moving = true;
                     try {
-                        // The player's own view is kept: the mod never turns their head.
-                        player.teleportTo(level, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, Set.of(), player.getYRot(), player.getXRot());
+                        // The player's own view is kept: the mod never turns their head. A run at the hole puts them
+                        // three blocks out from it, their eyes level with it.
+                        Vec3 to = e.direct ? Vec3.atCenterOf(e.mouth).add(-3 * e.facing[0], -1.62, -3 * e.facing[1])
+                                : new Vec3(ARRIVE_X, ARRIVE_Y, ARRIVE_Z);
+                        player.teleportTo(level, to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot());
                     } finally {
                         moving = false;
                     }
@@ -356,12 +445,14 @@ public final class Depth {
                     if (e.play) {
                         buildShelters(e, level);
                         buildWall(e, level);
+                        buildTunnels(e, level);
                     }
                     send(e, player);
                 } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
                     blackout(player, false, FADE_OUT_TICKS);
                     e.phase = Phase.INSIDE;
-                    e.start = level.getGameTime();
+                    // A run at the hole begins where the first frame ends.
+                    e.start = level.getGameTime() - (e.direct ? Math.round(DepthMotion.END * 20) : 0);
                     send(e, player);
                 }
             }
@@ -460,7 +551,11 @@ public final class Depth {
      */
     private static void play(Event e, ServerPlayer player, ServerLevel level) {
         long now = level.getGameTime();
-        if (e.chase < 0) {
+        if (e.inTunnels >= 0) {
+            tunnels(e, player, level);
+            return;
+        }
+        if (e.chase < 0 && !e.direct) {
             if (inShelter(e, player, 1)) {
                 e.chase = now;
                 send(e, player);
@@ -470,9 +565,15 @@ public final class Depth {
         }
         breakShelters(e, level);
         if (through(e, player)) {
-            Tremor.LOGGER.info("depth: through the hole {} s after the creature set off", String.format(java.util.Locale.ROOT,
-                    "%.1f", (now - e.chase) / 20.0));
-            finish(e, player, level, "You got through", "THROUGH");
+            // Into the hole: the huge creature behind lets loose the oil after them (DepthOil).
+            e.inTunnels = now;
+            Tremor.LOGGER.info("depth: into the tunnels{}", e.chase < 0 ? "" : String.format(java.util.Locale.ROOT,
+                    " %.1f s after the creature set off", (now - e.chase) / 20.0));
+            player.displayClientMessage(Component.literal("depth: TUNNELS"), true);
+            send(e, player);
+            return;
+        }
+        if (e.chase < 0) {
             return;
         }
         double tc = (now - e.chase) / 20.0;
@@ -609,6 +710,53 @@ public final class Depth {
         return in > 0 && Math.abs(across) < 0.8 && Math.abs(c.y) < 0.8;
     }
 
+    /** The dark stones of the tunnels' rock: the wall's own. */
+    private static final Block[] ROCK = WALL;
+    /** The faint light of a pocket in the tunnels, and of the cave at their end. */
+    static final int POCKET_LIGHT = 11, CAVE_LIGHT = 9;
+
+    /**
+     * Builds the tunnels behind the hole ({@link DepthTunnels}) under the black of arrival: their water, air and lights,
+     * and the shell of rock round them wherever there is open water (the wall's own stones stay as they are, its
+     * hole's light too, and the block closing the hole is opened).
+     */
+    private static void buildTunnels(Event e, ServerLevel level) {
+        for (Map.Entry<Long, Integer> c : e.tunnels().cells().entrySet()) {
+            BlockPos pos = e.cell(c.getKey());
+            if (pos.getY() > ARRIVE_Y + 38) {
+                continue; // never out of the water
+            }
+            BlockState here = level.getBlockState(pos);
+            int kind = c.getValue();
+            BlockState want = switch (kind) {
+                case DepthTunnels.ROCK -> ROCK[(int) Math.floorMod(pos.asLong() * 0x9E3779B97F4A7C15L >>> 33, (long) ROCK.length)]
+                        .defaultBlockState();
+                case DepthTunnels.POCKET_AIR, DepthTunnels.CAVE_AIR -> Blocks.AIR.defaultBlockState();
+                case DepthTunnels.POCKET_LIGHT -> Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, POCKET_LIGHT);
+                case DepthTunnels.CAVE_LIGHT -> Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, CAVE_LIGHT);
+                default -> Blocks.WATER.defaultBlockState();
+            };
+            if (kind == DepthTunnels.ROCK ? !here.is(Blocks.WATER) : here == want || e.keep.contains(pos)) {
+                continue;
+            }
+            place(level, pos, want);
+            e.built.add(pos);
+        }
+    }
+
+    /**
+     * Sets a block without telling its neighbours and takes back any flow the game set going there: the tunnels' water,
+     * air and oil stay exactly where they are put (the oil would otherwise run down into the water under it).
+     */
+    private static void place(ServerLevel level, BlockPos pos, BlockState state) {
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+        level.getFluidTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(pos));
+    }
+
+    /** The tunnels, each tick from the player swimming into the hole. */
+    private static void tunnels(Event e, ServerPlayer player, ServerLevel level) {
+    }
+
     /** Water again wherever this run built. */
     private static void unbuild(Event e, ServerLevel level) {
         for (BlockPos pos : e.built) {
@@ -636,7 +784,7 @@ public final class Depth {
 
     private static void send(Event e, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : -1,
-                visibility, skin, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth, e.play, e.seed, e.chase));
+                visibility, skin, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
     }
 
     // ---- the end ----

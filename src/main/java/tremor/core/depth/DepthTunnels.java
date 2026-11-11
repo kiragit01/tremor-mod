@@ -1,0 +1,580 @@
+package tremor.core.depth;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Random;
+import java.util.Set;
+
+/**
+ * The tunnels behind the wall's hole, the Depth's second act, made anew for every run from a seed: a way one block wide
+ * and one high through rock, full of water, about {@value #LENGTH} blocks long (some 45 seconds of sprint-swim),
+ * winding gently up, down and sideways, and coming up at its end through a short shaft into a cave with air.
+ * Along it:
+ * <ul>
+ *     <li>air pockets: small rough chambers right over the way, two high, with room for one player's head in air
+ *     when they stop under it, and a faint light; the first some 15 blocks in (the player comes in from the open water
+ *     with little air left), then every 30 to 40;</li>
+ *     <li>forks, a few blocks before some of the pockets: one branch is the way, from which the pocket's light can just
+ *     be made out, the other a dead end of 6 to 10 blocks;</li>
+ *     <li>loops, where the way doubles back beside itself (a hairpin) with only one or two blocks of rock between its
+ *     legs: the oil creature's short cuts ({@link DepthOil}).</li>
+ * </ul>
+ * Only what the player can reach or see is built: the open cells and a shell of rock {@value #SHELL} thick round them.
+ * Away from the loops, no two parts of the tunnels come within three blocks of rock of each other, so the creature
+ * cannot cut through anywhere else.
+ * <p>
+ * In cells round the hole's mouth as {@link DepthWall} has them: {@code a} across (level), {@code b} up, {@code k} in;
+ * the first {@value DepthWall#TUNNEL} cells of the way are the hole itself.
+ */
+public final class DepthTunnels {
+    /** Kinds of cell. */
+    public static final int WATER = 0, ROCK = 1, POCKET_AIR = 2, POCKET_LIGHT = 3, CAVE_AIR = 4, CAVE_WATER = 5,
+            CAVE_LIGHT = 6;
+    /** Cells of the way from the hole's mouth to the foot of the shaft. */
+    public static final int LENGTH = 170;
+    /** How high the shaft into the cave climbs, and how thick the rock round everything is. */
+    public static final int SHAFT = 4, SHELL = 2;
+    /** How high and low the way may wander from the hole (the cave over its end stays under the surface). */
+    public static final int UP = 3, DOWN = -10;
+
+    /** How far across the way goes where it turns aside at a fork. */
+    private static final int TURN = 4;
+    private static final int[] K = {0, 0, 1}, BACK = {0, 0, -1}, UP_DIR = {0, 1, 0};
+    private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+
+    private final List<int[]> way;
+    private final List<List<int[]>> deadEnds;
+    private final int[] pockets, forks;
+    private final List<int[]> loops;
+    private final Map<Long, Integer> cells;
+    /** The middle of each pocket's air (where a head breathes) and of the cave's air. */
+    private final List<double[]> pocketAir;
+    private final double[] caveAir;
+
+    private DepthTunnels(List<int[]> way, List<List<int[]>> deadEnds, int[] pockets, int[] forks, List<int[]> loops,
+                         Map<Long, Integer> cells, List<double[]> pocketAir, double[] caveAir) {
+        this.way = way;
+        this.deadEnds = deadEnds;
+        this.pockets = pockets;
+        this.forks = forks;
+        this.loops = loops;
+        this.cells = cells;
+        this.pocketAir = pocketAir;
+        this.caveAir = caveAir;
+    }
+
+    /** The tunnels of {@code seed}: the same every time for the same seed. */
+    public static DepthTunnels of(long seed) {
+        Random random = new Random(seed ^ 0x7E11E15L);
+        while (true) {
+            DepthTunnels t = attempt(random);
+            if (t != null) {
+                return t;
+            }
+        }
+    }
+
+    // ---- what it is ----
+
+    /** The way from the hole's mouth up the shaft: index {@code 0} the mouth, the last the shaft's top. */
+    public List<int[]> way() {
+        return Collections.unmodifiableList(way);
+    }
+
+    /** The index in {@link #way} of the foot of the shaft: from there it climbs into the cave. */
+    public int shaft() {
+        return LENGTH;
+    }
+
+    public List<List<int[]>> deadEnds() {
+        return Collections.unmodifiableList(deadEnds);
+    }
+
+    /** The indices in {@link #way} under each pocket's neck. */
+    public int[] pockets() {
+        return pockets.clone();
+    }
+
+    /** The indices in {@link #way} where a dead end branches off. */
+    public int[] forks() {
+        return forks.clone();
+    }
+
+    /** Each loop's stretch of the way, {@code {from, to}} indices: in it the legs lie one or two blocks apart. */
+    public List<int[]> loops() {
+        return Collections.unmodifiableList(loops);
+    }
+
+    /** Every cell built, its key ({@link #key}) to its kind. */
+    public Map<Long, Integer> cells() {
+        return Collections.unmodifiableMap(cells);
+    }
+
+    /** The kind of a cell, or -1 if nothing is built there. */
+    public int kind(int a, int b, int k) {
+        return cells.getOrDefault(key(a, b, k), -1);
+    }
+
+    /** The middle of pocket {@code i}'s air, where a head breathes, in cells. */
+    public double[] pocketAir(int i) {
+        return pocketAir.get(i).clone();
+    }
+
+    /** The middle of the cave's air. */
+    public double[] caveAir() {
+        return caveAir.clone();
+    }
+
+    /** Whether a head at {@code (a, b, k)} (cells, fractional) is in the cave's air: out of the water at the end. */
+    public boolean inCaveAir(double a, double b, double k) {
+        return kind((int) Math.floor(a), (int) Math.floor(b), (int) Math.floor(k)) == CAVE_AIR
+                || kind((int) Math.floor(a), (int) Math.floor(b), (int) Math.floor(k)) == CAVE_LIGHT;
+    }
+
+    /** Twenty bits a coordinate, so that a key fits in 60 bits (the creature packs two more in beside it). */
+    private static final int OFF = 1 << 19, MASK = (1 << 20) - 1;
+
+    public static long key(int a, int b, int k) {
+        return (long) (a + OFF) << 40 | (long) (b + OFF) << 20 | (k + OFF);
+    }
+
+    public static int a(long key) {
+        return (int) (key >>> 40) - OFF;
+    }
+
+    public static int b(long key) {
+        return (int) (key >>> 20 & MASK) - OFF;
+    }
+
+    public static int k(long key) {
+        return (int) (key & MASK) - OFF;
+    }
+
+    /** Whether a cell of this kind is open (water or air), not rock. */
+    public static boolean open(int kind) {
+        return kind >= 0 && kind != ROCK;
+    }
+
+    // ---- how it is made ----
+
+    private record Loop(int start, int legs, int gap, int[] side) {
+        int cells() {
+            return 2 * legs + 2 * gap + 1;
+        }
+    }
+
+    private record Fork(int at, boolean turn, int[] side) {
+    }
+
+    private static DepthTunnels attempt(Random r) {
+        List<int[]> way = new ArrayList<>();
+        for (int k = 0; k < DepthWall.TUNNEL; k++) {
+            way.add(new int[]{0, 0, k});
+        }
+        // The plan, in cells of the way: pockets, forks a few cells before some of them, loops between.
+        List<Integer> pocketList = new ArrayList<>();
+        for (int p = 13 + r.nextInt(4); p <= LENGTH - 14; p += 30 + r.nextInt(11)) {
+            pocketList.add(p);
+        }
+        // The last stretch, up the shaft into the cave, is never longer than the others.
+        int lastPocket = pocketList.get(pocketList.size() - 1);
+        if (LENGTH + SHAFT - lastPocket > 40) {
+            pocketList.add(Math.min(LENGTH - 3, lastPocket + 30));
+        }
+        List<Integer> later = new ArrayList<>(pocketList.subList(1, pocketList.size()));
+        Collections.shuffle(later, r);
+        int forkCount = Math.min(later.size(), 2 + r.nextInt(2));
+        List<Fork> forkList = new ArrayList<>();
+        for (int n = 0; n < forkCount; n++) {
+            // Where the way turns aside at the fork it goes four cells across first, so the dead end straight on
+            // stays three blocks of rock from it.
+            boolean turn = r.nextBoolean();
+            forkList.add(new Fork(later.get(n) - (turn ? 7 : 5) - r.nextInt(2), turn, SIDES[r.nextInt(4)]));
+        }
+        forkList.sort((x, y) -> Integer.compare(x.at, y.at));
+        boolean[] straight = new boolean[LENGTH + 1];
+        for (int p : pocketList) {
+            mark(straight, p - 2, p + 2);
+        }
+        for (Fork f : forkList) {
+            mark(straight, f.at - 2, f.at + 9);
+        }
+        List<Loop> loopList = new ArrayList<>();
+        int loopCount = 2 + r.nextInt(2);
+        for (int tries = 0; loopList.size() < loopCount && tries < 200; tries++) {
+            int gap = r.nextBoolean() ? 1 : 2, legs = gap == 1 ? 3 + r.nextInt(2) : 6 + r.nextInt(2);
+            Loop loop = new Loop(DepthWall.TUNNEL + 8 + r.nextInt(LENGTH), legs, gap, SIDES[r.nextInt(4)]);
+            int from = loop.start - 5, to = loop.start + loop.cells() + legs + 4;
+            if (to > LENGTH - 6 || busy(straight, from, to)) {
+                continue;
+            }
+            boolean clear = true;
+            for (Loop o : loopList) {
+                clear &= to + 4 < o.start - 5 || from > o.start + o.cells() + o.legs + 8;
+            }
+            if (clear) {
+                loopList.add(loop);
+                mark(straight, from, to);
+            }
+        }
+        if (loopList.size() < 2) {
+            return null;
+        }
+        loopList.sort((x, y) -> Integer.compare(x.start, y.start));
+        // The way, step by step.
+        List<int[]> loopRanges = new ArrayList<>();
+        int[] run = K, lastDrift = null;
+        int runLeft = 0;
+        while (way.size() < LENGTH) {
+            int i = way.size();
+            Loop loop = null;
+            for (Loop l : loopList) {
+                if (l.start == i) {
+                    loop = l;
+                }
+            }
+            Fork fork = null;
+            for (Fork f : forkList) {
+                if (f.at + 1 == i && f.turn) {
+                    fork = f;
+                }
+            }
+            if (loop != null) {
+                int[] side = loop.side;
+                if (side[1] != 0 && !within(last(way)[1] + side[1] * 2 * (loop.gap + 1))) {
+                    side = new int[]{0, -side[1], 0};
+                    if (!within(last(way)[1] + side[1] * 2 * (loop.gap + 1))) {
+                        side = new int[]{1, 0, 0};
+                    }
+                }
+                int from = way.size() - 4;
+                steps(way, K, loop.legs);
+                steps(way, side, loop.gap + 1);
+                steps(way, BACK, loop.legs - 1);
+                steps(way, side, loop.gap + 1);
+                // The third leg runs beside the second all its length before the way may wander again.
+                steps(way, K, loop.legs + 2);
+                loopRanges.add(new int[]{from, way.size() - 1});
+                lastDrift = side;
+                run = K;
+                runLeft = 0;
+                continue;
+            }
+            if (fork != null) {
+                // The way turns aside at the fork; the dead end goes straight on.
+                int[] side = fork.side;
+                if (side[1] != 0 && !within(last(way)[1] + side[1] * TURN)) {
+                    side = new int[]{side[1], 0, 0};
+                }
+                steps(way, side, TURN);
+                lastDrift = side;
+                run = K;
+                runLeft = 0;
+                continue;
+            }
+            if (straight[Math.min(i, LENGTH)]) {
+                steps(way, K, 1);
+                run = K;
+                runLeft = 0;
+                continue;
+            }
+            if (runLeft == 0) {
+                if (run != K) {
+                    run = K;
+                    runLeft = 2 + r.nextInt(4);
+                } else if (r.nextDouble() < 0.6) {
+                    int[] side = SIDES[r.nextInt(4)];
+                    if (lastDrift != null && side[0] == -lastDrift[0] && side[1] == -lastDrift[1]) {
+                        side = lastDrift;
+                    }
+                    runLeft = 1 + r.nextInt(3);
+                    int[] at = last(way);
+                    if (side[1] != 0 && !within(at[1] + side[1] * runLeft) || Math.abs(at[0] + side[0] * runLeft) > 24) {
+                        side = new int[]{at[0] > 0 ? -1 : 1, 0, 0};
+                    }
+                    run = side;
+                    lastDrift = side;
+                } else {
+                    runLeft = 2 + r.nextInt(4);
+                }
+            }
+            steps(way, run, 1);
+            runLeft--;
+        }
+        while (way.size() > LENGTH) {
+            way.remove(way.size() - 1);
+        }
+        steps(way, UP_DIR, SHAFT);
+
+        Map<Long, Integer> cells = new HashMap<>();
+        for (int[] c : way) {
+            cells.put(key(c[0], c[1], c[2]), WATER);
+        }
+        // The dead ends: straight on where the way turned aside, otherwise off to the side; one may kink once.
+        List<List<int[]>> deadEnds = new ArrayList<>();
+        int[] forkAt = new int[forkList.size()];
+        for (int n = 0; n < forkList.size(); n++) {
+            Fork f = forkList.get(n);
+            forkAt[n] = f.at;
+            int[] dir = f.turn ? K : f.side;
+            int[] c = way.get(f.at).clone();
+            if (!f.turn && dir[1] != 0 && !within(c[1] + dir[1] * 10)) {
+                dir = new int[]{dir[1], 0, 0};
+            }
+            List<int[]> dead = new ArrayList<>();
+            int length = 6 + r.nextInt(5), kinkAt = r.nextBoolean() ? 3 + r.nextInt(3) : -1;
+            int[] kink = dir == K ? SIDES[r.nextInt(4)] : (r.nextBoolean() ? K : BACK);
+            for (int s = 0; s < length; s++) {
+                int[] d = s == kinkAt ? kink : dir;
+                c = new int[]{c[0] + d[0], c[1] + d[1], c[2] + d[2]};
+                if (cells.containsKey(key(c[0], c[1], c[2]))) {
+                    return null;
+                }
+                dead.add(c);
+                cells.put(key(c[0], c[1], c[2]), WATER);
+            }
+            deadEnds.add(dead);
+        }
+        // The pockets: a rough chamber of air right over the way, two high, a faint light in its top: a player stops
+        // under it and their head is in the air.
+        int[] pocketAt = pocketList.stream().mapToInt(Integer::intValue).toArray();
+        List<double[]> pocketAir = new ArrayList<>();
+        for (int p : pocketAt) {
+            int[] c = way.get(p);
+            if (way.get(p - 1)[1] != c[1] || way.get(p + 1)[1] != c[1]) {
+                return null;
+            }
+            List<int[]> air = new ArrayList<>();
+            air.add(new int[]{c[0], c[1] + 1, c[2]});
+            air.add(new int[]{c[0], c[1] + 2, c[2]});
+            for (int da = -1; da <= 1; da++) {
+                for (int dk = -1; dk <= 1; dk++) {
+                    if ((da != 0 || dk != 0) && r.nextDouble() < 0.4) {
+                        air.add(new int[]{c[0] + da, c[1] + 1, c[2] + dk});
+                        if (r.nextDouble() < 0.5) {
+                            air.add(new int[]{c[0] + da, c[1] + 2, c[2] + dk});
+                        }
+                    }
+                }
+            }
+            int[] light = air.get(air.size() - 1);
+            for (int[] a : air) {
+                if (cells.put(key(a[0], a[1], a[2]), a == light ? POCKET_LIGHT : POCKET_AIR) != null) {
+                    return null;
+                }
+            }
+            pocketAir.add(new double[]{c[0] + 0.5, c[1] + 1.5, c[2] + 0.5});
+        }
+        // The cave: a rough lump of air some seven blocks across over a pool, the shaft coming up through the
+        // pool's floor near its edge.
+        int[] top = last(way);
+        int[] off = new int[][]{{2, 0, 0}, {-2, 0, 0}, {0, 0, 2}}[r.nextInt(3)];
+        double ca = top[0] + 0.5 + off[0], cb = top[1] + 4.2, ck = top[2] + 0.5 + off[2];
+        double rx = 3.3 + r.nextDouble() * 0.7, ry = 2.6 + r.nextDouble() * 0.5, rz = 3.3 + r.nextDouble() * 0.7;
+        double[] bump = {r.nextDouble() * 6.3, r.nextDouble() * 6.3, r.nextDouble() * 6.3};
+        List<int[]> caveAirCells = new ArrayList<>();
+        for (int a = (int) (ca - 5); a <= ca + 5; a++) {
+            for (int b = top[1] + 1; b <= top[1] + 7; b++) {
+                for (int k = (int) (ck - 5); k <= ck + 5; k++) {
+                    double dx = a + 0.5 - ca, dy = b + 0.5 - cb, dz = k + 0.5 - ck;
+                    double ang = Math.atan2(dz, dx), up = Math.atan2(dy, Math.hypot(dx, dz));
+                    double lump = 1 + 0.15 * Math.sin(3 * ang + bump[0]) * Math.cos(up) + 0.1 * Math.sin(5 * ang + 2 * up + bump[1])
+                            + 0.08 * Math.sin(2 * up + bump[2]);
+                    double d = Math.sqrt(dx * dx / (rx * rx) + dy * dy / (ry * ry) + dz * dz / (rz * rz));
+                    boolean forced = a == top[0] && k == top[2] && b <= top[1] + 3;
+                    if (d < lump || forced) {
+                        int kind = b <= top[1] + 2 ? CAVE_WATER : CAVE_AIR;
+                        if (cells.put(key(a, b, k), kind) != null) {
+                            return null;
+                        }
+                        if (kind == CAVE_AIR) {
+                            caveAirCells.add(new int[]{a, b, k});
+                        }
+                    }
+                }
+            }
+        }
+        // Two dim lights high in the cave, so the fall of the rock can be seen.
+        caveAirCells.sort((x, y) -> Integer.compare(y[1], x[1]));
+        for (int n = 0; n < 2 && n < caveAirCells.size(); n++) {
+            int[] c = caveAirCells.get(r.nextInt(Math.max(1, caveAirCells.size() / 3)));
+            cells.put(key(c[0], c[1], c[2]), CAVE_LIGHT);
+        }
+        // A pool never lies beside air on its own level, nor under it anywhere but at its surface.
+        for (Map.Entry<Long, Integer> e : cells.entrySet()) {
+            if (e.getValue() == CAVE_WATER) {
+                long c = e.getKey();
+                for (int[] s : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}}) {
+                    int kind = cells.getOrDefault(key(a(c) + s[0], b(c) + s[1], k(c) + s[2]), -1);
+                    if (kind == CAVE_AIR || kind == CAVE_LIGHT) {
+                        return null;
+                    }
+                }
+            }
+        }
+        // Air lies only over water, never beside or under it, or the water would flow in.
+        for (Map.Entry<Long, Integer> e : cells.entrySet()) {
+            int kind = e.getValue();
+            if (kind != POCKET_AIR && kind != POCKET_LIGHT && kind != CAVE_AIR && kind != CAVE_LIGHT) {
+                continue;
+            }
+            long c = e.getKey();
+            for (int[] s : NEIGHBOURS) {
+                int other = cells.getOrDefault(key(a(c) + s[0], b(c) + s[1], k(c) + s[2]), -1);
+                if ((other == WATER || other == CAVE_WATER) && s[1] != -1) {
+                    return null;
+                }
+            }
+        }
+        if (!apart(cells, way, deadEnds, loopRanges, forkAt)) {
+            return null;
+        }
+        // The rock: a shell round everything open, never in front of the wall's face.
+        Map<Long, Integer> rock = new HashMap<>();
+        for (long c : cells.keySet()) {
+            for (int da = -SHELL; da <= SHELL; da++) {
+                for (int db = -SHELL; db <= SHELL; db++) {
+                    for (int dk = -SHELL; dk <= SHELL; dk++) {
+                        int k = k(c) + dk;
+                        long n = key(a(c) + da, b(c) + db, k);
+                        if (k >= 0 && !cells.containsKey(n)) {
+                            rock.put(n, ROCK);
+                        }
+                    }
+                }
+            }
+        }
+        cells.putAll(rock);
+        double[] caveMiddle = {top[0] + 0.5 + off[0] * 0.5, top[1] + 4.5, top[2] + 0.5 + off[2] * 0.5};
+        return new DepthTunnels(way, deadEnds, pocketAt, forkAt, loopRanges, cells, pocketAir, caveMiddle);
+    }
+
+    /**
+     * Whether no two open cells come within three cells of each other unless the way between them is short (a bend,
+     * a fork, one room) or both lie in one loop: so nowhere but at the loops is the rock between two parts of the
+     * tunnels less than three blocks, which the creature cannot cut through.
+     */
+    private static boolean apart(Map<Long, Integer> cells, List<int[]> way, List<List<int[]>> deadEnds,
+                                 List<int[]> loopRanges, int[] forks) {
+        Map<Long, Integer> loopOf = new HashMap<>();
+        for (int n = 0; n < loopRanges.size(); n++) {
+            for (int i = loopRanges.get(n)[0]; i <= loopRanges.get(n)[1]; i++) {
+                int[] c = way.get(i);
+                loopOf.put(key(c[0], c[1], c[2]), n);
+            }
+        }
+        for (long c : cells.keySet()) {
+            int kind = cells.get(c);
+            // The local neighbourhood, by the open cells.
+            Map<Long, Integer> near = new HashMap<>();
+            ArrayDeque<Long> queue = new ArrayDeque<>();
+            near.put(c, 0);
+            queue.add(c);
+            while (!queue.isEmpty()) {
+                long q = queue.poll();
+                int d = near.get(q);
+                if (d >= 9) {
+                    continue;
+                }
+                for (int[] s : NEIGHBOURS) {
+                    long n = key(a(q) + s[0], b(q) + s[1], k(q) + s[2]);
+                    if (cells.containsKey(n) && !near.containsKey(n)) {
+                        near.put(n, d + 1);
+                        queue.add(n);
+                    }
+                }
+            }
+            for (int da = -3; da <= 3; da++) {
+                for (int db = -3; db <= 3; db++) {
+                    for (int dk = -3; dk <= 3; dk++) {
+                        long n = key(a(c) + da, b(c) + db, k(c) + dk);
+                        Integer other = cells.get(n);
+                        if (other == null || near.containsKey(n)) {
+                            continue;
+                        }
+                        boolean cave = (kind >= CAVE_AIR) && (other >= CAVE_AIR);
+                        Integer l1 = loopOf.get(c), l2 = loopOf.get(n);
+                        if (!cave && !(l1 != null && l1.equals(l2))) {
+                            return false;
+                        }
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** The six neighbours of a cell, face to face. */
+    public static final int[][] NEIGHBOURS = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+
+    private static boolean within(int b) {
+        return b >= DOWN && b <= UP;
+    }
+
+    private static int[] last(List<int[]> way) {
+        return way.get(way.size() - 1);
+    }
+
+    private static void steps(List<int[]> way, int[] dir, int n) {
+        for (int s = 0; s < n; s++) {
+            int[] c = last(way);
+            way.add(new int[]{c[0] + dir[0], c[1] + dir[1], c[2] + dir[2]});
+        }
+    }
+
+    private static void mark(boolean[] straight, int from, int to) {
+        for (int i = Math.max(0, from); i <= Math.min(straight.length - 1, to); i++) {
+            straight[i] = true;
+        }
+    }
+
+    private static boolean busy(boolean[] straight, int from, int to) {
+        for (int i = Math.max(0, from); i <= Math.min(straight.length - 1, to); i++) {
+            if (straight[i]) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Every open cell's key, for the tests and the creature. */
+    Set<Long> openCells() {
+        Set<Long> out = new HashSet<>();
+        for (Map.Entry<Long, Integer> e : cells.entrySet()) {
+            if (open(e.getValue())) {
+                out.add(e.getKey());
+            }
+        }
+        return out;
+    }
+
+    // ---- the world ----
+
+    /**
+     * The world offset of cell {@code (a, b, k)} from the hole's mouth, the wall facing {@code facing}
+     * ({@link DepthWall#facing}): {@code {dx, dy, dz}}.
+     */
+    public static int[] toWorld(int[] facing, int a, int b, int k) {
+        return new int[]{-facing[1] * a + facing[0] * k, b, facing[0] * a + facing[1] * k};
+    }
+
+    /**
+     * The world offset from the hole's mouth block's corner of a point given in cells (the middle of cell
+     * {@code (a, b, k)} at {@code (a + 0.5, b + 0.5, k + 0.5)}).
+     */
+    public static double[] worldPoint(int[] facing, double a, double b, double k) {
+        double x = a - 0.5, z = k - 0.5;
+        return new double[]{0.5 - facing[1] * x + facing[0] * z, b, 0.5 + facing[0] * x + facing[1] * z};
+    }
+
+    /** The point in cells of a world offset from the hole's mouth block's corner: {@link #worldPoint} undone. */
+    public static double[] cellPoint(int[] facing, double dx, double dy, double dz) {
+        double x = dx - 0.5, z = dz - 0.5;
+        return new double[]{0.5 - facing[1] * x + facing[0] * z, dy, 0.5 + facing[0] * x + facing[1] * z};
+    }
+}
