@@ -145,7 +145,7 @@ public final class OilRenderer {
         }
         buffers.endBatch(RenderType.solid());
         if (!oil.inRock()) {
-            eyes(event, head, cam, time, 1);
+            eyes(event, head, cam, time, 1, 1, 0);
         }
     }
 
@@ -159,7 +159,7 @@ public final class OilRenderer {
         if (show <= 0 || top == null) {
             return;
         }
-        eyes(event, new Vec3(top[0], top[1] - 1.4, top[2]), cam, time, (float) show);
+        eyes(event, new Vec3(top[0], top[1] - 1.4, top[2]), cam, time, (float) show, 1, 0);
     }
 
     private static double smooth(double x) {
@@ -172,11 +172,17 @@ public final class OilRenderer {
         mass.emitShaded(out, (float) x - 0.5f, (float) y - 0.5f, (float) z - 0.5f, grow, 0);
     }
 
+    private static final net.minecraft.resources.ResourceLocation EYE_GLOW =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/eye_glow.png");
+
     /**
      * The two white dots: in front of its head toward the camera, a little apart, a touch above its middle; out for an
-     * instant every few seconds, at uneven times.
+     * instant every few seconds, at uneven times. Each is a soft round glow drawn over everything, so nothing cuts it
+     * with a straight edge, and only if the camera can see the place it is at (no rock between). {@code squash} is how
+     * much of their height is left (1 open, a third: narrowed to slits), {@code tremble} how far they shake (blocks).
      */
-    private static void eyes(RenderLevelStageEvent event, Vec3 head, Vec3 cam, double time, float alpha) {
+    private static void eyes(RenderLevelStageEvent event, Vec3 head, Vec3 cam, double time, float alpha, double squash,
+                             double tremble) {
         double period = 3.7, cycle = Math.floor(time / period), local = time - cycle * period;
         double blinkAt = 0.3 + 2.8 * hash((long) cycle);
         if (local > blinkAt && local < blinkAt + 0.13) {
@@ -191,15 +197,43 @@ public final class OilRenderer {
         side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
         Vec3 up = side.cross(to).normalize();
         Vec3 middle = head.add(to.scale(0.64)).add(up.scale(0.06));
+        if (tremble > 0) {
+            middle = middle.add(side.scale(tremble * Math.sin(time * 71))).add(up.scale(tremble * Math.sin(time * 53 + 1)));
+        }
         Vector3f left = event.getCamera().getLeftVector(), camUp = event.getCamera().getUpVector();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        VertexConsumer glow = buffers.getBuffer(RenderType.eyes(DepthRenderer.GLOW));
+        VertexConsumer glow = buffers.getBuffer(GlowType.onTop(EYE_GLOW));
+        var level = Minecraft.getInstance().level;
         for (int s = -1; s <= 1; s += 2) {
-            Vec3 e = middle.add(side.scale(0.15 * s)).subtract(cam);
-            DepthRenderer.billboard(glow, left, camUp, e.x, e.y, e.z, 0.1, 1, 1, 1, alpha);
-            DepthRenderer.billboard(glow, left, camUp, e.x, e.y, e.z, 0.32, 0.9f, 0.95f, 1, 0.35f * alpha);
+            Vec3 at = middle.add(side.scale(0.15 * s));
+            var hit = level.clip(new net.minecraft.world.level.ClipContext(cam, at,
+                    net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE,
+                    net.minecraft.world.phys.shapes.CollisionContext.empty()));
+            if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+                continue; // behind rock: not seen
+            }
+            Vec3 e = at.subtract(cam);
+            dot(glow, left, camUp, e, 0.17, 0.17 * squash, 1, 1, 1, alpha);
+            dot(glow, left, camUp, e, 0.55, 0.55 * (0.4 + 0.6 * squash), 0.9f, 0.95f, 1, 0.3f * alpha);
         }
         buffers.endBatch();
+    }
+
+    /** A soft dot facing the camera, {@code w} wide and {@code h} high, its strength in its colour (it is added). */
+    private static void dot(VertexConsumer out, Vector3f left, Vector3f up, Vec3 c, double w, double h, float r, float g,
+                            float b, float a) {
+        float lx = left.x() * (float) w / 2, ly = left.y() * (float) w / 2, lz = left.z() * (float) w / 2;
+        float ux = up.x() * (float) h / 2, uy = up.y() * (float) h / 2, uz = up.z() * (float) h / 2;
+        int colour = net.minecraft.util.FastColor.ARGB32.colorFromFloat(1, r * a, g * a, b * a);
+        float x = (float) c.x, y = (float) c.y, z = (float) c.z;
+        vertex(out, x + lx + ux, y + ly + uy, z + lz + uz, colour, 0, 0);
+        vertex(out, x + lx - ux, y + ly - uy, z + lz - uz, colour, 0, 1);
+        vertex(out, x - lx - ux, y - ly - uy, z - lz - uz, colour, 1, 1);
+        vertex(out, x - lx + ux, y - ly + uy, z - lz + uz, colour, 1, 0);
+    }
+
+    private static void vertex(VertexConsumer out, float x, float y, float z, int colour, float u, float v) {
+        out.addVertex(x, y, z, colour, u, v, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 0xF000F0, 0, 1, 0);
     }
 
     private static double hash(long n) {
