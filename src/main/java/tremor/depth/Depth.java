@@ -100,9 +100,9 @@ public final class Depth {
     private static boolean glow = true;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
-    /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and way ({@code /tremor depth eye black|white|deep}). */
+    /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and way ({@code /tremor depth eye black}, the one left). */
     private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
-    private static int eyeLook = tremor.core.depth.DepthLook.BLACK;
+    private static int eyeLook;
 
     private static final class Event {
         final UUID player;
@@ -643,8 +643,8 @@ public final class Depth {
 
     /**
      * The eye's real light, and the lantern's kept out of the body: while the first frame lasts, the lantern lights no
-     * place deeper than a block under the creature's skin (so the funnel's throat is black by real lack of light);
-     * and the {@code white} lens shines at the player, with a weak beam of real light along the line to them.
+     * place deeper than a block under the creature's skin (so the funnel's throat is black by real lack of light).
+     * The eye itself casts no light.
      */
     private static void eyeLights(Event e, ServerPlayer player, ServerLevel level, Map<BlockPos, Integer> wanted) {
         double t = (level.getGameTime() - e.start) / 20.0;
@@ -667,21 +667,6 @@ public final class Depth {
             double k = 1 - Math.exp(-BEAM_TICKS / 20.0 / 0.45);
             funnelU += (target[0] - funnelU) * k;
             funnelTheta += Math.IEEEremainder(target[1] - funnelTheta, 2 * Math.PI) * k;
-        }
-        if (eyeLook != tremor.core.depth.DepthLook.WHITE || open < 0.3) {
-            return;
-        }
-        // The white lens shines at the player: light just in front of it, and weaker light blocks every three blocks
-        // along the line to the player. Never at the funnel's bottom: the lens floats just under its rim.
-        double[] lens = tremor.core.depth.DepthLook.under(funnelU, funnelTheta, tremor.core.depth.DepthLook.LENS_UNDER - 1.5);
-        double du = cam[0] - lens[0], dv = cam[1] - lens[1], dw = cam[2] - lens[2], len = Math.sqrt(du * du + dv * dv + dw * dw);
-        wanted.merge(blockAt(pose, lens[0], lens[1], lens[2]), (int) Math.round(14 * open), Math::max);
-        for (double a = 3; a < len - 1; a += 3) {
-            double f = a / len;
-            BlockPos pos = blockAt(pose, lens[0] + du * f, lens[1] + dv * f, lens[2] + dw * f);
-            if (!e.keep.contains(pos)) {
-                wanted.merge(pos, Math.max(4, 9 - (int) (a / 3)), Math::max);
-            }
         }
     }
 

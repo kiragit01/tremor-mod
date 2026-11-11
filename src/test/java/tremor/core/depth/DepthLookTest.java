@@ -51,7 +51,7 @@ class DepthLookTest {
     }
 
     @Test
-    void theFunnelSteepensToADeepThroatWithALipAndFollowsTheFlank() {
+    void theFunnelSteepensToADeepThroatWithALipAndThePupilStaysOnTheLens() {
         assertEquals(0, DepthLook.funnelDepth(3, 0, 1.5), 1e-9);
         assertEquals(DepthLook.FUNNEL_DEEP, DepthLook.funnelDepth(1, 1, 1.5), 1e-9);
         double last = DepthLook.FUNNEL_DEEP;
@@ -62,26 +62,18 @@ class DepthLookTest {
         }
         assertTrue(DepthLook.funnelDepth(DepthLook.FUNNEL_R + 1.2, 1, 1.5) < 0, "a lip round the rim");
         assertEquals(0, DepthLook.funnelDepth(DepthLook.FUNNEL_R + 5, 1, 1.5), 1e-9);
-        assertTrue(DepthLook.funnelDepth(1, 1, DepthLook.THROAT_TIGHT) < DepthLook.FUNNEL_DEEP, "the tight throat is narrower");
-        assertEquals(0, DepthLook.funnelOpen(DepthMotion.OPEN_AT - 0.1), 1e-9);
         assertEquals(1, DepthLook.funnelOpen(DepthMotion.OPEN_AT + 0.2), 1e-9);
         assertEquals(0, DepthLook.funnelOpen(DepthMotion.LEAVE_AT + 1), 1e-9);
-        double[] at = DepthLook.funnelTarget(150, 0, -200);
-        assertEquals(150, at[0], 1e-9);
-        assertEquals(Math.PI, Math.abs(at[1]), 1e-9);
-        assertTrue(DepthLook.funnelTarget(10, 0, -200)[0] > DepthBody.HEAD, "kept off the head's rounding");
-        assertEquals(DepthLook.DEEP_DEEP, DepthLook.funnelDepth(0.5, 1, DepthLook.DEEP_THROAT, DepthLook.DEEP_DEEP), 1e-9);
-        assertTrue(DepthLook.funnelDepth(4, 1, DepthLook.DEEP_THROAT, DepthLook.DEEP_DEEP) < 6, "the deep one's bowl is shallow");
-        // The lens: about 4 by 5, drawn in to a slit about one wide.
-        double wide = 0, slit = 0;
-        for (double[] c : DepthLook.lens(0)) {
+        double wide = 0;
+        for (double[] c : DepthLook.lens()) {
             wide = Math.max(wide, Math.abs(c[0]) + 0.5);
         }
-        for (double[] c : DepthLook.lens(1)) {
-            slit = Math.max(slit, Math.abs(c[0]) + 0.5);
+        assertEquals(DepthLook.LENS_A, wide, 0.01);
+        for (double a = 0; a < 2 * Math.PI; a += 0.2) {
+            double[] p = DepthLook.pupilOn(30 * Math.cos(a), 30 * Math.sin(a), 2, DepthLook.PUPIL);
+            assertTrue(Math.abs(p[0]) + DepthLook.PUPIL / 2 <= DepthLook.LENS_A && Math.abs(p[1]) + DepthLook.PUPIL / 2 <= DepthLook.LENS_B,
+                    "the pupil stays on the lens");
         }
-        assertEquals(2, wide, 0.01);
-        assertTrue(slit <= 0.6, "slit " + slit);
     }
 
     @Test
