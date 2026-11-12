@@ -236,9 +236,10 @@ public final class Carry {
         carry.swallow = new Hill(level, new Vec3(under.getX() + 0.5, under.getY() + 0.5, under.getZ() + 0.5));
         carry.swallow.to(SHAPE.hillHeight(), SWALLOW_TICKS, now);
         HILLS.add(carry.swallow);
-        // The police's own hill sinks into the swallow hill, and it is gone with the player.
+        // The police's own hill sinks into the swallow hill where it stands (it leaves: shrinking its lengths as a join
+        // does, its far columns went at a height in a tunnel), and it is gone with the player.
         TremorEntity p = police.entity();
-        p.easeMass(p.shownMass(), 0, now);
+        p.setLeaving(true);
         police.setAi(false);
         SINKING.add(new Sinking(police, now));
         level.playSound(null, player.getX(), player.getY(), player.getZ(), TremorSounds.PULL, SoundSource.HOSTILE,

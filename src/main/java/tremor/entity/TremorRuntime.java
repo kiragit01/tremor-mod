@@ -647,7 +647,7 @@ public final class TremorRuntime {
                     VoxelPos.x(goal), VoxelPos.y(goal), VoxelPos.z(goal), tremor.core.surface.Room.HUGE)) {
                 // What it hunts is where it cannot get in: its police go (it comes as near as it can meanwhile).
                 Tremor.LOGGER.info("Tremor #{}: {}", entity.instance(), Police.answer(this, VoxelPos.center(goal), null,
-                        0, "it cannot get in there"));
+                        Listeners.RELAY_ANGER, "it cannot get in there"));
             }
         }
         BlockPos target = entity.target();

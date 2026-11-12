@@ -404,7 +404,7 @@ public final class Police {
         squad.sent++;
         child.huntAt(aim, mark == null ? null : mark.player(), mark == null ? 0 : mark.bonus());
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Police #%d comes out of tremor #%d and goes to %.0f %.0f %.0f "
-                        + "(%s)", c.instance(), p.instance(), aim.x(), aim.y(), aim.z(), mark != null ? "a sleuth's mark"
+                        + "(%s)", c.instance(), p.instance(), aim.x(), aim.y(), aim.z(), mark != null ? "to answer a mark"
                 : "to comb the ground"));
         return c;
     }
