@@ -462,14 +462,17 @@ public final class OilRenderer {
     private static net.minecraft.client.renderer.texture.TextureAtlasSprite inkSprite;
     private static int inkLight, inkColour = 0xFF000000;
 
-    /** One dab: the rectangle {@code [a0, a1] x [b0, b1]} of a face (in blocks along its axes), as ink, both ways round. */
+    /**
+     * One dab: the rectangle {@code [a0, a1] x [b0, b1]} of a face (in blocks along its axes), as ink, wound to face
+     * outward (a then b, their cross the face's normal): the back is culled, and faces turned away are skipped anyway.
+     */
     private static void dab(VertexConsumer out, double ox, double oy, double oz, int[] a, int[] b, double a0, double a1,
                             double b0, double b1, net.minecraft.core.Direction d) {
         double[][] c = {{a0, b0}, {a1, b0}, {a1, b1}, {a0, b1}};
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
-        for (int pass = 0; pass < 2; pass++) {
+        {
             for (int k = 0; k < 4; k++) {
-                double[] q = c[pass == 0 ? k : 3 - k];
+                double[] q = c[k];
                 float x = (float) (ox + a[0] * q[0] + b[0] * q[1]), y = (float) (oy + a[1] * q[0] + b[1] * q[1]),
                         z = (float) (oz + a[2] * q[0] + b[2] * q[1]);
                 // The texture laid on as the block's own model lays it on that face (cube_all's default UVs), so the
