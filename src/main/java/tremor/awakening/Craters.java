@@ -1,5 +1,6 @@
 package tremor.awakening;
 
+import it.unimi.dsi.fastutil.longs.LongArrayList;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -49,9 +50,12 @@ import java.util.function.Consumer;
  * Digs the craters of the Awakening into the real world (SPEC 9 "Исходы", 12: the one lasting change it makes there):
  * after a defeat and after an escape through the edge, at the place the player was swallowed, and where
  * {@code /tremor crater} asks for one. The funnel of a {@link CraterShape} of the configured size
- * ({@code awakening.craterRadius}, {@code awakening.craterDepth}) is carved as {@link CraterRules} allows, layer by layer
- * from the top down, so the ground caves in: with the crack and the rumble of the ground, and dust and crumbling
- * blocks over the layer being carved. A crater at the surface also takes all that stands over its funnel, up to the
+ * ({@code awakening.craterRadius}, {@code awakening.craterDepth}) is carved as {@link CraterRules} allows, from the top
+ * down, the middle a few layers ahead of the rim, a chunk at a time ({@link CraterRules.Dig}), so the ground caves in:
+ * with the crack and the rumble of the ground, and dust and crumbling blocks over the part being carved. The players
+ * are told of what changed every {@code awakening.craterSendTicks} ticks, the dig in one chunk meanwhile ({@link
+ * Job#send}): their game rebuilds each chunk section it touched once for all of it, not every tick (their FPS while
+ * it is dug). A crater at the surface also takes all that stands over its funnel, up to the
  * top of the terrain there (trees, a hill, a house; {@value #REACH_UP} blocks over the swallow point at most), so
  * nothing is left hanging over it ({@link Job#carveTop}). A column carved through gets its rubble
  * ({@link CraterShape#rubbleAt}: gravel, some tuff and cobbled deepslate); what is filled in to close the crater (a
@@ -66,7 +70,8 @@ import java.util.function.Consumer;
  * and a step is begun only if one as slow as the slowest of the tick so far still ends within the budget, so a tick
  * goes over it only by a step slower than those before it (the first steps on a JVM warming up, a GC pause); the next
  * tick goes on where it stopped. The server time of each crater (its worst tick, whether a GC pause fell in
- * it, the ticks over the budget) is logged once it is over and shown by {@code /tremor info}. A crater that is no
+ * it, the ticks over the budget, the chunk sections a tick changed) is logged once it is over and shown by
+ * {@code /tremor info}. A crater that is no
  * longer wanted (its defeat was called off) is not dug, or no further.
  * <p>
  * What is kept ({@link CraterRules.Cell#KEEP}), the user: a crater takes everything: only blocks of
@@ -349,17 +354,23 @@ public final class Craters {
         final List<BlockPos> shown = new ArrayList<>();
         final List<BlockState> shownStates = new ArrayList<>();
         /**
-         * The chunk sections (16 blocks a side) of the blocks changed in this tick, and those the clients rebuild for
-         * them (a block on a section's face rebuilds the section beside it too); their counts summed over the ticks
-         * that changed blocks, and the most of a tick.
+         * The blocks changed that the clients are not told of yet ({@link #send}: every
+         * {@code awakening.craterSendTicks} ticks, the dig in one chunk meanwhile), and the ticks since they were last.
+         */
+        final LongArrayList unsent = new LongArrayList();
+        int unsentTicks;
+        /**
+         * The chunk sections (16 blocks a side) of the blocks not sent yet, and those the clients rebuild for them (a
+         * block on a section's face rebuilds the section beside it too); their counts summed over what was sent, the
+         * most at once, and the ticks that changed blocks.
          */
         final LongOpenHashSet sections = new LongOpenHashSet();
         final LongOpenHashSet rebuilt = new LongOpenHashSet();
-        int busyTicks;
         long sectionsSum;
         long rebuiltSum;
         int sectionsMost;
         int rebuiltMost;
+        int busyTicks;
         /** No longer wanted: given up without telling {@link #done}. */
         boolean calledOff;
         /** Where the caches of other craters that came down with this one lie now ({@link #move}). */
@@ -421,15 +432,13 @@ public final class Craters {
             seen = 0;
             shown.clear();
             shownStates.clear();
-            sections.clear();
-            rebuilt.clear();
+            if (unsentTicks == 0) {
+                digging.nextChunk();
+            }
             boolean going = digging.run(cells, tops, this, more);
-            if (!sections.isEmpty()) {
-                busyTicks++;
-                sectionsSum += sections.size();
-                rebuiltSum += rebuilt.size();
-                sectionsMost = Math.max(sectionsMost, sections.size());
-                rebuiltMost = Math.max(rebuiltMost, rebuilt.size());
+            busyTicks += changes > 0 ? 1 : 0;
+            if (++unsentTicks >= TremorConfig.COMMON.awakening.craterSendTicks.get() || !going) {
+                send();
             }
             long showing = System.nanoTime();
             show(now);
@@ -482,8 +491,8 @@ public final class Craters {
                         : "ticks");
             }
             return busyTicks == 0 ? text : text + String.format(Locale.ROOT, "; chunk sections changed a tick: %.1f "
-                            + "(%d at most), rebuilt by the clients: %.1f (%d at most)", (double) sectionsSum / busyTicks,
-                    sectionsMost, (double) rebuiltSum / busyTicks, rebuiltMost);
+                            + "(%d at once at most), rebuilt by the clients: %.1f a tick (%d at once at most)",
+                    (double) sectionsSum / busyTicks, sectionsMost, (double) rebuiltSum / busyTicks, rebuiltMost);
         }
 
         /**
@@ -516,6 +525,7 @@ public final class Craters {
          */
         Crater finish() {
             settle();
+            send();
             area.release();
             int blocks = carved + sealed + rubble;
             if (blocks > 0) {
@@ -575,10 +585,10 @@ public final class Craters {
                 return head + String.format(Locale.ROOT, "; planned %d of %d places, %d ticks, %s", plan.looked(),
                         plan.places(), ticks, cost());
             }
-            int layers = Math.max(1, dig.highest() - dig.lowest() + 1);
-            return head + String.format(Locale.ROOT, "; layer %d (%d to %d, %.0f%% dug), %d blocks carved, %d filled "
-                            + "in, %d of rubble, %d ticks, %s", dig.layer(), dig.highest(), dig.lowest(),
-                    100.0 * (dig.highest() - dig.layer()) / layers, carved, sealed, rubble, ticks, cost());
+            return head + String.format(Locale.ROOT, "; pass %d of %d (%d to %d, %.0f%% dug), %d blocks carved, %d "
+                            + "filled in, %d of rubble, %d ticks, %s", Math.min(dig.pass() + 1, dig.passes()),
+                    dig.passes(), dig.highest(), dig.lowest(), 100.0 * dig.pass() / dig.passes(), carved, sealed,
+                    rubble, ticks, cost());
         }
 
         // ---- the works ----
@@ -735,13 +745,13 @@ public final class Craters {
         }
 
         /**
-         * The block at {@code pos} was changed without {@link Block#UPDATE_CLIENTS}: the clients are told, and the path
-         * finding forgets what it knew of the block, as {@code setBlock} with that flag does; but no mob plans its path
-         * again on the spot, which vanilla does for each mob whose path ends near the block (for a villager in the
-         * crater, 4 ms for one block): the mobs find out as they go, or fall in.
+         * The block at {@code pos} was changed without {@link Block#UPDATE_CLIENTS}: the clients are told (with the
+         * next {@link #send}), and the path finding forgets what it knew of the block, as {@code setBlock} with that
+         * flag does; but no mob plans its path again on the spot, which vanilla does for each mob whose path ends near
+         * the block (for a villager in the crater, 4 ms for one block): the mobs find out as they go, or fall in.
          */
         private void told(BlockPos pos) {
-            level.getChunkSource().blockChanged(pos);
+            unsent.add(pos.asLong());
             level.getPathTypeCache().invalidate(pos);
             sections.add(SectionPos.asLong(pos));
             // As the client's LevelRenderer.setBlockDirty: the sections of the block and of the blocks around it.
@@ -751,6 +761,27 @@ public final class Craters {
                         rebuilt.add(SectionPos.asLong(x, y, z));
                     }
                 }
+            }
+        }
+
+        /**
+         * Tells the clients of the blocks changed since they were last told, all at once: each chunk section they lie
+         * in, or touch, is rebuilt once for them, not every tick (a player stands on a block gone a tick or two longer,
+         * as with a little lag; nothing is pulled).
+         */
+        private void send() {
+            for (int i = 0; i < unsent.size(); i++) {
+                level.getChunkSource().blockChanged(BlockPos.of(unsent.getLong(i)));
+            }
+            unsent.clear();
+            unsentTicks = 0;
+            if (!sections.isEmpty()) {
+                sectionsSum += sections.size();
+                rebuiltSum += rebuilt.size();
+                sectionsMost = Math.max(sectionsMost, sections.size());
+                rebuiltMost = Math.max(rebuiltMost, rebuilt.size());
+                sections.clear();
+                rebuilt.clear();
             }
         }
 

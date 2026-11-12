@@ -868,6 +868,7 @@ public final class TremorConfig {
         public final ModConfigSpec.IntValue craterDepth;
         public final ModConfigSpec.IntValue craterBlocksPerTick;
         public final ModConfigSpec.DoubleValue craterBudgetMillis;
+        public final ModConfigSpec.IntValue craterSendTicks;
         public final ModConfigSpec.BooleanValue lethal;
         public final ModConfigSpec.BooleanValue spawnProtection;
 
@@ -930,6 +931,11 @@ public final class TremorConfig {
                             "is (milliseconds)")
                     .translation(KEY + "awakening.craterBudgetMillis")
                     .defineInRange("craterBudgetMillis", 2.0, 0.1, 50.0);
+            craterSendTicks = b.comment("The players see a crater cave in this many ticks at a time: what it changed in",
+                            "them reaches them at once, in one place of it, so their game redraws each piece of the",
+                            "world there once, not every tick (their FPS while it is dug). 1: every tick")
+                    .translation(KEY + "awakening.craterSendTicks")
+                    .defineInRange("craterSendTicks", 2, 1, 10);
             lethal = b.comment("A defeat kills the player, whose things are hidden on the bottom of the crater (in",
                             "caches of rubble, some of them buried); false: the player comes out there alive,",
                             "keeping everything, but badly weakened")
