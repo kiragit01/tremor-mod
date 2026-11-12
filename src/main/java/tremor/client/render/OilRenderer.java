@@ -137,7 +137,7 @@ public final class OilRenderer {
             // No creature: only its stain coming over rock (the wall's film), the oil coming from (x, y, z).
             if (oil.stains().length > 0 || !stainDue.isEmpty()) {
                 MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
-                dabs(buffers.getBuffer(RenderType.solid()), oil.stains(), cam, new Vec3(oil.x(), oil.y(), oil.z()),
+                dabs(buffers.getBuffer(RenderType.solid()), oil.stains(), oil.fullFill(), cam, new Vec3(oil.x(), oil.y(), oil.z()),
                         mc.level.getGameTime() + pt);
                 buffers.endBatch(RenderType.solid());
             }
@@ -201,7 +201,7 @@ public final class OilRenderer {
             float grow = (float) ((n == 0 ? -0.25 : n == 1 ? -0.17 : -0.1) + 0.04 * Math.sin(time * 4.4 + n * 3));
             black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow);
         }
-        dabs(out, oil.stains(), cam, head, (mc.level.getGameTime() + pt));
+        dabs(out, oil.stains(), oil.fullFill(), cam, head, (mc.level.getGameTime() + pt));
         buffers.endBatch(RenderType.solid());
         // Under the ultraviolet its eyes narrow to slits and tremble while the beam holds it, and (if the glow is on)
         // a faint violet sheen crawls over its front: both eased in and out.
@@ -257,12 +257,14 @@ public final class OilRenderer {
      * (16 texels to a block, edges on that grid), blind to the blocks' bounds, spilling over edges and onto blocks not
      * yet due, merging as they grow ({@link tremor.core.depth.DepthLook#blots}); each block's own blot covers it whole by
      * its turn, so the black block put in its place changes nothing; a vein's trail a thin smear running ahead. Pure
-     * black, hard-edged, a hair above the faces; each texel row of a face drawn as runs.
+     * black, hard-edged, a hair above the faces; each texel row of a face drawn as runs. That is {@code full}; else the
+     * stain lands loose ({@link tremor.core.depth.DepthOil#splats}): big sharp splats, a block turning once most of it
+     * is inked.
      */
-    private static void dabs(VertexConsumer out, long[] stains, Vec3 cam, Vec3 head, double ticks) {
+    private static void dabs(VertexConsumer out, long[] stains, boolean full, Vec3 cam, Vec3 head, double ticks) {
         var level = Minecraft.getInstance().level;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
-        java.util.List<tremor.core.depth.DepthLook.Blot> blots = new java.util.ArrayList<>();
+        java.util.List<tremor.core.depth.DepthOil.Ink> blots = new java.util.ArrayList<>();
         it.unimi.dsi.fastutil.longs.LongOpenHashSet near = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         for (int n = 0; n + 1 < stains.length; n += 2) {
             if (stains[n + 1] < 0) {
@@ -303,8 +305,13 @@ public final class OilRenderer {
             double span = Math.min(20 * DAB_WINDOW, due - stainSeen.get(key));
             double progress = span <= 0 ? 1 : 1 - (due - ticks) / span;
             if (progress > 0 && cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < DAB_NEAR * DAB_NEAR) {
-                tremor.core.depth.DepthLook.blots(p.getX(), p.getY(), p.getZ(), Math.min(1, progress), head.x, head.y, head.z,
-                        blots);
+                if (full) {
+                    tremor.core.depth.DepthLook.blots(p.getX(), p.getY(), p.getZ(), Math.min(1, progress), head.x, head.y,
+                            head.z, blots);
+                } else {
+                    tremor.core.depth.DepthOil.splats(p.getX(), p.getY(), p.getZ(), Math.min(1, progress), Math.max(1, span), head.x,
+                            head.y, head.z, blots);
+                }
                 near.add(key);
             }
         }
@@ -324,7 +331,7 @@ public final class OilRenderer {
                 }
             }
         }
-        java.util.List<tremor.core.depth.DepthLook.Blot> here = new java.util.ArrayList<>();
+        java.util.List<tremor.core.depth.DepthOil.Ink> here = new java.util.ArrayList<>();
         boolean[] inked = new boolean[256];
         inkSprite = Minecraft.getInstance().getBlockRenderer()
                 .getBlockModel(tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState()).getParticleIcon();
@@ -373,7 +380,7 @@ public final class OilRenderer {
                     double qx = gx + a[0] * u + b[0] * v, qy = gy + a[1] * u + b[1] * v, qz = gz + a[2] * u + b[2] * v;
                     boolean in = false;
                     for (int n = 0; n < here.size() && !in; n++) {
-                        in = here.get(n).covers(qx, qy, qz, rag[t]);
+                        in = here.get(n).covers(qx, qy, qz, d.getAxis().ordinal(), rag[t]);
                     }
                     inked[t] = in;
                     count += in ? 1 : 0;

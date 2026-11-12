@@ -22,13 +22,15 @@ import tremor.Tremor;
  * @param pilot    whether the client swims the player through the tunnels itself (a film's tool, never in play)
  * @param glow     whether the oil fluoresces faintly under the ultraviolet ({@code /tremor depth glow}, to compare)
  * @param stains   rock the stain is coming to, in pairs: its place (packed) and the game tick it goes black at
+ * @param fullFill whether the stain inks every texel of a block before it turns ({@code /tremor depth oil fill full})
+ *                 or lands loose, in big splats ({@code loose}, the default)
  */
 public record TremorOilPayload(boolean on, double x, double y, double z, boolean inRock, boolean uv, boolean held,
                                float charge, long collapse, long[] body, boolean pilot,
-                               boolean glow, long[] stains)
+                               boolean glow, long[] stains, boolean fullFill)
         implements CustomPacketPayload {
     public static final TremorOilPayload NONE = new TremorOilPayload(false, 0, 0, 0, false, false, false, 1, -1,
-            new long[0], false, true, new long[0]);
+            new long[0], false, true, new long[0], false);
 
     public static final Type<TremorOilPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_oil"));
@@ -50,12 +52,13 @@ public record TremorOilPayload(boolean on, double x, double y, double z, boolean
         buf.writeBoolean(pilot);
         buf.writeBoolean(glow);
         buf.writeLongArray(stains);
+        buf.writeBoolean(fullFill);
     }
 
     private static TremorOilPayload read(FriendlyByteBuf buf) {
         return new TremorOilPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readLong(), buf.readLongArray(),
-                buf.readBoolean(), buf.readBoolean(), buf.readLongArray());
+                buf.readBoolean(), buf.readBoolean(), buf.readLongArray(), buf.readBoolean());
     }
 
     @Override

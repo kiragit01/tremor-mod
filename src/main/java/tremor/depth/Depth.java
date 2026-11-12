@@ -266,7 +266,10 @@ public final class Depth {
                         .then(Commands.literal("off").executes(ctx -> glowCommand(ctx, false))))
                 .then(Commands.literal("oil").then(Commands.literal("veins")
                         .then(Commands.literal("trail").executes(ctx -> veinsCommand(ctx, true)))
-                        .then(Commands.literal("blocks").executes(ctx -> veinsCommand(ctx, false)))))
+                        .then(Commands.literal("blocks").executes(ctx -> veinsCommand(ctx, false))))
+                        .then(Commands.literal("fill")
+                                .then(Commands.literal("loose").executes(ctx -> fillCommand(ctx, false)))
+                                .then(Commands.literal("full").executes(ctx -> fillCommand(ctx, true)))))
                 .then(Commands.literal("wall").executes(ctx -> wallCommand(ctx, false))
                         .then(Commands.literal("lantern").executes(ctx -> wallCommand(ctx, true))))
                 .then(Commands.literal("pilot").executes(ctx -> {
@@ -1395,6 +1398,20 @@ public final class Depth {
         return 1;
     }
 
+    /**
+     * Whether the stain inks every texel of a block before the block turns ({@code /tremor depth oil fill full}, the
+     * first way) or lands loose, in big splats, the block turning once about three quarters of it is inked
+     * ({@code loose}, the default). The client draws it; the times are the same.
+     */
+    private static boolean fullFill;
+
+    private static int fillCommand(CommandContext<CommandSourceStack> ctx, boolean full) {
+        fullFill = full;
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's stain " + (full ? "filling every pixel" : "landing loose")),
+                false);
+        return 1;
+    }
+
     /** Rock on a vein ahead of the oil: a trail marked over it, or the block scheduled to go black, by the veins' way. */
     private static boolean vein(Event e, ServerLevel level, BlockPos b, long at) {
         if (!veinTrails) {
@@ -1521,7 +1538,7 @@ public final class Depth {
         BlockPos from = w.left().offset(-w.right()[0] * 2, w.height() / 2, -w.right()[1] * 2);
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
                 from.getZ() + 0.5, false, e.uv, false, (float) e.charge, -1, new long[0], pilot, glow,
-                stainPairs(e, player.blockPosition(), 24)));
+                stainPairs(e, player.blockPosition(), 24), fullFill));
     }
 
     /** Rock at {@code pos} (if it is rock the stain can take) is to go black at game tick {@code at}, or sooner. */
@@ -1585,13 +1602,13 @@ public final class Depth {
     private static void sendOil(Event e, ServerPlayer player) {
         if (e.oil == null) {
             PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.uv, false,
-                    (float) e.charge, e.collapse, new long[0], pilot, glow, new long[0]));
+                    (float) e.charge, e.collapse, new long[0], pilot, glow, new long[0], fullFill));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
         long[] body = e.oil.body().stream().mapToLong(c -> e.cell(c).asLong()).toArray();
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.uv,
-                e.held, (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24)));
+                e.held, (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill));
     }
 
     /** Water again wherever this run built (and wherever in the tunnels a falling block came to rest). */

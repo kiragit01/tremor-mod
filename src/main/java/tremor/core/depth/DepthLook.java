@@ -235,7 +235,13 @@ public final class DepthLook {
      * A blot of the oil's stain in the world: its middle, its own axis (unit) and its half lengths along that axis and
      * across it (a ball where the two are equal, a smear where it is long). It knows nothing of blocks.
      */
-    public record Blot(double x, double y, double z, double ax, double ay, double az, double along, double across) {
+    public record Blot(double x, double y, double z, double ax, double ay, double az, double along, double across)
+            implements DepthOil.Ink {
+        @Override
+        public boolean covers(double px, double py, double pz, int axis, double rag) {
+            return covers(px, py, pz, rag);
+        }
+
         /** Whether the point lies in it, its edge pushed in or out by {@code rag} (an ink blot's wavering outline). */
         public boolean covers(double px, double py, double pz, double rag) {
             double dx = px - x, dy = py - y, dz = pz - z, a = dx * ax + dy * ay + dz * az;
@@ -267,7 +273,7 @@ public final class DepthLook {
      * turn (and spills over its neighbours' faces), a smear streaking off it, a few drops flung ahead of its edge that
      * it swallows as it grows. Added to {@code out}.
      */
-    public static void blots(int x, int y, int z, double p, double hx, double hy, double hz, java.util.List<Blot> out) {
+    public static void blots(int x, int y, int z, double p, double hx, double hy, double hz, java.util.List<? super Blot> out) {
         if (p <= 0) {
             return;
         }
@@ -303,7 +309,7 @@ public final class DepthLook {
      * A vein's trail over block {@code (x, y, z)}, {@code t} seconds after the oil marked it from {@code (hx, hy, hz)}:
      * a thin ragged smear running along the way from the oil; it never covers the block.
      */
-    public static void trail(int x, int y, int z, double t, double hx, double hy, double hz, java.util.List<Blot> out) {
+    public static void trail(int x, int y, int z, double t, double hx, double hy, double hz, java.util.List<? super Blot> out) {
         double q = Math.max(0, Math.min(1, t / 0.6));
         if (q <= 0) {
             return;
