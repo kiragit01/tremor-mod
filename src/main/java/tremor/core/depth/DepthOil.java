@@ -291,7 +291,7 @@ public final class DepthOil {
     }
 
     /** How deep (blocks, from its middle) an oblong reaches into the faces square to it: through a block and onto its rim. */
-    private static final double DEPTH = 0.75;
+    public static final double DEPTH = 0.75;
 
     /**
      * An oblong of a splat: on any face it is the rectangle {@code lo..hi} along the face's two axes (edges on the

@@ -331,7 +331,7 @@ public final class OilRenderer {
                 }
             }
         }
-        java.util.List<tremor.core.depth.DepthOil.Ink> here = new java.util.ArrayList<>();
+        java.util.List<tremor.core.depth.DepthOil.Ink> here = new java.util.ArrayList<>(), round = new java.util.ArrayList<>();
         boolean[] inked = new boolean[256];
         inkSprite = Minecraft.getInstance().getBlockRenderer()
                 .getBlockModel(tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState()).getParticleIcon();
@@ -374,16 +374,36 @@ public final class OilRenderer {
                     }
                     return r;
                 });
+                // A splat's oblongs filled straight in as rectangles of texels (texel by texel they cost seven times
+                // the frame); the round blots tested texel by texel.
+                java.util.Arrays.fill(inked, false);
+                int axis = d.getAxis().ordinal(), ia = a[0] != 0 ? 0 : a[1] != 0 ? 1 : 2, ib = b[0] != 0 ? 0 : b[1] != 0 ? 1 : 2;
+                double[] g = {gx, gy, gz};
+                round.clear();
+                for (var ink : here) {
+                    if (!(ink instanceof tremor.core.depth.DepthOil.Oblong o)) {
+                        round.add(ink);
+                    } else if (Math.abs(g[axis] - (o.lo()[axis] + o.hi()[axis]) / 2)
+                            <= tremor.core.depth.DepthOil.DEPTH) {
+                        int u0 = Math.max(0, (int) Math.round((o.lo()[ia] - g[ia]) * 16)), u1 = Math.min(16, (int) Math.round((o.hi()[ia] - g[ia]) * 16));
+                        int v0 = Math.max(0, (int) Math.round((o.lo()[ib] - g[ib]) * 16)), v1 = Math.min(16, (int) Math.round((o.hi()[ib] - g[ib]) * 16));
+                        for (int u = u0; u < u1; u++) {
+                            for (int v = v0; v < v1; v++) {
+                                inked[u * 16 + v] = true;
+                            }
+                        }
+                    }
+                }
                 int count = 0;
                 for (int t = 0; t < 256; t++) {
-                    double u = ((t >> 4) + 0.5) / 16, v = ((t & 15) + 0.5) / 16;
-                    double qx = gx + a[0] * u + b[0] * v, qy = gy + a[1] * u + b[1] * v, qz = gz + a[2] * u + b[2] * v;
-                    boolean in = false;
-                    for (int n = 0; n < here.size() && !in; n++) {
-                        in = here.get(n).covers(qx, qy, qz, d.getAxis().ordinal(), rag[t]);
+                    if (!inked[t] && !round.isEmpty()) {
+                        double u = ((t >> 4) + 0.5) / 16, v = ((t & 15) + 0.5) / 16;
+                        double qx = gx + a[0] * u + b[0] * v, qy = gy + a[1] * u + b[1] * v, qz = gz + a[2] * u + b[2] * v;
+                        for (int n = 0; n < round.size() && !inked[t]; n++) {
+                            inked[t] = round.get(n).covers(qx, qy, qz, axis, rag[t]);
+                        }
                     }
-                    inked[t] = in;
-                    count += in ? 1 : 0;
+                    count += inked[t] ? 1 : 0;
                 }
                 if (count == 0) {
                     continue;
