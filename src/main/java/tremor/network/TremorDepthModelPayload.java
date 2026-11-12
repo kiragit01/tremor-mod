@@ -12,11 +12,13 @@ import tremor.Tremor;
  *
  * @param scale  the model is the body at 1:{@code scale}
  * @param skin   the skin's family ({@link TremorDepthPayload#SLICK}...)
+ * @param form   the body's shape, by its index in {@code tremor.core.depth.DepthForm.NAMES}
  * @param x      the middle of the model's length, on its axis
  * @param facing the way its eye looks, a horizontal direction's 2D data value (its head lies to the left of one who
  *               looks into the eye)
  */
-public record TremorDepthModelPayload(boolean on, double scale, int skin, double x, double y, double z, int facing)
+public record TremorDepthModelPayload(boolean on, double scale, int skin, int form, double x, double y, double z,
+                                      int facing)
         implements CustomPacketPayload {
     public static final Type<TremorDepthModelPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_model"));
@@ -28,6 +30,7 @@ public record TremorDepthModelPayload(boolean on, double scale, int skin, double
         buf.writeBoolean(on);
         buf.writeDouble(scale);
         buf.writeVarInt(skin);
+        buf.writeVarInt(form);
         buf.writeDouble(x);
         buf.writeDouble(y);
         buf.writeDouble(z);
@@ -35,8 +38,8 @@ public record TremorDepthModelPayload(boolean on, double scale, int skin, double
     }
 
     private static TremorDepthModelPayload read(FriendlyByteBuf buf) {
-        return new TremorDepthModelPayload(buf.readBoolean(), buf.readDouble(), buf.readVarInt(), buf.readDouble(),
-                buf.readDouble(), buf.readDouble(), buf.readVarInt());
+        return new TremorDepthModelPayload(buf.readBoolean(), buf.readDouble(), buf.readVarInt(), buf.readVarInt(),
+                buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readVarInt());
     }
 
     @Override

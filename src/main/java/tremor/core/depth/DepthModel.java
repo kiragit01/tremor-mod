@@ -1,17 +1,20 @@
 package tremor.core.depth;
 
 /**
- * The creature of the Depth ({@link DepthBody}) made small to be looked at whole ({@code /tremor depth model}): its
- * shape at 1:{@link #scale}, one model block standing for {@code scale} blocks of the body each way, cut into cells
- * and skinned by the body's own rules ({@link DepthBody#build}): the cells inside with a face open to the outside, each
- * shifted along its own outward axis so that its outer face lies on the smooth surface, the faces to leave out, and
- * how far its column must reach under its lowest neighbour (packed as the body's, read with {@link DepthBody#drawn}
- * and the rest). Its {@code u} runs from the head ({@code i} in {@code [0, length)}), {@code v} up and {@code w}
- * across ({@code j} and {@code k} in {@code [-half, half)}), the body's axis at {@code v = w = 0}, as the body's.
+ * The creature of the Depth made small to be looked at whole ({@code /tremor depth model}): one of its shapes
+ * ({@link DepthForm}: the body as it is, {@link DepthTeardrop}, or another) at 1:{@link #scale}, one model block
+ * standing for {@code scale} blocks of the body each way, cut into cells and skinned by the body's own rules
+ * ({@link DepthBody#build}): the cells inside with a face open to the outside, each shifted along its own outward axis
+ * so that its outer face lies on the smooth surface, the faces to leave out, and how far its column must reach under
+ * its lowest neighbour (packed as the body's, read with {@link DepthBody#drawn} and the rest). Its {@code u} runs from
+ * the head ({@code i}), {@code v} up and {@code w} across ({@code j} and {@code k}), in model cells within the form's
+ * bounds, the body's axis at {@code v = w = 0}, as the body's.
  */
 public final class DepthModel {
+    public final DepthForm form;
     public final double scale;
-    public final int length, half;
+    /** The grid's cells: {@code i} in {@code [i0, i0 + ni)} and so on. */
+    public final int i0, j0, k0, ni, nj, nk;
     /** The skin cells: where each lies, its open faces and its smooth packing. */
     public final int[] i, j, k, open, smooth;
     /**
@@ -19,7 +22,6 @@ public final class DepthModel {
      * its faces toward skin cells, the only ones a slit between the skin's shifted blocks can show.
      */
     public final int[] underI, underJ, underK, underFaces;
-    private final int side;
     private final boolean[] in;
     /** Each cell of the grid's skin cell plus one, 0 where there is none. */
     private final int[] index;
@@ -28,36 +30,45 @@ public final class DepthModel {
     private static final int[][] STEP = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {1, 0, 0}, {-1, 0, 0}};
 
     public DepthModel(double scale) {
+        this(DepthTeardrop.INSTANCE, scale);
+    }
+
+    public DepthModel(DepthForm form, double scale) {
+        this.form = form;
         this.scale = scale;
-        length = (int) Math.ceil(DepthBody.LENGTH / scale);
-        half = (int) Math.ceil(DepthBody.HALF / scale) + 1;
-        side = 2 * half;
-        in = new boolean[length * side * side];
-        for (int a = 0; a < length; a++) {
-            for (int b = -half; b < half; b++) {
-                for (int c = -half; c < half; c++) {
-                    in[cell(a, b, c)] = outside(a + 0.5, b + 0.5, c + 0.5) < 0;
+        double[] b = form.bounds();
+        i0 = (int) Math.floor(b[0] / scale) - 1;
+        j0 = (int) Math.floor(b[2] / scale) - 1;
+        k0 = (int) Math.floor(b[4] / scale) - 1;
+        ni = (int) Math.ceil(b[1] / scale) + 2 - i0;
+        nj = (int) Math.ceil(b[3] / scale) + 2 - j0;
+        nk = (int) Math.ceil(b[5] / scale) + 2 - k0;
+        in = new boolean[ni * nj * nk];
+        for (int a = i0; a < i0 + ni; a++) {
+            for (int c = j0; c < j0 + nj; c++) {
+                for (int e = k0; e < k0 + nk; e++) {
+                    in[cell(a, c, e)] = outside(a + 0.5, c + 0.5, e + 0.5) < 0;
                 }
             }
         }
         index = new int[in.length];
         int count = 0;
         int[] faces = new int[in.length];
-        for (int a = 0; a < length; a++) {
-            for (int b = -half; b < half; b++) {
-                for (int c = -half; c < half; c++) {
-                    if (!in[cell(a, b, c)]) {
+        for (int a = i0; a < i0 + ni; a++) {
+            for (int c = j0; c < j0 + nj; c++) {
+                for (int e = k0; e < k0 + nk; e++) {
+                    if (!in[cell(a, c, e)]) {
                         continue;
                     }
                     int f = 0;
                     for (int d = 0; d < 6; d++) {
-                        if (!inside(a + STEP[d][0], b + STEP[d][1], c + STEP[d][2])) {
+                        if (!inside(a + STEP[d][0], c + STEP[d][1], e + STEP[d][2])) {
                             f |= 1 << d;
                         }
                     }
                     if (f != 0) {
-                        faces[cell(a, b, c)] = f;
-                        index[cell(a, b, c)] = ++count;
+                        faces[cell(a, c, e)] = f;
+                        index[cell(a, c, e)] = ++count;
                     }
                 }
             }
@@ -67,16 +78,16 @@ public final class DepthModel {
         k = new int[count];
         open = new int[count];
         smooth = new int[count];
-        for (int a = 0; a < length; a++) {
-            for (int b = -half; b < half; b++) {
-                for (int c = -half; c < half; c++) {
-                    int n = index[cell(a, b, c)] - 1;
+        for (int a = i0; a < i0 + ni; a++) {
+            for (int c = j0; c < j0 + nj; c++) {
+                for (int e = k0; e < k0 + nk; e++) {
+                    int n = index[cell(a, c, e)] - 1;
                     if (n >= 0) {
                         i[n] = a;
-                        j[n] = b;
-                        k[n] = c;
-                        open[n] = faces[cell(a, b, c)];
-                        smooth[n] = shift(a, b, c, open[n]);
+                        j[n] = c;
+                        k[n] = e;
+                        open[n] = faces[cell(a, c, e)];
+                        smooth[n] = shift(a, c, e, open[n]);
                     }
                 }
             }
@@ -85,17 +96,17 @@ public final class DepthModel {
             smooth[n] = sides(n, smooth[n]);
         }
         int under = 0;
-        for (int a = 0; a < length; a++) {
-            for (int b = -half; b < half; b++) {
-                for (int c = -half; c < half; c++) {
-                    if (in[cell(a, b, c)] && index[cell(a, b, c)] == 0) {
+        for (int a = i0; a < i0 + ni; a++) {
+            for (int c = j0; c < j0 + nj; c++) {
+                for (int e = k0; e < k0 + nk; e++) {
+                    if (in[cell(a, c, e)] && index[cell(a, c, e)] == 0) {
                         int f = 0;
                         for (int d = 0; d < 6; d++) {
-                            if (skin(a + STEP[d][0], b + STEP[d][1], c + STEP[d][2])) {
+                            if (skin(a + STEP[d][0], c + STEP[d][1], e + STEP[d][2])) {
                                 f |= 1 << d;
                             }
                         }
-                        faces[cell(a, b, c)] = f;
+                        faces[cell(a, c, e)] = f;
                         under += f != 0 ? 1 : 0;
                     }
                 }
@@ -106,14 +117,14 @@ public final class DepthModel {
         underK = new int[under];
         underFaces = new int[under];
         under = 0;
-        for (int a = 0; a < length; a++) {
-            for (int b = -half; b < half; b++) {
-                for (int c = -half; c < half; c++) {
-                    if (in[cell(a, b, c)] && index[cell(a, b, c)] == 0 && faces[cell(a, b, c)] != 0) {
+        for (int a = i0; a < i0 + ni; a++) {
+            for (int c = j0; c < j0 + nj; c++) {
+                for (int e = k0; e < k0 + nk; e++) {
+                    if (in[cell(a, c, e)] && index[cell(a, c, e)] == 0 && faces[cell(a, c, e)] != 0) {
                         underI[under] = a;
-                        underJ[under] = b;
-                        underK[under] = c;
-                        underFaces[under++] = faces[cell(a, b, c)];
+                        underJ[under] = c;
+                        underK[under] = e;
+                        underFaces[under++] = faces[cell(a, c, e)];
                     }
                 }
             }
@@ -124,28 +135,28 @@ public final class DepthModel {
         return inside(a, b, c) && index[cell(a, b, c)] != 0;
     }
 
-    /** The most the model reaches from its axis at 1:{@code scale} (blocks), lumps and all. */
-    public static double reach(double scale) {
-        return (DepthBody.HALF - 2) / scale;
+    private int cell(int a, int b, int c) {
+        return ((a - i0) * nj + b - j0) * nk + c - k0;
     }
 
-    private int cell(int a, int b, int c) {
-        return (a * side + b + half) * side + c + half;
+    /** The skin cell at model cell {@code (a, b, c)} (its number in {@link #i} and the rest), or -1. */
+    public int skinAt(int a, int b, int c) {
+        return a >= i0 && a < i0 + ni && b >= j0 && b < j0 + nj && c >= k0 && c < k0 + nk ? index[cell(a, b, c)] - 1 : -1;
     }
 
     /** Whether model cell {@code (a, b, c)} is inside the body. */
     public boolean inside(int a, int b, int c) {
-        return a >= 0 && a < length && b >= -half && b < half && c >= -half && c < half && in[cell(a, b, c)];
+        return a >= i0 && a < i0 + ni && b >= j0 && b < j0 + nj && c >= k0 && c < k0 + nk && in[cell(a, b, c)];
     }
 
     /** How far {@code (u, v, w)} (model blocks) lies outside the model's surface, in model blocks. */
     private double outside(double u, double v, double w) {
-        return DepthBody.outside(u * scale, v * scale, w * scale) / scale;
+        return form.outside(u * scale, v * scale, w * scale) / scale;
     }
 
     /** The smooth packing of skin cell {@code (a, b, c)} as {@link DepthBody}'s, or 0 if it is no skin cell. */
     private int find(int a, int b, int c) {
-        if (a < 0 || a >= length || b < -half || b >= half || c < -half || c >= half) {
+        if (a < i0 || a >= i0 + ni || b < j0 || b >= j0 + nj || c < k0 || c >= k0 + nk) {
             return 0;
         }
         int n = index[cell(a, b, c)];
@@ -156,7 +167,7 @@ public final class DepthModel {
     private int shift(int a, int b, int c, int open) {
         double u = a + 0.5, v = b + 0.5, w = c + 0.5;
         // The gradient is the same at any scale: the body's own at the real point.
-        double[] g = DepthBody.normal(u * scale, v * scale, w * scale);
+        double[] g = DepthForm.normal(form::outside, u * scale, v * scale, w * scale);
         int axis = Math.abs(g[0]) >= Math.abs(g[1]) && Math.abs(g[0]) >= Math.abs(g[2]) ? 0
                 : Math.abs(g[1]) >= Math.abs(g[2]) ? 1 : 2;
         int face = axis == 0 ? (g[0] > 0 ? 4 : 5) : axis == 1 ? (g[1] > 0 ? 1 : 0) : (g[2] > 0 ? 3 : 2);
