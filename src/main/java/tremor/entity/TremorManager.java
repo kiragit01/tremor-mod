@@ -219,6 +219,7 @@ public final class TremorManager {
                 RUNTIMES.remove(level.dimension());
             }
             Joining.forget(level); // joins are not saved
+            Police.forget(level);
         }
     }
 
@@ -230,6 +231,7 @@ public final class TremorManager {
                 runtime.tick();
             }
             Joining.tick(level);
+            Police.tick(level);
             if (level.getGameTime() % CROWD_INTERVAL == 0) {
                 crowd(runtimes(level));
             }
@@ -325,6 +327,7 @@ public final class TremorManager {
         RUNTIMES.values().forEach(runtimes -> runtimes.forEach(TremorRuntime::markDirty));
         RUNTIMES.clear();
         Joining.clear();
+        Police.clear();
         WorldTerrain.clearAll();
     }
 }

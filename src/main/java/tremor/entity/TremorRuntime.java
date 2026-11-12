@@ -642,6 +642,13 @@ public final class TremorRuntime {
         boolean sound = kind == TremorEntity.TargetKind.SOUND;
         if (sound) {
             pursuit.retargeted(now, perceived);
+            if (tremor.core.behavior.Mass.huge(entity.mass()) && (entity.stage() == Stage.HUNTING
+                    || entity.stage() == Stage.AWAKENING) && !tremor.core.surface.Room.roomy(graph.view(),
+                    VoxelPos.x(goal), VoxelPos.y(goal), VoxelPos.z(goal), tremor.core.surface.Room.HUGE)) {
+                // What it hunts is where it cannot get in: its police go (it comes as near as it can meanwhile).
+                Tremor.LOGGER.info("Tremor #{}: {}", entity.instance(), Police.answer(this, VoxelPos.center(goal), null,
+                        0, "it cannot get in there"));
+            }
         }
         BlockPos target = entity.target();
         if (target != null && VoxelPos.pack(target.getX(), target.getY(), target.getZ()) == goal) {
@@ -1277,6 +1284,25 @@ public final class TremorRuntime {
         TremorEntity entity = this.entity;
         if (entity != null && error == null && !paused && !entity.leaving() && !entity.absorbed()) {
             mind(entity).knew(source);
+        }
+    }
+
+    /**
+     * The entity is sent to hunt at {@code at} ({@link Police}: combing near its huge one, answering a sleuth): it knows
+     * to go there at once, {@code bonus} more anger, {@code player} the one it is after if known. What it heard last
+     * stays as it was.
+     */
+    void huntAt(Vec3 at, net.minecraft.world.entity.player.Player player, double bonus) {
+        TremorEntity entity = this.entity;
+        if (entity == null || error != null || paused || entity.leaving() || entity.absorbed()) {
+            return;
+        }
+        if (bonus > 0) {
+            mind(entity).setAnger(entity.anger() + bonus);
+        }
+        mind(entity).knew(at);
+        if (player != null) {
+            heardPlayer(player, at);
         }
     }
 

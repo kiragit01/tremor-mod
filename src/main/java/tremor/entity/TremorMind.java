@@ -488,13 +488,22 @@ final class TremorMind {
         Decision decision = brain.tick(TremorRuntime.TICK_SECONDS, meter.stage(), entity.crawler().position(), idle,
                 world);
         if (brain.takeGivenUp()) {
-            Listeners.lost(runtime, brain.lastHeard()); // lost the one it hunted: it leaves listeners there
-            // ...and sends its echo out to find them again (the user: hunting it was more helpless than alert).
-            if (!entity.crawler().diving() && ripple.freeze(now, false)) {
-                Vec3 at = entity.crawler().position(), ahead = entity.crawler().forward();
-                runtime.freeze(entity, new Vec3(at.x() + ahead.x(), at.y() + ahead.y(), at.z() + ahead.z()));
-                charge(now);
-                tremor.Tremor.LOGGER.info("Tremor #{}: lost the one it hunted, it sends its echo out", entity.instance());
+            if (entity.parent() != 0) {
+                Police.searchedOut(runtime); // a police that found nothing goes back to its huge one
+            } else {
+                if (Mass.huge(entity.mass())) {
+                    Police.lost(runtime, brain.lastHeard()); // a huge one sends its police out instead
+                } else {
+                    Listeners.lost(runtime, brain.lastHeard()); // lost the one it hunted: it leaves listeners there
+                }
+                // ...and sends its echo out to find them again (the user: hunting it was more helpless than alert).
+                if (!entity.crawler().diving() && ripple.freeze(now, false)) {
+                    Vec3 at = entity.crawler().position(), ahead = entity.crawler().forward();
+                    runtime.freeze(entity, new Vec3(at.x() + ahead.x(), at.y() + ahead.y(), at.z() + ahead.z()));
+                    charge(now);
+                    tremor.Tremor.LOGGER.info("Tremor #{}: lost the one it hunted, it sends its echo out",
+                            entity.instance());
+                }
             }
         }
         BrainOrders.Order order = orders.next(decision, brain.lastHeardLoudness(), manual,

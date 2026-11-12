@@ -183,6 +183,7 @@ public final class TremorCommands {
                         .then(Commands.argument("radius", DoubleArgumentType.doubleArg(1, 1000))
                                 .executes(ctx -> merge(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
                 .then(Commands.literal("split").executes(TremorCommands::split))
+                .then(tremor.entity.Police.command())
                 .then(Commands.literal("mass")
                         .then(Commands.argument("mass", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,
                                         tremor.core.behavior.Mass.MAX_JOINED))
@@ -858,6 +859,10 @@ public final class TremorCommands {
                 runtime.averageTickMillis(), runtime.maxTickMillis(), runtime.measuredTicks()));
         if (runtime.error() != null) {
             text.append("\nStopped after an error: ").append(runtime.error());
+        }
+        String police = tremor.entity.Police.describe(runtime);
+        if (police != null) {
+            text.append("\n").append(police);
         }
         for (TremorRuntime other : TremorManager.runtimes(source.getLevel())) {
             TremorEntity more = other.entity();
