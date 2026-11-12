@@ -99,7 +99,7 @@ public final class DepthLook {
      */
     public static final String[] EYES = {"black", "eyeshine", "guardian", "slit", "bar", "cluster", "blind", "lids",
             "dilated", "pit", "many", "compound", "aperture", "swarm", "swarm-vast", "swarm-cluster", "swarm-many",
-            "swarm-breath", "maelstrom"};
+            "swarm-breath", "maelstrom", "swarm-cluster-old", "swarm-cluster-big"};
     /** The funnel: how far across its rim (radius, blocks), its throat (radius, wide and tight in the beam), its depth. */
     public static final double FUNNEL_R = 7.5, THROAT_WIDE = 1.5, THROAT_TIGHT = 0.8, FUNNEL_DEEP = 14;
     /** The lens: half its width (along the body) and height, how far under the rim its middle floats. */

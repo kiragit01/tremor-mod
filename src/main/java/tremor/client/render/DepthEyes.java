@@ -8,6 +8,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthLook;
 import tremor.core.depth.DepthMotion;
+import tremor.core.depth.Tumble;
 
 /**
  * The creature's eye in the variants the owner chooses among ({@link DepthLook#EYES}, {@code /tremor depth eye
@@ -20,7 +21,9 @@ final class DepthEyes {
     /** By their places in {@link DepthLook#EYES} (0, {@code black}, is the third pass's, drawn by the renderer). */
     static final int EYESHINE = 1, GUARDIAN = 2, SLIT = 3, BAR = 4, CLUSTER = 5, BLIND = 6, LIDS = 7, DILATED = 8,
             PIT = 9, MANY = 10, COMPOUND = 11, APERTURE = 12, SWARM = 13, VAST = 14, SWARM_CLUSTER = 15, SWARM_MANY = 16,
-            BREATH = 17, MAELSTROM = 18;
+            BREATH = 17, MAELSTROM = 18, SWARM_CLUSTER_OLD = 19, SWARM_CLUSTER_BIG = 20;
+    /** How many times across the big swarm-cluster is the plain one. */
+    static final double BIG = 1.6;
     /** One texel of the game's grain. */
     private static final double TX = 1 / 16.0;
     private static final int FULL = 0xF000F0;
@@ -48,7 +51,8 @@ final class DepthEyes {
 
     /** How far from its middle along the body the eye pushes the hide (blocks). */
     static double reach(int eye) {
-        return eye == VAST ? 20 : eye == MAELSTROM ? 14 : DepthLook.FUNNEL_R + 4;
+        return eye == VAST ? 20 : eye == MAELSTROM ? 14 : eye == SWARM_CLUSTER_BIG ? DepthLook.FUNNEL_R * BIG + 4
+                : DepthLook.FUNNEL_R + 4;
     }
 
     /** The eye's middle on the skin this frame (body space, breathing with it) and its axes: along, round, out. */
@@ -118,6 +122,8 @@ final class DepthEyes {
             case VAST:
                 // A socket twenty-odd blocks across sinking into a black with no bottom to it.
                 return r < 13 ? 30 * open * Math.pow((13 - r) / 13, 1.7) : r < 15.5 ? -0.5 * open * Math.sin(Math.PI * (r - 13) / 2.5) : 0;
+            case SWARM_CLUSTER_BIG:
+                return DepthLook.funnelDepth(r / BIG, open, throat);
             case MAELSTROM:
                 return r < 9.5 ? 20 * open * Math.pow((9.5 - r) / 9.5, 1.6) : 0;
             default:
@@ -155,8 +161,10 @@ final class DepthEyes {
     private static double swarmClock, whirlClock;
     /** The vast eye's heavy pupil, and the swarm's several pupils on its lens. */
     private static double vx, vy;
-    private static final int PUPILS = 5;
-    private static final double[][] pupils = new double[PUPILS][2];
+    private static final int PUPILS = 5, PUPILS_BIG = 12;
+    private static final double[][] pupils = new double[PUPILS_BIG][2];
+    /** The swarm-cluster's pupils and the blocks of its black, each tumbling on its own; made on first use. */
+    private static Tumble[] pupilTumbles, massTumbles;
 
     /** Moves what eases this frame ({@code dt} seconds of the scene's time). */
     static void update(int eye, double t, double dt) {
@@ -178,12 +186,19 @@ final class DepthEyes {
             vx += (tx - vx) * k;
             vy += (ty - vy) * k;
         }
-        if (eye == SWARM_CLUSTER) {
-            for (int n = 0; n < PUPILS; n++) {
-                double[] want = {gx + 0.12 * Math.cos(n * 1.3), gy + 0.12 * Math.sin(n * 1.3)};
+        boolean cluster = eye == SWARM_CLUSTER || eye == SWARM_CLUSTER_BIG;
+        if (eye == SWARM_CLUSTER_OLD || cluster) {
+            double s = eye == SWARM_CLUSTER_BIG ? BIG : 1;
+            int count = eye == SWARM_CLUSTER_BIG ? PUPILS_BIG : PUPILS;
+            for (int n = 0; n < count; n++) {
+                // At rest the old eye's pupils huddle on one spot; the new one's each keep a place of their own round
+                // where it looks, so several are seen.
+                double ra = 2 * Math.PI * unit(n, 106), rr = cluster ? (0.25 + 0.5 * unit(n, 107)) * s : 0.12;
+                double[] want = cluster ? new double[]{gx + rr * Math.cos(ra), gy + rr * Math.sin(ra) * 1.2}
+                        : new double[]{gx + 0.12 * Math.cos(n * 1.3), gy + 0.12 * Math.sin(n * 1.3)};
                 if (openedFor < 0.6 + 2.4 * unit(n, 101)) {
                     int slot = (int) Math.floor(t / (0.6 + 0.8 * unit(n, 102)));
-                    double a = 2 * Math.PI * unit(n * 37 + slot, 103), r = 0.4 + 1.1 * unit(n * 37 + slot, 104);
+                    double a = 2 * Math.PI * unit(n * 37 + slot, 103), r = (0.4 + 1.1 * unit(n * 37 + slot, 104)) * s;
                     want = new double[]{r * Math.cos(a), r * Math.sin(a) * 1.2};
                 }
                 double k = 1 - Math.exp(-dt / (0.2 + 0.5 * unit(n, 105)));
@@ -191,11 +206,31 @@ final class DepthEyes {
                 pupils[n][1] += (want[1] - pupils[n][1]) * k;
             }
         }
+        if (cluster) {
+            if (pupilTumbles == null) {
+                pupilTumbles = new Tumble[PUPILS_BIG];
+                for (int n = 0; n < PUPILS_BIG; n++) {
+                    pupilTumbles[n] = new Tumble(n * 7 + 3, 0.3, 3.4);
+                }
+                massTumbles = new Tumble[MASS_BIG.length];
+                for (int n = 0; n < massTumbles.length; n++) {
+                    massTumbles[n] = new Tumble(n * 13 + 1001, 0.04, 0.7);
+                }
+            }
+            int pc = eye == SWARM_CLUSTER_BIG ? PUPILS_BIG : PUPILS, mc = (eye == SWARM_CLUSTER_BIG ? MASS_BIG : MASS).length;
+            for (int n = 0; n < pc; n++) {
+                pupilTumbles[n].advance(t, dt);
+            }
+            for (int n = 0; n < mc; n++) {
+                massTumbles[n].advance(t, dt);
+            }
+        }
         shine += ((DepthRenderer.beamOn ? 1 : 0) - shine) * (1 - Math.exp(-dt / (DepthRenderer.beamOn ? 0.06 : 0.12)));
         double[] to = toCamera(MID);
         double tl = Math.max(1e-6, len(to));
-        if (eye == GUARDIAN || eye == SWARM || eye == SWARM_CLUSTER || eye == BREATH) {
-            double reach = eye == GUARDIAN ? 3.3 : 1.2, k = 1 - Math.exp(-dt / 0.25);
+        if (eye == GUARDIAN || eye == SWARM || eye == SWARM_CLUSTER || eye == BREATH || eye == SWARM_CLUSTER_OLD
+                || eye == SWARM_CLUSTER_BIG) {
+            double reach = eye == GUARDIAN ? 3.3 : eye == SWARM_CLUSTER_BIG ? 1.2 * BIG : 1.2, k = 1 - Math.exp(-dt / 0.25);
             double tx = to[0] / tl * reach * 1.4, ty = to[1] / tl * reach * 1.4, e = Math.hypot(tx, ty) / reach;
             if (e > 1) {
                 tx /= e;
@@ -254,7 +289,7 @@ final class DepthEyes {
             return;
         }
         if (eye == SLIT || eye == BAR || eye == DILATED || eye == BLIND || eye == APERTURE || eye == SWARM
-                || eye == SWARM_CLUSTER || eye == BREATH) {
+                || eye == SWARM_CLUSTER_OLD || eye == BREATH) {
             DepthRenderer.lens(out);
         }
         double open = DepthRenderer.smooth(DepthRenderer.funnelOpen);
@@ -287,6 +322,15 @@ final class DepthEyes {
             case VAST -> vast(out, open);
             case SWARM_CLUSTER -> {
                 ring(out, 64, 2.7, 2.2, 0.35, 0.45, 1, 1 - 0.15 * DepthRenderer.lit, 0);
+                cluster(out, t, 1, MASS, PUPILS, 0.45);
+            }
+            case SWARM_CLUSTER_BIG -> {
+                // The same eye 1.6 times across: its socket's blocks as many again round a ring as much wider.
+                ring(out, 104, 2.7 * BIG, 2.2 * BIG, 0.4, 0.6, 0.8, 1 - 0.15 * DepthRenderer.lit, 500);
+                cluster(out, t, BIG, MASS_BIG, PUPILS_BIG, 0.55);
+            }
+            case SWARM_CLUSTER_OLD -> {
+                ring(out, 64, 2.7, 2.2, 0.35, 0.45, 1, 1 - 0.15 * DepthRenderer.lit, 0);
                 double[] face = lensFace();
                 for (int n = 0; n < PUPILS; n++) {
                     cube(out, DepthRenderer.bone, at(face, pupils[n][0], pupils[n][1], 0.04), 0.42 * open, 0.9, null);
@@ -301,6 +345,77 @@ final class DepthEyes {
             case MAELSTROM -> maelstrom(out, open);
             default -> {
             }
+        }
+    }
+
+    /**
+     * The black of the swarm-cluster's eye, as blocks: where each lies across the lens (along, round), how far out of
+     * it, how big, and its hash, for the plain eye and the big one. A ragged grid in two layers, the front denser, its
+     * outline frayed by a hash, so no edge of it is smooth, and the back layer keeps the eye from being seen through.
+     */
+    private static final double[][] MASS = mass(1, 0), MASS_BIG = mass(BIG, 1000);
+
+    private static double[][] mass(double s, int salt) {
+        java.util.List<double[]> out = new java.util.ArrayList<>();
+        double a = DepthLook.LENS_A * s, b = DepthLook.LENS_B * s;
+        for (int layer = 0; layer < 2; layer++) {
+            double step = layer == 0 ? 0.72 : 0.95, shrink = layer == 0 ? 1 : 0.85;
+            int i = 0;
+            for (double y = -b; y <= b; y += step) {
+                for (double x = -a; x <= a; x += step, i++) {
+                    int h = salt + layer * 5000 + i;
+                    double px = x + (unit(h, 130) - 0.5) * step * 0.7, py = y + (unit(h, 131) - 0.5) * step * 0.7;
+                    double e = px * px / (a * a * shrink * shrink) + py * py / (b * b * shrink * shrink);
+                    if (e > 0.8 + 0.35 * unit(h, 132)) {
+                        continue;
+                    }
+                    double size = layer == 0 ? 0.6 + 0.35 * unit(h, 133) : 0.85 + 0.25 * unit(h, 133);
+                    double z = layer == 0 ? (unit(h, 134) - 0.5) * 0.3 : -0.8 + (unit(h, 134) - 0.5) * 0.3;
+                    out.add(new double[]{px, py, z, size, h});
+                }
+            }
+        }
+        return out.toArray(new double[0][]);
+    }
+
+    /**
+     * The swarm-cluster's lens, every part of it a block alive on its own: the black a packed mass of black blocks,
+     * each tumbling slowly and jostling about its place, lit by the world as the hide is (black in the dark, seen to be
+     * blocks where the beam falls); before it the white pupils, each a block of bone tumbling quickly on its own
+     * wandering axes and drifting up to half a block about its place, the cluster of them keeping on the player.
+     * {@code s} is how many times across the plain eye it is.
+     */
+    private static void cluster(VertexConsumer out, double t, double s, double[][] mass, int pupilCount, double pupilSize) {
+        double open = DepthRenderer.funnelOpen;
+        double[] mid = DepthLook.under(DepthRenderer.funnelU, DepthRenderer.funnelTheta, DepthLook.LENS_UNDER * s * open);
+        mid = at(mid, DepthRenderer.lensU * s, DepthRenderer.lensS * s, 0);
+        for (int n = 0; n < mass.length; n++) {
+            double[] c = mass[n];
+            int h = (int) c[4];
+            // Each swells out of the funnel's middle at its own moment as the eye opens, and sinks back as it shuts.
+            double rise = DepthRenderer.smooth((open * 1.5 - 0.5 * unit(h, 135)) / 0.5);
+            if (rise <= 0.01) {
+                continue;
+            }
+            double[] d = Tumble.drift(t, h, 0.16 * s, 0.25);
+            double spread = 0.35 + 0.65 * rise;
+            double[] p = at(mid, (c[0] + d[0]) * spread, (c[1] + d[1]) * spread, c[2] + d[2] * 0.6 - 1.2 * (1 - rise));
+            // Coal, not the oil's block: the oil's texture is all but black (its brightest texel 16 of 255), so its
+            // blocks showed no faces even in the beam; coal is black in the dark and its grey grain shows each block lit.
+            // Lit as the hide over it is: down in the funnel the lantern's light is faint, and the mass read as one
+            // dark smear; taken at the skin, the beam shows each block of it.
+            cube(out, DepthRenderer.coal, p, c[3] * rise, 1, massTumbles[n].matrix(),
+                    at(p, 0, 0, DepthLook.LENS_UNDER * s * open), 0);
+        }
+        for (int n = 0; n < pupilCount; n++) {
+            double grow = DepthRenderer.smooth((open * 1.4 - 0.4 * unit(n, 136)) / 0.6);
+            if (grow <= 0.01) {
+                continue;
+            }
+            double[] d = Tumble.drift(t, n * 7 + 3, 0.45, 0.12);
+            double size = pupilSize * (0.85 + 0.3 * unit(n, 137)) * grow;
+            double[] p = at(mid, pupils[n][0] + d[0], pupils[n][1] + d[1], 0.62 + 0.25 * d[2] - 0.8 * (1 - grow));
+            cube(out, DepthRenderer.bone, p, size, 0.9, pupilTumbles[n].matrix());
         }
     }
 
@@ -771,12 +886,23 @@ final class DepthEyes {
      * One block copy centred at body point {@code p}, {@code size} of a block, lit by the world there times
      * {@code dim} (a negative dim: that shade whatever the light), turned by {@code spin} about its middle if given.
      */
-    private static void cube(VertexConsumer out, VertexList mesh, double[] p, double size, double dim, double[][] spin) {
+    static void cube(VertexConsumer out, VertexList mesh, double[] p, double size, double dim, double[][] spin) {
+        cube(out, mesh, p, size, dim, spin, p, 0);
+    }
+
+    /**
+     * {@link #cube}, lit by the world's light at body point {@code litAt} instead of at its middle, and never by less
+     * than block light {@code least}.
+     */
+    static void cube(VertexConsumer out, VertexList mesh, double[] p, double size, double dim, double[][] spin,
+                     double[] litAt, double least) {
         if (size <= 0.01) {
             return;
         }
         double x = DepthRenderer.cu - p[0] - 0.5, y = p[1] - DepthRenderer.cv - 0.5, z = p[2] - DepthRenderer.cw - 0.5;
-        double light = Math.min(15, DepthRenderer.blockAt(x + 0.5, y + 0.5, z + 0.5) * 1.3);
+        double light = Math.min(15, DepthRenderer.blockAt(DepthRenderer.cu - litAt[0], litAt[1] - DepthRenderer.cv,
+                litAt[2] - DepthRenderer.cw) * 1.3);
+        light = Math.max(light, least);
         float shade = (float) (dim < 0 ? -dim : dim * Math.min(1, 0.1 + 0.9 * light / 5));
         VertexConsumer to = spin == null ? out : new Spun(out, (float) x + 0.5f, (float) y + 0.5f, (float) z + 0.5f, spin);
         mesh.emitLitGrown(to, (float) x, (float) y, (float) z, (float) ((size - 1) / 2), (int) Math.round(light * 16), shade);
