@@ -42,7 +42,7 @@ public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase ph
     /** The same for the inside ({@code /tremor swallow inside}). */
     public static int serverInside = tremor.core.shape.SwallowInside.PLAIN;
     /** The same for the paint's blots ({@code /tremor swallow blots}). */
-    public static int serverBlots = tremor.core.shape.SwallowBlots.FREE;
+    public static int serverBlots = tremor.core.shape.SwallowBlots.BLOCKS;
 
     /** The state of an Awakening in the look and the inside the server has chosen ({@link #serverLook}). */
     public TremorAwakeningPayload(int id, Vec3 center, float radius, Phase phase, long phaseStart, int phaseTicks,

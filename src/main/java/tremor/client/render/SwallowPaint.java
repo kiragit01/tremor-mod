@@ -26,7 +26,7 @@ import java.util.List;
  * from inside a copy (the player's eyes under the hill) the same, turned inside out as the copy is
  * ({@link VertexList#emitInside}). Only whole opaque blocks get dabs; another block (a path, a slab) only darkens when
  * eaten, and the plants on the ground darken with the face they stand on. The paint heals the way it came as the hill
- * settles ({@link AwakeningGround#insideShare}). The dabs are cut face by face, or (by default) are free blots on one
+ * settles ({@link AwakeningGround#insideShare}). The dabs are cut face by face (by default), or are free blots on one
  * grid over the whole hill ({@link SwallowBlots}), crossing the copies' edges.
  * <p>
  * The look {@link SwallowShape#OPENS} paints too, whatever the inside: the floor of its hole goes black in dabs as it
@@ -63,7 +63,7 @@ final class SwallowPaint {
     private static final float[][] AXIS_A = {{1, 0, 0}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
     private static final float[][] AXIS_B = {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}};
 
-    private static int inside = SwallowInside.PLAIN, blots = SwallowBlots.FREE;
+    private static int inside = SwallowInside.PLAIN, blots = SwallowBlots.BLOCKS;
     private static boolean opens;
     private static double seconds, share, focusX, focusZ, seed, progressNow;
     /** Each paint's sprite corners: u0, v0, u1, v1. */
