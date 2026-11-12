@@ -114,6 +114,13 @@ public final class AwakeningGround {
         return insideShare;
     }
 
+    /** Where that hill rises: the swallowed player's feet as the swallowing started. */
+    public static tremor.core.math.Vec3 insideFocus() {
+        return insideFocus;
+    }
+
+    private static tremor.core.math.Vec3 insideFocus = tremor.core.math.Vec3.ZERO;
+
     /**
      * The ground of the current Awakening at {@code gameTime} (the level's game time plus the partial tick), or null
      * if it does not move.
@@ -190,8 +197,12 @@ public final class AwakeningGround {
                 0.8f, false);
     }
 
+    /** The look bog: the breathing of the ground dies away over this long (seconds) as the swallowing starts. */
+    private static final double BOG_FADE = 0.6;
+
     /** Forgets everything, e.g. when the level changes. */
     public static void reset() {
+        insideShare = 0;
         clocked = false;
         last = null;
         lastRipples = List.of();
@@ -210,17 +221,26 @@ public final class AwakeningGround {
             inside = state.inside();
             look = state.look();
             blots = state.blots();
+            insideFocus = state.focus();
             insideEvent = state.id();
             // Held where it was once the hill settles, so that only the share takes the paint away.
             insideSeconds = ((release < 1 ? releaseStart : gameTime) - state.phaseStart()) / TICKS_PER_SECOND;
             insideProgress = phaseProgress(state, release < 1 ? releaseStart : gameTime);
             insideShare = release;
         }
+        if (swallowing && state.look() == tremor.core.shape.SwallowShape.BOG) {
+            // No hill: the ground stays as it lies (the player sinks into it, Quicksand) and its breathing dies away.
+            release *= Math.max(0, 1 - (gameTime - state.phaseStart()) / TICKS_PER_SECOND / BOG_FADE);
+            if (release <= 0) {
+                return null;
+            }
+        }
         double progress = phaseProgress(state, gameTime);
         double amplitude = swallowing ? PARAMS.breathEnd() : AwakeningShape.breathAmplitude(PARAMS, progress);
         double breath = AwakeningShape.breath(amplitude, PARAMS.breathPeriod(),
                 (gameTime - breathStart) / TICKS_PER_SECOND);
-        double hill = swallowing ? AwakeningShape.hillPeak(PARAMS, progress) : 0;
+        double hill = swallowing && state.look() != tremor.core.shape.SwallowShape.BOG
+                ? AwakeningShape.hillPeak(PARAMS, progress) : 0;
         List<AwakeningField.Ring> rings = new ArrayList<>(ripples.size());
         for (ClientAwakening.StepRipple ripple : ripples) {
             RippleParams params = AwakeningShape.stepRipple(PARAMS, ripple.strength());

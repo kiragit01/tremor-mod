@@ -10,9 +10,19 @@ public final class SwallowShape {
     /** The plain hill; the walls that rise round the player with a ragged hole over them closing like an iris; fingers
      * of blocks rising round and closing in; a wall of blocks coming from one side and breaking over them; the plain
      * hill breathing and squeezing in pulses (with a heartbeat on the client); the ground parting under the player in
-     * lips that fold outward over deeper layers, the player sinking between them, until they close over. */
-    public static final int PLAIN = 0, WINDOW = 1, FIST = 2, WAVE = 3, FLESH = 4, OPENS = 5;
-    public static final String[] NAMES = {"plain", "window", "fist", "wave", "flesh", "opens"};
+     * lips that fold outward over deeper layers, the player sinking between them, until they close over; no hill at all, the
+     * ground round the player going to a black bog that draws them down (the owner, 2026-11-13: odd that the oil, a
+     * liquid, rises as a hill), meant for the inside {@link SwallowInside#EATEN} ({@link #bog}). */
+    public static final int PLAIN = 0, WINDOW = 1, FIST = 2, WAVE = 3, FLESH = 4, OPENS = 5, BOG = 6;
+    public static final String[] NAMES = {"plain", "window", "fist", "wave", "flesh", "opens", "bog"};
+    /**
+     * {@link #BOG}: the black starts at the feet this long into the swallowing (seconds), this much later for every
+     * block out, and up to this much later by chance; a face takes this long from its first dab to covered. It reaches
+     * this far (blocks from the feet), up to this much farther by the column's chance; within this much of its reach
+     * the rim never covers, its dabs coming and going slowly (this often a second).
+     */
+    private static final double BOG_START = 0.05, BOG_OUT = 0.22, BOG_CHANCE = 0.5, BOG_WINDOW = 0.5,
+            BOG_REACH = 3.0, BOG_REACH_CHANCE = 1.2, BOG_RIM = 1.2, BOG_RIM_RATE = 0.35;
     /** The looks rise at most this many times the plain hill's whole height. */
     public static final double TALL = 1.8;
     /**
@@ -26,6 +36,27 @@ public final class SwallowShape {
     public static final double CLOSE = 0.72;
 
     private SwallowShape() {
+    }
+
+    /**
+     * {@link #BOG}: how far a face of the ground {@code distance} from the swallowed player's feet (blocks, across) is
+     * painted {@code seconds} into the swallowing, {@code chance} the face's own and {@code column} its column's (each
+     * 0..1). From the feet outward, a little by chance, so it spreads ragged; never past the column's reach, so the rim
+     * is ragged too; near it the face is painted less and breathes, its dabs coming and going.
+     */
+    public static double bog(double seconds, double distance, double chance, double column) {
+        double reach = BOG_REACH + BOG_REACH_CHANCE * column;
+        if (distance >= reach) {
+            return 0;
+        }
+        double p = Math.max(0, Math.min(1, (seconds - BOG_START - BOG_OUT * distance - BOG_CHANCE * chance)
+                / BOG_WINDOW));
+        double rim = (reach - distance) / BOG_RIM;
+        if (rim < 1) {
+            double breath = 0.5 + 0.5 * Math.sin(2 * Math.PI * (BOG_RIM_RATE * seconds + chance));
+            p = Math.min(p, rim * (0.45 + 0.5 * breath));
+        }
+        return p;
     }
 
     /**

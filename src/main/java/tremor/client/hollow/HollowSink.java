@@ -46,13 +46,15 @@ public final class HollowSink {
     }
 
     /**
-     * How deep the quicksand of an ambush has the local player ({@code tremor.awakening.Quicksand}): while the ambush
+     * How deep the quicksand of an ambush (or of the swallow's look bog) has the local player
+     * ({@code tremor.awakening.Quicksand}): while the ambush
      * they are the target of pulls them in, from the ground's top where they stepped in (its focus) down to the feet,
      * against the eye height of a standing player; 0 otherwise.
      */
     private static double quicksand(LocalPlayer player) {
         tremor.network.TremorAwakeningPayload ambush = tremor.client.awakening.ClientAwakening.state();
-        if (ambush == null || !ambush.ambush() || ambush.phase() != tremor.network.TremorAwakeningPayload.Phase.SWALLOWING
+        if (ambush == null || !ambush.ambush() && ambush.look() != tremor.core.shape.SwallowShape.BOG
+                || ambush.phase() != tremor.network.TremorAwakeningPayload.Phase.SWALLOWING
                 || !player.getUUID().equals(ambush.target())) {
             return 0;
         }

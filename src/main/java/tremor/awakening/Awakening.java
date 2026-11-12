@@ -133,8 +133,15 @@ final class Awakening {
     final boolean natural;
     /** An ambush: no build-up, the swallowing is quicksand ({@link tremor.core.behavior.Ambush}). */
     final boolean ambush;
-    /** The quicksand of an ambush, shared by everyone it caught; null otherwise. */
-    final Quicksand quicksand;
+    /** The quicksand of an ambush, shared by everyone it caught, or of the look bog; null otherwise. */
+    Quicksand quicksand;
+    /**
+     * The swallow's look bog ({@link tremor.core.shape.SwallowShape#BOG}): no hill, the target sinks into quicksand at
+     * the focus as in an ambush, held from the start; the clients draw it as a black bog.
+     */
+    private boolean bog;
+    /** The look bog pulls the target under over this long (ticks): the eyes go under about three seconds in. */
+    private static final int BOG_TICKS = 84;
     final Vec3 center;
     final double radius;
     /**
@@ -607,14 +614,21 @@ final class Awakening {
             if (drop > 0.1) {
                 root.pullDown(floor.y);
             }
-            setPhase(Phase.SWALLOWING, now, TremorConfig.COMMON.awakening.swallowTicks.get());
+            // shortcut: where no quicksand can form the bog is drawn but the player is not drawn down (taken at the
+            // end as from a hill); upgrade once the bog is chosen.
+            bog = TremorAwakeningPayload.serverLook == tremor.core.shape.SwallowShape.BOG
+                    && Quicksand.fits(level, focus, 1);
+            if (bog) {
+                quicksand = new Quicksand(level, focus, 1);
+            }
+            setPhase(Phase.SWALLOWING, now, bog ? BOG_TICKS : TremorConfig.COMMON.awakening.swallowTicks.get());
             Tremor.LOGGER.info("Awakening #{}: {} did not get out, the ground swallows them at {}", id, targetName,
                     text(focus));
         }
     }
 
     private void swallowing(long now) {
-        if (ambush) {
+        if (ambush || bog) {
             quicksand(now);
             return;
         }
@@ -683,7 +697,7 @@ final class Awakening {
         double ticks = Math.max(1, clock.ticks());
         double progress = Math.min(1, elapsed / ticks);
         double escapeTicks = TremorConfig.COMMON.ambush.escapeSeconds.get() * 20;
-        boolean held = elapsed >= escapeTicks;
+        boolean held = bog || elapsed >= escapeTicks;
         if (held && !root.rooted()) {
             root.start(player);
             Tremor.LOGGER.info("Ambush #{}: the quicksand holds {}", id, targetName);
@@ -693,7 +707,7 @@ final class Awakening {
             darken(player);
         }
         // The mud first (from the first tick on), then whether the target got out of it.
-        quicksand.pull(this, player, progress, Math.min(1, escapeTicks / ticks), root.rooted());
+        quicksand.pull(this, player, progress, bog ? 0 : Math.min(1, escapeTicks / ticks), root.rooted());
         if (!held && quicksand.out(player, focus)) {
             AwakeningManager.end(this, End.ESCAPED, targetName + " got out of the quicksand");
             return;

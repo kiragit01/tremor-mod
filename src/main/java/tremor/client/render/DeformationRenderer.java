@@ -703,6 +703,7 @@ public final class DeformationRenderer {
                 RenderStats.record(System.nanoTime() - start + pendingNanos, frameCopies, frameVertices);
             }
             pendingNanos = 0;
+            drawBog(event);
         } else if (frameReady && stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             long start = System.nanoTime();
             draw(RenderType.translucent());
@@ -711,6 +712,23 @@ public final class DeformationRenderer {
             long start = System.nanoTime();
             draw(RenderType.tripwire());
             pendingNanos += System.nanoTime() - start;
+        }
+    }
+
+    /** The swallow's look bog, painted on the real ground ({@link SwallowPaint#bog}). */
+    private static void drawBog(RenderLevelStageEvent event) {
+        net.minecraft.world.phys.Vec3 cam = event.getCamera().getPosition();
+        MultiBufferSource.BufferSource out = buffers();
+        int n = SwallowPaint.bog(out.getBuffer(RenderType.solid()), Minecraft.getInstance().level, cam.x, cam.y,
+                cam.z);
+        if (n > 0) {
+            RenderSystem.enablePolygonOffset();
+            RenderSystem.polygonOffset(POLYGON_OFFSET_FACTOR, POLYGON_OFFSET_UNITS);
+        }
+        out.endBatch(RenderType.solid());
+        if (n > 0) {
+            RenderSystem.polygonOffset(0f, 0f);
+            RenderSystem.disablePolygonOffset();
         }
     }
 

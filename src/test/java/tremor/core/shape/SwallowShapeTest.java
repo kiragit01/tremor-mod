@@ -78,4 +78,22 @@ class SwallowShapeTest {
         assertTrue(SwallowShape.height(SwallowShape.WAVE, peak(0.15), FULL, 0, 0, seed) < 0.5, "not over them yet");
         assertTrue(SwallowShape.height(SwallowShape.WAVE, peak(1), FULL, 0, 0, seed) > 2, "broken over them");
     }
+
+    @Test
+    void theBogSpreadsRaggedFromTheFeetAndItsRimNeverRests() {
+        // Black at the feet first, a block or two out later, never as a ring: faces as far out differ by chance.
+        assertTrue(SwallowShape.bog(0.4, 0.3, 0.2, 0.5) > 0, "at the feet early");
+        assertTrue(SwallowShape.bog(0.4, 2.5, 0.2, 0.5) == 0, "farther out not yet");
+        assertTrue(SwallowShape.bog(0.6, 1.5, 0.0, 0.5) > SwallowShape.bog(0.6, 1.5, 0.9, 0.5), "ragged by chance");
+        assertTrue(SwallowShape.bog(3, 1.5, 0.7, 0.5) == 1, "covered within");
+        assertTrue(SwallowShape.bog(3, 4.0, 0.7, 0.0) == 0, "nothing past a column's reach");
+        assertTrue(SwallowShape.bog(3, 4.0, 0.7, 1.0) > 0, "another column reaches farther: a ragged rim");
+        double least = 1, most = 0;
+        for (double t = 2; t < 6; t += 0.1) {
+            double p = SwallowShape.bog(t, 3.0, 0.3, 0.5);
+            least = Math.min(least, p);
+            most = Math.max(most, p);
+        }
+        assertTrue(most < 1 && most - least > 0.2, "the rim comes and goes, never covered: " + least + " " + most);
+    }
 }

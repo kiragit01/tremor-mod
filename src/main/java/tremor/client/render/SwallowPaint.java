@@ -37,11 +37,12 @@ import java.util.List;
  */
 final class SwallowPaint {
     /** What a face is painted with: black, the creature's hide, deepslate; and none (the copy's own block). */
-    private static final int BLACK = 0, HIDE = 1, DEEPSLATE = 2, NONE = -1;
+    private static final int BLACK = 0, HIDE = 1, DEEPSLATE = 2, BOG = 3, NONE = -1;
     private static final ResourceLocation[] SPRITES = {
             ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/swallow_hide"),
             ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/swallow_hide"),
-            ResourceLocation.withDefaultNamespace("block/deepslate")};
+            ResourceLocation.withDefaultNamespace("block/deepslate"),
+            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/swallow_bog")};
     /** The layers a column's paint goes into: the first of these its block has. */
     private static final List<RenderType> LAYERS = List.of(RenderType.solid(), RenderType.cutoutMipped(),
             RenderType.cutout(), RenderType.translucent(), RenderType.tripwire());
@@ -102,6 +103,12 @@ final class SwallowPaint {
         focusX = focus.x();
         focusZ = focus.z();
         seed = SwallowShape.seed(focusX, focusZ);
+        sprites(level);
+        return true;
+    }
+
+    /** The paints' corners in the block atlas and the level's shade of each face, for {@link #quad}. */
+    private static void sprites(ClientLevel level) {
         TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
         for (int i = 0; i < SPRITES.length; i++) {
             TextureAtlasSprite sprite = atlas.getSprite(SPRITES[i]);
@@ -113,7 +120,95 @@ final class SwallowPaint {
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = level.getShade(d, true);
         }
-        return true;
+    }
+
+    /** {@link SwallowShape#BOG}: the bog reaches no farther than this (blocks from the feet), looked for this far up or down. */
+    private static final int BOG_REACH = 5, BOG_UP = 3, BOG_DOWN = 4;
+
+    /**
+     * {@link SwallowShape#BOG}: no hill, the ground round the swallowed player goes to a black bog where it lies, slopes
+     * and steps too ({@link SwallowShape#bog}), in dabs on the faces of the real blocks, with the bog's own near-black
+     * texture; the player sinks into it (the quicksand: real blocks drawn as they were). It heals in dabs as the
+     * swallowing settles. {@code cam*} the camera; returns the vertices emitted. Render thread only.
+     */
+    static int bog(VertexConsumer out, ClientLevel level, double camX, double camY, double camZ) {
+        if (level == null || AwakeningGround.look() != SwallowShape.BOG || !(AwakeningGround.insideShare() > 0)) {
+            return 0;
+        }
+        sprites(level);
+        Vec3 focus = AwakeningGround.insideFocus();
+        double secondsNow = AwakeningGround.insideSeconds(), shareNow = AwakeningGround.insideShare();
+        int fx = net.minecraft.util.Mth.floor(focus.x()), fy = net.minecraft.util.Mth.floor(focus.y() - 1e-3);
+        int fz = net.minecraft.util.Mth.floor(focus.z());
+        int span = 2 * BOG_REACH + 3;
+        int[] tops = new int[span * span];
+        net.minecraft.core.BlockPos.MutableBlockPos pos = new net.minecraft.core.BlockPos.MutableBlockPos();
+        for (int i = 0; i < span; i++) {
+            for (int j = 0; j < span; j++) {
+                tops[i * span + j] = top(level, fx - BOG_REACH - 1 + i, fy, fz - BOG_REACH - 1 + j, pos);
+            }
+        }
+        int n = 0;
+        for (int i = 1; i < span - 1; i++) {
+            for (int j = 1; j < span - 1; j++) {
+                int x = fx - BOG_REACH - 1 + i, z = fz - BOG_REACH - 1 + j, top = tops[i * span + j];
+                double distance = Math.hypot(x + 0.5 - focus.x(), z + 0.5 - focus.z());
+                if (top == Integer.MIN_VALUE || distance > BOG_REACH) {
+                    continue;
+                }
+                double column = SwallowInside.chance(SwallowInside.key(x, 0, z, 0, 7));
+                for (Direction d : Direction.values()) {
+                    if (d == Direction.DOWN) {
+                        continue;
+                    }
+                    // The top face, and the side faces down to the neighbour's ground (a step, a slope).
+                    int low = top;
+                    if (d != Direction.UP) {
+                        int next = tops[(i + d.getStepX()) * span + j + d.getStepZ()];
+                        low = next == Integer.MIN_VALUE ? top - 2 : Math.max(top - 2, next + 1);
+                    }
+                    for (int y = top; y >= low; y--) {
+                        int f = d.ordinal();
+                        long key = SwallowInside.key(x, y, z, 0, f);
+                        double p = Math.min(shareNow, SwallowShape.bog(secondsNow, distance,
+                                SwallowInside.chance(key), column));
+                        if (!(p > 0)) {
+                            continue;
+                        }
+                        int light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level,
+                                pos.set(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()));
+                        float bx = (float) (x - camX), by = (float) (y - camY), bz = (float) (z - camZ);
+                        float lift = DAB_LIFT * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz)
+                                / DeformationRenderer.GROW_DISTANCE);
+                        if (p >= 1) {
+                            n += quad(out, BOG, f, 0, 0, 16, 16, bx, by, bz, 1, 0, lift, light, false, 0, shade, key);
+                            continue;
+                        }
+                        int count = SwallowInside.dabs(key, p, f >= 2, dabs);
+                        for (int k = 0; k < count; k++) {
+                            int o = 4 * k;
+                            n += quad(out, BOG, f, dabs[o], dabs[o + 1], dabs[o + 2], dabs[o + 3], bx, by, bz, 1, 0,
+                                    lift, light, false, 0, shade, key);
+                        }
+                    }
+                }
+            }
+        }
+        return n;
+    }
+
+    /**
+     * The top block of the ground of column {@code x, z} near {@code nearY}: the first solid one from a few above down
+     * to a few below (the quicksand counts: it is drawn as the block it was); or {@link Integer#MIN_VALUE}.
+     */
+    private static int top(ClientLevel level, int x, int nearY, int z, net.minecraft.core.BlockPos.MutableBlockPos pos) {
+        for (int y = nearY + BOG_UP; y >= nearY - BOG_DOWN; y--) {
+            net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos.set(x, y, z));
+            if (state.isSolidRender(level, pos) || state.is(tremor.block.TremorBlocks.QUICKSAND.get())) {
+                return y;
+            }
+        }
+        return Integer.MIN_VALUE;
     }
 
     /** Whether the copies of {@code col}, a column of the swallowing hill, are painted this frame. */
@@ -324,7 +419,7 @@ final class SwallowPaint {
             int g = Math.min(255, Math.round(255 * shade[f] * (in ? insideShade[f] : 1)));
             colour = 0xFF000000 | g << 16 | g << 8 | g;
         }
-        int turn = paint == HIDE ? (int) (key >>> 20 & 7) : 0;
+        int turn = paint == HIDE || paint == BOG ? (int) (key >>> 20 & 7) : 0;
         float[] t = uv[paint];
         for (int j = 0; j < 4; j++) {
             // Counter-clockwise seen from outside; the other way round from inside.
