@@ -266,6 +266,7 @@ public final class Depth {
                     return 1;
                 }))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
+                .then(DepthModelCommand.command())
                 .then(Commands.literal("status").executes(Depth::statusCommand));
     }
 
