@@ -1,0 +1,1044 @@
+# The Depth creature's tail of lagging blocks (/tremor depth tail). Frame sequences at /tick rate 5, a frame every two
+# ticks, named <sequence><number>:
+#   td   at the blocks' level behind the end of the tail, the lantern on them, as it comes in sideways and stops (the
+#        drift's end at 30 s): the blocks behind it coming on and settling (27.5 s on)
+#   ts   from the side, keeping pace with the end of the tail, as it lies still, sets off and gathers speed (55.5 s on)
+#   tc   by the end of the tail as it goes, moving with it, where the blocks come out of the hide (58.5 s on)
+#   th_on, th_off  one still of the hide by the end of the tail at the same moment with the tail on and off
+#   tf   following behind it, a little aside and above, the lantern on the tail (58 s on)
+#   tt   in the chase (route 7), below the tail where the blocks come loose and moving with it: it swings down, turns
+#        and swings away as the body turns on the route, the blocks that came loose flung on (48 s after it set off)
+# The camera is the film's, moved by the script (tp); nothing in the mod moves it. The scene is laid out round the
+# arrival (0.5 160 0.5); the end of the tail lies some 150 blocks off it, so every shot is taken out there.
+# Pops (copies of the skin and loose blocks coming or going where they could be seen) are logged by the client as
+# "depth pops" with the scene's time.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-tail.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor depth enter 48 slick scene
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd tremor depth glint on
+cmd tremor depth smooth on
+cmd tremor depth tail on
+waitchunks
+# The skin is worked out once on the client, away from the render thread: give it time.
+wait 200
+log --- td
+cmd tick rate 20
+cmd tp @s -452.00 154.38 171.00 -151.4 9.1
+waitchunks
+wait 10
+cmd tremor depth at 27.50
+cmd tp @s -452.00 154.38 171.00 -151.4 9.1
+wait 3
+cmd tick rate 5
+screenshot td000
+wait 1
+screenshot td001
+wait 1
+screenshot td002
+wait 1
+screenshot td003
+wait 1
+screenshot td004
+wait 1
+screenshot td005
+wait 1
+screenshot td006
+wait 1
+screenshot td007
+wait 1
+screenshot td008
+wait 1
+screenshot td009
+wait 1
+screenshot td010
+wait 1
+screenshot td011
+wait 1
+screenshot td012
+wait 1
+screenshot td013
+wait 1
+screenshot td014
+wait 1
+screenshot td015
+wait 1
+screenshot td016
+wait 1
+screenshot td017
+wait 1
+screenshot td018
+wait 1
+screenshot td019
+wait 1
+screenshot td020
+wait 1
+screenshot td021
+wait 1
+screenshot td022
+wait 1
+screenshot td023
+wait 1
+screenshot td024
+wait 1
+screenshot td025
+wait 1
+screenshot td026
+wait 1
+screenshot td027
+wait 1
+screenshot td028
+wait 1
+screenshot td029
+wait 1
+screenshot td030
+wait 1
+screenshot td031
+wait 1
+screenshot td032
+wait 1
+screenshot td033
+wait 1
+screenshot td034
+wait 1
+screenshot td035
+wait 1
+screenshot td036
+wait 1
+screenshot td037
+wait 1
+screenshot td038
+wait 1
+screenshot td039
+wait 1
+screenshot td040
+wait 1
+screenshot td041
+wait 1
+screenshot td042
+wait 1
+screenshot td043
+wait 1
+screenshot td044
+wait 1
+screenshot td045
+wait 1
+screenshot td046
+wait 1
+screenshot td047
+wait 1
+screenshot td048
+wait 1
+screenshot td049
+wait 1
+screenshot td050
+wait 1
+screenshot td051
+wait 1
+screenshot td052
+wait 1
+screenshot td053
+wait 1
+screenshot td054
+wait 1
+screenshot td055
+wait 1
+screenshot td056
+wait 1
+screenshot td057
+wait 1
+screenshot td058
+wait 1
+screenshot td059
+wait 1
+screenshot td060
+wait 1
+screenshot td061
+wait 1
+screenshot td062
+wait 1
+screenshot td063
+wait 1
+screenshot td064
+wait 1
+screenshot td065
+wait 1
+screenshot td066
+wait 1
+screenshot td067
+wait 1
+screenshot td068
+wait 1
+screenshot td069
+wait 1
+screenshot td070
+wait 1
+screenshot td071
+wait 1
+screenshot td072
+wait 1
+screenshot td073
+wait 1
+screenshot td074
+wait 1
+screenshot td075
+wait 1
+screenshot td076
+wait 1
+screenshot td077
+wait 1
+screenshot td078
+wait 1
+screenshot td079
+wait 1
+screenshot td080
+wait 1
+screenshot td081
+wait 1
+screenshot td082
+wait 1
+screenshot td083
+wait 1
+screenshot td084
+wait 1
+screenshot td085
+wait 1
+screenshot td086
+wait 1
+screenshot td087
+wait 1
+screenshot td088
+wait 1
+screenshot td089
+wait 1
+screenshot td090
+wait 1
+screenshot td091
+wait 1
+screenshot td092
+wait 1
+screenshot td093
+wait 1
+screenshot td094
+wait 1
+screenshot td095
+wait 1
+screenshot td096
+wait 1
+screenshot td097
+wait 1
+screenshot td098
+wait 1
+screenshot td099
+wait 1
+cmd tick rate 20
+log --- ts
+cmd tick rate 20
+cmd tp @s -562.50 159.19 145.19 -0.0 11.3
+waitchunks
+wait 10
+cmd tremor depth at 55.50
+cmd tick rate 5
+cmd tp @s -562.50 159.29 145.16 -0.0 11.3
+screenshot ts000
+cmd tp @s -562.50 159.36 145.14 -0.0 11.3
+screenshot ts001
+cmd tp @s -562.50 159.43 145.12 -0.0 11.3
+screenshot ts002
+cmd tp @s -562.50 159.50 145.09 -0.0 11.3
+screenshot ts003
+cmd tp @s -562.50 159.57 145.06 -0.0 11.3
+screenshot ts004
+cmd tp @s -562.50 159.65 145.04 -0.0 11.3
+screenshot ts005
+cmd tp @s -562.50 159.72 145.01 -0.0 11.3
+screenshot ts006
+cmd tp @s -562.50 159.80 144.98 -0.0 11.3
+screenshot ts007
+cmd tp @s -562.50 159.88 144.95 -0.0 11.3
+screenshot ts008
+cmd tp @s -562.50 159.95 144.91 -0.0 11.3
+screenshot ts009
+cmd tp @s -562.50 160.03 144.88 -0.0 11.3
+screenshot ts010
+cmd tp @s -562.49 160.10 144.84 -0.0 11.3
+screenshot ts011
+cmd tp @s -562.48 160.17 144.81 -0.0 11.3
+screenshot ts012
+cmd tp @s -562.46 160.24 144.77 -0.0 11.3
+screenshot ts013
+cmd tp @s -562.43 160.31 144.74 -0.0 11.3
+screenshot ts014
+cmd tp @s -562.39 160.38 144.70 -0.0 11.3
+screenshot ts015
+cmd tp @s -562.34 160.44 144.66 -0.0 11.3
+screenshot ts016
+cmd tp @s -562.26 160.50 144.62 -0.0 11.3
+screenshot ts017
+cmd tp @s -562.17 160.55 144.59 -0.0 11.3
+screenshot ts018
+cmd tp @s -562.06 160.61 144.55 -0.0 11.3
+screenshot ts019
+cmd tp @s -561.93 160.65 144.51 -0.0 11.3
+screenshot ts020
+cmd tp @s -561.77 160.69 144.47 -0.0 11.3
+screenshot ts021
+cmd tp @s -561.59 160.73 144.43 -0.0 11.3
+screenshot ts022
+cmd tp @s -561.38 160.76 144.39 -0.0 11.3
+screenshot ts023
+cmd tp @s -561.15 160.79 144.35 -0.0 11.3
+screenshot ts024
+cmd tp @s -560.89 160.80 144.32 -0.0 11.3
+screenshot ts025
+cmd tp @s -560.59 160.82 144.28 -0.0 11.3
+screenshot ts026
+cmd tp @s -560.27 160.82 144.24 -0.0 11.3
+screenshot ts027
+cmd tp @s -559.91 160.83 144.21 -0.0 11.3
+screenshot ts028
+cmd tp @s -559.52 160.82 144.17 -0.0 11.3
+screenshot ts029
+cmd tp @s -559.10 160.81 144.14 -0.0 11.3
+screenshot ts030
+cmd tp @s -558.64 160.79 144.10 -0.0 11.3
+screenshot ts031
+cmd tp @s -558.15 160.76 144.07 -0.0 11.3
+screenshot ts032
+cmd tp @s -557.62 160.73 144.04 -0.0 11.3
+screenshot ts033
+cmd tp @s -557.06 160.69 144.01 -0.0 11.3
+screenshot ts034
+cmd tp @s -556.46 160.65 143.98 -0.0 11.3
+screenshot ts035
+cmd tp @s -555.82 160.59 143.95 -0.0 11.3
+screenshot ts036
+cmd tp @s -555.15 160.54 143.92 -0.0 11.3
+screenshot ts037
+cmd tp @s -554.43 160.47 143.89 -0.0 11.3
+screenshot ts038
+cmd tp @s -553.68 160.40 143.87 -0.0 11.3
+screenshot ts039
+cmd tp @s -552.90 160.33 143.85 -0.0 11.3
+screenshot ts040
+cmd tp @s -552.07 160.25 143.83 -0.0 11.3
+screenshot ts041
+cmd tp @s -551.21 160.17 143.81 -0.0 11.3
+screenshot ts042
+cmd tp @s -550.31 160.08 143.79 -0.0 11.3
+screenshot ts043
+cmd tp @s -549.37 159.99 143.77 -0.0 11.3
+screenshot ts044
+cmd tp @s -548.40 159.90 143.76 -0.0 11.3
+screenshot ts045
+cmd tp @s -547.39 159.80 143.74 -0.0 11.3
+screenshot ts046
+cmd tp @s -546.35 159.70 143.73 -0.0 11.3
+screenshot ts047
+cmd tp @s -545.27 159.60 143.72 -0.0 11.3
+screenshot ts048
+cmd tp @s -544.16 159.49 143.71 -0.0 11.3
+screenshot ts049
+cmd tp @s -543.02 159.39 143.71 -0.0 11.3
+screenshot ts050
+cmd tp @s -541.84 159.28 143.70 -0.0 11.3
+screenshot ts051
+cmd tp @s -540.64 159.18 143.70 -0.0 11.3
+screenshot ts052
+cmd tp @s -539.40 159.07 143.70 -0.0 11.3
+screenshot ts053
+cmd tp @s -538.13 158.97 143.70 -0.0 11.3
+screenshot ts054
+cmd tp @s -536.84 158.87 143.70 -0.0 11.3
+screenshot ts055
+cmd tp @s -535.52 158.77 143.71 -0.0 11.3
+screenshot ts056
+cmd tp @s -534.18 158.67 143.72 -0.0 11.3
+screenshot ts057
+cmd tp @s -532.81 158.58 143.73 -0.0 11.3
+screenshot ts058
+cmd tp @s -531.42 158.49 143.74 -0.0 11.3
+screenshot ts059
+cmd tp @s -530.01 158.40 143.75 -0.0 11.3
+screenshot ts060
+cmd tp @s -528.59 158.32 143.76 -0.0 11.3
+screenshot ts061
+cmd tp @s -527.14 158.25 143.78 -0.0 11.3
+screenshot ts062
+cmd tp @s -525.68 158.17 143.80 -0.0 11.3
+screenshot ts063
+cmd tp @s -524.21 158.11 143.82 -0.0 11.3
+screenshot ts064
+cmd tp @s -522.73 158.05 143.84 -0.0 11.3
+screenshot ts065
+cmd tp @s -521.24 157.99 143.86 -0.0 11.3
+screenshot ts066
+cmd tp @s -519.75 157.95 143.88 -0.0 11.3
+screenshot ts067
+cmd tp @s -518.25 157.91 143.91 -0.0 11.3
+screenshot ts068
+cmd tp @s -516.75 157.87 143.94 -0.0 11.3
+screenshot ts069
+cmd tp @s -515.25 157.84 143.96 -0.0 11.3
+screenshot ts070
+cmd tp @s -513.75 157.82 143.99 -0.0 11.3
+screenshot ts071
+cmd tp @s -512.25 157.81 144.02 -0.0 11.3
+screenshot ts072
+cmd tp @s -510.75 157.81 144.05 -0.0 11.3
+screenshot ts073
+cmd tp @s -509.25 157.81 144.09 -0.0 11.3
+screenshot ts074
+cmd tp @s -507.75 157.82 144.12 -0.0 11.3
+screenshot ts075
+cmd tp @s -506.25 157.83 144.16 -0.0 11.3
+screenshot ts076
+cmd tp @s -504.75 157.86 144.19 -0.0 11.3
+screenshot ts077
+cmd tp @s -503.25 157.88 144.23 -0.0 11.3
+screenshot ts078
+cmd tp @s -501.75 157.92 144.26 -0.0 11.3
+screenshot ts079
+cmd tp @s -500.25 157.96 144.30 -0.0 11.3
+screenshot ts080
+cmd tp @s -498.75 158.01 144.34 -0.0 11.3
+screenshot ts081
+cmd tp @s -497.25 158.06 144.38 -0.0 11.3
+screenshot ts082
+cmd tp @s -495.75 158.12 144.41 -0.0 11.3
+screenshot ts083
+cmd tp @s -494.25 158.19 144.45 -0.0 11.3
+screenshot ts084
+cmd tp @s -492.75 158.26 144.49 -0.0 11.3
+screenshot ts085
+cmd tp @s -491.25 158.33 144.53 -0.0 11.3
+screenshot ts086
+cmd tp @s -489.75 158.41 144.57 -0.0 11.3
+screenshot ts087
+cmd tp @s -488.25 158.49 144.61 -0.0 11.3
+screenshot ts088
+cmd tp @s -486.75 158.57 144.65 -0.0 11.3
+screenshot ts089
+cmd tp @s -485.25 158.66 144.68 -0.0 11.3
+screenshot ts090
+cmd tp @s -483.75 158.75 144.72 -0.0 11.3
+screenshot ts091
+cmd tp @s -482.25 158.84 144.76 -0.0 11.3
+screenshot ts092
+cmd tp @s -480.75 158.93 144.79 -0.0 11.3
+screenshot ts093
+cmd tp @s -479.25 159.03 144.83 -0.0 11.3
+screenshot ts094
+cmd tp @s -477.75 159.12 144.86 -0.0 11.3
+screenshot ts095
+cmd tp @s -476.25 159.21 144.90 -0.0 11.3
+screenshot ts096
+cmd tp @s -474.75 159.30 144.93 -0.0 11.3
+screenshot ts097
+cmd tp @s -473.25 159.39 144.96 -0.0 11.3
+screenshot ts098
+cmd tp @s -471.75 159.48 144.99 -0.0 11.3
+screenshot ts099
+cmd tp @s -470.25 159.57 145.02 -0.0 11.3
+screenshot ts100
+cmd tp @s -468.75 159.66 145.05 -0.0 11.3
+screenshot ts101
+cmd tp @s -467.25 159.74 145.08 -0.0 11.3
+screenshot ts102
+cmd tp @s -465.75 159.82 145.11 -0.0 11.3
+screenshot ts103
+cmd tp @s -464.25 159.89 145.13 -0.0 11.3
+screenshot ts104
+cmd tp @s -462.75 159.97 145.15 -0.0 11.3
+screenshot ts105
+cmd tp @s -461.25 160.03 145.17 -0.0 11.3
+screenshot ts106
+cmd tp @s -459.75 160.10 145.19 -0.0 11.3
+screenshot ts107
+cmd tp @s -458.25 160.16 145.21 -0.0 11.3
+screenshot ts108
+cmd tp @s -456.75 160.21 145.23 -0.0 11.3
+screenshot ts109
+cmd tick rate 20
+log --- tc
+cmd tick rate 20
+cmd tp @s -534.72 161.82 144.19 -16.7 10.8
+waitchunks
+wait 10
+cmd tremor depth at 58.50
+cmd tick rate 5
+cmd tp @s -534.10 161.81 144.14 -16.7 10.8
+screenshot tc000
+cmd tp @s -533.64 161.79 144.10 -16.7 10.8
+screenshot tc001
+cmd tp @s -533.15 161.76 144.07 -16.7 10.8
+screenshot tc002
+cmd tp @s -532.62 161.73 144.04 -16.7 10.8
+screenshot tc003
+cmd tp @s -532.06 161.69 144.01 -16.7 10.8
+screenshot tc004
+cmd tp @s -531.46 161.65 143.98 -16.7 10.8
+screenshot tc005
+cmd tp @s -530.82 161.59 143.95 -16.7 10.8
+screenshot tc006
+cmd tp @s -530.15 161.54 143.92 -16.7 10.8
+screenshot tc007
+cmd tp @s -529.43 161.47 143.89 -16.7 10.8
+screenshot tc008
+cmd tp @s -528.68 161.40 143.87 -16.7 10.8
+screenshot tc009
+cmd tp @s -527.90 161.33 143.85 -16.7 10.8
+screenshot tc010
+cmd tp @s -527.07 161.25 143.83 -16.7 10.8
+screenshot tc011
+cmd tp @s -526.21 161.17 143.81 -16.7 10.8
+screenshot tc012
+cmd tp @s -525.31 161.08 143.79 -16.7 10.8
+screenshot tc013
+cmd tp @s -524.37 160.99 143.77 -16.7 10.8
+screenshot tc014
+cmd tp @s -523.40 160.90 143.76 -16.7 10.8
+screenshot tc015
+cmd tp @s -522.39 160.80 143.74 -16.7 10.8
+screenshot tc016
+cmd tp @s -521.35 160.70 143.73 -16.7 10.8
+screenshot tc017
+cmd tp @s -520.27 160.60 143.72 -16.7 10.8
+screenshot tc018
+cmd tp @s -519.16 160.49 143.71 -16.7 10.8
+screenshot tc019
+cmd tp @s -518.02 160.39 143.71 -16.7 10.8
+screenshot tc020
+cmd tp @s -516.84 160.28 143.70 -16.7 10.8
+screenshot tc021
+cmd tp @s -515.64 160.18 143.70 -16.7 10.8
+screenshot tc022
+cmd tp @s -514.40 160.07 143.70 -16.7 10.8
+screenshot tc023
+cmd tp @s -513.13 159.97 143.70 -16.7 10.8
+screenshot tc024
+cmd tp @s -511.84 159.87 143.70 -16.7 10.8
+screenshot tc025
+cmd tp @s -510.52 159.77 143.71 -16.7 10.8
+screenshot tc026
+cmd tp @s -509.18 159.67 143.72 -16.7 10.8
+screenshot tc027
+cmd tp @s -507.81 159.58 143.73 -16.7 10.8
+screenshot tc028
+cmd tp @s -506.42 159.49 143.74 -16.7 10.8
+screenshot tc029
+cmd tp @s -505.01 159.40 143.75 -16.7 10.8
+screenshot tc030
+cmd tp @s -503.59 159.32 143.76 -16.7 10.8
+screenshot tc031
+cmd tp @s -502.14 159.25 143.78 -16.7 10.8
+screenshot tc032
+cmd tp @s -500.68 159.17 143.80 -16.7 10.8
+screenshot tc033
+cmd tp @s -499.21 159.11 143.82 -16.7 10.8
+screenshot tc034
+cmd tp @s -497.73 159.05 143.84 -16.7 10.8
+screenshot tc035
+cmd tp @s -496.24 158.99 143.86 -16.7 10.8
+screenshot tc036
+cmd tp @s -494.75 158.95 143.88 -16.7 10.8
+screenshot tc037
+cmd tp @s -493.25 158.91 143.91 -16.7 10.8
+screenshot tc038
+cmd tp @s -491.75 158.87 143.94 -16.7 10.8
+screenshot tc039
+cmd tp @s -490.25 158.84 143.96 -16.7 10.8
+screenshot tc040
+cmd tp @s -488.75 158.82 143.99 -16.7 10.8
+screenshot tc041
+cmd tp @s -487.25 158.81 144.02 -16.7 10.8
+screenshot tc042
+cmd tp @s -485.75 158.81 144.05 -16.7 10.8
+screenshot tc043
+cmd tp @s -484.25 158.81 144.09 -16.7 10.8
+screenshot tc044
+cmd tp @s -482.75 158.82 144.12 -16.7 10.8
+screenshot tc045
+cmd tp @s -481.25 158.83 144.16 -16.7 10.8
+screenshot tc046
+cmd tp @s -479.75 158.86 144.19 -16.7 10.8
+screenshot tc047
+cmd tp @s -478.25 158.88 144.23 -16.7 10.8
+screenshot tc048
+cmd tp @s -476.75 158.92 144.26 -16.7 10.8
+screenshot tc049
+cmd tp @s -475.25 158.96 144.30 -16.7 10.8
+screenshot tc050
+cmd tp @s -473.75 159.01 144.34 -16.7 10.8
+screenshot tc051
+cmd tp @s -472.25 159.06 144.38 -16.7 10.8
+screenshot tc052
+cmd tp @s -470.75 159.12 144.41 -16.7 10.8
+screenshot tc053
+cmd tp @s -469.25 159.19 144.45 -16.7 10.8
+screenshot tc054
+cmd tp @s -467.75 159.26 144.49 -16.7 10.8
+screenshot tc055
+cmd tp @s -466.25 159.33 144.53 -16.7 10.8
+screenshot tc056
+cmd tp @s -464.75 159.41 144.57 -16.7 10.8
+screenshot tc057
+cmd tp @s -463.25 159.49 144.61 -16.7 10.8
+screenshot tc058
+cmd tp @s -461.75 159.57 144.65 -16.7 10.8
+screenshot tc059
+cmd tp @s -460.25 159.66 144.68 -16.7 10.8
+screenshot tc060
+cmd tp @s -458.75 159.75 144.72 -16.7 10.8
+screenshot tc061
+cmd tp @s -457.25 159.84 144.76 -16.7 10.8
+screenshot tc062
+cmd tp @s -455.75 159.93 144.79 -16.7 10.8
+screenshot tc063
+cmd tp @s -454.25 160.03 144.83 -16.7 10.8
+screenshot tc064
+cmd tp @s -452.75 160.12 144.86 -16.7 10.8
+screenshot tc065
+cmd tp @s -451.25 160.21 144.90 -16.7 10.8
+screenshot tc066
+cmd tp @s -449.75 160.30 144.93 -16.7 10.8
+screenshot tc067
+cmd tp @s -448.25 160.39 144.96 -16.7 10.8
+screenshot tc068
+cmd tp @s -446.75 160.48 144.99 -16.7 10.8
+screenshot tc069
+cmd tick rate 20
+log --- th: the hide with and without the tail
+cmd tremor depth at 50
+cmd tremor depth tail on
+cmd tremor depth at 61.50
+cmd tp @s -505.01 159.40 143.75 -16.7 10.8
+wait 1
+screenshot th_on
+cmd tremor depth at 50
+cmd tremor depth tail off
+cmd tremor depth at 61.50
+cmd tp @s -505.01 159.40 143.75 -16.7 10.8
+wait 1
+screenshot th_off
+cmd tremor depth at 50
+cmd tremor depth tail on
+log --- tf
+cmd tick rate 20
+cmd tp @s -564.27 162.77 143.37 -24.4 18.3
+waitchunks
+wait 10
+cmd tremor depth at 58.00
+cmd tick rate 5
+cmd tp @s -563.89 162.80 143.32 -24.4 18.3
+screenshot tf000
+cmd tp @s -563.59 162.82 143.28 -24.4 18.3
+screenshot tf001
+cmd tp @s -563.27 162.82 143.24 -24.4 18.3
+screenshot tf002
+cmd tp @s -562.91 162.83 143.21 -24.4 18.3
+screenshot tf003
+cmd tp @s -562.52 162.82 143.17 -24.4 18.3
+screenshot tf004
+cmd tp @s -562.10 162.81 143.14 -24.4 18.3
+screenshot tf005
+cmd tp @s -561.64 162.79 143.10 -24.4 18.3
+screenshot tf006
+cmd tp @s -561.15 162.76 143.07 -24.4 18.3
+screenshot tf007
+cmd tp @s -560.62 162.73 143.04 -24.4 18.3
+screenshot tf008
+cmd tp @s -560.06 162.69 143.01 -24.4 18.3
+screenshot tf009
+cmd tp @s -559.46 162.65 142.98 -24.4 18.3
+screenshot tf010
+cmd tp @s -558.82 162.59 142.95 -24.4 18.3
+screenshot tf011
+cmd tp @s -558.15 162.54 142.92 -24.4 18.3
+screenshot tf012
+cmd tp @s -557.43 162.47 142.89 -24.4 18.3
+screenshot tf013
+cmd tp @s -556.68 162.40 142.87 -24.4 18.3
+screenshot tf014
+cmd tp @s -555.90 162.33 142.85 -24.4 18.3
+screenshot tf015
+cmd tp @s -555.07 162.25 142.83 -24.4 18.3
+screenshot tf016
+cmd tp @s -554.21 162.17 142.81 -24.4 18.3
+screenshot tf017
+cmd tp @s -553.31 162.08 142.79 -24.4 18.3
+screenshot tf018
+cmd tp @s -552.37 161.99 142.77 -24.4 18.3
+screenshot tf019
+cmd tp @s -551.40 161.90 142.76 -24.4 18.3
+screenshot tf020
+cmd tp @s -550.39 161.80 142.74 -24.4 18.3
+screenshot tf021
+cmd tp @s -549.35 161.70 142.73 -24.4 18.3
+screenshot tf022
+cmd tp @s -548.27 161.60 142.72 -24.4 18.3
+screenshot tf023
+cmd tp @s -547.16 161.49 142.71 -24.4 18.3
+screenshot tf024
+cmd tp @s -546.02 161.39 142.71 -24.4 18.3
+screenshot tf025
+cmd tp @s -544.84 161.28 142.70 -24.4 18.3
+screenshot tf026
+cmd tp @s -543.64 161.18 142.70 -24.4 18.3
+screenshot tf027
+cmd tp @s -542.40 161.07 142.70 -24.4 18.3
+screenshot tf028
+cmd tp @s -541.13 160.97 142.70 -24.4 18.3
+screenshot tf029
+cmd tp @s -539.84 160.87 142.70 -24.4 18.3
+screenshot tf030
+cmd tp @s -538.52 160.77 142.71 -24.4 18.3
+screenshot tf031
+cmd tp @s -537.18 160.67 142.72 -24.4 18.3
+screenshot tf032
+cmd tp @s -535.81 160.58 142.73 -24.4 18.3
+screenshot tf033
+cmd tp @s -534.42 160.49 142.74 -24.4 18.3
+screenshot tf034
+cmd tp @s -533.01 160.40 142.75 -24.4 18.3
+screenshot tf035
+cmd tp @s -531.59 160.32 142.76 -24.4 18.3
+screenshot tf036
+cmd tp @s -530.14 160.25 142.78 -24.4 18.3
+screenshot tf037
+cmd tp @s -528.68 160.17 142.80 -24.4 18.3
+screenshot tf038
+cmd tp @s -527.21 160.11 142.82 -24.4 18.3
+screenshot tf039
+cmd tp @s -525.73 160.05 142.84 -24.4 18.3
+screenshot tf040
+cmd tp @s -524.24 159.99 142.86 -24.4 18.3
+screenshot tf041
+cmd tp @s -522.75 159.95 142.88 -24.4 18.3
+screenshot tf042
+cmd tp @s -521.25 159.91 142.91 -24.4 18.3
+screenshot tf043
+cmd tp @s -519.75 159.87 142.94 -24.4 18.3
+screenshot tf044
+cmd tp @s -518.25 159.84 142.96 -24.4 18.3
+screenshot tf045
+cmd tp @s -516.75 159.82 142.99 -24.4 18.3
+screenshot tf046
+cmd tp @s -515.25 159.81 143.02 -24.4 18.3
+screenshot tf047
+cmd tp @s -513.75 159.81 143.05 -24.4 18.3
+screenshot tf048
+cmd tp @s -512.25 159.81 143.09 -24.4 18.3
+screenshot tf049
+cmd tp @s -510.75 159.82 143.12 -24.4 18.3
+screenshot tf050
+cmd tp @s -509.25 159.83 143.16 -24.4 18.3
+screenshot tf051
+cmd tp @s -507.75 159.86 143.19 -24.4 18.3
+screenshot tf052
+cmd tp @s -506.25 159.88 143.23 -24.4 18.3
+screenshot tf053
+cmd tp @s -504.75 159.92 143.26 -24.4 18.3
+screenshot tf054
+cmd tp @s -503.25 159.96 143.30 -24.4 18.3
+screenshot tf055
+cmd tp @s -501.75 160.01 143.34 -24.4 18.3
+screenshot tf056
+cmd tp @s -500.25 160.06 143.38 -24.4 18.3
+screenshot tf057
+cmd tp @s -498.75 160.12 143.41 -24.4 18.3
+screenshot tf058
+cmd tp @s -497.25 160.19 143.45 -24.4 18.3
+screenshot tf059
+cmd tp @s -495.75 160.26 143.49 -24.4 18.3
+screenshot tf060
+cmd tp @s -494.25 160.33 143.53 -24.4 18.3
+screenshot tf061
+cmd tp @s -492.75 160.41 143.57 -24.4 18.3
+screenshot tf062
+cmd tp @s -491.25 160.49 143.61 -24.4 18.3
+screenshot tf063
+cmd tp @s -489.75 160.57 143.65 -24.4 18.3
+screenshot tf064
+cmd tp @s -488.25 160.66 143.68 -24.4 18.3
+screenshot tf065
+cmd tp @s -486.75 160.75 143.72 -24.4 18.3
+screenshot tf066
+cmd tp @s -485.25 160.84 143.76 -24.4 18.3
+screenshot tf067
+cmd tp @s -483.75 160.93 143.79 -24.4 18.3
+screenshot tf068
+cmd tp @s -482.25 161.03 143.83 -24.4 18.3
+screenshot tf069
+cmd tp @s -480.75 161.12 143.86 -24.4 18.3
+screenshot tf070
+cmd tp @s -479.25 161.21 143.90 -24.4 18.3
+screenshot tf071
+cmd tp @s -477.75 161.30 143.93 -24.4 18.3
+screenshot tf072
+cmd tp @s -476.25 161.39 143.96 -24.4 18.3
+screenshot tf073
+cmd tp @s -474.75 161.48 143.99 -24.4 18.3
+screenshot tf074
+cmd tp @s -473.25 161.57 144.02 -24.4 18.3
+screenshot tf075
+cmd tp @s -471.75 161.66 144.05 -24.4 18.3
+screenshot tf076
+cmd tp @s -470.25 161.74 144.08 -24.4 18.3
+screenshot tf077
+cmd tp @s -468.75 161.82 144.11 -24.4 18.3
+screenshot tf078
+cmd tp @s -467.25 161.89 144.13 -24.4 18.3
+screenshot tf079
+cmd tp @s -465.75 161.97 144.15 -24.4 18.3
+screenshot tf080
+cmd tp @s -464.25 162.03 144.17 -24.4 18.3
+screenshot tf081
+cmd tp @s -462.75 162.10 144.19 -24.4 18.3
+screenshot tf082
+cmd tp @s -461.25 162.16 144.21 -24.4 18.3
+screenshot tf083
+cmd tp @s -459.75 162.21 144.23 -24.4 18.3
+screenshot tf084
+cmd tp @s -458.25 162.26 144.24 -24.4 18.3
+screenshot tf085
+cmd tp @s -456.75 162.31 144.26 -24.4 18.3
+screenshot tf086
+cmd tp @s -455.25 162.35 144.27 -24.4 18.3
+screenshot tf087
+cmd tp @s -453.75 162.39 144.28 -24.4 18.3
+screenshot tf088
+cmd tp @s -452.25 162.42 144.29 -24.4 18.3
+screenshot tf089
+cmd tp @s -450.75 162.44 144.29 -24.4 18.3
+screenshot tf090
+cmd tp @s -449.25 162.46 144.30 -24.4 18.3
+screenshot tf091
+cmd tp @s -447.75 162.48 144.30 -24.4 18.3
+screenshot tf092
+cmd tp @s -446.25 162.49 144.30 -24.4 18.3
+screenshot tf093
+cmd tp @s -444.75 162.49 144.30 -24.4 18.3
+screenshot tf094
+cmd tp @s -443.25 162.49 144.30 -24.4 18.3
+screenshot tf095
+cmd tp @s -441.75 162.49 144.29 -24.4 18.3
+screenshot tf096
+cmd tp @s -440.25 162.48 144.28 -24.4 18.3
+screenshot tf097
+cmd tp @s -438.75 162.47 144.27 -24.4 18.3
+screenshot tf098
+cmd tp @s -437.25 162.45 144.26 -24.4 18.3
+screenshot tf099
+cmd tp @s -435.75 162.43 144.25 -24.4 18.3
+screenshot tf100
+cmd tp @s -434.25 162.41 144.24 -24.4 18.3
+screenshot tf101
+cmd tp @s -432.75 162.38 144.22 -24.4 18.3
+screenshot tf102
+cmd tp @s -431.25 162.35 144.20 -24.4 18.3
+screenshot tf103
+cmd tp @s -429.75 162.32 144.19 -24.4 18.3
+screenshot tf104
+cmd tp @s -428.25 162.28 144.22 -24.4 18.3
+screenshot tf105
+cmd tp @s -426.75 162.25 144.28 -24.4 18.3
+screenshot tf106
+cmd tp @s -425.25 162.21 144.40 -24.4 18.3
+screenshot tf107
+cmd tp @s -423.75 162.17 144.55 -24.4 18.3
+screenshot tf108
+cmd tp @s -422.25 162.13 144.74 -24.4 18.3
+screenshot tf109
+cmd tick rate 20
+log --- tt
+cmd tick rate 20
+cmd tremor depth leave
+wait 80
+cmd tremor depth seed 7
+cmd tremor depth quiet off
+cmd tremor depth enter 48 slick
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+waitchunks
+wait 20
+cmd tremor depth at 78
+wait 10
+cmd tremor depth breathe 900
+cmd tp @s 121.80 143.90 448.10 76.5 -47.2
+waitchunks
+wait 10
+cmd tremor depth chase 48.00
+cmd tick rate 5
+cmd tp @s 119.29 141.66 448.07 76.5 -47.2
+screenshot tt000
+cmd tp @s 117.62 140.16 448.05 76.5 -47.2
+screenshot tt001
+cmd tp @s 115.96 138.67 448.01 76.5 -47.2
+screenshot tt002
+cmd tp @s 114.29 137.18 447.97 76.5 -47.2
+screenshot tt003
+cmd tp @s 112.62 135.69 447.91 76.5 -47.2
+screenshot tt004
+cmd tp @s 110.95 134.19 447.85 76.5 -47.2
+screenshot tt005
+cmd tp @s 109.28 132.70 447.78 76.5 -47.2
+screenshot tt006
+cmd tp @s 107.61 131.21 447.71 76.5 -47.2
+screenshot tt007
+cmd tp @s 105.94 129.72 447.62 76.5 -47.2
+screenshot tt008
+cmd tp @s 104.27 128.23 447.53 76.5 -47.2
+screenshot tt009
+cmd tp @s 102.60 126.75 447.43 76.5 -47.2
+screenshot tt010
+cmd tp @s 100.94 125.26 447.32 76.5 -47.2
+screenshot tt011
+cmd tp @s 99.27 123.78 447.20 76.5 -47.2
+screenshot tt012
+cmd tp @s 97.60 122.30 447.07 76.5 -47.2
+screenshot tt013
+cmd tp @s 95.94 120.82 446.94 76.5 -47.2
+screenshot tt014
+cmd tp @s 94.27 119.34 446.80 76.5 -47.2
+screenshot tt015
+cmd tp @s 92.61 117.87 446.65 76.5 -47.2
+screenshot tt016
+cmd tp @s 90.95 116.40 446.49 76.5 -47.2
+screenshot tt017
+cmd tp @s 89.28 114.93 446.32 76.5 -47.2
+screenshot tt018
+cmd tp @s 87.62 113.47 446.15 76.5 -47.2
+screenshot tt019
+cmd tp @s 85.96 112.01 445.97 76.5 -47.2
+screenshot tt020
+cmd tp @s 84.30 110.55 445.78 76.5 -47.2
+screenshot tt021
+cmd tp @s 82.65 109.09 445.58 76.5 -47.2
+screenshot tt022
+cmd tp @s 80.99 107.64 445.38 76.5 -47.2
+screenshot tt023
+cmd tp @s 79.34 106.20 445.16 76.5 -47.2
+screenshot tt024
+cmd tp @s 77.68 104.76 444.94 76.5 -47.2
+screenshot tt025
+cmd tp @s 76.03 103.32 444.71 76.5 -47.2
+screenshot tt026
+cmd tp @s 74.38 101.89 444.48 76.5 -47.2
+screenshot tt027
+cmd tp @s 72.73 100.46 444.23 76.5 -47.2
+screenshot tt028
+cmd tp @s 71.08 99.04 443.98 76.5 -47.2
+screenshot tt029
+cmd tp @s 69.44 97.62 443.72 76.5 -47.2
+screenshot tt030
+cmd tp @s 67.79 96.21 443.45 76.5 -47.2
+screenshot tt031
+cmd tp @s 66.15 94.80 443.18 76.5 -47.2
+screenshot tt032
+cmd tp @s 64.61 93.41 442.89 76.5 -47.2
+screenshot tt033
+cmd tp @s 64.32 92.15 442.48 76.5 -47.2
+screenshot tt034
+cmd tp @s 64.03 90.90 442.06 76.5 -47.2
+screenshot tt035
+cmd tp @s 63.74 89.64 441.65 76.5 -47.2
+screenshot tt036
+cmd tp @s 63.45 88.40 441.23 76.5 -47.2
+screenshot tt037
+cmd tp @s 63.16 87.15 440.81 76.5 -47.2
+screenshot tt038
+cmd tp @s 62.87 85.91 440.39 76.5 -47.2
+screenshot tt039
+cmd tp @s 62.58 84.68 439.96 76.5 -47.2
+screenshot tt040
+cmd tp @s 62.29 83.44 439.54 76.5 -47.2
+screenshot tt041
+cmd tp @s 62.00 82.22 439.10 76.5 -47.2
+screenshot tt042
+cmd tp @s 61.71 80.99 438.67 76.5 -47.2
+screenshot tt043
+cmd tp @s 61.42 79.77 438.24 76.5 -47.2
+screenshot tt044
+cmd tp @s 61.41 78.80 437.80 76.5 -47.2
+screenshot tt045
+cmd tp @s 62.73 78.99 437.37 76.5 -47.2
+screenshot tt046
+cmd tp @s 64.04 79.18 436.93 76.5 -47.2
+screenshot tt047
+cmd tp @s 65.36 79.37 436.49 76.5 -47.2
+screenshot tt048
+cmd tp @s 66.68 79.56 436.04 76.5 -47.2
+screenshot tt049
+cmd tp @s 68.00 79.76 435.59 76.5 -47.2
+screenshot tt050
+cmd tp @s 69.31 79.95 435.14 76.5 -47.2
+screenshot tt051
+cmd tp @s 70.63 80.16 434.68 76.5 -47.2
+screenshot tt052
+cmd tp @s 71.95 80.36 434.23 76.5 -47.2
+screenshot tt053
+cmd tp @s 73.28 80.57 433.76 76.5 -47.2
+screenshot tt054
+cmd tp @s 74.60 80.78 433.30 76.5 -47.2
+screenshot tt055
+cmd tp @s 75.92 80.99 432.82 76.5 -47.2
+screenshot tt056
+cmd tp @s 77.24 81.20 432.35 76.5 -47.2
+screenshot tt057
+cmd tp @s 78.56 81.42 431.87 76.5 -47.2
+screenshot tt058
+cmd tp @s 79.89 81.64 431.39 76.5 -47.2
+screenshot tt059
+cmd tp @s 81.21 81.86 430.91 76.5 -47.2
+screenshot tt060
+cmd tp @s 82.53 82.08 430.42 76.5 -47.2
+screenshot tt061
+cmd tp @s 83.86 82.31 429.93 76.5 -47.2
+screenshot tt062
+cmd tp @s 85.18 82.53 429.43 76.5 -47.2
+screenshot tt063
+cmd tp @s 86.51 82.76 428.93 76.5 -47.2
+screenshot tt064
+cmd tp @s 87.83 82.99 428.43 76.5 -47.2
+screenshot tt065
+cmd tp @s 89.16 83.21 427.92 76.5 -47.2
+screenshot tt066
+cmd tp @s 90.48 83.44 427.41 76.5 -47.2
+screenshot tt067
+cmd tp @s 91.81 83.68 426.89 76.5 -47.2
+screenshot tt068
+cmd tp @s 93.13 83.91 426.38 76.5 -47.2
+screenshot tt069
+cmd tp @s 94.46 84.14 425.86 76.5 -47.2
+screenshot tt070
+cmd tp @s 95.78 84.37 425.33 76.5 -47.2
+screenshot tt071
+cmd tp @s 97.11 84.60 424.80 76.5 -47.2
+screenshot tt072
+cmd tp @s 98.44 84.84 424.27 76.5 -47.2
+screenshot tt073
+cmd tp @s 99.76 85.07 423.73 76.5 -47.2
+screenshot tt074
+cmd tp @s 101.09 85.30 423.19 76.5 -47.2
+screenshot tt075
+cmd tp @s 102.41 85.53 422.65 76.5 -47.2
+screenshot tt076
+cmd tp @s 103.74 85.76 422.10 76.5 -47.2
+screenshot tt077
+cmd tp @s 105.07 85.99 421.55 76.5 -47.2
+screenshot tt078
+cmd tp @s 106.39 86.22 420.99 76.5 -47.2
+screenshot tt079
+cmd tick rate 20
+cmd tremor depth leave
+wait 60
+hud on
+quit

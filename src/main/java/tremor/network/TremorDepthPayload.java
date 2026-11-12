@@ -45,6 +45,15 @@ public record TremorDepthPayload(long start, int visibility, int skin, double x,
     public static int eye(int skin) {
         return skin >>> 8 & 15;
     }
+
+    /** The tail of lagging blocks switched off ({@code /tremor depth tail off}), packed over the skin. */
+    public static final int TAIL_OFF = 1 << 16;
+
+    /** How many blocks a second the tail sheds ({@code /tremor depth tail <n>}), from bit 17; 0: the default. */
+    public static int tailRate(int skin) {
+        return skin >>> 17 & 0xFF;
+    }
+
     public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(-1, 48, EATEN, 0, 0, 0, 12, false, 0, -1, -1);
 
     public static final Type<TremorDepthPayload> TYPE =

@@ -264,6 +264,7 @@ public final class DepthRenderer {
             mawInside(out, mawOpen);
             teeth(out, mawOpen, t);
         }
+        DepthTailRenderer.draw(buffers, t, cam, lookWorld, pose);
         buffers.endBatch(RenderType.solid());
         drawSpecks();
         pupil();
@@ -906,7 +907,7 @@ public final class DepthRenderer {
     private static float popLookX, popLookY, popLookZ;
 
     /** Notes a copy of the skin this frame: cell {@code (i, j, k)}, its {@code m}th copy in from its outer block. */
-    private static void note(int i, int j, int k, int m, boolean seen) {
+    static void note(int i, int j, int k, int m, boolean seen) {
         long key = ((long) i << 30 | (long) (j + 512) << 20 | (long) (k + 512) << 10) * 16 + Math.min(15, m);
         nowAll.add(key);
         if (seen) {

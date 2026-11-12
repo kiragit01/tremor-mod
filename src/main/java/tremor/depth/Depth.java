@@ -265,6 +265,14 @@ public final class Depth {
                     ctx.getSource().sendSuccess(() -> Component.literal("The Depth: pilot " + (pilot ? "on" : "off")), false);
                     return 1;
                 }))
+                .then(Commands.literal("tail")
+                        .then(Commands.literal("on").executes(ctx -> lookFlag(ctx, TremorDepthPayload.TAIL_OFF, false, "tail on")))
+                        .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.TAIL_OFF, true, "tail off")))
+                        .then(Commands.argument("blocks", IntegerArgumentType.integer(1, 255)).executes(ctx -> {
+                            int blocks = IntegerArgumentType.getInteger(ctx, "blocks");
+                            lookFlags &= ~(0xFF << 17);
+                            return lookFlag(ctx, blocks << 17, true, "the tail sheds " + blocks + " blocks a second");
+                        })))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
                 .then(Commands.literal("status").executes(Depth::statusCommand));
     }
