@@ -28,6 +28,20 @@ public final class PixelMound {
     }
 
     /**
+     * Where a side's band of the top texture ends, for a block whose top differs from its sides (grass and the like: the
+     * user, 2026-11-13, the low pieces read as turf heaving, not clods of dirt): the band starts at the piece's top edge
+     * {@code edge} (texels in the block) and runs {@code depth} texels on outward ({@code out} +1 or -1), so the colours
+     * carry on past the edge as if the top were bent down; where that would leave the block's texture it runs back inward.
+     */
+    public static float fold(float edge, float depth, int out) {
+        float end = edge + out * depth;
+        if (end < 0 || end > 16) {
+            end = edge - out * depth;
+        }
+        return Math.max(0, Math.min(16, end));
+    }
+
+    /**
      * The pieces standing up around a bump at {@code mx, mz} (texels on the world's grid), {@code scale} 0..1 how far it
      * has grown or sunk; each lies within one block (cut at its edges).
      */

@@ -131,6 +131,12 @@ final class SleuthLook {
                     pixel = MinorIds.next();
                     pixelSeed = random.nextLong();
                 }
+                // A crumb of its floor now and then while it moves (the user, 2026-11-13: a few, as before), none still.
+                boolean moved = !Double.isNaN(lastX) && Math.hypot(d.x() - lastX, d.z() - lastZ) > 0.01;
+                if (moved && now >= dustAt) {
+                    dustAt = now + 5 + random.nextInt(8);
+                    crumb(level, d, random);
+                }
                 if (now % 2 == 0) {
                     sendPixel(level, d, new tremor.network.TremorSleuthPayload(pixel, true, now, (float) d.x(),
                             (float) d.z(), d.floor(), (float) d.heading(), pixelSeed, 4));
@@ -396,6 +402,16 @@ final class SleuthLook {
     /** One breaker per cracked block (the client keeps one crack per breaker); never a player's id. */
     private static int crackId(BlockPos pos) {
         return -1 - Math.floorMod(Long.hashCode(pos.asLong()), 1 << 30);
+    }
+
+    /** One small crumb of its floor block thrown up somewhere on its mound (about a third of a block round it). */
+    private static void crumb(ServerLevel level, PoliceRules.Dust d, SplittableRandom random) {
+        double x = d.x() + (random.nextDouble() - 0.5) * 0.6, z = d.z() + (random.nextDouble() - 0.5) * 0.6;
+        BlockState floor = level.getBlockState(BlockPos.containing(x, d.floor(), z));
+        if (!floor.isAir()) {
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, floor), x, d.floor() + 1.1, z, 1, 0.02,
+                    0.01, 0.02, 0.02);
+        }
     }
 
     /** Dust of its floor block kicked up at its point, {@code count} grains. */

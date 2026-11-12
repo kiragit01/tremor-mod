@@ -33,7 +33,8 @@ import java.util.SequencedMap;
  * Draws the pixel sleuths ({@link TremorSleuthPayload}; the user's drawing and words, 2026-11-12): pieces of the floor 4 to
  * 6 texels a side, anchored and never sliding, pushed out and sunk back as a small round bump passes beneath, overlapping
  * into one lump ({@link PixelMound}), each textured from the floor block it stands on,
- * its top from the block's top at that spot and its sides from the block's side, lit as the air over the floor and
+ * its top from the block's top at that spot and its sides from the block's side (or, where the top differs from the
+ * sides, as on grass, from the top running on past the piece's edge), lit as the air over the floor and
  * shaded as vanilla shades a block's faces, so it reads as the ground itself bulging. A cell sits on its own block's top,
  * so a sleuth crossing onto another block takes that block's look, and one crossing a step is split over it; cells over
  * anything but the top of a full block are left out. It moves smoothly between the server's snapshots, grows in and
@@ -170,6 +171,12 @@ public final class SleuthRenderer {
             TextureAtlasSprite s = f.top;
             quad(vc, x0, top, z0, x0, top, z1, x1, top, z1, x1, top, z0, colour(mc, level, state, pos, f.topTint, 1f),
                     s.getU(ix * T), s.getV(iz * T), s.getU((ix + p.w()) * T), s.getV((iz + p.l()) * T), light, 0, 1, 0);
+            if (s != f.side) {
+                turfSides(vc, s, colour(mc, level, state, pos, f.topTint, 0.8f),
+                        colour(mc, level, state, pos, f.topTint, 0.6f), x0, x1, z0, z1, base, top, ix, iz, p, light);
+                drawn++;
+                continue;
+            }
             TextureAtlasSprite ss = f.side;
             float rows = (float) Math.min(1, p.h() * T);
             float sv0 = ss.getV(1 - rows), sv1 = ss.getV(1);
@@ -186,6 +193,39 @@ public final class SleuthRenderer {
             drawn++;
         }
         return drawn;
+    }
+
+    /**
+     * The sides of a piece on a block whose top differs from its sides (grass, podzol, mycelium, the nyliums...): each
+     * side takes the top's texels running on from that edge of the piece's top ({@link PixelMound#fold}), tinted as
+     * the top, so the low mound reads as turf heaving rather than clods of dirt (the user, 2026-11-13).
+     */
+    private static void turfSides(VertexConsumer vc, TextureAtlasSprite s, int sideZ, int sideX, float x0, float x1,
+                                  float z0, float z1, float base, float top, int ix, int iz, PixelMound.Piece p,
+                                  int light) {
+        float d = (float) p.h();
+        float w0 = ix, w1 = ix + p.w(), n0 = iz, n1 = iz + p.l(); // the top's edges, texels in the block
+        float north = PixelMound.fold(n0, d, -1), south = PixelMound.fold(n1, d, 1);
+        float west = PixelMound.fold(w0, d, -1), east = PixelMound.fold(w1, d, 1);
+        quad4(vc, s, sideZ, light, 0, 0, -1, x1, top, z0, w1, n0, x1, base, z0, w1, north, x0, base, z0, w0, north,
+                x0, top, z0, w0, n0);
+        quad4(vc, s, sideZ, light, 0, 0, 1, x0, top, z1, w0, n1, x0, base, z1, w0, south, x1, base, z1, w1, south,
+                x1, top, z1, w1, n1);
+        quad4(vc, s, sideX, light, -1, 0, 0, x0, top, z0, w0, n0, x0, base, z0, west, n0, x0, base, z1, west, n1,
+                x0, top, z1, w0, n1);
+        quad4(vc, s, sideX, light, 1, 0, 0, x1, top, z1, w1, n1, x1, base, z1, east, n1, x1, base, z0, east, n0,
+                x1, top, z0, w1, n0);
+    }
+
+    /** A quad of four corners, each with its own texel (u, v in the sprite, 0..16). */
+    private static void quad4(VertexConsumer vc, TextureAtlasSprite s, int colour, int light, float nx, float ny,
+                              float nz, float ax, float ay, float az, float au, float av, float bx, float by, float bz,
+                              float bu, float bv, float cx, float cy, float cz, float cu, float cv, float dx, float dy,
+                              float dz, float du, float dv) {
+        vc.addVertex(ax, ay, az, colour, s.getU(au * T), s.getV(av * T), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+        vc.addVertex(bx, by, bz, colour, s.getU(bu * T), s.getV(bv * T), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+        vc.addVertex(cx, cy, cz, colour, s.getU(cu * T), s.getV(cv * T), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+        vc.addVertex(dx, dy, dz, colour, s.getU(du * T), s.getV(dv * T), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
     }
 
     /** A quad in vanilla's order: its first corner at {@code u0 v0}, then {@code u0 v1}, {@code u1 v1}, {@code u1 v0}. */

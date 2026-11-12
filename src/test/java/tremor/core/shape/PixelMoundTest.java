@@ -22,6 +22,14 @@ class PixelMoundTest {
     }
 
     @Test
+    void turfSidesRunOnFromTheTopsEdgeWithinTheTexture() {
+        assertTrue(PixelMound.fold(8, 5, -1) == 3, "outward from the north edge");
+        assertTrue(PixelMound.fold(12, 5, 1) == 7, "back inward where outward leaves the texture");
+        assertTrue(PixelMound.fold(2, 5, -1) == 7, "back inward at the other side too");
+        assertTrue(PixelMound.fold(10, 30, 1) == 0, "never outside the texture");
+    }
+
+    @Test
     void piecesStayAndEaseAsItPasses() {
         // A piece is where it is whatever the bump does; its height changes a little at a step of the bump.
         for (int step = 1; step <= 400; step++) {
