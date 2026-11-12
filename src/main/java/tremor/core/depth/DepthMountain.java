@@ -88,8 +88,17 @@ public final class DepthMountain implements DepthForm {
 
     @Override
     public double outside(double u, double v, double w) {
-        double d = Math.max(solid(u, v, w), -cave(u, v, w));
-        return Math.max(d, -DepthForm.mawCavity(u, v, w, mawU, MAW_V, 0, MAW_R, MAW_DEEP));
+        return Math.max(closed(u, v, w), -DepthForm.mawCavity(u, v, w, mawU, MAW_V, 0, MAW_R, MAW_DEEP));
+    }
+
+    @Override
+    public double closed(double u, double v, double w) {
+        return Math.max(solid(u, v, w), -cave(u, v, w));
+    }
+
+    @Override
+    public double[] maw() {
+        return new double[]{mawU, MAW_V, 0, MAW_R, MAW_DEEP};
     }
 
     @Override

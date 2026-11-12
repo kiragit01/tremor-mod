@@ -107,4 +107,51 @@ class DepthModelTest {
             }
         }
     }
+
+    @Test
+    void theMawsPlatesCoverItShutAndPartUnevenly() {
+        for (int f = 0; f < DepthForm.NAMES.length; f++) {
+            DepthForm form = DepthForm.of(f);
+            String name = DepthForm.NAMES[f];
+            DepthModel m = new DepthModel(form, 8, true);
+            DepthMaw maw = m.maw;
+            assertTrue(maw.count >= 4 && maw.count <= 7, name + ": " + maw.count + " plates");
+            boolean[] used = new boolean[maw.count];
+            for (int p : m.plateOf) {
+                used[p] = true;
+            }
+            for (int k = 0; k < maw.count; k++) {
+                assertTrue(used[k], name + ": plate " + k + " has no cells");
+            }
+            // Shut, the head is whole: looking down the maw's axis from in front, the first cell met is a plate's.
+            int a = (int) Math.floor((maw.mu - 60) / 8), b = (int) Math.floor(maw.mv / 8), c = (int) Math.floor(maw.mw / 8);
+            boolean plate = false;
+            for (; a < m.i0 + m.ni && !plate && !m.inside(a, b, c); a++) {
+                for (int n = 0; n < m.plateI.length; n++) {
+                    plate |= m.plateI[n] == a && m.plateJ[n] == b && m.plateK[n] == c;
+                }
+            }
+            assertTrue(plate, name + ": the maw is not covered shut");
+            // Each plate shut at first and open after three seconds, not all at the same moment; shutting slower.
+            double first = 9, last = 0, lastShut = 0;
+            for (int k = 0; k < maw.count; k++) {
+                assertEquals(0, maw.amount(k, true, 0, 0), 1e-9);
+                assertEquals(1, maw.amount(k, true, 3, 0), 1e-9);
+                assertEquals(0, maw.amount(k, false, 6, 1), 1e-9);
+                double half = 0;
+                while (maw.amount(k, true, half, 0) < 0.5) {
+                    half += 0.01;
+                }
+                first = Math.min(first, half);
+                last = Math.max(last, half);
+                double shut = 0;
+                while (maw.amount(k, false, shut, 1) > 0.5) {
+                    shut += 0.01;
+                }
+                lastShut = Math.max(lastShut, shut);
+            }
+            assertTrue(last - first > 0.2, name + ": the plates part together");
+            assertTrue(lastShut > last, name + ": shuts as fast as it opens");
+        }
+    }
 }

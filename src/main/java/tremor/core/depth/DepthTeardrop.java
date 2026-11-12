@@ -27,6 +27,16 @@ public final class DepthTeardrop implements DepthForm {
     }
 
     @Override
+    public double closed(double u, double v, double w) {
+        return DepthBody.outside(u, v, w);
+    }
+
+    @Override
+    public double[] maw() {
+        return new double[]{0, 0, 0, MAW, DEEP};
+    }
+
+    @Override
     public double shade(double u, double v, double w) {
         return DepthForm.throatShade(u, v, w, 0, 0, 0, MAW, DEEP);
     }

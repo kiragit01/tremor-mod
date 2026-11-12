@@ -35,6 +35,7 @@ import tremor.client.depth.DepthClient;
 import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthForm;
 import tremor.core.depth.DepthLook;
+import tremor.core.depth.DepthMaw;
 import tremor.core.depth.DepthModel;
 import tremor.network.TremorDepthModelPayload;
 import tremor.network.TremorDepthPayload;
@@ -73,6 +74,7 @@ public final class DepthModelRenderer {
     private static ClientLevel shownIn;
     private static double requested = Double.NaN;
     private static int requestedForm = -1;
+    private static boolean requestedPlates;
     private static CompletableFuture<DepthModel> building;
     private static DepthModel model;
     /** The copies laid out: mesh, corner (model-local, x against u), faces left out, shade; and what for. */
@@ -100,6 +102,16 @@ public final class DepthModelRenderer {
     private static List<List<VertexList>> darkSkins, scars;
     private static final Map<Integer, VertexList> blocks = new HashMap<>();
     private static VertexList oil;
+    /** The maw's plates: each cell's mesh and shade; whether the maw is opening, since when, and how open each was. */
+    private static VertexList[] plateMesh = new VertexList[0];
+    private static float[] plateDim = {};
+    private static boolean mawOpen;
+    private static double mawSince;
+    private static double[] mawFrom = {};
+    /** The bed a plate lies on, bared as it goes: dark, as the throat's rim. */
+    private static final double BED = 0.45;
+    /** A plate's cells along a seam, shut: a little darker, so the seams show where it will part. */
+    private static final double SEAM = 0.62;
     private static final ProbeLevel PROBE = new ProbeLevel();
     private static final Turned TURNED = new Turned();
 
@@ -109,11 +121,13 @@ public final class DepthModelRenderer {
     public static void accept(TremorDepthModelPayload payload) {
         shown = payload.on() ? payload : null;
         shownIn = Minecraft.getInstance().level;
-        if (shown != null && (shown.scale() != requested || shown.form() != requestedForm)) {
+        if (shown != null && (shown.scale() != requested || shown.form() != requestedForm
+                || (shown.maw() != 0) != requestedPlates)) {
             // Worked out away from the render thread (a tenth of a second at 1:8); until then nothing shows.
             double scale = requested = shown.scale();
             int form = requestedForm = shown.form();
-            building = CompletableFuture.supplyAsync(() -> new DepthModel(DepthForm.of(form), scale));
+            boolean plates = requestedPlates = shown.maw() != 0;
+            building = CompletableFuture.supplyAsync(() -> new DepthModel(DepthForm.of(form), scale, plates));
         }
     }
 
@@ -166,6 +180,11 @@ public final class DepthModelRenderer {
             drawn += made[0];
             vertices += made[1];
             placePieces(model.form.pieces(t));
+        }
+        if (model.maw != null) {
+            int[] made = plates(out, t, lx, ly, lz);
+            drawn += made[0];
+            vertices += made[1];
         }
         lens(out, lx, ly, lz);
         buffers.endBatch(RenderType.solid());
@@ -279,7 +298,8 @@ public final class DepthModelRenderer {
             int material = form.material(u * s, v * s, w * s);
             cellMesh[n] = mesh(material, family, dark, (int) Math.floor(u * s), (int) Math.floor(v * s),
                     (int) Math.floor(w * s));
-            cellDim[n] = (float) (look(material, dark, u * s, v, w) * form.shade(u * s, v * s, w * s));
+            cellDim[n] = (float) (look(material, dark, u * s, v, w) * form.shade(u * s, v * s, w * s)
+                    * (model.bed[n] ? BED : 1));
             cellDent[n] = dent(u, v, w, s);
             for (int d = 0; d < 6; d++) {
                 neighbours[n * 6 + d] = model.skinAt(model.i[n] + STEP[d][0], model.j[n] + STEP[d][1],
@@ -339,6 +359,17 @@ public final class DepthModelRenderer {
                         look(material, dark, u * s, v, w) * form.shade(u * s, v * s, w * s));
             }
         }
+        int plates = model.plateI.length;
+        plateMesh = new VertexList[plates];
+        plateDim = new float[plates];
+        mawFrom = new double[0];
+        for (int n = 0; n < plates; n++) {
+            double u = model.plateI[n] + 0.5, v = model.plateJ[n] + 0.5, w = model.plateK[n] + 0.5;
+            int material = form.material(u * s, v * s, w * s);
+            plateMesh[n] = mesh(material, family, dark, (int) Math.floor(u * s), (int) Math.floor(v * s),
+                    (int) Math.floor(w * s));
+            plateDim[n] = (float) (look(material, dark, u * s, v, w) * (model.plateSeam[n] ? SEAM : 1));
+        }
         placePieces(form.pieces());
         tremor.Tremor.LOGGER.info("depth model {} 1:{}: {} skin cells, {} under them, {} copies, {} pieces",
                 DepthForm.NAMES[shown.form()], s, model.i.length, model.underI.length, count, pieces.size());
@@ -351,6 +382,9 @@ public final class DepthModelRenderer {
         int seed = 0;
         for (double[] p : list) {
             int material = (int) p[4];
+            if (material == DepthForm.TOOTH && model.maw != null) {
+                continue; // the plates are the maw: no teeth
+            }
             VertexList mesh = material == DepthForm.TOOTH ? teeth.get((int) (DepthLook.unit(seed, 0, 0, 9) * teeth.size()))
                     : mesh(material, family, dark, seed, 7, 11);
             pieces.add(new Object[]{mesh, -p[0] / s, p[1] / s, p[2] / s, p[3] / s});
@@ -427,6 +461,43 @@ public final class DepthModelRenderer {
             }
         }
         return new int[]{copies, vertices};
+    }
+
+    /**
+     * The maw's plates this frame: each plate's cells as one rigid lump of blocks, gone from its shut place as far as
+     * it has opened by now ({@link DepthMaw}), the faces it shares with its own plate left out. Returns the copies and
+     * vertices drawn.
+     */
+    private static int[] plates(VertexConsumer out, double t, float lx, float ly, float lz) {
+        DepthMaw maw = model.maw;
+        boolean opening = shown.maw() == 2;
+        if (mawFrom.length != maw.count) {
+            // Freshly laid: as it was told, at once (nobody saw it shut or open before).
+            mawFrom = new double[maw.count];
+            Arrays.fill(mawFrom, opening ? 1 : 0);
+            mawOpen = opening;
+            mawSince = t;
+        }
+        if (opening != mawOpen) {
+            for (int k = 0; k < maw.count; k++) {
+                mawFrom[k] = maw.amount(k, mawOpen, t - mawSince, mawFrom[k]);
+            }
+            mawOpen = opening;
+            mawSince = t;
+        }
+        double s = model.scale;
+        double[][] off = new double[maw.count][];
+        for (int k = 0; k < maw.count; k++) {
+            off[k] = maw.offset(k, maw.amount(k, mawOpen, t - mawSince, mawFrom[k]), t);
+        }
+        int vertices = 0;
+        for (int n = 0; n < plateMesh.length; n++) {
+            double[] o = off[model.plateOf[n]];
+            vertices += plateMesh[n].emitLit(out, (float) (-model.plateI[n] - 1 - o[0] / s - lx),
+                    (float) (model.plateJ[n] + o[1] / s - ly), (float) (model.plateK[n] + o[2] / s - lz),
+                    model.plateHidden[n], LightTexture.FULL_BRIGHT, plateDim[n]);
+        }
+        return new int[]{plateMesh.length, vertices};
     }
 
     /** A material's own shade: the dark skins a step under full and their slow darkening, the flesh darker. */

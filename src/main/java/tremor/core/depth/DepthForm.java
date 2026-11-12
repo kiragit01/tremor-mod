@@ -35,6 +35,12 @@ public interface DepthForm {
     /** How far {@code (u, v, w)} lies outside the body (negative inside), about in blocks near the surface. */
     double outside(double u, double v, double w);
 
+    /** As {@link #outside} with the maw shut: the head whole, as the plates close it ({@link DepthMaw}). */
+    double closed(double u, double v, double w);
+
+    /** The maw: {@code {u, v, w}} of its rim's middle at the head's front, its radius and its throat's depth. */
+    double[] maw();
+
     /** What the body is made of at {@code (u, v, w)}: {@link #SKIN} and the rest. */
     default int material(double u, double v, double w) {
         return SKIN;

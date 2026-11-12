@@ -16,9 +16,10 @@ import tremor.Tremor;
  * @param x      the middle of the model's length, on its axis
  * @param facing the way its eye looks, a horizontal direction's 2D data value (its head lies to the left of one who
  *               looks into the eye)
+ * @param maw    the maw: 0 its teeth, 1 its plates shut, 2 its plates open ({@link tremor.core.depth.DepthMaw})
  */
 public record TremorDepthModelPayload(boolean on, double scale, int skin, int form, double x, double y, double z,
-                                      int facing)
+                                      int facing, int maw)
         implements CustomPacketPayload {
     public static final Type<TremorDepthModelPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_model"));
@@ -35,11 +36,12 @@ public record TremorDepthModelPayload(boolean on, double scale, int skin, int fo
         buf.writeDouble(y);
         buf.writeDouble(z);
         buf.writeVarInt(facing);
+        buf.writeVarInt(maw);
     }
 
     private static TremorDepthModelPayload read(FriendlyByteBuf buf) {
         return new TremorDepthModelPayload(buf.readBoolean(), buf.readDouble(), buf.readVarInt(), buf.readVarInt(),
-                buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readVarInt());
+                buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readVarInt(), buf.readVarInt());
     }
 
     @Override

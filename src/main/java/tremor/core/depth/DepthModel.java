@@ -22,7 +22,17 @@ public final class DepthModel {
      * its faces toward skin cells, the only ones a slit between the skin's shifted blocks can show.
      */
     public final int[] underI, underJ, underK, underFaces;
+    /**
+     * The maw's plates when it is made of them ({@link DepthMaw}), else null: their cells (no skin of the body's
+     * then), each one's plate, the faces it shares with its own plate (left out) and whether it lies on a seam; and for
+     * each skin cell whether it is the bed a plate lies on (bared as the plate goes).
+     */
+    public final DepthMaw maw;
+    public final int[] plateI, plateJ, plateK, plateOf, plateHidden;
+    public final boolean[] plateSeam, bed;
     private final boolean[] in;
+    /** Each cell's plate plus one, 0 for none; null without plates. */
+    private final byte[] plate;
     /** Each cell of the grid's skin cell plus one, 0 where there is none. */
     private final int[] index;
 
@@ -34,8 +44,13 @@ public final class DepthModel {
     }
 
     public DepthModel(DepthForm form, double scale) {
+        this(form, scale, false);
+    }
+
+    public DepthModel(DepthForm form, double scale, boolean withPlates) {
         this.form = form;
         this.scale = scale;
+        maw = withPlates ? new DepthMaw(form, scale) : null;
         double[] b = form.bounds();
         i0 = (int) Math.floor(b[0] / scale) - 1;
         j0 = (int) Math.floor(b[2] / scale) - 1;
@@ -44,10 +59,53 @@ public final class DepthModel {
         nj = (int) Math.ceil(b[3] / scale) + 2 - j0;
         nk = (int) Math.ceil(b[5] / scale) + 2 - k0;
         in = new boolean[ni * nj * nk];
+        plate = maw != null ? new byte[in.length] : null;
+        int plates = 0;
         for (int a = i0; a < i0 + ni; a++) {
             for (int c = j0; c < j0 + nj; c++) {
                 for (int e = k0; e < k0 + nk; e++) {
-                    in[cell(a, c, e)] = outside(a + 0.5, c + 0.5, e + 0.5) < 0;
+                    double u = (a + 0.5) * scale, v = (c + 0.5) * scale, w = (e + 0.5) * scale;
+                    int p = -1;
+                    if (maw != null && Math.abs(u - maw.mu) < 1.5 * maw.cap && Math.abs(v - maw.mv) < 1.5 * maw.cap
+                            && Math.abs(w - maw.mw) < 1.5 * maw.cap) {
+                        p = maw.plateAt(u, v, w);
+                    }
+                    if (p >= 0) {
+                        plate[cell(a, c, e)] = (byte) (p + 1);
+                        plates++;
+                    } else {
+                        in[cell(a, c, e)] = outside(a + 0.5, c + 0.5, e + 0.5) < 0;
+                    }
+                }
+            }
+        }
+        plateI = new int[plates];
+        plateJ = new int[plates];
+        plateK = new int[plates];
+        plateOf = new int[plates];
+        plateHidden = new int[plates];
+        plateSeam = new boolean[plates];
+        plates = 0;
+        for (int a = i0; a < i0 + ni && maw != null; a++) {
+            for (int c = j0; c < j0 + nj; c++) {
+                for (int e = k0; e < k0 + nk; e++) {
+                    int p = plate[cell(a, c, e)];
+                    if (p == 0) {
+                        continue;
+                    }
+                    int hidden = 0;
+                    boolean seam = false;
+                    for (int d = 0; d < 6; d++) {
+                        int q = plateAt(a + STEP[d][0], c + STEP[d][1], e + STEP[d][2]);
+                        hidden |= q == p ? 1 << d : 0;
+                        seam |= q != 0 && q != p;
+                    }
+                    plateI[plates] = a;
+                    plateJ[plates] = c;
+                    plateK[plates] = e;
+                    plateOf[plates] = p - 1;
+                    plateHidden[plates] = hidden;
+                    plateSeam[plates++] = seam;
                 }
             }
         }
@@ -78,6 +136,7 @@ public final class DepthModel {
         k = new int[count];
         open = new int[count];
         smooth = new int[count];
+        bed = new boolean[count];
         for (int a = i0; a < i0 + ni; a++) {
             for (int c = j0; c < j0 + nj; c++) {
                 for (int e = k0; e < k0 + nk; e++) {
@@ -87,7 +146,11 @@ public final class DepthModel {
                         j[n] = c;
                         k[n] = e;
                         open[n] = faces[cell(a, c, e)];
-                        smooth[n] = shift(a, c, e, open[n]);
+                        for (int d = 0; d < 6; d++) {
+                            bed[n] |= plateAt(a + STEP[d][0], c + STEP[d][1], e + STEP[d][2]) != 0;
+                        }
+                        // The bed stays on the grid, as the plates on it do: no step between them when shut.
+                        smooth[n] = bed[n] ? 0 : shift(a, c, e, open[n]);
                     }
                 }
             }
@@ -129,6 +192,12 @@ public final class DepthModel {
                 }
             }
         }
+    }
+
+    /** The plate at model cell {@code (a, b, c)} plus one, 0 for none. */
+    private int plateAt(int a, int b, int c) {
+        return plate != null && a >= i0 && a < i0 + ni && b >= j0 && b < j0 + nj && c >= k0 && c < k0 + nk
+                ? plate[cell(a, b, c)] : 0;
     }
 
     private boolean skin(int a, int b, int c) {

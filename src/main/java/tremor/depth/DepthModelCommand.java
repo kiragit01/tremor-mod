@@ -20,16 +20,19 @@ import tremor.network.TremorDepthModelPayload;
 import tremor.network.TremorDepthPayload;
 
 /**
- * {@code /tremor depth model [scale] [skin] | form <name> | off}: the Depth's creature made small to be looked at whole
+ * {@code /tremor depth model [scale] [skin] | form <name> | maw teeth|plates|open|close | off}: the Depth's creature made small to be looked at whole
  * ({@link DepthModel}; 1:8, slick and the teardrop until told otherwise, each kept for the next), in one of its shapes
  * ({@link DepthForm#NAMES}), drawn by the asking player's client in the level they are in: its middle nine tenths of
  * its length ahead of their eyes along the way they look (snapped to one of the four), raised so that its underside
  * clears their feet by three blocks or more, lying across their view with its eye toward them and its head to their
- * left.
+ * left. Its maw is a funnel with teeth, or the head's own plates ({@link tremor.core.depth.DepthMaw}), shut until
+ * told to open and shut again.
  */
 public final class DepthModelCommand {
     private static double scale = 8;
-    private static int skin = TremorDepthPayload.SLICK, form;
+    private static int skin = TremorDepthPayload.SLICK, form, maw;
+    /** The model last shown, for the maw to open and shut in place. */
+    private static TremorDepthModelPayload shown;
 
     private DepthModelCommand() {
     }
@@ -47,14 +50,33 @@ public final class DepthModelCommand {
             int index = f;
             forms.then(Commands.literal(DepthForm.NAMES[f]).executes(ctx -> show(ctx, scale, skin, index)));
         }
+        LiteralArgumentBuilder<CommandSourceStack> maws = Commands.literal("maw");
+        String[] mawNames = {"teeth", "plates", "close", "open"};
+        int[] mawTo = {0, 1, 1, 2};
+        for (int m = 0; m < mawNames.length; m++) {
+            int to = mawTo[m];
+            maws.then(Commands.literal(mawNames[m]).executes(ctx -> {
+                maw = to;
+                if (shown == null) {
+                    return show(ctx, scale, skin, form);
+                }
+                // Where it is: opening or shutting the maw must not move the model.
+                shown = new TremorDepthModelPayload(true, shown.scale(), shown.skin(), shown.form(), shown.x(),
+                        shown.y(), shown.z(), shown.facing(), maw);
+                PacketDistributor.sendToPlayer(ctx.getSource().getPlayerOrException(), shown);
+                return 1;
+            }));
+        }
         return Commands.literal("model")
                 .executes(ctx -> show(ctx, scale, skin, form))
                 .then(Commands.literal("off").executes(ctx -> {
+                    shown = null;
                     PacketDistributor.sendToPlayer(ctx.getSource().getPlayerOrException(),
-                            new TremorDepthModelPayload(false, scale, skin, form, 0, 0, 0, 0));
+                            new TremorDepthModelPayload(false, scale, skin, form, 0, 0, 0, 0, maw));
                     return 1;
                 }))
                 .then(forms)
+                .then(maws)
                 .then(scaleArg);
     }
 
@@ -70,8 +92,8 @@ public final class DepthModelCommand {
         Vec3 from = player.getEyePosition();
         double x = from.x + look.getStepX() * 0.9 * length, z = from.z + look.getStepZ() * 0.9 * length;
         double y = Math.max(from.y, player.getY() + 3 - b[2] / scale);
-        PacketDistributor.sendToPlayer(player, new TremorDepthModelPayload(true, scale, skin, form, x, y, z,
-                eye.get2DDataValue()));
+        shown = new TremorDepthModelPayload(true, scale, skin, form, x, y, z, eye.get2DDataValue(), maw);
+        PacketDistributor.sendToPlayer(player, shown);
         String ratio = scale % 1 == 0 ? String.valueOf((long) scale) : String.valueOf(scale);
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                 "The Depth's creature, %s, at 1:%s, %s, %.0f blocks long: its middle at %.1f %.1f %.1f, its head to the"

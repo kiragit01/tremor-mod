@@ -97,6 +97,16 @@ public final class DepthMoray implements DepthForm {
     }
 
     @Override
+    public double closed(double u, double v, double w) {
+        return solid(u, v, w);
+    }
+
+    @Override
+    public double[] maw() {
+        return new double[]{mawU, MAW_V, 0, MAW_R, MAW_DEEP};
+    }
+
+    @Override
     public double shade(double u, double v, double w) {
         return DepthForm.throatShade(u, v, w, mawU, MAW_V, 0, MAW_R, MAW_DEEP);
     }
