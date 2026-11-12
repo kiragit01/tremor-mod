@@ -74,6 +74,32 @@ public final class AwakeningGround {
     }
 
     /**
+     * What the swallowed player sees inside the hill of the last frame ({@link tremor.core.shape.SwallowInside}), how
+     * far into its swallowing (seconds since the hill began to rise; held once it settles) and the share of it shown:
+     * 1, going down to 0 as the hill settles after the player was taken (or got away), so the paint heals as it
+     * sinks. PLAIN when no hill swallows anybody.
+     */
+    private static int inside, insideEvent;
+    private static double insideSeconds, insideShare;
+
+    /** The id of the Awakening whose swallowing that is. */
+    public static int insideEvent() {
+        return insideEvent;
+    }
+
+    public static int inside() {
+        return inside;
+    }
+
+    public static double insideSeconds() {
+        return insideSeconds;
+    }
+
+    public static double insideShare() {
+        return insideShare;
+    }
+
+    /**
      * The ground of the current Awakening at {@code gameTime} (the level's game time plus the partial tick), or null
      * if it does not move.
      */
@@ -86,6 +112,7 @@ public final class AwakeningGround {
             releaseStart = Double.NaN;
             // The victor's screen comes back inside this hill: it is drawn whole as the one that took them was (the
             // review: its copies left their covered faces out again, the hollow blocks seen on the way in).
+            inside = tremor.core.shape.SwallowInside.PLAIN;
             swallowing = emerging(emerging, gameTime);
             return swallowing;
         }
@@ -157,10 +184,18 @@ public final class AwakeningGround {
 
     private static AwakeningField field(TremorAwakeningPayload state, List<ClientAwakening.StepRipple> ripples,
                                         double gameTime, double release) {
+        inside = tremor.core.shape.SwallowInside.PLAIN;
         if (state.ambush()) {
             return null;
         }
         boolean swallowing = state.phase() == Phase.SWALLOWING;
+        if (swallowing) {
+            inside = state.inside();
+            insideEvent = state.id();
+            // Held where it was once the hill settles, so that only the share takes the paint away.
+            insideSeconds = ((release < 1 ? releaseStart : gameTime) - state.phaseStart()) / TICKS_PER_SECOND;
+            insideShare = release;
+        }
         double progress = phaseProgress(state, gameTime);
         double amplitude = swallowing ? PARAMS.breathEnd() : AwakeningShape.breathAmplitude(PARAMS, progress);
         double breath = AwakeningShape.breath(amplitude, PARAMS.breathPeriod(),
@@ -175,8 +210,10 @@ public final class AwakeningGround {
                         params.withAmplitude(params.amplitude() * release)));
             }
         }
-        if (state.look() == tremor.core.shape.SwallowShape.FLESH && swallowing) {
-            // The breathing mock: the hill swells and squeezes in pulses, a heartbeat under the player.
+        if ((state.look() == tremor.core.shape.SwallowShape.FLESH
+                || state.inside() == tremor.core.shape.SwallowInside.FLESH) && swallowing) {
+            // The breathing mock: the hill swells and squeezes in pulses, a heartbeat under the player (the flesh
+            // inside breathes as well).
             double seconds = (gameTime - state.phaseStart()) / TICKS_PER_SECOND;
             hill *= 1 + 0.18 * Math.sin(seconds * 2 * Math.PI * 1.1);
             heartbeat(state, gameTime);

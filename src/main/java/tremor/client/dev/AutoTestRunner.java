@@ -229,7 +229,12 @@ final class AutoTestRunner {
         bus.addListener(ScreenEvent.Opening.class, this::onScreenOpening);
         bus.addListener(EventPriority.LOWEST, true, ClientChatReceivedEvent.class, this::onChat);
         bus.addListener(GameShuttingDownEvent.class, this::onGameShuttingDown);
+        bus.addListener(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent.class,
+                e -> e.setDistance(cameraDistance));
     }
+
+    /** The third-person camera's distance ({@code view}), vanilla's 4 unless a script asked for another. */
+    private float cameraDistance = 4;
 
     // ---- startup failure ---------------------------------------------------------------------------------------
 
@@ -815,7 +820,10 @@ final class AutoTestRunner {
                     mc.getDebugOverlay().toggleOverlay();
                 }
             }
-            case VIEW -> mc.options.setCameraType(net.minecraft.client.CameraType.values()[(int) step.number()]);
+            case VIEW -> {
+                mc.options.setCameraType(net.minecraft.client.CameraType.values()[(int) step.number()]);
+                cameraDistance = step.yaw();
+            }
             case LOOK -> look(player, step.yaw(), step.pitch());
             case LOOKAT -> {
                 String[] xyz = step.text().split(" ");

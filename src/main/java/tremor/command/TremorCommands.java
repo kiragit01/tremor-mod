@@ -194,7 +194,12 @@ public final class TremorCommands {
                         .then(Commands.argument("look", StringArgumentType.word())
                                 .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
                                         tremor.core.shape.SwallowShape.NAMES, builder))
-                                .executes(ctx -> swallowLook(ctx, StringArgumentType.getString(ctx, "look"))))))
+                                .executes(ctx -> swallowLook(ctx, StringArgumentType.getString(ctx, "look")))))
+                        .then(Commands.literal("inside")
+                        .then(Commands.argument("inside", StringArgumentType.word())
+                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
+                                        tremor.core.shape.SwallowInside.NAMES, builder))
+                                .executes(ctx -> swallowInside(ctx, StringArgumentType.getString(ctx, "inside"))))))
                 .then(Commands.literal("mass")
                         .then(Commands.argument("mass", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,
                                         tremor.core.behavior.Mass.MAX_JOINED))
@@ -416,6 +421,23 @@ public final class TremorCommands {
             }
         }
         ctx.getSource().sendFailure(Component.literal("No such look: " + name));
+        return 0;
+    }
+
+    /**
+     * {@code /tremor swallow inside <name>}: what the swallowed player sees inside the hill from now on
+     * ({@link tremor.core.shape.SwallowInside}), with any look; sent with each Awakening.
+     */
+    private static int swallowInside(CommandContext<CommandSourceStack> ctx, String name) {
+        String[] names = tremor.core.shape.SwallowInside.NAMES;
+        for (int i = 0; i < names.length; i++) {
+            if (names[i].equals(name)) {
+                tremor.network.TremorAwakeningPayload.serverInside = i;
+                ctx.getSource().sendSuccess(() -> Component.literal("Swallow inside: " + name), false);
+                return i + 1;
+            }
+        }
+        ctx.getSource().sendFailure(Component.literal("No such inside: " + name));
         return 0;
     }
 
