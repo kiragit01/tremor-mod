@@ -30,7 +30,8 @@ import tremor.network.TremorDepthPayload;
  * camera is one block model emitted where the cell is now, at any fraction of a block, so its blocks glide; each
  * takes the world's light where it stands (the block light eased across a block along the way it slides), so the body
  * is black in the dark and shows only where the lantern's light falls on it, with no shader of its own. Within a few
- * blocks of the camera the layer under the skin is drawn as well, so the hollow inside never shows.
+ * blocks of the camera the layer under the skin is drawn as well, so the hollow inside never shows, and farther its
+ * faces toward the skin, so no crack where the skin turns from one axis to another lets the water show through it.
  * <p>
  * Two skins: {@code eaten}, every cell a block of the wasteland's chaos pool fixed to its place on the body, each
  * changing to another now and then at its own time; and {@code flesh}, the mod's own flesh blocks in patches with scars
@@ -165,7 +166,8 @@ public final class DepthRenderer {
                     int j = DepthBody.j(p), k = DepthBody.k(p);
                     double y = j + 0.5 - cv, z = k + 0.5 - cw;
                     double d2 = x * x + y * y + z * z;
-                    if (d2 > (layer == 0 ? vis2 : thick2)) {
+                    if (d2 > (layer == 0 || smoothSkin ? vis2 : thick2)
+                            || layer == 1 && d2 >= thick2 && DepthBody.open(p) == 0) {
                         continue;
                     }
                     double d = Math.sqrt(d2), ahead = x * look.x() + y * look.y() + z * look.z();
@@ -186,16 +188,22 @@ public final class DepthRenderer {
                         emit(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, hidden, 0, dim);
                         continue;
                     }
-                    double sArc = Math.atan2(j + 0.5, k + 0.5) * DepthBody.RADIUS;
-                    dim *= DepthLook.mottle(i + 0.5, sArc);
-                    double dent = nearFunnel ? dent(i + 0.5, j + 0.5, k + 0.5) : 0;
                     if (layer == 1) {
-                        // The layer under the skin, near the camera: none where the hide caves in.
-                        if (dent < 0.3) {
-                            emitSmooth(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, 0, 1);
+                        // The layer under the skin, none where the hide caves in: whole near the camera, so the hollow
+                        // inside never shows; farther only the faces a crack in the shifted skin can bare
+                        // (DepthBody.cracks), flat-lit and darker, a crack's floor, so the water never shows through.
+                        if (!nearFunnel || dent(i + 0.5, j + 0.5, k + 0.5) < 0.3) {
+                            if (d2 < thick2) {
+                                emitSmooth(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, 0, 1);
+                            } else {
+                                emitFlat(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, ~DepthBody.open(p) & 63, dim * UNDER_DIM);
+                            }
                         }
                         continue;
                     }
+                    double sArc = Math.atan2(j + 0.5, k + 0.5) * DepthBody.RADIUS;
+                    dim *= DepthLook.mottle(i + 0.5, sArc);
+                    double dent = nearFunnel ? dent(i + 0.5, j + 0.5, k + 0.5) : 0;
                     int sm = slice[2][n], face = DepthBody.face(sm);
                     int[] e = STEP[face];
                     // Each block moves along its own outward axis: onto the smooth surface, with the breath, and in
@@ -745,6 +753,20 @@ public final class DepthRenderer {
     /** The funnel's walls going black with depth, past what the light reaches (a shade factor for {@code dent} in). */
     private static double fade(double dent) {
         return dent < 4 ? 1 : Math.max(0, 1 - (dent - 4) / 14);
+    }
+
+    /** How much darker the layer under the skin is drawn than the skin over it. */
+    private static final double UNDER_DIM = 0.6;
+
+    /** One copy lit flat by the light of the block at its middle: cheap, for what is seen only through cracks. */
+    private static void emitFlat(VertexConsumer out, VertexList mesh, double x, double y, double z, int hidden,
+                                 double dim) {
+        double[] w = world(x + 0.5, y + 0.5, z + 0.5);
+        double light = Math.min(15, blockLight((int) Math.floor(w[0]), (int) Math.floor(w[1]), (int) Math.floor(w[2]))
+                * LIFT_LIGHT);
+        float shade = (float) (dim * Math.min(1, 0.1 + 0.9 * light / DARK_BELOW));
+        vertices += mesh.emitLit(out, (float) x, (float) y, (float) z, hidden, (int) Math.round(light * 16), shade);
+        copies++;
     }
 
     /** One copy of the smooth skin, its corners lit smoothly ({@link #CORNERS}). */

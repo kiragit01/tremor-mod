@@ -141,7 +141,8 @@ public final class DepthBody {
 
     /**
      * Every slice's skin ({@code [i][0]}: cells inside with a face open to the outside, and those faces) and the layer
-     * under it ({@code [i][1]}: cells inside touching a skin cell, open faces 0), for {@code i} in {@code [0, LENGTH)}.
+     * under it ({@code [i][1]}: cells inside touching a skin cell, with the faces a crack in the skin can bare as open
+     * faces), for {@code i} in {@code [0, LENGTH)}.
      * A second or so of work, done once.
      */
     public static int[][][] build() {
@@ -185,7 +186,30 @@ public final class DepthBody {
                 smooth[n] = sides(slices, i, j(cells[n]), k(cells[n]), smooth[n]);
             }
         }
+        for (int i = 0; i < LENGTH; i++) {
+            int[] under = slices[i][1];
+            for (int n = 0; n < under.length; n++) {
+                under[n] = pack(j(under[n]), k(under[n]), cracks(slices, i, j(under[n]), k(under[n]), open(under[n])));
+            }
+        }
         return slices;
+    }
+
+    /**
+     * Of the faces {@code toward} the skin of cell {@code (i, j, k)} under it, those a crack in the shifted skin can
+     * bare: toward a skin block sliding along the face (it moves off a strip of it as the surface turns from one axis to
+     * another) or standing out of its cell straight over it (it can leave a slab under it).
+     */
+    private static int cracks(int[][][] slices, int i, int j, int k, int toward) {
+        int out = 0;
+        for (int d = 0; d < 6; d++) {
+            int[] e = STEP[d];
+            int over = (toward >> d & 1) == 0 ? 0 : find(slices, i + e[0], j + e[1], k + e[2]);
+            if (drawn(over) && (face(over) >> 1 != d >> 1 || face(over) == d && shift(over) > 0)) {
+                out |= 1 << d;
+            }
+        }
+        return out;
     }
 
     // ---- the smooth skin ----
@@ -422,6 +446,11 @@ public final class DepthBody {
         return java.util.Arrays.copyOf(out, n);
     }
 
+    /**
+     * The layer under the skin: cells inside touching a skin cell, each packed with the faces toward its skin
+     * neighbours in place of open faces (as {@link #open} reads them), narrowed by {@link #cracks} once the skin's
+     * shifts are known.
+     */
     private static int[] collectUnder(boolean[] mid, boolean[][] skin) {
         int[] out = new int[64];
         int n = 0;
@@ -431,11 +460,13 @@ public final class DepthBody {
                 continue;
             }
             int a = c / SIDE, b = c % SIDE;
-            if (at(s, a - 1, b) || at(s, a + 1, b) || at(s, a, b - 1) || at(s, a, b + 1) || skin[0][c] || skin[2][c]) {
+            int toward = (at(s, a - 1, b) ? DOWN : 0) | (at(s, a + 1, b) ? UP : 0) | (at(s, a, b - 1) ? NORTH : 0)
+                    | (at(s, a, b + 1) ? SOUTH : 0) | (skin[2][c] ? WEST : 0) | (skin[0][c] ? EAST : 0);
+            if (toward != 0) {
                 if (n == out.length) {
                     out = java.util.Arrays.copyOf(out, n * 2);
                 }
-                out[n++] = pack(a - HALF, b - HALF, 0);
+                out[n++] = pack(a - HALF, b - HALF, toward);
             }
         }
         return java.util.Arrays.copyOf(out, n);

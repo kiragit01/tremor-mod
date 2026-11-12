@@ -1,0 +1,196 @@
+# The cracks in the Depth's creature's skin, the same shots as depth-look.txt's wa and wc (at /tick rate 5):
+#   wa   the flank breathing in the beam, slick, 7 blocks off, a frame every two ticks (from 30.5 s, the body still)
+#   wc   the body gliding past, its curve above, a frame a tick (from 38 s)
+# with benches of both views and of the funnel's (as depth-look.txt's funnel_48).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-gaps.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor depth enter 48 slick scene
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd tremor depth glint on
+cmd tremor depth smooth on
+waitchunks
+# The skin is worked out once on the client, away from the render thread: give it time.
+wait 200
+log --- wa: the flank breathing
+cmd tremor depth at 30.5
+cmd tp @s 0.5 160 5.5
+look 0 2
+wait 10
+cmd tick rate 5
+screenshot wa000
+wait 1
+screenshot wa001
+wait 1
+screenshot wa002
+wait 1
+screenshot wa003
+wait 1
+screenshot wa004
+wait 1
+screenshot wa005
+wait 1
+screenshot wa006
+wait 1
+screenshot wa007
+wait 1
+screenshot wa008
+wait 1
+screenshot wa009
+wait 1
+screenshot wa010
+wait 1
+screenshot wa011
+wait 1
+screenshot wa012
+wait 1
+screenshot wa013
+wait 1
+screenshot wa014
+wait 1
+screenshot wa015
+wait 1
+screenshot wa016
+wait 1
+screenshot wa017
+wait 1
+screenshot wa018
+wait 1
+screenshot wa019
+wait 1
+screenshot wa020
+wait 1
+screenshot wa021
+wait 1
+screenshot wa022
+wait 1
+screenshot wa023
+wait 1
+screenshot wa024
+wait 1
+screenshot wa025
+wait 1
+screenshot wa026
+wait 1
+screenshot wa027
+wait 1
+screenshot wa028
+wait 1
+screenshot wa029
+wait 1
+screenshot wa030
+wait 1
+screenshot wa031
+wait 1
+screenshot wa032
+wait 1
+screenshot wa033
+wait 1
+screenshot wa034
+wait 1
+screenshot wa035
+wait 1
+screenshot wa036
+wait 1
+screenshot wa037
+wait 1
+screenshot wa038
+wait 1
+screenshot wa039
+wait 1
+screenshot wa040
+wait 1
+screenshot wa041
+wait 1
+screenshot wa042
+wait 1
+screenshot wa043
+wait 1
+screenshot wa044
+wait 1
+screenshot wa045
+wait 1
+screenshot wa046
+wait 1
+screenshot wa047
+wait 1
+screenshot wa048
+wait 1
+screenshot wa049
+wait 1
+screenshot wa050
+wait 1
+screenshot wa051
+wait 1
+screenshot wa052
+wait 1
+screenshot wa053
+wait 1
+screenshot wa054
+wait 1
+screenshot wa055
+wait 1
+screenshot wa056
+wait 1
+screenshot wa057
+wait 1
+screenshot wa058
+wait 1
+screenshot wa059
+cmd tick rate 20
+bench flank_48 10
+log --- wc: the body gliding, its curve above
+cmd tremor depth look 48 slick
+cmd tremor depth at 38
+cmd tp @s 0.5 160 5.5
+look 0 -35
+wait 10
+cmd tick rate 5
+screenshot wc000
+screenshot wc001
+screenshot wc002
+screenshot wc003
+screenshot wc004
+screenshot wc005
+screenshot wc006
+screenshot wc007
+screenshot wc008
+screenshot wc009
+screenshot wc010
+screenshot wc011
+screenshot wc012
+screenshot wc013
+screenshot wc014
+screenshot wc015
+screenshot wc016
+screenshot wc017
+screenshot wc018
+screenshot wc019
+screenshot wc020
+screenshot wc021
+screenshot wc022
+screenshot wc023
+screenshot wc024
+screenshot wc025
+screenshot wc026
+screenshot wc027
+screenshot wc028
+screenshot wc029
+cmd tick rate 20
+bench glide_48 10
+log --- the funnel's bench
+cmd tp @s -4.0 160.5 4.7
+lookat 0.5 159.5 12.5
+cmd tremor depth at 50.6
+wait 30
+bench funnel_48 10
+cmd tremor depth leave
+wait 60
+hud on
+quit

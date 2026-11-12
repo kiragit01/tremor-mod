@@ -30,10 +30,13 @@ class DepthBodyTest {
             }
         }
         assertTrue(found, "the eye's middle is skin facing the player");
-        // The layer under the skin is inside and closed.
+        // The layer under the skin is inside, and some of it can be bared by the skin's cracks.
+        int bared = 0;
         for (int p : slices[300][1]) {
-            assertEquals(0, DepthBody.open(p));
+            assertTrue(DepthBody.inside(300, DepthBody.j(p), DepthBody.k(p)));
+            bared += DepthBody.open(p) != 0 ? 1 : 0;
         }
+        assertTrue(bared > 0 && bared < slices[300][1].length, bared + " of " + slices[300][1].length);
         assertTrue(slices[300][0].length > 600 && slices[300][0].length < 3000, "" + slices[300][0].length);
     }
 
