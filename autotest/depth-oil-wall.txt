@@ -1,7 +1,9 @@
 # The oil's stain coming over a flat stone wall (/tremor depth wall), head-on, at /tick rate 5, a frame every two ticks
-# from the clean wall to the wall black:
-#   ol   under even light (a plane of light blocks a block in front of the wall)
-#   ok   under the lantern alone
+# from the clean wall to the wall black, with its veins as trails (/tremor depth oil veins trail) and as blocks:
+#   ol   even light (a plane of light blocks a block in front of the wall), veins as trails
+#   ob   even light, veins as blocks
+#   ok   the lantern alone, veins as trails
+#   kb   the lantern alone, veins as blocks
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-wall.txt
 render 10
 cmd gamerule sendCommandFeedback false
@@ -15,7 +17,8 @@ waitfor 200 depth: VOID
 cmd tremor depth quiet on
 waitchunks
 wait 60
-log --- ol: the oil over a lit wall
+log --- ol: veins as trail
+cmd tremor depth oil veins trail
 cmd tremor depth at 2
 cmd tp @s 0.5 160 0.5
 look 0 0
@@ -153,78 +156,149 @@ screenshot ol063
 wait 2
 screenshot ol064
 wait 2
-screenshot ol065
+cmd tick rate 20
+log --- ob: veins as blocks
+cmd tremor depth oil veins blocks
+cmd tremor depth at 2
+cmd tp @s 0.5 160 0.5
+look 0 0
+wait 10
+cmd tremor depth wall
+wait 4
+cmd tick rate 5
+screenshot ob000
 wait 2
-screenshot ol066
+screenshot ob001
 wait 2
-screenshot ol067
+screenshot ob002
 wait 2
-screenshot ol068
+screenshot ob003
 wait 2
-screenshot ol069
+screenshot ob004
 wait 2
-screenshot ol070
+screenshot ob005
 wait 2
-screenshot ol071
+screenshot ob006
 wait 2
-screenshot ol072
+screenshot ob007
 wait 2
-screenshot ol073
+screenshot ob008
 wait 2
-screenshot ol074
+screenshot ob009
 wait 2
-screenshot ol075
+screenshot ob010
 wait 2
-screenshot ol076
+screenshot ob011
 wait 2
-screenshot ol077
+screenshot ob012
 wait 2
-screenshot ol078
+screenshot ob013
 wait 2
-screenshot ol079
+screenshot ob014
 wait 2
-screenshot ol080
+screenshot ob015
 wait 2
-screenshot ol081
+screenshot ob016
 wait 2
-screenshot ol082
+screenshot ob017
 wait 2
-screenshot ol083
+screenshot ob018
 wait 2
-screenshot ol084
+screenshot ob019
 wait 2
-screenshot ol085
+screenshot ob020
 wait 2
-screenshot ol086
+screenshot ob021
 wait 2
-screenshot ol087
+screenshot ob022
 wait 2
-screenshot ol088
+screenshot ob023
 wait 2
-screenshot ol089
+screenshot ob024
 wait 2
-screenshot ol090
+screenshot ob025
 wait 2
-screenshot ol091
+screenshot ob026
 wait 2
-screenshot ol092
+screenshot ob027
 wait 2
-screenshot ol093
+screenshot ob028
 wait 2
-screenshot ol094
+screenshot ob029
 wait 2
-screenshot ol095
+screenshot ob030
 wait 2
-screenshot ol096
+screenshot ob031
 wait 2
-screenshot ol097
+screenshot ob032
 wait 2
-screenshot ol098
+screenshot ob033
 wait 2
-screenshot ol099
+screenshot ob034
+wait 2
+screenshot ob035
+wait 2
+screenshot ob036
+wait 2
+screenshot ob037
+wait 2
+screenshot ob038
+wait 2
+screenshot ob039
+wait 2
+screenshot ob040
+wait 2
+screenshot ob041
+wait 2
+screenshot ob042
+wait 2
+screenshot ob043
+wait 2
+screenshot ob044
+wait 2
+screenshot ob045
+wait 2
+screenshot ob046
+wait 2
+screenshot ob047
+wait 2
+screenshot ob048
+wait 2
+screenshot ob049
+wait 2
+screenshot ob050
+wait 2
+screenshot ob051
+wait 2
+screenshot ob052
+wait 2
+screenshot ob053
+wait 2
+screenshot ob054
+wait 2
+screenshot ob055
+wait 2
+screenshot ob056
+wait 2
+screenshot ob057
+wait 2
+screenshot ob058
+wait 2
+screenshot ob059
+wait 2
+screenshot ob060
+wait 2
+screenshot ob061
+wait 2
+screenshot ob062
+wait 2
+screenshot ob063
+wait 2
+screenshot ob064
 wait 2
 cmd tick rate 20
-log --- ok: the oil over the wall under the lantern alone
+log --- ok: veins as trail lantern
+cmd tremor depth oil veins trail
 cmd tremor depth at 2
 cmd tp @s 0.5 160 0.5
 look 0 0
@@ -362,77 +436,148 @@ screenshot ok063
 wait 2
 screenshot ok064
 wait 2
-screenshot ok065
+cmd tick rate 20
+log --- kb: veins as blocks lantern
+cmd tremor depth oil veins blocks
+cmd tremor depth at 2
+cmd tp @s 0.5 160 0.5
+look 0 0
+wait 10
+cmd tremor depth wall lantern
+wait 4
+cmd tick rate 5
+screenshot kb000
 wait 2
-screenshot ok066
+screenshot kb001
 wait 2
-screenshot ok067
+screenshot kb002
 wait 2
-screenshot ok068
+screenshot kb003
 wait 2
-screenshot ok069
+screenshot kb004
 wait 2
-screenshot ok070
+screenshot kb005
 wait 2
-screenshot ok071
+screenshot kb006
 wait 2
-screenshot ok072
+screenshot kb007
 wait 2
-screenshot ok073
+screenshot kb008
 wait 2
-screenshot ok074
+screenshot kb009
 wait 2
-screenshot ok075
+screenshot kb010
 wait 2
-screenshot ok076
+screenshot kb011
 wait 2
-screenshot ok077
+screenshot kb012
 wait 2
-screenshot ok078
+screenshot kb013
 wait 2
-screenshot ok079
+screenshot kb014
 wait 2
-screenshot ok080
+screenshot kb015
 wait 2
-screenshot ok081
+screenshot kb016
 wait 2
-screenshot ok082
+screenshot kb017
 wait 2
-screenshot ok083
+screenshot kb018
 wait 2
-screenshot ok084
+screenshot kb019
 wait 2
-screenshot ok085
+screenshot kb020
 wait 2
-screenshot ok086
+screenshot kb021
 wait 2
-screenshot ok087
+screenshot kb022
 wait 2
-screenshot ok088
+screenshot kb023
 wait 2
-screenshot ok089
+screenshot kb024
 wait 2
-screenshot ok090
+screenshot kb025
 wait 2
-screenshot ok091
+screenshot kb026
 wait 2
-screenshot ok092
+screenshot kb027
 wait 2
-screenshot ok093
+screenshot kb028
 wait 2
-screenshot ok094
+screenshot kb029
 wait 2
-screenshot ok095
+screenshot kb030
 wait 2
-screenshot ok096
+screenshot kb031
 wait 2
-screenshot ok097
+screenshot kb032
 wait 2
-screenshot ok098
+screenshot kb033
 wait 2
-screenshot ok099
+screenshot kb034
+wait 2
+screenshot kb035
+wait 2
+screenshot kb036
+wait 2
+screenshot kb037
+wait 2
+screenshot kb038
+wait 2
+screenshot kb039
+wait 2
+screenshot kb040
+wait 2
+screenshot kb041
+wait 2
+screenshot kb042
+wait 2
+screenshot kb043
+wait 2
+screenshot kb044
+wait 2
+screenshot kb045
+wait 2
+screenshot kb046
+wait 2
+screenshot kb047
+wait 2
+screenshot kb048
+wait 2
+screenshot kb049
+wait 2
+screenshot kb050
+wait 2
+screenshot kb051
+wait 2
+screenshot kb052
+wait 2
+screenshot kb053
+wait 2
+screenshot kb054
+wait 2
+screenshot kb055
+wait 2
+screenshot kb056
+wait 2
+screenshot kb057
+wait 2
+screenshot kb058
+wait 2
+screenshot kb059
+wait 2
+screenshot kb060
+wait 2
+screenshot kb061
+wait 2
+screenshot kb062
+wait 2
+screenshot kb063
+wait 2
+screenshot kb064
 wait 2
 cmd tick rate 20
+cmd tremor depth oil veins trail
 cmd tremor depth leave
 wait 60
 hud on

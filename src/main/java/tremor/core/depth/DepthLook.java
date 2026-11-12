@@ -231,33 +231,104 @@ public final class DepthLook {
         return unit(x, y, z, s + 5) < 0.12 ? d + 1 + unit(x, y, z, s + 6) : d;
     }
 
-    /** The most dabs on one face. */
-    public static final int DABS = 24;
+    /**
+     * A blot of the oil's stain in the world: its middle, its own axis (unit) and its half lengths along that axis and
+     * across it (a ball where the two are equal, a smear where it is long). It knows nothing of blocks.
+     */
+    public record Blot(double x, double y, double z, double ax, double ay, double az, double along, double across) {
+        /** Whether the point lies in it, its edge pushed in or out by {@code rag} (an ink blot's wavering outline). */
+        public boolean covers(double px, double py, double pz, double rag) {
+            double dx = px - x, dy = py - y, dz = pz - z, a = dx * ax + dy * ay + dz * az;
+            double across2 = dx * dx + dy * dy + dz * dz - a * a;
+            return a * a / (along * along) + across2 / (across * across) < rag * rag;
+        }
+
+        /** How far from its middle any of it can reach (blocks). */
+        public double reach() {
+            return Math.max(along, across) * RAG_MOST;
+        }
+    }
+
+    /** The ragged edge's factor stays within these, so a blot's reach is known. */
+    private static final double RAG_LEAST = 0.76, RAG_MOST = 1.18;
 
     /**
-     * The dabs of black on a face going black, at {@code progress} (0 the first, 1 the face covered), the
-     * oil coming from texel row 0 (the face's grid turned so): rectangles snapped to the 16-a-block texel grid, 1 to 4
-     * by 1 to 6, the first near the side the oil comes from and a few flung further on, each growing a texel or two
-     * after it appears, all swelling over the last stretch until the face is covered. As {u0, v0, u1, v1} in texels.
+     * The ragged edge's factor at texel {@code (tx, ty, tz)} of the world's one pixel grid (16 to a block, the same on
+     * every face, so a blot runs on across an edge as it would over one flat face): a slow wavering a few texels
+     * long and a little of each texel's own.
      */
-    public static java.util.List<int[]> dabs(long key, double progress) {
-        java.util.List<int[]> out = new java.util.ArrayList<>();
-        for (int n = 0; n < DABS; n++) {
-            double appear = Math.pow(unit((int) key, (int) (key >>> 32), n, 41), 0.8);
-            if (appear > progress) {
+    public static double rag(int tx, int ty, int tz) {
+        return RAG_LEAST + 0.36 * noise3(tx * 0.21, ty * 0.21, tz * 0.21, 9) + 0.06 * unit(tx, ty, tz, 91);
+    }
+
+    /**
+     * The blots of the stain coming over block {@code (x, y, z)} at {@code p} (0 the first, 1 the block's turn), the
+     * oil coming from {@code (hx, hy, hz)}: one ball growing from the oil's side of it that covers the whole block by its
+     * turn (and spills over its neighbours' faces), a smear streaking off it, a few drops flung ahead of its edge that
+     * it swallows as it grows. Added to {@code out}.
+     */
+    public static void blots(int x, int y, int z, double p, double hx, double hy, double hz, java.util.List<Blot> out) {
+        if (p <= 0) {
+            return;
+        }
+        double[] to = toward(x, y, z, hx, hy, hz);
+        double cx = x + 0.5 + 0.3 * to[0] + 0.15 * (unit(x, y, z, 92) - 0.5), cy = y + 0.5 + 0.3 * to[1]
+                + 0.15 * (unit(x, y, z, 93) - 0.5), cz = z + 0.5 + 0.3 * to[2] + 0.15 * (unit(x, y, z, 94) - 0.5);
+        double most = 0;
+        for (int c = 0; c < 8; c++) {
+            double dx = x + (c & 1) - cx, dy = y + (c >> 1 & 1) - cy, dz = z + (c >> 2 & 1) - cz;
+            most = Math.max(most, Math.sqrt(dx * dx + dy * dy + dz * dz));
+        }
+        // Wholly over the block by its turn, however its edge wavers.
+        double r = most / RAG_LEAST * 1.02 * Math.pow(Math.min(1, p), 0.75);
+        out.add(new Blot(cx, cy, cz, 1, 0, 0, r, r));
+        double[] s = unitVector(-to[0] + 0.8 * (unit(x, y, z, 95) - 0.5), -to[1] + 0.8 * (unit(x, y, z, 96) - 0.5),
+                -to[2] + 0.8 * (unit(x, y, z, 97) - 0.5));
+        out.add(new Blot(cx + s[0] * r * 0.55, cy + s[1] * r * 0.55, cz + s[2] * r * 0.55, s[0], s[1], s[2], r * 1.15,
+                r * 0.3));
+        for (int n = 0; n < 5; n++) {
+            double appear = 0.15 + 0.6 * unit(x * 7 + n, y, z, 98);
+            if (p <= appear) {
                 continue;
             }
-            boolean flung = unit((int) key, (int) (key >>> 32), n, 42) < 0.15;
-            double reach = flung ? 16 : 16 * Math.min(1, 0.25 + appear);
-            int w = 1 + (int) (unit((int) key, n, 1, 43) * 4), h = 1 + (int) (unit((int) key, n, 2, 44) * 6);
-            // Each grows a texel or two after it appears, then all swell texel by texel over the last stretch, so the
-            // face is wholly black by its turn and the black block put in its place changes nothing.
-            int grow = (int) Math.min(2, (progress - appear) * 6) + (int) (Math.max(0, (progress - 0.6) / 0.4) * 9);
-            int u0 = (int) (unit((int) key, n, 3, 45) * (16 - w)), v0 = (int) (unit((int) key, n, 4, 46) * Math.max(1, reach - h));
-            out.add(new int[]{Math.max(0, u0 - grow / 2), Math.max(0, v0 - grow / 2), Math.min(16, u0 + w + grow),
-                    Math.min(16, v0 + h + grow)});
+            double[] d = unitVector(unit(x, y * 5 + n, z, 99) - 0.5, unit(x, y, z * 3 + n, 100) - 0.5,
+                    unit(x + n, y, z, 101) - 0.5);
+            double out01 = r * (1.1 + 0.45 * unit(x, y, z + n, 102)), size = (0.05 + 0.07 * unit(n, x, y + z, 103))
+                    * Math.min(1, (p - appear) * 5);
+            out.add(new Blot(cx + d[0] * out01, cy + d[1] * out01, cz + d[2] * out01, 1, 0, 0, size, size));
         }
-        return out;
+    }
+
+    /**
+     * A vein's trail over block {@code (x, y, z)}, {@code t} seconds after the oil marked it from {@code (hx, hy, hz)}:
+     * a thin ragged smear running along the way from the oil; it never covers the block.
+     */
+    public static void trail(int x, int y, int z, double t, double hx, double hy, double hz, java.util.List<Blot> out) {
+        double q = Math.max(0, Math.min(1, t / 0.6));
+        if (q <= 0) {
+            return;
+        }
+        // A chain of balls along the way from the oil through the block's middle, each just big enough to break
+        // through its faces half a block out, so on a face it is a ragged streak a few texels wide that runs on over
+        // the next block's faces, and drops by it.
+        double[] to = toward(x, y, z, hx, hy, hz);
+        for (int n = 0; n < 5; n++) {
+            double along = -0.6 + 0.3 * n + 0.1 * (unit(x, y, z * 3 + n, 104) - 0.5), off = 0.12 * (unit(x * 5 + n, y, z, 105) - 0.5);
+            double r = (0.56 + 0.06 * unit(x, y + n, z, 106)) * q;
+            out.add(new Blot(x + 0.5 - to[0] * along + to[2] * off, y + 0.5 - to[1] * along + off, z + 0.5 - to[2] * along
+                    - to[0] * off, 1, 0, 0, r, r));
+        }
+    }
+
+    /** The unit way from block {@code (x, y, z)}'s middle toward the oil, or up if it is there. */
+    private static double[] toward(int x, int y, int z, double hx, double hy, double hz) {
+        double dx = hx - x - 0.5, dy = hy - y - 0.5, dz = hz - z - 0.5;
+        return dx * dx + dy * dy + dz * dz < 1e-9 ? new double[]{0, 1, 0} : unitVector(dx, dy, dz);
+    }
+
+    private static double[] unitVector(double x, double y, double z) {
+        double l = Math.max(1e-9, Math.sqrt(x * x + y * y + z * z));
+        return new double[]{x / l, y / l, z / l};
     }
 
     /** Smooth noise in space, 0..1, from hashed values at whole points eased between. */

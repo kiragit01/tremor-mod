@@ -105,25 +105,29 @@ class DepthLookTest {
         }
         assertTrue(veins > cells / 30 && veins < cells / 4, "veins " + veins + " of " + cells);
         assertTrue(least < 0.5 && most > 1.5, "patches and islands: " + least + ".." + most);
-        assertTrue(DepthLook.dabs(12345L, 0.05).size() < DepthLook.dabs(12345L, 0.9).size());
-        for (int[] d : DepthLook.dabs(999L, 1)) {
-            assertTrue(d[0] >= 0 && d[1] >= 0 && d[2] <= 16 && d[3] <= 16 && d[2] > d[0] && d[3] > d[1]);
-        }
-        // By its turn every face is wholly black, so the black block put in its place pops nothing.
+        // By its turn every texel of every face of a block is under its blots, so the black block put in its place pops
+        // nothing; before, part of it is still rock.
         java.util.Random random = new java.util.Random(3);
-        for (int face = 0; face < 300; face++) {
-            long key = random.nextLong() >>> 20;
-            boolean[] black = new boolean[256];
-            for (int[] d : DepthLook.dabs(key, 1)) {
-                for (int u = d[0]; u < d[2]; u++) {
-                    for (int v = d[1]; v < d[3]; v++) {
-                        black[u * 16 + v] = true;
+        for (int block = 0; block < 200; block++) {
+            int x = random.nextInt(200) - 100, y = random.nextInt(100), z = random.nextInt(200) - 100;
+            double hx = x + random.nextGaussian() * 4, hy = y + random.nextGaussian() * 4, hz = z + random.nextGaussian() * 4;
+            java.util.List<DepthLook.Blot> blots = new java.util.ArrayList<>(), half = new java.util.ArrayList<>();
+            DepthLook.blots(x, y, z, 1, hx, hy, hz, blots);
+            DepthLook.blots(x, y, z, 0.35, hx, hy, hz, half);
+            int bare = 0;
+            for (int f = 0; f < 6; f++) {
+                for (int u = 0; u < 16; u++) {
+                    for (int v = 0; v < 16; v++) {
+                        double a = (u + 0.5) / 16, b = (v + 0.5) / 16, side = f % 2;
+                        double[] q = f < 2 ? new double[]{x + side, y + a, z + b} : f < 4 ? new double[]{x + a, y + side, z + b}
+                                : new double[]{x + a, y + b, z + side};
+                        double rag = DepthLook.rag((int) Math.floor(q[0] * 16), (int) Math.floor(q[1] * 16), (int) Math.floor(q[2] * 16));
+                        assertTrue(blots.stream().anyMatch(o -> o.covers(q[0], q[1], q[2], rag)), "bare at its turn: block " + block);
+                        bare += half.stream().anyMatch(o -> o.covers(q[0], q[1], q[2], rag)) ? 0 : 1;
                     }
                 }
             }
-            for (int t = 0; t < 256; t++) {
-                assertTrue(black[t], "texel " + t + " of face " + key + " left at its turn");
-            }
+            assertTrue(bare > 0, "a third of the way, some of block " + block + " is still rock");
         }
     }
 }

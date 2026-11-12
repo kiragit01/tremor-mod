@@ -253,35 +253,80 @@ public final class OilRenderer {
             {{1, 0, 0}, {0, 1, 0}}, {{0, 0, 1}, {0, 1, 0}}, {{0, 1, 0}, {0, 0, 1}}};
 
     /**
-     * The oil's stain coming over the rock: on every face of a block going black that the camera can see, small dabs of
-     * pure black snapped to the texel grid, more of them and bigger the nearer the block's turn, the first near the side
-     * the oil comes from (the head's side); a hair above the face, hard-edged, nothing fading; dropped a moment after
-     * the block has gone black.
+     * The oil's stain coming over the rock as ink: blots, smears and flung drops on one pixel grid across every face
+     * (16 texels to a block, edges on that grid), blind to the blocks' bounds, spilling over edges and onto blocks not
+     * yet due, merging as they grow ({@link tremor.core.depth.DepthLook#blots}); each block's own blot covers it whole by
+     * its turn, so the black block put in its place changes nothing; a vein's trail a thin smear running ahead. Pure
+     * black, hard-edged, a hair above the faces; each texel row of a face drawn as runs.
      */
     private static void dabs(VertexConsumer out, long[] stains, Vec3 cam, Vec3 head, double ticks) {
         var level = Minecraft.getInstance().level;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        java.util.List<tremor.core.depth.DepthLook.Blot> blots = new java.util.ArrayList<>();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet near = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
         for (int n = 0; n + 1 < stains.length; n += 2) {
+            if (stains[n + 1] < 0) {
+                // A vein's trail, marked at tick -value.
+                BlockPos p = BlockPos.of(stains[n]);
+                tremor.core.depth.DepthLook.trail(p.getX(), p.getY(), p.getZ(), (ticks + stains[n + 1]) / 20, head.x,
+                        head.y, head.z, blots);
+                near.add(stains[n]);
+                continue;
+            }
+            // A stain told of anew (a wall built again where one was) starts afresh.
+            if (Math.abs(stainDue.getOrDefault(stains[n], Long.MIN_VALUE / 2) - stains[n + 1]) > 40) {
+                stainSeen.put(stains[n], ticks);
+            }
             stainDue.put(stains[n], stains[n + 1]);
-            stainSeen.putIfAbsent(stains[n], ticks);
         }
         for (var it = stainDue.long2LongEntrySet().iterator(); it.hasNext(); ) {
             var stain = it.next();
             long key = stain.getLongKey(), due = stain.getLongValue();
-            if (ticks > due + DAB_KEEP) {
+            // Kept past its time while any rock it spilled over is left round it, so no blot ever shrinks off a face;
+            // dropped if its own block is rock again (a wall built anew), as a stain of something gone.
+            if (ticks > due + DAB_KEEP && (bareRound(level, BlockPos.of(key), at)
+                    || !level.getBlockState(BlockPos.of(key)).is(tremor.block.TremorBlocks.OIL_MASS.get()))) {
                 it.remove();
                 stainSeen.remove(key);
                 continue;
             }
             BlockPos p = BlockPos.of(key);
             // From nothing when the stain was first told of (the server may tell of it later than the window before
-            // its time), so no face ever gets many dabs at once.
+            // its time), so nothing comes at once.
             double span = Math.min(20 * DAB_WINDOW, due - stainSeen.get(key));
             double progress = span <= 0 ? 1 : 1 - (due - ticks) / span;
-            if (progress <= 0 || cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) > DAB_NEAR * DAB_NEAR) {
+            if (progress > 0 && cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < DAB_NEAR * DAB_NEAR) {
+                tremor.core.depth.DepthLook.blots(p.getX(), p.getY(), p.getZ(), Math.min(1, progress), head.x, head.y, head.z,
+                        blots);
+                near.add(key);
+            }
+        }
+        if (blots.isEmpty()) {
+            ragged.clear();
+            return;
+        }
+        // Every face of the blocks stained and of those round them: a blot does not stop at its own block.
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet faces = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        for (long key : near) {
+            BlockPos p = BlockPos.of(key);
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        faces.add(BlockPos.asLong(p.getX() + dx, p.getY() + dy, p.getZ() + dz));
+                    }
+                }
+            }
+        }
+        java.util.List<tremor.core.depth.DepthLook.Blot> here = new java.util.ArrayList<>();
+        boolean[] inked = new boolean[256];
+        inkSprite = Minecraft.getInstance().getBlockRenderer()
+                .getBlockModel(tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState()).getParticleIcon();
+        for (long key : faces) {
+            BlockPos p = BlockPos.of(key);
+            var state = level.getBlockState(p);
+            if (!state.isSolid() || state.is(tremor.block.TremorBlocks.OIL_MASS.get())) {
                 continue;
             }
-            Vec3 toHead = head.subtract(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
             for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
                 if (level.getBlockState(at.setWithOffset(p, d)).isSolid()) {
                     continue;
@@ -291,26 +336,99 @@ public final class OilRenderer {
                 if ((cam.x - fx) * d.getStepX() + (cam.y - fy) * d.getStepY() + (cam.z - fz) * d.getStepZ() <= 0) {
                     continue; // the camera is behind this face
                 }
+                here.clear();
+                for (var b : blots) {
+                    double dx = fx - b.x(), dy = fy - b.y(), dz = fz - b.z(), r = b.reach() + 0.71;
+                    if (dx * dx + dy * dy + dz * dz < r * r) {
+                        here.add(b);
+                    }
+                }
+                if (here.isEmpty()) {
+                    continue;
+                }
                 int[] a = FACE_AXES[d.ordinal()][0], b = FACE_AXES[d.ordinal()][1];
-                double ha = toHead.x * a[0] + toHead.y * a[1] + toHead.z * a[2], hb = toHead.x * b[0] + toHead.y * b[1] + toHead.z * b[2];
-                // The dabs' rows run from the face's edge toward the head.
-                boolean alongA = Math.abs(ha) >= Math.abs(hb);
-                boolean fromHigh = alongA ? ha > 0 : hb > 0;
-                double ox = p.getX() + (d.getStepX() > 0 ? 1.002 : d.getStepX() < 0 ? -0.002 : 0) - cam.x;
-                double oy = p.getY() + (d.getStepY() > 0 ? 1.002 : d.getStepY() < 0 ? -0.002 : 0) - cam.y;
-                double oz = p.getZ() + (d.getStepZ() > 0 ? 1.002 : d.getStepZ() < 0 ? -0.002 : 0) - cam.z;
-                for (int[] r : tremor.core.depth.DepthLook.dabs(key * 6 + d.ordinal(), Math.min(1, progress))) {
-                    // r: across from r[0] to r[2], along (from the oil's side) from r[1] to r[3], in texels.
-                    double along0 = fromHigh ? 16 - r[3] : r[1], along1 = fromHigh ? 16 - r[1] : r[3];
-                    double a0 = (alongA ? along0 : r[0]) / 16, a1 = (alongA ? along1 : r[2]) / 16;
-                    double b0 = (alongA ? r[0] : along0) / 16, b1 = (alongA ? r[2] : along1) / 16;
-                    dab(out, ox, oy, oz, a, b, a0, a1, b0, b1, d);
+                // The face's corner on the grid, and the same a hair out from it to draw at.
+                double gx = p.getX() + (d.getStepX() > 0 ? 1 : 0), gy = p.getY() + (d.getStepY() > 0 ? 1 : 0),
+                        gz = p.getZ() + (d.getStepZ() > 0 ? 1 : 0);
+                float[] rag = ragged.computeIfAbsent(key * 6 + d.ordinal(), k -> {
+                    float[] r = new float[256];
+                    for (int t = 0; t < 256; t++) {
+                        double u = (t >> 4) + 0.5, v = (t & 15) + 0.5;
+                        r[t] = (float) tremor.core.depth.DepthLook.rag((int) Math.floor((gx + (a[0] * u + b[0] * v) / 16) * 16),
+                                (int) Math.floor((gy + (a[1] * u + b[1] * v) / 16) * 16),
+                                (int) Math.floor((gz + (a[2] * u + b[2] * v) / 16) * 16));
+                    }
+                    return r;
+                });
+                int count = 0;
+                for (int t = 0; t < 256; t++) {
+                    double u = ((t >> 4) + 0.5) / 16, v = ((t & 15) + 0.5) / 16;
+                    double qx = gx + a[0] * u + b[0] * v, qy = gy + a[1] * u + b[1] * v, qz = gz + a[2] * u + b[2] * v;
+                    boolean in = false;
+                    for (int n = 0; n < here.size() && !in; n++) {
+                        in = here.get(n).covers(qx, qy, qz, rag[t]);
+                    }
+                    inked[t] = in;
+                    count += in ? 1 : 0;
+                }
+                if (count == 0) {
+                    continue;
+                }
+                double ox = gx + d.getStepX() * 0.002 - cam.x, oy = gy + d.getStepY() * 0.002 - cam.y,
+                        oz = gz + d.getStepZ() * 0.002 - cam.z;
+                inkLight = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, at.setWithOffset(p, d));
+                int shade = Math.round(255 * level.getShade(d, true));
+                inkColour = 0xFF000000 | shade << 16 | shade << 8 | shade;
+                if (count == 256) {
+                    dab(out, ox, oy, oz, a, b, 0, 1, 0, 1, d);
+                    continue;
+                }
+                // Row by row (along b), the inked texels in runs along a.
+                for (int v = 0; v < 16; v++) {
+                    for (int u = 0; u < 16; u++) {
+                        if (!inked[u * 16 + v]) {
+                            continue;
+                        }
+                        int end = u;
+                        while (end + 1 < 16 && inked[(end + 1) * 16 + v]) {
+                            end++;
+                        }
+                        dab(out, ox, oy, oz, a, b, u / 16.0, (end + 1) / 16.0, v / 16.0, (v + 1) / 16.0, d);
+                        u = end;
+                    }
                 }
             }
         }
     }
 
-    /** One dab: the rectangle {@code [a0, a1] x [b0, b1]} of a face (in blocks along its axes), black, both ways round. */
+    /** Whether nothing round {@code p} (it and the blocks touching it) is rock the stain has still to take. */
+    private static boolean bareRound(net.minecraft.client.multiplayer.ClientLevel level, BlockPos p,
+                                     BlockPos.MutableBlockPos at) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    var state = level.getBlockState(at.set(p.getX() + dx, p.getY() + dy, p.getZ() + dz));
+                    if (state.isSolid() && !state.is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    /** Each face's ragged edge, worked out once (it is the world's grid's, the same every frame). */
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<float[]> ragged =
+            new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+
+    /**
+     * The oil's own block as the ink is drawn with: its texture, the light in front of a face and the face's shade, so
+     * the stain and the black block put in its place look the same and no block shows as a square in it.
+     */
+    private static net.minecraft.client.renderer.texture.TextureAtlasSprite inkSprite;
+    private static int inkLight, inkColour = 0xFF000000;
+
+    /** One dab: the rectangle {@code [a0, a1] x [b0, b1]} of a face (in blocks along its axes), as ink, both ways round. */
     private static void dab(VertexConsumer out, double ox, double oy, double oz, int[] a, int[] b, double a0, double a1,
                             double b0, double b1, net.minecraft.core.Direction d) {
         double[][] c = {{a0, b0}, {a1, b0}, {a1, b1}, {a0, b1}};
@@ -320,8 +438,9 @@ public final class OilRenderer {
                 double[] q = c[pass == 0 ? k : 3 - k];
                 float x = (float) (ox + a[0] * q[0] + b[0] * q[1]), y = (float) (oy + a[1] * q[0] + b[1] * q[1]),
                         z = (float) (oz + a[2] * q[0] + b[2] * q[1]);
-                out.addVertex(x, y, z, 0xFF000000, 0, 0, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
-                        0xF000F0, nx, ny, nz);
+                float u = inkSprite == null ? 0 : inkSprite.getU((float) q[0]), v = inkSprite == null ? 0 : inkSprite.getV((float) q[1]);
+                out.addVertex(x, y, z, inkColour, u, v, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
+                        inkSprite == null ? 0xF000F0 : inkLight, nx, ny, nz);
             }
         }
     }

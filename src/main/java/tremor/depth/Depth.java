@@ -160,6 +160,8 @@ public final class Depth {
         final Map<BlockPos, Long> stainDue = new HashMap<>();
         /** The stain spreading over a wall ({@code /tremor depth wall}), or null. */
         Wall wall;
+        /** Rock a vein's trail runs over ahead of the oil (its veins as trails), and the game tick it was marked at. */
+        final Map<BlockPos, Long> trails = new HashMap<>();
         final Map<BlockPos, BlockState> under = new HashMap<>();
 
         Event(ServerPlayer p, ResourceKey<Level> fromLevel, Vec3 fromPos) {
@@ -262,6 +264,9 @@ public final class Depth {
                 .then(Commands.literal("glow")
                         .then(Commands.literal("on").executes(ctx -> glowCommand(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> glowCommand(ctx, false))))
+                .then(Commands.literal("oil").then(Commands.literal("veins")
+                        .then(Commands.literal("trail").executes(ctx -> veinsCommand(ctx, true)))
+                        .then(Commands.literal("blocks").executes(ctx -> veinsCommand(ctx, false)))))
                 .then(Commands.literal("wall").executes(ctx -> wallCommand(ctx, false))
                         .then(Commands.literal("lantern").executes(ctx -> wallCommand(ctx, true))))
                 .then(Commands.literal("pilot").executes(ctx -> {
@@ -1376,6 +1381,49 @@ public final class Depth {
         }
     }
 
+    /**
+     * Whether the oil's veins run ahead of it as trails of smears over the rock ({@code /tremor depth oil veins trail},
+     * the default) or as whole blocks going black ahead of it ({@code blocks}, the first way, perhaps for a fright in
+     * the chase).
+     */
+    private static boolean veinTrails = true;
+
+    private static int veinsCommand(CommandContext<CommandSourceStack> ctx, boolean trails) {
+        veinTrails = trails;
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's veins as " + (trails ? "trails" : "blocks")),
+                false);
+        return 1;
+    }
+
+    /** Rock on a vein ahead of the oil: a trail marked over it, or the block scheduled to go black, by the veins' way. */
+    private static boolean vein(Event e, ServerLevel level, BlockPos b, long at) {
+        if (!veinTrails) {
+            schedule(e, level, b, at);
+            return true;
+        }
+        e.trails.putIfAbsent(b.immutable(), level.getGameTime());
+        return false;
+    }
+
+    /** The stains coming and the veins' trails, in pairs: a place and the tick it goes black, or minus the tick a trail
+     * was marked at; only those within {@code reach} of {@code near}. */
+    private static long[] stainPairs(Event e, BlockPos near, double reach) {
+        java.util.List<Long> pairs = new java.util.ArrayList<>();
+        for (var due : e.stainDue.entrySet()) {
+            if (pairs.size() < 800 && due.getKey().distSqr(near) < reach * reach) {
+                pairs.add(due.getKey().asLong());
+                pairs.add(due.getValue());
+            }
+        }
+        for (var mark : e.trails.entrySet()) {
+            if (pairs.size() < 1200 && mark.getKey().distSqr(near) < reach * reach) {
+                pairs.add(mark.getKey().asLong());
+                pairs.add(-mark.getValue());
+            }
+        }
+        return pairs.stream().mapToLong(Long::longValue).toArray();
+    }
+
     /** How long (seconds) the client dabs a block of rock with black before it goes black. */
     private static final double STAIN_DABS = 0.4;
 
@@ -1430,6 +1478,7 @@ public final class Depth {
             }
         }
         e.stainDue.clear();
+        e.trails.clear();
         e.wall = new Wall(left, right, WALL_WIDTH, WALL_HEIGHT, level.getGameTime() + Math.round(20 * WALL_WAIT),
                 new java.util.HashSet<>());
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: a wall, the oil coming over it"
@@ -1458,7 +1507,9 @@ public final class Depth {
                             + tremor.core.depth.DepthLook.stainDelay(b.getX(), b.getY(), b.getZ(), e.seed))));
                 } else if (tremor.core.depth.DepthLook.vein(b.getX(), b.getY(), b.getZ(), e.seed)
                         && ahead <= tremor.core.depth.DepthLook.veinLead(b.getX(), b.getY(), b.getZ(), e.seed)) {
-                    schedule(e, level, b, now + Math.round(20 * (STAIN_DABS + 0.6 * ahead / 5)));
+                    if (!vein(e, level, b, now + Math.round(20 * (STAIN_DABS + 0.6 * ahead / 5)))) {
+                        continue; // only a trail: the block goes black when the oil itself comes
+                    }
                 } else {
                     continue;
                 }
@@ -1466,16 +1517,11 @@ public final class Depth {
             }
         }
         stainDue(e, level);
-        java.util.List<Long> pairs = new java.util.ArrayList<>();
-        for (var due : e.stainDue.entrySet()) {
-            pairs.add(due.getKey().asLong());
-            pairs.add(due.getValue());
-        }
         // Where the oil comes from: off the wall's left edge, at its middle height, in front of it.
         BlockPos from = w.left().offset(-w.right()[0] * 2, w.height() / 2, -w.right()[1] * 2);
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
                 from.getZ() + 0.5, false, e.uv, false, (float) e.charge, -1, new long[0], pilot, glow,
-                pairs.stream().mapToLong(Long::longValue).toArray()));
+                stainPairs(e, player.blockPosition(), 24)));
     }
 
     /** Rock at {@code pos} (if it is rock the stain can take) is to go black at game tick {@code at}, or sooner. */
@@ -1503,7 +1549,8 @@ public final class Depth {
             for (int dy = -5; dy <= 5; dy++) {
                 for (int dz = -5; dz <= 5; dz++) {
                     BlockPos b = centre.offset(dx, dy, dz);
-                    if (e.stainDue.containsKey(b) || !tremor.core.depth.DepthLook.vein(b.getX(), b.getY(), b.getZ(), e.seed)) {
+                    if (e.stainDue.containsKey(b) || e.trails.containsKey(b)
+                            || !tremor.core.depth.DepthLook.vein(b.getX(), b.getY(), b.getZ(), e.seed)) {
                         continue;
                     }
                     double d = Math.sqrt(head.distanceToSqr(b.getX() + 0.5, b.getY() + 0.5, b.getZ() + 0.5));
@@ -1516,7 +1563,7 @@ public final class Depth {
                         open |= !n.getFluidState().isEmpty() || n.isAir();
                     }
                     if (open) {
-                        schedule(e, level, b, now + Math.round(20 * (STAIN_DABS + 0.6 * d / 5)));
+                        vein(e, level, b, now + Math.round(20 * (STAIN_DABS + 0.6 * d / 5)));
                     }
                 }
             }
@@ -1532,6 +1579,7 @@ public final class Depth {
         }
         place(level, pos, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
         e.built.add(pos);
+        e.trails.remove(pos);
     }
 
     private static void sendOil(Event e, ServerPlayer player) {
@@ -1542,16 +1590,8 @@ public final class Depth {
         }
         Vec3 head = e.world(e.oil.headPosition());
         long[] body = e.oil.body().stream().mapToLong(c -> e.cell(c).asLong()).toArray();
-        // The stains coming near the player: place and the tick it goes black, in pairs.
-        java.util.List<Long> pairs = new java.util.ArrayList<>();
-        for (var due : e.stainDue.entrySet()) {
-            if (pairs.size() < 800 && due.getKey().distSqr(player.blockPosition()) < 24 * 24) {
-                pairs.add(due.getKey().asLong());
-                pairs.add(due.getValue());
-            }
-        }
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.uv,
-                e.held, (float) e.charge, e.collapse, body, pilot, glow, pairs.stream().mapToLong(Long::longValue).toArray()));
+                e.held, (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24)));
     }
 
     /** Water again wherever this run built (and wherever in the tunnels a falling block came to rest). */
