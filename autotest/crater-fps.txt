@@ -1,0 +1,75 @@
+# The client's FPS standing at the rim while a crater is dug (part 1) and while a rift is (part 2), on natural terrain:
+# frame times over the dig (bench: average FPS and frame time, p99, the worst frame), before it (the same view, nothing
+# dug) and after it, the server's tick (/tick query) and what was dug (/tremor info: blocks, ticks, server time).
+# Run it on a fresh world, so that the terrain is the generated one every time (the craters of an earlier run are gone):
+#   JAVA_TOOL_OPTIONS=-Dtremor.autotest.fresh=true ./gradlew runClientAutotest -Ptremor_autotest_script=crater-fps.txt
+# The crater is the configured one (radius 12, depth 20) at 60 -40; the rift is 50 long, along z, at 60 120; a big
+# crater (radius 20, depth 30) at 60 300. /tremor info also says how many chunk sections each tick changed.
+waitchunks
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd kill @e[type=!player]
+hud off
+fps 260
+
+# ---- 1. A crater at 60 -40, seen from 17 blocks west of its middle, 9 up ----
+log --- 1. crater at 60 -40
+cmd tp @s 43.5 120 -40.5 270 30
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+screenshot 10_crater_before
+bench crater_idle 100
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+bench crater_dig 70
+bench crater_dig_late 40
+cmd tick query
+cmd tremor info
+screenshot 11_crater_after
+bench crater_after 100
+
+# ---- 2. A rift at 60 120, along z, seen from 24 blocks west of its middle, 14 up ----
+log --- 2. rift at 60 120
+cmd tp @s 36.5 120 120.5 270 30
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves run tp @s ~-24 ~14 ~ 270 30
+wait 40
+waitchunks
+screenshot 20_rift_before
+bench rift_idle 100
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves rotated 0 0 run tremor crater rift 50
+bench rift_dig 100
+bench rift_dig_late 60
+cmd tick query
+cmd tremor info
+screenshot 21_rift_after
+bench rift_after 100
+
+# ---- 3. A big crater (radius 20, depth 30: the config allows up to 24 and 40) at 60 300, from 26 west, 12 up ----
+log --- 3. big crater at 60 300
+config awakening.craterRadius 20
+config awakening.craterDepth 30
+cmd tp @s 34.5 120 300.5 270 30
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 300.5 positioned over motion_blocking_no_leaves run tp @s ~-26 ~12 ~ 270 30
+wait 40
+waitchunks
+screenshot 30_big_before
+bench big_idle 100
+cmd execute positioned 60.5 0 300.5 positioned over motion_blocking_no_leaves run tremor crater
+bench big_dig 100
+bench big_dig_late 100
+cmd tick query
+cmd tremor info
+screenshot 31_big_after
+bench big_after 100
+hud on
+quit

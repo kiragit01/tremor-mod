@@ -1,7 +1,9 @@
 package tremor.awakening;
 
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
@@ -346,6 +348,18 @@ public final class Craters {
         int seen;
         final List<BlockPos> shown = new ArrayList<>();
         final List<BlockState> shownStates = new ArrayList<>();
+        /**
+         * The chunk sections (16 blocks a side) of the blocks changed in this tick, and those the clients rebuild for
+         * them (a block on a section's face rebuilds the section beside it too); their counts summed over the ticks
+         * that changed blocks, and the most of a tick.
+         */
+        final LongOpenHashSet sections = new LongOpenHashSet();
+        final LongOpenHashSet rebuilt = new LongOpenHashSet();
+        int busyTicks;
+        long sectionsSum;
+        long rebuiltSum;
+        int sectionsMost;
+        int rebuiltMost;
         /** No longer wanted: given up without telling {@link #done}. */
         boolean calledOff;
         /** Where the caches of other craters that came down with this one lie now ({@link #move}). */
@@ -407,7 +421,16 @@ public final class Craters {
             seen = 0;
             shown.clear();
             shownStates.clear();
+            sections.clear();
+            rebuilt.clear();
             boolean going = digging.run(cells, tops, this, more);
+            if (!sections.isEmpty()) {
+                busyTicks++;
+                sectionsSum += sections.size();
+                rebuiltSum += rebuilt.size();
+                sectionsMost = Math.max(sectionsMost, sections.size());
+                rebuiltMost = Math.max(rebuiltMost, rebuilt.size());
+            }
             long showing = System.nanoTime();
             show(now);
             showNanos = System.nanoTime() - showing;
@@ -454,8 +477,13 @@ public final class Craters {
                 text += String.format(Locale.ROOT, " with a GC pause in it (%.2f ms without one)",
                         worstCleanNanos / 1e6);
             }
-            return overBudget == 0 ? text : text + String.format(Locale.ROOT, ", %d %s over the budget", overBudget,
-                    overBudget == 1 ? "tick" : "ticks");
+            if (overBudget > 0) {
+                text += String.format(Locale.ROOT, ", %d %s over the budget", overBudget, overBudget == 1 ? "tick"
+                        : "ticks");
+            }
+            return busyTicks == 0 ? text : text + String.format(Locale.ROOT, "; chunk sections changed a tick: %.1f "
+                            + "(%d at most), rebuilt by the clients: %.1f (%d at most)", (double) sectionsSum / busyTicks,
+                    sectionsMost, (double) rebuiltSum / busyTicks, rebuiltMost);
         }
 
         /**
@@ -715,6 +743,15 @@ public final class Craters {
         private void told(BlockPos pos) {
             level.getChunkSource().blockChanged(pos);
             level.getPathTypeCache().invalidate(pos);
+            sections.add(SectionPos.asLong(pos));
+            // As the client's LevelRenderer.setBlockDirty: the sections of the block and of the blocks around it.
+            for (int x = (pos.getX() - 1) >> 4; x <= (pos.getX() + 1) >> 4; x++) {
+                for (int y = (pos.getY() - 1) >> 4; y <= (pos.getY() + 1) >> 4; y++) {
+                    for (int z = (pos.getZ() - 1) >> 4; z <= (pos.getZ() + 1) >> 4; z++) {
+                        rebuilt.add(SectionPos.asLong(x, y, z));
+                    }
+                }
+            }
         }
 
         /**
