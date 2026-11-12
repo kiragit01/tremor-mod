@@ -1,0 +1,493 @@
+# Film (NeoForge only: /tick) of the carry: a police that reaches a player grabs them and carries them to its huge
+# tremor, which runs over them and swallows them. On a flat test floor a huge tremor (mass 4, held still, angry) waits
+# 16 blocks before a survival player; a sleuth put right under the player goes off at once, a police comes out of the
+# big one to the place, grabs the player (a hill rises under them, the screen goes black), under the black a hill rises
+# before the big one and the player is moved into it, the screen comes back, the hill sinks halfway and holds them, the
+# big one crawls over them and an Awakening swallows them. k: from the player's eyes; o: the same seen from behind the
+# player (third person). Frames every other tick at tick rate 5; the pops are counted (POPS lines in the report).
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=carry-film.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 201.0 -884.5 180 12
+wait 40
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+config ambush.enabled false
+hud off
+log --- k: the carry from the player's eyes
+cmd tremor spawn 300 200 -901 add
+cmd execute positioned 300 201 -901 run tremor mass 4
+cmd execute positioned 300 201 -901 run tremor ai off
+cmd execute positioned 300 201 -901 run tremor anger 85
+cmd execute positioned 300 201 -901 run tremor hold on
+wait 60
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 12
+wait 20
+pops on
+cmd tick rate 5
+cmd tremor sleuths 1 0
+wait 2
+screenshot k000
+wait 2
+screenshot k001
+wait 2
+screenshot k002
+wait 2
+screenshot k003
+wait 2
+screenshot k004
+wait 2
+screenshot k005
+wait 2
+screenshot k006
+wait 2
+screenshot k007
+wait 2
+screenshot k008
+wait 2
+screenshot k009
+wait 2
+screenshot k010
+wait 2
+screenshot k011
+wait 2
+screenshot k012
+wait 2
+screenshot k013
+wait 2
+screenshot k014
+wait 2
+screenshot k015
+wait 2
+screenshot k016
+wait 2
+screenshot k017
+wait 2
+screenshot k018
+wait 2
+screenshot k019
+wait 2
+screenshot k020
+wait 2
+screenshot k021
+wait 2
+screenshot k022
+wait 2
+screenshot k023
+wait 2
+screenshot k024
+wait 2
+screenshot k025
+wait 2
+screenshot k026
+wait 2
+screenshot k027
+wait 2
+screenshot k028
+wait 2
+screenshot k029
+wait 2
+screenshot k030
+wait 2
+screenshot k031
+wait 2
+screenshot k032
+wait 2
+screenshot k033
+wait 2
+screenshot k034
+wait 2
+screenshot k035
+wait 2
+screenshot k036
+wait 2
+screenshot k037
+wait 2
+screenshot k038
+wait 2
+screenshot k039
+wait 2
+screenshot k040
+wait 2
+screenshot k041
+wait 2
+screenshot k042
+wait 2
+screenshot k043
+wait 2
+screenshot k044
+wait 2
+screenshot k045
+wait 2
+screenshot k046
+wait 2
+screenshot k047
+wait 2
+screenshot k048
+wait 2
+screenshot k049
+wait 2
+screenshot k050
+wait 2
+screenshot k051
+wait 2
+screenshot k052
+wait 2
+screenshot k053
+wait 2
+screenshot k054
+wait 2
+screenshot k055
+wait 2
+screenshot k056
+wait 2
+screenshot k057
+wait 2
+screenshot k058
+wait 2
+screenshot k059
+wait 2
+screenshot k060
+wait 2
+screenshot k061
+wait 2
+screenshot k062
+wait 2
+screenshot k063
+wait 2
+screenshot k064
+wait 2
+screenshot k065
+wait 2
+screenshot k066
+wait 2
+screenshot k067
+wait 2
+screenshot k068
+wait 2
+screenshot k069
+wait 2
+screenshot k070
+wait 2
+screenshot k071
+wait 2
+screenshot k072
+wait 2
+screenshot k073
+wait 2
+screenshot k074
+wait 2
+screenshot k075
+wait 2
+screenshot k076
+wait 2
+screenshot k077
+wait 2
+screenshot k078
+wait 2
+screenshot k079
+wait 2
+screenshot k080
+wait 2
+screenshot k081
+wait 2
+screenshot k082
+wait 2
+screenshot k083
+wait 2
+screenshot k084
+wait 2
+screenshot k085
+wait 2
+screenshot k086
+wait 2
+screenshot k087
+wait 2
+screenshot k088
+wait 2
+screenshot k089
+wait 2
+screenshot k090
+wait 2
+screenshot k091
+wait 2
+screenshot k092
+wait 2
+screenshot k093
+wait 2
+screenshot k094
+wait 2
+screenshot k095
+wait 2
+screenshot k096
+wait 2
+screenshot k097
+wait 2
+screenshot k098
+wait 2
+screenshot k099
+wait 2
+screenshot k100
+wait 2
+screenshot k101
+wait 2
+screenshot k102
+wait 2
+screenshot k103
+wait 2
+screenshot k104
+pops off
+cmd tick rate 20
+cmd tremor info
+# Out of the hollow again at once (a defeat there would dig a crater into the floor of the next pass).
+cmd tremor awaken stop
+wait 100
+cmd tremor despawn all
+cmd gamemode spectator
+cmd tp @s 300.5 201.0 -884.5 180 12
+wait 60
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+log --- o: the same seen from behind the player
+cmd tremor spawn 300 200 -901 add
+cmd execute positioned 300 201 -901 run tremor mass 4
+cmd execute positioned 300 201 -901 run tremor ai off
+cmd execute positioned 300 201 -901 run tremor anger 85
+cmd execute positioned 300 201 -901 run tremor hold on
+wait 60
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 12
+view back
+wait 20
+pops on
+cmd tick rate 5
+cmd tremor sleuths 1 0
+wait 2
+screenshot o000
+wait 2
+screenshot o001
+wait 2
+screenshot o002
+wait 2
+screenshot o003
+wait 2
+screenshot o004
+wait 2
+screenshot o005
+wait 2
+screenshot o006
+wait 2
+screenshot o007
+wait 2
+screenshot o008
+wait 2
+screenshot o009
+wait 2
+screenshot o010
+wait 2
+screenshot o011
+wait 2
+screenshot o012
+wait 2
+screenshot o013
+wait 2
+screenshot o014
+wait 2
+screenshot o015
+wait 2
+screenshot o016
+wait 2
+screenshot o017
+wait 2
+screenshot o018
+wait 2
+screenshot o019
+wait 2
+screenshot o020
+wait 2
+screenshot o021
+wait 2
+screenshot o022
+wait 2
+screenshot o023
+wait 2
+screenshot o024
+wait 2
+screenshot o025
+wait 2
+screenshot o026
+wait 2
+screenshot o027
+wait 2
+screenshot o028
+wait 2
+screenshot o029
+wait 2
+screenshot o030
+wait 2
+screenshot o031
+wait 2
+screenshot o032
+wait 2
+screenshot o033
+wait 2
+screenshot o034
+wait 2
+screenshot o035
+wait 2
+screenshot o036
+wait 2
+screenshot o037
+wait 2
+screenshot o038
+wait 2
+screenshot o039
+wait 2
+screenshot o040
+wait 2
+screenshot o041
+wait 2
+screenshot o042
+wait 2
+screenshot o043
+wait 2
+screenshot o044
+wait 2
+screenshot o045
+wait 2
+screenshot o046
+wait 2
+screenshot o047
+wait 2
+screenshot o048
+wait 2
+screenshot o049
+wait 2
+screenshot o050
+wait 2
+screenshot o051
+wait 2
+screenshot o052
+wait 2
+screenshot o053
+wait 2
+screenshot o054
+wait 2
+screenshot o055
+wait 2
+screenshot o056
+wait 2
+screenshot o057
+wait 2
+screenshot o058
+wait 2
+screenshot o059
+wait 2
+screenshot o060
+wait 2
+screenshot o061
+wait 2
+screenshot o062
+wait 2
+screenshot o063
+wait 2
+screenshot o064
+wait 2
+screenshot o065
+wait 2
+screenshot o066
+wait 2
+screenshot o067
+wait 2
+screenshot o068
+wait 2
+screenshot o069
+wait 2
+screenshot o070
+wait 2
+screenshot o071
+wait 2
+screenshot o072
+wait 2
+screenshot o073
+wait 2
+screenshot o074
+wait 2
+screenshot o075
+wait 2
+screenshot o076
+wait 2
+screenshot o077
+wait 2
+screenshot o078
+wait 2
+screenshot o079
+wait 2
+screenshot o080
+wait 2
+screenshot o081
+wait 2
+screenshot o082
+wait 2
+screenshot o083
+wait 2
+screenshot o084
+wait 2
+screenshot o085
+wait 2
+screenshot o086
+wait 2
+screenshot o087
+wait 2
+screenshot o088
+wait 2
+screenshot o089
+wait 2
+screenshot o090
+wait 2
+screenshot o091
+wait 2
+screenshot o092
+wait 2
+screenshot o093
+wait 2
+screenshot o094
+wait 2
+screenshot o095
+wait 2
+screenshot o096
+wait 2
+screenshot o097
+wait 2
+screenshot o098
+wait 2
+screenshot o099
+wait 2
+screenshot o100
+wait 2
+screenshot o101
+wait 2
+screenshot o102
+wait 2
+screenshot o103
+wait 2
+screenshot o104
+pops off
+cmd tick rate 20
+view first
+cmd tremor info
+cmd tremor awaken stop
+wait 100
+cmd tremor despawn all
+cmd gamemode creative
+quit

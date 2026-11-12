@@ -35,6 +35,16 @@ class PoliceRulesTest {
     }
 
     @Test
+    void aSleuthPutRightUnderAPlayerLiesOnTheirFloor() {
+        tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.flatFloor(0);
+        java.util.List<int[]> placed = PoliceRules.scatter(g, 3.5, 1.0, -2.5, 0, 1, 0, new SplittableRandom(1), 10);
+        assertTrue(placed.size() == 1 && placed.get(0)[0] == 3 && placed.get(0)[1] == 0 && placed.get(0)[2] == -3,
+                "at the feet: " + (placed.isEmpty() ? "none" : java.util.Arrays.toString(placed.get(0))));
+        PoliceRules.Dust dust = new PoliceRules.Dust(3, 0, -3, 0, 1);
+        assertTrue(PoliceRules.underFeet(dust.x(), dust.floor(), dust.z(), 3.5, 1.0, -2.5), "under the feet at once");
+    }
+
+    @Test
     void aSleuthCrawlsAboutItsAreaOverTheGround() {
         tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.flatFloor(0);
         g.fill(2, 1, -20, 20, 1, 20, true); // a step up a block, which it climbs

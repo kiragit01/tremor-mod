@@ -630,8 +630,11 @@ public final class Listeners {
         return Integer.MIN_VALUE;
     }
 
-    /** A bump's state to the players within the sync range; its shape first to those that do not have it yet. */
-    private static void sync(ServerLevel level, int instance, BumpParams shape, Vec3 at, Vec3 normal, Vec3 forward,
+    /**
+     * A bump's state to the players within the sync range; its shape first to those that do not have it yet. Also for
+     * the hills of a carry ({@code tremor.awakening.Carry}).
+     */
+    public static void sync(ServerLevel level, int instance, BumpParams shape, Vec3 at, Vec3 normal, Vec3 forward,
                              Vec3 velocity, double amplitude, float lurk, Set<UUID> told, long now) {
         TremorStatePayload state = new TremorStatePayload(instance, true, now, at, normal, forward, velocity,
                 (float) amplitude, 0, Stage.HUNTING, TremorStatePayload.NO_RIPPLE, lurk, null);

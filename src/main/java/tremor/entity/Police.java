@@ -138,6 +138,18 @@ public final class Police {
         send(runtime, PoliceRules.MAX_OUT, "it lost the player");
     }
 
+    /**
+     * {@code /tremor carry}: a police of the huge {@code parent} comes out now, whatever the wait between two; null if
+     * it sends none now.
+     */
+    public static TremorRuntime sendNow(TremorRuntime parent) {
+        if (!emits(parent)) {
+            return null;
+        }
+        TremorEntity c = bud(parent, squad(parent), null);
+        return c == null ? null : TremorManager.byInstance(parent.level(), c.instance());
+    }
+
     /** A police's search ran out with nothing found ({@link TremorMind}): it goes back once it can. */
     static void searchedOut(TremorRuntime police) {
         DONE.add(police);

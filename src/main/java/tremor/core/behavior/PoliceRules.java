@@ -40,14 +40,15 @@ public final class PoliceRules {
     /**
      * Up to {@code count} floor voxels for sleuths around {@code (x, y, z)}: each drawn at random by area from the
      * horizontal disk of {@code radius} (no rings, no grids), the floor of its column nearest to {@code y} within half
-     * the radius (solid, two open voxels over it, where a player can stand), none nearer than {@code spacing} to
+     * the radius, two blocks at least (solid, two open voxels over it, where a player can stand), none nearer than
+     * {@code spacing} to
      * another; {@code tries} draws at most. Each is {@code {x, y, z}}.
      */
     public static java.util.List<int[]> scatter(tremor.core.VoxelView view, double x, double y, double z,
                                                 double radius, int count, double spacing,
                                                 java.util.random.RandomGenerator random, int tries) {
         java.util.List<int[]> placed = new java.util.ArrayList<>();
-        int y0 = (int) Math.floor(y), range = (int) Math.ceil(radius / 2);
+        int y0 = (int) Math.floor(y), range = Math.max(2, (int) Math.ceil(radius / 2));
         for (int t = 0; t < tries && placed.size() < count; t++) {
             double angle = random.nextDouble() * Math.PI * 2, distance = radius * Math.sqrt(random.nextDouble());
             int cx = (int) Math.floor(x + Math.cos(angle) * distance), cz = (int) Math.floor(z + Math.sin(angle) * distance);

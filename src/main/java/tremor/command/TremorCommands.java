@@ -185,6 +185,7 @@ public final class TremorCommands {
                 .then(Commands.literal("split").executes(TremorCommands::split))
                 .then(tremor.entity.Police.command())
                 .then(tremor.entity.Sleuths.command())
+                .then(tremor.awakening.Carry.command())
                 .then(Commands.literal("mass")
                         .then(Commands.argument("mass", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,
                                         tremor.core.behavior.Mass.MAX_JOINED))
