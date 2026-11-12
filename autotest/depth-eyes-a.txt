@@ -1,0 +1,1695 @@
+# The Depth's eye mocks (/tremor depth eye <name>), each filmed the same way at /tick rate 5, a frame every tick or two,
+# the flank 12 blocks off the arrival, the slick skin with its glint:
+#   <name>A  coming at it in the dark from 18 blocks to 9 as it opens (many: 9 blocks off as the body slides past)
+#   <name>B  the beam off it (the view turned 28 degrees aside) and back on
+#   <name>C  the camera in an arc round it, 9 blocks off, the view held on where it opened
+#   <name>D  shutting as the body leaves
+# (each segment sets the scene's time, which runs on while the shots are written)
+# The skin's pops are logged as "depth pops"; the frame times are depth-eyes-bench.txt's.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-eyes-a.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor depth enter 48 slick scene
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd tremor depth glint on
+cmd tremor depth smooth on
+waitchunks
+# The skin is worked out once on the client, away from the render thread: give it time.
+wait 200
+
+log --- eyeshine
+cmd tremor depth eye eyeshine
+cmd tremor depth at 50.7
+cmd tp @s 0.5 160 -5.5
+look 0 0
+wait 1
+cmd tick rate 5
+cmd tp @s 0.5 160 -5.50
+look 0 0
+screenshot eyeshineA00
+wait 2
+cmd tp @s 0.5 160 -4.86
+look 0 0
+screenshot eyeshineA01
+wait 2
+cmd tp @s 0.5 160 -4.21
+look 0 0
+screenshot eyeshineA02
+wait 2
+cmd tp @s 0.5 160 -3.57
+look 0 0
+screenshot eyeshineA03
+wait 2
+cmd tp @s 0.5 160 -2.93
+look 0 0
+screenshot eyeshineA04
+wait 2
+cmd tp @s 0.5 160 -2.29
+look 0 0
+screenshot eyeshineA05
+wait 2
+cmd tp @s 0.5 160 -1.64
+look 0 0
+screenshot eyeshineA06
+wait 2
+cmd tp @s 0.5 160 -1.00
+look 0 0
+screenshot eyeshineA07
+wait 2
+cmd tp @s 0.5 160 -0.36
+look 0 0
+screenshot eyeshineA08
+wait 2
+cmd tp @s 0.5 160 0.29
+look 0 0
+screenshot eyeshineA09
+wait 2
+cmd tp @s 0.5 160 0.93
+look 0 0
+screenshot eyeshineA10
+wait 2
+cmd tp @s 0.5 160 1.57
+look 0 0
+screenshot eyeshineA11
+wait 2
+cmd tp @s 0.5 160 2.21
+look 0 0
+screenshot eyeshineA12
+wait 2
+cmd tp @s 0.5 160 2.86
+look 0 0
+screenshot eyeshineA13
+wait 2
+cmd tp @s 0.5 160 3.50
+look 0 0
+screenshot eyeshineA14
+wait 2
+cmd tick rate 20
+cmd tremor depth at 53.0
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+look 7 0
+screenshot eyeshineB00
+wait 1
+look 14 0
+screenshot eyeshineB01
+wait 1
+look 21 0
+screenshot eyeshineB02
+wait 1
+look 28 0
+screenshot eyeshineB03
+wait 1
+look 28 0
+screenshot eyeshineB04
+wait 1
+look 28 0
+screenshot eyeshineB05
+wait 1
+look 28 0
+screenshot eyeshineB06
+wait 1
+look 28 0
+screenshot eyeshineB07
+wait 1
+look 21 0
+screenshot eyeshineB08
+wait 1
+look 14 0
+screenshot eyeshineB09
+wait 1
+look 7 0
+screenshot eyeshineB10
+wait 1
+look 0 0
+screenshot eyeshineB11
+wait 1
+look 0 0
+screenshot eyeshineB12
+wait 1
+look 0 0
+screenshot eyeshineB13
+wait 1
+look 0 0
+screenshot eyeshineB14
+wait 1
+look 0 0
+screenshot eyeshineB15
+wait 1
+cmd tick rate 20
+cmd tremor depth at 52.8
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+wait 1
+cmd tick rate 5
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot eyeshineC00
+wait 1
+cmd tp @s -4.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot eyeshineC01
+wait 1
+cmd tp @s -4.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot eyeshineC02
+wait 1
+cmd tp @s -3.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot eyeshineC03
+wait 1
+cmd tp @s -3.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot eyeshineC04
+wait 1
+cmd tp @s -2.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot eyeshineC05
+wait 1
+cmd tp @s -1.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot eyeshineC06
+wait 1
+cmd tp @s -1.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot eyeshineC07
+wait 1
+cmd tp @s -0.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot eyeshineC08
+wait 1
+cmd tp @s 0.17 160 3.51
+lookat 0.5 161.6 12.5
+screenshot eyeshineC09
+wait 1
+cmd tp @s 0.83 160 3.51
+lookat 0.5 161.6 12.5
+screenshot eyeshineC10
+wait 1
+cmd tp @s 1.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot eyeshineC11
+wait 1
+cmd tp @s 2.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot eyeshineC12
+wait 1
+cmd tp @s 2.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot eyeshineC13
+wait 1
+cmd tp @s 3.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot eyeshineC14
+wait 1
+cmd tp @s 4.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot eyeshineC15
+wait 1
+cmd tp @s 4.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot eyeshineC16
+wait 1
+cmd tp @s 5.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot eyeshineC17
+wait 1
+cmd tp @s 5.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot eyeshineC18
+wait 1
+cmd tp @s 6.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot eyeshineC19
+wait 1
+cmd tick rate 20
+cmd tremor depth at 56.3
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+screenshot eyeshineD00
+wait 2
+screenshot eyeshineD01
+wait 2
+screenshot eyeshineD02
+wait 2
+screenshot eyeshineD03
+wait 2
+screenshot eyeshineD04
+wait 2
+screenshot eyeshineD05
+wait 2
+screenshot eyeshineD06
+wait 2
+screenshot eyeshineD07
+wait 2
+screenshot eyeshineD08
+wait 2
+screenshot eyeshineD09
+wait 2
+screenshot eyeshineD10
+wait 2
+screenshot eyeshineD11
+wait 2
+cmd tick rate 20
+log --- guardian
+cmd tremor depth eye guardian
+cmd tremor depth at 50.7
+cmd tp @s 0.5 160 -5.5
+look 0 0
+wait 1
+cmd tick rate 5
+cmd tp @s 0.5 160 -5.50
+look 0 0
+screenshot guardianA00
+wait 2
+cmd tp @s 0.5 160 -4.86
+look 0 0
+screenshot guardianA01
+wait 2
+cmd tp @s 0.5 160 -4.21
+look 0 0
+screenshot guardianA02
+wait 2
+cmd tp @s 0.5 160 -3.57
+look 0 0
+screenshot guardianA03
+wait 2
+cmd tp @s 0.5 160 -2.93
+look 0 0
+screenshot guardianA04
+wait 2
+cmd tp @s 0.5 160 -2.29
+look 0 0
+screenshot guardianA05
+wait 2
+cmd tp @s 0.5 160 -1.64
+look 0 0
+screenshot guardianA06
+wait 2
+cmd tp @s 0.5 160 -1.00
+look 0 0
+screenshot guardianA07
+wait 2
+cmd tp @s 0.5 160 -0.36
+look 0 0
+screenshot guardianA08
+wait 2
+cmd tp @s 0.5 160 0.29
+look 0 0
+screenshot guardianA09
+wait 2
+cmd tp @s 0.5 160 0.93
+look 0 0
+screenshot guardianA10
+wait 2
+cmd tp @s 0.5 160 1.57
+look 0 0
+screenshot guardianA11
+wait 2
+cmd tp @s 0.5 160 2.21
+look 0 0
+screenshot guardianA12
+wait 2
+cmd tp @s 0.5 160 2.86
+look 0 0
+screenshot guardianA13
+wait 2
+cmd tp @s 0.5 160 3.50
+look 0 0
+screenshot guardianA14
+wait 2
+cmd tick rate 20
+cmd tremor depth at 53.0
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+look 7 0
+screenshot guardianB00
+wait 1
+look 14 0
+screenshot guardianB01
+wait 1
+look 21 0
+screenshot guardianB02
+wait 1
+look 28 0
+screenshot guardianB03
+wait 1
+look 28 0
+screenshot guardianB04
+wait 1
+look 28 0
+screenshot guardianB05
+wait 1
+look 28 0
+screenshot guardianB06
+wait 1
+look 28 0
+screenshot guardianB07
+wait 1
+look 21 0
+screenshot guardianB08
+wait 1
+look 14 0
+screenshot guardianB09
+wait 1
+look 7 0
+screenshot guardianB10
+wait 1
+look 0 0
+screenshot guardianB11
+wait 1
+look 0 0
+screenshot guardianB12
+wait 1
+look 0 0
+screenshot guardianB13
+wait 1
+look 0 0
+screenshot guardianB14
+wait 1
+look 0 0
+screenshot guardianB15
+wait 1
+cmd tick rate 20
+cmd tremor depth at 52.8
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+wait 1
+cmd tick rate 5
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot guardianC00
+wait 1
+cmd tp @s -4.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot guardianC01
+wait 1
+cmd tp @s -4.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot guardianC02
+wait 1
+cmd tp @s -3.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot guardianC03
+wait 1
+cmd tp @s -3.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot guardianC04
+wait 1
+cmd tp @s -2.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot guardianC05
+wait 1
+cmd tp @s -1.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot guardianC06
+wait 1
+cmd tp @s -1.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot guardianC07
+wait 1
+cmd tp @s -0.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot guardianC08
+wait 1
+cmd tp @s 0.17 160 3.51
+lookat 0.5 161.6 12.5
+screenshot guardianC09
+wait 1
+cmd tp @s 0.83 160 3.51
+lookat 0.5 161.6 12.5
+screenshot guardianC10
+wait 1
+cmd tp @s 1.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot guardianC11
+wait 1
+cmd tp @s 2.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot guardianC12
+wait 1
+cmd tp @s 2.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot guardianC13
+wait 1
+cmd tp @s 3.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot guardianC14
+wait 1
+cmd tp @s 4.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot guardianC15
+wait 1
+cmd tp @s 4.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot guardianC16
+wait 1
+cmd tp @s 5.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot guardianC17
+wait 1
+cmd tp @s 5.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot guardianC18
+wait 1
+cmd tp @s 6.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot guardianC19
+wait 1
+cmd tick rate 20
+cmd tremor depth at 56.3
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+screenshot guardianD00
+wait 2
+screenshot guardianD01
+wait 2
+screenshot guardianD02
+wait 2
+screenshot guardianD03
+wait 2
+screenshot guardianD04
+wait 2
+screenshot guardianD05
+wait 2
+screenshot guardianD06
+wait 2
+screenshot guardianD07
+wait 2
+screenshot guardianD08
+wait 2
+screenshot guardianD09
+wait 2
+screenshot guardianD10
+wait 2
+screenshot guardianD11
+wait 2
+cmd tick rate 20
+log --- slit
+cmd tremor depth eye slit
+cmd tremor depth at 50.7
+cmd tp @s 0.5 160 -5.5
+look 0 0
+wait 1
+cmd tick rate 5
+cmd tp @s 0.5 160 -5.50
+look 0 0
+screenshot slitA00
+wait 2
+cmd tp @s 0.5 160 -4.86
+look 0 0
+screenshot slitA01
+wait 2
+cmd tp @s 0.5 160 -4.21
+look 0 0
+screenshot slitA02
+wait 2
+cmd tp @s 0.5 160 -3.57
+look 0 0
+screenshot slitA03
+wait 2
+cmd tp @s 0.5 160 -2.93
+look 0 0
+screenshot slitA04
+wait 2
+cmd tp @s 0.5 160 -2.29
+look 0 0
+screenshot slitA05
+wait 2
+cmd tp @s 0.5 160 -1.64
+look 0 0
+screenshot slitA06
+wait 2
+cmd tp @s 0.5 160 -1.00
+look 0 0
+screenshot slitA07
+wait 2
+cmd tp @s 0.5 160 -0.36
+look 0 0
+screenshot slitA08
+wait 2
+cmd tp @s 0.5 160 0.29
+look 0 0
+screenshot slitA09
+wait 2
+cmd tp @s 0.5 160 0.93
+look 0 0
+screenshot slitA10
+wait 2
+cmd tp @s 0.5 160 1.57
+look 0 0
+screenshot slitA11
+wait 2
+cmd tp @s 0.5 160 2.21
+look 0 0
+screenshot slitA12
+wait 2
+cmd tp @s 0.5 160 2.86
+look 0 0
+screenshot slitA13
+wait 2
+cmd tp @s 0.5 160 3.50
+look 0 0
+screenshot slitA14
+wait 2
+cmd tick rate 20
+cmd tremor depth at 53.0
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+look 7 0
+screenshot slitB00
+wait 1
+look 14 0
+screenshot slitB01
+wait 1
+look 21 0
+screenshot slitB02
+wait 1
+look 28 0
+screenshot slitB03
+wait 1
+look 28 0
+screenshot slitB04
+wait 1
+look 28 0
+screenshot slitB05
+wait 1
+look 28 0
+screenshot slitB06
+wait 1
+look 28 0
+screenshot slitB07
+wait 1
+look 21 0
+screenshot slitB08
+wait 1
+look 14 0
+screenshot slitB09
+wait 1
+look 7 0
+screenshot slitB10
+wait 1
+look 0 0
+screenshot slitB11
+wait 1
+look 0 0
+screenshot slitB12
+wait 1
+look 0 0
+screenshot slitB13
+wait 1
+look 0 0
+screenshot slitB14
+wait 1
+look 0 0
+screenshot slitB15
+wait 1
+cmd tick rate 20
+cmd tremor depth at 52.8
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+wait 1
+cmd tick rate 5
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot slitC00
+wait 1
+cmd tp @s -4.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot slitC01
+wait 1
+cmd tp @s -4.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot slitC02
+wait 1
+cmd tp @s -3.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot slitC03
+wait 1
+cmd tp @s -3.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot slitC04
+wait 1
+cmd tp @s -2.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot slitC05
+wait 1
+cmd tp @s -1.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot slitC06
+wait 1
+cmd tp @s -1.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot slitC07
+wait 1
+cmd tp @s -0.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot slitC08
+wait 1
+cmd tp @s 0.17 160 3.51
+lookat 0.5 161.6 12.5
+screenshot slitC09
+wait 1
+cmd tp @s 0.83 160 3.51
+lookat 0.5 161.6 12.5
+screenshot slitC10
+wait 1
+cmd tp @s 1.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot slitC11
+wait 1
+cmd tp @s 2.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot slitC12
+wait 1
+cmd tp @s 2.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot slitC13
+wait 1
+cmd tp @s 3.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot slitC14
+wait 1
+cmd tp @s 4.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot slitC15
+wait 1
+cmd tp @s 4.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot slitC16
+wait 1
+cmd tp @s 5.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot slitC17
+wait 1
+cmd tp @s 5.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot slitC18
+wait 1
+cmd tp @s 6.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot slitC19
+wait 1
+cmd tick rate 20
+cmd tremor depth at 56.3
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+screenshot slitD00
+wait 2
+screenshot slitD01
+wait 2
+screenshot slitD02
+wait 2
+screenshot slitD03
+wait 2
+screenshot slitD04
+wait 2
+screenshot slitD05
+wait 2
+screenshot slitD06
+wait 2
+screenshot slitD07
+wait 2
+screenshot slitD08
+wait 2
+screenshot slitD09
+wait 2
+screenshot slitD10
+wait 2
+screenshot slitD11
+wait 2
+cmd tick rate 20
+log --- bar
+cmd tremor depth eye bar
+cmd tremor depth at 50.7
+cmd tp @s 0.5 160 -5.5
+look 0 0
+wait 1
+cmd tick rate 5
+cmd tp @s 0.5 160 -5.50
+look 0 0
+screenshot barA00
+wait 2
+cmd tp @s 0.5 160 -4.86
+look 0 0
+screenshot barA01
+wait 2
+cmd tp @s 0.5 160 -4.21
+look 0 0
+screenshot barA02
+wait 2
+cmd tp @s 0.5 160 -3.57
+look 0 0
+screenshot barA03
+wait 2
+cmd tp @s 0.5 160 -2.93
+look 0 0
+screenshot barA04
+wait 2
+cmd tp @s 0.5 160 -2.29
+look 0 0
+screenshot barA05
+wait 2
+cmd tp @s 0.5 160 -1.64
+look 0 0
+screenshot barA06
+wait 2
+cmd tp @s 0.5 160 -1.00
+look 0 0
+screenshot barA07
+wait 2
+cmd tp @s 0.5 160 -0.36
+look 0 0
+screenshot barA08
+wait 2
+cmd tp @s 0.5 160 0.29
+look 0 0
+screenshot barA09
+wait 2
+cmd tp @s 0.5 160 0.93
+look 0 0
+screenshot barA10
+wait 2
+cmd tp @s 0.5 160 1.57
+look 0 0
+screenshot barA11
+wait 2
+cmd tp @s 0.5 160 2.21
+look 0 0
+screenshot barA12
+wait 2
+cmd tp @s 0.5 160 2.86
+look 0 0
+screenshot barA13
+wait 2
+cmd tp @s 0.5 160 3.50
+look 0 0
+screenshot barA14
+wait 2
+cmd tick rate 20
+cmd tremor depth at 53.0
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+look 7 0
+screenshot barB00
+wait 1
+look 14 0
+screenshot barB01
+wait 1
+look 21 0
+screenshot barB02
+wait 1
+look 28 0
+screenshot barB03
+wait 1
+look 28 0
+screenshot barB04
+wait 1
+look 28 0
+screenshot barB05
+wait 1
+look 28 0
+screenshot barB06
+wait 1
+look 28 0
+screenshot barB07
+wait 1
+look 21 0
+screenshot barB08
+wait 1
+look 14 0
+screenshot barB09
+wait 1
+look 7 0
+screenshot barB10
+wait 1
+look 0 0
+screenshot barB11
+wait 1
+look 0 0
+screenshot barB12
+wait 1
+look 0 0
+screenshot barB13
+wait 1
+look 0 0
+screenshot barB14
+wait 1
+look 0 0
+screenshot barB15
+wait 1
+cmd tick rate 20
+cmd tremor depth at 52.8
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+wait 1
+cmd tick rate 5
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot barC00
+wait 1
+cmd tp @s -4.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot barC01
+wait 1
+cmd tp @s -4.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot barC02
+wait 1
+cmd tp @s -3.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot barC03
+wait 1
+cmd tp @s -3.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot barC04
+wait 1
+cmd tp @s -2.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot barC05
+wait 1
+cmd tp @s -1.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot barC06
+wait 1
+cmd tp @s -1.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot barC07
+wait 1
+cmd tp @s -0.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot barC08
+wait 1
+cmd tp @s 0.17 160 3.51
+lookat 0.5 161.6 12.5
+screenshot barC09
+wait 1
+cmd tp @s 0.83 160 3.51
+lookat 0.5 161.6 12.5
+screenshot barC10
+wait 1
+cmd tp @s 1.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot barC11
+wait 1
+cmd tp @s 2.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot barC12
+wait 1
+cmd tp @s 2.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot barC13
+wait 1
+cmd tp @s 3.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot barC14
+wait 1
+cmd tp @s 4.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot barC15
+wait 1
+cmd tp @s 4.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot barC16
+wait 1
+cmd tp @s 5.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot barC17
+wait 1
+cmd tp @s 5.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot barC18
+wait 1
+cmd tp @s 6.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot barC19
+wait 1
+cmd tick rate 20
+cmd tremor depth at 56.3
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+screenshot barD00
+wait 2
+screenshot barD01
+wait 2
+screenshot barD02
+wait 2
+screenshot barD03
+wait 2
+screenshot barD04
+wait 2
+screenshot barD05
+wait 2
+screenshot barD06
+wait 2
+screenshot barD07
+wait 2
+screenshot barD08
+wait 2
+screenshot barD09
+wait 2
+screenshot barD10
+wait 2
+screenshot barD11
+wait 2
+cmd tick rate 20
+log --- cluster
+cmd tremor depth eye cluster
+cmd tremor depth at 50.7
+cmd tp @s 0.5 160 -5.5
+look 0 0
+wait 1
+cmd tick rate 5
+cmd tp @s 0.5 160 -5.50
+look 0 0
+screenshot clusterA00
+wait 2
+cmd tp @s 0.5 160 -4.86
+look 0 0
+screenshot clusterA01
+wait 2
+cmd tp @s 0.5 160 -4.21
+look 0 0
+screenshot clusterA02
+wait 2
+cmd tp @s 0.5 160 -3.57
+look 0 0
+screenshot clusterA03
+wait 2
+cmd tp @s 0.5 160 -2.93
+look 0 0
+screenshot clusterA04
+wait 2
+cmd tp @s 0.5 160 -2.29
+look 0 0
+screenshot clusterA05
+wait 2
+cmd tp @s 0.5 160 -1.64
+look 0 0
+screenshot clusterA06
+wait 2
+cmd tp @s 0.5 160 -1.00
+look 0 0
+screenshot clusterA07
+wait 2
+cmd tp @s 0.5 160 -0.36
+look 0 0
+screenshot clusterA08
+wait 2
+cmd tp @s 0.5 160 0.29
+look 0 0
+screenshot clusterA09
+wait 2
+cmd tp @s 0.5 160 0.93
+look 0 0
+screenshot clusterA10
+wait 2
+cmd tp @s 0.5 160 1.57
+look 0 0
+screenshot clusterA11
+wait 2
+cmd tp @s 0.5 160 2.21
+look 0 0
+screenshot clusterA12
+wait 2
+cmd tp @s 0.5 160 2.86
+look 0 0
+screenshot clusterA13
+wait 2
+cmd tp @s 0.5 160 3.50
+look 0 0
+screenshot clusterA14
+wait 2
+cmd tick rate 20
+cmd tremor depth at 53.0
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+look 7 0
+screenshot clusterB00
+wait 1
+look 14 0
+screenshot clusterB01
+wait 1
+look 21 0
+screenshot clusterB02
+wait 1
+look 28 0
+screenshot clusterB03
+wait 1
+look 28 0
+screenshot clusterB04
+wait 1
+look 28 0
+screenshot clusterB05
+wait 1
+look 28 0
+screenshot clusterB06
+wait 1
+look 28 0
+screenshot clusterB07
+wait 1
+look 21 0
+screenshot clusterB08
+wait 1
+look 14 0
+screenshot clusterB09
+wait 1
+look 7 0
+screenshot clusterB10
+wait 1
+look 0 0
+screenshot clusterB11
+wait 1
+look 0 0
+screenshot clusterB12
+wait 1
+look 0 0
+screenshot clusterB13
+wait 1
+look 0 0
+screenshot clusterB14
+wait 1
+look 0 0
+screenshot clusterB15
+wait 1
+cmd tick rate 20
+cmd tremor depth at 52.8
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+wait 1
+cmd tick rate 5
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot clusterC00
+wait 1
+cmd tp @s -4.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot clusterC01
+wait 1
+cmd tp @s -4.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot clusterC02
+wait 1
+cmd tp @s -3.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot clusterC03
+wait 1
+cmd tp @s -3.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot clusterC04
+wait 1
+cmd tp @s -2.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot clusterC05
+wait 1
+cmd tp @s -1.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot clusterC06
+wait 1
+cmd tp @s -1.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot clusterC07
+wait 1
+cmd tp @s -0.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot clusterC08
+wait 1
+cmd tp @s 0.17 160 3.51
+lookat 0.5 161.6 12.5
+screenshot clusterC09
+wait 1
+cmd tp @s 0.83 160 3.51
+lookat 0.5 161.6 12.5
+screenshot clusterC10
+wait 1
+cmd tp @s 1.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot clusterC11
+wait 1
+cmd tp @s 2.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot clusterC12
+wait 1
+cmd tp @s 2.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot clusterC13
+wait 1
+cmd tp @s 3.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot clusterC14
+wait 1
+cmd tp @s 4.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot clusterC15
+wait 1
+cmd tp @s 4.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot clusterC16
+wait 1
+cmd tp @s 5.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot clusterC17
+wait 1
+cmd tp @s 5.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot clusterC18
+wait 1
+cmd tp @s 6.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot clusterC19
+wait 1
+cmd tick rate 20
+cmd tremor depth at 56.3
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+screenshot clusterD00
+wait 2
+screenshot clusterD01
+wait 2
+screenshot clusterD02
+wait 2
+screenshot clusterD03
+wait 2
+screenshot clusterD04
+wait 2
+screenshot clusterD05
+wait 2
+screenshot clusterD06
+wait 2
+screenshot clusterD07
+wait 2
+screenshot clusterD08
+wait 2
+screenshot clusterD09
+wait 2
+screenshot clusterD10
+wait 2
+screenshot clusterD11
+wait 2
+cmd tick rate 20
+log --- blind
+cmd tremor depth eye blind
+cmd tremor depth at 50.7
+cmd tp @s 0.5 160 -5.5
+look 0 0
+wait 1
+cmd tick rate 5
+cmd tp @s 0.5 160 -5.50
+look 0 0
+screenshot blindA00
+wait 2
+cmd tp @s 0.5 160 -4.86
+look 0 0
+screenshot blindA01
+wait 2
+cmd tp @s 0.5 160 -4.21
+look 0 0
+screenshot blindA02
+wait 2
+cmd tp @s 0.5 160 -3.57
+look 0 0
+screenshot blindA03
+wait 2
+cmd tp @s 0.5 160 -2.93
+look 0 0
+screenshot blindA04
+wait 2
+cmd tp @s 0.5 160 -2.29
+look 0 0
+screenshot blindA05
+wait 2
+cmd tp @s 0.5 160 -1.64
+look 0 0
+screenshot blindA06
+wait 2
+cmd tp @s 0.5 160 -1.00
+look 0 0
+screenshot blindA07
+wait 2
+cmd tp @s 0.5 160 -0.36
+look 0 0
+screenshot blindA08
+wait 2
+cmd tp @s 0.5 160 0.29
+look 0 0
+screenshot blindA09
+wait 2
+cmd tp @s 0.5 160 0.93
+look 0 0
+screenshot blindA10
+wait 2
+cmd tp @s 0.5 160 1.57
+look 0 0
+screenshot blindA11
+wait 2
+cmd tp @s 0.5 160 2.21
+look 0 0
+screenshot blindA12
+wait 2
+cmd tp @s 0.5 160 2.86
+look 0 0
+screenshot blindA13
+wait 2
+cmd tp @s 0.5 160 3.50
+look 0 0
+screenshot blindA14
+wait 2
+cmd tick rate 20
+cmd tremor depth at 53.0
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+look 7 0
+screenshot blindB00
+wait 1
+look 14 0
+screenshot blindB01
+wait 1
+look 21 0
+screenshot blindB02
+wait 1
+look 28 0
+screenshot blindB03
+wait 1
+look 28 0
+screenshot blindB04
+wait 1
+look 28 0
+screenshot blindB05
+wait 1
+look 28 0
+screenshot blindB06
+wait 1
+look 28 0
+screenshot blindB07
+wait 1
+look 21 0
+screenshot blindB08
+wait 1
+look 14 0
+screenshot blindB09
+wait 1
+look 7 0
+screenshot blindB10
+wait 1
+look 0 0
+screenshot blindB11
+wait 1
+look 0 0
+screenshot blindB12
+wait 1
+look 0 0
+screenshot blindB13
+wait 1
+look 0 0
+screenshot blindB14
+wait 1
+look 0 0
+screenshot blindB15
+wait 1
+cmd tick rate 20
+cmd tremor depth at 52.8
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+wait 1
+cmd tick rate 5
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot blindC00
+wait 1
+cmd tp @s -4.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot blindC01
+wait 1
+cmd tp @s -4.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot blindC02
+wait 1
+cmd tp @s -3.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot blindC03
+wait 1
+cmd tp @s -3.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot blindC04
+wait 1
+cmd tp @s -2.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot blindC05
+wait 1
+cmd tp @s -1.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot blindC06
+wait 1
+cmd tp @s -1.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot blindC07
+wait 1
+cmd tp @s -0.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot blindC08
+wait 1
+cmd tp @s 0.17 160 3.51
+lookat 0.5 161.6 12.5
+screenshot blindC09
+wait 1
+cmd tp @s 0.83 160 3.51
+lookat 0.5 161.6 12.5
+screenshot blindC10
+wait 1
+cmd tp @s 1.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot blindC11
+wait 1
+cmd tp @s 2.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot blindC12
+wait 1
+cmd tp @s 2.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot blindC13
+wait 1
+cmd tp @s 3.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot blindC14
+wait 1
+cmd tp @s 4.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot blindC15
+wait 1
+cmd tp @s 4.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot blindC16
+wait 1
+cmd tp @s 5.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot blindC17
+wait 1
+cmd tp @s 5.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot blindC18
+wait 1
+cmd tp @s 6.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot blindC19
+wait 1
+cmd tick rate 20
+cmd tremor depth at 56.3
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+screenshot blindD00
+wait 2
+screenshot blindD01
+wait 2
+screenshot blindD02
+wait 2
+screenshot blindD03
+wait 2
+screenshot blindD04
+wait 2
+screenshot blindD05
+wait 2
+screenshot blindD06
+wait 2
+screenshot blindD07
+wait 2
+screenshot blindD08
+wait 2
+screenshot blindD09
+wait 2
+screenshot blindD10
+wait 2
+screenshot blindD11
+wait 2
+cmd tick rate 20
+log --- lids
+cmd tremor depth eye lids
+cmd tremor depth at 50.7
+cmd tp @s 0.5 160 -5.5
+look 0 0
+wait 1
+cmd tick rate 5
+cmd tp @s 0.5 160 -5.50
+look 0 0
+screenshot lidsA00
+wait 2
+cmd tp @s 0.5 160 -4.86
+look 0 0
+screenshot lidsA01
+wait 2
+cmd tp @s 0.5 160 -4.21
+look 0 0
+screenshot lidsA02
+wait 2
+cmd tp @s 0.5 160 -3.57
+look 0 0
+screenshot lidsA03
+wait 2
+cmd tp @s 0.5 160 -2.93
+look 0 0
+screenshot lidsA04
+wait 2
+cmd tp @s 0.5 160 -2.29
+look 0 0
+screenshot lidsA05
+wait 2
+cmd tp @s 0.5 160 -1.64
+look 0 0
+screenshot lidsA06
+wait 2
+cmd tp @s 0.5 160 -1.00
+look 0 0
+screenshot lidsA07
+wait 2
+cmd tp @s 0.5 160 -0.36
+look 0 0
+screenshot lidsA08
+wait 2
+cmd tp @s 0.5 160 0.29
+look 0 0
+screenshot lidsA09
+wait 2
+cmd tp @s 0.5 160 0.93
+look 0 0
+screenshot lidsA10
+wait 2
+cmd tp @s 0.5 160 1.57
+look 0 0
+screenshot lidsA11
+wait 2
+cmd tp @s 0.5 160 2.21
+look 0 0
+screenshot lidsA12
+wait 2
+cmd tp @s 0.5 160 2.86
+look 0 0
+screenshot lidsA13
+wait 2
+cmd tp @s 0.5 160 3.50
+look 0 0
+screenshot lidsA14
+wait 2
+cmd tick rate 20
+cmd tremor depth at 53.0
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+look 7 0
+screenshot lidsB00
+wait 1
+look 14 0
+screenshot lidsB01
+wait 1
+look 21 0
+screenshot lidsB02
+wait 1
+look 28 0
+screenshot lidsB03
+wait 1
+look 28 0
+screenshot lidsB04
+wait 1
+look 28 0
+screenshot lidsB05
+wait 1
+look 28 0
+screenshot lidsB06
+wait 1
+look 28 0
+screenshot lidsB07
+wait 1
+look 21 0
+screenshot lidsB08
+wait 1
+look 14 0
+screenshot lidsB09
+wait 1
+look 7 0
+screenshot lidsB10
+wait 1
+look 0 0
+screenshot lidsB11
+wait 1
+look 0 0
+screenshot lidsB12
+wait 1
+look 0 0
+screenshot lidsB13
+wait 1
+look 0 0
+screenshot lidsB14
+wait 1
+look 0 0
+screenshot lidsB15
+wait 1
+cmd tick rate 20
+cmd tremor depth at 52.8
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+wait 1
+cmd tick rate 5
+cmd tp @s -5.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot lidsC00
+wait 1
+cmd tp @s -4.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot lidsC01
+wait 1
+cmd tp @s -4.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot lidsC02
+wait 1
+cmd tp @s -3.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot lidsC03
+wait 1
+cmd tp @s -3.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot lidsC04
+wait 1
+cmd tp @s -2.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot lidsC05
+wait 1
+cmd tp @s -1.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot lidsC06
+wait 1
+cmd tp @s -1.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot lidsC07
+wait 1
+cmd tp @s -0.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot lidsC08
+wait 1
+cmd tp @s 0.17 160 3.51
+lookat 0.5 161.6 12.5
+screenshot lidsC09
+wait 1
+cmd tp @s 0.83 160 3.51
+lookat 0.5 161.6 12.5
+screenshot lidsC10
+wait 1
+cmd tp @s 1.49 160 3.55
+lookat 0.5 161.6 12.5
+screenshot lidsC11
+wait 1
+cmd tp @s 2.14 160 3.65
+lookat 0.5 161.6 12.5
+screenshot lidsC12
+wait 1
+cmd tp @s 2.79 160 3.80
+lookat 0.5 161.6 12.5
+screenshot lidsC13
+wait 1
+cmd tp @s 3.42 160 3.99
+lookat 0.5 161.6 12.5
+screenshot lidsC14
+wait 1
+cmd tp @s 4.04 160 4.23
+lookat 0.5 161.6 12.5
+screenshot lidsC15
+wait 1
+cmd tp @s 4.64 160 4.51
+lookat 0.5 161.6 12.5
+screenshot lidsC16
+wait 1
+cmd tp @s 5.21 160 4.83
+lookat 0.5 161.6 12.5
+screenshot lidsC17
+wait 1
+cmd tp @s 5.76 160 5.20
+lookat 0.5 161.6 12.5
+screenshot lidsC18
+wait 1
+cmd tp @s 6.29 160 5.61
+lookat 0.5 161.6 12.5
+screenshot lidsC19
+wait 1
+cmd tick rate 20
+cmd tremor depth at 56.3
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 1
+cmd tick rate 5
+screenshot lidsD00
+wait 2
+screenshot lidsD01
+wait 2
+screenshot lidsD02
+wait 2
+screenshot lidsD03
+wait 2
+screenshot lidsD04
+wait 2
+screenshot lidsD05
+wait 2
+screenshot lidsD06
+wait 2
+screenshot lidsD07
+wait 2
+screenshot lidsD08
+wait 2
+screenshot lidsD09
+wait 2
+screenshot lidsD10
+wait 2
+screenshot lidsD11
+wait 2
+cmd tick rate 20
+cmd tremor depth leave
+wait 40
+hud on
+quit

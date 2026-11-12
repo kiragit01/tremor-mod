@@ -298,6 +298,21 @@ final class VertexList implements VertexConsumer {
         }
     }
 
+    /** {@link #emitShaded} at the light {@code light} (packed) instead of the light it was baked with. */
+    int emitLitGrown(VertexConsumer out, float dx, float dy, float dz, float grow, int light, float shade) {
+        float[] d = data;
+        float s = 1 + 2 * grow, c = 0.5f - 0.5f * s;
+        dx += c;
+        dy += c;
+        dz += c;
+        for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
+            out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
+                    tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                    light, d[o + 5], d[o + 6], d[o + 7]);
+        }
+        return size;
+    }
+
     private static int scale(int argb, float factor) {
         int r = Math.min(255, Math.round((argb >> 16 & 0xFF) * factor));
         int g = Math.min(255, Math.round((argb >> 8 & 0xFF) * factor));

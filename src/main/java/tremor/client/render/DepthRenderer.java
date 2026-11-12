@@ -58,7 +58,7 @@ public final class DepthRenderer {
 
     // This frame's.
     private static ClientLevel level;
-    private static double camX, camY, camZ, cu, cv, cw;
+    static double camX, camY, camZ, cu, cv, cw;
     private static int copies, vertices;
     private static List<VertexList> pool;
     private static boolean fleshSkin, smoothSkin, dark, glintOn, specksOn;
@@ -122,6 +122,7 @@ public final class DepthRenderer {
         slideAxis = Math.abs(f[0]) >= Math.abs(f[1]) && Math.abs(f[0]) >= Math.abs(f[2]) ? 0
                 : Math.abs(f[2]) >= Math.abs(f[1]) ? 2 : 1;
         family = TremorDepthPayload.family(s.skin());
+        eye = TremorDepthPayload.eye(s.skin());
         fleshSkin = family == TremorDepthPayload.FLESH;
         dark = family >= TremorDepthPayload.SLICK && family < TremorDepthPayload.SLICK + darkSkins.size();
         smoothSkin = (s.skin() & TremorDepthPayload.VOXEL) == 0;
@@ -134,8 +135,9 @@ public final class DepthRenderer {
         copies = 0;
         vertices = 0;
         now = t;
-        // A cut in the film (a jump of the scene's time or of the camera) is no pop: start the count afresh.
-        if (Math.abs(t - popT) > 0.5 || Math.abs(camX - popX) + Math.abs(camY - popY) + Math.abs(camZ - popZ) > 3
+        // A cut in the film (a jump of the scene's time or of the camera, a teleport eased over a tick) is no pop:
+        // start the count afresh.
+        if (Math.abs(t - popT) > 0.5 || Math.abs(camX - popX) + Math.abs(camY - popY) + Math.abs(camZ - popZ) > 0.4
                 || lookWorld.x() * popLookX + lookWorld.y() * popLookY + lookWorld.z() * popLookZ < Math.cos(Math.toRadians(14))) {
             lastAll.clear();
             lastSeen.clear();
@@ -158,7 +160,8 @@ public final class DepthRenderer {
         for (int i = from; i <= to; i++) {
             double x = cu - i - 0.5; // the cell's middle from the camera, across the world's x
             int[][] slice = slices[i];
-            boolean nearFunnel = funnelOpen > 0 && Math.abs(i + 0.5 - funnelU) < reach;
+            boolean nearFunnel = eye == DepthEyes.MANY ? DepthEyes.nearMany(i)
+                    : funnelOpen > 0 && DepthEyes.dents(eye) && Math.abs(i + 0.5 - funnelU) < reach;
             for (int layer = 0; layer < 2; layer++) {
                 int[] cells = slice[layer];
                 for (int n = 0; n < cells.length; n++) {
@@ -217,9 +220,21 @@ public final class DepthRenderer {
                                 z - 0.5 + e[2] * move, hidden, dim);
                         continue;
                     }
-                    int hidden = d2 < thick2 || Math.abs(dent) > 0.02 ? 1 << (face ^ 1) : DepthBody.hidden(sm);
+                    // The deepest the hide sinks beside it (a cell at the rim of a dent, not dented itself, must still
+                    // reach down to its sunk neighbour, or the water shows between them).
+                    double deepest = dent;
+                    if (nearFunnel) {
+                        for (int[] a : STEP) {
+                            if (a == e || a[0] == -e[0] && a[1] == -e[1] && a[2] == -e[2]) {
+                                continue;
+                            }
+                            deepest = Math.max(deepest, dent(i + 0.5 + a[0], j + 0.5 + a[1], k + 0.5 + a[2]));
+                        }
+                    }
+                    boolean dented = Math.abs(dent) > 0.02 || deepest > dent + 0.02;
+                    int hidden = d2 < thick2 || dented ? 1 << (face ^ 1) : DepthBody.hidden(sm);
                     double ox = x - 0.5 - e[0] * move, oy = y - 0.5 + e[1] * move, oz = z - 0.5 + e[2] * move;
-                    emitSmooth(out, skin(i, j, k), ox, oy, oz, hidden, dim * fade(dent));
+                    emitSmooth(out, skin(i, j, k), ox, oy, oz, hidden, dim * fade(dent) * DepthEyes.shade(eye, dent));
                     boolean counted = d < POP_KEPT, seen = d < POP_SEEN && ahead >= d * POP_COS;
                     if (counted) {
                         note(i, j, k, 0, seen);
@@ -229,14 +244,7 @@ public final class DepthRenderer {
                     // comes or goes does so below that neighbour's face, hidden by it: nothing pops.
                     int sides = DepthBody.lowerSides(sm);
                     double drop = DepthBody.drop(sm) + 0.15;
-                    if (dent != 0) {
-                        double deepest = dent;
-                        for (int[] a : STEP) {
-                            if (a == e || a[0] == -e[0] && a[1] == -e[1] && a[2] == -e[2]) {
-                                continue;
-                            }
-                            deepest = Math.max(deepest, dent(i + 0.5 + a[0], j + 0.5 + a[1], k + 0.5 + a[2]));
-                        }
+                    if (dented) {
                         drop += deepest - dent;
                         sides = 63 & ~(3 << (face & ~1));
                     }
@@ -244,7 +252,7 @@ public final class DepthRenderer {
                         int below = 63 & ~sides, steps = (int) Math.ceil(drop);
                         // Lit corner by corner only on the funnel's walls, where the column sides are seen; elsewhere
                         // the copies lie behind their neighbours and a flat light is enough.
-                        boolean near = dent != 0;
+                        boolean near = dented;
                         for (int m = 1; m <= steps; m++) {
                             VertexList mesh = skin(i, j, k + 31 * m);
                             // Inward: against the outward step (the emitted x runs against u).
@@ -266,14 +274,22 @@ public final class DepthRenderer {
                 }
             }
         }
-        lens(out);
+        if (eye == 0) {
+            lens(out);
+        } else {
+            DepthEyes.solid(eye, out, t);
+        }
         if (mawOpen > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
             mawInside(out, mawOpen);
             teeth(out, mawOpen, t);
         }
         buffers.endBatch(RenderType.solid());
         drawSpecks();
-        pupil();
+        if (eye == 0) {
+            pupil();
+        } else {
+            DepthEyes.texels(eye, t);
+        }
         countPops();
         route(event.getCamera(), t, partialTick);
         RenderStats.record(System.nanoTime() - start, copies, vertices);
@@ -289,7 +305,7 @@ public final class DepthRenderer {
     /** How long the route takes to come out of the dark once the first frame is over (seconds). */
     private static final double ROUTE_FADE = 3;
 
-    private static double smooth(double x) {
+    static double smooth(double x) {
         double t = Math.max(0, Math.min(1, x));
         return t * t * (3 - 2 * t);
     }
@@ -466,7 +482,7 @@ public final class DepthRenderer {
     }
 
     /** A consumer that turns what it is given from the body's axes into the world's. */
-    private static VertexConsumer turned(VertexConsumer to) {
+    static VertexConsumer turned(VertexConsumer to) {
         return new Turned().set(to, pose.f(), pose.up(), pose.side());
     }
 
@@ -544,7 +560,7 @@ public final class DepthRenderer {
     }
 
     /** The mesh of skin cell {@code (i, j, k)} in the look in use. */
-    private static VertexList skin(int i, int j, int k) {
+    static VertexList skin(int i, int j, int k) {
         if (dark) {
             List<VertexList> kinds = scars.get(family - TremorDepthPayload.SLICK);
             int scar = kinds.isEmpty() ? -1 : DepthLook.scar(i, j, k, kinds.size());
@@ -734,7 +750,7 @@ public final class DepthRenderer {
     private static final double LIFT_LIGHT = 1.3;
 
     /** The block light at a point given from the camera in the body's axes, eased across blocks. */
-    private static double blockAt(double x, double y, double z) {
+    static double blockAt(double x, double y, double z) {
         double[] w = world(x, y, z);
         double fx = w[0] - 0.5, fy = w[1] - 0.5, fz = w[2] - 0.5;
         int bx = (int) Math.floor(fx), by = (int) Math.floor(fy), bz = (int) Math.floor(fz);
@@ -751,6 +767,9 @@ public final class DepthRenderer {
 
     /** The funnel's walls going black with depth, past what the light reaches (a shade factor for {@code dent} in). */
     private static double fade(double dent) {
+        if (eye == DepthEyes.LIDS || eye == DepthEyes.MANY) {
+            return Math.max(0, 1 - dent / 2.2); // a narrow crack: black inside within a block or two
+        }
         return dent < 4 ? 1 : Math.max(0, 1 - (dent - 4) / 14);
     }
 
@@ -778,14 +797,21 @@ public final class DepthRenderer {
     // ---- the eye: the hide caving into a funnel that follows the player, a black lens in it, a white pupil on it ----
 
     /** The funnel: where it is on the flank, how open, its throat. */
-    private static double funnelU = Double.NaN, funnelTheta, funnelOpen, throat = DepthLook.THROAT_WIDE;
+    static double funnelU = Double.NaN, funnelTheta, funnelOpen, throat = DepthLook.THROAT_WIDE;
     private static double flickU, flickT;
     private static double funnelAt = Double.NaN, flickUntil;
     /** The lens's place in the funnel (along the body, round it in blocks of arc); the pupil's on the lens; its shrinking. */
-    private static double lensU, lensS, pupilA, pupilB, shrink, shrinkAt = Double.NaN;
+    static double lensU, lensS, pupilA, pupilB, shrink, shrinkAt = Double.NaN;
+    /** The lantern's beam on the eye now, and eased (0..1). */
+    static boolean beamOn;
+    static double lit;
+    /** Where the player was last heard (moved), in the world: the blind eye turns after it. */
+    private static double heardX = Double.NaN, heardY, heardZ;
     /** The lantern's beam counts as falling on the pupil within this angle of the look and this far (blocks). */
     private static final double BEAM_COS = Math.cos(Math.toRadians(9)), BEAM_REACH = 22;
-    private static VertexList oilMesh;
+    static VertexList oilMesh, bone;
+    /** The eye in use ({@link DepthLook#EYES}). */
+    static int eye;
 
     /**
      * Moves the funnel for this frame: toward the point of the flank nearest the camera, eased and a touch late, with
@@ -794,11 +820,18 @@ public final class DepthRenderer {
      * the pupil shrinking over four ticks of the scene's time while the beam is on it.
      */
     private static void funnel(double t, Vector3f lookWorld) {
-        funnelOpen = DepthClient.chaseTime(0) >= 0 ? 0 : DepthLook.funnelOpen(t);
+        funnelOpen = DepthClient.chaseTime(0) >= 0 ? 0 : DepthEyes.open(eye, t);
         // Moved by the scene's own time, so a slowed film sees it move as slowly as everything else.
         double dt = Double.isNaN(funnelAt) ? 0 : Math.max(0, Math.min(0.5, t - funnelAt));
         funnelAt = t;
-        double[] target = DepthLook.funnelTarget(cu, cv, cw);
+        // The blind eye goes after where the player was last heard (moved), not where it could see them.
+        if (Double.isNaN(heardX) || Math.abs(camX - heardX) + Math.abs(camY - heardY) + Math.abs(camZ - heardZ) > 0.05) {
+            heardX = camX;
+            heardY = camY;
+            heardZ = camZ;
+        }
+        double[] heard = eye == DepthEyes.BLIND ? pose.body(heardX, heardY, heardZ) : new double[]{cu, cv, cw};
+        double[] target = DepthLook.funnelTarget(heard[0], heard[1], heard[2]);
         if (t > flickUntil || t < flickUntil - 2) {
             double r = Math.random();
             flickU = r < 0.5 ? (Math.random() - 0.5) * 1.2 : 0;
@@ -809,7 +842,8 @@ public final class DepthRenderer {
             funnelU = target[0];
             funnelTheta = target[1];
             lensU = lensS = pupilA = pupilB = 0;
-        } else {
+        } else if (eye != DepthEyes.PIT) {
+            // (The pit, a hole into the body, stays where it opened.)
             double k = 1 - Math.exp(-dt / 0.45), q = 1 - Math.exp(-dt / 0.08);
             funnelU += (target[0] - funnelU) * k + flickU * q * 0.15;
             funnelTheta += Math.IEEEremainder(target[1] - funnelTheta, 2 * Math.PI) * k + flickT * q * 0.15;
@@ -817,7 +851,8 @@ public final class DepthRenderer {
         boolean beam = false;
         if (funnelOpen > 0) {
             double[] mid = DepthLook.under(funnelU, funnelTheta, DepthLook.LENS_UNDER * funnelOpen);
-            double tu = cu - mid[0], tv = cv - mid[1], tw = cw - mid[2], tl = Math.max(1e-6, Math.sqrt(tu * tu + tv * tv + tw * tw));
+            double tu = heard[0] - mid[0], tv = heard[1] - mid[1], tw = heard[2] - mid[2];
+            double tl = Math.max(1e-6, Math.sqrt(tu * tu + tv * tv + tw * tw));
             double sin = Math.sin(funnelTheta), cos = Math.cos(funnelTheta);
             double across = tv * cos - tw * sin, out = tv * sin + tw * cos;
             double k = 1 - Math.exp(-dt / 0.3);
@@ -833,7 +868,10 @@ public final class DepthRenderer {
             // On the lens's face, a hair out of it: the face lies half a block out from the lens's middle.
             pupilBody = new double[]{u, mid[1] + b * cos + 0.53 * sin, mid[2] - b * sin + 0.53 * cos};
             pupilAt = world(cu - u, pupilBody[1] - cv, pupilBody[2] - cw);
-            double px = pupilAt[0] - camX, py = pupilAt[1] - camY, pz = pupilAt[2] - camZ, pd = Math.sqrt(px * px + py * py + pz * pz);
+            // The beam counts as on the eye when it falls on the eye's middle on the skin.
+            double[] middle = DepthLook.under(funnelU, funnelTheta, 0);
+            double[] on2 = world(cu - middle[0], middle[1] - cv, middle[2] - cw);
+            double px = on2[0] - camX, py = on2[1] - camY, pz = on2[2] - camZ, pd = Math.sqrt(px * px + py * py + pz * pz);
             double along = (px * lookWorld.x() + py * lookWorld.y() + pz * lookWorld.z()) / Math.max(1e-6, pd);
             beam = pd < BEAM_REACH && along > BEAM_COS;
         }
@@ -842,26 +880,40 @@ public final class DepthRenderer {
         double gdt = Double.isNaN(shrinkAt) ? 0 : Math.max(0, Math.min(0.5, t - shrinkAt));
         shrinkAt = t;
         shrink = Math.max(0, Math.min(1, shrink + (beam ? gdt / 0.2 : -gdt / 1.0)));
+        beamOn = beam;
+        lit += ((beam ? 1 : 0) - lit) * (1 - Math.exp(-dt / (beam ? 0.12 : 0.3)));
+        DepthEyes.update(eye, t, dt);
     }
 
     /** How far the hide at cell middle {@code (u, v, w)} is pushed in by the funnel (blocks; negative at its lip). */
     private static double dent(double u, double v, double w) {
+        if (eye == DepthEyes.MANY) {
+            return DepthEyes.dentMany(u, v, w);
+        }
         double turn = Math.IEEEremainder(Math.atan2(v, w) - funnelTheta, 2 * Math.PI) * DepthBody.RADIUS;
         double r = Math.hypot(u - funnelU, turn);
-        // Never a neat ring: its distance from the middle wavers with the way round it, slowly over time.
+        // Never a neat ring: its distance from the middle wavers with the way round it, slowly over time (the pit's
+        // rings stay still: a step of them crossing a cell would jump).
         double round = Math.atan2(turn, u - funnelU);
-        r *= 1 + 0.5 * (DepthLook.noise(1.6 * Math.cos(round) + now * 0.05, 1.6 * Math.sin(round) + 11) - 0.5);
-        return DepthLook.funnelDepth(r, funnelOpen, throat);
+        r *= 1 + 0.5 * (DepthLook.noise(1.6 * Math.cos(round) + (eye == DepthEyes.PIT ? 0 : now * 0.05),
+                1.6 * Math.sin(round) + 11) - 0.5);
+        return eye == 0 ? DepthLook.funnelDepth(r, funnelOpen, throat)
+                : DepthEyes.dent(eye, u - funnelU, turn, r, funnelOpen, throat);
     }
 
-    private static final ResourceLocation PUPIL = tex("pupil");
+    /** The light (packed) at a point of the body's space, as a copy there would take it. */
+    static int lightAt(double[] p) {
+        return (int) Math.round(Math.min(15, blockAt(cu - p[0], p[1] - cv, p[2] - cw) * LIFT_LIGHT) * 16);
+    }
+
+    static final ResourceLocation PUPIL = tex("pupil");
     private static double[] pupilAt;
 
     /**
      * The lens: cubes of pure unlit black at half-block steps floating under the funnel's rim (4 wide, 5 high, 2 thick),
      * no texture to show a grid, swelling out of the funnel's middle as it opens and sinking back as it fills.
      */
-    private static void lens(VertexConsumer out) {
+    static void lens(VertexConsumer out) {
         if (funnelOpen <= 0.02) {
             return;
         }
@@ -1008,6 +1060,7 @@ public final class DepthRenderer {
             scars.add(meshes);
         }
         oilMesh = DeformationRenderer.bakeSolid(level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
+        bone = DeformationRenderer.bakeSolid(level, net.minecraft.world.level.block.Blocks.BONE_BLOCK.defaultBlockState());
         teethMeshes = new ArrayList<>();
         for (var block : new net.minecraft.world.level.block.Block[]{net.minecraft.world.level.block.Blocks.BONE_BLOCK,
                 net.minecraft.world.level.block.Blocks.CALCITE, net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK,

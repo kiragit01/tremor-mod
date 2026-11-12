@@ -93,10 +93,12 @@ public final class DepthLook {
     // ---- the eye: the hide caving into a funnel that follows the player ----
 
     /**
-     * The eye: the hide sinking into a shallow dish that follows the player, a lens of pure unlit black sitting in it,
-     * and on the lens a white pupil that always looks at the player.
+     * The eyes to choose among: {@code black}, the third pass's (the hide sinking into a funnel that follows the player,
+     * a lens of pure unlit black in it and on the lens a white pupil that always looks at the player), and the mocks
+     * after it, drawn by the client's {@code DepthEyes}.
      */
-    public static final String[] EYES = {"black"};
+    public static final String[] EYES = {"black", "eyeshine", "guardian", "slit", "bar", "cluster", "blind", "lids",
+            "dilated", "pit", "many", "compound", "aperture", "swarm"};
     /** The funnel: how far across its rim (radius, blocks), its throat (radius, wide and tight in the beam), its depth. */
     public static final double FUNNEL_R = 7.5, THROAT_WIDE = 1.5, THROAT_TIGHT = 0.8, FUNNEL_DEEP = 14;
     /** The lens: half its width (along the body) and height, how far under the rim its middle floats. */
