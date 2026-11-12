@@ -101,6 +101,36 @@ cmd tp @s 0.5 160 3.5
 look 0 0
 wait 20
 bench eye_swarm 10
+cmd tremor depth eye swarm-vast
+cmd tremor depth at 51.6
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 20
+bench eye_swarm-vast 10
+cmd tremor depth eye swarm-cluster
+cmd tremor depth at 51.6
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 20
+bench eye_swarm-cluster 10
+cmd tremor depth eye swarm-many
+cmd tremor depth at 44
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 20
+bench eye_swarm-many 10
+cmd tremor depth eye swarm-breath
+cmd tremor depth at 51.6
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 20
+bench eye_swarm-breath 10
+cmd tremor depth eye maelstrom
+cmd tremor depth at 51.6
+cmd tp @s 0.5 160 3.5
+look 0 0
+wait 20
+bench eye_maelstrom 10
 cmd tremor depth leave
 wait 40
 hud on

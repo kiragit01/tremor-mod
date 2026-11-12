@@ -155,7 +155,7 @@ public final class DepthRenderer {
         VertexConsumer out = turned(buffers.getBuffer(RenderType.solid()));
         double mawOpen = maw(partialTick);
         double vis2 = vis * vis, thick2 = THICK * THICK;
-        double reach = DepthLook.FUNNEL_R + 4;
+        double reach = DepthEyes.reach(eye);
         int from = Math.max(0, (int) Math.floor(cu - vis)), to = Math.min(DepthBody.LENGTH - 1, (int) Math.ceil(cu + vis));
         for (int i = from; i <= to; i++) {
             double x = cu - i - 0.5; // the cell's middle from the camera, across the world's x

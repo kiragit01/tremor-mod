@@ -43,7 +43,7 @@ public record TremorDepthPayload(long start, int visibility, int skin, double x,
 
     /** The eye's look ({@code tremor.core.depth.DepthLook#AMBER}...), packed from bit 8 over the skin. */
     public static int eye(int skin) {
-        return skin >>> 8 & 15;
+        return skin >>> 8 & 31;
     }
     public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(-1, 48, EATEN, 0, 0, 0, 12, false, 0, -1, -1);
 

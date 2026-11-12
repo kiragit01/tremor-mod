@@ -19,7 +19,8 @@ import tremor.core.depth.DepthMotion;
 final class DepthEyes {
     /** By their places in {@link DepthLook#EYES} (0, {@code black}, is the third pass's, drawn by the renderer). */
     static final int EYESHINE = 1, GUARDIAN = 2, SLIT = 3, BAR = 4, CLUSTER = 5, BLIND = 6, LIDS = 7, DILATED = 8,
-            PIT = 9, MANY = 10, COMPOUND = 11, APERTURE = 12, SWARM = 13;
+            PIT = 9, MANY = 10, COMPOUND = 11, APERTURE = 12, SWARM = 13, VAST = 14, SWARM_CLUSTER = 15, SWARM_MANY = 16,
+            BREATH = 17, MAELSTROM = 18;
     /** One texel of the game's grain. */
     private static final double TX = 1 / 16.0;
     private static final int FULL = 0xF000F0;
@@ -42,7 +43,12 @@ final class DepthEyes {
 
     /** Whether the variant pushes the hide in or out round its middle (so the skin's pass asks {@link #dent}). */
     static boolean dents(int eye) {
-        return eye != EYESHINE && eye != CLUSTER && eye != MANY;
+        return eye != EYESHINE && eye != CLUSTER && eye != MANY && eye != SWARM_MANY;
+    }
+
+    /** How far from its middle along the body the eye pushes the hide (blocks). */
+    static double reach(int eye) {
+        return eye == VAST ? 20 : eye == MAELSTROM ? 14 : DepthLook.FUNNEL_R + 4;
     }
 
     /** The eye's middle on the skin this frame (body space, breathing with it) and its axes: along, round, out. */
@@ -109,6 +115,11 @@ final class DepthEyes {
                 }
                 return 4.5 * open * Math.sqrt(1 - along * along / (len * len)) * Math.pow((1.6 - a) / 1.6, 1.5);
             }
+            case VAST:
+                // A socket twenty-odd blocks across sinking into a black with no bottom to it.
+                return r < 13 ? 30 * open * Math.pow((13 - r) / 13, 1.7) : r < 15.5 ? -0.5 * open * Math.sin(Math.PI * (r - 13) / 2.5) : 0;
+            case MAELSTROM:
+                return r < 9.5 ? 20 * open * Math.pow((9.5 - r) / 9.5, 1.6) : 0;
             default:
                 return DepthLook.funnelDepth(r, open, throat);
         }
@@ -141,7 +152,11 @@ final class DepthEyes {
     /** The eyeshine's strength, quick to come and go with the beam. */
     private static double shine;
     /** The swarm's own time, running quicker while the beam is on it (so nothing jumps as it quickens). */
-    private static double swarmClock;
+    private static double swarmClock, whirlClock;
+    /** The vast eye's heavy pupil, and the swarm's several pupils on its lens. */
+    private static double vx, vy;
+    private static final int PUPILS = 5;
+    private static final double[][] pupils = new double[PUPILS][2];
 
     /** Moves what eases this frame ({@code dt} seconds of the scene's time). */
     static void update(int eye, double t, double dt) {
@@ -149,10 +164,37 @@ final class DepthEyes {
         double open = DepthRenderer.funnelOpen;
         openedFor = open > 0 ? openedFor + dt : 0;
         swarmClock += dt * (1 + 0.8 * DepthRenderer.lit);
+        // The maelstrom's inflow stops dead while the beam is on it, and takes up again after.
+        whirlClock += dt * (1 - 0.95 * DepthRenderer.lit);
+        if (eye == VAST) {
+            // The heavy pupil: slow to turn, slower to settle.
+            double[] toV = toCamera(MID);
+            double tlV = Math.max(1e-6, len(toV));
+            double k = 1 - Math.exp(-dt / 1.4), tx = toV[0] / tlV * 4.5, ty = toV[1] / tlV * 4.5, e = Math.hypot(tx, ty) / 3.5;
+            if (e > 1) {
+                tx /= e;
+                ty /= e;
+            }
+            vx += (tx - vx) * k;
+            vy += (ty - vy) * k;
+        }
+        if (eye == SWARM_CLUSTER) {
+            for (int n = 0; n < PUPILS; n++) {
+                double[] want = {gx + 0.12 * Math.cos(n * 1.3), gy + 0.12 * Math.sin(n * 1.3)};
+                if (openedFor < 0.6 + 2.4 * unit(n, 101)) {
+                    int slot = (int) Math.floor(t / (0.6 + 0.8 * unit(n, 102)));
+                    double a = 2 * Math.PI * unit(n * 37 + slot, 103), r = 0.4 + 1.1 * unit(n * 37 + slot, 104);
+                    want = new double[]{r * Math.cos(a), r * Math.sin(a) * 1.2};
+                }
+                double k = 1 - Math.exp(-dt / (0.2 + 0.5 * unit(n, 105)));
+                pupils[n][0] += (want[0] - pupils[n][0]) * k;
+                pupils[n][1] += (want[1] - pupils[n][1]) * k;
+            }
+        }
         shine += ((DepthRenderer.beamOn ? 1 : 0) - shine) * (1 - Math.exp(-dt / (DepthRenderer.beamOn ? 0.06 : 0.12)));
         double[] to = toCamera(MID);
         double tl = Math.max(1e-6, len(to));
-        if (eye == GUARDIAN || eye == SWARM) {
+        if (eye == GUARDIAN || eye == SWARM || eye == SWARM_CLUSTER || eye == BREATH) {
             double reach = eye == GUARDIAN ? 3.3 : 1.2, k = 1 - Math.exp(-dt / 0.25);
             double tx = to[0] / tl * reach * 1.4, ty = to[1] / tl * reach * 1.4, e = Math.hypot(tx, ty) / reach;
             if (e > 1) {
@@ -180,7 +222,7 @@ final class DepthEyes {
                 }
             }
         }
-        if (eye == MANY) {
+        if (eye == MANY || eye == SWARM_MANY) {
             openCount = 0;
             for (int n = 0; n < SLITS; n++) {
                 double[] s = slit(n);
@@ -189,7 +231,7 @@ final class DepthEyes {
                 }
                 double[] p = DepthLook.under(s[0], s[1], 0);
                 double du = DepthRenderer.cu - p[0], dv = DepthRenderer.cv - p[1], dw = DepthRenderer.cw - p[2];
-                boolean near = du * du + dv * dv + dw * dw < 13 * 13;
+                boolean near = du * du + dv * dv + dw * dw < (eye == SWARM_MANY ? 15 * 15 : 13 * 13);
                 double k = 1 - Math.exp(-dt / (near ? 0.45 + 0.4 * unit(n, 6) : 0.6));
                 slitOpen[n] += ((near ? 1 : 0) - slitOpen[n]) * k;
                 slitPupil[n] += (Math.max(-1, Math.min(1, du / 6)) - slitPupil[n]) * (1 - Math.exp(-dt / 0.3));
@@ -204,10 +246,15 @@ final class DepthEyes {
 
     /** The variant's block copies, in the skin's own pass. */
     static void solid(int eye, VertexConsumer out, double t) {
+        if (eye == SWARM_MANY) {
+            sockets(out, t);
+            return;
+        }
         if (eye == MANY || DepthRenderer.funnelOpen <= 0.02) {
             return;
         }
-        if (eye == SLIT || eye == BAR || eye == DILATED || eye == BLIND || eye == APERTURE || eye == SWARM) {
+        if (eye == SLIT || eye == BAR || eye == DILATED || eye == BLIND || eye == APERTURE || eye == SWARM
+                || eye == SWARM_CLUSTER || eye == BREATH) {
             DepthRenderer.lens(out);
         }
         double open = DepthRenderer.smooth(DepthRenderer.funnelOpen);
@@ -237,6 +284,21 @@ final class DepthEyes {
             }
             case APERTURE -> blades(out, open);
             case SWARM -> swarm(out, t, open);
+            case VAST -> vast(out, open);
+            case SWARM_CLUSTER -> {
+                ring(out, 64, 2.7, 2.2, 0.35, 0.45, 1, 1 - 0.15 * DepthRenderer.lit, 0);
+                double[] face = lensFace();
+                for (int n = 0; n < PUPILS; n++) {
+                    cube(out, DepthRenderer.bone, at(face, pupils[n][0], pupils[n][1], 0.04), 0.42 * open, 0.9, null);
+                }
+            }
+            case BREATH -> {
+                // Pulsing with the hide's own breath, and drawn tight while it looks at the player in the beam.
+                double breath = DepthLook.breath(DepthRenderer.funnelU, DepthRenderer.funnelTheta * DepthBody.RADIUS, t);
+                ring(out, 64, 2.7, 2.2, 0.35, 0.45, 1, (1 + 1.3 * breath) * (1 - 0.45 * DepthRenderer.lit), 0);
+                cube(out, DepthRenderer.bone, at(lensFace(), gx, gy, 0.05), 0.6 * open, 1, null);
+            }
+            case MAELSTROM -> maelstrom(out, open);
             default -> {
             }
         }
@@ -258,6 +320,106 @@ final class DepthEyes {
                     cube(out, DepthRenderer.skin(k, m * 7 + c, 901), at(o, x, y, 0.12 * m), 0.78 * open, 1, null);
                 }
             }
+        }
+    }
+
+    /**
+     * A ring of {@code count} of the hide's blocks round {@code o} (body space, the eye's axes), each tumbling on its own
+     * small orbit, radius {@code inner} to {@code inner + spread} times {@code tight}, sizes {@code size0} to
+     * {@code size0 + sizeSpread} (bigger outward), {@code speed} times the usual, rising out of the hide as the eye
+     * opens; {@code salt} keeps one ring's blocks from another's.
+     */
+    private static void ring(VertexConsumer out, int count, double inner, double spread, double size0, double sizeSpread,
+                             double speed, double tight, int salt) {
+        ring(out, MID, count, inner, spread, size0, sizeSpread, speed, tight, salt, DepthRenderer.funnelOpen);
+    }
+
+    private static void ring(VertexConsumer out, double[] o, int count, double inner, double spread, double size0,
+                             double sizeSpread, double speed, double tight, int salt, double open) {
+        for (int n = 0; n < count; n++) {
+            int m = n + salt;
+            double rise = DepthRenderer.smooth((open * 1.5 - 0.5 * unit(m, 20)) / 0.5);
+            if (rise <= 0.01) {
+                continue;
+            }
+            double c = swarmClock * speed, out01 = unit(m, 24);
+            double turn = (0.5 + 1.6 * unit(m, 21)) * (unit(m, 22) < 0.3 ? -1 : 1), phase = 2 * Math.PI * unit(m, 23);
+            double a = phase + turn * c, radius = (inner + spread * out01) * tight + 0.35 * Math.sin(c * (1.3 + unit(m, 25)) + phase * 3);
+            double tilt = (unit(m, 26) - 0.5) * 0.7, epi = 0.25 + 0.4 * unit(m, 27), ea = c * (3 + 3 * unit(m, 28)) + phase;
+            double x = radius * Math.cos(a) + epi * Math.cos(ea), y = radius * Math.sin(a) * 1.1 + epi * Math.sin(ea);
+            double z = 0.4 + radius * Math.sin(a) * tilt * 0.4 + 0.5 * unit(m, 29) + 0.3 * Math.sin(ea * 0.7);
+            double[] p = at(o, x, y, -1.2 + (z + 1.2) * rise);
+            cube(out, DepthRenderer.skin(m, 3, 902), p, (size0 + sizeSpread * out01 * (0.6 + 0.4 * unit(m, 30))) * rise, 1,
+                    spin(c * (0.6 + 1.4 * unit(m, 31)), m));
+        }
+    }
+
+    /**
+     * The vast swarm: a socket twenty-odd blocks across round a black that has no bottom, its blocks the bigger the
+     * farther out, the outer ring of them two blocks and more, all turning slowly, heavily; deep in the black a pupil of
+     * bone three blocks across that turns to the player slowly and settles slower.
+     */
+    private static void vast(VertexConsumer out, double open) {
+        ring(out, 70, 9, 5.5, 0.5, 1.9, 0.3, 1 - 0.08 * DepthRenderer.lit, 300);
+        ring(out, 40, 5.5, 3, 0.4, 0.6, 0.45, 1 - 0.08 * DepthRenderer.lit, 400);
+        double r = Math.hypot(vx, vy), floor = 30 * DepthRenderer.funnelOpen * Math.pow(Math.max(0, 13 - r) / 13, 1.7);
+        cube(out, DepthRenderer.bone, at(MID, vx, vy, -Math.min(floor, 4.5) + 0.2), 3 * open, 0.75, null);
+    }
+
+    /**
+     * The maelstrom: blocks of the hide drawn round and down into the black, spiralling in from the rim, sinking and
+     * shrinking as they go, new ones rising at the rim; while the beam is on it the whole inflow stops dead, the blocks
+     * hanging where they are, and takes up again after.
+     */
+    private static void maelstrom(VertexConsumer out, double open) {
+        for (int n = 0; n < 90; n++) {
+            double f = whirlClock * (0.08 + 0.06 * unit(n, 110)) + unit(n, 111), life = f - Math.floor(f);
+            double r = 8.5 * (1 - life) + 0.5, a = 2 * Math.PI * unit(n, 112) + life * (5 + 3 * unit(n, 113));
+            double deep = 7 * life * life, grow = Math.min(1, life / 0.08) * (1 - life * 0.6);
+            double[] p = at(MID, r * Math.cos(a), r * Math.sin(a) * 1.1, (0.8 - deep) * open);
+            cube(out, DepthRenderer.skin(n, 5, 903), p, (0.6 + 0.8 * unit(n, 114)) * grow * open, 1,
+                    spin(whirlClock * (0.5 + unit(n, 115)), n));
+        }
+    }
+
+    /**
+     * Many swarms along the flank: as the body slides past, a small socket of the hide's blocks gathers out of the
+     * scattered water round each place near the player, a black lens in it and a cube of bone turned to them; behind,
+     * it falls apart, its blocks flung out and sinking.
+     */
+    private static void sockets(VertexConsumer out, double t) {
+        for (int c = 0; c < openCount; c++) {
+            int n = openSlits[c];
+            double[] s = slit(n);
+            double formed = DepthRenderer.smooth(slitOpen[n]), sn = Math.sin(s[1]), cs = Math.cos(s[1]);
+            double rr = DepthBody.radius(s[0], s[1]);
+            double[] o = {s[0], rr * sn, rr * cs};
+            // The socket's own axes are the flank's there (round the body at its angle).
+            double[] keepB = B.clone(), keepN = N.clone();
+            B[1] = cs;
+            B[2] = -sn;
+            N[1] = sn;
+            N[2] = cs;
+            for (int k = 0; k < 20; k++) {
+                int m = n * 31 + k;
+                double a = 2 * Math.PI * unit(m, 120) + swarmClock * (0.6 + unit(m, 121)) * (k % 3 == 0 ? -1 : 1);
+                double r = 1.5 + 1.1 * unit(m, 122), fling = (1 - formed) * (2.5 + 2 * unit(m, 123));
+                double[] p = at(o, (r + fling) * Math.cos(a), (r + fling) * Math.sin(a), 0.3 + 0.4 * unit(m, 124) - 1.6 * (1 - formed));
+                cube(out, DepthRenderer.skin(m, 6, 904), p, (0.35 + 0.35 * unit(m, 125)) * Math.min(1, formed * 2.5), 1,
+                        spin(swarmClock * (0.8 + unit(m, 126)), m));
+            }
+            // A round black lens: small cubes over a disc, no square to it.
+            for (int k = 0; k < 21; k++) {
+                int kx = k % 5 - 2, ky = k / 5 - 2;
+                if (kx * kx + ky * ky > 5) {
+                    continue;
+                }
+                cube(out, DepthRenderer.oilMesh, at(o, kx * 0.38, ky * 0.38, -0.3), 0.5 * formed, 0, null);
+            }
+            double look = Math.max(-0.4, Math.min(0.4, (DepthRenderer.cu - s[0]) / 10));
+            cube(out, DepthRenderer.bone, at(o, look, 0, 0.12), 0.42 * formed, 1, null);
+            System.arraycopy(keepB, 0, B, 0, 3);
+            System.arraycopy(keepN, 0, N, 0, 3);
         }
     }
 
