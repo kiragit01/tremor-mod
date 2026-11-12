@@ -220,6 +220,7 @@ public final class TremorManager {
             }
             Joining.forget(level); // joins are not saved
             Police.forget(level);
+            Sleuths.clear(level); // nor are the sleuths
         }
     }
 
@@ -232,6 +233,7 @@ public final class TremorManager {
             }
             Joining.tick(level);
             Police.tick(level);
+            Sleuths.tick(level);
             if (level.getGameTime() % CROWD_INTERVAL == 0) {
                 crowd(runtimes(level));
             }
@@ -328,6 +330,7 @@ public final class TremorManager {
         RUNTIMES.clear();
         Joining.clear();
         Police.clear();
+        Sleuths.clearAll();
         WorldTerrain.clearAll();
     }
 }

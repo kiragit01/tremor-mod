@@ -50,12 +50,16 @@ public final class Police {
     /** How far around its combing point a police's first leg may end (blocks): the point is snapped to the ground. */
     static final double COMB_SNAP = 3;
 
+    /** A place a new police is to go to when it comes out, with the one it is after and the anger it adds. */
+    private record Mark(Vec3 at, ServerPlayer player, double bonus) {
+    }
+
     /** What a huge tremor still has to send out, and when it may send the next. */
     private static final class Squad {
         /** Police still to come out to comb. */
         int pending;
-        /** Places a new police is to go to when it comes out (a sleuth went off there). */
-        final Deque<Vec3> marks = new ArrayDeque<>();
+        /** Places new police are to go to when they come out (a sleuth went off there). */
+        final Deque<Mark> marks = new ArrayDeque<>();
         long nextAt;
         /** The way the first police went (radians); each next one goes round by the golden angle. */
         final double base;
@@ -117,7 +121,7 @@ public final class Police {
             if (room(parent, squad) <= 0) {
                 return "nobody: all its police are out and busy";
             }
-            squad.marks.add(at);
+            squad.marks.add(new Mark(at, player, bonus));
             return "a new police comes out to go there (" + why + ")";
         }
         go(nearest, at, player, bonus);
@@ -125,8 +129,12 @@ public final class Police {
                 best, why);
     }
 
-    /** The huge {@code runtime} lost the one it hunted around {@code where}: its police come out to comb. */
+    /**
+     * The huge {@code runtime} lost the one it hunted around {@code where}: it scatters its sleuths there
+     * ({@link Sleuths}) and its police come out to comb the ground near it.
+     */
     static void lost(TremorRuntime runtime, Vec3 where) {
+        Sleuths.scatter(runtime, where, "it lost the player");
         send(runtime, PoliceRules.MAX_OUT, "it lost the player");
     }
 
@@ -172,7 +180,7 @@ public final class Police {
                     squad.marks.clear();
                 } else if ((squad.pending > 0 || !squad.marks.isEmpty()) && now >= squad.nextAt
                         && police(parent).size() < PoliceRules.MAX_OUT) {
-                    Vec3 mark = squad.marks.poll();
+                    Mark mark = squad.marks.poll();
                     if (mark == null) {
                         squad.pending--;
                     }
@@ -260,6 +268,7 @@ public final class Police {
         if (squad != null && squad.pending + squad.marks.size() > 0) {
             text.append(String.format(Locale.ROOT, "; %d more to come out", squad.pending + squad.marks.size()));
         }
+        text.append(String.format(Locale.ROOT, "; %d sleuths crawling", Sleuths.count(runtime)));
         return text.toString();
     }
 
@@ -347,7 +356,7 @@ public final class Police {
      * least a hunt's, short of the top) and its last heard sound, its brain on; it goes to {@code mark}, or combs the
      * ground its own way round the huge one. Null if there was no room for it.
      */
-    private static TremorEntity bud(TremorRuntime parent, Squad squad, Vec3 mark) {
+    private static TremorEntity bud(TremorRuntime parent, Squad squad, Mark mark) {
         ServerLevel level = parent.level();
         long now = level.getGameTime();
         TremorEntity p = parent.entity();
@@ -371,7 +380,7 @@ public final class Police {
         c.setLastHeard(p.lastHeard());
         double hunt = TremorConfig.COMMON.huntAt.get(), top = TremorConfig.COMMON.awakenAt.get();
         child.setAnger(Math.max(hunt + HUNT_MARGIN, Math.min(top - 1, p.anger())));
-        Vec3 aim = mark;
+        Vec3 aim = mark == null ? null : mark.at();
         if (aim == null) {
             double[] xz = PoliceRules.combPoint(at.x(), at.z(), squad.sent, squad.base, level.getRandom().nextDouble(),
                     level.getRandom().nextDouble());
@@ -381,7 +390,7 @@ public final class Police {
             aim = ground != null ? ground : point;
         }
         squad.sent++;
-        child.huntAt(aim, null, 0);
+        child.huntAt(aim, mark == null ? null : mark.player(), mark == null ? 0 : mark.bonus());
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Police #%d comes out of tremor #%d and goes to %.0f %.0f %.0f "
                         + "(%s)", c.instance(), p.instance(), aim.x(), aim.y(), aim.z(), mark != null ? "a sleuth's mark"
                 : "to comb the ground"));

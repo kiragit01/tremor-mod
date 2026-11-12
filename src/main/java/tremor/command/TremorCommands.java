@@ -184,6 +184,7 @@ public final class TremorCommands {
                                 .executes(ctx -> merge(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
                 .then(Commands.literal("split").executes(TremorCommands::split))
                 .then(tremor.entity.Police.command())
+                .then(tremor.entity.Sleuths.command())
                 .then(Commands.literal("mass")
                         .then(Commands.argument("mass", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,
                                         tremor.core.behavior.Mass.MAX_JOINED))
