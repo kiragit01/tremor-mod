@@ -38,7 +38,7 @@ wait 6
 bench oil_loose 10
 cmd tick rate 20
 wait 40
-cmd tremor depth oil fill loose
+cmd tremor depth oil fill full
 cmd tremor depth leave
 wait 40
 hud on

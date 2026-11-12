@@ -1,6 +1,6 @@
 # The oil's stain over a flat stone wall (/tremor depth wall, evenly lit), head-on, at /tick rate 5, a frame every two
 # ticks, the same run and seed both times: filling every pixel before a block turns (/tremor depth oil fill full), then
-# landing loose in big splats (fill loose, the default). Veins as trails.
+# landing loose in big splats (fill loose, the option). Veins as trails.
 #   fu   fill full
 #   lo   fill loose
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-fill.txt
@@ -237,7 +237,7 @@ wait 2
 screenshot lo049
 wait 2
 cmd tick rate 20
-cmd tremor depth oil fill loose
+cmd tremor depth oil fill full
 cmd tremor depth leave
 wait 40
 hud on

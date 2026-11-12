@@ -1400,10 +1400,10 @@ public final class Depth {
 
     /**
      * Whether the stain inks every texel of a block before the block turns ({@code /tremor depth oil fill full}, the
-     * first way) or lands loose, in big splats, the block turning once about three quarters of it is inked
-     * ({@code loose}, the default). The client draws it; the times are the same.
+     * default) or lands loose, in big splats, the block turning once about three quarters of it is inked
+     * ({@code loose}, tried and kept as an option). The client draws it; the times are the same.
      */
-    private static boolean fullFill;
+    private static boolean fullFill = true;
 
     private static int fillCommand(CommandContext<CommandSourceStack> ctx, boolean full) {
         fullFill = full;
