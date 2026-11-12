@@ -47,6 +47,10 @@ public final class OilRenderer {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         TremorOilPayload oil = DepthClient.oil();
+        if (mc.level == null || !DepthClient.here()) {
+            stainDue.clear();
+            stainSeen.clear();
+        }
         if (mc.level == null || mc.isPaused() || !oil.on() || !DepthClient.here()) {
             trail.clear();
             return;
@@ -130,6 +134,13 @@ public final class OilRenderer {
             lastGap(event, cam, time, (mc.level.getGameTime() + pt - oil.collapse()) / 20.0);
         }
         if (!oil.on()) {
+            // No creature: only its stain coming over rock (the wall's film), the oil coming from (x, y, z).
+            if (oil.stains().length > 0 || !stainDue.isEmpty()) {
+                MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
+                dabs(buffers.getBuffer(RenderType.solid()), oil.stains(), cam, new Vec3(oil.x(), oil.y(), oil.z()),
+                        mc.level.getGameTime() + pt);
+                buffers.endBatch(RenderType.solid());
+            }
             return;
         }
         if (bakedFor != mc.level || mass == null) {
@@ -229,6 +240,13 @@ public final class OilRenderer {
     /** One black copy of the oil, its middle at {@code (x, y, z)} from the camera, grown on every side by {@code grow}. */
     /** The dabs are drawn over this long (seconds) before a block goes black, and only this near the camera. */
     private static final double DAB_WINDOW = 1.2, DAB_NEAR = 14;
+    /**
+     * Every stain told of: the game tick its block goes black, and when it was first told of. Each is kept this many
+     * ticks past its time, its face all dabs, so nothing of the rock shows while the black block is put in its place.
+     */
+    private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap stainDue = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
+    private static final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap stainSeen = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
+    private static final double DAB_KEEP = 8;
     /** Each face's two axes across it, the first crossed with the second giving its outward normal. */
     private static final int[][][] FACE_AXES = {
             {{1, 0, 0}, {0, 0, 1}}, {{0, 0, 1}, {1, 0, 0}}, {{0, 1, 0}, {1, 0, 0}},
@@ -237,17 +255,30 @@ public final class OilRenderer {
     /**
      * The oil's stain coming over the rock: on every face of a block going black that the camera can see, small dabs of
      * pure black snapped to the texel grid, more of them and bigger the nearer the block's turn, the first near the side
-     * the oil comes from (the head's side); a hair above the face, hard-edged, nothing fading. Nothing for blocks
-     * already black.
+     * the oil comes from (the head's side); a hair above the face, hard-edged, nothing fading; dropped a moment after
+     * the block has gone black.
      */
     private static void dabs(VertexConsumer out, long[] stains, Vec3 cam, Vec3 head, double ticks) {
         var level = Minecraft.getInstance().level;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         for (int n = 0; n + 1 < stains.length; n += 2) {
-            BlockPos p = BlockPos.of(stains[n]);
-            double progress = 1 - (stains[n + 1] - ticks) / (20 * DAB_WINDOW);
-            if (progress <= 0 || cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) > DAB_NEAR * DAB_NEAR
-                    || level.getBlockState(p).is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+            stainDue.put(stains[n], stains[n + 1]);
+            stainSeen.putIfAbsent(stains[n], ticks);
+        }
+        for (var it = stainDue.long2LongEntrySet().iterator(); it.hasNext(); ) {
+            var stain = it.next();
+            long key = stain.getLongKey(), due = stain.getLongValue();
+            if (ticks > due + DAB_KEEP) {
+                it.remove();
+                stainSeen.remove(key);
+                continue;
+            }
+            BlockPos p = BlockPos.of(key);
+            // From nothing when the stain was first told of (the server may tell of it later than the window before
+            // its time), so no face ever gets many dabs at once.
+            double span = Math.min(20 * DAB_WINDOW, due - stainSeen.get(key));
+            double progress = span <= 0 ? 1 : 1 - (due - ticks) / span;
+            if (progress <= 0 || cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) > DAB_NEAR * DAB_NEAR) {
                 continue;
             }
             Vec3 toHead = head.subtract(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
@@ -268,7 +299,7 @@ public final class OilRenderer {
                 double ox = p.getX() + (d.getStepX() > 0 ? 1.002 : d.getStepX() < 0 ? -0.002 : 0) - cam.x;
                 double oy = p.getY() + (d.getStepY() > 0 ? 1.002 : d.getStepY() < 0 ? -0.002 : 0) - cam.y;
                 double oz = p.getZ() + (d.getStepZ() > 0 ? 1.002 : d.getStepZ() < 0 ? -0.002 : 0) - cam.z;
-                for (int[] r : tremor.core.depth.DepthLook.dabs(stains[n] * 6 + d.ordinal(), progress)) {
+                for (int[] r : tremor.core.depth.DepthLook.dabs(key * 6 + d.ordinal(), Math.min(1, progress))) {
                     // r: across from r[0] to r[2], along (from the oil's side) from r[1] to r[3], in texels.
                     double along0 = fromHigh ? 16 - r[3] : r[1], along1 = fromHigh ? 16 - r[1] : r[3];
                     double a0 = (alongA ? along0 : r[0]) / 16, a1 = (alongA ? along1 : r[2]) / 16;

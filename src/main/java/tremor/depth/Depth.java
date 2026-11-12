@@ -158,6 +158,8 @@ public final class Depth {
         final java.util.Set<BlockPos> body = new java.util.HashSet<>();
         /** Rock the oil's stain is coming to, and the game tick it goes black at (the client dabs it till then). */
         final Map<BlockPos, Long> stainDue = new HashMap<>();
+        /** The stain spreading over a wall ({@code /tremor depth wall}), or null. */
+        Wall wall;
         final Map<BlockPos, BlockState> under = new HashMap<>();
 
         Event(ServerPlayer p, ResourceKey<Level> fromLevel, Vec3 fromPos) {
@@ -260,6 +262,8 @@ public final class Depth {
                 .then(Commands.literal("glow")
                         .then(Commands.literal("on").executes(ctx -> glowCommand(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> glowCommand(ctx, false))))
+                .then(Commands.literal("wall").executes(ctx -> wallCommand(ctx, false))
+                        .then(Commands.literal("lantern").executes(ctx -> wallCommand(ctx, true))))
                 .then(Commands.literal("pilot").executes(ctx -> {
                     pilot = !pilot;
                     ctx.getSource().sendSuccess(() -> Component.literal("The Depth: pilot " + (pilot ? "on" : "off")), false);
@@ -573,6 +577,9 @@ public final class Depth {
                 }
                 if (e.playing && e.phase == Phase.INSIDE) {
                     sendOil(e, player);
+                }
+                if (e.wall != null && e.phase == Phase.INSIDE) {
+                    wall(e, player, level);
                 }
                 if (t >= DepthMotion.END && !e.play) {
                     clearBeam(e, level);
@@ -1351,6 +1358,15 @@ public final class Depth {
         e.body.clear();
         e.body.addAll(now);
         veins(e, level);
+        stainDue(e, level);
+        long black = e.oil.blackening();
+        if (black != DepthOil.NONE) {
+            stain(e, level, e.cell(black));
+        }
+    }
+
+    /** The rock whose time has come goes black. */
+    private static void stainDue(Event e, ServerLevel level) {
         for (var it = e.stainDue.entrySet().iterator(); it.hasNext(); ) {
             var due = it.next();
             if (due.getValue() <= level.getGameTime()) {
@@ -1358,14 +1374,109 @@ public final class Depth {
                 it.remove();
             }
         }
-        long black = e.oil.blackening();
-        if (black != DepthOil.NONE) {
-            stain(e, level, e.cell(black));
-        }
     }
 
     /** How long (seconds) the client dabs a block of rock with black before it goes black. */
     private static final double STAIN_DABS = 0.4;
+
+    /**
+     * The stain spreading over a flat wall, a film's: its front layer's blocks from the left edge as seen from where it
+     * was built ({@code left} its bottom corner, {@code right} the way along it, {@code width} by {@code height}), the
+     * game tick the oil reached its left edge, and which of its blocks have their time set.
+     */
+    private record Wall(BlockPos left, int[] right, int width, int height, long start, java.util.Set<BlockPos> set) {
+    }
+
+    /** The wall: how far in front of the eyes, how wide and high, and how long after it stands the oil reaches it. */
+    private static final int WALL_AT = 7, WALL_WIDTH = 13, WALL_HEIGHT = 9;
+    private static final double WALL_WAIT = 1;
+
+    /**
+     * {@code /tremor depth wall [lantern]}: a flat stone wall two blocks thick across the view in front of the player,
+     * evenly lit by a plane of light blocks a block in front of it (with {@code lantern} only the player's own), and
+     * the oil's stain spreading over it from its left edge as it does beside the oil creature (a film's: in the game
+     * only the rock beside the creature's body and on its veins goes black). All of it water again when the run ends.
+     */
+    private static int wallCommand(CommandContext<CommandSourceStack> ctx, boolean lantern) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Event e = event;
+        if (e == null || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("Not in the Depth's scene"));
+            return 0;
+        }
+        ServerLevel level = player.serverLevel();
+        Vec3 look = player.getLookAngle();
+        // Square to the view's nearest level axis, so the wall is flat to the camera.
+        int[] toward = Math.abs(look.x) > Math.abs(look.z) ? new int[]{look.x > 0 ? 1 : -1, 0} : new int[]{0, look.z > 0 ? 1 : -1};
+        int[] right = {-toward[1], toward[0]};
+        BlockPos eye = BlockPos.containing(player.getEyePosition());
+        BlockPos front = eye.offset(toward[0] * WALL_AT, 0, toward[1] * WALL_AT);
+        BlockPos left = front.offset(-right[0] * (WALL_WIDTH / 2), -(WALL_HEIGHT / 2), -right[1] * (WALL_WIDTH / 2));
+        BlockState light = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15).setValue(LightBlock.WATERLOGGED, true);
+        for (int c = 0; c < WALL_WIDTH; c++) {
+            for (int r = 0; r < WALL_HEIGHT; r++) {
+                BlockPos at = left.offset(right[0] * c, r, right[1] * c);
+                for (int deep = 0; deep < 2; deep++) {
+                    BlockPos b = at.offset(toward[0] * deep, 0, toward[1] * deep);
+                    place(level, b, Blocks.STONE.defaultBlockState());
+                    e.built.add(b);
+                }
+                BlockPos lit = at.offset(-toward[0], 0, -toward[1]);
+                place(level, lit, lantern ? Blocks.WATER.defaultBlockState() : light);
+                e.built.add(lit);
+                if (!lantern) {
+                    e.keep.add(lit);
+                }
+            }
+        }
+        e.stainDue.clear();
+        e.wall = new Wall(left, right, WALL_WIDTH, WALL_HEIGHT, level.getGameTime() + Math.round(20 * WALL_WAIT),
+                new java.util.HashSet<>());
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: a wall, the oil coming over it"
+                + (lantern ? " under the lantern alone" : "")), false);
+        return 1;
+    }
+
+    /**
+     * The wall's front moving from its left edge at the oil creature's speed: rock it has reached goes black after its
+     * own delay (patch by patch, as beside the creature), rock on a vein within that vein's lead of it goes ahead, a
+     * trail of dabs; the client is told the stains coming and when each goes black, as in the tunnels.
+     */
+    private static void wall(Event e, ServerPlayer player, ServerLevel level) {
+        Wall w = e.wall;
+        long now = level.getGameTime();
+        double front = (now - w.start()) / 20.0 * DepthOil.SPEED;
+        for (int c = 0; c < w.width() && front >= 0; c++) {
+            for (int r = 0; r < w.height(); r++) {
+                BlockPos b = w.left().offset(w.right()[0] * c, r, w.right()[1] * c);
+                if (w.set().contains(b)) {
+                    continue;
+                }
+                double ahead = c - front;
+                if (ahead <= 0) {
+                    schedule(e, level, b, now + Math.round(20 * (STAIN_DABS
+                            + tremor.core.depth.DepthLook.stainDelay(b.getX(), b.getY(), b.getZ(), e.seed))));
+                } else if (tremor.core.depth.DepthLook.vein(b.getX(), b.getY(), b.getZ(), e.seed)
+                        && ahead <= tremor.core.depth.DepthLook.veinLead(b.getX(), b.getY(), b.getZ(), e.seed)) {
+                    schedule(e, level, b, now + Math.round(20 * (STAIN_DABS + 0.6 * ahead / 5)));
+                } else {
+                    continue;
+                }
+                w.set().add(b);
+            }
+        }
+        stainDue(e, level);
+        java.util.List<Long> pairs = new java.util.ArrayList<>();
+        for (var due : e.stainDue.entrySet()) {
+            pairs.add(due.getKey().asLong());
+            pairs.add(due.getValue());
+        }
+        // Where the oil comes from: off the wall's left edge, at its middle height, in front of it.
+        BlockPos from = w.left().offset(-w.right()[0] * 2, w.height() / 2, -w.right()[1] * 2);
+        PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
+                from.getZ() + 0.5, false, e.uv, false, (float) e.charge, -1, new long[0], pilot, glow,
+                pairs.stream().mapToLong(Long::longValue).toArray()));
+    }
 
     /** Rock at {@code pos} (if it is rock the stain can take) is to go black at game tick {@code at}, or sooner. */
     private static void schedule(Event e, ServerLevel level, BlockPos pos, long at) {

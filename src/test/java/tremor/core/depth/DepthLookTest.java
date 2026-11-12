@@ -109,5 +109,21 @@ class DepthLookTest {
         for (int[] d : DepthLook.dabs(999L, 1)) {
             assertTrue(d[0] >= 0 && d[1] >= 0 && d[2] <= 16 && d[3] <= 16 && d[2] > d[0] && d[3] > d[1]);
         }
+        // By its turn every face is wholly black, so the black block put in its place pops nothing.
+        java.util.Random random = new java.util.Random(3);
+        for (int face = 0; face < 300; face++) {
+            long key = random.nextLong() >>> 20;
+            boolean[] black = new boolean[256];
+            for (int[] d : DepthLook.dabs(key, 1)) {
+                for (int u = d[0]; u < d[2]; u++) {
+                    for (int v = d[1]; v < d[3]; v++) {
+                        black[u * 16 + v] = true;
+                    }
+                }
+            }
+            for (int t = 0; t < 256; t++) {
+                assertTrue(black[t], "texel " + t + " of face " + key + " left at its turn");
+            }
+        }
     }
 }

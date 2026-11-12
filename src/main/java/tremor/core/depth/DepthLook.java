@@ -232,10 +232,10 @@ public final class DepthLook {
     public static final int DABS = 24;
 
     /**
-     * The dabs of black on a face going black, at {@code progress} (0 the first, 1 the face as good as covered), the
+     * The dabs of black on a face going black, at {@code progress} (0 the first, 1 the face covered), the
      * oil coming from texel row 0 (the face's grid turned so): rectangles snapped to the 16-a-block texel grid, 1 to 4
      * by 1 to 6, the first near the side the oil comes from and a few flung further on, each growing a texel or two
-     * after it appears. As {u0, v0, u1, v1} in texels.
+     * after it appears, all swelling over the last stretch until the face is covered. As {u0, v0, u1, v1} in texels.
      */
     public static java.util.List<int[]> dabs(long key, double progress) {
         java.util.List<int[]> out = new java.util.ArrayList<>();
@@ -247,7 +247,9 @@ public final class DepthLook {
             boolean flung = unit((int) key, (int) (key >>> 32), n, 42) < 0.15;
             double reach = flung ? 16 : 16 * Math.min(1, 0.25 + appear);
             int w = 1 + (int) (unit((int) key, n, 1, 43) * 4), h = 1 + (int) (unit((int) key, n, 2, 44) * 6);
-            int grow = (int) Math.min(2, (progress - appear) * 6);
+            // Each grows a texel or two after it appears, then all swell texel by texel over the last stretch, so the
+            // face is wholly black by its turn and the black block put in its place changes nothing.
+            int grow = (int) Math.min(2, (progress - appear) * 6) + (int) (Math.max(0, (progress - 0.6) / 0.4) * 9);
             int u0 = (int) (unit((int) key, n, 3, 45) * (16 - w)), v0 = (int) (unit((int) key, n, 4, 46) * Math.max(1, reach - h));
             out.add(new int[]{Math.max(0, u0 - grow / 2), Math.max(0, v0 - grow / 2), Math.min(16, u0 + w + grow),
                     Math.min(16, v0 + h + grow)});
