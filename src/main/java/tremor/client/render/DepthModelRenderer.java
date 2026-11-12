@@ -112,6 +112,9 @@ public final class DepthModelRenderer {
     private static final double BED = 0.45;
     /** A plate's cells along a seam, shut: a little darker, so the seams show where it will part. */
     private static final double SEAM = 0.62;
+    /** Each baked mesh's block's texture, for the levels of detail at full size ({@link DepthModelLod}). */
+    private static final Map<VertexList, net.minecraft.client.renderer.texture.TextureAtlasSprite> SPRITES =
+            new HashMap<>();
     private static final ProbeLevel PROBE = new ProbeLevel();
     private static final Turned TURNED = new Turned();
 
@@ -121,7 +124,7 @@ public final class DepthModelRenderer {
     public static void accept(TremorDepthModelPayload payload) {
         shown = payload.on() ? payload : null;
         shownIn = Minecraft.getInstance().level;
-        if (shown != null && (shown.scale() != requested || shown.form() != requestedForm
+        if (shown != null && !DepthModelLod.wanted(shown.scale()) && (shown.scale() != requested || shown.form() != requestedForm
                 || (shown.maw() != 0) != requestedPlates)) {
             // Worked out away from the render thread (a tenth of a second at 1:8); until then nothing shows.
             double scale = requested = shown.scale();
@@ -150,12 +153,29 @@ public final class DepthModelRenderer {
             return;
         }
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || level != shownIn || (model = building.getNow(null)) == null) {
+        if (level == null || level != shownIn) {
             return;
         }
+        boolean lod = DepthModelLod.wanted(shown.scale());
         long start = System.nanoTime();
-        bake(level);
-        lay(level);
+        if (lod) {
+            bake(level);
+            family = TremorDepthPayload.family(shown.skin());
+            dark = family >= TremorDepthPayload.SLICK && family < TremorDepthPayload.SLICK + darkSkins.size();
+            if ((model = DepthModelLod.base(shown.scale(), shown.form(), family)) == null) {
+                return;
+            }
+            if (laidFor != model) {
+                laidFor = model;
+                eyeFrame(model.form);
+            }
+        } else {
+            if (building == null || (model = building.getNow(null)) == null) {
+                return;
+            }
+            bake(level);
+            lay(level);
+        }
         // The model's axes in the world: its head (-u) to the left of one looking into its eye, its side (+w) away
         // from the eye; its local origin (u = 0 on its axis) the middle of its length's distance from its middle.
         Direction eye = Direction.from2DDataValue(shown.facing());
@@ -168,20 +188,30 @@ public final class DepthModelRenderer {
         float lx = (float) (dx * f[0] + dz * f[2]), ly = (float) dy, lz = (float) (dx * side[0] + dz * side[2]);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = TURNED.set(buffers.getBuffer(RenderType.solid()), f, UP, side);
-        int vertices = 0, drawn = count;
-        for (int n = 0; n < count; n++) {
+        int vertices = 0, drawn = lod ? 0 : count;
+        for (int n = 0; n < count && !lod; n++) {
             vertices += meshes[n].emitCorners(out, xs[n] - lx, ys[n] - ly, zs[n] - lz, hiddens[n], FULL, shades[n]);
         }
         // The scene's own time: still while the game's ticks are frozen (a film steps them a frame at a time).
         double t = (level.getGameTime() + (level.tickRateManager().runsNormally()
                 ? event.getPartialTick().getGameTimeDeltaPartialTick(false) : 0)) / 20.0;
-        if (model.form.living()) {
+        if (lod) {
+            org.joml.Vector3f look = event.getCamera().getLookVector();
+            double[] localLook = {look.x() * f[0] + look.z() * f[2], look.y(), look.x() * side[0] + look.z() * side[2]};
+            buffers.endBatch(RenderType.solid());
+            int[] made = DepthModelLod.draw(buffers, TURNED, f, side, lx, ly, lz, localLook, t, model.form,
+                    model.form.living() ? model.form.pieces(t) : model.form.pieces(), 200 - shown.y());
+            drawn += made[0];
+            vertices += made[1];
+            pieces.clear();
+            out = TURNED.set(buffers.getBuffer(RenderType.solid()), f, UP, side);
+        } else if (model.form.living()) {
             int[] made = livingSkin(out, t, lx, ly, lz);
             drawn += made[0];
             vertices += made[1];
             placePieces(model.form.pieces(t));
         }
-        if (model.maw != null) {
+        if (model.maw != null && !lod) {
             int[] made = plates(out, t, lx, ly, lz);
             drawn += made[0];
             vertices += made[1];
@@ -213,6 +243,7 @@ public final class DepthModelRenderer {
             dispatcher.renderBatched(state, BlockPos.ZERO, PROBE, new PoseStack(), mesh, false, random, data, type);
         }
         PROBE.set(null, 0, 0);
+        SPRITES.put(mesh, dispatcher.getBlockModelShaper().getParticleIcon(state));
         return mesh;
     }
 
@@ -222,6 +253,7 @@ public final class DepthModelRenderer {
             return;
         }
         bakedFor = level;
+        SPRITES.clear();
         flesh = new ArrayList<>();
         for (var block : tremor.block.TremorBlocks.DEPTH_FLESH) {
             flesh.add(bakeAll(level, block.get().defaultBlockState()));
@@ -278,14 +310,7 @@ public final class DepthModelRenderer {
         count = 0;
         double s = model.scale;
         DepthForm form = model.form;
-        eyeAt = form.eye();
-        eyeN = DepthForm.normal(form::outside, eyeAt[0], eyeAt[1], eyeAt[2]);
-        // Along the body as near as the surface lets it, and across.
-        eyeA = new double[]{1 - eyeN[0] * eyeN[0], -eyeN[0] * eyeN[1], -eyeN[0] * eyeN[2]};
-        double al = Math.sqrt(eyeA[0] * eyeA[0] + eyeA[1] * eyeA[1] + eyeA[2] * eyeA[2]);
-        eyeA = new double[]{eyeA[0] / al, eyeA[1] / al, eyeA[2] / al};
-        eyeB = new double[]{eyeN[1] * eyeA[2] - eyeN[2] * eyeA[1], eyeN[2] * eyeA[0] - eyeN[0] * eyeA[2],
-                eyeN[0] * eyeA[1] - eyeN[1] * eyeA[0]};
+        eyeFrame(form);
         dark = family >= TremorDepthPayload.SLICK && family < TremorDepthPayload.SLICK + darkSkins.size();
         DepthModelRenderer.family = family;
         int cells = model.i.length;
@@ -373,6 +398,39 @@ public final class DepthModelRenderer {
         placePieces(form.pieces());
         tremor.Tremor.LOGGER.info("depth model {} 1:{}: {} skin cells, {} under them, {} copies, {} pieces",
                 DepthForm.NAMES[shown.form()], s, model.i.length, model.underI.length, count, pieces.size());
+    }
+
+    /** The eye's middle and its frame there: along the body as near as the surface lets it, across, and out. */
+    private static void eyeFrame(DepthForm form) {
+        eyeAt = form.eye();
+        eyeN = DepthForm.normal(form::outside, eyeAt[0], eyeAt[1], eyeAt[2]);
+        eyeA = new double[]{1 - eyeN[0] * eyeN[0], -eyeN[0] * eyeN[1], -eyeN[0] * eyeN[2]};
+        double al = Math.sqrt(eyeA[0] * eyeA[0] + eyeA[1] * eyeA[1] + eyeA[2] * eyeA[2]);
+        eyeA = new double[]{eyeA[0] / al, eyeA[1] / al, eyeA[2] / al};
+        eyeB = new double[]{eyeN[1] * eyeA[2] - eyeN[2] * eyeA[1], eyeN[2] * eyeA[0] - eyeN[0] * eyeA[2],
+                eyeN[0] * eyeA[1] - eyeN[1] * eyeA[0]};
+    }
+
+    /** The mesh of a cell made of {@code material} standing for the body's cell {@code (i, j, k)}, in the skin shown. */
+    static VertexList cellMesh(int material, int i, int j, int k) {
+        return mesh(material, family, dark, i, j, k);
+    }
+
+    /** A tooth's pale block by its number. */
+    static VertexList toothMesh(int seed) {
+        return teeth.get((int) (DepthLook.unit(seed, 0, 0, 9) * teeth.size()));
+    }
+
+    /** The texture of the block a baked mesh is of (stone for one this renderer did not bake). */
+    static net.minecraft.client.renderer.texture.TextureAtlasSprite sprite(VertexList mesh) {
+        var sprite = SPRITES.get(mesh);
+        return sprite != null ? sprite : Minecraft.getInstance().getBlockRenderer().getBlockModelShaper()
+                .getParticleIcon(Blocks.STONE.defaultBlockState());
+    }
+
+    /** {@link #look(int, boolean, double, double, double)} in the skin shown. */
+    static double look(int material, double u, double v, double w) {
+        return look(material, dark, u, v, w);
     }
 
     /** The pieces as blocks of their real size: each piece's mesh by its material (a tooth's of the pale blocks). */
@@ -574,7 +632,7 @@ public final class DepthModelRenderer {
      * How far the hide at model point {@code (u, v, w)} is pushed in by the eye's funnel, open and still, round the
      * form's eye (model blocks; negative at its lip).
      */
-    private static double dent(double u, double v, double w, double s) {
+    static double dent(double u, double v, double w, double s) {
         double du = u * s - eyeAt[0], dv = v * s - eyeAt[1], dw = w * s - eyeAt[2];
         double r = Math.sqrt(du * du + dv * dv + dw * dw);
         if (r > 2 * (DepthLook.FUNNEL_R + 5)) {
@@ -605,7 +663,7 @@ public final class DepthModelRenderer {
 
     /** The lens: the creature's cubes of pure unlit black under the funnel's rim, at the model's scale. */
     private static void lens(VertexConsumer out, float lx, float ly, float lz) {
-        double s = model.scale;
+        double s = shown.scale();
         float grow = (float) ((1 / s - 1) / 2);
         for (double[] c : DepthLook.lens()) {
             for (int layer = 0; layer < 2; layer++) {
@@ -621,7 +679,7 @@ public final class DepthModelRenderer {
      * the model's scale, drawn added at full brightness with the fog held off it.
      */
     private static void pupil(double[] f, double[] side, float lx, float ly, float lz) {
-        double s = model.scale;
+        double s = shown.scale();
         double[] mid = onEye(DepthLook.LENS_UNDER, 0, 0, 0);
         // The camera from the lens's middle in the body's real blocks (the model's x runs against u).
         double tu = -lx * s - mid[0], tv = ly * s - mid[1], tw = lz * s - mid[2];

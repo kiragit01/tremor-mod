@@ -48,10 +48,23 @@ public final class DepthModel {
     }
 
     public DepthModel(DepthForm form, double scale, boolean withPlates) {
+        this(form, scale, withPlates, null);
+    }
+
+    /**
+     * Only the part of the form within {@code box} (real u, v, w from and to; null for all of it): the near levels of
+     * detail of a model at full size ({@code DepthModelLod}), whose whole would be tens of millions of cells. Cells on
+     * the box's faces take its outside for water; they are never drawn, the box reaching well past what is.
+     */
+    public DepthModel(DepthForm form, double scale, boolean withPlates, double[] box) {
         this.form = form;
         this.scale = scale;
         maw = withPlates ? new DepthMaw(form, scale) : null;
-        double[] b = form.bounds();
+        double[] b = form.bounds().clone();
+        for (int a = 0; box != null && a < 6; a += 2) {
+            b[a] = Math.max(b[a], box[a]);
+            b[a + 1] = Math.max(b[a], Math.min(b[a + 1], box[a + 1]));
+        }
         i0 = (int) Math.floor(b[0] / scale) - 1;
         j0 = (int) Math.floor(b[2] / scale) - 1;
         k0 = (int) Math.floor(b[4] / scale) - 1;

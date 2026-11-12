@@ -38,7 +38,7 @@ public final class DepthModelCommand {
     }
 
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
-        ArgumentBuilder<CommandSourceStack, ?> scaleArg = Commands.argument("scale", DoubleArgumentType.doubleArg(2, 32))
+        ArgumentBuilder<CommandSourceStack, ?> scaleArg = Commands.argument("scale", DoubleArgumentType.doubleArg(1, 32))
                 .executes(ctx -> show(ctx, DoubleArgumentType.getDouble(ctx, "scale"), skin, form));
         for (int s = 0; s < TremorDepthPayload.SKIN_NAMES.length; s++) {
             int family = s;
@@ -91,7 +91,9 @@ public final class DepthModelCommand {
         double length = (b[1] - b[0]) / scale;
         Vec3 from = player.getEyePosition();
         double x = from.x + look.getStepX() * 0.9 * length, z = from.z + look.getStepZ() * 0.9 * length;
-        double y = Math.max(from.y, player.getY() + 3 - b[2] / scale);
+        // Small, its underside clears the feet; at full size or half (the box far below the body's belly) its axis at
+        // the eyes, so it lies in the Depth's water from a camera at mid depth.
+        double y = scale <= 2 ? from.y : Math.max(from.y, player.getY() + 3 - b[2] / scale);
         shown = new TremorDepthModelPayload(true, scale, skin, form, x, y, z, eye.get2DDataValue(), maw);
         PacketDistributor.sendToPlayer(player, shown);
         String ratio = scale % 1 == 0 ? String.valueOf((long) scale) : String.valueOf(scale);

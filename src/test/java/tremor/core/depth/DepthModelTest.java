@@ -154,4 +154,27 @@ class DepthModelTest {
             assertTrue(lastShut > last, name + ": shuts as fast as it opens");
         }
     }
+
+    @Test
+    void aBoxOfTheModelIsTheWholeOnesCellsWithinIt() {
+        DepthForm form = DepthForm.of(1);
+        DepthModel whole = new DepthModel(form, 8);
+        double[] box = {100, 400, -60, 60, -90, 20};
+        DepthModel part = new DepthModel(form, 8, false, box);
+        int compared = 0;
+        for (int n = 0; n < whole.i.length; n++) {
+            int a = whole.i[n], b = whole.j[n], c = whole.k[n];
+            // Away from the box's faces, where its outside is taken for water.
+            if (a * 8 < box[0] + 24 || a * 8 > box[1] - 24 || b * 8 < box[2] + 24 || b * 8 > box[3] - 24
+                    || c * 8 < box[4] + 24 || c * 8 > box[5] - 24) {
+                continue;
+            }
+            int m = part.skinAt(a, b, c);
+            assertTrue(m >= 0, "a skin cell missing from the box at " + a + " " + b + " " + c);
+            assertEquals(whole.smooth[n], part.smooth[m]);
+            assertEquals(whole.open[n], part.open[m]);
+            compared++;
+        }
+        assertTrue(compared > 100, compared + " compared");
+    }
 }
