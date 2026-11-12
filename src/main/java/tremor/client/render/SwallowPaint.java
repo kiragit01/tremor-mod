@@ -13,6 +13,7 @@ import tremor.Tremor;
 import tremor.client.awakening.AwakeningGround;
 import tremor.core.math.Vec3;
 import tremor.core.shape.AwakeningField;
+import tremor.core.shape.SwallowBlots;
 import tremor.core.shape.SwallowInside;
 import tremor.core.shape.SwallowShape;
 
@@ -25,7 +26,8 @@ import java.util.List;
  * from inside a copy (the player's eyes under the hill) the same, turned inside out as the copy is
  * ({@link VertexList#emitInside}). Only whole opaque blocks get dabs; another block (a path, a slab) only darkens when
  * eaten, and the plants on the ground darken with the face they stand on. The paint heals the way it came as the hill
- * settles ({@link AwakeningGround#insideShare}).
+ * settles ({@link AwakeningGround#insideShare}). The dabs are cut face by face, or (by default) are free blots on one
+ * grid over the whole hill ({@link SwallowBlots}), crossing the copies' edges.
  * <p>
  * The look {@link SwallowShape#OPENS} paints too, whatever the inside: the floor of its hole goes black in dabs as it
  * opens, and every copy under it when it closes over the player; the lips show the layers under the ground in the
@@ -61,7 +63,7 @@ final class SwallowPaint {
     private static final float[][] AXIS_A = {{1, 0, 0}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
     private static final float[][] AXIS_B = {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}};
 
-    private static int inside = SwallowInside.PLAIN;
+    private static int inside = SwallowInside.PLAIN, blots = SwallowBlots.FREE;
     private static boolean opens;
     private static double seconds, share, focusX, focusZ, seed, progressNow;
     /** Each paint's sprite corners: u0, v0, u1, v1. */
@@ -73,6 +75,12 @@ final class SwallowPaint {
     private static final double[] progress = new double[6];
     private static final long[] keys = new long[6];
     private static final int[] dabs = new int[4 * SwallowInside.MAX_DABS];
+    /** The free blots' ink of each face of this copy, 16 rows of 16 bits a face. */
+    private static final int[] rows = new int[6 * SwallowInside.GRID];
+    /** The blots that can touch each face of the grid, kept: they are the grid's, the same every frame. */
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<SwallowBlots.Face> FACES =
+            new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    private static final int MAX_FACES = 1 << 16;
 
     private SwallowPaint() {
     }
@@ -86,6 +94,7 @@ final class SwallowPaint {
             opens = false;
             return false;
         }
+        blots = AwakeningGround.blots();
         seconds = AwakeningGround.insideSeconds();
         share = AwakeningGround.insideShare();
         progressNow = AwakeningGround.insideProgress();
@@ -159,6 +168,25 @@ final class SwallowPaint {
             }
             return n;
         }
+        // Free blots: the copy paints as the voxel k below its column, so the grid runs on over the hill's surface.
+        boolean free = blots == SwallowBlots.FREE && inside != SwallowInside.PLAIN && !(floor && k == 0);
+        if (free) {
+            int lx = col.x - col.axis.getStepX() * k, ly = col.y - col.axis.getStepY() * k;
+            int lz = col.z - col.axis.getStepZ() * k;
+            if (FACES.size() > MAX_FACES) {
+                FACES.clear();
+            }
+            full = 0;
+            for (int f = 0; f < 6; f++) {
+                final int face = f;
+                SwallowBlots.Face blotted = FACES.computeIfAbsent(SwallowInside.key(lx, ly, lz, 0, f),
+                        key -> SwallowBlots.face(lx, ly, lz, face));
+                int inked = SwallowBlots.mask(blotted, inside, seconds, focusX, focusZ, col.paintPeak, cap, rows,
+                        SwallowInside.GRID * f);
+                progress[f] = inked == SwallowInside.GRID * SwallowInside.GRID ? 1 : inked > 0 ? 0.5 : 0;
+                full |= progress[f] >= 1 ? 1 << f : 0;
+            }
+        }
         int n = 0;
         if (base == NONE) {
             n += mesh.emitCulled(out, x, y, z, full, grow);
@@ -186,7 +214,8 @@ final class SwallowPaint {
                 }
             }
             if (p > 0 && p < 1) {
-                int count = SwallowInside.dabs(keys[f], p, f >= 2, dabs);
+                int count = free ? SwallowBlots.rects(rows, SwallowInside.GRID * f, dabs)
+                        : SwallowInside.dabs(keys[f], p, f >= 2, dabs);
                 for (int i = 0; i < count; i++) {
                     int o = 4 * i;
                     n += quad(out, over[f], f, dabs[o], dabs[o + 1], dabs[o + 2], dabs[o + 3], x, y, z, s, c, lift,

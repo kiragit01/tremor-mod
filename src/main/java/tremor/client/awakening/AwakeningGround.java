@@ -79,7 +79,7 @@ public final class AwakeningGround {
      * 1, going down to 0 as the hill settles after the player was taken (or got away), so the paint heals as it
      * sinks. PLAIN when no hill swallows anybody (also its look).
      */
-    private static int inside, look, insideEvent;
+    private static int inside, look, blots, insideEvent;
     private static double insideSeconds, insideShare, insideProgress;
 
     /** The share of the swallowing that has passed (0..1; held once the hill settles, as the seconds are). */
@@ -94,6 +94,11 @@ public final class AwakeningGround {
 
     public static int inside() {
         return inside;
+    }
+
+    /** How that inside's paint comes ({@link tremor.core.shape.SwallowBlots}). */
+    public static int blots() {
+        return blots;
     }
 
     /** The look of that hill ({@link tremor.core.shape.SwallowShape}), as long as {@link #inside} is known. */
@@ -204,6 +209,7 @@ public final class AwakeningGround {
         if (swallowing) {
             inside = state.inside();
             look = state.look();
+            blots = state.blots();
             insideEvent = state.id();
             // Held where it was once the hill settles, so that only the share takes the paint away.
             insideSeconds = ((release < 1 ? releaseStart : gameTime) - state.phaseStart()) / TICKS_PER_SECOND;
