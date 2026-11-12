@@ -72,7 +72,7 @@ public final class PoliceRules {
      * The floor of column {@code (x, z)} nearest to {@code y} within {@code range} (above first on a tie): a solid voxel
      * with {@code open} open voxels over it; MIN_VALUE if none.
      */
-    static int floor(tremor.core.VoxelView view, int x, int y, int z, int range, int open) {
+    public static int floor(tremor.core.VoxelView view, int x, int y, int z, int range, int open) {
         for (int k = 0; k <= range; k++) {
             for (int sign = 1; sign >= -1; sign -= 2) {
                 int fy = y + sign * k;
@@ -142,6 +142,11 @@ public final class PoliceRules {
         /** The floor block it is on (its y). */
         public int floor() {
             return floor;
+        }
+
+        /** The way it heads (radians, from +x toward +z). */
+        public double heading() {
+            return heading;
         }
 
         /** How far it is from where it was put, horizontally. */
