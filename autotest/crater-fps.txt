@@ -4,7 +4,7 @@
 # sections changed and rebuilt by the clients a tick). The ground is the same for every crater and every rift of a
 # part: a copy of it is kept 200 blocks east and cloned back before each. Parts 1 and 2 dig with the blocks sent to
 # the players every 1, 2, 3, 4 ticks (awakening.craterSendTicks), back and forth, so noise of the machine falls on
-# all alike; part 3 with the default.
+# all alike; part 3 with the default; part 4 digs the crater of part 1 at 120, 60 and 240 blocks a tick.
 # Run it on a fresh world (the terrain is the generated one every time), alone on the machine:
 #   JAVA_TOOL_OPTIONS=-Dtremor.autotest.fresh=true ./gradlew runClientAutotest -Ptremor_autotest_script=crater-fps.txt
 # The crater is the configured one (radius 12, depth 20) at 60 -40; the rift is 50 long, along z, at 60 120; the big
@@ -262,5 +262,104 @@ config awakening.craterSendTicks 2
 cmd forceload remove 28 268 92 332
 cmd forceload remove 228 268 292 332
 
+
+# ---- 4. The crater of part 1 again, 120, 60 and 240 blocks a tick (the same effects a tick: does the cost go with the
+#      blocks?), each on the same ground, a 30-tick window from 5 ticks after it began ----
+log --- 4. blocks a tick
+config awakening.craterRadius 12
+config awakening.craterDepth 20
+cmd tp @s 43.5 120 -40.5 270 30
+wait 40
+waitchunks
+cmd forceload add 36 -64 84 -16
+cmd forceload add 236 -64 284 -16
+wait 40
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 120
+bench rate120_0_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate120_0_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 60
+bench rate60_1_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate60_1_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 240
+bench rate240_2_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate240_2_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 240
+bench rate240_3_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate240_3_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 60
+bench rate60_4_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate60_4_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 120
+bench rate120_5_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate120_5_dig 30
+wait 150
+cmd tremor info
+config awakening.craterBlocksPerTick 120
+cmd forceload remove 36 -64 84 -16
+cmd forceload remove 236 -64 284 -16
 hud on
 quit
