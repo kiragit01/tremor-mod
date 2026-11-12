@@ -183,6 +183,11 @@ public final class TremorCommands {
                         .then(Commands.argument("radius", DoubleArgumentType.doubleArg(1, 1000))
                                 .executes(ctx -> merge(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
                 .then(Commands.literal("split").executes(TremorCommands::split))
+                .then(Commands.literal("mass")
+                        .then(Commands.argument("mass", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,
+                                        tremor.core.behavior.Mass.MAX_JOINED))
+                                .executes(ctx -> mass(ctx, com.mojang.brigadier.arguments.IntegerArgumentType
+                                        .getInteger(ctx, "mass")))))
                 .then(Commands.literal("echo").executes(TremorCommands::echo))
                 .then(Commands.literal("ambush").executes(TremorCommands::ambush)
                         .then(Commands.literal("stop").executes(TremorCommands::ambushStop)))
@@ -360,6 +365,22 @@ public final class TremorCommands {
                 + "%d, tremor #%d of mass %d grows out of it", entity.instance(), mass, entity.mass(), half.instance(),
                 half.mass())));
         return half.instance();
+    }
+
+    /**
+     * {@code /tremor mass <n>}: the tremor the command goes to weighs {@code n} from now on, its hill growing or
+     * shrinking to that size over two seconds as in a join ({@link tremor.entity.Joining}); for making a huge one
+     * quickly in tests.
+     */
+    private static int mass(CommandContext<CommandSourceStack> ctx, int mass) throws CommandSyntaxException {
+        TremorRuntime runtime = requireRuntime(ctx.getSource());
+        TremorEntity entity = runtime.entity();
+        int before = entity.mass();
+        entity.setMass(mass);
+        entity.easeMass(entity.shownMass(), mass, ctx.getSource().getLevel().getGameTime());
+        answer(ctx.getSource(), () -> Component.literal(String.format(Locale.ROOT, "Tremor #%d: mass %d, was %d%s",
+                entity.instance(), mass, before, tremor.core.behavior.Mass.huge(mass) ? " (huge)" : "")));
+        return mass;
     }
 
     /** {@code /tremor ambush}: the nearest tremor lies in wait where it is ({@link TremorRuntime#lurk}). */

@@ -908,8 +908,10 @@ public final class TremorRuntime {
         if (entity != null) {
             graph.setMaxLeap(TremorConfig.COMMON.leap(entity.stage(), entity.frenzy()));
         }
-        search = new PathSearch(graph, start, goal, TremorConfig.COMMON.pathMaxNodes.get(),
-                entity.params().diveCost());
+        // A huge tremor keeps out of passages much narrower than its hill (its police go there).
+        search = new PathSearch(tremor.core.behavior.Mass.huge(entity.mass())
+                ? new tremor.core.graph.RoomyGraph(graph, graph.view(), start, tremor.core.surface.Room.HUGE) : graph,
+                start, goal, TremorConfig.COMMON.pathMaxNodes.get(), entity.params().diveCost());
     }
 
     private void stepSearch(TremorEntity entity) {

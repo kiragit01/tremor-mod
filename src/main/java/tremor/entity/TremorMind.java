@@ -37,6 +37,7 @@ import tremor.core.math.Vec3;
 import tremor.core.motion.Crawler;
 import tremor.core.motion.MotionParams;
 import tremor.core.path.Path;
+import tremor.core.surface.Room;
 import tremor.core.voxel.LineOfSight;
 import tremor.network.TremorStatePayload;
 import tremor.sound.TremorSounds;
@@ -129,6 +130,8 @@ final class TremorMind {
     static final int WANDER_ATTEMPTS = 48;
     /** Candidates tried for a search target: each a column scan. */
     static final int SEARCH_ATTEMPTS = 24;
+    /** A huge tremor draws a roam or search target this many times at most before it finds one with room. */
+    static final int ROOMY_PICKS = 4;
     /**
      * While the entity seeks, the way of a roam leg passes no player who can be taken nearer than
      * {@code awakening.reachDistance} plus this horizontally ({@link #keepAway}): the bump's route through the node
@@ -1397,13 +1400,32 @@ final class TremorMind {
             TremorConfig.Common config = TremorConfig.COMMON;
             double min = config.wanderMinRadius.get();
             double max = Math.max(min, config.wanderMaxRadius.get());
-            return SurfacePicker.wanderTarget(runtime.graph(), from, min, max, WANDER_VERTICAL_RANGE, viewerEye(from),
-                    params.minWanderDistance(), keepAway(minDistanceToPlayer), random, WANDER_ATTEMPTS);
+            return roomy(() -> SurfacePicker.wanderTarget(runtime.graph(), from, min, max, WANDER_VERTICAL_RANGE,
+                    viewerEye(from), params.minWanderDistance(), keepAway(minDistanceToPlayer), random,
+                    WANDER_ATTEMPTS));
         }
 
         @Override
         public Vec3 searchTarget(Vec3 center, double radius, RandomGenerator random) {
-            return SurfacePicker.searchTarget(runtime.graph(), center, radius, random, SEARCH_ATTEMPTS);
+            return roomy(() -> SurfacePicker.searchTarget(runtime.graph(), center, radius, random, SEARCH_ATTEMPTS));
+        }
+
+        /**
+         * A target {@code pick} draws; for a huge tremor only one with room for its hill ({@link Room}), drawn again up
+         * to {@value #ROOMY_PICKS} times: it does not roam or search into narrow places.
+         */
+        private Vec3 roomy(java.util.function.Supplier<Vec3> pick) {
+            if (!Mass.huge(entity.mass())) {
+                return pick.get();
+            }
+            for (int i = 0; i < ROOMY_PICKS; i++) {
+                Vec3 p = pick.get();
+                if (p == null || Room.roomy(runtime.graph().view(), (int) Math.floor(p.x()), (int) Math.floor(p.y()),
+                        (int) Math.floor(p.z()), Room.HUGE)) {
+                    return p;
+                }
+            }
+            return null;
         }
 
         /** Eye of the nearest player (not a spectator) within {@value #VIEWER_RANGE} blocks of {@code from}, or null. */
