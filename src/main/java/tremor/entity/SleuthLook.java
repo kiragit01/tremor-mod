@@ -45,8 +45,6 @@ final class SleuthLook {
          * {@code tremor.client.render.SleuthRenderer}).
          */
         PIXEL,
-        /** The same with mini blocks an eighth of a block across. */
-        PIXEL2,
         /** The first look: a grain or two of the floor block kicked up now and then. */
         DUST,
         /** A dark ragged spot under the floor: black dabs on the 16-texel grid of the blocks it passes, healing behind. */
@@ -123,19 +121,19 @@ final class SleuthLook {
     /** This tick of its look; returns the share of its pace it crawls at now (0: it stands). */
     double tick(ServerLevel level, PoliceRules.Dust d, SplittableRandom random, long now) {
         double pace = pace(random);
-        boolean pixelly = kind == Kind.PIXEL || kind == Kind.PIXEL2;
+        boolean pixelly = kind == Kind.PIXEL;
         if (!pixelly && pixel != 0) {
             pixelGone(level, d, now);
         }
         switch (kind) {
-            case PIXEL, PIXEL2 -> {
+            case PIXEL -> {
                 if (pixel == 0) {
                     pixel = MinorIds.next();
                     pixelSeed = random.nextLong();
                 }
                 if (now % 2 == 0) {
                     sendPixel(level, d, new tremor.network.TremorSleuthPayload(pixel, true, now, (float) d.x(),
-                            (float) d.z(), d.floor(), (float) d.heading(), pixelSeed, kind == Kind.PIXEL ? 4 : 2));
+                            (float) d.z(), d.floor(), (float) d.heading(), pixelSeed, 4));
                 }
             }
             case DUST -> {

@@ -1,47 +1,63 @@
 package tremor.core.shape;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
- * The pixel sleuth's bump (the user, 2026-11-12: the mini blocks push out and sink back in exactly as the tremor's
- * block copies do, only small): a smooth small bump at the sleuth, like {@link BumpShape} scaled down, travelling over
- * a fixed grid of mini columns on the floor, each column a whole number of texels across ({@code unit}), never sliding.
- * A column's height, in units of its own width, follows the bump continuously, so every column eases up and down;
- * a little ragged by a wobble that belongs to the world's grid. Plain Java; every number provisional.
+ * The pixel sleuth's body (the user's drawing and words, 2026-11-12): pieces of the floor, each 4 to 6 texels a side on
+ * the block's grid, anchored where they are and never sliding, pushed out and sunk back as a small round bump passes
+ * beneath, like the tremor's columns, only small. The pieces lie on a lattice four texels apart, each its own size by
+ * its place, so neighbours overlap and go into each other: the tallest piece in the middle, smaller and lower ones
+ * peeking out of it, one lumpy mound rather than a grid; at the rim a piece is a texel smaller. Heights are continuous,
+ * so every piece eases up and down; a piece shows from a texel up. Plain Java; every number provisional.
  */
 public final class PixelMound {
-    /** The bump's peak (units) and lengths (units: ahead, behind, to the side). */
-    static final double PEAK = 1.6, FRONT = 1.0, BACK = 1.45, SIDE = 0.95;
-    /** Columns farther than this from the middle (units) are always down. */
-    public static final double REACH = 4.5;
-    /** How much a column of the world's grid is higher or lower than the smooth bump, as a share of it. */
-    static final double WOBBLE = 0.22;
+    /** The bump's peak and spread (texels): round, no trail. */
+    static final double PEAK = 6.5, SPREAD = 6;
+    /** Pieces lie this many texels apart, and are drawn from this height on (texels). */
+    static final int LATTICE = 4;
+    public static final double SHOWN = 1;
+    /** Anchors farther than this from the middle (texels) are always down. */
+    static final double REACH = 15;
+
+    /** A piece: its corner and size on the world's texel grid, and its height (texels). */
+    public record Piece(int x, int z, int w, int l, double h) {
+    }
 
     private PixelMound() {
     }
 
     /**
-     * The height in units of the column {@code dx, dz} units from the bump's middle (column centre minus middle), the
-     * sleuth heading {@code heading} (radians), {@code cell} a hash of the column's place on the world's grid,
-     * {@code scale} 0..1 how far it has grown (or sunk).
+     * The pieces standing up around a bump at {@code mx, mz} (texels on the world's grid), {@code scale} 0..1 how far it
+     * has grown or sunk; each lies within one block (cut at its edges).
      */
-    public static double height(double dx, double dz, double heading, long cell, double scale) {
-        if (dx * dx + dz * dz > REACH * REACH || scale <= 0) {
-            return 0;
+    public static List<Piece> pieces(double mx, double mz, double scale) {
+        List<Piece> pieces = new ArrayList<>();
+        int a0x = (int) Math.floor((mx - REACH) / LATTICE), a1x = (int) Math.ceil((mx + REACH) / LATTICE);
+        int a0z = (int) Math.floor((mz - REACH) / LATTICE), a1z = (int) Math.ceil((mz + REACH) / LATTICE);
+        for (int ax = a0x; ax <= a1x; ax++) {
+            for (int az = a0z; az <= a1z; az++) {
+                long hash = mix(ax * 0x9E3779B97F4A7C15L ^ az * 0xC2B2AE3D27D4EB4FL);
+                int w = 4 + (int) ((hash >>> 8) % 3), l = 4 + (int) ((hash >>> 16) % 3);
+                int x = ax * LATTICE + (int) ((hash >>> 24) % 2), z = az * LATTICE + (int) ((hash >>> 28) % 2);
+                double cx = x + w / 2.0 - mx, cz = z + l / 2.0 - mz;
+                double h = PEAK * Math.exp(-(cx * cx + cz * cz) / (SPREAD * SPREAD)) * scale
+                        * (0.85 + 0.3 * ((hash >>> 40) & 0xFF) / 255.0);
+                if (h < SHOWN) {
+                    continue;
+                }
+                if (h < PEAK * 0.45) {
+                    w--; // smaller at the rim
+                    l--;
+                }
+                // Within its block: cut at the block's far edge.
+                int bx = Math.floorDiv(x, 16) * 16, bz = Math.floorDiv(z, 16) * 16;
+                w = Math.min(w, bx + 16 - x);
+                l = Math.min(l, bz + 16 - z);
+                pieces.add(new Piece(x, z, w, l, h));
+            }
         }
-        double c = Math.cos(heading), s = Math.sin(heading);
-        double a = dx * c + dz * s, b = -dx * s + dz * c;
-        double along = a >= 0 ? FRONT : BACK;
-        double h = PEAK * Math.exp(-(a * a / (along * along) + b * b / (SIDE * SIDE)));
-        return h * scale * (1 + (unit(cell, 3) * 2 - 1) * WOBBLE);
-    }
-
-    /** A hash of the column {@code cx, cz} of the world's grid. */
-    public static long cell(long cx, long cz) {
-        return mix(cx * 0x9E3779B97F4A7C15L ^ cz * 0xC2B2AE3D27D4EB4FL);
-    }
-
-    /** A number in 0..1 from {@code seed} and {@code salt}. */
-    static double unit(long seed, int salt) {
-        return (mix(seed + salt * 0x632BE59BD9B4E019L) >>> 11) / (double) (1L << 53);
+        return pieces;
     }
 
     private static long mix(long h) {

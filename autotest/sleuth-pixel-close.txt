@@ -1,0 +1,319 @@
+# Film of the pixel sleuth, close: pieces of the floor 4 to 6 texels a side, anchored, pushed out and sunk back as a
+# small round bump passes beneath, into one lump (/tremor sleuths look pixel). Grass (g), stone (s) and sand (a) at
+# 3 and 6 blocks from the player's eye height, ten frames three ticks apart each; x: crossing from grass onto stone;
+# u: one going off underfoot.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=sleuth-pixel-close.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor restore
+cmd kill @e[type=!player]
+cmd tp @s 290.5 210.0 -880.5 180 20
+wait 40
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+cmd fill 278 200 -915 302 200 -878 minecraft:stone
+cmd fill 308 200 -915 332 200 -878 minecraft:sand
+config ambush.enabled false
+hud off
+cmd tremor spawn 250 200 -848 add
+cmd execute positioned 250 201 -848 run tremor ai off
+cmd tremor sleuths look pixel
+wait 20
+cmd execute positioned 260.5 201 -900.5 run tremor sleuths 3 1
+cmd tp @s 260.5 201.0 -897.5 180 28
+wait 12
+wait 3
+screenshot pixel_g03_000
+wait 3
+screenshot pixel_g03_001
+wait 3
+screenshot pixel_g03_002
+wait 3
+screenshot pixel_g03_003
+wait 3
+screenshot pixel_g03_004
+wait 3
+screenshot pixel_g03_005
+wait 3
+screenshot pixel_g03_006
+wait 3
+screenshot pixel_g03_007
+wait 3
+screenshot pixel_g03_008
+wait 3
+screenshot pixel_g03_009
+cmd execute positioned 260.5 201 -900.5 run tremor sleuths 3 1
+cmd tp @s 260.5 201.0 -894.5 180 15
+wait 12
+wait 3
+screenshot pixel_g06_000
+wait 3
+screenshot pixel_g06_001
+wait 3
+screenshot pixel_g06_002
+wait 3
+screenshot pixel_g06_003
+wait 3
+screenshot pixel_g06_004
+wait 3
+screenshot pixel_g06_005
+wait 3
+screenshot pixel_g06_006
+wait 3
+screenshot pixel_g06_007
+wait 3
+screenshot pixel_g06_008
+wait 3
+screenshot pixel_g06_009
+cmd execute positioned 290.5 201 -900.5 run tremor sleuths 3 1
+cmd tp @s 290.5 201.0 -897.5 180 28
+wait 12
+wait 3
+screenshot pixel_s03_000
+wait 3
+screenshot pixel_s03_001
+wait 3
+screenshot pixel_s03_002
+wait 3
+screenshot pixel_s03_003
+wait 3
+screenshot pixel_s03_004
+wait 3
+screenshot pixel_s03_005
+wait 3
+screenshot pixel_s03_006
+wait 3
+screenshot pixel_s03_007
+wait 3
+screenshot pixel_s03_008
+wait 3
+screenshot pixel_s03_009
+cmd execute positioned 290.5 201 -900.5 run tremor sleuths 3 1
+cmd tp @s 290.5 201.0 -894.5 180 15
+wait 12
+wait 3
+screenshot pixel_s06_000
+wait 3
+screenshot pixel_s06_001
+wait 3
+screenshot pixel_s06_002
+wait 3
+screenshot pixel_s06_003
+wait 3
+screenshot pixel_s06_004
+wait 3
+screenshot pixel_s06_005
+wait 3
+screenshot pixel_s06_006
+wait 3
+screenshot pixel_s06_007
+wait 3
+screenshot pixel_s06_008
+wait 3
+screenshot pixel_s06_009
+cmd execute positioned 320.5 201 -900.5 run tremor sleuths 3 1
+cmd tp @s 320.5 201.0 -897.5 180 28
+wait 12
+wait 3
+screenshot pixel_a03_000
+wait 3
+screenshot pixel_a03_001
+wait 3
+screenshot pixel_a03_002
+wait 3
+screenshot pixel_a03_003
+wait 3
+screenshot pixel_a03_004
+wait 3
+screenshot pixel_a03_005
+wait 3
+screenshot pixel_a03_006
+wait 3
+screenshot pixel_a03_007
+wait 3
+screenshot pixel_a03_008
+wait 3
+screenshot pixel_a03_009
+cmd execute positioned 320.5 201 -900.5 run tremor sleuths 3 1
+cmd tp @s 320.5 201.0 -894.5 180 15
+wait 12
+wait 3
+screenshot pixel_a06_000
+wait 3
+screenshot pixel_a06_001
+wait 3
+screenshot pixel_a06_002
+wait 3
+screenshot pixel_a06_003
+wait 3
+screenshot pixel_a06_004
+wait 3
+screenshot pixel_a06_005
+wait 3
+screenshot pixel_a06_006
+wait 3
+screenshot pixel_a06_007
+wait 3
+screenshot pixel_a06_008
+wait 3
+screenshot pixel_a06_009
+log --- x: crossing from grass onto stone
+cmd execute positioned 278.0 201 -893.5 run tremor sleuths 4 1.2
+cmd tp @s 278.0 201.0 -890.0 180 30
+wait 6
+wait 3
+screenshot pixel_x_000
+wait 3
+screenshot pixel_x_001
+wait 3
+screenshot pixel_x_002
+wait 3
+screenshot pixel_x_003
+wait 3
+screenshot pixel_x_004
+wait 3
+screenshot pixel_x_005
+wait 3
+screenshot pixel_x_006
+wait 3
+screenshot pixel_x_007
+wait 3
+screenshot pixel_x_008
+wait 3
+screenshot pixel_x_009
+wait 3
+screenshot pixel_x_010
+wait 3
+screenshot pixel_x_011
+wait 3
+screenshot pixel_x_012
+wait 3
+screenshot pixel_x_013
+wait 3
+screenshot pixel_x_014
+wait 3
+screenshot pixel_x_015
+wait 3
+screenshot pixel_x_016
+wait 3
+screenshot pixel_x_017
+wait 3
+screenshot pixel_x_018
+wait 3
+screenshot pixel_x_019
+wait 3
+screenshot pixel_x_020
+wait 3
+screenshot pixel_x_021
+wait 3
+screenshot pixel_x_022
+wait 3
+screenshot pixel_x_023
+wait 3
+screenshot pixel_x_024
+wait 3
+screenshot pixel_x_025
+wait 3
+screenshot pixel_x_026
+wait 3
+screenshot pixel_x_027
+wait 3
+screenshot pixel_x_028
+wait 3
+screenshot pixel_x_029
+wait 3
+screenshot pixel_x_030
+wait 3
+screenshot pixel_x_031
+wait 3
+screenshot pixel_x_032
+wait 3
+screenshot pixel_x_033
+wait 3
+screenshot pixel_x_034
+wait 3
+screenshot pixel_x_035
+wait 3
+screenshot pixel_x_036
+wait 3
+screenshot pixel_x_037
+wait 3
+screenshot pixel_x_038
+wait 3
+screenshot pixel_x_039
+log --- u: one goes off underfoot
+cmd gamemode survival
+cmd tp @s 260.5 201.0 -840.5 180 25
+cmd execute positioned 260.5 201 -842.0 run tremor sleuths 3 0
+wait 10
+press forward
+wait 2
+screenshot pixel_u_000
+wait 2
+screenshot pixel_u_001
+wait 2
+screenshot pixel_u_002
+wait 2
+screenshot pixel_u_003
+wait 2
+screenshot pixel_u_004
+wait 2
+screenshot pixel_u_005
+wait 2
+screenshot pixel_u_006
+wait 2
+screenshot pixel_u_007
+wait 2
+screenshot pixel_u_008
+wait 2
+screenshot pixel_u_009
+wait 2
+screenshot pixel_u_010
+wait 2
+screenshot pixel_u_011
+wait 2
+screenshot pixel_u_012
+wait 2
+screenshot pixel_u_013
+wait 2
+screenshot pixel_u_014
+wait 2
+screenshot pixel_u_015
+wait 2
+screenshot pixel_u_016
+wait 2
+screenshot pixel_u_017
+wait 2
+screenshot pixel_u_018
+wait 2
+screenshot pixel_u_019
+wait 2
+screenshot pixel_u_020
+wait 2
+screenshot pixel_u_021
+wait 2
+screenshot pixel_u_022
+wait 2
+screenshot pixel_u_023
+wait 2
+screenshot pixel_u_024
+wait 2
+screenshot pixel_u_025
+wait 2
+screenshot pixel_u_026
+wait 2
+screenshot pixel_u_027
+wait 2
+screenshot pixel_u_028
+wait 2
+screenshot pixel_u_029
+release
+cmd gamemode spectator
+cmd tremor despawn all
+quit

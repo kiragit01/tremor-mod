@@ -30,9 +30,9 @@ import java.util.Map;
 import java.util.SequencedMap;
 
 /**
- * Draws the pixel sleuths ({@link TremorSleuthPayload}; the user's drawing and words, 2026-11-12): a small bump travelling
- * over a fixed grid of mini columns on the floor ({@link PixelMound}), pushed out and sinking back as the tremor's block
- * copies do, only small, each textured from the floor block it stands on,
+ * Draws the pixel sleuths ({@link TremorSleuthPayload}; the user's drawing and words, 2026-11-12): pieces of the floor 4 to
+ * 6 texels a side, anchored and never sliding, pushed out and sunk back as a small round bump passes beneath, overlapping
+ * into one lump ({@link PixelMound}), each textured from the floor block it stands on,
  * its top from the block's top at that spot and its sides from the block's side, lit as the air over the floor and
  * shaded as vanilla shades a block's faces, so it reads as the ground itself bulging. A cell sits on its own block's top,
  * so a sleuth crossing onto another block takes that block's look, and one crossing a step is split over it; cells over
@@ -45,8 +45,6 @@ public final class SleuthRenderer {
     /** Drawn this many ticks behind the latest snapshot, so that there are two to move between (they come every 2). */
     static final double DELAY = 2;
     private static final float T = 1 / 16f;
-    /** A mini column shows from this height on (units): lower it is still the floor. */
-    static final double SHOWN = 0.05;
 
     private static final class Sleuth {
         long seed;
@@ -128,15 +126,14 @@ public final class SleuthRenderer {
                 continue;
             }
             double a = s.ct == s.pt ? 1 : Math.max(0, Math.min(1, (t - s.pt) / (s.ct - s.pt)));
-            double dh = Math.IEEEremainder(s.ch - s.ph, Math.PI * 2);
             cuboids += draw(level, mc, vc, cam, s.px + (s.cx - s.px) * a, s.pz + (s.cz - s.pz) * a, s.floor,
-                    s.ph + dh * a, s.unit, Math.min(grow, sink));
+                    Math.min(grow, sink));
         }
         out.endBatch(RenderType.solid());
         costNanos += System.nanoTime() - start;
         costCuboids += cuboids;
         if (++costFrames == 600) {
-            Tremor.LOGGER.info(String.format(Locale.ROOT, "Pixel sleuths: %d drawn, %.0f mini blocks, %.3f ms a frame "
+            Tremor.LOGGER.info(String.format(Locale.ROOT, "Pixel sleuths: %d drawn, %.0f pieces, %.3f ms a frame "
                     + "(average of %d frames)", SLEUTHS.size(), costCuboids / (double) costFrames,
                     costNanos / 1e6 / costFrames, costFrames));
             costNanos = costFrames = costCuboids = 0;
@@ -144,92 +141,49 @@ public final class SleuthRenderer {
     }
 
     /**
-     * One sleuth's bump at {@code x, z} (blocks) on its floor, over the fixed grid of mini columns {@code unit} texels
-     * across: each column under it pushed up out of its floor block, stacked from mini blocks as the tremor's copies
-     * are; returns how many mini blocks it drew.
+     * One sleuth's lump at {@code x, z} (blocks) on its floor: the pieces of the floor standing up around it
+     * ({@link PixelMound#pieces}), each a box from its floor block's top, textured from that block (its top from the
+     * block's top over the piece's texels, its sides from the bottom rows of the block's side, below a grass block's
+     * fringe); returns how many it drew.
      */
     private static int draw(ClientLevel level, Minecraft mc, VertexConsumer vc, net.minecraft.world.phys.Vec3 cam,
-                            double x, double z, int floor, double heading, int unit, double scale) {
-        double size = unit * T; // a mini block's width in blocks
-        int reach = (int) Math.ceil(PixelMound.REACH), n = 2 * reach + 1;
-        double mx = x / size, mz = z / size;
-        int c0x = (int) Math.floor(mx) - reach, c0z = (int) Math.floor(mz) - reach;
-        double[] h = new double[n * n];
-        int[] fy = new int[n * n];
-        Map<Long, Integer> floors = new HashMap<>(8);
-        for (int i = 0; i < n; i++) {
-            for (int j = 0; j < n; j++) {
-                int cx = c0x + i, cz = c0z + j;
-                int bx = Math.floorDiv(cx * unit, 16), bz = Math.floorDiv(cz * unit, 16);
-                int y = floors.computeIfAbsent(BlockPos.asLong(bx, 0, bz), k -> floorOf(level, bx, bz, floor));
-                fy[i * n + j] = y;
-                h[i * n + j] = y == Integer.MIN_VALUE ? 0 : PixelMound.height(cx + 0.5 - mx, cz + 0.5 - mz, heading,
-                        PixelMound.cell(cx, cz), scale);
-            }
-        }
+                            double x, double z, int floor, double scale) {
         int drawn = 0;
+        Map<Long, Integer> floors = new HashMap<>(8);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int i = 0; i < n; i++) {
-            for (int j = 0; j < n; j++) {
-                double hc = h[i * n + j];
-                if (hc < SHOWN) {
-                    continue;
-                }
-                int cx = c0x + i, cz = c0z + j, y = fy[i * n + j];
-                pos.set(Math.floorDiv(cx * unit, 16), y, Math.floorDiv(cz * unit, 16));
-                BlockState state = level.getBlockState(pos);
-                Faces f = faces(mc, state);
-                int light = LevelRenderer.getLightColor(level, pos.above());
-                int topColour = colour(mc, level, state, pos, f.topTint, 1f);
-                int ix = Math.floorMod(cx * unit, 16), iz = Math.floorMod(cz * unit, 16); // its texels in the block
-                float x0 = (float) (cx * size - cam.x), x1 = (float) (x0 + size);
-                float z0 = (float) (cz * size - cam.z), z1 = (float) (z0 + size);
-                float base = (float) (y + 1 - cam.y);
-                TextureAtlasSprite s = f.top;
-                float u0 = s.getU(ix * T), u1 = s.getU((ix + unit) * T);
-                float v0 = s.getV(iz * T), v1 = s.getV((iz + unit) * T);
-                // Mini blocks at h, h - 1, ... down to the floor's top, as the tremor's copies fill their gap.
-                int stack = (int) Math.ceil(hc - 1e-6);
-                for (int k = 0; k < stack; k++) {
-                    float top = (float) (base + (hc - k) * size), bottom = (float) Math.max(base, top - size);
-                    if (k == 0) {
-                        quad(vc, x0, top, z0, x0, top, z1, x1, top, z1, x1, top, z0, topColour, u0, v0, u1, v1, light,
-                                0, 1, 0);
-                    }
-                    for (Direction d : Direction.Plane.HORIZONTAL) {
-                        int ni = i + d.getStepX(), nj = j + d.getStepZ();
-                        double hn = ni < 0 || nj < 0 || ni >= n || nj >= n || fy[ni * n + nj] != y ? 0
-                                : h[ni * n + nj];
-                        float lo = (float) Math.max(bottom, base + (hn < SHOWN ? 0 : hn) * size);
-                        if (lo >= top) {
-                            continue; // the neighbour stands as high: this side is hidden
-                        }
-                        float shade = d.getAxis() == Direction.Axis.Z ? 0.8f : 0.6f;
-                        int sideColour = colour(mc, level, state, pos, f.sideTint, shade);
-                        TextureAtlasSprite ss = f.side;
-                        int col = switch (d) {
-                            case NORTH -> 16 - unit - ix;
-                            case SOUTH -> ix;
-                            case WEST -> iz;
-                            default -> 16 - unit - iz;
-                        };
-                        float su0 = ss.getU(col * T), su1 = ss.getU((col + unit) * T);
-                        // The side shows the top rows of the block's side over this mini block's band.
-                        float sv0 = ss.getV(0), sv1 = ss.getV((float) ((top - lo) / size * unit * T));
-                        switch (d) {
-                            case NORTH -> quad(vc, x1, top, z0, x1, lo, z0, x0, lo, z0, x0, top, z0, sideColour, su0,
-                                    sv0, su1, sv1, light, 0, 0, -1);
-                            case SOUTH -> quad(vc, x0, top, z1, x0, lo, z1, x1, lo, z1, x1, top, z1, sideColour, su0,
-                                    sv0, su1, sv1, light, 0, 0, 1);
-                            case WEST -> quad(vc, x0, top, z0, x0, lo, z0, x0, lo, z1, x0, top, z1, sideColour, su0,
-                                    sv0, su1, sv1, light, -1, 0, 0);
-                            default -> quad(vc, x1, top, z1, x1, lo, z1, x1, lo, z0, x1, top, z0, sideColour, su0,
-                                    sv0, su1, sv1, light, 1, 0, 0);
-                        }
-                    }
-                    drawn++;
-                }
+        for (PixelMound.Piece p : PixelMound.pieces(x * 16, z * 16, scale)) {
+            int bx = Math.floorDiv(p.x(), 16), bz = Math.floorDiv(p.z(), 16);
+            int y = floors.computeIfAbsent(BlockPos.asLong(bx, 0, bz), k -> floorOf(level, bx, bz, floor));
+            if (y == Integer.MIN_VALUE) {
+                continue;
             }
+            pos.set(bx, y, bz);
+            BlockState state = level.getBlockState(pos);
+            Faces f = faces(mc, state);
+            int light = LevelRenderer.getLightColor(level, pos.above());
+            int ix = p.x() - bx * 16, iz = p.z() - bz * 16; // its texels in the block
+            float x0 = (float) (p.x() * T - cam.x), x1 = x0 + p.w() * T;
+            float z0 = (float) (p.z() * T - cam.z), z1 = z0 + p.l() * T;
+            float base = (float) (y + 1 - cam.y);
+            // A hair apart by its place, so that two pieces as high do not flicker where they overlap.
+            float top = base + (float) (p.h() * T) + ((p.x() * 7 + p.z() * 13) & 7) * 0.0004f;
+            TextureAtlasSprite s = f.top;
+            quad(vc, x0, top, z0, x0, top, z1, x1, top, z1, x1, top, z0, colour(mc, level, state, pos, f.topTint, 1f),
+                    s.getU(ix * T), s.getV(iz * T), s.getU((ix + p.w()) * T), s.getV((iz + p.l()) * T), light, 0, 1, 0);
+            TextureAtlasSprite ss = f.side;
+            float rows = (float) Math.min(1, p.h() * T);
+            float sv0 = ss.getV(1 - rows), sv1 = ss.getV(1);
+            int sideZ = colour(mc, level, state, pos, f.sideTint, 0.8f);
+            int sideX = colour(mc, level, state, pos, f.sideTint, 0.6f);
+            float nu0 = ss.getU((16 - ix - p.w()) * T), nu1 = ss.getU((16 - ix) * T);
+            float su0 = ss.getU(ix * T), su1 = ss.getU((ix + p.w()) * T);
+            float wu0 = ss.getU(iz * T), wu1 = ss.getU((iz + p.l()) * T);
+            float eu0 = ss.getU((16 - iz - p.l()) * T), eu1 = ss.getU((16 - iz) * T);
+            quad(vc, x1, top, z0, x1, base, z0, x0, base, z0, x0, top, z0, sideZ, nu0, sv0, nu1, sv1, light, 0, 0, -1);
+            quad(vc, x0, top, z1, x0, base, z1, x1, base, z1, x1, top, z1, sideZ, su0, sv0, su1, sv1, light, 0, 0, 1);
+            quad(vc, x0, top, z0, x0, base, z0, x0, base, z1, x0, top, z1, sideX, wu0, sv0, wu1, sv1, light, -1, 0, 0);
+            quad(vc, x1, top, z1, x1, base, z1, x1, base, z0, x1, top, z0, sideX, eu0, sv0, eu1, sv1, light, 1, 0, 0);
+            drawn++;
         }
         return drawn;
     }

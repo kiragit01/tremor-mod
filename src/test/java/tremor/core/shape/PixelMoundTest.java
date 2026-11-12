@@ -2,29 +2,36 @@ package tremor.core.shape;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
+
 import org.junit.jupiter.api.Test;
 
 class PixelMoundTest {
     @Test
-    void aSmallBumpTallestInTheMiddle() {
-        double middle = PixelMound.height(0, 0, 0, PixelMound.cell(0, 0), 1);
-        assertTrue(middle > 1.1 && middle < 2.1, "one or two units in the middle: " + middle);
-        assertTrue(PixelMound.height(3, 0, 0, PixelMound.cell(3, 0), 1) < 0.05, "down ahead");
-        assertTrue(PixelMound.height(0, 3, 0, PixelMound.cell(0, 3), 1) < 0.05, "down to the side");
-        assertTrue(PixelMound.height(-1.5, 0, 0, PixelMound.cell(-2, 0), 1)
-                > PixelMound.height(1.5, 0, 0, PixelMound.cell(1, 0), 1) * 0.6, "a longer slope behind it");
+    void oneLumpOfOverlappingPiecesTallestInTheMiddle() {
+        List<PixelMound.Piece> pieces = PixelMound.pieces(100.3, -40.7, 1);
+        assertTrue(pieces.size() >= 4, "a few pieces: " + pieces.size());
+        PixelMound.Piece top = pieces.stream().max((a, b) -> Double.compare(a.h(), b.h())).orElseThrow();
+        double d = Math.hypot(top.x() + top.w() / 2.0 - 100.3, top.z() + top.l() / 2.0 + 40.7);
+        assertTrue(d < 5 && top.h() > 4, "the tallest in the middle: " + top + " " + d);
+        for (PixelMound.Piece p : pieces) {
+            assertTrue(p.w() >= 1 && p.w() <= 6 && p.l() >= 1 && p.l() <= 6, "4 to 6 texels, less cut: " + p);
+            assertTrue(Math.floorDiv(p.x(), 16) == Math.floorDiv(p.x() + p.w() - 1, 16), "within its block: " + p);
+            assertTrue(p.h() >= PixelMound.SHOWN, "shown from a texel up: " + p);
+        }
     }
 
     @Test
-    void theColumnsEaseUpAndDownAsItPasses() {
-        // A column fixed on the grid while the bump moves over it a fiftieth of a unit at a time: no jump.
-        for (int cx = -2; cx <= 2; cx++) {
-            double before = 0;
-            for (int step = 0; step <= 500; step++) {
-                double mx = -5 + step * 0.02;
-                double h = PixelMound.height(cx + 0.5 - mx, 0.3, 0, PixelMound.cell(cx, 0), 1);
-                assertTrue(Math.abs(h - before) < 0.1, "column " + cx + " eases: " + before + " -> " + h);
-                before = h;
+    void piecesStayAndEaseAsItPasses() {
+        // A piece is where it is whatever the bump does; its height changes a little at a step of the bump.
+        for (int step = 1; step <= 400; step++) {
+            double mx = step * 0.05, mxBefore = (step - 1) * 0.05;
+            for (PixelMound.Piece p : PixelMound.pieces(mx, 0, 1)) {
+                for (PixelMound.Piece q : PixelMound.pieces(mxBefore, 0, 1)) {
+                    if (q.x() == p.x() && q.z() == p.z()) {
+                        assertTrue(Math.abs(p.h() - q.h()) < 0.5, "eases: " + q + " -> " + p);
+                    }
+                }
             }
         }
     }
