@@ -166,8 +166,7 @@ public final class DepthRenderer {
                     int j = DepthBody.j(p), k = DepthBody.k(p);
                     double y = j + 0.5 - cv, z = k + 0.5 - cw;
                     double d2 = x * x + y * y + z * z;
-                    if (d2 > (layer == 0 || smoothSkin ? vis2 : thick2)
-                            || layer == 1 && d2 >= thick2 && DepthBody.open(p) == 0) {
+                    if (d2 > (layer == 0 || smoothSkin ? vis2 : thick2)) {
                         continue;
                     }
                     double d = Math.sqrt(d2), ahead = x * look.x() + y * look.y() + z * look.z();
@@ -190,8 +189,8 @@ public final class DepthRenderer {
                     }
                     if (layer == 1) {
                         // The layer under the skin, none where the hide caves in: whole near the camera, so the hollow
-                        // inside never shows; farther only the faces a crack in the shifted skin can bare
-                        // (DepthBody.cracks), flat-lit and darker, a crack's floor, so the water never shows through.
+                        // inside never shows; farther only its faces toward the skin, the only ones a crack in the
+                        // shifted skin can bare, flat-lit and darker, a crack's floor, so the water never shows through.
                         if (!nearFunnel || dent(i + 0.5, j + 0.5, k + 0.5) < 0.3) {
                             if (d2 < thick2) {
                                 emitSmooth(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, 0, 1);
