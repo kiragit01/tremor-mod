@@ -779,6 +779,9 @@ final class Awakening {
      * are left. A longer Darkness the target has (a warden's, a command's) is left as it is.
      */
     private void darken(ServerPlayer player) {
+        if (!AwakeningManager.swallowDark) {
+            return; // films of the swallow's looks: seen without the Darkness over them
+        }
         MobEffectInstance current = player.getEffect(MobEffects.DARKNESS);
         if (current == null || current.endsWithin(AwakeningRules.DARKNESS_RENEW_TICKS)) {
             player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, AwakeningRules.DARKNESS_TICKS, 0, false,

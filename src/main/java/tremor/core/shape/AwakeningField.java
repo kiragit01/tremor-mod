@@ -53,6 +53,9 @@ public final class AwakeningField implements GroundField {
     private final double peakBreath;
     private final Vec3 focus;
     private final double hill;
+    /** The mock look of the hill ({@link SwallowShape}; its breathing look is drawn as the plain one), and its seed. */
+    private final int look;
+    private final double seed;
     /** The hill as a {@link GroundField.Heave} while it rises or settles, else none. */
     private final List<Heave> heaves;
     /** Beyond this squared distance from the focus the hill is below a thousandth of its peak and is left out. */
@@ -100,6 +103,15 @@ public final class AwakeningField implements GroundField {
      */
     public AwakeningField(AwakeningParams params, Vec3 center, double radius, double breath, double peakBreath,
                           Vec3 focus, double hill, double hillSpeed, List<Ring> rings, Swells swells) {
+        this(params, center, radius, breath, peakBreath, focus, hill, hillSpeed, rings, swells, SwallowShape.PLAIN);
+    }
+
+    /** The same, its hill in one of the mock looks of the swallowing ({@link SwallowShape}). */
+    public AwakeningField(AwakeningParams params, Vec3 center, double radius, double breath, double peakBreath,
+                          Vec3 focus, double hill, double hillSpeed, List<Ring> rings, Swells swells, int look) {
+        this.look = look == SwallowShape.FLESH ? SwallowShape.PLAIN : look;
+        double s = Math.sin(focus.x() * 12.9898 + focus.z() * 78.233) * 43758.5453;
+        this.seed = s - Math.floor(s);
         this.swells = Objects.requireNonNull(swells, "swells");
         this.params = Objects.requireNonNull(params, "params");
         this.center = Objects.requireNonNull(center, "center");
@@ -125,7 +137,8 @@ public final class AwakeningField implements GroundField {
         ringZ = new double[n];
         frontSq = new double[n];
         tailSq = new double[n];
-        double max = breath + hill + (hill > 0 ? LIFT * share() : 0);
+        double max = breath + hill + (hill > 0 ? LIFT * share() : 0)
+                + (hill > 0 && this.look != SwallowShape.PLAIN ? params.hillHeight() * SwallowShape.TALL : 0);
         for (int i = 0; i < n; i++) {
             Ring ring = this.rings.get(i);
             RippleParams p = ring.params();
@@ -177,6 +190,10 @@ public final class AwakeningField implements GroundField {
         double under = focus.y() - (y + 0.5);
         double dy = levelled(under, y);
         double d2 = dh2 + dy * dy;
+        if (look != SwallowShape.PLAIN) {
+            return d2 < hillCutSq ? SwallowShape.height(look, hill, params.hillHeight(), dx, dz, seed)
+                    * Math.exp(-dy * dy / (params.hillSigma() * params.hillSigma())) : 0;
+        }
         return d2 < hillCutSq ? AwakeningShape.hill(hill, params.hillSigma(), d2) + lift(under, dh2, share()) : 0;
     }
 

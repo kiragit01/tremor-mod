@@ -84,6 +84,8 @@ public final class AwakeningManager {
     private static final double VIBRATION_MARGIN = 3;
 
     private static final Map<ResourceKey<Level>, LevelState> LEVELS = new HashMap<>();
+    /** The Awakening gives its Darkness ({@code /tremor swallow dark on|off}: off only to film the swallow's looks). */
+    public static boolean swallowDark = true;
     /** Id of the next Awakening; ids are never reused while the server runs. */
     private static int nextId = 1;
 
