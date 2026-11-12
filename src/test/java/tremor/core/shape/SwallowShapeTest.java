@@ -37,6 +37,41 @@ class SwallowShapeTest {
     }
 
     @Test
+    void theGroundOpensUnderThePlayerInLipsThatRiseOverTheEyesFoldOutwardAndCloseOverThem() {
+        double seed = 0.42;
+        assertTrue(SwallowShape.height(SwallowShape.OPENS, peak(0.3), FULL, 0, 0, seed) < 0.2, "a hole under them");
+        double lowest = Double.MAX_VALUE;
+        for (int i = 0; i < 72; i++) {
+            double a = i * Math.PI / 36, lip = 0;
+            for (double d = 0; d < 7; d += 0.1) {
+                lip = Math.max(lip, SwallowShape.height(SwallowShape.OPENS, peak(0.6), FULL, Math.cos(a) * d,
+                        Math.sin(a) * d, seed));
+            }
+            lowest = Math.min(lowest, lip);
+        }
+        assertTrue(lowest > 2, "the lips all round over the eyes half way: " + lowest);
+        assertTrue(SwallowShape.height(SwallowShape.OPENS, peak(0.6), FULL, 0, 0, seed) < 0.2, "the hole still open");
+        assertTrue(SwallowShape.height(SwallowShape.OPENS, peak(1), FULL, 0, 0, seed) > 2, "closed over them");
+        assertTrue(share(0.7, 4.4, seed) > share(0.3, 4.4, seed) + 0.1,
+                "the lips fold outward as they rise: " + share(0.3, 4.4, seed) + " then " + share(0.7, 4.4, seed));
+        assertTrue(SwallowShape.floor(0, 0, seed) && !SwallowShape.floor(4, 0, seed), "the floor is the hole");
+        for (int i = 0; i < 72; i++) {
+            double a = i * Math.PI / 36;
+            assertTrue(SwallowShape.height(SwallowShape.OPENS, peak(0.25), FULL, Math.cos(a) * 1.7, Math.sin(a) * 1.7,
+                    seed) < 0.2, "the floor seen ahead from the eyes, every way round");
+        }
+    }
+
+    /** The height {@code d} out (along x) {@code share} of the way through the opening, of the highest along x. */
+    private static double share(double share, double d, double seed) {
+        double top = 0;
+        for (double x = 0; x < 8; x += 0.05) {
+            top = Math.max(top, SwallowShape.height(SwallowShape.OPENS, peak(share), FULL, x, 0, seed));
+        }
+        return SwallowShape.height(SwallowShape.OPENS, peak(share), FULL, d, 0, seed) / top;
+    }
+
+    @Test
     void theWaveComesFromOneSideAndBreaksOverThePlayer() {
         double seed = 0;
         assertTrue(SwallowShape.height(SwallowShape.WAVE, peak(0.15), FULL, -4.5, 0, seed) > 2, "early, off to one side");

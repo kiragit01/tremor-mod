@@ -77,10 +77,15 @@ public final class AwakeningGround {
      * What the swallowed player sees inside the hill of the last frame ({@link tremor.core.shape.SwallowInside}), how
      * far into its swallowing (seconds since the hill began to rise; held once it settles) and the share of it shown:
      * 1, going down to 0 as the hill settles after the player was taken (or got away), so the paint heals as it
-     * sinks. PLAIN when no hill swallows anybody.
+     * sinks. PLAIN when no hill swallows anybody (also its look).
      */
-    private static int inside, insideEvent;
-    private static double insideSeconds, insideShare;
+    private static int inside, look, insideEvent;
+    private static double insideSeconds, insideShare, insideProgress;
+
+    /** The share of the swallowing that has passed (0..1; held once the hill settles, as the seconds are). */
+    public static double insideProgress() {
+        return insideProgress;
+    }
 
     /** The id of the Awakening whose swallowing that is. */
     public static int insideEvent() {
@@ -89,6 +94,11 @@ public final class AwakeningGround {
 
     public static int inside() {
         return inside;
+    }
+
+    /** The look of that hill ({@link tremor.core.shape.SwallowShape}), as long as {@link #inside} is known. */
+    public static int look() {
+        return look;
     }
 
     public static double insideSeconds() {
@@ -113,6 +123,7 @@ public final class AwakeningGround {
             // The victor's screen comes back inside this hill: it is drawn whole as the one that took them was (the
             // review: its copies left their covered faces out again, the hollow blocks seen on the way in).
             inside = tremor.core.shape.SwallowInside.PLAIN;
+            look = tremor.core.shape.SwallowShape.PLAIN;
             swallowing = emerging(emerging, gameTime);
             return swallowing;
         }
@@ -185,15 +196,18 @@ public final class AwakeningGround {
     private static AwakeningField field(TremorAwakeningPayload state, List<ClientAwakening.StepRipple> ripples,
                                         double gameTime, double release) {
         inside = tremor.core.shape.SwallowInside.PLAIN;
+        look = tremor.core.shape.SwallowShape.PLAIN;
         if (state.ambush()) {
             return null;
         }
         boolean swallowing = state.phase() == Phase.SWALLOWING;
         if (swallowing) {
             inside = state.inside();
+            look = state.look();
             insideEvent = state.id();
             // Held where it was once the hill settles, so that only the share takes the paint away.
             insideSeconds = ((release < 1 ? releaseStart : gameTime) - state.phaseStart()) / TICKS_PER_SECOND;
+            insideProgress = phaseProgress(state, release < 1 ? releaseStart : gameTime);
             insideShare = release;
         }
         double progress = phaseProgress(state, gameTime);

@@ -9,11 +9,21 @@ package tremor.core.shape;
 public final class SwallowShape {
     /** The plain hill; the walls that rise round the player with a ragged hole over them closing like an iris; fingers
      * of blocks rising round and closing in; a wall of blocks coming from one side and breaking over them; the plain
-     * hill breathing and squeezing in pulses (with a heartbeat on the client). */
-    public static final int PLAIN = 0, WINDOW = 1, FIST = 2, WAVE = 3, FLESH = 4;
-    public static final String[] NAMES = {"plain", "window", "fist", "wave", "flesh"};
+     * hill breathing and squeezing in pulses (with a heartbeat on the client); the ground parting under the player in
+     * lips that fold outward over deeper layers, the player sinking between them, until they close over. */
+    public static final int PLAIN = 0, WINDOW = 1, FIST = 2, WAVE = 3, FLESH = 4, OPENS = 5;
+    public static final String[] NAMES = {"plain", "window", "fist", "wave", "flesh", "opens"};
     /** The looks rise at most this many times the plain hill's whole height. */
     public static final double TALL = 1.8;
+    /**
+     * {@link #OPENS}: how high the floor of its hole rises (blocks), just enough to be drawn as a copy and painted
+     * black; how wide the hole opens at first (blocks from the feet, before its ragged edge: the eyes looking ahead
+     * see its floor from 1.62 on), how much wider it gets as the lips fold outward, and how ragged its edge is (a
+     * share of its width either way).
+     */
+    public static final double FLOOR = 0.12, HOLE = 2.2, WIDEN = 0.6, RAGGED = 0.2;
+    /** {@link #OPENS}: from this share of the swallowing on its hole fills up to the lips, over the player. */
+    public static final double CLOSE = 0.72;
 
     private SwallowShape() {
     }
@@ -22,7 +32,7 @@ public final class SwallowShape {
      * The height of the ground {@code dx, dz} from the swallowed player's feet in {@code look}, the plain hill being
      * {@code peak} high now of {@code full} at its end (it grows as the square of the time, so the swallowing is
      * {@code sqrt(peak / full)} of the way through), {@code seed} (0..1) telling this swallowing from another. Only for
-     * {@link #WINDOW}, {@link #FIST} and {@link #WAVE}.
+     * {@link #WINDOW}, {@link #FIST}, {@link #WAVE} and {@link #OPENS}.
      */
     public static double height(int look, double peak, double full, double dx, double dz, double seed) {
         double p = Math.sqrt(Math.max(0, Math.min(1, peak / full)));
@@ -52,10 +62,47 @@ public final class SwallowShape {
                 double rubble = smooth(0.6, 1, p) * Math.exp(-sq(d / 2.3));
                 return full * 1.7 * Math.max(wall, rubble);
             }
+            case OPENS -> {
+                // A ragged hole opens under the player first, its floor black (the client paints it); then its rim
+                // rises in lips that fold outward as they rise (their inner face, steep, and their crest both move
+                // out), so the player seems to sink between them past the layers it shows (SwallowPaint).
+                double hole = hole(p, a, seed);
+                double crest = hole + 0.45 + 0.6 * smooth(0.15, 0.8, p) * (1 + 0.35 * ragged(a, seed + 0.37, 7));
+                double lip = full * 1.7 * smooth(0.1, 0.85, p) * (1 + 0.12 * ragged(a, seed + 0.71, 11));
+                double outer = d <= crest ? 1 : Math.exp(-sq((d - crest) / (0.8 + 0.6 * p)));
+                double inner = smooth(hole, hole + 0.45, d);
+                double open = Math.max(FLOOR * smooth(0, 0.15, p) * (1 - inner), lip * inner * outer);
+                // Closing over them: the hole fills up to the lips, its floor rising through the player.
+                return open + (lip * outer - open) * smooth(CLOSE, 1, p);
+            }
             default -> {
                 return 0; // the plain hill and its breathing are the field's own (AwakeningField)
             }
         }
+    }
+
+    /**
+     * {@link #OPENS}: whether the column {@code dx, dz} from the swallowed player's feet lies in its hole at its widest:
+     * its floor, painted black, all its copies black when it closes over the player.
+     */
+    public static boolean floor(double dx, double dz, double seed) {
+        return Math.hypot(dx, dz) < hole(1, Math.atan2(dz, dx), seed);
+    }
+
+    /**
+     * {@link #OPENS}: how far from the swallowed player's feet its hole reaches at the angle {@code a} (radians,
+     * {@code atan2(dz, dx)}) {@code p} of the way through the swallowing: it opens fast at first, then widens slowly as
+     * the lips fold outward; it never narrows (it closes by filling up).
+     */
+    public static double hole(double p, double a, double seed) {
+        return (0.9 + (HOLE - 0.9) * smooth(0, 0.15, p) + WIDEN * smooth(0.15, 0.7, p))
+                * (1 + RAGGED * ragged(a, seed, 9));
+    }
+
+    /** The seed of the swallowing whose player stood at {@code x, z} (0..1), as every client works it out alike. */
+    public static double seed(double x, double z) {
+        double s = Math.sin(x * 12.9898 + z * 78.233) * 43758.5453;
+        return s - Math.floor(s);
     }
 
     /** A ragged wobble in -1..1 by sectors of the angle {@code a} ({@code n} to the round), the same for a seed. */

@@ -1116,6 +1116,513 @@ cmd tick rate 20
 view first
 cmd tremor awaken stop
 wait 80
+log --- opens_ed
+cmd tremor swallow look opens
+cmd tremor swallow inside plain
+cmd tremor swallow dark on
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 10
+view first
+wait 30
+pops on
+cmd tick rate 5
+cmd tremor awaken
+cmd tremor awaken swallow
+screenshot opens_ed_000
+screenshot opens_ed_001
+screenshot opens_ed_002
+screenshot opens_ed_003
+screenshot opens_ed_004
+screenshot opens_ed_005
+screenshot opens_ed_006
+screenshot opens_ed_007
+screenshot opens_ed_008
+screenshot opens_ed_009
+screenshot opens_ed_010
+screenshot opens_ed_011
+screenshot opens_ed_012
+screenshot opens_ed_013
+screenshot opens_ed_014
+screenshot opens_ed_015
+screenshot opens_ed_016
+screenshot opens_ed_017
+screenshot opens_ed_018
+screenshot opens_ed_019
+screenshot opens_ed_020
+screenshot opens_ed_021
+screenshot opens_ed_022
+screenshot opens_ed_023
+screenshot opens_ed_024
+screenshot opens_ed_025
+screenshot opens_ed_026
+screenshot opens_ed_027
+screenshot opens_ed_028
+screenshot opens_ed_029
+screenshot opens_ed_030
+screenshot opens_ed_031
+screenshot opens_ed_032
+screenshot opens_ed_033
+screenshot opens_ed_034
+screenshot opens_ed_035
+screenshot opens_ed_036
+screenshot opens_ed_037
+screenshot opens_ed_038
+screenshot opens_ed_039
+screenshot opens_ed_040
+screenshot opens_ed_041
+screenshot opens_ed_042
+screenshot opens_ed_043
+screenshot opens_ed_044
+screenshot opens_ed_045
+screenshot opens_ed_046
+screenshot opens_ed_047
+screenshot opens_ed_048
+screenshot opens_ed_049
+screenshot opens_ed_050
+screenshot opens_ed_051
+screenshot opens_ed_052
+screenshot opens_ed_053
+screenshot opens_ed_054
+screenshot opens_ed_055
+screenshot opens_ed_056
+screenshot opens_ed_057
+screenshot opens_ed_058
+screenshot opens_ed_059
+screenshot opens_ed_060
+screenshot opens_ed_061
+screenshot opens_ed_062
+screenshot opens_ed_063
+pops off
+cmd tick rate 20
+view first
+cmd tremor awaken stop
+wait 80
+log --- opens_e
+cmd tremor swallow look opens
+cmd tremor swallow inside plain
+cmd tremor swallow dark off
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 10
+view first
+wait 30
+pops on
+cmd tick rate 5
+cmd tremor awaken
+cmd tremor awaken swallow
+screenshot opens_e_000
+screenshot opens_e_001
+screenshot opens_e_002
+screenshot opens_e_003
+screenshot opens_e_004
+screenshot opens_e_005
+screenshot opens_e_006
+screenshot opens_e_007
+screenshot opens_e_008
+screenshot opens_e_009
+screenshot opens_e_010
+screenshot opens_e_011
+screenshot opens_e_012
+screenshot opens_e_013
+screenshot opens_e_014
+screenshot opens_e_015
+screenshot opens_e_016
+screenshot opens_e_017
+screenshot opens_e_018
+screenshot opens_e_019
+screenshot opens_e_020
+screenshot opens_e_021
+screenshot opens_e_022
+screenshot opens_e_023
+screenshot opens_e_024
+screenshot opens_e_025
+screenshot opens_e_026
+screenshot opens_e_027
+screenshot opens_e_028
+screenshot opens_e_029
+screenshot opens_e_030
+screenshot opens_e_031
+screenshot opens_e_032
+screenshot opens_e_033
+screenshot opens_e_034
+screenshot opens_e_035
+screenshot opens_e_036
+screenshot opens_e_037
+screenshot opens_e_038
+screenshot opens_e_039
+screenshot opens_e_040
+screenshot opens_e_041
+screenshot opens_e_042
+screenshot opens_e_043
+screenshot opens_e_044
+screenshot opens_e_045
+screenshot opens_e_046
+screenshot opens_e_047
+screenshot opens_e_048
+screenshot opens_e_049
+screenshot opens_e_050
+screenshot opens_e_051
+screenshot opens_e_052
+screenshot opens_e_053
+screenshot opens_e_054
+screenshot opens_e_055
+screenshot opens_e_056
+screenshot opens_e_057
+screenshot opens_e_058
+screenshot opens_e_059
+screenshot opens_e_060
+screenshot opens_e_061
+screenshot opens_e_062
+screenshot opens_e_063
+pops off
+cmd tick rate 20
+view first
+cmd tremor awaken stop
+wait 80
+log --- opens_f
+cmd tremor swallow look opens
+cmd tremor swallow inside plain
+cmd tremor swallow dark off
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 -15
+view front 12
+wait 30
+pops on
+cmd tick rate 5
+cmd tremor awaken
+cmd tremor awaken swallow
+screenshot opens_f_000
+screenshot opens_f_001
+screenshot opens_f_002
+screenshot opens_f_003
+screenshot opens_f_004
+screenshot opens_f_005
+screenshot opens_f_006
+screenshot opens_f_007
+screenshot opens_f_008
+screenshot opens_f_009
+screenshot opens_f_010
+screenshot opens_f_011
+screenshot opens_f_012
+screenshot opens_f_013
+screenshot opens_f_014
+screenshot opens_f_015
+screenshot opens_f_016
+screenshot opens_f_017
+screenshot opens_f_018
+screenshot opens_f_019
+screenshot opens_f_020
+screenshot opens_f_021
+screenshot opens_f_022
+screenshot opens_f_023
+screenshot opens_f_024
+screenshot opens_f_025
+screenshot opens_f_026
+screenshot opens_f_027
+screenshot opens_f_028
+screenshot opens_f_029
+screenshot opens_f_030
+screenshot opens_f_031
+screenshot opens_f_032
+screenshot opens_f_033
+screenshot opens_f_034
+screenshot opens_f_035
+screenshot opens_f_036
+screenshot opens_f_037
+screenshot opens_f_038
+screenshot opens_f_039
+screenshot opens_f_040
+screenshot opens_f_041
+screenshot opens_f_042
+screenshot opens_f_043
+screenshot opens_f_044
+screenshot opens_f_045
+screenshot opens_f_046
+screenshot opens_f_047
+screenshot opens_f_048
+screenshot opens_f_049
+screenshot opens_f_050
+screenshot opens_f_051
+screenshot opens_f_052
+screenshot opens_f_053
+screenshot opens_f_054
+screenshot opens_f_055
+screenshot opens_f_056
+screenshot opens_f_057
+screenshot opens_f_058
+screenshot opens_f_059
+screenshot opens_f_060
+screenshot opens_f_061
+screenshot opens_f_062
+screenshot opens_f_063
+pops off
+cmd tick rate 20
+view first
+cmd tremor awaken stop
+wait 80
+log --- opens_s
+cmd tremor swallow look opens
+cmd tremor swallow inside plain
+cmd tremor swallow dark off
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 -15
+view front 12
+wait 30
+pops on
+cmd tick rate 5
+cmd tremor awaken
+cmd tremor awaken swallow
+screenshot opens_s_000
+screenshot opens_s_001
+screenshot opens_s_002
+screenshot opens_s_003
+screenshot opens_s_004
+screenshot opens_s_005
+screenshot opens_s_006
+screenshot opens_s_007
+screenshot opens_s_008
+screenshot opens_s_009
+screenshot opens_s_010
+screenshot opens_s_011
+screenshot opens_s_012
+screenshot opens_s_013
+screenshot opens_s_014
+screenshot opens_s_015
+screenshot opens_s_016
+screenshot opens_s_017
+screenshot opens_s_018
+screenshot opens_s_019
+screenshot opens_s_020
+screenshot opens_s_021
+screenshot opens_s_022
+screenshot opens_s_023
+screenshot opens_s_024
+screenshot opens_s_025
+screenshot opens_s_026
+screenshot opens_s_027
+screenshot opens_s_028
+screenshot opens_s_029
+screenshot opens_s_030
+screenshot opens_s_031
+screenshot opens_s_032
+screenshot opens_s_033
+screenshot opens_s_034
+screenshot opens_s_035
+screenshot opens_s_036
+screenshot opens_s_037
+screenshot opens_s_038
+screenshot opens_s_039
+screenshot opens_s_040
+screenshot opens_s_041
+screenshot opens_s_042
+screenshot opens_s_043
+cmd tremor awaken stop
+screenshot opens_s_044
+screenshot opens_s_045
+screenshot opens_s_046
+screenshot opens_s_047
+screenshot opens_s_048
+screenshot opens_s_049
+screenshot opens_s_050
+screenshot opens_s_051
+screenshot opens_s_052
+screenshot opens_s_053
+screenshot opens_s_054
+screenshot opens_s_055
+screenshot opens_s_056
+screenshot opens_s_057
+screenshot opens_s_058
+screenshot opens_s_059
+screenshot opens_s_060
+screenshot opens_s_061
+screenshot opens_s_062
+screenshot opens_s_063
+screenshot opens_s_064
+screenshot opens_s_065
+screenshot opens_s_066
+screenshot opens_s_067
+screenshot opens_s_068
+screenshot opens_s_069
+screenshot opens_s_070
+screenshot opens_s_071
+screenshot opens_s_072
+screenshot opens_s_073
+screenshot opens_s_074
+screenshot opens_s_075
+screenshot opens_s_076
+screenshot opens_s_077
+screenshot opens_s_078
+screenshot opens_s_079
+screenshot opens_s_080
+screenshot opens_s_081
+screenshot opens_s_082
+screenshot opens_s_083
+pops off
+cmd tick rate 20
+view first
+cmd tremor awaken stop
+wait 80
+log --- opens_eaten_ed
+cmd tremor swallow look opens
+cmd tremor swallow inside eaten
+cmd tremor swallow dark on
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 10
+view first
+wait 30
+pops on
+cmd tick rate 5
+cmd tremor awaken
+cmd tremor awaken swallow
+screenshot opens_eaten_ed_000
+screenshot opens_eaten_ed_001
+screenshot opens_eaten_ed_002
+screenshot opens_eaten_ed_003
+screenshot opens_eaten_ed_004
+screenshot opens_eaten_ed_005
+screenshot opens_eaten_ed_006
+screenshot opens_eaten_ed_007
+screenshot opens_eaten_ed_008
+screenshot opens_eaten_ed_009
+screenshot opens_eaten_ed_010
+screenshot opens_eaten_ed_011
+screenshot opens_eaten_ed_012
+screenshot opens_eaten_ed_013
+screenshot opens_eaten_ed_014
+screenshot opens_eaten_ed_015
+screenshot opens_eaten_ed_016
+screenshot opens_eaten_ed_017
+screenshot opens_eaten_ed_018
+screenshot opens_eaten_ed_019
+screenshot opens_eaten_ed_020
+screenshot opens_eaten_ed_021
+screenshot opens_eaten_ed_022
+screenshot opens_eaten_ed_023
+screenshot opens_eaten_ed_024
+screenshot opens_eaten_ed_025
+screenshot opens_eaten_ed_026
+screenshot opens_eaten_ed_027
+screenshot opens_eaten_ed_028
+screenshot opens_eaten_ed_029
+screenshot opens_eaten_ed_030
+screenshot opens_eaten_ed_031
+screenshot opens_eaten_ed_032
+screenshot opens_eaten_ed_033
+screenshot opens_eaten_ed_034
+screenshot opens_eaten_ed_035
+screenshot opens_eaten_ed_036
+screenshot opens_eaten_ed_037
+screenshot opens_eaten_ed_038
+screenshot opens_eaten_ed_039
+screenshot opens_eaten_ed_040
+screenshot opens_eaten_ed_041
+screenshot opens_eaten_ed_042
+screenshot opens_eaten_ed_043
+screenshot opens_eaten_ed_044
+screenshot opens_eaten_ed_045
+screenshot opens_eaten_ed_046
+screenshot opens_eaten_ed_047
+screenshot opens_eaten_ed_048
+screenshot opens_eaten_ed_049
+screenshot opens_eaten_ed_050
+screenshot opens_eaten_ed_051
+screenshot opens_eaten_ed_052
+screenshot opens_eaten_ed_053
+screenshot opens_eaten_ed_054
+screenshot opens_eaten_ed_055
+screenshot opens_eaten_ed_056
+screenshot opens_eaten_ed_057
+screenshot opens_eaten_ed_058
+screenshot opens_eaten_ed_059
+screenshot opens_eaten_ed_060
+screenshot opens_eaten_ed_061
+screenshot opens_eaten_ed_062
+screenshot opens_eaten_ed_063
+pops off
+cmd tick rate 20
+view first
+cmd tremor awaken stop
+wait 80
+log --- opens_flesh_e
+cmd tremor swallow look opens
+cmd tremor swallow inside flesh
+cmd tremor swallow dark off
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 10
+view first
+wait 30
+pops on
+cmd tick rate 5
+cmd tremor awaken
+cmd tremor awaken swallow
+screenshot opens_flesh_e_000
+screenshot opens_flesh_e_001
+screenshot opens_flesh_e_002
+screenshot opens_flesh_e_003
+screenshot opens_flesh_e_004
+screenshot opens_flesh_e_005
+screenshot opens_flesh_e_006
+screenshot opens_flesh_e_007
+screenshot opens_flesh_e_008
+screenshot opens_flesh_e_009
+screenshot opens_flesh_e_010
+screenshot opens_flesh_e_011
+screenshot opens_flesh_e_012
+screenshot opens_flesh_e_013
+screenshot opens_flesh_e_014
+screenshot opens_flesh_e_015
+screenshot opens_flesh_e_016
+screenshot opens_flesh_e_017
+screenshot opens_flesh_e_018
+screenshot opens_flesh_e_019
+screenshot opens_flesh_e_020
+screenshot opens_flesh_e_021
+screenshot opens_flesh_e_022
+screenshot opens_flesh_e_023
+screenshot opens_flesh_e_024
+screenshot opens_flesh_e_025
+screenshot opens_flesh_e_026
+screenshot opens_flesh_e_027
+screenshot opens_flesh_e_028
+screenshot opens_flesh_e_029
+screenshot opens_flesh_e_030
+screenshot opens_flesh_e_031
+screenshot opens_flesh_e_032
+screenshot opens_flesh_e_033
+screenshot opens_flesh_e_034
+screenshot opens_flesh_e_035
+screenshot opens_flesh_e_036
+screenshot opens_flesh_e_037
+screenshot opens_flesh_e_038
+screenshot opens_flesh_e_039
+screenshot opens_flesh_e_040
+screenshot opens_flesh_e_041
+screenshot opens_flesh_e_042
+screenshot opens_flesh_e_043
+screenshot opens_flesh_e_044
+screenshot opens_flesh_e_045
+screenshot opens_flesh_e_046
+screenshot opens_flesh_e_047
+screenshot opens_flesh_e_048
+screenshot opens_flesh_e_049
+screenshot opens_flesh_e_050
+screenshot opens_flesh_e_051
+screenshot opens_flesh_e_052
+screenshot opens_flesh_e_053
+screenshot opens_flesh_e_054
+screenshot opens_flesh_e_055
+screenshot opens_flesh_e_056
+screenshot opens_flesh_e_057
+screenshot opens_flesh_e_058
+screenshot opens_flesh_e_059
+screenshot opens_flesh_e_060
+screenshot opens_flesh_e_061
+screenshot opens_flesh_e_062
+screenshot opens_flesh_e_063
+pops off
+cmd tick rate 20
+view first
+cmd tremor awaken stop
+wait 80
 cmd tremor swallow dark on
 cmd tremor swallow look plain
 cmd tremor swallow inside plain

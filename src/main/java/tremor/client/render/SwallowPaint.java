@@ -14,6 +14,7 @@ import tremor.client.awakening.AwakeningGround;
 import tremor.core.math.Vec3;
 import tremor.core.shape.AwakeningField;
 import tremor.core.shape.SwallowInside;
+import tremor.core.shape.SwallowShape;
 
 import java.util.List;
 
@@ -24,14 +25,21 @@ import java.util.List;
  * from inside a copy (the player's eyes under the hill) the same, turned inside out as the copy is
  * ({@link VertexList#emitInside}). Only whole opaque blocks get dabs; another block (a path, a slab) only darkens when
  * eaten, and the plants on the ground darken with the face they stand on. The paint heals the way it came as the hill
- * settles ({@link AwakeningGround#insideShare}). For {@link DeformationRenderer#draw}; render thread only.
+ * settles ({@link AwakeningGround#insideShare}).
+ * <p>
+ * The look {@link SwallowShape#OPENS} paints too, whatever the inside: the floor of its hole goes black in dabs as it
+ * opens, and every copy under it when it closes over the player; the lips show the layers under the ground in the
+ * copies of their stacks, the ground's own block in the top two, deepslate in the next two and black below, a copy more
+ * or less here and there. The inside's dabs come over those as over any copy.
+ * For {@link DeformationRenderer#draw}; render thread only.
  */
 final class SwallowPaint {
-    /** What a face is painted with: black, the creature's hide. */
-    private static final int BLACK = 0, HIDE = 1;
+    /** What a face is painted with: black, the creature's hide, deepslate; and none (the copy's own block). */
+    private static final int BLACK = 0, HIDE = 1, DEEPSLATE = 2, NONE = -1;
     private static final ResourceLocation[] SPRITES = {
             ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/swallow_hide"),
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/swallow_hide")};
+            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/swallow_hide"),
+            ResourceLocation.withDefaultNamespace("block/deepslate")};
     /** The layers a column's paint goes into: the first of these its block has. */
     private static final List<RenderType> LAYERS = List.of(RenderType.solid(), RenderType.cutoutMipped(),
             RenderType.cutout(), RenderType.translucent(), RenderType.tripwire());
@@ -42,13 +50,20 @@ final class SwallowPaint {
     private static final double FULL_HILL = 0.4;
     /** How far a dab lies out of its face (blocks), and how much farther in than the face a dab seen from inside. */
     private static final float DAB_LIFT = 0.0015f, DAB_INSET = 0.006f;
+    /**
+     * {@link SwallowShape#OPENS}: the floor of its hole goes black as the hole's edge passes it, half way when the
+     * edge is over the column's middle and wholly this much (blocks) further on; and not before its copy has risen out
+     * of the ground (from this share of the swallowing on, a little later by chance, over this share of it).
+     */
+    private static final double FLOOR_EDGE = 0.15, FLOOR_FROM = 0.06, FLOOR_OVER = 0.15;
     /** A face's corner and its two axes, the first crossed with the second its outward normal, by Direction ordinal. */
     private static final float[][] ORIGIN = {{0, 0, 0}, {0, 1, 0}, {1, 0, 0}, {0, 0, 1}, {0, 0, 0}, {1, 0, 1}};
     private static final float[][] AXIS_A = {{1, 0, 0}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
     private static final float[][] AXIS_B = {{0, 0, 1}, {1, 0, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}, {0, 1, 0}};
 
     private static int inside = SwallowInside.PLAIN;
-    private static double seconds, share, focusX, focusZ;
+    private static boolean opens;
+    private static double seconds, share, focusX, focusZ, seed, progressNow;
     /** Each paint's sprite corners: u0, v0, u1, v1. */
     private static final float[][] uv = new float[SPRITES.length][4];
     /** The level's shade of each face, by Direction ordinal. */
@@ -65,15 +80,19 @@ final class SwallowPaint {
     /** Sets the frame up for the hill {@code field} swallowing a player (null if none); whether anything is painted. */
     static boolean frame(AwakeningField field, ClientLevel level) {
         inside = field == null ? SwallowInside.PLAIN : AwakeningGround.inside();
-        if (inside == SwallowInside.PLAIN || !(AwakeningGround.insideShare() > 0)) {
+        opens = field != null && AwakeningGround.look() == SwallowShape.OPENS;
+        if (inside == SwallowInside.PLAIN && !opens || !(AwakeningGround.insideShare() > 0)) {
             inside = SwallowInside.PLAIN;
+            opens = false;
             return false;
         }
         seconds = AwakeningGround.insideSeconds();
         share = AwakeningGround.insideShare();
+        progressNow = AwakeningGround.insideProgress();
         Vec3 focus = field.swellCenter();
         focusX = focus.x();
         focusZ = focus.z();
+        seed = SwallowShape.seed(focusX, focusZ);
         TextureAtlas atlas = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
         for (int i = 0; i < SPRITES.length; i++) {
             TextureAtlasSprite sprite = atlas.getSprite(SPRITES[i]);
@@ -90,8 +109,8 @@ final class SwallowPaint {
 
     /** Whether the copies of {@code col}, a column of the swallowing hill, are painted this frame. */
     static boolean paints(Column col) {
-        return inside != SwallowInside.PLAIN && !col.fill
-                && Math.hypot(col.cx - focusX, col.cz - focusZ) <= SwallowInside.REACH;
+        return !col.fill && (opens || inside != SwallowInside.PLAIN
+                && Math.hypot(col.cx - focusX, col.cz - focusZ) <= SwallowInside.REACH);
     }
 
     /**
@@ -102,16 +121,27 @@ final class SwallowPaint {
      */
     static int emit(VertexConsumer out, RenderType layer, VertexList mesh, Column col, int k, float x, float y, float z,
                     float grow, float[] insideShade, boolean cameraIn, double hill) {
-        double distance = Math.hypot(col.cx - focusX, col.cz - focusZ);
+        double dx = col.cx - focusX, dz = col.cz - focusZ, distance = Math.hypot(dx, dz);
         double cap = Math.min(1, hill / FULL_HILL) * share;
+        boolean floor = opens && SwallowShape.floor(dx, dz, seed);
         peak(col, hill);
-        int paint = inside == SwallowInside.FLESH ? HIDE : BLACK;
+        int base = base(col, k, floor);
         int full = 0;
         double most = 0;
         for (int f = 0; f < 6; f++) {
             long key = SwallowInside.key(col.x, col.y, col.z, k, f);
             keys[f] = key;
-            double p = Math.min(cap, painted(col, distance, SwallowInside.chance(key)));
+            double chance = SwallowInside.chance(key);
+            int paint = inside == SwallowInside.FLESH ? HIDE : BLACK;
+            double p = Math.min(cap, painted(col, distance, chance));
+            if (floor && k == 0) {
+                // The hole's floor parting: black as the hole's edge passes it.
+                double parting = parting(dx, dz, distance, chance);
+                if (parting >= p) {
+                    paint = BLACK;
+                    p = parting;
+                }
+            }
             over[f] = paint;
             progress[f] = p;
             most = Math.max(most, p);
@@ -119,9 +149,9 @@ final class SwallowPaint {
                 full |= 1 << f;
             }
         }
-        if (!col.cube) {
+        if (base == NONE && !col.cube) {
             // Not a whole block: its faces are not the voxel's, so no dabs; eaten, it darkens as a whole.
-            float dim = inside == SwallowInside.EATEN ? (float) (1 - most) : 1;
+            float dim = inside == SwallowInside.EATEN || floor ? (float) (1 - most) : 1;
             mesh.emit(out, x, y, z, grow, dim);
             int n = mesh.size();
             if (cameraIn) {
@@ -129,9 +159,12 @@ final class SwallowPaint {
             }
             return n;
         }
-        int n = mesh.emitCulled(out, x, y, z, full, grow);
-        if (cameraIn) {
-            n += mesh.emitInside(out, x, y, z, insideShade, full);
+        int n = 0;
+        if (base == NONE) {
+            n += mesh.emitCulled(out, x, y, z, full, grow);
+            if (cameraIn) {
+                n += mesh.emitInside(out, x, y, z, insideShade, full);
+            }
         }
         if (layer != layer(col)) {
             return n; // the paint goes once, with the first layer of the block
@@ -144,10 +177,11 @@ final class SwallowPaint {
         int grid = SwallowInside.GRID;
         for (int f = 0; f < 6; f++) {
             double p = progress[f];
-            if (p >= 1) {
-                n += quad(out, over[f], f, 0, 0, grid, grid, x, y, z, s, c, 0, light, false, 0, insideShade, keys[f]);
+            int face = p >= 1 ? over[f] : base;
+            if (face != NONE) {
+                n += quad(out, face, f, 0, 0, grid, grid, x, y, z, s, c, 0, light, false, 0, insideShade, keys[f]);
                 if (cameraIn) {
-                    n += quad(out, over[f], f, 0, 0, grid, grid, x, y, z, s, c, 0, light, true, pull, insideShade,
+                    n += quad(out, face, f, 0, 0, grid, grid, x, y, z, s, c, 0, light, true, pull, insideShade,
                             keys[f]);
                 }
             }
@@ -168,15 +202,47 @@ final class SwallowPaint {
     }
 
     /**
+     * What copy {@code k} of {@code col} is drawn as before any dabs: its own block ({@link #NONE}), or for the look
+     * {@link SwallowShape#OPENS} the layer under the ground it shows (on the {@code floor} of its hole, black once it
+     * fills up; its top copy goes black in dabs as the hole opens).
+     */
+    private static int base(Column col, int k, boolean floor) {
+        if (!opens || k == 0) {
+            return NONE;
+        }
+        if (floor && progressNow >= SwallowShape.CLOSE) {
+            return BLACK; // the hole filling up over the player; before, a lip not yet fallen back shows its layers
+        }
+        double chance = SwallowInside.chance(SwallowInside.key(col.x, col.y, col.z, 0, 7));
+        int deepslate = chance < 0.25 ? 3 : 2, black = chance > 0.7 ? 3 : 4;
+        return k < deepslate ? NONE : k < black ? DEEPSLATE : BLACK;
+    }
+
+    /**
      * How bright the plants on top of {@code col} are drawn (riding on its highest copy): eaten, they go black with the
-     * face they stand on; on the hide, dark.
+     * face they stand on; on the hide, dark; on the floor of the hole of {@link SwallowShape#OPENS}, black.
      */
     static float decoShade(Column col, double hill) {
+        double dx = col.cx - focusX, dz = col.cz - focusZ;
         long key = SwallowInside.key(col.x, col.y, col.z, 0, Direction.UP.ordinal());
+        double chance = SwallowInside.chance(key);
         peak(col, hill);
-        double p = Math.min(Math.min(1, hill / FULL_HILL) * share,
-                painted(col, Math.hypot(col.cx - focusX, col.cz - focusZ), SwallowInside.chance(key)));
+        double p = Math.min(Math.min(1, hill / FULL_HILL) * share, painted(col, Math.hypot(dx, dz), chance));
+        if (opens && SwallowShape.floor(dx, dz, seed)) {
+            return (float) (1 - Math.max(p, parting(dx, dz, Math.hypot(dx, dz), chance)));
+        }
         return (float) (1 - p * (inside == SwallowInside.EATEN ? 1 : 0.65));
+    }
+
+    /**
+     * How far the floor of the hole of {@link SwallowShape#OPENS} has gone black at {@code dx, dz} from the player's
+     * feet ({@code distance} across, {@code chance} the face's own): as far as the hole's edge has passed it, and not
+     * before its copy is out of the ground.
+     */
+    private static double parting(double dx, double dz, double distance, double chance) {
+        double edge = 0.5 + 0.5 * (SwallowShape.hole(progressNow, Math.atan2(dz, dx), seed) - distance) / FLOOR_EDGE;
+        double time = (progressNow - FLOOR_FROM - 0.4 * FLOOR_OVER * chance) / FLOOR_OVER;
+        return Math.max(0, Math.min(1, Math.min(edge, time))) * share;
     }
 
     /** Notes the highest the hill has raised {@code col} in this swallowing ({@link Column#paintPeak}). */
@@ -212,9 +278,9 @@ final class SwallowPaint {
      * One rectangle of {@code paint}, {@code [a0, a1] x [b0, b1]} in texels on face {@code f} of the voxel at
      * {@code (x, y, z)} from the camera: grown as the copy is ({@code s}, {@code c}) and lifted {@code lift} out of the
      * face, or seen from inside ({@code in}: turned the other way, pulled {@code pull} toward the middle as
-     * {@link VertexList#emitInside} pulls a face, shaded as it shades one). Black; or the hide's texels there, shaded
-     * as a face of a block that way is, turned and mirrored by the face's {@code key} (it wraps round), so the faces
-     * side by side do not repeat one picture.
+     * {@link VertexList#emitInside} pulls a face, shaded as it shades one). Black; or the texels of the hide or of
+     * deepslate there, shaded as a face of a block that way is, the hide turned and mirrored by the face's {@code key}
+     * (it wraps round), so the faces side by side do not repeat one picture.
      */
     private static int quad(VertexConsumer out, int paint, int f, int a0, int b0, int a1, int b1, float x, float y,
                             float z, float s, float c, float lift, int light, boolean in, float pull,
@@ -229,7 +295,7 @@ final class SwallowPaint {
             int g = Math.min(255, Math.round(255 * shade[f] * (in ? insideShade[f] : 1)));
             colour = 0xFF000000 | g << 16 | g << 8 | g;
         }
-        int turn = (int) (key >>> 20 & 7);
+        int turn = paint == HIDE ? (int) (key >>> 20 & 7) : 0;
         float[] t = uv[paint];
         for (int j = 0; j < 4; j++) {
             // Counter-clockwise seen from outside; the other way round from inside.
