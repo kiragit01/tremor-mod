@@ -291,6 +291,13 @@ public final class OilRenderer {
                 continue;
             }
             BlockPos p = BlockPos.of(key);
+            if (ticks <= due + DAB_KEEP && level.getBlockState(p).is(tremor.block.TremorBlocks.OIL_MASS.get())
+                    && cam.distanceToSqr(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5) < DAB_NEAR * DAB_NEAR) {
+                // Just turned: the chunk is re-meshed a frame or more after the block changes, and till then the rock
+                // would show for that frame (measured: one frame at the rock's brightness). The oil block itself drawn
+                // a hair larger over it, lit as the chunk will light it, covers the gap and changes nothing after.
+                turned(out, level, p, cam);
+            }
             // From nothing when the stain was first told of (the server may tell of it later than the window before
             // its time), so nothing comes at once.
             double span = Math.min(20 * DAB_WINDOW, due - stainSeen.get(key));
@@ -438,11 +445,35 @@ public final class OilRenderer {
                 double[] q = c[pass == 0 ? k : 3 - k];
                 float x = (float) (ox + a[0] * q[0] + b[0] * q[1]), y = (float) (oy + a[1] * q[0] + b[1] * q[1]),
                         z = (float) (oz + a[2] * q[0] + b[2] * q[1]);
-                float u = inkSprite == null ? 0 : inkSprite.getU((float) q[0]), v = inkSprite == null ? 0 : inkSprite.getV((float) q[1]);
+                // The texture laid on as the block's own model lays it on that face (cube_all's default UVs), so the
+                // black block put in its place shows the very same texels.
+                double lx = a[0] * q[0] + b[0] * q[1], ly = a[1] * q[0] + b[1] * q[1], lz = a[2] * q[0] + b[2] * q[1];
+                double[] uv = switch (d) {
+                    case DOWN -> new double[]{lx, 1 - lz};
+                    case UP -> new double[]{lx, lz};
+                    case NORTH -> new double[]{1 - lx, 1 - ly};
+                    case SOUTH -> new double[]{lx, 1 - ly};
+                    case WEST -> new double[]{lz, 1 - ly};
+                    case EAST -> new double[]{1 - lz, 1 - ly};
+                };
+                float u = inkSprite == null ? 0 : inkSprite.getU((float) uv[0]), v = inkSprite == null ? 0 : inkSprite.getV((float) uv[1]);
                 out.addVertex(x, y, z, inkColour, u, v, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
                         inkSprite == null ? 0xF000F0 : inkLight, nx, ny, nz);
             }
         }
+    }
+
+    private static final net.minecraft.util.RandomSource TURNED_RANDOM = net.minecraft.util.RandomSource.create();
+
+    /** The real oil block at {@code p}, drawn by the block renderer (smooth light and all) a hair larger. */
+    private static void turned(VertexConsumer out, ClientLevel level, BlockPos p, Vec3 cam) {
+        var pose = new com.mojang.blaze3d.vertex.PoseStack();
+        pose.translate(p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z);
+        pose.scale(1.004f, 1.004f, 1.004f);
+        pose.translate(-0.5, -0.5, -0.5);
+        Minecraft.getInstance().getBlockRenderer().renderBatched(tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState(),
+                p, level, pose, out, true, TURNED_RANDOM, net.neoforged.neoforge.client.model.data.ModelData.EMPTY,
+                RenderType.solid());
     }
 
     private static void black(VertexConsumer out, double x, double y, double z, float grow) {
