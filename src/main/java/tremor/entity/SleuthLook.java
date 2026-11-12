@@ -39,6 +39,14 @@ import java.util.UUID;
  */
 final class SleuthLook {
     enum Kind {
+        /**
+         * The user's own (his drawing, 2026-11-12): the floor's top face bulging in texel cuboids on the block's grid, a
+         * small ragged mound with loose lumps beside it, textured from the floor itself (drawn by the clients,
+         * {@code tremor.client.render.SleuthRenderer}).
+         */
+        PIXEL,
+        /** The same with mini blocks an eighth of a block across. */
+        PIXEL2,
         /** The first look: a grain or two of the floor block kicked up now and then. */
         DUST,
         /** A dark ragged spot under the floor: black dabs on the 16-texel grid of the blocks it passes, healing behind. */
@@ -60,7 +68,7 @@ final class SleuthLook {
     }
 
     /** The look of every sleuth now. */
-    static Kind kind = Kind.STAIN;
+    static Kind kind = Kind.PIXEL;
 
     /** A scurrier dashes this many times its pace... */
     static final double DASH = 3.5;
@@ -108,11 +116,28 @@ final class SleuthLook {
     private final Set<UUID> told = new HashSet<>();
     private double lastX = Double.NaN, lastZ;
     private long dustAt;
+    /** The pixel look: the instance the clients know it by (0 while none), and its seed. */
+    private int pixel;
+    private long pixelSeed;
 
     /** This tick of its look; returns the share of its pace it crawls at now (0: it stands). */
     double tick(ServerLevel level, PoliceRules.Dust d, SplittableRandom random, long now) {
         double pace = pace(random);
+        boolean pixelly = kind == Kind.PIXEL || kind == Kind.PIXEL2;
+        if (!pixelly && pixel != 0) {
+            pixelGone(level, d, now);
+        }
         switch (kind) {
+            case PIXEL, PIXEL2 -> {
+                if (pixel == 0) {
+                    pixel = MinorIds.next();
+                    pixelSeed = random.nextLong();
+                }
+                if (now % 2 == 0) {
+                    sendPixel(level, d, new tremor.network.TremorSleuthPayload(pixel, true, now, (float) d.x(),
+                            (float) d.z(), d.floor(), (float) d.heading(), pixelSeed, kind == Kind.PIXEL ? 4 : 2));
+                }
+            }
             case DUST -> {
                 if (now >= dustAt) {
                     dustAt = now + 3 + random.nextInt(4);
@@ -144,6 +169,9 @@ final class SleuthLook {
 
     /** It is gone (went off, its time is up, the look changed): its bump sinks; its dabs and cracks heal by themselves. */
     void gone(ServerLevel level, PoliceRules.Dust d) {
+        if (pixel != 0) {
+            pixelGone(level, d, level.getGameTime());
+        }
         if (bump != 0) {
             FADES.computeIfAbsent(level, key -> new ArrayList<>()).add(new Fade(bump, shape(bumpKind),
                     new Vec3(d.x(), d.floor() + 0.5, d.z()), new double[]{amplitude}, told));
@@ -207,6 +235,23 @@ final class SleuthLook {
     }
 
     // ---- inside ----
+
+    /** The pixel sleuth is gone for the clients: its mound sinks away there. */
+    private void pixelGone(ServerLevel level, PoliceRules.Dust d, long now) {
+        sendPixel(level, d, new tremor.network.TremorSleuthPayload(pixel, false, now, (float) d.x(), (float) d.z(),
+                d.floor(), 0, pixelSeed, 4));
+        pixel = 0;
+    }
+
+    /** To the players within the sync range of it. */
+    private static void sendPixel(ServerLevel level, PoliceRules.Dust d, tremor.network.TremorSleuthPayload payload) {
+        double range = TremorConfig.COMMON.syncRange.get();
+        for (net.minecraft.server.level.ServerPlayer player : level.players()) {
+            if (player.distanceToSqr(d.x(), d.floor() + 1, d.z()) <= range * range) {
+                PacketDistributor.sendToPlayer(player, payload);
+            }
+        }
+    }
 
     /** Its crawl: smooth, or a scurrier's dashes and pauses, or a feeler's stops to sniff. */
     private double pace(SplittableRandom random) {
