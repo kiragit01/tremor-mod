@@ -733,6 +733,13 @@ public final class AwakeningManager {
         return all;
     }
 
+    /** The tremor that swallowed the player of {@code event}: its Awakening's entity; null if none (or gone). */
+    static TremorRuntime swallower(HollowEvent event) {
+        Awakening awakening = swallowedBy(event);
+        return awakening == null || awakening.entity == 0 ? null
+                : TremorManager.byInstance(awakening.level, awakening.entity);
+    }
+
     /** The running Awakening that swallowed the player of {@code event} (the event is its), in any level, or null. */
     private static Awakening swallowedBy(HollowEvent event) {
         for (Awakening awakening : all()) {

@@ -500,6 +500,40 @@ class CraterRulesTest {
         }
     }
 
+    @Test
+    void aRiftIsDugByTheSameRules() {
+        // A rift (lips over its overhangs) under flat ground with a cave across it and a pond on it, dug 120 blocks a
+        // tick: closed after every tick, every column down to its bottom, the ground over each overhang left as its lip.
+        for (long seed = 0; seed < 3; seed++) {
+            RiftShape shape = new RiftShape(40, 30 + 60 * seed, seed);
+            World world = new World().fill(-30, 50, -3, 30, 52, 3, AIR).fill(-4, 63, 6, 4, 63, 9, FLUID);
+            CraterRules.Digging digging = new CraterRules.Digging(new CraterRules.Plan(shape, 0, TOP, 0));
+            boolean going = true;
+            for (int tick = 0; going; tick++) {
+                digging.nextChunk();
+                int carved = world.carved.size();
+                int sealed = world.sealed.size();
+                going = digging.run(world, tops(world), world, () -> world.carved.size() - carved
+                        + world.sealed.size() - sealed < 120);
+                closed(world);
+                assertTrue(tick < 10000, "the dig does not end");
+            }
+            int lips = 0;
+            for (CraterRules.Column column : digging.dig().columns()) {
+                assertTrue(column.through(), shape + ": column " + column.x + " " + column.z + " not through");
+                int roof = shape.roofAt(column.x, column.z);
+                if (roof > 0) {
+                    lips++;
+                    assertEquals(SOLID, world.at(column.x, TOP - 1, column.z), "no lip over " + column.x + " "
+                            + column.z);
+                    assertEquals(AIR, world.at(column.x, column.top, column.z));
+                }
+            }
+            assertTrue(lips > 0, shape + ": no overhang");
+            assertTrue(world.bottomed.size() > 100, shape + ": " + world.bottomed.size() + " columns on the bottom");
+        }
+    }
+
     /** As {@code awakening.craterSendTicks} by default: the clients are sent the blocks changed every so many ticks. */
     private static final int SEND = 2;
 
