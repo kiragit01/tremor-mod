@@ -69,6 +69,9 @@ public final class DepthClient {
     }
 
     public static void accept(TremorDepthPayload payload) {
+        if (payload.active() && !state.active()) {
+            anchor = new tremor.core.depth.DepthAnchor(payload.x(), payload.y(), payload.z());
+        }
         state = payload;
         if (!payload.active()) {
             hunt = huntBefore = TremorHuntPayload.NONE;
@@ -140,9 +143,15 @@ public final class DepthClient {
             return DepthChase.Pose.facing(a.x() + (b.x() - a.x()) * k, a.y() + (b.y() - a.y()) * k,
                     a.z() + (b.z() - a.z()) * k, new double[]{fx / l, fy / l, fz / l});
         }
-        return DepthChase.scene(t, state.x(), state.y(), state.z(), state.visibility(), hunt.opening() == 1, hunt.wx(),
-                hunt.wz());
+        return DepthChase.scene(t, anchor.x(partialTick), anchor.y(partialTick), anchor.z(partialTick), state.visibility(),
+                hunt.opening() == 1, hunt.wx(), hunt.wz());
     }
+
+    /**
+     * Where the first frame is played ({@link tremor.core.depth.DepthAnchor}): the arrival, and in play wherever the
+     * player goes meanwhile, stepped every tick from this client's own player as the server steps its own.
+     */
+    private static tremor.core.depth.DepthAnchor anchor = new tremor.core.depth.DepthAnchor(0, 0, 0);
 
     private static TremorHuntPayload hunt = TremorHuntPayload.NONE, huntBefore = hunt;
 
@@ -338,6 +347,12 @@ public final class DepthClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.isPaused() || !here()) {
             return;
+        }
+        double scene = time(0);
+        if (state.play() && scene < tremor.core.depth.DepthMotion.END) {
+            // In play the first frame goes with the player, wherever they swim meanwhile (as Depth has it).
+            Vec3 at = mc.player.position().add(0, mc.player.getBbHeight() / 2, 0);
+            anchor.step(at.x, at.y, at.z, hunt.wx(), hunt.wz(), scene >= tremor.core.depth.DepthMotion.WAY_AT);
         }
         Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
         RandomSource random = mc.level.random;

@@ -144,6 +144,8 @@ public final class Depth {
         final boolean up;
         double wayX = 1, wayZ;
         boolean wayChosen;
+        /** Where the first frame is played: the arrival, and in play wherever the player goes meanwhile. */
+        final tremor.core.depth.DepthAnchor anchor = new tremor.core.depth.DepthAnchor(ARRIVE_X, ARRIVE_Y, ARRIVE_Z);
         /** Ticks the player has been out of bounds ({@link tremor.core.depth.DepthLunge}); the game tick the lunge
          * began, -1: not; and where under the player it rises (eased after them). */
         int outTicks;
@@ -718,15 +720,23 @@ public final class Depth {
                     e.part = part;
                     // For the autotest's waitfor; hidden on a film shot with the HUD off.
                     status(player, part);
-                    Tremor.LOGGER.info("depth: {} at {} s", part, String.format(java.util.Locale.ROOT, "%.1f", t));
+                    Tremor.LOGGER.info("depth: {} at {} s, the player at {}, the scene round {}", part,
+                            String.format(java.util.Locale.ROOT, "%.1f", t), String.format(java.util.Locale.ROOT,
+                                    "%.1f %.1f %.1f", player.getX(), player.getY(), player.getZ()),
+                            String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", e.anchor.x(1), e.anchor.y(1), e.anchor.z(1)));
                 }
                 if (e.ticks % 20 == 0 && !(e.play && t >= DepthMotion.END)) {
                     breathe(player);
                 }
+                if (e.play && !e.playing && !e.direct) {
+                    // In play the first frame goes with the player (DepthAnchor), wherever they swim meanwhile.
+                    Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
+                    e.anchor.step(c.x, c.y, c.z, e.wayX, e.wayZ, t >= DepthMotion.WAY_AT);
+                }
                 if (e.ticks % BEAM_TICKS == 0) {
                     beam(e, player, level);
                 }
-                if (e.up && !e.wayChosen && !e.direct && t >= DepthMotion.APPROACH_START - 4) {
+                if (e.up && !e.wayChosen && !e.direct && t >= DepthMotion.WAY_AT) {
                     chooseWay(e, player);
                 }
                 if (e.play && t >= DepthMotion.END && !e.playing) {
@@ -849,7 +859,8 @@ public final class Depth {
         if (t >= DepthMotion.END || e.chase >= 0) {
             return;
         }
-        var pose = tremor.core.depth.DepthChase.scene(t, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, visibility, e.up, e.wayX, e.wayZ);
+        var pose = tremor.core.depth.DepthChase.scene(t, e.anchor.x(1), e.anchor.y(1), e.anchor.z(1), visibility, e.up,
+                e.wayX, e.wayZ);
         wanted.keySet().removeIf(p -> {
             double[] b = pose.body(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
             return tremor.core.depth.DepthBody.outside(b[0], b[1], b[2]) < -1;
@@ -924,12 +935,14 @@ public final class Depth {
     static final double WAY_SLANT = 30;
 
     /**
-     * The way the creature swims up in the first frame: toward the player from where they look now (level), slanted so
+     * The way the creature swims up in the first frame, chosen at {@link DepthMotion#WAY_AT}, the latest moment it is
+     * still beyond sight: toward the player from where they face now (level, by their yaw alone: looking straight up
+     * or down they still face a way), slanted so
      * that its flank, passing on one side, crosses the line they look along some 25 blocks out: it comes out of the dark
      * in front of them, a darkness blotting out the water's glow, and slides past.
      */
     private static void chooseWay(Event e, ServerPlayer player) {
-        Vec3 look = player.getLookAngle();
+        Vec3 look = Vec3.directionFromRotation(0, player.getYRot());
         double l = Math.hypot(look.x, look.z);
         if (l > 1e-3) {
             double lx = look.x / l, lz = look.z / l;
@@ -955,6 +968,12 @@ public final class Depth {
      * light is not lost in the fog (at 6 short it was).
      */
     static final double FIRST_SHORT_OF_SIGHT = 14;
+    /**
+     * The highest a route may start: its shelters then lie no higher than 32 under the surface, where swimming up into
+     * one is still hardly slowed ({@code DepthClient}: the water holds a player from 35 under it and lets nobody past
+     * 25). A player hanging there has the first shelter some 16 to 36 blocks under them.
+     */
+    static final double ROUTE_TOP = SURFACE_Y - 50;
 
     /**
      * Lays the route as the first frame ends, from where the player is then (its depth kept within a band round the
@@ -968,12 +987,22 @@ public final class Depth {
         // the route sets off back the way it came (the old: toward -z).
         double ax = e.up ? -e.wayX : 0, az = e.up ? -e.wayZ : -1;
         e.routeX = c.x;
-        e.routeY = Math.max(ARRIVE_Y - 25, Math.min(ARRIVE_Y + 25, c.y));
+        e.routeY = Math.max(ARRIVE_Y - 25, Math.min(ROUTE_TOP, c.y));
         e.routeZ = c.z;
         e.routeYaw = Math.atan2(ax, -az);
         e.routeLegs = level.getDifficulty().getId();
         e.routeFirst = DepthRoute.firstLeg(e.routeLegs, Math.max(20, visibility - FIRST_SHORT_OF_SIGHT));
         e.lay(DepthRoute.of(e.seed, e.routeX, e.routeY, e.routeZ, e.routeYaw, e.routeFirst, e.routeLegs));
+        // A player who swam up under the surface, or far down, is over or under the depths a route keeps to. The
+        // route then starts back from them along its way, so that its first shelter is as near them as it is to one at
+        // its own depth, only steeply under or over them: its light is theirs to find wherever they are.
+        double dy = e.route.y(1) - c.y, flat = Math.hypot(e.route.x(1) - e.routeX, e.route.z(1) - e.routeZ);
+        double back = flat - Math.sqrt(Math.max(0, e.routeFirst * e.routeFirst - dy * dy));
+        if (back > 0.5) {
+            e.routeX -= ax * back;
+            e.routeZ -= az * back;
+            e.lay(DepthRoute.of(e.seed, e.routeX, e.routeY, e.routeZ, e.routeYaw, e.routeFirst, e.routeLegs));
+        }
         buildShelters(e, level);
         buildWall(e, level);
         buildTunnels(e, level);
@@ -991,8 +1020,10 @@ public final class Depth {
         long now = level.getGameTime();
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
         if (e.lunge < 0) {
+            // No bounds before the route is laid: until the creature has come, looked and left, a player who strays
+            // is simply where that happens (DepthAnchor). After it the bounds are the route's.
             boolean laid = e.routeFirst > 0;
-            e.outTicks = tremor.core.depth.DepthLunge.out(c.x, c.y, c.z, laid ? e.route : null, ARRIVE_X, ARRIVE_Z)
+            e.outTicks = laid && tremor.core.depth.DepthLunge.out(c.x, c.y, c.z, e.route, ARRIVE_X, ARRIVE_Z)
                     ? e.outTicks + 1 : 0;
             if (e.outTicks < tremor.core.depth.DepthLunge.OUT_FOR * 20) {
                 return;

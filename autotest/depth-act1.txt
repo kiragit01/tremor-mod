@@ -545,6 +545,8 @@ cmd tremor depth seed 7
 cmd tremor depth enter 48 eaten
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
+look 0 0
+cmd tremor depth at 78
 cmd effect give @s minecraft:water_breathing 120 0 true
 cmd tp @s 120.5 110 0.5 0 80
 wait 70
@@ -667,6 +669,8 @@ cmd tremor depth seed 7
 cmd tremor depth enter 48 eaten
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
+look 0 0
+cmd tremor depth at 78
 cmd effect give @s minecraft:water_breathing 120 0 true
 cmd tp @s 120.5 110 0.5 0 10
 view front

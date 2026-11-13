@@ -58,6 +58,13 @@ public final class DepthMotion {
      * going by.
      */
     public static final double APPROACH_START = 30, APPROACH = 110, APPROACH_GAP = 14;
+    /**
+     * When the way it swims up is chosen, from the way the player faces then: as late as it can be, a second and a half
+     * before its hide first comes into sight (at the visibility of 48 it is 58 blocks off here and 48 at 37.6 seconds),
+     * so that it comes out of the dark in front of where they look when it comes, wherever they looked before. From
+     * here on it has a flank ({@link DepthAnchor}).
+     */
+    public static final double WAY_AT = 36;
 
     private DepthMotion() {
     }

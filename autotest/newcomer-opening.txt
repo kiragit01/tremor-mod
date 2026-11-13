@@ -1,0 +1,218 @@
+# The Depth's first frame for a newcomer who does the obvious things at once, on normal, HUD on, the game's own speed,
+# from the eyes: four entries by /tremor depth enter (the first act alone), each played from the arrival to the route
+# with nothing skipped. In every one the creature must come out of the dark in front, pass close, open its eye beside
+# the player and leave, wherever they are by then; no "depth: CAUGHT" before the route; and after it the first
+# shelter's light must be found by looking round.
+#   1. a_  staying where they arrived, looking level along yaw 0 (the review's newcomer);
+#   2. b_  swimming level straight ahead at a sprint from the moment of arrival, for the whole of it (the review's
+#          first case: it was swallowed at 25 s, before the creature came);
+#   3. c_  sprint-swimming straight up from the moment of arrival (the review's second: the same at 25 s);
+#   4. j_  holding the jump key for air from the moment of arrival (the review's third: 110 s of empty blue, then
+#          drowned).
+# A frame every second, four a second from the eye's opening to the leaving; during the eye the view turns to the
+# flank (60 degrees left of where it came from) and back. The server's log has where the player and the scene are at
+# every part ("depth: EYE at 51.0 s, the player at ..., the scene round ...").
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=newcomer-opening.txt -Ptremor_autotest_timeout=1800
+render 12
+cmd gamerule doImmediateRespawn false
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth quiet off
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+wait 20
+hud on
+log --- 1. staying where they arrived
+cmd tremor depth enter
+waitfor 300 depth: VOID
+look 0 0
+every 20 a_
+waitfor 1200 depth: APPROACH
+waitfor 1200 depth: (STILL|EYE)
+every 5 a_
+waitfor 600 depth: EYE
+wait 30
+look -60 0
+wait 50
+look 0 0
+waitfor 600 depth: LEAVE
+wait 60
+every 20 a_
+waitfor 1200 depth: ROUTE
+cmd data get entity @s Pos
+every 5 a_
+look 0 0
+wait 12
+look 45 0
+wait 12
+look 90 0
+wait 12
+look 135 0
+wait 12
+look 180 0
+wait 12
+look -135 0
+wait 12
+look -90 0
+wait 12
+look -45 0
+wait 12
+every 0 a_
+cmd tremor depth status
+cmd tremor depth leave
+wait 80
+log --- 2. swimming level straight ahead from the arrival
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth seed 5
+cmd tremor depth enter
+waitfor 300 depth: VOID
+look 0 0
+every 20 b_
+press forward+sprint
+waitfor 1200 depth: APPROACH
+waitfor 1200 depth: (STILL|EYE)
+every 5 b_
+waitfor 600 depth: EYE
+wait 30
+look -60 0
+wait 50
+look 0 0
+waitfor 600 depth: LEAVE
+wait 60
+every 20 b_
+waitfor 1200 depth: ROUTE
+release
+cmd data get entity @s Pos
+every 5 b_
+look 0 0
+wait 12
+look 45 0
+wait 12
+look 90 0
+wait 12
+look 135 0
+wait 12
+look 180 0
+wait 12
+look -135 0
+wait 12
+look -90 0
+wait 12
+look -45 0
+wait 12
+every 0 b_
+cmd tremor depth status
+cmd tremor depth leave
+wait 80
+log --- 3. sprint-swimming straight up from the arrival
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth seed 5
+cmd tremor depth enter
+waitfor 300 depth: VOID
+look 0 -90
+every 20 c_
+press forward+sprint
+waitfor 1200 depth: APPROACH
+wait 280
+look 0 0
+wait 40
+look 0 -90
+waitfor 1200 depth: (STILL|EYE)
+every 5 c_
+waitfor 600 depth: EYE
+wait 30
+look -60 0
+wait 50
+look 0 -90
+waitfor 600 depth: LEAVE
+wait 60
+every 20 c_
+waitfor 1200 depth: ROUTE
+release
+cmd data get entity @s Pos
+every 5 c_
+look 0 40
+wait 12
+look 45 40
+wait 12
+look 90 40
+wait 12
+look 135 40
+wait 12
+look 180 40
+wait 12
+look -135 40
+wait 12
+look -90 40
+wait 12
+look -45 40
+wait 12
+look 0 85
+wait 12
+every 0 c_
+cmd tremor depth status
+cmd tremor depth leave
+wait 80
+log --- 4. holding the jump key for air from the arrival
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth seed 5
+cmd tremor depth enter
+waitfor 300 depth: VOID
+look 0 -40
+every 20 j_
+press jump
+waitfor 1200 depth: APPROACH
+wait 280
+look 0 0
+wait 40
+look 0 -40
+waitfor 1200 depth: (STILL|EYE)
+every 5 j_
+waitfor 600 depth: EYE
+wait 30
+look -60 0
+wait 50
+look 0 -40
+waitfor 600 depth: LEAVE
+wait 60
+every 20 j_
+waitfor 1200 depth: ROUTE
+cmd data get entity @s Pos
+every 5 j_
+look 0 40
+wait 12
+look 45 40
+wait 12
+look 90 40
+wait 12
+look 135 40
+wait 12
+look 180 40
+wait 12
+look -135 40
+wait 12
+look -90 40
+wait 12
+look -45 40
+wait 12
+look 0 85
+wait 12
+every 0 j_
+release
+cmd tremor depth status
+cmd tremor depth leave
+wait 80
+quit
