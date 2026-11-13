@@ -17,7 +17,7 @@ package tremor.core.depth;
 public record DepthAct(double charge, double crank, double retreat, int barred, double room) {
     public static final DepthAct EASY = new DepthAct(5.0, 1.0, 2.6, 1, 9.5);
     public static final DepthAct NORMAL = new DepthAct(4.0, 1.2, 2.2, 2, 8.5);
-    public static final DepthAct HARD = new DepthAct(3.2, 1.0, 2.0, 3, 6.0);
+    public static final DepthAct HARD = new DepthAct(4.0, 1.0, 2.0, 3, 6.0);
     /** The tunnels' real sprint-swim, corners and all, blocks a second: the hunted's fastest pace there. */
     public static final double SWIM = 3.3;
 

@@ -1238,6 +1238,10 @@ public final class Depth {
                     barLit[n] |= e.uv && lit(player, level, Vec3.atCenterOf(e.cell(cell)), UV_REACH + UV_EDGE);
                 }
                 barPush[n] = eye.distanceTo(at) < UV_REACH;
+                if (e.uv && bars.get(n).awake() && (e.barLogged & 1L << n) == 0
+                        && (barLit[n] || e.ticks % 4 == 0)) {
+                    logBarSight(e, player, bars.get(n), n, barLit[n]);
+                }
                 if (barLit[n]) {
                     e.searAt = e.cell(front).asLong();
                 }
