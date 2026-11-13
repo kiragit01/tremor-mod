@@ -65,6 +65,8 @@ public final class TremorEntity {
     /** The mass its hill is drawn at, easing from {@link #massFrom} to {@link #massTo} since {@link #massSince}. */
     private double shownMass = 1, massFrom = 1, massTo = 1;
     private long massSince;
+    /** How long that easing takes (game ticks): {@link Mass#FLOW_TICKS} unless {@link #easeMass} was told another. */
+    private int massTicks = Mass.FLOW_TICKS;
     /**
      * Shared by tremors that divided from one another (the instance of the first that divided), 0 for none: they are
      * one being and do not keep apart (Joining). Saved.
@@ -237,21 +239,28 @@ public final class TremorEntity {
      * that it never jumps in size.
      */
     public void easeMass(double from, double to, long now) {
+        easeMass(from, to, now, Mass.FLOW_TICKS);
+    }
+
+    /** {@link #easeMass(double, double, long)} over {@code ticks} game ticks (the shards' ritual: they flow together fast). */
+    public void easeMass(double from, double to, long now, int ticks) {
         massFrom = from;
         massTo = to;
         massSince = now;
+        massTicks = Math.max(1, ticks);
         shownMass = from;
     }
 
     /** Moves the drawn mass on to game time {@code now}. */
     public void tickMass(long now) {
-        shownMass = Mass.eased(massFrom, massTo, (now - massSince) / (double) Mass.FLOW_TICKS);
+        shownMass = Mass.eased(massFrom, massTo, (now - massSince) / (double) massTicks);
     }
 
     /** Whether its hill is still growing or shrinking at game time {@code now}. */
     public boolean massEasing(long now) {
-        return massFrom != massTo && now - massSince < Mass.FLOW_TICKS;
+        return massFrom != massTo && now - massSince < massTicks;
     }
+
 
     /** The shape of its hill as the clients draw it: its parameters at its drawn mass ({@link Mass#shape}). */
     public BumpParams shape() {

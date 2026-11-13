@@ -1,25 +1,29 @@
 package tremor.entity;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.awakening.Bog;
+import tremor.core.behavior.Mass;
 import tremor.core.behavior.RitualRules;
-
 import tremor.core.behavior.Stage;
 import tremor.core.graph.SurfaceGraph;
 import tremor.core.math.Vec3;
 import tremor.network.TremorBlackoutPayload;
 import tremor.network.TremorRitualPayload;
+import tremor.sound.TremorSounds;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Random;
 import java.util.UUID;
@@ -29,43 +33,68 @@ import java.util.UUID;
  * the player, which merge into one before they swallow). {@link RitualRules#CALL_SHARDS} shards taken by the ground
  * close together, each within {@link RitualRules#ANSWER_TICKS} of the one before ({@link RitualRules#gathered}; the
  * small hill takes each as ever, {@link Frenzy}), call them for the player who threw the last one, that long after it:
- * nothing attacks while shards are given ({@link #shardTaken}). Then, in phases:
+ * nothing attacks while shards are given ({@link #shardTaken}). From the call the outcome cannot be put off or got out
+ * of (the owner, after playing: it must feel inevitable), and it comes fast (he found them slow to gather):
  * <ol>
- *   <li>STILL: the world falls silent on that player's client ({@link TremorRitualPayload}), the tremors near stop
- *   where they are, and any frenzy over a shard dies down.</li>
- *   <li>RISING: a multitude ({@link RitualRules#multitude}) rises far round the player, each at a moment of its own,
- *   and comes in with the tremors that were near; all of them keep to a ring round where the player is now, which
- *   closes ({@link RitualRules#ring}); those that come near each other join ({@link Joining#join}), so the many become
- *   a few and then one. Their brains are off, they strike nobody, and they do not keep apart.</li>
- *   <li>TAKING: the one left rolls over the player ({@link RitualRules#past}); once its middle is near enough to have
- *   the player under it the screen goes dark on the player's client while the ground closes over them, and under the
- *   black they are put into the wasteland ({@link tremor.wasteland.Wasteland#enter}). The huge one rolls on, its brain
- *   comes back, calm; it divides by itself after its calm while ({@link Joining}), and its halves, risen as natural
- *   ones, leave once no player is near.</li>
+ *   <li>HELD: the oil wells up under the player's feet wherever they stand and holds them ({@link Bog}); the world
+ *   falls silent on their client ({@link TremorRitualPayload}), the tremors near stop where they are, and any frenzy
+ *   over a shard dies down. The hold lasts to the end.</li>
+ *   <li>CLOSING: a multitude ({@link RitualRules#multitude}) rises far round the player, all within a moment, on the
+ *   open ground of each one's own place, and comes straight in fast with the tremors that were near, to circle the
+ *   player ({@link RitualRules#RING_LEAST}): from the held player's eyes, the horizon closing in. Any two that come
+ *   near each other flow together on the move ({@link #pour}), so the many become fewer and bigger as they close.
+ *   Their brains are off, they strike nobody, and they do not keep apart.</li>
+ *   <li>GATHERING: what is left goes round the player to the place in front of them, the way they look
+ *   ({@link RitualRules#gatherAt}), and flows together there into one huge one, before their eyes.</li>
+ *   <li>TAKING: the huge one comes over the player ({@link RitualRules#past}), no faster than
+ *   {@link RitualRules#TAKE_SPEED}: it is seen coming. Once its middle is near enough (sideways: a player on a pillar
+ *   or in a pit is under it all the same) the screen goes dark on the player's client while the bog draws them under,
+ *   and under the black they are put into the wasteland ({@link tremor.wasteland.Wasteland#enter}). The huge one
+ *   rolls on, its brain comes back, calm; it divides by itself after its calm while ({@link Joining}), and its halves,
+ *   risen as natural ones, leave once no player is near.</li>
  * </ol>
- * One ritual per level; nothing of it is saved. A player who dies, leaves the level or logs out ends it: the multitude
- * is let go as it is. Server thread only; registered by {@link Tremor}.
+ * Every phase has its limit ({@link RitualRules}): what does not gather in time is hurried, and where no huge one can
+ * come (no ground for any to rise from, or none finds its way) the oil that holds the player takes them itself. One
+ * ritual per level; nothing of it is saved. A player who dies, leaves the level or logs out ends it: the multitude is
+ * let go as it is. Server thread only; registered by {@link Tremor}.
  */
 public final class Ritual {
-    /** Game ticks between two new aims of the multitude. */
-    static final int AIM_TICKS = 10;
+    /** Game ticks between two looks at where each of the multitude goes and which of them meet. */
+    static final int AIM_TICKS = 5;
     /** Tremors already this near the player (blocks) when the multitude rises come in with it. */
     static final double NEAR = RitualRules.FARTHEST + 16;
     /** A riser with no ground where it was meant to rise tries this much nearer, and then farther (blocks). */
-    static final double[] RETRIES = {-8, 8, -16};
+    static final double[] RETRIES = {-6, 6, -12};
+    /** One of the multitude is sent on only once where it should go lies this far (blocks) from where it was sent. */
+    static final double REAIM = 1.5;
+    /** One flowing into another is removed once its hill is this low (blocks)... */
+    static final double GONE_HEIGHT = 0.02;
+    /** ...or at the latest this long (game ticks) after its mass was all gone. */
+    static final int GONE_TICKS = 20;
 
-    enum Phase { STILL, RISING, TAKING, TAKEN }
+    enum Phase { HELD, CLOSING, GATHERING, TAKING, TAKEN }
+
+    /** One of the multitude flowing into another on the move, since {@code since}. */
+    private record Pour(TremorRuntime giver, TremorRuntime keeper, long since) {
+    }
 
     private static final class State {
         final UUID player;
         final long started;
         final List<RitualRules.Riser> risers;
+        /** The multitude as it is now: those that are still hills of their own. */
         final List<TremorRuntime> members = new ArrayList<>();
-        /** For a film: the place the ring closes on and the huge one rolls over, in place of the player; or null. */
+        /** Those flowing into others. */
+        final List<Pour> pours = new ArrayList<>();
+        /** Where each of the multitude was last sent ({@code {x, z}}). */
+        final Map<TremorRuntime, double[]> sent = new IdentityHashMap<>();
+        /** For a film: the place they close on and the huge one rolls over, in place of the player; or null. */
         final net.minecraft.world.phys.Vec3 focus;
-        Phase phase = Phase.STILL;
+        Phase phase = Phase.HELD;
         long phaseSince;
         int next;
+        /** The way the player looked as the gathering began (the game's degrees): they gather that way from them. */
+        double gatherYaw;
         TremorRuntime huge;
         long coveredAt = -1;
         /** The oil bog that holds the player from the call to the taking. */
@@ -80,7 +109,7 @@ public final class Ritual {
             this.focus = focus;
         }
 
-        /** Where the ring closes and the huge one rolls: the focus, or the player as they are now. */
+        /** Where they close and the huge one rolls: the focus, or the player as they are now. */
         net.minecraft.world.phys.Vec3 at(ServerPlayer player) {
             return focus != null ? focus : player.position();
         }
@@ -140,8 +169,8 @@ public final class Ritual {
         ResonanceArrows.pulse(level, new Vec3(ground.getX() + 0.5, ground.getY() + 0.5, ground.getZ() + 0.5),
                 Vec3.UNIT_Y);
         int n = Math.min(gathered, RitualRules.CALL_SHARDS);
-        level.playSound(null, shard.getX(), shard.getY(), shard.getZ(), tremor.sound.TremorSounds.THUMP.get(),
-                net.minecraft.sounds.SoundSource.HOSTILE, 1.2F + 0.2F * n, 1.0F - 0.06F * n);
+        level.playSound(null, shard.getX(), shard.getY(), shard.getZ(), TremorSounds.THUMP.get(), SoundSource.HOSTILE,
+                1.2F + 0.2F * n, 1.0F - 0.06F * n);
     }
 
     /**
@@ -155,8 +184,9 @@ public final class Ritual {
 
     /**
      * Starts the ritual for {@code player} (also {@code /tremor ritual}); false if one runs in the level already. With
-     * a {@code focus} (a film's {@code /tremor ritual at}), the ring closes on that place and the huge one rolls over it
-     * instead of the player, who is taken all the same once it is covered: a camera can watch from aside.
+     * a {@code focus} (a film's {@code /tremor ritual at}), they close on that place and the huge one rolls over it
+     * instead of the player, who is not held and is taken all the same once it is covered: a camera can watch from
+     * aside.
      */
     public static boolean start(ServerPlayer player, net.minecraft.world.phys.Vec3 focus) {
         ServerLevel level = player.serverLevel();
@@ -178,7 +208,7 @@ public final class Ritual {
         PacketDistributor.sendToPlayer(player, new TremorRitualPayload(true));
         Tremor.LOGGER.info("Ritual: called for {} at {} {}; {} tremors will rise", player.getGameProfile().getName(),
                 (int) player.getX(), (int) player.getZ(), state.risers.size());
-        tell(player, "ritual: STILL");
+        tell(player, "ritual: STILL"); // the status words of the first pass, which the older scripts wait for
         return true;
     }
 
@@ -197,6 +227,11 @@ public final class Ritual {
         for (State state : RITUALS.values()) {
             for (TremorRuntime member : state.members) {
                 if (member.entity() == entity) {
+                    return true;
+                }
+            }
+            for (Pour pour : state.pours) {
+                if (pour.giver().entity() == entity) {
                     return true;
                 }
             }
@@ -256,23 +291,25 @@ public final class Ritual {
         }
         state.members.removeIf(m -> m.entity() == null || m.entity().leaving() || m.entity().absorbed()
                 || !TremorManager.runtimes(level).contains(m));
+        flow(state, now);
         switch (state.phase) {
-            case STILL -> {
-                if (now - state.phaseSince >= RitualRules.STILL_TICKS) {
+            case HELD -> {
+                if (now - state.phaseSince >= RitualRules.HOLD_TICKS) {
                     rise(level, state, player, now);
                 }
             }
-            case RISING -> rising(level, state, player, now);
+            case CLOSING -> closing(level, state, player, now);
+            case GATHERING -> gathering(level, state, player, now);
             case TAKING -> taking(level, state, player, now);
             default -> {
             }
         }
     }
 
-    /** The stillness is over: the tremors near join the multitude, and the silence lifts as the first rises. */
+    /** The hold has lasted its while: the tremors near join the multitude, and the silence lifts as the first rises. */
     private static void rise(ServerLevel level, State state, ServerPlayer player, long now) {
         net.minecraft.world.phys.Vec3 p = state.at(player);
-        state.phase = Phase.RISING;
+        state.phase = Phase.CLOSING;
         state.phaseSince = now;
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
             if (runtime.entity() != null && TremorManager.horizontal(runtime.entity(), p.x, p.z)
@@ -284,7 +321,11 @@ public final class Ritual {
         tell(player, "ritual: RISING");
     }
 
-    private static void rising(ServerLevel level, State state, ServerPlayer player, long now) {
+    /**
+     * The multitude rises, each at its moment, and comes straight in to circle the player; those that come near each
+     * other flow together. Once nearly all are near (or the time for it is up) the gathering begins.
+     */
+    private static void closing(ServerLevel level, State state, ServerPlayer player, long now) {
         net.minecraft.world.phys.Vec3 p = state.at(player);
         long since = now - state.phaseSince;
         while (state.next < state.risers.size() && state.risers.get(state.next).delay() <= since) {
@@ -298,72 +339,134 @@ public final class Ritual {
                 if (risen == null) {
                     // No ground at the player's own height there (they stand on a pillar, in a pit, under a hill):
                     // it rises on the open ground of that place, wherever that lies.
-                    int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types
-                            .MOTION_BLOCKING_NO_LEAVES, net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(z));
-                    risen = TremorManager.spawn(level, BlockPos.containing(x, top, z), true, false);
+                    risen = TremorManager.spawn(level, BlockPos.containing(x, top(level, x, z), z), true, false);
                 }
-            }
-            if (risen == null) {
-                Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "Ritual: no ground for one of the multitude "
-                        + "%.0f blocks off (way %.0f degrees)", riser.distance(), Math.toDegrees(riser.angle())));
             }
             TremorRuntime runtime = risen == null ? null : TremorManager.byInstance(level, risen.instance());
             if (runtime != null) {
                 enlist(state, runtime);
+                Vec3 at = risen.crawler().position();
+                level.playSound(null, at.x(), at.y(), at.z(), TremorSounds.CRACK.get(), SoundSource.HOSTILE, 4.0F,
+                        0.5F + level.random.nextFloat() * 0.25F);
+            } else {
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Ritual: no ground for one of the multitude %.0f blocks "
+                        + "off (way %.0f degrees)", riser.distance(), Math.toDegrees(riser.angle())));
             }
         }
         boolean allRisen = state.next >= state.risers.size();
-        if (allRisen && state.members.size() == 1 && Joining.free(state.members.get(0))) {
+        if (allRisen && state.members.isEmpty() && state.pours.isEmpty()) {
+            alone(state, player, now, "none of the multitude could rise");
+            return;
+        }
+        if (since % AIM_TICKS != 0) {
+            return;
+        }
+        meet(state, now);
+        int far = 0;
+        for (TremorRuntime member : state.members) {
+            Vec3 at = member.entity().crawler().position();
+            double d = Math.hypot(at.x() - p.x, at.z() - p.z);
+            if (d > RitualRules.RING_LEAST + RitualRules.GATHER_SLACK) {
+                far++;
+            }
+            member.entity().speedCap = smooth(member.entity());
+            // Straight in; there, round the player, each its own way, until all gather.
+            double[] to = d > RitualRules.RING_LEAST + 2
+                    ? RitualRules.onRing(at.x(), at.z(), p.x, p.z, RitualRules.RING_LEAST)
+                    : RitualRules.circle(at.x(), at.z(), p.x, p.z, RitualRules.RING_LEAST,
+                    (member.entity().instance() % 2 == 0 ? 1 : -1) * RitualRules.CIRCLE_STEP);
+            send(level, state, member, to, p.y);
+        }
+        if (allRisen && (far <= RitualRules.STRAGGLERS || since > RitualRules.CLOSE_CAP_TICKS)) {
+            state.phase = Phase.GATHERING;
+            state.phaseSince = now;
+            // In front of the player as they look now; for a film's focus, on the camera's side of it.
+            state.gatherYaw = state.focus == null ? player.getYRot()
+                    : Math.toDegrees(Math.atan2(-(player.getX() - p.x), player.getZ() - p.z));
+            Tremor.LOGGER.info("Ritual: {} of the multitude gather in front of {}", state.members.size(),
+                    player.getGameProfile().getName());
+            tell(player, "ritual: GATHERING");
+            // Those on the far side do not go the long way round: each flows at once into the nearest one that is
+            // nearer the gathering place, the farthest first, so the ring falls in toward the front.
+            double[] gather = RitualRules.gatherAt(p.x, p.z, state.gatherYaw, RitualRules.RING_LEAST);
+            List<TremorRuntime> farthestFirst = new ArrayList<>(state.members);
+            farthestFirst.sort((a, b) -> Double.compare(round(b, p, gather), round(a, p, gather)));
+            for (TremorRuntime member : farthestFirst) {
+                double round = round(member, p, gather);
+                if (round <= RitualRules.FAR_SIDE) {
+                    break;
+                }
+                Vec3 at = member.entity().crawler().position();
+                TremorRuntime nearest = null;
+                for (TremorRuntime other : state.members) {
+                    if (other != member && round(other, p, gather) < round && (nearest == null
+                            || TremorManager.horizontal(other.entity(), at.x(), at.z())
+                            < TremorManager.horizontal(nearest.entity(), at.x(), at.z()))) {
+                        nearest = other;
+                    }
+                }
+                if (nearest != null) {
+                    pour(state, member, nearest, now);
+                }
+            }
+
+        }
+    }
+
+    /**
+     * What is left of the multitude goes round the player to the place in front of them and flows together there;
+     * once it is one hill, whole, that one comes for the player.
+     */
+    private static void gathering(ServerLevel level, State state, ServerPlayer player, long now) {
+        net.minecraft.world.phys.Vec3 p = state.at(player);
+        long since = now - state.phaseSince;
+        if (state.members.isEmpty() && state.pours.isEmpty()) {
+            alone(state, player, now, "the multitude is gone");
+            return;
+        }
+        if (state.members.size() == 1) {
+            // One hill is left, the last of the others still flowing into it: it comes while it grows.
             state.phase = Phase.TAKING;
             state.phaseSince = now;
             state.huge = state.members.get(0);
-            Tremor.LOGGER.info("Ritual: one huge tremor #{} of mass {} is left; it comes for {}",
-                    state.huge.entity().instance(), state.huge.entity().mass(), player.getGameProfile().getName());
-            tell(player, "ritual: TAKING");
-            return;
-        }
-        if (allRisen && state.members.isEmpty()) {
-            // No ground for any of them (an island in the sky, a sealed vault): the oil alone takes the player.
-            state.phase = Phase.TAKING;
-            state.phaseSince = now;
-            state.huge = null;
-            Tremor.LOGGER.info("Ritual: none of the multitude could rise; the oil will take {} itself",
-                    player.getGameProfile().getName());
+            TremorEntity huge = state.huge.entity();
+            Vec3 at = huge.crawler().position();
+            level.playSound(null, at.x(), at.y(), at.z(), TremorSounds.RAGE.get(), SoundSource.HOSTILE, 4.0F, 0.6F);
+            Tremor.LOGGER.info("Ritual: one huge tremor #{} of mass {} is left; it comes for {}", huge.instance(),
+                    huge.mass(), player.getGameProfile().getName());
             tell(player, "ritual: TAKING");
             return;
         }
         if (since % AIM_TICKS != 0) {
             return;
         }
-        double ring = RitualRules.ring(since);
-        List<TremorRuntime> free = new ArrayList<>();
-        boolean joining = false;
+        if (since > RitualRules.GATHER_CAP_TICKS && state.members.size() > 1) {
+            // Hurried: the rest flow into the heaviest from wherever they are.
+            TremorRuntime heaviest = state.members.get(0);
+            for (TremorRuntime member : state.members) {
+                if (Mass.firstKeeps(member.entity().mass(), member.entity().instance(), heaviest.entity().mass(),
+                        heaviest.entity().instance())) {
+                    heaviest = member;
+                }
+            }
+            for (TremorRuntime member : List.copyOf(state.members)) {
+                if (member != heaviest) {
+                    pour(state, member, heaviest, now);
+                }
+            }
+            return;
+        }
+        meet(state, now);
+        double[] gather = RitualRules.gatherAt(p.x, p.z, state.gatherYaw, RitualRules.RING_LEAST);
         for (TremorRuntime member : state.members) {
-            if (Joining.free(member)) {
-                free.add(member);
-            } else {
-                joining = true;
-            }
-        }
-        double[][] xz = new double[free.size()][];
-        for (int i = 0; i < xz.length; i++) {
-            Vec3 at = free.get(i).entity().crawler().position();
-            xz[i] = new double[]{at.x(), at.z()};
-        }
-        boolean forced = allRisen && !joining && ring <= RitualRules.RING_LEAST;
-        boolean[] paired = new boolean[xz.length];
-        for (int[] pair : RitualRules.pairs(xz, forced)) {
-            paired[pair[0]] = paired[pair[1]] = true;
-            Joining.join(free.get(pair[0]), free.get(pair[1]), "the ritual");
-        }
-        for (int i = 0; i < xz.length; i++) {
-            if (!paired[i]) {
-                double[] to = RitualRules.onRing(xz[i][0], xz[i][1], p.x, p.z, ring);
-                goTo(free.get(i), to[0], p.y, to[1]);
-            }
+            Vec3 at = member.entity().crawler().position();
+            member.entity().speedCap = smooth(member.entity());
+            send(level, state, member, RitualRules.toward(at.x(), at.z(), p.x, p.z, gather[0], gather[1],
+                    RitualRules.RING_LEAST, RitualRules.CIRCLE_STEP), p.y);
         }
     }
 
+    /** The huge one comes over the player; with none, the oil takes them itself a little later. */
     private static void taking(ServerLevel level, State state, ServerPlayer player, long now) {
         net.minecraft.world.phys.Vec3 p = state.at(player);
         TremorEntity huge = state.huge == null ? null : state.huge.entity();
@@ -388,9 +491,18 @@ public final class Ritual {
             return;
         }
         if ((now - state.phaseSince) % AIM_TICKS == 0) {
-            double[] to = RitualRules.past(at.x(), at.z(), p.x, p.z, side);
-            goTo(state.huge, to[0], p.y, to[1]);
+            huge.speedCap = Math.min(RitualRules.TAKE_SPEED, smooth(huge));
+            send(level, state, state.huge, RitualRules.past(at.x(), at.z(), p.x, p.z, side), p.y);
         }
+    }
+
+    /** No huge one will come ({@code why}): the taking is the oil's alone ({@link #taking}). */
+    private static void alone(State state, ServerPlayer player, long now, String why) {
+        state.phase = Phase.TAKING;
+        state.phaseSince = now;
+        state.huge = null;
+        Tremor.LOGGER.info("Ritual: {}; the oil will take {} itself", why, player.getGameProfile().getName());
+        tell(player, "ritual: TAKING");
     }
 
     /**
@@ -403,7 +515,8 @@ public final class Ritual {
         state.phase = Phase.TAKEN;
         state.coveredAt = now;
         PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, RitualRules.CLOSE_TICKS));
-        Tremor.LOGGER.info("Ritual: {} is taken ({})", player.getGameProfile().getName(), why);
+        Tremor.LOGGER.info("Ritual: {} is taken ({}), {} s after the call", player.getGameProfile().getName(), why,
+                String.format(Locale.ROOT, "%.1f", (now - state.started) / 20.0));
     }
 
     /**
@@ -419,7 +532,12 @@ public final class Ritual {
         end(level, state, taken ? "the player is taken into the wasteland" : "the player could not be taken");
     }
 
-    /** One of the multitude: brain off, hunting, its anger held, strikes nobody, in the ritual's hands. */
+    // ---- the multitude ----
+
+    /**
+     * One of the multitude: brain off, hunting, its anger held, strikes nobody, in the ritual's hands, and as fast as
+     * the ritual's rush ({@link RitualRules#RUSH_SPEED}).
+     */
     private static void enlist(State state, TremorRuntime runtime) {
         if (state.members.contains(runtime)) {
             return;
@@ -429,17 +547,141 @@ public final class Ritual {
             runtime.forceStage(Stage.HUNTING);
         }
         runtime.holdAnger(true);
+        runtime.setParam(Param.SPEED, RitualRules.RUSH_SPEED);
+        runtime.setParam(Param.ACCELERATION, RitualRules.RUSH_ACCELERATION);
         state.members.add(runtime);
     }
 
-    /** The ritual is over: the multitude left as it is gets its brain back, calm, and is free. */
+    /**
+     * The fastest one of the multitude may crawl as its hill is now ({@link RitualRules#smoothSpeed}), so that no
+     * block of it rises faster than the renderer's watch allows a hill's.
+     */
+    private static double smooth(TremorEntity entity) {
+        tremor.core.shape.BumpParams shape = entity.shape();
+        return RitualRules.smoothSpeed(shape.amplitude()
+                * tremor.config.TremorConfig.COMMON.amplitudeFactor(entity.stage()), shape.sigmaFront());
+    }
+
+    /** How far round the player at {@code p} one of the multitude is from the gathering place (radians). */
+    private static double round(TremorRuntime member, net.minecraft.world.phys.Vec3 p, double[] gather) {
+        Vec3 at = member.entity().crawler().position();
+        return RitualRules.round(at.x(), at.z(), p.x, p.z, gather[0], gather[1]);
+    }
+
+    /** Those of the multitude that have come near each other start to flow together, the lighter into the heavier. */
+    private static void meet(State state, long now) {
+        int n = state.members.size();
+        double[][] xz = new double[n][];
+        double[] reach = new double[n];
+        for (int i = 0; i < n; i++) {
+            TremorEntity entity = state.members.get(i).entity();
+            Vec3 at = entity.crawler().position();
+            xz[i] = new double[]{at.x(), at.z()};
+            reach[i] = RitualRules.CONTACT_SIDES * entity.shape().sigmaSide();
+        }
+        List<TremorRuntime[]> meeting = new ArrayList<>();
+        for (int[] pair : RitualRules.pairs(xz, reach)) {
+            TremorRuntime a = state.members.get(pair[0]), b = state.members.get(pair[1]);
+            boolean aKeeps = Mass.firstKeeps(a.entity().mass(), a.entity().instance(), b.entity().mass(),
+                    b.entity().instance());
+            meeting.add(aKeeps ? new TremorRuntime[]{b, a} : new TremorRuntime[]{a, b});
+        }
+        for (TremorRuntime[] pair : meeting) {
+            pour(state, pair[0], pair[1], now);
+        }
+    }
+
+    /**
+     * {@code giver} starts to flow into {@code keeper}, both on the move: the keeper has the mass of both from now on
+     * and grows to it over {@link RitualRules#POUR_TICKS} while the giver shrinks to nothing and follows it
+     * ({@link #flow}). The joining of two tremors that stop for it ({@link Joining}) takes four seconds a pair; a
+     * multitude closing in ten has no time to stand.
+     */
+    private static void pour(State state, TremorRuntime giver, TremorRuntime keeper, long now) {
+        TremorEntity g = giver.entity(), k = keeper.entity();
+        int mass = k.mass() + g.mass();
+        Tremor.LOGGER.info("Ritual: tremor #{} flows into tremor #{}: mass {} and {} make {}", g.instance(),
+                k.instance(), g.mass(), k.mass(), mass);
+        k.setMass(mass);
+        k.easeMass(k.shownMass(), mass, now, RitualRules.POUR_TICKS);
+        g.easeMass(g.shownMass(), 0, now, RitualRules.POUR_TICKS);
+        state.members.remove(giver);
+        state.sent.remove(giver);
+        state.pours.add(new Pour(giver, keeper, now));
+    }
+
+    /**
+     * One tick of those flowing into others: each follows the one it flows into, no faster than brings it there as
+     * its own hill is gone (sooner, the two hills drawn one on the other stood up as a tower), and is removed once
+     * nothing of it is left to see.
+     */
+    private static void flow(State state, long now) {
+        for (Iterator<Pour> it = state.pours.iterator(); it.hasNext(); ) {
+            Pour pour = it.next();
+            TremorEntity g = pour.giver().entity(), k = pour.keeper().entity();
+            long since = now - pour.since();
+            if (g == null) {
+                it.remove();
+            } else if (k == null || !g.massEasing(now) && (g.crawler().amplitude() < GONE_HEIGHT
+                    || since > RitualRules.POUR_TICKS + GONE_TICKS)) {
+                TremorManager.despawn(pour.giver());
+                it.remove();
+            } else if (since % AIM_TICKS == 0) {
+                Vec3 at = k.crawler().position();
+                double left = Math.max(AIM_TICKS, RitualRules.POUR_TICKS - since) / 20.0;
+                g.speedCap = Math.min(smooth(g), k.crawler().speed() + TremorManager.horizontal(g, at.x(), at.z()) / left);
+
+                long goal = pour.giver().snap(BlockPos.containing(at.x(), at.y(), at.z()));
+                if (goal != SurfaceGraph.NO_NODE) {
+                    pour.giver().moveTo(goal, null);
+                }
+            }
+        }
+    }
+
+    /**
+     * Sends one of the multitude to {@code to} ({@code {x, z}}) on the ground there, at the player's height {@code y}
+     * if there is ground at it and else on the open ground of that place; not again while where it should go has
+     * hardly moved and it is still on its way.
+     */
+    private static void send(ServerLevel level, State state, TremorRuntime runtime, double[] to, double y) {
+        double[] last = state.sent.get(runtime);
+        if (last != null && Math.hypot(last[0] - to[0], last[1] - to[1]) < REAIM && runtime.entity().target() != null) {
+            return;
+        }
+        long goal = runtime.snap(BlockPos.containing(to[0], y, to[1]));
+        if (goal == SurfaceGraph.NO_NODE) {
+            goal = runtime.snap(BlockPos.containing(to[0], top(level, to[0], to[1]), to[1]));
+        }
+        if (goal != SurfaceGraph.NO_NODE && runtime.moveTo(goal, null)) {
+            state.sent.put(runtime, to);
+        }
+    }
+
+    /** The height just over the open ground of the column at {@code x, z} (leaves do not count). */
+    private static int top(ServerLevel level, double x, double z) {
+        return level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(z));
+    }
+
+    /**
+     * The ritual is over: the multitude left as it is gets its brain and its own pace back, calm, and is free; what
+     * was flowing into another is gone with it; the oil lets go.
+     */
     private static void end(ServerLevel level, State state, String why) {
         RITUALS.remove(level);
+        for (Pour pour : state.pours) {
+            if (pour.giver().entity() != null) {
+                TremorManager.despawn(pour.giver());
+            }
+        }
         for (TremorRuntime member : state.members) {
             TremorEntity entity = member.entity();
             if (entity == null) {
                 continue;
             }
+            entity.speedCap = Double.POSITIVE_INFINITY;
+            member.resetParams();
             member.holdAnger(false);
             if (member == state.huge && state.phase == Phase.TAKEN) {
                 member.forceStage(Stage.DORMANT); // it has what it came for
@@ -453,13 +695,6 @@ public final class Ritual {
             tell(player, "ritual: OVER");
         }
         Tremor.LOGGER.info("Ritual: over ({}), {} of the multitude left", why, state.members.size());
-    }
-
-    private static void goTo(TremorRuntime runtime, double x, double y, double z) {
-        long goal = runtime.snap(BlockPos.containing(x, y, z));
-        if (goal != SurfaceGraph.NO_NODE) {
-            runtime.moveTo(goal, null);
-        }
     }
 
     /** For the autotest's waitfor ({@link tremor.command.ScriptStatus}). */
