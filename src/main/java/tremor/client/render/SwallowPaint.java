@@ -129,7 +129,7 @@ final class SwallowPaint {
     }
 
     /** {@link SwallowShape#BOG}: the bog reaches no farther than this (blocks from the feet), looked for this far up or down. */
-    private static final int BOG_REACH = 5, BOG_UP = 3, BOG_DOWN = 4;
+    private static final int BOG_REACH = 7, BOG_UP = 3, BOG_DOWN = 4;
 
     /**
      * {@link SwallowShape#BOG}: no hill, the ground round the swallowed player goes to a black bog where it lies, slopes

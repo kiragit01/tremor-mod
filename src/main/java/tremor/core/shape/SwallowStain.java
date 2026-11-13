@@ -25,8 +25,11 @@ public final class SwallowStain {
     /** A drop to a cell of this many texels a side, at this chance, up to this many texels across, this much ahead (s). */
     private static final int DROP_CELL = 6;
     private static final double DROP_CHANCE = 0.18, DROP_SIZE = 1.8, DROP_LEAD = 0.55;
+    /** {@link #lobes}: the farthest a tongue runs out and the deepest a bay cuts in (blocks). */
+    private static final double TONGUE = 2.0, BAY = 1.3;
+
     /** The latest a texel can come (seconds), so the drawing back has the whole stain's span. */
-    private static final double LAST = START + OUT * (REACH + REACH_MORE) + WAVER + JITTER;
+    private static final double LAST = START + OUT * (REACH + REACH_MORE + TONGUE) + WAVER + JITTER;
 
     private SwallowStain() {
     }
@@ -47,7 +50,8 @@ public final class SwallowStain {
      */
     private static void prepare(int tx, int ty, int tz, double fx, double fz, float[] out, int at) {
         double x = (tx + 0.5) / 16, z = (tz + 0.5) / 16, d = Math.hypot(x - fx, z - fz);
-        double reach = REACH + REACH_MORE * noise(tx * REACH_SCALE, 0, tz * REACH_SCALE, 3);
+        double reach = REACH + REACH_MORE * noise(tx * REACH_SCALE, 0, tz * REACH_SCALE, 3)
+                + lobes(Math.atan2(z - fz, x - fx), fx, fz);
         if (d >= reach) {
             out[at] = Float.POSITIVE_INFINITY;
             out[at + 1] = 0;
@@ -65,6 +69,27 @@ public final class SwallowStain {
             return false;
         }
         return rim >= 1 || rim > noise(tx * RIM_SCALE, ty * RIM_SCALE + seconds * RIM_RATE, tz * RIM_SCALE, 11);
+    }
+
+    /**
+     * How much farther (or nearer) the stain reaches in the direction {@code angle} from the feet {@code (fx, fz)}: one
+     * or two tongues running up to {@link #TONGUE} farther and one or two bays cut up to {@link #BAY} in, at angles and
+     * widths hashed from the place, so no two swallows spread as the same disc; smooth in the angle, blind to blocks.
+     */
+    static double lobes(double angle, double fx, double fz) {
+        int sx = (int) Math.round(fx * 16), sz = (int) Math.round(fz * 16);
+        double more = 0;
+        for (int k = 0; k < 4; k++) {
+            boolean tongue = k < 2;
+            if (k % 2 == 1 && unit(sx, sz, k, 21) < 0.5) {
+                continue; // the second tongue and the second bay only now and then
+            }
+            double at = 2 * Math.PI * unit(sx, sz, k, 22), width = 4 + 10 * unit(sx, sz, k, 23);
+            double c = Math.max(0, Math.cos(angle - at));
+            double size = (0.5 + 0.5 * unit(sx, sz, k, 24)) * (tongue ? TONGUE : -BAY);
+            more += size * Math.pow(c, width);
+        }
+        return more;
     }
 
     /**
