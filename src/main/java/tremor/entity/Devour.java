@@ -51,7 +51,7 @@ public final class Devour {
     private static final int UNLIMITED_AGE = -32768;
     /** The tag of a mob being pulled under, saved with it if its chunk unloads meanwhile. */
     /** On a mob being pulled under, or a display of a block on its way ({@link PerchBuild}): it does not come back. */
-    static final String TAG = "tremor_devoured";
+    public static final String TAG = "tremor_devoured";
     /**
      * Persistent data of an item a player dropped by dying, saved with it: the game time of the death. The bump leaves
      * the item for {@code contact.spareDeathDropsSeconds} from then on ({@link DeathDrops}; 0 by default: not at all).
