@@ -63,6 +63,8 @@ public final class TrialSoundscape {
     private static final double WATER_FROM_AIR = 0.25;
     /** The first frame's calls: when (seconds into the scene), and its bed's share while the eye stares. */
     private static final double FAR_CALL = 14, NEAR_CALL = 38.5, PASS_AFTER = 0.5, STARE_BED = 0.45;
+    /** The oil's flinches are at least this far apart (ticks). */
+    private static final int FLINCH_APART = 40;
     private static final String[] PHASES = {"none", "CALM", "WAVE", "SINKING", "CAUGHT"};
 
     /** A cue's loop on this client: started when it is first wanted, aimed every tick, left to fade when not. */
@@ -72,6 +74,8 @@ public final class TrialSoundscape {
         /** Ticks before a loop the engine would not play is tried again; whether it is logged as on. */
         int wait;
         boolean on;
+        /** Whether the screen's black leaves it be for now (see {@link TrialSound#dark}). */
+        boolean dark;
 
         Loop(TrialCue cue) {
             this.cue = cue;
@@ -102,9 +106,18 @@ public final class TrialSoundscape {
             }
             if (sound != null) {
                 sound.aim(wanted ? loudness : 0, pitch);
+                sound.dark(dark || cue.dark);
                 if (at != null) {
                     sound.move(at);
                 }
+            }
+        }
+
+        /** Let go at once (a short fade), whatever it was aimed at: its thing is over. */
+        void cut() {
+            if (sound != null) {
+                sound.end();
+                sound = null;
             }
         }
 
@@ -139,7 +152,7 @@ public final class TrialSoundscape {
     private static boolean inOil, sunk;
     // the Depth
     private static long scene = Long.MIN_VALUE, lunge = -1;
-    private static int sceneDone, waterTicks, gulpIn, heartIn;
+    private static int sceneDone, waterTicks, gulpIn, heartIn, flinched = -1000;
     private static boolean chasing, lungeWarned, mawShut, oilOn, held, shining, hadPlain, hadUv, plainLit, full, attack,
             wasWater, lairNear;
     private static float spin;
@@ -284,7 +297,11 @@ public final class TrialSoundscape {
                 mark("wasteland: " + PHASES[now] + (shore != null ? " (the belly's shore)" : ""));
             }
             if (now == TremorWastelandPayload.CAUGHT) {
+                // The wall shuts over the head: its slam, and its roar gone under it.
                 TrialSounds.own(TrialCue.WAVE_TAKE, 1, 1);
+                WAVE_FAR.cut();
+                WAVE_NEAR.cut();
+                CARPET.cut();
             } else if (now == TremorWastelandPayload.SINKING) {
                 TrialSounds.at(TrialCue.OIL_GRIP, mc.player.position(), 1, 1); // the bed gives way: the oil has them
             }
@@ -297,7 +314,12 @@ public final class TrialSoundscape {
         boolean on = now != TremorWastelandPayload.NONE;
         boolean waving = on && shore == null && s.waveStart() >= 0 && tick - waveTick <= 4;
         double ahead = waving ? waveAhead : Double.POSITIVE_INFINITY, ridge = waving ? waveRidge : 0;
+        if (now == TremorWastelandPayload.CAUGHT) {
+            ridge = 0; // taken: nothing of it is heard after its slam
+        }
         double near = TrialTone.waveNear(ahead) * ridge, under = underOil ? UNDER_OIL : 1;
+        // The wave is what darkens the screen as it closes over the runner: it is loudest then, not dimmed with it.
+        WAVE_FAR.dark = WAVE_NEAR.dark = CARPET.dark = now == TremorWastelandPayload.WAVE || now == TremorWastelandPayload.CAUGHT;
         // The wave is heard from where its crest is: behind the runner, through them as it passes, then ahead.
         Vec3 crest = null;
         if (waving) {
@@ -421,7 +443,9 @@ public final class TrialSoundscape {
             gulpIn = 30;
         }
         boolean lit = loose && oil.held();
-        if (lit && !held) {
+        if (lit && !held && tick - flinched > FLINCH_APART) {
+            // Its flinch as the light finds it; not again for a light that wavers on and off its edge.
+            flinched = tick;
             TrialSounds.at(TrialCue.OIL_RECOIL, front, 1, 1);
         }
         held = lit;

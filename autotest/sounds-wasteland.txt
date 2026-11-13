@@ -1,5 +1,5 @@
 # The trial's sounds from the taking through the wasteland into the Depth's first half minute, on easy, by the
-# runner's autopilot: for the cue log (TREMOR_CUE_LOG=<file> in the environment; tools/sounds/cue_log.py reads it).
+# autopilot that sprints and jumps (a plain sprint is caught: sounds-caught.txt): for the cue log (TREMOR_CUE_LOG=<file> in the environment; tools/sounds/cue_log.py reads it).
 # Heard on the way: the taking, the calm, the wave far and near and its carpet underfoot, the light, the steps in the
 # oil, the oil's grip, the plunge and the sinking, the move, the Depth's bed, the first call.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-wasteland.txt -Ptremor_autotest_timeout=600
@@ -14,7 +14,7 @@ cmd effect clear @s
 cmd clear @s
 cmd tremor lair clear
 cmd tremor depth seed 5
-cmd tremor depth autopilot run
+cmd tremor depth autopilot jump
 log --- the wasteland
 cmd tremor wasteland enter 1 depth
 waitfor 300 wasteland: CALM

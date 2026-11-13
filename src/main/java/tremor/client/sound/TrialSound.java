@@ -38,10 +38,11 @@ final class TrialSound extends AbstractTickableSoundInstance {
     /** Let go after this many ticks; 0: played out. */
     private final int life;
     /** The loudness aimed at and had (0..1), and the most it moves a tick; the pitch aimed at. */
-    private float aim, gain, tone;
-    private final float turn;
+    private float aim, gain, tone, turn;
     private int age;
     private boolean ending;
+    /** Whether it is heard in the dark: the cue's own word, or its player's for now ({@link #dark}). */
+    private boolean dark;
 
     /**
      * @param looping whether it loops (a loop starts silent and is aimed by its player)
@@ -64,6 +65,7 @@ final class TrialSound extends AbstractTickableSoundInstance {
         this.tone = this.pitch = Mth.clamp(pitch, 0.5f, 2);
         this.aim = this.gain = looping ? 0 : 1;
         this.turn = 1f / Math.max(1, looping ? cue.fade : TrialSounds.FADE);
+        this.dark = cue.dark;
         this.volume = level();
     }
 
@@ -80,10 +82,19 @@ final class TrialSound extends AbstractTickableSoundInstance {
         tone = (float) Mth.clamp(pitch, 0.5, 2);
     }
 
-    /** Let go: it fades out and stops. */
+    /** Let go: it fades out over {@link TrialSounds#FADE} ticks (a loop no slower than that) and stops. */
     void end() {
         aim = 0;
         ending = true;
+        turn = Math.max(turn, 1f / TrialSounds.FADE);
+    }
+
+    /**
+     * Whether the screen's black leaves it be from now on. For a thing that is itself what darkens the screen (the
+     * wave closing over the runner): it is at its loudest as the black falls, and its player lets it go.
+     */
+    void dark(boolean heard) {
+        dark = heard;
     }
 
     /** How loud it is aimed to be (for the log). */
@@ -110,7 +121,7 @@ final class TrialSound extends AbstractTickableSoundInstance {
 
     private float level() {
         float v = cue.volume * loudness * gain * TrialSounds.trim(cue);
-        if (!cue.dark) {
+        if (!dark) {
             v *= TrialSounds.place();
         }
         if (life > 0) {
