@@ -17,12 +17,10 @@ class SwallowStainTest {
         assertEquals(0, count(0, 64, 0, 1, 0, 1), "nothing at first");
         assertTrue(count(0, 64, 0, 1, 0.3, 1) > 128, "the feet first");
         assertEquals(0, count(3, 64, 0, 1, 0.3, 1), "not yet farther out");
-        for (int x = -1; x <= 1; x++) {
-            for (int f = 1; f < 6; f++) {
-                assertEquals(256, count(x, 64, 1, f, 5, 1), "covered within, face " + f);
-            }
+        for (int f = 1; f < 6; f++) {
+            assertEquals(256, count(0, 64, 0, f, 5, 1), "covered at the feet, face " + f);
         }
-        assertEquals(0, count(5, 64, 0, 1, 5, 1), "nothing past its reach");
+        assertEquals(0, count(7, 64, 0, 1, 5, 1), "nothing past its reach");
         assertEquals(0, count(0, 64, 0, 1, 5, 0), "drawn back at the end");
         assertTrue(count(2, 64, 0, 1, 5, 0.3) < count(2, 64, 0, 1, 5, 1), "the outer part goes first");
     }
@@ -49,12 +47,35 @@ class SwallowStainTest {
 
     @Test
     void theRimComesAndGoes() {
-        int least = 256, most = 0;
-        for (double s = 3; s < 9; s += 0.25) {
-            int c = count(3, 64, 0, 1, s, 1);
-            least = Math.min(least, c);
-            most = Math.max(most, c);
+        // Somewhere round the feet the rim's faces go and come back.
+        int best = 0;
+        for (int x = -6; x <= 6; x++) {
+            for (int z = -6; z <= 6; z++) {
+                int least = 256, most = 0;
+                for (double s = 3; s < 9; s += 0.25) {
+                    int c = count(x, 64, z, 1, s, 1);
+                    least = Math.min(least, c);
+                    most = Math.max(most, c);
+                }
+                best = Math.max(best, most - least);
+            }
         }
-        assertTrue(most - least > 20, "the rim breathes: " + least + ".." + most);
+        assertTrue(best > 20, "the rim breathes: " + best);
+    }
+
+    @Test
+    void notTwoSwallowsSpreadAsTheSameDisc() {
+        // The reach in eight directions differs between places by more than the slow noise alone gives.
+        double most = 0;
+        for (int k = 0; k < 8; k++) {
+            double spread = 0, min = 9, max = -9;
+            for (int a = 0; a < 16; a++) {
+                double v = SwallowStain.lobes(a * Math.PI / 8, k * 7.3, k * -3.1);
+                min = Math.min(min, v);
+                max = Math.max(max, v);
+            }
+            most = Math.max(most, max - min);
+        }
+        assertTrue(most > 1, "tongues and bays: " + most);
     }
 }

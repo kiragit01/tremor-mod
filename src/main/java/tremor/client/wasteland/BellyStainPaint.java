@@ -37,8 +37,8 @@ import tremor.network.TremorBellyStainPayload;
  */
 public final class BellyStainPaint {
     private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
-    /** How far round its middle the stain is looked for (blocks: it reaches 4.3 at most), and how far up and down. */
-    private static final int REACH = 5, UP = 3, DOWN = 4;
+    /** How far round its middle the stain is looked for (blocks: it reaches 6.3 at most, a tongue), and up and down. */
+    private static final int REACH = 7, UP = 3, DOWN = 4;
     /** How far a run lies out of its face (blocks), more far off, as the swallow's paint does. */
     private static final float LIFT = 0.0015f, LIFT_DISTANCE = 16;
 
