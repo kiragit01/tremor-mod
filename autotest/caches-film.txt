@@ -1,0 +1,194 @@
+# The ending's caches as the oil gives them back (proto/caches-look), filmed and counted in one run, seed 7.
+# Films (frames <take>NNNN), the store holding the eight stacks of /tremor belly fill things and no mobs, so nothing
+# walks into the frame; old caches as the config has them:
+#   a  arriving on the shore, the view as the game gives it, from the black lifting (every 3 ticks)
+#   l  the same place looking left and right along the shore (stills l0, l1)
+#   b  walking up to the nearest cache from ten blocks up the shore, the oil and the light behind it (every 2 ticks)
+#   c  opening it and taking the things: a few steps on, the oil gives them up under the feet, a step onto it (every 2)
+#   m  at the end, the whole store (six mobs too): arriving, the mobs coming up among the caches (every 4 ticks)
+# Counts, by the game itself ("clear @s <item> 0" counts without taking, "tremor belly list" prints the store). The
+# eight stacks: 1 iron pickaxe, 23 torches, 7 bread, 3 diamonds, 16 oak logs, 2 ender pearls, 1 shield, 5 gold ingots.
+#   1  after the film's take c and the way home: the pack holds what the first cache held and nothing else, the store
+#      the other stacks whole
+#   2  old caches off, a pack with room for nothing but four more torches (35 stacks of dirt, 60 torches), every
+#      cache opened and walked over: 64 torches in the pack, the store 19 torches and the other stacks whole
+#   3  the pack emptied, a new ending, every cache opened and walked over: the pack holds the rest whole, the store
+#      nothing
+#   4  the whole store, nothing taken (take m): the pack empty, the store's eight stacks and six mobs whole
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=caches-film.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 12
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+wait 40
+cmd kill @e[type=item,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+wait 10
+cmd gamemode survival
+hud on
+wait 220
+log === the film
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly ending look oil
+cmd tremor belly ending seed 7
+wait 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+every 3 a
+wait 90
+every 0 a
+cmd tp @s ~ ~ ~ ~-80 ~5
+wait 8
+screenshot l0
+cmd tp @s ~ ~ ~ ~160 ~
+wait 8
+screenshot l1
+cmd tremor belly ending cache far
+wait 14
+every 2 b
+hold forward 30
+every 0 b
+cmd tremor belly ending cache near
+cmd tp @s ~ ~ ~ ~ ~12
+wait 6
+every 2 c
+hold forward 9
+wait 70
+hold forward 7
+wait 30
+every 0 c
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+cmd gamerule sendCommandFeedback true
+log --- count 1: expected in the pack what the first cache held, in the store the rest whole
+cmd clear @s minecraft:iron_pickaxe 0
+cmd clear @s minecraft:torch 0
+cmd clear @s minecraft:bread 0
+cmd clear @s minecraft:diamond 0
+cmd clear @s minecraft:oak_log 0
+cmd clear @s minecraft:ender_pearl 0
+cmd clear @s minecraft:shield 0
+cmd clear @s minecraft:gold_ingot 0
+cmd tremor belly list
+log === 2. a pack with room for four torches only
+config belly.oldCaches 0
+cmd clear @s
+cmd give @s minecraft:dirt 2240
+cmd give @s minecraft:torch 60
+cmd tremor belly ending seed 7
+wait 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd tremor belly ending cache near
+wait 6
+hold forward 12
+wait 75
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd tremor belly ending cache near
+wait 6
+hold forward 12
+wait 75
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+screenshot full-pack
+cmd tremor belly ending status
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+log --- count 2: expected 64 torches in the pack and none of the rest; the store 19 torches and the other stacks whole
+cmd clear @s minecraft:torch 0
+cmd clear @s minecraft:bread 0
+cmd clear @s minecraft:oak_log 0
+cmd clear @s minecraft:ender_pearl 0
+cmd clear @s minecraft:gold_ingot 0
+cmd tremor belly list
+log === 3. the pack emptied: the rest comes back
+cmd clear @s
+cmd tremor belly ending seed 7
+wait 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd tremor belly ending cache near
+wait 6
+hold forward 12
+wait 75
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd tremor belly ending cache near
+wait 6
+hold forward 12
+wait 75
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd tremor belly ending status
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+log --- count 3: expected 19 torches, 7 bread, 16 oak logs, 2 ender pearls, 5 gold ingots; the store nothing
+cmd clear @s minecraft:torch 0
+cmd clear @s minecraft:bread 0
+cmd clear @s minecraft:oak_log 0
+cmd clear @s minecraft:ender_pearl 0
+cmd clear @s minecraft:gold_ingot 0
+cmd tremor belly list
+log === 4. the whole store, nothing taken
+config belly.oldCaches 3
+cmd gamerule sendCommandFeedback false
+cmd clear @s
+cmd tremor belly clear
+cmd tremor belly fill
+wait 220
+cmd tremor belly ending seed 7
+wait 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+every 4 m
+wait 200
+every 0 m
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+cmd gamerule sendCommandFeedback true
+log --- count 4: expected nothing in the pack; the store's eight stacks and six mobs whole
+cmd data get entity @s Inventory
+cmd tremor belly list
+cmd clear @s
+cmd tremor belly clear
+quit

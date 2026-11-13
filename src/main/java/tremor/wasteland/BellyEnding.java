@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.arguments.LongArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -37,7 +38,6 @@ import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
-import tremor.block.RubbleCacheBlockEntity;
 import tremor.block.TremorBlocks;
 import tremor.core.shape.BellyLayout;
 import tremor.core.shape.PoolEdge;
@@ -53,7 +53,7 @@ import tremor.network.TremorBlackoutPayload;
  * black the player arrives on the shore of the wasteland's pool of oil, calm (no wave), the light hanging over the
  * abyss; the mobs of the player's store ({@link Belly}) rise out of the oil along the shore one after another and stay
  * about it, harmless and unharmed (copies: the store keeps them until they come home); the player's things lie in a
- * few rubble caches half sunk in the shore; a lure ({@link BellyLureItem}) used on a mob lets the oil take it: it will
+ * few caches about the arrival ({@link ShoreCaches}); a lure ({@link BellyLureItem}) used on a mob lets the oil take it: it will
  * come home. Walking into the light: black, and back where the player was taken, where the oil spreads over the ground
  * as one stain drawn by the client pixel by pixel ({@link TremorBellyStainPayload}), the player rises out of it (on the
  * client, through the one column of real oil under it, {@link OilPatch}), then the chosen mobs one after another at its
@@ -68,11 +68,17 @@ public final class BellyEnding {
     static final int FORM_PER_TICK = 64;
     /** Dark after the move, for the chunks round the shore to arrive. */
     static final int ARRIVE_TICKS = 30;
-    /** The belly's pool lies here, far from the wasteland's own scene, and is always the same shape. */
+    /**
+     * The belly's pool lies here, far from the wasteland's own scene. Its outline, the side the player arrives on and
+     * where everything lies are drawn from the ending's own seed ({@link Event#seed}), new every time.
+     */
     static final int HOLE_X = -1600, HOLE_Z = 1600;
-    static final long SEED = 11;
-    /** The player arrives this far beyond the oil's edge (blocks), facing the abyss. */
-    static final double ARRIVE_BEYOND = 4;
+    /**
+     * The player arrives this far beyond the oil's edge (blocks), facing the abyss: ARRIVE_BEYOND with the rubble
+     * caches, as it was; with the others ARRIVE_BACK, up the shore, so that the player's own caches lie before them
+     * on the pink ground with the oil and the light beyond.
+     */
+    static final double ARRIVE_BEYOND = 4, ARRIVE_BACK = 10;
     /** At most this many mobs about the shore at once; the rest stay under until one is taken. */
     static final int SHORE_MAX = 12;
     /**
@@ -161,10 +167,6 @@ public final class BellyEnding {
         }
     }
 
-    /** A cache laid: the player's own things in it, or (an old one) the old loot it was given. */
-    private record Cache(BlockPos pos, List<Belly.KeptItem> items, List<ItemStack> loot) {
-    }
-
     /** A stain under a mob taken, and the tick (of the event) it draws back at. */
     private record Blot(int id, double x, double y, double z, long start, int recedeAt, float hold) {
     }
@@ -174,6 +176,11 @@ public final class BellyEnding {
         final ResourceKey<Level> fromLevel;
         final Vec3 fromPos;
         final float fromYaw, fromPitch;
+        /**
+         * This ending's own seed, drawn as the wasteland draws its own (not the world's): the pool's outline, the
+         * arrival, the mobs' places and the caches each from their own mix of it ({@link BellyLayout#mix}).
+         */
+        final long seed;
         Phase phase = Phase.ENTERING;
         int ticks;
         WastelandScene.Forming forming;
@@ -183,14 +190,13 @@ public final class BellyEnding {
         final List<Riser> risers = new ArrayList<>();
         final Deque<Belly.KeptMob> waiting = new ArrayDeque<>();
         final List<Belly.KeptMob> taken = new ArrayList<>();
-        final List<Cache> caches = new ArrayList<>();
-        /** Drawn once an ending: where the old caches lie and what each holds, so no two shores are alike. */
+        final List<ShoreCaches.Cache> caches = new ArrayList<>();
+        /** Mixed from the seed: where the old caches lie and what each holds, so no two shores are alike. */
         long oldSeed;
         final List<Blot> blots = new ArrayList<>();
         final boolean[] slots = new boolean[SHORE_MAX];
         /** The places along the shore, the nearest to the player's arrival first (they look that way). */
-        final double[] slotAt = java.util.Arrays.stream(BellyLayout.spread(SEED, SHORE_MAX, SHORE_WIDTH)).boxed()
-                .sorted(java.util.Comparator.comparingDouble(Math::abs)).mapToDouble(Double::doubleValue).toArray();
+        final double[] slotAt;
         int nextRise = FIRST_RISE;
         // at home
         OilPatch pool;
@@ -209,10 +215,18 @@ public final class BellyEnding {
             fromPos = p.position();
             fromYaw = p.getYRot();
             fromPitch = p.getXRot();
+            seed = nextSeed != null ? nextSeed : p.getRandom().nextLong();
+            nextSeed = null;
+            slotAt = java.util.Arrays.stream(BellyLayout.spread(BellyLayout.mix(seed, 3), SHORE_MAX, SHORE_WIDTH))
+                    .boxed().sorted(java.util.Comparator.comparingDouble(Math::abs)).mapToDouble(Double::doubleValue)
+                    .toArray();
+            Tremor.LOGGER.info("belly ending: seed {}", seed);
         }
     }
 
     private static Event event;
+    /** The next ending's seed, for a film or a test ({@code /tremor belly ending seed}); null: its own. */
+    private static Long nextSeed;
     /** The next stain's id. */
     private static int nextStain;
     /** True while this class moves its player across dimensions. */
@@ -224,18 +238,59 @@ public final class BellyEnding {
     // ---- commands ----
 
     /**
-     * {@code /tremor belly ending [take [<n>]|cache [near]|leave|status]}: take and cache for films (the nearest one;
-     * {@code cache near} only puts the player a few blocks off it, looking at it).
+     * {@code /tremor belly ending [take [<n>]|cache [near|far]|look <name>|seed <n>|leave|status]}: take and cache for
+     * films (the nearest cache still shut is opened as the player would open it; {@code cache near} and {@code far}
+     * only stand the player a few blocks up the shore from it, looking at it and the oil beyond); {@code look} is how
+     * the caches look and open, at once if the player is on the shore ({@link ShoreCaches.Look}); {@code seed} fixes
+     * the next ending's.
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
+        LiteralArgumentBuilder<CommandSourceStack> looks = Commands.literal("look");
+        for (ShoreCaches.Look look : ShoreCaches.Look.values()) {
+            looks.then(Commands.literal(look.name().toLowerCase(java.util.Locale.ROOT))
+                    .executes(ctx -> lookCommand(ctx, look)));
+        }
         return Commands.literal("ending").executes(BellyEnding::startCommand)
                 .then(Commands.literal("take").executes(ctx -> takeCommand(ctx, -1))
                         .then(Commands.argument("index", IntegerArgumentType.integer(0))
                         .executes(ctx -> takeCommand(ctx, IntegerArgumentType.getInteger(ctx, "index")))))
-                .then(Commands.literal("cache").executes(ctx -> cacheCommand(ctx, false))
-                        .then(Commands.literal("near").executes(ctx -> cacheCommand(ctx, true))))
+                .then(Commands.literal("cache").executes(ctx -> cacheCommand(ctx, 0))
+                        .then(Commands.literal("near").executes(ctx -> cacheCommand(ctx, 3.5)))
+                        .then(Commands.literal("far").executes(ctx -> cacheCommand(ctx, 10))))
+                .then(looks)
+                .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
+                        .executes(ctx -> {
+                            nextSeed = LongArgumentType.getLong(ctx, "seed");
+                            ctx.getSource().sendSuccess(() -> Component.literal("The next ending's seed: " + nextSeed),
+                                    false);
+                            return 1;
+                        })))
                 .then(Commands.literal("leave").executes(BellyEnding::leaveCommand))
                 .then(Commands.literal("status").executes(BellyEnding::statusCommand));
+    }
+
+    /** The caches' look from now on; on the shore they are laid again in it at once, with what they still hold. */
+    private static int lookCommand(CommandContext<CommandSourceStack> ctx, ShoreCaches.Look look) {
+        ShoreCaches.look = look;
+        Event e = event;
+        ServerPlayer player = e == null ? null : ctx.getSource().getServer().getPlayerList().getPlayer(e.player);
+        ServerLevel level = ctx.getSource().getServer().getLevel(Wasteland.KEY);
+        if (e != null && e.phase == Phase.SHORE && player != null && level != null) {
+            List<ShoreCaches.Thing> own = new ArrayList<>();
+            List<List<ShoreCaches.Thing>> olds = new ArrayList<>();
+            for (ShoreCaches.Cache c : e.caches) {
+                if (c.old) {
+                    olds.add(List.copyOf(c.things));
+                } else {
+                    own.addAll(c.things);
+                }
+            }
+            ShoreCaches.clear(e.caches, level, player);
+            layCaches(e, level, player, own, olds);
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("The caches' look: " + look.name().toLowerCase(
+                java.util.Locale.ROOT)), false);
+        return 1;
     }
 
     private static int startCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
@@ -271,28 +326,37 @@ public final class BellyEnding {
         return 1;
     }
 
-    /** Breaks the nearest cache open, as a shovel would; or (near) stands the player by it, for a film. */
-    private static int cacheCommand(CommandContext<CommandSourceStack> ctx, boolean near) throws CommandSyntaxException {
+    /**
+     * Opens the nearest cache still shut as the player would (the rubble broken as a shovel breaks it); or, with
+     * {@code off}, stands the player that many blocks up the shore from it, looking at it, for a film.
+     */
+    private static int cacheCommand(CommandContext<CommandSourceStack> ctx, double off) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         Event e = event;
-        Cache nearest = e == null ? null : e.caches.stream().filter(c -> player.level().getBlockState(c.pos)
-                .is(TremorBlocks.RUBBLE_CACHE.get())).min(java.util.Comparator.comparingDouble(
-                c -> c.pos.distToCenterSqr(player.position()))).orElse(null);
+        // To stand by: the nearest still shut. To open: the nearest, which does nothing if it is open already.
+        ShoreCaches.Cache nearest = e == null || e.phase != Phase.SHORE ? null : e.caches.stream()
+                .filter(c -> off > 0 ? c.state == 0 : c.state < 3).min(java.util.Comparator.comparingDouble(
+                        c -> Math.hypot(c.x - player.getX(), c.z - player.getZ()))).orElse(null);
         if (nearest == null) {
             ctx.getSource().sendFailure(Component.literal("No cache"));
             return 0;
         }
-        if (near) {
-            Vec3 c = Vec3.atCenterOf(nearest.pos);
-            double dx = player.getX() - c.x, dz = player.getZ() - c.z, d = Math.max(0.01, Math.hypot(dx, dz));
-            double x = c.x + dx / d * 3.5, z = c.z + dz / d * 3.5;
-            double y = surface((ServerLevel) player.level(), (int) Math.floor(x), (int) Math.floor(z));
-            float yaw = (float) Math.toDegrees(Math.atan2(-(c.x - x), c.z - z));
-            float pitch = (float) Math.toDegrees(Math.atan2(y + 1.62 - c.y, 3.5));
-            player.teleportTo((ServerLevel) player.level(), x, y, z, Set.of(), yaw, pitch);
+        ServerLevel level = (ServerLevel) player.level();
+        if (off > 0) {
+            // Up the shore from it, so the oil and the light are behind it.
+            double dx = nearest.x - (HOLE_X + 0.5), dz = nearest.z - (HOLE_Z + 0.5), d = Math.hypot(dx, dz);
+            double x = nearest.x + dx / d * off, z = nearest.z + dz / d * off;
+            double y = surface(level, (int) Math.floor(x), (int) Math.floor(z));
+            float yaw = (float) Math.toDegrees(Math.atan2(-(nearest.x - x), nearest.z - z));
+            float pitch = (float) Math.toDegrees(Math.atan2(y + 1.62 - nearest.y - 0.3, off));
+            player.teleportTo(level, x, y, z, Set.of(), yaw, pitch);
             return 1;
         }
-        player.level().destroyBlock(nearest.pos, true, player);
+        if (nearest.look == ShoreCaches.Look.RUBBLE) {
+            level.destroyBlock(nearest.block, true, player);
+        } else {
+            ShoreCaches.open(nearest, level, player);
+        }
         return 1;
     }
 
@@ -307,9 +371,11 @@ public final class BellyEnding {
 
     private static int statusCommand(CommandContext<CommandSourceStack> ctx) {
         Event e = event;
-        String text = e == null ? "Belly ending: none" : String.format(java.util.Locale.ROOT,
-                "Belly ending: %s, tick %d, %d about, %d waiting, %d taken, %d caches, pool %s", e.phase, e.ticks,
+        String text = e == null ? "Belly ending: none, the caches' look " + ShoreCaches.look
+                : String.format(java.util.Locale.ROOT, "Belly ending: %s, tick %d, seed %d, %d about, %d waiting,"
+                        + " %d taken, %d caches (%s) holding %d stacks, pool %s", e.phase, e.ticks, e.seed,
                 e.risers.stream().filter(r -> r.state < 3).count(), e.waiting.size(), e.taken.size(), e.caches.size(),
+                ShoreCaches.look, e.caches.stream().mapToInt(ShoreCaches.Cache::left).sum(),
                 e.pool == null ? "none" : e.pool.cells().size() + " cells");
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
@@ -362,7 +428,7 @@ public final class BellyEnding {
             // Whatever an earlier visit left (the level is saved) is put back to the plain first.
             WastelandScene.restore(level, HOLE_X, HOLE_Z);
         } else if (e.ticks == FADE_TICKS + 1) {
-            e.forming = new WastelandScene.Forming(level, HOLE_X, HOLE_Z, SEED);
+            e.forming = new WastelandScene.Forming(level, HOLE_X, HOLE_Z, BellyLayout.mix(e.seed, 2));
         } else if (e.forming != null) {
             for (int i = 0; i < FORM_PER_TICK; i++) {
                 if (!e.forming.tick(level)) {
@@ -386,9 +452,10 @@ public final class BellyEnding {
     /** The move to the shore under the black: the store's mobs set waiting, the caches laid, the lure given. */
     private static void arrive(Event e, ServerPlayer player, ServerLevel level) {
         e.arrivedAt = e.ticks;
-        e.phaseOfEdge = PoolEdge.phase(SEED);
-        e.arriveAngle = new Random(SEED).nextDouble() * 2 * Math.PI;
-        double r = PoolEdge.outer(e.arriveAngle, e.phaseOfEdge) + ARRIVE_BEYOND;
+        e.phaseOfEdge = PoolEdge.phase(BellyLayout.mix(e.seed, 2));
+        e.arriveAngle = new Random(BellyLayout.mix(e.seed, 1)).nextDouble() * 2 * Math.PI;
+        double r = PoolEdge.outer(e.arriveAngle, e.phaseOfEdge)
+                + (ShoreCaches.look == ShoreCaches.Look.RUBBLE ? ARRIVE_BEYOND : ARRIVE_BACK);
         double x = HOLE_X + 0.5 + Math.cos(e.arriveAngle) * r, z = HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * r;
         Tremor.LOGGER.info("belly ending: arriving at {} {}", x, z);
         float yaw = (float) Math.toDegrees(Math.atan2(-(HOLE_X + 0.5 - x), HOLE_Z + 0.5 - z));
@@ -408,7 +475,14 @@ public final class BellyEnding {
             e.waiting.remove(big);
             e.waiting.addFirst(big);
         });
-        layCaches(e, level, Belly.itemsOf(player.server, player.getUUID()));
+        // The player's own things, and the packs of earlier victims for the old caches (as many as the config asks).
+        e.oldSeed = BellyLayout.mix(e.seed, 5);
+        List<List<ShoreCaches.Thing>> olds = new ArrayList<>();
+        for (int j = 0; j < tremor.config.TremorConfig.COMMON.bellyOldCaches.get(); j++) {
+            olds.add(oldLoot(level, BellyLayout.mix(e.oldSeed, j)).stream().map(ShoreCaches.Thing::new).toList());
+        }
+        layCaches(e, level, player, Belly.itemsOf(player.server, player.getUUID()).stream()
+                .map(ShoreCaches.Thing::new).toList(), olds);
         if (!e.waiting.isEmpty()) {
             ItemStack lure = new ItemStack(TremorItems.BELLY_LURE.get());
             int hand = player.getInventory().selected;
@@ -424,11 +498,11 @@ public final class BellyEnding {
      * A cache's old loot, from the table {@code tremor:chests/belly_cache}: the pack one earlier victim carried (worn
      * gear, food, torches, a few ingots, bones). Invented: no real player's things are ever given. Seeded per cache.
      */
-    private static List<ItemStack> oldLoot(ServerLevel level, BlockPos pos, long seed) {
+    private static List<ItemStack> oldLoot(ServerLevel level, long seed) {
         var table = level.getServer().reloadableRegistries().getLootTable(OLD_LOOT);
         return table.getRandomItems(new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
-                        Vec3.atCenterOf(pos))
+                        new Vec3(HOLE_X + 0.5, WastelandScene.TOP + 1, HOLE_Z + 0.5))
                 .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST), seed);
     }
 
@@ -452,51 +526,69 @@ public final class BellyEnding {
     }
 
     /**
-     * The player's things in a few rubble caches along the shore round the arrival, each half sunk in the ground (its
-     * middle at about the surface), at places scattered by a hash. The store keeps the stacks until a cache is opened.
-     * Beyond them along the shore, caches of old loot: what earlier victims carried (the owner's words: the trial is
-     * hard, so other past players' loot as well, alongside the player's own).
+     * The caches laid on the shore in the look of the day ({@link ShoreCaches}): the player's own things, about
+     * {@link #CACHE_STACKS} stacks to a cache, and the old ones with what earlier victims carried (the owner's words:
+     * the trial is hard, so other past players' loot as well, alongside the player's own). Where they lie is drawn
+     * from the ending's seed ({@link BellyLayout#caches}): the player's own before the arrival, in sight as the
+     * black lifts, the first straight ahead; the old ones far along the shore both ways. The rubble
+     * keeps the places it had: along the shore beside the arrival, each block half sunk. The store keeps every stack
+     * until the player's pack has it.
      */
-    private static void layCaches(Event e, ServerLevel level, List<Belly.KeptItem> items) {
-        int n = Math.min(CACHES_MAX, (items.size() + CACHE_STACKS - 1) / CACHE_STACKS);
-        int m = tremor.config.TremorConfig.COMMON.bellyOldCaches.get();
-        e.oldSeed = level.getRandom().nextLong();
-        double[] own = BellyLayout.spread(SEED + 5, n, CACHE_WIDTH);
+    private static void layCaches(Event e, ServerLevel level, ServerPlayer player, List<ShoreCaches.Thing> own,
+                                  List<List<ShoreCaches.Thing>> olds) {
+        int n = Math.min(CACHES_MAX, (own.size() + CACHE_STACKS - 1) / CACHE_STACKS), m = olds.size();
+        boolean rubble = ShoreCaches.look == ShoreCaches.Look.RUBBLE;
+        double[] along = BellyLayout.spread(BellyLayout.mix(e.seed, 4), n, CACHE_WIDTH);
         double[] far = BellyLayout.flanks(e.oldSeed, m, n == 0 ? 0 : CACHE_WIDTH / 2 + OLD_GAP,
                 n == 0 ? CACHE_WIDTH / 2 : OLD_WIDTH);
+        double[][] about = BellyLayout.caches(BellyLayout.mix(e.seed, 6), n, m, ARRIVE_BACK);
+        ServerLevel home = player.server.getLevel(e.fromLevel);
+        List<net.minecraft.world.level.block.state.BlockState> ground = home == null ? List.of()
+                : ShoreCaches.groundAt(home, BlockPos.containing(e.fromPos));
         double r = PoolEdge.outer(e.arriveAngle, e.phaseOfEdge);
         for (int i = 0; i < n + m; i++) {
             boolean old = i >= n;
-            double[] at = old ? far : own;
             int j = old ? i - n : i;
-            double beyond = CACHE_BEYOND + CACHE_SPAN * BellyLayout.hash(j, 3, old ? e.oldSeed : SEED);
-            BlockPos column = edge(e, e.arriveAngle + at[j] / r, beyond);
-            // Half sunk: out along the shore's slope to where the surface lies within the block's middle half.
-            for (int k = 0; k <= CACHE_SEARCH; k++) {
-                BlockPos c = edge(e, e.arriveAngle + at[j] / r, beyond + k);
-                double f = surface(level, c.getX(), c.getZ()) % 1;
-                if (f >= 0.3 && f <= 0.75) {
-                    column = c;
-                    break;
+            List<ShoreCaches.Thing> held = new ArrayList<>();
+            for (int k = i; !old && k < own.size(); k += n) {
+                held.add(own.get(k));
+            }
+            if (old) {
+                held.addAll(olds.get(j));
+            }
+            long seed = BellyLayout.mix(old ? e.oldSeed : e.seed, 16 + j);
+            double angle = e.arriveAngle + (rubble ? (old ? far : along)[j] : about[i][0]) / r;
+            double beyond = rubble ? CACHE_BEYOND + CACHE_SPAN * BellyLayout.hash(j, 3, old ? e.oldSeed : e.seed)
+                    : about[i][1];
+            BlockPos column = edge(e, angle, beyond);
+            BlockPos pos = null;
+            if (rubble) {
+                // Half sunk: out along the shore's slope to where the surface lies within the block's middle half.
+                for (int k = 0; k <= CACHE_SEARCH; k++) {
+                    BlockPos c = edge(e, angle, beyond + k);
+                    double f = surface(level, c.getX(), c.getZ()) % 1;
+                    if (f >= 0.3 && f <= 0.75) {
+                        column = c;
+                        break;
+                    }
+                }
+                double s = surface(level, column.getX(), column.getZ());
+                pos = new BlockPos(column.getX(), (int) Math.floor(s - (s % 1 >= 0.3 ? 0 : 0.5)), column.getZ());
+            } else {
+                // On dry ground: the oil's edge frays by a block or so.
+                for (int k = 0; k < 4 && level.getBlockState(column).is(TremorBlocks.OIL_BED.get()); k++) {
+                    beyond += 0.7;
+                    column = edge(e, angle, beyond);
                 }
             }
-            double s = surface(level, column.getX(), column.getZ());
-            BlockPos pos = new BlockPos(column.getX(), (int) Math.floor(s - (s % 1 >= 0.3 ? 0 : 0.5)), column.getZ());
-            level.setBlock(pos, TremorBlocks.RUBBLE_CACHE.get().defaultBlockState(), Block.UPDATE_ALL);
-            List<Belly.KeptItem> held = new ArrayList<>();
-            for (int k = i; !old && k < items.size(); k += n) {
-                held.add(items.get(k));
-            }
-            if (level.getBlockEntity(pos) instanceof RubbleCacheBlockEntity cache) {
-                if (e.caches.stream().noneMatch(c -> c.pos.equals(pos))) {
-                    cache.clearContent(); // one left there by an ending cut short keeps its block entity: start empty
-                }
-                List<ItemStack> loot = old ? oldLoot(level, pos, tremor.core.math.SeedMix.of(e.oldSeed, j)) : List.of();
-                cache.add(old ? loot : held.stream().map(Belly.KeptItem::stack).toList());
-                e.caches.add(new Cache(pos, held, loot));
-                Tremor.LOGGER.info("belly ending: {} cache at {} {} {} with {}", old ? "old" : "own", pos.getX(),
-                        pos.getY(), pos.getZ(), cache.stacks());
-            }
+            double d = PoolEdge.outer(angle, e.phaseOfEdge) + beyond;
+            ShoreCaches.Cache cache = ShoreCaches.lay(level, player, old, rubble ? column.getX() + 0.5
+                    : HOLE_X + 0.5 + Math.cos(angle) * d, rubble ? column.getZ() + 0.5
+                    : HOLE_Z + 0.5 + Math.sin(angle) * d, seed, held, pos, ground);
+            e.caches.add(cache);
+            Tremor.LOGGER.info("belly ending: {} {} cache at {} {} with {}", old ? "old" : "own", cache.look,
+                    String.format(java.util.Locale.ROOT, "%.1f", cache.x), String.format(java.util.Locale.ROOT, "%.1f",
+                            cache.z), cache.things.stream().map(t -> t.left).toList());
         }
     }
 
@@ -524,6 +616,9 @@ public final class BellyEnding {
                 stain(player, b.id, b.x, b.y, b.z, b.start, level.getGameTime(), STAIN_RECEDE, b.hold);
                 e.blots.remove(i);
             }
+        }
+        if (e.phase == Phase.SHORE) {
+            ShoreCaches.tick(e.caches, level, player);
         }
         if (e.phase == Phase.SHORE && e.ticks >= e.nextRise && !e.waiting.isEmpty()) {
             for (int s = 0; s < SHORE_MAX; s++) {
@@ -580,7 +675,7 @@ public final class BellyEnding {
         mob.setUUID(UUID.randomUUID()); // a copy: the one in the store stays there until it comes home
         double r = PoolEdge.outer(e.arriveAngle, e.phaseOfEdge);
         double angle = e.arriveAngle + e.slotAt[slot] / r;
-        BlockPos cell = edge(e, angle, -RISE_IN - BellyLayout.hash(slot, 7, SEED));
+        BlockPos cell = edge(e, angle, -RISE_IN - BellyLayout.hash(slot, 7, e.seed));
         // Inward until the oil's bed: the edge frays by a block or so.
         for (int k = 0; k < 4 && !level.getBlockState(cell).is(TremorBlocks.OIL_BED.get()); k++) {
             cell = edge(e, angle, -RISE_IN - 1 - k);
@@ -595,7 +690,7 @@ public final class BellyEnding {
         Riser riser = new Riser(kept, mob, cell.getX() + 0.5, cell.getZ() + 0.5, top - mob.getBbHeight() - 0.3, top);
         riser.slot = slot;
         riser.wade = edge(e, angle, WADE_OUT);
-        riser.shore = edge(e, angle, SHORE_OUT + 2 * BellyLayout.hash(slot, 11, SEED));
+        riser.shore = edge(e, angle, SHORE_OUT + 2 * BellyLayout.hash(slot, 11, e.seed));
         riser.shore = new BlockPos(riser.shore.getX(), (int) Math.floor(surface(level, riser.shore.getX(),
                 riser.shore.getZ())), riser.shore.getZ());
         e.slots[slot] = true;
@@ -603,7 +698,7 @@ public final class BellyEnding {
         mob.setPersistenceRequired();
         // Toward the abyss, then a little aside, as if looking about.
         float yaw = (float) Math.toDegrees(Math.atan2(-(HOLE_X + 0.5 - riser.x), HOLE_Z + 0.5 - riser.z)) + 180
-                + (float) (BellyLayout.hash(slot, 13, SEED) - 0.5) * 120;
+                + (float) (BellyLayout.hash(slot, 13, e.seed) - 0.5) * 120;
         startRise(riser, yaw);
         level.addFreshEntity(mob);
         e.risers.add(riser);
@@ -761,8 +856,8 @@ public final class BellyEnding {
     // ---- home ----
 
     /**
-     * Under the black: the shore put away (the copies gone, the opened caches' stacks forgotten by the store, the
-     * unopened ones emptied, the lure taken back), and the player back where they were taken, into the deep middle of
+     * Under the black: the shore put away (the copies gone, the caches with what was not taken out of them, the lure
+     * taken back), and the player back where they were taken, into the deep middle of
      * a pool of oil about to spread there.
      */
     private static void goHome(Event e, ServerPlayer player, ServerLevel wasteland) {
@@ -942,30 +1037,8 @@ public final class BellyEnding {
             }
         }
         e.blots.clear();
-        for (Cache c : e.caches) {
-            if (level.getBlockEntity(c.pos) instanceof RubbleCacheBlockEntity cache) {
-                cache.clearContent(); // left shut: its things stay in the store; the plain comes back over it later
-            } else {
-                // Opened: what the player picked up is theirs again; what still lies about goes back to the store.
-                List<net.minecraft.world.entity.item.ItemEntity> lying = level.getEntitiesOfClass(
-                        net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(c.pos).inflate(8));
-                for (Belly.KeptItem item : c.items) {
-                    var left = lying.stream().filter(i -> i.isAlive() && ItemStack.matches(i.getItem(), item.stack()))
-                            .findFirst().orElse(null);
-                    if (left != null) {
-                        left.discard();
-                    } else {
-                        Belly.forget(level.getServer(), item);
-                    }
-                }
-                // Old loot left lying goes too (spilt in pieces, so by kind), or the next ending would find it again.
-                for (ItemStack stack : c.loot) {
-                    lying.stream().filter(i -> i.isAlive() && ItemStack.isSameItemSameComponents(i.getItem(), stack))
-                            .forEach(net.minecraft.world.entity.Entity::discard);
-                }
-            }
-        }
-        e.caches.clear();
+        // What the player took is theirs and off the store already; what still lies in a cache stays the store's.
+        ShoreCaches.clear(e.caches, level, player);
         if (player != null) {
             player.getInventory().clearOrCountMatchingItems(s -> s.is(TremorItems.BELLY_LURE.get()), -1,
                     player.inventoryMenu.getCraftSlots());
@@ -1069,6 +1142,23 @@ public final class BellyEnding {
         // Held back even when it took nothing (a second click on one sinking): no trades, no saddle, no sitting.
         use.setCanceled(true);
         use.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+    }
+
+    /** A wreck or a swelling struck or used opens ({@link ShoreCaches#click}); the click itself goes on as it would. */
+    public static void onLeftClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock hit) {
+        clicked(hit.getEntity(), hit.getPos());
+    }
+
+    public static void onRightClickBlock(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock use) {
+        clicked(use.getEntity(), use.getPos());
+    }
+
+    private static void clicked(net.minecraft.world.entity.player.Player by, BlockPos pos) {
+        Event e = event;
+        if (e != null && e.phase == Phase.SHORE && by instanceof ServerPlayer player && e.player.equals(player.getUUID())
+                && Wasteland.is(player.level())) {
+            ShoreCaches.click(e.caches, player.serverLevel(), player, pos);
+        }
     }
 
     public static void onEntityJoin(EntityJoinLevelEvent join) {

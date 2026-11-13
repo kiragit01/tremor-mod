@@ -527,7 +527,7 @@ public final class WastelandScene {
      * Writes a column of the plain to a height in eighths of a block over the bottom of its top block: whole blocks of
      * ground, a layer block for the rest, air above.
      */
-    private static void column(ServerLevel level, int x, int z, int eighths, BlockPos.MutableBlockPos pos) {
+    static void column(ServerLevel level, int x, int z, int eighths, BlockPos.MutableBlockPos pos) {
         for (int y = TOP; y <= HIGH; y++) {
             int fill = Math.max(0, Math.min(8, eighths - (y - TOP) * 8));
             BlockState state = fill == 8 ? groundAt(x, z) : fill == 0 ? Blocks.AIR.defaultBlockState()
