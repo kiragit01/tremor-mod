@@ -29,7 +29,8 @@ import tremor.core.noise.PerlinNoise;
  * looked up pulled aside within the plane by a slow noise of the world, by up to {@link #WARP} of the hill's width (the
  * outline runs out in tongues and is bitten into bays, the crest is off the middle), and what the bell gives there is
  * cut down, never raised: to a share by clefts (the creases of a second noise, a block or two wide) and by hollows (a
- * noise half as wide as the hill, which leave it in several heads with low saddles between, no longer one cone), and
+ * noise a quarter as wide as the huge one, so that several heads with saddles between always lie within it wherever
+ * it stands; half as wide, the whole hill stood in one hollow at an unlucky place, three blocks high), and
  * then by so many blocks taken off by the grit of each block (a hash of the voxel: no two neighbours end level, down
  * to its foot; taken off as a share it left the low flanks in even terraces). Taken off as blocks too, the hollows
  * ate the flanks whole and left a hill of mass 16 ten blocks across. All of it lies in the world, not on the hill: as the hill
@@ -72,12 +73,12 @@ public final class BumpShape {
      * the hill. Measured in the hill's widths they slid across the whole hill whenever it grew or shrank a little (the
      * world's own coordinates times a changing scale), and the ground jumped where hills joined.
      */
-    static final double WARP_SPAN = 11, HOLLOW_SPAN = 9;
+    static final double WARP_SPAN = 11, HOLLOW_SPAN = 6;
     /**
      * In a hollow a torn hill rises to this share less, in a cleft to this share less; the grit of a block takes up
      * to this share of the hill's full height off it, as blocks.
      */
-    static final double HOLLOWS = 0.7, CLEFTS = 0.4, GRIT = 0.13;
+    static final double HOLLOWS = 0.55, CLEFTS = 0.4, GRIT = 0.15;
     /** The grit is whole where the bell is this share of its height or more, and fades out with it toward the rim. */
     static final double GRIT_FROM = 0.3;
     /** Clefts lie about this far apart (blocks) and are this wide (a share of that) each side of their crease. */
@@ -166,8 +167,8 @@ public final class BumpShape {
             // What is left of the bell there: clefts, hollows, the grit of the block.
             double fh = 1 / HOLLOW_SPAN;
             double hollow = 0.5 + 0.5 * unit(PerlinNoise.noise(px * fh + 7.9, py * fh + sway2, pz * fh + 3.3));
-            hollow = hollow * hollow * (3 - 2 * hollow);
-            double crease = Math.abs(PerlinNoise.noise(px / CLEFT_SPAN - 19.4, py / CLEFT_SPAN, pz / CLEFT_SPAN + 54.2));
+            double crease
+ = Math.abs(PerlinNoise.noise(px / CLEFT_SPAN - 19.4, py / CLEFT_SPAN, pz / CLEFT_SPAN + 54.2));
             double cleft = crease < CLEFT_WIDTH ? 1 - crease / CLEFT_WIDTH : 0;
             whole = (1 - ragged * CLEFTS * cleft) * (1 - ragged * HOLLOWS * hollow);
             grit = ragged * GRIT * grit(px, py, pz);
