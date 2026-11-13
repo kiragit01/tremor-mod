@@ -1,0 +1,44 @@
+# The trial's sounds through the belly's ending (the store filled with the test set): the shore's calm and its light,
+# the creatures rising out of the oil, a cache broken open, one taken by the oil, into the light, home out of the
+# oil, the stain spreading and drawing back, the creature coming up after. For the cue log (TREMOR_CUE_LOG=<file> in
+# the environment; tools/sounds/cue_log.py reads it).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-ending.txt -Ptremor_autotest_timeout=600
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 0 0
+wait 20
+cmd gamemode creative
+cmd tremor belly clear
+cmd tremor lair clear
+cmd tremor belly fill
+cmd gamemode survival
+log --- the shore
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 200
+log --- a cache opened, one taken
+cmd tremor belly ending cache
+wait 40
+cmd tremor belly ending take
+wait 80
+log --- into the light
+cmd tp @s -1590.5 64 1600.5 90 -25
+wait 10
+press forward
+waitfor 200 belly: LEAVING
+release
+waitfor 200 belly: HOME
+waitfor 400 belly: UP
+waitfor 600 belly: RECEDE
+waitfor 400 belly: DONE
+wait 60
+cmd tremor lair clear
+quit

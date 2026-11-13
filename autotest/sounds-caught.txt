@@ -1,0 +1,24 @@
+# The trial's sounds for one who does not run: taken into the wasteland, standing through the calm, the wave coming
+# from far to over their head, caught (a real death), the respawn. For the cue log (TREMOR_CUE_LOG=<file> in the
+# environment; tools/sounds/cue_log.py reads it): the wave's two sounds by its nearness, its take in the dark, and
+# everything of the place let go with the death.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-caught.txt -Ptremor_autotest_timeout=600
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty easy
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor lair clear
+cmd tremor depth autopilot off
+log --- the wasteland, standing still
+cmd tremor wasteland enter 1 depth
+waitfor 300 wasteland: CALM
+waitfor 1200 wasteland: WAVE
+waitfor 1200 wasteland: CAUGHT
+wait 160
+cmd tremor lair clear
+quit
