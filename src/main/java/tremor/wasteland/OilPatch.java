@@ -9,21 +9,18 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.AABB;
 import tremor.block.TremorBlocks;
 import tremor.block.WastelandLayerBlock;
 import tremor.core.shape.BellyLayout;
 
 /**
- * A patch of the black oil welling up in the ground for a while and drawing back into it, in any level: the top block
- * of each column turns to the oil's bed ({@code oil_bed}, a little lower than the ground round it) in ragged blots
- * ({@link BellyLayout#blots}); a column may be deepened to real oil for something to rise out of or sink into; at the
- * end the cells go back to what they were, from the rim inward, ragged again, and the ground is whole. Only plain
- * columns are taken (a full block on top with all four sides closed, no block entity, nothing over it but air, plants
+ * Real oil in the ground for a while, in any level, where a body must pass through it (the player rising at home): the
+ * column's top block turned (to the oil's bed) and deepened to real oil, then put back exactly. What is seen of the oil
+ * on the ground is the client's stain ({@code tremor.client.wasteland.BellyStainPaint}); this is only the hole under it,
+ * as small as it takes. The cells come from {@link BellyLayout#blots}. Only plain columns are taken (a full block on top with all four sides closed, no block entity, nothing over it but air, plants
  * or layers), so the oil never runs anywhere; written without neighbour updates, so nothing round it changes or drops.
  */
 final class OilPatch {
@@ -39,7 +36,6 @@ final class OilPatch {
         final BlockPos top;
         final BlockState[] old;
         final int tick;
-        int back = Integer.MAX_VALUE;
         boolean on;
         /** The blocks under the top made oil, and what they were (lowest first); empty if not deepened. */
         BlockState[] under = new BlockState[0];
@@ -58,8 +54,6 @@ final class OilPatch {
 
     private final ServerLevel level;
     private final List<Cell> cells = new ArrayList<>();
-    private int ticks, next;
-    private boolean receding;
 
     /**
      * @param near a block at about the height of the ground at the centre column (the top is looked for two blocks up
@@ -138,24 +132,6 @@ final class OilPatch {
         return null;
     }
 
-    /** The cells turned now that have a side on the ground (not on another turned cell): the patch's rim. */
-    List<Cell> rim() {
-        List<Cell> rim = new ArrayList<>();
-        for (Cell c : cells) {
-            if (!c.on) {
-                continue;
-            }
-            for (Direction side : Direction.Plane.HORIZONTAL) {
-                Cell n = at(c.top.getX() + side.getStepX(), c.top.getZ() + side.getStepZ());
-                if (n == null || !n.on) {
-                    rim.add(c);
-                    break;
-                }
-            }
-        }
-        return rim;
-    }
-
     /** Turns {@code cell} now, ahead of its time. */
     void turn(Cell cell) {
         if (cell.on) {
@@ -211,56 +187,6 @@ final class OilPatch {
         }
     }
 
-    /** From now on the cells go back over {@code over} ticks, the rim first, ragged. */
-    void recede(int over) {
-        receding = true;
-        int last = cells.stream().mapToInt(c -> c.tick).max().orElse(0);
-        for (Cell c : cells) {
-            double share = 1 - c.tick / (double) Math.max(1, last);
-            double jitter = (BellyLayout.hash(c.top.getX(), c.top.getZ(), 77) - 0.5) * 0.3;
-            c.back = ticks + 1 + (int) Math.round(Math.max(0, Math.min(1, share * 0.8 + 0.1 + jitter)) * over);
-        }
-    }
-
-    boolean receding() {
-        return receding;
-    }
-
-    /** One tick: cells come due to turn, or to go back (not under a player: the ground never lifts one). */
-    void tick() {
-        ticks++;
-        while (next < cells.size() && cells.get(next).tick <= ticks) {
-            Cell c = cells.get(next++);
-            if (!receding) {
-                turn(c);
-            }
-        }
-        if (!receding) {
-            return;
-        }
-        for (Cell c : cells) {
-            if (c.on && c.back <= ticks && !playerOver(c)) {
-                back(c);
-            }
-        }
-    }
-
-    /** Whether a player's feet are lower than the ground coming back would be. */
-    private boolean playerOver(Cell c) {
-        return !level.getEntitiesOfClass(Player.class, new AABB(c.top.above()).inflate(0.05, 1, 0.05),
-                p -> p.getBoundingBox().minY < c.top.getY() + 1 - 0.02).isEmpty();
-    }
-
-    /** A cell due to go back that waits for the player standing on it to be lifted onto the ground's height, or null. */
-    Cell heldUnderPlayer() {
-        for (Cell c : cells) {
-            if (receding && c.on && c.back <= ticks && playerOver(c)) {
-                return c;
-            }
-        }
-        return null;
-    }
-
     private void back(Cell c) {
         fill(c);
         c.on = false;
@@ -275,14 +201,8 @@ final class OilPatch {
         }
     }
 
-    /** Whether all of it has gone back. */
-    boolean done() {
-        return receding && cells.stream().noneMatch(c -> c.on);
-    }
-
-    /** Everything as it was at once (the server stopping, the player gone). */
+    /** Everything as it was (the player risen out of it, the server stopping, the player gone). */
     void restoreNow() {
-        receding = true;
         for (Cell c : cells) {
             if (c.on) {
                 back(c);

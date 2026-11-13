@@ -45,6 +45,7 @@ import tremor.entity.Belly;
 import tremor.item.BellyLureItem;
 import tremor.item.TremorItems;
 import tremor.network.TremorBellyPayload;
+import tremor.network.TremorBellyStainPayload;
 import tremor.network.TremorBlackoutPayload;
 
 /**
@@ -53,9 +54,10 @@ import tremor.network.TremorBlackoutPayload;
  * abyss; the mobs of the player's store ({@link Belly}) rise out of the oil along the shore one after another and stay
  * about it, harmless and unharmed (copies: the store keeps them until they come home); the player's things lie in a
  * few rubble caches half sunk in the shore; a lure ({@link BellyLureItem}) used on a mob lets the oil take it: it will
- * come home. Walking into the light: black, and back where the player was taken, where a pool of oil spreads, the
- * player rises out of it (on the client), then the chosen mobs one after another at its rim, and the pool draws back
- * into the ground ({@link OilPatch}). Entered by {@code /tremor belly ending}, or at the end of the Depth's tunnels.
+ * come home. Walking into the light: black, and back where the player was taken, where the oil spreads over the ground
+ * as one stain drawn by the client pixel by pixel ({@link TremorBellyStainPayload}), the player rises out of it (on the
+ * client, through the one column of real oil under it, {@link OilPatch}), then the chosen mobs one after another at its
+ * rim, through the ground, and the stain draws back. Entered by {@code /tremor belly ending}, or at the end of the Depth's tunnels.
  */
 public final class BellyEnding {
     static final int FADE_TICKS = 20;
@@ -67,20 +69,25 @@ public final class BellyEnding {
     static final int HOLE_X = -1600, HOLE_Z = 1600;
     static final long SEED = 11;
     /** The player arrives this far beyond the oil's edge (blocks), facing the abyss. */
-    static final double ARRIVE_BEYOND = 6;
+    static final double ARRIVE_BEYOND = 4;
     /** At most this many mobs about the shore at once; the rest stay under until one is taken. */
     static final int SHORE_MAX = 12;
-    /** The first comes up this many ticks after the black lifts, then one every RISE_EVERY, each rising RISE_TICKS. */
-    static final int FIRST_RISE = 20, RISE_EVERY = 22, RISE_TICKS = 50;
+    /**
+     * The first comes up this many ticks after the black starts lifting (a stillness of about a second and a half once
+     * it has), then one every RISE_EVERY, each rising RISE_TICKS; the nearest places first.
+     */
+    static final int FIRST_RISE = 40, RISE_EVERY = 22, RISE_TICKS = 50;
     /** Black specks drip off one risen for this long (ticks), thinning out. */
     static final int DRIP_TICKS = 80;
     /** The stretch of shore the mobs come up along, round the player's arrival (blocks of the edge). */
     static final double SHORE_WIDTH = 30;
     /** They rise this far inside the oil's edge, then keep within ROAM of a spot SHORE_OUT beyond it (blocks). */
-    static final double RISE_IN = 1.5, SHORE_OUT = 5, ROAM = 4;
-    /** Taken: the oil wells up in blots for BLOT_TICKS round it, it sinks after SINK_DELAY over SINK_TICKS. */
-    static final int SINK_DELAY = 4, SINK_TICKS = 30, BLOT_TICKS = 10, BLOT_STAY = 25, BLOT_RECEDE = 20;
-    static final double BLOT_RADIUS = 1.6;
+    static final double RISE_IN = 1.5, SHORE_OUT = 5, ROAM = 3;
+    /**
+     * Taken: the stain wells up under it, it sinks after SINK_DELAY over SINK_TICKS, and the stain draws back
+     * STAIN_STAY after over STAIN_RECEDE.
+     */
+    static final int SINK_DELAY = 10, SINK_TICKS = 30, STAIN_STAY = 25, STAIN_RECEDE = 30;
     /** About this many stacks to a cache, at most CACHES_MAX, CACHE_BEYOND..+CACHE_SPAN blocks past the oil, along CACHE_WIDTH. */
     static final int CACHE_STACKS = 3, CACHES_MAX = 4;
     static final double CACHE_BEYOND = 2.5, CACHE_SPAN = 4, CACHE_WIDTH = 50;
@@ -88,12 +95,17 @@ public final class BellyEnding {
     static final int CACHE_SEARCH = 14;
     /** Stepping this near the abyss's centre is walking into the light (blocks). */
     static final double LIGHT_REACH = WastelandScene.SHAFT_RADIUS + 1.2;
-    /** At home: the pool's reach and spread, how deep the oil the player rises from is. */
-    static final double HOME_RADIUS = 3.5;
-    static final int HOME_SPREAD = 40, HOME_DEPTH = 3;
-    /** At home: the lift starts, then the chosen come up one every HOME_EVERY, each over HOME_RISE; the pool waits HOME_HOLD, then draws back over HOME_RECEDE. */
-    static final int LIFT_AT = 12, LIFT_TIMEOUT = 200, HOME_FIRST = 15, HOME_EVERY = 25, HOME_RISE = 40,
-            HOME_HOLD = 40, HOME_RECEDE = 50;
+    /** At home: how deep the real oil is in the one column the player rises through (blocks). */
+    static final int HOME_DEPTH = 3;
+    /**
+     * At home: the lift starts at LIFT_AT and the stain spreads from STAIN_AT, so the eyes come out of the oil while
+     * its rim is still spreading round them (the black lifted by then); then the chosen
+     * come up one every HOME_EVERY, each over HOME_RISE, between HOME_RIM_IN and HOME_RIM_OUT blocks from the middle;
+     * the stain waits HOME_HOLD, then draws back over HOME_RECEDE.
+     */
+    static final int STAIN_AT = 40, LIFT_AT = 30, LIFT_TIMEOUT = 200, HOME_FIRST = 15, HOME_EVERY = 25,
+            HOME_RISE = 40, HOME_HOLD = 40, HOME_RECEDE = 50;
+    static final double HOME_RIM_IN = 1.9, HOME_RIM_OUT = 2.8;
     /** The tag of the copies on the shore, so that none saved by a stopped server ever comes back. */
     static final String SHADE = "tremor.belly_shade";
 
@@ -127,7 +139,8 @@ public final class BellyEnding {
     private record Cache(BlockPos pos, List<Belly.KeptItem> items) {
     }
 
-    private record Blot(OilPatch patch, int recedeAt) {
+    /** A stain under a mob taken, and the tick (of the event) it draws back at. */
+    private record Blot(int id, double x, double y, double z, long start, int recedeAt) {
     }
 
     private static final class Event {
@@ -147,13 +160,18 @@ public final class BellyEnding {
         final List<Cache> caches = new ArrayList<>();
         final List<Blot> blots = new ArrayList<>();
         final boolean[] slots = new boolean[SHORE_MAX];
-        final double[] slotAt = BellyLayout.spread(SEED, SHORE_MAX, SHORE_WIDTH);
+        /** The places along the shore, the nearest to the player's arrival first (they look that way). */
+        final double[] slotAt = java.util.Arrays.stream(BellyLayout.spread(SEED, SHORE_MAX, SHORE_WIDTH)).boxed()
+                .sorted(java.util.Comparator.comparingDouble(Math::abs)).mapToDouble(Double::doubleValue).toArray();
         int nextRise = FIRST_RISE;
         // at home
         OilPatch pool;
         OilPatch.Cell centre;
         double target = Double.NaN;
-        boolean up, lifting;
+        boolean up;
+        int homeStain = -1;
+        long homeRecede = -1, homeStart;
+        double homeX, homeY, homeZ;
         int upAt, lastRiseEnd;
         int nextHome;
 
@@ -167,6 +185,8 @@ public final class BellyEnding {
     }
 
     private static Event event;
+    /** The next stain's id. */
+    private static int nextStain;
     /** True while this class moves its player across dimensions. */
     private static boolean moving;
 
@@ -344,7 +364,10 @@ public final class BellyEnding {
         layCaches(e, level, Belly.itemsOf(player.server, player.getUUID()));
         if (!e.waiting.isEmpty()) {
             ItemStack lure = new ItemStack(TremorItems.BELLY_LURE.get());
-            if (!player.getInventory().add(lure)) {
+            int hand = player.getInventory().selected;
+            if (player.getInventory().getItem(hand).isEmpty()) {
+                player.getInventory().setItem(hand, lure); // in the hand, its bar in sight
+            } else if (!player.getInventory().add(lure)) {
                 player.drop(lure, false);
             }
         }
@@ -422,18 +445,15 @@ public final class BellyEnding {
     private static void tickShore(Event e, ServerPlayer player, ServerLevel level) {
         for (int i = e.blots.size() - 1; i >= 0; i--) {
             Blot b = e.blots.get(i);
-            b.patch.tick();
-            if (!b.patch.receding() && e.ticks >= b.recedeAt) {
-                b.patch.recede(BLOT_RECEDE);
-            }
-            if (b.patch.done()) {
+            if (e.ticks >= b.recedeAt) {
+                stain(player, b.id, b.x, b.y, b.z, b.start, level.getGameTime(), STAIN_RECEDE);
                 e.blots.remove(i);
             }
         }
         if (e.phase == Phase.SHORE && e.ticks >= e.nextRise && !e.waiting.isEmpty()) {
             for (int s = 0; s < SHORE_MAX; s++) {
                 if (!e.slots[s]) {
-                    rise(e, level, e.waiting.poll(), s);
+                    rise(e, player, level, e.waiting.poll(), s);
                     e.nextRise = e.ticks + RISE_EVERY;
                     break;
                 }
@@ -474,7 +494,7 @@ public final class BellyEnding {
     }
 
     /** The next of the store comes up out of the oil at shore place {@code slot}: a copy, harmless and unharmed. */
-    private static void rise(Event e, ServerLevel level, Belly.KeptMob kept, int slot) {
+    private static void rise(Event e, ServerPlayer player, ServerLevel level, Belly.KeptMob kept, int slot) {
         Mob mob = Belly.revive(level, kept);
         if (mob == null) {
             return;
@@ -508,6 +528,7 @@ public final class BellyEnding {
         startRise(riser, yaw);
         level.addFreshEntity(mob);
         e.risers.add(riser);
+        status(player, "RISE " + mob.getName().getString());
         Tremor.LOGGER.info("belly ending: {} rises at {} {} {}, its spot {}", mob.getName().getString(),
                 cell.getX(), cell.getY(), cell.getZ(), riser.shore.toShortString());
     }
@@ -523,18 +544,16 @@ public final class BellyEnding {
         r.mob.setYBodyRot(yaw);
     }
 
-    /** Risen on the shore: its own again, but kept to the shore (a pet sits), and still unharmed. */
+    /** Risen: its own again, walking out of the oil to its spot, kept to the shore, and still unharmed. */
     private static void release(Riser r) {
         r.mob.noPhysics = false;
         r.mob.setNoGravity(r.noGravity);
         r.mob.setNoAi(r.noAi);
         r.mob.restrictTo(r.shore, (int) ROAM);
-        if (r.mob instanceof TamableAnimal pet && pet.isTame()) {
-            pet.setOrderedToSit(true); // it would follow its owner off the shore
-            pet.setInSittingPose(true);
-        } else {
-            r.mob.getNavigation().moveTo(r.shore.getX() + 0.5, r.shore.getY(), r.shore.getZ() + 0.5, 1.0);
-        }
+        // Out of the oil once risen: it reads as black on them, and the pool is not theirs to wander.
+        r.mob.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER, -1);
+        r.mob.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER_BORDER, -1);
+        r.mob.getNavigation().moveTo(r.shore.getX() + 0.5, r.shore.getY(), r.shore.getZ() + 0.5, 1.0);
     }
 
     /** Here nothing fights: no target, no swelling, and back toward its spot if it strays. */
@@ -544,7 +563,14 @@ public final class BellyEnding {
         if (r.mob instanceof Creeper creeper) {
             creeper.setSwellDir(-1);
         }
-        if (r.t % 40 == 0 && r.mob.distanceToSqr(Vec3.atBottomCenterOf(r.shore)) > (ROAM + 4) * (ROAM + 4)) {
+        boolean inOil = !r.mob.level().getFluidState(r.mob.blockPosition()).isEmpty();
+        if (r.mob instanceof TamableAnimal pet && pet.isTame() && !pet.isOrderedToSit() && !inOil
+                && (r.mob.distanceToSqr(Vec3.atBottomCenterOf(r.shore)) < 2.5 || r.t > 100)) {
+            pet.setOrderedToSit(true); // on the shore: it would follow its owner off it
+            pet.setInSittingPose(true);
+        }
+        if (r.t % (inOil ? 5 : 40) == 0 && (inOil
+                || r.mob.distanceToSqr(Vec3.atBottomCenterOf(r.shore)) > (ROAM + 4) * (ROAM + 4))) {
             r.mob.getNavigation().moveTo(r.shore.getX() + 0.5, r.shore.getY(), r.shore.getZ() + 0.5, 1.0);
         }
     }
@@ -565,16 +591,14 @@ public final class BellyEnding {
                 r.t = 0;
                 r.mob.getNavigation().stop();
                 r.mob.setNoAi(true);
-                OilPatch blot = new OilPatch(level, mob.blockPosition(), mob.getId() * 31L + e.ticks, BLOT_RADIUS,
-                        BLOT_TICKS);
-                OilPatch.Cell under = blot.at(mob.getBlockX(), mob.getBlockZ());
-                if (under != null) {
-                    blot.turn(under);
-                }
-                e.blots.add(new Blot(blot, e.ticks + BLOT_TICKS + SINK_DELAY + SINK_TICKS + BLOT_STAY));
-                double top = under != null ? under.bedTop() : mob.getY();
+                // The stain wells up from under its feet; it sinks through the ground under it (nothing of the
+                // ground changes).
+                Blot blot = new Blot(nextStain++, mob.getX(), mob.getY(), mob.getZ(), level.getGameTime(),
+                        e.ticks + SINK_DELAY + SINK_TICKS + STAIN_STAY);
+                stain(player, blot.id, blot.x, blot.y, blot.z, blot.start, -1, 0);
+                e.blots.add(blot);
                 r.sinkFrom = mob.getY();
-                r.sinkTo = top - mob.getBbHeight() - 0.4;
+                r.sinkTo = mob.getY() - mob.getBbHeight() - 0.4;
                 e.taken.add(r.kept);
                 BellyLureItem.spend(lure);
                 level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.HONEY_BLOCK_SLIDE,
@@ -644,7 +668,8 @@ public final class BellyEnding {
             home = player.server.overworld();
         }
         BlockPos under = BlockPos.containing(e.fromPos).below();
-        e.pool = new OilPatch(home, under, e.fromPos.hashCode(), HOME_RADIUS, HOME_SPREAD);
+        // The one column the player rises through is real oil; the rest of what is seen is the stain over the ground.
+        e.pool = new OilPatch(home, under, 0, 0, 1);
         e.centre = e.pool.at(under.getX(), under.getZ());
         double x = e.fromPos.x, y = e.fromPos.y, z = e.fromPos.z;
         if (e.centre != null) {
@@ -652,10 +677,14 @@ public final class BellyEnding {
             x = e.centre.top.getX() + 0.5;
             z = e.centre.top.getZ() + 0.5;
             y = e.centre.top.getY() - depth + 1 + 0.05;
-            e.target = e.centre.bedTop() + 0.05;
+            e.target = e.centre.top.getY() + 1.04;
+            e.homeY = e.centre.top.getY() + 1;
         } else {
             e.up = true; // no ground to rise out of: standing where they were
+            e.homeY = e.fromPos.y;
         }
+        e.homeX = x;
+        e.homeZ = z;
         moving = true;
         try {
             player.teleportTo(home, x, y, z, Set.of(), e.fromYaw, 0);
@@ -667,29 +696,37 @@ public final class BellyEnding {
         player.setAirSupply(player.getMaxAirSupply());
         e.phase = Phase.HOME;
         e.ticks = 0;
-        Tremor.LOGGER.info("belly ending: home, pool of {} cells, {} to come", e.pool.cells().size(), e.taken.size());
+        Tremor.LOGGER.info("belly ending: home, {} column of oil, {} to come", e.centre != null ? "a" : "no",
+                e.taken.size());
         status(player, "HOME");
     }
 
     private static void home(Event e, ServerPlayer player) {
         ServerLevel level = player.serverLevel();
-        e.pool.tick();
         if (e.ticks == 2) {
             blackout(player, false, FADE_TICKS + 10);
+        }
+        if (e.ticks == STAIN_AT) {
+            e.homeStain = nextStain++;
+            e.homeStart = level.getGameTime();
+            stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, -1, 0);
         }
         if (e.ticks == LIFT_AT && !e.up) {
             PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.RISE, 0, e.target, 0, 0));
         }
-        if (!e.up && e.ticks > LIFT_AT && (player.getY() >= e.target - 0.12 || e.ticks > LIFT_AT + LIFT_TIMEOUT)) {
+        // Up once the feet are clear of the column's top block, so the ground can come back under them.
+        boolean clear = e.centre != null && player.getY() >= e.centre.top.getY() + 1 - 0.005;
+        if (!e.up && e.ticks > LIFT_AT && (clear || e.ticks > LIFT_AT + LIFT_TIMEOUT)) {
             e.up = true;
             e.upAt = e.ticks;
-            if (player.getY() >= e.target - 0.12) {
-                e.pool.fill(e.centre); // the ground under the risen player whole again, the bed on it
+            if (clear) {
+                e.pool.restoreNow(); // the column as it was: only the stain is left round them
             }
             PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);
             status(player, "UP");
         }
-        if (e.up && e.nextHome < e.taken.size() && e.ticks >= e.upAt + HOME_FIRST + e.nextHome * HOME_EVERY) {
+        if (e.up && e.nextHome < e.taken.size() && e.ticks >= Math.max(e.upAt, STAIN_AT + 20) + HOME_FIRST
+                + e.nextHome * HOME_EVERY) {
             surface(e, player, level, e.taken.get(e.nextHome++));
         }
         for (Riser r : e.risers) {
@@ -705,23 +742,23 @@ public final class BellyEnding {
             }
         }
         boolean allUp = e.up && e.nextHome >= e.taken.size() && e.risers.stream().allMatch(r -> r.state != 0);
-        if (allUp && !e.pool.receding() && e.ticks >= Math.max(e.upAt, e.lastRiseEnd) + HOME_HOLD) {
-            e.pool.recede(HOME_RECEDE);
+        if (allUp && e.homeRecede < 0 && e.homeStain >= 0
+                && e.ticks >= Math.max(Math.max(e.upAt, STAIN_AT + 40), e.lastRiseEnd) + HOME_HOLD) {
+            e.homeRecede = level.getGameTime();
+            stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, e.homeRecede, HOME_RECEDE);
             status(player, "RECEDE");
         }
-        OilPatch.Cell held = e.pool.heldUnderPlayer();
-        if (held != null && !e.lifting) {
-            // The ground comes back under the player: their client lifts them onto its height first.
-            e.lifting = true;
-            PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.RISE, 0,
-                    held.top.getY() + 1.03, 0, 0));
-        }
-        if (e.pool.done()) {
-            PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);
+        if (e.homeRecede >= 0 && level.getGameTime() >= e.homeRecede + HOME_RECEDE) {
             Tremor.LOGGER.info("belly ending: done, the ground whole");
             status(player, "DONE");
             event = null;
         }
+    }
+
+    /** Tells the player's client of a stain of the oil on the ground ({@link TremorBellyStainPayload}). */
+    private static void stain(ServerPlayer player, int id, double x, double y, double z, long start, long recede,
+                              int recedeTicks) {
+        PacketDistributor.sendToPlayer(player, new TremorBellyStainPayload(id, x, y, z, start, recede, recedeTicks));
     }
 
     /** A chosen mob comes up out of the pool's rim, where there is room, away from the player and the others. */
@@ -732,37 +769,43 @@ public final class BellyEnding {
             return;
         }
         Belly.forget(player.server, kept);
-        OilPatch.Cell best = null;
-        double bestRoom = -1;
-        for (OilPatch.Cell c : e.pool.rim()) {
-            if (c == e.centre) {
+        // Where there is room on the stain: round the middle, away from the player and those already up, on ground.
+        double x = e.homeX, z = e.homeZ, top = e.homeY, bestRoom = -1;
+        for (int k = 0; k < 24; k++) {
+            double a = level.random.nextDouble() * 2 * Math.PI;
+            double d = HOME_RIM_IN + (HOME_RIM_OUT - HOME_RIM_IN) * level.random.nextDouble();
+            double cx = Math.floor(e.homeX + Math.cos(a) * d) + 0.5, cz = Math.floor(e.homeZ + Math.sin(a) * d) + 0.5;
+            double ground = ground(level, (int) Math.floor(cx), (int) Math.floor(e.homeY), (int) Math.floor(cz));
+            if (Double.isNaN(ground)) {
                 continue;
             }
-            double room = Math.hypot(c.top.getX() + 0.5 - player.getX(), c.top.getZ() + 0.5 - player.getZ());
+            double room = Math.hypot(cx - player.getX(), cz - player.getZ());
             for (Riser r : e.risers) {
-                room = Math.min(room, Math.hypot(c.top.getX() + 0.5 - r.x, c.top.getZ() + 0.5 - r.z));
+                room = Math.min(room, Math.hypot(cx - r.x, cz - r.z));
             }
-            room += level.random.nextDouble() * 0.8; // never the same neat pick
             if (room > bestRoom) {
                 bestRoom = room;
-                best = c;
+                x = cx;
+                z = cz;
+                top = ground;
             }
-        }
-        double x, z, top;
-        if (best != null) {
-            x = best.top.getX() + 0.5;
-            z = best.top.getZ() + 0.5;
-            top = best.bedTop();
-        } else {
-            double a = e.nextHome * 2.4;
-            x = player.getX() + Math.cos(a) * 2.5;
-            z = player.getZ() + Math.sin(a) * 2.5;
-            top = e.fromPos.y;
         }
         Riser r = new Riser(kept, mob, x, z, top - mob.getBbHeight() - 0.3, top);
         startRise(r, level.random.nextFloat() * 360);
         level.addFreshEntity(mob);
         e.risers.add(r);
+    }
+
+    /** The top of the ground at column (x, z) near y (a full block with room over it), or NaN. */
+    private static double ground(ServerLevel level, int x, int y, int z) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int at = y + 2; at >= y - 3; at--) {
+            if (level.getBlockState(pos.set(x, at, z)).isCollisionShapeFullBlock(level, pos)) {
+                return level.getBlockState(pos.set(x, at + 1, z)).isCollisionShapeFullBlock(level, pos) ? Double.NaN
+                        : at + 1;
+            }
+        }
+        return Double.NaN;
     }
 
     /** Up at home: itself again, as it was kept. */
@@ -785,8 +828,10 @@ public final class BellyEnding {
             }
         }
         e.risers.clear();
-        for (Blot b : e.blots) {
-            b.patch.restoreNow();
+        if (player != null) {
+            for (Blot b : e.blots) {
+                stain(player, b.id, b.x, b.y, b.z, b.start, 0, 0); // gone under the black
+            }
         }
         e.blots.clear();
         for (Cache c : e.caches) {
@@ -878,6 +923,24 @@ public final class BellyEnding {
     }
 
     /** A copy of the shore saved by a server stopped mid-ending never comes back. */
+    /**
+     * The lure used on a mob: before the mob's own answer to a click (a villager's trades, a horse's saddle, a pet
+     * sitting), so the oil takes it whatever it is; in the wasteland the mob's own answer is always held back.
+     */
+    public static void onEntityInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract use) {
+        ItemStack held = use.getItemStack();
+        if (!held.is(TremorItems.BELLY_LURE.get()) || !(use.getTarget() instanceof Mob mob)
+                || !Wasteland.is(use.getLevel())) {
+            return;
+        }
+        if (use.getEntity() instanceof ServerPlayer p) {
+            take(p, mob, held);
+        }
+        // Held back even when it took nothing (a second click on one sinking): no trades, no saddle, no sitting.
+        use.setCanceled(true);
+        use.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+    }
+
     public static void onEntityJoin(EntityJoinLevelEvent join) {
         if (join.loadedFromDisk() && join.getEntity().getTags().contains(SHADE)) {
             join.setCanceled(true);

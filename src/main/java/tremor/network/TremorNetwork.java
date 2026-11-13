@@ -30,6 +30,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.wasteland.WastelandGround.accept(payload));
         registrar.playToClient(TremorBellyPayload.TYPE, TremorBellyPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.wasteland.BellyEndingClient.accept(payload));
+        registrar.playToClient(TremorBellyStainPayload.TYPE, TremorBellyStainPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.wasteland.BellyStainPaint.accept(payload));
         registrar.playToClient(TremorDepthPayload.TYPE, TremorDepthPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.depth.DepthClient.accept(payload));
         registrar.playToClient(TremorOilPayload.TYPE, TremorOilPayload.STREAM_CODEC,
