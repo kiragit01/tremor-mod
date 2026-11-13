@@ -1199,7 +1199,8 @@ public final class Depth {
                             " (%.1f behind%s)", e.hunt.behind(), e.hunt.lurking() ? ", lurking" : "")
                             + e.hunt.bars().stream().filter(b -> b.awake()).map(b -> String.format(java.util.Locale.ROOT,
                             "; bar %d front %.1f%s", b.crossing().at(), b.front(), b.lit() ? " lit" : "")).reduce("", String::concat),
-                    e.uv ? ", ultraviolet" + (e.held ? " on it" : "") : "");
+                    (e.uv ? ", ultraviolet" + (e.held ? " on it" : "") : "")
+                            + String.format(java.util.Locale.ROOT, ", charge %.2f", e.charge));
         }
         if (e.hunt == null) {
             e.hunt = new tremor.core.depth.DepthOilHunt(e.tunnels(), e.act,
