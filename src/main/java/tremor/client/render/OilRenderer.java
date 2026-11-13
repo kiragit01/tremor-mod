@@ -97,9 +97,7 @@ public final class OilRenderer {
         Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
         int inBeam = 0;
         for (long c : body) {
-            Vec3 to = Vec3.atCenterOf(BlockPos.of(c)).subtract(eye);
-            double along = to.dot(look);
-            if (along > 0 && along < 11.5 && to.subtract(look.scale(along)).length() < Math.max(0.9, along * 0.25)) {
+            if (inBeam(Vec3.atCenterOf(BlockPos.of(c)), eye, look)) {
                 inBeam++;
             }
         }
@@ -117,6 +115,13 @@ public final class OilRenderer {
             mc.level.addParticle(ParticleTypes.SQUID_INK, p.x, p.y, p.z, (random.nextDouble() - 0.5) * 0.02,
                     0.02 + random.nextDouble() * 0.03, (random.nextDouble() - 0.5) * 0.02);
         }
+    }
+
+    /** Whether {@code p} lies in the ultraviolet's beam as the client reckons it (its reach and a little more). */
+    private static boolean inBeam(Vec3 p, Vec3 eye, Vec3 look) {
+        Vec3 to = p.subtract(eye);
+        double along = to.dot(look);
+        return along > 0 && along < 11.5 && to.subtract(look.scale(along)).length() < Math.max(0.9, along * 0.25);
     }
 
     /** Over every cell of oil, black: each swelling in after its own delay, and sinking away once left. */
@@ -322,7 +327,10 @@ public final class OilRenderer {
         var level = Minecraft.getInstance().level;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         java.util.List<tremor.core.depth.DepthOil.Ink> blots = new java.util.ArrayList<>();
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet near = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet near = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(),
+                live = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        Vec3 eye = Minecraft.getInstance().player.getEyePosition(), look = Minecraft.getInstance().player.getLookAngle();
+        boolean uv = DepthClient.oil().uv();
         for (int n = 0; n + 1 < stains.length; n += 2) {
             if (stains[n + 1] < 0) {
                 // A vein's trail, marked at tick -value.
@@ -370,6 +378,9 @@ public final class OilRenderer {
                             head.y, head.z, blots);
                 }
                 near.add(key);
+                if (progress < 1) {
+                    live.add(key);
+                }
             }
         }
         if (blots.isEmpty()) {
@@ -470,6 +481,9 @@ public final class OilRenderer {
                 inkLight = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, at.setWithOffset(p, d));
                 int shade = Math.round(255 * level.getShade(d, true));
                 inkColour = 0xFF000000 | shade << 16 | shade << 8 | shade;
+                if (uv && liveRound(live, p) && inBeam(new Vec3(fx, fy, fz), eye, look)) {
+                    sparks(out, ox, oy, oz, a, b, d, inked, key * 6 + d.ordinal(), (long) Math.floor(ticks));
+                }
                 if (count == 256) {
                     dab(out, ox, oy, oz, a, b, 0, 1, 0, 1, d);
                     continue;
@@ -490,6 +504,60 @@ public final class OilRenderer {
                 }
             }
         }
+    }
+
+    /** Whether a stain still coming or going (not yet a black block) lies at {@code p} or touches it. */
+    private static boolean liveRound(it.unimi.dsi.fastutil.longs.LongOpenHashSet live, BlockPos p) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (live.contains(BlockPos.asLong(p.getX() + dx, p.getY() + dy, p.getZ() + dz))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static net.minecraft.client.renderer.texture.TextureAtlasSprite sparkSprite;
+
+    /**
+     * The sear on the ink's edge under the ultraviolet: a few of the edge's texels (inked, beside one of the same face
+     * that is not) at full brightness in violet-white, a different few every other tick, hard pixels on the face's
+     * grid a hair over the ink.
+     */
+    private static void sparks(VertexConsumer out, double ox, double oy, double oz, int[] a, int[] b,
+                               net.minecraft.core.Direction d, boolean[] inked, long face, long tick) {
+        if (sparkSprite == null) {
+            sparkSprite = Minecraft.getInstance().getBlockRenderer()
+                    .getBlockModel(net.minecraft.world.level.block.Blocks.WHITE_CONCRETE.defaultBlockState()).getParticleIcon();
+        }
+        var keepSprite = inkSprite;
+        int keepLight = inkLight, keepColour = inkColour;
+        inkSprite = sparkSprite;
+        inkLight = 0xF000F0;
+        double lift = 0.001;
+        for (int t = 0; t < 256; t++) {
+            if (!inked[t]) {
+                continue;
+            }
+            int u = t >> 4, v = t & 15;
+            boolean edge = u > 0 && !inked[t - 16] || u < 15 && !inked[t + 16] || v > 0 && !inked[t - 1] || v < 15 && !inked[t + 1];
+            if (!edge) {
+                continue;
+            }
+            double h = hash(face * 7919 + t * 31 + (tick / 2) * 104729);
+            if (h > 0.2) {
+                continue;
+            }
+            inkColour = h < 0.08 ? 0xFFF4ECFF : 0xFFC9A8FF;
+            dab(out, ox + d.getStepX() * lift, oy + d.getStepY() * lift, oz + d.getStepZ() * lift, a, b, u / 16.0,
+                    (u + 1) / 16.0, v / 16.0, (v + 1) / 16.0, d);
+        }
+        inkSprite = keepSprite;
+        inkLight = keepLight;
+        inkColour = keepColour;
     }
 
     /** Whether nothing round {@code p} (it and the blocks touching it) is rock the stain has still to take. */

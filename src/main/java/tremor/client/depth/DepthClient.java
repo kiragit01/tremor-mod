@@ -68,6 +68,8 @@ public final class DepthClient {
     }
 
     private static tremor.network.TremorOilPayload oil = tremor.network.TremorOilPayload.NONE, oilBefore = oil;
+    /** How violet the block light is now (0..1), eased after the lamp's ultraviolet. */
+    private static double uvTint;
 
     /** The oil creature in the tunnels, every tick: the one before is kept, to draw its head between the two. */
     public static void acceptOil(tremor.network.TremorOilPayload payload) {
@@ -265,6 +267,8 @@ public final class DepthClient {
             mc.particleEngine.add(new Snow(mc.level, px, py, pz, random));
         }
         uvMotes(mc);
+        // The light map is worked out anew every tick, so easing this per tick turns the light violet over a few.
+        uvTint += ((oil.uv() ? 1 : 0) - uvTint) * 0.45;
         crankSound(mc);
         DepthPilot.tick(mc);
     }
@@ -565,6 +569,22 @@ public final class DepthClient {
         @Override
         public Vec3 getBrightnessDependentFogColor(Vec3 fogColor, float brightness) {
             return fogColor.multiply(brightness * 0.94F + 0.06F, brightness * 0.94F + 0.06F, brightness * 0.91F + 0.09F);
+        }
+
+        /**
+         * Under the ultraviolet the lamp's own light is violet: every block light level but the darkest and the
+         * brightest (full-bright eyes and sparks stay white) keeps its strength and takes the violet's hue. The
+         * light map is the only thing changed, so the rock, the ink and the oil are lit as always, only violet.
+         */
+        @Override
+        public void adjustLightmapColors(ClientLevel level, float partialTicks, float skyDarken, float blockLightRedFlicker,
+                                         float skyLight, int pixelX, int pixelY, org.joml.Vector3f colors) {
+            if (uvTint < 0.01 || pixelX == 0 || pixelX == 15) {
+                return;
+            }
+            float lum = Math.max(colors.x, Math.max(colors.y, colors.z));
+            float t = (float) uvTint;
+            colors.lerp(new org.joml.Vector3f(lum * 0.72f, lum * 0.46f, Math.min(1, lum * 1.08f)), t);
         }
 
         @Override

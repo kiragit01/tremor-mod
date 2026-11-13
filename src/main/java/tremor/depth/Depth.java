@@ -67,8 +67,11 @@ public final class Depth {
     /** The lantern: how far along the view each light sits (blocks) and how bright it is, the brightest nearest. */
     static final double[] BEAM_AT = {2, 5, 8, 11};
     static final int[] BEAM_LEVEL = {15, 14, 13, 12};
-    /** The ultraviolet beam lights almost nothing: its lights' levels. */
-    static final int[] UV_LEVEL = {3, 3, 2, 2};
+    /**
+     * The ultraviolet beam's lights: dimmer than the ordinary beam, but enough to see the oil flinch and its ink go
+     * where it falls; the client turns this light violet in the light map ({@code DepthClient}).
+     */
+    static final int[] UV_LEVEL = {12, 11, 10, 9};
     /** How far along the view the ultraviolet holds the oil, and the half angle of its narrow cone (degrees). */
     static final double UV_REACH = 10, UV_CONE = 12;
     /** Just past its reach the beam still holds the oil where it is (it can push it no further), so it does not
@@ -567,6 +570,11 @@ public final class Depth {
                     player.setDeltaMovement(Vec3.ZERO);
                     player.resetFallDistance();
                     breathe(player);
+                    if (e.direct) {
+                        // A run at the hole starts whole, whatever the last run left of the player.
+                        player.setHealth(player.getMaxHealth());
+                        player.getFoodData().setFoodLevel(20);
+                    }
                     if (e.play) {
                         buildShelters(e, level);
                         buildWall(e, level);
@@ -779,6 +787,10 @@ public final class Depth {
                 Tremor.LOGGER.info("depth: the creature sets off after the player");
             }
             return;
+        }
+        if (e.direct) {
+            // In front of the hole nothing drains: the air starts running down in the lamp room.
+            breathe(player);
         }
         breakShelters(e, level);
         if (through(e, player)) {
@@ -1434,7 +1446,7 @@ public final class Depth {
             if (e.charge <= 0) {
                 e.charge = 0;
                 e.uv = false;
-                player.displayClientMessage(Component.literal("Lantern: light (the ultraviolet is spent)"), true);
+                lanternSays(player, "Lantern: light (the ultraviolet is spent)");
             }
         }
     }
@@ -1466,11 +1478,11 @@ public final class Depth {
             return;
         }
         if (!e.uv && e.charge < 0.05) {
-            player.displayClientMessage(Component.literal("Lantern: light (the ultraviolet is spent)"), true);
+            lanternSays(player, "Lantern: light (the ultraviolet is spent)");
             return;
         }
         e.uv = !e.uv;
-        player.displayClientMessage(Component.literal(e.uv ? "Lantern: ultraviolet" : "Lantern: light"), true);
+        lanternSays(player, e.uv ? "Lantern: ultraviolet" : "Lantern: light");
         Tremor.LOGGER.info("depth: the lantern on {}", e.uv ? "ultraviolet" : "light");
     }
 
@@ -1479,6 +1491,13 @@ public final class Depth {
      * a film turns them off ({@code /tremor depth quiet on}) so that none stands in its frames. They are logged anyway.
      */
     private static boolean quiet;
+
+    /** The lantern's word in the action bar; a film ({@code quiet}) keeps its frames clear of it. */
+    private static void lanternSays(ServerPlayer player, String text) {
+        if (!quiet) {
+            player.displayClientMessage(Component.literal(text), true);
+        }
+    }
 
     private static void status(ServerPlayer player, String part) {
         if (!quiet) {
