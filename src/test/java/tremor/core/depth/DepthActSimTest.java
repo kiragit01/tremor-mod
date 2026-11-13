@@ -12,7 +12,7 @@ import tremor.core.chase.ChasePace;
  * Simulated runs of the second act, for tuning its numbers before the game's own proof (the pilot): a player along the
  * way at the tunnels' pace who breathes at the pockets, cranks the lamp there and whenever nothing presses, lights a
  * barring oil until its crossing opens, and turns the light on the pursuer only when it is within a few blocks; with
- * the real rules ({@link DepthHunt}). A slow player swims at 60% and breathes twice as long as needed.
+ * the real rules ({@link DepthOilHunt}). A slow player swims at 60% and breathes twice as long as needed.
  */
 class DepthActSimTest {
     record Result(boolean out, double time, int where, double least, double mean, String how) {
@@ -20,7 +20,7 @@ class DepthActSimTest {
 
     static Result run(long seed, DepthAct act, ChasePace.Tuning tuning, boolean slow) {
         DepthTunnels t = DepthTunnels.of(seed);
-        DepthHunt hunt = new DepthHunt(t, act, tuning);
+        DepthOilHunt hunt = new DepthOilHunt(t, act, tuning);
         List<int[]> way = t.way();
         int[] pockets = t.pockets();
         double dt = 0.05, pos = 0, air = 300, charge = 1, time = 0, health = 20;
@@ -191,9 +191,9 @@ class DepthActSimTest {
                 barPush[n] = barLit[n] && toJunction < 9.5;
             }
             long target = DepthTunnels.key((int) Math.floor(centre[0]), (int) Math.floor(centre[1]), (int) Math.floor(centre[2]));
-            DepthHunt.Caught caught = hunt.tick(dt, new DepthHunt.Input(target, centre, along, inPocket,
+            DepthOilHunt.Caught caught = hunt.tick(dt, new DepthOilHunt.Input(target, centre, along, inPocket,
                     lightOil && behind < 10.5, behind < 10, barLit, barPush));
-            if (caught != DepthHunt.Caught.NONE) {
+            if (caught != DepthOilHunt.Caught.NONE) {
                 return new Result(false, time, along, hunt.least(), hunt.mean(), caught.name().toLowerCase(Locale.ROOT) + " " + mode);
             }
             if (pos >= way.size() - 1) {

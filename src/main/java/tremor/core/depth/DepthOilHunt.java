@@ -22,7 +22,7 @@ import tremor.core.chase.ChasePace;
  * sees it: one drives it off while swimming). When the player leaves a pocket it was lurking under, it wavers
  * {@value #STIR} of a second before it comes on.
  */
-public final class DepthHunt {
+public final class DepthOilHunt {
     /** How near (cells along its way) it lurks to the foot of a pocket's neck. */
     public static final double LURK = 3;
     /** Seconds it wavers when the player it lurked for leaves the pocket. */
@@ -41,7 +41,7 @@ public final class DepthHunt {
     private int count;
     private double behind = Double.NaN;
 
-    public DepthHunt(DepthTunnels tunnels, DepthAct act, ChasePace.Tuning tuning) {
+    public DepthOilHunt(DepthTunnels tunnels, DepthAct act, ChasePace.Tuning tuning) {
         this.tunnels = tunnels;
         this.act = act;
         this.tuning = tuning;

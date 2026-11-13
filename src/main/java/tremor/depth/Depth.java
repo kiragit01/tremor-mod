@@ -147,7 +147,7 @@ public final class Depth {
         /** The oil creature, once it has set off from the hole. */
         DepthOil oil;
         /** The hunt's rules (the pursuer's pace and lurking, the oils barring crossings), from the hole on. */
-        tremor.core.depth.DepthHunt hunt;
+        tremor.core.depth.DepthOilHunt hunt;
         /** The cell of the oil the ultraviolet sears now (a bar's front, or the pursuer's head), packed; or none. */
         long searAt = Long.MIN_VALUE;
         /** Seconds the pursuer has lurked under the pocket the player is in, for its ink creeping on. */
@@ -1026,7 +1026,7 @@ public final class Depth {
     }
 
     /**
-     * The tunnels, each tick from the player swimming into the hole: {@link tremor.core.depth.DepthHunt#setOffAt} later the oil creature sets
+     * The tunnels, each tick from the player swimming into the hole: {@link tremor.core.depth.DepthOilHunt#setOffAt} later the oil creature sets
      * off from the hole after them; its body is real oil in the tunnel, the rock beside it goes black, and whoever its
      * head reaches is caught.
      */
@@ -1083,7 +1083,7 @@ public final class Depth {
                     e.uv ? ", ultraviolet" + (e.held ? " on it" : "") : "");
         }
         if (e.hunt == null) {
-            e.hunt = new tremor.core.depth.DepthHunt(e.tunnels(), e.act,
+            e.hunt = new tremor.core.depth.DepthOilHunt(e.tunnels(), e.act,
                     tremor.core.chase.ChasePace.of(level.getDifficulty().getId()));
         }
         if (e.inTunnels == now) {
@@ -1123,7 +1123,7 @@ public final class Depth {
                 }
             }
             int along = along(e, c), pocket = pocketOf(e, player);
-            var caught = e.hunt.tick(0.05, new tremor.core.depth.DepthHunt.Input(target(e, player), c,
+            var caught = e.hunt.tick(0.05, new tremor.core.depth.DepthOilHunt.Input(target(e, player), c,
                     along < 0 ? -1000 : along, pocket, oilLit, oilPush, barLit, barPush));
             e.held = e.oil != null && e.oil.lit();
             if (e.held && e.searAt == Long.MIN_VALUE) {
@@ -1134,9 +1134,9 @@ public final class Depth {
             }
             oil(e, level);
             creep(e, level, pocket);
-            if (caught != tremor.core.depth.DepthHunt.Caught.NONE) {
+            if (caught != tremor.core.depth.DepthOilHunt.Caught.NONE) {
                 Tremor.LOGGER.info("depth: {} caught the player {} s into the tunnels at cell {} of the way; the pursuer"
-                                + " behind least {} mean {}", caught == tremor.core.depth.DepthHunt.Caught.BAR
+                                + " behind least {} mean {}", caught == tremor.core.depth.DepthOilHunt.Caught.BAR
                                 ? "an oil barring a crossing" : "the oil", String.format(java.util.Locale.ROOT, "%.1f", t),
                         along, String.format(java.util.Locale.ROOT, "%.1f", e.hunt.least()),
                         String.format(java.util.Locale.ROOT, "%.1f", e.hunt.mean()));
