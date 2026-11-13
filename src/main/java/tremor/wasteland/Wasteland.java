@@ -294,6 +294,7 @@ public final class Wasteland {
         event = new Event(player, seed != null ? seed : player.getRandom().nextLong());
         event.toDepth = toDepth;
         tremor.lair.Lairs.taken(player, toDepth); // a pool of oil stays where they were taken
+        tremor.sound.TrialCues.taken(player); // the ground is heard swallowing them
         blackout(player, true, FADE_IN_TICKS);
         return true;
     }

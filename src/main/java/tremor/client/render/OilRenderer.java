@@ -88,9 +88,9 @@ public final class OilRenderer {
     }
 
     /**
-     * The oil seared by the ultraviolet: a wet hiss of living slime burning (vanilla's fire going out, high, over the
-     * slime's small squelch, low, laid over each other tick by tick so they run on as one sound while it is lit),
-     * louder the more of it lies in the beam, and dark wisps coming off the lit part.
+     * The oil seared by the ultraviolet: a wet hiss of living slime burning (one sound while it is lit, from the
+     * seared place: {@code tremor.sound.TrialCue#OIL_SEAR}), louder the more of it lies in the beam, and dark wisps
+     * coming off the lit part.
      */
     public static void sear(Minecraft mc, Vec3 at, long[] body) {
         var random = mc.level.random;
@@ -102,14 +102,7 @@ public final class OilRenderer {
             }
         }
         float loud = (float) Math.min(1, 0.3 + 0.1 * inBeam);
-        if (random.nextFloat() < 0.55f) {
-            mc.level.playLocalSound(at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
-                    net.minecraft.sounds.SoundSource.HOSTILE, 0.3f * loud, 1.5f + random.nextFloat() * 0.5f, false);
-        }
-        if (random.nextFloat() < 0.3f) {
-            mc.level.playLocalSound(at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.SLIME_SQUISH_SMALL,
-                    net.minecraft.sounds.SoundSource.HOSTILE, 0.5f * loud, 0.5f + random.nextFloat() * 0.2f, false);
-        }
+        tremor.client.sound.TrialSoundscape.sear(at, loud); // one hiss while it is lit, from the seared place
         for (int n = 0; n < 2; n++) {
             Vec3 p = at.add((random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8);
             mc.level.addParticle(ParticleTypes.SQUID_INK, p.x, p.y, p.z, (random.nextDouble() - 0.5) * 0.02,

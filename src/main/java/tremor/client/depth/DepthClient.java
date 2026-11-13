@@ -397,7 +397,6 @@ public final class DepthClient {
         uvMotes(mc);
         // The light map is worked out anew every tick, so easing this per tick turns the light violet over a few.
         uvTint += ((oil.uv() ? 1 : 0) - uvTint) * 0.45;
-        crankSound(mc);
         DepthPilot.tick(mc);
         DepthRoutePilot.tick(mc);
         DepthFilmCamera.tick(mc);
@@ -507,7 +506,8 @@ public final class DepthClient {
     /**
      * While cranking the lamp the player swims slower: the movement input as the player gives it, scaled to
      * {@value #CRANK_PACE} of itself (the game scales an item in use to 0.2 after this, so it is set to three times
-     * that here). On the client, as input: the server never pushes the player.
+     * that here). On the client, as input: the server never pushes the player. The generator's whir is
+     * {@code tremor.client.sound.TrialSoundscape}'s.
      */
     public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
         if (event.getEntity() instanceof LocalPlayer player && here() && Depth.cranking(player)) {
@@ -523,55 +523,6 @@ public final class DepthClient {
             // The pilot playing a slow player (a proof's tool): 60% of the swim.
             event.getInput().forwardImpulse *= 0.6f;
             event.getInput().leftImpulse *= 0.6f;
-        }
-    }
-
-    private static CrankSound crankSound;
-
-    /** The generator's whir while cranking: one looped sound, eased in and out. */
-    private static void crankSound(Minecraft mc) {
-        if (Depth.cranking(mc.player) && (crankSound == null || crankSound.isStopped())) {
-            crankSound = new CrankSound(mc.player);
-            mc.getSoundManager().play(crankSound);
-        }
-    }
-
-    /**
-     * A placeholder from vanilla's sounds: a bee's buzzing loop pitched down to a small dynamo's whir, rising a little
-     * as it spins up and falling away when let go.
-     */
-    private static final class CrankSound extends net.minecraft.client.resources.sounds.AbstractTickableSoundInstance {
-        private final LocalPlayer player;
-        private float spin;
-
-        CrankSound(LocalPlayer player) {
-            super(net.minecraft.sounds.SoundEvents.BEE_LOOP, net.minecraft.sounds.SoundSource.PLAYERS,
-                    net.minecraft.util.RandomSource.create());
-            this.player = player;
-            looping = true;
-            delay = 0;
-            volume = 0.01f;
-            pitch = 0.4f;
-            relative = false;
-        }
-
-        @Override
-        public void tick() {
-            if (player.isRemoved()) {
-                stop();
-                return;
-            }
-            boolean on = Depth.cranking(player) && here();
-            spin = Math.max(0, Math.min(1, spin + (on ? 0.08f : -0.12f)));
-            if (spin <= 0 && !on) {
-                stop();
-                return;
-            }
-            x = player.getX();
-            y = player.getEyeY();
-            z = player.getZ();
-            volume = 0.5f * spin;
-            pitch = 0.45f + 0.25f * spin + 0.03f * (float) Math.sin(player.tickCount * 1.3);
         }
     }
 

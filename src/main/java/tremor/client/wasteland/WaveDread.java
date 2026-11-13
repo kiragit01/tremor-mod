@@ -55,6 +55,7 @@ public final class WaveDread {
         travelled = travelledNow;
         ahead = f.ahead(px, pz);
         ridge = f.ridge();
+        tremor.client.sound.TrialSoundscape.wave(ahead, ridge); // heard by how near it is
         double aim = smooth((DREAD_FAR - Math.max(0, ahead)) / (DREAD_FAR - DREAD_NEAR));
         // The world does not go back to the calm once the wave has come near.
         dread = Math.max(dread, aim * Math.max(ridge, dread > 0.7 ? 1 : 0));

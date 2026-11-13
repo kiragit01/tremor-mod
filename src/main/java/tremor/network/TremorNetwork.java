@@ -4,7 +4,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class TremorNetwork {
-    private static final String PROTOCOL = "24";
+    private static final String PROTOCOL = "25";
 
     private TremorNetwork() {
     }
@@ -44,6 +44,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.sound.WorldSilence.ritualStill(payload.still()));
         registrar.playToClient(TremorLairPayload.TYPE, TremorLairPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.lair.LairClient.accept(payload));
+        registrar.playToClient(TremorCuePayload.TYPE, TremorCuePayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.sound.TrialSounds.accept(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.DebugProbeHud.accept(payload));
         registrar.playToServer(TremorUvPayload.TYPE, TremorUvPayload.STREAM_CODEC,

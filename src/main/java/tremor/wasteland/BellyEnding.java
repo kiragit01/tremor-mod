@@ -20,8 +20,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -512,6 +510,7 @@ public final class BellyEnding {
         e.phase = Phase.LEAVING;
         e.ticks = 0;
         blackout(player, true, FADE_TICKS);
+        tremor.sound.TrialCues.intoLight(player);
         Tremor.LOGGER.info("belly ending: into the light, {} taken", e.taken.size());
         status(player, "LEAVING");
     }
@@ -607,6 +606,7 @@ public final class BellyEnding {
         startRise(riser, yaw);
         level.addFreshEntity(mob);
         e.risers.add(riser);
+        tremor.sound.TrialCues.rises(level, riser.x, top, riser.z);
         status(player, "RISE " + mob.getName().getString());
         Tremor.LOGGER.info("belly ending: {} rises at {} {} {}, its spot {}", mob.getName().getString(),
                 cell.getX(), cell.getY(), cell.getZ(), riser.shore.toShortString());
@@ -706,8 +706,7 @@ public final class BellyEnding {
                 r.sinkTo = mob.getY() - mob.getBbHeight() - 0.4;
                 e.taken.add(r.kept);
                 BellyLureItem.spend(lure);
-                level.playSound(null, mob.getX(), mob.getY(), mob.getZ(), SoundEvents.HONEY_BLOCK_SLIDE,
-                        SoundSource.NEUTRAL, 1.0F, 0.5F);
+                tremor.sound.TrialCues.swallows(level, mob.getX(), mob.getY(), mob.getZ()); // the welling and the sinking
                 Tremor.LOGGER.info("belly ending: taken {}", mob.getName().getString());
                 return true;
             }
@@ -726,10 +725,6 @@ public final class BellyEnding {
         double k = smooth((r.t - SINK_DELAY) / (double) SINK_TICKS);
         r.mob.setPos(r.mob.getX(), r.sinkFrom + (r.sinkTo - r.sinkFrom) * k, r.mob.getZ());
         drip(level, r.mob, r.sinkFrom - 0.2, 1);
-        if (r.t == SINK_DELAY + SINK_TICKS * 2 / 3) {
-            level.playSound(null, r.mob.getX(), r.sinkFrom, r.mob.getZ(), SoundEvents.MUD_BREAK, SoundSource.NEUTRAL,
-                    0.8F, 0.5F);
-        }
         if (r.t >= SINK_DELAY + SINK_TICKS) {
             r.mob.discard();
             r.state = 3;
@@ -815,6 +810,7 @@ public final class BellyEnding {
             e.homeStain = nextStain++;
             e.homeStart = level.getGameTime();
             stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, -1, 0, 0);
+            tremor.sound.TrialCues.stain(level, e.homeX, e.homeY, e.homeZ, false);
         }
         if (e.ticks == LIFT_AT && !e.up) {
             PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.RISE, 0, e.target, 0, 0));
@@ -851,6 +847,7 @@ public final class BellyEnding {
                 && e.ticks >= Math.max(Math.max(e.upAt, STAIN_AT + 40), e.lastRiseEnd) + HOME_HOLD) {
             e.homeRecede = level.getGameTime();
             stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, e.homeRecede, HOME_RECEDE, 0);
+            tremor.sound.TrialCues.stain(level, e.homeX, e.homeY, e.homeZ, true);
             status(player, "RECEDE");
         }
         if (e.homeRecede >= 0 && level.getGameTime() >= e.homeRecede + HOME_RECEDE) {
@@ -902,6 +899,7 @@ public final class BellyEnding {
         startRise(r, level.random.nextFloat() * 360);
         level.addFreshEntity(mob);
         e.risers.add(r);
+        tremor.sound.TrialCues.rises(level, x, top, z);
     }
 
     /** The top of the ground at column (x, z) near y (a full block with room over it), or NaN. */
