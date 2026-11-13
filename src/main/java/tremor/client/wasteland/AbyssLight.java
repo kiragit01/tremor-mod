@@ -44,7 +44,7 @@ public final class AbyssLight {
     /**
      * Brighter the farther: as it was up to the first distance (blocks), and from the second on brighter by this share
      * of itself, so it is noticed against the pale sky. No more than this: an added light can only whiten that sky,
-     * and at twice and two and a half times the brightness the widened pillar was a hard white bar on it.
+     * and at two and a half times the brightness the widened pillar was a hard white bar on it.
      */
     private static final double BRIGHT_NEAR = 60, BRIGHT_FAR = 170, FAR_BRIGHTNESS = 0.6;
     /**

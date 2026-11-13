@@ -1,11 +1,14 @@
-# Frame cost of the wasteland's wave at its widest in view, at frozen moments so that every frame works out and draws
-# the same ground (seed 7, a spectator standing where the wave began; render 14, where the scanned plain is at its
-# largest, 200 blocks round). first: 2.5 seconds in, as it rises out of the haze 165 blocks off, looking at it; far:
-# 6 seconds in, its crest 90 blocks off, looking at it; heels: 9.5 seconds in, its
-# crest some 45 blocks off, looking at it (heels_back) and along it to one side (heels_side); near: 11 seconds in, as
-# its crest goes over, looking back (near_back), to one side (near_side) and away from it, over the carpet
-# (near_away); then from the oil, 25 blocks short of the hole, once the wave has closed round: toward the near shore
-# (ring_near) and the far one (ring_far).
+# Frame cost of the wasteland's wave (seed 7, a spectator standing where the wave began; render 14, where the scanned
+# plain is at its largest, 200 blocks round). Two entries.
+# 1. At frozen moments, so that every frame works out and draws the same ground (the server's wave runs on while the
+#    client's stands, so the moments are by the server's ticks and not to be moved): far, 6 seconds in, its crest some
+#    100 blocks off, looking at it; near, as its crest goes over: looking back (near_back), to one side (near_side)
+#    and after it (near_away); then from the oil, 25 blocks short of the hole, once the wave has closed round: toward
+#    the near shore (ring_near) and the far one (ring_far). The spectator sets the wave off at once, so the plain is
+#    still being baked ahead through far.
+# 2. As a player meets it: 25 seconds on the plain first (the side it comes from is baked ahead by then; the calm
+#    ends by itself after 30), and the wave moving:
+#    first, its first two seconds in sight, 170 to 150 blocks off; mid, 110 to 95 off; heels, 60 to 45 off.
 # Run alone (mc-client.sh exclusive):
 #   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wf2-bench.txt
 render 14
@@ -15,39 +18,21 @@ waitchunks
 cmd gamemode creative
 cmd effect clear @s
 hud off
+log --- 1. frozen moments
 cmd tremor wasteland enter 7
 wait 80
 waitchunks
 cmd gamemode spectator
 cmd tp @s 0.5 64.3 -40.5 0 -4
 waitfor 100 wasteland: WAVE
-wait 50
-cmd tick freeze
-wait 20
-cmd tremor wasteland status
-bench first 60
-screenshot bench_first
-cmd tick unfreeze
-wait 70
+wait 120
 cmd tick freeze
 wait 20
 cmd tremor wasteland status
 bench far 60
 screenshot bench_far
 cmd tick unfreeze
-wait 70
-cmd tick freeze
-wait 20
-cmd tremor wasteland status
-bench heels_back 60
-screenshot bench_heels_back
-look 90 -4
-wait 10
-bench heels_side 60
-screenshot bench_heels_side
-look 0 -4
-cmd tick unfreeze
-wait 30
+wait 100
 cmd tick freeze
 wait 20
 cmd tremor wasteland status
@@ -75,6 +60,28 @@ wait 10
 bench ring_far 60
 screenshot bench_ring_far
 cmd tick unfreeze
+cmd tremor wasteland leave
+wait 60
+log --- 2. the wave moving, the plain baked ahead
+cmd gamemode creative
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 64.3 -0.5 0 -4
+wait 440
+cmd tp @s 0.5 64.3 -40.5 0 -4
+waitfor 100 wasteland: WAVE
+wait 40
+bench first 20
+screenshot bench_first
+wait 46
+bench mid 20
+screenshot bench_mid
+wait 46
+bench heels 20
+screenshot bench_heels
+cmd tremor wasteland status
 cmd tremor wasteland leave
 wait 40
 cmd gamemode survival

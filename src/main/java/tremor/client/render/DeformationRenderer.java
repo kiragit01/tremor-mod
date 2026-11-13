@@ -2332,7 +2332,7 @@ public final class DeformationRenderer {
                         double off = col.h - k;
                         VertexList any = chaosPool.get(chaosPick(col.x, col.z, k));
                         frameVertices += any.emitCulled(consumer, bx, by + (float) off, bz,
-                                byCamera ? 0 : hidden(col, k, off), Column.stackGrow(grow, k));
+                                byCamera ? 0 : hiddenOfWall(col, k, off, bx, by + (float) off, bz), Column.stackGrow(grow, k));
                         if (byCamera) {
                             emitInsideIfIn(consumer, any, bx, by + (float) off, bz);
                         }
@@ -2343,7 +2343,7 @@ public final class DeformationRenderer {
                         if (oil != null) {
                             double off = col.h - k;
                             frameVertices += oil.emitCulled(consumer, bx, by + (float) off, bz,
-                                    byCamera ? 0 : hidden(col, k, off), Column.stackGrow(grow, k));
+                                    byCamera ? 0 : hiddenOfWall(col, k, off, bx, by + (float) off, bz), Column.stackGrow(grow, k));
                             if (byCamera) {
                                 emitInsideIfIn(consumer, oil, bx, by + (float) off, bz);
                             }
@@ -2621,24 +2621,57 @@ public final class DeformationRenderer {
 
     /**
      * The lowest height among the four columns beside {@code col} (across its axis) about to be drawn this frame; 0
-     * if any of them is not, so that the whole stack is drawn there.
+     * if any of them is not, so that the whole stack is drawn there. The four are kept in the column
+     * ({@link Column#wallNorth} and the rest) for {@link #hiddenOfWall}: asking the map of every column about them
+     * for every copy drawn was a good part of drawing the wall.
      */
     private static double lowestNeighbour(Column col) {
-        double low = Double.POSITIVE_INFINITY;
-        for (Direction d : Direction.Plane.HORIZONTAL) {
-            int x = col.x + d.getStepX(), z = col.z + d.getStepZ(), gx = x - wallGridX, gz = z - wallGridZ;
-            if (gx < 0 || gz < 0 || gx >= wallGridW || gz >= wallGridD) {
-                return 0; // no column that could stand beside it is drawn there
-            }
-            Object held = wallGrid[gx * wallGridD + gz];
-            Column side = held == WALL_GRID_BOTH ? columns.get(VoxelPos.pack(x, col.y, z))
-                    : held != null && ((Column) held).y == col.y ? (Column) held : null;
-            if (side == null || side.wallStamp != frameStamp || side.axis != col.axis || side.fill) {
-                return 0;
-            }
-            low = Math.min(low, side.h);
+        Column north = col.wallNorth = wallSide(col, 0, -1), south = col.wallSouth = wallSide(col, 0, 1);
+        Column west = col.wallWest = wallSide(col, -1, 0), east = col.wallEast = wallSide(col, 1, 0);
+        if (north == null || south == null || west == null || east == null) {
+            return 0; // no column that could stand beside it is drawn there
         }
-        return Math.max(0, low);
+        return Math.max(0, Math.min(Math.min(north.h, south.h), Math.min(west.h, east.h)));
+    }
+
+    /** The column of the wall standing beside {@code col} that way, about to be drawn this frame; null if none. */
+    private static Column wallSide(Column col, int dx, int dz) {
+        int x = col.x + dx, z = col.z + dz, gx = x - wallGridX, gz = z - wallGridZ;
+        if (gx < 0 || gz < 0 || gx >= wallGridW || gz >= wallGridD) {
+            return null;
+        }
+        Object held = wallGrid[gx * wallGridD + gz];
+        Column side = held == WALL_GRID_BOTH ? columns.get(VoxelPos.pack(x, col.y, z))
+                : held != null && ((Column) held).y == col.y ? (Column) held : null;
+        return side == null || side.wallStamp != frameStamp || side.axis != col.axis || side.fill ? null : side;
+    }
+
+    /**
+     * {@link #hidden} for copy {@code k} of a column of the wasteland's wall, with the faces turned from the camera
+     * left out too (the game would not draw them, but each was still handed over, four vertices of it: from the
+     * ground that is the top of nearly every column of the wall). {@code (bx, y, bz)} is the copy from the camera.
+     */
+    private static int hiddenOfWall(Column col, int k, double off, float bx, float y, float bz) {
+        // A hair inside each face's own plane, the copies being grown a hair: a face seen edge-on is still drawn.
+        int hidden = (bz < -0.02f ? 1 << Direction.NORTH.ordinal() : 0) | (bz > -0.98f ? 1 << Direction.SOUTH.ordinal() : 0)
+                | (bx < -0.02f ? 1 << Direction.WEST.ordinal() : 0) | (bx > -0.98f ? 1 << Direction.EAST.ordinal() : 0)
+                | (y > -0.98f ? 1 << Direction.UP.ordinal() : 0);
+        if (!col.cube) {
+            return hidden;
+        }
+        hidden |= 1 << Direction.DOWN.ordinal();
+        if (k > 0) {
+            hidden |= 1 << Direction.UP.ordinal();
+        }
+        return hidden | (covers(col.wallNorth, off) ? 1 << Direction.NORTH.ordinal() : 0)
+                | (covers(col.wallSouth, off) ? 1 << Direction.SOUTH.ordinal() : 0)
+                | (covers(col.wallWest, off) ? 1 << Direction.WEST.ordinal() : 0)
+                | (covers(col.wallEast, off) ? 1 << Direction.EAST.ordinal() : 0);
+    }
+
+    /** Whether the column beside a copy {@code off} up its own column is drawn this frame, whole and as high. */
+    private static boolean covers(Column side, double off) {
+        return side != null && side.drawnStamp == frameStamp && side.cube && side.h >= off;
     }
 
     /**

@@ -81,17 +81,24 @@ public final class FrontField implements GroundField {
      * block): within CARPET_REACH blocks ahead of the crest the ground is lifted a hair, CARPET_LOW growing to
      * CARPET_HIGH toward the wall's foot (CARPET_FULL ahead of the crest); a column has caught it once the crest is
      * within its own distance, hashed between CARPET_FULL and CARPET_REACH, so it frays out ahead and thickens toward
-     * the wall, and a caught column stays caught as the wall comes on.
+     * the wall, and a caught column stays caught as the wall comes on. It lies only where the player can see it: all
+     * of it within CARPET_SEEN blocks of them, thinning out column by column to none at CARPET_UNSEEN. Beyond that
+     * it lay edge-on to the eye, a block high at the most, and was a quarter of all that was drawn of a wave across
+     * the horizon.
      */
     // The face itself lifts the ground to a player's catching height some 18 blocks ahead of the crest, so the carpet
     // is all caught from there and frays out to 45, where a running player can see it under their feet.
     static final double CARPET_REACH = 45, CARPET_FULL = 18, CARPET_LOW = 0.12, CARPET_HIGH = 0.4, CARPET_MASK = 0.6;
+    static final double CARPET_SEEN = 70, CARPET_UNSEEN = 100;
     /** The highest the field can be anywhere. */
     public static final double MAX = CREST_MAX + SPIRE_MAX;
     /** Seconds the whole field takes to grow from nothing. */
     public static final double GROW_SECONDS = 3;
-    /** Beyond this far ahead of the front nothing is left to draw (blocks); behind it, beyond its back. */
-    static final double REACH_AHEAD = 46;
+    /**
+     * Beyond this far ahead of the front nothing is left to draw (blocks), and where no carpet lies, beyond
+     * {@code REACH_BARE}: the swarm's furthest foot; behind it, beyond its back.
+     */
+    static final double REACH_AHEAD = 46, REACH_BARE = 38;
     /**
      * The swarm: a hill to about every SWARM_CELL blocks of the front (SWARM_FILL of the stretches have one), each
      * running between SWARM_NEAR and SWARM_FAR blocks ahead of the crest, the distance swinging, BUMP_MIN to BUMP_MAX
@@ -503,15 +510,15 @@ public final class FrontField implements GroundField {
         if (grow <= 0) {
             return 0;
         }
-        double view = 1;
+        double view = 1, seen = 0;
         if (!Double.isNaN(viewX)) {
             // (Squares first: this is asked for tens of thousands of columns a frame.)
-            double r2 = (x - viewX) * (x - viewX) + (z - viewZ) * (z - viewZ);
-            if (r2 >= viewFar * viewFar) {
+            seen = (x - viewX) * (x - viewX) + (z - viewZ) * (z - viewZ);
+            if (seen >= viewFar * viewFar) {
                 return 0;
             }
-            if (r2 > viewNear * viewNear) {
-                double v = (viewFar - Math.sqrt(r2)) / (viewFar - viewNear);
+            if (seen > viewNear * viewNear) {
+                double v = (viewFar - Math.sqrt(seen)) / (viewFar - viewNear);
                 view = v * v * (3 - 2 * v);
             }
         }
@@ -531,7 +538,7 @@ public final class FrontField implements GroundField {
                 ring = dry * ring(shore, slice, r - edge, hx / r, hz / r, x, z);
             }
         }
-        double front = ridge > 0 ? front(x, z) * dry * ridge : 0;
+        double front = ridge > 0 ? front(x, z, seen) * dry * ridge : 0;
         return Math.max(front, ring) * grow * view;
     }
 
@@ -546,7 +553,8 @@ public final class FrontField implements GroundField {
             return false;
         }
         double cx = (minX + maxX) / 2, cz = (minZ + maxZ) / 2, hx = (maxX - minX) / 2 + 1, hz = (maxZ - minZ) / 2 + 1;
-        if (!Double.isNaN(viewX) && nearest(cx, cz, hx, hz, viewX, viewZ) >= viewFar) {
+        double seen = Double.isNaN(viewX) ? 0 : nearest(cx, cz, hx, hz, viewX, viewZ);
+        if (seen >= viewFar) {
             return false;
         }
         if (!Double.isNaN(holeX) && nearest(cx, cz, hx, hz, holeX, holeZ) < POOL_REACH) {
@@ -573,7 +581,8 @@ public final class FrontField implements GroundField {
             most = Math.max(most, smoothTable[i + LEAD]);
             back = Math.max(back, smoothTable[i + BACK_REACH]);
         }
-        return a - aReach - most <= REACH_AHEAD && a + aReach - least >= -back;
+        return a - aReach - most <= (carpet && seen < CARPET_UNSEEN ? REACH_AHEAD : REACH_BARE)
+                && a + aReach - least >= -back;
     }
 
     /** Distance from a point to the nearest point of a box given by its centre and half sizes. */
@@ -581,8 +590,11 @@ public final class FrontField implements GroundField {
         return Math.hypot(Math.max(0, Math.abs(px - cx) - hx), Math.max(0, Math.abs(pz - cz) - hz));
     }
 
-    /** The travelling ridge and its swarm, before the growth and the fading near the edge of the view. */
-    private double front(double x, double z) {
+    /**
+     * The travelling ridge and its swarm, before the growth and the fading near the edge of the view, at a column
+     * {@code seen} blocks squared from the viewer.
+     */
+    private double front(double x, double z, double seen) {
         if (smoothTable == null && ++asked > UNTABLED) {
             tabulate();
         }
@@ -622,7 +634,8 @@ public final class FrontField implements GroundField {
             // Hashed by the column, so a column catches the carpet whole, at its own distance; one that has not caught
             // it yet is not drawn even under the faint tail of the face, so the chaos frays out ahead.
             long c = mix((long) Math.floor(x) * 0x9E3779B97F4A7C15L ^ (long) Math.floor(z) * 0xC2B2AE3D27D4EB4FL);
-            if (d < CARPET_FULL + (CARPET_REACH - CARPET_FULL) * unit(c)) {
+            if (d < CARPET_FULL + (CARPET_REACH - CARPET_FULL) * unit(c) && (seen <= CARPET_SEEN * CARPET_SEEN
+                    || unit(c >>> 24) * (CARPET_UNSEEN - CARPET_SEEN) < CARPET_UNSEEN - Math.sqrt(seen))) {
                 double near = Math.max(0, Math.min(1, (CARPET_REACH - d) / (CARPET_REACH - CARPET_FULL)));
                 h = Math.max(h, CARPET_LOW + (CARPET_HIGH - CARPET_LOW) * near);
             } else if (h < CARPET_MASK) {
