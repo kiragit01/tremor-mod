@@ -317,7 +317,7 @@ public final class DepthRenderer {
      */
     private static void route(net.minecraft.client.Camera camera, double t, float partialTick) {
         DepthRoute r = DepthClient.route();
-        if (r == null || t < DepthMotion.END) {
+        if (r == null || t < DepthMotion.END || !DepthClient.routeShown()) {
             return;
         }
         double show = smooth((t - DepthMotion.END) / ROUTE_FADE);
@@ -354,13 +354,7 @@ public final class DepthRenderer {
                         (float) (0.32 * breath));
             }
         }
-        // The hole's faint light from within, seen through its mouth.
-        int[] n = DepthWall.facing(r);
-        int h = r.hole();
-        double hx = Math.floor(r.x(h)) + 0.5 + n[0] * 2.2 - camX, hy = Math.floor(r.y(h)) + 0.5 - camY,
-                hz = Math.floor(r.z(h)) + 0.5 + n[1] * 2.2 - camZ;
-        // Small and deep in, now that the hole goes on into the tunnels: a glow, not a lit wall closing it.
-        billboard(out, left, up, hx + n[0] * 1.5, hy, hz + n[1] * 1.5, 0.6, WARM_R, WARM_G, WARM_B, (float) (0.7 * show));
+        // No glow in the hole: the line's last lantern, fixed to the wall beside it, shows where it is.
         buffers.endBatch();
         line(r, t, show, buffers, left, up, DepthClient.eatenTo(partialTick));
         buffers.endBatch();
@@ -368,6 +362,8 @@ public final class DepthRenderer {
 
     /** The line: how far apart its small lights are (blocks), how much it sags in a leg's middle (of the leg's length). */
     private static final double LINE_LIGHTS = 4, SAG = 0.035;
+    /** How far across the wall from the hole's mouth the line's last lantern is fixed (blocks). */
+    private static final double WALL_LANTERN = 2;
 
     /**
      * Where the line runs {@code f} of the way along leg {@code leg} (from point {@code leg} of the route, the start or
@@ -393,10 +389,10 @@ public final class DepthRenderer {
             return new double[]{r.x(i), r.y(i), r.z(i)};
         }
         if (i == r.hole()) {
-            // Just in front of the hole's mouth.
+            // On the wall's face beside the hole's mouth, two blocks across: the last lantern is fixed there.
             int[] n = DepthWall.facing(r);
-            return new double[]{Math.floor(r.x(i)) + 0.5 - n[0] * 0.7, Math.floor(r.y(i)) + 0.5,
-                    Math.floor(r.z(i)) + 0.5 - n[1] * 0.7};
+            return new double[]{Math.floor(r.x(i)) + 0.5 - n[0] * 0.62 - n[1] * WALL_LANTERN,
+                    Math.floor(r.y(i)) + 0.5, Math.floor(r.z(i)) + 0.5 - n[1] * 0.62 + n[0] * WALL_LANTERN};
         }
         return new double[]{Math.floor(r.x(i)) + DepthShelter.MOUTH_X, Math.floor(r.y(i)) + DepthShelter.MOUTH_Y - 1.5,
                 Math.floor(r.z(i)) + DepthShelter.MOUTH_Z};
@@ -413,7 +409,8 @@ public final class DepthRenderer {
         VertexConsumer rope = buffers.getBuffer(RenderType.lines());
         int ropeColour = net.minecraft.util.FastColor.ARGB32.colorFromFloat((float) (0.5 * show), 0.5f, 0.47f, 0.4f);
         double[] p = new double[3], q = new double[3];
-        for (int leg = 0; leg + 1 < r.count(); leg++) {
+        // From the first shelter on: the player is shown only its light far off, and the line begins there.
+        for (int leg = 1; leg + 1 < r.count(); leg++) {
             double len = r.s(leg + 1) - r.s(leg);
             int steps = (int) Math.ceil(len);
             linePoint(r, leg, 0, t, p);
@@ -436,9 +433,13 @@ public final class DepthRenderer {
         }
         buffers.endBatch(RenderType.lines());
         VertexConsumer glows = buffers.getBuffer(RenderType.eyes(GLOW));
-        for (int leg = 0; leg + 1 < r.count(); leg++) {
+        for (int leg = 1; leg + 1 < r.count(); leg++) {
             double len = r.s(leg + 1) - r.s(leg);
-            for (double d = LINE_LIGHTS / 2; d < len - 1; d += LINE_LIGHTS) {
+            boolean last = leg + 2 == r.count();
+            for (double d = LINE_LIGHTS / 2; d < len - 1 || last && d < len + LINE_LIGHTS; d += LINE_LIGHTS) {
+                if (d >= len - 1) {
+                    d = len; // the last lantern, on the wall beside the hole
+                }
                 if (r.s(leg) + d < eaten) {
                     continue;
                 }
@@ -608,6 +609,10 @@ public final class DepthRenderer {
 
     /** How far open the maw is now, 0..1: shut while the head is far, opening over two seconds once it is near. */
     private static double maw(float partialTick) {
+        double rising = DepthClient.lungeMaw(partialTick);
+        if (rising >= 0) {
+            return rising;
+        }
         double c = DepthClient.chaseTime(partialTick);
         if (!(c >= 0) || c < mawSince) {
             mawSince = Double.NaN;

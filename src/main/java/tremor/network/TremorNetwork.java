@@ -32,6 +32,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.depth.DepthClient.accept(payload));
         registrar.playToClient(TremorOilPayload.TYPE, TremorOilPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.depth.DepthClient.acceptOil(payload));
+        registrar.playToClient(TremorHuntPayload.TYPE, TremorHuntPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.depth.DepthClient.acceptHunt(payload));
         registrar.playToClient(TremorDebugPayload.TYPE, TremorDebugPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.DebugProbeHud.accept(payload));
     }

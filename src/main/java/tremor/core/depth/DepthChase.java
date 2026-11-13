@@ -54,8 +54,19 @@ public final class DepthChase {
 
     /** Its pose in the first frame, where {@link DepthMotion} has it: along the world's x, the head toward +x. */
     public static Pose scene(double t, double px, double py, double pz, double vis) {
-        return Pose.facing(DepthMotion.headX(t, px), DepthMotion.axisY(t, py), DepthMotion.axisZ(t, pz, vis),
-                new double[]{1, 0, 0});
+        return scene(t, px, py, pz, vis, false, 1, 0);
+    }
+
+    /**
+     * Its pose in the first frame {@code up} (swimming up, {@link DepthMotion#along}) or the old one, going the level
+     * way {@code (wx, wz)} (a unit vector), its side toward the player on their left as it goes.
+     */
+    public static Pose scene(double t, double px, double py, double pz, double vis, boolean up, double wx, double wz) {
+        double a = DepthBody.EYE_U + DepthMotion.along(t, up);
+        double off = DepthBody.RADIUS + DepthMotion.gap(t, vis, up) + 0.8 * Math.sin(2 * Math.PI * t / 13 + 0.4);
+        // Its side (w) is its heading crossed with the world's up: (-wz, 0, wx).
+        return Pose.facing(px + wx * a - wz * off, DepthMotion.axisY(t, py), pz + wz * a + wx * off,
+                new double[]{wx, 0, wz});
     }
 
     /**

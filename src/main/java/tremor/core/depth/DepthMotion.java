@@ -49,7 +49,44 @@ public final class DepthMotion {
     public static final double LEAVE_SPEED = 15, LEAVE_RAMP = 6, LEAVE_DRIFT = 50, LEAVE_DRIFT_FROM = 12,
             LEAVE_DRIFT_SECONDS = 8;
 
+    /**
+     * The creature swimming up (the first frame chosen by default since 2026-11-13): instead of lying beside the player
+     * and sliding back, it comes head first along its way from out of the dark where the player looks, from
+     * {@value #APPROACH_START} seconds over to {@link #SLIDE_END}, its head's tip {@value #APPROACH} blocks short of where
+     * its eye comes level with the player, its side closing in from {@value #APPROACH_GAP} blocks farther than the
+     * wall's gap; it slows to a stop with its eye on the player, then goes on the same way as before, the long body
+     * going by.
+     */
+    public static final double APPROACH_START = 30, APPROACH = 110, APPROACH_GAP = 14;
+
     private DepthMotion() {
+    }
+
+    /**
+     * How far the head's tip is along the creature's way from where it lies with its eye level with the player
+     * (blocks), in the first frame {@code up} (swimming up) or the old one.
+     */
+    public static double along(double t, boolean up) {
+        if (!up || t >= LEAVE_AT) {
+            return headX(t, 0) - DepthBody.EYE_U;
+        }
+        return -APPROACH * (1 - smooth((t - APPROACH_START) / (SLIDE_END - APPROACH_START)));
+    }
+
+    /** How far the body's side lies from the player, in the first frame {@code up} or the old one. */
+    public static double gap(double t, double vis, boolean up) {
+        if (!up || t >= LEAVE_AT) {
+            return gap(t, vis);
+        }
+        return WALL_GAP + APPROACH_GAP * (1 - smooth((t - APPROACH_START) / (SLIDE_END - APPROACH_START)));
+    }
+
+    /** The name of the part of the first frame {@code up} at {@code t}. */
+    public static String phase(double t, boolean up) {
+        if (!up || t >= SLIDE_END) {
+            return phase(t);
+        }
+        return t < APPROACH_START ? "VOID" : "APPROACH";
     }
 
     private static double smooth(double x) {

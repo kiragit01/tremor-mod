@@ -24,9 +24,11 @@ import org.joml.Matrix4f;
 import tremor.Tremor;
 import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthChase;
+import tremor.core.depth.DepthLunge;
 import tremor.core.depth.DepthRoute;
 import tremor.depth.Depth;
 import tremor.network.TremorDepthPayload;
+import tremor.network.TremorHuntPayload;
 
 /**
  * The Depth as its player's client sees it ({@link Depth}): the scene's state from the server, the water's fog (as far
@@ -48,6 +50,13 @@ public final class DepthClient {
     private static final double SNOW_NEAR = 5, SNOW_FULL = 9;
     /** Closer than this to the creature's side (blocks) the player is pushed away from it, harder the closer. */
     private static final double PUSH_FROM = 3.5;
+    /**
+     * Swimming up slows from this many blocks under the surface, more and more, until it stops short of the last
+     * {@code RISE_NEVER}: the surface seems near and never comes.
+     */
+    private static final double RISE_SLOWS = 35, RISE_NEVER = 15;
+    /** How strongly the drifting snow is drawn down now (0..1): the creature coming up from below. */
+    private static double pull;
 
     private static TremorDepthPayload state = TremorDepthPayload.INACTIVE;
     private static double look = 0;
@@ -58,6 +67,9 @@ public final class DepthClient {
 
     public static void accept(TremorDepthPayload payload) {
         state = payload;
+        if (!payload.active()) {
+            hunt = huntBefore = TremorHuntPayload.NONE;
+        }
         if (!payload.active() || payload.tunnels() < 0) {
             oil = oilBefore = tremor.network.TremorOilPayload.NONE;
         }
@@ -90,34 +102,76 @@ public final class DepthClient {
     /** Seconds since the creature set off along the route after the player, or NaN if it has not. */
     public static double chaseTime(float partialTick) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (!state.active() || state.chase() < 0 || !here()) {
+        long since = state.chase() >= 0 ? state.chase() : hunt.on() ? hunt.lunge() : -1;
+        if (!state.active() || since < 0 || !here()) {
             return Double.NaN;
         }
-        return (level.getGameTime() + (double) partialTick - state.chase()) / 20.0;
+        return (level.getGameTime() + (double) partialTick - since) / 20.0;
+    }
+
+    /** Seconds since the creature began to come up from below at a player out of bounds, or NaN. */
+    public static double lungeTime(float partialTick) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (!state.active() || !hunt.on() || hunt.lunge() < 0 || !here()) {
+            return Double.NaN;
+        }
+        return (level.getGameTime() + (double) partialTick - hunt.lunge()) / 20.0;
+    }
+
+    /** How far open the maw is while it comes up from below ({@link DepthLunge#maw}), or -1 if it does not. */
+    public static double lungeMaw(float partialTick) {
+        double since = lungeTime(partialTick);
+        return since >= 0 ? DepthLunge.maw(since) : -1;
     }
 
     /** Where the creature's body lies at {@code t} (seconds into the scene): the first frame's pose, or on the route. */
     public static DepthChase.Pose pose(double t, float partialTick) {
-        double c = chaseTime(partialTick);
-        DepthRoute r = route();
-        if (r != null && c >= 0) {
-            return DepthChase.pose(r, c);
+        if (hunt.on() && here()) {
+            // Between the last two ticks the server sent.
+            TremorHuntPayload a = huntBefore.on() ? huntBefore : hunt, b = hunt;
+            double k = partialTick;
+            double fx = a.fx() + (b.fx() - a.fx()) * k, fy = a.fy() + (b.fy() - a.fy()) * k, fz = a.fz() + (b.fz() - a.fz()) * k;
+            double l = Math.max(1e-9, Math.sqrt(fx * fx + fy * fy + fz * fz));
+            return DepthChase.Pose.facing(a.x() + (b.x() - a.x()) * k, a.y() + (b.y() - a.y()) * k,
+                    a.z() + (b.z() - a.z()) * k, new double[]{fx / l, fy / l, fz / l});
         }
-        return DepthChase.scene(t, state.x(), state.y(), state.z(), state.visibility());
+        return DepthChase.scene(t, state.x(), state.y(), state.z(), state.visibility(), hunt.opening() == 1, hunt.wx(),
+                hunt.wz());
     }
 
-    /** How far along the route the creature's head is: nothing of the route behind it is left. */
+    private static TremorHuntPayload hunt = TremorHuntPayload.NONE, huntBefore = hunt;
+
+    /** The creature as the server last told it, the first frame's way and the route. */
+    public static TremorHuntPayload hunt() {
+        return hunt;
+    }
+
+    /** The creature hunting the player, every tick: the one before is kept, to draw it between the two. */
+    public static void acceptHunt(TremorHuntPayload payload) {
+        huntBefore = hunt;
+        hunt = payload;
+    }
+
+    /** How far along the route the line is gone: up to the last shelter the creature ate. */
     public static double eatenTo(float partialTick) {
-        double c = chaseTime(partialTick);
         DepthRoute r = route();
-        return r != null && c >= 0 ? DepthChase.head(r, c) : Double.NEGATIVE_INFINITY;
+        double to = Double.NEGATIVE_INFINITY;
+        for (int i = 1; r != null && i < hunt.eaten().length; i++) {
+            if (hunt.eaten()[i] >= 0) {
+                to = Math.max(to, r.s(i));
+            }
+        }
+        return to;
     }
 
-    /** How much is left of shelter {@code i} (1 whole, 0 gone). */
+    /** How much is left of shelter {@code i} (1 whole, 0 gone): it breaks up over a second once eaten. */
     public static double shelterLeft(int i, float partialTick) {
-        double c = chaseTime(partialTick);
-        DepthRoute r = route();
-        return r != null && c >= 0 ? DepthChase.left(r, i, c) : 1;
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null || i >= hunt.eaten().length || hunt.eaten()[i] < 0) {
+            return 1;
+        }
+        double since = (level.getGameTime() + (double) partialTick - hunt.eaten()[i]) / 20.0;
+        return Math.max(0, Math.min(1, 1 - since / DepthChase.BREAK));
     }
 
     /** This run's route, or null if the scene does not go on into play. */
@@ -125,11 +179,23 @@ public final class DepthClient {
         if (!state.play()) {
             return null;
         }
-        if (route == null || routeSeed != state.seed()) {
-            route = DepthRoute.of(state.seed(), state.x(), state.y(), state.z());
+        if (route == null || routeSeed != state.seed() || routeFirst != hunt.first() || routeX != hunt.rx()) {
+            // Laid when the first frame ended, from where the player was; until then (and at the hole) the seed's own.
+            route = hunt.laid() ? DepthRoute.of(state.seed(), hunt.rx(), hunt.ry(), hunt.rz(), hunt.yaw(), hunt.first())
+                    : DepthRoute.of(state.seed(), state.x(), state.y(), state.z());
             routeSeed = state.seed();
+            routeFirst = hunt.first();
+            routeX = hunt.rx();
         }
         return route;
+    }
+
+    private static float routeFirst;
+    private static double routeX;
+
+    /** Whether the route is there to be drawn: laid, or known from the start (a run at the hole). */
+    public static boolean routeShown() {
+        return hunt.first() != 0;
     }
 
     private static tremor.core.depth.DepthTunnels tunnels;
@@ -232,7 +298,7 @@ public final class DepthClient {
         double s = Math.abs(look);
         s = s * s * (3 - 2 * s);
         // Nearer the surface the whole water grows paler, up to its daylight just under it.
-        double shallow = Math.max(0, Math.min(1, (event.getCamera().getPosition().y - Depth.ARRIVE_Y) / 40));
+        double shallow = Math.max(0, Math.min(1, (event.getCamera().getPosition().y - (Depth.SURFACE_Y - 40)) / 40));
         shallow *= shallow;
         for (int c = 0; c < 3; c++) {
             double deep = LEVEL[c] + (to[c] - LEVEL[c]) * s;
@@ -264,8 +330,11 @@ public final class DepthClient {
             }
             mc.particleEngine.add(new Snow(mc.level, px, py, pz, random));
         }
+        double lunge = lungeTime(0);
+        pull = lunge >= 0 ? DepthLunge.dread(lunge) : 0;
         uvMotes(mc);
         DepthPilot.tick(mc);
+        DepthRoutePilot.tick(mc);
     }
 
     /**
@@ -388,6 +457,17 @@ public final class DepthClient {
             Vec3 m = player.getDeltaMovement();
             player.setDeltaMovement(m.x, m.y * 0.5 + 0.005, m.z);
         }
+        double top = Depth.SURFACE_Y - RISE_SLOWS;
+        if (player.isInWater() && player.getY() > top) {
+            // Drag on the player's own rising (on their client, eased: never the server moving them): the higher, the
+            // slower, to nothing short of the last blocks.
+            double k = Math.max(0, 1 - (player.getY() - top) / (RISE_SLOWS - RISE_NEVER));
+            double most = 0.2 * k * k - 0.03 * (1 - k);
+            Vec3 m = player.getDeltaMovement();
+            if (m.y > most) {
+                player.setDeltaMovement(m.x, m.y + (most - m.y) * 0.5, m.z);
+            }
+        }
         double t = time(0);
         if (!(t >= 0)) {
             return;
@@ -416,6 +496,8 @@ public final class DepthClient {
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         state = TremorDepthPayload.INACTIVE;
+        hunt = huntBefore = TremorHuntPayload.NONE;
+        pull = 0;
         oil = oilBefore = tremor.network.TremorOilPayload.NONE;
     }
 
@@ -454,6 +536,8 @@ public final class DepthClient {
             double d = Math.sqrt(c.distanceToSqr(x, y, z));
             double near = Math.max(0, Math.min(1, (d - SNOW_NEAR) / (SNOW_FULL - SNOW_NEAR)));
             alpha = (float) (peak * Math.min(1, Math.min(age / 40f, (lifetime - age) / 50f)) * near * near * (3 - 2 * near));
+            // Drawn down toward what comes up from below.
+            yd -= 0.006 * pull;
             // And no large ones near the camera: the nearer, the smaller.
             quadSize = (float) (size * Math.min(1, d / 12));
         }

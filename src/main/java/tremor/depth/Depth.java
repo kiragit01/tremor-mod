@@ -58,8 +58,13 @@ public final class Depth {
     public static final ResourceKey<Level> KEY =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth"));
 
-    /** Where the player arrives: 40 blocks under the surface, 159 over the floor; the creature comes on the +z side. */
-    public static final double ARRIVE_X = 0.5, ARRIVE_Y = 160, ARRIVE_Z = 0.5;
+    /** The water's surface (the flat world's 199 blocks of water over its bedrock). */
+    public static final double SURFACE_Y = 200;
+    /**
+     * Where the player arrives: 90 blocks under the surface (so that swimming straight up is no way out:
+     * {@link tremor.client.depth.DepthClient} slows it more and more over the last 35), 109 over the floor.
+     */
+    public static final double ARRIVE_X = 0.5, ARRIVE_Y = SURFACE_Y - 90, ARRIVE_Z = 0.5;
     static final int FADE_IN_TICKS = 20;
     /** Dark after the move, for the chunks around to arrive. */
     static final int ARRIVE_TICKS = 30;
@@ -103,17 +108,51 @@ public final class Depth {
     /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and way ({@code /tremor depth eye black}, the one left). */
     private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
     private static int eyeLook;
+    /**
+     * Whether the next run's first frame is the creature swimming up out of the dark ({@code /tremor depth opening up},
+     * the default) or the old one, its flank found beside the player ({@code old}).
+     */
+    private static boolean nextUp = true;
+    /**
+     * The first act's autopilot, a script's tool for the proof ({@code /tremor depth autopilot flawless|slow|off}): the
+     * client swims the player along the route as a flawless player would, or a slow one (0 off, 1, 2).
+     */
+    private static int autopilot;
 
     private static final class Event {
         final UUID player;
         final ResourceKey<Level> fromLevel;
         final Vec3 fromPos;
         final boolean play;
-        /** The route of this run, laid out from the arrival. */
+        /**
+         * The route of this run: at first from the arrival, as the seed draws it; in play laid anew when the first
+         * frame ends ({@link #layRoute}), from where the player is then, away from the creature.
+         */
         final long seed;
-        final DepthRoute route;
+        DepthRoute route;
+        /** Where the route was laid from, its set-off yaw and first leg; a first leg of -1: the seed's own route. */
+        double routeX, routeY, routeZ, routeYaw, routeFirst;
+        /** The first frame: the creature swimming up ({@link DepthMotion#along}), and the way it swims once chosen. */
+        final boolean up;
+        double wayX = 1, wayZ;
+        boolean wayChosen;
+        /** Ticks the player has been out of bounds ({@link tremor.core.depth.DepthLunge}); the game tick the lunge
+         * began, -1: not; and where under the player it rises (eased after them). */
+        int outTicks;
+        long lunge = -1;
+        double lungeX, lungeZ, lookX = 1, lookZ;
         /** Game time the creature set off after the player along the route; -1: not yet. */
         long chase = -1;
+        /** The creature hunting the player once it has set off ({@link tremor.core.depth.DepthHunt}). */
+        tremor.core.depth.DepthHunt hunt;
+        /** Game tick each shelter was eaten at, by its number; -1: not yet. Seconds the player has breathed in each. */
+        final long[] eaten = new long[DepthRoute.SHELTERS + 1];
+        final double[] sheltered = new double[DepthRoute.SHELTERS + 1];
+        /** The player's middle a tick ago and their velocity (blocks a second, eased over a few ticks). */
+        Vec3 lastCentre, velocity = Vec3.ZERO;
+        /** For the report: the least and the summed distance behind while the player swam, and over how many ticks. */
+        double least = Double.MAX_VALUE, sumBehind;
+        int swum, lastShelter;
         /** What the player is told when brought back at the end of a run in play. */
         String said;
         Phase phase = Phase.ENTERING;
@@ -134,8 +173,8 @@ public final class Depth {
         final boolean direct;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
         private DepthTunnels tunnels;
-        final int[] facing;
-        final BlockPos mouth;
+        int[] facing;
+        BlockPos mouth;
         /** Game time the player swam into the hole; -1: not yet. */
         long inTunnels = -1;
         /** The oil creature, once it has set off from the hole. */
@@ -172,11 +211,26 @@ public final class Depth {
             this.seed = nextSeed != null ? nextSeed : new java.util.Random().nextLong();
             nextSeed = null;
             this.route = DepthRoute.of(seed, ARRIVE_X, ARRIVE_Y, ARRIVE_Z);
+            this.routeX = ARRIVE_X;
+            this.routeY = ARRIVE_Y;
+            this.routeZ = ARRIVE_Z;
+            this.up = nextUp;
             this.direct = nextDirect;
             nextDirect = false;
+            // A run at the hole keeps the seed's own route, known from the start; in play it is laid later.
+            this.routeFirst = direct ? -1 : 0;
             this.facing = DepthWall.facing(route);
             int h = route.hole();
             this.mouth = BlockPos.containing(route.x(h), route.y(h), route.z(h));
+            java.util.Arrays.fill(eaten, -1);
+        }
+
+        /** Lays the route anew, the wall's hole and the tunnels behind it with it. */
+        void lay(DepthRoute r) {
+            route = r;
+            facing = DepthWall.facing(r);
+            int h = r.hole();
+            mouth = BlockPos.containing(r.x(h), r.y(h), r.z(h));
         }
 
         DepthTunnels tunnels() {
@@ -228,6 +282,15 @@ public final class Depth {
                         .executes(Depth::eyeCommand))))
                 .then(Commands.literal("chase").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 600))
                         .executes(Depth::chaseCommand)))
+                .then(Commands.literal("autopilot")
+                        .then(Commands.literal("off").executes(ctx -> autopilotCommand(ctx, 0)))
+                        .then(Commands.literal("flawless").executes(ctx -> autopilotCommand(ctx, 1)))
+                        .then(Commands.literal("slow").executes(ctx -> autopilotCommand(ctx, 2)))
+                        .then(Commands.literal("run").executes(ctx -> autopilotCommand(ctx, 3)))
+                        .then(Commands.literal("walk").executes(ctx -> autopilotCommand(ctx, 4))))
+                .then(Commands.literal("opening")
+                        .then(Commands.literal("up").executes(ctx -> openingCommand(ctx, true)))
+                        .then(Commands.literal("old").executes(ctx -> openingCommand(ctx, false))))
                 .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
                         .executes(Depth::seedCommand)))
                 .then(Commands.literal("tunnels").executes(ctx -> tunnelsCommand(ctx, null))
@@ -397,8 +460,9 @@ public final class Depth {
             ctx.getSource().sendFailure(Component.literal("Not on the Depth's route"));
             return 0;
         }
-        e.chase = player.level().getGameTime() - Math.round(DoubleArgumentType.getDouble(ctx, "seconds") * 20);
-        send(e, player);
+        double seconds = DoubleArgumentType.getDouble(ctx, "seconds");
+        startHunt(e, player, player.level().getGameTime() - Math.round(seconds * 20),
+                seconds * tremor.core.chase.ChasePace.of(player.level().getDifficulty().getId()).ceiling() * DepthRoute.SWIM);
         return 1;
     }
 
@@ -430,6 +494,28 @@ public final class Depth {
         Vec3 to = e.world(new double[]{c[0] + 0.5, c[1] + 0.2, c[2] + 0.5});
         player.teleportTo(player.serverLevel(), to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot());
         player.setDeltaMovement(Vec3.ZERO);
+        return 1;
+    }
+
+    private static int autopilotCommand(CommandContext<CommandSourceStack> ctx, int mode) throws CommandSyntaxException {
+        autopilot = mode;
+        // Told at once, for the wasteland's runner too (it reads it from the same payload).
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (event != null && event.player.equals(player.getUUID())) {
+            sendHunt(event, player);
+        } else {
+            PacketDistributor.sendToPlayer(player, new tremor.network.TremorHuntPayload(false, 0, 0, 0, 1, 0, 0, new long[0],
+                    -1, 0, 0, 0, 0, 0, 1, 0, 1, mode));
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: autopilot "
+                + new String[]{"off", "flawless", "slow", "run (wasteland)", "walk (wasteland)"}[mode]), false);
+        return 1;
+    }
+
+    private static int openingCommand(CommandContext<CommandSourceStack> ctx, boolean up) {
+        nextUp = up;
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the next first frame "
+                + (up ? "with the creature swimming up" : "the old one, its flank beside the player")), false);
         return 1;
     }
 
@@ -486,8 +572,10 @@ public final class Depth {
                 text += route;
                 if (e.chase >= 0) {
                     double tc = (ctx.getSource().getLevel().getGameTime() - e.chase) / 20.0;
-                    text += String.format(java.util.Locale.ROOT, "; the creature %.1f s on its way, its head %.1f blocks along",
-                            tc, DepthChase.head(e.route, tc));
+                    Vec3 me = ctx.getSource().getPosition();
+                    text += String.format(java.util.Locale.ROOT, "; the creature %.1f s on its way, %.1f blocks behind at %.2f b/s",
+                            tc, e.hunt == null ? Double.NaN : e.hunt.behind(me.x, me.y + 0.9, me.z),
+                            e.hunt == null ? 0 : e.hunt.speed());
                 }
                 DepthTunnels tn = e.tunnels();
                 text += String.format(java.util.Locale.ROOT, "; tunnels from the hole at %d %d %d facing %d %d: pockets %s,"
@@ -505,7 +593,7 @@ public final class Depth {
     /** The name of the part of the run at {@code t}: the first frame's, then in play the route's. */
     private static String part(Event e, double t) {
         if (!e.play || t < DepthMotion.END) {
-            return DepthMotion.phase(t);
+            return DepthMotion.phase(t, e.up);
         }
         return e.chase < 0 ? "ROUTE" : "CHASE";
     }
@@ -545,12 +633,15 @@ public final class Depth {
                     player.setDeltaMovement(Vec3.ZERO);
                     player.resetFallDistance();
                     breathe(player);
-                    if (e.play) {
+                    if (e.play && e.direct) {
                         buildShelters(e, level);
                         buildWall(e, level);
                         buildTunnels(e, level);
                     }
                     send(e, player);
+                    if (e.play && e.direct) {
+                        sendHunt(e, player);
+                    }
                 } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
                     blackout(player, false, FADE_OUT_TICKS);
                     e.phase = Phase.INSIDE;
@@ -574,10 +665,19 @@ public final class Depth {
                 if (e.ticks % BEAM_TICKS == 0) {
                     beam(e, player, level);
                 }
+                if (e.up && !e.wayChosen && !e.direct && t >= DepthMotion.APPROACH_START - 4) {
+                    chooseWay(e, player);
+                }
                 if (e.play && t >= DepthMotion.END && !e.playing) {
                     // The first frame is over: from here the air is vanilla's, running down under water as always.
                     e.playing = true;
                     player.removeEffect(MobEffects.WATER_BREATHING);
+                    if (!e.direct) {
+                        layRoute(e, player, level);
+                    }
+                }
+                if (e.play && !e.direct && e.inTunnels < 0 && e.phase == Phase.INSIDE) {
+                    bounds(e, player, level);
                 }
                 if (e.playing && e.phase == Phase.INSIDE) {
                     charge(e, player);
@@ -668,7 +768,7 @@ public final class Depth {
         if (t >= DepthMotion.END || e.chase >= 0) {
             return;
         }
-        var pose = tremor.core.depth.DepthChase.scene(t, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, visibility);
+        var pose = tremor.core.depth.DepthChase.scene(t, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, visibility, e.up, e.wayX, e.wayZ);
         wanted.keySet().removeIf(p -> {
             double[] b = pose.body(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
             return tremor.core.depth.DepthBody.outside(b[0], b[1], b[2]) < -1;
@@ -737,6 +837,111 @@ public final class Depth {
                 pose.y() - u * f[1] + v * up[1] + w * side[1], pose.z() - u * f[2] + v * up[2] + w * side[2]);
     }
 
+    // ---- the play: the first frame's way, the route, the bounds ----
+
+    /** How far the creature's way is turned from straight at the player (degrees), so that its flank crosses their view. */
+    static final double WAY_SLANT = 30;
+
+    /**
+     * The way the creature swims up in the first frame: toward the player from where they look now (level), slanted so
+     * that its flank, passing on one side, crosses the line they look along some 25 blocks out: it comes out of the dark
+     * in front of them, a darkness blotting out the water's glow, and slides past.
+     */
+    private static void chooseWay(Event e, ServerPlayer player) {
+        Vec3 look = player.getLookAngle();
+        double l = Math.hypot(look.x, look.z);
+        if (l > 1e-3) {
+            double lx = look.x / l, lz = look.z / l;
+            for (double slant : new double[]{WAY_SLANT, -WAY_SLANT}) {
+                double a = Math.toRadians(slant), c = Math.cos(a), s = Math.sin(a);
+                double dx = -lx * c + lz * s, dz = -lx * s - lz * c;
+                // Its flank lies on its side (-dz, dx): the look must lean toward that side to meet it.
+                if (lx * -dz + lz * dx > 0) {
+                    e.wayX = dx;
+                    e.wayZ = dz;
+                    break;
+                }
+            }
+        }
+        e.wayChosen = true;
+        sendHunt(e, player);
+        Tremor.LOGGER.info("depth: the creature swims up from yaw {}", String.format(java.util.Locale.ROOT, "%.0f",
+                Math.toDegrees(Math.atan2(e.wayX, -e.wayZ))));
+    }
+
+    /** The first shelter is this far from the player when the route is laid: at the edge of sight. */
+    static final double FIRST_SHORT_OF_SIGHT = 6;
+
+    /**
+     * Lays the route as the first frame ends, from where the player is then (its depth kept within a band round the
+     * arrival), setting off away from the side the creature went and will come back from, its first shelter at the
+     * edge of sight; then builds the shelters, the wall and the tunnels, all beyond sight but the first, which comes
+     * out of the fog.
+     */
+    private static void layRoute(Event e, ServerPlayer player, ServerLevel level) {
+        Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
+        // The creature went off along its way (the old first frame's: the world's +x, its flank on the +z side), so
+        // the route sets off back the way it came (the old: toward -z).
+        double ax = e.up ? -e.wayX : 0, az = e.up ? -e.wayZ : -1;
+        e.routeX = c.x;
+        e.routeY = Math.max(ARRIVE_Y - 25, Math.min(ARRIVE_Y + 25, c.y));
+        e.routeZ = c.z;
+        e.routeYaw = Math.atan2(ax, -az);
+        e.routeFirst = Math.max(20, visibility - FIRST_SHORT_OF_SIGHT);
+        e.lay(DepthRoute.of(e.seed, e.routeX, e.routeY, e.routeZ, e.routeYaw, e.routeFirst));
+        buildShelters(e, level);
+        buildWall(e, level);
+        buildTunnels(e, level);
+        sendHunt(e, player);
+        Tremor.LOGGER.info("depth: the route laid from {} {} {} toward yaw {}", String.format(java.util.Locale.ROOT, "%.1f", c.x),
+                String.format(java.util.Locale.ROOT, "%.1f", e.routeY), String.format(java.util.Locale.ROOT, "%.1f", c.z),
+                String.format(java.util.Locale.ROOT, "%.0f", Math.toDegrees(e.routeYaw)));
+    }
+
+    /**
+     * Out of bounds ({@link tremor.core.depth.DepthLunge#out}) for a few seconds, the creature comes up from below and
+     * swallows the player: a rumble swelling from under them, then its head rising straight at them, maw first.
+     */
+    private static void bounds(Event e, ServerPlayer player, ServerLevel level) {
+        long now = level.getGameTime();
+        Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
+        if (e.lunge < 0) {
+            boolean laid = e.routeFirst > 0;
+            e.outTicks = tremor.core.depth.DepthLunge.out(c.x, c.y, c.z, laid ? e.route : null, ARRIVE_X, ARRIVE_Z)
+                    ? e.outTicks + 1 : 0;
+            if (e.outTicks < tremor.core.depth.DepthLunge.OUT_FOR * 20) {
+                return;
+            }
+            e.lunge = now;
+            e.lungeX = c.x;
+            e.lungeZ = c.z;
+            Vec3 look = player.getLookAngle();
+            if (Math.hypot(look.x, look.z) > 1e-3) {
+                e.lookX = look.x;
+                e.lookZ = look.z;
+            }
+            Tremor.LOGGER.info("depth: out of bounds at {} {} {}: it comes up from below", String.format(java.util.Locale.ROOT,
+                    "%.1f", c.x), String.format(java.util.Locale.ROOT, "%.1f", c.y), String.format(java.util.Locale.ROOT, "%.1f", c.z));
+        }
+        double since = (now - e.lunge) / 20.0;
+        // Straight under them, following them closely: nobody swims out from over it.
+        double k = 1 - Math.exp(-0.05 / 0.25);
+        e.lungeX += (c.x - e.lungeX) * k;
+        e.lungeZ += (c.z - e.lungeZ) * k;
+        if ((now - e.lunge) % 10 == 0 && since < tremor.core.depth.DepthLunge.WARN + tremor.core.depth.DepthLunge.RISE) {
+            // The rumble swells from below.
+            double dread = tremor.core.depth.DepthLunge.dread(since);
+            level.playSound(null, c.x, c.y - 24, c.z, tremor.sound.TremorSounds.RUMBLE.get(),
+                    net.minecraft.sounds.SoundSource.HOSTILE, (float) (0.4 + 2.6 * dread), (float) (0.55 + 0.15 * dread));
+        }
+        sendHunt(e, player);
+        if (tremor.core.depth.DepthLunge.done(since)) {
+            Tremor.LOGGER.info("depth: swallowed from below");
+            report(e, now, "swallowed from below (out of bounds)");
+            finish(e, player, level, "The Depth swallowed you", "CAUGHT");
+        }
+    }
+
     // ---- the play: the chase ----
 
     /**
@@ -749,11 +954,13 @@ public final class Depth {
             tunnels(e, player, level);
             return;
         }
+        if (e.lunge >= 0) {
+            return; // coming up from below: nothing else hunts them now
+        }
         if (e.chase < 0 && !e.direct) {
-            if (inShelter(e, player, 1)) {
-                e.chase = now;
-                send(e, player);
-                Tremor.LOGGER.info("depth: the creature sets off after the player");
+            // It sets off when the player reaches the first shelter, or after a while anyway: nobody waits it out.
+            if (inShelter(e, player, 1) || (now - e.start) / 20.0 - DepthMotion.END > SETS_OFF_ANYWAY) {
+                startHunt(e, player, now, 0);
             }
             return;
         }
@@ -761,6 +968,9 @@ public final class Depth {
         if (through(e, player)) {
             // Into the hole: the huge creature behind lets loose the oil after them (DepthOil).
             e.inTunnels = now;
+            if (e.chase >= 0) {
+                report(e, now, "reached the wall");
+            }
             Tremor.LOGGER.info("depth: into the tunnels{}", e.chase < 0 ? "" : String.format(java.util.Locale.ROOT,
                     " %.1f s after the creature set off", (now - e.chase) / 20.0));
             status(player, "TUNNELS");
@@ -770,14 +980,127 @@ public final class Depth {
         if (e.chase < 0) {
             return;
         }
-        double tc = (now - e.chase) / 20.0;
+        hunt(e, player, level);
+    }
+
+    /**
+     * Sets the creature after the player ({@link tremor.core.depth.DepthHunt}): from beyond sight on the side away from
+     * the way on (from the next shelter back past the one they are at), {@code nearer} blocks nearer than that (a
+     * film's shortcut); {@code since} the game time it is taken to have set off at.
+     */
+    private static void startHunt(Event e, ServerPlayer player, long since, double nearer) {
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
-        if (DepthChase.pose(e.route, tc).catches(c.x, c.y, c.z)) {
-            Tremor.LOGGER.info("depth: caught {} s after the creature set off, {} blocks along the route", String.format(
-                    java.util.Locale.ROOT, "%.1f", tc), String.format(java.util.Locale.ROOT, "%.1f", DepthChase.head(e.route, tc)));
+        double bx = e.route.x(1) - e.route.x(2), bz = e.route.z(1) - e.route.z(2);
+        e.hunt = tremor.core.depth.DepthHunt.behind(c.x, c.y, c.z, bx, bz, visibility, nearer);
+        e.chase = since;
+        e.lastCentre = c;
+        send(e, player);
+        Tremor.LOGGER.info("depth: the creature sets off after the player");
+    }
+
+    /**
+     * The creature hunting the player, each tick: it steers at them at its pace ({@link tremor.core.chase.ChasePace},
+     * by the world's difficulty), holds off while they breathe in a shelter for the difficulty's grace, eats every
+     * shelter it touches, and catches whoever its head's front reaches.
+     */
+    private static void hunt(Event e, ServerPlayer player, ServerLevel level) {
+        long now = level.getGameTime();
+        Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
+        if (e.lastCentre != null && c.distanceToSqr(e.lastCentre) < 25) {
+            e.velocity = e.velocity.lerp(c.subtract(e.lastCentre).scale(20), 0.25);
+        }
+        e.lastCentre = c;
+        var tuning = tremor.core.chase.ChasePace.of(level.getDifficulty().getId());
+        // The grace runs only while it is there to be seen holding off, not while it is still coming from afar.
+        boolean near = e.hunt.behind(c.x, c.y, c.z) <= 2 * tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM);
+        int in = 0;
+        for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
+            if (e.eaten[i] < 0 && inShelter(e, player, i)) {
+                in = i;
+                e.lastShelter = Math.max(e.lastShelter, i);
+                if (near) {
+                    e.sheltered[i] += 0.05;
+                }
+            }
+        }
+        // It holds off while they are at a shelter (in it, or climbing in or dropping out) and the grace lasts.
+        int at = 0;
+        for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
+            double[] pocket = pocket(e, i);
+            if (e.eaten[i] < 0 && tremor.core.depth.DepthHunt.underShelter(c.x, c.y, c.z, pocket[0], pocket[1], pocket[2])) {
+                at = i;
+            }
+        }
+        boolean lurking = at > 0 && tremor.core.chase.ChasePace.lurks(tuning, e.sheltered[at]);
+        e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, e.velocity.x, e.velocity.y, e.velocity.z, lurking);
+        for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
+            double[] pocket = pocket(e, i);
+            if (e.eaten[i] < 0 && e.hunt.touches(pocket[0], pocket[1], pocket[2], 1.5)) {
+                e.eaten[i] = now;
+                Tremor.LOGGER.info("depth: the creature eats shelter {} {} s after it set off", i,
+                        String.format(java.util.Locale.ROOT, "%.1f", (now - e.chase) / 20.0));
+            }
+        }
+        double behind = e.hunt.behind(c.x, c.y, c.z);
+        if (in == 0) {
+            e.least = Math.min(e.least, behind);
+            e.sumBehind += behind;
+            e.swum++;
+        }
+        if ((now - e.chase) % 20 == 0) {
+            Tremor.LOGGER.info("depth: hunt {} s, {} blocks behind (wanted {}), {} b/s, the player {}", (now - e.chase) / 20,
+                    String.format(java.util.Locale.ROOT, "%.1f", behind),
+                    String.format(java.util.Locale.ROOT, "%.1f", tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)),
+                    String.format(java.util.Locale.ROOT, "%.2f", e.hunt.speed()),
+                    in > 0 ? "in shelter " + in + (lurking ? ", it lurks" : ", it comes") : "swimming");
+        }
+        sendHunt(e, player);
+        if (e.hunt.pose().catches(c.x, c.y, c.z)) {
+            Tremor.LOGGER.info("depth: caught {} s after the creature set off, {}", String.format(java.util.Locale.ROOT,
+                    "%.1f", (now - e.chase) / 20.0), in > 0 ? "in shelter " + in : "between shelters" + passed(e));
+            report(e, now, "caught" + (in > 0 ? " in shelter " + in : passed(e)));
             finish(e, player, level, "The Depth swallowed you", "CAUGHT");
         }
     }
+
+    /** Which shelter the player last breathed in (for the report), as " past shelter n" or nothing. */
+    private static String passed(Event e) {
+        return e.lastShelter > 0 ? " past shelter " + e.lastShelter : "";
+    }
+
+    /** One line for the proof's table: how the run ended and how close the creature came while the player swam. */
+    private static void report(Event e, long now, String how) {
+        Tremor.LOGGER.info("depth: hunt report: {}; least {} mean {} blocks behind; {} s after it set off", how,
+                String.format(java.util.Locale.ROOT, "%.1f", e.swum == 0 ? Double.NaN : e.least),
+                String.format(java.util.Locale.ROOT, "%.1f", e.swum == 0 ? Double.NaN : e.sumBehind / e.swum),
+                String.format(java.util.Locale.ROOT, "%.1f", e.chase < 0 ? 0 : (now - e.chase) / 20.0));
+    }
+
+    /** The middle of shelter {@code i}'s pocket. */
+    private static double[] pocket(Event e, int i) {
+        return new double[]{Math.floor(e.route.x(i)) + DepthShelter.POCKET_X, Math.floor(e.route.y(i)) + DepthShelter.POCKET_Y,
+                Math.floor(e.route.z(i)) + DepthShelter.POCKET_Z};
+    }
+
+    /** Where the server has the creature now (hunting, or rising from below), and the first frame's way and the route. */
+    private static void sendHunt(Event e, ServerPlayer player) {
+        tremor.core.depth.DepthChase.Pose p = null;
+        if (e.lunge >= 0) {
+            Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
+            p = tremor.core.depth.DepthLunge.pose((player.level().getGameTime() - e.lunge) / 20.0, e.lungeX, c.y, e.lungeZ,
+                    e.lookX, e.lookZ);
+        } else if (e.hunt != null) {
+            p = e.hunt.pose();
+        }
+        PacketDistributor.sendToPlayer(player, new tremor.network.TremorHuntPayload(p != null,
+                p == null ? 0 : p.x(), p == null ? 0 : p.y(), p == null ? 0 : p.z(),
+                p == null ? 1 : (float) p.f()[0], p == null ? 0 : (float) p.f()[1], p == null ? 0 : (float) p.f()[2],
+                e.eaten.clone(), e.lunge, e.routeX, e.routeY, e.routeZ, (float) e.routeYaw, (float) e.routeFirst,
+                (float) e.wayX, (float) e.wayZ, e.up ? 1 : 0, autopilot));
+    }
+
+    /** Seconds after the route is laid when the creature sets off even if the player has not reached the first shelter. */
+    static final double SETS_OFF_ANYWAY = 30;
 
     /** Whether the player's head is in the pocket of shelter {@code i}. */
     private static boolean inShelter(Event e, ServerPlayer player, int i) {
@@ -796,10 +1119,10 @@ public final class Depth {
         if (e.chase < 0) {
             return;
         }
-        double tc = (level.getGameTime() - e.chase) / 20.0;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             java.util.List<BlockPos> blocks = e.shelters.get(i);
-            double left = DepthChase.left(e.route, i, tc);
+            double left = e.eaten[i] < 0 ? 1
+                    : Math.max(0, Math.min(1, 1 - (level.getGameTime() - e.eaten[i]) / 20.0 / DepthChase.BREAK));
             if (blocks == null || blocks.isEmpty() || left >= 1) {
                 continue;
             }
@@ -880,7 +1203,7 @@ public final class Depth {
         for (int[] c : DepthWall.cells(e.seed, visibility)) {
             // a across (level, to the left going in), b up, k in.
             BlockPos pos = mouth.offset(-n[1] * c[0] + n[0] * c[2], c[1], n[0] * c[0] + n[1] * c[2]);
-            if (pos.getY() > ARRIVE_Y + 36) {
+            if (pos.getY() > SURFACE_Y - 4) {
                 continue; // never out of the water: it stops a few blocks under the surface
             }
             BlockState state = c[3] == DepthWall.LIGHT
@@ -923,7 +1246,7 @@ public final class Depth {
     private static void buildTunnels(Event e, ServerLevel level) {
         for (Map.Entry<Long, Integer> c : e.tunnels().cells().entrySet()) {
             BlockPos pos = e.cell(c.getKey());
-            if (pos.getY() > ARRIVE_Y + 38) {
+            if (pos.getY() > SURFACE_Y - 2) {
                 continue; // never out of the water
             }
             BlockState here = level.getBlockState(pos);

@@ -1,0 +1,172 @@
+package tremor.client.depth;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Options;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
+import tremor.core.depth.DepthRoute;
+import tremor.core.depth.DepthShelter;
+import tremor.core.depth.DepthWall;
+import tremor.network.TremorHuntPayload;
+
+/**
+ * A script's tool for the proof, never part of play ({@code /tremor depth autopilot flawless|slow}): the client swims
+ * the player along the first act's route as a player would, so that a run at the normal tick rate shows whether the
+ * chase can be won. It follows the light and the line from shelter to shelter: under each one's throat, up into the
+ * pocket, breathes what the next leg needs (a slow player twice as long), down and on; after the last, into the
+ * wall's hole. The flawless one sprint-swims all the way; the slow one keeps to 60% of that pace (it lets go of the
+ * keys whenever it goes faster), which is what a hesitant player averages. It turns the view no faster than a quick
+ * turn of the head and holds the keys itself.
+ */
+final class DepthRoutePilot {
+    private enum Mode { SWIM, RISE, BREATHE, SINK, HOLE }
+
+    /** The most it turns the view in a tick (degrees), its share of the pace when slow, and air to spare (ticks). */
+    private static final double TURN = 16, SLOW = 0.6, SPARE = 50;
+    private static Mode mode = Mode.SWIM;
+    /** The shelter it goes to next, ticks in its mode, its air on reaching the pocket and the air it wants. */
+    private static int next = 1, modeTicks, breathed, need;
+    private static boolean driving;
+    private static Vec3 last;
+    private static double speed;
+
+    private DepthRoutePilot() {
+    }
+
+    static void tick(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        TremorHuntPayload hunt = DepthClient.hunt();
+        DepthRoute r = DepthClient.route();
+        boolean on = p != null && hunt.pilot() > 0 && hunt.laid() && r != null && DepthClient.state().active()
+                && DepthClient.state().tunnels() < 0;
+        if (!on) {
+            if (driving) {
+                keys(mc.options, false, false);
+                driving = false;
+            }
+            if (r == null || !hunt.laid() || !DepthClient.state().active()) {
+                // A new run starts afresh; switched off and on within one run, it goes on where it was.
+                mode = Mode.SWIM;
+                next = 1;
+            }
+            last = null;
+            return;
+        }
+        driving = true;
+        boolean slow = hunt.pilot() == 2;
+        Vec3 c = p.position().add(0, p.getBbHeight() / 2, 0);
+        if (last != null) {
+            speed += (c.distanceTo(last) * 20 - speed) * 0.2;
+        }
+        last = c;
+        // Forward held only while slower than its pace: a slow player is let fall back to 60% of a sprint-swim.
+        boolean go = !slow || speed < SLOW * DepthRoute.SWIM;
+        while (next <= DepthRoute.SHELTERS && next < hunt.eaten().length && hunt.eaten()[next] >= 0 && mode == Mode.SWIM) {
+            next++;
+        }
+        if (next > DepthRoute.SHELTERS && mode == Mode.SWIM) {
+            mode = Mode.HOLE;
+        }
+        modeTicks++;
+        Options o = mc.options;
+        switch (mode) {
+            case SWIM -> {
+                Vec3 under = under(r, next);
+                steer(p, under);
+                keys(o, go, go);
+                if (Math.hypot(c.x - under.x, c.z - under.z) < 1.0 && Math.abs(c.y - under.y) < 1.5) {
+                    set(Mode.RISE);
+                }
+            }
+            case RISE -> {
+                Vec3 pocket = pocket(r, next);
+                steer(p, pocket.add(0, 3, 0));
+                keys(o, go, go);
+                if (p.getEyePosition().distanceTo(pocket) < 1.2 || modeTicks > 60) {
+                    keys(o, false, false);
+                    breathed = p.getAirSupply();
+                    // Air for the next leg at its pace, from under this throat to under the next (or the hole).
+                    double leg = under(r, next).distanceTo(next < DepthRoute.SHELTERS ? under(r, next + 1) : holeFront(r)) + 8;
+                    need = (int) Math.min(p.getMaxAirSupply(), leg / ((slow ? SLOW : 1) * DepthRoute.SWIM) * 20 + SPARE);
+                    set(Mode.BREATHE);
+                }
+            }
+            case BREATHE -> {
+                keys(o, false, false);
+                boolean enough = p.getAirSupply() >= need;
+                if (enough && (!slow || modeTicks >= 2 * breathed(need - breathed))) {
+                    set(Mode.SINK);
+                }
+            }
+            case SINK -> {
+                Vec3 under = under(r, next);
+                steer(p, under.add(0, -3, 0.01));
+                // Out of the air by sinking (nobody swims with their head in the air), then swimming down the throat.
+                boolean inAir = !p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
+                keys(o, go && !inAir, go && !inAir);
+                o.keyShift.setDown(inAir);
+                if (c.y < under.y + 0.5 || modeTicks > 60) {
+                    next++;
+                    set(Mode.SWIM);
+                }
+            }
+            case HOLE -> {
+                int[] n = DepthWall.facing(r);
+                int h = r.hole();
+                Vec3 mouth = new Vec3(Math.floor(r.x(h)) + 0.5, Math.floor(r.y(h)) + 0.5, Math.floor(r.z(h)) + 0.5);
+                Vec3 front = holeFront(r);
+                boolean lined = Math.hypot(c.x - front.x, c.z - front.z) < 1.2 && Math.abs(c.y - mouth.y) < 1;
+                steer(p, lined || modeTicks > 400 ? mouth.add(n[0] * 3, -0.3, n[1] * 3) : front);
+                keys(o, go, go);
+                if (lined) {
+                    modeTicks = 401;
+                }
+            }
+        }
+    }
+
+    /** How many ticks a flawless player breathes to gain {@code more} ticks of air (vanilla: 4 a tick). */
+    private static int breathed(int more) {
+        return Math.max(0, more) / 4;
+    }
+
+    /** The middle of shelter {@code i}'s pocket. */
+    private static Vec3 pocket(DepthRoute r, int i) {
+        return new Vec3(Math.floor(r.x(i)) + DepthShelter.POCKET_X, Math.floor(r.y(i)) + DepthShelter.POCKET_Y,
+                Math.floor(r.z(i)) + DepthShelter.POCKET_Z);
+    }
+
+    /** A point well under shelter {@code i}'s throat, clear of its shell: from there it rises straight up. */
+    private static Vec3 under(DepthRoute r, int i) {
+        return new Vec3(Math.floor(r.x(i)) + DepthShelter.MOUTH_X, Math.floor(r.y(i)) + DepthShelter.MOUTH_Y - 5,
+                Math.floor(r.z(i)) + DepthShelter.MOUTH_Z);
+    }
+
+    /** A few blocks out in front of the wall's hole. */
+    private static Vec3 holeFront(DepthRoute r) {
+        int[] n = DepthWall.facing(r);
+        int h = r.hole();
+        return new Vec3(Math.floor(r.x(h)) + 0.5 - n[0] * 4, Math.floor(r.y(h)) + 0.5 - 1.2, Math.floor(r.z(h)) + 0.5 - n[1] * 4);
+    }
+
+    private static void set(Mode m) {
+        mode = m;
+        modeTicks = 0;
+    }
+
+    /** Turns the view toward a point (from the eyes), no faster than {@link #TURN} a tick. */
+    private static void steer(LocalPlayer p, Vec3 at) {
+        Vec3 to = at.subtract(p.getEyePosition());
+        float yaw = (float) Math.toDegrees(Math.atan2(-to.x, to.z));
+        float pitch = (float) Math.toDegrees(-Math.atan2(to.y, Math.hypot(to.x, to.z)));
+        float dy = net.minecraft.util.Mth.wrapDegrees(yaw - p.getYRot());
+        p.setYRot(p.getYRot() + (float) Math.max(-TURN, Math.min(TURN, dy)));
+        p.setXRot(p.getXRot() + (float) Math.max(-TURN, Math.min(TURN, pitch - p.getXRot())));
+    }
+
+    private static void keys(Options o, boolean forward, boolean sprint) {
+        o.keyUp.setDown(forward);
+        o.keySprint.setDown(sprint);
+        o.keyShift.setDown(false);
+    }
+}

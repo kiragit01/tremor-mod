@@ -41,6 +41,16 @@ public final class DepthRoute {
 
     /** The route of {@code seed} from the start {@code (sx, sy, sz)}. */
     public static DepthRoute of(long seed, double sx, double sy, double sz) {
+        return of(seed, sx, sy, sz, Double.NaN, Double.NaN);
+    }
+
+    /**
+     * The route of {@code seed} from the start {@code (sx, sy, sz)}, setting off at the world yaw {@code setOffYaw}
+     * (radians; 0 toward -z, a quarter turn toward +x) with a first leg {@code firstLeg} blocks long: laid from where
+     * the player is when the chase begins, away from the creature, its first shelter at the edge of sight. Either NaN:
+     * drawn from the seed as ever.
+     */
+    public static DepthRoute of(long seed, double sx, double sy, double sz, double setOffYaw, double firstLeg) {
         Random random = new Random(seed);
         int n = SHELTERS + 2;
         double[] x = new double[n], y = new double[n], z = new double[n], s = new double[n];
@@ -48,6 +58,9 @@ public final class DepthRoute {
         y[0] = sy;
         z[0] = sz;
         double setOff = Math.toRadians((random.nextDouble() * 2 - 1) * SET_OFF_DEGREES), yaw = setOff;
+        if (!Double.isNaN(setOffYaw)) {
+            setOff = yaw = setOffYaw;
+        }
         double wander = Math.toRadians(WANDER_DEGREES);
         for (int i = 1; i < n; i++) {
             if (i > 1) {
@@ -67,7 +80,11 @@ public final class DepthRoute {
             if (y[i - 1] + dy > sy + ABOVE || y[i - 1] + dy < sy - BELOW) {
                 dy = -dy;
             }
-            double leg = LEG_MIN + random.nextDouble() * (LEG_MAX - LEG_MIN), flat = Math.sqrt(leg * leg - dy * dy);
+            double leg = LEG_MIN + random.nextDouble() * (LEG_MAX - LEG_MIN);
+            if (i == 1 && !Double.isNaN(firstLeg)) {
+                leg = firstLeg;
+            }
+            double flat = Math.sqrt(leg * leg - dy * dy);
             x[i] = x[i - 1] + flat * Math.sin(yaw);
             y[i] = y[i - 1] + dy;
             z[i] = z[i - 1] - flat * Math.cos(yaw);
