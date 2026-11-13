@@ -84,6 +84,11 @@ public final class BellyEnding {
     /** They rise this far inside the oil's edge, then keep within ROAM of a spot SHORE_OUT beyond it (blocks). */
     static final double RISE_IN = 1.5, SHORE_OUT = 5, ROAM = 3;
     /**
+     * Risen, it wades out WADE_STEP blocks a tick to WADE_OUT blocks past the oil's edge; one that strays into the oil
+     * later is steered out at WADE_SPEED of its own speed (a villager's 0.5 would be a run at 1).
+     */
+    static final double WADE_STEP = 0.07, WADE_OUT = 1.5, WADE_SPEED = 0.8;
+    /**
      * Taken: the stain wells up under it, it sinks after SINK_DELAY over SINK_TICKS, and the stain draws back
      * STAIN_STAY after over STAIN_RECEDE.
      */
@@ -125,10 +130,10 @@ public final class BellyEnding {
         final Mob mob;
         final boolean noAi, noGravity, invulnerable;
         final double x, z, fromY, toY;
-        /** 0 rising, 1 about the shore, 2 sinking, 3 gone. */
+        /** 0 rising, 4 wading out, 1 about the shore, 2 sinking, 3 gone. */
         int state;
         int t, slot = -1;
-        BlockPos shore;
+        BlockPos shore, wade;
         double sinkFrom, sinkTo;
 
         Riser(Belly.KeptMob kept, Mob mob, double x, double z, double fromY, double toY) {
@@ -237,7 +242,7 @@ public final class BellyEnding {
                 break;
             }
         }
-        List<Riser> about = e == null ? List.of() : e.risers.stream().filter(r -> r.state == 1)
+        List<Riser> about = e == null ? List.of() : e.risers.stream().filter(r -> r.state == 1 || r.state == 4)
                 .sorted(java.util.Comparator.comparingDouble(r -> index < 0 ? r.mob.distanceToSqr(player) : 0)).toList();
         int i = Math.max(0, index);
         if (lure.isEmpty() || i >= about.size() || !take(player, about.get(i).mob, lure)) {
@@ -494,16 +499,19 @@ public final class BellyEnding {
                     r.mob.setPos(r.x, r.fromY + (r.toY - r.fromY) * k, r.z);
                     drip(level, r.mob, r.toY, 2);
                     if (r.t >= RISE_TICKS) {
-                        release(r);
-                        r.state = 1;
+                        r.state = 4;
                         r.t = 0;
                     }
                 }
-                case 1 -> {
+                case 1, 4 -> {
                     if (r.t < DRIP_TICKS && level.random.nextDouble() < 1 - r.t / (double) DRIP_TICKS) {
                         drip(level, r.mob, Double.NEGATIVE_INFINITY, 1);
                     }
-                    calm(r);
+                    if (r.state == 4) {
+                        wade(r, level);
+                    } else {
+                        calm(r);
+                    }
                 }
                 case 2 -> sink(e, r, level);
                 default -> {
@@ -535,6 +543,7 @@ public final class BellyEnding {
         double top = cell.getY() + OilPatch.BED_TOP;
         Riser riser = new Riser(kept, mob, cell.getX() + 0.5, cell.getZ() + 0.5, top - mob.getBbHeight() - 0.3, top);
         riser.slot = slot;
+        riser.wade = edge(e, angle, WADE_OUT);
         riser.shore = edge(e, angle, SHORE_OUT + 2 * BellyLayout.hash(slot, 11, SEED));
         riser.shore = new BlockPos(riser.shore.getX(), (int) Math.floor(surface(level, riser.shore.getX(),
                 riser.shore.getZ())), riser.shore.getZ());
@@ -563,15 +572,33 @@ public final class BellyEnding {
         r.mob.setYBodyRot(yaw);
     }
 
-    /** Risen: its own again, walking out of the oil to its spot, kept to the shore, and still unharmed. */
+    /**
+     * Risen: it walks out of the oil onto the shore, moved by this class (no mob's own legs or path get it out of the
+     * oil: to the pathfinder one there is neither on the ground nor in water), the client animating its legs from the
+     * steps; on dry ground it is its own again.
+     */
+    private static void wade(Riser r, ServerLevel level) {
+        double dx = r.wade.getX() + 0.5 - r.mob.getX(), dz = r.wade.getZ() + 0.5 - r.mob.getZ();
+        double d = Math.hypot(dx, dz);
+        if (d < WADE_STEP) {
+            release(r);
+            r.state = 1;
+            return;
+        }
+        double x = r.mob.getX() + dx / d * WADE_STEP, z = r.mob.getZ() + dz / d * WADE_STEP;
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        r.mob.setPos(x, surface(level, (int) Math.floor(x), (int) Math.floor(z)), z);
+        r.mob.setYRot(yaw);
+        r.mob.setYHeadRot(yaw);
+        r.mob.setYBodyRot(yaw);
+    }
+
+    /** Out of the oil: its own again, walking to its spot, kept to the shore, and still unharmed. */
     private static void release(Riser r) {
         r.mob.noPhysics = false;
         r.mob.setNoGravity(r.noGravity);
         r.mob.setNoAi(r.noAi);
         r.mob.restrictTo(r.shore, (int) ROAM);
-        // Out of the oil once risen: it reads as black on them, and the pool is not theirs to wander.
-        r.mob.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER, -1);
-        r.mob.setPathfindingMalus(net.minecraft.world.level.pathfinder.PathType.WATER_BORDER, -1);
         r.mob.getNavigation().moveTo(r.shore.getX() + 0.5, r.shore.getY(), r.shore.getZ() + 0.5, 1.0);
     }
 
@@ -588,8 +615,13 @@ public final class BellyEnding {
             pet.setOrderedToSit(true); // on the shore: it would follow its owner off it
             pet.setInSittingPose(true);
         }
-        if (r.t % (inOil ? 5 : 40) == 0 && (inOil
-                || r.mob.distanceToSqr(Vec3.atBottomCenterOf(r.shore)) > (ROAM + 4) * (ROAM + 4))) {
+        if (inOil) {
+            // Out of the oil on its own legs, straight for its spot: no path can start in the oil (to the pathfinder a
+            // mob there is neither on the ground nor in water), so it is steered without one.
+            r.mob.getNavigation().stop();
+            r.mob.getMoveControl().setWantedPosition(r.shore.getX() + 0.5, r.shore.getY(), r.shore.getZ() + 0.5,
+                    WADE_SPEED);
+        } else if (r.t % 40 == 0 && r.mob.distanceToSqr(Vec3.atBottomCenterOf(r.shore)) > (ROAM + 4) * (ROAM + 4)) {
             r.mob.getNavigation().moveTo(r.shore.getX() + 0.5, r.shore.getY(), r.shore.getZ() + 0.5, 1.0);
         }
     }
@@ -604,7 +636,7 @@ public final class BellyEnding {
             return false;
         }
         for (Riser r : e.risers) {
-            if (r.mob == mob && r.state == 1) {
+            if (r.mob == mob && (r.state == 1 || r.state == 4)) {
                 ServerLevel level = (ServerLevel) mob.level();
                 r.state = 2;
                 r.t = 0;
