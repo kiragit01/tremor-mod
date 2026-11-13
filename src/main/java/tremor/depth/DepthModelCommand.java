@@ -20,7 +20,7 @@ import tremor.network.TremorDepthModelPayload;
 import tremor.network.TremorDepthPayload;
 
 /**
- * {@code /tremor depth model [scale] [skin] | form <name> | maw teeth|plates|whirl|open|close | off}: the Depth's creature made small to be looked at whole
+ * {@code /tremor depth model [scale] [skin] | form <name> | maw teeth|plates|whirl|open|close | swim <speed> | off}: the Depth's creature made small to be looked at whole
  * ({@link DepthModel}; 1:8, slick and the teardrop until told otherwise, each kept for the next), in one of its shapes
  * ({@link DepthForm#NAMES}), drawn by the asking player's client in the level they are in: its middle nine tenths of
  * its length ahead of their eyes along the way they look (snapped to one of the four), raised so that its underside
@@ -62,21 +62,33 @@ public final class DepthModelCommand {
                 }
                 // Where it is: opening or shutting the maw must not move the model.
                 shown = new TremorDepthModelPayload(true, shown.scale(), shown.skin(), shown.form(), shown.x(),
-                        shown.y(), shown.z(), shown.facing(), maw);
+                        shown.y(), shown.z(), shown.facing(), maw, shown.swim());
                 PacketDistributor.sendToPlayer(ctx.getSource().getPlayerOrException(), shown);
                 return 1;
             }));
         }
+        // Gliding past head first as the chase's creature does, from where it lies now (0 stops it where it was put).
+        LiteralArgumentBuilder<CommandSourceStack> swim = Commands.literal("swim").then(
+                Commands.argument("speed", DoubleArgumentType.doubleArg(0, 200)).executes(ctx -> {
+                    if (shown == null) {
+                        return 0;
+                    }
+                    shown = new TremorDepthModelPayload(true, shown.scale(), shown.skin(), shown.form(), shown.x(),
+                            shown.y(), shown.z(), shown.facing(), maw, DoubleArgumentType.getDouble(ctx, "speed"));
+                    PacketDistributor.sendToPlayer(ctx.getSource().getPlayerOrException(), shown);
+                    return 1;
+                }));
         return Commands.literal("model")
                 .executes(ctx -> show(ctx, scale, skin, form))
                 .then(Commands.literal("off").executes(ctx -> {
                     shown = null;
                     PacketDistributor.sendToPlayer(ctx.getSource().getPlayerOrException(),
-                            new TremorDepthModelPayload(false, scale, skin, form, 0, 0, 0, 0, maw));
+                            new TremorDepthModelPayload(false, scale, skin, form, 0, 0, 0, 0, maw, 0));
                     return 1;
                 }))
                 .then(forms)
                 .then(maws)
+                .then(swim)
                 .then(scaleArg);
     }
 
@@ -94,7 +106,7 @@ public final class DepthModelCommand {
         // Small, its underside clears the feet; at full size or half (the box far below the body's belly) its axis at
         // the eyes, so it lies in the Depth's water from a camera at mid depth.
         double y = scale <= 2 ? from.y : Math.max(from.y, player.getY() + 3 - b[2] / scale);
-        shown = new TremorDepthModelPayload(true, scale, skin, form, x, y, z, eye.get2DDataValue(), maw);
+        shown = new TremorDepthModelPayload(true, scale, skin, form, x, y, z, eye.get2DDataValue(), maw, 0);
         PacketDistributor.sendToPlayer(player, shown);
         String ratio = scale % 1 == 0 ? String.valueOf((long) scale) : String.valueOf(scale);
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,

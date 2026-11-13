@@ -73,6 +73,9 @@ final class DepthModelLod {
         /** Per plate cell: its texture and corner greys. */
         int[] plateTex;
         float[] plateGrey;
+        /** Per cell of the layer under the skin (the near levels of a form that holds still): texture, greys. */
+        int[] underTex;
+        float[] underGrey;
 
         Level(int side) {
             this.side = side;
@@ -111,7 +114,7 @@ final class DepthModelLod {
      */
     static int[] draw(MultiBufferSource.BufferSource buffers, Turned turned, double[] f, double[] side, float lx,
                       float ly, float lz, double[] look, double t, DepthForm form, List<double[]> pieces,
-                      double surfaceY, double[][] plateOff) {
+                      double surfaceY, double[][] plateOff, double swum, boolean swimming) {
         frames++;
         boxCount = 0;
         double camU = -lx * scale, camV = ly * scale, camW = lz * scale;
@@ -142,7 +145,7 @@ final class DepthModelLod {
             }
         }
         queuePieces(pieces, form, lx, ly, lz);
-        queueFigure(form, surfaceY);
+        queueFigure(form, surfaceY, swum, swimming);
         int[] made = flush(buffers, turned, f, side, lx, ly, lz);
         if (frames % 400 == 0) {
             tremor.Tremor.LOGGER.info("depth model levels of detail: {} boxes, {} vertices", made[0], made[1]);
@@ -237,6 +240,18 @@ final class DepthModelLod {
             }
         }
         level.splitTex = Arrays.copyOf(pool, used);
+        if (c <= 2 && !form.living()) {
+            int under = m.underI.length;
+            level.underTex = new int[under];
+            level.underGrey = new float[under * 8];
+            for (int a = 0; a < under; a++) {
+                double x0 = -(m.underI[a] + 1) * c, y0 = m.underJ[a] * c, z0 = m.underK[a] * c;
+                double u = -(x0 + c / 2.0) * scale, v = (y0 + c / 2.0) * scale, w = (z0 + c / 2.0) * scale;
+                int material = form.material(u, v, w);
+                level.underTex[a] = texOf(material, u, v, w);
+                corners(form, material, x0, y0, z0, c, 1, level.underGrey, a * 8);
+            }
+        }
         int plates = m.plateI.length;
         level.plateTex = new int[plates];
         level.plateGrey = new float[plates * 8];
@@ -374,6 +389,18 @@ final class DepthModelLod {
                 }
             }
         }
+        // The layer under the skin, as the 1:8 model has it: where the shell's shifted blocks leave a cell open, what
+        // shows is the hide a block in, never the black inside.
+        for (int n = 0; level.underTex != null && n < m.underI.length; n++) {
+            double cx = -(m.underI[n] + 0.5) * c - lx, cy = (m.underJ[n] + 0.5) * c - ly, cz = (m.underK[n] + 0.5) * c - lz;
+            double d = Math.sqrt(cx * cx + cy * cy + cz * cz);
+            if (d < near || d > far || d > 2.0 * c && cx * look[0] + cy * look[1] + cz * look[2] < d * cosView - 1.8 * c) {
+                continue;
+            }
+            float x0 = -(m.underI[n] + 1) * c, y0 = m.underJ[n] * c, z0 = m.underK[n] * c;
+            queue(new double[]{x0, y0, z0}, new double[]{x0 + c, y0 + c, z0 + c}, ~m.underFaces[n] & 63,
+                    level.underTex[n], x0, y0, z0, c, level.underGrey, n * 8);
+        }
         if (plateOff == null) {
             return;
         }
@@ -502,12 +529,19 @@ final class DepthModelLod {
 
     /**
      * A figure the size of a player (two blocks, in the creature's real blocks) a few blocks before the maw, facing
-     * it; and a small oak boat on the water's surface above the head on the eye's side.
+     * it; and a small oak boat on the water's surface above the head on the eye's side. Both stay where they are in
+     * the water while the creature glides ({@code swum} model blocks so far); then the figure stands beside the flank,
+     * out of the way of the head, where the creature first lay.
      */
-    private static void queueFigure(DepthForm form, double surfaceY) {
+    private static void queueFigure(DepthForm form, double surfaceY, double swum, boolean swimming) {
         double[] maw = form.maw();
         double px = 1 / 16.0 / scale;
-        double fx = -(maw[0] - 6) / scale, fy = (maw[1] - 16) / scale, fz = maw[2] / scale;
+        double fx = -(maw[0] - 6) / scale - swum, fy = (maw[1] - 16) / scale, fz = maw[2] / scale;
+        if (swimming) {
+            fx = -120 / scale - swum;
+            fy = form.eye()[1] / scale - 1;
+            fz = (flank(form) - 8) / scale;
+        }
         int skin = typeId(blockSprite(Blocks.TERRACOTTA)), shirt = typeId(blockSprite(Blocks.CYAN_WOOL)),
                 pants = typeId(blockSprite(Blocks.BLUE_WOOL)), hair = typeId(blockSprite(Blocks.BROWN_WOOL)),
                 planks = typeId(blockSprite(Blocks.OAK_PLANKS));
@@ -522,13 +556,29 @@ final class DepthModelLod {
         }
         // The boat: a hull of planks some 1.4 wide and 2.6 long, its floor a little under the surface.
         double[] at = DepthForm.surface(form::outside, 60, 0, 0, 0, 0, -1);
-        double bx = -60 / scale, bz = (at[2] - 30) / scale, by = surfaceY - 0.3;
+        double bx = -60 / scale - swum, bz = (at[2] - 30) / scale, by = surfaceY - 0.3;
         double[][] hull = {{-1.3, 0, -0.7, 1.3, 0.15, 0.7}, {-1.3, 0.15, -0.7, 1.3, 0.55, -0.58},
                 {-1.3, 0.15, 0.58, 1.3, 0.55, 0.7}, {-1.3, 0.15, -0.58, -1.18, 0.55, 0.58},
                 {1.18, 0.15, -0.58, 1.3, 0.55, 0.58}, {-0.2, 0.15, -0.58, 0.2, 0.3, 0.58}};
         for (double[] p : hull) {
             queue(bx + p[0], by + p[1], bz + p[2], bx + p[3], by + p[4], bz + p[5], 0, 1, planks);
         }
+    }
+
+    private static DepthForm flankFor;
+    private static double flankW;
+
+    /** The most outward the eye's side of the form comes at the eye's height (real w, negative). */
+    private static double flank(DepthForm form) {
+        if (flankFor != form) {
+            flankFor = form;
+            flankW = 0;
+            double v = form.eye()[1];
+            for (double u = form.maw()[0] + 10; u < form.bounds()[1]; u += 10) {
+                flankW = Math.min(flankW, DepthForm.surface(form::outside, u, v, 0, 0, 0, -1)[2]);
+            }
+        }
+        return flankW;
     }
 
     /** A box of one grey all over. */

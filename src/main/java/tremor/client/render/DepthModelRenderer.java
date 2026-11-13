@@ -71,6 +71,8 @@ public final class DepthModelRenderer {
     private static final double DARK_FLESH = 0.55;
 
     private static TremorDepthModelPayload shown;
+    /** The scene time the model began to glide from where it was put (NaN: at the next frame). */
+    private static double swimFrom = Double.NaN;
     private static ClientLevel shownIn;
     private static double requested = Double.NaN;
     private static int requestedForm = -1;
@@ -123,6 +125,7 @@ public final class DepthModelRenderer {
 
     public static void accept(TremorDepthModelPayload payload) {
         shown = payload.on() ? payload : null;
+        swimFrom = Double.NaN;
         shownIn = Minecraft.getInstance().level;
         if (shown != null && !DepthModelLod.wanted(shown.scale()) && (shown.scale() != requested || shown.form() != requestedForm
                 || (shown.maw() >= 2) != requestedPlates)) {
@@ -186,23 +189,28 @@ public final class DepthModelRenderer {
         double mid = (b[0] + b[1]) / 2 / shown.scale();
         Vec3 cam = event.getCamera().getPosition();
         double dx = cam.x - shown.x() - mid * f[0], dy = cam.y - shown.y(), dz = cam.z - shown.z() - mid * f[2];
-        float lx = (float) (dx * f[0] + dz * f[2]), ly = (float) dy, lz = (float) (dx * side[0] + dz * side[2]);
+        // The scene's own time: still while the game's ticks are frozen (a film steps them a frame at a time).
+        double t = (level.getGameTime() + (level.tickRateManager().runsNormally()
+                ? event.getPartialTick().getGameTimeDeltaPartialTick(false) : 0)) / 20.0;
+        if (Double.isNaN(swimFrom)) {
+            swimFrom = t;
+        }
+        // Gliding head first (its head lies toward +f): the camera falls back along it as far as it has gone.
+        double swum = shown.swim() * (t - swimFrom);
+        float lx = (float) (dx * f[0] + dz * f[2] - swum), ly = (float) dy, lz = (float) (dx * side[0] + dz * side[2]);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = TURNED.set(buffers.getBuffer(RenderType.solid()), f, UP, side);
         int vertices = 0, drawn = lod ? 0 : count;
         for (int n = 0; n < count && !lod; n++) {
             vertices += meshes[n].emitCorners(out, xs[n] - lx, ys[n] - ly, zs[n] - lz, hiddens[n], FULL, shades[n]);
         }
-        // The scene's own time: still while the game's ticks are frozen (a film steps them a frame at a time).
-        double t = (level.getGameTime() + (level.tickRateManager().runsNormally()
-                ? event.getPartialTick().getGameTimeDeltaPartialTick(false) : 0)) / 20.0;
         if (lod) {
             org.joml.Vector3f look = event.getCamera().getLookVector();
             double[] localLook = {look.x() * f[0] + look.z() * f[2], look.y(), look.x() * side[0] + look.z() * side[2]};
             buffers.endBatch(RenderType.solid());
             int[] made = DepthModelLod.draw(buffers, TURNED, f, side, lx, ly, lz, localLook, t, model.form,
                     model.form.living() ? model.form.pieces(t) : model.form.pieces(), 200 - shown.y(),
-                    model.maw != null ? mawOffsets(model.maw, t) : null);
+                    model.maw != null ? mawOffsets(model.maw, t) : null, swum, shown.swim() > 0);
             drawn += made[0];
             vertices += made[1];
             pieces.clear();
