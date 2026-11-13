@@ -1,6 +1,6 @@
 """The ultraviolet lamp's states, from its drawn texture (uv_lamp.png): the body with its crank in four places of a turn
 (uv_lamp_crank0..3, crank0 as drawn) and the lens alone in four charges (uv_lamp_lens_full, _mid, _low, _spent), laid
-over each other by the item's models. Run from the repository root: python docs/textures_draft/uv_lamp_states.py"""
+over each other by the item's models. Run from the repository root: python tools/uv_lamp_states.py"""
 from PIL import Image
 
 D = "src/main/resources/assets/tremor/textures/item/"
