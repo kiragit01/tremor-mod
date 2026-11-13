@@ -159,6 +159,9 @@ public final class Depth {
         double charge = 1;
         /** Whether the player is cranking the lamp's generator now (holding the use key with it). */
         boolean cranking;
+        /** Whether the player has been told the ultraviolet's key (on first having the lamp) and the crank's (when the
+         * charge first ran out): once each a run, in the action bar, by the keys' real bindings. */
+        boolean uvHinted, crankHinted;
         /** This run's numbers by the world's difficulty when it began. */
         final tremor.core.depth.DepthAct act;
         /** Game time the player's head came out of the water in the cave and the tunnel's mouth began to fall in; -1:
@@ -1519,8 +1522,29 @@ public final class Depth {
             if (e.charge <= 0) {
                 e.charge = 0;
                 e.uv = false;
-                lanternSays(player, "Lantern: light (the ultraviolet is spent)");
+                crankHint(e, player, false);
             }
+        }
+        if (!e.uvHinted && hasLamp(player)) {
+            e.uvHinted = true;
+            player.displayClientMessage(Component.translatable("tremor.depth.uv_hint", Component.keybind("key.swapOffhand")), true);
+        }
+        // The charge on the lamp itself, for its slot's bar and its lens (written in steps, not every tick).
+        for (net.minecraft.world.item.ItemStack stack : player.getInventory().items) {
+            if (stack.is(tremor.item.TremorItems.UV_LAMP.get()) && Math.abs(tremor.item.UvLampItem.charge(stack) - e.charge) > 0.015
+                    || stack.is(tremor.item.TremorItems.UV_LAMP.get()) && (e.charge == 0 || e.charge == 1)
+                    && tremor.item.UvLampItem.charge(stack) != (float) e.charge) {
+                tremor.item.UvLampItem.charge(stack, (float) e.charge);
+            }
+        }
+    }
+
+    /** The crank's key, by its real binding, in the game's own manner (as it says which key dismounts): the first
+     * time the charge runs out, and again whenever the ultraviolet is wanted with none left ({@code again}). */
+    private static void crankHint(Event e, ServerPlayer player, boolean again) {
+        if (!e.crankHinted || again) {
+            e.crankHinted = true;
+            player.displayClientMessage(Component.translatable("tremor.depth.crank_hint", Component.keybind("key.use")), true);
         }
     }
 
@@ -1536,7 +1560,7 @@ public final class Depth {
 
     /**
      * The swap-hands key, while in the Depth's play, turns the lantern between its ordinary beam and ultraviolet (no
-     * hands are swapped); the action bar says which is on.
+     * hands are swapped); the lamp may be anywhere in the pack. The beam's violet says which is on.
      */
     public static void onSwapHands(net.neoforged.neoforge.event.entity.living.LivingSwapItemsEvent.Hands swap) {
         if (event != null && event.player.equals(swap.getEntity().getUUID()) && event.playing && event.phase == Phase.INSIDE
@@ -1551,11 +1575,10 @@ public final class Depth {
             return;
         }
         if (!e.uv && e.charge < 0.05) {
-            lanternSays(player, "Lantern: light (the ultraviolet is spent)");
+            crankHint(e, player, true);
             return;
         }
         e.uv = !e.uv;
-        lanternSays(player, e.uv ? "Lantern: ultraviolet" : "Lantern: light");
         Tremor.LOGGER.info("depth: the lantern on {}", e.uv ? "ultraviolet" : "light");
     }
 
@@ -1564,13 +1587,6 @@ public final class Depth {
      * a film turns them off ({@code /tremor depth quiet on}) so that none stands in its frames. They are logged anyway.
      */
     private static boolean quiet;
-
-    /** The lantern's word in the action bar; a film ({@code quiet}) keeps its frames clear of it. */
-    private static void lanternSays(ServerPlayer player, String text) {
-        if (!quiet) {
-            player.displayClientMessage(Component.literal(text), true);
-        }
-    }
 
     private static void status(ServerPlayer player, String part) {
         if (!quiet) {

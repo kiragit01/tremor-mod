@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "tremor:item/uv_lamp_crank1",
+    "layer1": "tremor:item/uv_lamp_lens_mid"
+  }
+}
