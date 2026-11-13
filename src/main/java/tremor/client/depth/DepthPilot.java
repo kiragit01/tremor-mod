@@ -47,8 +47,10 @@ final class DepthPilot {
         LocalPlayer p = mc.player;
         DepthTunnels t = DepthClient.tunnels();
         var oil = DepthClient.oil();
+        // Before the hole the first act's autopilot drives, if it is on (DepthRoutePilot); this one takes over inside.
         boolean on = oil.pilot() && DepthClient.state().active() && t != null
-                && p != null && DepthClient.here();
+                && p != null && DepthClient.here()
+                && !(DepthClient.hunt().pilot() > 0 && DepthClient.state().tunnels() < 0);
         if (!on) {
             if (driving) {
                 keys(mc.options, false, false, false, false);
