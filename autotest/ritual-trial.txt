@@ -1,0 +1,78 @@
+# The shards' ritual as the trial's way in, on normal: once by /tremor ritual and once by eight real shards thrown
+# on a field, each time the take, the wasteland (the runner autopilot), sinking, and the Depth beginning, then leaving.
+# Frames: a every 4 ticks from the huge one coming (TAKING) to the wasteland, b the same for the shards' pass,
+# s every 5 seconds through both passes.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ritual-trial.txt -Ptremor_autotest_timeout=1500
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback false
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty peaceful
+cmd difficulty normal
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+# A field 120 blocks across round the meadow of depth-all-run.txt (dry land, loaded before it is filled).
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor depth quiet off
+cmd tremor depth autopilot run
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+hud on
+every 100 s
+
+log --- pass 1: /tremor ritual
+cmd tremor ritual
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+every 4 a
+waitfor 1200 wasteland: CALM
+wait 40
+every 100 s
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+waitfor 600 depth: VOID
+wait 100
+cmd tremor depth leave
+wait 120
+
+log --- pass 2: eight shards thrown
+cmd tremor despawn all
+cmd kill @e[type=item,distance=..120]
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+wait 40
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+hold drop 2
+waitfor 600 ritual: STILL
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+every 4 b
+waitfor 1200 wasteland: CALM
+wait 40
+every 100 s
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+waitfor 600 depth: VOID
+wait 100
+cmd tremor depth leave
+wait 80
+every 0 s
+quit
