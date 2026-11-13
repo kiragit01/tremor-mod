@@ -83,6 +83,7 @@ public final class TremorConfig {
         public final ModConfigSpec.DoubleValue frenzyAmplitudeFactor;
         public final ModConfigSpec.IntValue frenzyBuildupTicks;
         public final ModConfigSpec.IntValue frenzySeconds;
+        public final ModConfigSpec.IntValue bellyOldCaches;
         public final ModConfigSpec.DoubleValue waterFactor;
         public final ModConfigSpec.DoubleValue rustlingFactor;
         public final ModConfigSpec.DoubleValue conductivityInsulating;
@@ -478,6 +479,13 @@ public final class TremorConfig {
                     .translation(KEY + "items.frenzyBuildupTicks").defineInRange("frenzyBuildupTicks", 20, 1, 600);
             frenzySeconds = b.comment("A frenzy that has not reached the player in this long dies down (seconds)")
                     .translation(KEY + "items.frenzySeconds").defineInRange("frenzySeconds", 90, 5, 3600);
+            b.pop();
+
+            b.comment("The belly's ending: the shore of the oil after the Depth").translation(KEY + "belly").push("belly");
+            bellyOldCaches = b.comment("Rubble caches of old loot on the shore at every ending, beyond those holding",
+                            "the player's own things: what earlier victims carried (invented loot, never a real",
+                            "player's things); 0 = none")
+                    .translation(KEY + "belly.oldCaches").defineInRange("oldCaches", 3, 0, 8);
             b.pop();
 
             spawn = new Spawn(b);

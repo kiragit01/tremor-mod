@@ -105,8 +105,12 @@ public final class BellyEnding {
     /** About this many stacks to a cache, at most CACHES_MAX, CACHE_BEYOND..+CACHE_SPAN blocks past the oil, along CACHE_WIDTH. */
     static final int CACHE_STACKS = 3, CACHES_MAX = 4;
     static final double CACHE_BEYOND = 2.5, CACHE_SPAN = 4, CACHE_WIDTH = 50;
-    /** With nothing of the player's in the store, this many caches of old loot ({@link #OLD_LOOT}). */
-    static final int OLD_CACHES = 3;
+    /**
+     * Caches of old loot ({@link #OLD_LOOT}, how many: the config's {@code belly.oldCaches}) lie OLD_GAP..+OLD_WIDTH
+     * blocks along the shore beyond the player's own (which keep the stretch round the arrival, so are found first);
+     * with none of the player's they take that stretch.
+     */
+    static final double OLD_GAP = 6, OLD_WIDTH = 24;
     static final ResourceKey<net.minecraft.world.level.storage.loot.LootTable> OLD_LOOT = ResourceKey.create(
             net.minecraft.core.registries.Registries.LOOT_TABLE,
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "chests/belly_cache"));
@@ -157,7 +161,8 @@ public final class BellyEnding {
         }
     }
 
-    private record Cache(BlockPos pos, List<Belly.KeptItem> items) {
+    /** A cache laid: the player's own things in it, or (an old one) the old loot it was given. */
+    private record Cache(BlockPos pos, List<Belly.KeptItem> items, List<ItemStack> loot) {
     }
 
     /** A stain under a mob taken, and the tick (of the event) it draws back at. */
@@ -179,6 +184,8 @@ public final class BellyEnding {
         final Deque<Belly.KeptMob> waiting = new ArrayDeque<>();
         final List<Belly.KeptMob> taken = new ArrayList<>();
         final List<Cache> caches = new ArrayList<>();
+        /** Drawn once an ending: where the old caches lie and what each holds, so no two shores are alike. */
+        long oldSeed;
         final List<Blot> blots = new ArrayList<>();
         final boolean[] slots = new boolean[SHORE_MAX];
         /** The places along the shore, the nearest to the player's arrival first (they look that way). */
@@ -216,13 +223,17 @@ public final class BellyEnding {
 
     // ---- commands ----
 
-    /** {@code /tremor belly ending [take [<n>]|cache|leave|status]}: take and cache for films (the nearest one). */
+    /**
+     * {@code /tremor belly ending [take [<n>]|cache [near]|leave|status]}: take and cache for films (the nearest one;
+     * {@code cache near} only puts the player a few blocks off it, looking at it).
+     */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("ending").executes(BellyEnding::startCommand)
                 .then(Commands.literal("take").executes(ctx -> takeCommand(ctx, -1))
                         .then(Commands.argument("index", IntegerArgumentType.integer(0))
                         .executes(ctx -> takeCommand(ctx, IntegerArgumentType.getInteger(ctx, "index")))))
-                .then(Commands.literal("cache").executes(BellyEnding::cacheCommand))
+                .then(Commands.literal("cache").executes(ctx -> cacheCommand(ctx, false))
+                        .then(Commands.literal("near").executes(ctx -> cacheCommand(ctx, true))))
                 .then(Commands.literal("leave").executes(BellyEnding::leaveCommand))
                 .then(Commands.literal("status").executes(BellyEnding::statusCommand));
     }
@@ -260,8 +271,8 @@ public final class BellyEnding {
         return 1;
     }
 
-    /** Breaks the nearest cache open, as a shovel would. */
-    private static int cacheCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    /** Breaks the nearest cache open, as a shovel would; or (near) stands the player by it, for a film. */
+    private static int cacheCommand(CommandContext<CommandSourceStack> ctx, boolean near) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         Event e = event;
         Cache nearest = e == null ? null : e.caches.stream().filter(c -> player.level().getBlockState(c.pos)
@@ -270,6 +281,16 @@ public final class BellyEnding {
         if (nearest == null) {
             ctx.getSource().sendFailure(Component.literal("No cache"));
             return 0;
+        }
+        if (near) {
+            Vec3 c = Vec3.atCenterOf(nearest.pos);
+            double dx = player.getX() - c.x, dz = player.getZ() - c.z, d = Math.max(0.01, Math.hypot(dx, dz));
+            double x = c.x + dx / d * 3.5, z = c.z + dz / d * 3.5;
+            double y = surface((ServerLevel) player.level(), (int) Math.floor(x), (int) Math.floor(z));
+            float yaw = (float) Math.toDegrees(Math.atan2(-(c.x - x), c.z - z));
+            float pitch = (float) Math.toDegrees(Math.atan2(y + 1.62 - c.y, 3.5));
+            player.teleportTo((ServerLevel) player.level(), x, y, z, Set.of(), yaw, pitch);
+            return 1;
         }
         player.level().destroyBlock(nearest.pos, true, player);
         return 1;
@@ -400,15 +421,15 @@ public final class BellyEnding {
     }
 
     /**
-     * A cache's old loot, from the table {@code tremor:chests/belly_cache} (the mod has no loot of old things of its
-     * own; this small table holds a few of its own items).
+     * A cache's old loot, from the table {@code tremor:chests/belly_cache}: the pack one earlier victim carried (worn
+     * gear, food, torches, a few ingots, bones). Invented: no real player's things are ever given. Seeded per cache.
      */
-    private static List<ItemStack> oldLoot(ServerLevel level, BlockPos pos) {
+    private static List<ItemStack> oldLoot(ServerLevel level, BlockPos pos, long seed) {
         var table = level.getServer().reloadableRegistries().getLootTable(OLD_LOOT);
         return table.getRandomItems(new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
                         Vec3.atCenterOf(pos))
-                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST));
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST), seed);
     }
 
     /** How big a kept mob is (its type's box), to bring the biggest up first. */
@@ -433,19 +454,26 @@ public final class BellyEnding {
     /**
      * The player's things in a few rubble caches along the shore round the arrival, each half sunk in the ground (its
      * middle at about the surface), at places scattered by a hash. The store keeps the stacks until a cache is opened.
+     * Beyond them along the shore, caches of old loot: what earlier victims carried (the owner's words: the trial is
+     * hard, so other past players' loot as well, alongside the player's own).
      */
     private static void layCaches(Event e, ServerLevel level, List<Belly.KeptItem> items) {
-        // Nothing of theirs in the store: caches of old loot lie about instead (the owner's words), never empty.
-        boolean old = items.isEmpty();
-        int n = old ? OLD_CACHES : Math.min(CACHES_MAX, (items.size() + CACHE_STACKS - 1) / CACHE_STACKS);
-        double[] at = BellyLayout.spread(SEED + 5, n, CACHE_WIDTH);
+        int n = Math.min(CACHES_MAX, (items.size() + CACHE_STACKS - 1) / CACHE_STACKS);
+        int m = tremor.config.TremorConfig.COMMON.bellyOldCaches.get();
+        e.oldSeed = level.getRandom().nextLong();
+        double[] own = BellyLayout.spread(SEED + 5, n, CACHE_WIDTH);
+        double[] far = BellyLayout.flanks(e.oldSeed, m, n == 0 ? 0 : CACHE_WIDTH / 2 + OLD_GAP,
+                n == 0 ? CACHE_WIDTH / 2 : OLD_WIDTH);
         double r = PoolEdge.outer(e.arriveAngle, e.phaseOfEdge);
-        for (int i = 0; i < n; i++) {
-            double beyond = CACHE_BEYOND + CACHE_SPAN * BellyLayout.hash(i, 3, SEED);
-            BlockPos column = edge(e, e.arriveAngle + at[i] / r, beyond);
+        for (int i = 0; i < n + m; i++) {
+            boolean old = i >= n;
+            double[] at = old ? far : own;
+            int j = old ? i - n : i;
+            double beyond = CACHE_BEYOND + CACHE_SPAN * BellyLayout.hash(j, 3, old ? e.oldSeed : SEED);
+            BlockPos column = edge(e, e.arriveAngle + at[j] / r, beyond);
             // Half sunk: out along the shore's slope to where the surface lies within the block's middle half.
             for (int k = 0; k <= CACHE_SEARCH; k++) {
-                BlockPos c = edge(e, e.arriveAngle + at[i] / r, beyond + k);
+                BlockPos c = edge(e, e.arriveAngle + at[j] / r, beyond + k);
                 double f = surface(level, c.getX(), c.getZ()) % 1;
                 if (f >= 0.3 && f <= 0.75) {
                     column = c;
@@ -456,14 +484,18 @@ public final class BellyEnding {
             BlockPos pos = new BlockPos(column.getX(), (int) Math.floor(s - (s % 1 >= 0.3 ? 0 : 0.5)), column.getZ());
             level.setBlock(pos, TremorBlocks.RUBBLE_CACHE.get().defaultBlockState(), Block.UPDATE_ALL);
             List<Belly.KeptItem> held = new ArrayList<>();
-            for (int k = i; k < items.size(); k += n) {
+            for (int k = i; !old && k < items.size(); k += n) {
                 held.add(items.get(k));
             }
             if (level.getBlockEntity(pos) instanceof RubbleCacheBlockEntity cache) {
-                cache.add(old ? oldLoot(level, pos) : held.stream().map(Belly.KeptItem::stack).toList());
-                e.caches.add(new Cache(pos, held));
-                Tremor.LOGGER.info("belly ending: cache at {} {} {} with {} stacks", pos.getX(), pos.getY(), pos.getZ(),
-                        cache.stacks().size());
+                if (e.caches.stream().noneMatch(c -> c.pos.equals(pos))) {
+                    cache.clearContent(); // one left there by an ending cut short keeps its block entity: start empty
+                }
+                List<ItemStack> loot = old ? oldLoot(level, pos, e.oldSeed + j * 0x9E3779B97F4A7C15L) : List.of();
+                cache.add(old ? loot : held.stream().map(Belly.KeptItem::stack).toList());
+                e.caches.add(new Cache(pos, held, loot));
+                Tremor.LOGGER.info("belly ending: {} cache at {} {} {} with {}", old ? "old" : "own", pos.getX(),
+                        pos.getY(), pos.getZ(), cache.stacks());
             }
         }
     }
@@ -925,6 +957,11 @@ public final class BellyEnding {
                     } else {
                         Belly.forget(level.getServer(), item);
                     }
+                }
+                // Old loot left lying goes too (spilt in pieces, so by kind), or the next ending would find it again.
+                for (ItemStack stack : c.loot) {
+                    lying.stream().filter(i -> i.isAlive() && ItemStack.isSameItemSameComponents(i.getItem(), stack))
+                            .forEach(net.minecraft.world.entity.Entity::discard);
                 }
             }
         }

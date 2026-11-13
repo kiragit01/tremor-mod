@@ -47,6 +47,8 @@
   "tremor.configuration.items.shardsMin": "Shards from a node, at least",
   "tremor.configuration.items.shardsMax": "Shards from a node, at most",
   "tremor.configuration.items.shardFortune": "Fortune can give one more shard",
+  "tremor.configuration.belly": "The belly's ending",
+  "tremor.configuration.belly.oldCaches": "Caches of old loot",
   "tremor.hud.hollow_time": "The earth closes in",
   "tremor.configuration.title": "Tremor",
   "tremor.configuration.section.tremor.common.toml": "Common settings",

@@ -52,4 +52,20 @@ class BellyLayoutTest {
         }
         assertTrue(!Arrays.equals(sorted, at), "not shuffled");
     }
+
+    @Test
+    void flanksKeepClearOfTheMiddleAndUseBothSides() {
+        for (long seed = 0; seed < 50; seed++) {
+            double[] at = BellyLayout.flanks(seed, 3, 31, 24);
+            assertEquals(3, at.length);
+            boolean left = false, right = false;
+            for (double a : at) {
+                assertTrue(Math.abs(a) >= 31 && Math.abs(a) <= 55, "out of the flanks: " + a);
+                left |= a < 0;
+                right |= a > 0;
+            }
+            assertTrue(left && right, "one side only, seed " + seed);
+        }
+        assertEquals(0, BellyLayout.flanks(1, 0, 31, 24).length);
+    }
 }
