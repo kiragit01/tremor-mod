@@ -162,6 +162,9 @@ public final class Depth {
         long barLogged;
         /** The lamps floating in the water, let go (the plain one given so on arrival, or either dropped). */
         final java.util.List<net.minecraft.world.entity.item.ItemEntity> floating = new java.util.ArrayList<>();
+        /** This run's mark on its lamps let go, so that one met again after the run (in a chunk saved meanwhile) is
+         * known for a stale one. */
+        final String runTag = "tremor_depth_run_" + UUID.randomUUID();
         double charge = 1;
         /** Whether the player is cranking the lamp's generator now (holding the use key with it). */
         boolean cranking;
@@ -1803,8 +1806,8 @@ public final class Depth {
         var item = new net.minecraft.world.entity.item.ItemEntity(level, at.x, at.y, at.z,
                 new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.LAMP.get()), 0, 0, 0);
         item.setPickUpDelay(10);
+        floating(e, item); // marked before it joins, so the stale-lamp check lets it in
         level.addFreshEntity(item);
-        floating(e, item);
         Tremor.LOGGER.info("depth: the lamp floats at {} {} {}", String.format(java.util.Locale.ROOT, "%.1f", at.x),
                 String.format(java.util.Locale.ROOT, "%.1f", at.y), String.format(java.util.Locale.ROOT, "%.1f", at.z));
     }
@@ -1813,6 +1816,8 @@ public final class Depth {
     private static void floating(Event e, net.minecraft.world.entity.item.ItemEntity item) {
         item.setNoGravity(true);
         item.setUnlimitedLifetime();
+        item.addTag(LAMP_TAG);
+        item.addTag(e.runTag);
         e.floating.add(item);
     }
 
@@ -1840,6 +1845,20 @@ public final class Depth {
         for (var item : e.floating) {
             Vec3 v = item.getDeltaMovement();
             item.setDeltaMovement(v.x * 0.5, 0, v.z * 0.5);
+        }
+    }
+
+    /** The mark of a lamp let go in a run (besides its run's own, {@link Event#runTag}). */
+    private static final String LAMP_TAG = "tremor_depth_lamp";
+
+    /**
+     * A lamp of a finished run is never met again: one left floating in a chunk that unloaded outlived the run in the
+     * save, out of the cleanup's reach; when its chunk loads, a lamp that belongs to no running run is discarded.
+     */
+    public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent join) {
+        var tags = join.getEntity().getTags();
+        if (!join.getLevel().isClientSide() && tags.contains(LAMP_TAG) && (event == null || !tags.contains(event.runTag))) {
+            join.setCanceled(true);
         }
     }
 
