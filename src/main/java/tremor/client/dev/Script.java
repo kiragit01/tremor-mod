@@ -47,6 +47,8 @@ import java.util.stream.Collectors;
  * render &lt;chunks&gt;              render distance in chunks, 2..32 (follow with waitchunks)
  * bench &lt;label&gt; &lt;ticks&gt;       measure frame times over that many client ticks
  * screenshot &lt;name&gt;            save the next frame as screenshots/&lt;name&gt;.png in the report directory
+ * every &lt;ticks&gt; &lt;prefix&gt;      from now on save a frame every that many client ticks as &lt;prefix&gt;NNNN.png, beside
+ *                              the steps that run meanwhile (a sparse film of a long run); every 0 - stops it
  * log &lt;text&gt;                   write a line to the report
  * config &lt;path&gt; &lt;value&gt;        set a value of the mod's config until the run ends, see below
  * waitfor &lt;maxTicks&gt; &lt;regex&gt;   wait until a chat line received after this step started matches the regex, at most
@@ -80,7 +82,7 @@ record Script(Path path, List<Step> steps) {
     static final int FPS_UNLIMITED = 260;
 
     enum Kind {
-        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, VIEW, LOOK, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, LOG, CONFIG, WAITFOR, QUIT,
+        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, VIEW, LOOK, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, QUIT,
         INVALID
     }
 
@@ -337,6 +339,10 @@ record Script(Path path, List<Step> steps) {
                 case "screenshot" -> {
                     expectArgs(args, 1, 1, "screenshot <name>");
                     yield Step.of(line, source, Kind.SCREENSHOT, screenshotName(args[0]), 0);
+                }
+                case "every" -> {
+                    expectArgs(args, 2, 2, "every <ticks> <prefix>");
+                    yield Step.of(line, source, Kind.EVERY, screenshotName(args[1]), parseInt(args[0], 0));
                 }
                 case "log" -> Step.of(line, source, Kind.LOG, rest, 0);
                 case "config" -> {

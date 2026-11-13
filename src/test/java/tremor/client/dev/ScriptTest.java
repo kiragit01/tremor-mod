@@ -41,6 +41,16 @@ class ScriptTest {
     }
 
     @Test
+    void everyTakesThePeriodAndThePrefix() {
+        Script.Step step = Script.parse(1, "every 60 run");
+        assertEquals(Script.Kind.EVERY, step.kind());
+        assertEquals(60, step.number());
+        assertEquals("run", step.text());
+        assertEquals(0, Script.parse(1, "every 0 run").number());
+        assertEquals(Script.Kind.INVALID, Script.parse(1, "every 60").kind());
+    }
+
+    @Test
     void holdParsesKeysAndTicks() {
         Script.Step step = Script.parse(1, "HOLD Sprint+forward 20");
         assertEquals(Script.Kind.HOLD, step.kind());

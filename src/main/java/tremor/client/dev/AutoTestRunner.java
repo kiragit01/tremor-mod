@@ -187,6 +187,11 @@ final class AutoTestRunner {
     private String pendingShot;
     private int shotSerial;
     private volatile int shotSaved;
+    /** The {@code every} step's period in ticks (0: off), and its prefix. */
+    private int everyTicks;
+    private String everyPrefix;
+    /** The next frame's number by prefix, so a film paused for a burst under another prefix goes on, not over. */
+    private final java.util.Map<String, Integer> everyCount = new java.util.HashMap<>();
     /** The running hold step, client thread only. */
     private Hold hold;
     /** The running waitfor step, client thread only. */
@@ -749,6 +754,11 @@ final class AutoTestRunner {
             return;
         }
         releaseMouse();
+        // A frame of the sparse film, unless a screenshot step's own frame is waiting (it is never displaced).
+        if (everyTicks > 0 && tick % everyTicks == 0 && pendingShot == null) {
+            int n = everyCount.merge(everyPrefix, 1, Integer::sum) - 1;
+            pendingShot = everyPrefix + String.format(java.util.Locale.ROOT, "%04d", n);
+        }
         if (current != null) {
             stepTicks++;
             boolean done;
@@ -874,6 +884,10 @@ final class AutoTestRunner {
                 shotSerial++;
                 pendingShot = step.text();
                 return false;
+            }
+            case EVERY -> {
+                everyTicks = step.number();
+                everyPrefix = step.text();
             }
             case LOG -> report.line("LOG: " + step.text());
             case CONFIG -> {
