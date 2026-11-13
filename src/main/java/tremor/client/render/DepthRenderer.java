@@ -324,7 +324,8 @@ public final class DepthRenderer {
                 maelstrom(out, mawOpen, DepthClient.chaseTime(partialTick));
             }
         } else if (hole > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
-            mawInside(out, hole, whirlMaw);
+            // Black within a few blocks for every maw: a lit funnel of blocks one could name read as cheap.
+            mawInside(out, hole, true);
             if (whirlMaw) {
                 maelstrom(out, mawOpen, DepthClient.chaseTime(partialTick));
             } else {
@@ -751,10 +752,28 @@ public final class DepthRenderer {
                     double u = front(base) - 0.6 - m * 0.35 + (1 - open) * 3;
                     double v = r * Math.sin(theta), w = r * Math.cos(theta);
                     VertexList mesh = teethMeshes.get((int) (unit(row, k, m, 9) * teethMeshes.size()));
-                    emit(out, mesh, cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, TEETH_LIGHT);
+                    // Ragged in size (whole texels, 12 to 16 of a block's 16) and in set (a little off the line,
+                    // each tilted its own way), so no ring of even cubes.
+                    double size = (12 + (int) (unit(row, k, m, 10) * 5)) / 16.0;
+                    double jr = 0.5 * (unit(row, k, m, 11) - 0.5), ju = 0.5 * (unit(row, k, m, 12) - 0.5);
+                    double[] p = {u + ju, (r + jr) * Math.sin(theta), (r + jr) * Math.cos(theta)};
+                    DepthEyes.cube(out, mesh, p, size, 1, tilt(row * 4099 + k * 31 + m), p, TEETH_LIGHT);
                 }
             }
         }
+    }
+
+    /** A tooth's own fixed tilt: up to 18 degrees about an axis hashed from {@code n}. */
+    private static double[][] tilt(int n) {
+        double ax = unit(n, 1, 0, 13) - 0.5, ay = unit(n, 2, 0, 13) - 0.5, az = unit(n, 3, 0, 13) - 0.5;
+        double l = Math.max(1e-6, Math.sqrt(ax * ax + ay * ay + az * az)), a = Math.toRadians(18) * unit(n, 4, 0, 13);
+        ax /= l;
+        ay /= l;
+        az /= l;
+        double c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+        return new double[][]{{t * ax * ax + c, t * ax * ay - s * az, t * ax * az + s * ay},
+                {t * ax * ay + s * az, t * ay * ay + c, t * ay * az - s * ax},
+                {t * ax * az - s * ay, t * ay * az + s * ax, t * az * az + c}};
     }
 
     /** The maw as a maelstrom ({@code /tremor depth maw maelstrom}) instead of teeth, and how many blocks it draws in. */
@@ -1268,10 +1287,8 @@ public final class DepthRenderer {
         bone = DeformationRenderer.bakeSolid(level, net.minecraft.world.level.block.Blocks.BONE_BLOCK.defaultBlockState());
         coal = DeformationRenderer.bakeSolid(level, net.minecraft.world.level.block.Blocks.COAL_BLOCK.defaultBlockState());
         teethMeshes = new ArrayList<>();
-        for (var block : new net.minecraft.world.level.block.Block[]{net.minecraft.world.level.block.Blocks.BONE_BLOCK,
-                net.minecraft.world.level.block.Blocks.CALCITE, net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK,
-                net.minecraft.world.level.block.Blocks.SMOOTH_QUARTZ, net.minecraft.world.level.block.Blocks.DIORITE}) {
-            teethMeshes.add(DeformationRenderer.bakeSolid(level, block.defaultBlockState()));
+        for (var block : tremor.block.TremorBlocks.DEPTH_TEETH) {
+            teethMeshes.add(DeformationRenderer.bakeSolid(level, block.get().defaultBlockState()));
         }
     }
 
