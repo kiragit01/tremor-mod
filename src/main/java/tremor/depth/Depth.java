@@ -746,6 +746,12 @@ public final class Depth {
                     Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
                     e.anchor.step(c.x, c.y, c.z, e.wayX, e.wayZ, t >= DepthMotion.WAY_AT);
                 }
+                // Held every tick, not with the beam's every other: the water's lift between those added up, and the
+                // lamp left at the arrival rose some four blocks above the player in the first act's first minute.
+                for (var item : e.floating) {
+                    Vec3 v = item.getDeltaMovement();
+                    item.setDeltaMovement(v.x * 0.5, 0, v.z * 0.5);
+                }
                 if (e.ticks % BEAM_TICKS == 0) {
                     beam(e, player, level);
                 }
@@ -2286,8 +2292,6 @@ public final class Depth {
     private static void floatingLampLights(Event e, ServerLevel level, Map<BlockPos, Integer> wanted) {
         e.floating.removeIf(item -> item.isRemoved() || item.level() != level);
         for (var item : e.floating) {
-            Vec3 v = item.getDeltaMovement();
-            item.setDeltaMovement(v.x * 0.5, 0, v.z * 0.5);
             if (item.getItem().is(tremor.item.TremorItems.LAMP.get())) {
                 BlockPos pos = BlockPos.containing(item.position().add(0, 0.2, 0));
                 if (!e.keep.contains(pos)) {

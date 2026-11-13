@@ -236,8 +236,10 @@ final class DepthRoutePilot {
         if (floating.isEmpty()) {
             return false;
         }
+        floating.sort(java.util.Comparator.comparingDouble(it -> it.distanceToSqr(p)));
         steer(p, floating.get(0).position().add(0, 0.2, 0));
-        keys(o, true, false);
+        // Sprint-swimming, so it goes where it looks, up or down too.
+        keys(o, true, true);
         return true;
     }
 
