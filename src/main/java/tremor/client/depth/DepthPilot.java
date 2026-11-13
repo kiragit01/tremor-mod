@@ -36,6 +36,8 @@ final class DepthPilot {
     private static boolean driving;
     /** Whether it holds the attack key for the ultraviolet. */
     private static boolean wantUv;
+    /** Ticks the pursuer has been under the pocket the pilot breathes in. */
+    private static int lurkTicks;
     /** Where the pursuer's head was a little while ago, to tell whether it lurks (stands). */
     private static Vec3 headBefore;
     private static int headStill;
@@ -256,7 +258,9 @@ final class DepthPilot {
                 steer(p, new double[]{w[0] + 0.5, w[1] + 0.3, w[2] + 0.51}, 10);
                 uv(o, false, oil.uv());
                 crank = lamp && charge < 0.995;
-                boolean graceLeft = modeTicks < (tuning.grace() - 0.8) * 20;
+                // The grace runs only while the pursuer waits under the neck.
+                lurkTicks = modeTicks <= 1 ? 0 : lurkTicks + (headAt != null && near < 7 ? 1 : 0);
+                boolean graceLeft = lurkTicks < (tuning.grace() - 0.8) * 20;
                 boolean lurks = headAt != null && headStill > 10 && near < 7;
                 boolean safe = headAt == null || lurks || near > 9;
                 if (!graceLeft || modeTicks >= breatheTicks && (charge >= 0.99 || !lamp) && safe) {

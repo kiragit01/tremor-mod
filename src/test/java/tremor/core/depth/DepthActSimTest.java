@@ -256,6 +256,39 @@ class DepthActSimTest {
         }
     }
 
+    /** A pocket is no safe house: the grace runs only once the pursuer lurks under it, and dipping the head out and back
+     * every few seconds does not renew it (the reviewer kept it lurking for 75 seconds that way). */
+    @Test
+    void thePocketsGraceRunsOnlyWhileItLurksAndDippingCannotRenewIt() {
+        DepthTunnels t = DepthTunnels.of(1);
+        DepthOilHunt hunt = new DepthOilHunt(t, DepthAct.NORMAL, ChasePace.NORMAL);
+        hunt.setOff();
+        int[] foot = t.way().get(t.pockets()[0]);
+        double[] air = {foot[0] + 0.5, foot[1] + 2.2, foot[2] + 0.5}, dip = {foot[0] + 0.5, foot[1] + 0.5, foot[2] + 0.5};
+        double dt = 0.05, firstLurk = -1;
+        boolean[] none = new boolean[hunt.bars().size()];
+        for (int tick = 0; tick < 20 * 120; tick++) {
+            double time = tick * dt;
+            boolean out = (tick % 80) < 2;
+            double[] c = out ? dip : air;
+            var caught = hunt.tick(dt, new DepthOilHunt.Input(DepthTunnels.key((int) Math.floor(c[0]), (int) Math.floor(c[1]),
+                    (int) Math.floor(c[2])), c, t.pockets()[0], out ? -1 : 0, false, false, none, none));
+            if (firstLurk < 0 && hunt.lurking()) {
+                firstLurk = time;
+            }
+            if (firstLurk < 0) {
+                assertTrue(hunt.sheltered() == 0, "the grace ran before it lurked, at " + time);
+            }
+            if (caught != DepthOilHunt.Caught.NONE) {
+                assertTrue(firstLurk >= 0 && time > firstLurk + ChasePace.NORMAL.grace() - 0.1,
+                        "caught at " + time + " though it first lurked at " + firstLurk);
+                assertTrue(time < firstLurk + ChasePace.NORMAL.grace() + 15, "caught only at " + time);
+                return;
+            }
+        }
+        throw new AssertionError("dipping kept it lurking for two minutes (first lurked at " + firstLurk + ")");
+    }
+
     @Test
     void aFlawlessPlayerGetsThroughOnEveryDifficultyAndASlowOneIsCaughtOnHard() {
         // shortcut: on hard one seed in ten (9) is caught a cell short of the shaft's top in this simple model, where
