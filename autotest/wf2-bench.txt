@@ -1,0 +1,83 @@
+# Frame cost of the wasteland's wave at its widest in view, at frozen moments so that every frame works out and draws
+# the same ground (seed 7, a spectator standing where the wave began; render 14, where the scanned plain is at its
+# largest, 200 blocks round). first: 2.5 seconds in, as it rises out of the haze 165 blocks off, looking at it; far:
+# 6 seconds in, its crest 90 blocks off, looking at it; heels: 9.5 seconds in, its
+# crest some 45 blocks off, looking at it (heels_back) and along it to one side (heels_side); near: 11 seconds in, as
+# its crest goes over, looking back (near_back), to one side (near_side) and away from it, over the carpet
+# (near_away); then from the oil, 25 blocks short of the hole, once the wave has closed round: toward the near shore
+# (ring_near) and the far one (ring_far).
+# Run alone (mc-client.sh exclusive):
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wf2-bench.txt
+render 14
+cmd gamerule sendCommandFeedback true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+hud off
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 64.3 -40.5 0 -4
+waitfor 100 wasteland: WAVE
+wait 50
+cmd tick freeze
+wait 20
+cmd tremor wasteland status
+bench first 60
+screenshot bench_first
+cmd tick unfreeze
+wait 70
+cmd tick freeze
+wait 20
+cmd tremor wasteland status
+bench far 60
+screenshot bench_far
+cmd tick unfreeze
+wait 70
+cmd tick freeze
+wait 20
+cmd tremor wasteland status
+bench heels_back 60
+screenshot bench_heels_back
+look 90 -4
+wait 10
+bench heels_side 60
+screenshot bench_heels_side
+look 0 -4
+cmd tick unfreeze
+wait 30
+cmd tick freeze
+wait 20
+cmd tremor wasteland status
+bench near_back 60
+screenshot bench_near_back
+look 90 -4
+wait 10
+bench near_side 60
+screenshot bench_near_side
+look 180 -4
+wait 10
+bench near_away 60
+screenshot bench_near_away
+cmd tick unfreeze
+cmd tp @s 0.5 64.05 -185.5 0 -6
+waitchunks
+wait 460
+cmd tick freeze
+wait 20
+cmd tremor wasteland status
+bench ring_near 60
+screenshot bench_ring_near
+look 180 -6
+wait 10
+bench ring_far 60
+screenshot bench_ring_far
+cmd tick unfreeze
+cmd tremor wasteland leave
+wait 40
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+hud on
+quit

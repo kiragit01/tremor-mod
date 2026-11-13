@@ -157,7 +157,7 @@ public final class WaveDread {
         int chunks = (int) Math.floor(40 * ridge + random.nextDouble());
         for (int i = 0; i < chunks; i++) {
             double sAt = across + (random.nextDouble() - 0.5) * 2 * FOOT_REACH;
-            double dAt = travelled + footAhead + (random.nextDouble() - 0.5) * 6;
+            double dAt = travelled + field.lead(sAt) + footAhead + (random.nextDouble() - 0.5) * 6;
             double x = s.originX() + dx * dAt - dz * sAt, z = s.originZ() + dz * dAt + dx * sAt;
             if (Math.hypot(x - px, z - pz) > FOOT_REACH || Math.abs(along - dAt) > 2 * FOOT_REACH) {
                 continue;

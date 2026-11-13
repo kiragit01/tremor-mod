@@ -349,10 +349,13 @@ public final class DeformationRenderer {
      */
     private static List<VertexList> chaosPool;
     /**
-     * Copies the wall may draw in a frame at most: only the ones that can be seen count, but a wall 220 blocks wide
-     * and tens high still needs many more than the Awakening's bound.
+     * Copies the wall may draw in a frame at most: only the ones that can be seen count ({@link #markWall},
+     * {@link #hideWall}), but a wall across the whole horizon and tens high still needs many more than the Awakening's
+     * bound: up to some 19 000 from the ground, where its face hides the rest, and over 30 000 from high above, where
+     * nothing is hidden. At 16 000, with the hidden ones counted too, the budget cut it down to a mound 100 blocks
+     * across, its nearest part, however wide it stood.
      */
-    private static final int WALL_BUDGET = 16000;
+    private static final int WALL_BUDGET = 40000;
     /** Distance from the camera at which the budget cut an Awakening's ground off ({@link RenderBudget}); NaN: none. */
     private static double frameCut = Double.NaN;
     private static double camX, camY, camZ;
@@ -818,6 +821,11 @@ public final class DeformationRenderer {
                 : TremorConfig.CLIENT.deformedBlocks();
         if (frameWall) {
             budget = Math.max(budget, WALL_BUDGET);
+            // Counted again now that this frame's wall is marked: above, a column's count was last frame's.
+            total = 0;
+            for (int i = 0, n = drawn.size(); i < n; i++) {
+                total += drawn.get(i).cost();
+            }
         }
         if (total > budget) {
             trim(budget, ground != null);
@@ -2462,6 +2470,111 @@ public final class DeformationRenderer {
                 col.wallStack = (int) Math.ceil(col.h - lowestNeighbour(col)) + 1;
             }
         }
+        hideWall();
+    }
+
+    /**
+     * The view all round the camera is cut into this many slices, even in {@link #slice}; a column 200 blocks off still
+     * covers the middles of two or more.
+     */
+    private static final int HIDE_SLICES = 4096;
+    /** Columns are taken in rings a block deep round the camera, the nearest first; this many and no further. */
+    private static final int HIDE_RINGS = 256;
+    /** Nearer than this (blocks) every column is drawn: the camera may be in among them. */
+    private static final double HIDE_FROM = 6;
+    /** In each slice of the view, how high the nearer columns stand against the sky (their tops' slope from the eye). */
+    private static final double[] hideHorizon = new double[HIDE_SLICES];
+    private static final int[] hideRing = new int[HIDE_RINGS + 1];
+    private static int[] hideOrder = new int[0];
+    private static double[] hideDistance = new double[0], hideSlice = new double[0];
+
+    /**
+     * Leaves out the wall's columns that stand wholly behind nearer ones, as the camera sees them (the user: draw no
+     * phantom hidden by other phantoms): their {@link Column#wallStack} is nothing. A wall across the horizon is
+     * mostly back, which its own face hides from anyone on the ground; drawn all the same it cost twice the copies
+     * and ran the budget out. The columns are taken nearest first, a ring a block deep at a time; each is looked at
+     * against the sky line of the rings nearer than its own, in every slice of the view it reaches into (taken a
+     * little wider and nearer than it is, so one that may show is drawn), then raises that line where it surely
+     * stands (its middle, taken at its far side).
+     */
+    private static void hideWall() {
+        int n = drawn.size();
+        if (hideOrder.length < n) {
+            hideOrder = new int[n * 2];
+            hideDistance = new double[n * 2];
+            hideSlice = new double[n * 2];
+        }
+        java.util.Arrays.fill(hideRing, 0);
+        for (int i = 0; i < n; i++) {
+            Column col = drawn.get(i);
+            if (col.wallStack < 0) {
+                hideDistance[i] = -1;
+                continue;
+            }
+            double dx = col.cx - camX, dz = col.cz - camZ, distance = Math.sqrt(dx * dx + dz * dz);
+            hideDistance[i] = distance;
+            hideSlice[i] = slice(dx, dz);
+            hideRing[Math.min(HIDE_RINGS - 1, (int) distance) + 1]++;
+        }
+        for (int r = 0; r < HIDE_RINGS; r++) {
+            hideRing[r + 1] += hideRing[r];
+        }
+        for (int i = 0; i < n; i++) {
+            if (hideDistance[i] >= 0) {
+                hideOrder[hideRing[Math.min(HIDE_RINGS - 1, (int) hideDistance[i])]++] = i;
+            }
+        }
+        // hideRing[r] is now where ring r ends in hideOrder (it began where ring r - 1 ends).
+        java.util.Arrays.fill(hideHorizon, Double.NEGATIVE_INFINITY);
+        for (int r = 0, from = 0; r < HIDE_RINGS; from = hideRing[r++]) {
+            for (int pass = 0; pass < 2; pass++) {
+                for (int k = from; k < hideRing[r]; k++) {
+                    int i = hideOrder[k];
+                    Column col = drawn.get(i);
+                    double distance = hideDistance[i], top = col.y + 1 + col.h - camY;
+                    if (distance < 1.5) {
+                        continue;
+                    }
+                    // A slice is as many blocks wide out there as the view's turn is fast in it (see slice).
+                    double dx = Math.abs(col.cx - camX), dz = Math.abs(col.cz - camZ);
+                    double perBlock = HIDE_SLICES / 4.0 * distance / ((dx + dz) * (dx + dz));
+                    if (pass == 0) {
+                        if (distance < HIDE_FROM) {
+                            continue;
+                        }
+                        // The most of it that may show: its top's near edge if over the eye, its far edge if under.
+                        double most = top > 0 ? top / (distance - 0.75) : top / (distance + 0.75);
+                        int first = (int) Math.floor(hideSlice[i] - 0.75 * perBlock);
+                        int last = (int) Math.floor(hideSlice[i] + 0.75 * perBlock);
+                        boolean hidden = true;
+                        for (int s = first; s <= last && hidden; s++) {
+                            hidden = most < hideHorizon[s & HIDE_SLICES - 1];
+                        }
+                        if (hidden) {
+                            col.wallStack = 0;
+                        }
+                    } else {
+                        double least = top > 0 ? top / (distance + 0.75) : top / (distance - 0.75);
+                        int first = (int) Math.ceil(hideSlice[i] - 0.5 * perBlock - 0.5);
+                        int last = (int) Math.floor(hideSlice[i] + 0.5 * perBlock - 0.5);
+                        for (int s = first; s <= last; s++) {
+                            int at = s & HIDE_SLICES - 1;
+                            hideHorizon[at] = Math.max(hideHorizon[at], least);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Which slice of the view round the camera a point lies in, 0 to {@link #HIDE_SLICES} round the circle and on
+     * without a break: not its angle but {@code dx / (|dx| + |dz|)} stitched round, which grows with the angle,
+     * half to once as fast, and costs no arctangent.
+     */
+    private static double slice(double dx, double dz) {
+        double p = dx / (Math.abs(dx) + Math.abs(dz));
+        return (dz < 0 ? 3 - p : 1 + p) * (HIDE_SLICES / 4.0);
     }
 
     /**

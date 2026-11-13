@@ -16,9 +16,14 @@ class FrontFieldTest {
         return new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, Double.NaN, Double.NaN, false, new Vec3(0, 64, 100), null, 72);
     }
 
-    /** Where along z the front line is at that age. */
+    /** Where along z the front line is on its axis at that age. */
     private static double frontZ(double age) {
         return 216.5 - SPEED * age;
+    }
+
+    /** Where along z the front line is at {@code x}: beside the axis it stands further forward, and it wanders. */
+    private static double lineZ(FrontField f, double age, double x) {
+        return frontZ(age) - f.lead(x - 0.5);
     }
 
     @Test
@@ -26,25 +31,118 @@ class FrontFieldTest {
         assertEquals(0, field(0).at(0, 64, 216.5));
         FrontField f = field(10);
         for (double x = -60; x <= 60; x += 3) {
-            assertEquals(0, f.at(x, 64, frontZ(10) - 50), "far ahead at x " + x);
+            assertEquals(0, f.at(x, 64, lineZ(f, 10, x) - 50), "far ahead at x " + x);
         }
     }
 
     @Test
     void crestHeightOnceGrown() {
         FrontField f = field(10);
-        // Within the full width of the front; it fades out toward its ends.
         for (double x = -50; x <= 50; x += 2) {
-            double h = f.at(x, 64, frontZ(10));
+            double h = f.at(x, 64, lineZ(f, 10, x));
             assertTrue(h >= FrontField.CREST_MIN - 1e-9 && h <= FrontField.MAX + 1e-9, "crest " + h + " at x " + x);
         }
     }
 
+    /** On its axis the line is where the pace has brought it; beside the axis it also wanders, slowly. */
     @Test
     void crestMovesAtTheSpeed() {
+        assertEquals(SPEED * 2, crestZ(field(10), 0.5) - crestZ(field(12), 0.5), 0.3);
+        for (double age = 0; age <= 30; age += 1.7) {
+            assertEquals(0, field(age).lead(0), 1e-9);
+        }
         for (double x = -30; x <= 30; x += 10) {
             double a = crestZ(field(10), x), b = crestZ(field(12), x);
-            assertEquals(SPEED * 2, a - b, 0.3, "at x " + x);
+            assertEquals(SPEED * 2, a - b, 4, "at x " + x);
+        }
+    }
+
+    /** It has no ends: its crest stands as far along it as one cares to look. */
+    @Test
+    void noEnds() {
+        FrontField f = field(10);
+        for (double x = -3000; x <= 3000; x += 37) {
+            double h = f.at(x, 64, lineZ(f, 10, x));
+            assertTrue(h >= FrontField.CREST_MIN - 1e-9, "crest " + h + " at x " + x);
+        }
+    }
+
+    /** It bends forward round whoever is on its axis: one who runs off to a side runs into it. */
+    @Test
+    void bendsForwardAwayFromItsAxis() {
+        for (double age = 0; age <= 30; age += 3.1) {
+            FrontField f = field(age);
+            for (double s = 60; s <= 600; s += 45) {
+                for (double side : new double[]{-s, s}) {
+                    // By its slope beyond the rounded middle, less all the wandering there can be.
+                    double least = FrontField.BEND_SLOPE * (Math.hypot(s, FrontField.BEND_ROUND) - FrontField.BEND_ROUND)
+                            - 2 * (FrontField.LOBE + FrontField.LOBE_SMALL + FrontField.HEAD_LEAN);
+                    assertTrue(f.lead(side) >= least - 1e-9, "lead " + f.lead(side) + " at " + side);
+                }
+            }
+            assertTrue(f.lead(150) > 40 && f.lead(-150) > 40, f.lead(150) + " " + f.lead(-150));
+            // The same measure the pace takes of the player: beside the axis the line is that much nearer.
+            assertEquals(f.ahead(0.5, 100) - f.lead(150), f.ahead(150.5, 100), 1e-9);
+        }
+    }
+
+    /** Hills of unequal size run together, never a wall of equal ones: along any stretch the crest goes high and low. */
+    @Test
+    void theCrestIsRagged() {
+        FrontField f = field(10);
+        for (double from = -1200; from < 1200; from += 300) {
+            double low = Double.MAX_VALUE, high = 0;
+            for (double x = from; x < from + 300; x += 1) {
+                double h = f.at(x, 64, lineZ(f, 10, x));
+                low = Math.min(low, h);
+                high = Math.max(high, h);
+            }
+            assertTrue(high - low > 18, "from " + from + ": " + low + " to " + high);
+        }
+    }
+
+    /**
+     * The server asks about one point, the client about a region round the player (tables): the ground is the same
+     * to both, and whatever the region.
+     */
+    @Test
+    void theSameFromWhereverItIsAsked() {
+        for (double age = 1; age <= 20; age += 4.3) {
+            FrontField all = field(age);
+            Vec3 near = new Vec3(40.5, 64, frontZ(age) - 30), far = new Vec3(-55.5, 64, frontZ(age) - 80);
+            FrontField a = new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, Double.NaN, Double.NaN, false, near, near, 200);
+            FrontField b = new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, Double.NaN, Double.NaN, false, far, far, 200);
+            for (double x = -90; x <= 90; x += 3.7) {
+                for (double z = frontZ(age) - 70; z <= frontZ(age) + 40; z += 2.3) {
+                    // Within the full view of each (156 blocks; it fades out beyond).
+                    if (Math.hypot(x - near.x(), z - near.z()) < 150) {
+                        assertEquals(all.at(x, 64, z), a.at(x, 64, z), 1e-9, "at " + x + "," + z);
+                    }
+                    if (Math.hypot(x - far.x(), z - far.z()) < 150) {
+                        assertEquals(all.at(x, 64, z), b.at(x, 64, z), 1e-9, "at " + x + "," + z);
+                    }
+                }
+            }
+            assertEquals(all.lead(77.7), a.lead(77.7), 1e-9);
+            assertEquals(all.lead(-433.3), b.lead(-433.3), 1e-9);
+        }
+    }
+
+    /**
+     * The pace keeps the wave a breath behind a runner by where its ground comes up to catch them: no hill of the
+     * swarm may put that further ahead of the crest than the swarm's middling hill does at its furthest.
+     */
+    @Test
+    void theSwarmNeverCatchesFurtherAheadThanItsMiddlingHill() {
+        double furthest = FrontField.SWARM_FAR + FrontField.BUMP_WIDTH * Math.sqrt(Math.log(FrontField.BUMP_HIGH / 1.5));
+        for (double age = 3; age <= 40; age += 0.9) {
+            FrontField f = field(age);
+            for (double x = -400; x <= 400; x += 1.5) {
+                double line = lineZ(f, age, x);
+                for (double d = FrontField.REACH_AHEAD; d > furthest + 0.05; d -= 0.5) {
+                    assertTrue(f.at(x, 64, line - d) < 1.5, "knee high " + d + " ahead at x " + x + " age " + age);
+                }
+            }
         }
     }
 
@@ -69,7 +167,6 @@ class FrontFieldTest {
         FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED * 10, SEED, 10, Double.NaN, Double.NaN, false, viewer, viewer, 84);
         assertEquals(field(10).at(0.5, 64, frontZ(10)), f.at(0.5, 64, frontZ(10)), 1e-9);
         assertEquals(0, f.at(84 - FrontField.FOLLOW + 1, 64, frontZ(10)));
-        assertEquals(0, field(10).at(FrontField.HALF_WIDTH + FrontField.SIDE_RAGGED + 1, 64, frontZ(10)));
     }
 
     @Test
@@ -89,7 +186,7 @@ class FrontFieldTest {
                     assertTrue(h >= 0 && h <= f.maxHeight() + 1e-9, "bounds " + h + " max " + f.maxHeight());
                     assertTrue(Math.abs(f.at(x + 0.05, 64, z) - h) < 0.6, "step in x at " + x + "," + z);
                     assertTrue(Math.abs(f.at(x, 64, z + 0.05) - h) < 0.6, "step in z at " + x + "," + z);
-                    // The face (10 blocks, up to 44 high, spires on it) passes at 14 blocks a second: up to ~4 a tick there.
+                    // The face (10 blocks, up to 57 high, spires on it) passes at 14 blocks a second: up to ~5 a tick there.
                     assertTrue(Math.abs(g.at(x, 64, z) - h) < 6.0, "step in time at " + x + "," + z + " age " + age);
                 }
             }
