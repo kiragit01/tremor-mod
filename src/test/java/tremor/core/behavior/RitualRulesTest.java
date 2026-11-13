@@ -12,14 +12,14 @@ import org.junit.jupiter.api.Test;
 
 class RitualRulesTest {
     @Test
-    void shardsCountOnlyNearAndRecent() {
+    void shardsCountOnlyNear() {
         List<RitualRules.Take> takes = List.of(
-                new RitualRules.Take(0, 0, 0, 3), // too long ago by now = 250
-                new RitualRules.Take(1, 1, 100, 2),
-                new RitualRules.Take(10, 0, 150, 5), // too far
-                new RitualRules.Take(-2, 1, 240, 4));
-        assertEquals(6, RitualRules.gathered(takes, 0, 0, 250));
-        assertEquals(9, RitualRules.gathered(takes, 0, 0, 200));
+                new RitualRules.Take(0, 0, 3),
+                new RitualRules.Take(1, 1, 2),
+                new RitualRules.Take(10, 0, 5), // too far
+                new RitualRules.Take(-2, 1, 4));
+        assertEquals(9, RitualRules.gathered(takes, 0, 0));
+        assertEquals(5, RitualRules.gathered(takes, 10, 0));
     }
 
     @Test

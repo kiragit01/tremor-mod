@@ -25,8 +25,9 @@ import java.util.UUID;
 /**
  * The shards' ritual (a prototype; the owner, 2026-11-11: a batch of shards can call a huge number of tremors round
  * the player, which merge into one before they swallow). {@link RitualRules#CALL_SHARDS} shards taken by the ground
- * close together and within a few seconds ({@link RitualRules#gathered}; the small hill takes each as ever, {@link
- * Frenzy}) call them for the player who threw the last one. Then, in phases:
+ * close together, each within {@link RitualRules#ANSWER_TICKS} of the one before ({@link RitualRules#gathered}; the
+ * small hill takes each as ever, {@link Frenzy}), call them for the player who threw the last one, that long after it:
+ * nothing attacks while shards are given ({@link #shardTaken}). Then, in phases:
  * <ol>
  *   <li>STILL: the world falls silent on that player's client ({@link TremorRitualPayload}), the tremors near stop
  *   where they are, and any frenzy over a shard dies down.</li>
@@ -88,45 +89,62 @@ public final class Ritual {
     }
 
     /**
-     * The ground took a shard {@code player} threw ({@link Frenzy}). Counted with the others near and recent
-     * ({@link RitualRules#gathered}): alone, it starts the frenzy as a thrown shard always did; one of a batch, the
-     * frenzy dies down and the ground waits for the rest ({@link RitualRules#CALL_TICKS}; a batch that stays short
-     * starts the frenzy after all, {@link #onLevelTick}); with {@link RitualRules#CALL_SHARDS} the ritual starts.
+     * The ground took a shard {@code player} threw ({@link Frenzy}). Nothing comes for it at once (the owner,
+     * 2026-11-13: the tremors eat the shards but do not attack at once, the build-up goes on under the ground): it is
+     * counted with the others given near it ({@link RitualRules#gathered}), the ground answers under it with small
+     * signs of its own ({@link #answer}), and the wait of {@link RitualRules#ANSWER_TICKS} starts over. Only when that
+     * long has passed with no further shard does what was given take effect ({@link #onLevelTick}): the ritual for
+     * {@link RitualRules#CALL_SHARDS} or more, the frenzy of a thrown shard for fewer. A stack counts each of its
+     * shards and waits the same.
      */
     static void shardTaken(ServerLevel level, ItemEntity shard, ServerPlayer player) {
         long now = level.getGameTime();
         List<RitualRules.Take> takes = TAKES.computeIfAbsent(level, l -> new ArrayList<>());
-        takes.removeIf(t -> now - t.tick() > RitualRules.CALL_TICKS);
         int count = shard.getItem().getCount();
-        takes.add(new RitualRules.Take(shard.getX(), shard.getZ(), now, count));
-        int gathered = RitualRules.gathered(takes, shard.getX(), shard.getZ(), now);
-        Tremor.LOGGER.info("Ritual: the ground took {} shard(s), {} near within {} s", count, gathered,
-                RitualRules.CALL_TICKS / 20);
+        takes.add(new RitualRules.Take(shard.getX(), shard.getZ(), count));
+        int gathered = RitualRules.gathered(takes, shard.getX(), shard.getZ());
+        Tremor.LOGGER.info("Ritual: the ground took {} shard(s), {} given together so far", count, gathered);
         if (RITUALS.containsKey(level)) {
+            takes.clear();
             return; // the ground has its multitude coming already
         }
-        if (gathered >= RitualRules.CALL_SHARDS) {
-            takes.clear();
-            WAITING.remove(level);
-            start(player, null);
-        } else if (gathered == count) {
-            Frenzy.begin(level, player);
-        } else {
-            TremorRuntime calmed = Frenzy.calm(level);
-            Waiting before = WAITING.get(level);
-            TremorRuntime held = calmed != null ? calmed : before == null ? null : before.held();
-            if (calmed != null && calmed.entity() != null) {
-                // The one that answered the first shard stops where it is, brain off, while the ground waits:
-                // let go it would hunt on to the player and swallow them before the batch is whole (the film).
-                calmed.setAi(false);
-                calmed.stop();
+        answer(level, shard, gathered);
+        Waiting before = WAITING.get(level);
+        List<TremorRuntime> held = before == null ? new ArrayList<>() : before.held();
+        for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+            TremorEntity entity = runtime.entity();
+            if (entity != null && entity.aiEnabled() && Joining.free(runtime)
+                    && TremorManager.horizontal(entity, shard.getX(), shard.getZ()) <= NEAR) {
+                // Whatever is near stops where it is, its brain off, while the ground waits: let go it could hunt on
+                // to the player and swallow them before what they gave has had its answer.
+                runtime.setAi(false);
+                runtime.stop();
+                held.add(runtime);
             }
-            WAITING.put(level, new Waiting(player.getUUID(), now + RitualRules.CALL_TICKS, held));
         }
+        WAITING.put(level, new Waiting(player.getUUID(), now + RitualRules.ANSWER_TICKS, shard.getX(), shard.getZ(),
+                held));
     }
 
-    /** A batch of shards still short of a call: whose it is and when the frenzy starts after all. */
-    private record Waiting(UUID player, long due, TremorRuntime held) {
+    /**
+     * The ground's own small signs that it has taken a shard and something builds under it, out of sight: a ring runs
+     * out over the ground from where it went under (a resonance arrow's pulse), and a thump comes from below, deeper
+     * and louder with every shard of the batch.
+     */
+    private static void answer(ServerLevel level, ItemEntity shard, int gathered) {
+        BlockPos ground = shard.blockPosition().below();
+        ResonanceArrows.pulse(level, new Vec3(ground.getX() + 0.5, ground.getY() + 0.5, ground.getZ() + 0.5),
+                Vec3.UNIT_Y);
+        int n = Math.min(gathered, RitualRules.CALL_SHARDS);
+        level.playSound(null, shard.getX(), shard.getY(), shard.getZ(), tremor.sound.TremorSounds.THUMP.get(),
+                net.minecraft.sounds.SoundSource.HOSTILE, 1.2F + 0.2F * n, 1.0F - 0.06F * n);
+    }
+
+    /**
+     * Shards given and not answered yet: whose they are, when the answer comes, where the latest went under, and the
+     * tremors near held still meanwhile.
+     */
+    private record Waiting(UUID player, long due, double x, double z, List<TremorRuntime> held) {
     }
 
     private static final Map<ServerLevel, Waiting> WAITING = new HashMap<>();
@@ -188,12 +206,20 @@ public final class Ritual {
         Waiting waiting = WAITING.get(level);
         if (waiting != null && now >= waiting.due()) {
             WAITING.remove(level);
-            if (waiting.held() != null && waiting.held().entity() != null) {
-                waiting.held().setAi(true);
+            for (TremorRuntime held : waiting.held()) {
+                if (held.entity() != null) {
+                    held.setAi(true);
+                }
             }
+            List<RitualRules.Take> takes = TAKES.remove(level);
+            int gathered = takes == null ? 0 : RitualRules.gathered(takes, waiting.x(), waiting.z());
             ServerPlayer thrower = level.getServer().getPlayerList().getPlayer(waiting.player());
             if (thrower != null && !RITUALS.containsKey(level)) {
-                Frenzy.begin(level, thrower); // too few for a call: the frenzy of a single shard after all
+                if (gathered >= RitualRules.CALL_SHARDS) {
+                    start(thrower, null);
+                } else {
+                    Frenzy.begin(level, thrower); // too few for a call: the frenzy of a thrown shard
+                }
             }
         }
         State state = RITUALS.get(level);

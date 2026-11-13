@@ -12,10 +12,13 @@ import java.util.Random;
 public final class RitualRules {
     /** This many shards taken by the ground... */
     public static final int CALL_SHARDS = 8;
-    /** ...within this long of each other (game ticks: ten seconds)... */
-    public static final int CALL_TICKS = 200;
-    /** ...and this near the latest one (blocks, horizontally) call the multitude. */
+    /** ...this near the latest one (blocks, horizontally) call the multitude... */
     public static final double CALL_RADIUS = 4;
+    /**
+     * ...this long (game ticks: a second and a half, the owner's number) after the latest was taken. Every shard starts
+     * the wait over, and nothing comes for the player before it has run out: what was given builds under the ground.
+     */
+    public static final int ANSWER_TICKS = 30;
 
     /** The stillness after the call (game ticks): the world falls silent, nothing moves. */
     public static final int STILL_TICKS = 100;
@@ -54,18 +57,18 @@ public final class RitualRules {
     private RitualRules() {
     }
 
-    /** A shard the ground took: where and when, and how many shards (a stack counts each). */
-    public record Take(double x, double z, long tick, int count) {
+    /** A shard the ground took: where, and how many shards (a stack counts each). */
+    public record Take(double x, double z, int count) {
     }
 
     /**
-     * How many shards of {@code takes} (the latest last) were taken within {@link #CALL_TICKS} before {@code now}
-     * and within {@link #CALL_RADIUS} of {@code x, z}: at {@link #CALL_SHARDS} they call.
+     * How many shards of {@code takes} (those given since the ground last answered, each within {@link #ANSWER_TICKS}
+     * of the one before) were taken within {@link #CALL_RADIUS} of {@code x, z}: at {@link #CALL_SHARDS} they call.
      */
-    public static int gathered(List<Take> takes, double x, double z, long now) {
+    public static int gathered(List<Take> takes, double x, double z) {
         int count = 0;
         for (Take take : takes) {
-            if (now - take.tick() <= CALL_TICKS && Math.hypot(take.x() - x, take.z() - z) <= CALL_RADIUS) {
+            if (Math.hypot(take.x() - x, take.z() - z) <= CALL_RADIUS) {
                 count += take.count();
             }
         }

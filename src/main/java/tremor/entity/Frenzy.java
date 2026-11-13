@@ -37,9 +37,9 @@ import java.util.UUID;
  * following them; reaching them starts an Awakening
  * with a build-up too short to run from ({@link AwakeningManager#frenzy}). A frenzy that has not reached the player
  * in {@code items.frenzySeconds}, or whose player died, left or went into the hollow, dies down: the entity hunts on
- * as usual. The frenzy starts once the ground has taken the shard in, and only for a shard given alone: shards given
- * together are a batch, which calls a ritual or, short of one, starts the frenzy when the ground stops waiting
- * ({@link Ritual}). One frenzy per level; not saved (after a restart the entity is itself again). Server thread only;
+ * as usual. The frenzy does not start at once: the ground takes the shard in, waits a moment for more, and only then
+ * answers what it was given, with the frenzy for a few shards and with a ritual for a batch ({@link Ritual}). One
+ * frenzy per level; not saved (after a restart the entity is itself again). Server thread only;
  * registered by {@link Tremor}.
  */
 public final class Frenzy {
@@ -90,8 +90,8 @@ public final class Frenzy {
                 || item.getOwner() != player || tremor.TremorSwitch.off(level)) {
             return; // not thrown by the player: the show item of /give (the test of 1.3.1 started a frenzy)
         }
-        // The ground takes it, whatever comes of the frenzy: nobody gets it back. The frenzy starts once it is taken
-        // in, unless it is one of a batch given at once (Ritual).
+        // The ground takes it, whatever comes of the frenzy: nobody gets it back. What it brings (the frenzy, or a
+        // ritual for a batch) starts a moment after the ground has taken in the last one given (Ritual).
         takeAway(level, item, player.getUUID());
     }
 
