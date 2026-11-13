@@ -31,6 +31,8 @@ public final class DepthGaze {
     public static final double ASKEW = Math.toRadians(16);
     /** The knot is at the opening's edge when the player is this far off the eye's own way (radians). */
     public static final double EDGE = Math.toRadians(12);
+    /** How lively the stare is: pupils break off this many times as often as at first (the owner: livelier). */
+    public static final double STIR = 2;
 
     private final int count, seed;
     /** Each pupil's place in the knot (along, round, out) and its size. */
@@ -252,7 +254,7 @@ public final class DepthGaze {
             return;
         }
         if (Double.isNaN(twitchAt)) {
-            twitchAt = t + 1.2 + 2.5 * unit((int) Math.floor(t * 10), 5);
+            twitchAt = t + (1.2 + 2.5 * unit((int) Math.floor(t * 10), 5)) / STIR;
         }
         if (t >= twitchAt) {
             int slot = (int) Math.floor(t * 10);
@@ -260,7 +262,7 @@ public final class DepthGaze {
             int n = (int) (unit(slot, 6) * unit(slot, 7) * count) % count;
             n = count - 1 - n;
             loose[n] = 0.25 + 0.3 * unit(slot, 8);
-            twitchAt = t + 1.6 + 3.4 * unit(slot, 9);
+            twitchAt = t + (1.6 + 3.4 * unit(slot, 9)) / STIR;
         }
     }
 

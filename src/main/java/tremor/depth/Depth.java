@@ -2446,8 +2446,8 @@ public final class Depth {
         tremor.command.ScriptStatus.bar(player, "depth: " + part);
     }
 
-    /** The look's switches over the skin ({@link TremorDepthPayload#VOXEL}, ...), for the owner to compare. */
-    private static int lookFlags;
+    /** The look's switches over the skin ({@link TremorDepthPayload#VOXEL}, ...), for the owner to compare; the maw teeth with the whirl inside by default (his choice). */
+    private static int lookFlags = TremorDepthPayload.MAW_TEETH | TremorDepthPayload.MAW_WHIRL;
 
     private static int lookFlag(CommandContext<CommandSourceStack> ctx, int flag, boolean on, String said)
             throws CommandSyntaxException {
