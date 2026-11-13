@@ -94,12 +94,15 @@ public final class DepthLook {
 
     /**
      * The eyes to choose among: {@code black}, the third pass's (the hide sinking into a funnel that follows the player,
-     * a lens of pure unlit black in it and on the lens a white pupil that always looks at the player), and the mocks
-     * after it, drawn by the client's {@code DepthEyes}.
+     * a lens of pure unlit black in it and on the lens a white pupil that always looks at the player), the mocks
+     * after it, and last the three staring ones ({@link DepthGaze}; {@code stare} is the one a run opens), all drawn by
+     * the client's {@code DepthEyes}.
      */
     public static final String[] EYES = {"black", "eyeshine", "guardian", "slit", "bar", "cluster", "blind", "lids",
             "dilated", "pit", "many", "compound", "aperture", "swarm", "swarm-vast", "swarm-cluster", "swarm-many",
-            "swarm-breath", "maelstrom", "swarm-cluster-old", "swarm-cluster-big"};
+            "swarm-breath", "maelstrom", "swarm-cluster-old", "swarm-cluster-big", "stare", "stare-swarm", "stare-ring"};
+    /** The eye a run opens unless another is asked for: {@code stare}. */
+    public static final int EYE = 21;
     /** The funnel: how far across its rim (radius, blocks), its throat (radius, wide and tight in the beam), its depth. */
     public static final double FUNNEL_R = 7.5, THROAT_WIDE = 1.5, THROAT_TIGHT = 0.8, FUNNEL_DEEP = 14;
     /** The lens: half its width (along the body) and height, how far under the rim its middle floats. */
@@ -150,6 +153,35 @@ public final class DepthLook {
     public static double[] funnelTarget(double cu, double cv, double cw) {
         double u = Math.max(DepthBody.HEAD + 3, Math.min(DepthBody.TAIL - 12, cu));
         return new double[]{u, Math.atan2(cv, cw)};
+    }
+
+    /**
+     * Where a staring eye opens: the place of the flank the player looks at, for a camera at {@code (cu, cv, cw)}
+     * looking along {@code (lu, lv, lw)} (unit; the body's space), so that it opens in the middle of their view
+     * however they stand to the creature and whether or not they turned to it; never farther than {@code far} blocks
+     * from them (a look that meets the flank beyond that is drawn back along the flank toward the place nearest
+     * them), and kept on the full body as {@link #funnelTarget} is. Null where the look does not meet the flank at
+     * all: then it opens beside them, as before.
+     */
+    public static double[] funnelSeen(double cu, double cv, double cw, double lu, double lv, double lw, double far) {
+        // The flank as a round wall about the body's axis: where the look first crosses it.
+        double a = lv * lv + lw * lw, b = cv * lv + cw * lw, c = cv * cv + cw * cw - DepthBody.RADIUS * DepthBody.RADIUS;
+        double disc = b * b - a * c;
+        if (a < 1e-9 || c <= 0 || disc < 0) {
+            return null;
+        }
+        double s = (-b - Math.sqrt(disc)) / a;
+        if (s <= 0) {
+            return null;
+        }
+        double along = s * lu, theta = Math.atan2(cv + s * lv, cw + s * lw), near = Math.atan2(cv, cw);
+        if (s > far) {
+            double gap = Math.sqrt(cv * cv + cw * cw) - DepthBody.RADIUS;
+            double k = Math.sqrt(Math.max(0, far * far - gap * gap) / Math.max(1e-9, s * s - gap * gap));
+            along *= k;
+            theta = near + Math.IEEEremainder(theta - near, 2 * Math.PI) * k;
+        }
+        return new double[]{Math.max(DepthBody.HEAD + 3, Math.min(DepthBody.TAIL - 12, cu + along)), theta};
     }
 
     /** The point {@code depth} blocks under the skin at the funnel's middle {@code (u, theta)}, in the body's space. */
@@ -213,6 +245,85 @@ public final class DepthLook {
             out[n][0] = r * Math.cos(a);
             out[n][1] = r * Math.sin(a) * 1.15;
             out[n][2] = (0.75 + 0.5 * unit(n, 2, 0, 150)) * Math.pow(s, 0.3);
+        }
+        return out;
+    }
+
+    /**
+     * A staring eye's pupils as they lie once they hold on the player, by its {@code kind}: 0 ({@code stare}) a knot
+     * of seven, one big in its middle; 1 ({@code stare-swarm}) two dozen small ones packed into one ball; 2
+     * ({@code stare-ring}) eleven in a ragged ring round a middle left black.
+     */
+    public static double[][] starePupils(int kind) {
+        return kind == 1 ? pupilKnot(24, 0.62, 0.62, 0.36, 0.14, 2) : kind == 2 ? pupilRing(11, 0.78, 0.42, 0.16, 3)
+                : pupilKnot(7, 1.6, 0.9, 0.52, 0.3, 1);
+    }
+
+    /**
+     * How far a pupil of a staring eye of {@code kind} that holds on the player may be turned off the body's own
+     * lines (radians): the knot's and the ring's stand nearly level, as the game's pixels do; the swarm's any way.
+     */
+    public static double stareRoll(int kind) {
+        return Math.toRadians(kind == 1 ? 45 : 8);
+    }
+
+    /**
+     * The pupils of a staring eye ({@link DepthGaze}) as they lie in their knot: {@code count} white blocks, the first
+     * the biggest ({@code biggest} across) and in the middle, the rest from {@code next} falling to {@code smallest},
+     * each laid at the first free place outward along a wandering spiral of its own, never nearer its neighbours than
+     * {@code gap} or so, so black shows between them: packed, ragged, no two knots alike. Each one's place (along,
+     * round, out of the black) and size.
+     */
+    public static double[][] pupilKnot(int count, double biggest, double next, double smallest, double gap, int salt) {
+        double[][] out = new double[count][];
+        for (int n = 0; n < count; n++) {
+            double f = count <= 2 ? 0 : (n - 1.0) / (count - 2);
+            double size = n == 0 ? biggest : smallest + (next - smallest) * Math.pow(1 - f, 1.5);
+            double from = 2 * Math.PI * unit(n, 1, salt, 160);
+            for (int step = n == 0 ? 0 : 1; out[n] == null; step++) {
+                double r = 0.07 * step, a = from + 0.61 * step, x = r * Math.cos(a), y = 1.15 * r * Math.sin(a);
+                boolean clear = true;
+                for (int m = 0; m < n && clear; m++) {
+                    clear = Math.hypot(x - out[m][0], y - out[m][1])
+                            >= (size + out[m][3]) / 2 + gap * (0.8 + 0.6 * unit(n, m, salt, 161));
+                }
+                if (clear) {
+                    out[n] = new double[]{x, y, 0.45 * unit(n, 2, salt, 160), size};
+                }
+            }
+        }
+        return out;
+    }
+
+    /**
+     * A staring eye's pupils laid as a ragged ring instead of a knot: {@code count} white blocks round a middle left
+     * black, the biggest ({@code biggest} across) on one side and the sizes falling away from it both ways round to
+     * {@code smallest} opposite; each lies its own way nearer the middle or farther, with uneven gaps of about
+     * {@code gap} between them: the ring is as wide as that takes. Each one's place (along, round, out of the black)
+     * and size, the biggest first.
+     */
+    public static double[][] pupilRing(int count, double biggest, double smallest, double gap, int salt) {
+        // Round the ring in order: the even ones one way from the biggest, the odd ones the other way.
+        int[] order = new int[count];
+        double[] width = new double[count];
+        double[][] out = new double[count][];
+        double round = 0;
+        for (int n = 0; n < count; n++) {
+            int at = n % 2 == 0 ? n / 2 : count - 1 - n / 2;
+            order[at] = n;
+            double size = smallest + (biggest - smallest) * Math.pow(1 - (double) n / Math.max(1, count - 1), 1.5);
+            out[n] = new double[]{0, 0, 0.45 * unit(n, 5, salt, 162), size};
+            width[at] = size + gap * (0.5 + unit(n, 3, salt, 162));
+            round += width[at];
+        }
+        // As wide as the blocks and their gaps take round it (and a fifth over: each lies in or out).
+        double radius = 1.2 * round / (2 * Math.PI), a = -Math.PI * width[0] / round;
+        for (int at = 0; at < count; at++) {
+            int n = order[at];
+            double middle = a + Math.PI * width[at] / round, r = radius * (1 + 0.3 * (unit(n, 4, salt, 162) - 0.5));
+            out[n][0] = r * Math.cos(middle);
+            out[n][1] = 1.15 * r * Math.sin(middle);
+            a += 2 * Math.PI * width[at] / round;
         }
         return out;
     }
