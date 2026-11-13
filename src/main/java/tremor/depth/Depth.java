@@ -1788,6 +1788,13 @@ public final class Depth {
      * look, an item they swim to and pick up as any other (its glow the first thing seen in the dark).
      */
     private static void floatLamp(Event e, ServerPlayer player, ServerLevel level) {
+        // One plain lamp per player per run: an arrival made again (a totem's restart) while the player still carries
+        // the first, or while it floats, floats no second one.
+        if (player.getInventory().contains(new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.LAMP.get()))
+                || e.floating.stream().anyMatch(i -> !i.isRemoved() && i.getItem().is(tremor.item.TremorItems.LAMP.get()))) {
+            Tremor.LOGGER.info("depth: the player has the plain lamp already, none floated");
+            return;
+        }
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
         Vec3 flat = new Vec3(look.x, 0, look.z).lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : new Vec3(look.x, 0, look.z).normalize();
         if (e.direct) {
