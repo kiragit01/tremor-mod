@@ -103,8 +103,10 @@ final class DepthPilot {
         // Out: some of it in the crossing or its side way's first cells.
         boolean barOut = barFront != Long.MIN_VALUE;
         boolean crank = false;
-        if (modeTicks % 20 == 1) {
-            tremor.Tremor.LOGGER.info("pilot: {} at {} near {} charge {} bar {} out {} air {}", mode, index,
+        if (modeTicks % 10 == 1) {
+            tremor.Tremor.LOGGER.info("pilot: {} at {} ({}) near {} charge {} bar {} out {} air {}", mode, index,
+                    String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f%s h%.1f%s%s%s", c[0], c[1], c[2], p.isInWater() ? " water" : "",
+                            p.getBbHeight(), p.onGround() ? " ground" : "", p.isSwimming() ? " swim" : "", o.keyShift.isDown() ? " shift" : ""),
                     String.format(java.util.Locale.ROOT, "%.1f", Math.min(99, near)), String.format(java.util.Locale.ROOT, "%.2f", charge),
                     bar == null ? "-" : bar.at(), barOut, p.getAirSupply());
         }
@@ -188,10 +190,25 @@ final class DepthPilot {
                 double[] aim = index >= way.size() - 1 ? new double[]{middle[0], way.get(index)[1] + 3.2, middle[2]}
                         : ahead(way, c);
                 uv(o, lightBar, oil.uv());
+                // Out of the lamp room it sinks into the hole in the pool's floor: over the hole first (a player
+                // standing in a pool one deep cannot swim down; the old way, crouched and pressing on, it stood on the
+                // hole's edge for seconds, held there by the crouch), then down it.
+                int hole = DepthTunnels.ROOM_START;
+                while (hole < way.size() - 1 && way.get(hole)[1] >= way.get(DepthTunnels.ROOM_START)[1]) {
+                    hole++;
+                }
+                int[] h = way.get(hole);
+                // Until its eyes are under the water (afloat, it is held where it is: DepthClient) it cannot start
+                // the swim that takes it on into the way one block high; once they are, it swims on as anywhere.
+                if (lamp && index <= hole && c[2] > DepthTunnels.ROOM_START && c[2] < h[2] + 1 && !p.isUnderWater()) {
+                    double off = Math.hypot(h[0] + 0.5 - c[0], h[2] + 0.5 - c[2]);
+                    steer(p, new double[]{h[0] + 0.5, c[1] - 0.6, h[2] + 0.5}, TURN);
+                    // Crouching only while afloat: standing on the floor, crouching would hold it at the hole's edge.
+                    keys(o, off > 0.12, false, false, !p.onGround());
+                    break;
+                }
                 steer(p, aim, TURN);
-                // Out of the lamp room it sinks into the hole in the pool's floor.
-                boolean sink = index >= DepthTunnels.ROOM_END - 3 && index <= DepthTunnels.ROOM_END && c[1] > -0.4;
-                keys(o, true, !crank, false, sink);
+                keys(o, true, !crank, false, false);
             }
             case RISE -> {
                 int[] w = way.get(index);

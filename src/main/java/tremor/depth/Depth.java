@@ -136,6 +136,8 @@ public final class Depth {
         final Map<Integer, java.util.List<BlockPos>> shelters = new HashMap<>();
         /** The lantern's lights now, by place, and their levels. */
         final Map<BlockPos, Integer> lights = new HashMap<>();
+        /** Those of the lantern's lights that stand in air (dry, like a pocket's own, so told apart by place). */
+        final java.util.Set<BlockPos> airLights = new java.util.HashSet<>();
         /** Started at the wall's hole ({@code /tremor depth tunnels}): no first frame, no route behind. */
         final boolean direct;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
@@ -164,7 +166,7 @@ public final class Depth {
         long collapse = -1;
         boolean sealed;
         /** Game time the player's head came out in the cave, and they stood on its floor out of the pool; -1: not yet. */
-        long out = -1, leftPool = -1;
+        long out = -1, leftPool = -1, leftRoom = -1;
         /** Which pockets the player has left behind and the oil has reached (bits), for the report. */
         long leftPocket, oilPocket;
         final java.util.List<net.minecraft.world.entity.item.FallingBlockEntity> falling = new java.util.ArrayList<>();
@@ -650,9 +652,9 @@ public final class Depth {
     }
 
     /**
-     * Moves the lantern's lights to where the player looks now: each a waterlogged light block in a block of open water
-     * (never in anything else), the brightest nearest; those no longer wanted are water again, so it never leaves light
-     * behind. Written without neighbour updates: nothing round them needs to know, only the light.
+     * Moves the lantern's lights to where the player looks now: each a light block in a block of open water (waterlogged)
+     * or of air (the lamp room, the pockets, the cave), never in anything else, the brightest nearest; those no longer
+     * wanted are water or air again, so it never leaves light behind. Written without neighbour updates: nothing round them needs to know, only the light.
      */
     private static void beam(Event e, ServerPlayer player, ServerLevel level) {
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
@@ -673,21 +675,25 @@ public final class Depth {
         eyeLights(e, player, level, wanted);
         oilEyeLights(e, player, level, wanted);
         for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
-            if (!wanted.containsKey(old.getKey()) && ownLight(level.getBlockState(old.getKey()))) {
-                level.setBlock(old.getKey(), Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            if (!wanted.containsKey(old.getKey())) {
+                unlight(e, level, old.getKey());
             }
         }
         e.lights.clear();
         for (Map.Entry<BlockPos, Integer> want : wanted.entrySet()) {
             BlockPos pos = want.getKey();
             BlockState here = level.getBlockState(pos);
+            boolean dry = here.isAir() || e.airLights.contains(pos) && here.is(Blocks.LIGHT);
             BlockState light = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, want.getValue())
-                    .setValue(LightBlock.WATERLOGGED, true);
+                    .setValue(LightBlock.WATERLOGGED, !dry);
             if (here == light) {
                 e.lights.put(pos, want.getValue());
-            } else if (here.is(Blocks.WATER) && here.getFluidState().isSource() || ownLight(here)) {
+            } else if (dry || here.is(Blocks.WATER) && here.getFluidState().isSource() || ownLight(here)) {
                 level.setBlock(pos, light, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 e.lights.put(pos, want.getValue());
+                if (dry) {
+                    e.airLights.add(pos);
+                }
             }
         }
     }
@@ -953,8 +959,56 @@ public final class Depth {
 
     /** The dark stones of the tunnels' rock: the wall's own. */
     private static final Block[] ROCK = WALL;
-    /** The faint light of a pocket in the tunnels, and of the cave at their end. */
-    static final int POCKET_LIGHT = 11, CAVE_LIGHT = 13;
+    /**
+     * Where the lanterns hang: each light cell of the tunnels ({@link DepthTunnels#POCKET_LIGHT}, {@code CAVE_LIGHT})
+     * moved up through the air to just under the roof; in a pocket never over its neck, where the head comes up to
+     * breathe (then the next air cell beside it under the roof, or none).
+     */
+    static java.util.List<Long> lanterns(DepthTunnels t) {
+        java.util.List<Long> out = new java.util.ArrayList<>();
+        java.util.List<int[]> way = t.way();
+        java.util.Set<Long> necks = new java.util.HashSet<>();
+        for (int p : t.pockets()) {
+            int[] w = way.get(p);
+            for (int b = 1; b <= 4; b++) {
+                necks.add(DepthTunnels.key(w[0], w[1] + b, w[2]));
+            }
+        }
+        for (Map.Entry<Long, Integer> c : t.cells().entrySet()) {
+            int kind = c.getValue();
+            if (kind != DepthTunnels.POCKET_LIGHT && kind != DepthTunnels.CAVE_LIGHT) {
+                continue;
+            }
+            long at = up(t, c.getKey());
+            if (necks.contains(at)) {
+                at = DepthOil.NONE;
+                for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}}) {
+                    long side = DepthTunnels.key(DepthTunnels.a(c.getKey()) + d[0], DepthTunnels.b(c.getKey()), DepthTunnels.k(c.getKey()) + d[2]);
+                    int sk = t.cells().getOrDefault(side, -1);
+                    if (sk == DepthTunnels.POCKET_AIR) {
+                        at = up(t, side);
+                        break;
+                    }
+                }
+            }
+            if (at != DepthOil.NONE) {
+                out.add(at);
+            }
+        }
+        return out;
+    }
+
+    /** From an air cell up through the air to the last cell under the roof. */
+    private static long up(DepthTunnels t, long c) {
+        while (true) {
+            long above = DepthTunnels.key(DepthTunnels.a(c), DepthTunnels.b(c) + 1, DepthTunnels.k(c));
+            int k = t.cells().getOrDefault(above, -1);
+            if (k != DepthTunnels.POCKET_AIR && k != DepthTunnels.POCKET_LIGHT && k != DepthTunnels.CAVE_AIR && k != DepthTunnels.CAVE_LIGHT) {
+                return c;
+            }
+            c = above;
+        }
+    }
 
     /**
      * Builds the tunnels behind the hole ({@link DepthTunnels}) under the black of arrival: their water, air and lights,
@@ -975,8 +1029,8 @@ public final class Depth {
                 case DepthTunnels.POCKET_AIR, DepthTunnels.CAVE_AIR, DepthTunnels.ROOM_AIR -> Blocks.AIR.defaultBlockState();
                 case DepthTunnels.BARREL -> Blocks.BARREL.defaultBlockState()
                         .setValue(net.minecraft.world.level.block.BarrelBlock.FACING, net.minecraft.core.Direction.UP);
-                case DepthTunnels.POCKET_LIGHT -> Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, POCKET_LIGHT);
-                case DepthTunnels.CAVE_LIGHT -> Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, CAVE_LIGHT);
+                // The pockets' and the cave's light is a lantern hung from their roof (lanterns(), placed below).
+                case DepthTunnels.POCKET_LIGHT, DepthTunnels.CAVE_LIGHT -> Blocks.AIR.defaultBlockState();
                 default -> Blocks.WATER.defaultBlockState();
             };
             // Round the lamp room the rock is the tunnels' own even where the ground stood (kept, to be put back).
@@ -990,6 +1044,17 @@ public final class Depth {
             }
             place(level, pos, want);
             e.built.add(pos);
+        }
+        // The owner: no light without a source ("this is not a magic mod"): in each pocket and in the cave a
+        // lantern, the game's own, hangs from the roof where the old unseen light was.
+        BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true);
+        for (long c : lanterns(e.tunnels())) {
+            BlockPos pos = e.cell(c);
+            if (pos.getY() <= ARRIVE_Y + 38) {
+                place(level, pos, lantern);
+                e.built.add(pos);
+                Tremor.LOGGER.info("depth: a lantern hung at {} {} {}", pos.getX(), pos.getY(), pos.getZ());
+            }
         }
         // The lamp in the barrel.
         int[] bc = e.tunnels().barrel();
@@ -1060,6 +1125,11 @@ public final class Depth {
         // For the report: when the player leaves each pocket behind, and when the oil's head reaches it.
         int[] pockets = e.tunnels().pockets();
         int me = along(e, e.cells(centre)), it = e.oil == null ? -1 : along(e, e.oil.headPosition());
+        if (me > DepthTunnels.ROOM_END && e.leftRoom < 0) {
+            e.leftRoom = now;
+            Tremor.LOGGER.info("depth: the player leaves the lamp room at {} s (its dark is through at {} s)",
+                    String.format(java.util.Locale.ROOT, "%.2f", t), e.act.room());
+        }
         for (int n = 0; n < pockets.length; n++) {
             if (me > pockets[n] + 1 && (e.leftPocket & 1L << n) == 0) {
                 e.leftPocket |= 1L << n;
@@ -1611,7 +1681,8 @@ public final class Depth {
             }
             BlockState here = level.getBlockState(pos);
             // Rock it came through, or the lantern's light, is water once it has gone.
-            e.under.put(pos, here.isAir() || here.is(Blocks.LIGHT) && !ownLight(here) ? here : Blocks.WATER.defaultBlockState());
+            e.under.put(pos, e.airLights.remove(pos) ? Blocks.AIR.defaultBlockState()
+                    : here.isAir() || here.is(Blocks.LANTERN) || here.is(Blocks.LIGHT) && !ownLight(here) ? here : Blocks.WATER.defaultBlockState());
             place(level, pos, oil);
             if (!here.isAir() && here.getFluidState().isEmpty() && !here.is(Blocks.LIGHT)) {
                 Tremor.LOGGER.info("depth: the oil comes through the rock at {} {} {}", pos.getX(), pos.getY(), pos.getZ());
@@ -1931,11 +2002,19 @@ public final class Depth {
 
     private static void clearBeam(Event e, ServerLevel level) {
         for (BlockPos pos : e.lights.keySet()) {
-            if (ownLight(level.getBlockState(pos))) {
-                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-            }
+            unlight(e, level, pos);
         }
         e.lights.clear();
+    }
+
+    /** One of the lantern's lights put out: water again, or air again where it stood in air. */
+    private static void unlight(Event e, ServerLevel level, BlockPos pos) {
+        BlockState here = level.getBlockState(pos);
+        if (ownLight(here)) {
+            level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        } else if (e.airLights.remove(pos) && here.is(Blocks.LIGHT)) {
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        }
     }
 
     private static void send(Event e, ServerPlayer player) {
