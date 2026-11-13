@@ -181,7 +181,9 @@ final class DepthPilot {
                 // stopping or turning aside, the view along the way, the ultraviolet on while the oil is in sight
                 // ahead; it draws back into its side way and wells out again behind.
                 boolean barNear = bar != null && toJunction < 12 && toJunction > -1.5;
-                boolean sight = barFront != Long.MIN_VALUE && clear(mc, p, world(center(barFront)));
+                // Seen as the server lights it: the line meets nothing short of the oil's own block (a block with a
+                // collider: a plain clear line to its middle never misses it, and the pilot never lit it).
+                boolean sight = barFront != Long.MIN_VALUE && reaches(mc, p, world(center(barFront)));
                 boolean lightBar = barNear && barOut && sight && charge > 0;
                 double wanted = ChasePace.wanted(tuning, DepthAct.SWIM);
                 double stretch = (nextStop(t, index) - index) / (pace * 0.6) * 20;
@@ -311,6 +313,14 @@ final class DepthPilot {
 
     private static double[] center(long key) {
         return new double[]{DepthTunnels.a(key) + 0.5, DepthTunnels.b(key) + 0.5, DepthTunnels.k(key) + 0.5};
+    }
+
+    /** Whether the line from the eye to {@code to} meets nothing until 0.6 short of it (its own block). */
+    private static boolean reaches(Minecraft mc, LocalPlayer p, Vec3 to) {
+        Vec3 eye = p.getEyePosition();
+        var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, to,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(eye) > eye.distanceTo(to) - 0.6;
     }
 
     private static boolean clear(Minecraft mc, LocalPlayer p, Vec3 to) {

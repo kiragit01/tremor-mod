@@ -123,9 +123,19 @@ public final class DepthBar {
         return best;
     }
 
-    /** Whether a point (cells, fractional) touches it. */
+    /**
+     * Whether a point (cells, fractional) touches it: only where it fills the crossing itself (the junction or the
+     * way beside it). Back in its side way it does not reach out: in the game a player swimming past the junction a
+     * little off its middle came within reach of the side way's first cell and was caught by an oil already driven
+     * out of the way.
+     */
     public boolean touches(double a, double b, double k) {
-        for (long c : filled()) {
+        for (long[] cell : line) {
+            double at = Double.longBitsToDouble(cell[1]);
+            if (at <= 0 || !(at < front && at > front - LENGTH)) {
+                continue;
+            }
+            long c = cell[0];
             double da = a - DepthTunnels.a(c) - 0.5, db = b - DepthTunnels.b(c) - 0.5, dk = k - DepthTunnels.k(c) - 0.5;
             if (da * da + db * db + dk * dk < TOUCH * TOUCH) {
                 return true;
