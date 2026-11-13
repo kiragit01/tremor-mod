@@ -215,14 +215,22 @@ class FrontFieldTest {
         }
     }
 
-    /** The ring's height at an angle round the hole, at its hills' line. */
+    /** The ring's height at an angle round the hole: the highest ground on the way out from the oil's edge there. */
     private static double ringAt(FrontField f, double a) {
-        double r = edge(a) + FrontField.RING_BACK, best = 0;
-        // The highest within a few degrees: the hills along the shore leave gaps between them.
-        for (double da = -0.25; da <= 0.25; da += 0.01) {
-            best = Math.max(best, f.at(0.5 + r * Math.cos(a + da), 64, 100.5 + r * Math.sin(a + da)));
+        return f.at(0.5 + ringR(f, a) * Math.cos(a), 64, 100.5 + ringR(f, a) * Math.sin(a));
+    }
+
+    /** How far from the hole the ring stands highest at an angle round it: its line wanders in and out. */
+    private static double ringR(FrontField f, double a) {
+        double best = -1, at = 0;
+        for (double r = edge(a); r <= edge(a) + 16; r += 0.25) {
+            double h = f.at(0.5 + r * Math.cos(a), 64, 100.5 + r * Math.sin(a));
+            if (h > best) {
+                best = h;
+                at = r;
+            }
         }
-        return best;
+        return at;
     }
 
     @Test
@@ -231,16 +239,55 @@ class FrontFieldTest {
         Vec3 viewer = new Vec3(0.5, 64, 120.5);
         FrontField midway = withPool(216 - 100 + 5, viewer);
         assertTrue(ringAt(midway, Math.PI / 2) > 3, "near shore " + ringAt(midway, Math.PI / 2));
-        assertEquals(0, ringAt(midway, -Math.PI / 2), 1e-9);
-        // Long after: all round, tallest on the player's side, and the ridge beyond the pool gone.
+        assertEquals(0, ringAt(midway, -Math.PI / 2), 1e-3);
+        // Long after: all round, and the ridge beyond the pool gone.
         FrontField after = withPool(216 - 100 + 160, viewer);
         double near = ringAt(after, Math.PI / 2), far = ringAt(after, -Math.PI / 2);
-        assertTrue(far > 2 && near > 2 * far, "near " + near + " far " + far);
+        assertTrue(far > 1.5 && near > 3, "near " + near + " far " + far);
         assertEquals(0, after.at(0.5, 64, 100.5 - 60 - 40), 1e-9);
         assertEquals(0, after.at(90.5, 64, 100.5 - 60), 1e-9);
-        // The player walks round to the other side: the ring turns with them.
+        // It stands tallest on the player's side: the player walks round to the other side, and the ring turns with them.
         FrontField turned = withPool(216 - 100 + 160, new Vec3(0.5, 64, 80.5));
-        assertTrue(ringAt(turned, -Math.PI / 2) > 2 * ringAt(turned, Math.PI / 2));
+        assertTrue(ringAt(turned, -Math.PI / 2) > 2 * far, ringAt(turned, -Math.PI / 2) + " over " + far);
+        assertTrue(near > 2 * ringAt(turned, Math.PI / 2), near + " over " + ringAt(turned, Math.PI / 2));
+    }
+
+    /** No two hills of the ring alike: their heights, the gaps between them and how far they stand from the oil differ. */
+    @Test
+    void theRingIsRagged() {
+        // Seen from over the hole the ring watches no side: only its own hills make it differ.
+        FrontField f = withPool(216 - 100 + 300, new Vec3(0.5, 64, 100.5));
+        java.util.List<Double> peaks = new java.util.ArrayList<>(), gaps = new java.util.ArrayList<>();
+        double step = 0.005, last = Double.NaN, nearest = Double.MAX_VALUE, furthest = 0;
+        for (double a = -Math.PI; a < Math.PI; a += step) {
+            double h = ringAt(f, a), out = ringR(f, a) - edge(a);
+            nearest = Math.min(nearest, out);
+            furthest = Math.max(furthest, out);
+            // A hill: higher than the ring a little way to either side, and well over the low ridge between hills.
+            if (h > 4 && h >= ringAt(f, a - step) && h > ringAt(f, a + step) && h > ringAt(f, a - 0.06) + 0.3
+                    && h > ringAt(f, a + 0.06) + 0.3) {
+                peaks.add(h);
+                if (!Double.isNaN(last)) {
+                    gaps.add(a - last);
+                }
+                last = a;
+            }
+        }
+        assertTrue(peaks.size() >= 10, "hills " + peaks.size());
+        assertTrue(java.util.Collections.max(peaks) > 1.8 * java.util.Collections.min(peaks), "heights " + peaks);
+        assertTrue(java.util.Collections.max(gaps) > 2.5 * java.util.Collections.min(gaps), "gaps " + gaps);
+        assertTrue(furthest - nearest > 4, "from the oil " + nearest + " to " + furthest);
+    }
+
+    /** Wherever the player comes to the shore the ring stands in the way: no gap between its hills to walk out through. */
+    @Test
+    void theRingLeavesNoWayOut() {
+        for (double a = -Math.PI; a < Math.PI; a += 0.013) {
+            Vec3 player = new Vec3(0.5 + (edge(a) - 2) * Math.cos(a), 64, 100.5 + (edge(a) - 2) * Math.sin(a));
+            FrontField f = withPool(216 - 100 + 300, player);
+            // (A knee high catches: 1.5.)
+            assertTrue(ringAt(f, a) > 2, "at " + a + ": " + ringAt(f, a));
+        }
     }
 
     @Test
@@ -250,7 +297,7 @@ class FrontFieldTest {
             Vec3 q = new Vec3(0.5 + 20 * Math.cos(a + 0.01), 64, 100.5 + 20 * Math.sin(a + 0.01));
             FrontField f = withPool(400, p), g = withPool(400, q);
             for (double b = -Math.PI; b < Math.PI; b += 0.07) {
-                double r = edge(b) + FrontField.RING_BACK;
+                double r = edge(b) + FrontField.RING_BACK + 3;
                 double x = 0.5 + r * Math.cos(b), z = 100.5 + r * Math.sin(b);
                 assertTrue(Math.abs(f.at(x, 64, z) - g.at(x, 64, z)) < 0.5, "at " + b + " player at " + a);
             }

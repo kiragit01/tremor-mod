@@ -25,8 +25,8 @@ import tremor.core.noise.PerlinNoise;
  * of it grows from nothing over the first seconds, and every term is continuous in space and time, so nothing pops.
  * Away from the player it fades out toward the edge of the drawn region, so it rises out of the plain there. Dust is
  * shaken off the face near the viewer ({@link #heaves}). It does not go into the pool of oil round the hole: there
- * the field is nothing; it closes round it as a ring of hills along the shore that watches the player ({@link #ring}),
- * and what is left of the ridge dies away once it has passed the pool. Height does not depend on {@code y}: the plain
+ * the field is nothing; it closes round it as a ring of the same ragged hills along the shore, which watches the
+ * player ({@link #ring}), and what is left of the ridge dies away once it has passed the pool. Height does not depend on {@code y}: the plain
  * is flat. Pure math, immutable.
  */
 public final class FrontField implements GroundField {
@@ -120,16 +120,24 @@ public final class FrontField implements GroundField {
      */
     static final double DUST_SPACING = 22, DUST_REACH = 100, DUST_RADIUS = 5, DUST_RATE = 1;
     /**
-     * The ring round the pool: hills along the shore {@code RING_BACK} blocks back from the oil's edge, rising steeply
-     * on the oil's side ({@code RING_IN}) and falling away gently outside ({@code RING_OUT}), {@code RING_FAR} high on
-     * the far side from the player and {@code RING_NEAR} on the side nearest them, {@code RING_HILLS} of them round the
-     * shore, twice as many toward the player; each part rises as the front comes to it, over {@code RING_RISE} blocks of
-     * its travel (blocks).
+     * The ring round the pool: hills along the shore, none like the next, hashed by the scene ({@link Shore}). Their
+     * line wanders between {@code RING_BACK} and {@code RING_BACK + RING_BACK_MORE} blocks back from the oil's edge;
+     * they rise steeply on the oil's side (a Gaussian {@code RING_IN} to {@code RING_IN + RING_IN_MORE} wide) and fall
+     * away outside over {@code RING_OUT} to {@code RING_OUT + RING_OUT_MORE} blocks. A hill stands to about every
+     * {@code RING_HILL} blocks of shore, at its own place in its stretch ({@code RING_FILL} of the stretches have one,
+     * so the gaps are unequal), {@code RING_SMALL} to all of the ring's height there and {@code RING_NARROW} to
+     * {@code RING_WIDE} blocks wide, a thin spike by a low mound; between hills a low ridge is left, {@code RING_LOW}
+     * to {@code RING_LOW + RING_LOW_MORE} of the height along the shore, so there is no way through. The ring is {@code RING_FAR} high on the far side from the player and {@code RING_NEAR} on the
+     * side nearest them, where as many hills again swell up among the others ({@code RING_WATCHER} blocks of shore to
+     * each); each part rises as the front comes to it, over {@code RING_RISE} blocks of its travel (blocks).
      */
-    static final double RING_BACK = 6, RING_IN = 3.5, RING_OUT = 6, RING_FAR = 10, RING_NEAR = 26, RING_RISE = 25;
-    static final int RING_HILLS = 16;
+    static final double RING_BACK = 5, RING_BACK_MORE = 7, RING_IN = 2.8, RING_IN_MORE = 1.8, RING_OUT = 9, RING_OUT_MORE = 6;
+    static final double RING_HILL = 14, RING_WATCHER = 13, RING_FILL = 0.85, RING_SMALL = 0.25, RING_NARROW = 2.2, RING_WIDE = 6.5;
+    static final double RING_LOW = 0.14, RING_LOW_MORE = 0.16, RING_FAR = 10, RING_NEAR = 26, RING_RISE = 25;
+    /** The oil reaches no nearer the hole than the first of these anywhere, and no further than the second (blocks). */
+    static final double POOL_LEAST = PoolEdge.OUTER - PoolEdge.RAGGED - 2.4, POOL_MOST = PoolEdge.OUTER + PoolEdge.RAGGED + 2.4;
     /** Within this far of the hole the pool and its ring shape the ground (blocks). */
-    static final double POOL_REACH = PoolEdge.OUTER + PoolEdge.RAGGED + 2.4 + RING_BACK + 3 * RING_OUT;
+    static final double POOL_REACH = POOL_MOST + 0.1 + RING_BACK + RING_BACK_MORE + RING_OUT + RING_OUT_MORE;
     /** Inside the oil the field is nothing; it comes back over POOL_RAMP blocks beyond the oil's edge, from a block out. */
     static final double POOL_MARGIN = 1, POOL_RAMP = 4;
     /**
@@ -147,7 +155,9 @@ public final class FrontField implements GroundField {
     /** Where the line's wandering puts it on the axis now: taken off everywhere, so the axis keeps to the line. */
     private final double wanderOnAxis;
     /** The hole (NaN: none), the pool's noise, the way the player lies from the hole and how much the ring watches. */
-    private final double holeX, holeZ, poolPhase, watchAngle, watch, ridge;
+    private final double holeX, holeZ, poolPhase, watchX, watchZ, watch, ridge;
+    /** Whether the front has gone so far past the pool that every part of the ring has risen. */
+    private final boolean ringRisen;
     private final boolean carpet;
 
     /**
@@ -191,17 +201,19 @@ public final class FrontField implements GroundField {
         this.holeZ = holeZ;
         this.poolPhase = PoolEdge.phase(seed);
         if (Double.isNaN(holeX) || viewer == null) {
-            watchAngle = 0;
-            watch = 0;
+            watchX = watchZ = watch = 0;
         } else {
-            double px = viewer.x() - holeX, pz = viewer.z() - holeZ;
-            watchAngle = Math.atan2(pz, px);
+            double px = viewer.x() - holeX, pz = viewer.z() - holeZ, far = Math.hypot(px, pz);
+            watchX = far > 0 ? px / far : 0;
+            watchZ = far > 0 ? pz / far : 0;
             // Right over the hole the player lies no way in particular: the ring watches all round evenly there.
-            watch = smooth(Math.hypot(px, pz) / 12);
+            watch = smooth(far / 12);
         }
         double holeAlong = Double.isNaN(holeX) ? Double.POSITIVE_INFINITY
                 : (holeX - originX) * this.dirX + (holeZ - originZ) * this.dirZ;
         this.ridge = 1 - smooth((travelled - holeAlong + RIDGE_DIES) / RIDGE_DYING);
+        // Past the pool's far side by all its rise takes, and by as far as the line can lag behind its axis' place.
+        this.ringRisen = travelled - holeAlong > POOL_REACH + RING_RISE - FACE + 2 * (LOBE + LOBE_SMALL) + HEAD_LEAN;
         double g = Math.max(0, Math.min(1, ageSeconds / GROW_SECONDS));
         this.grow = g * g * (3 - 2 * g);
         this.seedZ = new SplittableRandom(seed).nextDouble(0, 200);
@@ -461,6 +473,11 @@ public final class FrontField implements GroundField {
      * forward ({@link #BEND_SLOPE}), the wandering ({@link #LOBE}) and the heads' lean; nothing on the axis.
      */
     public double lead(double s) {
+        double f = Math.floor(s);
+        int i = 3 * ((int) f - tableMin);
+        if (smoothTable != null && i >= 0 && i < 3 * (tableSize - 1)) {
+            return smoothTable[i] + (smoothTable[i + 3] - smoothTable[i]) * (s - f);
+        }
         double[] at = new double[3];
         smoothAt(s, at);
         return at[LEAD];
@@ -498,18 +515,24 @@ public final class FrontField implements GroundField {
                 view = v * v * (3 - 2 * v);
             }
         }
-        double front = ridge > 0 ? front(x, z) : 0, ring = 0;
+        double dry = 1, ring = 0;
         if (!Double.isNaN(holeX)) {
-            double hx = x - holeX, hz = z - holeZ;
-            if (hx * hx + hz * hz < POOL_REACH * POOL_REACH) {
-                double r = Math.sqrt(hx * hx + hz * hz);
-                double angle = Math.atan2(hz, hx), edge = PoolEdge.outer(angle, poolPhase);
-                double dry = smooth((r - edge - POOL_MARGIN) / POOL_RAMP);
-                front *= dry;
-                ring = dry > 0 ? dry * ring(angle, r - edge - RING_BACK, edge) : 0;
+            double hx = x - holeX, hz = z - holeZ, r2 = hx * hx + hz * hz;
+            if (r2 < POOL_REACH * POOL_REACH) {
+                if (r2 <= POOL_LEAST * POOL_LEAST) {
+                    return 0; // in the oil wherever its edge wanders
+                }
+                Shore shore = shore();
+                double r = Math.sqrt(r2), slice = Shore.slice(hx, hz), edge = shore.at(Shore.EDGE, slice);
+                dry = smooth((r - edge - POOL_MARGIN) / POOL_RAMP);
+                if (dry <= 0) {
+                    return 0;
+                }
+                ring = dry * ring(shore, slice, r - edge, hx / r, hz / r, x, z);
             }
         }
-        return Math.max(front * ridge, ring) * grow * view;
+        double front = ridge > 0 ? front(x, z) * dry * ridge : 0;
+        return Math.max(front, ring) * grow * view;
     }
 
     /**
@@ -620,32 +643,128 @@ public final class FrontField implements GroundField {
     }
 
     /**
-     * The ring at a point of the shore: {@code q} blocks outward of the line its hills stand on, at this angle round
-     * the hole, whose oil reaches {@code edge} there. Its hills stand tallest and closest together on the side the
-     * player is on (twice as many there, the ones between swelling up as the player comes), and follow the player
-     * round smoothly;
-     * each part has risen as far as the front has come to it.
+     * The ring at a point of the shore, {@code out} blocks beyond the oil's edge in the slice of the circle round the
+     * hole that lies the way {@code (wayX, wayZ)} from it. Its hills stand still; it is tallest on the side the player
+     * is on, where more of them swell up among the others as the player comes, rather than sliding after them; each
+     * part has risen as far as the front has come to it.
      */
-    private double ring(double angle, double q, double edge) {
-        double w = q < 0 ? q / RING_IN : q / RING_OUT;
-        if (w * w > 16) {
-            return 0;
+    private double ring(Shore shore, double slice, double out, double wayX, double wayZ, double x, double z) {
+        double q = out - shore.at(Shore.LINE, slice), profile;
+        if (q < 0) {
+            double w = q / shore.at(Shore.IN, slice);
+            profile = Math.exp(-w * w);
+        } else {
+            // Nothing at all from the end of its outer slope on, as the wall's back.
+            double w = 1 - q * q / (shore.at(Shore.OUT, slice) * shore.at(Shore.OUT, slice));
+            if (w <= 0) {
+                return 0;
+            }
+            profile = w * w;
         }
-        double ringR = edge + RING_BACK;
-        double rise = smooth((FACE - ahead(holeX + ringR * Math.cos(angle), holeZ + ringR * Math.sin(angle))) / RING_RISE);
-        if (rise <= 0) {
-            return 0;
+        double rise = 1;
+        if (!ringRisen) {
+            if (smoothTable == null && ++asked > UNTABLED) {
+                tabulate();
+            }
+            rise = smooth((FACE - ahead(x, z)) / RING_RISE);
+            if (rise <= 0) {
+                return 0;
+            }
         }
-        double off = Math.IEEEremainder(angle - watchAngle, 2 * Math.PI);
-        double near = (1 + Math.cos(off)) / 2;
+        double near = (1 + wayX * watchX + wayZ * watchZ) / 2;
         near *= near * watch;
         double height = RING_FAR + (RING_NEAR - RING_FAR) * near;
-        // The hills stand still; toward the player more of them swell up between, rather than sliding after them.
-        double hills = 0.6 + 0.4 * Math.cos(RING_HILLS * angle) * (1 - near)
-                + 0.4 * Math.cos(2 * RING_HILLS * angle) * near;
-        double alive = 0.85 + 0.15 * PerlinNoise.noise(Math.cos(angle) * 3 + 0.17, Math.sin(angle) * 3 + age * 0.15,
-                seedZ + 91.3);
-        return height * hills * alive * Math.exp(-w * w) * rise;
+        double hills = Math.max(shore.at(Shore.HILLS, slice), near * shore.at(Shore.WATCHERS, slice));
+        double alive = 0.85 + 0.15 * PerlinNoise.noise(wayX * 3 + 0.17, wayZ * 3 + age * 0.15, seedZ + 91.3);
+        return height * hills * alive * profile * rise;
+    }
+
+    /** The shore of this scene's pool. */
+    private Shore shore() {
+        Shore s = lastShore;
+        if (s == null || s.seed != seed) {
+            lastShore = s = new Shore(seed);
+        }
+        return s;
+    }
+
+    /** The last scene's shore: it is the same every frame, and takes a while to work out. */
+    private static volatile Shore lastShore;
+
+    /**
+     * The shore of a scene's pool, slice by slice of the circle round the hole ({@link #slice}): how far the oil
+     * reaches, and the ring's hills there, all hashed by the scene's seed and none of it changing while it lasts.
+     */
+    private static final class Shore {
+        static final int SLICES = 2048;
+        /** In a slice: the oil's edge, the ring's line beyond it, its widths inside and outside, its hills' heights. */
+        static final int EDGE = 0, LINE = 1, IN = 2, OUT = 3, HILLS = 4, WATCHERS = 5, VALUES = 6;
+        /** About how far from the hole the ring stands: the hills' spacing along the shore is reckoned there. */
+        static final double RADIUS = PoolEdge.OUTER + RING_BACK + RING_BACK_MORE / 2;
+
+        final long seed;
+        private final double[] table = new double[SLICES * VALUES];
+
+        Shore(long seed) {
+            this.seed = seed;
+            double phase = PoolEdge.phase(seed);
+            double[] angle = new double[SLICES];
+            for (int i = 0; i < SLICES; i++) {
+                // The way a slice lies from the hole: slice() the other way round.
+                double p = i * 4.0 / SLICES, d = p < 2 ? p - 1 : 3 - p;
+                angle[i] = Math.atan2(p < 2 ? 1 - Math.abs(d) : Math.abs(d) - 1, d);
+                int at = i * VALUES;
+                // A hair beyond where the oil is laid, so that a slice's edge is never inside the oil between two.
+                table[at + EDGE] = PoolEdge.outer(angle[i], phase) + 0.1;
+                table[at + LINE] = RING_BACK + RING_BACK_MORE * (0.5 + 0.5 * PoolEdge.ragged(angle[i], phase + 61, 4.3));
+                table[at + IN] = RING_IN + RING_IN_MORE * (0.5 + 0.5 * PoolEdge.ragged(angle[i], phase + 83, 5.7));
+                table[at + OUT] = RING_OUT + RING_OUT_MORE * (0.5 + 0.5 * PoolEdge.ragged(angle[i], phase + 97, 3.1));
+                table[at + HILLS] = RING_LOW + RING_LOW_MORE * (0.5 + 0.5 * PoolEdge.ragged(angle[i], phase + 113, 9.3));
+            }
+            hills(angle, HILLS, RING_HILL, seed ^ 0x6A09E667F3BCC909L);
+            hills(angle, WATCHERS, RING_WATCHER, seed ^ 0xBB67AE8584CAA73BL);
+        }
+
+        /**
+         * Hills round the shore, one to about every {@code spacing} blocks of it, each at its own place in its
+         * stretch, of its own height and width (the higher the wider), some stretches left empty: the highest of
+         * them in every slice.
+         */
+        private void hills(double[] angle, int value, double spacing, long salt) {
+            int count = (int) Math.round(2 * Math.PI * RADIUS / spacing);
+            for (int k = 0; k < count; k++) {
+                long h = mix(salt + k * 0x9E3779B97F4A7C15L);
+                if (unit(h) >= RING_FILL) {
+                    continue;
+                }
+                double middle = (k + unit(h >>> 11)) * 2 * Math.PI / count, size = unit(h >>> 23);
+                // A hill's width is its own, whatever its height: thin spikes stand by low mounds.
+                double high = RING_SMALL + (1 - RING_SMALL) * size;
+                double wide = RING_NARROW + (RING_WIDE - RING_NARROW) * unit(h >>> 37);
+                for (int i = 0; i < SLICES; i++) {
+                    double w = Math.IEEEremainder(angle[i] - middle, 2 * Math.PI) * RADIUS / wide;
+                    if (w * w < 16) {
+                        table[i * VALUES + value] = Math.max(table[i * VALUES + value], high * Math.exp(-w * w));
+                    }
+                }
+            }
+        }
+
+        /**
+         * Which slice a point lies in, 0 to {@link #SLICES} round the hole and on without a break: not its angle but
+         * {@code x / (|x| + |z|)} stitched round, which grows with the angle and costs no arctangent.
+         */
+        static double slice(double x, double z) {
+            double p = x / (Math.abs(x) + Math.abs(z));
+            return (z < 0 ? 3 - p : 1 + p) * (SLICES / 4.0);
+        }
+
+        /** One of the shore's values at a place round it, straight between its slices. */
+        double at(int value, double slice) {
+            int i = (int) slice;
+            double a = table[(i & SLICES - 1) * VALUES + value], b = table[(i + 1 & SLICES - 1) * VALUES + value];
+            return a + (b - a) * (slice - i);
+        }
     }
 
     private static double smooth(double v) {
