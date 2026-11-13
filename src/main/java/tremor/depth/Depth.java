@@ -291,6 +291,7 @@ public final class Depth {
                 .then(Commands.literal("opening")
                         .then(Commands.literal("up").executes(ctx -> openingCommand(ctx, true)))
                         .then(Commands.literal("old").executes(ctx -> openingCommand(ctx, false))))
+                .then(DepthFilmCommand.command())
                 .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
                         .executes(Depth::seedCommand)))
                 .then(Commands.literal("tunnels").executes(ctx -> tunnelsCommand(ctx, null))
