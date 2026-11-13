@@ -44,6 +44,8 @@ public final class BellyStainPaint {
     private static final float LIFT = 0.0015f, LIFT_DISTANCE = 16;
     /** How far a plant's dark copy is drawn toward the camera (blocks). */
     private static final double PLANT_PULL = 0.01;
+    /** A plant's dark copy comes in as the eye rises this far over the top of its block (blocks). */
+    private static final double EYE_CLEAR = 0.5;
 
     private record Stain(TremorBellyStainPayload p, ClientLevel level, Long2ObjectOpenHashMap<float[]> faces) {
     }
@@ -206,6 +208,14 @@ public final class BellyStainPaint {
      */
     private static void plant(MultiBufferSource.BufferSource buffers, Matrix4f m, ClientLevel level, BlockPos pos,
                               Vec3 cam, double covered) {
+        // An eye down among the plants (rising out of the oil at home) sees vanilla's own plants there as whole flat
+        // quads for a moment (the same with no stain at all); a dark copy would turn them into black rectangles, so it
+        // comes in only as the eye clears the plant's block, over EYE_CLEAR.
+        double clear = Math.min(1, (cam.y - pos.getY() - 1) / EYE_CLEAR);
+        if (!(clear > 0)) {
+            return;
+        }
+        covered *= clear;
         BlockState state = level.getBlockState(pos);
         if (state.isAir() || state.isSolidRender(level, pos) || !state.getFluidState().isEmpty()
                 || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {

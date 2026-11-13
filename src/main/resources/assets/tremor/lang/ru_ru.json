@@ -23,7 +23,7 @@
   "item.tremor.tremor_shard": "Осколок Тремора",
   "item.tremor.hush_charm": "Оберег тишины",
   "item.tremor.uv_lamp": "Ультрафиолетовая лампа",
-  "item.tremor.belly_lure": "Приманка нефти",
+  "item.tremor.belly_lure": "Приманка мазута",
   "item.tremor.uv_lamp.switch": "%s: фонарь на ультрафиолет и обратно",
   "item.tremor.uv_lamp.crank": "Удерживайте %s с ней в руке, чтобы завести заряд",
   "tremor.depth.uv_hint": "Нажмите %s, чтобы переключить фонарь на ультрафиолет",

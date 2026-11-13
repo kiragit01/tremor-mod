@@ -1,0 +1,532 @@
+# Fourth pass of the belly's ending as films (names belly4-*). Sequences, named <letter><number>:
+#   e  the store empty (a first run): the black from the command to the calm shore, the shore with no creatures and
+#      three rubble caches of old loot half sunk round the arrival (from the eyes), one cache broken open from close
+#      (HUD on), walking into the light, home through the stain
+#   w  the store filled: the creatures coming up and walking out of the oil onto the shore, seen from above behind the
+#      arrival (spectator), every 10 ticks over about 25 s
+#   f  home from the eyes after three were taken: rising out of the stain on a meadow of short grass (every 2 ticks),
+#      then the three coming up in front (every 4 ticks)
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=belly4-film.txt
+render 12
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd setblock 502 101 504 minecraft:poppy
+cmd setblock 498 101 505 minecraft:dandelion
+cmd setblock 503 101 507 minecraft:cornflower
+cmd setblock 497 101 503 minecraft:azure_bluet
+cmd kill @e[type=!player,distance=..80]
+wait 40
+cmd kill @e[type=item,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+cmd clear @s
+wait 10
+cmd gamemode survival
+hud off
+log --- the store empty: the black, then the calm shore
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+screenshot e0000
+wait 3
+screenshot e0001
+wait 3
+screenshot e0002
+wait 3
+screenshot e0003
+wait 3
+screenshot e0004
+wait 3
+screenshot e0005
+wait 3
+screenshot e0006
+wait 3
+screenshot e0007
+wait 3
+screenshot e0008
+wait 3
+screenshot e0009
+wait 3
+screenshot e0010
+wait 3
+screenshot e0011
+wait 3
+screenshot e0012
+wait 3
+screenshot e0013
+wait 3
+screenshot e0014
+wait 3
+screenshot e0015
+wait 3
+screenshot e0016
+wait 3
+screenshot e0017
+wait 3
+screenshot e0018
+wait 3
+screenshot e0019
+wait 3
+screenshot e0020
+wait 3
+screenshot e0021
+wait 3
+screenshot e0022
+wait 3
+screenshot e0023
+wait 3
+screenshot e0024
+wait 3
+screenshot e0025
+wait 3
+screenshot e0026
+wait 3
+screenshot e0027
+wait 3
+screenshot e0028
+wait 3
+screenshot e0029
+wait 3
+log --- a cache of old loot from close
+cmd tp @s ~ ~ ~ 174 24
+wait 10
+hud on
+wait 4
+screenshot e1000
+wait 3
+screenshot e1001
+wait 3
+screenshot e1002
+wait 3
+screenshot e1003
+wait 3
+cmd tremor belly ending cache
+screenshot e2000
+wait 2
+screenshot e2001
+wait 2
+screenshot e2002
+wait 2
+screenshot e2003
+wait 2
+screenshot e2004
+wait 2
+screenshot e2005
+wait 2
+screenshot e2006
+wait 2
+screenshot e2007
+wait 2
+screenshot e2008
+wait 2
+screenshot e2009
+wait 2
+screenshot e2010
+wait 2
+screenshot e2011
+wait 2
+screenshot e2012
+wait 2
+screenshot e2013
+wait 2
+hud off
+log --- into the light
+cmd tp @s -1591.5 64 1600.5 90 -28
+wait 20
+press forward
+screenshot e3000
+wait 2
+screenshot e3001
+wait 2
+screenshot e3002
+wait 2
+screenshot e3003
+wait 2
+screenshot e3004
+wait 2
+screenshot e3005
+wait 2
+screenshot e3006
+wait 2
+screenshot e3007
+wait 2
+waitfor 400 belly: HOME
+release
+screenshot e4000
+wait 4
+screenshot e4001
+wait 4
+screenshot e4002
+wait 4
+screenshot e4003
+wait 4
+screenshot e4004
+wait 4
+screenshot e4005
+wait 4
+screenshot e4006
+wait 4
+screenshot e4007
+wait 4
+screenshot e4008
+wait 4
+screenshot e4009
+wait 4
+screenshot e4010
+wait 4
+screenshot e4011
+wait 4
+screenshot e4012
+wait 4
+screenshot e4013
+wait 4
+screenshot e4014
+wait 4
+screenshot e4015
+wait 4
+screenshot e4016
+wait 4
+screenshot e4017
+wait 4
+screenshot e4018
+wait 4
+screenshot e4019
+wait 4
+screenshot e4020
+wait 4
+screenshot e4021
+wait 4
+screenshot e4022
+wait 4
+screenshot e4023
+wait 4
+screenshot e4024
+wait 4
+screenshot e4025
+wait 4
+screenshot e4026
+wait 4
+screenshot e4027
+wait 4
+screenshot e4028
+wait 4
+screenshot e4029
+wait 4
+screenshot e4030
+wait 4
+screenshot e4031
+wait 4
+screenshot e4032
+wait 4
+screenshot e4033
+wait 4
+screenshot e4034
+wait 4
+screenshot e4035
+wait 4
+screenshot e4036
+wait 4
+screenshot e4037
+wait 4
+screenshot e4038
+wait 4
+screenshot e4039
+wait 4
+waitfor 600 belly: DONE
+wait 20
+log --- the store filled
+cmd kill @e[type=item,distance=..60]
+cmd tp @s 500.5 101 500.5 0 10
+cmd tremor belly fill
+wait 10
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd gamemode spectator
+cmd tp @s -1605 72 1538 -7 35
+screenshot w0000
+wait 10
+screenshot w0001
+wait 10
+screenshot w0002
+wait 10
+screenshot w0003
+wait 10
+screenshot w0004
+wait 10
+screenshot w0005
+wait 10
+screenshot w0006
+wait 10
+screenshot w0007
+wait 10
+screenshot w0008
+wait 10
+screenshot w0009
+wait 10
+screenshot w0010
+wait 10
+screenshot w0011
+wait 10
+screenshot w0012
+wait 10
+screenshot w0013
+wait 10
+screenshot w0014
+wait 10
+screenshot w0015
+wait 10
+screenshot w0016
+wait 10
+screenshot w0017
+wait 10
+screenshot w0018
+wait 10
+screenshot w0019
+wait 10
+screenshot w0020
+wait 10
+screenshot w0021
+wait 10
+screenshot w0022
+wait 10
+screenshot w0023
+wait 10
+screenshot w0024
+wait 10
+screenshot w0025
+wait 10
+screenshot w0026
+wait 10
+screenshot w0027
+wait 10
+screenshot w0028
+wait 10
+screenshot w0029
+wait 10
+screenshot w0030
+wait 10
+screenshot w0031
+wait 10
+screenshot w0032
+wait 10
+screenshot w0033
+wait 10
+screenshot w0034
+wait 10
+screenshot w0035
+wait 10
+screenshot w0036
+wait 10
+screenshot w0037
+wait 10
+screenshot w0038
+wait 10
+screenshot w0039
+wait 10
+screenshot w0040
+wait 10
+screenshot w0041
+wait 10
+screenshot w0042
+wait 10
+screenshot w0043
+wait 10
+screenshot w0044
+wait 10
+screenshot w0045
+wait 10
+screenshot w0046
+wait 10
+screenshot w0047
+wait 10
+screenshot w0048
+wait 10
+screenshot w0049
+wait 10
+cmd tp @s -1606.1 66 1547.3 -7 10
+cmd gamemode survival
+wait 20
+cmd tremor belly ending take
+wait 30
+cmd tremor belly ending take
+wait 30
+cmd tremor belly ending take
+wait 60
+cmd tremor belly ending status
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+screenshot f0000
+wait 2
+screenshot f0001
+wait 2
+screenshot f0002
+wait 2
+screenshot f0003
+wait 2
+screenshot f0004
+wait 2
+screenshot f0005
+wait 2
+screenshot f0006
+wait 2
+screenshot f0007
+wait 2
+screenshot f0008
+wait 2
+screenshot f0009
+wait 2
+screenshot f0010
+wait 2
+screenshot f0011
+wait 2
+screenshot f0012
+wait 2
+screenshot f0013
+wait 2
+screenshot f0014
+wait 2
+screenshot f0015
+wait 2
+screenshot f0016
+wait 2
+screenshot f0017
+wait 2
+screenshot f0018
+wait 2
+screenshot f0019
+wait 2
+screenshot f0020
+wait 2
+screenshot f0021
+wait 2
+screenshot f0022
+wait 2
+screenshot f0023
+wait 2
+screenshot f0024
+wait 2
+screenshot f0025
+wait 2
+screenshot f0026
+wait 2
+screenshot f0027
+wait 2
+screenshot f0028
+wait 2
+screenshot f0029
+wait 2
+screenshot f0030
+wait 2
+screenshot f0031
+wait 2
+screenshot f0032
+wait 2
+screenshot f0033
+wait 2
+screenshot f0034
+wait 2
+screenshot f0035
+wait 2
+screenshot f0036
+wait 2
+screenshot f0037
+wait 2
+screenshot f0038
+wait 2
+screenshot f0039
+wait 2
+screenshot f0040
+wait 2
+screenshot f0041
+wait 2
+screenshot f0042
+wait 2
+screenshot f0043
+wait 2
+screenshot f0044
+wait 2
+screenshot f1000
+wait 4
+screenshot f1001
+wait 4
+screenshot f1002
+wait 4
+screenshot f1003
+wait 4
+screenshot f1004
+wait 4
+screenshot f1005
+wait 4
+screenshot f1006
+wait 4
+screenshot f1007
+wait 4
+screenshot f1008
+wait 4
+screenshot f1009
+wait 4
+screenshot f1010
+wait 4
+screenshot f1011
+wait 4
+screenshot f1012
+wait 4
+screenshot f1013
+wait 4
+screenshot f1014
+wait 4
+screenshot f1015
+wait 4
+screenshot f1016
+wait 4
+screenshot f1017
+wait 4
+screenshot f1018
+wait 4
+screenshot f1019
+wait 4
+screenshot f1020
+wait 4
+screenshot f1021
+wait 4
+screenshot f1022
+wait 4
+screenshot f1023
+wait 4
+screenshot f1024
+wait 4
+screenshot f1025
+wait 4
+screenshot f1026
+wait 4
+screenshot f1027
+wait 4
+screenshot f1028
+wait 4
+screenshot f1029
+wait 4
+screenshot f1030
+wait 4
+screenshot f1031
+wait 4
+screenshot f1032
+wait 4
+screenshot f1033
+wait 4
+screenshot f1034
+wait 4
+waitfor 600 belly: DONE
+cmd tremor belly list
+quit
