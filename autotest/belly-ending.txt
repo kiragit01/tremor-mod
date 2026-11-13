@@ -28,6 +28,7 @@ cmd fill 480 96 480 520 99 520 minecraft:stone
 cmd fill 480 100 480 520 100 520 minecraft:grass_block
 cmd fill 480 101 480 520 106 520 minecraft:air
 cmd kill @e[type=!player,distance=..80]
+cmd kill @e[type=item,distance=..80]
 cmd tp @s 500.5 101 500.5 0 10
 cmd clear @s
 wait 10
