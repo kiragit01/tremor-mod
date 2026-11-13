@@ -179,21 +179,35 @@ public final class LairRules {
         /** Emptied or flooded (a bucket, a command, water, lava, its own leak): the pool's own wells back. */
         WELL,
         /** A block put into it or onto it: swallowed, sinking out of sight, and its own back over it. */
-        SWALLOW,
-        /** A block holding things: thrown up out of it with what it holds, never eaten with it. */
-        SPIT
+        SWALLOW
     }
 
     /**
      * What the pool does at one of its places: {@code same}, what is there is what it keeps; {@code crust}, the place
      * is a crust closing its side, which anything {@code whole} closes as well; {@code empty}, air, a fluid or a plant;
-     * {@code holds}, a block with things in it.
+     * {@code kept}, a block holding things (a chest, a sign, a bed) or one the mod keeps: the pool never replaces such
+     * a block by any path, it gives way to it.
      */
-    public static Answer answer(boolean same, boolean crust, boolean empty, boolean whole, boolean holds) {
-        if (same || crust && whole) {
+    public static Answer answer(boolean same, boolean crust, boolean empty, boolean whole, boolean kept) {
+        if (same || kept || crust && whole) {
             return Answer.NONE;
         }
-        return empty ? Answer.WELL : holds ? Answer.SPIT : Answer.SWALLOW;
+        return empty ? Answer.WELL : Answer.SWALLOW;
+    }
+
+    /** What a side or the bottom of a place of the pool's oil is to it ({@link #side}). */
+    public enum Side {
+        /** Closed by a whole block. */
+        CLOSED,
+        /** Open: closed by the pool's crust. */
+        CRUST,
+        /** A kept block (a chest, a sign, a bed; one the mod keeps): never replaced, the oil there gives way to crust. */
+        GIVE_WAY
+    }
+
+    /** What the pool does at a side of its oil where the block is {@code whole} or {@code kept}. */
+    public static Side side(boolean whole, boolean kept) {
+        return whole ? Side.CLOSED : kept ? Side.GIVE_WAY : Side.CRUST;
     }
 
     /** Whether {@code (x, z)} lies in a place cleansed round {@code (cx, cz)} out to {@code distance} until {@code until}. */

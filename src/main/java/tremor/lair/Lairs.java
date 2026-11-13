@@ -584,6 +584,9 @@ public final class Lairs {
     }
 
     private static void put(ServerLevel level, Lair lair, BlockPos pos, BlockState state) {
+        if (kept(level, pos)) {
+            return; // never in the place of a block holding things or kept: what was in it would be lost
+        }
         lair.oil.putIfAbsent(pos.asLong(), level.getBlockState(pos));
         lair.want.put(pos.asLong(), state);
         level.setBlock(pos, state, FLAGS);
@@ -603,18 +606,41 @@ public final class Lairs {
      * wells up); else only taken as the pool's, for {@link #mend} to close. Whether any was found.
      */
     private static boolean crust(ServerLevel level, Lair lair, boolean now) {
-        List<BlockPos> open = new ArrayList<>();
+        List<BlockPos> open = new ArrayList<>(), giveWay = new ArrayList<>();
         for (Map.Entry<Long, BlockState> e : lair.want.entrySet()) {
             if (e.getValue().getFluidState().isEmpty()) {
                 continue;
             }
             BlockPos at = BlockPos.of(e.getKey());
+            List<BlockPos> sides = new ArrayList<>();
+            boolean gives = false;
             for (Direction side : CRUST_SIDES) {
                 BlockPos n = at.relative(side);
-                if (!lair.want.containsKey(n.asLong()) && level.isLoaded(n) && !whole(level, n)
-                        && level.getBlockState(n).getDestroySpeed(level, n) >= 0 && !open.contains(n)) {
-                    open.add(n);
+                if (lair.want.containsKey(n.asLong()) || !level.isLoaded(n)) {
+                    continue;
                 }
+                switch (LairRules.side(whole(level, n), kept(level, n))) {
+                    case CRUST -> sides.add(n);
+                    case GIVE_WAY -> gives = true;
+                    default -> {
+                    }
+                }
+            }
+            if (gives) {
+                giveWay.add(at); // a chest, a sign, a bed beside or under it: this place of the oil sets hard instead
+            } else {
+                for (BlockPos n : sides) {
+                    if (!open.contains(n)) {
+                        open.add(n);
+                    }
+                }
+            }
+        }
+        for (BlockPos at : giveWay) {
+            if (now) {
+                put(level, lair, at, crustState());
+            } else {
+                lair.want.put(at.asLong(), crustState());
             }
         }
         for (BlockPos n : open) {
@@ -626,6 +652,18 @@ public final class Lairs {
             }
         }
         return !open.isEmpty();
+    }
+
+    /**
+     * A block the pool never takes the place of, by any path: one holding things (a chest, a sign, a bed, a hopper),
+     * one the mod keeps, one that cannot be broken; the pool's own oil, bed and crust are none.
+     */
+    private static boolean kept(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (state.is(TremorBlocks.OIL.get()) || state.is(TremorBlocks.OIL_BED.get()) || state.is(TremorBlocks.OIL_MASS.get())) {
+            return false;
+        }
+        return state.hasBlockEntity() || state.is(TremorTags.PROTECTED) || state.getDestroySpeed(level, pos) < 0;
     }
 
     /** Room the oil may fill as it deepens: air, a fluid or a plant, nothing held, nothing kept. */
