@@ -1,0 +1,159 @@
+# Films of the shards' ritual's second pass (NeoForge only), on a flattened field. Pass a..e, from the held
+# player's eyes at full speed, a frame every 2 ticks: a eight shards thrown and eaten (the mounds, the rings
+# running out), b the wait and the hold (the oil welling up, looking down at it, then up), c the horizon
+# closing, d the gathering in front and the huge one coming, e the taking and the wasteland. Pass v, the same
+# from behind the player (the bog under them, the horizon closing round them). Pass h, from high above by
+# /tremor ritual at the field's middle with an armour stand standing in for the player: g the rise and the
+# closing, h the gathering and the huge one rolling over the stand. Each pass counts the pops.
+# Written by tools/ritual2-scripts.py.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ritual2-film.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 240.0 -880.5 0 70
+wait 100
+waitchunks
+cmd fill 220 190 -960 380 199 -800 minecraft:stone
+cmd fill 220 200 -960 380 200 -800 minecraft:grass_block
+cmd fill 220 201 -960 380 222 -800 minecraft:air
+cmd fill 220 223 -960 380 250 -800 minecraft:air
+cmd kill @e[type=item]
+config ambush.enabled false
+config spawn.baseChance 0
+hud off
+log --- a..e: from the eyes, with real shards
+cmd tremor ritual stop
+cmd tremor wasteland leave
+wait 60
+cmd tremor lair clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd tp @s 300.5 230.0 -880.5 0 70
+wait 20
+cmd fill 270 190 -910 330 199 -850 minecraft:stone
+cmd fill 270 200 -910 330 200 -850 minecraft:grass_block
+cmd fill 270 201 -910 330 240 -850 minecraft:air
+cmd kill @e[type=item]
+view first
+cmd tp @s 300.5 201 -880.5 0 12
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+wait 40
+pops on
+every 2 a
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+waitfor 400 ritual: STILL
+every 2 b
+look 0 40
+wait 26
+look 0 6
+waitfor 200 ritual: RISING
+every 2 c
+waitfor 400 ritual: GATHERING
+every 2 d
+waitfor 400 ritual: TAKING
+cmd data get entity @s Pos
+wait 30
+every 2 e
+waitfor 400 ritual: OVER
+wait 50
+every 0 -
+pops off
+cmd tremor info
+log --- v: from behind the held player
+cmd tremor ritual stop
+cmd tremor wasteland leave
+wait 60
+cmd tremor lair clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd tp @s 300.5 230.0 -880.5 0 70
+wait 20
+cmd fill 270 190 -910 330 199 -850 minecraft:stone
+cmd fill 270 200 -910 330 200 -850 minecraft:grass_block
+cmd fill 270 201 -910 330 240 -850 minecraft:air
+cmd kill @e[type=item]
+view first
+cmd tp @s 300.5 201 -880.5 0 12
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+view back
+wait 40
+pops on
+every 2 v
+cmd tremor ritual
+waitfor 800 ritual: TAKING
+wait 60
+every 0 -
+pops off
+view first
+waitfor 400 ritual: OVER
+wait 20
+log --- g, h: from high above, an armour stand in the player's place
+cmd tremor ritual stop
+cmd tremor wasteland leave
+wait 60
+cmd tremor lair clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd tp @s 300.5 230.0 -880.5 0 70
+wait 20
+cmd fill 270 190 -910 330 199 -850 minecraft:stone
+cmd fill 270 200 -910 330 200 -850 minecraft:grass_block
+cmd fill 270 201 -910 330 240 -850 minecraft:air
+cmd kill @e[type=item]
+view first
+cmd summon minecraft:armor_stand 300.5 201 -880.5 {Rotation:[180f,0f],NoGravity:1b}
+cmd tp @s 300.5 236.0 -922.5 0 42
+wait 40
+pops on
+every 2 g
+cmd tremor ritual at 300.5 201.0 -880.5
+waitfor 800 ritual: GATHERING
+every 2 h
+waitfor 800 ritual: OVER
+every 0 -
+pops off
+wait 40
+cmd tremor ritual stop
+cmd tremor wasteland leave
+wait 60
+cmd tremor lair clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd tp @s 300.5 230.0 -880.5 0 70
+wait 20
+cmd fill 270 190 -910 330 199 -850 minecraft:stone
+cmd fill 270 200 -910 330 200 -850 minecraft:grass_block
+cmd fill 270 201 -910 330 240 -850 minecraft:air
+cmd kill @e[type=item]
+view first
+quit
