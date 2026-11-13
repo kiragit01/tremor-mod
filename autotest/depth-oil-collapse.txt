@@ -1,6 +1,7 @@
 # The collapse, a film on normal (seed 7) shot at /tick rate 5: frames ce<number> from the eyes (the pilot up the
 # shaft, out onto the cave's floor, turned to the pool, the roof showering down); frames cs<number> the same again,
-# and once the pilot is out (frame 78) the camera taken up and back (spectator) to see the whole cave from the side.
+# and once the pilot is out (frame 78) the camera (spectator) taken a little back and down, level with the pool and
+# looking across the cave, to see the roof come down from the side.
 render 10
 cmd gamerule sendCommandFeedback false
 cmd difficulty easy
@@ -21,7 +22,8 @@ wait 10
 hud off
 cmd tremor depth way 2
 wait 1
-cmd give @s tremor:uv_lamp
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
 cmd tremor depth way 162
 look 270 0
 cmd tremor depth pilot
@@ -300,7 +302,8 @@ wait 10
 hud off
 cmd tremor depth way 2
 wait 1
-cmd give @s tremor:uv_lamp
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
 cmd tremor depth way 162
 look 270 0
 cmd tremor depth pilot
@@ -464,7 +467,7 @@ screenshot cs077
 wait 2
 cmd tremor depth pilot
 cmd gamemode spectator
-cmd execute at @s run tp @s ^ ^3 ^-2.5
+cmd execute at @s run tp @s ^ ^-1.0 ^0.5 ~ 2
 screenshot cs078
 wait 2
 screenshot cs079
