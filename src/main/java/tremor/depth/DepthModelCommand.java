@@ -20,7 +20,7 @@ import tremor.network.TremorDepthModelPayload;
 import tremor.network.TremorDepthPayload;
 
 /**
- * {@code /tremor depth model [scale] [skin] | form <name> | maw teeth|plates|open|close | off}: the Depth's creature made small to be looked at whole
+ * {@code /tremor depth model [scale] [skin] | form <name> | maw teeth|plates|whirl|open|close | off}: the Depth's creature made small to be looked at whole
  * ({@link DepthModel}; 1:8, slick and the teardrop until told otherwise, each kept for the next), in one of its shapes
  * ({@link DepthForm#NAMES}), drawn by the asking player's client in the level they are in: its middle nine tenths of
  * its length ahead of their eyes along the way they look (snapped to one of the four), raised so that its underside
@@ -51,12 +51,12 @@ public final class DepthModelCommand {
             forms.then(Commands.literal(DepthForm.NAMES[f]).executes(ctx -> show(ctx, scale, skin, index)));
         }
         LiteralArgumentBuilder<CommandSourceStack> maws = Commands.literal("maw");
-        String[] mawNames = {"teeth", "plates", "close", "open"};
-        int[] mawTo = {0, 1, 1, 2};
+        // The maw's kind in its upper bits (0 teeth, 1 plates, 2 plates and the whirl), open or shut in its lowest.
+        String[] mawNames = {"teeth", "plates", "whirl", "close", "open"};
         for (int m = 0; m < mawNames.length; m++) {
-            int to = mawTo[m];
-            maws.then(Commands.literal(mawNames[m]).executes(ctx -> {
-                maw = to;
+            int which = m;
+            maws.then(Commands.literal(mawNames[which]).executes(ctx -> {
+                maw = which < 3 ? which << 1 : which == 3 ? maw & ~1 : Math.max(2, maw) | 1;
                 if (shown == null) {
                     return show(ctx, scale, skin, form);
                 }

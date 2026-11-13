@@ -11,6 +11,8 @@ package tremor.core.depth;
 public final class DepthMaw {
     /** The maw's rim middle (real {@code u, v, w}), its radius, how far round it the plates reach and how thick. */
     public final double mu, mv, mw, radius, cap, thick;
+    /** The grid's cell (real blocks), the thinnest a plate may get. */
+    private final double cell;
     public final int count;
     private final int seed;
     private final DepthForm form;
@@ -31,7 +33,8 @@ public final class DepthMaw {
         // Wide enough at small scales for every plate to have cells of its own (the teardrop's maw is 12 round).
         cap = Math.max(1.5 * radius, 3.5 * scale);
         // At least a model cell, so a plate is never thinner than the grid that draws it.
-        thick = Math.max(scale * 1.01, 0.22 * radius);
+        cell = scale * 1.01;
+        thick = Math.max(cell, 0.25 * radius);
         seed = form.getClass().getSimpleName().hashCode() & 0xFFFF;
         count = 4 + (int) (DepthLook.unit(seed, 0, 0, 61) * 4);
         first = 2 * Math.PI * DepthLook.unit(seed, 1, 0, 62);
@@ -70,25 +73,30 @@ public final class DepthMaw {
      * front), its outline and the seams between plates ragged.
      */
     public int plateAt(double u, double v, double w) {
-        double dv = v - mv, dw = w - mw;
-        if (u > mu + 0.8 * cap
-                || Math.hypot(dv, dw) > cap * (0.8 + 0.4 * DepthLook.noise3(u / 9, v / 9, w / 9, seed + 3))
-                || form.closed(u, v, w) >= 0) {
+        double dv = v - mv, dw = w - mw, r = Math.hypot(dv, dw);
+        double rim = cap * (0.8 + 0.4 * DepthLook.noise3(u / 9, v / 9, w / 9, seed + 3));
+        if (u > mu + 0.8 * cap || r > rim || form.closed(u, v, w) >= 0) {
             return -1;
         }
-        if (form.closed(u - thick, v, w) < 0 && form.closed(u, v + thick, w) < 0 && form.closed(u, v - thick, w) < 0
-                && form.closed(u, v, w + thick) < 0 && form.closed(u, v, w - thick) < 0) {
-            return -1;
-        }
-        double a = Math.atan2(dv, dw) - first + 0.6 * (DepthLook.noise3(u / 7, v / 7, w / 7, seed + 4) - 0.5)
-                + 0.2 * (DepthLook.unit((int) Math.floor(u), (int) Math.floor(v), (int) Math.floor(w), seed) - 0.5);
+        // The seams wander smoothly (no block's own hash in them), so they are ragged lines, not specks.
+        double a = Math.atan2(dv, dw) - first + 0.6 * (DepthLook.noise3(u / 11, v / 11, w / 11, seed + 4) - 0.5);
         a = ((a % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-        for (int k = 0; k < count; k++) {
-            if (a < edges[k + 1]) {
-                return k;
+        int k = count - 1;
+        for (int n = 0; n < count; n++) {
+            if (a < edges[n + 1]) {
+                k = n;
+                break;
             }
         }
-        return count - 1;
+        // Full thickness in the plate's middle, thinning toward its seams and its rim to a ragged edge of a cell.
+        double edge = Math.min(a - edges[k], edges[k + 1] - a) * Math.max(r, 1), margin = Math.min(edge, rim - r);
+        double t = Math.max(cell, thick * Math.min(1, 0.25 + margin / (1.5 * thick))
+                * (0.75 + 0.5 * DepthLook.noise3(u / 5, v / 5, w / 5, seed + 5)));
+        if (form.closed(u - t, v, w) < 0 && form.closed(u, v + t, w) < 0 && form.closed(u, v - t, w) < 0
+                && form.closed(u, v, w + t) < 0 && form.closed(u, v, w - t) < 0) {
+            return -1;
+        }
+        return k;
     }
 
     /**

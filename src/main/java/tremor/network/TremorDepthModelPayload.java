@@ -16,7 +16,8 @@ import tremor.Tremor;
  * @param x      the middle of the model's length, on its axis
  * @param facing the way its eye looks, a horizontal direction's 2D data value (its head lies to the left of one who
  *               looks into the eye)
- * @param maw    the maw: 0 its teeth, 1 its plates shut, 2 its plates open ({@link tremor.core.depth.DepthMaw})
+ * @param maw    the maw: its kind ({@code maw >> 1}: 0 teeth, 1 plates, 2 plates with the whirl inside) and whether
+ *               it is told open ({@code maw & 1}; see {@link tremor.core.depth.DepthMaw})
  */
 public record TremorDepthModelPayload(boolean on, double scale, int skin, int form, double x, double y, double z,
                                       int facing, int maw)

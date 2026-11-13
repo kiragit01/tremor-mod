@@ -125,11 +125,11 @@ public final class DepthModelRenderer {
         shown = payload.on() ? payload : null;
         shownIn = Minecraft.getInstance().level;
         if (shown != null && !DepthModelLod.wanted(shown.scale()) && (shown.scale() != requested || shown.form() != requestedForm
-                || (shown.maw() != 0) != requestedPlates)) {
+                || (shown.maw() >= 2) != requestedPlates)) {
             // Worked out away from the render thread (a tenth of a second at 1:8); until then nothing shows.
             double scale = requested = shown.scale();
             int form = requestedForm = shown.form();
-            boolean plates = requestedPlates = shown.maw() != 0;
+            boolean plates = requestedPlates = shown.maw() >= 2;
             building = CompletableFuture.supplyAsync(() -> new DepthModel(DepthForm.of(form), scale, plates));
         }
     }
@@ -162,12 +162,13 @@ public final class DepthModelRenderer {
             bake(level);
             family = TremorDepthPayload.family(shown.skin());
             dark = family >= TremorDepthPayload.SLICK && family < TremorDepthPayload.SLICK + darkSkins.size();
-            if ((model = DepthModelLod.base(shown.scale(), shown.form(), family)) == null) {
+            if ((model = DepthModelLod.base(shown.scale(), shown.form(), family, shown.maw() >= 2)) == null) {
                 return;
             }
             if (laidFor != model) {
                 laidFor = model;
                 eyeFrame(model.form);
+                mawFrom = new double[0];
             }
         } else {
             if (building == null || (model = building.getNow(null)) == null) {
@@ -200,7 +201,8 @@ public final class DepthModelRenderer {
             double[] localLook = {look.x() * f[0] + look.z() * f[2], look.y(), look.x() * side[0] + look.z() * side[2]};
             buffers.endBatch(RenderType.solid());
             int[] made = DepthModelLod.draw(buffers, TURNED, f, side, lx, ly, lz, localLook, t, model.form,
-                    model.form.living() ? model.form.pieces(t) : model.form.pieces(), 200 - shown.y());
+                    model.form.living() ? model.form.pieces(t) : model.form.pieces(), 200 - shown.y(),
+                    model.maw != null ? mawOffsets(model.maw, t) : null);
             drawn += made[0];
             vertices += made[1];
             pieces.clear();
@@ -216,7 +218,13 @@ public final class DepthModelRenderer {
             drawn += made[0];
             vertices += made[1];
         }
-        lens(out, lx, ly, lz);
+        if (model.maw != null && (shown.maw() >> 1) == 2) {
+            vertices += whirl(out, t, lx, ly, lz);
+        }
+        if (!lod) {
+            // At full size the eye's black disc is left out until the eye is redone.
+            lens(out, lx, ly, lz);
+        }
         buffers.endBatch(RenderType.solid());
         out = TURNED.set(buffers.getBuffer(RenderType.cutout()), f, UP, side);
         for (Object[] p : pieces) {
@@ -227,7 +235,9 @@ public final class DepthModelRenderer {
             vertices += mesh.size();
         }
         buffers.endBatch(RenderType.cutout());
-        pupil(f, side, lx, ly, lz);
+        if (!lod) {
+            pupil(f, side, lx, ly, lz);
+        }
         RenderStats.record(System.nanoTime() - start, drawn + pieces.size(), vertices);
     }
 
@@ -527,8 +537,21 @@ public final class DepthModelRenderer {
      * vertices drawn.
      */
     private static int[] plates(VertexConsumer out, double t, float lx, float ly, float lz) {
-        DepthMaw maw = model.maw;
-        boolean opening = shown.maw() == 2;
+        double s = model.scale;
+        double[][] off = mawOffsets(model.maw, t);
+        int vertices = 0;
+        for (int n = 0; n < plateMesh.length; n++) {
+            double[] o = off[model.plateOf[n]];
+            vertices += plateMesh[n].emitLit(out, (float) (-model.plateI[n] - 1 - o[0] / s - lx),
+                    (float) (model.plateJ[n] + o[1] / s - ly), (float) (model.plateK[n] + o[2] / s - lz),
+                    model.plateHidden[n], LightTexture.FULL_BRIGHT, plateDim[n]);
+        }
+        return new int[]{plateMesh.length, vertices};
+    }
+
+    /** How far each plate has gone from its shut place at {@code t} (real blocks), keeping track of open and shut. */
+    private static double[][] mawOffsets(DepthMaw maw, double t) {
+        boolean opening = (shown.maw() & 1) != 0;
         if (mawFrom.length != maw.count) {
             // Freshly laid: as it was told, at once (nobody saw it shut or open before).
             mawFrom = new double[maw.count];
@@ -543,19 +566,121 @@ public final class DepthModelRenderer {
             mawOpen = opening;
             mawSince = t;
         }
-        double s = model.scale;
         double[][] off = new double[maw.count][];
+        mawAmount = 0;
         for (int k = 0; k < maw.count; k++) {
-            off[k] = maw.offset(k, maw.amount(k, mawOpen, t - mawSince, mawFrom[k]), t);
+            double a = maw.amount(k, mawOpen, t - mawSince, mawFrom[k]);
+            off[k] = maw.offset(k, a, t);
+            mawAmount += a / maw.count;
         }
+        return off;
+    }
+
+    /** How far the maw's plates are open on the whole, 0 to 1, as last worked out. */
+    private static double mawAmount;
+    /** The whirl's blocks: how many for a maw of the chase's (12 round), and the world's blocks among the hide's. */
+    private static final int WHIRL = 260;
+    private static final Block[] EATEN = {Blocks.STONE, Blocks.DIRT, Blocks.COBBLESTONE, Blocks.GRAVEL,
+            Blocks.DEEPSLATE, Blocks.MOSS_BLOCK, Blocks.OAK_LOG, Blocks.COAL_ORE, Blocks.SAND, Blocks.ANDESITE,
+            Blocks.COARSE_DIRT, Blocks.TUFF};
+
+    /**
+     * The whirl in the maw ({@code maw whirl}), as the chase's maelstrom: once the plates part, blocks of the head's
+     * own hide and of the eaten world among them come off the throat's rim and spiral inward and down into the black,
+     * round quicker the nearer the middle, shrinking and darkening until they are lost there. Each block's every pass
+     * is hashed anew (where it comes off, how far out, how often round, its size, which block), each tumbles on axes
+     * of its own that wander, so nothing of it repeats. Drawn on the block atlas, at the model's scale.
+     */
+    private static int whirl(VertexConsumer out, double t, float lx, float ly, float lz) {
+        double open = mawAmount;
+        if (open <= 0.01) {
+            return 0;
+        }
+        double[] m = model.form.maw();
+        double s = shown.scale(), radius = m[3], deep = m[4];
+        int count = (int) Math.min(1600, WHIRL * Math.pow(radius / 12, 2));
+        double grow = Math.max(1, 0.5 * s);
+        var shaper = Minecraft.getInstance().getBlockRenderer().getBlockModelShaper();
         int vertices = 0;
-        for (int n = 0; n < plateMesh.length; n++) {
-            double[] o = off[model.plateOf[n]];
-            vertices += plateMesh[n].emitLit(out, (float) (-model.plateI[n] - 1 - o[0] / s - lx),
-                    (float) (model.plateJ[n] + o[1] / s - ly), (float) (model.plateK[n] + o[2] / s - lz),
-                    model.plateHidden[n], LightTexture.FULL_BRIGHT, plateDim[n]);
+        for (int n = 0; n < count; n++) {
+            double f = t * (0.08 + 0.07 * DepthLook.unit(n, 0, 0, 40)) + DepthLook.unit(n, 0, 0, 41);
+            int pass = (int) Math.floor(f), h = n * 1009 + pass;
+            double life = f - pass;
+            double theta0 = 2 * Math.PI * DepthLook.unit(h, 1, 0, 42);
+            double r0 = radius * (0.75 + 0.3 * DepthLook.unit(h, 1, 0, 43));
+            double turns = (0.9 + 1.3 * DepthLook.unit(h, 1, 0, 44)) * 2 * Math.PI;
+            double theta = theta0 + turns * (0.3 * life + 0.7 * life * life * life);
+            double r = r0 * (1 - Math.pow(life, 1.3)) * (1 - 0.7 * life) + radius * 0.06
+                    + radius * 0.05 * (DepthLook.noise3(t * 0.7, h, 3, 45) - 0.5) * (1 - life);
+            double u = m[0] + 2 + deep * 0.9 * Math.pow(life, 1.7);
+            double size = (0.55 + 0.9 * DepthLook.unit(h, 1, 0, 46)) * grow
+                    * smoothStep(life / 0.12) * smoothStep((1 - life) / 0.3) * open;
+            if (size < 0.02) {
+                continue;
+            }
+            net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = DepthLook.unit(h, 1, 0, 47) < 0.55
+                    ? sprite(cellMesh(DepthForm.SKIN, n, pass, 950))
+                    : shaper.getParticleIcon(EATEN[(int) (DepthLook.unit(h, 1, 0, 48) * EATEN.length)].defaultBlockState());
+            double x = -u / s, y = (m[1] + r * Math.sin(theta)) / s, z = (m[2] + r * Math.cos(theta)) / s;
+            // Tumbling: two turns on axes of its own, each angle wandering by smooth noise, never a steady spin.
+            double a = t * (0.6 + 1.2 * DepthLook.unit(n, 2, 0, 49)) + 3 * DepthLook.noise3(t * 0.3, n, 7, 50);
+            double b = t * (0.4 + 1.0 * DepthLook.unit(n, 3, 0, 51)) + 3 * DepthLook.noise3(t * 0.25, n, 8, 52);
+            double shade = Math.pow(1 - life, 1.4);
+            vertices += tumbled(out, sprite, x - lx, y - ly, z - lz, size / s / 2, a, b, n, (float) shade);
         }
-        return new int[]{plateMesh.length, vertices};
+        return vertices;
+    }
+
+    private static double smoothStep(double x) {
+        x = Math.max(0, Math.min(1, x));
+        return x * x * (3 - 2 * x);
+    }
+
+    /** A cube of half side {@code h} round {@code (x, y, z)}, turned by {@code a} and {@code b} on axes of its own. */
+    private static int tumbled(VertexConsumer out, net.minecraft.client.renderer.texture.TextureAtlasSprite sprite,
+                               double x, double y, double z, double h, double a, double b, int seed, float shade) {
+        double ax = DepthLook.unit(seed, 4, 0, 53) - 0.5, ay = DepthLook.unit(seed, 5, 0, 54) - 0.5 + 0.8,
+                az = DepthLook.unit(seed, 6, 0, 55) - 0.5;
+        double l = Math.sqrt(ax * ax + ay * ay + az * az);
+        double[][] r = mul(rotation(ax / l, ay / l, az / l, a), rotation(1, 0, 0, b));
+        int grey = Math.max(0, Math.min(255, (int) (255 * shade)));
+        int[][] faces = {{0, 1, 5, 4}, {2, 6, 7, 3}, {0, 4, 6, 2}, {1, 3, 7, 5}, {4, 5, 7, 6}, {0, 2, 3, 1}};
+        float[] faceShade = {0.5f, 1, 0.6f, 0.6f, 0.8f, 0.8f};
+        double[][] c = new double[8][];
+        for (int k = 0; k < 8; k++) {
+            double px = (k & 1) == 0 ? -h : h, py = (k & 2) == 0 ? -h : h, pz = (k & 4) == 0 ? -h : h;
+            c[k] = new double[]{x + r[0][0] * px + r[0][1] * py + r[0][2] * pz, y + r[1][0] * px + r[1][1] * py
+                    + r[1][2] * pz, z + r[2][0] * px + r[2][1] * py + r[2][2] * pz};
+        }
+        float[][] uv = {{sprite.getU0(), sprite.getV1()}, {sprite.getU1(), sprite.getV1()},
+                {sprite.getU1(), sprite.getV0()}, {sprite.getU0(), sprite.getV0()}};
+        for (int f = 0; f < 6; f++) {
+            int g = (int) (grey * faceShade[f]), colour = 0xFF000000 | g << 16 | g << 8 | g;
+            for (int k = 0; k < 4; k++) {
+                double[] p = c[faces[f][k]];
+                out.addVertex((float) p[0], (float) p[1], (float) p[2], colour, uv[k][0], uv[k][1],
+                        net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, LightTexture.FULL_BRIGHT,
+                        0, 1, 0);
+            }
+        }
+        return 24;
+    }
+
+    private static double[][] rotation(double x, double y, double z, double a) {
+        double c = Math.cos(a), s = Math.sin(a), t = 1 - c;
+        return new double[][]{{t * x * x + c, t * x * y - s * z, t * x * z + s * y},
+                {t * x * y + s * z, t * y * y + c, t * y * z - s * x},
+                {t * x * z - s * y, t * y * z + s * x, t * z * z + c}};
+    }
+
+    private static double[][] mul(double[][] a, double[][] b) {
+        double[][] o = new double[3][3];
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                o[i][j] = a[i][0] * b[0][j] + a[i][1] * b[1][j] + a[i][2] * b[2][j];
+            }
+        }
+        return o;
     }
 
     /** A material's own shade: the dark skins a step under full and their slow darkening, the flesh darker. */
