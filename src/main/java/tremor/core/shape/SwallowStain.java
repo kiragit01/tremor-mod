@@ -36,19 +36,34 @@ public final class SwallowStain {
      * {@code (fx, fz)} (blocks), {@code share} of it left as it draws back (1 while it holds).
      */
     public static boolean inked(int tx, int ty, int tz, double seconds, double fx, double fz, double share) {
+        float[] p = new float[2];
+        prepare(tx, ty, tz, fx, fz, p, 0);
+        return inked(p[0], p[1], tx, ty, tz, seconds, share);
+    }
+
+    /**
+     * What of a texel stays the same while the stain lasts, into {@code out} from {@code at}: its time (infinite past
+     * the reach) and how far inside the rim it lies (1 or more: not on the rim).
+     */
+    private static void prepare(int tx, int ty, int tz, double fx, double fz, float[] out, int at) {
         double x = (tx + 0.5) / 16, z = (tz + 0.5) / 16, d = Math.hypot(x - fx, z - fz);
         double reach = REACH + REACH_MORE * noise(tx * REACH_SCALE, 0, tz * REACH_SCALE, 3);
         if (d >= reach) {
-            return false;
+            out[at] = Float.POSITIVE_INFINITY;
+            out[at + 1] = 0;
+            return;
         }
         double time = START + OUT * d + WAVER * (2 * noise(tx * WAVER_SCALE, ty * WAVER_SCALE, tz * WAVER_SCALE, 5) - 1)
                 + JITTER * unit(tx, ty, tz, 7);
         // Never before the start, however the front wavers near the feet.
-        time = Math.max(START + JITTER * unit(tx, ty, tz, 8), Math.min(time, drop(tx, ty, tz, fx, fz)));
+        out[at] = (float) Math.max(START + JITTER * unit(tx, ty, tz, 8), Math.min(time, drop(tx, ty, tz, fx, fz)));
+        out[at + 1] = (float) ((reach - d) / RIM);
+    }
+
+    private static boolean inked(float time, float rim, int tx, int ty, int tz, double seconds, double share) {
         if (seconds < time || time > LAST * share) {
             return false;
         }
-        double rim = (reach - d) / RIM;
         return rim >= 1 || rim > noise(tx * RIM_SCALE, ty * RIM_SCALE + seconds * RIM_RATE, tz * RIM_SCALE, 11);
     }
 
@@ -86,6 +101,15 @@ public final class SwallowStain {
      */
     public static int mask(int x, int y, int z, int f, double seconds, double fx, double fz, double share, int[] rows,
                            int at) {
+        return mask(face(x, y, z, f, fx, fz), seconds, share, rows, at);
+    }
+
+    /**
+     * What of face {@code f} of the voxel {@code (x, y, z)} stays the same while a stain from {@code (fx, fz)} lasts,
+     * worth keeping for {@link #mask(float[], double, double, int[], int)}: per texel (u along, then rows) its time,
+     * its share of the rim and its place in the grid.
+     */
+    public static float[] face(int x, int y, int z, int f, double fx, double fz) {
         int[] v = {x, y, z}, o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
         int[] base = new int[3], t = new int[3];
         for (int i = 0; i < 3; i++) {
@@ -93,14 +117,32 @@ public final class SwallowStain {
             // the face's own plane along its normal (the voxel's side of it).
             base[i] = 16 * (v[i] + o[i]) - (a[i] < 0 || b[i] < 0 ? 1 : 0) - (a[i] == 0 && b[i] == 0 && o[i] == 1 ? 1 : 0);
         }
-        int count = 0;
+        float[] out = new float[5 * 256];
         for (int row = 0; row < 16; row++) {
-            int bits = 0;
             for (int u = 0; u < 16; u++) {
                 for (int i = 0; i < 3; i++) {
                     t[i] = base[i] + a[i] * u + b[i] * row;
                 }
-                if (inked(t[0], t[1], t[2], seconds, fx, fz, share)) {
+                int k = 5 * (row * 16 + u);
+                prepare(t[0], t[1], t[2], fx, fz, out, k);
+                // The place's bits as they are, so it is exact however far out.
+                out[k + 2] = Float.intBitsToFloat(t[0]);
+                out[k + 3] = Float.intBitsToFloat(t[1]);
+                out[k + 4] = Float.intBitsToFloat(t[2]);
+            }
+        }
+        return out;
+    }
+
+    /** {@link #mask(int, int, int, int, double, double, double, double, int[], int)} of a kept {@link #face}. */
+    public static int mask(float[] face, double seconds, double share, int[] rows, int at) {
+        int count = 0;
+        for (int row = 0; row < 16; row++) {
+            int bits = 0;
+            for (int u = 0; u < 16; u++) {
+                int k = 5 * (row * 16 + u);
+                if (inked(face[k], face[k + 1], Float.floatToRawIntBits(face[k + 2]),
+                        Float.floatToRawIntBits(face[k + 3]), Float.floatToRawIntBits(face[k + 4]), seconds, share)) {
                     bits |= 1 << u;
                 }
             }

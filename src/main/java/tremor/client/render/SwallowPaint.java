@@ -84,6 +84,10 @@ final class SwallowPaint {
     private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<SwallowBlots.Face> FACES =
             new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
     private static final int MAX_FACES = 1 << 16;
+    /** The bog's stain on each face, what of it stays the same while it lasts ({@link SwallowStain#face}), and its focus. */
+    private static final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<float[]> STAINS =
+            new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
+    private static double stainX = Double.NaN, stainZ = Double.NaN;
 
     private SwallowPaint() {
     }
@@ -178,7 +182,15 @@ final class SwallowPaint {
                         int inked = 0;
                         double p;
                         if (stain) {
-                            inked = SwallowStain.mask(x, y, z, f, secondsNow, focus.x(), focus.z(), shareNow, rows, 0);
+                            if (STAINS.size() > MAX_FACES || stainX != focus.x() || stainZ != focus.z()) {
+                                STAINS.clear();
+                                stainX = focus.x();
+                                stainZ = focus.z();
+                            }
+                            int fx2 = x, fy2 = y, fz2 = z, face = f;
+                            float[] kept = STAINS.computeIfAbsent(key, k -> SwallowStain.face(fx2, fy2, fz2, face,
+                                    focus.x(), focus.z()));
+                            inked = SwallowStain.mask(kept, secondsNow, shareNow, rows, 0);
                             p = inked == 256 ? 1 : inked > 0 ? 0.5 : 0;
                         } else {
                             p = Math.min(shareNow, SwallowShape.bog(secondsNow, distance, SwallowInside.chance(key),

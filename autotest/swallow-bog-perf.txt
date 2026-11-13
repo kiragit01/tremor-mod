@@ -1,6 +1,6 @@
 # Frame time while the swallow's bog spreads (run alone: mc-client.sh exclusive): a survival player on a flat grass
 # floor is swallowed (build-up cut short) at tick rate 2, benched from 0.3 to 1.8 s into the swallowing, unlimited
-# fps, from the eyes without the Darkness: the ordinary hill eaten (by blocks) against the bog.
+# fps, from the eyes without the Darkness: the ordinary hill eaten (by blocks) against the bog as one stain and the bog in dabs face by face.
 # Run: gradlew runClientAutotest -Ptremor_autotest_script=swallow-bog-perf.txt
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
@@ -47,6 +47,21 @@ cmd tremor awaken
 cmd tremor awaken swallow
 wait 6
 bench bog 30
+cmd tick rate 20
+cmd gamemode spectator
+cmd tremor hollow leave
+cmd tremor awaken stop
+wait 100
+log --- bogblocks
+cmd tremor swallow look bogblocks
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 10
+wait 40
+cmd tick rate 2
+cmd tremor awaken
+cmd tremor awaken swallow
+wait 6
+bench bogblocks 30
 cmd tick rate 20
 cmd gamemode spectator
 cmd tremor hollow leave
