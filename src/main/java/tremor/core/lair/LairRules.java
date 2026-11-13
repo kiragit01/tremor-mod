@@ -121,6 +121,17 @@ public final class LairRules {
         return share == 0 || most <= 0 ? 0 : 1 + (most - 1) * share;
     }
 
+    /** The ground heaves up round a new lair's oil in lumps about this far from its middle (blocks)... */
+    public static final int HEAVE_RADIUS = 4;
+
+    /**
+     * ...the highest about this high (blocks): seven tenths of the config's highest heap, but at least two and a half,
+     * so it stands over tall grass from 40 blocks off; none if heaps are off ({@code most} 0).
+     */
+    public static double heave(int most) {
+        return most <= 0 ? 0 : Math.max(2.5, 0.7 * most);
+    }
+
     /** Whether a big one keeps to the lair: only once it is at its last stage. */
     public static boolean big(int stage, int stages) {
         return stage >= Math.max(1, stages);
@@ -153,6 +164,61 @@ public final class LairRules {
      */
     public static boolean over(boolean online, boolean inTrial, long ticks) {
         return ticks >= TAKING_TICKS && !(online && inTrial);
+    }
+
+    /**
+     * How many blocks of oil a column of a lair's pool wants ({@link LairPool.Cell#deep}: 0 the shore's bed, else 2 or
+     * 3), deepened so that one who has sunk {@code sinkDepth} blocks under its surface can be there: the deep columns
+     * at least that deep, the very middle a block deeper.
+     */
+    public static int columnDeep(int cellDeep, double sinkDepth) {
+        return cellDeep == 0 ? 0 : cellDeep + Math.max(0, (int) Math.ceil(sinkDepth - 1e-6) - 2);
+    }
+
+    /**
+     * Whether one whose feet are at {@code feetY}, in a column of the pool's oil whose topmost block is at
+     * {@code topY}, has sunk {@code sinkDepth} blocks under its surface (the top of that block) and is taken.
+     */
+    public static boolean sunk(int topY, double feetY, double sinkDepth) {
+        return topY + 1 - feetY >= sinkDepth - 1e-3;
+    }
+
+    /** What a lair's pool does at a place of it it keeps, seeing there something else ({@link #answer}). */
+    public enum Answer {
+        /** It is as the pool keeps it, or a crust's place is closed by something whole all the same. */
+        NONE,
+        /** Emptied or flooded (a bucket, a command, water, lava, its own leak): the pool's own wells back. */
+        WELL,
+        /** A block put into it or onto it: swallowed, sinking out of sight, and its own back over it. */
+        SWALLOW
+    }
+
+    /**
+     * What the pool does at one of its places: {@code same}, what is there is what it keeps; {@code crust}, the place
+     * is a crust closing its side, which anything {@code whole} closes as well; {@code empty}, air, a fluid or a plant;
+     * {@code kept}, a block holding things (a chest, a sign, a bed) or one the mod keeps: the pool never replaces such
+     * a block by any path, it gives way to it.
+     */
+    public static Answer answer(boolean same, boolean crust, boolean empty, boolean whole, boolean kept) {
+        if (same || kept || crust && whole) {
+            return Answer.NONE;
+        }
+        return empty ? Answer.WELL : Answer.SWALLOW;
+    }
+
+    /** What a side or the bottom of a place of the pool's oil is to it ({@link #side}). */
+    public enum Side {
+        /** Closed by a whole block. */
+        CLOSED,
+        /** Open: closed by the pool's crust. */
+        CRUST,
+        /** A kept block (a chest, a sign, a bed; one the mod keeps): never replaced, the oil there gives way to crust. */
+        GIVE_WAY
+    }
+
+    /** What the pool does at a side of its oil where the block is {@code whole} or {@code kept}. */
+    public static Side side(boolean whole, boolean kept) {
+        return whole ? Side.CLOSED : kept ? Side.GIVE_WAY : Side.CRUST;
     }
 
     /** Whether {@code (x, z)} lies in a place cleansed round {@code (cx, cz)} out to {@code distance} until {@code until}. */

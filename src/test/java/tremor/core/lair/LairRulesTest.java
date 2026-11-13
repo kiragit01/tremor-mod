@@ -93,4 +93,56 @@ class LairRulesTest {
         assertFalse(LairRules.cleansed(10, 10, 0, 0, 20, 100, 100), "its time is over");
         assertFalse(LairRules.cleansed(30, 10, 0, 0, 20, 5, 100));
     }
+
+    @Test
+    void theDeepColumnsAreDeepEnoughToSinkThatFar() {
+        assertEquals(0, LairRules.columnDeep(0, 3), "the shore stays a bed");
+        assertEquals(2, LairRules.columnDeep(2, 2));
+        assertEquals(3, LairRules.columnDeep(3, 2), "the middle a block deeper");
+        assertEquals(3, LairRules.columnDeep(2, 3));
+        assertEquals(4, LairRules.columnDeep(3, 3));
+        assertEquals(3, LairRules.columnDeep(2, 2.5), "two and a half wants three");
+        assertEquals(2, LairRules.columnDeep(2, 1), "never shallower than it was");
+    }
+
+    @Test
+    void oneIsTakenOnceSunkThatFarUnderTheSurface() {
+        // The topmost oil block at 63: its surface at 64.
+        assertTrue(LairRules.sunk(63, 62.0, 2), "feet on the bottom of a two-deep column");
+        assertFalse(LairRules.sunk(63, 62.3, 2), "still sinking");
+        assertFalse(LairRules.sunk(63, 63.0, 2), "wading at the top");
+        assertTrue(LairRules.sunk(63, 61.0, 3));
+        assertFalse(LairRules.sunk(63, 62.0, 3));
+    }
+
+    @Test
+    void anOpenSideIsCrustedAndAKeptBlockBesideIsGivenWayTo() {
+        assertEquals(LairRules.Side.CLOSED, LairRules.side(true, false));
+        assertEquals(LairRules.Side.CLOSED, LairRules.side(true, true), "a whole kept block closes it as it is");
+        assertEquals(LairRules.Side.CRUST, LairRules.side(false, false), "a cave, a hole");
+        assertEquals(LairRules.Side.GIVE_WAY, LairRules.side(false, true), "a chest beside or under the oil");
+    }
+
+    @Test
+    void thePoolAnswersWhatIsDoneToIt() {
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(true, false, false, false, false));
+        assertEquals(LairRules.Answer.WELL, LairRules.answer(false, false, true, false, false), "scooped or emptied");
+        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, false, false, true, false), "a block put in");
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, false, false, false, true),
+                "a chest put in: never replaced, the pool gives way");
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, true, false, false, true), "nor a chest at a crust");
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, true, false, true, false),
+                "a crust's place closed by a whole block all the same");
+        assertEquals(LairRules.Answer.WELL, LairRules.answer(false, true, true, false, false), "a crust blown away");
+        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, true, false, false, false),
+                "a slab where the crust was does not close it");
+    }
+
+    @Test
+    void theGroundHeavesUpRoundANewLairUnlessHeapsAreOff() {
+        assertEquals(3.5, LairRules.heave(5), 1e-9);
+        assertEquals(2.5, LairRules.heave(1), 1e-9, "never lower than two and a half: over tall grass");
+        assertEquals(0, LairRules.heave(0), 1e-9, "heaps off: none");
+        assertTrue(LairMounds.height(7, LairRules.HEAVE_RADIUS, LairRules.heave(5), 0, 0) == 0, "never on the oil");
+    }
 }

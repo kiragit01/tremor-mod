@@ -1,0 +1,241 @@
+# The lair's pool hardened (proto/lair2): over a cave dug under a real meadow, a lair's oil is held in by its crust
+# and takes a player who sinks lair.sinkDepth under it; then what is done to it (blocks into and over it, a bucket,
+# water and lava, a sponge, a piston, TNT beside and in it, a command emptying it) and how it answers; the crater
+# of stage 3 opening into the cave, and the way in again; the lair from 40 blocks at stage 1 and 4.
+# Frames: f1_ (40 blocks, stage 1), c_ (the cave), s_ (sinking), b_ (built over), k_ (bucket), p_ (water, lava,
+# sponge), t_ (TNT), e_ (emptied), g_ (stage 3), w_ (in again), f4_ (40 blocks, stage 4).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lair2.txt -Ptremor_autotest_timeout=1200
+cmd tremor status on
+render 12
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 464.5 120 605.5
+wait 100
+waitchunks
+wait 40
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set 5000
+cmd weather clear
+cmd difficulty normal
+cmd kill @e[type=!player,distance=..200]
+config spawn.baseChance 0
+config ambush.enabled false
+config lair.stageMinutes 600
+config lair.riseSeconds 3600
+cmd tremor despawn all
+cmd tremor lair clear
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run fill ~-6 ~ ~-6 ~6 ~1 ~6 minecraft:air replace minecraft:short_grass
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run fill ~-6 ~ ~-6 ~6 ~1 ~6 minecraft:air replace minecraft:tall_grass
+log --- a cave two blocks high under a thin floor (the third block of the middle lies in it)
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run fill ~-9 ~-4 ~-9 ~9 ~-3 ~9 minecraft:air
+log --- chests beside the oil (in the ground by a column) and under it (in the cave under the middle)
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run setblock ~1 ~-2 ~ minecraft:chest{Items:[{Slot:0b,id:"minecraft:apple",count:3}]}
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run setblock ~ ~-4 ~ minecraft:chest{Items:[{Slot:0b,id:"minecraft:apple",count:5}]}
+log --- before: a lair at its first stage as it was (no heaving: moundHeight 0), 40 blocks off
+config lair.moundHeight 0
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:short_grass
+cmd execute positioned 464 69 605 run tremor lair make 7
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run tp @s ~0.5 ~ ~0.5 facing 464.5 69 605.5
+hud off
+wait 20
+cmd tremor lair grow
+waitfor 400 lair: OIL
+wait 250
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ facing 464.5 70 605.5
+wait 30
+screenshot f1bs_000
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ facing 464.5 70 605.5
+wait 30
+screenshot f1be_000
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ facing 464.5 70 605.5
+wait 30
+screenshot f1bw_000
+cmd tremor lair clear
+config lair.moundHeight 5
+wait 20
+log --- after: the same lair, the ground heaving round its oil
+cmd execute positioned 464 69 605 run tremor lair make 7
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:short_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run tp @s ~0.5 ~ ~0.5 facing 464.5 69 605.5
+hud off
+cmd gamemode survival
+wait 20
+cmd tremor lair grow
+waitfor 400 lair: OIL
+wait 250
+log --- 40 blocks off, stage 1
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ facing 464.5 70 605.5
+wait 30
+screenshot f1as_000
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ facing 464.5 70 605.5
+wait 30
+screenshot f1ae_000
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ facing 464.5 70 605.5
+wait 30
+screenshot f1aw_000
+cmd tremor lair list
+log --- chests after it is made
+cmd execute positioned 464 69 605 run data get block ~1 ~-2 ~ Items
+cmd execute positioned 464 69 605 run data get block ~ ~-4 ~ Items
+log --- the cave under it
+cmd gamemode creative
+cmd execute positioned 464 69 605 run tp @s ~-0.5 ~-4 ~5 facing ~ ~-2.5 ~
+wait 30
+screenshot c_000
+cmd execute positioned 464 69 605 run tp @s ~4.5 ~-4 ~3 facing ~ ~-2.5 ~
+wait 20
+screenshot c_001
+log --- into it: sinks, taken
+cmd gamemode survival
+cmd gamerule sendCommandFeedback false
+every 3 s_
+cmd execute positioned 464 69 605 run tp @s ~ ~0.3 ~3 180 40
+wait 8
+press forward
+wait 40
+release
+waitfor 400 lair: TAKEN
+wait 30
+every 0 s_
+waitfor 600 wasteland: CALM
+wait 20
+cmd tremor wasteland leave
+wait 120
+cmd gamemode creative
+cmd gamerule sendCommandFeedback true
+cmd tremor lair list
+log --- the perch
+cmd execute positioned 464 69 605 run setblock ~ ~6 ~11 minecraft:glass
+cmd execute positioned 464 69 605 run tp @s ~ ~7 ~11 facing ~ ~-1 ~
+wait 40
+log --- built over and into
+every 4 b_
+wait 8
+cmd execute positioned 464 69 605 run fill ~-1 ~-1 ~-1 ~1 ~ ~1 minecraft:cobblestone
+cmd execute positioned 464 69 605 run setblock ~1 ~-1 ~-1 minecraft:chest{Items:[{Slot:0b,id:"minecraft:apple",count:3}]}
+waitfor 200 lair: SWALLOW
+wait 140
+every 0 b_
+log --- a bucket, from a pillar at its shore
+cmd execute positioned 464 69 605 run setblock ~ ~ ~3 minecraft:glass
+cmd execute positioned 464 69 605 run tp @s ~ ~1 ~3 180 43
+cmd gamemode survival
+cmd item replace entity @s weapon.mainhand with minecraft:bucket
+wait 20
+every 3 k_
+wait 6
+press use
+wait 2
+release
+wait 50
+every 0 k_
+cmd gamemode creative
+log --- a player puts a block into it (the ray goes through the oil to its bottom)
+cmd item replace entity @s weapon.mainhand with minecraft:dirt
+press use
+wait 2
+release
+wait 40
+log --- water, lava, a sponge
+cmd execute positioned 464 69 605 run tp @s ~ ~7 ~11 facing ~ ~-1 ~
+wait 20
+every 4 p_
+wait 8
+cmd execute positioned 464 69 605 run setblock ~ ~-1 ~ minecraft:water
+wait 40
+cmd execute positioned 464 69 605 run setblock ~ ~-1 ~-1 minecraft:lava
+wait 40
+cmd execute positioned 464 69 605 run setblock ~-1 ~-1 ~1 minecraft:sponge
+wait 60
+every 0 p_
+log --- a piston pushing into it and pulling its shore away
+cmd execute positioned 464 69 605 run setblock ~-4 ~-1 ~ minecraft:piston[facing=east]
+cmd execute positioned 464 69 605 run setblock ~-5 ~-1 ~ minecraft:redstone_block
+wait 60
+cmd tremor lair list
+log --- TNT beside it and in it
+cmd execute positioned 464 69 605 run setblock ~ ~8 ~15 minecraft:glass
+cmd execute positioned 464 69 605 run tp @s ~ ~9 ~15 facing ~ ~-1 ~
+wait 20
+every 4 t_
+wait 8
+cmd execute positioned 464 69 605 run summon minecraft:tnt ~-3.5 ~ ~0.5 {fuse:30}
+cmd execute positioned 464 69 605 run summon minecraft:tnt ~0.5 ~-0.6 ~0.5 {fuse:60}
+wait 200
+every 0 t_
+cmd tremor lair list
+log --- a command empties it and the ground round it
+every 4 e_
+wait 8
+cmd execute positioned 464 69 605 run fill ~-4 ~-1 ~-4 ~4 ~ ~4 minecraft:air
+cmd execute positioned 464 69 605 run fill ~-4 ~-3 ~-4 ~-1 ~-3 ~4 minecraft:air
+wait 200
+every 0 e_
+cmd tremor lair list
+log --- chests after it was mended
+cmd execute positioned 464 69 605 run data get block ~1 ~-2 ~ Items
+cmd execute positioned 464 69 605 run data get block ~ ~-4 ~ Items
+log --- stage 2 and 3: the crater opens into the cave
+cmd execute positioned 464 69 605 run setblock ~ ~13 ~20 minecraft:glass
+cmd execute positioned 464 69 605 run tp @s ~ ~14 ~20 facing ~ ~-4 ~
+cmd tremor lair grow
+waitfor 600 lair: DUG 2
+wait 60
+cmd tremor lair grow
+waitfor 600 lair: DUG 3
+waitfor 300 lair: OIL
+wait 60
+screenshot g_000
+cmd tremor lair list
+log --- in again, over the crater
+cmd gamemode survival
+cmd gamerule sendCommandFeedback false
+every 4 w_
+cmd tremor lair list
+cmd execute positioned 464 69 605 run tp @s ~ ~ ~ 0 70
+wait 60
+cmd data get entity @s Pos
+waitfor 400 lair: TAKEN
+wait 30
+every 0 w_
+waitfor 600 wasteland: CALM
+cmd tremor wasteland leave
+wait 120
+cmd gamemode creative
+cmd gamerule sendCommandFeedback true
+log --- stage 4, 40 blocks off
+cmd tremor lair grow
+waitfor 600 lair: DUG 4
+wait 300
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ facing 464.5 70 605.5
+wait 30
+screenshot f4s_000
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ facing 464.5 70 605.5
+wait 30
+screenshot f4e_000
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~ ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~ ~ facing 464.5 70 605.5
+wait 30
+screenshot f4w_000
+cmd tremor lair list
+log --- ended: chests
+cmd tremor lair end
+wait 400
+cmd execute positioned 464 69 605 run data get block ~1 ~-2 ~ Items
+cmd execute positioned 464 69 605 run data get block ~ ~-4 ~ Items
+cmd tremor lair list
+quit

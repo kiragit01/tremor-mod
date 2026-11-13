@@ -56,6 +56,8 @@ final class LairData extends SavedData {
         long lastRise;
         /** The real blocks made oil in its middle (the way back in), and what they were, to put back exactly. */
         final Map<Long, BlockState> oil = new LinkedHashMap<>();
+        /** What the lair keeps at each of those places (its oil, its bed, its crust, the air over it), to mend it. */
+        final Map<Long, BlockState> want = new LinkedHashMap<>();
 
         // ---- not saved ----
         /** Counts its changes, so that each player near is told of each once. */
@@ -161,6 +163,14 @@ final class LairData extends SavedData {
                 oil.add(o);
             }
             t.put("oil", oil);
+            ListTag want = new ListTag();
+            for (Map.Entry<Long, BlockState> e : l.want.entrySet()) {
+                CompoundTag o = new CompoundTag();
+                o.putLong("pos", e.getKey());
+                o.put("state", NbtUtils.writeBlockState(e.getValue()));
+                want.add(o);
+            }
+            t.put("want", want);
             list.add(t);
         }
         tag.put("lairs", list);
@@ -200,6 +210,11 @@ final class LairData extends SavedData {
             for (Tag o : t.getList("oil", Tag.TAG_COMPOUND)) {
                 CompoundTag c = (CompoundTag) o;
                 l.oil.put(c.getLong("pos"), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),
+                        c.getCompound("state")));
+            }
+            for (Tag o : t.getList("want", Tag.TAG_COMPOUND)) {
+                CompoundTag c = (CompoundTag) o;
+                l.want.put(c.getLong("pos"), NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),
                         c.getCompound("state")));
             }
             data.lairs.add(l);

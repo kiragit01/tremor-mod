@@ -18,6 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.Level;
@@ -81,16 +82,24 @@ public final class Lairs {
     /** A winner counts as back by their pool within this distance of its middle (blocks, across). */
     static final double HOME_NEAR = 12;
     /**
-     * One sinking in a lair's oil is taken once their eyes are under, no sooner than SINK_LEAST ticks after they went
-     * in and at SINK_MOST at the latest; one the trial cannot take is let go and not pulled again for SINK_AGAIN.
+     * One sinking in a lair's oil is taken once sunk {@code lair.sinkDepth} under its surface; one not down there after
+     * SINK_MOST ticks, or that the trial cannot take, is let go and not pulled again for SINK_AGAIN.
      */
-    static final int SINK_LEAST = 16, SINK_MOST = 70, SINK_AGAIN = 100;
+    static final int SINK_MOST = 100, SINK_AGAIN = 100;
     /** A tremor of a lair rises this far from its middle at least (blocks), and a scattering one makes for this far off. */
     static final double RISE_LEAST = 7, SCATTER = 48;
     /** Every half second this many places of a lair's black are looked at for a plant or a leaf to die ({@link #wither}). */
     static final int WITHER_TRIES = 48;
     /** The earth dug out of a crater is heaped round it this many blocks a tick ({@link #heap}). */
     static final int HEAP_PER_TICK = 14;
+    /**
+     * The pool mends what is done to it this often (ticks), answering this many places a turn, at random among them
+     * (a crust that lies open is closed at once, or its oil would run).
+     */
+    static final int MEND_EVERY = 4, MEND_PER_TURN = 3;
+    /** A block the pool swallows sinks this far (blocks) out of sight over this many ticks and more by chance. */
+    static final float SWALLOW_DEPTH = 1.15F;
+    static final int SWALLOW_TICKS = 16, SWALLOW_TICKS_MORE = 10;
     /** Written without neighbour updates, so the oil never runs and nothing round it drops. */
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -113,6 +122,23 @@ public final class Lairs {
     }
 
     private static final java.util.ArrayDeque<Spoil> SPOIL = new java.util.ArrayDeque<>();
+
+    /** A display of a block the pool swallowed, sinking: it slides at {@code slideAt}, and is gone at {@code goneAt}. */
+    private static final class Swallowed {
+        final net.minecraft.world.entity.Display.BlockDisplay shown;
+        final long slideAt, goneAt;
+        final int ticks;
+        boolean slid;
+
+        Swallowed(net.minecraft.world.entity.Display.BlockDisplay shown, long slideAt, int ticks) {
+            this.shown = shown;
+            this.slideAt = slideAt;
+            this.ticks = ticks;
+            this.goneAt = slideAt + ticks + 2;
+        }
+    }
+
+    private static final List<Swallowed> SWALLOWED = new ArrayList<>();
 
     private Lairs() {
     }
@@ -258,6 +284,7 @@ public final class Lairs {
         for (int n = 0; n < HEAP_PER_TICK && !SPOIL.isEmpty(); n++) {
             drop(SPOIL.poll(), n);
         }
+        sink();
         for (ServerLevel level : event.getServer().getAllLevels()) {
             LairData data = LairData.get(level);
             if (level.tickRateManager().runsNormally() && !(data.lairs().isEmpty() && data.cleansed().isEmpty())) {
@@ -284,6 +311,9 @@ public final class Lairs {
                 if (now % 10 == 0) {
                     core(level, data, lair);
                     wither(level, lair, now);
+                }
+                if (now % MEND_EVERY == 0) {
+                    mend(level, data, lair);
                 }
                 sinking(level, lair, now);
                 if (now % 20 == Math.floorMod(lair.id, 20)) {
@@ -377,6 +407,9 @@ public final class Lairs {
         lair.stage = 1;
         lair.stageSince = now;
         lair.spread(now, LairRules.radius(1, config.stages.get(), config.stainRadius.get()), spreadTicks);
+        // The ground heaves up round the oil as it wells up: a few low lumps in its soaked dark, which stand over the
+        // grass and show the place from far off before there is a crater (a flat stain is not seen from 40 blocks).
+        heap(level, lair, LairRules.HEAVE_RADIUS, 1, LairRules.heave(config.moundHeight.get()));
         data.setDirty();
         tremor.sound.TrialCues.lairGrows(level, lair.x, lair.y, lair.z, 1);
         status(level, "lair: STAGE 1");
@@ -423,7 +456,8 @@ public final class Lairs {
                         lair.crater = stage;
                         lair.craterRadius = radius;
                         lair.craterDepth = depth;
-                        heap(level, lair, radius, stage);
+                        heap(level, lair, radius, stage, LairRules.mounds(stage, TremorConfig.COMMON.lair.stages.get(),
+                                TremorConfig.COMMON.lair.moundHeight.get()));
                     }
                     lair.version++;
                     data.setDirty();
@@ -441,9 +475,7 @@ public final class Lairs {
      * the crater, onto anything held or kept, or where a creature stands), laid a few a tick from the bottom up, and
      * left as the land is when the lair ends. A wider crater at the next stage takes the heaps in its way with it.
      */
-    private static void heap(ServerLevel level, Lair lair, int radius, int stage) {
-        LairConfig config = TremorConfig.COMMON.lair;
-        double high = LairRules.mounds(stage, config.stages.get(), config.moundHeight.get());
+    private static void heap(ServerLevel level, Lair lair, int radius, int stage, double high) {
         if (high <= 0) {
             return;
         }
@@ -562,22 +594,19 @@ public final class Lairs {
         BlockState oil = TremorBlocks.OIL.get().defaultBlockState(), bed = TremorBlocks.OIL_BED.get().defaultBlockState();
         for (LairPool.Cell cell : cells) {
             int x = cell.x(), z = cell.z();
-            if (!level.getBlockState(pos.set(x, g + 1, z)).isAir()) {
-                put(level, lair, pos, Blocks.AIR.defaultBlockState()); // a plant or a layer on it
-            }
+            // The air over it is the pool's too (a plant or a layer on it goes): what is put there it swallows.
+            put(level, lair, pos.set(x, g + 1, z), Blocks.AIR.defaultBlockState());
             put(level, lair, pos.set(x, g, z), cell.deep() > 0 ? oil : bed);
-            // Deeper toward the middle, each block down only where its sides are closed too.
-            for (int down = 1; down < cell.deep(); down++) {
-                boolean closed = plainBody(level, pos.set(x, g - down, z));
-                for (Direction side : Direction.Plane.HORIZONTAL) {
-                    closed &= whole(level, pos.set(x, g - down, z).move(side));
-                }
-                if (!closed) {
+            // Deeper toward the middle, through ground or a hollow under it alike (its sides are crusted after).
+            int deep = LairRules.columnDeep(cell.deep(), TremorConfig.COMMON.lair.sinkDepth.get());
+            for (int down = 1; down < deep; down++) {
+                if (!plainBody(level, pos.set(x, g - down, z)) && !hollow(level, pos)) {
                     break;
                 }
-                put(level, lair, pos.set(x, g - down, z), oil);
+                put(level, lair, pos, oil);
             }
         }
+        crust(level, lair, true);
         if (!cells.isEmpty()) {
             lair.version++;
             data.setDirty();
@@ -588,8 +617,252 @@ public final class Lairs {
     }
 
     private static void put(ServerLevel level, Lair lair, BlockPos pos, BlockState state) {
+        if (kept(level, pos)) {
+            return; // never in the place of a block holding things or kept: what was in it would be lost
+        }
         lair.oil.putIfAbsent(pos.asLong(), level.getBlockState(pos));
+        lair.want.put(pos.asLong(), state);
         level.setBlock(pos, state, FLAGS);
+    }
+
+    /** What closes a side of the pool that lies open: the oil set hard, black, not to be broken or blown away. */
+    private static BlockState crustState() {
+        return TremorBlocks.OIL_MASS.get().defaultBlockState();
+    }
+
+    private static final Direction[] CRUST_SIDES = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST,
+            Direction.DOWN};
+
+    /**
+     * Every side and bottom of the pool's oil that is not closed by something whole (a cave under it, a hole dug or
+     * blown beside it) is closed by its crust, so its oil never runs out of it. {@code now}: laid at once (as the pool
+     * wells up); else only taken as the pool's, for {@link #mend} to close. Whether any was found.
+     */
+    private static boolean crust(ServerLevel level, Lair lair, boolean now) {
+        List<BlockPos> open = new ArrayList<>(), giveWay = new ArrayList<>();
+        for (Map.Entry<Long, BlockState> e : lair.want.entrySet()) {
+            if (e.getValue().getFluidState().isEmpty()) {
+                continue;
+            }
+            BlockPos at = BlockPos.of(e.getKey());
+            List<BlockPos> sides = new ArrayList<>();
+            boolean gives = false;
+            for (Direction side : CRUST_SIDES) {
+                BlockPos n = at.relative(side);
+                if (lair.want.containsKey(n.asLong()) || !level.isLoaded(n)) {
+                    continue;
+                }
+                switch (LairRules.side(whole(level, n), kept(level, n))) {
+                    case CRUST -> sides.add(n);
+                    case GIVE_WAY -> gives = true;
+                    default -> {
+                    }
+                }
+            }
+            if (gives) {
+                giveWay.add(at); // a chest, a sign, a bed beside or under it: this place of the oil sets hard instead
+            } else {
+                for (BlockPos n : sides) {
+                    if (!open.contains(n)) {
+                        open.add(n);
+                    }
+                }
+            }
+        }
+        for (BlockPos at : giveWay) {
+            if (now) {
+                put(level, lair, at, crustState());
+            } else {
+                lair.want.put(at.asLong(), crustState());
+            }
+        }
+        for (BlockPos n : open) {
+            if (now) {
+                put(level, lair, n, crustState());
+            } else {
+                lair.oil.putIfAbsent(n.asLong(), level.getBlockState(n));
+                lair.want.put(n.asLong(), crustState());
+            }
+        }
+        return !open.isEmpty();
+    }
+
+    /**
+     * The pool is a living thing and cannot be got rid of by ordinary means (only a win of a run entered through it
+     * ends it): whatever is done to the places it keeps it answers, a few at a time, at places of their own. Emptied
+     * (a bucket, a command, a wither) its oil wells back; flooded with water or lava it swallows them hissing; a block
+     * put into it or onto its surface, by hand, a piston, a falling block or a command, sinks into it and is gone,
+     * its oil closing over; a side or a bottom laid open (dug, blown, pushed away) is closed by its crust
+     * ({@link #crust}), which only something whole stands in for. A block holding things or kept ({@link #kept}) it
+     * never replaces: it gives way to it.
+     */
+    private static void mend(ServerLevel level, LairData data, Lair lair) {
+        if (lair.want.isEmpty() || lair.digging) {
+            return;
+        }
+        if (crust(level, lair, false)) {
+            data.setDirty();
+        }
+        List<BlockPos> due = new ArrayList<>();
+        for (Map.Entry<Long, BlockState> e : List.copyOf(lair.want.entrySet())) {
+            BlockPos pos = BlockPos.of(e.getKey());
+            if (!level.isLoaded(pos)) {
+                continue;
+            }
+            LairRules.Answer answer = answer(level, pos, e.getValue());
+            if (answer == LairRules.Answer.WELL && e.getValue().is(TremorBlocks.OIL_MASS.get())) {
+                mend(level, lair, pos, e.getValue(), answer); // an open side: its oil would run
+            } else if (answer != LairRules.Answer.NONE) {
+                due.add(pos);
+            }
+        }
+        net.minecraft.Util.shuffle(due, level.random);
+        for (int i = 0; i < Math.min(MEND_PER_TURN, due.size()); i++) {
+            BlockState want = lair.want.get(due.get(i).asLong());
+            mend(level, lair, due.get(i), want, answer(level, due.get(i), want));
+        }
+    }
+
+    private static LairRules.Answer answer(ServerLevel level, BlockPos pos, BlockState want) {
+        BlockState now = level.getBlockState(pos);
+        // Its own oil, bed or crust in another of its places (a side given way, a bed turned crust) is only reshaped.
+        boolean empty = now.isAir() || ours(now) || now.canBeReplaced() && !now.hasBlockEntity();
+        return LairRules.answer(now == want, want.is(TremorBlocks.OIL_MASS.get()), empty, whole(level, pos),
+                kept(level, pos));
+    }
+
+    /** One place of the pool put back as it keeps it, answering what was there ({@link #mend}). */
+    private static void mend(ServerLevel level, Lair lair, BlockPos pos, BlockState want, LairRules.Answer answer) {
+        BlockState now = level.getBlockState(pos);
+        if (want.is(TremorBlocks.OIL_MASS.get()) && !level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
+            return; // never closed round one standing there: once they have stepped out
+        }
+        double x = pos.getX() + 0.5, y = pos.getY() + 0.5, z = pos.getZ() + 0.5;
+        net.minecraft.core.particles.BlockParticleOption black = new net.minecraft.core.particles.BlockParticleOption(
+                net.minecraft.core.particles.ParticleTypes.BLOCK, crustState());
+        String what = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(now.getBlock()).toString();
+        switch (answer) {
+            case WELL -> {
+                if (!now.getFluidState().isEmpty() && !now.getFluidState().is(TremorFluids.OIL_TAG)) {
+                    // Water or lava poured in: it drinks it, hissing.
+                    level.playSound(null, pos, SoundEvents.LAVA_EXTINGUISH, SoundSource.BLOCKS, 0.7F, 0.5F);
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.SMOKE, x, y + 0.6, z, 8, 0.3, 0.1,
+                            0.3, 0.01);
+                } else {
+                    level.playSound(null, pos, SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.BLOCKS, 0.8F,
+                            0.4F + level.random.nextFloat() * 0.2F);
+                }
+                level.sendParticles(black, x, y + 0.3, z, 6, 0.3, 0.2, 0.3, 0.05);
+                if (!want.is(TremorBlocks.OIL_MASS.get())) {
+                    tremor.sound.TrialCues.rises(level, x, y, z); // the oil welling back
+                }
+            }
+            case SWALLOW -> {
+                swallow(level, pos, now);
+                tremor.sound.TrialCues.swallows(level, x, y, z);
+                level.playSound(null, pos, now.getSoundType().getBreakSound(), SoundSource.BLOCKS, 0.8F, 0.5F);
+                level.playSound(null, pos, SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.BLOCKS, 1.0F, 0.35F);
+                level.sendParticles(black, x, y + 0.5, z, 10, 0.4, 0.1, 0.4, 0.05);
+            }
+            default -> {
+                return;
+            }
+        }
+        if (!want.getCollisionShape(level, pos).isEmpty()) {
+            Block.pushEntitiesUp(level.getBlockState(pos), want, level, pos);
+        }
+        level.setBlock(pos, want, Block.UPDATE_ALL);
+        Tremor.LOGGER.info("Lair #{}: {} {} at {} {} {}", lair.id, switch (answer) {
+            case WELL -> want.is(TremorBlocks.OIL_MASS.get()) ? "crusts over" : "wells back over";
+            default -> "swallows";
+        }, what, pos.getX(), pos.getY(), pos.getZ());
+        status(level, "lair: " + (answer == LairRules.Answer.WELL ? want.is(TremorBlocks.OIL_MASS.get()) ? "CRUST"
+                : "WELL" : answer.name()));
+    }
+
+    /** A block the pool swallows: a display of it sinks out of sight where it stood, at a pace of its own. */
+    private static void swallow(ServerLevel level, BlockPos pos, BlockState state) {
+        if (state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+            return;
+        }
+        net.minecraft.world.entity.Display.BlockDisplay shown = new net.minecraft.world.entity.Display.BlockDisplay(
+                net.minecraft.world.entity.EntityType.BLOCK_DISPLAY, level);
+        shown.setPos(pos.getX(), pos.getY(), pos.getZ());
+        net.minecraft.nbt.CompoundTag tag = shown.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        tag.put("block_state", net.minecraft.nbt.NbtUtils.writeBlockState(state));
+        tag.put("transformation", transformation(0, 0));
+        shown.load(tag);
+        level.addFreshEntity(shown);
+        shown.addTag(tremor.entity.Devour.TAG); // saved mid-way, it does not come back
+        SWALLOWED.add(new Swallowed(shown, level.getGameTime() + 1,
+                SWALLOW_TICKS + level.random.nextInt(SWALLOW_TICKS_MORE + 1)));
+    }
+
+    /** The swallowed blocks sink (smoothly on the clients, as {@code /data merge} does) and are gone. */
+    private static void sink() {
+        SWALLOWED.removeIf(s -> {
+            if (s.shown.isRemoved()) {
+                return true;
+            }
+            long now = s.shown.level().getGameTime();
+            if (!s.slid && now >= s.slideAt) {
+                s.slid = true;
+                net.minecraft.nbt.CompoundTag tag = s.shown.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+                // Down, and a little askew, as a thing goes under.
+                tag.put("transformation", transformation(-SWALLOW_DEPTH, (s.shown.getId() % 7 - 3) * 0.035F));
+                tag.putInt("interpolation_duration", s.ticks);
+                tag.putInt("start_interpolation", 0);
+                s.shown.load(tag);
+            }
+            if (now >= s.goneAt) {
+                s.shown.discard();
+                return true;
+            }
+            return false;
+        });
+    }
+
+    private static net.minecraft.nbt.CompoundTag transformation(float dy, float tilt) {
+        net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
+        org.joml.Quaternionf q = new org.joml.Quaternionf().rotateXYZ(tilt, 0, -tilt * 0.6F);
+        t.put("translation", floats(0, dy, 0));
+        t.put("left_rotation", floats(q.x, q.y, q.z, q.w));
+        t.put("right_rotation", floats(0, 0, 0, 1));
+        t.put("scale", floats(1, 1, 1));
+        return t;
+    }
+
+    private static net.minecraft.nbt.ListTag floats(float... values) {
+        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
+        for (float v : values) {
+            list.add(net.minecraft.nbt.FloatTag.valueOf(v));
+        }
+        return list;
+    }
+
+    /**
+     * A block the pool never takes the place of, by any path: one holding things (a chest, a sign, a bed, a hopper),
+     * one the mod keeps, one that cannot be broken; the pool's own oil, bed and crust are none.
+     */
+    private static boolean kept(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (ours(state)) {
+            return false;
+        }
+        return state.hasBlockEntity() || state.is(TremorTags.PROTECTED) || state.getDestroySpeed(level, pos) < 0;
+    }
+
+    /** The pool's own oil, bed or crust. */
+    private static boolean ours(BlockState state) {
+        return state.is(TremorBlocks.OIL.get()) || state.is(TremorBlocks.OIL_BED.get()) || state.is(TremorBlocks.OIL_MASS.get());
+    }
+
+    /** Room the oil may fill as it deepens: air, a fluid or a plant, nothing held, nothing kept. */
+    private static boolean hollow(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return !whole(level, pos) && (state.isAir() || state.canBeReplaced() || !state.getFluidState().isEmpty())
+                && !state.hasBlockEntity() && !state.is(TremorTags.PROTECTED);
     }
 
     /** The lair's oil taken away again: every block it took as it was, the last taken first. */
@@ -601,13 +874,18 @@ public final class Lairs {
         for (int i = blocks.size() - 1; i >= 0; i--) {
             BlockPos pos = BlockPos.of(blocks.get(i).getKey());
             BlockState now = level.getBlockState(pos), was = blocks.get(i).getValue();
-            if (now.is(TremorBlocks.OIL.get()) || now.is(TremorBlocks.OIL_BED.get()) || now.isAir()) {
+            if (was.getFluidState().is(TremorFluids.OIL_TAG)) {
+                was = Blocks.AIR.defaultBlockState(); // its own leak that a crust closed over: dried
+            }
+            if (now.is(TremorBlocks.OIL.get()) || now.is(TremorBlocks.OIL_BED.get()) || now.is(TremorBlocks.OIL_MASS.get())
+                    || now.isAir()) {
                 // Whatever stands in it is lifted onto the ground as it comes back, as vanilla does on farmland.
                 Block.pushEntitiesUp(now, was, level, pos);
                 level.setBlock(pos, was, FLAGS);
             }
         }
         lair.oil.clear();
+        lair.want.clear();
         lair.version++;
         data.setDirty();
     }
@@ -699,8 +977,10 @@ public final class Lairs {
                 continue;
             }
             BlockPos feet = BlockPos.containing(player.getX(), player.getY() + 0.1, player.getZ());
-            boolean in = player.isAlive() && !player.isSpectator() && !player.isCreative()
-                    && lair.oil.containsKey(feet.asLong()) && level.getBlockState(feet).is(TremorBlocks.OIL.get());
+            boolean in = player.isAlive() && !player.isSpectator() && !player.isCreative() && pooled(level, lair, feet);
+            // Sunk far enough under the surface of the very column of the pool they are in.
+            boolean deep = in && LairRules.sunk(top(level, lair, feet), player.getY(),
+                    TremorConfig.COMMON.lair.sinkDepth.get());
             if (sink == null) {
                 int[] back = CAME_BACK.get(id);
                 if (back != null && back[0] == lair.id) {
@@ -714,6 +994,10 @@ public final class Lairs {
                     continue;
                 }
                 if (in && now >= NOT_BEFORE.getOrDefault(id, 0L) && free(level.getServer())) {
+                    if (deep) {
+                        take(player, now); // came in under it at once (a dive, a fall)
+                        continue;
+                    }
                     SINKING.put(id, new int[]{lair.id, 0});
                     PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.SINK, lair.id));
                     tremor.sound.TrialCues.grip(level, player.getX(), player.getY(), player.getZ());
@@ -724,15 +1008,37 @@ public final class Lairs {
             sink[1]++;
             if (!in) {
                 release(player, now, 20);
-            } else if (player.isEyeInFluidType(TremorFluids.OIL_TYPE.get()) && sink[1] >= SINK_LEAST
-                    || sink[1] >= SINK_MOST) {
+            } else if (deep) {
                 SINKING.remove(id);
-                // Taken under the oil's own black; their client goes on pulling until they are moved.
-                if (!Wasteland.enter(player, null, true)) {
-                    release(player, now, SINK_AGAIN);
-                }
+                take(player, now);
+            } else if (sink[1] >= SINK_MOST) {
+                release(player, now, SINK_AGAIN); // could not get down there: let go
             }
         }
+    }
+
+    /** Taken under the oil's own black; their client goes on pulling until they are moved. */
+    private static void take(ServerPlayer player, long now) {
+        Tremor.LOGGER.info("Lair: {} has sunk {} blocks under its oil and is taken", player.getGameProfile().getName(),
+                TremorConfig.COMMON.lair.sinkDepth.get());
+        if (!Wasteland.enter(player, null, true)) {
+            release(player, now, SINK_AGAIN);
+        }
+    }
+
+    /** Whether {@code pos} is of the deep oil of the lair's pool as it lies now. */
+    private static boolean pooled(ServerLevel level, Lair lair, BlockPos pos) {
+        BlockState want = lair.want.get(pos.asLong());
+        return want != null && want.is(TremorBlocks.OIL.get()) && level.getBlockState(pos).is(TremorBlocks.OIL.get());
+    }
+
+    /** The y of the topmost block of the pool's oil in the column of {@code feet}, one of them. */
+    private static int top(ServerLevel level, Lair lair, BlockPos feet) {
+        BlockPos.MutableBlockPos pos = feet.mutable();
+        while (pooled(level, lair, pos.move(Direction.UP))) {
+            // up through the column
+        }
+        return pos.getY() - 1;
     }
 
     /** Whether the trial can take a player now: nobody is in it (it takes one at a time), and its place is there. */
@@ -958,6 +1264,7 @@ public final class Lairs {
 
     private static void onServerStopped(ServerStoppedEvent event) {
         SPOIL.clear();
+        SWALLOWED.clear();
         CAME_BACK.clear();
         SENT.clear();
         SINKING.clear();

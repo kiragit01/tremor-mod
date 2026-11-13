@@ -302,6 +302,7 @@
   "tremor.configuration.lair.pastLimit": "A death past that",
   "tremor.configuration.lair.cleansedDistance": "A win cleanses within (blocks)",
   "tremor.configuration.lair.cleansedMinutes": "...for (min)",
+  "tremor.configuration.lair.sinkDepth": "Sinks this deep to be taken (blocks)",
   "tremor.configuration.stalactites": "Stalactite crawlers",
   "tremor.configuration.stalactites.enabled": "Come by themselves",
   "tremor.configuration.stalactites.spawnChance": "Chance to come (every 5 s)",
