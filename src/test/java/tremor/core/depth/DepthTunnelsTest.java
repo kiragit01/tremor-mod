@@ -231,4 +231,28 @@ class DepthTunnelsTest {
         }
         assertTrue(total > 30 * 50, "about one face in six along the way: " + total);
     }
+
+    /** The ink climbs a pocket's walls out of the water: the floor first, head height through the grace, above after it. */
+    @Test
+    void aPocketsInkClimbsFromTheWaterToTheRoof() {
+        for (long seed = 0; seed < 30; seed++) {
+            DepthTunnels t = DepthTunnels.of(seed);
+            for (int i = 0; i < t.pockets().length; i++) {
+                int water = t.way().get(t.pockets()[i])[1] + 1;
+                double head = 0;
+                int above = 0;
+                for (var w : t.pocketWalls(i).entrySet()) {
+                    long c = w.getKey();
+                    int b = DepthTunnels.b(c);
+                    double share = w.getValue();
+                    assertTrue(!DepthTunnels.open(t.kind(DepthTunnels.a(c), b, DepthTunnels.k(c))), "rock, seed " + seed);
+                    assertTrue(b == water ? share < 0.25 : b == water + 1 ? share >= 0.25 && share <= 1 : share > 1,
+                            "seed " + seed + " pocket " + i + ": " + share + " at " + (b - water) + " over the water");
+                    head = b == water + 1 ? Math.max(head, share) : head;
+                    above += b > water + 1 ? 1 : 0;
+                }
+                assertTrue(Math.abs(head - 1) < 1e-9 && above > 0,"seed " + seed + " pocket " + i + ": head " + head + ", above " + above);
+            }
+        }
+    }
 }
