@@ -150,6 +150,7 @@ public final class TremorConfig {
         public final Marks marks;
         public final Voice voice;
         public final Trial trial;
+        public final LairConfig lair;
 
         Common(ModConfigSpec.Builder b) {
             BumpParams d = BumpParams.defaults();
@@ -498,6 +499,7 @@ public final class TremorConfig {
             marks = new Marks(b);
             voice = new Voice(b);
             trial = new Trial(b);
+            lair = new LairConfig(b);
         }
 
         private static ModConfigSpec.DoubleValue conductivity(ModConfigSpec.Builder b, String name, String comment,

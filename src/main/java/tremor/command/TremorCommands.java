@@ -199,6 +199,7 @@ public final class TremorCommands {
                 .then(HollowCommands.hollow())
                 .then(HollowCommands.restore())
                 .then(ScriptStatus.command())
+                .then(tremor.lair.Lairs.command())
                 .then(tremor.wasteland.Wasteland.command())
                 .then(tremor.depth.Depth.command())
                 // Merged into the hollow branch above: hollow outcome <victory|edge|defeat>.

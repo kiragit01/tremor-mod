@@ -383,6 +383,7 @@ public final class NaturalSpawner {
         boolean cavesOnly = sky && config.undergroundOnly.get(), darkOnly = sky && config.darkOnly.get();
         int minY = config.minY.get(), maxY = config.maxY.get();
         Predicate<Vec3> allowed = p -> p.y() >= minY && p.y() <= maxY && protection.test(p)
+                && tremor.lair.Lairs.mayRise(level, p.x(), p.z()) // not in a place a win cleansed
                 && (inView(view, p) || heading.passes(feet, p, halfWidth))
                 && (!cavesOnly || inCave(level, BlockPos.containing(p.x(), p.y() + 0.5, p.z())))
                 && (!darkOnly || Monster.isDarkEnoughToSpawn(level, BlockPos.containing(p.x(), p.y() + 0.5, p.z()),

@@ -185,7 +185,8 @@ public final class Joining {
                 entity.calmSince = -1;
             } else if (entity.calmSince < 0) {
                 entity.calmSince = now;
-            } else if (entity.mass() > 1 && now - entity.calmSince >= Mass.CALM_TICKS && !entity.massEasing(now)) {
+            } else if (entity.mass() > 1 && now - entity.calmSince >= Mass.CALM_TICKS && !entity.massEasing(now)
+                    && !tremor.lair.Lairs.keepsWhole(level, entity)) { // the big one of a lair stays whole there
                 divide(runtime);
             }
         }
