@@ -1584,6 +1584,47 @@ public final class Depth {
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(eye) > d - 0.6;
     }
 
+    /**
+     * For the proof: where the real eye is in its cell and whether the server, the pure rule from that same eye, and
+     * the pure rule from the middle of the player's cell (the simulation's eye) see a barring oil, while the player
+     * nears it with the ultraviolet on, until the server first lights it.
+     */
+    private static void logBarSight(Event e, ServerPlayer player, tremor.core.depth.DepthBar bar, int n, boolean lit) {
+        double[] eye = e.cells(player.getEyePosition());
+        int along = along(e, e.cells(player.position().add(0, player.getBbHeight() / 2, 0)));
+        if (along < 0 || bar.crossing().at() - along > 12) {
+            return;
+        }
+        Vec3 look = player.getLookAngle();
+        // The view in cells: the tunnels' frame may be turned against the world's, so take it through two points.
+        double[] ahead = e.cells(player.getEyePosition().add(look));
+        double[] lk = {ahead[0] - eye[0], ahead[1] - eye[1], ahead[2] - eye[2]};
+        int[] w = e.tunnels().way().get(along);
+        double[] mid = {w[0] + 0.5, w[1] + 0.5, w[2] + 0.5};
+        var cells = e.tunnels().cells();
+        Tremor.LOGGER.info("depth: sight bar {} from cell {}: eye in cell {} {} {}, server {}, rule at eye {}, rule at middle {}",
+                bar.crossing().at(), along, String.format(java.util.Locale.ROOT, "%.2f", eye[0] - Math.floor(eye[0])),
+                String.format(java.util.Locale.ROOT, "%.2f", eye[1] - Math.floor(eye[1])),
+                String.format(java.util.Locale.ROOT, "%.2f", eye[2] - Math.floor(eye[2])), lit,
+                tremor.core.depth.DepthSight.lights(cells, bar, eye, lk), tremor.core.depth.DepthSight.lights(cells, bar, mid, lk));
+        if (lit) {
+            e.barLogged |= 1L << n;
+        }
+    }
+
+    /**
+     * Whether the beam falls on any of a block (its point nearest the beam's axis in the cone): a stain on the wall of a
+     * tunnel one block wide lies a whole block off the axis by its middle, so testing the middle missed every wall close
+     * by, which is where the ink is seen giving way.
+     */
+    private static boolean inBeamBlock(ServerPlayer player, BlockPos b) {
+        Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
+        Vec3 axis = eye.add(look.scale(Math.max(0, Vec3.atCenterOf(b).subtract(eye).dot(look))));
+        Vec3 near = new Vec3(Math.max(b.getX(), Math.min(b.getX() + 1, axis.x)), Math.max(b.getY(), Math.min(b.getY() + 1, axis.y)),
+                Math.max(b.getZ(), Math.min(b.getZ() + 1, axis.z)));
+        return inBeam(player, near, UV_REACH);
+    }
+
     /** Whether {@code at} lies in the ultraviolet's cone within {@code reach}, whatever stands between. */
     private static boolean inBeam(ServerPlayer player, Vec3 at, double reach) {
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
@@ -1602,12 +1643,12 @@ public final class Depth {
         int window = 24;
         for (var due : e.stainDue.entrySet()) {
             BlockPos b = due.getKey();
-            if (due.getValue() > now && due.getValue() < now + window && inBeam(player, Vec3.atCenterOf(b), UV_REACH)) {
+            if (due.getValue() > now && due.getValue() < now + window && inBeamBlock(player, b)) {
                 due.setValue(Math.min(due.getValue() + 2, now + window));
             }
         }
         for (var mark : e.trails.entrySet()) {
-            if (inBeam(player, Vec3.atCenterOf(mark.getKey()), UV_REACH)) {
+            if (inBeamBlock(player, mark.getKey())) {
                 mark.setValue(Math.min(mark.getValue() + 2, now));
             }
         }
