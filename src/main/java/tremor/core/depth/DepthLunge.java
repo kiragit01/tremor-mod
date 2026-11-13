@@ -5,14 +5,21 @@ package tremor.core.depth;
  * {@value #OUT_FOR} seconds (farther than {@value #FAR} blocks from the route, or from where the first frame is played
  * before there is a route, or deeper than {@value #FLOOR_Y} over the floor), the same enormous creature comes up from
  * the bottom straight under them and swallows them, "like the moray": for {@value #WARN} seconds a rumble swells from
- * below and the drifting snow begins to be drawn down; then over {@value #RISE} seconds its head rises from far under
- * them, maw first, faster and faster, the maw opening wide, and closes over them. Times are seconds since it began.
+ * below and the drifting snow begins to be drawn down, while its head creeps up out of the dark to the edge of sight;
+ * then over {@value #RISE} seconds it rises, maw first, faster and faster, the maw opening wide, and closes over them,
+ * seen all the while. Times are seconds since it began.
  */
 public final class DepthLunge {
     public static final double OUT_FOR = 4, FAR = 64, FLOOR_Y = 24;
     public static final double WARN = 2, RISE = 2.5;
-    /** How far under the player its tip starts (beyond sight), and how far past their middle it goes by the end. */
-    public static final double FROM = 90, OVER = 8;
+    /**
+     * How far under the player its tip starts (beyond sight), how far past their middle it goes by the end, and how fast
+     * it creeps up while the warning swells (blocks a second): it reaches the edge of sight (46 under them at the
+     * visibility of 48) as the rise begins, so the whole rise is seen.
+     */
+    public static final double FROM = 66, OVER = 8, CREEP = 10;
+    /** Where the rise begins, and how fast it gathers speed over it (blocks a second, each second). */
+    private static final double EDGE = FROM - CREEP * WARN, SURGE = 2 * (EDGE + OVER - CREEP * RISE) / (RISE * RISE);
 
     private DepthLunge() {
     }
@@ -42,9 +49,13 @@ public final class DepthLunge {
 
     /** How far under the player's middle its head's tip is (blocks; negative once past them). */
     public static double below(double since) {
-        double x = Math.max(0, Math.min(1, (since - WARN) / RISE));
-        // Faster and faster: a lunge, not a glide.
-        return FROM - (FROM + OVER) * Math.pow(x, 1.25);
+        double s = Math.max(0, Math.min(WARN + RISE, since));
+        if (s <= WARN) {
+            return FROM - CREEP * s;
+        }
+        // Faster and faster from there: a lunge, not a glide.
+        double t = s - WARN;
+        return EDGE - CREEP * t - SURGE * t * t / 2;
     }
 
     /** How far open its maw is: wide by a second into the rise, closing over them at its end. */
