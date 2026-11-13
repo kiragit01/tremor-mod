@@ -14,7 +14,7 @@ class DepthShelterChainTest {
                 int[] c = DepthShelter.chain(seed, i, ax, az);
                 boolean throat = c[0] >= 0 && c[0] <= 1 && c[2] >= 0 && c[2] <= 1;
                 assertTrue(!throat && c[1] < 0, "beside the throat, under the shell");
-                for (int[] cell : DepthShelter.cells(seed, i)) {
+                for (int[] cell : DepthShelter.cells(seed, i, ax, az)) {
                     assertTrue(!(cell[0] == c[0] && cell[2] == c[2] && cell[1] <= c[1]), "nothing under it");
                 }
                 double ox = c[0] - 0.5, oz = c[2] - 0.5;
@@ -35,10 +35,10 @@ class DepthShelterChainTest {
                 assertTrue(!(l[0] >= 0 && l[0] <= 1 && l[2] >= 0 && l[2] <= 1), "not in the throat");
                 assertTrue(lengths.add(l[3]) && l[3] >= 1 && l[3] <= DepthShelter.CLUSTER_LINKS, "each its own length");
                 for (int[] o : new int[][]{own, rope}) {
-                    assertTrue(Math.max(Math.abs(o[0] - l[0]), Math.abs(o[2] - l[2])) >= 2, "apart from the chains");
+                    assertTrue(Math.max(Math.abs(o[0] - l[0]), Math.abs(o[2] - l[2])) >= 1, "not on the other chains");
                 }
                 boolean under = false;
-                for (int[] cell : DepthShelter.cells(seed, 1)) {
+                for (int[] cell : DepthShelter.cells(seed, 1, ax, az)) {
                     boolean column = cell[0] == l[0] && cell[2] == l[2];
                     assertTrue(!(column && cell[1] <= l[1]), "the chain and the lantern in open water");
                     under |= column && cell[1] == l[1] + 1 && cell[3] < DepthShelter.AIR;

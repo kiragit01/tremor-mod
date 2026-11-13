@@ -380,25 +380,7 @@ public final class DepthRenderer {
         buffers.endBatch();
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
-        VertexConsumer out = buffers.getBuffer(RenderType.eyes(GLOW));
-        // The cave at the tunnels' end: a warm glow round each of its lights, dim, as a shelter's pocket.
-        tremor.core.depth.DepthTunnels tunnels = DepthClient.tunnels();
-        if (tunnels != null && DepthClient.state().tunnels() >= 0) {
-            for (var c : tunnels.cells().entrySet()) {
-                if (c.getValue() != tremor.core.depth.DepthTunnels.CAVE_LIGHT) {
-                    continue;
-                }
-                long k = c.getKey();
-                double[] w = DepthClient.tunnelPoint(tremor.core.depth.DepthTunnels.a(k) + 0.5,
-                        tremor.core.depth.DepthTunnels.b(k) + 0.5, tremor.core.depth.DepthTunnels.k(k) + 0.5);
-                double breath = 0.9 + 0.1 * Math.sin(t * 1.1 + k % 7);
-                billboard(out, left, up, w[0] - camX, w[1] - camY, w[2] - camZ, 1.2, WARM_R, WARM_G, WARM_B,
-                        (float) (0.8 * breath));
-                billboard(out, left, up, w[0] - camX, w[1] - camY, w[2] - camZ, 6, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f,
-                        (float) (0.32 * breath));
-            }
-        }
-        // No glow in the hole: the line's last lantern, fixed to the wall beside it, shows where it is.
+        // No soft glow in the cave (its lights are the second act's lanterns), and none in the hole: the line's last lantern, fixed to the wall beside it, shows where it is.
         buffers.endBatch();
         line(r, t, show, buffers, left, up, DepthClient.eatenTo(partialTick));
         // The line's lanterns come out of the dark with it too: the fog drawn in close at first.

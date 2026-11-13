@@ -16,8 +16,13 @@ class DepthShelterTest {
         for (long seed = 0; seed < 40; seed++) {
             for (int index = 1; index <= DepthRoute.SHELTERS; index++) {
                 Map<String, Integer> at = new HashMap<>();
-                for (int[] c : DepthShelter.cells(seed, index)) {
+                // As built, its underside cut away toward where the player comes from: the pocket is still whole.
+                double a = seed * 0.9 + index, ax = Math.cos(a), az = Math.sin(a);
+                for (int[] c : DepthShelter.cells(seed, index, ax, az)) {
                     at.put(c[0] + " " + c[1] + " " + c[2], c[3]);
+                    double ox = c[0] - 0.5, oz = c[2] - 0.5;
+                    assertTrue(c[1] >= 0 || -(ox * ax + oz * az) / Math.hypot(ox, oz) <= 0.4,
+                            "the way in is seen from where one comes: nothing under the pocket's floor that side");
                 }
                 int air = 0, light = 0;
                 for (Map.Entry<String, Integer> c : at.entrySet()) {
