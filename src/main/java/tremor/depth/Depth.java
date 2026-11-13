@@ -156,6 +156,12 @@ public final class Depth {
         double lurkFor;
         /** Whether the lantern is on ultraviolet, what is left of its charge (0..1), and whether it holds the oil now. */
         boolean uv, held;
+        /** Whether the attack key is held with the lamp (the client says so), which the ultraviolet shines for. */
+        boolean uvKey;
+        /** The barring oils whose first lighting has been logged (for the proof), by their index in the hunt's list. */
+        long barLogged;
+        /** The lamps floating in the water, let go (the plain one given so on arrival, or either dropped). */
+        final java.util.List<net.minecraft.world.entity.item.ItemEntity> floating = new java.util.ArrayList<>();
         double charge = 1;
         /** Whether the player is cranking the lamp's generator now (holding the use key with it). */
         boolean cranking;
@@ -585,6 +591,7 @@ public final class Depth {
                         buildWall(e, level);
                         buildTunnels(e, level);
                     }
+                    floatLamp(e, player, level);
                     send(e, player);
                 } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
                     blackout(player, false, FADE_OUT_TICKS);
@@ -668,13 +675,15 @@ public final class Depth {
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         double open = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? Double.MAX_VALUE
                 : hit.getLocation().distanceTo(eye) - 0.5;
-        // Cranking, the lamp is dark.
-        for (int n = 0; n < BEAM_AT.length && !e.cranking; n++) {
+        // A light has a thing that gives it: the ultraviolet lamp shining, or else the plain lamp held in either hand.
+        boolean plain = holdsPlainLamp(player);
+        for (int n = 0; n < BEAM_AT.length && (e.uv || plain); n++) {
             BlockPos pos = BlockPos.containing(eye.add(look.scale(Math.max(0.3, Math.min(BEAM_AT[n], open)))));
             if (!e.keep.contains(pos)) {
                 wanted.merge(pos, e.uv ? UV_LEVEL[n] : BEAM_LEVEL[n], Math::max);
             }
         }
+        floatingLampLights(e, level, wanted);
         eyeLights(e, player, level, wanted);
         oilEyeLights(e, player, level, wanted);
         for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
@@ -1568,10 +1577,12 @@ public final class Depth {
     }
 
     /**
-     * The ultraviolet's charge runs down while it is on (spent, the beam is light again) and never comes back by
+     * The ultraviolet is on while the attack key is held with the lamp in hand and it has charge ({@link #onUvKey}).
+     * Its charge runs down while it is on (spent, the beam is light again) and never comes back by
      * itself: it is wound back by hand, holding the use key with the lamp ({@link tremor.item.UvLampItem}), one second
-     * of ultraviolet for {@link tremor.core.depth.DepthAct#crank} seconds of cranking. While cranking the lamp is dark
-     * (no light, no ultraviolet); the client slows the player's swim and whirs the generator.
+     * of ultraviolet for {@link tremor.core.depth.DepthAct#crank} seconds of cranking. Winding gives no light (to see
+     * meanwhile is what the plain lamp in the other hand is for) and the ultraviolet cannot be used; the client slows
+     * the player's swim and whirs the generator.
      */
     private static void charge(Event e, ServerPlayer player) {
         boolean was = e.cranking;
@@ -1579,8 +1590,9 @@ public final class Depth {
         if (e.cranking != was) {
             Tremor.LOGGER.info("depth: cranking {}", e.cranking ? "on" : "off");
         }
+        boolean uvWas = e.uv;
+        e.uv = e.uvKey && !e.cranking && e.charge > 0 && lampInHand(player);
         if (e.cranking) {
-            e.uv = false;
             e.charge = Math.min(1, e.charge + 0.05 / (e.act.crank() * e.act.charge()));
         } else if (e.uv) {
             e.charge -= 0.05 / e.act.charge();
@@ -1590,9 +1602,12 @@ public final class Depth {
                 crankHint(e, player, false);
             }
         }
+        if (e.uv != uvWas) {
+            Tremor.LOGGER.info("depth: the lantern on {}", e.uv ? "ultraviolet" : "light");
+        }
         if (!e.uvHinted && hasLamp(player)) {
             e.uvHinted = true;
-            player.displayClientMessage(Component.translatable("tremor.depth.uv_hint", Component.keybind("key.swapOffhand")), true);
+            player.displayClientMessage(Component.translatable("tremor.depth.uv_hint", Component.keybind("key.attack")), true);
         }
         // The charge on the lamp itself, for its slot's bar and its lens (written in steps, not every tick).
         for (net.minecraft.world.item.ItemStack stack : player.getInventory().items) {
@@ -1623,28 +1638,100 @@ public final class Depth {
         return player.getInventory().contains(new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.UV_LAMP.get()));
     }
 
+    /** Whether the plain lamp is in the player's main hand or off hand: the ordinary beam shines only then. */
+    static boolean holdsPlainLamp(net.minecraft.world.entity.player.Player player) {
+        return player.getMainHandItem().is(tremor.item.TremorItems.LAMP.get())
+                || player.getOffhandItem().is(tremor.item.TremorItems.LAMP.get());
+    }
+
+    /** How bright the plain lamp shines where it floats, let go (its block's light). */
+    static final int FLOATING_LAMP_LIGHT = 14;
+
     /**
-     * The swap-hands key, while in the Depth's play, turns the lantern between its ordinary beam and ultraviolet (no
-     * hands are swapped); the lamp may be anywhere in the pack. The beam's violet says which is on.
+     * The plain lamp as the player arrives: not given, but floating lit in the water a few blocks in front of where they
+     * look, an item they swim to and pick up as any other (its glow the first thing seen in the dark).
      */
-    public static void onSwapHands(net.neoforged.neoforge.event.entity.living.LivingSwapItemsEvent.Hands swap) {
-        if (event != null && event.player.equals(swap.getEntity().getUUID()) && event.playing && event.phase == Phase.INSIDE
-                && swap.getEntity() instanceof ServerPlayer player) {
-            swap.setCanceled(true);
-            toggleUv(event, player);
+    private static void floatLamp(Event e, ServerPlayer player, ServerLevel level) {
+        Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0, look.z).lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : new Vec3(look.x, 0, look.z).normalize();
+        if (e.direct) {
+            // At the hole it floats beside the start, off to the side of the way in (swimming into the hole for it
+            // would begin the tunnels).
+            flat = new Vec3(-e.facing[1], 0, e.facing[0]);
+        }
+        Vec3 at = eye;
+        for (double d = 3; d >= 1; d -= 0.5) {
+            Vec3 p = eye.add(flat.scale(d)).add(0, -0.3, 0);
+            if (level.getBlockState(BlockPos.containing(p)).getCollisionShape(level, BlockPos.containing(p)).isEmpty()) {
+                at = p;
+                break;
+            }
+        }
+        var item = new net.minecraft.world.entity.item.ItemEntity(level, at.x, at.y, at.z,
+                new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.LAMP.get()), 0, 0, 0);
+        item.setPickUpDelay(10);
+        level.addFreshEntity(item);
+        floating(e, item);
+        Tremor.LOGGER.info("depth: the lamp floats at {} {} {}", String.format(java.util.Locale.ROOT, "%.1f", at.x),
+                String.format(java.util.Locale.ROOT, "%.1f", at.y), String.format(java.util.Locale.ROOT, "%.1f", at.z));
+    }
+
+    /** A lamp let go floats where it is: it neither sinks nor rises, nor goes away by itself. */
+    private static void floating(Event e, net.minecraft.world.entity.item.ItemEntity item) {
+        item.setNoGravity(true);
+        item.setUnlimitedLifetime();
+        e.floating.add(item);
+    }
+
+    /**
+     * The lamps floating, let go: each held where it is (a throw glides to a stop, nothing rises to the roof), and the
+     * plain lamp's light where it floats, in the beam's own way (a light block in its water or air).
+     */
+    private static void floatingLampLights(Event e, ServerLevel level, Map<BlockPos, Integer> wanted) {
+        e.floating.removeIf(item -> item.isRemoved() || item.level() != level);
+        for (var item : e.floating) {
+            Vec3 v = item.getDeltaMovement();
+            item.setDeltaMovement(v.x * 0.5, 0, v.z * 0.5);
+            if (item.getItem().is(tremor.item.TremorItems.LAMP.get())) {
+                BlockPos pos = BlockPos.containing(item.position().add(0, 0.2, 0));
+                if (!e.keep.contains(pos)) {
+                    wanted.merge(pos, FLOATING_LAMP_LIGHT, Math::max);
+                }
+            }
         }
     }
 
-    private static void toggleUv(Event e, ServerPlayer player) {
-        if (!e.uv && (!hasLamp(player) || e.cranking)) {
-            return;
+    /** A lamp dropped during a run floats where it was let go and can be picked up again. */
+    public static void onItemToss(net.neoforged.neoforge.event.entity.item.ItemTossEvent toss) {
+        var stack = toss.getEntity().getItem();
+        if (event != null && event.player.equals(toss.getPlayer().getUUID())
+                && (stack.is(tremor.item.TremorItems.LAMP.get()) || stack.is(tremor.item.TremorItems.UV_LAMP.get()))) {
+            floating(event, toss.getEntity());
         }
-        if (!e.uv && e.charge < 0.05) {
+    }
+
+    /** Whether the player holds the ultraviolet lamp in their main hand. */
+    public static boolean lampInHand(net.minecraft.world.entity.player.Player player) {
+        return player.getMainHandItem().is(tremor.item.TremorItems.UV_LAMP.get());
+    }
+
+    /**
+     * The attack key held or let go with the lamp in hand, as the client tells it ({@link tremor.network.TremorUvPayload}):
+     * the lantern shines ultraviolet for as long as it is held and the lamp has charge, as any item is used by holding
+     * a button; let go, it is the ordinary beam again.
+     */
+    public static void onUvKey(net.minecraft.world.entity.player.Player player, boolean held) {
+        if (event != null && event.player.equals(player.getUUID()) && event.playing && event.phase == Phase.INSIDE
+                && player instanceof ServerPlayer sp) {
+            setUvKey(event, sp, held);
+        }
+    }
+
+    private static void setUvKey(Event e, ServerPlayer player, boolean held) {
+        if (held && !e.uvKey && e.charge < 0.05 && lampInHand(player)) {
             crankHint(e, player, true);
-            return;
         }
-        e.uv = !e.uv;
-        Tremor.LOGGER.info("depth: the lantern on {}", e.uv ? "ultraviolet" : "light");
+        e.uvKey = held;
     }
 
     /**
@@ -1680,7 +1767,7 @@ public final class Depth {
         return 1;
     }
 
-    /** {@code /tremor depth uv}: the swap-hands key's toggle, for a film's script. */
+    /** {@code /tremor depth uv}: for a film's script, as if the attack key were pressed and held, or let go if held. */
     private static int uvCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         Event e = event;
@@ -1688,7 +1775,7 @@ public final class Depth {
             ctx.getSource().sendFailure(Component.literal("Not in the Depth's play"));
             return 0;
         }
-        toggleUv(e, player);
+        setUvKey(e, player, !e.uvKey);
         return 1;
     }
 
@@ -2082,6 +2169,9 @@ public final class Depth {
     }
 
     private static void clearBeam(Event e, ServerLevel level) {
+        // The lamps belong to the Depth: one let go is gone with the light.
+        e.floating.forEach(net.minecraft.world.entity.Entity::discard);
+        e.floating.clear();
         for (BlockPos pos : e.lights.keySet()) {
             unlight(e, level, pos);
         }
@@ -2150,11 +2240,11 @@ public final class Depth {
         dropLamp(player);
     }
 
-    /** The lamp belongs to the Depth: it is gone from the player's things when the run ends. */
+    /** The lamps belong to the Depth: they are gone from the player's things when the run ends. */
     private static void dropLamp(ServerPlayer player) {
         var inv = player.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) {
-            if (inv.getItem(i).is(tremor.item.TremorItems.UV_LAMP.get())) {
+            if (inv.getItem(i).is(tremor.item.TremorItems.UV_LAMP.get()) || inv.getItem(i).is(tremor.item.TremorItems.LAMP.get())) {
                 inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
             }
         }

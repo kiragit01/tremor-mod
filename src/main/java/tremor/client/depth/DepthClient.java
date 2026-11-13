@@ -271,6 +271,26 @@ public final class DepthClient {
         uvTint += ((oil.uv() ? 1 : 0) - uvTint) * 0.45;
         crankSound(mc);
         DepthPilot.tick(mc);
+        boolean held = mc.screen == null && Depth.lampInHand(mc.player) && mc.options.keyAttack.isDown();
+        if (held != uvHeld) {
+            uvHeld = held;
+            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new tremor.network.TremorUvPayload(held));
+        }
+    }
+
+    /** What the server was last told of the attack key held with the lamp. */
+    private static boolean uvHeld;
+
+    /**
+     * The attack key with the lamp in hand shines the ultraviolet (told to the server each tick it changes), so it
+     * neither strikes nor mines, and the arm does not swing: the lamp is held out.
+     */
+    public static void onInteraction(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (event.isAttack() && mc.player != null && here() && Depth.lampInHand(mc.player)) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        }
     }
 
     /**
