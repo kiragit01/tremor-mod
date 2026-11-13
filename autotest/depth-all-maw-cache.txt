@@ -1,0 +1,76 @@
+# Two looks for the last small merges.
+#   1. The maw teeth-whirl in the first act: normal, seed 5, the route laid at once, the first act's autopilot
+#      swimming; once the chase is on the camera turns to face the player from in front (view front), so the
+#      creature coming on behind them is in sight (m_ every 4 ticks for 12 seconds).
+#   2. The belly's ending with an empty store: the calm shore (c_), a cache of old loot laid near and broken open, its
+#      pack picked up (k_ every 2 ticks), the inventory printed.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-maw-cache.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly clear
+hud on
+log --- 1. the maw teeth-whirl
+cmd tremor depth maw teeth-whirl
+cmd tremor depth seed 5
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 300 depth: VOID
+look 0 0
+cmd tremor depth at 78
+waitfor 400 depth: CHASE
+wait 60
+view front
+every 4 m_
+wait 240
+every 0 m_
+view first
+cmd tremor depth leave
+wait 100
+cmd tremor depth autopilot off
+cmd tremor depth maw teeth
+log --- 2. the shore with an empty store, one cache opened
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 10
+wait 20
+cmd clear @s
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+every 20 c_
+wait 100
+every 0 c_
+cmd kill @e[type=item,distance=..120]
+cmd tremor belly ending cache near
+wait 12
+every 2 k_
+cmd tremor belly ending cache
+wait 16
+cmd execute at @e[type=item,distance=..30,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,distance=..30,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,distance=..30,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 6
+cmd execute at @e[type=item,distance=..30,sort=nearest,limit=1] run tp @s ~ ~ ~
+wait 20
+every 0 k_
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Inventory
+cmd tremor belly ending status
+cmd tremor belly ending leave
+cmd tremor belly ending status
+waitfor 900 belly: HOME
+wait 100
+quit
