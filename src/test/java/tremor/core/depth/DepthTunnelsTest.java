@@ -165,7 +165,7 @@ class DepthTunnelsTest {
             for (int kind : t.cells().values()) {
                 count += kind == DepthTunnels.CAVE_AIR || kind == DepthTunnels.CAVE_LIGHT ? 1 : 0;
             }
-            assertTrue(count > 60, "seed " + seed + ": a cave some seven blocks across, " + count);
+            assertTrue(count > 150, "seed " + seed + ": a cave some ten blocks across, " + count);
             assertTrue(air[1] > top[1]);
             // Everything open hangs together.
             Set<Long> open = t.openCells();

@@ -1353,18 +1353,20 @@ public final class Depth {
     }
 
     /**
-     * The end: the roof over the pool falls this long after the player has climbed out of the pool onto the cave's
+     * The end: the cave's roof falls this long after the player has climbed out of the pool onto the cave's
      * floor (time to turn and see it), or this long after their head came out, whichever is first; it comes down over
      * {@link #FALL} seconds, the shaft is sealed at {@link #SEAL}, and at {@link #OUT} the black. How many pieces fall.
      */
-    static final double FALL_AFTER_POOL = 1.2, FALL_AFTER_OUT = 4.0, FALL = 2.5, SEAL = 2.7, OUT = 3.6;
-    static final int PIECES = 26;
+    static final double FALL_AFTER_POOL = 1.2, FALL_AFTER_OUT = 4.0, FALL = 4.0, SEAL = 3.0, OUT = 5.6;
+    static final int PIECES = 150;
 
     /**
-     * The roof over the pool comes down into it: {@link #PIECES} falling blocks of the cave's own rock at uneven moments
-     * over {@link #FALL} seconds, spreading outward from over the shaft. First the inner layer of the roof over the pool
-     * (the outer layer stays, so the cave stays closed); then, if that is not enough, more pieces breaking off the roof
-     * from just under it, so that they heap up and fill the pool, standing above the water here and there.
+     * The cave's roof comes down (the owner: blocks must really fall and shower the whole space): {@link #PIECES}
+     * falling blocks of the cave's own rock over {@link #FALL} seconds, from all over the roof, at ragged moments and
+     * from ragged places: first the inner layer of the roof (the outer layer stays, so the cave stays closed), each
+     * block at a time of its own, some in little bursts with a neighbour; then more pieces breaking off from just under
+     * the roof where it has already gone, so that they heap up on the floor and in the pool. The roof over a lantern
+     * stays, so the lanterns hang on and light the fall.
      */
     private static void startCollapse(Event e, ServerLevel level, double t) {
         e.collapse = level.getGameTime();
@@ -1372,45 +1374,53 @@ public final class Depth {
         int[] top = way.get(way.size() - 1);
         Map<Long, Integer> cells = e.tunnels().cells();
         java.util.Random random = new java.util.Random(e.seed ^ 0xFA11L);
-        java.util.List<long[]> roof = new java.util.ArrayList<>(), under = new java.util.ArrayList<>();
+        java.util.Set<Long> hung = new java.util.HashSet<>();
+        for (long c : lanterns(e.tunnels())) {
+            hung.add(DepthTunnels.key(DepthTunnels.a(c), DepthTunnels.b(c) + 1, DepthTunnels.k(c)));
+        }
+        java.util.List<Long> roof = new java.util.ArrayList<>(), under = new java.util.ArrayList<>();
         for (Map.Entry<Long, Integer> c : cells.entrySet()) {
             long k = c.getKey();
             int a = DepthTunnels.a(k), b = DepthTunnels.b(k), kk = DepthTunnels.k(k);
-            double flat = Math.hypot(a - top[0], kk - top[2]);
-            if (flat > DepthTunnels.POOL + 0.4 || b < top[1] + 3) {
+            if (b < top[1] + 3 || hung.contains(k)) {
                 continue;
             }
             int above = cells.getOrDefault(DepthTunnels.key(a, b + 1, kk), -1);
             int below = cells.getOrDefault(DepthTunnels.key(a, b - 1, kk), -1);
-            boolean air = c.getValue() == DepthTunnels.CAVE_AIR;
-            // Sorted outward from over the shaft, a little shuffled.
-            long order = Math.round((flat + random.nextDouble() * 0.8) * 100);
             if (c.getValue() == DepthTunnels.ROCK && (below == DepthTunnels.CAVE_AIR || below == DepthTunnels.CAVE_LIGHT)) {
-                roof.add(new long[]{k, order});
-            } else if (air && above == DepthTunnels.ROCK) {
-                under.add(new long[]{k, order});
+                roof.add(k);
+            } else if (c.getValue() == DepthTunnels.CAVE_AIR && above == DepthTunnels.ROCK && !hung.contains(DepthTunnels.key(a, b + 1, kk))) {
+                under.add(k);
             }
         }
-        roof.sort((x, y) -> Long.compare(x[1], y[1]));
-        under.sort((x, y) -> Long.compare(x[1], y[1]));
-        java.util.List<long[]> picks = new java.util.ArrayList<>(roof);
-        for (int n = 0; picks.size() < PIECES && !under.isEmpty() && n < under.size() * 2; n++) {
+        java.util.Collections.sort(roof);
+        java.util.Collections.sort(under);
+        java.util.Collections.shuffle(roof, random);
+        java.util.Collections.shuffle(under, random);
+        java.util.List<Long> picks = new java.util.ArrayList<>();
+        java.util.List<Double> times = new java.util.ArrayList<>();
+        for (long k : roof) {
+            picks.add(k);
+            // Ragged: anywhere in the fall, a few sooner (it starts with a crack), now and then right after another.
+            double at = random.nextDouble() < 0.25 && !times.isEmpty() ? times.get(times.size() - 1) + random.nextDouble() * 0.15
+                    : Math.pow(random.nextDouble(), 1.3) * (FALL - 0.5);
+            times.add(Math.min(FALL - 0.1, at + 0.05));
+        }
+        for (int n = 0; picks.size() < PIECES && !under.isEmpty() && n < under.size() * 3; n++) {
+            // From just under the roof, where it has already gone: later on.
             picks.add(under.get(n % under.size()));
+            times.add(Math.min(FALL - 0.05, 0.8 + random.nextDouble() * (FALL - 0.9)));
         }
-        while (picks.size() > PIECES) {
-            picks.remove(picks.size() - 1);
-        }
-        picks.sort((x, y) -> Long.compare(x[1], y[1]));
-        for (int n = 0; n < picks.size(); n++) {
-            e.falls.add(e.cell(picks.get(n)[0]));
-            e.fallAt.add(Math.min(FALL - 0.1, (FALL - 0.4) * n / Math.max(1, picks.size()) + random.nextDouble() * 0.35));
+        for (int n = 0; n < picks.size() && n < PIECES; n++) {
+            e.falls.add(e.cell(picks.get(n)));
+            e.fallAt.add(times.get(n));
         }
         Vec3 pool = e.world(new double[]{top[0] + 0.5, top[1] + 2.5, top[2] + 0.5});
         // A low rumble as it begins.
         level.playSound(null, pool.x, pool.y, pool.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
-                net.minecraft.sounds.SoundSource.BLOCKS, 0.6f, 0.4f);
-        Tremor.LOGGER.info("depth: the roof falls {} s into the tunnels, {} pieces", String.format(java.util.Locale.ROOT,
-                "%.1f", t), e.falls.size());
+                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 0.4f);
+        Tremor.LOGGER.info("depth: the roof falls {} s into the tunnels, {} pieces ({} of the roof)", String.format(java.util.Locale.ROOT,
+                "%.1f", t), e.falls.size(), roof.size());
     }
 
     /**
@@ -1481,10 +1491,10 @@ public final class Depth {
         }
         if (tc < FALL + 0.8 && level.getGameTime() % 3 == 0) {
             // Dust sifting off the cave's roof all the while.
-            Vec3 roof = e.world(e.tunnels().caveAir()).add(0, 1.5, 0);
+            Vec3 roof = e.world(e.tunnels().caveAir()).add(0, 2.0, 0);
             level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                     net.minecraft.core.particles.ParticleTypes.FALLING_DUST, Blocks.COBBLED_DEEPSLATE.defaultBlockState()),
-                    roof.x, roof.y, roof.z, 5, 2.0, 0.3, 2.0, 0);
+                    roof.x, roof.y, roof.z, 10, 3.5, 0.4, 3.5, 0);
         }
         if (tc < FALL && level.getGameTime() % 16 == 0) {
             // The rumble rolls on.
