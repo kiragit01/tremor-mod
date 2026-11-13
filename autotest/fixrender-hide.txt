@@ -30,7 +30,7 @@ wait 200
 cmd effect give @s minecraft:water_breathing 900 0 true
 log --- f: the flank lying still, nearer and nearer
 cmd tremor depth at 31
-cmd tp @s 0.5 160 10.5
+cmd tp @s 0.5 110 10.5
 look 0 0
 wait 10
 screenshot f2_0
@@ -47,7 +47,7 @@ look 0 60
 wait 2
 screenshot f2_4
 cmd tremor depth at 31
-cmd tp @s 0.5 160 11.5
+cmd tp @s 0.5 110 11.5
 look 0 0
 wait 6
 screenshot f1_0
@@ -64,7 +64,7 @@ look 0 60
 wait 2
 screenshot f1_4
 cmd tremor depth at 31
-cmd tp @s 0.5 160 12.0
+cmd tp @s 0.5 110 12.0
 look 0 0
 wait 6
 screenshot fh_0
@@ -81,7 +81,7 @@ look 0 60
 wait 2
 screenshot fh_4
 cmd tremor depth at 31
-cmd tp @s 0.5 160 12.25
+cmd tp @s 0.5 110 12.25
 look 0 0
 wait 6
 screenshot fq_0
@@ -99,7 +99,7 @@ wait 2
 screenshot fq_4
 log --- g: the body gliding past, a block off
 cmd tremor depth at 38
-cmd tp @s 0.5 160 11.5
+cmd tp @s 0.5 110 11.5
 look 60 0
 wait 4
 cmd tick rate 5
@@ -109,28 +109,28 @@ every 0 g_
 cmd tick rate 20
 log --- e: the staring eye open
 cmd tremor depth at 50.6
-cmd tp @s 0.5 160 9.0
-lookat 0.5 159.5 12.5
+cmd tp @s 0.5 110 9.0
+lookat 0.5 109.5 12.5
 wait 40
 screenshot e3_0
-cmd tp @s -3.0 160.5 10.0
-lookat 0.5 159.5 12.5
+cmd tp @s -3.0 110.5 10.0
+lookat 0.5 109.5 12.5
 wait 6
 screenshot e3_1
-cmd tp @s 0.5 160 11.0
-lookat 0.5 159.5 12.5
+cmd tp @s 0.5 110 11.0
+lookat 0.5 109.5 12.5
 wait 6
 screenshot e1_0
-cmd tp @s -1.5 160.2 11.4
-lookat 0.5 159.5 12.5
+cmd tp @s -1.5 110.2 11.4
+lookat 0.5 109.5 12.5
 wait 6
 screenshot e1_1
-cmd tp @s 2.5 159.0 11.4
-lookat 0.5 159.5 12.5
+cmd tp @s 2.5 109.0 11.4
+lookat 0.5 109.5 12.5
 wait 6
 screenshot e1_2
-cmd tp @s 0.5 159.6 11.8
-lookat 0.5 159.5 12.5
+cmd tp @s 0.5 109.6 11.8
+lookat 0.5 109.5 12.5
 wait 6
 screenshot e1_3
 cmd tremor depth leave
