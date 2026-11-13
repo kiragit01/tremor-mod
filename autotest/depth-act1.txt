@@ -1,0 +1,790 @@
+# The Depth's first act as a film on normal (route seed 7, visibility 48, eaten skin, the HUD on). Frame sequences at
+# /tick rate 5 (the client then ticks at 5 too, so a wait counts game ticks), named <sequence><number>:
+#   fa  the creature swimming up out of the dark where the player looks, its eye opening and holding, its leaving
+#       (a frame every half second of the scene, 32 s to 64 s)
+#   fb  the first shelter's light far off as the first frame ends, nothing else (a frame every 0.2 s, 76 s to 82 s)
+#   fc  lurking: the autopilot let go at the first shelter, the player put under its throat looking back the way the
+#       creature comes: it comes and holds off beside the throat's foot, maw open (a frame every 0.25 s for 10 s)
+#   fd  a leg of the chase: the autopilot swims on, the view from in front of the player looking back at it coming
+#       (a frame every 0.25 s)
+#   fe  swimming straight up from 60 under the surface: it slows and stops some 15 short (a frame every 0.5 s; the
+#       height is logged)
+#   ff  the lunge from below seen from the player's eyes, looking down (a frame every 0.1 s)
+#   fg  the lunge again, third person from in front, level (the camera is within its maw too: not a true side view)
+# Command feedback is off so that no chat line stands in the pictures; the status lines are off (quiet).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+hud on
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 180 -4
+cmd tremor depth at 31
+cmd tremor depth quiet on
+wait 20
+cmd tick rate 5
+screenshot fa000
+wait 10
+screenshot fa001
+wait 10
+screenshot fa002
+wait 10
+screenshot fa003
+wait 10
+screenshot fa004
+wait 10
+screenshot fa005
+wait 10
+screenshot fa006
+wait 10
+screenshot fa007
+wait 10
+screenshot fa008
+wait 10
+screenshot fa009
+wait 10
+screenshot fa010
+wait 10
+screenshot fa011
+wait 10
+screenshot fa012
+wait 10
+screenshot fa013
+wait 10
+screenshot fa014
+wait 10
+screenshot fa015
+wait 10
+screenshot fa016
+wait 10
+screenshot fa017
+wait 10
+screenshot fa018
+wait 10
+screenshot fa019
+wait 10
+screenshot fa020
+wait 10
+screenshot fa021
+wait 10
+screenshot fa022
+wait 10
+screenshot fa023
+wait 10
+screenshot fa024
+wait 10
+screenshot fa025
+wait 10
+screenshot fa026
+wait 10
+screenshot fa027
+wait 10
+screenshot fa028
+wait 10
+screenshot fa029
+wait 10
+screenshot fa030
+wait 10
+screenshot fa031
+wait 10
+screenshot fa032
+wait 10
+screenshot fa033
+wait 10
+screenshot fa034
+wait 10
+screenshot fa035
+wait 10
+screenshot fa036
+wait 10
+screenshot fa037
+wait 10
+screenshot fa038
+wait 10
+screenshot fa039
+wait 10
+screenshot fa040
+wait 10
+screenshot fa041
+wait 10
+screenshot fa042
+wait 10
+screenshot fa043
+wait 10
+screenshot fa044
+wait 10
+screenshot fa045
+wait 10
+screenshot fa046
+wait 10
+screenshot fa047
+wait 10
+screenshot fa048
+wait 10
+screenshot fa049
+wait 10
+screenshot fa050
+wait 10
+screenshot fa051
+wait 10
+screenshot fa052
+wait 10
+screenshot fa053
+wait 10
+screenshot fa054
+wait 10
+screenshot fa055
+wait 10
+screenshot fa056
+wait 10
+screenshot fa057
+wait 10
+screenshot fa058
+wait 10
+screenshot fa059
+wait 10
+screenshot fa060
+wait 10
+screenshot fa061
+wait 10
+screenshot fa062
+wait 10
+screenshot fa063
+cmd tick rate 20
+cmd tremor depth at 75.5
+# Air for the slowed shots, so the autopilot still reaches the first shelter afterwards.
+cmd effect give @s minecraft:water_breathing 12 0 true
+wait 10
+look -150 -2
+cmd tick rate 5
+screenshot fb000
+wait 4
+screenshot fb001
+wait 4
+screenshot fb002
+wait 4
+screenshot fb003
+wait 4
+screenshot fb004
+wait 4
+screenshot fb005
+wait 4
+screenshot fb006
+wait 4
+screenshot fb007
+wait 4
+screenshot fb008
+wait 4
+screenshot fb009
+wait 4
+screenshot fb010
+wait 4
+screenshot fb011
+wait 4
+screenshot fb012
+wait 4
+screenshot fb013
+wait 4
+screenshot fb014
+wait 4
+screenshot fb015
+wait 4
+screenshot fb016
+wait 4
+screenshot fb017
+wait 4
+screenshot fb018
+wait 4
+screenshot fb019
+wait 4
+screenshot fb020
+wait 4
+screenshot fb021
+wait 4
+screenshot fb022
+wait 4
+screenshot fb023
+wait 4
+screenshot fb024
+wait 4
+screenshot fb025
+wait 4
+screenshot fb026
+wait 4
+screenshot fb027
+wait 4
+screenshot fb028
+wait 4
+screenshot fb029
+cmd tick rate 20
+cmd tremor depth quiet off
+cmd tremor depth autopilot flawless
+waitfor 900 depth: CHASE
+cmd tremor depth autopilot off
+cmd tremor depth quiet on
+# Out under the throat (seed 7's first shelter, its pocket at 17 120 -28), looking back the way it comes.
+cmd tp @s 17 112.5 -28 30 4
+cmd effect give @s minecraft:water_breathing 30 0 true
+wait 40
+cmd tick rate 5
+screenshot fc000
+wait 5
+screenshot fc001
+wait 5
+screenshot fc002
+wait 5
+screenshot fc003
+wait 5
+screenshot fc004
+wait 5
+screenshot fc005
+wait 5
+screenshot fc006
+wait 5
+screenshot fc007
+wait 5
+screenshot fc008
+wait 5
+screenshot fc009
+wait 5
+screenshot fc010
+wait 5
+screenshot fc011
+wait 5
+screenshot fc012
+wait 5
+screenshot fc013
+wait 5
+screenshot fc014
+wait 5
+screenshot fc015
+wait 5
+screenshot fc016
+wait 5
+screenshot fc017
+wait 5
+screenshot fc018
+wait 5
+screenshot fc019
+wait 5
+screenshot fc020
+wait 5
+screenshot fc021
+wait 5
+screenshot fc022
+wait 5
+screenshot fc023
+wait 5
+screenshot fc024
+wait 5
+screenshot fc025
+wait 5
+screenshot fc026
+wait 5
+screenshot fc027
+wait 5
+screenshot fc028
+wait 5
+screenshot fc029
+wait 5
+screenshot fc030
+wait 5
+screenshot fc031
+wait 5
+screenshot fc032
+wait 5
+screenshot fc033
+wait 5
+screenshot fc034
+wait 5
+screenshot fc035
+wait 5
+screenshot fc036
+wait 5
+screenshot fc037
+wait 5
+screenshot fc038
+wait 5
+screenshot fc039
+cmd tick rate 20
+view front
+cmd tremor depth autopilot flawless
+wait 40
+cmd tick rate 5
+screenshot fd000
+wait 5
+screenshot fd001
+wait 5
+screenshot fd002
+wait 5
+screenshot fd003
+wait 5
+screenshot fd004
+wait 5
+screenshot fd005
+wait 5
+screenshot fd006
+wait 5
+screenshot fd007
+wait 5
+screenshot fd008
+wait 5
+screenshot fd009
+wait 5
+screenshot fd010
+wait 5
+screenshot fd011
+wait 5
+screenshot fd012
+wait 5
+screenshot fd013
+wait 5
+screenshot fd014
+wait 5
+screenshot fd015
+wait 5
+screenshot fd016
+wait 5
+screenshot fd017
+wait 5
+screenshot fd018
+wait 5
+screenshot fd019
+wait 5
+screenshot fd020
+wait 5
+screenshot fd021
+wait 5
+screenshot fd022
+wait 5
+screenshot fd023
+wait 5
+screenshot fd024
+wait 5
+screenshot fd025
+wait 5
+screenshot fd026
+wait 5
+screenshot fd027
+wait 5
+screenshot fd028
+wait 5
+screenshot fd029
+wait 5
+screenshot fd030
+wait 5
+screenshot fd031
+wait 5
+screenshot fd032
+wait 5
+screenshot fd033
+wait 5
+screenshot fd034
+wait 5
+screenshot fd035
+wait 5
+screenshot fd036
+wait 5
+screenshot fd037
+wait 5
+screenshot fd038
+wait 5
+screenshot fd039
+wait 5
+screenshot fd040
+wait 5
+screenshot fd041
+wait 5
+screenshot fd042
+wait 5
+screenshot fd043
+wait 5
+screenshot fd044
+wait 5
+screenshot fd045
+wait 5
+screenshot fd046
+wait 5
+screenshot fd047
+wait 5
+screenshot fd048
+wait 5
+screenshot fd049
+wait 5
+screenshot fd050
+wait 5
+screenshot fd051
+wait 5
+screenshot fd052
+wait 5
+screenshot fd053
+wait 5
+screenshot fd054
+wait 5
+screenshot fd055
+wait 5
+screenshot fd056
+wait 5
+screenshot fd057
+wait 5
+screenshot fd058
+wait 5
+screenshot fd059
+cmd tick rate 20
+view first
+cmd tremor depth autopilot off
+cmd tremor depth leave
+wait 80
+log --- swimming straight up, from 60 under the surface
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten scene
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd tp @s 0.5 140 0.5 0 -90
+cmd effect give @s minecraft:water_breathing 120 0 true
+wait 10
+press forward+sprint
+cmd tick rate 5
+hud debug
+screenshot fe000
+wait 10
+screenshot fe001
+wait 10
+screenshot fe002
+wait 10
+screenshot fe003
+wait 10
+screenshot fe004
+wait 10
+screenshot fe005
+wait 10
+screenshot fe006
+wait 10
+screenshot fe007
+wait 10
+screenshot fe008
+wait 10
+screenshot fe009
+wait 10
+screenshot fe010
+wait 10
+screenshot fe011
+wait 10
+screenshot fe012
+wait 10
+screenshot fe013
+wait 10
+screenshot fe014
+wait 10
+screenshot fe015
+wait 10
+screenshot fe016
+wait 10
+screenshot fe017
+wait 10
+screenshot fe018
+wait 10
+screenshot fe019
+wait 10
+screenshot fe020
+wait 10
+screenshot fe021
+wait 10
+screenshot fe022
+wait 10
+screenshot fe023
+wait 10
+screenshot fe024
+wait 10
+screenshot fe025
+wait 10
+screenshot fe026
+wait 10
+screenshot fe027
+wait 10
+screenshot fe028
+wait 10
+screenshot fe029
+wait 10
+screenshot fe030
+wait 10
+screenshot fe031
+wait 10
+screenshot fe032
+wait 10
+screenshot fe033
+wait 10
+screenshot fe034
+wait 10
+screenshot fe035
+wait 10
+screenshot fe036
+wait 10
+screenshot fe037
+wait 10
+screenshot fe038
+wait 10
+screenshot fe039
+hud on
+release
+cmd tick rate 20
+cmd tremor depth leave
+wait 80
+log --- the lunge from below, from the eyes
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 80
+wait 70
+cmd tick rate 5
+screenshot ff000
+wait 2
+screenshot ff001
+wait 2
+screenshot ff002
+wait 2
+screenshot ff003
+wait 2
+screenshot ff004
+wait 2
+screenshot ff005
+wait 2
+screenshot ff006
+wait 2
+screenshot ff007
+wait 2
+screenshot ff008
+wait 2
+screenshot ff009
+wait 2
+screenshot ff010
+wait 2
+screenshot ff011
+wait 2
+screenshot ff012
+wait 2
+screenshot ff013
+wait 2
+screenshot ff014
+wait 2
+screenshot ff015
+wait 2
+screenshot ff016
+wait 2
+screenshot ff017
+wait 2
+screenshot ff018
+wait 2
+screenshot ff019
+wait 2
+screenshot ff020
+wait 2
+screenshot ff021
+wait 2
+screenshot ff022
+wait 2
+screenshot ff023
+wait 2
+screenshot ff024
+wait 2
+screenshot ff025
+wait 2
+screenshot ff026
+wait 2
+screenshot ff027
+wait 2
+screenshot ff028
+wait 2
+screenshot ff029
+wait 2
+screenshot ff030
+wait 2
+screenshot ff031
+wait 2
+screenshot ff032
+wait 2
+screenshot ff033
+wait 2
+screenshot ff034
+wait 2
+screenshot ff035
+wait 2
+screenshot ff036
+wait 2
+screenshot ff037
+wait 2
+screenshot ff038
+wait 2
+screenshot ff039
+wait 2
+screenshot ff040
+wait 2
+screenshot ff041
+wait 2
+screenshot ff042
+wait 2
+screenshot ff043
+wait 2
+screenshot ff044
+wait 2
+screenshot ff045
+wait 2
+screenshot ff046
+wait 2
+screenshot ff047
+wait 2
+screenshot ff048
+wait 2
+screenshot ff049
+wait 2
+screenshot ff050
+wait 2
+screenshot ff051
+wait 2
+screenshot ff052
+wait 2
+screenshot ff053
+wait 2
+screenshot ff054
+wait 2
+screenshot ff055
+cmd tick rate 20
+wait 80
+log --- the lunge from below, from the side
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 10
+view front
+wait 70
+cmd tick rate 5
+screenshot fg000
+wait 2
+screenshot fg001
+wait 2
+screenshot fg002
+wait 2
+screenshot fg003
+wait 2
+screenshot fg004
+wait 2
+screenshot fg005
+wait 2
+screenshot fg006
+wait 2
+screenshot fg007
+wait 2
+screenshot fg008
+wait 2
+screenshot fg009
+wait 2
+screenshot fg010
+wait 2
+screenshot fg011
+wait 2
+screenshot fg012
+wait 2
+screenshot fg013
+wait 2
+screenshot fg014
+wait 2
+screenshot fg015
+wait 2
+screenshot fg016
+wait 2
+screenshot fg017
+wait 2
+screenshot fg018
+wait 2
+screenshot fg019
+wait 2
+screenshot fg020
+wait 2
+screenshot fg021
+wait 2
+screenshot fg022
+wait 2
+screenshot fg023
+wait 2
+screenshot fg024
+wait 2
+screenshot fg025
+wait 2
+screenshot fg026
+wait 2
+screenshot fg027
+wait 2
+screenshot fg028
+wait 2
+screenshot fg029
+wait 2
+screenshot fg030
+wait 2
+screenshot fg031
+wait 2
+screenshot fg032
+wait 2
+screenshot fg033
+wait 2
+screenshot fg034
+wait 2
+screenshot fg035
+wait 2
+screenshot fg036
+wait 2
+screenshot fg037
+wait 2
+screenshot fg038
+wait 2
+screenshot fg039
+wait 2
+screenshot fg040
+wait 2
+screenshot fg041
+wait 2
+screenshot fg042
+wait 2
+screenshot fg043
+wait 2
+screenshot fg044
+wait 2
+screenshot fg045
+wait 2
+screenshot fg046
+wait 2
+screenshot fg047
+wait 2
+screenshot fg048
+wait 2
+screenshot fg049
+wait 2
+screenshot fg050
+wait 2
+screenshot fg051
+wait 2
+screenshot fg052
+wait 2
+screenshot fg053
+wait 2
+screenshot fg054
+wait 2
+screenshot fg055
+cmd tick rate 20
+view first
+wait 80
+cmd gamerule sendCommandFeedback true
+quit

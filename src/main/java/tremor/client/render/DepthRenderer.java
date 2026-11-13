@@ -331,8 +331,12 @@ public final class DepthRenderer {
             }
             double x = Math.floor(r.x(i)) + DepthShelter.POCKET_X - camX, y = Math.floor(r.y(i)) + DepthShelter.POCKET_Y
                     + 0.3 - camY, z = Math.floor(r.z(i)) + DepthShelter.POCKET_Z - camZ;
-            // A slow uneven breathing of the light, each its own.
-            double breath = 0.9 + 0.1 * Math.sin(t * 1.3 + i * 2.1) * Math.sin(t * 0.47 + i);
+            // A slow uneven breathing of the light, each its own; far off it is made up for the fog that eats it (the
+            // fog's own straight fall from a twentieth of the visibility to all of it), so the first shelter's light,
+            // laid near the edge of sight, is seen there and nothing else.
+            double vis = DepthClient.state().visibility(), d = Math.sqrt(x * x + y * y + z * z);
+            double fogged = Math.max(0, Math.min(0.8, (d - 0.05 * vis) / (0.95 * vis)));
+            double breath = (0.9 + 0.1 * Math.sin(t * 1.3 + i * 2.1) * Math.sin(t * 0.47 + i)) / (1 - fogged);
             billboard(out, left, up, x, y, z, 1.4, WARM_R, WARM_G, WARM_B, (float) (0.9 * alive * breath));
             billboard(out, left, up, x, y, z, 7, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.55 * alive * breath));
             billboard(out, left, up, x, y, z, 17, WARM_R, WARM_G * 0.85f, WARM_B * 0.7f, (float) (0.5 * alive * breath));

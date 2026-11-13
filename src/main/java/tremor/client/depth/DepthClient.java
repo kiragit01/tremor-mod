@@ -462,10 +462,11 @@ public final class DepthClient {
             // Drag on the player's own rising (on their client, eased: never the server moving them): the higher, the
             // slower, to nothing short of the last blocks.
             double k = Math.max(0, 1 - (player.getY() - top) / (RISE_SLOWS - RISE_NEVER));
-            double most = 0.2 * k * k - 0.03 * (1 - k);
+            // At the top the cap is below nothing by more than a sprint-swim's push, so they hang there.
+            double most = 0.2 * k * k - 0.1 * (1 - k);
             Vec3 m = player.getDeltaMovement();
             if (m.y > most) {
-                player.setDeltaMovement(m.x, m.y + (most - m.y) * 0.5, m.z);
+                player.setDeltaMovement(m.x, most, m.z);
             }
         }
         double t = time(0);

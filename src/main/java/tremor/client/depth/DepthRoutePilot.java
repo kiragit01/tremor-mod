@@ -130,8 +130,11 @@ final class DepthRoutePilot {
                 Vec3 off = eye.subtract(mouth).subtract(axis.scale(along));
                 boolean close = along > -8 && off.length() < 4;
                 steer(p, close ? mouth.add(axis.scale(along + 2.5)) : holeFront(r));
-                keys(o, go, go);
-                stuck = close && speed < 1 ? stuck + 1 : 0;
+                stuck = close && speed < 1 ? stuck + 1 : stuck > 10 && stuck < 16 ? stuck + 1 : 0;
+                // Caught on the rim (its sprint-swim lost, too tall for the hole): back off a moment and go again.
+                boolean back = stuck > 10 && stuck < 16;
+                keys(o, go && !back, go && !back);
+                o.keyDown.setDown(back);
                 if (stuck > 0 && stuck % 40 == 0) {
                     tremor.Tremor.LOGGER.info("depth pilot: stuck at the hole, eyes {} {} {}, mouth {} {} {}",
                             String.format(java.util.Locale.ROOT, "%.2f", eye.x), String.format(java.util.Locale.ROOT, "%.2f", eye.y),
@@ -184,5 +187,6 @@ final class DepthRoutePilot {
         o.keyUp.setDown(forward);
         o.keySprint.setDown(sprint);
         o.keyShift.setDown(false);
+        o.keyDown.setDown(false);
     }
 }

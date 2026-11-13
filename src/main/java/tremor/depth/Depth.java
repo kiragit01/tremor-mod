@@ -869,8 +869,11 @@ public final class Depth {
                 Math.toDegrees(Math.atan2(e.wayX, -e.wayZ))));
     }
 
-    /** The first shelter is this far from the player when the route is laid: at the edge of sight. */
-    static final double FIRST_SHORT_OF_SIGHT = 6;
+    /**
+     * The first shelter is this much short of the visibility when the route is laid: far off, but near enough that its
+     * light is not lost in the fog (at 6 short it was).
+     */
+    static final double FIRST_SHORT_OF_SIGHT = 14;
 
     /**
      * Lays the route as the first frame ends, from where the player is then (its depth kept within a band round the

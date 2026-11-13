@@ -24,7 +24,7 @@ class DepthLungeTest {
         assertEquals(-DepthLunge.OVER, DepthLunge.below(DepthLunge.WARN + DepthLunge.RISE), 1e-9);
         double early = DepthLunge.below(DepthLunge.WARN) - DepthLunge.below(DepthLunge.WARN + 0.5);
         double late = DepthLunge.below(DepthLunge.WARN + 2) - DepthLunge.below(DepthLunge.WARN + 2.5);
-        assertTrue(late > 3 * early);
+        assertTrue(late > 1.5 * early);
         assertEquals(0, DepthLunge.maw(DepthLunge.WARN), 1e-9);
         assertEquals(1, DepthLunge.maw(DepthLunge.WARN + 1.5), 1e-9);
         assertTrue(DepthLunge.maw(DepthLunge.WARN + DepthLunge.RISE) < 0.3);

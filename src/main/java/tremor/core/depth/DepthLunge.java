@@ -44,7 +44,7 @@ public final class DepthLunge {
     public static double below(double since) {
         double x = Math.max(0, Math.min(1, (since - WARN) / RISE));
         // Faster and faster: a lunge, not a glide.
-        return FROM - (FROM + OVER) * Math.pow(x, 1.7);
+        return FROM - (FROM + OVER) * Math.pow(x, 1.25);
     }
 
     /** How far open its maw is: wide by a second into the rise, closing over them at its end. */
