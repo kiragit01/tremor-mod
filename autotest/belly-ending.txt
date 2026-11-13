@@ -1,8 +1,8 @@
 # The belly's ending as a film. The store filled with the test set (/tremor belly fill), then /tremor belly ending
-# from a flat field. Stills (01..) and sequences, named <letter><number>:
+# from a meadow (short grass, a few flowers). The biggest of the store (the horse) comes up first. Stills (01..) and sequences, named <letter><number>:
 #   a  from the eyes: arriving on the calm shore, a stillness, the first mobs coming up out of the oil close by
 #      (/tick rate 10, a frame every 2 client ticks)
-#   s  from the side: the horse's whole rise, the specks dripping off it (/tick rate 5, every client tick)
+#   s  from the side: the creeper's whole rise, the specks dripping off it (/tick rate 5, every client tick)
 #   b  HUD on, the lure in the hand: the wolf, sitting on the pink ground, clicked with it from close; the stain
 #      welling up under it and its sinking (/tick rate 5, every client tick: a game tick or two a frame)
 #   c, d  the cat and the horse clicked with it; the hotbar after each use (02.., 03.., 04..)
@@ -27,7 +27,15 @@ cmd tremor belly clear
 cmd fill 480 96 480 520 99 520 minecraft:stone
 cmd fill 480 100 480 520 100 520 minecraft:grass_block
 cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd setblock 502 101 499 minecraft:poppy
+cmd setblock 498 101 502 minecraft:dandelion
+cmd setblock 503 101 503 minecraft:cornflower
+cmd setblock 497 101 498 minecraft:azure_bluet
+cmd setblock 501 101 503 minecraft:oxeye_daisy
+cmd setblock 499 101 497 minecraft:dandelion
 cmd kill @e[type=!player,distance=..80]
+wait 40
 cmd kill @e[type=item,distance=..80]
 cmd tp @s 500.5 101 500.5 0 10
 cmd clear @s
@@ -96,10 +104,10 @@ screenshot a026
 wait 2
 screenshot a027
 wait 2
-log --- the horse's rise from the side
+log --- the creeper's rise from the side
 cmd tick rate 20
-waitfor 600 belly: RISE Horse
-cmd execute at @e[tag=tremor.belly_shade,type=horse,limit=1] run tp @p ~-3.4 ~2.6 ~-0.6 facing ~ ~2.4 ~
+waitfor 600 belly: RISE Sparky
+cmd execute at @e[tag=tremor.belly_shade,type=creeper,limit=1] run tp @p ~-3.4 ~2.6 ~-0.6 facing ~ ~2.4 ~
 cmd tick rate 5
 screenshot s000
 wait 1
