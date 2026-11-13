@@ -1,0 +1,70 @@
+# Is the ultraviolet lamp alive on the playable branch? The server's log is the proof (the lantern on ultraviolet,
+# cranking on, the charge in the per-second lines, "ultraviolet on it" while the pursuer is held).
+#   a  the tunnels on easy, seed 5, by the pilot (which holds the attack key itself), a frame every 5 s
+#   u  normal, seed 1, the player at cell 132 looking back with both lamps as held: the pursuer coming, the attack
+#      key held against it (the violet, its recoil), let go, then the use key held (the crank, the charge's bar
+#      on the slot and the lens climbing); shot at /tick rate 5, a frame every 3 ticks, HUD on
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-uvcheck.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+hud on
+log --- a: the tunnels on easy, seed 5, by the pilot
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+every 100 a_
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+every 0 a_
+wait 100
+cmd tremor depth pilot
+release
+cmd tremor depth leave
+wait 100
+log --- u: the attack key against the pursuer, then the use key
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 1
+waitfor 300 depth: ROUTE
+waitchunks
+wait 10
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+cmd tremor depth way 132
+look 0.00 4.00
+wait 470
+cmd tick rate 5
+every 3 u_
+wait 115
+log u: attack key down
+press attack
+wait 60
+log u: attack key up
+release
+wait 6
+log u: use key down
+press use
+wait 60
+log u: use key up
+release
+wait 9
+every 0 u_
+cmd tick rate 20
+cmd effect clear @s
+cmd tremor depth leave
+wait 80
+quit
