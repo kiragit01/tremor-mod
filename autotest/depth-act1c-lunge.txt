@@ -4,6 +4,7 @@
 #       the whole rise (a frame every 0.1 s)
 #   md  the lunge again from a free camera 24 blocks to the player's side and 10 above (a frame every 0.1 s)
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1c-lunge.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true
@@ -24,6 +25,8 @@ cmd tremor depth quiet off
 cmd tremor depth enter 48 eaten
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
+look 0 0
+cmd tremor depth at 78
 cmd effect give @s minecraft:water_breathing 120 0 true
 cmd tp @s 120.5 110 0.5 0 80
 wait 70
@@ -136,6 +139,8 @@ cmd tremor depth quiet off
 cmd tremor depth enter 48 eaten
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
+look 0 0
+cmd tremor depth at 78
 cmd effect give @s minecraft:water_breathing 120 0 true
 cmd tp @s 120.5 110 0.5 0 10
 view back

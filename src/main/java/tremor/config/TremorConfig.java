@@ -148,6 +148,7 @@ public final class TremorConfig {
         public final Echo echo;
         public final Marks marks;
         public final Voice voice;
+        public final Trial trial;
 
         Common(ModConfigSpec.Builder b) {
             BumpParams d = BumpParams.defaults();
@@ -488,6 +489,7 @@ public final class TremorConfig {
             echo = new Echo(b);
             marks = new Marks(b);
             voice = new Voice(b);
+            trial = new Trial(b);
         }
 
         private static ModConfigSpec.DoubleValue conductivity(ModConfigSpec.Builder b, String name, String comment,
@@ -1106,6 +1108,22 @@ public final class TremorConfig {
                     .translation(KEY + "stalactites.lightLevel").defineInRange("lightLevel", 8, 1, 15);
             damage = b.comment("Damage of a stalactite that falls on someone (scaled by the difficulty)")
                     .translation(KEY + "stalactites.damage").defineInRange("damage", 6.0, 0.0, 40.0);
+            b.pop();
+        }
+    }
+
+    /** The trial: the wasteland, the Depth and its tunnels, the belly's ending ({@code tremor.depth.TrialRules}). */
+    public static final class Trial {
+        public final ModConfigSpec.BooleanValue realDeath;
+
+        Trial(ModConfigSpec.Builder b) {
+            b.comment("The trial: the wasteland, the Depth and its tunnels, the belly's ending")
+                    .translation(KEY + "trial").push("trial");
+            realDeath = b.comment("Whether being taken in the trial (by the wave, the Depth's creature, the oil) is the",
+                            "game's own death of the player: what they carry goes into the belly's store and waits for",
+                            "them in the lamp room on their next run, and only a totem of undying saves. Off (for",
+                            "testing): being taken sends the player home unharmed, running out of air too")
+                    .translation(KEY + "trial.realDeath").define("realDeath", true);
             b.pop();
         }
     }

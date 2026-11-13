@@ -95,6 +95,12 @@ public final class Belly extends SavedData {
 
     private final List<KeptMob> mobs = new ArrayList<>();
     private final List<KeptItem> items = new ArrayList<>();
+    /**
+     * What players carried when the trial killed them ({@code tremor.depth.TrialRules}): the creature ate it. Kept
+     * apart from what the tremors devour and outside {@link BellyRules#MAX_ITEMS}: a player's own things are never
+     * refused for want of room, nor let go to make room for anything else.
+     */
+    private final List<KeptItem> things = new ArrayList<>();
 
     private Belly() {
     }
@@ -143,15 +149,38 @@ public final class Belly extends SavedData {
         return get(server).mobs.stream().filter(m -> m.owner == null || m.owner.equals(player)).toList();
     }
 
-    /** For the ending: the kept stacks {@code player} dropped (or nobody known did), oldest first. */
+    /**
+     * For the ending: the kept stacks {@code player} dropped (or nobody known did), oldest first, then what the trial
+     * took off them ({@link #thingsOf}).
+     */
     public static List<KeptItem> itemsOf(MinecraftServer server, UUID player) {
-        return get(server).items.stream().filter(i -> i.player == null || i.player.equals(player)).toList();
+        Belly belly = get(server);
+        return java.util.stream.Stream.concat(belly.items.stream().filter(i -> i.player == null || i.player.equals(player)),
+                belly.things.stream().filter(i -> player.equals(i.player))).toList();
+    }
+
+    /** Keeps {@code stacks} as what {@code player} carried when the trial killed them (empty ones are skipped). */
+    public static void keepThings(MinecraftServer server, UUID player, List<ItemStack> stacks) {
+        Belly belly = get(server);
+        long now = server.overworld().getGameTime();
+        for (ItemStack stack : stacks) {
+            if (!stack.isEmpty()) {
+                belly.things.add(new KeptItem(stack.copy(), player, now));
+                belly.setDirty();
+            }
+        }
+    }
+
+    /** What the trial took off {@code player} and they have not taken back, oldest first (the store's own entries). */
+    public static List<KeptItem> thingsOf(MinecraftServer server, UUID player) {
+        return get(server).things.stream().filter(i -> player.equals(i.player)).toList();
     }
 
     /** Forgets an entry of the store (a {@link KeptMob} or {@link KeptItem}, the very one), given back. */
     public static void forget(MinecraftServer server, Object entry) {
         Belly belly = get(server);
-        if (belly.mobs.removeIf(m -> m == entry) | belly.items.removeIf(i -> i == entry)) {
+        if (belly.mobs.removeIf(m -> m == entry) | belly.items.removeIf(i -> i == entry)
+                | belly.things.removeIf(i -> i == entry)) {
             belly.setDirty();
         }
     }
@@ -185,7 +214,7 @@ public final class Belly extends SavedData {
         Belly belly = get(source.getServer());
         long now = source.getServer().overworld().getGameTime();
         source.sendSuccess(() -> Component.literal("Belly: " + belly.mobs.size() + " mobs, " + belly.items.size()
-                + " stacks"), false);
+                + " stacks, " + belly.things.size() + " stacks of players' own things"), false);
         int index = 0;
         for (KeptMob mob : belly.mobs) {
             String line = String.format(Locale.ROOT, "%d mob %s%s owner %s, %s ago at %s %.0f %.0f %.0f", index++,
@@ -198,7 +227,12 @@ public final class Belly extends SavedData {
                     BuiltInRegistries.ITEM.getKey(item.stack.getItem()), item.player, age(now - item.time));
             source.sendSuccess(() -> Component.literal(line), false);
         }
-        return belly.mobs.size() + belly.items.size();
+        for (KeptItem item : belly.things) {
+            String line = String.format(Locale.ROOT, "thing %d %s of %s, %s ago", item.stack.getCount(),
+                    BuiltInRegistries.ITEM.getKey(item.stack.getItem()), item.player, age(now - item.time));
+            source.sendSuccess(() -> Component.literal(line), false);
+        }
+        return belly.mobs.size() + belly.items.size() + belly.things.size();
     }
 
     private static String age(long ticks) {
@@ -208,9 +242,10 @@ public final class Belly extends SavedData {
 
     private static int clear(CommandContext<CommandSourceStack> ctx) {
         Belly belly = get(ctx.getSource().getServer());
-        int count = belly.mobs.size() + belly.items.size();
+        int count = belly.mobs.size() + belly.items.size() + belly.things.size();
         belly.mobs.clear();
         belly.items.clear();
+        belly.things.clear();
         belly.setDirty();
         ctx.getSource().sendSuccess(() -> Component.literal("Belly cleared: " + count + " entries"), false);
         return count;
@@ -267,8 +302,13 @@ public final class Belly extends SavedData {
         for (KeptItem item : items) {
             itemList.add(item.save(registries));
         }
+        ListTag thingList = new ListTag();
+        for (KeptItem item : things) {
+            thingList.add(item.save(registries));
+        }
         tag.put("mobs", mobList);
         tag.put("items", itemList);
+        tag.put("things", thingList);
         return tag;
     }
 
@@ -277,11 +317,13 @@ public final class Belly extends SavedData {
         for (Tag entry : tag.getList("mobs", Tag.TAG_COMPOUND)) {
             belly.mobs.add(KeptMob.load((CompoundTag) entry));
         }
-        for (Tag entry : tag.getList("items", Tag.TAG_COMPOUND)) {
-            try {
-                belly.items.add(KeptItem.load((CompoundTag) entry, registries));
-            } catch (RuntimeException e) {
-                Tremor.LOGGER.error("Dropping an unreadable stack of the belly {}", entry, e); // its mod is gone
+        for (String kind : new String[]{"items", "things"}) {
+            for (Tag entry : tag.getList(kind, Tag.TAG_COMPOUND)) {
+                try {
+                    (kind.equals("items") ? belly.items : belly.things).add(KeptItem.load((CompoundTag) entry, registries));
+                } catch (RuntimeException e) {
+                    Tremor.LOGGER.error("Dropping an unreadable stack of the belly {}", entry, e); // its mod is gone
+                }
             }
         }
         return belly;
