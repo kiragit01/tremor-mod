@@ -8,7 +8,8 @@
                   lair with its oil, walking into it and being taken again
   lair-restart.txt  run after lair-way.txt on its world: the lair it left half-way into a stage goes on
   lair-win.txt    the whole trial by the pilots, won: home, the pool draws back, the place is cleansed
-  lair-bench.txt  the frame time at a full-grown lair with its tremors in view, and of the same views without it
+  lair-bench.txt  the frame time at a full-grown lair with its tremors in view, of the lair alone, and of the
+                  same views without it
 
 They are shot on natural ground of the autotest world (seed 1337), which a crater changes for good: run each on a
 fresh world (delete run-autotest/saves/tremor-autotest first), but lair-restart.txt. The films hurry the lair (a stage by command, a tremor
@@ -176,14 +177,18 @@ def win():
 
 
 def bench():
-    s = setup('The frame time at a full-grown lair with its tremors in view, and of the same views without it.')
+    """The same three views with no lair, with a full-grown lair alone, and with its tremors gathered."""
+    s = setup('The frame time at a full-grown lair with its tremors in view, of the lair alone, and of the same '
+              'views without it.')
     s += cameras() + ['hud off', 'wait 100']
-    for name in ('base', 'lair'):
-        if name == 'lair':
-            s += [ground(PX, PZ, f'tremor lair make {SEED}'), 'wait 60']
+    for name in ('base', 'stain', 'lair'):
+        if name == 'stain':
+            s += ['config lair.tremors 0', 'config lair.bigMass 0', ground(PX, PZ, f'tremor lair make {SEED}'), 'wait 60']
             for stage in range(1, 5):
                 s += ['cmd tremor lair grow', 'wait 320']
-            s += ['wait 900', 'cmd tremor lair list', 'cmd tremor info']
+            s += ['wait 200', 'cmd tremor lair list']
+        if name == 'lair':
+            s += ['config lair.tremors 3', 'config lair.bigMass 4', 'wait 900', 'cmd tremor lair list', 'cmd tremor info']
         s += hover('cam_low', 180, 24) + ['wait 60', f'screenshot {name}_low', f'bench {name}_low 300']
         s += hover('cam_high', 180, 56) + ['wait 60', f'screenshot {name}_high', f'bench {name}_high 300']
         s += stand(*GROUND) + ['wait 60', f'screenshot {name}_ground', f'bench {name}_ground 300']

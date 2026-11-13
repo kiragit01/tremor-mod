@@ -59,7 +59,7 @@ import tremor.network.TremorLairPayload;
  * The ground is followed out from the middle column by column (so the stain runs down into a crater and up out of it,
  * and under a roof stays under it), looked at again every few frames and every other frame while the crater is dug.
  * What of each face never changes (its texels' needs) is worked out once, off the render thread; a face well inside
- * a zone is one quad, only those on an edge are cut texel by texel, a third of them a frame. A tremor's hill carries
+ * a zone is one quad, only those on an edge are cut texel by texel, again as the stain moves. A tremor's hill carries
  * the darkening on its copies, block by block: the deformation renderer asks {@link #dim} for each column it draws
  * (every kind of copy it has, which faces painted over them never covered). Plants standing on it are drawn again over
  * themselves, darkened with it (as the belly's stain does). On the darkened ground the oil heaves: small boxes of it,
@@ -85,8 +85,16 @@ public final class LairPaint {
     private static final double MORE = 6.5;
     /** The ground is followed up to this many blocks up a step and this many down, and a side face this far down. */
     private static final int UP = 12, DOWN = 14, SIDE_DOWN = 14, CENTRE_DOWN = 48;
-    /** The ground is looked at again every this many frames, and the faces on an edge are cut again every this many. */
-    private static final int SCAN_EVERY = 12, RIM_EVERY = 3;
+    /** The ground is looked at again every this many frames. */
+    private static final int SCAN_EVERY = 12;
+    /**
+     * A face an edge crosses is cut again when the stain has moved a texel, or after this long (seconds: the rim's
+     * drift is slow); such faces are spread over this many turns, so that they do not all come due in one frame.
+     */
+    private static final double RIM_SECONDS = 0.2, TEXEL = 1 / 16.0;
+    private static final int TURNS = 16;
+    /** The light on a face is asked for again every this many frames. */
+    private static final int LIGHT_EVERY = 8;
     /** A lair farther than this from the camera (blocks, across, past its radius) is not drawn. */
     private static final double FAR = 224;
     private static final int NONE = Integer.MIN_VALUE;
@@ -113,11 +121,15 @@ public final class LairPaint {
 
     /**
      * A face of the stain: what never changes of it, and the texels of its three tones (black, soaked, damp) as
-     * rectangles, cut again (if an edge crosses it) in the frames of its {@code turn}, so that such faces take turns.
+     * rectangles, cut again (if an edge crosses it) now and then, each in its own {@code turn}.
      */
     private static final class Face {
         final LairStain.Face face;
         final int turn;
+        /** When it was last cut (seconds) and the stain's radius then. */
+        double cutAt, cutRadius;
+        /** The light on it (packed), and the frame it was asked for. */
+        int light, litAt = -1000;
         final int[][] rects = {FULL, FULL, FULL};
         /** How many rectangles and how many texels each tone has; whether the face is cut texel by texel now. */
         final int[] n = new int[3], texels = new int[3];
@@ -238,7 +250,7 @@ public final class LairPaint {
         buffers.endBatch(RenderType.cutoutMipped());
         buffers.endBatch(RenderType.cutout());
         // What only darkens the ground, over everything solid drawn so far (the hills' copies among it).
-        VertexConsumer out = buffers.getBuffer(RenderType.translucent());
+        VertexConsumer out = buffers.getBuffer(LairType.DARKENING);
         for (int i = 0; i < later; i++) {
             Face f = laterFace[i];
             Direction d = Direction.from3DDataValue(laterAt[6 * i + 3] & 7);
@@ -248,7 +260,7 @@ public final class LairPaint {
             }
             laterFace[i] = null;
         }
-        buffers.endBatch(RenderType.translucent());
+        buffers.endBatch(LairType.DARKENING);
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }
@@ -259,7 +271,7 @@ public final class LairPaint {
         Kept k = seen.kept;
         for (Ready r = k.ready.poll(); r != null; r = k.ready.poll()) {
             k.asked.remove(r.key);
-            k.faces.put(r.key, new Face(r.face, Math.floorMod(r.key * 31 >> 7, RIM_EVERY)));
+            k.faces.put(r.key, new Face(r.face, Math.floorMod(r.key * 31 >> 7, TURNS)));
         }
         boolean digging = (seen.p.flags() & TremorLairPayload.DIGGING) != 0;
         if (frame - k.scanned >= (digging ? 2 : SCAN_EVERY) || radius + MORE > k.scannedReach) {
@@ -406,8 +418,12 @@ public final class LairPaint {
             face.all(SOAK);
         } else if (of.bare(soaked) && of.whole(radius)) {
             face.all(WET);
-        } else if (!face.cut || frame % RIM_EVERY == face.turn) {
-            // An edge crosses it: each tone is what its radius takes and the one inside it has not.
+        } else if (!face.cut || seconds - face.cutAt >= RIM_SECONDS || Math.abs(radius - face.cutRadius) >= TEXEL) {
+            // An edge crosses it: each tone is what its radius takes and the one inside it has not. Cut again once
+            // the stain has moved a texel or its rim's drift has had time to show, not every few frames: the
+            // cutting was most of what a lair cost a frame.
+            face.cutAt = face.cut ? seconds : seconds - face.turn * RIM_SECONDS / TURNS;
+            face.cutRadius = radius;
             LairStain stain = seen.stain;
             fill(stain, of, radius, seconds, rowsAll);
             fill(stain, of, soaked, seconds, rowsSoak);
@@ -457,7 +473,12 @@ public final class LairPaint {
             return;
         }
         int f = d.ordinal();
-        int light = LevelRenderer.getLightColor(level, pos.set(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()));
+        // The light on it is asked for again only every few frames: it was asked for each tone of each face.
+        if (frame - face.litAt >= LIGHT_EVERY) {
+            face.light = LevelRenderer.getLightColor(level, pos.set(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()));
+            face.litAt = frame + face.turn % LIGHT_EVERY;
+        }
+        int light = face.light;
         double ox = x - cam.x, oy = y - cam.y - (d == Direction.UP ? 1 - height : 0), oz = z - cam.z;
         float off = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
         int[] r = face.rects[tone];
