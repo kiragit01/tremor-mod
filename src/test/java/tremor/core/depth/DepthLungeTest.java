@@ -18,17 +18,35 @@ class DepthLungeTest {
     }
 
     @Test
-    void itRisesFromBeyondSightFasterAndFasterAndClosesOverThePlayer() {
+    void itRisesFasterAndFasterThenBrakesOverThePlayerAndShutsOnlyBehindThem() {
         assertEquals(DepthLunge.FROM, DepthLunge.below(0), 1e-9);
         assertEquals(DepthLunge.FROM, DepthLunge.below(DepthLunge.WARN), 1e-9);
         assertEquals(-DepthLunge.OVER, DepthLunge.below(DepthLunge.WARN + DepthLunge.RISE), 1e-9);
-        double early = DepthLunge.below(DepthLunge.WARN) - DepthLunge.below(DepthLunge.WARN + 0.5);
-        double late = DepthLunge.below(DepthLunge.WARN + 2) - DepthLunge.below(DepthLunge.WARN + 2.5);
-        assertTrue(late > 1.5 * early);
+        // Faster and faster while far, then braking evenly to a stop: no jump in place or in speed anywhere.
+        // (From its first tenth of a second, far beyond sight, where x^1.25 sets off at a speed already.)
+        double dt = 0.001, t0 = DepthLunge.WARN + 0.1;
+        double lastV = (DepthLunge.below(t0 - dt) - DepthLunge.below(t0)) / dt, first = DepthLunge.below(DepthLunge.WARN) - DepthLunge.below(DepthLunge.WARN + 0.5);
+        double peak = 0;
+        for (double t = t0; t < DepthLunge.WARN + DepthLunge.RISE - dt; t += dt) {
+            double v = (DepthLunge.below(t) - DepthLunge.below(t + dt)) / dt;
+            assertTrue(v >= 0, "it goes back at " + t);
+            assertTrue(Math.abs(v - lastV) < 0.5, "its speed jumps at " + t + ": " + lastV + " to " + v);
+            lastV = v;
+            peak = Math.max(peak, v);
+        }
+        assertTrue(peak * 0.5 > first, "no lunge: " + peak + " b/s at most");
+        assertTrue(lastV < 1, "it does not stop: " + lastV);
         assertEquals(0, DepthLunge.maw(DepthLunge.WARN), 1e-9);
         assertEquals(1, DepthLunge.maw(DepthLunge.WARN + 1.5), 1e-9);
-        assertTrue(DepthLunge.maw(DepthLunge.WARN + DepthLunge.RISE) < 0.3);
-        assertTrue(DepthLunge.done(DepthLunge.WARN + DepthLunge.RISE));
+        // Wide open until the player is past the rim, inside it; wholly shut behind them by the end.
+        for (double t = DepthLunge.WARN + 1.5; t <= DepthLunge.WARN + DepthLunge.RISE; t += 0.01) {
+            if (-DepthLunge.below(t) <= DepthLunge.SHUT_FROM) {
+                assertEquals(1, DepthLunge.maw(t), 1e-9, "shutting with the player " + DepthLunge.below(t) + " short");
+            }
+        }
+        assertEquals(0, DepthLunge.maw(DepthLunge.WARN + DepthLunge.RISE), 1e-9);
+        assertTrue(!DepthLunge.done(DepthLunge.WARN + DepthLunge.RISE));
+        assertTrue(DepthLunge.done(DepthLunge.WARN + DepthLunge.RISE + DepthLunge.HOLD));
         // Head up: the player is ahead of its tip, on its axis.
         double[] b = DepthLunge.pose(DepthLunge.WARN, 5, 100, 5, 1, 0).body(5, 100, 5);
         assertEquals(-DepthLunge.FROM, b[0], 0.5);
