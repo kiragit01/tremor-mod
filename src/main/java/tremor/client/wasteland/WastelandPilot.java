@@ -6,9 +6,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import tremor.network.TremorWastelandPayload;
 
 /**
- * A script's tool for the proof, never part of play ({@code /tremor depth autopilot run|walk|back}): it goes on the
- * way the player faces until the wave comes, then makes straight for the oil's shaft, sprinting, walking, or walking
- * backwards facing the wave, so that a run at the normal tick rate shows how the wave paces itself after a fast player
+ * A script's tool for the proof, never part of play ({@code /tremor depth autopilot jump|run|walk|back}): it goes on
+ * the way the player faces until the wave comes, then makes straight for the oil's shaft, sprint-jumping, sprinting,
+ * walking, or walking backwards facing the wave, so that a run at the normal tick rate shows how the wave paces itself after a fast player
  * and slow ones.
  */
 public final class WastelandPilot {
@@ -22,13 +22,14 @@ public final class WastelandPilot {
         LocalPlayer p = mc.player;
         int mode = tremor.client.depth.DepthClient.hunt().pilot();
         TremorWastelandPayload s = WastelandGround.state();
-        boolean on = p != null && !mc.isPaused() && (mode == 3 || mode == 4 || mode == 5)
+        boolean on = p != null && !mc.isPaused() && (mode >= 3 && mode <= 6)
                 && (s.phase() == TremorWastelandPayload.WAVE || s.phase() == TremorWastelandPayload.CALM);
         if (!on) {
             if (driving) {
                 mc.options.keyUp.setDown(false);
                 mc.options.keyDown.setDown(false);
                 mc.options.keySprint.setDown(false);
+                mc.options.keyJump.setDown(false);
                 driving = false;
             }
             return;
@@ -37,7 +38,10 @@ public final class WastelandPilot {
         boolean backwards = mode == 5 && s.phase() == TremorWastelandPayload.WAVE;
         mc.options.keyUp.setDown(!backwards);
         mc.options.keyDown.setDown(backwards);
-        mc.options.keySprint.setDown(mode == 3);
+        boolean sprint = mode == 3 || mode == 6;
+        mc.options.keySprint.setDown(sprint);
+        // Sprint-jumping: the jump held, so it hops again as it lands, the fastest one goes on open ground.
+        mc.options.keyJump.setDown(mode == 6 && s.phase() == TremorWastelandPayload.WAVE);
         if (s.phase() == TremorWastelandPayload.CALM) {
             return; // on the way it faces until the wave comes (it comes after some 40 blocks)
         }
@@ -47,7 +51,7 @@ public final class WastelandPilot {
         float turn = net.minecraft.util.Mth.wrapDegrees(yaw - p.getYRot());
         p.setYRot(p.getYRot() + Math.max(-16, Math.min(16, turn)));
         p.setXRot(p.getXRot() * 0.8f);
-        if (mode != 3 && p.isSprinting()) {
+        if (!sprint && p.isSprinting()) {
             p.setSprinting(false);
         }
     }
