@@ -162,6 +162,11 @@ public final class DepthRenderer {
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = turned(buffers.getBuffer(RenderType.solid()));
         double mawOpen = maw(partialTick);
+        // While it shuts over a caught player the hole and the throat keep the widest the maw has been, and only the
+        // teeth draw in: a narrowing throat closed its walls on the player inside it, and skin coming back at the
+        // rim as the hole shrank was seen to pop.
+        mawWidest = DepthClient.lungeMaw(partialTick) >= 0 ? Math.max(mawWidest, mawOpen) : mawOpen;
+        double hole = mawWidest;
         double vis2 = vis * vis, thick2 = THICK * THICK;
         double reach = DepthEyes.reach(eye);
         int from = Math.max(0, (int) Math.floor(cu - vis)), to = Math.min(DepthBody.LENGTH - 1, (int) Math.ceil(cu + vis));
@@ -190,7 +195,7 @@ public final class DepthRenderer {
                         continue;
                     }
                     if (platesMaw ? i < PLATES_DEEP && headMaw.taken(i, j, k)
-                            : mawOpen > 0 && i < MAW_DEEP && inMaw(j + 0.5, k + 0.5, mawOpen, -0.3)) {
+                            : hole > 0 && i < MAW_DEEP && inMaw(j + 0.5, k + 0.5, hole, -0.3)) {
                         continue;
                     }
                     double dim = skinDim;
@@ -318,12 +323,12 @@ public final class DepthRenderer {
             if (whirlMaw) {
                 maelstrom(out, mawOpen, DepthClient.chaseTime(partialTick));
             }
-        } else if (mawOpen > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
-            mawInside(out, mawOpen, whirlMaw);
+        } else if (hole > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
+            mawInside(out, hole, whirlMaw);
             if (whirlMaw) {
                 maelstrom(out, mawOpen, DepthClient.chaseTime(partialTick));
             } else {
-                teeth(out, mawOpen, t);
+                teeth(out, mawOpen, hole, t);
             }
         }
         DepthTailRenderer.draw(buffers, t, cam, lookWorld, pose);
@@ -655,6 +660,8 @@ public final class DepthRenderer {
     private static List<VertexList> teethMeshes;
     /** Seconds after it set off when its head first came within {@link DepthChase#MAW_NEAR} of the player; NaN: not yet. */
     private static double mawSince = Double.NaN;
+    /** The widest the maw has been in this catch from below (as open as it is, otherwise). */
+    private static double mawWidest;
 
     /** How far open the maw is now, 0..1: shut while the head is far, opening over two seconds once it is near. */
     private static double maw(float partialTick) {
@@ -727,11 +734,12 @@ public final class DepthRenderer {
      * other and drawing in and out, and sink back into the head as the maw shuts. Never darker than a faint light, so
      * they ring the black hole even beyond the beam.
      */
-    private static void teeth(VertexConsumer out, double open, double t) {
+    private static void teeth(VertexConsumer out, double open, double widest, double t) {
         for (int row = 0; row < 3; row++) {
             double turn = (row % 2 == 0 ? 1 : -1) * 0.025 * t + 0.12 * Math.sin(t * 0.31 + row * 1.9);
             double work = (row == 0 ? 0.4 : 0.25) * Math.sin(t * 0.9 + row * 2.1);
-            double ring = MAW_RADIUS * open + 0.4 + row * 1.3;
+            // As many teeth as round the widest it has been: drawing in, none comes or goes.
+            double ring = MAW_RADIUS * widest + 0.4 + row * 1.3;
             int n = Math.max(6, (int) (2 * Math.PI * ring / 1.7));
             for (int k = 0; k < n; k++) {
                 double theta = 2 * Math.PI * (k + 0.6 * (unit(row, k, 0, 7) - 0.5)) / n + turn;

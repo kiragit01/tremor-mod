@@ -5,32 +5,25 @@ package tremor.core.depth;
  * {@value #OUT_FOR} seconds (farther than {@value #FAR} blocks from the route, or from where the first frame is played
  * before there is a route, or deeper than {@value #FLOOR_Y} over the floor), the same enormous creature comes up from
  * the bottom straight under them and swallows them, "like the moray": for {@value #WARN} seconds a rumble swells from
- * below and the drifting snow begins to be drawn down; then over {@value #RISE} seconds its head rises from far under
- * them, maw first, faster and faster, the maw opening wide, braking as it comes over them, and shuts behind them once
+ * below and the drifting snow begins to be drawn down; then its head rises from far under them, maw first, faster and faster
+ * for {@value #RISE} seconds, the maw opening wide, braking as it comes over them, and shuts behind them once
  * they are inside it. Times are seconds since it began.
  */
 public final class DepthLunge {
     public static final double OUT_FOR = 4, FAR = 64, FLOOR_Y = 24;
-    public static final double WARN = 2, RISE = 2.5;
+    /** The warning, and the rise's speeding part (seconds). */
+    public static final double WARN = 2, RISE = 2;
     /** How far under the player its tip starts (beyond sight), and how far past their middle it goes by the end. */
     public static final double FROM = 90, OVER = 9;
     /**
      * It brakes from when its tip is this far under the player (blocks), gulping them in rather than ramming through;
      * its maw starts to shut only once they are {@link #SHUT_FROM} blocks inside it, past the teeth and the plates.
      */
-    public static final double BRAKE = 6, SHUT_FROM = 3;
-    /** How long it holds still, shut over them, before they are swallowed (seconds). */
-    public static final double HOLD = 0.4;
-    /** The rise's speeding part: up to {@link #KNEE} of it the tip goes {@code SPEED_UP * x^1.25}. */
-    private static final double KNEE, SPEED_UP;
-
-    static {
-        // The braking is even, from the speed the rise reached down to none at OVER past the player, so the knee is
-        // where the braking distance (BRAKE + OVER) equals half the speed there times what is left of the rise.
-        double ratio = (BRAKE + OVER) / (0.625 * (FROM - BRAKE));
-        KNEE = 1 / (1 + ratio);
-        SPEED_UP = (FROM - BRAKE) / Math.pow(KNEE, 1.25);
-    }
+    public static final double BRAKE = 26, SHUT_FROM = 3;
+    /** The speed the rise ends at (blocks a second), and how long the even braking from it takes (seconds). */
+    private static final double TOP = 1.25 * (FROM - BRAKE) / RISE, GULP = 2 * (BRAKE + OVER) / TOP;
+    /** When it has stopped with the player inside, and how long it then holds still, shut over them (seconds). */
+    public static final double STOP = WARN + RISE + GULP, HOLD = 0.6;
 
     private DepthLunge() {
     }
@@ -60,23 +53,24 @@ public final class DepthLunge {
 
     /** How far under the player's middle its head's tip is (blocks; negative once past them). */
     public static double below(double since) {
-        double x = Math.max(0, Math.min(1, (since - WARN) / RISE));
-        // Faster and faster, a lunge; then it brakes evenly as its maw comes over them, to a stop with them inside.
-        if (x <= KNEE) {
-            return FROM - SPEED_UP * Math.pow(x, 1.25);
+        double x = Math.max(0, (since - WARN) / RISE);
+        // Faster and faster, a lunge; then it brakes evenly as its maw comes over them, to a stop with them inside,
+        // slow enough at the end for the rim to be seen passing and the maw to shut behind them.
+        if (x <= 1) {
+            return FROM - (FROM - BRAKE) * Math.pow(x, 1.25);
         }
-        double v = 1.25 * SPEED_UP * Math.pow(KNEE, 0.25), d = x - KNEE;
-        return BRAKE - v * d + 0.5 * v / (1 - KNEE) * d * d;
+        double t = Math.min(GULP, since - WARN - RISE);
+        return BRAKE - TOP * t + 0.5 * TOP / GULP * t * t;
     }
 
     /**
      * How far open its maw is: wide by a second into the rise, and shut only behind the player: wide while they are
-     * still at its rim, shutting from {@link #SHUT_FROM} blocks inside to wholly shut half a block short of where it
-     * stops, so the teeth or the plates close after them, never through them.
+     * still at its rim, shutting from {@link #SHUT_FROM} blocks inside to wholly shut a twentieth of a block short of where
+     * it stops, so the teeth or the plates close after them, never through them.
      */
     public static double maw(double since) {
         double open = smooth((since - WARN) / 1.0), inside = -below(since);
-        return open * (1 - smooth((inside - SHUT_FROM) / (OVER - 0.5 - SHUT_FROM)));
+        return open * (1 - smooth((inside - SHUT_FROM) / (OVER - 0.05 - SHUT_FROM)));
     }
 
     /** How strong the warning is (the rumble, the snow drawn down), 0..1, swelling from the start. */
@@ -86,7 +80,7 @@ public final class DepthLunge {
 
     /** Whether it is over: the player swallowed. */
     public static boolean done(double since) {
-        return since >= WARN + RISE + HOLD;
+        return since >= STOP + HOLD;
     }
 
     /** Where its body lies, the player's middle at {@code (px, py, pz)}: head up, a little toward {@code (lx, lz)}. */
