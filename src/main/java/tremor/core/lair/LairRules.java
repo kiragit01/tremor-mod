@@ -121,6 +121,17 @@ public final class LairRules {
         return share == 0 || most <= 0 ? 0 : 1 + (most - 1) * share;
     }
 
+    /** The ground heaves up round a new lair's oil in lumps about this far from its middle (blocks)... */
+    public static final int HEAVE_RADIUS = 4;
+
+    /**
+     * ...the highest about this high (blocks): seven tenths of the config's highest heap, but at least two and a half,
+     * so it stands over tall grass from 40 blocks off; none if heaps are off ({@code most} 0).
+     */
+    public static double heave(int most) {
+        return most <= 0 ? 0 : Math.max(2.5, 0.7 * most);
+    }
+
     /** Whether a big one keeps to the lair: only once it is at its last stage. */
     public static boolean big(int stage, int stages) {
         return stage >= Math.max(1, stages);

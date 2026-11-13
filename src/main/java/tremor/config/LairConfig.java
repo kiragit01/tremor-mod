@@ -57,7 +57,8 @@ public final class LairConfig {
         moundHeight = b.comment("The earth dug out of the crater lies round its rim in a few uneven heaps with gaps",
                         "between them, which is what shows a lair from far off on level ground: how high the highest is",
                         "at the last stage (blocks; lower at the stages before; real blocks, left as the land is when the",
-                        "lair ends; 0 = none)")
+                        "lair ends; 0 = none). At its first stage, before there is a crater, the ground heaves up round",
+                        "its oil in a few lumps seven tenths as high (at least two and a half)")
                 .translation(KEY + ".moundHeight").defineInRange("moundHeight", 5, 0, 8);
         stages = b.comment("How many stages a lair grows through after the death. At the first the pool only spreads",
                         "and becomes the way back; from the second on the crater opens and tremors come; at the last",

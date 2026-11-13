@@ -407,6 +407,9 @@ public final class Lairs {
         lair.stage = 1;
         lair.stageSince = now;
         lair.spread(now, LairRules.radius(1, config.stages.get(), config.stainRadius.get()), spreadTicks);
+        // The ground heaves up round the oil as it wells up: a few low lumps in its soaked dark, which stand over the
+        // grass and show the place from far off before there is a crater (a flat stain is not seen from 40 blocks).
+        heap(level, lair, LairRules.HEAVE_RADIUS, 1, LairRules.heave(config.moundHeight.get()));
         data.setDirty();
         status(level, "lair: STAGE 1");
     }
@@ -451,7 +454,8 @@ public final class Lairs {
                         lair.crater = stage;
                         lair.craterRadius = radius;
                         lair.craterDepth = depth;
-                        heap(level, lair, radius, stage);
+                        heap(level, lair, radius, stage, LairRules.mounds(stage, TremorConfig.COMMON.lair.stages.get(),
+                                TremorConfig.COMMON.lair.moundHeight.get()));
                     }
                     lair.version++;
                     data.setDirty();
@@ -469,9 +473,7 @@ public final class Lairs {
      * the crater, onto anything held or kept, or where a creature stands), laid a few a tick from the bottom up, and
      * left as the land is when the lair ends. A wider crater at the next stage takes the heaps in its way with it.
      */
-    private static void heap(ServerLevel level, Lair lair, int radius, int stage) {
-        LairConfig config = TremorConfig.COMMON.lair;
-        double high = LairRules.mounds(stage, config.stages.get(), config.moundHeight.get());
+    private static void heap(ServerLevel level, Lair lair, int radius, int stage, double high) {
         if (high <= 0) {
             return;
         }

@@ -137,4 +137,12 @@ class LairRulesTest {
         assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, true, false, false, false),
                 "a slab where the crust was does not close it");
     }
+
+    @Test
+    void theGroundHeavesUpRoundANewLairUnlessHeapsAreOff() {
+        assertEquals(3.5, LairRules.heave(5), 1e-9);
+        assertEquals(2.5, LairRules.heave(1), 1e-9, "never lower than two and a half: over tall grass");
+        assertEquals(0, LairRules.heave(0), 1e-9, "heaps off: none");
+        assertTrue(LairMounds.height(7, LairRules.HEAVE_RADIUS, LairRules.heave(5), 0, 0) == 0, "never on the oil");
+    }
 }

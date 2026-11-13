@@ -1,0 +1,115 @@
+# The lair from 40 blocks at its first stage, before (no heaving, moundHeight 0) and after: from four sides at eye
+# level (f1b*/f1a* s e w n) and from two raised 3 blocks (sr er); then a bucket dipped in its oil (k_).
+cmd tremor status on
+render 12
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 464.5 120 605.5
+wait 100
+waitchunks
+wait 40
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set 5000
+cmd weather clear
+cmd difficulty normal
+cmd kill @e[type=!player,distance=..200]
+config spawn.baseChance 0
+config ambush.enabled false
+config lair.stageMinutes 600
+config lair.riseSeconds 3600
+cmd tremor despawn all
+cmd tremor lair clear
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run fill ~-6 ~ ~-6 ~6 ~1 ~6 minecraft:air replace minecraft:short_grass
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run fill ~-6 ~ ~-6 ~6 ~1 ~6 minecraft:air replace minecraft:tall_grass
+log --- a cave two blocks high under a thin floor (the third block of the middle lies in it)
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run fill ~-9 ~-4 ~-9 ~9 ~-3 ~9 minecraft:air
+log --- chests beside the oil (in the ground by a column) and under it (in the cave under the middle)
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run setblock ~1 ~-2 ~ minecraft:chest{Items:[{Slot:0b,id:"minecraft:apple",count:3}]}
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run setblock ~ ~-4 ~ minecraft:chest{Items:[{Slot:0b,id:"minecraft:apple",count:5}]}
+config lair.moundHeight 0
+cmd execute positioned 464 69 605 run tremor lair make 7
+hud off
+wait 20
+cmd tremor lair grow
+waitfor 400 lair: OIL
+wait 250
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~0 ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run tp @s ~ ~0 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1bs_000
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~0 ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~0 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1be_000
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~0 ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~0 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1bw_000
+cmd execute positioned 464 0 565 positioned over motion_blocking_no_leaves run fill ~-3 ~0 ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 565 positioned over motion_blocking_no_leaves run tp @s ~ ~0 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1bn_000
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~ ~ ~ ~ ~2 ~ minecraft:dirt
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~3 ~-3 ~3 ~4 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run tp @s ~ ~3 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1bsr_000
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run fill ~ ~ ~ ~ ~2 ~ minecraft:dirt
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~3 ~-3 ~3 ~4 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~3 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1ber_000
+cmd tremor lair clear
+config lair.moundHeight 5
+wait 20
+cmd execute positioned 464 69 605 run tremor lair make 7
+wait 20
+cmd tremor lair grow
+waitfor 400 lair: OIL
+wait 250
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~0 ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run tp @s ~ ~0 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1as_000
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~0 ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~0 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1ae_000
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~0 ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 424 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~0 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1aw_000
+cmd execute positioned 464 0 565 positioned over motion_blocking_no_leaves run fill ~-3 ~0 ~-3 ~3 ~1 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 565 positioned over motion_blocking_no_leaves run tp @s ~ ~0 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1an_000
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~ ~ ~ ~ ~2 ~ minecraft:dirt
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run fill ~-3 ~3 ~-3 ~3 ~4 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 464 0 645 positioned over motion_blocking_no_leaves run tp @s ~ ~3 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1asr_000
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run fill ~ ~ ~ ~ ~2 ~ minecraft:dirt
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run fill ~-3 ~3 ~-3 ~3 ~4 ~3 minecraft:air replace minecraft:tall_grass
+cmd execute positioned 504 0 605 positioned over motion_blocking_no_leaves run tp @s ~ ~3 ~ facing 464.5 70 605.5
+wait 30
+screenshot f1aer_000
+log --- a bucket, from a pillar at its shore
+cmd gamemode creative
+cmd execute positioned 464 69 605 run setblock ~ ~ ~3 minecraft:glass
+cmd execute positioned 464 69 605 run tp @s ~ ~1 ~3 180 43
+cmd gamemode survival
+cmd item replace entity @s weapon.mainhand with minecraft:bucket
+wait 20
+every 3 k_
+wait 6
+press use
+wait 2
+release
+wait 50
+every 0 k_
+cmd tremor lair list
+quit
