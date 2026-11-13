@@ -111,7 +111,7 @@ public enum TrialCue {
     /** The hole's mouth falls shut. */
     HOLE_SHUT("a", 'a', shot(1), Mix.BLOCKS, 1.0f, 32),
     /** The ink going over rock, from where it goes. */
-    INK_CREEP("a", 'a', loop(16), Mix.HOSTILE, 0.8f, At.FREE),
+    INK_CREEP("a", 'a', loop(16), Mix.HOSTILE, 0.7f, At.FREE),
     /** The oil creature, by how near it is. */
     OIL_NEAR("abc", 'a', loop(16), Mix.HOSTILE, 1.0f, At.FREE),
     /** A great bubble breaking in it, now and then. */
@@ -127,7 +127,7 @@ public enum TrialCue {
     /** The oil has the swimmer. */
     OIL_TAKE("a", 'a', shot(1), Mix.HOSTILE, 1.0f, At.OWN, At.DARK),
     /** The cave's roof comes down. */
-    CAVE_COLLAPSE("a", 'a', shot(1), Mix.BLOCKS, 1.0f, 64),
+    CAVE_COLLAPSE("a", 'a', shot(1), Mix.BLOCKS, 0.7f, 64),
 
     // ---- the belly's ending, home, the lair
     /** Something comes up out of the oil. */

@@ -1805,7 +1805,7 @@ public final class Depth {
             return;
         }
         java.util.Random r = new java.util.Random(e.seed * 31 + now);
-        if (tick == 0) {
+        if (tick == 1) { // the first tick of the tunnels: they begin the tick after the player went in, never at 0
             Vec3 mouth = Vec3.atCenterOf(e.cell(0, 0, -1));
             tremor.sound.TrialCues.wallBlow(level, mouth); // the blow, the rock cracking and settling after it
         }

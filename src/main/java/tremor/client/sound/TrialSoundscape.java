@@ -65,6 +65,8 @@ public final class TrialSoundscape {
     private static final double WATER_FROM_AIR = 0.25;
     /** The first frame's calls: when (seconds into the scene), and its bed's share while the eye stares. */
     private static final double FAR_CALL = 14, NEAR_CALL = 38.5, PASS_AFTER = 0.5, STARE_BED = 0.45;
+    /** The oil is unheard this many ticks after the cave's roof began to fall (the shaft is sealed at three seconds). */
+    private static final double SEALED = 50;
     /** The oil's flinches are at least this far apart (ticks). */
     private static final int FLINCH_APART = 40;
     private static final String[] PHASES = {"none", "CALM", "WAVE", "SINKING", "CAUGHT"};
@@ -435,13 +437,15 @@ public final class TrialSoundscape {
             TrialSounds.at(TrialCue.OIL_POUR, front, 1, 1);
         }
         oilOn = loose;
-        double near = loose ? TrialTone.oil(ear.distanceTo(front)) : 0;
+        // As the cave's roof comes down on the shaft the oil is shut under it: gone by the time it is sealed.
+        double shut = oil.collapse() < 0 ? 1 : Mth.clamp(1 - (mc.level.getGameTime() - oil.collapse()) / SEALED, 0, 1);
+        double near = loose ? TrialTone.oil(ear.distanceTo(front)) * shut : 0;
         // Through rock it is duller and lower.
         OIL.run(mc, near * (oil.inRock() ? 0.55 : 1), oil.inRock() ? 0.85 : 1, loose ? front : null);
-        if (near > 0.05) {
+        if (near > 0.05 && shut >= 1) {
             if (--gulpIn <= 0) {
                 TrialSounds.at(TrialCue.OIL_GULP, front, (float) (0.5 + 0.5 * near), 0.9f + 0.2f * player.getRandom().nextFloat());
-                gulpIn = TrialTone.gulpTicks(near) + player.getRandom().nextInt(40);
+                gulpIn = TrialTone.gulpTicks(near) + player.getRandom().nextInt(60);
             }
         } else {
             gulpIn = 30;

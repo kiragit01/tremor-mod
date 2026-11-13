@@ -77,7 +77,9 @@ class TrialToneTest {
         assertTrue(TrialTone.creature(14) > 0.9, "loud as it closes: " + TrialTone.creature(14));
         assertEquals(0, TrialTone.oil(TrialTone.OIL_HEARD));
         assertEquals(1, TrialTone.oil(TrialTone.OIL_FULL), 1e-12);
-        fallsAway("the oil", TrialTone::oil, 100, 0.02);
+        fallsAway("the oil", TrialTone::oil, 100, 0.03);
+        assertTrue(TrialTone.oil(11) < 0.75 && TrialTone.oil(11) > 0.4, "present where it keeps: " + TrialTone.oil(11));
+        assertTrue(TrialTone.oil(20) < 0.2, "faint when it is well behind: " + TrialTone.oil(20));
         assertEquals(TrialTone.GULP_FAR, TrialTone.gulpTicks(0));
         assertEquals(TrialTone.GULP_NEAR, TrialTone.gulpTicks(1));
         assertTrue(TrialTone.gulpTicks(0.5) < TrialTone.GULP_FAR && TrialTone.gulpTicks(0.5) > TrialTone.GULP_NEAR);

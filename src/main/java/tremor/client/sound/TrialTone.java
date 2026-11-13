@@ -21,16 +21,16 @@ final class TrialTone {
     /** The Depth's creature hunting: heard from this far, whole this near. */
     static final double CREATURE_HEARD = 80, CREATURE_FULL = 8;
     /** The oil creature: heard from this far, whole this near. */
-    static final double OIL_HEARD = 34, OIL_FULL = 5;
+    static final double OIL_HEARD = 30, OIL_FULL = 4;
     /** Its bubbles break this often when it is first heard, and this often at its nearest (ticks). */
-    static final int GULP_FAR = 140, GULP_NEAR = 40;
+    static final int GULP_FAR = 200, GULP_NEAR = 70;
     /** A lair is heard this far beyond its black. */
     static final double LAIR_BEYOND = 40;
     /** The heart is heard from this share of the air left, beating this slow there and this fast with none (ticks). */
     static final double HEART_FROM = 0.3;
     static final int HEART_SLOW = 22, HEART_FAST = 11;
     /** The ink is at its loudest with this many blocks of rock being inked near. */
-    static final int INK_FULL = 10;
+    static final int INK_FULL = 24;
 
     private TrialTone() {
     }
@@ -77,9 +77,13 @@ final class TrialTone {
         return near * near;
     }
 
-    /** The oil creature, its head {@code distance} blocks off. */
+    /**
+     * The oil creature, its head {@code distance} blocks off: as the Depth's creature, well under its whole at the
+     * ten blocks or so it keeps behind a swimmer, and swelling steeply inside that.
+     */
     static double oil(double distance) {
-        return smooth((OIL_HEARD - distance) / (OIL_HEARD - OIL_FULL));
+        double near = smooth((OIL_HEARD - distance) / (OIL_HEARD - OIL_FULL));
+        return near * near;
     }
 
     /** Ticks to its next bubble, at {@code near} of its loudness. */
