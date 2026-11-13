@@ -18,36 +18,43 @@ import tremor.wasteland.Wasteland;
  * behind them, bright and about a block wide at the core, faint and about {@code 2 * HALF_WIDTH_MAX} wide outside, warm
  * white, breathing slowly, coming up from nothing as the shaft opens. It never touches the oil or the abyss: the black
  * oil swallows all light, so a column standing in it looks cut off. It begins {@value #FOOT} blocks over the pool,
- * fades in over {@value #FADE_IN} blocks, is brightest from about 13 to {@value #PEAK} blocks up and fades to nothing at
- * {@value #TOP}, soft at both ends. Each shell is a quad turned to face the camera about the vertical axis. Very few
- * motes rise from the pillar's foot. Drawn from the payload's hole and wave start; seen from far, through the haze.
+ * fades in over {@value #FADE_IN} blocks, is brightest from about 13 to {@value #PEAK} blocks up and thins away to
+ * nothing at {@value #TOP}, soft at both ends: a shaft down from the sky, which from where the player stands when it
+ * comes up runs out of the top of their view. Each shell is a quad turned to face the camera about the vertical axis.
+ * Very few motes rise from the pillar's foot. Drawn from the payload's hole and wave start. It is what the player runs
+ * toward, so it is made to be seen from there and to stay seen as the wave's haze closes in ({@link #MIN_CORE_SHARE},
+ * {@link #HAZE_INTO}).
  */
 public final class AbyssLight {
     /** Heights over the pool: the pillar's foot, how far it fades in, where it starts fading out, its top. */
-    private static final double FOOT = 5, FADE_IN = 8, PEAK = 18, TOP = 60;
-    private static final int SHELLS = 7, SEGMENTS = 30;
+    private static final double FOOT = 5, FADE_IN = 8, PEAK = 40, TOP = 220;
+    private static final int SHELLS = 7, SEGMENTS = 72;
     private static final double HALF_WIDTH_MIN = 0.5, HALF_WIDTH_MAX = 2.0;
     /** The core's opacity; the outer shells are fainter. */
     private static final double CORE_ALPHA = 0.32;
     private static final float RED = 1.0F, GREEN = 0.9F, BLUE = 0.72F;
     private static final double GROW_SECONDS = 2, BREATH_SECONDS = 4, BREATH = 0.1;
     /**
-     * From far off the pillar would thin to a faint hair against the pale sky: its core is never narrower on screen
-     * than this many pixels (the shells round it widened alike), which first happens about a hundred blocks away.
+     * From far off the pillar would thin to a faint hair against the sky (six pixels of a window 900 high, which a
+     * player took for nothing): its core is never narrower on screen than this share of the window's height (the
+     * shells round it widened alike, to four times that), which first happens some 64 blocks away; from the 170
+     * blocks at which it comes up it is as if 2.6 blocks wide at the core and 10 in all.
      */
-    private static final double MIN_CORE_PIXELS = 6;
+    private static final double MIN_CORE_SHARE = 1 / 90.0;
     /**
      * Brighter the farther: as it was up to the first distance (blocks), and from the second on brighter by this share
-     * of itself (1: twice as bright), so it is noticed against the pale sky.
+     * of itself, so it is noticed against the pale sky. No more than this: an added light can only whiten that sky,
+     * and at two and a half times the brightness the widened pillar was a hard white bar on it.
      */
-    private static final double BRIGHT_NEAR = 60, BRIGHT_FAR = 170, FAR_BRIGHTNESS = 1;
+    private static final double BRIGHT_NEAR = 60, BRIGHT_FAR = 170, FAR_BRIGHTNESS = 0.6;
     /**
      * The haze fades an added light out wholly, its opacity and its colour alike, so that from the start point the
-     * pillar kept a twentieth of itself. From afar it is hazed as if it stood nearer: never more than {@code HAZE_INTO}
-     * of the way into the haze, by drawing it with the haze pushed out up to {@code HAZE_PUSH} times; once the wall's
-     * thick haze closes in, it still sinks into it.
+     * pillar kept a twentieth of itself, and once the wave's thick haze closed in, nothing. It is the one thing to run
+     * toward, so it is hazed as if it stood nearer: never more than {@code HAZE_INTO} of the way into the haze (it
+     * keeps three quarters of itself however far it is and however thick the haze), by drawing it with the haze pushed
+     * out, up to {@code HAZE_PUSH} times and no more, so that the dark closing over one who sinks still takes it.
      */
-    private static final double HAZE_INTO = 0.4, HAZE_PUSH = 1.6;
+    private static final double HAZE_INTO = 0.25, HAZE_PUSH = 3;
 
     private AbyssLight() {
     }
@@ -86,15 +93,14 @@ public final class AbyssLight {
         // Sideways across the view, so every shell faces the camera.
         float rx = (float) (len < 1e-3 ? 1 : -z / len), rz = (float) (len < 1e-3 ? 0 : x / len);
         float bottom = (float) (s.holeY() + FOOT - cam.y);
-        // A pixel's size at the pillar's distance: the projection's vertical scale and the window's height in pixels.
-        double pixel = 2 * len / (event.getProjectionMatrix().m11() * Minecraft.getInstance().getWindow().getHeight());
-        double widen = Math.max(1, MIN_CORE_PIXELS * pixel / (2 * HALF_WIDTH_MIN));
+        // The view's height at the pillar's distance, by the projection's vertical scale: the core's least share of it.
+        double widen = Math.max(1, MIN_CORE_SHARE * 2 * len / event.getProjectionMatrix().m11() / (2 * HALF_WIDTH_MIN));
         double far = Math.max(0, Math.min(1, (len - BRIGHT_NEAR) / (BRIGHT_FAR - BRIGHT_NEAR)));
         far = far * far * (3 - 2 * far);
         double bright = 1 + FAR_BRIGHTNESS * far;
         float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
-        double push = Math.min(HAZE_PUSH, Math.max(1, len / (fogStart + HAZE_INTO * (fogEnd - fogStart))));
-        push = 1 + (push - 1) * far;
+        double into = fogStart + HAZE_INTO * (fogEnd - fogStart);
+        double push = into > 0 ? Math.min(HAZE_PUSH, Math.max(1, len / into)) : 1;
         RenderSystem.setShaderFogStart((float) (fogStart * push));
         RenderSystem.setShaderFogEnd((float) (fogEnd * push));
         // Fixed in place and growing only in brightness, so the soft foot is never squeezed into an edge.

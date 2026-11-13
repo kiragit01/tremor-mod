@@ -17,7 +17,8 @@ import tremor.wasteland.Wasteland;
  * How the wasteland reacts as the wave comes, all on the client and all eased, by how near its crest is to the
  * player: the haze closes in and turns a dull bruised rose-grey, the sky with it ({@link #dread}); petals and pale
  * dust stream past the player the way the wave goes, and chunks of ground are thrown up along its foot; the view
- * shakes a little, as much as the game's distortion effects setting allows.
+ * shakes a little, as much as the game's distortion effects setting allows. And as the oil takes the player, the dark
+ * closes over their eyes on the way down to its surface ({@link #veil}).
  */
 public final class WaveDread {
     /** The crest this near (blocks) or nearer: the haze at its thickest; this far or farther: as in the calm. */
@@ -30,6 +31,12 @@ public final class WaveDread {
     static final double SHAKE_DEGREES = 1, SHAKE_NEAR = 15, SHAKE_FAR = 70;
     /** The air moves from this near (blocks); chunks of ground fly along the foot within this far of the player. */
     static final double WIND_FAR = 120, FOOT_REACH = 70;
+    /**
+     * The dark closes over the eyes of one sinking from this high over the oil's surface (blocks) and is whole at this
+     * high: a hair over it, since the view begins a little in front of the eyes, and with the eyes that near the
+     * surface it looked in under it, at the pit's floor, for a frame.
+     */
+    static final double VEIL_FROM = 1.2, VEIL_FULL = 0.06;
 
     /** How far the player is ahead of the crest now (blocks; negative: it has passed), and how much ridge is left. */
     private static double ahead = Double.POSITIVE_INFINITY, ridge;
@@ -74,32 +81,69 @@ public final class WaveDread {
         return v * v * (3 - 2 * v);
     }
 
+    /**
+     * How far the dark has closed over the eyes of one the oil is taking, 0 (not at all) to 1 (wholly): the haze is
+     * brought in and blackened by it until it is the oil's own fog, which takes over under the surface. Without it the
+     * view went from the whole scene to black in one frame as the eyes crossed.
+     */
+    private static float veil(net.minecraft.client.Camera camera) {
+        Minecraft mc = Minecraft.getInstance();
+        TremorWastelandPayload s = WastelandGround.state();
+        if (mc.level == null || mc.level.dimension() != Wasteland.KEY || s.phase() != TremorWastelandPayload.SINKING) {
+            return 0;
+        }
+        net.minecraft.world.phys.Vec3 eye = camera.getPosition();
+        net.minecraft.core.BlockPos oil = net.minecraft.core.BlockPos.containing(eye.x, s.holeY() - 1, eye.z);
+        var fluid = mc.level.getFluidState(oil);
+        if (!fluid.is(tremor.fluid.TremorFluids.OIL_TAG)) {
+            return 0;
+        }
+        double over = eye.y - (oil.getY() + fluid.getHeight(mc.level, oil));
+        return (float) smooth((VEIL_FROM - over) / (VEIL_FROM - VEIL_FULL));
+    }
+
     /** The haze closes in; the sky's own fog closes in too, so the whole sky takes the haze's colour. */
     public static void onRenderFog(ViewportEvent.RenderFog event) {
-        if (!active() || shown <= 0 || event.getCamera().getFluidInCamera() != FogType.NONE
-                || tremor.client.OilClient.cameraInOil(event.getCamera())) {
+        boolean on = active();
+        if (event.getCamera().getFluidInCamera() != FogType.NONE || tremor.client.OilClient.cameraInOil(event.getCamera())) {
             return;
         }
-        float d = (float) shown;
-        if (event.getMode() == FogRenderer.FogMode.FOG_TERRAIN) {
-            event.setNearPlaneDistance(Mth.lerp(d, HAZE_NEAR_CALM, HAZE_NEAR_DREAD));
-            event.setFarPlaneDistance(Mth.lerp(d, HAZE_FAR_CALM, HAZE_FAR_DREAD));
-        } else {
-            event.setNearPlaneDistance(0);
-            event.setFarPlaneDistance(Mth.lerp(d * d, event.getFarPlaneDistance(), 6));
+        if (on && shown > 0) {
+            float d = (float) shown;
+            if (event.getMode() == FogRenderer.FogMode.FOG_TERRAIN) {
+                event.setNearPlaneDistance(Mth.lerp(d, HAZE_NEAR_CALM, HAZE_NEAR_DREAD));
+                event.setFarPlaneDistance(Mth.lerp(d, HAZE_FAR_CALM, HAZE_FAR_DREAD));
+            } else {
+                event.setNearPlaneDistance(0);
+                event.setFarPlaneDistance(Mth.lerp(d * d, event.getFarPlaneDistance(), 6));
+            }
+            event.setCanceled(true);
         }
-        event.setCanceled(true);
+        float veil = veil(event.getCamera());
+        if (veil > 0) {
+            event.setNearPlaneDistance(Mth.lerp(veil, event.getNearPlaneDistance(), tremor.client.OilClient.FOG_START));
+            event.setFarPlaneDistance(Mth.lerp(veil, event.getFarPlaneDistance(), tremor.client.OilClient.FOG_END));
+            event.setCanceled(true);
+        }
     }
 
     public static void onComputeFogColor(ViewportEvent.ComputeFogColor event) {
-        if (!active() || shown <= 0 || event.getCamera().getFluidInCamera() != FogType.NONE
-                || tremor.client.OilClient.cameraInOil(event.getCamera())) {
+        boolean on = active();
+        if (event.getCamera().getFluidInCamera() != FogType.NONE || tremor.client.OilClient.cameraInOil(event.getCamera())) {
             return;
         }
-        float d = (float) shown;
-        event.setRed(Mth.lerp(d, event.getRed(), ROSE_R));
-        event.setGreen(Mth.lerp(d, event.getGreen(), ROSE_G));
-        event.setBlue(Mth.lerp(d, event.getBlue(), ROSE_B));
+        if (on && shown > 0) {
+            float d = (float) shown;
+            event.setRed(Mth.lerp(d, event.getRed(), ROSE_R));
+            event.setGreen(Mth.lerp(d, event.getGreen(), ROSE_G));
+            event.setBlue(Mth.lerp(d, event.getBlue(), ROSE_B));
+        }
+        float veil = veil(event.getCamera());
+        if (veil > 0) {
+            event.setRed(Mth.lerp(veil, event.getRed(), tremor.client.OilClient.FOG_RED));
+            event.setGreen(Mth.lerp(veil, event.getGreen(), tremor.client.OilClient.FOG_GREEN));
+            event.setBlue(Mth.lerp(veil, event.getBlue(), tremor.client.OilClient.FOG_BLUE));
+        }
     }
 
     /** A small smooth shake of the view, nearer the crest more. */
@@ -157,7 +201,7 @@ public final class WaveDread {
         int chunks = (int) Math.floor(40 * ridge + random.nextDouble());
         for (int i = 0; i < chunks; i++) {
             double sAt = across + (random.nextDouble() - 0.5) * 2 * FOOT_REACH;
-            double dAt = travelled + footAhead + (random.nextDouble() - 0.5) * 6;
+            double dAt = travelled + field.lead(sAt) + footAhead + (random.nextDouble() - 0.5) * 6;
             double x = s.originX() + dx * dAt - dz * sAt, z = s.originZ() + dz * dAt + dx * sAt;
             if (Math.hypot(x - px, z - pz) > FOOT_REACH || Math.abs(along - dAt) > 2 * FOOT_REACH) {
                 continue;

@@ -14,9 +14,10 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
  * What the oil gives off instead of water's splashes, bubbles and sounds (which only water's tag brings): a few black
- * drops when a player steps or lands in it, a larger puff and a low dull sound when they sink into its deep, nothing
- * while they are under. Its steps are the thick wet steps of {@link #BED_SOUND}. Drawn on each client for the players
- * it sees; the sounds are vanilla's for now.
+ * drops when a player steps or lands in it, a low dull sound when they sink into its deep, nothing while they are
+ * under. (There was a puff of drops with that sound: thrown up past the eyes of the one sinking, each drop a block
+ * across, it covered their sky in black squares as they went under.) Its steps are the thick wet steps of
+ * {@link #BED_SOUND}. Drawn on each client for the players it sees; the sounds are vanilla's for now.
  */
 public final class OilEffects {
     /** The steps on the oil's bed: mud, pitched low. */
@@ -45,7 +46,6 @@ public final class OilEffects {
         double was = before == null ? 0 : before;
         double fall = -player.getDeltaMovement().y;
         if (was < DEEP && depth >= DEEP && fall > 0.05) {
-            drops(level, player, 24, 0.5);
             level.playLocalSound(player.getX(), player.getY(), player.getZ(), SoundEvents.MUD_BREAK,
                     SoundSource.PLAYERS, 1.0F, 0.45F, false);
         } else if (before == null && fall > 0.2) {

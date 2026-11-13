@@ -164,7 +164,8 @@ public final class Wasteland {
 
         /** Moves the wave on by a tick after the player, and tells the client every few ticks. */
         void advance(ServerPlayer p, long gameTime) {
-            double ahead = (p.getX() - originX) * dirX + (p.getZ() - originZ) * dirZ - trajectory.travelled();
+            // From the front's line where it passes the player: beside its axis the line stands further forward.
+            double ahead = field(gameTime, p).ahead(p.getX(), p.getZ());
             double dx = p.getX() - (holeX + 0.5), dz = p.getZ() - (holeZ + 0.5);
             double toOil = Math.hypot(dx, dz) - PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(seed));
             // Measured over half a second: the client's moves may reach the server unevenly from tick to tick. Only the

@@ -65,6 +65,11 @@ final class Column {
      */
     int wallStamp;
     int wallStack = -1;
+    /**
+     * The wasteland's wall: the columns beside this one as it was last marked, null where none stands that could
+     * cover its side.
+     */
+    Column wallNorth, wallSouth, wallWest, wallEast;
     /** In the wasteland: the copy of the creature's oil the wall's body is drawn in under its crust, by layer. */
     final java.util.Map<net.minecraft.client.renderer.RenderType, VertexList> oilMeshes = new java.util.HashMap<>();
     /** Tells the columns of two collections of a bump apart, within {@code DeformationRenderer.collect} only. */
