@@ -220,6 +220,7 @@ public final class OilRenderer {
             cells(out, oil.body(), cam, time);
             dabs(out, oil.stains(), oil.fullFill(), cam, cam, mc.level.getGameTime() + pt);
             buffers.endBatch(RenderType.solid());
+            beamSheen(oil, cam, time);
             return;
         }
         if (!oil.on()) {
@@ -275,6 +276,7 @@ public final class OilRenderer {
         if (sheen > 0.01) {
             sheen(event, head, cam, way, time);
         }
+        beamSheen(oil, cam, time);
         if (!oil.inRock()) {
             eyes(event, head, cam, time, 1, squash, oil.held() ? 0.012 : 0);
         }
@@ -650,7 +652,7 @@ public final class OilRenderer {
     private static void sheen(RenderLevelStageEvent event, Vec3 head, Vec3 cam, Vec3 way, double time) {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(GlowType.sheen(SHEEN));
-        float strength = (float) (0.32 * sheen);
+        float strength = (float) (0.5 * sheen);
         int n = 0;
         for (int i = 0; i < 3; i++) {
             box(out, behind(head, i * 0.33), cam, 0.53, time, n++, strength);
@@ -660,6 +662,48 @@ public final class OilRenderer {
         for (int i = body.length - 1; i >= Math.max(0, body.length - 3); i--) {
             BlockPos p = BlockPos.of(body[i]);
             box(out, new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5), cam, 0.52, time, n++, strength * 0.7f);
+        }
+        buffers.endBatch();
+    }
+
+    /** How strong the sheen is on each cell of oil the ultraviolet falls on (eased in and out cell by cell). */
+    private static final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap cellSheen = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
+    private static long cellSheenAt = -1;
+
+    /**
+     * The same fluorescence on every cell of oil inside the ultraviolet's beam, the oils barring crossings too: black
+     * on black rock they are only seen by it. Each cell's sheen eases in as the beam falls on it and out as it leaves.
+     */
+    private static void beamSheen(TremorOilPayload oil, Vec3 cam, double time) {
+        long now = System.nanoTime();
+        double dt = cellSheenAt < 0 ? 0 : Math.min(0.25, (now - cellSheenAt) / 1e9);
+        cellSheenAt = now;
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet lit = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        if (oil.uv() && oil.glow()) {
+            for (long c : oil.body()) {
+                if (inBeam(Vec3.atCenterOf(BlockPos.of(c)), eye, look)) {
+                    lit.add(c);
+                    cellSheen.putIfAbsent(c, 0);
+                }
+            }
+        }
+        if (cellSheen.isEmpty()) {
+            return;
+        }
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(GlowType.sheen(SHEEN));
+        for (var it = cellSheen.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            double v = e.getDoubleValue() + ((lit.contains(e.getLongKey()) ? 1 : 0) - e.getDoubleValue()) * Math.min(1, dt / 0.12);
+            if (v < 0.01 && !lit.contains(e.getLongKey())) {
+                it.remove();
+                continue;
+            }
+            e.setValue(v);
+            BlockPos p = BlockPos.of(e.getLongKey());
+            box(out, Vec3.atCenterOf(p), cam, 0.525, time, (int) (e.getLongKey() & 0xFFFF), (float) (0.4 * v));
         }
         buffers.endBatch();
     }

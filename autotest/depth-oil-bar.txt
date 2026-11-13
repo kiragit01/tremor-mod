@@ -1,0 +1,156 @@
+# A barred crossing, a film on normal (seed 1), shot at /tick rate 5, a frame about every three game ticks, frames
+# ud<number>: the player put two cells short of crossing 64 (the way turns up there, the dead end runs straight on);
+# the oil wells out of the side way into the crossing as the player comes; lit, it draws back into its side way;
+# the dash to the crossing and up the shaft, the beam kept on the side way; the light off: it wells out again
+# behind, seen from above.
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth glow on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd give @s tremor:uv_lamp
+wait 50
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+cmd tremor depth way 62
+lookat 33.5 157.5 -373.5
+cmd tick rate 5
+screenshot ud000
+wait 2
+screenshot ud001
+wait 2
+screenshot ud002
+wait 2
+screenshot ud003
+wait 2
+screenshot ud004
+wait 2
+screenshot ud005
+wait 2
+screenshot ud006
+wait 2
+log ud: lit at frame 7
+cmd tremor depth uv
+screenshot ud007
+wait 2
+screenshot ud008
+wait 2
+screenshot ud009
+wait 2
+screenshot ud010
+wait 2
+screenshot ud011
+wait 2
+screenshot ud012
+wait 2
+screenshot ud013
+wait 2
+log ud: the dash at frame 14
+press forward+sprint
+screenshot ud014
+wait 2
+lookat 33.5 157.5 -375.5
+screenshot ud015
+wait 2
+lookat 33.5 157.5 -375.5
+press forward+sprint+jump
+screenshot ud016
+wait 2
+lookat 33.5 157.5 -375.5
+screenshot ud017
+wait 2
+lookat 33.5 157.5 -375.5
+release
+press jump
+screenshot ud018
+wait 2
+lookat 33.5 157.5 -375.5
+screenshot ud019
+wait 2
+lookat 33.5 157.5 -375.5
+screenshot ud020
+wait 2
+lookat 33.5 157.5 -375.5
+screenshot ud021
+wait 2
+lookat 33.5 157.5 -375.5
+screenshot ud022
+wait 2
+lookat 33.5 157.5 -375.5
+screenshot ud023
+wait 2
+lookat 33.5 157.5 -375.5
+screenshot ud024
+wait 2
+lookat 33.5 157.5 -375.5
+screenshot ud025
+wait 2
+lookat 33.5 157.5 -375.5
+release
+log ud: light off at frame 26
+cmd tremor depth uv
+look 180.00 75.00
+screenshot ud026
+wait 2
+screenshot ud027
+wait 2
+screenshot ud028
+wait 2
+screenshot ud029
+wait 2
+screenshot ud030
+wait 2
+screenshot ud031
+wait 2
+screenshot ud032
+wait 2
+screenshot ud033
+wait 2
+screenshot ud034
+wait 2
+screenshot ud035
+wait 2
+screenshot ud036
+wait 2
+screenshot ud037
+wait 2
+screenshot ud038
+wait 2
+screenshot ud039
+wait 2
+screenshot ud040
+wait 2
+screenshot ud041
+wait 2
+screenshot ud042
+wait 2
+screenshot ud043
+wait 2
+screenshot ud044
+wait 2
+screenshot ud045
+wait 2
+screenshot ud046
+wait 2
+screenshot ud047
+wait 2
+screenshot ud048
+wait 2
+screenshot ud049
+wait 2
+screenshot ud050
+wait 2
+cmd tick rate 20
+cmd tremor depth leave
+wait 100

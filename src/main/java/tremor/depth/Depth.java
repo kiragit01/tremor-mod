@@ -657,9 +657,15 @@ public final class Depth {
     private static void beam(Event e, ServerPlayer player, ServerLevel level) {
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
         Map<BlockPos, Integer> wanted = new HashMap<>();
+        // Where the view meets rock (or the oil): a light meant further on sits just short of it instead, so the beam
+        // lights the wall it falls on even where the way bends close ahead.
+        var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, eye.add(look.scale(BEAM_AT[BEAM_AT.length - 1])),
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
+        double open = hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS ? Double.MAX_VALUE
+                : hit.getLocation().distanceTo(eye) - 0.5;
         // Cranking, the lamp is dark.
         for (int n = 0; n < BEAM_AT.length && !e.cranking; n++) {
-            BlockPos pos = BlockPos.containing(eye.add(look.scale(BEAM_AT[n])));
+            BlockPos pos = BlockPos.containing(eye.add(look.scale(Math.max(0.3, Math.min(BEAM_AT[n], open)))));
             if (!e.keep.contains(pos)) {
                 wanted.merge(pos, e.uv ? UV_LEVEL[n] : BEAM_LEVEL[n], Math::max);
             }

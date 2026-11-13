@@ -371,6 +371,11 @@ public final class DepthClient {
         if (event.getEntity() instanceof LocalPlayer player && here() && Depth.cranking(player)) {
             event.getInput().forwardImpulse *= CRANK_PACE / 0.2f;
             event.getInput().leftImpulse *= CRANK_PACE / 0.2f;
+            // The game will not start a sprint (in water: a swim) while an item is in use, and in a tunnel one block
+            // high a player who is not swimming only crawls: cranking, the swim key still swims.
+            if (player.isInWater() && Minecraft.getInstance().options.keySprint.isDown() && event.getInput().hasForwardImpulse()) {
+                player.setSprinting(true);
+            }
         }
         if (event.getEntity() instanceof LocalPlayer && here() && oil.pilot() && oil.slow()) {
             // The pilot playing a slow player (a proof's tool): 60% of the swim.
