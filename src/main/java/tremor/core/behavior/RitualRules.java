@@ -43,6 +43,14 @@ public final class RitualRules {
      * the 0.6 the renderer's own watch counts as the ground jumping.
      */
     public static final double MOST_RISE = 10;
+    /**
+     * A hill that is growing, or may be, crawls at this share of its smooth speed (its growing adds to what its
+     * crawling does to a block), one flowing into another at this share (its own hill sinks under it as it goes).
+     */
+    public static final double GROWING_SHARE = 0.9, POURING_SHARE = 0.6;
+    /** One flowing into another follows its falling mass in height within this long (seconds; a tremor's own: 0.35). */
+    public static final double POUR_SMOOTHING = 0.08;
+
     /** Each comes straight in to this far from the player (blocks), and circles there until all gather. */
     public static final double RING_LEAST = 14;
     /** Circling, each heads for the place this far round the player from where it is (radians). */

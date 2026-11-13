@@ -87,7 +87,8 @@ public final class BumpShape {
      * How far the hollows and the outline sway in time (in their noise's own lattice): slowly there and back, on
      * whole numbers of turns of the jitter's period, so the wrapped clock ({@link #JITTER_PERIOD_SECONDS}) shows no seam.
      */
-    static final double SWAY = 0.6;
+    static final double SWAY = 0.35;
+
     /** Perlin noise seldom leaves ±0.7: stretched by this and clamped, it fills ±1. */
     static final double NOISE_GAIN = 1.4;
 

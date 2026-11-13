@@ -369,7 +369,7 @@ public final class Ritual {
             if (d > RitualRules.RING_LEAST + RitualRules.GATHER_SLACK) {
                 far++;
             }
-            member.entity().speedCap = smooth(member.entity());
+            member.entity().speedCap = smooth(member.entity(), false);
             // Straight in; there, round the player, each its own way, until all gather.
             double[] to = d > RitualRules.RING_LEAST + 2
                     ? RitualRules.onRing(at.x(), at.z(), p.x, p.z, RitualRules.RING_LEAST)
@@ -460,7 +460,7 @@ public final class Ritual {
         double[] gather = RitualRules.gatherAt(p.x, p.z, state.gatherYaw, RitualRules.RING_LEAST);
         for (TremorRuntime member : state.members) {
             Vec3 at = member.entity().crawler().position();
-            member.entity().speedCap = smooth(member.entity());
+            member.entity().speedCap = smooth(member.entity(), false);
             send(level, state, member, RitualRules.toward(at.x(), at.z(), p.x, p.z, gather[0], gather[1],
                     RitualRules.RING_LEAST, RitualRules.CIRCLE_STEP), p.y);
         }
@@ -491,7 +491,7 @@ public final class Ritual {
             return;
         }
         if ((now - state.phaseSince) % AIM_TICKS == 0) {
-            huge.speedCap = Math.min(RitualRules.TAKE_SPEED, smooth(huge));
+            huge.speedCap = Math.min(RitualRules.TAKE_SPEED, smooth(huge, false));
             send(level, state, state.huge, RitualRules.past(at.x(), at.z(), p.x, p.z, side), p.y);
         }
     }
@@ -554,12 +554,17 @@ public final class Ritual {
 
     /**
      * The fastest one of the multitude may crawl as its hill is now ({@link RitualRules#smoothSpeed}), so that no
-     * block of it rises faster than the renderer's watch allows a hill's.
+     * block of it rises faster than the renderer's watch allows a hill's: by the height it has, or is growing to,
+     * whichever is more, and a share less for what its growing adds to its crawling; one flowing into another
+     * ({@code pouring}) a good deal less, since its own hill sinks under it as it goes.
      */
-    private static double smooth(TremorEntity entity) {
+    private static double smooth(TremorEntity entity, boolean pouring) {
         tremor.core.shape.BumpParams shape = entity.shape();
-        return RitualRules.smoothSpeed(shape.amplitude()
-                * tremor.config.TremorConfig.COMMON.amplitudeFactor(entity.stage()), shape.sigmaFront());
+        double height = Math.max(entity.crawler().amplitude(), Math.max(shape.amplitude(), Mass.height(
+                entity.params().bumpParams().amplitude(), entity.mass()))
+                * tremor.config.TremorConfig.COMMON.amplitudeFactor(entity.stage()));
+        return (pouring ? RitualRules.POURING_SHARE : RitualRules.GROWING_SHARE)
+                * RitualRules.smoothSpeed(height, shape.sigmaFront());
     }
 
     /** How far round the player at {@code p} one of the multitude is from the gathering place (radians). */
@@ -605,6 +610,9 @@ public final class Ritual {
         k.setMass(mass);
         k.easeMass(k.shownMass(), mass, now, RitualRules.POUR_TICKS);
         g.easeMass(g.shownMass(), 0, now, RitualRules.POUR_TICKS);
+        // Its height keeps up with its mass: lagging a third of a second behind (a tremor's own smoothing), the hill
+        // was still two blocks high when it was narrowed to a spike, and that spike crawling jumped the ground.
+        giver.setParam(Param.AMPLITUDE_SMOOTHING, RitualRules.POUR_SMOOTHING);
         state.members.remove(giver);
         state.sent.remove(giver);
         state.pours.add(new Pour(giver, keeper, now));
@@ -629,7 +637,9 @@ public final class Ritual {
             } else if (since % AIM_TICKS == 0) {
                 Vec3 at = k.crawler().position();
                 double left = Math.max(AIM_TICKS, RitualRules.POUR_TICKS - since) / 20.0;
-                g.speedCap = Math.min(smooth(g), k.crawler().speed() + TremorManager.horizontal(g, at.x(), at.z()) / left);
+                g.speedCap = Math.min(smooth(g, true),
+                        k.crawler().speed() + TremorManager.horizontal(g, at.x(), at.z()) / left);
+
 
                 long goal = pour.giver().snap(BlockPos.containing(at.x(), at.y(), at.z()));
                 if (goal != SurfaceGraph.NO_NODE) {
