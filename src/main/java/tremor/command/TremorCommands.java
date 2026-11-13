@@ -145,6 +145,7 @@ public final class TremorCommands {
                                 .then(Commands.argument("pos", BlockPosArgument.blockPos())
                                         .executes(ctx -> spawnCrawler(ctx, BlockPosArgument.getBlockPos(ctx, "pos")))))
                         .then(Commands.literal("clear").executes(TremorCommands::clearCrawlers)))
+                .then(Commands.literal("cache").executes(TremorCommands::cache))
                 .then(Commands.literal("goto")
                         .executes(ctx -> goTo(ctx, null))
                         .then(Commands.argument("pos", BlockPosArgument.blockPos())
@@ -178,6 +179,20 @@ public final class TremorCommands {
                                 .executes(ctx -> voice(ctx, DoubleArgumentType.getDouble(ctx, "db"), false))
                                 .then(Commands.literal("whisper").executes(ctx -> voice(ctx,
                                         DoubleArgumentType.getDouble(ctx, "db"), true)))))
+                .then(Commands.literal("merge").executes(ctx -> merge(ctx, MERGE_RADIUS))
+                        .then(Commands.argument("radius", DoubleArgumentType.doubleArg(1, 1000))
+                                .executes(ctx -> merge(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
+                .then(Commands.literal("split").executes(TremorCommands::split))
+                .then(Commands.literal("ritual").executes(ctx -> ritual(ctx, null))
+                        .then(Commands.literal("at").then(Commands.argument("pos",
+                                net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3()).executes(ctx -> ritual(
+                                ctx, net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "pos")))))
+                        .then(Commands.literal("stop").executes(ctx -> {
+                            boolean stopped = tremor.entity.Ritual.stop(ctx.getSource().getLevel());
+                            answer(ctx.getSource(), () -> Component.literal(stopped ? "The ritual is over"
+                                    : "No ritual here"));
+                            return stopped ? 1 : 0;
+                        })))
                 .then(Commands.literal("echo").executes(TremorCommands::echo))
                 .then(Commands.literal("ambush").executes(TremorCommands::ambush)
                         .then(Commands.literal("stop").executes(TremorCommands::ambushStop)))
@@ -272,6 +287,78 @@ public final class TremorCommands {
                 ? "Short tremor answers above the hotbar, not in the chat (/tremor probe quiet off)"
                 : "Tremor answers in the chat"));
         return quiet ? 1 : 0;
+    }
+
+    /** {@code /tremor merge}: the radius around whoever runs it when none is given (blocks). */
+    private static final double MERGE_RADIUS = 48;
+
+    /**
+     * {@code /tremor merge [radius]}: every tremor within the radius of whoever runs it joins the others, pair by
+     * pair, into one ({@link tremor.entity.Joining}); for trying and filming. Who ran it is told when it is done.
+     */
+    /**
+     * {@code /tremor ritual [at <pos>]}: the shards' ritual starts for the player who runs it, as if the shards were
+     * given; with {@code at}, for a film, it closes on that place instead of the player (who is still the one taken).
+     */
+    private static int ritual(CommandContext<CommandSourceStack> ctx, net.minecraft.world.phys.Vec3 focus)
+            throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (!tremor.entity.Ritual.start(player, focus)) {
+            ctx.getSource().sendFailure(Component.literal("A ritual runs here already"));
+            return 0;
+        }
+        answer(ctx.getSource(), () -> Component.literal("The ground falls still"));
+        return 1;
+    }
+
+    private static int merge(CommandContext<CommandSourceStack> ctx, double radius) {
+        CommandSourceStack source = ctx.getSource();
+        net.minecraft.world.phys.Vec3 p = source.getPosition();
+        UUID requester = source.getEntity() instanceof ServerPlayer player ? player.getUUID() : null;
+        int count = tremor.entity.Joining.merge(source.getLevel(), new Vec3(p.x, p.y, p.z), radius, requester);
+        if (count < 2) {
+            source.sendFailure(Component.literal(String.format(Locale.ROOT, "%s free tremor within %.0f blocks: "
+                    + "nothing to join", count == 0 ? "No" : "Only one", radius)));
+            return 0;
+        }
+        answer(source, () -> Component.literal(count + " tremors go to each other to join, pair by pair, into one"));
+        return count;
+    }
+
+    /**
+     * {@code /tremor split}: the nearest tremor of mass above 1 that is not joining divides now, as it does by itself
+     * after a calm while ({@link tremor.entity.Joining#divide}).
+     */
+    private static int split(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        TremorRuntime heavy = null;
+        double best = Double.POSITIVE_INFINITY;
+        for (TremorRuntime runtime : TremorManager.runtimes(source.getLevel())) {
+            TremorEntity entity = runtime.entity();
+            if (entity != null && entity.mass() > 1 && tremor.entity.Joining.free(runtime)) {
+                Vec3 at = entity.crawler().position();
+                double d = source.getPosition().distanceToSqr(at.x(), at.y(), at.z());
+                if (d < best) {
+                    best = d;
+                    heavy = runtime;
+                }
+            }
+        }
+        if (heavy == null) {
+            source.sendFailure(Component.literal("No tremor heavier than 1 that is free to divide"));
+            return 0;
+        }
+        TremorEntity entity = heavy.entity();
+        int mass = entity.mass();
+        TremorEntity half = tremor.entity.Joining.divide(heavy);
+        if (half == null) {
+            source.sendFailure(Component.literal("Tremor #" + entity.instance() + " has no room to divide here"));
+            return 0;
+        }
+        answer(source, () -> Component.literal(String.format(Locale.ROOT, "Tremor #%d of mass %d divides: it keeps "
+                + "%d, tremor #%d of mass %d grows out of it", entity.instance(), mass, entity.mass(), half.instance(),
+                half.mass())));
+        return half.instance();
     }
 
     /** {@code /tremor ambush}: the nearest tremor lies in wait where it is ({@link TremorRuntime#lurk}). */
@@ -698,8 +785,10 @@ public final class TremorCommands {
         Crawler crawler = entity.crawler();
         long node = runtime.currentNode();
         StringBuilder text = new StringBuilder();
-        text.append(String.format(Locale.ROOT, "Tremor #%d in %s: stage %s%s", entity.instance(),
+        text.append(String.format(Locale.ROOT, "Tremor #%d in %s: stage %s, mass %d%s%s", entity.instance(),
                 source.getLevel().dimension().location(), entity.stage().name().toLowerCase(Locale.ROOT),
+                entity.mass(), entity.massEasing(source.getLevel().getGameTime())
+                        ? String.format(Locale.ROOT, " (drawn at %.2f)", entity.shownMass()) : "",
                 runtime.isPaused() ? " (paused: its chunk is not loaded)" : ""));
         text.append(String.format(Locale.ROOT, "\nAnger %.1f of %.0f; last heard: %s", entity.anger(),
                 TremorEntity.MAX_ANGER, heard(entity.lastHeard(), source.getLevel().getGameTime())));
@@ -718,8 +807,9 @@ public final class TremorCommands {
         text.append(String.format(Locale.ROOT, "\nNormal %s, forward %s", vec(crawler.normal()), vec(crawler.forward())));
         // The stage's cruise speed and bump height (SPEC 8).
         text.append(String.format(Locale.ROOT, "\nSpeed %.2f of %.2f b/s, amplitude %.2f of %.2f%s", crawler.speed(),
-                entity.params().get(Param.SPEED) * TremorConfig.COMMON.speedFactor(entity.stage()),
-                crawler.amplitude(), entity.params().get(Param.AMPLITUDE) * (entity.leaving() || runtime.absorbed()
+                entity.params().get(Param.SPEED) * TremorConfig.COMMON.speedFactor(entity.stage())
+                        * tremor.core.behavior.Mass.speedScale(entity.shownMass()),
+                crawler.amplitude(), entity.shape().amplitude() * (entity.leaving() || runtime.absorbed()
                         ? 0 : TremorConfig.COMMON.amplitudeFactor(entity.stage())),
                 crawler.diving() ? ", diving" : ""));
         BlockPos target = entity.target();
@@ -751,8 +841,8 @@ public final class TremorCommands {
             TremorEntity more = other.entity();
             if (other != runtime && more != null) {
                 Vec3 at = more.crawler().position();
-                text.append(String.format(Locale.ROOT, "\nAlso tremor #%d: %s, %.0f blocks away, at %s",
-                        more.instance(), more.stage().name().toLowerCase(Locale.ROOT),
+                text.append(String.format(Locale.ROOT, "\nAlso tremor #%d: %s, mass %d, %.0f blocks away, at %s",
+                        more.instance(), more.stage().name().toLowerCase(Locale.ROOT), more.mass(),
                         Math.sqrt(source.getPosition().distanceToSqr(at.x(), at.y(), at.z())), vec(at)));
             }
         }
@@ -840,6 +930,32 @@ public final class TremorCommands {
     }
 
     /** The entity nearest to where the command runs (a dimension may have several). */
+    /**
+     * {@code /tremor cache}: the terrain the entities of this dimension hold (benchmarks): caches, 16³ sections and
+     * about how much memory, sections read from the world so far and the time that took.
+     */
+    private static int cache(CommandContext<CommandSourceStack> ctx) {
+        java.util.Set<tremor.core.voxel.VoxelCache> seen = java.util.Collections.newSetFromMap(
+                new java.util.IdentityHashMap<>());
+        long sections = 0, loads = 0, nanos = 0;
+        for (TremorRuntime runtime : TremorManager.runtimes(ctx.getSource().getLevel())) {
+            tremor.core.voxel.VoxelCache cache = runtime.cache();
+            if (seen.add(cache)) {
+                sections += cache.sections();
+                loads += cache.loads();
+                nanos += cache.loadNanos();
+            }
+        }
+        long caches = seen.size(), s = sections, l = loads, n = nanos;
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                "Terrain cache: %d caches, %d sections (~%.1f MB), %d sections read, %.1f ms reading", caches, s,
+                s * SECTION_BYTES / 1048576.0, l, n / 1e6)), false);
+        return (int) caches;
+    }
+
+    /** About the memory of a cached section: two bitsets of 4096 bits, its object and its table slot. */
+    private static final int SECTION_BYTES = 2 * 512 + 64;
+
     private static TremorRuntime requireRuntime(CommandSourceStack source) throws CommandSyntaxException {
         TremorRuntime runtime = TremorManager.nearest(source.getLevel(), source.getPosition().x,
                 source.getPosition().y, source.getPosition().z);

@@ -130,7 +130,9 @@ final class AutoTestRunner {
     private static final int LOADING_ERROR_POLLS = 2;
     private static final String SCREENSHOT_FAILURE_KEY = "screenshot.failure";
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    private static final int RENDER_DISTANCE = 12;
+    /** Chunks drawn around the player; TREMOR_AUTOTEST_RD sets more (benchmarks of giants seen from far). */
+    private static final int RENDER_DISTANCE = System.getenv("TREMOR_AUTOTEST_RD") != null
+            ? Integer.parseInt(System.getenv("TREMOR_AUTOTEST_RD")) : 12;
     /** Mojang name of {@code LocalPlayer}'s protected double-tap sprint window, see {@link #suppressDoubleTapSprint}. */
     private static final String SPRINT_TRIGGER_FIELD = "sprintTriggerTime";
     /** Button labels that mean "go ahead" on screens that can interrupt world loading, in order of preference. */
@@ -826,6 +828,21 @@ final class AutoTestRunner {
             case LOOK -> look(player, step.yaw(), step.pitch());
             case LOOKAT -> {
                 String[] xyz = step.text().split(" ");
+                if (step.text().equals("tremor")) {
+                    // A film's camera on a tremor whose way the script cannot know (the ritual's huge one).
+                    tremor.client.ClientTremor.RenderState biggest = null;
+                    for (tremor.client.ClientTremor.RenderState state : tremor.client.ClientTremor.renderStates(mc.level, 0)) {
+                        if (biggest == null || state.params().amplitude() > biggest.params().amplitude()) {
+                            biggest = state;
+                        }
+                    }
+                    if (biggest == null) {
+                        break;
+                    }
+                    tremor.core.math.Vec3 c = biggest.frame().center();
+                    xyz = new String[]{String.valueOf(c.x()), String.valueOf(c.y() + biggest.params().amplitude() / 2),
+                            String.valueOf(c.z())};
+                }
                 double dx = Double.parseDouble(xyz[0]) - player.getX();
                 double dy = Double.parseDouble(xyz[1]) - player.getEyeY();
                 double dz = Double.parseDouble(xyz[2]) - player.getZ();

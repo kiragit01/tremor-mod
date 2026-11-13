@@ -87,6 +87,8 @@ public final class Tremor {
         game.addListener(tremor.entity.Frenzy::onItemToss);
         game.addListener(tremor.entity.Frenzy::onLevelTick);
         game.addListener(tremor.entity.Frenzy::onServerStopped);
+        game.addListener(tremor.entity.Ritual::onLevelTick);
+        game.addListener(tremor.entity.Ritual::onServerStopped);
         game.addListener(tremor.entity.StalactiteCrawlers::onLevelTick);
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, tremor.entity.StalactiteCrawlers::onBlockBreak); // a cancel wins
         game.addListener(tremor.entity.StalactiteCrawlers::onServerStopped);
