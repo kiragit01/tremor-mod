@@ -137,6 +137,36 @@ public final class DepthTail {
         return true;
     }
 
+    /** How far from the player's middle a block's middle is kept (blocks): its corner clears a standing player. */
+    public static final double CLEAR = 1.8;
+
+    /**
+     * Moves the block's middle in {@code into[0..2]} round the player whose middle is at {@code (px, py, pz)}, never
+     * through them (the owner): within {@code 2 * CLEAR} it is pushed outward, by {@code CLEAR} at the middle and by
+     * nothing at {@code 2 * CLEAR}, smoothly and without ever folding back, so the blocks part round the player as
+     * they drift on and close again behind, and a block that came to the player's place steps aside rather than
+     * popping. Still a function of where things are, so nothing is kept from frame to frame.
+     */
+    public static void aside(double[] into, double px, double py, double pz) {
+        double dx = into[0] - px, dy = into[1] - py, dz = into[2] - pz, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double reach = 2 * CLEAR;
+        if (d >= reach) {
+            return;
+        }
+        double gap = 1 - d / reach;
+        if (d < 1e-6) {
+            // Right at the middle: up.
+            dx = 0;
+            dy = 1;
+            dz = 0;
+            d = 1;
+        }
+        double push = CLEAR * gap * gap / d;
+        into[0] += dx * push;
+        into[1] += dy * push;
+        into[2] += dz * push;
+    }
+
     /** The world point of {@code (u, v, w)} on a body in pose {@code p}. */
     static double[] world(DepthChase.Pose p, double[] b) {
         double[] f = p.f(), up = p.up(), side = p.side();

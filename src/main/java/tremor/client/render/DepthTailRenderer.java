@@ -75,10 +75,16 @@ final class DepthTailRenderer {
         double setOff = route != null && s.chase() >= 0 ? (s.chase() - s.start()) / 20.0 : Double.POSITIVE_INFINITY;
         DoubleFunction<DepthChase.Pose> chase = at -> DepthChase.pose(route, at - setOff);
         VertexConsumer solid = buffers.getBuffer(RenderType.solid());
+        var player = Minecraft.getInstance().player;
+        Vec3 me = player == null ? null : player.getBoundingBox().getCenter();
         for (long n = DepthTail.first(t, rate); n <= DepthTail.last(t, rate); n++) {
             // Sunk beyond the fog by the end of its life.
             if (!DepthTail.at(n, rate, t, DepthTail.born(n, rate) >= setOff ? chase : scene, vis + 10, block)) {
                 continue;
+            }
+            if (me != null) {
+                // Round the player, never through them.
+                DepthTail.aside(block, me.x, me.y, me.z);
             }
             double x = block[0] - cam.x, y = block[1] - cam.y, z = block[2] - cam.z, d2 = x * x + y * y + z * z;
             if (d2 > vis * vis) {

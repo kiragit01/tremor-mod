@@ -210,4 +210,30 @@ class DepthTailTest {
             assertTrue(from - p[1] > DEEP - 9, "block " + n + " sank only " + (from - p[1]));
         }
     }
+
+    /** The owner: the tail goes round the player, never through them; and a block passing by moves on smoothly. */
+    @Test
+    void blocksGoRoundThePlayer() {
+        java.util.Random r = new java.util.Random(3);
+        for (int i = 0; i < 20000; i++) {
+            double[] p = {r.nextGaussian() * 2, r.nextGaussian() * 2, r.nextGaussian() * 2};
+            double d0 = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+            DepthTail.aside(p, 0, 0, 0);
+            double d = Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+            assertTrue(d >= DepthTail.CLEAR - 1e-9, "a block " + d + " from the player's middle");
+            assertTrue(d >= d0 - 1e-9 && (d0 < 2 * DepthTail.CLEAR || d == d0), "pushed in, or moved from afar");
+        }
+        // A block drifting half a block off the player's middle: no jump between two frames (one dead on the middle
+        // whips over them faster, the price of never going through).
+        double[] last = null;
+        for (double x = -5; x <= 5; x += 0.01) {
+            double[] p = {x, 0.5, 0};
+            DepthTail.aside(p, 0, 0, 0);
+            if (last != null) {
+                double step = Math.sqrt(Math.pow(p[0] - last[0], 2) + Math.pow(p[1] - last[1], 2));
+                assertTrue(step < 0.1, "a jump of " + step + " at x " + x);
+            }
+            last = p;
+        }
+    }
 }
