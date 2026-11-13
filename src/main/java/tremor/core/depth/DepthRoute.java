@@ -51,6 +51,36 @@ public final class DepthRoute {
      * drawn from the seed as ever.
      */
     public static DepthRoute of(long seed, double sx, double sy, double sz, double setOffYaw, double firstLeg) {
+        return of(seed, sx, sy, sz, setOffYaw, firstLeg, 3);
+    }
+
+    /**
+     * Each leg's shortest and longest (blocks) on the world's {@code difficulty} (1 easy, 2 normal, 3 hard; anything
+     * else as hard), so that the chase stays a breath behind the slowest player as well as the fastest: a player at 60%
+     * of a sprint-swim has some 35 blocks of air, and from a pocket to the next one they also drop out and climb up a
+     * throat (some 14 blocks more). On easy they reach every pocket with a little air to spare, on normal with almost
+     * none; hard keeps the legs a fast player needs. Provisional.
+     */
+    public static double[] legs(int difficulty) {
+        return switch (difficulty) {
+            case 1 -> new double[]{13, 17};
+            case 2 -> new double[]{18, 22};
+            default -> new double[]{LEG_MIN, LEG_MAX};
+        };
+    }
+
+    /**
+     * The first leg on {@code difficulty}: at most {@code shortOfSight} (the edge of sight less a margin), and no longer
+     * than the difficulty's longest leg and a throat's climb (from the arrival there is no drop out of a pocket).
+     */
+    public static double firstLeg(int difficulty, double shortOfSight) {
+        return Math.max(12, Math.min(shortOfSight, legs(difficulty)[1] + 7));
+    }
+
+    /** {@link #of(long, double, double, double, double, double)} with the legs of {@code difficulty} ({@link #legs}). */
+    public static DepthRoute of(long seed, double sx, double sy, double sz, double setOffYaw, double firstLeg,
+                                int difficulty) {
+        double[] legs = legs(difficulty);
         Random random = new Random(seed);
         int n = SHELTERS + 2;
         double[] x = new double[n], y = new double[n], z = new double[n], s = new double[n];
@@ -80,10 +110,12 @@ public final class DepthRoute {
             if (y[i - 1] + dy > sy + ABOVE || y[i - 1] + dy < sy - BELOW) {
                 dy = -dy;
             }
-            double leg = LEG_MIN + random.nextDouble() * (LEG_MAX - LEG_MIN);
+            double leg = legs[0] + random.nextDouble() * (legs[1] - legs[0]);
             if (i == 1 && !Double.isNaN(firstLeg)) {
                 leg = firstLeg;
             }
+            // A short leg climbs or sinks less, so the way between pockets is never steep.
+            dy = Math.signum(dy) * Math.min(Math.abs(dy), leg / 3);
             double flat = Math.sqrt(leg * leg - dy * dy);
             x[i] = x[i - 1] + flat * Math.sin(yaw);
             y[i] = y[i - 1] + dy;

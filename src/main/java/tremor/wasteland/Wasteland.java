@@ -159,9 +159,9 @@ public final class Wasteland {
                 speedTicks = 0;
             }
             double speed = runSpeed;
-            trajectory.step(0.05, ahead, toOil, speed, tremor.core.chase.ChasePace.of(p.level().getDifficulty().getId()));
+            trajectory.step(0.05, ahead, toOil, speed, FrontTrajectory.tuning(p.level().getDifficulty().getId()));
             if (toOil > 0 && ahead - FrontTrajectory.LEAD < 2 * tremor.core.chase.ChasePace.wanted(
-                    tremor.core.chase.ChasePace.of(p.level().getDifficulty().getId()), FrontTrajectory.SPRINT)) {
+                    FrontTrajectory.tuning(p.level().getDifficulty().getId()), FrontTrajectory.SPRINT)) {
                 // For the proof's table: how near it kept while the player ran within its reach.
                 least = Math.min(least, ahead - FrontTrajectory.LEAD);
                 sumGap += ahead - FrontTrajectory.LEAD;

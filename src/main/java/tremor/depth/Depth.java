@@ -138,6 +138,8 @@ public final class Depth {
         DepthRoute route;
         /** Where the route was laid from, its set-off yaw and first leg; a first leg of -1: the seed's own route. */
         double routeX, routeY, routeZ, routeYaw, routeFirst;
+        /** The difficulty the route was laid on: it sets the legs. */
+        int routeLegs = 3;
         /** The first frame: the creature swimming up ({@link DepthMotion#along}), and the way it swims once chosen. */
         final boolean up;
         double wayX = 1, wayZ;
@@ -306,10 +308,12 @@ public final class Depth {
                         .then(Commands.literal("flawless").executes(ctx -> autopilotCommand(ctx, 1)))
                         .then(Commands.literal("slow").executes(ctx -> autopilotCommand(ctx, 2)))
                         .then(Commands.literal("run").executes(ctx -> autopilotCommand(ctx, 3)))
-                        .then(Commands.literal("walk").executes(ctx -> autopilotCommand(ctx, 4))))
+                        .then(Commands.literal("walk").executes(ctx -> autopilotCommand(ctx, 4)))
+                        .then(Commands.literal("back").executes(ctx -> autopilotCommand(ctx, 5))))
                 .then(Commands.literal("opening")
                         .then(Commands.literal("up").executes(ctx -> openingCommand(ctx, true)))
                         .then(Commands.literal("old").executes(ctx -> openingCommand(ctx, false))))
+                .then(DepthFilmCommand.command())
                 .then(Commands.literal("seed").then(Commands.argument("seed", LongArgumentType.longArg())
                         .executes(Depth::seedCommand)))
                 .then(Commands.literal("tunnels").executes(ctx -> tunnelsCommand(ctx, null))
@@ -542,7 +546,7 @@ public final class Depth {
             sendHunt(event, player);
         } else {
             PacketDistributor.sendToPlayer(player, new tremor.network.TremorHuntPayload(false, 0, 0, 0, 1, 0, 0, new long[0],
-                    -1, 0, 0, 0, 0, 0, 1, 0, 1, mode));
+                    -1, 0, 0, 0, 0, 0, 1, 0, 1, mode, 3));
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: autopilot "
                 + new String[]{"off", "flawless", "slow", "run (wasteland)", "walk (wasteland)"}[mode]), false);
@@ -943,8 +947,9 @@ public final class Depth {
         e.routeY = Math.max(ARRIVE_Y - 25, Math.min(ARRIVE_Y + 25, c.y));
         e.routeZ = c.z;
         e.routeYaw = Math.atan2(ax, -az);
-        e.routeFirst = Math.max(20, visibility - FIRST_SHORT_OF_SIGHT);
-        e.lay(DepthRoute.of(e.seed, e.routeX, e.routeY, e.routeZ, e.routeYaw, e.routeFirst));
+        e.routeLegs = level.getDifficulty().getId();
+        e.routeFirst = DepthRoute.firstLeg(e.routeLegs, Math.max(20, visibility - FIRST_SHORT_OF_SIGHT));
+        e.lay(DepthRoute.of(e.seed, e.routeX, e.routeY, e.routeZ, e.routeYaw, e.routeFirst, e.routeLegs));
         buildShelters(e, level);
         buildWall(e, level);
         buildTunnels(e, level);
@@ -1167,7 +1172,7 @@ public final class Depth {
                 p == null ? 0 : p.x(), p == null ? 0 : p.y(), p == null ? 0 : p.z(),
                 p == null ? 1 : (float) p.f()[0], p == null ? 0 : (float) p.f()[1], p == null ? 0 : (float) p.f()[2],
                 e.eaten.clone(), e.lunge, e.routeX, e.routeY, e.routeZ, (float) e.routeYaw, (float) e.routeFirst,
-                (float) e.wayX, (float) e.wayZ, e.up ? 1 : 0, autopilot));
+                (float) e.wayX, (float) e.wayZ, e.up ? 1 : 0, autopilot, e.routeLegs));
     }
 
     /** Seconds after the route is laid when the creature sets off even if the player has not reached the first shelter. */
@@ -1234,6 +1239,8 @@ public final class Depth {
             Blocks.POLISHED_BLACKSTONE};
     /** The faint warm light in each shelter's pocket. */
     static final int SHELTER_LIGHT = 10;
+    /** How far down the shelters' chains run (y): a little over the floor, far out of sight. */
+    static final int CHAIN_BOTTOM = 4;
 
     /**
      * Builds the route's shelters ({@link DepthShelter}) under the black of arrival, so none appears in sight. Written
@@ -1248,9 +1255,32 @@ public final class Depth {
             for (int[] c : DepthShelter.cells(e.seed, i)) {
                 BlockPos pos = origin.offset(c[0], c[1], c[2]);
                 BlockState state = c[3] == DepthShelter.AIR ? Blocks.AIR.defaultBlockState()
-                        : c[3] == DepthShelter.LIGHT ? Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, SHELTER_LIGHT)
+                        // The pocket's light is a lantern hung from its roof: no light without a thing that gives it.
+                        : c[3] == DepthShelter.LIGHT ? Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true)
                         : palette[c[3]].defaultBlockState();
                 level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+                e.built.add(pos);
+                blocks.add(pos);
+            }
+            // A chain from under the shell straight down into the dark, nearly to the floor: it gives the depth its
+            // scale. Last in the list, so a shelter that is eaten loses it first, from its unseen bottom up.
+            double ax = e.route.x(i + 1) - e.route.x(i - 1), az = e.route.z(i + 1) - e.route.z(i - 1);
+            BlockState link = Blocks.CHAIN.defaultBlockState().setValue(net.minecraft.world.level.block.ChainBlock.WATERLOGGED, true);
+            // The line's fixing: a lantern on a link of chain under the shell. The client draws the lantern (so the
+            // first one reads far off through the fog); its light is a real light block where it hangs.
+            int[] lamp = DepthShelter.chain(e.seed, i, ax, az);
+            BlockPos fix = origin.offset(lamp[0], lamp[1], lamp[2]);
+            level.setBlock(fix, link, Block.UPDATE_CLIENTS);
+            level.setBlock(fix.below(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15)
+                    .setValue(LightBlock.WATERLOGGED, true), Block.UPDATE_CLIENTS);
+            e.built.add(fix);
+            e.built.add(fix.below());
+            blocks.add(fix);
+            blocks.add(fix.below());
+            int[] chain = DepthShelter.rope(e.seed, i, ax, az);
+            for (int y = origin.getY() + chain[1]; y >= CHAIN_BOTTOM; y--) {
+                BlockPos pos = new BlockPos(origin.getX() + chain[0], y, origin.getZ() + chain[2]);
+                level.setBlock(pos, link, Block.UPDATE_CLIENTS);
                 e.built.add(pos);
                 blocks.add(pos);
             }

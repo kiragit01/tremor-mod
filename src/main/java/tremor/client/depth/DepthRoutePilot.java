@@ -57,10 +57,12 @@ final class DepthRoutePilot {
         driving = true;
         boolean slow = hunt.pilot() == 2;
         Vec3 c = p.position().add(0, p.getBbHeight() / 2, 0);
+        // Its pace from its feet, not its middle: the middle jumps whenever the swimming pose comes or goes (the body
+        // is shorter then), which read as speed and kept a slow player from ever pressing on.
         if (last != null) {
-            speed += (c.distanceTo(last) * 20 - speed) * 0.2;
+            speed += (p.position().distanceTo(last) * 20 - speed) * 0.2;
         }
-        last = c;
+        last = p.position();
         // Forward held only while slower than its pace: a slow player is let fall back to 60% of a sprint-swim.
         boolean go = !slow || speed < SLOW * DepthRoute.SWIM;
         while (next <= DepthRoute.SHELTERS && next < hunt.eaten().length && hunt.eaten()[next] >= 0 && mode == Mode.SWIM) {
@@ -70,6 +72,12 @@ final class DepthRoutePilot {
             mode = Mode.HOLE;
         }
         modeTicks++;
+        if (p.tickCount % 40 == 0) {
+            // For the proof's log: where it is and how it goes.
+            tremor.Tremor.LOGGER.info(String.format(java.util.Locale.ROOT,
+                    "depth pilot: %s to shelter %d, at %.1f %.1f %.1f, speed %.2f, air %d, swimming %s, sprinting %s",
+                    mode, next, c.x, c.y, c.z, speed, p.getAirSupply(), p.isSwimming(), p.isSprinting()));
+        }
         Options o = mc.options;
         switch (mode) {
             case SWIM -> {

@@ -111,6 +111,9 @@ public final class DepthRenderer {
         // Everything of the body is worked out in its own axes round the camera and turned into the world as it is
         // emitted ({@link Turned}): x along it toward the head (-u), y its up, z its side.
         pose = DepthClient.pose(t, partialTick);
+        // The body bends through the head's past path and swims (DepthSpine): each slice slides across by its offset.
+        DepthClient.bend(pose, t);
+        double[] bendV = DepthClient.bendV(), bendW = DepthClient.bendW();
         double[] camera = pose.body(camX, camY, camZ);
         cu = camera[0];
         cv = camera[1];
@@ -160,6 +163,11 @@ public final class DepthRenderer {
         int from = Math.max(0, (int) Math.floor(cu - vis)), to = Math.min(DepthBody.LENGTH - 1, (int) Math.ceil(cu + vis));
         for (int i = from; i <= to; i++) {
             double x = cu - i - 0.5; // the cell's middle from the camera, across the world's x
+            double sy = bendV[i], sz = bendW[i];
+            // How far the slices on either side stand across from this one (+u, the west face's way, then -u).
+            double westV = i + 1 < DepthBody.LENGTH ? bendV[i + 1] - sy : 0, westW = i + 1 < DepthBody.LENGTH ? bendW[i + 1] - sz : 0;
+            double eastV = i > 0 ? bendV[i - 1] - sy : 0, eastW = i > 0 ? bendW[i - 1] - sz : 0;
+            boolean sheared = Math.max(Math.max(Math.abs(westV), Math.abs(westW)), Math.max(Math.abs(eastV), Math.abs(eastW))) > 0.02;
             int[][] slice = slices[i];
             boolean nearFunnel = eye == DepthEyes.MANY ? DepthEyes.nearMany(i)
                     : funnelOpen > 0 && DepthEyes.dents(eye) && Math.abs(i + 0.5 - funnelU) < reach;
@@ -168,7 +176,7 @@ public final class DepthRenderer {
                 for (int n = 0; n < cells.length; n++) {
                     int p = cells[n];
                     int j = DepthBody.j(p), k = DepthBody.k(p);
-                    double y = j + 0.5 - cv, z = k + 0.5 - cw;
+                    double y = j + 0.5 - cv + sy, z = k + 0.5 - cw + sz;
                     double d2 = x * x + y * y + z * z;
                     if (d2 > (layer == 0 || smoothSkin ? vis2 : thick2)) {
                         continue;
@@ -188,6 +196,9 @@ public final class DepthRenderer {
                     }
                     if (!smoothSkin) {
                         int hidden = d2 < thick2 ? 0 : ~DepthBody.open(p) & 63;
+                        if (sheared) {
+                            hidden &= ~(DepthBody.WEST | DepthBody.EAST); // the slices stand apart: their ends show
+                        }
                         emit(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, hidden, 0, dim);
                         continue;
                     }
@@ -234,6 +245,22 @@ public final class DepthRenderer {
                     }
                     boolean dented = Math.abs(dent) > 0.02 || deepest > dent + 0.02;
                     int hidden = d2 < thick2 || dented ? 1 << (face ^ 1) : DepthBody.hidden(sm);
+                    // Where the bend sets a neighbouring slice lower along this block's outward axis, the block's side
+                    // toward it shows and its column reaches down past it, so the bend opens no slit.
+                    int shear = 0;
+                    double sink = 0;
+                    if (sheared && face < 4) {
+                        double west = face < 2 ? e[1] * westV : e[2] * westW, east = face < 2 ? e[1] * eastV : e[2] * eastW;
+                        if (west < -0.02) {
+                            shear |= DepthBody.WEST;
+                            sink = -west;
+                        }
+                        if (east < -0.02) {
+                            shear |= DepthBody.EAST;
+                            sink = Math.max(sink, -east);
+                        }
+                        hidden &= ~shear;
+                    }
                     double ox = x - 0.5 - e[0] * move, oy = y - 0.5 + e[1] * move, oz = z - 0.5 + e[2] * move;
                     emitSmooth(out, skin(i, j, k), ox, oy, oz, hidden, dim * fade(dent) * DepthEyes.shade(eye, dent));
                     boolean counted = d < POP_KEPT, seen = d < POP_SEEN && ahead >= d * POP_COS;
@@ -243,8 +270,8 @@ public final class DepthRenderer {
                     // The column: copies inward from the outer block down below the lowest neighbour's outer face
                     // (and one more), however many a steep wall takes, so no gap shows from any side. A copy that
                     // comes or goes does so below that neighbour's face, hidden by it: nothing pops.
-                    int sides = DepthBody.lowerSides(sm);
-                    double drop = DepthBody.drop(sm) + 0.15;
+                    int sides = DepthBody.lowerSides(sm) | shear;
+                    double drop = DepthBody.drop(sm) + sink + 0.15;
                     if (dented) {
                         drop += deepest - dent;
                         sides = 63 & ~(3 << (face & ~1));
@@ -317,9 +344,9 @@ public final class DepthRenderer {
     }
 
     /**
-     * The route as the client draws it, after the first frame: each shelter's faint warm light, a small bright core in
-     * its pocket and soft glows round it, the widest twice as wide as the shell, so the dark shell stands against it
-     * from any side; seen as far as the fog lets it.
+     * The route as the client draws it, after the first frame: under each shelter its lantern on a link of chain, where
+     * the line is tied, drawn with the fog held back to the edge of sight (so the first shelter's, laid there, is the
+     * one thing seen far off, and it comes out of the fog rather than appearing); and the line with its lanterns.
      */
     private static void route(net.minecraft.client.Camera camera, double t, float partialTick) {
         DepthRoute r = DepthClient.route();
@@ -329,24 +356,27 @@ public final class DepthRenderer {
         double show = smooth((t - DepthMotion.END) / ROUTE_FADE);
         Vector3f left = camera.getLeftVector(), up = camera.getUpVector();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        VertexConsumer out = buffers.getBuffer(RenderType.eyes(GLOW));
+        buffers.endBatch();
+        double vis = DepthClient.state().visibility();
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
-            double alive = show * DepthClient.shelterLeft(i, partialTick);
-            if (alive <= 0.003) {
+            double left1 = DepthClient.shelterLeft(i, partialTick);
+            if (left1 <= 0) {
                 continue;
             }
-            double x = Math.floor(r.x(i)) + DepthShelter.POCKET_X - camX, y = Math.floor(r.y(i)) + DepthShelter.POCKET_Y
-                    + 0.3 - camY, z = Math.floor(r.z(i)) + DepthShelter.POCKET_Z - camZ;
-            // A slow uneven breathing of the light, each its own; far off it is made up for the fog that eats it (the
-            // fog's own straight fall from a twentieth of the visibility to all of it), so the first shelter's light,
-            // laid near the edge of sight, is seen there and nothing else.
-            double vis = DepthClient.state().visibility(), d = Math.sqrt(x * x + y * y + z * z);
-            double fogged = Math.max(0, Math.min(0.8, (d - 0.05 * vis) / (0.95 * vis)));
-            double breath = (0.9 + 0.1 * Math.sin(t * 1.3 + i * 2.1) * Math.sin(t * 0.47 + i)) / (1 - fogged);
-            billboard(out, left, up, x, y, z, 1.4, WARM_R, WARM_G, WARM_B, (float) (0.9 * alive * breath));
-            billboard(out, left, up, x, y, z, 7, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.55 * alive * breath));
-            billboard(out, left, up, x, y, z, 17, WARM_R, WARM_G * 0.85f, WARM_B * 0.7f, (float) (0.5 * alive * breath));
+            double[] lamp = lineEnd(r, i);
+            // Once the shelter is eaten its lantern falls away into the maw that took it.
+            double fall = 6 * (1 - left1) * (1 - left1);
+            lantern(lamp[0], lamp[1] - fall, lamp[2], buffers);
         }
+        float fogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart(),
+                fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
+        // As the route comes out of the dark the held-back fog widens from nothing, so no lantern appears at once.
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart((float) ((vis - LAMP_FADE) * show));
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd((float) ((vis + LAMP_FADE) * show + 0.5));
+        buffers.endBatch();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
+        VertexConsumer out = buffers.getBuffer(RenderType.eyes(GLOW));
         // The cave at the tunnels' end: a warm glow round each of its lights, dim, as a shelter's pocket.
         tremor.core.depth.DepthTunnels tunnels = DepthClient.tunnels();
         if (tunnels != null && DepthClient.state().tunnels() >= 0) {
@@ -367,11 +397,20 @@ public final class DepthRenderer {
         // No glow in the hole: the line's last lantern, fixed to the wall beside it, shows where it is.
         buffers.endBatch();
         line(r, t, show, buffers, left, up, DepthClient.eatenTo(partialTick));
+        // The line's lanterns come out of the dark with it too: the fog drawn in close at first.
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart((float) (fogStart * show));
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd((float) (fogEnd * show + 0.5));
         buffers.endBatch();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
     }
 
-    /** The line: how far apart its small lights are (blocks), how much it sags in a leg's middle (of the leg's length). */
-    private static final double LINE_LIGHTS = 4, SAG = 0.035;
+    /** The line: how far apart the lanterns hung from it are (blocks), how much it sags in a leg's middle (of its length). */
+    private static final double LINE_LIGHTS = 14, SAG = 0.035;
+    /** Over how far round the visibility a shelter's lantern comes out of the fog (blocks either way). */
+    private static final double LAMP_FADE = 6;
+    private static final net.minecraft.world.level.block.state.BlockState LANTERN = net.minecraft.world.level.block.Blocks.LANTERN
+            .defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true);
     /** How far across the wall from the hole's mouth the line's last lantern is fixed (blocks). */
     private static final double WALL_LANTERN = 2;
 
@@ -404,8 +443,9 @@ public final class DepthRenderer {
             return new double[]{Math.floor(r.x(i)) + 0.5 - n[0] * 0.62 - n[1] * WALL_LANTERN,
                     Math.floor(r.y(i)) + 0.5, Math.floor(r.z(i)) + 0.5 - n[1] * 0.62 + n[0] * WALL_LANTERN};
         }
-        return new double[]{Math.floor(r.x(i)) + DepthShelter.MOUTH_X, Math.floor(r.y(i)) + DepthShelter.MOUTH_Y - 1.5,
-                Math.floor(r.z(i)) + DepthShelter.MOUTH_Z};
+        // Tied where the shelter's lantern hangs from its link of chain under the shell.
+        int[] c = DepthShelter.chain(DepthClient.state().seed(), i, r.x(i + 1) - r.x(i - 1), r.z(i + 1) - r.z(i - 1));
+        return new double[]{Math.floor(r.x(i)) + c[0] + 0.5, Math.floor(r.y(i)) + c[1], Math.floor(r.z(i)) + c[2] + 0.5};
     }
 
     /**
@@ -442,7 +482,6 @@ public final class DepthRenderer {
             }
         }
         buffers.endBatch(RenderType.lines());
-        VertexConsumer glows = buffers.getBuffer(RenderType.eyes(GLOW));
         for (int leg = 1; leg + 1 < r.count(); leg++) {
             double len = r.s(leg + 1) - r.s(leg);
             boolean last = leg + 2 == r.count();
@@ -458,12 +497,20 @@ public final class DepthRenderer {
                 if (x * x + y * y + z * z > reach2) {
                     continue;
                 }
-                // Each light flickers a little at its own pace, never out.
-                double flicker = 0.85 + 0.15 * Math.sin(t * 2.3 + d * 1.7 + leg);
-                billboard(glows, left, up, x, y, z, 0.16, 1.0f, 0.86f, 0.62f, (float) (0.95 * show * flicker));
-                billboard(glows, left, up, x, y, z, 0.8, 1.0f, 0.8f, 0.55f, (float) (0.2 * show * flicker));
+                lantern(p[0], p[1], p[2], buffers);
             }
         }
+    }
+
+    /**
+     * The game's own lantern hung from {@code (x, y, z)} (world; the top of its bail), drawn as the block it is at full
+     * brightness: a light with the thing that gives it.
+     */
+    private static void lantern(double x, double y, double z, MultiBufferSource buffers) {
+        com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
+        pose.translate(x - camX - 0.5, y - camY - 0.95, z - camZ - 0.5);
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(LANTERN, pose, buffers, 0xF000F0,
+                net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
     }
 
     /**
@@ -536,7 +583,8 @@ public final class DepthRenderer {
         pos.set(bx + (slideAxis == 0 ? 1 : 0), by + (slideAxis == 1 ? 1 : 0), bz + (slideAxis == 2 ? 1 : 0));
         int b1 = level.getBrightness(LightLayer.BLOCK, pos);
         int block = (int) Math.round((b0 + (b1 - b0) * fr) * 16);
-        return Math.max(block, minBlock * 16) | sky << 20;
+        // A film may light the take (DepthFilm, off in play).
+        return Math.max(block, Math.max(minBlock, tremor.core.depth.DepthFilm.light) * 16) | sky << 20;
     }
 
     private static final ResourceLocation SPECK = tex("speck");
@@ -774,7 +822,7 @@ public final class DepthRenderer {
         int v = lightCache.getOrDefault(key, -1);
         if (v < 0) {
             pos.set(x, y, z);
-            v = level.getBrightness(LightLayer.BLOCK, pos);
+            v = Math.max(level.getBrightness(LightLayer.BLOCK, pos), tremor.core.depth.DepthFilm.light);
             lightCache.put(key, v);
         }
         return v;

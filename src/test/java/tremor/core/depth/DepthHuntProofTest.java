@@ -21,7 +21,9 @@ class DepthHuntProofTest {
 
     /** {@code breathless}: air never runs out, to see what the creature alone does to a slow player. */
     static double[] run(long seed, ChasePace.Tuning tuning, double share, double breatheTimes, boolean breathless) {
-        DepthRoute r = DepthRoute.of(seed, 0.5, 110, 0.5, Math.toRadians(30), VIS - 6);
+        int difficulty = tuning == ChasePace.EASY ? 1 : tuning == ChasePace.NORMAL ? 2 : 3;
+        DepthRoute r = DepthRoute.of(seed, 0.5, 110, 0.5, Math.toRadians(30), DepthRoute.firstLeg(difficulty, VIS - 14),
+                difficulty);
         int n = DepthRoute.SHELTERS;
         double[][] way = new double[2 * n + 2][];
         for (int i = 1; i <= n; i++) {
@@ -38,6 +40,7 @@ class DepthHuntProofTest {
         double[] sheltered = new double[n + 1];
         boolean[] eaten = new boolean[n + 1];
         double least = Double.MAX_VALUE, sum = 0, t = 0, breathing = -1, drown = 0;
+        leastAir = 15;
         int swum = 0, target = 0, last = 0;
         while (t < 600) {
             t += DT;
@@ -57,7 +60,7 @@ class DepthHuntProofTest {
                 if (air < 0) {
                     drown += DT;
                     if (drown > 10) {
-                        return new double[]{0, last, least, sum / Math.max(1, swum), t, 1};
+                        return new double[]{0, last, least, sum / Math.max(1, swum), t, 1, leastAir};
                     }
                 }
                 double[] to = way[target];
@@ -65,9 +68,10 @@ class DepthHuntProofTest {
                 if (d < speed * DT) {
                     p = to.clone();
                     if (target == 2 * n) {
-                        return new double[]{1, last, least, sum / Math.max(1, swum), t, 0};
+                        return new double[]{1, last, least, sum / Math.max(1, swum), t, 0, leastAir};
                     }
                     if (target % 2 == 1) {
+                        leastAir = Math.min(leastAir, air / 20);
                         breathing = 0;
                         breathAt = air;
                         last = (target + 1) / 2;
@@ -113,13 +117,13 @@ class DepthHuntProofTest {
                 swum++;
             }
             if (hunt.pose().catches(p[0], p[1], p[2])) {
-                return new double[]{0, last, least, sum / Math.max(1, swum), t, 0};
+                return new double[]{0, last, least, sum / Math.max(1, swum), t, 0, leastAir};
             }
         }
-        return new double[]{0, last, least, sum / Math.max(1, swum), t, 2};
+        return new double[]{0, last, least, sum / Math.max(1, swum), t, 2, leastAir};
     }
 
-    private static double breathAt;
+    private static double breathAt, leastAir;
 
     private static double dist(double[] a, double[] b) {
         return Math.sqrt(Math.pow(a[0] - b[0], 2) + Math.pow(a[1] - b[1], 2) + Math.pow(a[2] - b[2], 2));
@@ -137,8 +141,8 @@ class DepthHuntProofTest {
                 for (long seed = 1; seed <= 10; seed++) {
                     double[] o = kind == 0 ? run(seed, tunings[d], 1, 1) : run(seed, tunings[d], 0.6, 2, kind == 2);
                     reached += (int) o[0];
-                    row.append(String.format(java.util.Locale.ROOT, " %s%.0f(%.1f/%.1f,%.0fs)",
-                            o[0] > 0 ? "W" : o[5] == 1 ? "D" : "C", o[1], o[2], o[3], o[4]));
+                    row.append(String.format(java.util.Locale.ROOT, " %s%.0f(%.1f/%.1f,%.0fs,air %.1f)",
+                            o[0] > 0 ? "W" : o[5] == 1 ? "D" : "C", o[1], o[2], o[3], o[4], o[6]));
                     if (kind == 1 && d == 2 && o[0] == 0) {
                         slowCaughtHard++;
                     }
