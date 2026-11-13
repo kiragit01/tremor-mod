@@ -1,0 +1,1950 @@
+# The maw, teeth against the head's own plates parting (/tremor depth model maw teeth|plates|open|close), 1:8,
+# slick, in the air over flat plains grass at y 200 at noon: written by a scratch generator (gen_maw.py). For
+# moray, formless, world and livinghide: the teeth from the front (tf_) and three quarters (tq_); then the plates with the
+# game's ticks frozen and stepped two a frame (a tenth of a second each): from the front (pf_<form>NNN) and three
+# quarters (pq_), shut a frame, opening 26 frames, held open 10, shutting 40.
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd weather clear
+cmd gamemode spectator
+hud off
+cmd tremor depth model 8 slick
+cmd tremor depth model off
+cmd execute in minecraft:overworld run tp @s 0.5 201 0.5 180 0
+waitchunks
+cmd fill -184 200 -184 184 200 184 minecraft:grass_block
+cmd fillbiome -184 196 -184 184 215 184 minecraft:plains
+wait 20
+waitchunks
+log --- moray
+cmd tick unfreeze
+cmd tp @s 0.5 201 72.5 180 0
+wait 3
+cmd tremor depth model form moray
+cmd tremor depth model maw teeth
+wait 40
+cmd tp @s -70.812 213.130 -27.850 -90.00 4.00
+wait 20
+screenshot tf_moray
+cmd tp @s -65.832 213.130 -15.831 -135.00 4.00
+wait 20
+screenshot tq_moray
+cmd tremor depth model maw plates
+wait 40
+cmd tick freeze
+cmd tp @s -70.812 213.130 -27.850 -90.00 4.00
+wait 20
+screenshot pf_moray000
+cmd tremor depth model maw open
+cmd tick step 2
+wait 3
+screenshot pf_moray001
+cmd tick step 2
+wait 3
+screenshot pf_moray002
+cmd tick step 2
+wait 3
+screenshot pf_moray003
+cmd tick step 2
+wait 3
+screenshot pf_moray004
+cmd tick step 2
+wait 3
+screenshot pf_moray005
+cmd tick step 2
+wait 3
+screenshot pf_moray006
+cmd tick step 2
+wait 3
+screenshot pf_moray007
+cmd tick step 2
+wait 3
+screenshot pf_moray008
+cmd tick step 2
+wait 3
+screenshot pf_moray009
+cmd tick step 2
+wait 3
+screenshot pf_moray010
+cmd tick step 2
+wait 3
+screenshot pf_moray011
+cmd tick step 2
+wait 3
+screenshot pf_moray012
+cmd tick step 2
+wait 3
+screenshot pf_moray013
+cmd tick step 2
+wait 3
+screenshot pf_moray014
+cmd tick step 2
+wait 3
+screenshot pf_moray015
+cmd tick step 2
+wait 3
+screenshot pf_moray016
+cmd tick step 2
+wait 3
+screenshot pf_moray017
+cmd tick step 2
+wait 3
+screenshot pf_moray018
+cmd tick step 2
+wait 3
+screenshot pf_moray019
+cmd tick step 2
+wait 3
+screenshot pf_moray020
+cmd tick step 2
+wait 3
+screenshot pf_moray021
+cmd tick step 2
+wait 3
+screenshot pf_moray022
+cmd tick step 2
+wait 3
+screenshot pf_moray023
+cmd tick step 2
+wait 3
+screenshot pf_moray024
+cmd tick step 2
+wait 3
+screenshot pf_moray025
+cmd tick step 2
+wait 3
+screenshot pf_moray026
+cmd tick step 2
+wait 3
+screenshot pf_moray027
+cmd tick step 2
+wait 3
+screenshot pf_moray028
+cmd tick step 2
+wait 3
+screenshot pf_moray029
+cmd tick step 2
+wait 3
+screenshot pf_moray030
+cmd tick step 2
+wait 3
+screenshot pf_moray031
+cmd tick step 2
+wait 3
+screenshot pf_moray032
+cmd tick step 2
+wait 3
+screenshot pf_moray033
+cmd tick step 2
+wait 3
+screenshot pf_moray034
+cmd tick step 2
+wait 3
+screenshot pf_moray035
+cmd tick step 2
+wait 3
+screenshot pf_moray036
+cmd tremor depth model maw close
+cmd tick step 2
+wait 3
+screenshot pf_moray037
+cmd tick step 2
+wait 3
+screenshot pf_moray038
+cmd tick step 2
+wait 3
+screenshot pf_moray039
+cmd tick step 2
+wait 3
+screenshot pf_moray040
+cmd tick step 2
+wait 3
+screenshot pf_moray041
+cmd tick step 2
+wait 3
+screenshot pf_moray042
+cmd tick step 2
+wait 3
+screenshot pf_moray043
+cmd tick step 2
+wait 3
+screenshot pf_moray044
+cmd tick step 2
+wait 3
+screenshot pf_moray045
+cmd tick step 2
+wait 3
+screenshot pf_moray046
+cmd tick step 2
+wait 3
+screenshot pf_moray047
+cmd tick step 2
+wait 3
+screenshot pf_moray048
+cmd tick step 2
+wait 3
+screenshot pf_moray049
+cmd tick step 2
+wait 3
+screenshot pf_moray050
+cmd tick step 2
+wait 3
+screenshot pf_moray051
+cmd tick step 2
+wait 3
+screenshot pf_moray052
+cmd tick step 2
+wait 3
+screenshot pf_moray053
+cmd tick step 2
+wait 3
+screenshot pf_moray054
+cmd tick step 2
+wait 3
+screenshot pf_moray055
+cmd tick step 2
+wait 3
+screenshot pf_moray056
+cmd tick step 2
+wait 3
+screenshot pf_moray057
+cmd tick step 2
+wait 3
+screenshot pf_moray058
+cmd tick step 2
+wait 3
+screenshot pf_moray059
+cmd tick step 2
+wait 3
+screenshot pf_moray060
+cmd tick step 2
+wait 3
+screenshot pf_moray061
+cmd tick step 2
+wait 3
+screenshot pf_moray062
+cmd tick step 2
+wait 3
+screenshot pf_moray063
+cmd tick step 2
+wait 3
+screenshot pf_moray064
+cmd tick step 2
+wait 3
+screenshot pf_moray065
+cmd tick step 2
+wait 3
+screenshot pf_moray066
+cmd tick step 2
+wait 3
+screenshot pf_moray067
+cmd tick step 2
+wait 3
+screenshot pf_moray068
+cmd tick step 2
+wait 3
+screenshot pf_moray069
+cmd tick step 2
+wait 3
+screenshot pf_moray070
+cmd tick step 2
+wait 3
+screenshot pf_moray071
+cmd tick step 2
+wait 3
+screenshot pf_moray072
+cmd tick step 2
+wait 3
+screenshot pf_moray073
+cmd tick step 2
+wait 3
+screenshot pf_moray074
+cmd tick step 2
+wait 3
+screenshot pf_moray075
+cmd tick step 2
+wait 3
+screenshot pf_moray076
+cmd tp @s -65.832 213.130 -15.831 -135.00 4.00
+wait 20
+screenshot pq_moray000
+cmd tremor depth model maw open
+cmd tick step 2
+wait 3
+screenshot pq_moray001
+cmd tick step 2
+wait 3
+screenshot pq_moray002
+cmd tick step 2
+wait 3
+screenshot pq_moray003
+cmd tick step 2
+wait 3
+screenshot pq_moray004
+cmd tick step 2
+wait 3
+screenshot pq_moray005
+cmd tick step 2
+wait 3
+screenshot pq_moray006
+cmd tick step 2
+wait 3
+screenshot pq_moray007
+cmd tick step 2
+wait 3
+screenshot pq_moray008
+cmd tick step 2
+wait 3
+screenshot pq_moray009
+cmd tick step 2
+wait 3
+screenshot pq_moray010
+cmd tick step 2
+wait 3
+screenshot pq_moray011
+cmd tick step 2
+wait 3
+screenshot pq_moray012
+cmd tick step 2
+wait 3
+screenshot pq_moray013
+cmd tick step 2
+wait 3
+screenshot pq_moray014
+cmd tick step 2
+wait 3
+screenshot pq_moray015
+cmd tick step 2
+wait 3
+screenshot pq_moray016
+cmd tick step 2
+wait 3
+screenshot pq_moray017
+cmd tick step 2
+wait 3
+screenshot pq_moray018
+cmd tick step 2
+wait 3
+screenshot pq_moray019
+cmd tick step 2
+wait 3
+screenshot pq_moray020
+cmd tick step 2
+wait 3
+screenshot pq_moray021
+cmd tick step 2
+wait 3
+screenshot pq_moray022
+cmd tick step 2
+wait 3
+screenshot pq_moray023
+cmd tick step 2
+wait 3
+screenshot pq_moray024
+cmd tick step 2
+wait 3
+screenshot pq_moray025
+cmd tick step 2
+wait 3
+screenshot pq_moray026
+cmd tick step 2
+wait 3
+screenshot pq_moray027
+cmd tick step 2
+wait 3
+screenshot pq_moray028
+cmd tick step 2
+wait 3
+screenshot pq_moray029
+cmd tick step 2
+wait 3
+screenshot pq_moray030
+cmd tick step 2
+wait 3
+screenshot pq_moray031
+cmd tick step 2
+wait 3
+screenshot pq_moray032
+cmd tick step 2
+wait 3
+screenshot pq_moray033
+cmd tick step 2
+wait 3
+screenshot pq_moray034
+cmd tick step 2
+wait 3
+screenshot pq_moray035
+cmd tick step 2
+wait 3
+screenshot pq_moray036
+cmd tremor depth model maw close
+cmd tick step 2
+wait 3
+screenshot pq_moray037
+cmd tick step 2
+wait 3
+screenshot pq_moray038
+cmd tick step 2
+wait 3
+screenshot pq_moray039
+cmd tick step 2
+wait 3
+screenshot pq_moray040
+cmd tick step 2
+wait 3
+screenshot pq_moray041
+cmd tick step 2
+wait 3
+screenshot pq_moray042
+cmd tick step 2
+wait 3
+screenshot pq_moray043
+cmd tick step 2
+wait 3
+screenshot pq_moray044
+cmd tick step 2
+wait 3
+screenshot pq_moray045
+cmd tick step 2
+wait 3
+screenshot pq_moray046
+cmd tick step 2
+wait 3
+screenshot pq_moray047
+cmd tick step 2
+wait 3
+screenshot pq_moray048
+cmd tick step 2
+wait 3
+screenshot pq_moray049
+cmd tick step 2
+wait 3
+screenshot pq_moray050
+cmd tick step 2
+wait 3
+screenshot pq_moray051
+cmd tick step 2
+wait 3
+screenshot pq_moray052
+cmd tick step 2
+wait 3
+screenshot pq_moray053
+cmd tick step 2
+wait 3
+screenshot pq_moray054
+cmd tick step 2
+wait 3
+screenshot pq_moray055
+cmd tick step 2
+wait 3
+screenshot pq_moray056
+cmd tick step 2
+wait 3
+screenshot pq_moray057
+cmd tick step 2
+wait 3
+screenshot pq_moray058
+cmd tick step 2
+wait 3
+screenshot pq_moray059
+cmd tick step 2
+wait 3
+screenshot pq_moray060
+cmd tick step 2
+wait 3
+screenshot pq_moray061
+cmd tick step 2
+wait 3
+screenshot pq_moray062
+cmd tick step 2
+wait 3
+screenshot pq_moray063
+cmd tick step 2
+wait 3
+screenshot pq_moray064
+cmd tick step 2
+wait 3
+screenshot pq_moray065
+cmd tick step 2
+wait 3
+screenshot pq_moray066
+cmd tick step 2
+wait 3
+screenshot pq_moray067
+cmd tick step 2
+wait 3
+screenshot pq_moray068
+cmd tick step 2
+wait 3
+screenshot pq_moray069
+cmd tick step 2
+wait 3
+screenshot pq_moray070
+cmd tick step 2
+wait 3
+screenshot pq_moray071
+cmd tick step 2
+wait 3
+screenshot pq_moray072
+cmd tick step 2
+wait 3
+screenshot pq_moray073
+cmd tick step 2
+wait 3
+screenshot pq_moray074
+cmd tick step 2
+wait 3
+screenshot pq_moray075
+cmd tick step 2
+wait 3
+screenshot pq_moray076
+log --- formless
+cmd tick unfreeze
+cmd tp @s 0.5 201 72.5 180 0
+wait 3
+cmd tremor depth model form formless
+cmd tremor depth model maw teeth
+wait 40
+cmd tp @s -51.438 227.380 1.400 -90.00 4.00
+wait 20
+screenshot tf_formless
+cmd tp @s -47.335 227.380 11.298 -135.00 4.00
+wait 20
+screenshot tq_formless
+cmd tremor depth model maw plates
+wait 40
+cmd tick freeze
+cmd tp @s -51.438 227.380 1.400 -90.00 4.00
+wait 20
+screenshot pf_formless000
+cmd tremor depth model maw open
+cmd tick step 2
+wait 3
+screenshot pf_formless001
+cmd tick step 2
+wait 3
+screenshot pf_formless002
+cmd tick step 2
+wait 3
+screenshot pf_formless003
+cmd tick step 2
+wait 3
+screenshot pf_formless004
+cmd tick step 2
+wait 3
+screenshot pf_formless005
+cmd tick step 2
+wait 3
+screenshot pf_formless006
+cmd tick step 2
+wait 3
+screenshot pf_formless007
+cmd tick step 2
+wait 3
+screenshot pf_formless008
+cmd tick step 2
+wait 3
+screenshot pf_formless009
+cmd tick step 2
+wait 3
+screenshot pf_formless010
+cmd tick step 2
+wait 3
+screenshot pf_formless011
+cmd tick step 2
+wait 3
+screenshot pf_formless012
+cmd tick step 2
+wait 3
+screenshot pf_formless013
+cmd tick step 2
+wait 3
+screenshot pf_formless014
+cmd tick step 2
+wait 3
+screenshot pf_formless015
+cmd tick step 2
+wait 3
+screenshot pf_formless016
+cmd tick step 2
+wait 3
+screenshot pf_formless017
+cmd tick step 2
+wait 3
+screenshot pf_formless018
+cmd tick step 2
+wait 3
+screenshot pf_formless019
+cmd tick step 2
+wait 3
+screenshot pf_formless020
+cmd tick step 2
+wait 3
+screenshot pf_formless021
+cmd tick step 2
+wait 3
+screenshot pf_formless022
+cmd tick step 2
+wait 3
+screenshot pf_formless023
+cmd tick step 2
+wait 3
+screenshot pf_formless024
+cmd tick step 2
+wait 3
+screenshot pf_formless025
+cmd tick step 2
+wait 3
+screenshot pf_formless026
+cmd tick step 2
+wait 3
+screenshot pf_formless027
+cmd tick step 2
+wait 3
+screenshot pf_formless028
+cmd tick step 2
+wait 3
+screenshot pf_formless029
+cmd tick step 2
+wait 3
+screenshot pf_formless030
+cmd tick step 2
+wait 3
+screenshot pf_formless031
+cmd tick step 2
+wait 3
+screenshot pf_formless032
+cmd tick step 2
+wait 3
+screenshot pf_formless033
+cmd tick step 2
+wait 3
+screenshot pf_formless034
+cmd tick step 2
+wait 3
+screenshot pf_formless035
+cmd tick step 2
+wait 3
+screenshot pf_formless036
+cmd tremor depth model maw close
+cmd tick step 2
+wait 3
+screenshot pf_formless037
+cmd tick step 2
+wait 3
+screenshot pf_formless038
+cmd tick step 2
+wait 3
+screenshot pf_formless039
+cmd tick step 2
+wait 3
+screenshot pf_formless040
+cmd tick step 2
+wait 3
+screenshot pf_formless041
+cmd tick step 2
+wait 3
+screenshot pf_formless042
+cmd tick step 2
+wait 3
+screenshot pf_formless043
+cmd tick step 2
+wait 3
+screenshot pf_formless044
+cmd tick step 2
+wait 3
+screenshot pf_formless045
+cmd tick step 2
+wait 3
+screenshot pf_formless046
+cmd tick step 2
+wait 3
+screenshot pf_formless047
+cmd tick step 2
+wait 3
+screenshot pf_formless048
+cmd tick step 2
+wait 3
+screenshot pf_formless049
+cmd tick step 2
+wait 3
+screenshot pf_formless050
+cmd tick step 2
+wait 3
+screenshot pf_formless051
+cmd tick step 2
+wait 3
+screenshot pf_formless052
+cmd tick step 2
+wait 3
+screenshot pf_formless053
+cmd tick step 2
+wait 3
+screenshot pf_formless054
+cmd tick step 2
+wait 3
+screenshot pf_formless055
+cmd tick step 2
+wait 3
+screenshot pf_formless056
+cmd tick step 2
+wait 3
+screenshot pf_formless057
+cmd tick step 2
+wait 3
+screenshot pf_formless058
+cmd tick step 2
+wait 3
+screenshot pf_formless059
+cmd tick step 2
+wait 3
+screenshot pf_formless060
+cmd tick step 2
+wait 3
+screenshot pf_formless061
+cmd tick step 2
+wait 3
+screenshot pf_formless062
+cmd tick step 2
+wait 3
+screenshot pf_formless063
+cmd tick step 2
+wait 3
+screenshot pf_formless064
+cmd tick step 2
+wait 3
+screenshot pf_formless065
+cmd tick step 2
+wait 3
+screenshot pf_formless066
+cmd tick step 2
+wait 3
+screenshot pf_formless067
+cmd tick step 2
+wait 3
+screenshot pf_formless068
+cmd tick step 2
+wait 3
+screenshot pf_formless069
+cmd tick step 2
+wait 3
+screenshot pf_formless070
+cmd tick step 2
+wait 3
+screenshot pf_formless071
+cmd tick step 2
+wait 3
+screenshot pf_formless072
+cmd tick step 2
+wait 3
+screenshot pf_formless073
+cmd tick step 2
+wait 3
+screenshot pf_formless074
+cmd tick step 2
+wait 3
+screenshot pf_formless075
+cmd tick step 2
+wait 3
+screenshot pf_formless076
+cmd tp @s -47.335 227.380 11.298 -135.00 4.00
+wait 20
+screenshot pq_formless000
+cmd tremor depth model maw open
+cmd tick step 2
+wait 3
+screenshot pq_formless001
+cmd tick step 2
+wait 3
+screenshot pq_formless002
+cmd tick step 2
+wait 3
+screenshot pq_formless003
+cmd tick step 2
+wait 3
+screenshot pq_formless004
+cmd tick step 2
+wait 3
+screenshot pq_formless005
+cmd tick step 2
+wait 3
+screenshot pq_formless006
+cmd tick step 2
+wait 3
+screenshot pq_formless007
+cmd tick step 2
+wait 3
+screenshot pq_formless008
+cmd tick step 2
+wait 3
+screenshot pq_formless009
+cmd tick step 2
+wait 3
+screenshot pq_formless010
+cmd tick step 2
+wait 3
+screenshot pq_formless011
+cmd tick step 2
+wait 3
+screenshot pq_formless012
+cmd tick step 2
+wait 3
+screenshot pq_formless013
+cmd tick step 2
+wait 3
+screenshot pq_formless014
+cmd tick step 2
+wait 3
+screenshot pq_formless015
+cmd tick step 2
+wait 3
+screenshot pq_formless016
+cmd tick step 2
+wait 3
+screenshot pq_formless017
+cmd tick step 2
+wait 3
+screenshot pq_formless018
+cmd tick step 2
+wait 3
+screenshot pq_formless019
+cmd tick step 2
+wait 3
+screenshot pq_formless020
+cmd tick step 2
+wait 3
+screenshot pq_formless021
+cmd tick step 2
+wait 3
+screenshot pq_formless022
+cmd tick step 2
+wait 3
+screenshot pq_formless023
+cmd tick step 2
+wait 3
+screenshot pq_formless024
+cmd tick step 2
+wait 3
+screenshot pq_formless025
+cmd tick step 2
+wait 3
+screenshot pq_formless026
+cmd tick step 2
+wait 3
+screenshot pq_formless027
+cmd tick step 2
+wait 3
+screenshot pq_formless028
+cmd tick step 2
+wait 3
+screenshot pq_formless029
+cmd tick step 2
+wait 3
+screenshot pq_formless030
+cmd tick step 2
+wait 3
+screenshot pq_formless031
+cmd tick step 2
+wait 3
+screenshot pq_formless032
+cmd tick step 2
+wait 3
+screenshot pq_formless033
+cmd tick step 2
+wait 3
+screenshot pq_formless034
+cmd tick step 2
+wait 3
+screenshot pq_formless035
+cmd tick step 2
+wait 3
+screenshot pq_formless036
+cmd tremor depth model maw close
+cmd tick step 2
+wait 3
+screenshot pq_formless037
+cmd tick step 2
+wait 3
+screenshot pq_formless038
+cmd tick step 2
+wait 3
+screenshot pq_formless039
+cmd tick step 2
+wait 3
+screenshot pq_formless040
+cmd tick step 2
+wait 3
+screenshot pq_formless041
+cmd tick step 2
+wait 3
+screenshot pq_formless042
+cmd tick step 2
+wait 3
+screenshot pq_formless043
+cmd tick step 2
+wait 3
+screenshot pq_formless044
+cmd tick step 2
+wait 3
+screenshot pq_formless045
+cmd tick step 2
+wait 3
+screenshot pq_formless046
+cmd tick step 2
+wait 3
+screenshot pq_formless047
+cmd tick step 2
+wait 3
+screenshot pq_formless048
+cmd tick step 2
+wait 3
+screenshot pq_formless049
+cmd tick step 2
+wait 3
+screenshot pq_formless050
+cmd tick step 2
+wait 3
+screenshot pq_formless051
+cmd tick step 2
+wait 3
+screenshot pq_formless052
+cmd tick step 2
+wait 3
+screenshot pq_formless053
+cmd tick step 2
+wait 3
+screenshot pq_formless054
+cmd tick step 2
+wait 3
+screenshot pq_formless055
+cmd tick step 2
+wait 3
+screenshot pq_formless056
+cmd tick step 2
+wait 3
+screenshot pq_formless057
+cmd tick step 2
+wait 3
+screenshot pq_formless058
+cmd tick step 2
+wait 3
+screenshot pq_formless059
+cmd tick step 2
+wait 3
+screenshot pq_formless060
+cmd tick step 2
+wait 3
+screenshot pq_formless061
+cmd tick step 2
+wait 3
+screenshot pq_formless062
+cmd tick step 2
+wait 3
+screenshot pq_formless063
+cmd tick step 2
+wait 3
+screenshot pq_formless064
+cmd tick step 2
+wait 3
+screenshot pq_formless065
+cmd tick step 2
+wait 3
+screenshot pq_formless066
+cmd tick step 2
+wait 3
+screenshot pq_formless067
+cmd tick step 2
+wait 3
+screenshot pq_formless068
+cmd tick step 2
+wait 3
+screenshot pq_formless069
+cmd tick step 2
+wait 3
+screenshot pq_formless070
+cmd tick step 2
+wait 3
+screenshot pq_formless071
+cmd tick step 2
+wait 3
+screenshot pq_formless072
+cmd tick step 2
+wait 3
+screenshot pq_formless073
+cmd tick step 2
+wait 3
+screenshot pq_formless074
+cmd tick step 2
+wait 3
+screenshot pq_formless075
+cmd tick step 2
+wait 3
+screenshot pq_formless076
+log --- world
+cmd tick unfreeze
+cmd tp @s 0.5 201 72.5 180 0
+wait 3
+cmd tremor depth model form world
+cmd tremor depth model maw teeth
+wait 40
+cmd tp @s -61.438 222.130 -27.625 -90.00 4.00
+wait 20
+screenshot tf_world
+cmd tp @s -57.335 222.130 -17.727 -135.00 4.00
+wait 20
+screenshot tq_world
+cmd tremor depth model maw plates
+wait 40
+cmd tick freeze
+cmd tp @s -61.438 222.130 -27.625 -90.00 4.00
+wait 20
+screenshot pf_world000
+cmd tremor depth model maw open
+cmd tick step 2
+wait 3
+screenshot pf_world001
+cmd tick step 2
+wait 3
+screenshot pf_world002
+cmd tick step 2
+wait 3
+screenshot pf_world003
+cmd tick step 2
+wait 3
+screenshot pf_world004
+cmd tick step 2
+wait 3
+screenshot pf_world005
+cmd tick step 2
+wait 3
+screenshot pf_world006
+cmd tick step 2
+wait 3
+screenshot pf_world007
+cmd tick step 2
+wait 3
+screenshot pf_world008
+cmd tick step 2
+wait 3
+screenshot pf_world009
+cmd tick step 2
+wait 3
+screenshot pf_world010
+cmd tick step 2
+wait 3
+screenshot pf_world011
+cmd tick step 2
+wait 3
+screenshot pf_world012
+cmd tick step 2
+wait 3
+screenshot pf_world013
+cmd tick step 2
+wait 3
+screenshot pf_world014
+cmd tick step 2
+wait 3
+screenshot pf_world015
+cmd tick step 2
+wait 3
+screenshot pf_world016
+cmd tick step 2
+wait 3
+screenshot pf_world017
+cmd tick step 2
+wait 3
+screenshot pf_world018
+cmd tick step 2
+wait 3
+screenshot pf_world019
+cmd tick step 2
+wait 3
+screenshot pf_world020
+cmd tick step 2
+wait 3
+screenshot pf_world021
+cmd tick step 2
+wait 3
+screenshot pf_world022
+cmd tick step 2
+wait 3
+screenshot pf_world023
+cmd tick step 2
+wait 3
+screenshot pf_world024
+cmd tick step 2
+wait 3
+screenshot pf_world025
+cmd tick step 2
+wait 3
+screenshot pf_world026
+cmd tick step 2
+wait 3
+screenshot pf_world027
+cmd tick step 2
+wait 3
+screenshot pf_world028
+cmd tick step 2
+wait 3
+screenshot pf_world029
+cmd tick step 2
+wait 3
+screenshot pf_world030
+cmd tick step 2
+wait 3
+screenshot pf_world031
+cmd tick step 2
+wait 3
+screenshot pf_world032
+cmd tick step 2
+wait 3
+screenshot pf_world033
+cmd tick step 2
+wait 3
+screenshot pf_world034
+cmd tick step 2
+wait 3
+screenshot pf_world035
+cmd tick step 2
+wait 3
+screenshot pf_world036
+cmd tremor depth model maw close
+cmd tick step 2
+wait 3
+screenshot pf_world037
+cmd tick step 2
+wait 3
+screenshot pf_world038
+cmd tick step 2
+wait 3
+screenshot pf_world039
+cmd tick step 2
+wait 3
+screenshot pf_world040
+cmd tick step 2
+wait 3
+screenshot pf_world041
+cmd tick step 2
+wait 3
+screenshot pf_world042
+cmd tick step 2
+wait 3
+screenshot pf_world043
+cmd tick step 2
+wait 3
+screenshot pf_world044
+cmd tick step 2
+wait 3
+screenshot pf_world045
+cmd tick step 2
+wait 3
+screenshot pf_world046
+cmd tick step 2
+wait 3
+screenshot pf_world047
+cmd tick step 2
+wait 3
+screenshot pf_world048
+cmd tick step 2
+wait 3
+screenshot pf_world049
+cmd tick step 2
+wait 3
+screenshot pf_world050
+cmd tick step 2
+wait 3
+screenshot pf_world051
+cmd tick step 2
+wait 3
+screenshot pf_world052
+cmd tick step 2
+wait 3
+screenshot pf_world053
+cmd tick step 2
+wait 3
+screenshot pf_world054
+cmd tick step 2
+wait 3
+screenshot pf_world055
+cmd tick step 2
+wait 3
+screenshot pf_world056
+cmd tick step 2
+wait 3
+screenshot pf_world057
+cmd tick step 2
+wait 3
+screenshot pf_world058
+cmd tick step 2
+wait 3
+screenshot pf_world059
+cmd tick step 2
+wait 3
+screenshot pf_world060
+cmd tick step 2
+wait 3
+screenshot pf_world061
+cmd tick step 2
+wait 3
+screenshot pf_world062
+cmd tick step 2
+wait 3
+screenshot pf_world063
+cmd tick step 2
+wait 3
+screenshot pf_world064
+cmd tick step 2
+wait 3
+screenshot pf_world065
+cmd tick step 2
+wait 3
+screenshot pf_world066
+cmd tick step 2
+wait 3
+screenshot pf_world067
+cmd tick step 2
+wait 3
+screenshot pf_world068
+cmd tick step 2
+wait 3
+screenshot pf_world069
+cmd tick step 2
+wait 3
+screenshot pf_world070
+cmd tick step 2
+wait 3
+screenshot pf_world071
+cmd tick step 2
+wait 3
+screenshot pf_world072
+cmd tick step 2
+wait 3
+screenshot pf_world073
+cmd tick step 2
+wait 3
+screenshot pf_world074
+cmd tick step 2
+wait 3
+screenshot pf_world075
+cmd tick step 2
+wait 3
+screenshot pf_world076
+cmd tp @s -57.335 222.130 -17.727 -135.00 4.00
+wait 20
+screenshot pq_world000
+cmd tremor depth model maw open
+cmd tick step 2
+wait 3
+screenshot pq_world001
+cmd tick step 2
+wait 3
+screenshot pq_world002
+cmd tick step 2
+wait 3
+screenshot pq_world003
+cmd tick step 2
+wait 3
+screenshot pq_world004
+cmd tick step 2
+wait 3
+screenshot pq_world005
+cmd tick step 2
+wait 3
+screenshot pq_world006
+cmd tick step 2
+wait 3
+screenshot pq_world007
+cmd tick step 2
+wait 3
+screenshot pq_world008
+cmd tick step 2
+wait 3
+screenshot pq_world009
+cmd tick step 2
+wait 3
+screenshot pq_world010
+cmd tick step 2
+wait 3
+screenshot pq_world011
+cmd tick step 2
+wait 3
+screenshot pq_world012
+cmd tick step 2
+wait 3
+screenshot pq_world013
+cmd tick step 2
+wait 3
+screenshot pq_world014
+cmd tick step 2
+wait 3
+screenshot pq_world015
+cmd tick step 2
+wait 3
+screenshot pq_world016
+cmd tick step 2
+wait 3
+screenshot pq_world017
+cmd tick step 2
+wait 3
+screenshot pq_world018
+cmd tick step 2
+wait 3
+screenshot pq_world019
+cmd tick step 2
+wait 3
+screenshot pq_world020
+cmd tick step 2
+wait 3
+screenshot pq_world021
+cmd tick step 2
+wait 3
+screenshot pq_world022
+cmd tick step 2
+wait 3
+screenshot pq_world023
+cmd tick step 2
+wait 3
+screenshot pq_world024
+cmd tick step 2
+wait 3
+screenshot pq_world025
+cmd tick step 2
+wait 3
+screenshot pq_world026
+cmd tick step 2
+wait 3
+screenshot pq_world027
+cmd tick step 2
+wait 3
+screenshot pq_world028
+cmd tick step 2
+wait 3
+screenshot pq_world029
+cmd tick step 2
+wait 3
+screenshot pq_world030
+cmd tick step 2
+wait 3
+screenshot pq_world031
+cmd tick step 2
+wait 3
+screenshot pq_world032
+cmd tick step 2
+wait 3
+screenshot pq_world033
+cmd tick step 2
+wait 3
+screenshot pq_world034
+cmd tick step 2
+wait 3
+screenshot pq_world035
+cmd tick step 2
+wait 3
+screenshot pq_world036
+cmd tremor depth model maw close
+cmd tick step 2
+wait 3
+screenshot pq_world037
+cmd tick step 2
+wait 3
+screenshot pq_world038
+cmd tick step 2
+wait 3
+screenshot pq_world039
+cmd tick step 2
+wait 3
+screenshot pq_world040
+cmd tick step 2
+wait 3
+screenshot pq_world041
+cmd tick step 2
+wait 3
+screenshot pq_world042
+cmd tick step 2
+wait 3
+screenshot pq_world043
+cmd tick step 2
+wait 3
+screenshot pq_world044
+cmd tick step 2
+wait 3
+screenshot pq_world045
+cmd tick step 2
+wait 3
+screenshot pq_world046
+cmd tick step 2
+wait 3
+screenshot pq_world047
+cmd tick step 2
+wait 3
+screenshot pq_world048
+cmd tick step 2
+wait 3
+screenshot pq_world049
+cmd tick step 2
+wait 3
+screenshot pq_world050
+cmd tick step 2
+wait 3
+screenshot pq_world051
+cmd tick step 2
+wait 3
+screenshot pq_world052
+cmd tick step 2
+wait 3
+screenshot pq_world053
+cmd tick step 2
+wait 3
+screenshot pq_world054
+cmd tick step 2
+wait 3
+screenshot pq_world055
+cmd tick step 2
+wait 3
+screenshot pq_world056
+cmd tick step 2
+wait 3
+screenshot pq_world057
+cmd tick step 2
+wait 3
+screenshot pq_world058
+cmd tick step 2
+wait 3
+screenshot pq_world059
+cmd tick step 2
+wait 3
+screenshot pq_world060
+cmd tick step 2
+wait 3
+screenshot pq_world061
+cmd tick step 2
+wait 3
+screenshot pq_world062
+cmd tick step 2
+wait 3
+screenshot pq_world063
+cmd tick step 2
+wait 3
+screenshot pq_world064
+cmd tick step 2
+wait 3
+screenshot pq_world065
+cmd tick step 2
+wait 3
+screenshot pq_world066
+cmd tick step 2
+wait 3
+screenshot pq_world067
+cmd tick step 2
+wait 3
+screenshot pq_world068
+cmd tick step 2
+wait 3
+screenshot pq_world069
+cmd tick step 2
+wait 3
+screenshot pq_world070
+cmd tick step 2
+wait 3
+screenshot pq_world071
+cmd tick step 2
+wait 3
+screenshot pq_world072
+cmd tick step 2
+wait 3
+screenshot pq_world073
+cmd tick step 2
+wait 3
+screenshot pq_world074
+cmd tick step 2
+wait 3
+screenshot pq_world075
+cmd tick step 2
+wait 3
+screenshot pq_world076
+log --- livinghide
+cmd tick unfreeze
+cmd tp @s 0.5 201 72.5 180 0
+wait 3
+cmd tremor depth model form livinghide
+cmd tremor depth model maw teeth
+wait 40
+cmd tp @s -57.062 221.130 -8.725 -90.00 4.00
+wait 20
+screenshot tf_livinghide
+cmd tp @s -52.960 221.130 1.173 -135.00 4.00
+wait 20
+screenshot tq_livinghide
+cmd tremor depth model maw plates
+wait 40
+cmd tick freeze
+cmd tp @s -57.062 221.130 -8.725 -90.00 4.00
+wait 20
+screenshot pf_livinghide000
+cmd tremor depth model maw open
+cmd tick step 2
+wait 3
+screenshot pf_livinghide001
+cmd tick step 2
+wait 3
+screenshot pf_livinghide002
+cmd tick step 2
+wait 3
+screenshot pf_livinghide003
+cmd tick step 2
+wait 3
+screenshot pf_livinghide004
+cmd tick step 2
+wait 3
+screenshot pf_livinghide005
+cmd tick step 2
+wait 3
+screenshot pf_livinghide006
+cmd tick step 2
+wait 3
+screenshot pf_livinghide007
+cmd tick step 2
+wait 3
+screenshot pf_livinghide008
+cmd tick step 2
+wait 3
+screenshot pf_livinghide009
+cmd tick step 2
+wait 3
+screenshot pf_livinghide010
+cmd tick step 2
+wait 3
+screenshot pf_livinghide011
+cmd tick step 2
+wait 3
+screenshot pf_livinghide012
+cmd tick step 2
+wait 3
+screenshot pf_livinghide013
+cmd tick step 2
+wait 3
+screenshot pf_livinghide014
+cmd tick step 2
+wait 3
+screenshot pf_livinghide015
+cmd tick step 2
+wait 3
+screenshot pf_livinghide016
+cmd tick step 2
+wait 3
+screenshot pf_livinghide017
+cmd tick step 2
+wait 3
+screenshot pf_livinghide018
+cmd tick step 2
+wait 3
+screenshot pf_livinghide019
+cmd tick step 2
+wait 3
+screenshot pf_livinghide020
+cmd tick step 2
+wait 3
+screenshot pf_livinghide021
+cmd tick step 2
+wait 3
+screenshot pf_livinghide022
+cmd tick step 2
+wait 3
+screenshot pf_livinghide023
+cmd tick step 2
+wait 3
+screenshot pf_livinghide024
+cmd tick step 2
+wait 3
+screenshot pf_livinghide025
+cmd tick step 2
+wait 3
+screenshot pf_livinghide026
+cmd tick step 2
+wait 3
+screenshot pf_livinghide027
+cmd tick step 2
+wait 3
+screenshot pf_livinghide028
+cmd tick step 2
+wait 3
+screenshot pf_livinghide029
+cmd tick step 2
+wait 3
+screenshot pf_livinghide030
+cmd tick step 2
+wait 3
+screenshot pf_livinghide031
+cmd tick step 2
+wait 3
+screenshot pf_livinghide032
+cmd tick step 2
+wait 3
+screenshot pf_livinghide033
+cmd tick step 2
+wait 3
+screenshot pf_livinghide034
+cmd tick step 2
+wait 3
+screenshot pf_livinghide035
+cmd tick step 2
+wait 3
+screenshot pf_livinghide036
+cmd tremor depth model maw close
+cmd tick step 2
+wait 3
+screenshot pf_livinghide037
+cmd tick step 2
+wait 3
+screenshot pf_livinghide038
+cmd tick step 2
+wait 3
+screenshot pf_livinghide039
+cmd tick step 2
+wait 3
+screenshot pf_livinghide040
+cmd tick step 2
+wait 3
+screenshot pf_livinghide041
+cmd tick step 2
+wait 3
+screenshot pf_livinghide042
+cmd tick step 2
+wait 3
+screenshot pf_livinghide043
+cmd tick step 2
+wait 3
+screenshot pf_livinghide044
+cmd tick step 2
+wait 3
+screenshot pf_livinghide045
+cmd tick step 2
+wait 3
+screenshot pf_livinghide046
+cmd tick step 2
+wait 3
+screenshot pf_livinghide047
+cmd tick step 2
+wait 3
+screenshot pf_livinghide048
+cmd tick step 2
+wait 3
+screenshot pf_livinghide049
+cmd tick step 2
+wait 3
+screenshot pf_livinghide050
+cmd tick step 2
+wait 3
+screenshot pf_livinghide051
+cmd tick step 2
+wait 3
+screenshot pf_livinghide052
+cmd tick step 2
+wait 3
+screenshot pf_livinghide053
+cmd tick step 2
+wait 3
+screenshot pf_livinghide054
+cmd tick step 2
+wait 3
+screenshot pf_livinghide055
+cmd tick step 2
+wait 3
+screenshot pf_livinghide056
+cmd tick step 2
+wait 3
+screenshot pf_livinghide057
+cmd tick step 2
+wait 3
+screenshot pf_livinghide058
+cmd tick step 2
+wait 3
+screenshot pf_livinghide059
+cmd tick step 2
+wait 3
+screenshot pf_livinghide060
+cmd tick step 2
+wait 3
+screenshot pf_livinghide061
+cmd tick step 2
+wait 3
+screenshot pf_livinghide062
+cmd tick step 2
+wait 3
+screenshot pf_livinghide063
+cmd tick step 2
+wait 3
+screenshot pf_livinghide064
+cmd tick step 2
+wait 3
+screenshot pf_livinghide065
+cmd tick step 2
+wait 3
+screenshot pf_livinghide066
+cmd tick step 2
+wait 3
+screenshot pf_livinghide067
+cmd tick step 2
+wait 3
+screenshot pf_livinghide068
+cmd tick step 2
+wait 3
+screenshot pf_livinghide069
+cmd tick step 2
+wait 3
+screenshot pf_livinghide070
+cmd tick step 2
+wait 3
+screenshot pf_livinghide071
+cmd tick step 2
+wait 3
+screenshot pf_livinghide072
+cmd tick step 2
+wait 3
+screenshot pf_livinghide073
+cmd tick step 2
+wait 3
+screenshot pf_livinghide074
+cmd tick step 2
+wait 3
+screenshot pf_livinghide075
+cmd tick step 2
+wait 3
+screenshot pf_livinghide076
+cmd tp @s -52.960 221.130 1.173 -135.00 4.00
+wait 20
+screenshot pq_livinghide000
+cmd tremor depth model maw open
+cmd tick step 2
+wait 3
+screenshot pq_livinghide001
+cmd tick step 2
+wait 3
+screenshot pq_livinghide002
+cmd tick step 2
+wait 3
+screenshot pq_livinghide003
+cmd tick step 2
+wait 3
+screenshot pq_livinghide004
+cmd tick step 2
+wait 3
+screenshot pq_livinghide005
+cmd tick step 2
+wait 3
+screenshot pq_livinghide006
+cmd tick step 2
+wait 3
+screenshot pq_livinghide007
+cmd tick step 2
+wait 3
+screenshot pq_livinghide008
+cmd tick step 2
+wait 3
+screenshot pq_livinghide009
+cmd tick step 2
+wait 3
+screenshot pq_livinghide010
+cmd tick step 2
+wait 3
+screenshot pq_livinghide011
+cmd tick step 2
+wait 3
+screenshot pq_livinghide012
+cmd tick step 2
+wait 3
+screenshot pq_livinghide013
+cmd tick step 2
+wait 3
+screenshot pq_livinghide014
+cmd tick step 2
+wait 3
+screenshot pq_livinghide015
+cmd tick step 2
+wait 3
+screenshot pq_livinghide016
+cmd tick step 2
+wait 3
+screenshot pq_livinghide017
+cmd tick step 2
+wait 3
+screenshot pq_livinghide018
+cmd tick step 2
+wait 3
+screenshot pq_livinghide019
+cmd tick step 2
+wait 3
+screenshot pq_livinghide020
+cmd tick step 2
+wait 3
+screenshot pq_livinghide021
+cmd tick step 2
+wait 3
+screenshot pq_livinghide022
+cmd tick step 2
+wait 3
+screenshot pq_livinghide023
+cmd tick step 2
+wait 3
+screenshot pq_livinghide024
+cmd tick step 2
+wait 3
+screenshot pq_livinghide025
+cmd tick step 2
+wait 3
+screenshot pq_livinghide026
+cmd tick step 2
+wait 3
+screenshot pq_livinghide027
+cmd tick step 2
+wait 3
+screenshot pq_livinghide028
+cmd tick step 2
+wait 3
+screenshot pq_livinghide029
+cmd tick step 2
+wait 3
+screenshot pq_livinghide030
+cmd tick step 2
+wait 3
+screenshot pq_livinghide031
+cmd tick step 2
+wait 3
+screenshot pq_livinghide032
+cmd tick step 2
+wait 3
+screenshot pq_livinghide033
+cmd tick step 2
+wait 3
+screenshot pq_livinghide034
+cmd tick step 2
+wait 3
+screenshot pq_livinghide035
+cmd tick step 2
+wait 3
+screenshot pq_livinghide036
+cmd tremor depth model maw close
+cmd tick step 2
+wait 3
+screenshot pq_livinghide037
+cmd tick step 2
+wait 3
+screenshot pq_livinghide038
+cmd tick step 2
+wait 3
+screenshot pq_livinghide039
+cmd tick step 2
+wait 3
+screenshot pq_livinghide040
+cmd tick step 2
+wait 3
+screenshot pq_livinghide041
+cmd tick step 2
+wait 3
+screenshot pq_livinghide042
+cmd tick step 2
+wait 3
+screenshot pq_livinghide043
+cmd tick step 2
+wait 3
+screenshot pq_livinghide044
+cmd tick step 2
+wait 3
+screenshot pq_livinghide045
+cmd tick step 2
+wait 3
+screenshot pq_livinghide046
+cmd tick step 2
+wait 3
+screenshot pq_livinghide047
+cmd tick step 2
+wait 3
+screenshot pq_livinghide048
+cmd tick step 2
+wait 3
+screenshot pq_livinghide049
+cmd tick step 2
+wait 3
+screenshot pq_livinghide050
+cmd tick step 2
+wait 3
+screenshot pq_livinghide051
+cmd tick step 2
+wait 3
+screenshot pq_livinghide052
+cmd tick step 2
+wait 3
+screenshot pq_livinghide053
+cmd tick step 2
+wait 3
+screenshot pq_livinghide054
+cmd tick step 2
+wait 3
+screenshot pq_livinghide055
+cmd tick step 2
+wait 3
+screenshot pq_livinghide056
+cmd tick step 2
+wait 3
+screenshot pq_livinghide057
+cmd tick step 2
+wait 3
+screenshot pq_livinghide058
+cmd tick step 2
+wait 3
+screenshot pq_livinghide059
+cmd tick step 2
+wait 3
+screenshot pq_livinghide060
+cmd tick step 2
+wait 3
+screenshot pq_livinghide061
+cmd tick step 2
+wait 3
+screenshot pq_livinghide062
+cmd tick step 2
+wait 3
+screenshot pq_livinghide063
+cmd tick step 2
+wait 3
+screenshot pq_livinghide064
+cmd tick step 2
+wait 3
+screenshot pq_livinghide065
+cmd tick step 2
+wait 3
+screenshot pq_livinghide066
+cmd tick step 2
+wait 3
+screenshot pq_livinghide067
+cmd tick step 2
+wait 3
+screenshot pq_livinghide068
+cmd tick step 2
+wait 3
+screenshot pq_livinghide069
+cmd tick step 2
+wait 3
+screenshot pq_livinghide070
+cmd tick step 2
+wait 3
+screenshot pq_livinghide071
+cmd tick step 2
+wait 3
+screenshot pq_livinghide072
+cmd tick step 2
+wait 3
+screenshot pq_livinghide073
+cmd tick step 2
+wait 3
+screenshot pq_livinghide074
+cmd tick step 2
+wait 3
+screenshot pq_livinghide075
+cmd tick step 2
+wait 3
+screenshot pq_livinghide076
+cmd tick unfreeze
+cmd tremor depth model off

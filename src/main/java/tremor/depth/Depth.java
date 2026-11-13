@@ -377,6 +377,7 @@ public final class Depth {
                             return lookFlag(ctx, blocks << 17, true, "the tail sheds " + blocks + " blocks a second");
                         })))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
+                .then(DepthModelCommand.command())
                 .then(Commands.literal("status").executes(Depth::statusCommand));
     }
 
