@@ -112,6 +112,8 @@ public final class BellyEnding {
     static final int STAIN_AT = 40, LIFT_AT = 30, LIFT_TIMEOUT = 200, HOME_FIRST = 15, HOME_EVERY = 25,
             HOME_RISE = 40, HOME_HOLD = 40, HOME_RECEDE = 50;
     static final double HOME_RIM_IN = 1.9, HOME_RIM_OUT = 2.8;
+    /** At home the chosen come up within this angle either side of where the player faces (radians, 35 degrees). */
+    static final double HOME_SPREAD = Math.toRadians(35);
     /** The tag of the copies on the shore, so that none saved by a stopped server ever comes back. */
     static final String SHADE = "tremor.belly_shade";
 
@@ -790,10 +792,12 @@ public final class BellyEnding {
             return;
         }
         Belly.forget(player.server, kept);
-        // Where there is room on the stain: round the middle, away from the player and those already up, on ground.
+        // Where there is room on the stain: in front of where the player faces (seen without turning), away from the
+        // player and those already up, on ground. Minecraft's yaw 0 looks along +z, so the look is at yaw + 90 degrees.
+        double facing = Math.toRadians(player.getYRot() + 90);
         double x = e.homeX, z = e.homeZ, top = e.homeY, bestRoom = -1;
         for (int k = 0; k < 24; k++) {
-            double a = level.random.nextDouble() * 2 * Math.PI;
+            double a = facing + (level.random.nextDouble() - 0.5) * 2 * HOME_SPREAD;
             double d = HOME_RIM_IN + (HOME_RIM_OUT - HOME_RIM_IN) * level.random.nextDouble();
             double cx = Math.floor(e.homeX + Math.cos(a) * d) + 0.5, cz = Math.floor(e.homeZ + Math.sin(a) * d) + 0.5;
             double ground = ground(level, (int) Math.floor(cx), (int) Math.floor(e.homeY), (int) Math.floor(cz));
