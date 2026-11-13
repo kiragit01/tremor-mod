@@ -1,0 +1,636 @@
+# The maw on the hunting creature, teeth against plates against whirl (/tremor depth maw teeth|plates|whirl), the same
+# three takes each at the same moments, on normal, route seed 7, visibility 48, eaten skin, the take lit (film light 10).
+# Frame sequences at /tick rate 5 (a wait counts game ticks), named <variant><take><number>:
+#   a  from the player's eyes, held still at the same spot, looking back the way it comes: it comes on and its maw opens
+#   b  the same approach in third person, the camera four blocks behind the player, over their shoulder
+#   c  the catch: out of bounds, looking down, it rises from below and its maw shuts behind them (as depth-act1 ff, a
+#      frame a tick over its last moments)
+#   d  the same catch in third person, the player looking level and the camera four blocks behind them
+# Pops are watched over each continuous take (they must print 0).
+# Only the catch takes (c, d) of depth-maw-plates.txt.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-maw-catch.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+hud off
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth film light 10
+log --- the maw as teeth
+cmd tremor depth maw teeth
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 80
+wait 70
+cmd tick rate 5
+wait 45
+pops on
+screenshot teethc000
+wait 1
+screenshot teethc001
+wait 1
+screenshot teethc002
+wait 1
+screenshot teethc003
+wait 1
+screenshot teethc004
+wait 1
+screenshot teethc005
+wait 1
+screenshot teethc006
+wait 1
+screenshot teethc007
+wait 1
+screenshot teethc008
+wait 1
+screenshot teethc009
+wait 1
+screenshot teethc010
+wait 1
+screenshot teethc011
+wait 1
+screenshot teethc012
+wait 1
+screenshot teethc013
+wait 1
+screenshot teethc014
+wait 1
+screenshot teethc015
+wait 1
+screenshot teethc016
+wait 1
+screenshot teethc017
+wait 1
+screenshot teethc018
+wait 1
+screenshot teethc019
+wait 1
+screenshot teethc020
+wait 1
+screenshot teethc021
+wait 1
+screenshot teethc022
+wait 1
+screenshot teethc023
+wait 1
+screenshot teethc024
+wait 1
+screenshot teethc025
+wait 1
+screenshot teethc026
+wait 1
+screenshot teethc027
+wait 1
+screenshot teethc028
+wait 1
+screenshot teethc029
+wait 1
+screenshot teethc030
+wait 1
+screenshot teethc031
+wait 1
+screenshot teethc032
+wait 1
+screenshot teethc033
+wait 1
+screenshot teethc034
+wait 1
+screenshot teethc035
+wait 1
+screenshot teethc036
+wait 1
+screenshot teethc037
+wait 1
+screenshot teethc038
+wait 1
+screenshot teethc039
+wait 1
+screenshot teethc040
+wait 1
+screenshot teethc041
+wait 1
+pops off
+cmd tick rate 20
+wait 80
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 80
+look 0 0
+view back
+wait 70
+cmd tick rate 5
+wait 45
+pops on
+screenshot teethd000
+wait 1
+screenshot teethd001
+wait 1
+screenshot teethd002
+wait 1
+screenshot teethd003
+wait 1
+screenshot teethd004
+wait 1
+screenshot teethd005
+wait 1
+screenshot teethd006
+wait 1
+screenshot teethd007
+wait 1
+screenshot teethd008
+wait 1
+screenshot teethd009
+wait 1
+screenshot teethd010
+wait 1
+screenshot teethd011
+wait 1
+screenshot teethd012
+wait 1
+screenshot teethd013
+wait 1
+screenshot teethd014
+wait 1
+screenshot teethd015
+wait 1
+screenshot teethd016
+wait 1
+screenshot teethd017
+wait 1
+screenshot teethd018
+wait 1
+screenshot teethd019
+wait 1
+screenshot teethd020
+wait 1
+screenshot teethd021
+wait 1
+screenshot teethd022
+wait 1
+screenshot teethd023
+wait 1
+screenshot teethd024
+wait 1
+screenshot teethd025
+wait 1
+screenshot teethd026
+wait 1
+screenshot teethd027
+wait 1
+screenshot teethd028
+wait 1
+screenshot teethd029
+wait 1
+screenshot teethd030
+wait 1
+screenshot teethd031
+wait 1
+screenshot teethd032
+wait 1
+screenshot teethd033
+wait 1
+screenshot teethd034
+wait 1
+screenshot teethd035
+wait 1
+screenshot teethd036
+wait 1
+screenshot teethd037
+wait 1
+screenshot teethd038
+wait 1
+screenshot teethd039
+wait 1
+screenshot teethd040
+wait 1
+screenshot teethd041
+wait 1
+pops off
+cmd tick rate 20
+view first
+wait 80
+log --- the maw as plates
+cmd tremor depth maw plates
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 80
+wait 70
+cmd tick rate 5
+wait 45
+pops on
+screenshot platesc000
+wait 1
+screenshot platesc001
+wait 1
+screenshot platesc002
+wait 1
+screenshot platesc003
+wait 1
+screenshot platesc004
+wait 1
+screenshot platesc005
+wait 1
+screenshot platesc006
+wait 1
+screenshot platesc007
+wait 1
+screenshot platesc008
+wait 1
+screenshot platesc009
+wait 1
+screenshot platesc010
+wait 1
+screenshot platesc011
+wait 1
+screenshot platesc012
+wait 1
+screenshot platesc013
+wait 1
+screenshot platesc014
+wait 1
+screenshot platesc015
+wait 1
+screenshot platesc016
+wait 1
+screenshot platesc017
+wait 1
+screenshot platesc018
+wait 1
+screenshot platesc019
+wait 1
+screenshot platesc020
+wait 1
+screenshot platesc021
+wait 1
+screenshot platesc022
+wait 1
+screenshot platesc023
+wait 1
+screenshot platesc024
+wait 1
+screenshot platesc025
+wait 1
+screenshot platesc026
+wait 1
+screenshot platesc027
+wait 1
+screenshot platesc028
+wait 1
+screenshot platesc029
+wait 1
+screenshot platesc030
+wait 1
+screenshot platesc031
+wait 1
+screenshot platesc032
+wait 1
+screenshot platesc033
+wait 1
+screenshot platesc034
+wait 1
+screenshot platesc035
+wait 1
+screenshot platesc036
+wait 1
+screenshot platesc037
+wait 1
+screenshot platesc038
+wait 1
+screenshot platesc039
+wait 1
+screenshot platesc040
+wait 1
+screenshot platesc041
+wait 1
+pops off
+cmd tick rate 20
+wait 80
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 80
+look 0 0
+view back
+wait 70
+cmd tick rate 5
+wait 45
+pops on
+screenshot platesd000
+wait 1
+screenshot platesd001
+wait 1
+screenshot platesd002
+wait 1
+screenshot platesd003
+wait 1
+screenshot platesd004
+wait 1
+screenshot platesd005
+wait 1
+screenshot platesd006
+wait 1
+screenshot platesd007
+wait 1
+screenshot platesd008
+wait 1
+screenshot platesd009
+wait 1
+screenshot platesd010
+wait 1
+screenshot platesd011
+wait 1
+screenshot platesd012
+wait 1
+screenshot platesd013
+wait 1
+screenshot platesd014
+wait 1
+screenshot platesd015
+wait 1
+screenshot platesd016
+wait 1
+screenshot platesd017
+wait 1
+screenshot platesd018
+wait 1
+screenshot platesd019
+wait 1
+screenshot platesd020
+wait 1
+screenshot platesd021
+wait 1
+screenshot platesd022
+wait 1
+screenshot platesd023
+wait 1
+screenshot platesd024
+wait 1
+screenshot platesd025
+wait 1
+screenshot platesd026
+wait 1
+screenshot platesd027
+wait 1
+screenshot platesd028
+wait 1
+screenshot platesd029
+wait 1
+screenshot platesd030
+wait 1
+screenshot platesd031
+wait 1
+screenshot platesd032
+wait 1
+screenshot platesd033
+wait 1
+screenshot platesd034
+wait 1
+screenshot platesd035
+wait 1
+screenshot platesd036
+wait 1
+screenshot platesd037
+wait 1
+screenshot platesd038
+wait 1
+screenshot platesd039
+wait 1
+screenshot platesd040
+wait 1
+screenshot platesd041
+wait 1
+pops off
+cmd tick rate 20
+view first
+wait 80
+log --- the maw as whirl
+cmd tremor depth maw whirl
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 80
+wait 70
+cmd tick rate 5
+wait 45
+pops on
+screenshot whirlc000
+wait 1
+screenshot whirlc001
+wait 1
+screenshot whirlc002
+wait 1
+screenshot whirlc003
+wait 1
+screenshot whirlc004
+wait 1
+screenshot whirlc005
+wait 1
+screenshot whirlc006
+wait 1
+screenshot whirlc007
+wait 1
+screenshot whirlc008
+wait 1
+screenshot whirlc009
+wait 1
+screenshot whirlc010
+wait 1
+screenshot whirlc011
+wait 1
+screenshot whirlc012
+wait 1
+screenshot whirlc013
+wait 1
+screenshot whirlc014
+wait 1
+screenshot whirlc015
+wait 1
+screenshot whirlc016
+wait 1
+screenshot whirlc017
+wait 1
+screenshot whirlc018
+wait 1
+screenshot whirlc019
+wait 1
+screenshot whirlc020
+wait 1
+screenshot whirlc021
+wait 1
+screenshot whirlc022
+wait 1
+screenshot whirlc023
+wait 1
+screenshot whirlc024
+wait 1
+screenshot whirlc025
+wait 1
+screenshot whirlc026
+wait 1
+screenshot whirlc027
+wait 1
+screenshot whirlc028
+wait 1
+screenshot whirlc029
+wait 1
+screenshot whirlc030
+wait 1
+screenshot whirlc031
+wait 1
+screenshot whirlc032
+wait 1
+screenshot whirlc033
+wait 1
+screenshot whirlc034
+wait 1
+screenshot whirlc035
+wait 1
+screenshot whirlc036
+wait 1
+screenshot whirlc037
+wait 1
+screenshot whirlc038
+wait 1
+screenshot whirlc039
+wait 1
+screenshot whirlc040
+wait 1
+screenshot whirlc041
+wait 1
+pops off
+cmd tick rate 20
+wait 80
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 80
+look 0 0
+view back
+wait 70
+cmd tick rate 5
+wait 45
+pops on
+screenshot whirld000
+wait 1
+screenshot whirld001
+wait 1
+screenshot whirld002
+wait 1
+screenshot whirld003
+wait 1
+screenshot whirld004
+wait 1
+screenshot whirld005
+wait 1
+screenshot whirld006
+wait 1
+screenshot whirld007
+wait 1
+screenshot whirld008
+wait 1
+screenshot whirld009
+wait 1
+screenshot whirld010
+wait 1
+screenshot whirld011
+wait 1
+screenshot whirld012
+wait 1
+screenshot whirld013
+wait 1
+screenshot whirld014
+wait 1
+screenshot whirld015
+wait 1
+screenshot whirld016
+wait 1
+screenshot whirld017
+wait 1
+screenshot whirld018
+wait 1
+screenshot whirld019
+wait 1
+screenshot whirld020
+wait 1
+screenshot whirld021
+wait 1
+screenshot whirld022
+wait 1
+screenshot whirld023
+wait 1
+screenshot whirld024
+wait 1
+screenshot whirld025
+wait 1
+screenshot whirld026
+wait 1
+screenshot whirld027
+wait 1
+screenshot whirld028
+wait 1
+screenshot whirld029
+wait 1
+screenshot whirld030
+wait 1
+screenshot whirld031
+wait 1
+screenshot whirld032
+wait 1
+screenshot whirld033
+wait 1
+screenshot whirld034
+wait 1
+screenshot whirld035
+wait 1
+screenshot whirld036
+wait 1
+screenshot whirld037
+wait 1
+screenshot whirld038
+wait 1
+screenshot whirld039
+wait 1
+screenshot whirld040
+wait 1
+screenshot whirld041
+wait 1
+pops off
+cmd tick rate 20
+view first
+wait 80
+cmd tremor depth maw teeth
+cmd tremor depth film light 0
+cmd gamerule sendCommandFeedback true
+quit

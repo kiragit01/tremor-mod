@@ -1,0 +1,162 @@
+# The frame time with each maw on the hunting creature, the machine held alone: the head 15 to 9 blocks off and its maw
+# open, seen from the player's eyes (as take a of depth-maw-plates.txt), twice for each of teeth, plates and whirl.
+# Run (exclusive): tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-maw-bench.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+hud off
+cmd tremor depth autopilot off
+cmd tremor depth film light 10
+cmd tremor depth maw teeth
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 190
+bench teeth1 40
+screenshot bench_teeth1
+cmd tremor depth leave
+wait 40
+cmd tremor depth maw plates
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 190
+bench plates1 40
+screenshot bench_plates1
+cmd tremor depth leave
+wait 40
+cmd tremor depth maw whirl
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 190
+bench whirl1 40
+screenshot bench_whirl1
+cmd tremor depth leave
+wait 40
+cmd tremor depth maw teeth
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 190
+bench teeth2 40
+screenshot bench_teeth2
+cmd tremor depth leave
+wait 40
+cmd tremor depth maw plates
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 190
+bench plates2 40
+screenshot bench_plates2
+cmd tremor depth leave
+wait 40
+cmd tremor depth maw whirl
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 190
+bench whirl2 40
+screenshot bench_whirl2
+cmd tremor depth leave
+wait 40
+cmd tremor depth maw teeth
+cmd tremor depth film light 0
+cmd gamerule sendCommandFeedback true
+quit

@@ -5,21 +5,25 @@ package tremor.core.depth;
  * {@value #OUT_FOR} seconds (farther than {@value #FAR} blocks from the route, or from where the first frame is played
  * before there is a route, or deeper than {@value #FLOOR_Y} over the floor), the same enormous creature comes up from
  * the bottom straight under them and swallows them, "like the moray": for {@value #WARN} seconds a rumble swells from
- * below and the drifting snow begins to be drawn down, while its head creeps up out of the dark to the edge of sight;
- * then over {@value #RISE} seconds it rises, maw first, faster and faster, the maw opening wide, and closes over them,
- * seen all the while. Times are seconds since it began.
+ * below and the drifting snow begins to be drawn down; then its head rises from far under them, maw first, faster and faster
+ * for {@value #RISE} seconds, the maw opening wide, braking as it comes over them, and shuts behind them once
+ * they are inside it. Times are seconds since it began.
  */
 public final class DepthLunge {
     public static final double OUT_FOR = 4, FAR = 64, FLOOR_Y = 24;
-    public static final double WARN = 2, RISE = 2.5;
+    /** The warning, and the rise's speeding part (seconds). */
+    public static final double WARN = 2, RISE = 2;
+    /** How far under the player its tip starts (beyond sight), and how far past their middle it goes by the end. */
+    public static final double FROM = 90, OVER = 9;
     /**
-     * How far under the player its tip starts (beyond sight), how far past their middle it goes by the end, and how fast
-     * it creeps up while the warning swells (blocks a second): it reaches the edge of sight (46 under them at the
-     * visibility of 48) as the rise begins, so the whole rise is seen.
+     * It brakes from when its tip is this far under the player (blocks), gulping them in rather than ramming through;
+     * its maw starts to shut only once they are {@link #SHUT_FROM} blocks inside it, past the teeth and the plates.
      */
-    public static final double FROM = 66, OVER = 8, CREEP = 10;
-    /** Where the rise begins, and how fast it gathers speed over it (blocks a second, each second). */
-    private static final double EDGE = FROM - CREEP * WARN, SURGE = 2 * (EDGE + OVER - CREEP * RISE) / (RISE * RISE);
+    public static final double BRAKE = 26, SHUT_FROM = 3;
+    /** The speed the rise ends at (blocks a second), and how long the even braking from it takes (seconds). */
+    private static final double TOP = 1.25 * (FROM - BRAKE) / RISE, GULP = 2 * (BRAKE + OVER) / TOP;
+    /** When it has stopped with the player inside, and how long it then holds still, shut over them (seconds). */
+    public static final double STOP = WARN + RISE + GULP, HOLD = 0.6;
 
     private DepthLunge() {
     }
@@ -49,19 +53,24 @@ public final class DepthLunge {
 
     /** How far under the player's middle its head's tip is (blocks; negative once past them). */
     public static double below(double since) {
-        double s = Math.max(0, Math.min(WARN + RISE, since));
-        if (s <= WARN) {
-            return FROM - CREEP * s;
+        double x = Math.max(0, (since - WARN) / RISE);
+        // Faster and faster, a lunge; then it brakes evenly as its maw comes over them, to a stop with them inside,
+        // slow enough at the end for the rim to be seen passing and the maw to shut behind them.
+        if (x <= 1) {
+            return FROM - (FROM - BRAKE) * Math.pow(x, 1.25);
         }
-        // Faster and faster from there: a lunge, not a glide.
-        double t = s - WARN;
-        return EDGE - CREEP * t - SURGE * t * t / 2;
+        double t = Math.min(GULP, since - WARN - RISE);
+        return BRAKE - TOP * t + 0.5 * TOP / GULP * t * t;
     }
 
-    /** How far open its maw is: wide by a second into the rise, closing over them at its end. */
+    /**
+     * How far open its maw is: wide by a second into the rise, and shut only behind the player: wide while they are
+     * still at its rim, shutting from {@link #SHUT_FROM} blocks inside to wholly shut a twentieth of a block short of where
+     * it stops, so the teeth or the plates close after them, never through them.
+     */
     public static double maw(double since) {
-        double open = smooth((since - WARN) / 1.0);
-        return open * (1 - 0.75 * smooth((since - WARN - 0.82 * RISE) / (0.18 * RISE)));
+        double open = smooth((since - WARN) / 1.0), inside = -below(since);
+        return open * (1 - smooth((inside - SHUT_FROM) / (OVER - 0.05 - SHUT_FROM)));
     }
 
     /** How strong the warning is (the rumble, the snow drawn down), 0..1, swelling from the start. */
@@ -71,7 +80,7 @@ public final class DepthLunge {
 
     /** Whether it is over: the player swallowed. */
     public static boolean done(double since) {
-        return since >= WARN + RISE;
+        return since >= STOP + HOLD;
     }
 
     /** Where its body lies, the player's middle at {@code (px, py, pz)}: head up, a little toward {@code (lx, lz)}. */

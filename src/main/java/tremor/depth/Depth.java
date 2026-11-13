@@ -354,8 +354,11 @@ public final class Depth {
                         .then(Commands.literal("on").executes(ctx -> lookFlag(ctx, TremorDepthPayload.SPECKS, true, "specks on")))
                         .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.SPECKS, false, "specks off"))))
                 .then(Commands.literal("maw")
-                        .then(Commands.literal("teeth").executes(ctx -> lookFlag(ctx, TremorDepthPayload.MAW_WHIRL, false, "the maw as teeth")))
-                        .then(Commands.literal("maelstrom").executes(ctx -> lookFlag(ctx, TremorDepthPayload.MAW_WHIRL, true, "the maw as a maelstrom"))))
+                        .then(Commands.literal("teeth").executes(ctx -> mawLook(ctx, 0, "the maw as teeth")))
+                        .then(Commands.literal("maelstrom").executes(ctx -> mawLook(ctx, TremorDepthPayload.MAW_WHIRL, "the maw as a maelstrom")))
+                        .then(Commands.literal("plates").executes(ctx -> mawLook(ctx, TremorDepthPayload.MAW_PLATES, "the maw as plates of the hide")))
+                        .then(Commands.literal("whirl").executes(ctx -> mawLook(ctx,
+                                TremorDepthPayload.MAW_PLATES | TremorDepthPayload.MAW_WHIRL, "the maw as plates with a whirl inside"))))
                 .then(Commands.literal("glow")
                         .then(Commands.literal("on").executes(ctx -> glowCommand(ctx, true)))
                         .then(Commands.literal("off").executes(ctx -> glowCommand(ctx, false))))
@@ -2048,6 +2051,12 @@ public final class Depth {
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: " + said), false);
         return 1;
+    }
+
+    /** The maw's look: its two switches set together (none: the teeth). */
+    private static int mawLook(CommandContext<CommandSourceStack> ctx, int flags, String said) throws CommandSyntaxException {
+        lookFlags &= ~(TremorDepthPayload.MAW_WHIRL | TremorDepthPayload.MAW_PLATES);
+        return lookFlag(ctx, flags, true, said);
     }
 
     private static int glowCommand(CommandContext<CommandSourceStack> ctx, boolean on) {
