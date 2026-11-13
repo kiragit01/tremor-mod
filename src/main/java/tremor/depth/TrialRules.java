@@ -37,6 +37,14 @@ import tremor.wasteland.Wasteland;
  * {@code trial.realDeath} off in the config, for testing: being taken sends the player home unharmed, and so does any
  * blow that would have killed ({@link #onLivingDamage}).
  * <p>
+ * Their hunger is full on arrival and does not fall ({@link #onPlayerTick}): without it nobody sprints, so nobody
+ * swims fast or outruns the wave, and the trial would be lost before it began.
+ * <p>
+ * In the Depth nothing is built and the rock resists the pick as the hollow's ground does, by the hollow's own means
+ * ({@code tremor.hollow.HollowDigging}): a block a survival or adventure player places is refused ({@link #onPlace};
+ * no lights excepted as there: under water a door is air to breathe, and every light down here is the Depth's own),
+ * and every block breaks {@code hollow.level.digFactor} times as fast as elsewhere ({@link #onBreakSpeed}).
+ * <p>
  * Registered by {@link tremor.Tremor}.
  */
 public final class TrialRules {
@@ -121,6 +129,42 @@ public final class TrialRules {
     public static void onExperienceDrop(LivingExperienceDropEvent drop) {
         if (drop.getEntity() instanceof ServerPlayer player && in(player.level())) {
             drop.setCanceled(true);
+        }
+    }
+
+    /**
+     * Hunger held full in the trial's places, from the first tick there (under the black of arrival). The food bar is
+     * kept at its top and, once the saturation under it is spent as the game spends it, so is the exhaustion that
+     * would take a point off it: so the bar never moves, and healing stays the slow kind a full bar gives (holding
+     * the saturation up instead would heal as fast as drowning hurts).
+     */
+    public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post tick) {
+        if (tick.getEntity() instanceof ServerPlayer player && !player.isCreative() && !player.isSpectator()
+                && in(player.level())) {
+            net.minecraft.world.food.FoodData food = player.getFoodData();
+            if (food.getFoodLevel() < 20) {
+                food.setFoodLevel(20);
+            }
+            if (food.getSaturationLevel() <= 0) {
+                food.setExhaustion(0);
+            }
+        }
+    }
+
+    /** A survival or adventure player places no block in the Depth; the stack stays theirs. */
+    public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent place) {
+        if (place.getEntity() instanceof ServerPlayer player && !player.isCreative() && !player.isSpectator()
+                && Depth.is(player.level())) {
+            place.setCanceled(true);
+            player.containerMenu.sendAllDataToRemote(); // the client showed the placing and took one off its stack
+        }
+    }
+
+    /** The Depth's blocks are as slow to give as the hollow's. Both sides: the client predicts the breaking. */
+    public static void onBreakSpeed(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed dig) {
+        net.minecraft.world.entity.player.Player player = dig.getEntity();
+        if (!player.isCreative() && !player.isSpectator() && Depth.is(player.level())) {
+            dig.setNewSpeed(dig.getNewSpeed() * TremorConfig.COMMON.hollow.level.digFactor.get().floatValue());
         }
     }
 

@@ -99,6 +99,7 @@ wait 20
 cmd gamerule sendCommandFeedback false
 wait 200
 cmd tremor depth way 5
+wait 5
 lookat 214.0 114.5 -266.5
 every 4 g_
 wait 10

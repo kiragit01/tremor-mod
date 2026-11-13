@@ -73,6 +73,9 @@ public final class Tremor {
         game.addListener(tremor.depth.TrialRules::onUseTotem);
         game.addListener(EventPriority.HIGHEST, LivingDropsEvent.class, tremor.depth.TrialRules::onLivingDrops);
         game.addListener(tremor.depth.TrialRules::onExperienceDrop);
+        game.addListener(tremor.depth.TrialRules::onPlayerTick);
+        game.addListener(tremor.depth.TrialRules::onPlace);
+        game.addListener(tremor.depth.TrialRules::onBreakSpeed);
 
         game.addListener(TremorManager::onLevelLoad);
         game.addListener(TremorManager::onLevelUnload);
