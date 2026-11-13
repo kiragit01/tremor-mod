@@ -1,0 +1,256 @@
+# The Depth's creature from right up against it, as a player who swims up to its hide sees it: the skin a run opens
+# with (eaten, smooth), the take lit (film light 10). Stills, named <take><number>:
+#   f  the flank lying still, from 2 blocks, 1 block, half a block and a quarter of a block off, looking straight at
+#      it, along it both ways, up it and down it
+#   g  the same places a block off as the body glides past (a frame every 2 ticks at a tick rate of 5)
+#   e  the staring eye open, from 3 blocks and from 1, straight on and from the side
+#   m  the head coming on with each maw (teeth, teeth-whirl, plates, whirl), its last frames before it is on the camera
+# No part of it may be seen through: a face one looks at from outside must be there, however near.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixrender-hide.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+hud off
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth film light 10
+cmd tremor depth maw teeth
+cmd tremor depth enter 48 eaten scene
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+waitchunks
+# The skin is worked out once on the client, away from the render thread: give it time.
+wait 200
+cmd effect give @s minecraft:water_breathing 900 0 true
+log --- f: the flank lying still, nearer and nearer
+cmd tremor depth at 31
+cmd tp @s 0.5 160 10.5
+look 0 0
+wait 10
+screenshot f2_0
+look 70 0
+wait 2
+screenshot f2_1
+look -70 0
+wait 2
+screenshot f2_2
+look 0 -60
+wait 2
+screenshot f2_3
+look 0 60
+wait 2
+screenshot f2_4
+cmd tremor depth at 31
+cmd tp @s 0.5 160 11.5
+look 0 0
+wait 6
+screenshot f1_0
+look 70 0
+wait 2
+screenshot f1_1
+look -70 0
+wait 2
+screenshot f1_2
+look 0 -60
+wait 2
+screenshot f1_3
+look 0 60
+wait 2
+screenshot f1_4
+cmd tremor depth at 31
+cmd tp @s 0.5 160 12.0
+look 0 0
+wait 6
+screenshot fh_0
+look 70 0
+wait 2
+screenshot fh_1
+look -70 0
+wait 2
+screenshot fh_2
+look 0 -60
+wait 2
+screenshot fh_3
+look 0 60
+wait 2
+screenshot fh_4
+cmd tremor depth at 31
+cmd tp @s 0.5 160 12.25
+look 0 0
+wait 6
+screenshot fq_0
+look 70 0
+wait 2
+screenshot fq_1
+look -70 0
+wait 2
+screenshot fq_2
+look 0 -60
+wait 2
+screenshot fq_3
+look 0 60
+wait 2
+screenshot fq_4
+log --- g: the body gliding past, a block off
+cmd tremor depth at 38
+cmd tp @s 0.5 160 11.5
+look 60 0
+wait 4
+cmd tick rate 5
+every 2 g_
+wait 60
+every 0 g_
+cmd tick rate 20
+log --- e: the staring eye open
+cmd tremor depth at 50.6
+cmd tp @s 0.5 160 9.0
+lookat 0.5 159.5 12.5
+wait 40
+screenshot e3_0
+cmd tp @s -3.0 160.5 10.0
+lookat 0.5 159.5 12.5
+wait 6
+screenshot e3_1
+cmd tp @s 0.5 160 11.0
+lookat 0.5 159.5 12.5
+wait 6
+screenshot e1_0
+cmd tp @s -1.5 160.2 11.4
+lookat 0.5 159.5 12.5
+wait 6
+screenshot e1_1
+cmd tp @s 2.5 159.0 11.4
+lookat 0.5 159.5 12.5
+wait 6
+screenshot e1_2
+cmd tp @s 0.5 159.6 11.8
+lookat 0.5 159.5 12.5
+wait 6
+screenshot e1_3
+cmd tremor depth leave
+wait 40
+log --- m: the head coming on, the maw as teeth
+cmd tremor depth maw teeth
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 50
+cmd tick rate 5
+wait 120
+every 1 mt_
+wait 40
+every 0 mt_
+cmd tick rate 20
+cmd tremor depth leave
+wait 40
+log --- m: teeth with the whirl inside
+cmd tremor depth maw teeth-whirl
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 50
+cmd tick rate 5
+wait 120
+every 1 mw_
+wait 40
+every 0 mw_
+cmd tick rate 20
+cmd tremor depth leave
+wait 40
+log --- m: plates
+cmd tremor depth maw plates
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 50
+cmd tick rate 5
+wait 120
+every 1 mp_
+wait 40
+every 0 mp_
+cmd tick rate 20
+cmd tremor depth leave
+wait 40
+log --- m: the whirl behind plates
+cmd tremor depth maw whirl
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
+waitchunks
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd tp @s 15.0 168.0 -41.0
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 20
+cmd tp @s 20.49 163.50 -43.61
+lookat 28.7 164.8 -11.6
+cmd tremor depth chase 0.00
+wait 50
+cmd tick rate 5
+wait 120
+every 1 mm_
+wait 40
+every 0 mm_
+cmd tick rate 20
+cmd tremor depth leave
+wait 40
+cmd tremor depth maw teeth
+cmd tremor depth film light 0
+quit
