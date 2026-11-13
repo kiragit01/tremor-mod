@@ -235,9 +235,101 @@ class BumpShapeTest {
         assertTrue(BumpShape.height(DEFAULTS, wall, -3, 13, 9) > BumpShape.RENDER_THRESHOLD);
     }
 
+    /** A hill of great mass: as wide and as high as sixteen tremors joined, wholly torn. */
+    private static final BumpParams TORN = tremor.core.behavior.Mass.shape(DEFAULTS, 16);
+
+    @Test
+    void aTornHillIsCutDownNeverRaisedAndKeepsToItsReach() {
+        assertEquals(1, TORN.ragged(), 0);
+        BumpParams bell = TORN.withRagged(0);
+        double top = Math.abs(TORN.amplitude()), reach = BumpShape.warpReach(TORN);
+        assertTrue(reach > 2, "its outline is pulled out by blocks, not by pixels: " + reach);
+        Random random = new Random(31);
+        for (int i = 0; i < 20_000; i++) {
+            double a = random.nextGaussian() * 9, b = random.nextGaussian() * 9;
+            Vec3 p = local(FLOOR, a, b, 0);
+            double v = h(TORN, FLOOR, p);
+            assertTrue(v >= 0 && v <= top + 1e-9, "at a=" + a + " b=" + b + ": " + v);
+            if (i % 20 == 0) {
+                // No higher than the smooth bell somewhere within its warp of the point.
+                assertTrue(v <= mostWithin(bell, a, b, reach) + 1e-9, "at a=" + a + " b=" + b + ": " + v);
+            }
+        }
+        double r = TORN.influenceRadius();
+        for (int i = 0; i < 360; i += 3) {
+            double angle = Math.toRadians(i);
+            double v = h(TORN, FLOOR, local(FLOOR, r * Math.cos(angle), r * Math.sin(angle), 0));
+            assertTrue(v < BumpShape.RENDER_THRESHOLD, "beyond its reach at " + i + " degrees: " + v);
+        }
+    }
+
+    /** The most the smooth bell gives anywhere within {@code reach} of the point (a, b), looked for on a fine grid. */
+    private static double mostWithin(BumpParams bell, double a, double b, double reach) {
+
+        double most = 0;
+        for (int i = 0; i < 72; i++) {
+            double angle = Math.toRadians(i * 5);
+            for (double step = 0; step <= 1.0001; step += 0.125) {
+                most = Math.max(most, h(bell, FLOOR, local(FLOOR, a + reach * step * Math.cos(angle),
+                        b + reach * step * Math.sin(angle), 0)));
+            }
+        }
+        return most * 1.02; // the grid's own slack
+    }
+
+    @Test
+    void aTornHillIsUneven() {
+        BumpParams bell = TORN.withRagged(0);
+        // Round the middle at half its width the smooth bell is nearly level; the torn one is all heights.
+        double low = Double.MAX_VALUE, high = 0, bellLow = Double.MAX_VALUE, bellHigh = 0;
+        for (int i = 0; i < 360; i++) {
+            Vec3 p = local(FLOOR, 0.5 * TORN.sigmaSide() * Math.cos(Math.toRadians(i)),
+                    0.5 * TORN.sigmaSide() * Math.sin(Math.toRadians(i)), 0);
+            double v = h(TORN, FLOOR, p), w = h(bell, FLOOR, p);
+            low = Math.min(low, v);
+            high = Math.max(high, v);
+            bellLow = Math.min(bellLow, w);
+            bellHigh = Math.max(bellHigh, w);
+        }
+        assertTrue(bellHigh - bellLow < 0.25 * bellHigh, "the bell is even: " + bellLow + ".." + bellHigh);
+        assertTrue(high - low > 0.4 * bellHigh, "the torn hill is not: " + low + ".." + high);
+        // Neighbouring blocks seldom end level: a staircase of even treads is what read as a pyramid.
+        int uneven = 0, pairs = 0;
+        Vec3 c = FLOOR.center();
+        for (int x = -6; x < 6; x++) {
+            for (int z = -6; z < 6; z++) {
+                double here = BumpShape.height(TORN, FLOOR, Math.floor(c.x()) + x + 0.5, c.y(), Math.floor(c.z()) + z + 0.5);
+                double next = BumpShape.height(TORN, FLOOR, Math.floor(c.x()) + x + 1.5, c.y(), Math.floor(c.z()) + z + 0.5);
+                pairs++;
+                if (Math.abs(here - next) > 0.25) {
+                    uneven++;
+                }
+            }
+        }
+        assertTrue(uneven > 0.6 * pairs, uneven + " of " + pairs + " neighbours a quarter of a block apart or more");
+    }
+
+    @Test
+    void aTornHillHeavesWithoutASeamAtTheClocksWrap() {
+        Random random = new Random(32);
+        boolean heaves = false;
+        for (int i = 0; i < 2000; i++) {
+            Vec3 p = local(FLOOR, random.nextGaussian() * 5, random.nextGaussian() * 5, 0);
+            double t = random.nextDouble() * BumpShape.JITTER_PERIOD_SECONDS;
+            double now = BumpShape.height(TORN, FLOOR, p.x(), p.y(), p.z(), t);
+            assertEquals(now, BumpShape.height(TORN, FLOOR, p.x(), p.y(), p.z(), t + BumpShape.JITTER_PERIOD_SECONDS),
+                    1e-6);
+            double soon = BumpShape.height(TORN, FLOOR, p.x(), p.y(), p.z(), t + 0.05);
+            assertTrue(Math.abs(soon - now) < 0.3, "a tick moves a block by less than a pop: " + (soon - now));
+            heaves |= Math.abs(BumpShape.height(TORN, FLOOR, p.x(), p.y(), p.z(), t + 4) - now) > 0.5;
+        }
+        assertTrue(heaves, "it changes while it stands");
+    }
+
     /** A copy starts from its block ({@link BumpShape#shown}): no height at the threshold, the field's from EMERGE. */
     @Test
     void aCopyStartsFromItsBlock() {
+
         assertEquals(0, BumpShape.shown(0), 0);
         assertEquals(0, BumpShape.shown(BumpShape.RENDER_THRESHOLD), 0);
         assertEquals(BumpShape.EMERGE, BumpShape.shown(BumpShape.EMERGE), 1e-12);

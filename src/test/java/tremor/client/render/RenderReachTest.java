@@ -288,4 +288,29 @@ class RenderReachTest {
         assertEquals(Double.POSITIVE_INFINITY, RenderReach.room(new boolean[]{t, t, t, t, t, t, t, t, t}, 4), 0);
         assertEquals(Double.POSITIVE_INFINITY, RenderReach.room(new boolean[]{f, f, t, t, t, t, t, t, t}, 4), 0);
     }
+
+    @Test
+    void aBigBumpsHeadingTurnsOnlySoFarATick() {
+        Vec3 up = Vec3.UNIT_Y, east = new Vec3(1, 0, 0), north = new Vec3(0, 0, -1), west = new Vec3(-1, 0, 0);
+        double most = Math.PI / 30;
+        // Within reach it is there; else it has turned by exactly the most, the shorter way round.
+        Vec3 near = new Vec3(Math.cos(0.05), 0, Math.sin(0.05));
+        assertEquals(0, RenderReach.turned(east, near, up, most).distance(near), 1e-12);
+        Vec3 a = RenderReach.turned(east, north, up, most);
+        assertEquals(most, Math.acos(a.dot(east)), 1e-9);
+        assertTrue(a.dot(north) > 0, "toward the new heading");
+        assertEquals(1, a.length(), 1e-12);
+        assertEquals(0, a.dot(up), 1e-12);
+        // Right round: it gets there in thirty ticks, turning the whole way and never jumping.
+        Vec3 heading = east;
+        for (int tick = 0; tick < 30; tick++) {
+            Vec3 next = RenderReach.turned(heading, west, up, most);
+            assertTrue(Math.acos(Math.max(-1, Math.min(1, next.dot(heading)))) <= most + 1e-9);
+            heading = next;
+        }
+        assertEquals(0, heading.distance(west), 1e-9);
+        // A heading with a part along the normal is taken in the plane.
+        assertEquals(0, RenderReach.turned(east, new Vec3(0, 5, -1), up, 10).distance(north), 1e-12);
+    }
+
 }

@@ -357,7 +357,32 @@ public final class DeformationRenderer {
      * across, its nearest part, however wide it stood.
      */
     private static final int WALL_BUDGET = 40000;
+    /**
+     * Copies a frame may draw at least while a multitude of hills or a hill of great mass is in view (the shards'
+     * ritual): two dozen hills take some 2500 copies and the huge one of mass 25 several thousand, against the 1500
+     * of {@code render.maxDeformedBlocks}, a bound made for one hill. Cut to that, the farthest hills' columns came and
+     * went frame by frame as the nearer ones moved (hundreds of pops in a run), and the huge one was drawn only as far
+     * as the bound reached from the camera: its low near skirt without its high middle.
+     */
+    private static final int CROWD_BUDGET = 12000;
+    /** This many bumps in view or more are a multitude ({@link #CROWD_BUDGET}); so is any torn one. */
+    private static final int CROWD_BUMPS = 8;
+
+    /** Whether this frame's bumps are a multitude, or one of them is torn (a hill of great mass). */
+    private static boolean crowd() {
+        if (frameBumps.size() >= CROWD_BUMPS) {
+            return true;
+        }
+        for (int b = 0; b < frameBumps.size(); b++) {
+            if (frameBumps.get(b).field.params().ragged() > 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Distance from the camera at which the budget cut an Awakening's ground off ({@link RenderBudget}); NaN: none. */
+
     private static double frameCut = Double.NaN;
     private static double camX, camY, camZ;
     /**
@@ -637,16 +662,21 @@ public final class DeformationRenderer {
             popFrames++;
             StringBuilder in = new StringBuilder(), out = new StringBuilder(), jumped = new StringBuilder();
             int ins = 0, outs = 0, jumps = 0;
+            long theirs = 0; // the bumps that raise the columns named (their places in frameBumps)
             for (int i = 0, n = drawn.size(); i < n; i++) {
                 Column col = drawn.get(i);
                 if (col.shownStamp != frameStamp - 1) {
                     if (col.h >= POP_HEIGHT && col.inBump && ins++ < POPS_LISTED) {
                         describe(in, col, col.h);
+                        theirs |= col.bumps;
                     }
                 } else if (Math.abs(col.h - col.shownH) >= JUMP_HEIGHT && Math.abs(col.h - col.shownH) / dt >= JUMP_RATE
                         && jumps++ < POPS_LISTED) {
                     describe(jumped, col, col.h);
                     jumped.append(String.format(java.util.Locale.ROOT, " from %.2f", col.shownH));
+                    if (col.inBump) {
+                        theirs |= col.bumps;
+                    }
                 }
             }
             for (int i = 0, n = shown.size(); i < n; i++) {
@@ -660,14 +690,23 @@ public final class DeformationRenderer {
             popJumps += jumps;
             if (ins + outs + jumps > 0) {
                 StringBuilder about = new StringBuilder();
-                for (int b = 0; b < Math.min(2, frameBumps.size()); b++) {
+                // The bumps the named columns stand on (many may be drawn at once: the ritual's multitude), or with
+                // none known the two nearest the camera; four at most.
+                for (int b = 0, told = 0; b < frameBumps.size() && told < 4; b++) {
+                    if (theirs != 0 ? (theirs >> b & 1) == 0 : b >= 2) {
+                        continue;
+                    }
+                    told++;
                     Bump bump = frameBumps.get(b);
                     Vec3 c = bump.field.frame().center(), n = bump.field.frame().normal();
                     about.append(String.format(java.util.Locale.ROOT,
-                            " | bump at %.1f %.1f %.1f normal %.2f %.2f %.2f height %.2f, %d columns%s", c.x(), c.y(),
-                            c.z(), n.x(), n.y(), n.z(), bump.field.params().amplitude(), bump.active.size(),
+                            " | bump at %.1f %.1f %.1f normal %.2f %.2f %.2f height %.2f width %.2f ragged %.2f, %d"
+                                    + " columns%s", c.x(), c.y(), c.z(), n.x(), n.y(), n.z(),
+                            bump.field.params().amplitude(), bump.field.params().sigmaSide(),
+                            bump.field.params().ragged(), bump.active.size(),
                             bump.collectTick == (long) Math.floor(now) ? ", collected this tick" : ""));
                 }
+
                 popWatch.accept(String.format(java.util.Locale.ROOT, "POPS at %.2f: %d came%s; %d went%s; %d jumped%s%s",
                         now, ins, in, outs, out, jumps, jumped, about));
             }
@@ -930,6 +969,9 @@ public final class DeformationRenderer {
             for (int i = 0, n = drawn.size(); i < n; i++) {
                 total += drawn.get(i).cost();
             }
+        }
+        if (ground == null && crowd()) {
+            budget = Math.max(budget, CROWD_BUDGET);
         }
         if (total > budget) {
             trim(budget, ground != null);
@@ -2074,6 +2116,9 @@ public final class DeformationRenderer {
     static final double WIDE_STEP = 0.25;
     /** A big bump keeps the heading it had while its own is shorter than this in the plane it is drawn in. */
     static final double HEADING_MIN = 0.35;
+    /** A bump big all through ({@link #big}) turns its drawn heading this far a tick at most (radians): half round in 1.5 s. */
+    static final double HEADING_TURN = Math.PI / 30;
+
     /** A drawn normal this near the entity's own (cosine) was not turned upright by thin ground ({@link #drawn}). */
     static final double UPRIGHT_NOT = 1 - 1e-9;
 
@@ -2113,11 +2158,15 @@ public final class DeformationRenderer {
             return new BumpFrame(frame.center(), bump.normal, frame.forward());
         }
         // Drawn along another way than the entity lies, its heading may all but vanish in the plane it is drawn in
-        // (straight up the side of a ledge it is drawn upright on): it keeps the one it had.
+        // (straight up the side of a ledge it is drawn upright on): it keeps the one it had. And it turns to a new
+        // one no faster than a hill its size may (RenderReach.turned), the bigger the slower.
         Vec3 flat = frame.forward().projectOnPlane(bump.normal);
-        if (bump.heading == null || flat.length() >= HEADING_MIN) {
+        if (bump.heading == null || dt > DRAWN_NORMAL_GAP) {
             bump.heading = flat;
+        } else if (flat.length() >= HEADING_MIN) {
+            bump.heading = RenderReach.turned(bump.heading, flat, bump.normal, HEADING_TURN * dt / wide);
         }
+
         return new BumpFrame(frame.center(), bump.normal, bump.heading);
     }
 

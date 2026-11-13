@@ -192,7 +192,11 @@ public final class TremorCommands {
                             answer(ctx.getSource(), () -> Component.literal(stopped ? "The ritual is over"
                                     : "No ritual here"));
                             return stopped ? 1 : 0;
-                        })))
+                        }))
+                        .then(Commands.literal("mass").then(Commands.argument("mass",
+                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 64)).executes(ctx ->
+                                ritualMass(ctx, com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx,
+                                        "mass"))))))
                 .then(Commands.literal("echo").executes(TremorCommands::echo))
                 .then(Commands.literal("ambush").executes(TremorCommands::ambush)
                         .then(Commands.literal("stop").executes(TremorCommands::ambushStop)))
@@ -341,7 +345,27 @@ public final class TremorCommands {
         return 1;
     }
 
+    /**
+     * {@code /tremor ritual mass <n>}: the nearest tremor grows (or shrinks) to the mass of {@code n} tremors as one that
+     * joins does, without the joining; for looking at a huge one and filming it.
+     */
+    private static int ritualMass(CommandContext<CommandSourceStack> ctx, int mass) {
+        CommandSourceStack source = ctx.getSource();
+        net.minecraft.world.phys.Vec3 p = source.getPosition();
+        tremor.entity.TremorRuntime runtime = tremor.entity.TremorManager.nearest(source.getLevel(), p.x, p.y, p.z);
+        if (runtime == null || runtime.entity() == null) {
+            source.sendFailure(Component.literal("No tremor in this dimension (/tremor spawn)"));
+            return 0;
+        }
+        tremor.entity.TremorEntity entity = runtime.entity();
+        entity.setMass(mass);
+        entity.easeMass(entity.shownMass(), mass, source.getLevel().getGameTime());
+        answer(source, () -> Component.literal("Tremor #" + entity.instance() + " grows to mass " + mass));
+        return 1;
+    }
+
     private static int merge(CommandContext<CommandSourceStack> ctx, double radius) {
+
         CommandSourceStack source = ctx.getSource();
         net.minecraft.world.phys.Vec3 p = source.getPosition();
         UUID requester = source.getEntity() instanceof ServerPlayer player ? player.getUUID() : null;

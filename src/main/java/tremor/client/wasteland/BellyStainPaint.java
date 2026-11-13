@@ -284,6 +284,9 @@ public final class BellyStainPaint {
             if (state.isAir() || !state.getFluidState().isEmpty() && !state.is(tremor.block.TremorBlocks.OIL_BED.get())) {
                 continue;
             }
+            if (state.is(tremor.block.TremorBlocks.QUICKSAND.get())) {
+                return at + 1; // a bog's mud is drawn as the whole block it was, however far it has given way
+            }
             var shape = state.getCollisionShape(level, pos);
             if (!shape.isEmpty() && state.isSolidRender(level, pos) || !shape.isEmpty() && shape.max(Direction.Axis.Y) < 1) {
                 return at + shape.max(Direction.Axis.Y);

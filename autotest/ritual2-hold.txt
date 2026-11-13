@@ -1,0 +1,74 @@
+# The hold of the shards' ritual (NeoForge only): on a flattened field the ritual is called for a player in survival,
+# who then tries to run, to jump and to sprint-jump away while the oil holds them; their place is printed before and
+# after each try. Frames: a every 4 ticks from the eyes (looking down at the feet, then round), b from behind.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ritual2-hold.txt
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+waitfor 600 Teleported Dev
+wait 100
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tp @s 500.5 101 500.5 0 50
+hud off
+wait 40
+log --- the call: the oil takes hold
+cmd data get entity @s Pos
+pops on
+every 4 a
+cmd tremor ritual
+wait 30
+
+log --- held: run forward for two seconds
+cmd data get entity @s Pos
+hold forward+sprint 40
+cmd data get entity @s Pos
+log --- held: jump, then sprint-jump to the left
+hold jump 20
+hold forward+left+sprint+jump 30
+cmd data get entity @s Pos
+look 0 10
+waitfor 400 ritual: RISING
+wait 20
+cmd tremor info
+
+every 0 -
+view back
+every 4 b
+wait 40
+hold back+jump 30
+cmd data get entity @s Pos
+wait 30
+every 0 -
+view first
+cmd tremor info
+every 10 c
+waitfor 1200 ritual: TAKING
+cmd tremor info
+cmd data get entity @s Pos
+waitfor 600 ritual: OVER
+every 0 -
+pops off
+wait 60
+screenshot w00
+cmd tremor wasteland leave
+wait 80
+cmd data get entity @s Pos
+screenshot w01
+quit

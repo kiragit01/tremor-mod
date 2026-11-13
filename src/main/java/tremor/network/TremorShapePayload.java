@@ -30,12 +30,15 @@ public record TremorShapePayload(int instance, BumpParams params) implements Cus
         buf.writeFloat((float) params.trailSigma());
         buf.writeFloat((float) params.trailDepth());
         buf.writeFloat((float) params.jitter());
+        buf.writeFloat((float) params.ragged());
     }
 
     private static TremorShapePayload read(FriendlyByteBuf buf) {
         int instance = buf.readVarInt();
         return new TremorShapePayload(instance, new BumpParams(buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat()));
+                buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
+                Math.max(0, Math.min(1, buf.readFloat()))));
+
     }
 
     @Override

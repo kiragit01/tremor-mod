@@ -141,10 +141,23 @@ public final class Mass {
         return 1 / Math.sqrt(Math.sqrt(Math.max(1, mass)));
     }
 
-    /** The shape of {@code base} (one of mass 1) at {@code mass}: its height and lengths as above. */
-    public static BumpParams shape(BumpParams base, double mass) {
-        return base.scaled(lengthScale(mass)).withAmplitude(height(base.amplitude(), mass));
+    /** A hill up to this heavy is the smooth lump a tremor always was; from {@link #TORN_MASS} on it is wholly torn. */
+    static final double SMOOTH_MASS = 3, TORN_MASS = 11;
+
+    /**
+     * How torn a hill of {@code mass} is ({@link BumpParams#ragged}), 0..1: a great mass is many blocks across, and
+     * one smooth bell that wide comes out as a neat stepped pyramid (the owner: it must be ragged); eased in between
+     * so a growing hill tears little by little.
+     */
+    public static double ragged(double mass) {
+        return eased(0, 1, (mass - SMOOTH_MASS) / (TORN_MASS - SMOOTH_MASS));
     }
+
+    /** The shape of {@code base} (one of mass 1) at {@code mass}: its height and lengths as above, torn as above. */
+    public static BumpParams shape(BumpParams base, double mass) {
+        return base.scaled(lengthScale(mass)).withAmplitude(height(base.amplitude(), mass)).withRagged(ragged(mass));
+    }
+
 
     /**
      * The drawn mass {@code share} (clamped to 0..1) of the way from {@code from} to {@code to}, eased in and out, so a
