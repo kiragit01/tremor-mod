@@ -16,8 +16,11 @@ import tremor.Tremor;
  * @param start       the game time it starts spreading
  * @param recede      the game time it starts drawing back, or -1 while it holds
  * @param recedeTicks how long it takes to draw back (0: gone at once)
+ * @param hold        the stain's clock stops here (seconds; 0: it runs on to the stain's full reach), and from there it
+ *                    runs back as it draws back
  */
-public record TremorBellyStainPayload(int id, double x, double y, double z, long start, long recede, int recedeTicks)
+public record TremorBellyStainPayload(int id, double x, double y, double z, long start, long recede, int recedeTicks,
+                                      float hold)
         implements CustomPacketPayload {
     public static final Type<TremorBellyStainPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "belly_stain"));
@@ -31,9 +34,10 @@ public record TremorBellyStainPayload(int id, double x, double y, double z, long
                 buf.writeLong(p.start);
                 buf.writeLong(p.recede);
                 buf.writeVarInt(p.recedeTicks);
+                buf.writeFloat(p.hold);
             },
             buf -> new TremorBellyStainPayload(buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
-                    buf.readLong(), buf.readLong(), buf.readVarInt()));
+                    buf.readLong(), buf.readLong(), buf.readVarInt(), buf.readFloat()));
 
     @Override
     public Type<? extends CustomPacketPayload> type() {

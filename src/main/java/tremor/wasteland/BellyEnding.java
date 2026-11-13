@@ -88,6 +88,12 @@ public final class BellyEnding {
      * STAIN_STAY after over STAIN_RECEDE.
      */
     static final int SINK_DELAY = 10, SINK_TICKS = 30, STAIN_STAY = 25, STAIN_RECEDE = 30;
+    /**
+     * The stain under a mob taken reaches this far past the mob's half width (blocks), its clock held there. START and
+     * OUT are SwallowStain's own (private there, the copy kept identical to proto/swallow): its front leaves the feet at
+     * START seconds and comes OUT seconds later for every block; the edge wavers by its own noise either way.
+     */
+    static final double BLOT_MORE = 1.0, STAIN_START = 0.05, STAIN_OUT = 0.3;
     /** About this many stacks to a cache, at most CACHES_MAX, CACHE_BEYOND..+CACHE_SPAN blocks past the oil, along CACHE_WIDTH. */
     static final int CACHE_STACKS = 3, CACHES_MAX = 4;
     static final double CACHE_BEYOND = 2.5, CACHE_SPAN = 4, CACHE_WIDTH = 50;
@@ -140,7 +146,7 @@ public final class BellyEnding {
     }
 
     /** A stain under a mob taken, and the tick (of the event) it draws back at. */
-    private record Blot(int id, double x, double y, double z, long start, int recedeAt) {
+    private record Blot(int id, double x, double y, double z, long start, int recedeAt, float hold) {
     }
 
     private static final class Event {
@@ -361,6 +367,11 @@ public final class BellyEnding {
         PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.SHORE, HOLE_X + 0.5,
                 WastelandScene.TOP + 1, HOLE_Z + 0.5, level.getGameTime() - 40));
         e.waiting.addAll(Belly.mobsOf(player.server, player.getUUID()));
+        // The biggest first, right in front of the player: a horse or a villager reads where a cat is a speck.
+        e.waiting.stream().max(java.util.Comparator.comparingDouble(BellyEnding::bulk)).ifPresent(big -> {
+            e.waiting.remove(big);
+            e.waiting.addFirst(big);
+        });
         layCaches(e, level, Belly.itemsOf(player.server, player.getUUID()));
         if (!e.waiting.isEmpty()) {
             ItemStack lure = new ItemStack(TremorItems.BELLY_LURE.get());
@@ -371,6 +382,12 @@ public final class BellyEnding {
                 player.drop(lure, false);
             }
         }
+    }
+
+    /** How big a kept mob is (its type's box), to bring the biggest up first. */
+    private static double bulk(Belly.KeptMob kept) {
+        return net.minecraft.world.entity.EntityType.byString(kept.type())
+                .map(t -> (double) t.getWidth() * t.getWidth() * t.getHeight()).orElse(0.0);
     }
 
     /** Where one stands at a column of the wasteland (the oil's bed counts as its top). */
@@ -446,7 +463,7 @@ public final class BellyEnding {
         for (int i = e.blots.size() - 1; i >= 0; i--) {
             Blot b = e.blots.get(i);
             if (e.ticks >= b.recedeAt) {
-                stain(player, b.id, b.x, b.y, b.z, b.start, level.getGameTime(), STAIN_RECEDE);
+                stain(player, b.id, b.x, b.y, b.z, b.start, level.getGameTime(), STAIN_RECEDE, b.hold);
                 e.blots.remove(i);
             }
         }
@@ -593,9 +610,12 @@ public final class BellyEnding {
                 r.mob.setNoAi(true);
                 // The stain wells up from under its feet; it sinks through the ground under it (nothing of the
                 // ground changes).
+                // About the mob's own footprint and a block more: the stain's clock is held where its front
+                // has come that far (it spreads OUT seconds a block from START), never to its full reach.
+                float hold = (float) (STAIN_START + STAIN_OUT * (mob.getBbWidth() / 2 + BLOT_MORE));
                 Blot blot = new Blot(nextStain++, mob.getX(), mob.getY(), mob.getZ(), level.getGameTime(),
-                        e.ticks + SINK_DELAY + SINK_TICKS + STAIN_STAY);
-                stain(player, blot.id, blot.x, blot.y, blot.z, blot.start, -1, 0);
+                        e.ticks + SINK_DELAY + SINK_TICKS + STAIN_STAY, hold);
+                stain(player, blot.id, blot.x, blot.y, blot.z, blot.start, -1, 0, hold);
                 e.blots.add(blot);
                 r.sinkFrom = mob.getY();
                 r.sinkTo = mob.getY() - mob.getBbHeight() - 0.4;
@@ -709,7 +729,7 @@ public final class BellyEnding {
         if (e.ticks == STAIN_AT) {
             e.homeStain = nextStain++;
             e.homeStart = level.getGameTime();
-            stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, -1, 0);
+            stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, -1, 0, 0);
         }
         if (e.ticks == LIFT_AT && !e.up) {
             PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.RISE, 0, e.target, 0, 0));
@@ -745,7 +765,7 @@ public final class BellyEnding {
         if (allUp && e.homeRecede < 0 && e.homeStain >= 0
                 && e.ticks >= Math.max(Math.max(e.upAt, STAIN_AT + 40), e.lastRiseEnd) + HOME_HOLD) {
             e.homeRecede = level.getGameTime();
-            stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, e.homeRecede, HOME_RECEDE);
+            stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, e.homeRecede, HOME_RECEDE, 0);
             status(player, "RECEDE");
         }
         if (e.homeRecede >= 0 && level.getGameTime() >= e.homeRecede + HOME_RECEDE) {
@@ -757,8 +777,9 @@ public final class BellyEnding {
 
     /** Tells the player's client of a stain of the oil on the ground ({@link TremorBellyStainPayload}). */
     private static void stain(ServerPlayer player, int id, double x, double y, double z, long start, long recede,
-                              int recedeTicks) {
-        PacketDistributor.sendToPlayer(player, new TremorBellyStainPayload(id, x, y, z, start, recede, recedeTicks));
+                              int recedeTicks, float hold) {
+        PacketDistributor.sendToPlayer(player, new TremorBellyStainPayload(id, x, y, z, start, recede, recedeTicks,
+                hold));
     }
 
     /** A chosen mob comes up out of the pool's rim, where there is room, away from the player and the others. */
@@ -830,7 +851,7 @@ public final class BellyEnding {
         e.risers.clear();
         if (player != null) {
             for (Blot b : e.blots) {
-                stain(player, b.id, b.x, b.y, b.z, b.start, 0, 0); // gone under the black
+                stain(player, b.id, b.x, b.y, b.z, b.start, 0, 0, b.hold); // gone under the black
             }
         }
         e.blots.clear();

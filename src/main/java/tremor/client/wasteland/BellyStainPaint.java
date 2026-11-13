@@ -33,7 +33,8 @@ import tremor.network.TremorBellyStainPayload;
  * stain as the swallow's bog): every texel of the top faces round its middle, and of the side faces down a step, goes
  * black at its own time, drawn with the oil's own texture as runs of texels just off the real faces; it draws back the
  * way it came. Nothing of the world changes for it. What of each face stays the same is worked out once per stain and
- * kept. Render thread only.
+ * kept. Plants standing on it are drawn again over themselves, darkened with it (as the swallow's paint does). Render
+ * thread only.
  */
 public final class BellyStainPaint {
     private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
@@ -41,6 +42,8 @@ public final class BellyStainPaint {
     private static final int REACH = 7, UP = 3, DOWN = 4;
     /** How far a run lies out of its face (blocks), more far off, as the swallow's paint does. */
     private static final float LIFT = 0.0015f, LIFT_DISTANCE = 16;
+    /** How far a plant's dark copy is drawn toward the camera (blocks). */
+    private static final double PLANT_PULL = 0.01;
 
     private record Stain(TremorBellyStainPayload p, ClientLevel level, Long2ObjectOpenHashMap<float[]> faces) {
     }
@@ -65,7 +68,7 @@ public final class BellyStainPaint {
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SOLID_BLOCKS || STAINS.isEmpty() || mc.level == null) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || STAINS.isEmpty() || mc.level == null) {
             return;
         }
         double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -87,16 +90,25 @@ public final class BellyStainPaint {
         for (Stain s : STAINS.values()) {
             double seconds = (now - s.p.start()) / 20.0;
             double share = s.p.recede() < 0 ? 1 : Math.max(0, 1 - (now - s.p.recede()) / Math.max(1, s.p.recedeTicks()));
+            if (s.p.hold() > 0) {
+                // Held small (the blot under a mob taken): its clock stops, and runs back as it draws back.
+                seconds = Math.min(seconds, s.p.hold()) * share;
+                share = 1;
+            }
             if (seconds > 0) {
-                draw(out, event.getModelViewMatrix(), mc.level, s, seconds, share, cam, sprite);
+                draw(out, buffers, event.getModelViewMatrix(), mc.level, s, seconds, share, cam, sprite);
             }
         }
         buffers.endBatch(RenderType.solid());
+        buffers.endBatch(RenderType.cutoutMipped());
+        buffers.endBatch(RenderType.cutout());
+        buffers.endBatch(RenderType.translucent());
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }
 
-    private static void draw(VertexConsumer out, Matrix4f m, ClientLevel level, Stain s, double seconds, double share,
+    private static void draw(VertexConsumer out, MultiBufferSource.BufferSource buffers, Matrix4f m, ClientLevel level,
+                             Stain s, double seconds, double share,
                              Vec3 cam, TextureAtlasSprite sprite) {
         double fx = s.p.x(), fz = s.p.z();
         int bx = net.minecraft.util.Mth.floor(fx), by = net.minecraft.util.Mth.floor(s.p.y() - 1e-3);
@@ -117,7 +129,14 @@ public final class BellyStainPaint {
                     continue;
                 }
                 int y = (int) Math.ceil(top) - 1;
-                face(out, m, level, s, x, y, z, Direction.UP, top - y, 0, 16, seconds, share, cam, sprite, pos);
+                int covered = face(out, m, level, s, x, y, z, Direction.UP, top - y, 0, 16, seconds, share, cam,
+                        sprite, pos);
+                if (covered > 0) {
+                    for (int up = 1; up <= 2; up++) {
+                        plant(buffers, m, level, pos.set(x, y + up, z), cam, covered / 256.0);
+                    }
+                    out = buffers.getBuffer(RenderType.solid()); // a plant's layer may have closed the batch
+                }
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     // The side down to the neighbour's ground: a step, a slope, a layer lower.
                     double low = surface[(i + d.getStepX()) * span + j + d.getStepZ()];
@@ -138,7 +157,7 @@ public final class BellyStainPaint {
      * The stained texels of face {@code d} of voxel (x, y, z), rows {@code v0..v1} only; the top face lowered to
      * {@code height} of the block (a layer, the oil's bed).
      */
-    private static void face(VertexConsumer out, Matrix4f m, ClientLevel level, Stain s, int x, int y, int z,
+    private static int face(VertexConsumer out, Matrix4f m, ClientLevel level, Stain s, int x, int y, int z,
                              Direction d, double height, int v0, int v1, double seconds, double share, Vec3 cam,
                              TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos) {
         int f = d.ordinal();
@@ -148,8 +167,9 @@ public final class BellyStainPaint {
             kept = SwallowStain.face(x, y, z, f, s.p.x(), s.p.z());
             s.faces.put(key, kept);
         }
-        if (SwallowStain.mask(kept, seconds, share, rows, 0) == 0) {
-            return;
+        int inked = SwallowStain.mask(kept, seconds, share, rows, 0);
+        if (inked == 0) {
+            return 0;
         }
         for (int r = 0; r < 16; r++) {
             if (r < v0 || r >= v1) {
@@ -176,6 +196,70 @@ public final class BellyStainPaint {
                         .setUv(sprite.getU(ca), sprite.getV(1 - cb)).setOverlay(OverlayTexture.NO_OVERLAY)
                         .setLight(light).setNormal(nx, ny, nz);
             }
+        }
+        return inked;
+    }
+
+    /**
+     * A plant standing on the stain goes black with it, as on the swallow's bog: drawn again over itself, its colour
+     * taken down by the share of the face under it that is black ({@code covered}).
+     */
+    private static void plant(MultiBufferSource.BufferSource buffers, Matrix4f m, ClientLevel level, BlockPos pos,
+                              Vec3 cam, double covered) {
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || state.isSolidRender(level, pos) || !state.getFluidState().isEmpty()
+                || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+            return;
+        }
+        com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
+        pose.mulPose(m);
+        // Drawn after the plants themselves (the stage), a hair toward the camera so the dark copy wins over them.
+        double dx = pos.getX() + 0.5 - cam.x, dy = pos.getY() + 0.5 - cam.y, dz = pos.getZ() + 0.5 - cam.z;
+        double pull = PLANT_PULL / Math.max(1e-3, Math.sqrt(dx * dx + dy * dy + dz * dz));
+        pose.translate(pos.getX() - cam.x - dx * pull, pos.getY() - cam.y - dy * pull, pos.getZ() - cam.z - dz * pull);
+        RenderType type = net.minecraft.client.renderer.ItemBlockRenderTypes.getChunkRenderType(state);
+        VertexConsumer dark = new Dimmed(buffers.getBuffer(type), (float) (1 - covered));
+        Minecraft.getInstance().getBlockRenderer().renderBatched(state, pos, level, pose, dark, false,
+                net.minecraft.util.RandomSource.create(state.getSeed(pos)),
+                net.neoforged.neoforge.client.model.data.ModelData.EMPTY, type);
+    }
+
+    /** Passes vertices on with their colour taken down by a factor (a plant going black with the stain). */
+    private record Dimmed(VertexConsumer to, float dim) implements VertexConsumer {
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            to.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
+            to.setColor(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            to.setUv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            to.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            to.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            to.setNormal(x, y, z);
+            return this;
         }
     }
 
