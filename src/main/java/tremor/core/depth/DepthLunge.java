@@ -64,12 +64,13 @@ public final class DepthLunge {
     }
 
     /**
-     * How far open its maw is: wide by a second into the rise, and shut only behind the player: wide while they are
-     * still at its rim, shutting from {@link #SHUT_FROM} blocks inside to wholly shut a twentieth of a block short of where
-     * it stops, so the teeth or the plates close after them, never through them.
+     * How far open its maw is: already half open over the warning's last second (shut, the teeth lie sunk in the head
+     * and the ring is not seen coming), wide by a second into the rise, and shut only behind the player: wide while they
+     * are still at its rim, shutting from {@link #SHUT_FROM} blocks inside to wholly shut a twentieth of a block short of
+     * where it stops, so the teeth or the plates close after them, never through them.
      */
     public static double maw(double since) {
-        double open = smooth((since - WARN) / 1.0), inside = -below(since);
+        double open = 0.5 * smooth(since - (WARN - 1)) + 0.5 * smooth((since - WARN) / 1.0), inside = -below(since);
         return open * (1 - smooth((inside - SHUT_FROM) / (OVER - 0.05 - SHUT_FROM)));
     }
 

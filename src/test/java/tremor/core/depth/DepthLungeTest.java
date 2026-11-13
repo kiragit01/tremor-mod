@@ -37,7 +37,9 @@ class DepthLungeTest {
         }
         assertTrue(peak * 0.5 > first, "no lunge: " + peak + " b/s at most");
         assertTrue(lastV < 1, "it does not stop: " + lastV);
-        assertEquals(0, DepthLunge.maw(DepthLunge.WARN), 1e-9);
+        assertEquals(0, DepthLunge.maw(DepthLunge.WARN - 1), 1e-9);
+        // Half open as the rise begins, so its ring of teeth is seen coming as it comes into sight.
+        assertEquals(0.5, DepthLunge.maw(DepthLunge.WARN), 1e-9);
         assertEquals(1, DepthLunge.maw(DepthLunge.WARN + 1.5), 1e-9);
         // Wide open until the player is past the rim, inside it; wholly shut behind them by the end.
         for (double t = DepthLunge.WARN + 1.5; t <= DepthLunge.STOP; t += 0.01) {

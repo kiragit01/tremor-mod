@@ -329,7 +329,15 @@ public final class DepthRenderer {
             if (whirlMaw) {
                 maelstrom(out, mawOpen, DepthClient.chaseTime(partialTick));
             } else {
-                teeth(out, mawOpen, hole, t);
+                if (DepthClient.lungeMaw(partialTick) >= 0) {
+                    // Rising from below: the teeth alone drawn with the fog held back, so the ring is seen coming.
+                    buffers.endBatch(RenderType.solid());
+                    out = turned(buffers.getBuffer(RenderType.solid()));
+                    teeth(out, mawOpen, hole, t);
+                    risingTeeth(buffers, vis);
+                } else {
+                    teeth(out, mawOpen, hole, t);
+                }
             }
         }
         DepthTailRenderer.draw(buffers, t, cam, lookWorld, pose);
@@ -384,6 +392,9 @@ public final class DepthRenderer {
             // Once the shelter is eaten its lantern falls away into the maw that took it.
             double fall = 6 * (1 - left1) * (1 - left1);
             lantern(lamp[0], lamp[1] - fall, lamp[2], buffers);
+            if (i == 1) {
+                firstShelter(r, fall, vis, buffers);
+            }
         }
         float fogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart(),
                 fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
@@ -393,25 +404,7 @@ public final class DepthRenderer {
         buffers.endBatch();
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
-        VertexConsumer out = buffers.getBuffer(RenderType.eyes(GLOW));
-        // The cave at the tunnels' end: a warm glow round each of its lights, dim, as a shelter's pocket.
-        tremor.core.depth.DepthTunnels tunnels = DepthClient.tunnels();
-        if (tunnels != null && DepthClient.state().tunnels() >= 0) {
-            for (var c : tunnels.cells().entrySet()) {
-                if (c.getValue() != tremor.core.depth.DepthTunnels.CAVE_LIGHT) {
-                    continue;
-                }
-                long k = c.getKey();
-                double[] w = DepthClient.tunnelPoint(tremor.core.depth.DepthTunnels.a(k) + 0.5,
-                        tremor.core.depth.DepthTunnels.b(k) + 0.5, tremor.core.depth.DepthTunnels.k(k) + 0.5);
-                double breath = 0.9 + 0.1 * Math.sin(t * 1.1 + k % 7);
-                billboard(out, left, up, w[0] - camX, w[1] - camY, w[2] - camZ, 1.2, WARM_R, WARM_G, WARM_B,
-                        (float) (0.8 * breath));
-                billboard(out, left, up, w[0] - camX, w[1] - camY, w[2] - camZ, 6, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f,
-                        (float) (0.32 * breath));
-            }
-        }
-        // No glow in the hole: the line's last lantern, fixed to the wall beside it, shows where it is.
+        // No soft glow in the cave (its lights are the second act's lanterns), and none in the hole: the line's last lantern, fixed to the wall beside it, shows where it is.
         buffers.endBatch();
         line(r, t, show, buffers, left, up, DepthClient.eatenTo(partialTick));
         // The line's lanterns come out of the dark with it too: the fog drawn in close at first.
@@ -515,6 +508,74 @@ public final class DepthRenderer {
                     continue;
                 }
                 lantern(p[0], p[1], p[2], buffers);
+            }
+        }
+    }
+
+    /** Over how far past the visibility the rising maw's teeth come out of the dark (blocks). */
+    private static final double TEETH_FADE = 18;
+
+    /**
+     * The teeth of the maw rising from below, drawn with the fog held back to the edge of sight: coming up from beyond
+     * it, the pale ring comes out of the dark over {@link #TEETH_FADE} blocks and is then seen whole for the rise,
+     * growing, instead of being eaten by the fog until the maw fills the view. Their light is still the faint light
+     * they always have; the black body round them stays to the fog.
+     */
+    private static void risingTeeth(MultiBufferSource.BufferSource buffers, double vis) {
+        float fogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart(),
+                fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart((float) vis);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd((float) (vis + TEETH_FADE));
+        buffers.endBatch(RenderType.solid());
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
+    }
+
+    /** How far round the first shelter's origin its blocks are looked for to be drawn clear of the fog (blocks). */
+    private static final int FIRST_REACH = 9;
+    private static final net.minecraft.util.RandomSource FIRST_RANDOM = net.minecraft.util.RandomSource.create();
+
+    /**
+     * The first shelter as a warm patch in the dark: the lanterns hung under it on their chains ({@link
+     * DepthShelter#cluster}), and the shell, its chains and everything of it the world has there drawn again a hair
+     * outside the world's own blocks, at the world's light (the lanterns' real light, smooth as the game's), into the
+     * batch the caller draws with the fog held back to the edge of sight; so the lit shell stands clear where it is, the
+     * thing the eye goes to. The long chain into the dark is left to the fog below the shell.
+     */
+    private static void firstShelter(DepthRoute r, double fall, double vis, MultiBufferSource buffers) {
+        long seed = DepthClient.state().seed();
+        double ax = r.x(2) - r.x(0), az = r.z(2) - r.z(0);
+        int ox = (int) Math.floor(r.x(1)), oy = (int) Math.floor(r.y(1)), oz = (int) Math.floor(r.z(1));
+        double dx = ox + 1 - camX, dy = oy + 1 - camY, dz = oz + 1 - camZ;
+        if (dx * dx + dy * dy + dz * dz > (vis + LAMP_FADE + FIRST_REACH) * (vis + LAMP_FADE + FIRST_REACH)) {
+            return;
+        }
+        for (int[] c : DepthShelter.cluster(seed, 1, ax, az)) {
+            lantern(ox + c[0] + 0.5, oy + c[1] - c[3] + 1 - fall, oz + c[2] + 0.5, buffers);
+        }
+        int[] rope = DepthShelter.rope(seed, 1, ax, az);
+        VertexConsumer out = buffers.getBuffer(RenderType.cutout());
+        var dispatcher = Minecraft.getInstance().getBlockRenderer();
+        com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
+        for (int x = -FIRST_REACH; x <= FIRST_REACH; x++) {
+            for (int z = -FIRST_REACH; z <= FIRST_REACH; z++) {
+                for (int y = -FIRST_REACH; y <= FIRST_REACH; y++) {
+                    if (x == rope[0] && z == rope[2] && y < rope[1]) {
+                        continue;
+                    }
+                    pos.set(ox + x, oy + y, oz + z);
+                    net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+                    if (state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+                        continue;
+                    }
+                    pose.pushPose();
+                    // A hair larger round its middle, so it lies over the world's own copy instead of fighting it.
+                    pose.translate(pos.getX() + 0.5 - camX, pos.getY() + 0.5 - camY, pos.getZ() + 0.5 - camZ);
+                    pose.scale(1.004f, 1.004f, 1.004f);
+                    pose.translate(-0.5, -0.5, -0.5);
+                    dispatcher.renderBatched(state, pos, level, pose, out, true, FIRST_RANDOM);
+                    pose.popPose();
+                }
             }
         }
     }

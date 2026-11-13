@@ -79,6 +79,19 @@ final class DepthRoutePilot {
                     mode, next, c.x, c.y, c.z, speed, p.getAirSupply(), p.isSwimming(), p.isSprinting()));
         }
         Options o = mc.options;
+        if (hunt.pilot() == 7) {
+            // A newcomer who knows nothing of the door ({@code autopilot naive}, for the film): straight at the first
+            // shelter's light (its own lantern, where the line is tied), then a look round from there.
+            int[] lamp = DepthShelter.chain(DepthClient.state().seed(), 1, r.x(2) - r.x(0), r.z(2) - r.z(0));
+            Vec3 light = new Vec3(Math.floor(r.x(1)) + lamp[0] + 0.5, Math.floor(r.y(1)) + lamp[1] - 0.5,
+                    Math.floor(r.z(1)) + lamp[2] + 0.5);
+            boolean there = c.distanceTo(light) < 2.5;
+            if (!there) {
+                steer(p, light);
+            }
+            keys(o, !there, !there);
+            return;
+        }
         switch (mode) {
             case SWIM -> {
                 Vec3 under = under(r, next);

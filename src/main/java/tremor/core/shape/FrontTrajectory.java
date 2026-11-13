@@ -6,14 +6,24 @@ import tremor.core.chase.ChasePace;
  * How far the wasteland's wave has travelled along its line, and how fast it goes: the one thing the server decides
  * about it and tells the client, which draws the {@link FrontField} from it. From afar it comes at
  * {@value #FAR_SPEED} blocks a second. Once its ground is within its wanted gap behind the player (and what it needs to ease down) it paces itself
- * by {@link ChasePace} with a sprint's pace ({@value #SPRINT}) and the world's difficulty, as every chase of the mod
+ * by {@link ChasePace} with a sprint-jump's pace ({@value #PACE}) and the world's difficulty, as every chase of the mod
  * does: a breath behind whoever runs, the fastest and the slowest alike, never slower than the difficulty's floor (so
  * whoever stops is run down within seconds). Once the player is in the oil it comes on at full pace again, to close
  * round the pool. Its speed changes smoothly (at most {@value #ACCEL} blocks a second each second) and it never moves
  * backward. Pure math, mutable, the server's.
  */
 public final class FrontTrajectory {
-    public static final double FAR_SPEED = 14, SPRINT = 5.6;
+    /**
+     * Its pace from afar (blocks a second): 20, up from 14 when it was tuned to a plain sprint, so that it still closes
+     * on a sprint-jumper from where it starts in time to be a breath behind them well before the oil.
+     */
+    public static final double FAR_SPEED = 20;
+    /**
+     * The pace it is tuned to: a sprint-jump, forward with sprint and jump held, the fastest one goes on the wasteland's
+     * ground (measured there: 6.6 to 7.3 blocks a second from hop to hop, 7.0 on average; a plain sprint is 5.6, a walk
+     * 4.3). The owner wants the player to have to get away by sprint-jumping, not by an ordinary sprint.
+     */
+    public static final double PACE = 7.0;
     /**
      * How far ahead of the crest the wave's ground comes near the height that catches a player: the gaps above are
      * measured from there. (31, its farthest hills, put the wave far behind: in the game walkers 9 to 13 blocks inside
@@ -25,18 +35,19 @@ public final class FrontTrajectory {
      * far off and from the player's eyes it only ever seems to come on.
      */
     public static final double ACCEL = 1.5;
-    /** How far it travels, relative to a sprinter, while easing from its full pace down to a sprint. */
-    static final double EASE_DOWN = (FAR_SPEED - SPRINT) * (FAR_SPEED - SPRINT) / (2 * ACCEL);
+    /** How far it travels, relative to the runner, while easing from its full pace down to {@link #PACE}. */
+    static final double EASE_DOWN = (FAR_SPEED - PACE) * (FAR_SPEED - PACE) / (2 * ACCEL);
     /** The player's speed is smoothed over about this long (seconds), so that a hop or a stumble does not count. */
     static final double PLAYER_EASE = 1;
 
     /**
      * The wasteland's own numbers for {@link ChasePace} by the world's difficulty (vanilla's id), not the shared ones: on
      * open ground the wave must bite (the owner, having played it: it slowed so much near him that he could walk
-     * backwards facing it). Its floor is over a walk (4.3 blocks a second, 77% of a sprint) on every difficulty, so
-     * only a sprint keeps ahead and a walker, forwards or backwards, loses ground: run down well before the oil on
-     * normal and hard, scraping through at most on easy; and it sits a breath behind a sprinter, about a second (5.6
-     * blocks) on normal, 0.75 s on hard, 1.4 s on easy. Provisional.
+     * backwards facing it; then: the player should have to get away by sprint-jumping, not by an ordinary sprint).
+     * Shares of {@link #PACE}: its floor is over a plain sprint on normal and hard (6.3 and 6.65 blocks a second against
+     * 5.6), so only a sprint-jump keeps ahead there and a sprinter is run down before the oil; on easy it is a hair
+     * over a sprint (5.6), which may scrape through; a walk is hopeless everywhere. It sits a breath behind a
+     * sprint-jumper: about a second (7 blocks) on normal, 0.75 s on hard, 1.4 s on easy. Provisional.
      */
     public static final ChasePace.Tuning EASY = new ChasePace.Tuning(1.4, 0.80, 1.05, 1.5, 8.0),
             NORMAL = new ChasePace.Tuning(1.0, 0.90, 1.12, 1.6, 6.0), HARD = new ChasePace.Tuning(0.75, 0.95, 1.20, 1.8, 4.0);
@@ -46,7 +57,7 @@ public final class FrontTrajectory {
         return difficulty >= 3 ? HARD : difficulty == 2 ? NORMAL : EASY;
     }
 
-    private double travelled, speed = FAR_SPEED, playerSpeed = SPRINT;
+    private double travelled, speed = FAR_SPEED, playerSpeed = PACE;
 
     public double travelled() {
         return travelled;
@@ -76,10 +87,10 @@ public final class FrontTrajectory {
     private double target(double gap, double toOil, ChasePace.Tuning tuning) {
         // In the oil it closes round the pool (the wave guards its edges); from afar it comes at full pace.
         // It keeps its full pace until it is just as far out as it needs to ease down to a sprint by its wanted gap.
-        if (toOil <= 0 || gap > ChasePace.wanted(tuning, SPRINT) + EASE_DOWN) {
+        if (toOil <= 0 || gap > ChasePace.wanted(tuning, PACE) + EASE_DOWN) {
             return FAR_SPEED;
         }
-        return ChasePace.speed(tuning, SPRINT, gap, playerSpeed);
+        return ChasePace.speed(tuning, PACE, gap, playerSpeed);
     }
 
     /**

@@ -8,8 +8,8 @@ import tremor.core.chase.ChasePace;
 
 /**
  * The wasteland's run on paper: the wave set off {@code 200} behind a player who runs straight for an oil pool whose
- * edge is some 160 ahead. A sprinter must never have the wave's farthest hills reach them on any difficulty; a walker
- * must on hard and must not on easy.
+ * edge is some 160 ahead. A sprint-jumper must never have the wave's farthest hills reach them on any difficulty; a plain
+ * sprinter must on normal and hard, and a walker everywhere.
  */
 class FrontTrajectoryBiteTest {
     /** Whether the wave's farthest hills reach a player running at {@code speed} before they are in the oil. */
@@ -28,7 +28,7 @@ class FrontTrajectoryBiteTest {
             if (toOil <= 0) {
                 return false;
             }
-            if (toOil < 60 && speed > 5) {
+            if (toOil < 60 && speed > 6) {
                 gaps += player - wave.travelled() - FrontTrajectory.LEAD;
                 n++;
             }
@@ -40,12 +40,13 @@ class FrontTrajectoryBiteTest {
     }
 
     @Test
-    void sprintersGetThroughEverywhereAndWalkersOnlyOnEasy() {
+    void sprintJumpersGetThroughEverywhereWhilePlainSprintersOnNormalAndHardAndWalkersAreRunDown() {
         for (int d = 1; d <= 3; d++) {
-            assertFalse(reached(FrontTrajectory.SPRINT, FrontTrajectory.tuning(d)), "a sprinter on difficulty " + d);
-            System.out.println("wave behind a sprinter on difficulty " + d + ": " + gaps / Math.max(1, n));
+            assertFalse(reached(FrontTrajectory.PACE, FrontTrajectory.tuning(d)), "a sprint-jumper on difficulty " + d);
+            System.out.println("wave behind a sprint-jumper on difficulty " + d + ": " + gaps / Math.max(1, n));
+            assertTrue(reached(4.3, FrontTrajectory.tuning(d)), "a walker on difficulty " + d + " is run down");
         }
-        assertTrue(reached(4.3, FrontTrajectory.tuning(2)), "a walker on normal is run down");
-        assertTrue(reached(4.3, FrontTrajectory.tuning(3)), "a walker on hard is run down");
+        assertTrue(reached(5.6, FrontTrajectory.tuning(2)), "a plain sprinter on normal is run down");
+        assertTrue(reached(5.6, FrontTrajectory.tuning(3)), "a plain sprinter on hard is run down");
     }
 }

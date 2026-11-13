@@ -59,7 +59,7 @@ public final class Wasteland {
     static final int CALM_TICKS = 30 * 20;
     /** The wave starts this far behind the player and the hole forms this far ahead of them (blocks). */
     /**
-     * Close enough that a sprinter, keeping ahead of a wave coming at 14 blocks a second, has it at their heels by the
+     * Close enough that a sprint-jumper, keeping ahead of a wave coming at its far pace, has it at their heels by the
      * time they reach the oil ({@link FrontTrajectory}); far enough that it comes out of the haze.
      */
     static final double WAVE_BEHIND = 200;
@@ -112,7 +112,7 @@ public final class Wasteland {
         int holeX, holeZ;
         final FrontTrajectory trajectory = new FrontTrajectory();
         /** Where the player was {@code speedTicks} ago, and how fast they ran over the last half second. */
-        double lastX, lastZ, runSpeed = FrontTrajectory.SPRINT;
+        double lastX, lastZ, runSpeed = FrontTrajectory.PACE;
         int speedTicks;
         /** For the proof's table: the least and summed gap while the wave was within reach, over how many ticks. */
         double least = Double.MAX_VALUE, sumGap;
@@ -151,9 +151,10 @@ public final class Wasteland {
             double ahead = (p.getX() - originX) * dirX + (p.getZ() - originZ) * dirZ - trajectory.travelled();
             double dx = p.getX() - (holeX + 0.5), dz = p.getZ() - (holeZ + 0.5);
             double toOil = Math.hypot(dx, dz) - PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(seed));
-            // Measured over half a second: the client's moves may reach the server unevenly from tick to tick.
+            // Measured over half a second: the client's moves may reach the server unevenly from tick to tick. Only the
+            // part along the wave's own line counts: running off at an angle must not beat it.
             if (++speedTicks >= 10) {
-                runSpeed = Math.hypot(p.getX() - lastX, p.getZ() - lastZ) * 20 / speedTicks;
+                runSpeed = Math.max(0, (p.getX() - lastX) * dirX + (p.getZ() - lastZ) * dirZ) * 20 / speedTicks;
                 lastX = p.getX();
                 lastZ = p.getZ();
                 speedTicks = 0;
@@ -161,7 +162,7 @@ public final class Wasteland {
             double speed = runSpeed;
             trajectory.step(0.05, ahead, toOil, speed, FrontTrajectory.tuning(p.level().getDifficulty().getId()));
             if (toOil > 0 && ahead - FrontTrajectory.LEAD < 2 * tremor.core.chase.ChasePace.wanted(
-                    FrontTrajectory.tuning(p.level().getDifficulty().getId()), FrontTrajectory.SPRINT)) {
+                    FrontTrajectory.tuning(p.level().getDifficulty().getId()), FrontTrajectory.PACE)) {
                 // For the proof's table: how near it kept while the player ran within its reach.
                 least = Math.min(least, ahead - FrontTrajectory.LEAD);
                 sumGap += ahead - FrontTrajectory.LEAD;

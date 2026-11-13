@@ -288,7 +288,10 @@ public final class DepthClient {
     }
 
     private static boolean underWater(Camera camera) {
-        return here() && camera.getFluidInCamera() == FogType.WATER;
+        // In a shelter's air pocket of the first act too: else, as the eyes come out, the water in the throat shows
+        // for a moment under the game's own fog, pale grey like daylight.
+        return here() && (camera.getFluidInCamera() == FogType.WATER
+                || camera.getFluidInCamera() == FogType.NONE && state.active() && state.tunnels() < 0);
     }
 
     /** The water's fog: clear close by, nothing at all past the visibility, the same every way (a sphere). */

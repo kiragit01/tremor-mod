@@ -12,12 +12,12 @@ import java.util.Random;
  * round the pocket with knobs and spurs on it and bites out of its outer layer, never a neat box.
  * <p>
  * In cells round the shelter's origin (the floor of the route point there): the pocket is 2 by 2 and 2 high at
- * {@code x, z} in {0, 1}, {@code y} in {0, 1}, a faint light in its top; under it the throat, the same 2 by 2 at
+ * {@code x, z} in {0, 1}, {@code y} in {0, 1}, its lantern in a niche in the roof; under it the throat, the same 2 by 2 at
  * {@code y = -1}, stays water and opens downward into the open water; the pocket is walled on every side and above,
  * so the water round it never flows in (water does not rise) and the air stays.
  */
 public final class DepthShelter {
-    /** Kinds of cell: three dark materials, the air of the pocket, and the air with the light in it. */
+    /** Kinds of cell: three dark materials, the air of the pocket, and the niche in its roof with the lantern in it. */
     public static final int AIR = 3, LIGHT = 4;
 
     private DepthShelter() {
@@ -100,6 +100,14 @@ public final class DepthShelter {
                 }
             }
         }
+        // The pocket's lantern hangs in a niche in its roof over one corner (a different one each), above the pocket,
+        // so a swimmer coming up into it cannot catch a head on it; the niche walled round and capped, so no water
+        // comes in through it.
+        int lx = index & 1, lz = index >> 1 & 1;
+        cells.put(key(lx, 2, lz), LIGHT);
+        put(cells, lx == 0 ? -1 : 2, 2, lz, random.nextInt(3));
+        put(cells, lx, 2, lz == 0 ? -1 : 2, random.nextInt(3));
+        put(cells, lx, 3, lz, random.nextInt(3));
         List<int[]> out = new ArrayList<>();
         for (Map.Entry<Long, Integer> c : cells.entrySet()) {
             long k = c.getKey();
@@ -111,15 +119,44 @@ public final class DepthShelter {
         for (int x = 0; x <= 1; x++) {
             for (int y = 0; y <= 1; y++) {
                 for (int z = 0; z <= 1; z++) {
-                    // The light in one top corner (a different one each), where the head does not go first.
-                    boolean light = y == 1 && x == (index & 1) && z == (index >> 1 & 1);
-                    out.add(new int[]{x, y, z, light ? LIGHT : AIR});
+                    out.add(new int[]{x, y, z, AIR});
                 }
             }
         }
         // Built from the inside out, so a shelter broken in this order goes from its outside in.
         out.sort((p, q) -> Double.compare(dist(p), dist(q)));
         return out;
+    }
+
+    /**
+     * The shelter as it is built where the route runs through it the way {@code (ax, az)} (level, need not be unit):
+     * {@link #cells(long, int)} with its underside cut away on the side the player comes from, below the pocket's
+     * floor, raggedly, so that a swimmer making for its light sees the way in, the dark mouth under the pocket with
+     * the lanterns round it, instead of a closed lump (a newcomer drowned looking for the door underneath). The
+     * pocket's walls and roof are above the cut and stay whole.
+     */
+    public static List<int[]> cells(long seed, int index, double ax, double az) {
+        double l = Math.max(1e-9, Math.hypot(ax, az));
+        List<int[]> out = new ArrayList<>();
+        for (int[] c : cells(seed, index)) {
+            double ox = c[0] + 0.5 - 1, oz = c[2] + 0.5 - 1, ol = Math.max(1e-9, Math.hypot(ox, oz));
+            // How far toward where the player comes from (against the way), each cell its own edge to the cut.
+            double toward = -(ox * ax + oz * az) / (ol * l);
+            double edge = 0.05 + 0.35 * unit(seed, index, c[0], c[1], c[2]);
+            if (c[1] <= -1 && toward > edge) {
+                continue;
+            }
+            out.add(c);
+        }
+        return out;
+    }
+
+    private static double unit(long seed, int index, int x, int y, int z) {
+        long h = seed * 0x9E3779B97F4A7C15L + index * 0xC2B2AE3D27D4EB4FL + x * 0x165667B19E3779F9L + y * 31L + z * 0x27D4EB2FL;
+        h ^= h >>> 29;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 32;
+        return (h >>> 11) * 0x1.0p-53;
     }
 
     /** The columns beside the throat ({@code x, z} from the origin) a shelter's chain may hang in. */
@@ -134,7 +171,7 @@ public final class DepthShelter {
      * so there is always a shell to hang from.
      */
     public static int[] chain(long seed, int index, double ax, double az) {
-        List<int[]> cells = cells(seed, index);
+        List<int[]> cells = cells(seed, index, ax, az);
         double l = Math.max(1e-9, Math.hypot(ax, az));
         boolean flip = Math.floorMod(seed * 31 + index * 7L, 2L) == 1;
         // The columns most square to the way first, one side or the other by the seed.
@@ -165,12 +202,70 @@ public final class DepthShelter {
     public static int[] rope(long seed, int index, double ax, double az) {
         int[] lamp = chain(seed, index, ax, az);
         int x = 1 - lamp[0], z = 1 - lamp[2], lowest = Integer.MAX_VALUE;
-        for (int[] cell : cells(seed, index)) {
+        for (int[] cell : cells(seed, index, ax, az)) {
             if (cell[0] == x && cell[2] == z && cell[3] < AIR) {
                 lowest = Math.min(lowest, cell[1]);
             }
         }
         return new int[]{x, lowest == Integer.MAX_VALUE ? -1 : lowest - 1, z};
+    }
+
+    /** How many more lanterns hang under the first shelter, and the most links of chain one hangs on. */
+    public static final int CLUSTER = 4, CLUSTER_LINKS = 5;
+
+    /**
+     * The lanterns hung under shelter {@code index} besides its own ({@link #chain}), so that the first shelter stands in
+     * the dark as a warm patch the eye finds at once: {@link #CLUSTER} of them, each from the underside of the shell in a
+     * column of its own (none in the throat's, the lantern's or the long chain's, and none beside another where the shell
+     * is wide enough), on a chain of 1
+     * to {@value #CLUSTER_LINKS} links, every one a different length. Each {@code {x, top, z, links}} from the origin:
+     * the chain's cells run down from {@code top} (the first open cell under the shell), the lantern hangs in the cell
+     * under its last link.
+     */
+    public static List<int[]> cluster(long seed, int index, double ax, double az) {
+        List<int[]> cells = cells(seed, index, ax, az);
+        int[] lamp = chain(seed, index, ax, az), rope = rope(seed, index, ax, az);
+        Map<Long, Integer> lowest = new HashMap<>();
+        for (int[] c : cells) {
+            if (c[3] < AIR) {
+                lowest.merge(key(c[0], 0, c[2]), c[1], Math::min);
+            }
+        }
+        List<int[]> columns = new ArrayList<>();
+        for (Map.Entry<Long, Integer> c : lowest.entrySet()) {
+            long k = c.getKey();
+            int x = (int) (k >> 40) - 512, z = (int) (k & 0xFFFFF) - 512;
+            if (!(x >= 0 && x <= 1 && z >= 0 && z <= 1)) {
+                columns.add(new int[]{x, c.getValue() - 1, z});
+            }
+        }
+        columns.sort((p, q) -> p[0] != q[0] ? p[0] - q[0] : p[2] - q[2]);
+        Random random = new Random(seed * 0x2545F4914F6CDD1DL + index * 0x9E3779B97F4A7C15L + 77);
+        java.util.Collections.shuffle(columns, random);
+        List<Integer> lengths = new ArrayList<>();
+        for (int n = 1; n <= CLUSTER_LINKS; n++) {
+            lengths.add(n);
+        }
+        java.util.Collections.shuffle(lengths, random);
+        List<int[]> taken = new ArrayList<>(List.of(lamp, rope));
+        List<int[]> out = new ArrayList<>();
+        // Apart from one another if the shell is wide enough, else only each in a column of its own.
+        for (int apart = 2; apart >= 1 && out.size() < CLUSTER; apart--) {
+            for (int[] c : columns) {
+                if (out.size() == CLUSTER) {
+                    break;
+                }
+                boolean clear = true;
+                for (int[] t : taken) {
+                    clear &= Math.max(Math.abs(t[0] - c[0]), Math.abs(t[2] - c[2])) >= apart;
+                }
+                if (clear) {
+                    taken.add(c);
+                    out.add(new int[]{c[0], c[1], c[2], lengths.get(out.size())});
+                }
+            }
+        }
+        return out;
     }
 
     private static double dist(int[] c) {

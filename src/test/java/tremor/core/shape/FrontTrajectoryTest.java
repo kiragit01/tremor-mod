@@ -40,21 +40,21 @@ class FrontTrajectoryTest {
     @Test
     void aSprinterReachesTheOilWithTheWaveABreathBehindOnEveryDifficulty() {
         for (ChasePace.Tuning tuning : new ChasePace.Tuning[]{ChasePace.EASY, ChasePace.NORMAL, ChasePace.HARD}) {
-            double[] r = run(200, 122, t -> FrontTrajectory.SPRINT, tuning);
+            double[] r = run(200, 122, t -> FrontTrajectory.PACE, tuning);
             assertEquals(1, r[0]);
-            double wanted = ChasePace.wanted(tuning, FrontTrajectory.SPRINT);
+            double wanted = ChasePace.wanted(tuning, FrontTrajectory.PACE);
             assertEquals(wanted, r[1], 0.3 * wanted);
         }
     }
 
     @Test
     void whoeverStopsIsRunDownAndAWalkerOnHardIsGainedOn() {
-        double[] stop = run(200, 122, t -> t < 16 ? FrontTrajectory.SPRINT : 0);
+        double[] stop = run(200, 122, t -> t < 16 ? FrontTrajectory.PACE : 0);
         assertEquals(0, stop[0]);
         assertTrue(stop[2] < 16 + 8, "caught after " + stop[2]);
         // A walker on hard is gained on (its floor is faster than a walk) but not by much within the usual run.
         double[] walk = run(200, 122, t -> 4.3, ChasePace.HARD);
-        assertTrue(walk[0] == 0 || walk[1] < ChasePace.wanted(ChasePace.HARD, FrontTrajectory.SPRINT), "walker " + walk[1]);
+        assertTrue(walk[0] == 0 || walk[1] < ChasePace.wanted(ChasePace.HARD, FrontTrajectory.PACE), "walker " + walk[1]);
     }
 
     @Test

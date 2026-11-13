@@ -314,7 +314,9 @@ public final class Depth {
                         .then(Commands.literal("slow").executes(ctx -> autopilotCommand(ctx, 2)))
                         .then(Commands.literal("run").executes(ctx -> autopilotCommand(ctx, 3)))
                         .then(Commands.literal("walk").executes(ctx -> autopilotCommand(ctx, 4)))
-                        .then(Commands.literal("back").executes(ctx -> autopilotCommand(ctx, 5))))
+                        .then(Commands.literal("back").executes(ctx -> autopilotCommand(ctx, 5)))
+                        .then(Commands.literal("jump").executes(ctx -> autopilotCommand(ctx, 6)))
+                        .then(Commands.literal("naive").executes(ctx -> autopilotCommand(ctx, 7))))
                 .then(Commands.literal("opening")
                         .then(Commands.literal("up").executes(ctx -> openingCommand(ctx, true)))
                         .then(Commands.literal("old").executes(ctx -> openingCommand(ctx, false))))
@@ -1265,7 +1267,7 @@ public final class Depth {
             java.util.Random pick = new java.util.Random(e.seed ^ i * 0x5DEECE66DL);
             Block[] palette = {SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)]};
             java.util.List<BlockPos> blocks = new java.util.ArrayList<>();
-            for (int[] c : DepthShelter.cells(e.seed, i)) {
+            for (int[] c : DepthShelter.cells(e.seed, i, e.route.x(i + 1) - e.route.x(i - 1), e.route.z(i + 1) - e.route.z(i - 1))) {
                 BlockPos pos = origin.offset(c[0], c[1], c[2]);
                 BlockState state = c[3] == DepthShelter.AIR ? Blocks.AIR.defaultBlockState()
                         // The pocket's light is a lantern hung from its roof: no light without a thing that gives it.
@@ -1297,15 +1299,25 @@ public final class Depth {
                 e.built.add(pos);
                 blocks.add(pos);
             }
+            // The first shelter is the one thing to find in the dark: more lanterns hang under it on chains of
+            // different lengths (drawn by the client as the first one is), their real light falling on the shell.
+            if (i == 1) {
+                for (int[] c : DepthShelter.cluster(e.seed, i, ax, az)) {
+                    for (int n = 0; n <= c[3]; n++) {
+                        BlockPos pos = origin.offset(c[0], c[1] - n, c[2]);
+                        level.setBlock(pos, n < c[3] ? link : Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15)
+                                .setValue(LightBlock.WATERLOGGED, true), Block.UPDATE_CLIENTS);
+                        e.built.add(pos);
+                        blocks.add(pos);
+                    }
+                }
+            }
             e.shelters.put(i, blocks);
         }
     }
 
     /** The wall's stones: rough and dark. */
     private static final Block[] WALL = {Blocks.COBBLED_DEEPSLATE, Blocks.DEEPSLATE, Blocks.BLACKSTONE};
-    /** The faint light at the far end of the hole. */
-    static final int HOLE_LIGHT = 7;
-
     /**
      * Builds the wall at the route's end ({@link DepthWall}) under the black of arrival: its face square across the
      * last leg's way, the hole's mouth at the route's last point.
@@ -1320,9 +1332,8 @@ public final class Depth {
             if (pos.getY() > SURFACE_Y - 4) {
                 continue; // never out of the water: it stops a few blocks under the surface
             }
-            BlockState state = c[3] == DepthWall.LIGHT
-                    ? Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, HOLE_LIGHT).setValue(LightBlock.WATERLOGGED, true)
-                    : WALL[c[3]].defaultBlockState();
+            // No light in the hole without a thing that gives it: the line's last lantern beside it shows the way.
+            BlockState state = c[3] == DepthWall.LIGHT ? Blocks.WATER.defaultBlockState() : WALL[c[3]].defaultBlockState();
             level.setBlock(pos, state, Block.UPDATE_CLIENTS);
             e.built.add(pos);
             if (c[3] == DepthWall.LIGHT) {
