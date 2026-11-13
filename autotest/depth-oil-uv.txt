@@ -1,0 +1,263 @@
+# The ultraviolet on the pursuer, a film on normal (seed 1), shot at /tick rate 5, a frame about every three game ticks
+# (0.15 s; the shot takes one), frames named ua<number>:
+#   ua000-   the player at cell 132 looking back down the straight 122..132: the pursuer coming, its ink running
+#            ahead over the rock; the ultraviolet on at about five blocks: it flinches at once, draws back while
+#            lit, holds at the beam's edge, the ink in the beam shrinking; the light off: it wavers and comes on,
+#            the ink growing again
+#   then     a touch of light, about a quarter of a second: it gives as little as it was lit
+#   then     it comes on unlit to the catch, from the eyes
+# HUD on (the charge bar), no chat or status lines. Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-uv.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth glow on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd give @s tremor:uv_lamp
+wait 50
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+cmd tremor depth way 132
+look 0.00 4.00
+wait 520
+log --- ua: the pursuer lit close
+cmd tick rate 5
+screenshot ua000
+wait 2
+screenshot ua001
+wait 2
+screenshot ua002
+wait 2
+screenshot ua003
+wait 2
+screenshot ua004
+wait 2
+screenshot ua005
+wait 2
+screenshot ua006
+wait 2
+screenshot ua007
+wait 2
+screenshot ua008
+wait 2
+screenshot ua009
+wait 2
+screenshot ua010
+wait 2
+screenshot ua011
+wait 2
+screenshot ua012
+wait 2
+screenshot ua013
+wait 2
+screenshot ua014
+wait 2
+screenshot ua015
+wait 2
+screenshot ua016
+wait 2
+screenshot ua017
+wait 2
+screenshot ua018
+wait 2
+screenshot ua019
+wait 2
+screenshot ua020
+wait 2
+screenshot ua021
+wait 2
+screenshot ua022
+wait 2
+screenshot ua023
+wait 2
+screenshot ua024
+wait 2
+screenshot ua025
+wait 2
+screenshot ua026
+wait 2
+screenshot ua027
+wait 2
+screenshot ua028
+wait 2
+screenshot ua029
+wait 2
+screenshot ua030
+wait 2
+screenshot ua031
+wait 2
+log ua: ultraviolet on at frame 32
+cmd tremor depth uv
+screenshot ua032
+wait 2
+screenshot ua033
+wait 2
+screenshot ua034
+wait 2
+screenshot ua035
+wait 2
+screenshot ua036
+wait 2
+screenshot ua037
+wait 2
+screenshot ua038
+wait 2
+screenshot ua039
+wait 2
+screenshot ua040
+wait 2
+screenshot ua041
+wait 2
+screenshot ua042
+wait 2
+screenshot ua043
+wait 2
+screenshot ua044
+wait 2
+screenshot ua045
+wait 2
+screenshot ua046
+wait 2
+screenshot ua047
+wait 2
+screenshot ua048
+wait 2
+screenshot ua049
+wait 2
+screenshot ua050
+wait 2
+screenshot ua051
+wait 2
+log ua: ultraviolet off at frame 52
+cmd tremor depth uv
+screenshot ua052
+wait 2
+screenshot ua053
+wait 2
+screenshot ua054
+wait 2
+screenshot ua055
+wait 2
+screenshot ua056
+wait 2
+screenshot ua057
+wait 2
+screenshot ua058
+wait 2
+screenshot ua059
+wait 2
+screenshot ua060
+wait 2
+screenshot ua061
+wait 2
+screenshot ua062
+wait 2
+screenshot ua063
+wait 2
+screenshot ua064
+wait 2
+log ub: the touch of light at frame 65
+cmd tremor depth uv
+screenshot ua065
+wait 1
+screenshot ua066
+wait 1
+cmd tremor depth uv
+log ub: off again at frame 67
+screenshot ua067
+wait 2
+screenshot ua068
+wait 2
+screenshot ua069
+wait 2
+screenshot ua070
+wait 2
+screenshot ua071
+wait 2
+screenshot ua072
+wait 2
+screenshot ua073
+wait 2
+screenshot ua074
+wait 2
+screenshot ua075
+wait 2
+screenshot ua076
+wait 2
+screenshot ua077
+wait 2
+screenshot ua078
+wait 2
+log ug: on to the catch at frame 79
+screenshot ua079
+wait 2
+screenshot ua080
+wait 2
+screenshot ua081
+wait 2
+screenshot ua082
+wait 2
+screenshot ua083
+wait 2
+screenshot ua084
+wait 2
+screenshot ua085
+wait 2
+screenshot ua086
+wait 2
+screenshot ua087
+wait 2
+screenshot ua088
+wait 2
+screenshot ua089
+wait 2
+screenshot ua090
+wait 2
+screenshot ua091
+wait 2
+screenshot ua092
+wait 2
+screenshot ua093
+wait 2
+screenshot ua094
+wait 2
+screenshot ua095
+wait 2
+screenshot ua096
+wait 2
+screenshot ua097
+wait 2
+screenshot ua098
+wait 2
+screenshot ua099
+wait 2
+screenshot ua100
+wait 2
+screenshot ua101
+wait 2
+screenshot ua102
+wait 2
+screenshot ua103
+wait 2
+screenshot ua104
+wait 2
+screenshot ua105
+wait 2
+screenshot ua106
+wait 2
+screenshot ua107
+wait 2
+screenshot ua108
+wait 2
+cmd tick rate 20
+wait 100

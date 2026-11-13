@@ -1,0 +1,25 @@
+package tremor.core.depth;
+
+/**
+ * The second act's own numbers by difficulty (the tunnels, the oil, the lamp), in one place; the pursuer's pace itself
+ * is the mod's shared rule ({@link tremor.core.chase.ChasePace}). A full charge is meant to buy a crossing or a few
+ * blocks of ground, never safety; cranking it back is slow and slows the player.
+ *
+ * @param charge  seconds of ultraviolet in a full charge
+ * @param crank   seconds of cranking for one second of ultraviolet
+ * @param retreat how fast the oil draws back while it is lit, blocks a second
+ * @param barred  how many crossings an oil bars ({@link DepthTunnels#crossings})
+ * @param room    seconds from coming into the lamp room until the dark has spread over it to the far tunnel's mouth
+ */
+public record DepthAct(double charge, double crank, double retreat, int barred, double room) {
+    public static final DepthAct EASY = new DepthAct(5.0, 1.0, 2.6, 1, 10.0);
+    public static final DepthAct NORMAL = new DepthAct(4.0, 1.2, 2.2, 2, 8.0);
+    public static final DepthAct HARD = new DepthAct(3.2, 1.0, 2.0, 3, 6.5);
+    /** The tunnels' real sprint-swim, corners and all, blocks a second: the hunted's fastest pace there. */
+    public static final double SWIM = 3.3;
+
+    /** The numbers for one of vanilla's difficulties by its id: 0 peaceful and 1 easy, 2 normal, 3 hard. */
+    public static DepthAct of(int difficulty) {
+        return difficulty >= 3 ? HARD : difficulty == 2 ? NORMAL : EASY;
+    }
+}

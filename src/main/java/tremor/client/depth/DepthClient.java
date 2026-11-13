@@ -80,6 +80,8 @@ public final class DepthClient {
     }
 
     private static tremor.network.TremorOilPayload oil = tremor.network.TremorOilPayload.NONE, oilBefore = oil;
+    /** How violet the block light is now (0..1), eased after the lamp's ultraviolet. */
+    private static double uvTint;
 
     /** The oil creature in the tunnels, every tick: the one before is kept, to draw its head between the two. */
     public static void acceptOil(tremor.network.TremorOilPayload payload) {
@@ -333,6 +335,9 @@ public final class DepthClient {
         double lunge = lungeTime(0);
         pull = lunge >= 0 ? DepthLunge.dread(lunge) : 0;
         uvMotes(mc);
+        // The light map is worked out anew every tick, so easing this per tick turns the light violet over a few.
+        uvTint += ((oil.uv() ? 1 : 0) - uvTint) * 0.45;
+        crankSound(mc);
         DepthPilot.tick(mc);
         DepthRoutePilot.tick(mc);
     }
@@ -409,17 +414,92 @@ public final class DepthClient {
 
     private static void uvBar(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.player == null || !here() || !state.active() || state.tunnels() < 0
-                && !oil.uv() && oil.charge() >= 1) {
+        if (mc.options.hideGui || mc.player == null || !here() || !state.active() || !Depth.hasLamp(mc.player)) {
             return;
         }
         int width = 81, x = g.guiWidth() / 2 - 91, y = g.guiHeight() - 50;
         int filled = Math.round(width * Math.max(0, Math.min(1, oil.charge())));
         g.fill(x - 1, y - 1, x + width + 1, y + 4, 0xB0000000);
         g.fill(x, y, x + width, y + 3, 0xFF1A1030);
-        double pulse = oil.uv() ? 0.8 + 0.2 * Math.sin(System.nanoTime() / 1.2e8) : 0.55;
+        // On, it pulses; cranked, it flickers up quickly with the generator's whir; else it lies dim.
+        double pulse = oil.uv() ? 0.8 + 0.2 * Math.sin(System.nanoTime() / 1.2e8)
+                : Depth.cranking(mc.player) ? 0.7 + 0.15 * Math.sin(System.nanoTime() / 4e7) : 0.55;
         int r = (int) (150 * pulse), gr = (int) (80 * pulse), b = (int) (255 * pulse);
         g.fill(x, y, x + filled, y + 3, 0xFF000000 | r << 16 | gr << 8 | b);
+    }
+
+    /** How fast the player swims while cranking, as a share of their pace. */
+    private static final float CRANK_PACE = 0.6f;
+
+    /**
+     * While cranking the lamp the player swims slower: the movement input as the player gives it, scaled to
+     * {@value #CRANK_PACE} of itself (the game scales an item in use to 0.2 after this, so it is set to three times
+     * that here). On the client, as input: the server never pushes the player.
+     */
+    public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+        if (event.getEntity() instanceof LocalPlayer player && here() && Depth.cranking(player)) {
+            event.getInput().forwardImpulse *= CRANK_PACE / 0.2f;
+            event.getInput().leftImpulse *= CRANK_PACE / 0.2f;
+            // The game will not start a sprint (in water: a swim) while an item is in use, and in a tunnel one block
+            // high a player who is not swimming only crawls: cranking, the swim key still swims.
+            if (player.isInWater() && Minecraft.getInstance().options.keySprint.isDown() && event.getInput().hasForwardImpulse()) {
+                player.setSprinting(true);
+            }
+        }
+        if (event.getEntity() instanceof LocalPlayer && here() && oil.pilot() && oil.slow()) {
+            // The pilot playing a slow player (a proof's tool): 60% of the swim.
+            event.getInput().forwardImpulse *= 0.6f;
+            event.getInput().leftImpulse *= 0.6f;
+        }
+    }
+
+    private static CrankSound crankSound;
+
+    /** The generator's whir while cranking: one looped sound, eased in and out. */
+    private static void crankSound(Minecraft mc) {
+        if (Depth.cranking(mc.player) && (crankSound == null || crankSound.isStopped())) {
+            crankSound = new CrankSound(mc.player);
+            mc.getSoundManager().play(crankSound);
+        }
+    }
+
+    /**
+     * A placeholder from vanilla's sounds: a bee's buzzing loop pitched down to a small dynamo's whir, rising a little
+     * as it spins up and falling away when let go.
+     */
+    private static final class CrankSound extends net.minecraft.client.resources.sounds.AbstractTickableSoundInstance {
+        private final LocalPlayer player;
+        private float spin;
+
+        CrankSound(LocalPlayer player) {
+            super(net.minecraft.sounds.SoundEvents.BEE_LOOP, net.minecraft.sounds.SoundSource.PLAYERS,
+                    net.minecraft.util.RandomSource.create());
+            this.player = player;
+            looping = true;
+            delay = 0;
+            volume = 0.01f;
+            pitch = 0.4f;
+            relative = false;
+        }
+
+        @Override
+        public void tick() {
+            if (player.isRemoved()) {
+                stop();
+                return;
+            }
+            boolean on = Depth.cranking(player) && here();
+            spin = Math.max(0, Math.min(1, spin + (on ? 0.08f : -0.12f)));
+            if (spin <= 0 && !on) {
+                stop();
+                return;
+            }
+            x = player.getX();
+            y = player.getEyeY();
+            z = player.getZ();
+            volume = 0.5f * spin;
+            pitch = 0.45f + 0.25f * spin + 0.03f * (float) Math.sin(player.tickCount * 1.3);
+        }
     }
 
     /**
@@ -579,6 +659,22 @@ public final class DepthClient {
         @Override
         public Vec3 getBrightnessDependentFogColor(Vec3 fogColor, float brightness) {
             return fogColor.multiply(brightness * 0.94F + 0.06F, brightness * 0.94F + 0.06F, brightness * 0.91F + 0.09F);
+        }
+
+        /**
+         * Under the ultraviolet the lamp's own light is violet: every block light level but the darkest and the
+         * brightest (full-bright eyes and sparks stay white) keeps its strength and takes the violet's hue. The
+         * light map is the only thing changed, so the rock, the ink and the oil are lit as always, only violet.
+         */
+        @Override
+        public void adjustLightmapColors(ClientLevel level, float partialTicks, float skyDarken, float blockLightRedFlicker,
+                                         float skyLight, int pixelX, int pixelY, org.joml.Vector3f colors) {
+            if (uvTint < 0.01 || pixelX == 0 || pixelX == 15) {
+                return;
+            }
+            float lum = Math.max(colors.x, Math.max(colors.y, colors.z));
+            float t = (float) uvTint;
+            colors.lerp(new org.joml.Vector3f(lum * 0.72f, lum * 0.46f, Math.min(1, lum * 1.08f)), t);
         }
 
         @Override

@@ -1,0 +1,149 @@
+# Cranking the lamp while swimming, a film on normal (seed 1), shot at /tick rate 5, a frame about every three game
+# ticks, frames uc<number>: the charge spent beforehand; along the straight from cell 122 the player swims with the
+# lantern lit, then cranks while swimming on (the lamp dark, the bar climbing, the swim slowed to about 60%), then
+# lets go (the light back). Measured (depth-oil-crank-measure.txt): 6.1 blocks in two seconds swimming, 3.7 cranking.
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd give @s tremor:uv_lamp
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+cmd tremor depth uv
+wait 100
+cmd tremor depth way 122
+look 180.00 6.00
+wait 20
+cmd tick rate 5
+press forward+sprint
+screenshot uc000
+wait 2
+screenshot uc001
+wait 2
+screenshot uc002
+wait 2
+screenshot uc003
+wait 2
+screenshot uc004
+wait 2
+screenshot uc005
+wait 2
+screenshot uc006
+wait 2
+screenshot uc007
+wait 2
+screenshot uc008
+wait 2
+screenshot uc009
+wait 2
+screenshot uc010
+wait 2
+screenshot uc011
+wait 2
+log uc: cranking from frame 12
+press forward+sprint+use
+screenshot uc012
+wait 2
+screenshot uc013
+wait 2
+screenshot uc014
+wait 2
+screenshot uc015
+wait 2
+screenshot uc016
+wait 2
+screenshot uc017
+wait 2
+screenshot uc018
+wait 2
+screenshot uc019
+wait 2
+screenshot uc020
+wait 2
+screenshot uc021
+wait 2
+screenshot uc022
+wait 2
+screenshot uc023
+wait 2
+screenshot uc024
+wait 2
+screenshot uc025
+wait 2
+screenshot uc026
+wait 2
+screenshot uc027
+wait 2
+screenshot uc028
+wait 2
+screenshot uc029
+wait 2
+screenshot uc030
+wait 2
+screenshot uc031
+wait 2
+screenshot uc032
+wait 2
+screenshot uc033
+wait 2
+screenshot uc034
+wait 2
+screenshot uc035
+wait 2
+screenshot uc036
+wait 2
+screenshot uc037
+wait 2
+screenshot uc038
+wait 2
+screenshot uc039
+wait 2
+screenshot uc040
+wait 2
+screenshot uc041
+wait 2
+log uc: let go at frame 42
+release
+press forward+sprint
+screenshot uc042
+wait 2
+screenshot uc043
+wait 2
+screenshot uc044
+wait 2
+screenshot uc045
+wait 2
+screenshot uc046
+wait 2
+screenshot uc047
+wait 2
+screenshot uc048
+wait 2
+screenshot uc049
+wait 2
+screenshot uc050
+wait 2
+screenshot uc051
+wait 2
+release
+screenshot uc052
+wait 2
+screenshot uc053
+wait 2
+screenshot uc054
+wait 2
+screenshot uc055
+wait 2
+cmd tick rate 20
+cmd tremor depth leave
+wait 100

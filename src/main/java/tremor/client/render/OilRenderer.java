@@ -51,6 +51,11 @@ public final class OilRenderer {
             stainDue.clear();
             stainSeen.clear();
         }
+        if (mc.level != null && !mc.isPaused() && DepthClient.here() && oil.searAt() != Long.MIN_VALUE
+                && (!oil.on() || !oil.held())) {
+            // A bar's front seared (the pursuer's own hiss is below).
+            sear(mc, Vec3.atCenterOf(BlockPos.of(oil.searAt())), oil.body());
+        }
         if (mc.level == null || mc.isPaused() || !oil.on() || !DepthClient.here()) {
             trail.clear();
             return;
@@ -64,6 +69,9 @@ public final class OilRenderer {
         }
         Vec3 way = way();
         var random = mc.level.random;
+        if (oil.held() && !oil.inRock()) {
+            sear(mc, oil.searAt() != Long.MIN_VALUE ? Vec3.atCenterOf(BlockPos.of(oil.searAt())) : head, oil.body());
+        }
         int specks = wasInRock && !oil.inRock() ? 10 : way.lengthSqr() > 0 && random.nextFloat() < 0.6f ? 1 : 0;
         wasInRock = oil.inRock();
         for (int n = 0; n < specks; n++) {
@@ -76,6 +84,74 @@ public final class OilRenderer {
             Vec3 at = head.add(way.scale(0.45)).add(across.scale(0.42 * Math.cos(angle))).add(over.scale(0.42 * Math.sin(angle)));
             Vec3 v = way.scale(0.04 + random.nextDouble() * 0.04);
             mc.level.addParticle(ParticleTypes.SQUID_INK, at.x, at.y, at.z, v.x, v.y, v.z);
+        }
+    }
+
+    /**
+     * The oil seared by the ultraviolet: a wet hiss of living slime burning (vanilla's fire going out, high, over the
+     * slime's small squelch, low, laid over each other tick by tick so they run on as one sound while it is lit),
+     * louder the more of it lies in the beam, and dark wisps coming off the lit part.
+     */
+    public static void sear(Minecraft mc, Vec3 at, long[] body) {
+        var random = mc.level.random;
+        Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+        int inBeam = 0;
+        for (long c : body) {
+            if (inBeam(Vec3.atCenterOf(BlockPos.of(c)), eye, look)) {
+                inBeam++;
+            }
+        }
+        float loud = (float) Math.min(1, 0.3 + 0.1 * inBeam);
+        if (random.nextFloat() < 0.55f) {
+            mc.level.playLocalSound(at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+                    net.minecraft.sounds.SoundSource.HOSTILE, 0.3f * loud, 1.5f + random.nextFloat() * 0.5f, false);
+        }
+        if (random.nextFloat() < 0.3f) {
+            mc.level.playLocalSound(at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.SLIME_SQUISH_SMALL,
+                    net.minecraft.sounds.SoundSource.HOSTILE, 0.5f * loud, 0.5f + random.nextFloat() * 0.2f, false);
+        }
+        for (int n = 0; n < 2; n++) {
+            Vec3 p = at.add((random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8);
+            mc.level.addParticle(ParticleTypes.SQUID_INK, p.x, p.y, p.z, (random.nextDouble() - 0.5) * 0.02,
+                    0.02 + random.nextDouble() * 0.03, (random.nextDouble() - 0.5) * 0.02);
+        }
+    }
+
+    /** Whether {@code p} lies in the ultraviolet's beam as the client reckons it (its reach and a little more). */
+    private static boolean inBeam(Vec3 p, Vec3 eye, Vec3 look) {
+        Vec3 to = p.subtract(eye);
+        double along = to.dot(look);
+        return along > 0 && along < 11.5 && to.subtract(look.scale(along)).length() < Math.max(0.9, along * 0.25);
+    }
+
+    /** Over every cell of oil, black: each swelling in after its own delay, and sinking away once left. */
+    private static void cells(VertexConsumer out, long[] cells, Vec3 cam, double time) {
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet inBody = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(cells);
+        for (long c : cells) {
+            if (!cellSeen.containsKey(c)) {
+                cellSeen.put(c, time);
+            }
+            cellLeft.remove(c);
+        }
+        for (var it = cellSeen.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
+            var entry = it.next();
+            long c = entry.getLongKey();
+            if (!inBody.contains(c)) {
+                cellLeft.putIfAbsent(c, time);
+                if (time - cellLeft.get(c) > CELL_GROW) {
+                    it.remove();
+                    cellLeft.remove(c);
+                    continue;
+                }
+            }
+            double in = Math.max(0, Math.min(1, (time - entry.getDoubleValue() - CELL_DELAY * hash(c)) / CELL_GROW));
+            double out2 = cellLeft.containsKey(c) ? Math.max(0, 1 - (time - cellLeft.get(c)) / CELL_GROW) : 1;
+            double size = in * in * (3 - 2 * in) * out2;
+            if (size <= 0.01) {
+                continue;
+            }
+            BlockPos p = BlockPos.of(c);
+            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, (float) (-0.5 + 0.512 * size));
         }
     }
 
@@ -133,6 +209,20 @@ public final class OilRenderer {
         if (oil.collapse() >= 0) {
             lastGap(event, cam, time, (mc.level.getGameTime() + pt - oil.collapse()) / 20.0);
         }
+        if (!oil.on() && oil.body().length > 0) {
+            // No pursuer yet, but the oils barring crossings: their cells, black, swelling in and sinking away.
+            if (bakedFor != mc.level || mass == null) {
+                bakedFor = mc.level;
+                mass = DeformationRenderer.bakeSolid(mc.level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
+            }
+            MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
+            VertexConsumer out = buffers.getBuffer(RenderType.solid());
+            cells(out, oil.body(), cam, time);
+            dabs(out, oil.stains(), oil.fullFill(), cam, cam, mc.level.getGameTime() + pt);
+            buffers.endBatch(RenderType.solid());
+            beamSheen(oil, cam, time);
+            return;
+        }
         if (!oil.on()) {
             // No creature: only its stain coming over rock (the wall's film), the oil coming from (x, y, z).
             if (oil.stains().length > 0 || !stainDue.isEmpty()) {
@@ -151,34 +241,7 @@ public final class OilRenderer {
                 before.z() + (oil.z() - before.z()) * pt);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
-        // Over every cell of its body, black: each swelling in after its own delay, and sinking away once left.
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet inBody = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(oil.body());
-        for (long c : oil.body()) {
-            if (!cellSeen.containsKey(c)) {
-                cellSeen.put(c, time);
-            }
-            cellLeft.remove(c);
-        }
-        for (var it = cellSeen.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
-            var entry = it.next();
-            long c = entry.getLongKey();
-            if (!inBody.contains(c)) {
-                cellLeft.putIfAbsent(c, time);
-                if (time - cellLeft.get(c) > CELL_GROW) {
-                    it.remove();
-                    cellLeft.remove(c);
-                    continue;
-                }
-            }
-            double in = Math.max(0, Math.min(1, (time - entry.getDoubleValue() - CELL_DELAY * hash(c)) / CELL_GROW));
-            double out2 = cellLeft.containsKey(c) ? Math.max(0, 1 - (time - cellLeft.get(c)) / CELL_GROW) : 1;
-            double size = in * in * (3 - 2 * in) * out2;
-            if (size <= 0.01) {
-                continue;
-            }
-            BlockPos p = BlockPos.of(c);
-            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, (float) (-0.5 + 0.512 * size));
-        }
+        cells(out, oil.body(), cam, time);
         // Its front: copies along its way behind the head and one a little ahead, each swelling and drawing in.
         Vec3 way = way();
         Vec3 across = way.cross(new Vec3(0, 1, 0));
@@ -213,6 +276,7 @@ public final class OilRenderer {
         if (sheen > 0.01) {
             sheen(event, head, cam, way, time);
         }
+        beamSheen(oil, cam, time);
         if (!oil.inRock()) {
             eyes(event, head, cam, time, 1, squash, oil.held() ? 0.012 : 0);
         }
@@ -265,7 +329,10 @@ public final class OilRenderer {
         var level = Minecraft.getInstance().level;
         BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
         java.util.List<tremor.core.depth.DepthOil.Ink> blots = new java.util.ArrayList<>();
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet near = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet near = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(),
+                live = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        Vec3 eye = Minecraft.getInstance().player.getEyePosition(), look = Minecraft.getInstance().player.getLookAngle();
+        boolean uv = DepthClient.oil().uv();
         for (int n = 0; n + 1 < stains.length; n += 2) {
             if (stains[n + 1] < 0) {
                 // A vein's trail, marked at tick -value.
@@ -313,6 +380,9 @@ public final class OilRenderer {
                             head.y, head.z, blots);
                 }
                 near.add(key);
+                if (progress < 1) {
+                    live.add(key);
+                }
             }
         }
         if (blots.isEmpty()) {
@@ -413,6 +483,9 @@ public final class OilRenderer {
                 inkLight = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, at.setWithOffset(p, d));
                 int shade = Math.round(255 * level.getShade(d, true));
                 inkColour = 0xFF000000 | shade << 16 | shade << 8 | shade;
+                if (uv && liveRound(live, p) && inBeam(new Vec3(fx, fy, fz), eye, look)) {
+                    sparks(out, ox, oy, oz, a, b, d, inked, key * 6 + d.ordinal(), (long) Math.floor(ticks));
+                }
                 if (count == 256) {
                     dab(out, ox, oy, oz, a, b, 0, 1, 0, 1, d);
                     continue;
@@ -433,6 +506,60 @@ public final class OilRenderer {
                 }
             }
         }
+    }
+
+    /** Whether a stain still coming or going (not yet a black block) lies at {@code p} or touches it. */
+    private static boolean liveRound(it.unimi.dsi.fastutil.longs.LongOpenHashSet live, BlockPos p) {
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (live.contains(BlockPos.asLong(p.getX() + dx, p.getY() + dy, p.getZ() + dz))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    private static net.minecraft.client.renderer.texture.TextureAtlasSprite sparkSprite;
+
+    /**
+     * The sear on the ink's edge under the ultraviolet: a few of the edge's texels (inked, beside one of the same face
+     * that is not) at full brightness in violet-white, a different few every other tick, hard pixels on the face's
+     * grid a hair over the ink.
+     */
+    private static void sparks(VertexConsumer out, double ox, double oy, double oz, int[] a, int[] b,
+                               net.minecraft.core.Direction d, boolean[] inked, long face, long tick) {
+        if (sparkSprite == null) {
+            sparkSprite = Minecraft.getInstance().getBlockRenderer()
+                    .getBlockModel(net.minecraft.world.level.block.Blocks.WHITE_CONCRETE.defaultBlockState()).getParticleIcon();
+        }
+        var keepSprite = inkSprite;
+        int keepLight = inkLight, keepColour = inkColour;
+        inkSprite = sparkSprite;
+        inkLight = 0xF000F0;
+        double lift = 0.001;
+        for (int t = 0; t < 256; t++) {
+            if (!inked[t]) {
+                continue;
+            }
+            int u = t >> 4, v = t & 15;
+            boolean edge = u > 0 && !inked[t - 16] || u < 15 && !inked[t + 16] || v > 0 && !inked[t - 1] || v < 15 && !inked[t + 1];
+            if (!edge) {
+                continue;
+            }
+            double h = hash(face * 7919 + t * 31 + (tick / 2) * 104729);
+            if (h > 0.2) {
+                continue;
+            }
+            inkColour = h < 0.08 ? 0xFFF4ECFF : 0xFFC9A8FF;
+            dab(out, ox + d.getStepX() * lift, oy + d.getStepY() * lift, oz + d.getStepZ() * lift, a, b, u / 16.0,
+                    (u + 1) / 16.0, v / 16.0, (v + 1) / 16.0, d);
+        }
+        inkSprite = keepSprite;
+        inkLight = keepLight;
+        inkColour = keepColour;
     }
 
     /** Whether nothing round {@code p} (it and the blocks touching it) is rock the stain has still to take. */
@@ -462,14 +589,17 @@ public final class OilRenderer {
     private static net.minecraft.client.renderer.texture.TextureAtlasSprite inkSprite;
     private static int inkLight, inkColour = 0xFF000000;
 
-    /** One dab: the rectangle {@code [a0, a1] x [b0, b1]} of a face (in blocks along its axes), as ink, both ways round. */
+    /**
+     * One dab: the rectangle {@code [a0, a1] x [b0, b1]} of a face (in blocks along its axes), as ink, wound to face
+     * outward (a then b, their cross the face's normal): the back is culled, and faces turned away are skipped anyway.
+     */
     private static void dab(VertexConsumer out, double ox, double oy, double oz, int[] a, int[] b, double a0, double a1,
                             double b0, double b1, net.minecraft.core.Direction d) {
         double[][] c = {{a0, b0}, {a1, b0}, {a1, b1}, {a0, b1}};
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
-        for (int pass = 0; pass < 2; pass++) {
+        {
             for (int k = 0; k < 4; k++) {
-                double[] q = c[pass == 0 ? k : 3 - k];
+                double[] q = c[k];
                 float x = (float) (ox + a[0] * q[0] + b[0] * q[1]), y = (float) (oy + a[1] * q[0] + b[1] * q[1]),
                         z = (float) (oz + a[2] * q[0] + b[2] * q[1]);
                 // The texture laid on as the block's own model lays it on that face (cube_all's default UVs), so the
@@ -522,7 +652,7 @@ public final class OilRenderer {
     private static void sheen(RenderLevelStageEvent event, Vec3 head, Vec3 cam, Vec3 way, double time) {
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(GlowType.sheen(SHEEN));
-        float strength = (float) (0.32 * sheen);
+        float strength = (float) (0.5 * sheen);
         int n = 0;
         for (int i = 0; i < 3; i++) {
             box(out, behind(head, i * 0.33), cam, 0.53, time, n++, strength);
@@ -532,6 +662,48 @@ public final class OilRenderer {
         for (int i = body.length - 1; i >= Math.max(0, body.length - 3); i--) {
             BlockPos p = BlockPos.of(body[i]);
             box(out, new Vec3(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5), cam, 0.52, time, n++, strength * 0.7f);
+        }
+        buffers.endBatch();
+    }
+
+    /** How strong the sheen is on each cell of oil the ultraviolet falls on (eased in and out cell by cell). */
+    private static final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap cellSheen = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
+    private static long cellSheenAt = -1;
+
+    /**
+     * The same fluorescence on every cell of oil inside the ultraviolet's beam, the oils barring crossings too: black
+     * on black rock they are only seen by it. Each cell's sheen eases in as the beam falls on it and out as it leaves.
+     */
+    private static void beamSheen(TremorOilPayload oil, Vec3 cam, double time) {
+        long now = System.nanoTime();
+        double dt = cellSheenAt < 0 ? 0 : Math.min(0.25, (now - cellSheenAt) / 1e9);
+        cellSheenAt = now;
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet lit = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        if (oil.uv() && oil.glow()) {
+            for (long c : oil.body()) {
+                if (inBeam(Vec3.atCenterOf(BlockPos.of(c)), eye, look)) {
+                    lit.add(c);
+                    cellSheen.putIfAbsent(c, 0);
+                }
+            }
+        }
+        if (cellSheen.isEmpty()) {
+            return;
+        }
+        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        VertexConsumer out = buffers.getBuffer(GlowType.sheen(SHEEN));
+        for (var it = cellSheen.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            double v = e.getDoubleValue() + ((lit.contains(e.getLongKey()) ? 1 : 0) - e.getDoubleValue()) * Math.min(1, dt / 0.12);
+            if (v < 0.01 && !lit.contains(e.getLongKey())) {
+                it.remove();
+                continue;
+            }
+            e.setValue(v);
+            BlockPos p = BlockPos.of(e.getLongKey());
+            box(out, Vec3.atCenterOf(p), cam, 0.525, time, (int) (e.getLongKey() & 0xFFFF), (float) (0.4 * v));
         }
         buffers.endBatch();
     }

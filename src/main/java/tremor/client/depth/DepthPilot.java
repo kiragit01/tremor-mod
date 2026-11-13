@@ -6,34 +6,39 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
+import tremor.core.chase.ChasePace;
+import tremor.core.depth.DepthAct;
 import tremor.core.depth.DepthTunnels;
+import tremor.depth.Depth;
 
 /**
- * A film's tool, never part of play ({@code /tremor depth pilot}): the client swims the player through the Depth's
- * tunnels as a player who breathes only what is needed would, so a scripted run follows the winding way at a real
- * sprint-swim and its times are a real player's. It holds the keys and turns the view toward a point a little ahead
- * along the way (never faster than a quick turn of the head); at a pocket, if the air left would not last to the next
- * one (or the cave) with a couple of seconds over, it stops, rises up the neck into the air, breathes until it would,
- * sinks again and swims on; in the cave, with its head out of the water, it climbs out onto the floor and turns to the
- * pool. It uses the ultraviolet as a careful player would: from a pocket, looking down the neck, once the oil comes
- * within the beam's reach, for as long as it breathes there; and in the tunnel, if the oil comes within a few blocks
- * behind, it turns, holds it off and swims on. It switches the lantern with the swap-hands key itself (a click of the
- * key, the game's own path).
+ * A film's and a proof's tool, never part of play ({@code /tremor depth pilot [slow]}): the client plays the Depth's
+ * second act as a careful player would, with the game's own keys. Through the hole into the lamp room, to the barrel:
+ * it opens it, takes the lamp, holds it, and swims on into the tunnel. Along the way it turns the view toward a point a
+ * little ahead (never faster than a quick turn of the head). At a pocket, if the air would not last to the next stop,
+ * if the charge is low, or if an oil bars a crossing before the next pocket and the charge is not full, it rises into
+ * the air, breathes and cranks the lamp (holding the use key), and goes down again once it has what it needs and the
+ * pursuer either lurks (it wavers when one leaves) or is far, or before the grace runs out. Swimming, it cranks
+ * whenever nothing presses (the pursuer well behind, no barring oil near, the air enough for the slower swim). A
+ * barring oil it lights from the moment it has woken, if the charge will see the dash through (else it waits short of
+ * it, cranking), until it is at the junction. The pursuer it lights only when it is within a few blocks in open water,
+ * turned on it, stopped, until it has drawn back. In the cave it climbs out and turns to the pool.
+ * <p>
+ * A slow player swims at 60% of the input and breathes twice as long as needed ({@link DepthClient#onMovementInput}).
  */
 final class DepthPilot {
-    private enum Mode { SWIM, RISE, BREATHE, SINK, HOLD, CLIMB, OUT }
+    private enum Mode { ENTER, LAMP, SWIM, RISE, BREATHE, SINK, BACK, TURN, CLIMB, OUT }
 
     /** How far ahead along the way it aims (cells), and the most it turns the view in a tick (degrees). */
     private static final double AHEAD = 1.4, TURN = 16;
-    private static Mode mode = Mode.SWIM;
-    private static int index, pocketDone = -1, modeTicks, need;
-    private static boolean driving;
+    private static Mode mode = Mode.ENTER;
+    private static int index, lastPocket = -1, modeTicks, breatheTicks;
+    private static boolean driving, dashing;
     /** Ticks since it last clicked the swap-hands key: it waits for the server's answer before clicking again. */
     private static int sinceSwap = 100;
-    /** Whether the beam has found the oil from the pocket it is in. */
-    private static boolean found;
-    /** The ultraviolet holds the oil off within this many blocks; the oil this close behind is turned on. */
-    private static final double REACH = 9.5, TOO_CLOSE = 3.5;
+    /** Where the pursuer's head was a little while ago, to tell whether it lurks (stands). */
+    private static Vec3 headBefore;
+    private static int headStill;
 
     private DepthPilot() {
     }
@@ -41,17 +46,18 @@ final class DepthPilot {
     static void tick(Minecraft mc) {
         LocalPlayer p = mc.player;
         DepthTunnels t = DepthClient.tunnels();
-        boolean on = DepthClient.oil().pilot() && DepthClient.state().active() && t != null && p != null;
+        var oil = DepthClient.oil();
+        boolean on = oil.pilot() && DepthClient.state().active() && t != null
+                && p != null && DepthClient.here();
         if (!on) {
             if (driving) {
                 keys(mc.options, false, false, false, false);
+                mc.options.keyUse.setDown(false);
                 driving = false;
             }
-            if (!on) {
-                mode = Mode.SWIM;
-                index = 0;
-                pocketDone = -1;
-            }
+            mode = Mode.ENTER;
+            index = 0;
+            lastPocket = -1;
             return;
         }
         driving = true;
@@ -60,8 +66,7 @@ final class DepthPilot {
         double[] eye = DepthClient.cellOf(p.getX(), p.getEyeY(), p.getZ());
         int[] at = way.get(index);
         boolean lost = Math.pow(at[0] + 0.5 - c[0], 2) + Math.pow(at[1] + 0.5 - c[1], 2) + Math.pow(at[2] + 0.5 - c[2], 2) > 9;
-        // Put somewhere further on (a film's jump), it finds its place along the whole way.
-        for (int i = lost && c[2] > 0 ? 0 : index; i < (lost && c[2] > 0 ? way.size() : Math.min(way.size(), index + 4)); i++) {
+        for (int i = lost ? 0 : index; i < (lost ? way.size() : Math.min(way.size(), index + 4)); i++) {
             int[] w = way.get(i);
             if (Math.pow(w[0] + 0.5 - c[0], 2) + Math.pow(w[1] + 0.5 - c[1], 2) + Math.pow(w[2] + 0.5 - c[2], 2) < 0.8 * 0.8) {
                 index = i;
@@ -70,39 +75,150 @@ final class DepthPilot {
         modeTicks++;
         sinceSwap++;
         Options o = mc.options;
-        var oil = DepthClient.oil();
+        int difficulty = mc.level.getDifficulty().getId();
+        DepthAct act = DepthAct.of(difficulty);
+        ChasePace.Tuning tuning = ChasePace.of(difficulty);
+        boolean slow = oil.slow();
+        double pace = DepthAct.SWIM * (slow ? 0.6 : 1);
         Vec3 headAt = oil.on() ? new Vec3(oil.x(), oil.y(), oil.z()) : null;
         double near = headAt == null ? Double.MAX_VALUE : headAt.distanceTo(p.getEyePosition());
-        boolean seen = headAt != null && near < REACH && !oil.inRock() && mc.level.clip(new net.minecraft.world.level.ClipContext(
-                p.getEyePosition(), headAt, net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS;
+        boolean seen = headAt != null && near < 10 && !oil.inRock() && clear(mc, p, headAt);
+        if (headAt != null && headBefore != null && headAt.distanceToSqr(headBefore) < 1e-4) {
+            headStill++;
+        } else {
+            headStill = 0;
+        }
+        headBefore = headAt;
+        boolean lamp = Depth.hasLamp(p);
+        double charge = oil.charge();
+        // The next barred crossing ahead (by the client's own difficulty, as the server picks them).
+        DepthTunnels.Crossing bar = null;
+        for (DepthTunnels.Crossing x : t.barred(act.barred())) {
+            if (x.at() >= index - 1 && (bar == null || x.at() < bar.at())) {
+                bar = x;
+            }
+        }
+        double toJunction = bar == null ? 99 : bar.at() - index;
+        long barFront = bar == null ? Long.MIN_VALUE : barFront(t, bar, way, oil.body());
+        // Out: welled up to its mouth (its first two cells or the crossing), or awake (the player near: it is coming);
+        // once lit, followed back into its side way.
+        boolean barOut = barFront != Long.MIN_VALUE && (dashing || mouth(bar, way, barFront) || toJunction <= tremor.core.depth.DepthBar.AWAKE + 1);
+        boolean crank = false;
+        if (modeTicks % 20 == 1) {
+            tremor.Tremor.LOGGER.info("pilot: {} at {} near {} charge {} bar {} out {} air {}", mode, index,
+                    String.format(java.util.Locale.ROOT, "%.1f", Math.min(99, near)), String.format(java.util.Locale.ROOT, "%.2f", charge),
+                    bar == null ? "-" : bar.at(), barOut, p.getAirSupply());
+        }
         switch (mode) {
+            case ENTER -> {
+                // Into the room, to the barrel on its shelf (with the lamp already, put further on by a film: on).
+                if (lamp) {
+                    set(Mode.SWIM);
+                    return;
+                }
+                int[] b = t.barrel();
+                double[] front = {b[0] - Math.signum(b[0]) + 0.5, 0.6, b[2] + 0.5};
+                double d = Math.hypot(front[0] - c[0], front[2] - c[2]);
+                if (c[2] < DepthTunnels.ROOM_START + 0.3) {
+                    // Through the hole first, straight along it.
+                    steer(p, new double[]{0.5, 0.5, DepthTunnels.ROOM_START + 1.5});
+                    keys(o, true, true, false, false);
+                } else if (d > 0.9) {
+                    steer(p, new double[]{front[0], 1.0, front[2]});
+                    keys(o, true, false, c[1] < 0.4, false);
+                } else {
+                    keys(o, false, false, false, false);
+                    steer(p, new double[]{b[0] + 0.5, b[1] + 0.5, b[2] + 0.5}, 20);
+                    if (modeTicks > 12 && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
+                            && mc.level.getBlockState(hit.getBlockPos()).is(net.minecraft.world.level.block.Blocks.BARREL)) {
+                        net.minecraft.client.KeyMapping.click(o.keyUse.getKey());
+                        set(Mode.LAMP);
+                    }
+                }
+            }
+            case LAMP -> {
+                // The barrel open: the lamp out of it into the hotbar, held, and the barrel shut.
+                if (mc.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen screen && modeTicks > 2) {
+                    mc.gameMode.handleInventoryMouseClick(screen.getMenu().containerId, Depth.LAMP_SLOT, 0,
+                            net.minecraft.world.inventory.ClickType.QUICK_MOVE, p);
+                    p.closeContainer();
+                }
+                for (int i = 0; i < 9; i++) {
+                    if (p.getInventory().getItem(i).is(tremor.item.TremorItems.UV_LAMP.get())) {
+                        p.getInventory().selected = i;
+                    }
+                }
+                if (lamp && mc.screen == null && modeTicks > 4) {
+                    set(Mode.SWIM);
+                } else if (modeTicks > 60) {
+                    set(Mode.ENTER);
+                }
+            }
             case SWIM -> {
-                int next = nextStop(t, index);
-                if (isPocket(t, index) && pocketDone != index) {
-                    need = (int) Math.round((next - index) / 3.3 * 20 + 40);
-                    if (p.getAirSupply() < need) {
-                        found = false;
+                int pk = lastPocket + 1 < t.pockets().length && index >= t.pockets()[lastPocket + 1] ? lastPocket + 1 : -1;
+                if (pk >= 0) {
+                    lastPocket = pk;
+                    int pocket = t.pockets()[pk];
+                    double need = (nextStop(t, pocket) - pocket) / pace * 20 + 60;
+                    boolean barredNext = bar != null && bar.at() > pocket && bar.at() < nextStop(t, pocket);
+                    if (p.getAirSupply() < need || charge < 0.7 || barredNext && charge < 0.97) {
+                        breatheTicks = (int) Math.round(Math.max(0, Math.min(300, need) - p.getAirSupply()) / 4 * (slow ? 2 : 1));
                         set(Mode.RISE);
                         return;
                     }
-                    pocketDone = index;
                 }
                 if (t.inCaveAir(eye[0], eye[1], eye[2])) {
                     uv(o, false, oil.uv());
                     set(Mode.CLIMB);
                     return;
                 }
-                if (near < TOO_CLOSE && oil.charge() > 0.35 && index < way.size() - 2) {
-                    set(Mode.HOLD);
+                if (lamp && seen && near < 2.2 && charge > 0.1 && index < way.size() - 6 && !dashing) {
+                    set(Mode.BACK);
                     return;
                 }
-                // Up the shaft, then aside over the pool toward the cave's middle, away from the mouth.
+                boolean barNear = bar != null && toJunction < 12 && toJunction > -2;
+                double dash = (Math.max(0, toJunction) + 2.5) / pace + 0.4;
+                boolean enough = charge * act.charge() >= dash || dashing;
+                // As a player does: the beam kept on the oil in its side way until it is past the crossing, and the
+                // swim by it done with the keys as they fall from where it looks (sideways, up or down as needed).
+                // Only once it can see the oil: from behind a step the beam would fall on rock, so it swims on first.
+                // Where its side way cannot be seen into yet (it drops or turns off behind rock), the beam waits on
+                // the crossing itself, short of it, for the oil to come into the light.
+                boolean sight = barFront != Long.MIN_VALUE && clear(mc, p, world(center(barFront)));
+                double[] junction = bar == null ? null : new double[]{way.get(bar.at())[0] + 0.5, way.get(bar.at())[1] + 0.5, way.get(bar.at())[2] + 0.5};
+                boolean watch = !sight && junction != null && toJunction <= 2.5 && toJunction > 0.5 && clear(mc, p, world(junction));
+                boolean lightBar = barNear && barOut && enough && (sight || watch || dashing) && toJunction <= 9 && toJunction >= -1.5 && charge > 0;
+                dashing = lightBar;
+                double wanted = ChasePace.wanted(tuning, DepthAct.SWIM);
+                double stretch = (nextStop(t, index) - index) / (pace * 0.6) * 20;
+                crank = lamp && !lightBar && charge < 1
+                        && (barNear && barOut && !enough || !barNear && near > wanted * 1.1 && p.getAirSupply() - stretch > 60);
+                boolean hold = bar != null && barOut && !lightBar && sight && toJunction > 0 && toJunction < 3.5;
                 double[] middle = t.caveAir();
                 double[] aim = index >= way.size() - 1 ? new double[]{middle[0], way.get(index)[1] + 3.2, middle[2]}
                         : ahead(way, c);
-                steer(p, aim);
-                keys(o, true, true, false, false);
+                uv(o, lightBar, oil.uv());
+                if (lightBar) {
+                    steer(p, sight ? center(barFront) : junction, 24);
+                    // Cell by cell along the way (a step down or up taken straight, not cut across the corner).
+                    int[] next = way.get(Math.min(way.size() - 1, index + 1));
+                    double[] step = {next[0] + 0.5, next[1] + 0.5, next[2] + 0.5};
+                    if (Math.pow(step[0] - c[0], 2) + Math.pow(step[1] - c[1], 2) + Math.pow(step[2] - c[2], 2) < 0.35 * 0.35) {
+                        next = way.get(Math.min(way.size() - 1, index + 2));
+                        step = new double[]{next[0] + 0.5, next[1] + 0.5, next[2] + 0.5};
+                    }
+                    if (toJunction > 0.6 && inCrossing(bar, way, barFront)) {
+                        // The oil in the crossing (or not yet seen): it waits for the light to drive it back.
+                        keys(o, false, false, false, false);
+                    } else {
+                        move(o, p, step);
+                    }
+                    break;
+                }
+                steer(p, aim, TURN);
+                // Out of the lamp room it sinks into the hole in the pool's floor.
+                boolean sink = index >= DepthTunnels.ROOM_END - 3 && index <= DepthTunnels.ROOM_END && c[1] > -0.4;
+                keys(o, !hold, !crank && !hold, false, sink);
             }
             case RISE -> {
                 int[] w = way.get(index);
@@ -115,44 +231,48 @@ final class DepthPilot {
             }
             case BREATHE -> {
                 keys(o, false, false, false, false);
-                // Looking down the neck, the beam on the water under it: the ultraviolet once the oil is in reach.
                 int[] w = way.get(index);
                 steer(p, new double[]{w[0] + 0.5, w[1] + 0.3, w[2] + 0.51}, 10);
-                uv(o, seen && oil.charge() > 0.08, oil.uv());
-                boolean breathed = p.getAirSupply() >= Math.min(p.getMaxAirSupply(), need + 10);
-                found |= oil.held();
-                // Breathed enough, it goes down when the oil is not about to come under the neck: far off, or found by
-                // the beam and fleeing; or when there is no charge left to hold it.
-                if (breathed && (near > 7 || found && near > 4.5 || oil.charge() < 0.1 && !oil.uv())) {
+                uv(o, false, oil.uv());
+                crank = lamp && charge < 0.995;
+                boolean graceLeft = modeTicks < (tuning.grace() - 0.8) * 20;
+                boolean lurks = headAt != null && headStill > 10 && near < 7;
+                boolean safe = headAt == null || lurks || near > 9;
+                if (!graceLeft || modeTicks >= breatheTicks && (charge >= 0.99 || !lamp) && safe) {
                     set(Mode.SINK);
-                }
-            }
-            case HOLD -> {
-                // Turned on the oil close behind: the ultraviolet on it until it has drawn back or the charge is low.
-                keys(o, false, false, false, false);
-                double[] h = DepthClient.cellOf(headAt == null ? p.getX() : headAt.x, headAt == null ? p.getY() : headAt.y,
-                        headAt == null ? p.getZ() : headAt.z);
-                steer(p, h, 30);
-                if (seen) {
-                    uv(o, true, oil.uv());
-                }
-                if (near > 7 || oil.charge() < 0.06 || modeTicks > 70 || headAt == null) {
-                    uv(o, false, oil.uv());
-                    set(Mode.SWIM);
                 }
             }
             case SINK -> {
                 keys(o, false, false, false, true);
                 int[] w = way.get(index);
-                uv(o, seen && oil.charge() > 0.08, oil.uv());
+                uv(o, false, oil.uv());
+                // Looking back down the way, toward where the pursuer lurks.
+                if (headAt != null) {
+                    steer(p, DepthClient.cellOf(headAt.x, headAt.y, headAt.z), 20);
+                }
                 if (p.isUnderWater() && c[1] < w[1] + 0.9 || modeTicks > 30) {
+                    set(lamp && seen && near < 2.2 && charge > 0.1 ? Mode.BACK : Mode.SWIM);
+                }
+            }
+            case BACK -> {
+                keys(o, false, false, false, false);
+                if (headAt != null) {
+                    steer(p, DepthClient.cellOf(headAt.x, headAt.y, headAt.z), 30);
+                }
+                uv(o, seen && charge > 0.02, oil.uv());
+                if (near > 4.5 || charge <= 0.02 || modeTicks > 40 || headAt == null) {
                     uv(o, false, oil.uv());
-                    pocketDone = index;
+                    set(Mode.TURN);
+                }
+            }
+            case TURN -> {
+                keys(o, false, false, false, false);
+                steer(p, ahead(way, c), 30);
+                if (modeTicks > 6) {
                     set(Mode.SWIM);
                 }
             }
             case CLIMB -> {
-                // Out of the pool onto the cave's floor, away from the shaft.
                 int[] top = way.get(way.size() - 1);
                 double[] middle = t.caveAir();
                 double dx = middle[0] - top[0] - 0.5, dz = middle[2] - top[2] - 0.5, len = Math.max(1e-6, Math.hypot(dx, dz));
@@ -164,11 +284,69 @@ final class DepthPilot {
                 }
             }
             case OUT -> {
-                // Out: it turns slowly round to the pool behind and looks down into it, the lantern on it, and holds.
                 int[] top = way.get(way.size() - 1);
                 steer(p, new double[]{top[0] + 0.5, top[1] + 2.4, top[2] + 0.5}, 6);
             }
         }
+        o.keyUse.setDown(crank && p.getMainHandItem().is(tremor.item.TremorItems.UV_LAMP.get()) && mc.screen == null);
+    }
+
+    /** The foremost cell of a barring oil near its mouth (in the junction or the way's cells beside it, or its side
+     * way's first four cells), or {@code Long.MIN_VALUE} if it lies further back. */
+    private static long barFront(DepthTunnels t, DepthTunnels.Crossing x, List<int[]> way, long[] body) {
+        java.util.Set<Long> filled = new java.util.HashSet<>();
+        for (long b : body) {
+            double[] cell = DepthClient.cellOf(net.minecraft.core.BlockPos.of(b).getX() + 0.5,
+                    net.minecraft.core.BlockPos.of(b).getY() + 0.5, net.minecraft.core.BlockPos.of(b).getZ() + 0.5);
+            filled.add(DepthTunnels.key((int) Math.floor(cell[0]), (int) Math.floor(cell[1]), (int) Math.floor(cell[2])));
+        }
+        int j = x.at();
+        java.util.List<int[]> line = new java.util.ArrayList<>(List.of(way.get(j - 1), way.get(j), way.get(j + 1)));
+        line.addAll(x.side().subList(0, Math.min(4, x.side().size())));
+        for (int[] c : line) {
+            long key = DepthTunnels.key(c[0], c[1], c[2]);
+            if (filled.contains(key)) {
+                return key;
+            }
+        }
+        return Long.MIN_VALUE;
+    }
+
+    /** Whether a cell is the crossing itself (the junction or the way's cells beside it) or its side way's first. */
+    private static boolean inCrossing(DepthTunnels.Crossing x, List<int[]> way, long cell) {
+        int j = x.at();
+        for (int[] c : new int[][]{way.get(j - 1), way.get(j), way.get(j + 1), x.side().get(0)}) {
+            if (DepthTunnels.key(c[0], c[1], c[2]) == cell) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a cell is the crossing (the junction or the way's cells beside it) or its side way's first two. */
+    private static boolean mouth(DepthTunnels.Crossing x, List<int[]> way, long cell) {
+        int j = x.at();
+        for (int[] c : new int[][]{way.get(j - 1), way.get(j), way.get(j + 1), x.side().get(0), x.side().get(1)}) {
+            if (DepthTunnels.key(c[0], c[1], c[2]) == cell) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static Vec3 world(double[] cell) {
+        double[] w = DepthClient.tunnelPoint(cell[0], cell[1], cell[2]);
+        return new Vec3(w[0], w[1], w[2]);
+    }
+
+    private static double[] center(long key) {
+        return new double[]{DepthTunnels.a(key) + 0.5, DepthTunnels.b(key) + 0.5, DepthTunnels.k(key) + 0.5};
+    }
+
+    private static boolean clear(Minecraft mc, LocalPlayer p, Vec3 to) {
+        return mc.level.clip(new net.minecraft.world.level.ClipContext(p.getEyePosition(), to,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p))
+                .getType() == net.minecraft.world.phys.HitResult.Type.MISS;
     }
 
     /** Clicks the swap-hands key if the lantern is not as wanted (once, then waits for the server to answer). */
@@ -182,15 +360,6 @@ final class DepthPilot {
     private static void set(Mode m) {
         mode = m;
         modeTicks = 0;
-    }
-
-    private static boolean isPocket(DepthTunnels t, int i) {
-        for (int p : t.pockets()) {
-            if (p == i) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** The next place to breathe after cell {@code i}: the next pocket, or the cave. */
@@ -215,11 +384,11 @@ final class DepthPilot {
         return new double[]{p[0] + 0.5 + (q[0] - p[0]) * g, p[1] + 0.5 + (q[1] - p[1]) * g, p[2] + 0.5 + (q[2] - p[2]) * g};
     }
 
-    /** Turns the view toward a point in cells, no faster than {@link #TURN} a tick. */
     private static void steer(LocalPlayer p, double[] cell) {
         steer(p, cell, TURN);
     }
 
+    /** Turns the view toward a point in cells, no faster than {@code turn} degrees a tick. */
     private static void steer(LocalPlayer p, double[] cell, double turn) {
         double[] w = DepthClient.tunnelPoint(cell[0], cell[1], cell[2]);
         Vec3 to = new Vec3(w[0], w[1], w[2]).subtract(p.getEyePosition());
@@ -230,7 +399,25 @@ final class DepthPilot {
         p.setXRot(p.getXRot() + (float) Math.max(-turn, Math.min(turn, pitch - p.getXRot())));
     }
 
+    /**
+     * Swims toward a point in cells whatever way it looks: forward or back, left or right, up or down as the point
+     * lies from the view (the game's own keys); sprinting (in water: swimming) only when the point is mostly ahead.
+     */
+    private static void move(Options o, LocalPlayer p, double[] cell) {
+        double[] w = DepthClient.tunnelPoint(cell[0], cell[1], cell[2]);
+        Vec3 d = new Vec3(w[0], w[1], w[2]).subtract(p.position().add(0, p.getBbHeight() / 2, 0));
+        double yaw = Math.toRadians(p.getYRot()), len = Math.max(1e-6, d.length());
+        double fwd = (-d.x * Math.sin(yaw) + d.z * Math.cos(yaw)) / len, left = (d.x * Math.cos(yaw) + d.z * Math.sin(yaw)) / len;
+        keys(o, fwd > 0.3, fwd > 0.7, d.y / len > 0.3, d.y / len < -0.3);
+        o.keyDown.setDown(fwd < -0.3);
+        o.keyLeft.setDown(left > 0.3);
+        o.keyRight.setDown(left < -0.3);
+    }
+
     private static void keys(Options o, boolean forward, boolean sprint, boolean jump, boolean sneak) {
+        o.keyDown.setDown(false);
+        o.keyLeft.setDown(false);
+        o.keyRight.setDown(false);
         o.keyUp.setDown(forward);
         o.keySprint.setDown(sprint);
         o.keyJump.setDown(jump);

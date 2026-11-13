@@ -17,18 +17,15 @@ import java.util.Set;
  * {@code ROCK_1 + ROCK_2} (one after the other), three or more it cannot take. Its way is always the quickest counting
  * these costs, so at the tunnels' loops it comes through the rock. Rock it has once turned to oil stays open.
  * <p>
- * While the ultraviolet lantern's beam is on its head ({@link #step} with {@code held}) it cannot come on; found by the
- * beam it draws back the way it came at {@value #RETREAT} blocks a second, the whole {@value #RETREAT_MAX} blocks even
- * if the beam loses it on the way, and comes on again only when that is done and the beam is off it.
+ * While the ultraviolet lantern's beam is on its head it draws back the way it came, for as long as it is lit and no
+ * further than the beam reaches ({@link Recoil}).
  * Times are seconds.
  */
 public final class DepthOil {
-    public static final double SPEED = 2.8, ROCK_1 = 0.5, ROCK_2 = 2.0, RETREAT = 2, RETREAT_MAX = 6;
+    public static final double SPEED = 2.8, ROCK_1 = 0.5, ROCK_2 = 2.0, RETREAT = 2;
     public static final int BODY = 20;
     /** Whoever its head comes within this many blocks of is caught. */
     public static final double CATCH = 1.2;
-    /** It sets off from the hole this long after the player has gone in. */
-    public static final double DELAY = 6;
 
     private final Map<Long, Integer> cells;
     /** Every cell the head has passed through, in order; its body is the last {@link #BODY} of them. */
@@ -40,8 +37,6 @@ public final class DepthOil {
     private long next = NONE;
     private double into, dwell;
     private int inRock, nextRock;
-    private double retreated;
-    private boolean fleeing;
     public static final long NONE = Long.MIN_VALUE;
 
     /** A creature at the start of {@code tunnels}' way, its body one cell long. */
@@ -55,7 +50,7 @@ public final class DepthOil {
     private boolean passable(long c) {
         int kind = cells.getOrDefault(c, -1);
         return kind == DepthTunnels.WATER || kind == DepthTunnels.POCKET_AIR || kind == DepthTunnels.POCKET_LIGHT
-                || opened.contains(c);
+                || kind == DepthTunnels.ROOM_AIR || opened.contains(c);
     }
 
     /** Rock, or a niche in the tunnel's wall, which it counts as the rock it was. */
@@ -65,24 +60,87 @@ public final class DepthOil {
     }
 
     /**
-     * Goes on for {@code dt} seconds toward the cell {@code target} (where the player is), or draws back if
-     * {@code held}. A target it cannot reach leaves it where it is.
+     * How the oil answers the ultraviolet (the owner: "shine on it even a drop and it is scared off a little, but also
+     * just a drop; however long you shine, that much it is driven off"): the instant the beam is on it, it draws back,
+     * and goes on drawing back for exactly as long as it is lit, at a steady pace, until it is at the edge of the beam's
+     * reach, where it holds as far as the light can push it. The moment the light leaves it stops, wavers
+     * {@value #WAVER} of a second and comes on again. Nothing else makes it retreat. The pursuer and the oil that bars
+     * a crossing ({@code DepthBar}) answer alike.
      */
-    public void step(double dt, long target, boolean held) {
-        if (held) {
-            fleeing = true;
+    public static final class Recoil {
+        /** Seconds it wavers once the light has left it. */
+        public static final double WAVER = 0.5;
+        private final double waver;
+        private double wavering;
+        private boolean lit;
+
+        public Recoil() {
+            this(WAVER);
         }
-        // Found by the beam, it flees the whole of its draw-back even once out of the beam (round a corner, down a
-        // neck): it fears the light; found again on the way back, it draws back afresh.
-        if (fleeing && retreated < RETREAT_MAX - 1e-9) {
+
+        /** With a waver of its own, seconds. */
+        public Recoil(double waver) {
+            this.waver = waver;
+        }
+
+        /**
+         * One step: {@code lit} whether the beam is on it now, {@code push} whether the light can push it further
+         * (it is still inside the beam's reach). Returns -1 to draw back, 0 to keep still, +1 to come on.
+         */
+        public int step(double dt, boolean lit, boolean push) {
+            if (lit) {
+                this.lit = true;
+                wavering = waver;
+                return push ? -1 : 0;
+            }
+            if (this.lit) {
+                this.lit = false;
+            }
+            if (wavering > 0) {
+                wavering = Math.max(0, wavering - dt);
+                return 0;
+            }
+            return 1;
+        }
+
+        /** Whether the beam is on it now. */
+        public boolean lit() {
+            return lit;
+        }
+    }
+
+    private final Recoil recoil = new Recoil();
+    /** How fast it draws back while lit, blocks a second (by difficulty, {@code DepthAct}). */
+    private double retreat = RETREAT;
+
+    public void retreat(double blocksPerSecond) {
+        retreat = blocksPerSecond;
+    }
+
+    /** Whether the light holds it now (lit; drawing back or at the edge of the beam's reach). */
+    public boolean lit() {
+        return recoil.lit();
+    }
+
+    /**
+     * Goes on for {@code dt} seconds toward the cell {@code target} (where the player is) at {@link #SPEED}, or answers
+     * the light ({@link Recoil}): {@code lit} the beam on its head, {@code push} its head still inside the beam's reach.
+     * A target it cannot reach leaves it where it is.
+     */
+    public void step(double dt, long target, boolean lit, boolean push) {
+        step(dt, target, lit, push, SPEED);
+    }
+
+    /** {@link #step(double, long, boolean, boolean)} at {@code speed} blocks a second. */
+    public void step(double dt, long target, boolean lit, boolean push, double speed) {
+        int way = recoil.step(dt, lit, push);
+        if (way < 0) {
             drawBack(dt);
             return;
         }
-        if (held) {
+        if (way == 0) {
             return;
         }
-        fleeing = false;
-        retreated = 0;
         double left = dt;
         while (left > 1e-9) {
             if (next == NONE) {
@@ -97,7 +155,7 @@ public final class DepthOil {
                 left -= use;
                 continue;
             }
-            double need = (1 - into) / SPEED;
+            double need = (1 - into) / speed;
             if (left >= need) {
                 left -= need;
                 if (rock(next)) {
@@ -108,15 +166,15 @@ public final class DepthOil {
                 next = NONE;
                 into = 0;
             } else {
-                into += left * SPEED;
+                into += left * speed;
                 left = 0;
             }
         }
     }
 
-    /** Back the way it came, at {@link #RETREAT}, up to {@link #RETREAT_MAX} since the beam found it. */
+    /** Back the way it came, at its {@link #retreat} pace. */
     private void drawBack(double dt) {
-        double move = Math.min(dt * RETREAT, RETREAT_MAX - retreated);
+        double move = dt * retreat;
         if (dwell > 0 || next != NONE && into <= 0) {
             // It was about to take the rock (or a cell) ahead: it gives that up; what went black stays black.
             dwell = 0;
@@ -135,7 +193,6 @@ public final class DepthOil {
             double d = Math.min(into, move);
             into -= d;
             move -= d;
-            retreated += d;
             if (into <= 0) {
                 next = NONE;
             }
@@ -143,14 +200,31 @@ public final class DepthOil {
     }
 
     /**
-     * The first step of the quickest way from the head's cell to {@code target}: a Dijkstra over the cells, each
-     * step {@code 1 / SPEED} and a step into rock dearer by {@link #ROCK_1} for the first in a row and {@link #ROCK_2}
-     * for the second, a third in a row not allowed.
+     * The first step of the quickest way from the head's cell to {@code target} ({@link #route}).
      */
     private void plan(long target) {
-        long from = head();
-        if (target == NONE || target == from) {
+        List<Long> way = route(target);
+        if (way.isEmpty()) {
             return;
+        }
+        long s = way.get(0);
+        next = cell(s);
+        nextRock = run(s);
+        into = 0;
+        dwell = rock(next) ? (inRock == 0 ? ROCK_1 : ROCK_2) : 0;
+    }
+
+    /**
+     * The quickest way from the head's cell to {@code target}, its states (cell and rock run) from the first step on,
+     * empty if there is none or it is there: a Dijkstra over the cells, each step {@code 1 / SPEED} and a step into
+     * rock dearer by {@link #ROCK_1} for the first in a row and {@link #ROCK_2} for the second, a third in a row not
+     * allowed.
+     */
+    private List<Long> route(long target) {
+        long from = head();
+        List<Long> out = new ArrayList<>();
+        if (target == NONE || target == from) {
+            return out;
         }
         Map<Long, Double> best = new HashMap<>();
         Map<Long, Long> came = new HashMap<>();
@@ -196,16 +270,38 @@ public final class DepthOil {
             }
         }
         if (found == NONE) {
-            return;
+            return out;
         }
-        long s = found;
-        while (came.get(s) != start) {
-            s = came.get(s);
+        for (long s = found; s != start; s = came.get(s)) {
+            out.add(0, s);
         }
-        next = cell(s);
-        nextRock = run(s);
-        into = 0;
-        dwell = rock(next) ? (inRock == 0 ? ROCK_1 : ROCK_2) : 0;
+        return out;
+    }
+
+    /** The cells of its quickest way on to {@code target}, the first step first (empty if none). */
+    public List<Long> ahead(long target) {
+        List<Long> out = new ArrayList<>();
+        for (long s : route(target)) {
+            out.add(cell(s));
+        }
+        return out;
+    }
+
+    /**
+     * How far behind {@code target} its head is, blocks along its own quickest way (rock and all): what its pace is
+     * reckoned by ({@link tremor.core.chase.ChasePace}). {@code Double.MAX_VALUE} if it cannot get there.
+     */
+    public double behind(long target) {
+        if (target == head()) {
+            return 0;
+        }
+        List<Long> way = route(target);
+        if (way.isEmpty()) {
+            return Double.MAX_VALUE;
+        }
+        // Partway into the first step already, or drawing back out of it.
+        double in = next != NONE && cell(way.get(0)) == next && dwell <= 0 ? into : 0;
+        return way.size() - in;
     }
 
     /** A cell and how many rock cells in a row lead into it, as one key. */
@@ -229,6 +325,14 @@ public final class DepthOil {
     /** The cell the head is in (the last of its body). */
     public long head() {
         return trail.get(trail.size() - 1);
+    }
+
+    /**
+     * How far it has come along its own trail, blocks: the cells passed through and the share of the next it is in
+     * (going on) or still holds (drawing back).
+     */
+    public double trailLength() {
+        return trail.size() - 1 + (next == NONE ? 0 : dwell > 0 ? 0 : into);
     }
 
     /** The cells its body fills now, the head's last: real oil in the world. */
@@ -397,7 +501,7 @@ public final class DepthOil {
 
     /**
      * How long the creature takes from the hole's mouth to every open cell of {@code tunnels} by its quickest way
-     * (counting the rock it would come through), not counting {@link #DELAY}: for each cell's key.
+     * (counting the rock it would come through): for each cell's key.
      */
     public static Map<Long, Double> times(DepthTunnels tunnels) {
         Map<Long, Integer> cells = tunnels.cells();
@@ -425,7 +529,8 @@ public final class DepthOil {
                 int nk = cells.getOrDefault(n, -1);
                 double cost = 1 / SPEED;
                 int nRun;
-                if (nk == DepthTunnels.WATER || nk == DepthTunnels.POCKET_AIR || nk == DepthTunnels.POCKET_LIGHT) {
+                if (nk == DepthTunnels.WATER || nk == DepthTunnels.POCKET_AIR || nk == DepthTunnels.POCKET_LIGHT
+                        || nk == DepthTunnels.ROOM_AIR) {
                     nRun = 0;
                 } else if ((nk == DepthTunnels.ROCK || nk == DepthTunnels.NICHE) && run < 2) {
                     cost += run == 0 ? ROCK_1 : ROCK_2;
