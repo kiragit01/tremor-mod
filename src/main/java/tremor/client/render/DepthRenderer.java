@@ -160,6 +160,7 @@ public final class DepthRenderer {
         popZ = camZ;
         lightCache.clear();
         funnel(t, lookWorld);
+        long mark = part("prepare", start);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = turned(buffers.getBuffer(RenderType.solid()));
         double mawOpen = maw(partialTick);
@@ -313,11 +314,13 @@ public final class DepthRenderer {
                 }
             }
         }
+        mark = part("skin", mark);
         if (eye == 0) {
             lens(out);
         } else {
             DepthEyes.solid(eye, out, t);
         }
+        mark = part("eye blocks", mark);
         if (platesMaw && cu * cu + cv * cv + cw * cw < (vis + 30) * (vis + 30)) {
             // Shut or open, the plates are the head's front: drawn whenever it is near, as the skin is.
             plates(out, mawOpen, t, bendV, bendW, look, vis2);
@@ -344,17 +347,30 @@ public final class DepthRenderer {
                 }
             }
         }
+        mark = part("maw", mark);
         DepthTailRenderer.draw(buffers, t, cam, lookWorld, pose);
+        mark = part("tail", mark);
         buffers.endBatch(RenderType.solid());
+        mark = part("upload and draw", mark);
         drawSpecks();
         if (eye == 0) {
             pupil();
         } else {
             DepthEyes.texels(eye, t);
         }
+        mark = part("eye texels", mark);
         countPops();
+        mark = part("pop counter", mark);
         route(event.getCamera(), t, partialTick);
+        part("route", mark);
         RenderStats.record(System.nanoTime() - start, copies, vertices);
+    }
+
+    /** Notes the time since {@code since} as the part {@code name} of this frame (a bench's breakdown); returns now. */
+    private static long part(String name, long since) {
+        long now = System.nanoTime();
+        RenderStats.part(name, now - since);
+        return now;
     }
 
     static final ResourceLocation GLOW = tex("glow");
