@@ -346,6 +346,8 @@ public final class Depth {
                         .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.SPECKS, false, "specks off"))))
                 .then(Commands.literal("maw")
                         .then(Commands.literal("teeth").executes(ctx -> mawLook(ctx, 0, "the maw as teeth")))
+                        .then(Commands.literal("teeth-whirl").executes(ctx -> mawLook(ctx,
+                                TremorDepthPayload.MAW_TEETH | TremorDepthPayload.MAW_WHIRL, "the maw as teeth with a whirl inside")))
                         .then(Commands.literal("maelstrom").executes(ctx -> mawLook(ctx, TremorDepthPayload.MAW_WHIRL, "the maw as a maelstrom")))
                         .then(Commands.literal("plates").executes(ctx -> mawLook(ctx, TremorDepthPayload.MAW_PLATES, "the maw as plates of the hide")))
                         .then(Commands.literal("whirl").executes(ctx -> mawLook(ctx,
@@ -1884,7 +1886,7 @@ public final class Depth {
 
     /** The maw's look: its two switches set together (none: the teeth). */
     private static int mawLook(CommandContext<CommandSourceStack> ctx, int flags, String said) throws CommandSyntaxException {
-        lookFlags &= ~(TremorDepthPayload.MAW_WHIRL | TremorDepthPayload.MAW_PLATES);
+        lookFlags &= ~(TremorDepthPayload.MAW_WHIRL | TremorDepthPayload.MAW_PLATES | TremorDepthPayload.MAW_TEETH);
         return lookFlag(ctx, flags, true, said);
     }
 

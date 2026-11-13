@@ -135,6 +135,7 @@ public final class DepthRenderer {
         glintOn = dark && (s.skin() & TremorDepthPayload.GLINT) != 0;
         specksOn = dark && (s.skin() & TremorDepthPayload.SPECKS) != 0;
         whirlMaw = (s.skin() & TremorDepthPayload.MAW_WHIRL) != 0;
+        teethWhirl = whirlMaw && (s.skin() & TremorDepthPayload.MAW_TEETH) != 0;
         platesMaw = (s.skin() & TremorDepthPayload.MAW_PLATES) != 0 && head();
         skinDim = dark ? DepthLook.BASE : 1;
         specks.clear();
@@ -327,8 +328,11 @@ public final class DepthRenderer {
             // Black within a few blocks for every maw: a lit funnel of blocks one could name read as cheap.
             mawInside(out, hole, true);
             if (whirlMaw) {
-                maelstrom(out, mawOpen, DepthClient.chaseTime(partialTick));
-            } else {
+                // Inside the teeth the whirl turns in the throat as wide as the hole, so it goes on while the teeth
+                // alone draw in behind a caught player.
+                maelstrom(out, teethWhirl ? hole : mawOpen, DepthClient.chaseTime(partialTick));
+            }
+            if (!whirlMaw || teethWhirl) {
                 teeth(out, mawOpen, hole, t);
             }
         }
@@ -778,6 +782,8 @@ public final class DepthRenderer {
 
     /** The maw as a maelstrom ({@code /tremor depth maw maelstrom}) instead of teeth, and how many blocks it draws in. */
     private static boolean whirlMaw;
+    /** The whirl inside the ring of teeth ({@code /tremor depth maw teeth-whirl}). */
+    private static boolean teethWhirl;
     private static final int WHIRL = 260;
     /** The maelstrom's own time (slow while the head is far, quicker as it nears) and when it was last moved. */
     private static double whirlClock, whirlAt = Double.NaN;
@@ -817,6 +823,10 @@ public final class DepthRenderer {
             if (platesMaw) {
                 r0 = rim(theta0, 1) * (1.05 + 0.2 * unit(h, 1, 0, 43)) + 1.2;
                 buried = 1.6;
+            } else if (teethWhirl) {
+                // So too behind the teeth, the wall being the throat's as wide as the hole.
+                r0 = rim(theta0, open) * (1.05 + 0.2 * unit(h, 1, 0, 43)) + 1.2;
+                buried = 1.6;
             }
             // Round faster the nearer the middle it is drawn: the angle grows most at the end of its way.
             double turns = (0.9 + 1.3 * unit(h, 1, 0, 44)) * 2 * Math.PI;
@@ -825,7 +835,7 @@ public final class DepthRenderer {
                     + 0.8 * (DepthLook.noise3(whirlClock * 0.7, h, 3, 45) - 0.5) * (1 - life);
             double u = front(Math.min(r, DepthBody.RADIUS)) - 0.4 + buried + MAW_DEEP * Math.pow(life, 1.7);
             // Out of the hide at the rim, and nothing left by the time it reaches the black.
-            double size = (0.55 + 0.9 * unit(h, 1, 0, 46)) * (platesMaw ? 1 : smooth(life / 0.12) * open)
+            double size = (0.55 + 0.9 * unit(h, 1, 0, 46)) * (platesMaw || teethWhirl ? 1 : smooth(life / 0.12) * open)
                     * smooth((1 - life) / 0.3);
             VertexList mesh = unit(h, 1, 0, 47) < 0.55 || world.isEmpty() ? skin(n, pass, 950)
                     : world.get((int) (unit(h, 1, 0, 48) * world.size()));
