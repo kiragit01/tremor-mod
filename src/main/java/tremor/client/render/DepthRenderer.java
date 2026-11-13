@@ -308,7 +308,14 @@ public final class DepthRenderer {
         }
         if (mawOpen > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
             mawInside(out, mawOpen);
-            teeth(out, mawOpen, t);
+            if (DepthClient.lungeMaw(partialTick) >= 0) {
+                buffers.endBatch(RenderType.solid());
+                out = turned(buffers.getBuffer(RenderType.solid()));
+                teeth(out, mawOpen, t);
+                risingTeeth(buffers, vis);
+            } else {
+                teeth(out, mawOpen, t);
+            }
         }
         buffers.endBatch(RenderType.solid());
         drawSpecks();
@@ -497,6 +504,25 @@ public final class DepthRenderer {
                 lantern(p[0], p[1], p[2], buffers);
             }
         }
+    }
+
+    /** Over how far past the visibility the rising maw's teeth come out of the dark (blocks). */
+    private static final double TEETH_FADE = 18;
+
+    /**
+     * The teeth of the maw rising from below, drawn with the fog held back to the edge of sight: coming up from beyond
+     * it, the pale ring comes out of the dark over {@link #TEETH_FADE} blocks and is then seen whole for the rise,
+     * growing, instead of being eaten by the fog until the maw fills the view. Their light is still the faint light
+     * they always have; the black body round them stays to the fog.
+     */
+    private static void risingTeeth(MultiBufferSource.BufferSource buffers, double vis) {
+        float fogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart(),
+                fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart((float) vis);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd((float) (vis + TEETH_FADE));
+        buffers.endBatch(RenderType.solid());
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
     }
 
     /** How far round the first shelter's origin its blocks are looked for to be drawn clear of the fog (blocks). */

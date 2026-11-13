@@ -58,9 +58,13 @@ public final class DepthLunge {
         return EDGE - CREEP * t - SURGE * t * t / 2;
     }
 
-    /** How far open its maw is: wide by a second into the rise, closing over them at its end. */
+    /**
+     * How far open its maw is: already half open as it creeps up into sight over the warning's last second (shut, the
+     * teeth lie sunk in the head and the ring is not seen coming), wide by a second into the rise, closing over them at
+     * its end.
+     */
     public static double maw(double since) {
-        double open = smooth((since - WARN) / 1.0);
+        double open = 0.5 * smooth(since - (WARN - 1)) + 0.5 * smooth((since - WARN) / 1.0);
         return open * (1 - 0.75 * smooth((since - WARN - 0.82 * RISE) / (0.18 * RISE)));
     }
 

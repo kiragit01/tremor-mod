@@ -26,7 +26,9 @@ class DepthLungeTest {
         double early = DepthLunge.below(DepthLunge.WARN) - DepthLunge.below(DepthLunge.WARN + 0.5);
         double late = DepthLunge.below(DepthLunge.WARN + 2) - DepthLunge.below(DepthLunge.WARN + 2.5);
         assertTrue(late > 1.5 * early);
-        assertEquals(0, DepthLunge.maw(DepthLunge.WARN), 1e-9);
+        assertEquals(0, DepthLunge.maw(DepthLunge.WARN - 1), 1e-9);
+        // Half open as the rise begins, so its ring of teeth is seen coming from the edge of sight.
+        assertEquals(0.5, DepthLunge.maw(DepthLunge.WARN), 1e-9);
         assertEquals(1, DepthLunge.maw(DepthLunge.WARN + 1.5), 1e-9);
         assertTrue(DepthLunge.maw(DepthLunge.WARN + DepthLunge.RISE) < 0.3);
         assertTrue(DepthLunge.done(DepthLunge.WARN + DepthLunge.RISE));
