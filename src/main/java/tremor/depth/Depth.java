@@ -1238,6 +1238,7 @@ public final class Depth {
 
     /** The end of a run in play: the screen goes black, then the player is brought back and told {@code said}. */
     private static void finish(Event e, ServerPlayer player, ServerLevel level, String said, String part) {
+        tremor.lair.Lairs.trialOver(player, "OUT".equals(part)); // a win ends the pool they were taken at
         clearBeam(e, level);
         e.phase = Phase.ENDING;
         e.ticks = 0;

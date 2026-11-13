@@ -261,7 +261,9 @@ public final class TremorManager {
         }
         // Two joining into one, or about to, do not keep apart (Joining).
         for (Crowding.Yield yield : Crowding.yields(entities, TremorConfig.COMMON.spawn.crowdDistance.get(),
-                (a, b) -> Joining.together(byInstance.get(a.instance()), byInstance.get(b.instance())))) {
+                (a, b) -> Joining.together(byInstance.get(a.instance()), byInstance.get(b.instance()))
+                        // ...nor do the tremors gathered at one lair.
+                        || tremor.lair.Lairs.gathered(runtimes.get(0).level(), a.x(), a.z(), b.x(), b.z()))) {
             byInstance.get(yield.instance()).yieldTo(byInstance.get(yield.to()).entity());
         }
     }

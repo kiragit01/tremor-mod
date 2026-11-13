@@ -27,8 +27,11 @@ public final class LairRules {
     static final double CORE_FIRST = 2.4;
     /** ...and at the bottom of a crater this share of the crater's radius, but no less than at first. */
     static final double CORE_SHARE = 0.55;
-    /** Its columns that need less than this share of that are deep (one sinks there); the rest are shallow, a shore. */
-    public static final double CORE_DEEP = 0.72;
+    /**
+     * Its columns that need less than this share of that are deep (one sinks there); the rest are shallow, a shore.
+     * Those that need less than CORE_DEEPEST of it are a block deeper still.
+     */
+    public static final double CORE_DEEP = 0.72, CORE_DEEPEST = 0.4;
 
     /**
      * Of a stain reaching {@code radius} blocks, how far the creature's black itself reaches (the oil, opaque): all of

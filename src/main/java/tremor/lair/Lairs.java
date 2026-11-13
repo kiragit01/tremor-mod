@@ -1,0 +1,1011 @@
+package tremor.lair;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.context.CommandContext;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+import tremor.Tremor;
+import tremor.awakening.Craters;
+import tremor.block.TremorBlocks;
+import tremor.config.LairConfig;
+import tremor.config.TremorConfig;
+import tremor.core.lair.LairPool;
+import tremor.core.lair.LairRules;
+import tremor.core.lair.LairStain;
+import tremor.depth.Depth;
+import tremor.entity.TremorEntity;
+import tremor.entity.TremorManager;
+import tremor.entity.TremorRuntime;
+import tremor.fluid.TremorFluids;
+import tremor.lair.LairData.Lair;
+import tremor.network.TremorLairPayload;
+import tremor.wasteland.Wasteland;
+import tremor.world.TremorTags;
+
+/**
+ * What a death in the trial leaves in the ordinary world (the owner, 2026-11-13). From the moment a player is taken
+ * ({@link #taken}) a pool of the creature's oil lies where they stood: a stain a few blocks across, drawn by every
+ * client near pixel by pixel ({@link TremorLairPayload}, {@code tremor.client.lair.LairPaint}), nothing of the world
+ * changed for it, kept with the level ({@link LairData}).
+ * <ul>
+ *   <li>A win ({@link #trialOver}): once the winner has come home through it the pool draws back into the ground and
+ *   the place is cleansed: for a while no tremor rises by itself within a distance of it, and one that comes there
+ *   sinks away ({@link #mayRise}, {@link #cleanse}).</li>
+ *   <li>A death, which is every end of the run that is not a win ({@link LairRules#over}): the pool becomes a lair and
+ *   grows by stages over game time ({@link LairRules}): the stain spreads all through each stage; from the second
+ *   stage the ground sinks into a crater by the mod's own crater maker ({@link Craters}), wider and deeper at each
+ *   stage; tremors rise out of its black and keep round it ({@link #home}, {@link #gathered}), and at the last stage
+ *   a big one keeps to its middle and does not divide there ({@link #keepsWhole}).</li>
+ *   <li>The way back: in the middle of a lair lies real oil, deep in its middle and shallow at its shore, on the
+ *   ground or on the crater's bottom ({@link #lay}; put back exactly when the lair ends). A player who goes into the
+ *   deep sinks, pulled by their own client, and once their eyes are under is taken into the trial again
+ *   ({@link #sinking}).</li>
+ *   <li>Only a win of a run entered through a lair ends it: its oil is put back, its stain draws back over a while,
+ *   its tremors scatter, the place is cleansed; the crater stays as the land now is.</li>
+ * </ul>
+ * The trial takes one player at a time, so one run is open at a time. {@code /tremor lair make [seed]|grow|end|list|
+ * clear} for films and tests. Server thread only; registered by {@link #register}.
+ */
+public final class Lairs {
+    /** Players within this distance of a lair (blocks, across) are told of it. */
+    static final double TRACK = 192;
+    /** Tremors within the stain's reach and this much more are the lair's: they keep together there. */
+    static final double HOLD_MORE = 28;
+    /** A winner counts as back by their pool within this distance of its middle (blocks, across). */
+    static final double HOME_NEAR = 12;
+    /**
+     * One sinking in a lair's oil is taken once their eyes are under, no sooner than SINK_LEAST ticks after they went
+     * in and at SINK_MOST at the latest; one the trial cannot take is let go and not pulled again for SINK_AGAIN.
+     */
+    static final int SINK_LEAST = 16, SINK_MOST = 70, SINK_AGAIN = 100;
+    /** A tremor of a lair rises this far from its middle at least (blocks), and a scattering one makes for this far off. */
+    static final double RISE_LEAST = 7, SCATTER = 48;
+    /** Every half second this many places of a lair's black are looked at for a plant or a leaf to die ({@link #wither}). */
+    static final int WITHER_TRIES = 6;
+    /** Written without neighbour updates, so the oil never runs and nothing round it drops. */
+    private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+    /** What each player has been told: the level it was in, and the version of each lair told. */
+    private record Sent(ResourceKey<Level> level, Map<Integer, Integer> versions) {
+    }
+
+    private static final Map<UUID, Sent> SENT = new HashMap<>();
+    /** Players sinking into a lair's oil: the lair and for how many ticks. */
+    private static final Map<UUID, int[]> SINKING = new HashMap<>();
+    /** Players the oil does not pull before a game time (let go a moment ago). */
+    private static final Map<UUID, Long> NOT_BEFORE = new HashMap<>();
+    private static final Map<Lair, LairStain> STAINS = new java.util.WeakHashMap<>();
+
+    private Lairs() {
+    }
+
+    public static void register(IEventBus game) {
+        game.addListener(Lairs::onServerTick);
+        game.addListener(Lairs::onLoggedOut);
+        game.addListener(Lairs::onRespawn);
+        game.addListener(Lairs::onServerStopped);
+    }
+
+    // ---- what the rest of the mod tells and asks ----
+
+    /**
+     * {@code player} is being taken into the trial from where they stand ({@code tremor.wasteland.Wasteland#enter}):
+     * a pool of oil spreads there, or, taken within a pool or a lair that is there already, that one waits for them.
+     * A wasteland alone ({@code whole} false: a film's) leaves nothing.
+     */
+    public static void taken(ServerPlayer player, boolean whole) {
+        ServerLevel level = player.serverLevel();
+        if (!whole || Wasteland.is(level) || Depth.is(level)) {
+            return;
+        }
+        LairData data = LairData.get(level);
+        long now = level.getGameTime();
+        Lair lair = null;
+        for (Lair l : data.lairs()) {
+            if (!l.ending && !l.won && l.distance(player.getX(), player.getZ()) <= Math.max(LairRules.POOL_RADIUS,
+                    l.radius(now)) && (lair == null || l.distance(player.getX(), player.getZ())
+                    < lair.distance(player.getX(), player.getZ()))) {
+                lair = l;
+            }
+        }
+        if (lair == null) {
+            lair = make(level, data, player.position(), now, level.random.nextLong());
+        }
+        lair.runner = player.getUUID();
+        lair.takenAt = now;
+        lair.won = false;
+        lair.homeTicks = 0;
+        lair.version++;
+        data.setDirty();
+        Tremor.LOGGER.info("Lair #{}: {} is taken at {} {} {} (stage {})", lair.id, player.getGameProfile().getName(),
+                (int) lair.x, (int) lair.y, (int) lair.z, lair.stage);
+        status(level, "lair: TAKEN");
+    }
+
+    /**
+     * The run of {@code player} in the trial is ending ({@code tremor.depth.Depth}); {@code won}: they got out. A win is
+     * told here; every other end is found by the player being out of the trial ({@link LairRules#over}). The oil of a
+     * lair they went in through is put back at once, before they are brought home into it.
+     */
+    public static void trialOver(ServerPlayer player, boolean won) {
+        if (!won) {
+            return;
+        }
+        for (ServerLevel level : player.server.getAllLevels()) {
+            LairData data = LairData.get(level);
+            for (Lair lair : data.lairs()) {
+                if (player.getUUID().equals(lair.runner) && !lair.ending) {
+                    lair.won = true;
+                    lair.homeTicks = 0;
+                    uncore(level, data, lair);
+                    data.setDirty();
+                    Tremor.LOGGER.info("Lair #{}: {} has won; it draws back once they are home", lair.id,
+                            player.getGameProfile().getName());
+                }
+            }
+        }
+    }
+
+    /** Whether a tremor may rise by itself at {@code (x, z)}: not in a place a win cleansed ({@code NaturalSpawner}). */
+    public static boolean mayRise(ServerLevel level, double x, double z) {
+        double distance = TremorConfig.COMMON.lair.cleansedDistance.get();
+        long now = level.getGameTime();
+        for (LairData.Cleansed c : LairData.get(level).cleansed()) {
+            if (LairRules.cleansed(x, z, c.x(), c.z(), distance, now, c.until())) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Where a calm tremor of {@code mass} at {@code from} wanders to rather than roam off ({@code TremorMind}): round
+     * the nearest lair that draws it, as {x, y, z, nearest, farthest} of its legs' ends from that point; a big one to
+     * the lair's middle. Null if no lair draws it.
+     */
+    public static double[] home(ServerLevel level, tremor.core.math.Vec3 from, int mass) {
+        LairConfig config = TremorConfig.COMMON.lair;
+        long now = level.getGameTime();
+        Lair nearest = null;
+        for (Lair lair : LairData.get(level).lairs()) {
+            if (draws(lair, config) && lair.distance(from.x(), from.z()) <= config.drawDistance.get()
+                    && (nearest == null || lair.distance(from.x(), from.z()) < nearest.distance(from.x(), from.z()))) {
+                nearest = lair;
+            }
+        }
+        if (nearest == null) {
+            return null;
+        }
+        double radius = nearest.radius(now);
+        boolean big = config.bigMass.get() >= 2 && mass >= config.bigMass.get();
+        return big ? new double[]{nearest.x, nearest.y - nearest.craterDepth, nearest.z, 0, Math.max(4, 0.5 * nearest.craterRadius)}
+                : new double[]{nearest.x, nearest.y, nearest.z, 0.45 * radius, radius + 8};
+    }
+
+    /** Whether two tremors at {@code (ax, az)} and {@code (bx, bz)} are of one lair: they do not keep apart ({@code TremorManager}). */
+    public static boolean gathered(ServerLevel level, double ax, double az, double bx, double bz) {
+        long now = level.getGameTime();
+        for (Lair lair : LairData.get(level).lairs()) {
+            if (draws(lair, TremorConfig.COMMON.lair) && holds(lair, ax, az, now) && holds(lair, bx, bz, now)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether a heavy tremor stays whole: the big one of a full-grown lair does not divide while it keeps to it ({@code Joining}). */
+    public static boolean keepsWhole(ServerLevel level, TremorEntity entity) {
+        LairConfig config = TremorConfig.COMMON.lair;
+        tremor.core.math.Vec3 at = entity.crawler().position();
+        long now = level.getGameTime();
+        for (Lair lair : LairData.get(level).lairs()) {
+            if (draws(lair, config) && LairRules.big(lair.stage, config.stages.get()) && holds(lair, at.x(), at.z(), now)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A lair that tremors gather at: past its first stage, not won, not ending. */
+    private static boolean draws(Lair lair, LairConfig config) {
+        return !lair.ending && !lair.won && LairRules.tremors(lair.stage, config.stages.get(), config.tremors.get()) > 0;
+    }
+
+    private static boolean holds(Lair lair, double x, double z, long now) {
+        return lair.distance(x, z) <= lair.radius(now) + HOLD_MORE;
+    }
+
+    // ---- the tick ----
+
+    private static void onServerTick(ServerTickEvent.Post event) {
+        for (ServerLevel level : event.getServer().getAllLevels()) {
+            LairData data = LairData.get(level);
+            if (level.tickRateManager().runsNormally() && !(data.lairs().isEmpty() && data.cleansed().isEmpty())) {
+                tick(level, data);
+            }
+        }
+    }
+
+    private static void tick(ServerLevel level, LairData data) {
+        long now = level.getGameTime();
+        LairConfig config = TremorConfig.COMMON.lair;
+        for (Lair lair : List.copyOf(data.lairs())) {
+            if (lair.ending) {
+                if (now >= lair.t1) {
+                    remove(level, data, lair);
+                }
+                continue;
+            }
+            if (lair.runner != null) {
+                run(level, data, lair, now);
+            }
+            if (lair.stage >= 1 && !lair.won && !lair.ending) {
+                grow(level, data, lair, now, config);
+                if (now % 10 == 0) {
+                    core(level, data, lair);
+                    wither(level, lair, now);
+                }
+                sinking(level, lair, now);
+                if (now % 20 == Math.floorMod(lair.id, 20)) {
+                    tremors(level, data, lair, now, config);
+                }
+            }
+        }
+        if (now % 20 == 0) {
+            cleanse(level, data, now, config);
+        }
+        sync(level, data);
+    }
+
+    /** The run a pool waits for: over as a death once its player is out of the trial; won, it ends once they are home. */
+    private static void run(ServerLevel level, LairData data, Lair lair, long now) {
+        ServerPlayer player = level.getServer().getPlayerList().getPlayer(lair.runner);
+        if (lair.won) {
+            boolean home = player != null && player.isAlive() && player.level() == level
+                    && lair.distance(player.getX(), player.getZ()) <= HOME_NEAR;
+            lair.homeTicks = home ? lair.homeTicks + 1 : 0;
+            if (player == null || lair.homeTicks >= LairRules.HOME_TICKS) {
+                end(level, data, lair, true);
+            }
+            return;
+        }
+        boolean inTrial = player != null && (Wasteland.is(player.level()) || Depth.is(player.level()));
+        if (!LairRules.over(player != null, inTrial, now - lair.takenAt)) {
+            return;
+        }
+        lair.runner = null;
+        lair.version++;
+        data.setDirty();
+        if (lair.stage >= 1) {
+            Tremor.LOGGER.info("Lair #{}: the one who went in through it did not come out", lair.id);
+            return; // a lair already: it lives on
+        }
+        LairConfig config = TremorConfig.COMMON.lair;
+        LairRules.Fate fate = LairRules.death(config.enabled.get(), count(level.getServer()), config.maxLairs.get(),
+                config.pastLimit.get());
+        Tremor.LOGGER.info("Lair #{}: its player died in the trial: {}", lair.id, fate);
+        if (fate == LairRules.Fate.GONE) {
+            end(level, data, lair, false);
+            return;
+        }
+        if (fate == LairRules.Fate.LAIR_FOR_OLDEST) {
+            endOldest(level.getServer());
+        }
+        becomeLair(level, data, lair, now, stageTicks(config));
+    }
+
+    private static long stageTicks(LairConfig config) {
+        return Math.max(1, Math.round(config.stageMinutes.get() * 1200));
+    }
+
+    /** How many lairs (not pools) the world holds, in all its dimensions. */
+    private static int count(MinecraftServer server) {
+        int n = 0;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Lair lair : LairData.get(level).lairs()) {
+                n += lair.stage >= 1 && !lair.ending ? 1 : 0;
+            }
+        }
+        return n;
+    }
+
+    private static void endOldest(MinecraftServer server) {
+        ServerLevel where = null;
+        Lair oldest = null;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Lair lair : LairData.get(level).lairs()) {
+                if (lair.stage >= 1 && !lair.ending && lair.runner == null && (oldest == null || lair.born < oldest.born)) {
+                    oldest = lair;
+                    where = level;
+                }
+            }
+        }
+        if (oldest != null) {
+            end(where, LairData.get(where), oldest, false);
+        }
+    }
+
+    /** The pool of a death becomes a lair at its first stage, its stain spreading over {@code spreadTicks}. */
+    private static void becomeLair(ServerLevel level, LairData data, Lair lair, long now, long spreadTicks) {
+        LairConfig config = TremorConfig.COMMON.lair;
+        lair.stage = 1;
+        lair.stageSince = now;
+        lair.spread(now, LairRules.radius(1, config.stages.get(), config.stainRadius.get()), spreadTicks);
+        data.setDirty();
+        status(level, "lair: STAGE 1");
+    }
+
+    /** The next stage when its time has come, and the crater of the stage it is at. */
+    private static void grow(ServerLevel level, LairData data, Lair lair, long now, LairConfig config) {
+        int stages = config.stages.get();
+        long ticks = stageTicks(config);
+        if (config.enabled.get() && lair.stage < stages && now >= lair.stageSince + ticks) {
+            stage(level, data, lair, now, lair.stage + 1, ticks);
+        }
+        int radius = LairRules.craterRadius(lair.stage, stages, config.craterRadius.get());
+        if (config.crater.get() && !lair.digging && now >= lair.digAfter && lair.crater < lair.stage
+                && radius > lair.craterRadius) {
+            dig(level, data, lair, radius, LairRules.craterDepth(lair.stage, stages, config.craterDepth.get()), lair.stage);
+        }
+    }
+
+    private static void stage(ServerLevel level, LairData data, Lair lair, long now, int stage, long spreadTicks) {
+        LairConfig config = TremorConfig.COMMON.lair;
+        lair.stage = stage;
+        lair.stageSince = now;
+        lair.spread(now, LairRules.radius(stage, config.stages.get(), config.stainRadius.get()), spreadTicks);
+        data.setDirty();
+        Tremor.LOGGER.info("Lair #{}: stage {} of {}", lair.id, stage, config.stages.get());
+        status(level, "lair: STAGE " + stage);
+    }
+
+    /** The ground of the lair caves in to the size of its stage: its oil put back first, laid again on the new bottom. */
+    private static void dig(ServerLevel level, LairData data, Lair lair, int radius, int depth, int stage) {
+        uncore(level, data, lair);
+        lair.digging = true;
+        lair.version++;
+        BlockPos top = BlockPos.containing(lair.x, lair.y, lair.z);
+        Craters.dig(level, top, "lair #" + lair.id, radius, depth,
+                () -> data.lairs().contains(lair) && !lair.ending && !lair.won, crater -> {
+                    lair.digging = false;
+                    if (crater.bottom() == null) {
+                        // Nothing could be dug (its chunks would not load, the ground is kept): tried again later.
+                        lair.digAfter = level.getGameTime() + 600;
+                    } else {
+                        lair.crater = stage;
+                        lair.craterRadius = radius;
+                        lair.craterDepth = depth;
+                    }
+                    lair.version++;
+                    data.setDirty();
+                    status(level, "lair: DUG " + stage);
+                });
+    }
+
+    // ---- the oil in the middle ----
+
+    /** The oil wells up in the middle of a lair that has none, once nobody stands where it comes. */
+    private static void core(ServerLevel level, LairData data, Lair lair) {
+        if (!lair.oil.isEmpty() || lair.digging) {
+            return; // a crater due is begun before this is asked (grow), and the oil comes onto its bottom after
+        }
+        double reach = LairRules.core(lair.craterRadius);
+        for (ServerPlayer player : level.players()) {
+            if (!player.isSpectator() && lair.distance(player.getX(), player.getZ()) < reach + 1.5
+                    && player.getY() > lair.y - lair.craterDepth - 3 && player.getY() < lair.y + 3) {
+                return; // they came back alive where it lies: it wells up once they have stepped away
+            }
+        }
+        lay(level, data, lair, reach);
+    }
+
+    /**
+     * Real oil in the middle of the lair, on the ground or on its crater's bottom ({@link LairPool}: a closed basin
+     * level with the middle column's ground, deep toward the middle, the oil's shallow bed toward its shore). What
+     * was there is kept, to be put back exactly ({@link #uncore}).
+     */
+    private static void lay(ServerLevel level, LairData data, Lair lair, double reach) {
+        int cx = (int) Math.floor(lair.x), cz = (int) Math.floor(lair.z);
+        int r = (int) Math.ceil(reach) + 1;
+        if (!level.hasChunksAt(cx - r, cz - r, cx + r, cz + r)) {
+            return;
+        }
+        int g = ground(level, cx, (int) Math.floor(lair.y) + 2, cz, 48);
+        if (g == Integer.MIN_VALUE) {
+            return;
+        }
+        LairStain stain = stain(lair);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        List<LairPool.Cell> cells = LairPool.cells(cx, cz, reach, new LairPool.Ground() {
+            @Override
+            public boolean plain(int x, int z) {
+                return Lairs.plain(level, pos.set(x, g, z));
+            }
+
+            @Override
+            public boolean solid(int x, int z) {
+                return whole(level, pos.set(x, g, z));
+            }
+
+            @Override
+            public double need(int x, int z) {
+                return stain.need(16 * x + 8, 16 * g + 15, 16 * z + 8);
+            }
+        });
+        BlockState oil = TremorBlocks.OIL.get().defaultBlockState(), bed = TremorBlocks.OIL_BED.get().defaultBlockState();
+        for (LairPool.Cell cell : cells) {
+            int x = cell.x(), z = cell.z();
+            if (!level.getBlockState(pos.set(x, g + 1, z)).isAir()) {
+                put(level, lair, pos, Blocks.AIR.defaultBlockState()); // a plant or a layer on it
+            }
+            put(level, lair, pos.set(x, g, z), cell.deep() > 0 ? oil : bed);
+            // Deeper toward the middle, each block down only where its sides are closed too.
+            for (int down = 1; down < cell.deep(); down++) {
+                boolean closed = plainBody(level, pos.set(x, g - down, z));
+                for (Direction side : Direction.Plane.HORIZONTAL) {
+                    closed &= whole(level, pos.set(x, g - down, z).move(side));
+                }
+                if (!closed) {
+                    break;
+                }
+                put(level, lair, pos.set(x, g - down, z), oil);
+            }
+        }
+        if (!cells.isEmpty()) {
+            lair.version++;
+            data.setDirty();
+            level.playSound(null, lair.x, g + 1, lair.z, SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.BLOCKS, 1.0F, 0.5F);
+            Tremor.LOGGER.info("Lair #{}: its oil wells up at {} {} {}, {} columns", lair.id, cx, g, cz, cells.size());
+            status(level, "lair: OIL");
+        }
+    }
+
+    private static void put(ServerLevel level, Lair lair, BlockPos pos, BlockState state) {
+        lair.oil.putIfAbsent(pos.asLong(), level.getBlockState(pos));
+        level.setBlock(pos, state, FLAGS);
+    }
+
+    /** The lair's oil taken away again: every block it took as it was, the last taken first. */
+    private static void uncore(ServerLevel level, LairData data, Lair lair) {
+        if (lair.oil.isEmpty()) {
+            return;
+        }
+        List<Map.Entry<Long, BlockState>> blocks = new ArrayList<>(lair.oil.entrySet());
+        for (int i = blocks.size() - 1; i >= 0; i--) {
+            BlockPos pos = BlockPos.of(blocks.get(i).getKey());
+            BlockState now = level.getBlockState(pos), was = blocks.get(i).getValue();
+            if (now.is(TremorBlocks.OIL.get()) || now.is(TremorBlocks.OIL_BED.get()) || now.isAir()) {
+                // Whatever stands in it is lifted onto the ground as it comes back, as vanilla does on farmland.
+                Block.pushEntitiesUp(now, was, level, pos);
+                level.setBlock(pos, was, FLAGS);
+            }
+        }
+        lair.oil.clear();
+        lair.version++;
+        data.setDirty();
+    }
+
+    /** The y of the highest whole block at or under {@code from} in the column with open room over it, or MIN_VALUE. */
+    private static int ground(ServerLevel level, int x, int from, int z, int depth) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int y = from; y >= from - depth; y--) {
+            if (whole(level, pos.set(x, y, z)) && !whole(level, pos.set(x, y + 1, z))) {
+                return y;
+            }
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    private static boolean whole(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(level, pos);
+    }
+
+    /** A whole block the oil may take the place of: nothing held in it, nothing kept, nothing that cannot be broken. */
+    private static boolean plainBody(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return whole(level, pos) && !state.hasBlockEntity() && !state.is(TremorTags.PROTECTED)
+                && state.getDestroySpeed(level, pos) >= 0;
+    }
+
+    /** {@link #plainBody} with nothing over it but air, a plant or a layer. */
+    private static boolean plain(ServerLevel level, BlockPos.MutableBlockPos pos) {
+        if (!plainBody(level, pos)) {
+            return false;
+        }
+        BlockState over = level.getBlockState(pos.move(Direction.UP));
+        pos.move(Direction.DOWN);
+        return over.getFluidState().isEmpty() && (over.isAir() || over.canBeReplaced()) && !over.hasBlockEntity();
+    }
+
+    /**
+     * What grows on a lair's black dies, a few at a time at places of their own: a plant well inside it crumbles (one
+     * in three is left a dead bush, which the black then covers), and the leaves a tree grew over it crumble from the
+     * top down, so that bare trunks stand on it. Never leaves a player laid.
+     */
+    private static void wither(ServerLevel level, Lair lair, long now) {
+        double radius = lair.radius(now);
+        LairStain stain = stain(lair);
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int n = 0; n < WITHER_TRIES; n++) {
+            double angle = level.random.nextDouble() * 2 * Math.PI, d = radius * Math.sqrt(level.random.nextDouble());
+            int x = (int) Math.floor(lair.x + Math.cos(angle) * d), z = (int) Math.floor(lair.z + Math.sin(angle) * d);
+            if (!level.isLoaded(pos.set(x, (int) lair.y, z))) {
+                continue;
+            }
+            int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+            BlockState state = level.getBlockState(pos.set(x, y, z));
+            boolean leaves = state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
+                    && !state.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT);
+            if (!leaves && (!(state.getBlock() instanceof net.minecraft.world.level.block.BushBlock)
+                    || state.is(Blocks.DEAD_BUSH) || !state.getFluidState().isEmpty())) {
+                continue;
+            }
+            // Well inside the black as it lies on the ground under it (the stain's distance is across only).
+            if (stain.need(16 * x + 8, 16 * y, 16 * z + 8) >= radius - 2) {
+                continue;
+            }
+            level.destroyBlock(pos, false);
+            if (!leaves && level.random.nextInt(3) == 0 && level.getBlockState(pos).isAir()
+                    && Blocks.DEAD_BUSH.defaultBlockState().canSurvive(level, pos)) {
+                level.setBlock(pos, Blocks.DEAD_BUSH.defaultBlockState(), Block.UPDATE_ALL);
+            }
+        }
+    }
+
+    // ---- the way back ----
+
+    /**
+     * A player in the deep of the lair's oil sinks (their own client pulls them, {@link TremorLairPayload#SINK}), and
+     * with their eyes under is taken into the trial, the whole of it, as the shards' ritual takes one.
+     */
+    private static void sinking(ServerLevel level, Lair lair, long now) {
+        if (lair.oil.isEmpty()) {
+            return;
+        }
+        for (ServerPlayer player : level.players()) {
+            UUID id = player.getUUID();
+            int[] sink = SINKING.get(id);
+            if (sink != null && sink[0] != lair.id) {
+                continue;
+            }
+            BlockPos feet = BlockPos.containing(player.getX(), player.getY() + 0.1, player.getZ());
+            boolean in = player.isAlive() && !player.isSpectator() && !player.isCreative()
+                    && lair.oil.containsKey(feet.asLong()) && level.getBlockState(feet).is(TremorBlocks.OIL.get());
+            if (sink == null) {
+                if (in && now >= NOT_BEFORE.getOrDefault(id, 0L) && free(level.getServer())) {
+                    SINKING.put(id, new int[]{lair.id, 0});
+                    PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.SINK, lair.id));
+                    level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.HONEY_BLOCK_SLIDE,
+                            SoundSource.PLAYERS, 1.0F, 0.5F);
+                    status(level, "lair: SINK");
+                }
+                continue;
+            }
+            sink[1]++;
+            if (!in) {
+                release(player, now, 20);
+            } else if (player.isEyeInFluidType(TremorFluids.OIL_TYPE.get()) && sink[1] >= SINK_LEAST
+                    || sink[1] >= SINK_MOST) {
+                SINKING.remove(id);
+                // Taken under the oil's own black; their client goes on pulling until they are moved.
+                if (!Wasteland.enter(player, null, true)) {
+                    release(player, now, SINK_AGAIN);
+                }
+            }
+        }
+    }
+
+    /** Whether the trial can take a player now: nobody is in it (it takes one at a time), and its place is there. */
+    private static boolean free(MinecraftServer server) {
+        if (server.getLevel(Wasteland.KEY) == null) {
+            return false;
+        }
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Lair lair : LairData.get(level).lairs()) {
+                if (lair.runner != null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    private static void release(ServerPlayer player, long now, int again) {
+        SINKING.remove(player.getUUID());
+        NOT_BEFORE.put(player.getUUID(), now + again);
+        PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.RELEASE, 0));
+    }
+
+    // ---- the tremors ----
+
+    /**
+     * While a player is within the lair's draw and fewer tremors are gathered than its stage holds, one more rises out
+     * of its black now and then; and at the last stage a big one in its middle.
+     */
+    private static void tremors(ServerLevel level, LairData data, Lair lair, long now, LairConfig config) {
+        int wanted = LairRules.tremors(lair.stage, config.stages.get(), config.tremors.get());
+        if (wanted == 0 || lair.digging || now - lair.lastRise < config.riseSeconds.get() * 20L
+                || tremor.TremorSwitch.off(level) || level.getDifficulty() == Difficulty.PEACEFUL
+                && !TremorConfig.COMMON.spawn.allowPeaceful.get() || !mayRise(level, lair.x, lair.z)) {
+            return;
+        }
+        boolean near = false;
+        for (ServerPlayer player : level.players()) {
+            near |= !player.isSpectator() && lair.distance(player.getX(), player.getZ()) <= config.drawDistance.get();
+        }
+        if (!near) {
+            return;
+        }
+        int bigMass = config.bigMass.get(), small = 0;
+        boolean big = false;
+        for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+            TremorEntity entity = runtime.entity();
+            if (entity != null && !entity.leaving() && holds(lair, entity.crawler().position().x(),
+                    entity.crawler().position().z(), now)) {
+                if (bigMass >= 2 && entity.mass() >= bigMass) {
+                    big = true;
+                } else {
+                    small++;
+                }
+            }
+        }
+        double radius = lair.radius(now);
+        if (small < wanted) {
+            // Out of the black, off its middle, at a place of its own.
+            for (int attempt = 0; attempt < 4; attempt++) {
+                double angle = level.random.nextDouble() * 2 * Math.PI;
+                double d = RISE_LEAST + level.random.nextDouble() * Math.max(1, radius * 0.8 - RISE_LEAST);
+                TremorEntity risen = TremorManager.spawn(level, BlockPos.containing(lair.x + Math.cos(angle) * d,
+                        lair.y + 1, lair.z + Math.sin(angle) * d), true, false);
+                if (risen != null) {
+                    risen(level, data, lair, risen, now, "a tremor");
+                    return;
+                }
+            }
+        } else if (bigMass >= 2 && !big && LairRules.big(lair.stage, config.stages.get())) {
+            TremorEntity risen = TremorManager.spawn(level, BlockPos.containing(lair.x, lair.y - lair.craterDepth + 1,
+                    lair.z), true, false);
+            if (risen != null) {
+                // Grown out of the ground at its whole size, as a half that divides off grows.
+                risen.setMass(bigMass);
+                risen.easeMass(0, bigMass, now);
+                risen(level, data, lair, risen, now, "the big one, of mass " + bigMass + ",");
+            }
+        }
+    }
+
+    private static void risen(ServerLevel level, LairData data, Lair lair, TremorEntity risen, long now, String what) {
+        lair.lastRise = now;
+        data.setDirty();
+        tremor.core.math.Vec3 at = risen.crawler().position();
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair #%d: %s rises at %.0f %.0f %.0f (tremor #%d)", lair.id, what,
+                at.x(), at.y(), at.z(), risen.instance()));
+        status(level, "lair: RISE");
+    }
+
+    /** The lair's tremors scatter: each turns away from its middle, sinking as it goes, and is gone. */
+    private static void scatter(ServerLevel level, Lair lair, long now) {
+        for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+            TremorEntity entity = runtime.entity();
+            if (entity == null || entity.leaving() || entity.absorbed()) {
+                continue;
+            }
+            tremor.core.math.Vec3 at = entity.crawler().position();
+            if (!holds(lair, at.x(), at.z(), now)) {
+                continue;
+            }
+            double dx = at.x() - lair.x, dz = at.z() - lair.z, d = Math.hypot(dx, dz);
+            if (d < 1e-3) {
+                double angle = level.random.nextDouble() * 2 * Math.PI;
+                dx = Math.cos(angle);
+                dz = Math.sin(angle);
+                d = 1;
+            }
+            entity.setLeaving(true);
+            long goal = runtime.snap(BlockPos.containing(at.x() + dx / d * SCATTER, at.y() + 2, at.z() + dz / d * SCATTER));
+            if (goal != tremor.core.graph.SurfaceGraph.NO_NODE) {
+                runtime.moveTo(goal, null);
+            }
+            Tremor.LOGGER.info("Lair #{}: tremor #{} scatters", lair.id, entity.instance());
+        }
+    }
+
+    /** A cleansed place: its time over, it is forgotten; while it lasts, a free tremor that comes there sinks away. */
+    private static void cleanse(ServerLevel level, LairData data, long now, LairConfig config) {
+        if (data.cleansed().removeIf(c -> now >= c.until())) {
+            data.setDirty();
+        }
+        if (data.cleansed().isEmpty()) {
+            return;
+        }
+        for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+            TremorEntity entity = runtime.entity();
+            // One held by something else (a ritual's, a film's route, an Awakening's) is not the place's to send off.
+            if (entity == null || entity.leaving() || entity.absorbed() || entity.frenzy() || !entity.aiEnabled()
+                    || !entity.natural()) {
+                continue;
+            }
+            tremor.core.math.Vec3 at = entity.crawler().position();
+            if (!mayRise(level, at.x(), at.z())) {
+                entity.setLeaving(true);
+                runtime.stop();
+                Tremor.LOGGER.info("Tremor #{} came into a cleansed place: it sinks away", entity.instance());
+            }
+        }
+    }
+
+    // ---- the end ----
+
+    /**
+     * The lair (or the pool) ends: its oil is put back, its stain draws back over a while, its tremors scatter; the
+     * crater stays as the land now is. {@code cleansed}: a win ended it, and the place is cleansed.
+     */
+    private static void end(ServerLevel level, LairData data, Lair lair, boolean cleansed) {
+        long now = level.getGameTime();
+        LairConfig config = TremorConfig.COMMON.lair;
+        uncore(level, data, lair);
+        if (lair.stage >= 1) {
+            scatter(level, lair, now);
+        }
+        lair.runner = null;
+        lair.won = false;
+        lair.ending = true;
+        lair.spread(now, 0, LairRules.recedeTicks(lair.radius(now)));
+        if (cleansed && config.cleansedDistance.get() > 0 && config.cleansedMinutes.get() > 0) {
+            data.cleansed().add(new LairData.Cleansed(lair.x, lair.z, now + Math.round(config.cleansedMinutes.get() * 1200)));
+        }
+        data.setDirty();
+        for (ServerPlayer player : level.players()) {
+            int[] sink = SINKING.get(player.getUUID());
+            if (sink != null && sink[0] == lair.id) {
+                release(player, now, 20);
+            }
+        }
+        Tremor.LOGGER.info("Lair #{} ends{}: it draws back over {} ticks", lair.id, cleansed ? ", the place cleansed" : "",
+                lair.t1 - lair.t0);
+        status(level, "lair: ENDING");
+    }
+
+    private static void remove(ServerLevel level, LairData data, Lair lair) {
+        data.lairs().remove(lair);
+        data.setDirty();
+        for (ServerPlayer player : level.players()) {
+            Sent sent = SENT.get(player.getUUID());
+            if (sent != null && sent.versions.remove(lair.id) != null) {
+                PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.GONE, lair.id));
+            }
+        }
+        Tremor.LOGGER.info("Lair #{} is gone, the ground whole", lair.id);
+        status(level, "lair: GONE");
+    }
+
+    // ---- the clients ----
+
+    /** Every player near a lair is told of it once for each change of it. */
+    private static void sync(ServerLevel level, LairData data) {
+        for (ServerPlayer player : level.players()) {
+            Sent sent = SENT.get(player.getUUID());
+            if (sent == null || sent.level != level.dimension()) {
+                sent = new Sent(level.dimension(), new HashMap<>());
+                SENT.put(player.getUUID(), sent);
+            }
+            for (Lair lair : data.lairs()) {
+                if (lair.distance(player.getX(), player.getZ()) <= TRACK && !Integer.valueOf(lair.version)
+                        .equals(sent.versions.get(lair.id))) {
+                    sent.versions.put(lair.id, lair.version);
+                    PacketDistributor.sendToPlayer(player, new TremorLairPayload(TremorLairPayload.STATE, lair.id,
+                            lair.x, lair.y, lair.z, lair.seed, lair.r0, lair.t0, lair.r1, lair.t1, lair.stage,
+                            lair.oil.isEmpty() ? 0 : (float) LairRules.core(lair.craterRadius),
+                            lair.digging ? TremorLairPayload.DIGGING : 0));
+                }
+            }
+        }
+    }
+
+    private static void onLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        SENT.remove(id);
+        SINKING.remove(id);
+        NOT_BEFORE.remove(id);
+    }
+
+    /** A respawned player's client has a new level and nothing in it: told everything again. */
+    private static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
+        SENT.remove(event.getEntity().getUUID());
+        SINKING.remove(event.getEntity().getUUID());
+    }
+
+    private static void onServerStopped(ServerStoppedEvent event) {
+        SENT.clear();
+        SINKING.clear();
+        NOT_BEFORE.clear();
+        STAINS.clear();
+    }
+
+    private static LairStain stain(Lair lair) {
+        return STAINS.computeIfAbsent(lair, l -> new LairStain(l.x, l.z, l.seed));
+    }
+
+    /** A new pool at {@code at}, its stain spreading from nothing; {@code y} the top of the ground under it. */
+    private static Lair make(ServerLevel level, LairData data, Vec3 at, long now, long seed) {
+        int g = ground(level, (int) Math.floor(at.x), (int) Math.floor(at.y + 0.5), (int) Math.floor(at.z), 12);
+        Lair lair = data.add(at.x, g == Integer.MIN_VALUE ? at.y : g + 1, at.z, seed, now);
+        lair.spread(now, LairRules.POOL_RADIUS, LairRules.POOL_SPREAD_TICKS);
+        status(level, "lair: POOL");
+        return lair;
+    }
+
+    /** For the autotest's waitfor ({@link tremor.command.ScriptStatus}). */
+    private static void status(ServerLevel level, String text) {
+        for (ServerPlayer player : level.getServer().getPlayerList().getPlayers()) {
+            tremor.command.ScriptStatus.bar(player, text);
+        }
+    }
+
+    // ---- commands ----
+
+    /** {@code /tremor lair make [seed]|grow|end|list|clear}, for films and tests. */
+    public static LiteralArgumentBuilder<CommandSourceStack> command() {
+        return Commands.literal("lair")
+                .then(Commands.literal("make").executes(ctx -> makeCommand(ctx, null))
+                        .then(Commands.argument("seed", com.mojang.brigadier.arguments.LongArgumentType.longArg())
+                                .executes(ctx -> makeCommand(ctx, com.mojang.brigadier.arguments.LongArgumentType
+                                        .getLong(ctx, "seed")))))
+                .then(Commands.literal("grow").executes(Lairs::growCommand))
+                .then(Commands.literal("end").executes(Lairs::endCommand))
+                .then(Commands.literal("list").executes(Lairs::listCommand))
+                .then(Commands.literal("clear").executes(Lairs::clearCommand));
+    }
+
+    /** The lair nearest the command's place within 96 blocks, or null (said). */
+    private static Lair nearest(CommandContext<CommandSourceStack> ctx) {
+        Vec3 at = ctx.getSource().getPosition();
+        Lair nearest = null;
+        for (Lair lair : LairData.get(ctx.getSource().getLevel()).lairs()) {
+            if (!lair.ending && lair.distance(at.x, at.z) <= 96
+                    && (nearest == null || lair.distance(at.x, at.z) < nearest.distance(at.x, at.z))) {
+                nearest = lair;
+            }
+        }
+        if (nearest == null) {
+            ctx.getSource().sendFailure(Component.literal("No pool or lair within 96 blocks"));
+        }
+        return nearest;
+    }
+
+    /**
+     * A pool here, as a taking leaves it (nobody is in the trial for it: it stays a pool until grown or ended); with a
+     * {@code seed}, of that shape every time (a film's).
+     */
+    private static int makeCommand(CommandContext<CommandSourceStack> ctx, Long seed) {
+        ServerLevel level = ctx.getSource().getLevel();
+        Lair lair = make(level, LairData.get(level), ctx.getSource().getPosition(), level.getGameTime(),
+                seed != null ? seed : level.random.nextLong());
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Lair #%d: a pool at %.1f %.1f %.1f",
+                lair.id, lair.x, lair.y, lair.z)), false);
+        return lair.id;
+    }
+
+    /** The nearest one grows a stage now (a pool becomes a lair, as by a death), its stain spreading in seconds. */
+    private static int growCommand(CommandContext<CommandSourceStack> ctx) {
+        Lair lair = nearest(ctx);
+        if (lair == null) {
+            return 0;
+        }
+        ServerLevel level = ctx.getSource().getLevel();
+        LairData data = LairData.get(level);
+        LairConfig config = TremorConfig.COMMON.lair;
+        long now = level.getGameTime();
+        int stages = config.stages.get();
+        if (lair.stage == 0) {
+            lair.runner = null;
+            becomeLair(level, data, lair, now, LairRules.GROW_TICKS);
+        } else if (lair.stage < stages) {
+            stage(level, data, lair, now, lair.stage + 1, LairRules.GROW_TICKS);
+        } else {
+            lair.spread(now, LairRules.radius(stages, stages, config.stainRadius.get()), LairRules.GROW_TICKS);
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                "Lair #%d: stage %d of %d, its stain to %.1f blocks, crater %d by %d, %d tremors%s", lair.id, lair.stage,
+                stages, lair.r1, LairRules.craterRadius(lair.stage, stages, config.craterRadius.get()),
+                LairRules.craterDepth(lair.stage, stages, config.craterDepth.get()),
+                LairRules.tremors(lair.stage, stages, config.tremors.get()),
+                LairRules.big(lair.stage, stages) && config.bigMass.get() >= 2 ? " and the big one" : "")), false);
+        return lair.stage;
+    }
+
+    /** The nearest one ends as a win ends it. */
+    private static int endCommand(CommandContext<CommandSourceStack> ctx) {
+        Lair lair = nearest(ctx);
+        if (lair == null) {
+            return 0;
+        }
+        ServerLevel level = ctx.getSource().getLevel();
+        end(level, LairData.get(level), lair, true);
+        ctx.getSource().sendSuccess(() -> Component.literal("Lair #" + lair.id + " ends: it draws back over "
+                + (lair.t1 - lair.t0) / 20 + " s, and the place is cleansed"), false);
+        return 1;
+    }
+
+    private static int listCommand(CommandContext<CommandSourceStack> ctx) {
+        StringBuilder text = new StringBuilder();
+        LairConfig config = TremorConfig.COMMON.lair;
+        for (ServerLevel level : ctx.getSource().getServer().getAllLevels()) {
+            LairData data = LairData.get(level);
+            long now = level.getGameTime();
+            for (Lair lair : data.lairs()) {
+                int near = 0;
+                for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+                    TremorEntity entity = runtime.entity();
+                    near += entity != null && holds(lair, entity.crawler().position().x(), entity.crawler().position().z(),
+                            now) ? 1 : 0;
+                }
+                text.append(text.isEmpty() ? "" : "\n").append(String.format(Locale.ROOT,
+                        "Lair #%d in %s at %.0f %.0f %.0f: %s, stain %.1f of %.1f blocks, crater %d, oil %d blocks, "
+                                + "%d tremors%s", lair.id, level.dimension().location(), lair.x, lair.y, lair.z,
+                        lair.ending ? "drawing back" : lair.stage == 0 ? "a pool" : "stage " + lair.stage + " of "
+                                + config.stages.get() + String.format(Locale.ROOT, " (%.0f s into it)",
+                                (now - lair.stageSince) / 20.0), lair.radius(now), lair.r1, lair.craterRadius,
+                        lair.oil.size(), near, lair.runner == null ? "" : lair.won ? ", its player has won"
+                                : ", its player is in the trial"));
+            }
+            for (LairData.Cleansed c : data.cleansed()) {
+                text.append(text.isEmpty() ? "" : "\n").append(String.format(Locale.ROOT,
+                        "Cleansed in %s round %.0f %.0f for %.0f s more", level.dimension().location(), c.x(), c.z(),
+                        (c.until() - now) / 20.0));
+            }
+        }
+        String all = text.isEmpty() ? "No pools or lairs" : text.toString();
+        ctx.getSource().sendSuccess(() -> Component.literal(all), false);
+        return 1;
+    }
+
+    /** Every pool, lair and cleansed place of the world gone at once, the oil put back (a test's clean start). */
+    private static int clearCommand(CommandContext<CommandSourceStack> ctx) {
+        int n = 0;
+        for (ServerLevel level : ctx.getSource().getServer().getAllLevels()) {
+            LairData data = LairData.get(level);
+            for (Lair lair : List.copyOf(data.lairs())) {
+                uncore(level, data, lair);
+                lair.ending = true;
+                remove(level, data, lair);
+                n++;
+            }
+            if (!data.cleansed().isEmpty()) {
+                data.cleansed().clear();
+                data.setDirty();
+            }
+        }
+        int gone = n;
+        ctx.getSource().sendSuccess(() -> Component.literal(gone + " pools and lairs cleared"), false);
+        return n;
+    }
+}

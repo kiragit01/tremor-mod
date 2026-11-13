@@ -180,11 +180,16 @@ public final class Craters {
 
     static int dig(ServerLevel level, BlockPos top, String why, BooleanSupplier wanted, Consumer<Crater> done) {
         TremorConfig.Awakening config = TremorConfig.COMMON.awakening;
+        return dig(level, top, why, Math.max(1, config.craterRadius.get()), config.craterDepth.get(), wanted, done);
+    }
+
+    /** The same, of a size of its own: a lair's crater ({@code tremor.lair.Lairs}), dug again wider at each stage. */
+    public static int dig(ServerLevel level, BlockPos top, String why, int radius, int depth, BooleanSupplier wanted,
+                          Consumer<Crater> done) {
         if (collectors.isEmpty()) {
             collectors = ManagementFactory.getGarbageCollectorMXBeans();
         }
-        CraterShape shape = new CraterShape(Math.max(1, config.craterRadius.get()), config.craterDepth.get(),
-                top.asLong() ^ level.getSeed());
+        CraterShape shape = new CraterShape(radius, depth, top.asLong() ^ level.getSeed());
         Job job = new Job(nextId++, level, top.immutable(), why, shape, wanted, done);
         JOBS.add(job);
         Tremor.LOGGER.info("Crater #{} ({}) opens at {} in {} (radius {}, depth {})", job.id, why, top.toShortString(),

@@ -124,6 +124,29 @@ class LairStainTest {
     }
 
     @Test
+    void theBlackLiesWithinTheSoakedAndTheSoakedWithinTheStain() {
+        // The three tones are cut from one face at three radii at the same moment: each must lie inside the next.
+        LairStain stain = new LairStain(0.5, 0.5, 5);
+        int[] black = new int[16], soaked = new int[16], all = new int[16];
+        int some = 0;
+        for (int x = -22; x <= 22; x++) {
+            for (double s : new double[]{0, 3.3, 7.1}) {
+                LairStain.Face face = stain.face(x, 64, 3, UP);
+                stain.mask(face, LairRules.black(18), s, black, 0);
+                stain.mask(face, LairRules.soaked(18), s, soaked, 0);
+                stain.mask(face, 18, s, all, 0);
+                for (int row = 0; row < 16; row++) {
+                    assertEquals(0, black[row] & ~soaked[row], "black outside the soaked");
+                    assertEquals(0, soaked[row] & ~all[row], "soaked outside the stain");
+                    some += Integer.bitCount(all[row] & ~soaked[row]) > 0 && Integer.bitCount(soaked[row] & ~black[row]) > 0
+                            ? 1 : 0;
+                }
+            }
+        }
+        assertTrue(some > 0, "and somewhere all three meet in a row");
+    }
+
+    @Test
     void aFaceKnowsWhenItIsWholeOrBareAndRunsOnDownASide() {
         LairStain stain = new LairStain(0.5, 0.5, 9);
         int[] rows = new int[16];

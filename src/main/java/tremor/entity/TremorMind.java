@@ -1397,6 +1397,14 @@ final class TremorMind {
             TremorConfig.Common config = TremorConfig.COMMON;
             double min = config.wanderMinRadius.get();
             double max = Math.max(min, config.wanderMaxRadius.get());
+            // A lair draws a calm one: its legs end round the lair (a big one's in its middle) rather than round itself.
+            double[] home = meter.stage() == Stage.DORMANT ? tremor.lair.Lairs.home(level, from, entity.mass()) : null;
+            Vec3 round = home == null ? null : SurfacePicker.wanderTarget(runtime.graph(), new Vec3(home[0], home[1],
+                    home[2]), home[3], home[4], WANDER_VERTICAL_RANGE, viewerEye(from), params.minWanderDistance(),
+                    keepAway(minDistanceToPlayer), random, WANDER_ATTEMPTS);
+            if (round != null) {
+                return round;
+            }
             return SurfacePicker.wanderTarget(runtime.graph(), from, min, max, WANDER_VERTICAL_RANGE, viewerEye(from),
                     params.minWanderDistance(), keepAway(minDistanceToPlayer), random, WANDER_ATTEMPTS);
         }

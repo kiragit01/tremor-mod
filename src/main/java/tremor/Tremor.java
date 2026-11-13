@@ -213,5 +213,7 @@ public final class Tremor {
         HollowManager.addEndListener(Outcomes::onHollowEnded);
         HollowManager.addEndListener(AwakeningManager::onHollowEnded);
         HollowManager.addEndListener(HollowLevels::onHollowEnded);
+        // What a death in the trial leaves in the world: the pool, the lair, the way back.
+        tremor.lair.Lairs.register(game);
     }
 }
