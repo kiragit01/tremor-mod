@@ -1866,6 +1866,28 @@ public final class Depth {
         var tags = join.getEntity().getTags();
         if (!join.getLevel().isClientSide() && tags.contains(LAMP_TAG) && (event == null || !tags.contains(event.runTag))) {
             join.setCanceled(true);
+        } else if (!join.getLevel().isClientSide() && join.getLevel().dimension() == KEY
+                && join.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item && item.getOwner() == null) {
+            // The trial's furniture lying loose (lanterns dropped by earlier runs' endings, saved in the Depth), and
+            // outside a run any lamp left from before lamps were marked: never picked up.
+            var stack = item.getItem();
+            if (stack.is(Blocks.LANTERN.asItem()) || stack.is(Blocks.BARREL.asItem()) || stack.is(Blocks.GLOW_LICHEN.asItem())
+                    || event == null && (stack.is(tremor.item.TremorItems.LAMP.get()) || stack.is(tremor.item.TremorItems.UV_LAMP.get()))) {
+                join.setCanceled(true);
+            }
+        }
+    }
+
+    /**
+     * Nothing of the trial's own furniture ends up in the player's pack: no block in the Depth drops anything (a
+     * lantern whose support has gone, broken by hand, or anything the run unbuilds).
+     */
+    public static void onBlockDrops(net.neoforged.neoforge.event.level.BlockDropsEvent drops) {
+        if (drops.getLevel().dimension() == KEY) {
+            if (!drops.getDrops().isEmpty()) {
+                Tremor.LOGGER.info("depth: {} at {} dropped nothing", drops.getState(), drops.getPos());
+            }
+            drops.setCanceled(true);
         }
     }
 
@@ -2307,7 +2329,7 @@ public final class Depth {
                 box.clearContent(); // nothing spills out of the barrel when it goes
             }
             if (!level.getBlockState(pos).is(Blocks.WATER)) {
-                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
         }
         if (e.collapse >= 0) {
@@ -2319,12 +2341,12 @@ public final class Depth {
             for (long c : e.tunnels().cells().keySet()) {
                 BlockPos pos = e.cell(c);
                 if (!level.getBlockState(pos).is(Blocks.WATER)) {
-                    level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
             }
         }
         for (var g : e.ground.entrySet()) {
-            level.setBlock(g.getKey(), g.getValue(), Block.UPDATE_CLIENTS);
+            level.setBlock(g.getKey(), g.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
         e.ground.clear();
         e.built.clear();
