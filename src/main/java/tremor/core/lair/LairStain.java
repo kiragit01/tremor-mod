@@ -19,8 +19,11 @@ import tremor.core.shape.SwallowBlots;
 public final class LairStain {
     /** Directions the reach is kept for, round the middle. */
     private static final int LOBE_STEPS = 720;
-    /** The deepest a bay cuts: the stain reaches at least this share of its radius every way. */
-    static final double LOBE_LEAST = 0.42;
+    /**
+     * The deepest bay: there the stain reaches this share of its radius, at its farthest tongue all of it, and
+     * between them in proportion (about four fifths of it most of the way round).
+     */
+    static final double LOBE_LEAST = 0.7;
     /**
      * The front wavers this much either way (blocks) by a slow noise over {@code 1 / WAVER_SCALE} texels, only
      * {@link #FAR} blocks out and beyond in full (a pool keeps its size)...
@@ -65,7 +68,7 @@ public final class LairStain {
         this.fz = fz;
         this.seed = seed;
         double[] raw = new double[LOBE_STEPS];
-        double most = 0;
+        double most = 0, least = Double.MAX_VALUE;
         for (int i = 0; i < LOBE_STEPS; i++) {
             double angle = 2 * Math.PI * i / LOBE_STEPS, v = 1;
             // Slow swells: a few waves round the middle, each weaker than the one before.
@@ -84,10 +87,13 @@ public final class LairStain {
             }
             raw[i] = v;
             most = Math.max(most, v);
+            least = Math.min(least, v);
         }
         for (int i = 0; i <= LOBE_STEPS; i++) {
-            // The farthest tongue is the radius itself, so the stain never reaches past what it is given.
-            lobes[i] = (float) Math.max(LOBE_LEAST, raw[i % LOBE_STEPS] / most);
+            // The farthest tongue is the radius itself, so the stain never reaches past what it is given; the rest
+            // is laid between it and the deepest bay (shares of the farthest alone left most of the rim at the
+            // least: a disc with a tongue or two).
+            lobes[i] = (float) (LOBE_LEAST + (1 - LOBE_LEAST) * (raw[i % LOBE_STEPS] - least) / (most - least));
         }
     }
 

@@ -48,7 +48,7 @@ public final class LairRules {
         return black + (radius - black) * SOAKED_SHARE;
     }
 
-    static final double BLACK_SHARE = 0.16, SOAKED_SHARE = 0.5;
+    static final double BLACK_SHARE = 0.16, SOAKED_SHARE = 0.62;
 
     /** What happens to the pool of a death once the world holds as many lairs as it may. */
     public enum Past {
@@ -110,6 +110,15 @@ public final class LairRules {
     public static int tremors(int stage, int stages, int most) {
         double share = craterShare(stage, stages);
         return share == 0 || most <= 0 ? 0 : Math.max(1, (int) Math.round(most * share));
+    }
+
+    /**
+     * How high the earth dug out lies heaped round the crater at a stage (blocks; {@link LairMounds}): none before
+     * there is a crater, then from a little over one block up to {@code most} at the last stage.
+     */
+    public static double mounds(int stage, int stages, int most) {
+        double share = craterShare(stage, stages);
+        return share == 0 || most <= 0 ? 0 : 1 + (most - 1) * share;
     }
 
     /** Whether a big one keeps to the lair: only once it is at its last stage. */

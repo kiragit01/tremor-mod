@@ -23,8 +23,11 @@ import tremor.network.TremorLairPayload;
  * or a body). Main thread only.
  */
 public final class LairClient {
-    /** Pulled down toward this speed (blocks a tick), eased in over PULL_EASE ticks; sideways motion dies down. */
-    private static final double PULL = 0.065;
+    /**
+     * Pulled down toward this speed (blocks a tick), eased in over PULL_EASE ticks; sideways motion loses this share
+     * of itself every tick.
+     */
+    private static final double PULL = 0.065, HOLD = 0.85;
     private static final int PULL_EASE = 12, PULL_MOST = 200;
 
     /** A pool or a lair as this client knows it, with what its painter keeps of it. */
@@ -120,6 +123,8 @@ public final class LairClient {
         double ease = Math.min(1, sinkTicks / (double) PULL_EASE);
         ease = ease * ease * (3 - 2 * ease);
         Vec3 v = player.getDeltaMovement();
-        player.setDeltaMovement(v.x * (1 - 0.5 * ease), Math.min(v.y, v.y + (-PULL - v.y) * ease), v.z * (1 - 0.5 * ease));
+        // The oil holds what it has: sideways they all but stop (at half, one swimming across was out of the deep
+        // again before their eyes were under, and never taken).
+        player.setDeltaMovement(v.x * (1 - HOLD * ease), Math.min(v.y, v.y + (-PULL - v.y) * ease), v.z * (1 - HOLD * ease));
     }
 }

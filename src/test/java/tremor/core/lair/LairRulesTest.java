@@ -48,6 +48,10 @@ class LairRulesTest {
         assertEquals(0, LairRules.tremors(4, 4, 0));
         assertFalse(LairRules.big(3, 4));
         assertTrue(LairRules.big(4, 4));
+        assertEquals(0, LairRules.mounds(1, 4, 3), 1e-9, "no heaps before there is a crater");
+        assertEquals(3, LairRules.mounds(4, 4, 3), 1e-9);
+        assertTrue(LairRules.mounds(2, 4, 3) > 1 && LairRules.mounds(2, 4, 3) < LairRules.mounds(3, 4, 3));
+        assertEquals(0, LairRules.mounds(4, 4, 0), 1e-9);
     }
 
     @Test

@@ -489,16 +489,6 @@ public final class DeformationRenderer {
     private DeformationRenderer() {
     }
 
-    /**
-     * How far the copies of the surface voxel at (x, y, z) stand out along {@code face} in the frame prepared last
-     * (blocks; 0: not raised, or along another axis): what is painted on the ground rides the hills with it
-     * ({@code tremor.client.lair.LairPaint}, which draws after this renderer in the same stage).
-     */
-    public static double raised(int x, int y, int z, Direction face) {
-        Column col = frameReady ? columns.get(VoxelPos.pack(x, y, z)) : null;
-        return col == null || col.stamp != frameStamp || col.axis != face || col.fill || !(col.h > 0) ? 0 : col.h;
-    }
-
     /** Tests only: the copies drawn tinted red, told from the real blocks on shots ({@code tint} of an autotest). */
     public static void tintCopies(boolean on) {
         VertexList.tinted = on;
@@ -2294,6 +2284,7 @@ public final class DeformationRenderer {
             if (consumer == null) {
                 consumer = out.getBuffer(layer);
             }
+            VertexList.dim = tremor.client.lair.LairPaint.dim(col.x, col.y, col.z); // a lair's ground is dark, its hills too
             float bx = (float) (col.x - camX);
             float by = (float) (col.y - camY);
             float bz = (float) (col.z - camZ);
@@ -2418,6 +2409,7 @@ public final class DeformationRenderer {
                 frameCopies++;
             }
         }
+        VertexList.dim = 255;
         if (consumer == null) {
             return;
         }

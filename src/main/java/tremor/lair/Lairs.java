@@ -36,6 +36,7 @@ import tremor.awakening.Craters;
 import tremor.block.TremorBlocks;
 import tremor.config.LairConfig;
 import tremor.config.TremorConfig;
+import tremor.core.lair.LairMounds;
 import tremor.core.lair.LairPool;
 import tremor.core.lair.LairRules;
 import tremor.core.lair.LairStain;
@@ -88,7 +89,9 @@ public final class Lairs {
     /** A tremor of a lair rises this far from its middle at least (blocks), and a scattering one makes for this far off. */
     static final double RISE_LEAST = 7, SCATTER = 48;
     /** Every half second this many places of a lair's black are looked at for a plant or a leaf to die ({@link #wither}). */
-    static final int WITHER_TRIES = 6;
+    static final int WITHER_TRIES = 48;
+    /** The earth dug out of a crater is heaped round it this many blocks a tick ({@link #heap}). */
+    static final int HEAP_PER_TICK = 14;
     /** Written without neighbour updates, so the oil never runs and nothing round it drops. */
     private static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
 
@@ -101,7 +104,16 @@ public final class Lairs {
     private static final Map<UUID, int[]> SINKING = new HashMap<>();
     /** Players the oil does not pull before a game time (let go a moment ago). */
     private static final Map<UUID, Long> NOT_BEFORE = new HashMap<>();
+    /** Who came back from a lost run into the oil of which lair (its id), and for how many ticks they are out of it. */
+    private static final Map<UUID, int[]> CAME_BACK = new HashMap<>();
+    private static final int OUT_TICKS = 20;
     private static final Map<Lair, LairStain> STAINS = new java.util.WeakHashMap<>();
+
+    /** A block of dug earth still to be laid on a heap ({@link #heap}); not saved. */
+    private record Spoil(ServerLevel level, BlockPos pos, BlockState state) {
+    }
+
+    private static final java.util.ArrayDeque<Spoil> SPOIL = new java.util.ArrayDeque<>();
 
     private Lairs() {
     }
@@ -151,8 +163,8 @@ public final class Lairs {
 
     /**
      * The run of {@code player} in the trial is ending ({@code tremor.depth.Depth}); {@code won}: they got out. A win is
-     * told here; every other end is found by the player being out of the trial ({@link LairRules#over}). The oil of a
-     * lair they went in through is put back at once, before they are brought home into it.
+     * told here; every other end is found by the player being out of the trial ({@link LairRules#over}). A lair
+     * they went in through keeps its oil until they are home and out of it ({@link #run}).
      */
     public static void trialOver(ServerPlayer player, boolean won) {
         if (!won) {
@@ -164,7 +176,6 @@ public final class Lairs {
                 if (player.getUUID().equals(lair.runner) && !lair.ending) {
                     lair.won = true;
                     lair.homeTicks = 0;
-                    uncore(level, data, lair);
                     data.setDirty();
                     Tremor.LOGGER.info("Lair #{}: {} has won; it draws back once they are home", lair.id,
                             player.getGameProfile().getName());
@@ -245,6 +256,9 @@ public final class Lairs {
     // ---- the tick ----
 
     private static void onServerTick(ServerTickEvent.Post event) {
+        for (int n = 0; n < HEAP_PER_TICK && !SPOIL.isEmpty(); n++) {
+            drop(SPOIL.poll(), n);
+        }
         for (ServerLevel level : event.getServer().getAllLevels()) {
             LairData data = LairData.get(level);
             if (level.tickRateManager().runsNormally() && !(data.lairs().isEmpty() && data.cleansed().isEmpty())) {
@@ -288,8 +302,11 @@ public final class Lairs {
     private static void run(ServerLevel level, LairData data, Lair lair, long now) {
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(lair.runner);
         if (lair.won) {
+            // Home through a lair they come up in its oil (they are brought back to where it took them): it stays
+            // open until they are out of it, or the ground would close round them.
             boolean home = player != null && player.isAlive() && player.level() == level
-                    && lair.distance(player.getX(), player.getZ()) <= HOME_NEAR;
+                    && lair.distance(player.getX(), player.getZ()) <= HOME_NEAR && !lair.oil.containsKey(
+                    BlockPos.containing(player.getX(), player.getY() + 0.1, player.getZ()).asLong());
             lair.homeTicks = home ? lair.homeTicks + 1 : 0;
             if (player == null || lair.homeTicks >= LairRules.HOME_TICKS) {
                 end(level, data, lair, true);
@@ -299,6 +316,9 @@ public final class Lairs {
         boolean inTrial = player != null && (Wasteland.is(player.level()) || Depth.is(player.level()));
         if (!LairRules.over(player != null, inTrial, now - lair.takenAt)) {
             return;
+        }
+        if (player != null) {
+            CAME_BACK.put(lair.runner, new int[]{lair.id, 0});
         }
         lair.runner = null;
         lair.version++;
@@ -402,11 +422,90 @@ public final class Lairs {
                         lair.crater = stage;
                         lair.craterRadius = radius;
                         lair.craterDepth = depth;
+                        heap(level, lair, radius, stage);
                     }
                     lair.version++;
                     data.setDirty();
                     status(level, "lair: DUG " + stage);
                 });
+    }
+
+    /** What the heaps are of: dug earth and stones, block by block at random. */
+    private static final Block[] SPOILS = {Blocks.COARSE_DIRT, Blocks.COARSE_DIRT, Blocks.COARSE_DIRT, Blocks.DIRT,
+            Blocks.DIRT, Blocks.ROOTED_DIRT, Blocks.GRAVEL, Blocks.GRAVEL, Blocks.TUFF};
+
+    /**
+     * The earth dug out of the lair's crater is heaped round its rim ({@link LairMounds}: a few uneven lumps with
+     * gaps), which is what shows a lair from far off on level ground: real blocks on plain ground only (never into
+     * the crater, onto anything held or kept, or where a creature stands), laid a few a tick from the bottom up, and
+     * left as the land is when the lair ends. A wider crater at the next stage takes the heaps in its way with it.
+     */
+    private static void heap(ServerLevel level, Lair lair, int radius, int stage) {
+        LairConfig config = TremorConfig.COMMON.lair;
+        double high = LairRules.mounds(stage, config.stages.get(), config.moundHeight.get());
+        if (high <= 0) {
+            return;
+        }
+        int cx = (int) Math.floor(lair.x), cy = (int) Math.floor(lair.y), cz = (int) Math.floor(lair.z);
+        int reach = LairMounds.reach(radius);
+        List<Spoil> blocks = new ArrayList<>();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                int h = LairMounds.height(lair.seed, radius, high, dx, dz);
+                if (h == 0 || !level.isLoaded(pos.set(cx + dx, cy, cz + dz))) {
+                    continue;
+                }
+                // On the ground under the sky (leaves do not count), not into the crater (its columns lie three
+                // blocks down at least), and only on plain earth or stone: never on a trunk, a roof, a floor.
+                int g = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                        cx + dx, cz + dz) - 1;
+                if (g < cy - 3 || g > cy + 6 || !plain(level, pos.set(cx + dx, g, cz + dz))
+                        || !earth(level.getBlockState(pos))) {
+                    continue;
+                }
+                for (int up = 1; up <= h; up++) {
+                    long mix = (lair.seed ^ pos.set(cx + dx, g + up, cz + dz).asLong()) * 0x9E3779B97F4A7C15L;
+                    blocks.add(new Spoil(level, pos.immutable(),
+                            SPOILS[(int) ((mix >>> 33) % SPOILS.length)].defaultBlockState()));
+                }
+            }
+        }
+        // From the bottom up, the blocks of a layer in no order.
+        java.util.Collections.shuffle(blocks, new java.util.Random(lair.seed ^ stage));
+        blocks.sort(java.util.Comparator.comparingInt(s -> s.pos().getY()));
+        SPOIL.addAll(blocks);
+        Tremor.LOGGER.info("Lair #{}: {} blocks of dug earth are heaped round its crater, up to {} high", lair.id,
+                blocks.size(), String.format(Locale.ROOT, "%.1f", high));
+    }
+
+    /** Ground a heap may lie on: earth, sand, gravel, the world's stone, or another heap's blocks. */
+    private static boolean earth(BlockState state) {
+        return state.is(net.minecraft.tags.BlockTags.DIRT) || state.is(net.minecraft.tags.BlockTags.SAND)
+                || state.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
+                || state.is(net.minecraft.tags.BlockTags.BASE_STONE_NETHER)
+                || state.is(net.minecraft.tags.BlockTags.TERRACOTTA) || state.is(Blocks.GRAVEL)
+                || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.CLAY) || state.is(Blocks.END_STONE);
+    }
+
+    /** Lays one block of a heap, if its place is still free: on something whole, in air or a plant, nobody in it. */
+    private static void drop(Spoil spoil, int n) {
+        ServerLevel level = spoil.level();
+        BlockPos pos = spoil.pos();
+        BlockState there = level.getBlockState(pos);
+        if (!level.isLoaded(pos) || !(there.isAir() || there.canBeReplaced() && there.getFluidState().isEmpty())
+                || !whole(level, pos.below()) || !level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
+            return;
+        }
+        level.setBlock(pos, spoil.state(), Block.UPDATE_ALL);
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                net.minecraft.core.particles.ParticleTypes.BLOCK, spoil.state()), pos.getX() + 0.5, pos.getY() + 0.9,
+                pos.getZ() + 0.5, 5, 0.3, 0.2, 0.3, 0.05);
+        if (n % 5 == 0) {
+            level.playSound(null, pos, spoil.state().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.7F,
+                    0.6F + level.random.nextFloat() * 0.3F);
+        }
     }
 
     // ---- the oil in the middle ----
@@ -523,9 +622,11 @@ public final class Lairs {
         return Integer.MIN_VALUE;
     }
 
+    /** A whole block to stand or lie on; a tree's leaves are none (the oil and the heaps keep to the ground). */
     private static boolean whole(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        return state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(level, pos);
+        return state.getFluidState().isEmpty() && state.isCollisionShapeFullBlock(level, pos)
+                && !(state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock);
     }
 
     /** A whole block the oil may take the place of: nothing held in it, nothing kept, nothing that cannot be broken. */
@@ -587,7 +688,7 @@ public final class Lairs {
      * with their eyes under is taken into the trial, the whole of it, as the shards' ritual takes one.
      */
     private static void sinking(ServerLevel level, Lair lair, long now) {
-        if (lair.oil.isEmpty()) {
+        if (lair.oil.isEmpty() || lair.won) {
             return;
         }
         for (ServerPlayer player : level.players()) {
@@ -600,6 +701,17 @@ public final class Lairs {
             boolean in = player.isAlive() && !player.isSpectator() && !player.isCreative()
                     && lair.oil.containsKey(feet.asLong()) && level.getBlockState(feet).is(TremorBlocks.OIL.get());
             if (sink == null) {
+                int[] back = CAME_BACK.get(id);
+                if (back != null && back[0] == lair.id) {
+                    // Back from a run that went in here and was lost, they come to in this oil: it does not take
+                    // them again until they have been out of it for a second (it did at once, over and over, with
+                    // no way out; and one bobbing at its surface is not out of it).
+                    back[1] = in ? 0 : back[1] + 1;
+                    if (back[1] >= OUT_TICKS) {
+                        CAME_BACK.remove(id);
+                    }
+                    continue;
+                }
                 if (in && now >= NOT_BEFORE.getOrDefault(id, 0L) && free(level.getServer())) {
                     SINKING.put(id, new int[]{lair.id, 0});
                     PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.SINK, lair.id));
@@ -844,6 +956,8 @@ public final class Lairs {
     }
 
     private static void onServerStopped(ServerStoppedEvent event) {
+        SPOIL.clear();
+        CAME_BACK.clear();
         SENT.clear();
         SINKING.clear();
         NOT_BEFORE.clear();

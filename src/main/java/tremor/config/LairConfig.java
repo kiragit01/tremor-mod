@@ -15,6 +15,7 @@ public final class LairConfig {
     public final ModConfigSpec.BooleanValue crater;
     public final ModConfigSpec.IntValue craterRadius;
     public final ModConfigSpec.IntValue craterDepth;
+    public final ModConfigSpec.IntValue moundHeight;
     public final ModConfigSpec.IntValue stages;
     public final ModConfigSpec.DoubleValue stageMinutes;
     public final ModConfigSpec.IntValue tremors;
@@ -36,10 +37,12 @@ public final class LairConfig {
         enabled = b.comment("Whether a death in the trial leaves a lair. Off: the pool of a death just draws back",
                         "into the ground, and the lairs already in the world stay as they are, growing no more")
                 .translation(KEY + ".enabled").define("enabled", true);
-        stainRadius = b.comment("How far the black of a full-grown lair reaches from its middle (blocks). It is ragged:",
-                        "only its longest tongues reach this far (with spatters a few blocks beyond), most of its",
-                        "edge lies at about two thirds of it")
-                .translation(KEY + ".stainRadius").defineInRange("stainRadius", 22.0, 4.0, 48.0);
+        stainRadius = b.comment("How far the darkened ground of a full-grown lair reaches from its middle (blocks). It",
+                        "is ragged: only its longest tongues reach this far (with spatters a few blocks beyond), most",
+                        "of its edge lies at about four fifths of it, none nearer than seven tenths. The black of",
+                        "the oil itself keeps to the middle, about a quarter of that; round it the ground is soaked dark",
+                        "to about two thirds of it, and from there to the edge only damp")
+                .translation(KEY + ".stainRadius").defineInRange("stainRadius", 28.0, 4.0, 48.0);
         crater = b.comment("Whether the ground of a lair sinks into a crater (real blocks, dug as the crater of a",
                         "defeat is, and taking what that one takes: everything but protected and unbreakable blocks).",
                         "Off: a lair is only its black, its pool and its tremors")
@@ -47,9 +50,14 @@ public final class LairConfig {
         craterRadius = b.comment("Radius of the crater of a full-grown lair (blocks; its rim lies up to a quarter",
                         "nearer or farther by direction). It opens small at the lair's second stage and is dug",
                         "wider and deeper at each stage after")
-                .translation(KEY + ".craterRadius").defineInRange("craterRadius", 9, 1, 24);
+                .translation(KEY + ".craterRadius").defineInRange("craterRadius", 8, 1, 24);
         craterDepth = b.comment("Depth of the crater of a full-grown lair at its middle (blocks)")
                 .translation(KEY + ".craterDepth").defineInRange("craterDepth", 8, 1, 40);
+        moundHeight = b.comment("The earth dug out of the crater lies round its rim in a few uneven heaps with gaps",
+                        "between them, which is what shows a lair from far off on level ground: how high the highest is",
+                        "at the last stage (blocks; lower at the stages before; real blocks, left as the land is when the",
+                        "lair ends; 0 = none)")
+                .translation(KEY + ".moundHeight").defineInRange("moundHeight", 5, 0, 8);
         stages = b.comment("How many stages a lair grows through after the death. At the first the pool only spreads",
                         "and becomes the way back; from the second on the crater opens and tremors come; at the last",
                         "it is full-grown")

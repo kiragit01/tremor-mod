@@ -10,6 +10,7 @@ import java.util.concurrent.Executors;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import it.unimi.dsi.fastutil.longs.Long2FloatOpenHashMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
@@ -37,7 +38,6 @@ import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
-import tremor.client.render.DeformationRenderer;
 import tremor.core.lair.LairRules;
 import tremor.core.lair.LairStain;
 import tremor.core.shape.SwallowBlots;
@@ -59,18 +59,24 @@ import tremor.network.TremorLairPayload;
  * The ground is followed out from the middle column by column (so the stain runs down into a crater and up out of it,
  * and under a roof stays under it), looked at again every few frames and every other frame while the crater is dug.
  * What of each face never changes (its texels' needs) is worked out once, off the render thread; a face well inside
- * a zone is one quad, only those on an edge are cut texel by texel, a third of them a frame. On a tremor's hill the
- * stain rides the hill's copies ({@link DeformationRenderer#raised}). Plants standing on it are drawn again over
+ * a zone is one quad, only those on an edge are cut texel by texel, a third of them a frame. A tremor's hill carries
+ * the darkening on its copies, block by block: the deformation renderer asks {@link #dim} for each column it draws
+ * (every kind of copy it has, which faces painted over them never covered). Plants standing on it are drawn again over
  * themselves, darkened with it (as the belly's stain does). On the darkened ground the oil heaves: small boxes of it,
  * a few texels across on the same grid, swell up out of the ground and sink back, each at its own place and time.
  * Render thread, but for the needs.
  */
 public final class LairPaint {
     private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
-    /** How far a run lies out of its face (blocks), more far off, as the belly's stain; over a hill's copy, more. */
-    private static final float LIFT = 0.0015f, LIFT_DISTANCE = 16, RAISED_LIFT = 0.008f;
-    /** How strongly the oil covers the ground's own look where it is soaked, and where it is only damp. */
-    private static final float SOAKED = 0.84f, DAMP = 0.6f;
+    /** How far a run lies out of its face (blocks), more far off, as the belly's stain. */
+    private static final float LIFT = 0.0015f, LIFT_DISTANCE = 16;
+    /** The oil's texture is taken this far inside its sprite's edges (a sixteenth of a texel). */
+    private static final float INSET = 1 / 256f;
+    /**
+     * How strongly the oil covers the ground's own look where it is soaked, and where it is only damp; and how much
+     * of its colour a hill's copy loses in the black itself (not all: a block of nothing reads as a hole).
+     */
+    private static final float SOAKED = 0.84f, DAMP = 0.6f, BLACKEST = 0.93f;
     private static final int BLACK = 0, SOAK = 1, WET = 2;
     private static final float[] STRENGTH = {1, SOAKED, DAMP};
     /** How far a plant's dark copy is drawn toward the camera (blocks), and how near the camera plants are darkened. */
@@ -166,6 +172,13 @@ public final class LairPaint {
         int scanned = -1000;
         double scannedReach;
         final List<Heave> heaves = new ArrayList<>();
+        /** The radius it was drawn at in the frame before (0: not drawn), and voxels' needs asked by {@link #dim}. */
+        double shown;
+        final Long2FloatOpenHashMap needs = new Long2FloatOpenHashMap();
+
+        Kept() {
+            needs.defaultReturnValue(Float.NaN);
+        }
     }
 
     private static final int[] FULL = {0, 0, 16, 16};
@@ -175,15 +188,11 @@ public final class LairPaint {
     private static int frame;
     /**
      * This frame's faces with soaked or damp texels, kept from the first pass (the black, with the solid blocks) for
-     * the second (what darkens the ground, over it): the face, its voxel and direction and rows, the top's height and
-     * how far a hill has raised it.
+     * the second (what darkens the ground, over it): the face, its voxel and direction and rows, the top's height.
      */
     private static Face[] laterFace = new Face[256];
     private static int[] laterAt = new int[6 * 256];
-    private static float[] laterShape = new float[2 * 256];
-    /** ...and for a top a hill has raised, its lair and column (else null), for the sides the hill bared. */
-    private static Kept[] laterKept = new Kept[256];
-    private static int[] laterColumn = new int[256];
+    private static float[] laterHeight = new float[256];
     private static int later;
 
     private LairPaint() {
@@ -191,8 +200,8 @@ public final class LairPaint {
 
     static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        // After the block entities: the deformation renderer has prepared this frame's hills by then (it is registered
-        // before this), so the stain can ride them.
+        // After the block entities: the hills' copies are drawn by then (the deformation renderer is registered before
+        // this), so what darkens the ground is hidden where a copy covers it.
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || LairClient.LAIRS.isEmpty()
                 || mc.level == null) {
             return;
@@ -217,10 +226,12 @@ public final class LairPaint {
             double radius = seen.radius(now);
             if (seen.level != mc.level || radius <= 0
                     || Math.hypot(cam.x - seen.p.x(), cam.z - seen.p.z()) > FAR + radius) {
+                seen.kept.shown = 0;
                 continue;
             }
             // It breathes; a pool just born or all but gone breathes less, so it never jumps into being.
             radius = Math.max(0, radius + seen.stain.breath(now / 20) * Math.min(1, radius / 2));
+            seen.kept.shown = radius;
             draw(buffers, m, mc.level, seen, radius, now, cam, look, sprite, pos);
         }
         buffers.endBatch(RenderType.solid());
@@ -233,16 +244,9 @@ public final class LairPaint {
             Direction d = Direction.from3DDataValue(laterAt[6 * i + 3] & 7);
             for (int tone = SOAK; tone <= WET; tone++) {
                 emit(out, m, mc.level, f, tone, laterAt[6 * i], laterAt[6 * i + 1], laterAt[6 * i + 2], d,
-                        laterShape[2 * i], laterAt[6 * i + 4], laterAt[6 * i + 5], laterAt[6 * i + 3] >> 8,
-                        laterShape[2 * i + 1], cam, sprite, pos);
-            }
-            if (laterKept[i] != null && f.texels[BLACK] < 256 && f.texels[BLACK] + f.texels[SOAK] + f.texels[WET] >= 200) {
-                strips(out, m, mc.level, laterKept[i], laterColumn[i], laterAt[6 * i], laterAt[6 * i + 1],
-                        laterAt[6 * i + 2], laterShape[2 * i + 1], f.texels[SOAK] >= f.texels[WET] ? SOAKED : DAMP, cam,
-                        sprite, pos);
+                        laterHeight[i], laterAt[6 * i + 4], laterAt[6 * i + 5], laterAt[6 * i + 3] >> 8, cam, sprite, pos);
             }
             laterFace[i] = null;
-            laterKept[i] = null;
         }
         buffers.endBatch(RenderType.translucent());
         view.popMatrix();
@@ -271,19 +275,15 @@ public final class LairPaint {
             int i = k.order[n], x = k.cx - k.half + i / span, z = k.cz - k.half + i % span, y = k.ground[i];
             double dx = x + 0.5 - cam.x, dy = y + 1 - cam.y, dz = z + 0.5 - cam.z;
             if (dx * look.x + dy * look.y + dz * look.z < -3) {
-                continue; // behind the camera
+                ask(seen, x, y, z, Direction.UP.ordinal()); // behind the camera: not drawn, but there on turning round
+                continue;
             }
             Face f = face(seen, x, y, z, Direction.UP.ordinal(), radius, soaked, black, seconds);
             if (f == null || f.n[BLACK] + f.n[SOAK] + f.n[WET] == 0) {
                 continue;
             }
-            // On a tremor's hill the stain rides its copies: the top up with them, their bared sides taken too.
-            float raise = (float) DeformationRenderer.raised(x, y, z, Direction.UP);
-            emit(out, m, level, f, BLACK, x, y, z, Direction.UP, k.top[i], 0, 16, ROUND, raise, cam, sprite, pos);
-            keep(f, x, y, z, Direction.UP, k.top[i], 0, 16, k.edges[i], raise, raise > 0 ? k : null, i);
-            if (raise > 0 && f.texels[BLACK] == 256) {
-                strips(out, m, level, k, i, x, y, z, raise, 1, cam, sprite, pos);
-            }
+            emit(out, m, level, f, BLACK, x, y, z, Direction.UP, k.top[i], 0, 16, ROUND, cam, sprite, pos);
+            keep(f, x, y, z, Direction.UP, k.top[i], 0, 16, k.edges[i]);
             if (dx * dx + dy * dy + dz * dz < PLANT_NEAR * PLANT_NEAR) {
                 for (int up = 1; up <= 2; up++) {
                     if (plant(buffers, m, level, pos.set(x, y + up, z), cam, f.dark())) {
@@ -294,20 +294,53 @@ public final class LairPaint {
         }
         for (int n = 0; n < k.sideCount; n++) {
             int x = k.sides[6 * n], y = k.sides[6 * n + 1], z = k.sides[6 * n + 2];
+            Direction d = Direction.from3DDataValue(k.sides[6 * n + 3] & 7);
             if ((x + 0.5 - cam.x) * look.x + (y + 0.5 - cam.y) * look.y + (z + 0.5 - cam.z) * look.z < -3) {
+                ask(seen, x, y, z, d.ordinal());
                 continue;
             }
-            Direction d = Direction.from3DDataValue(k.sides[6 * n + 3] & 7);
             Face f = face(seen, x, y, z, d.ordinal(), radius, soaked, black, seconds);
             if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0) {
-                float raise = (float) DeformationRenderer.raised(x, y, z, d);
-                emit(out, m, level, f, BLACK, x, y, z, d, 1, k.sides[6 * n + 4], k.sides[6 * n + 5], ROUND, raise, cam,
-                        sprite, pos);
+                emit(out, m, level, f, BLACK, x, y, z, d, 1, k.sides[6 * n + 4], k.sides[6 * n + 5], ROUND, cam, sprite,
+                        pos);
                 keep(f, x, y, z, d, 1, k.sides[6 * n + 4], k.sides[6 * n + 5],
-                        (k.sides[6 * n + 3] & TOPMOST) != 0 ? V_HIGH : 0, raise, null, 0);
+                        (k.sides[6 * n + 3] & TOPMOST) != 0 ? V_HIGH : 0);
             }
         }
         heaves(out, m, level, seen, now, cam, sprite, pos);
+    }
+
+    /**
+     * How much of its colour a hill's copy of the voxel (x, y, z) keeps (0..255; 255: all of it), asked by the
+     * deformation renderer for each column it draws: on a lair the ground is dark, and so is what a tremor lifts
+     * of it. By the voxel's middle, the three tones going over into each other within a block (a copy is one tone
+     * all over: under a moving hill the ragged edge is not missed, and a stain that breathes does not flick it).
+     */
+    public static int dim(int x, int y, int z) {
+        if (LairClient.LAIRS.isEmpty()) {
+            return 255;
+        }
+        double dark = 0;
+        for (LairClient.Seen seen : LairClient.LAIRS.values()) {
+            Kept k = seen.kept;
+            double radius = k.shown, dx = x + 0.5 - seen.p.x(), dz = z + 0.5 - seen.p.z();
+            if (radius <= 0 || dx * dx + dz * dz > (radius + MORE) * (radius + MORE)) {
+                continue;
+            }
+            long key = BlockPos.asLong(x, y, z);
+            float need = k.needs.get(key);
+            if (Float.isNaN(need)) {
+                if (k.needs.size() > 20000) {
+                    k.needs.clear();
+                }
+                need = (float) seen.stain.need(16 * x + 8, 16 * y + 15, 16 * z + 8);
+                k.needs.put(key, need);
+            }
+            dark = Math.max(dark, DAMP * Mth.clamp(radius - need, 0, 1)
+                    + (SOAKED - DAMP) * Mth.clamp(LairRules.soaked(radius) - need + 0.5, 0, 1)
+                    + (BLACKEST - SOAKED) * Mth.clamp(LairRules.black(radius) - need + 0.5, 0, 1));
+        }
+        return (int) Math.round(255 * (1 - dark));
     }
 
     /**
@@ -315,30 +348,38 @@ public final class LairPaint {
      * face of the stain round a corner (only those: drawn out everywhere, two darkening runs side by side on one
      * plane would lap over each other in a darker line).
      */
-    private static void keep(Face f, int x, int y, int z, Direction d, float height, int v0, int v1, int round,
-                             float raise, Kept kept, int column) {
+    private static void keep(Face f, int x, int y, int z, Direction d, float height, int v0, int v1, int round) {
         if (f.n[SOAK] + f.n[WET] == 0) {
             return;
         }
         if (later == laterFace.length) {
             laterFace = Arrays.copyOf(laterFace, 2 * later);
             laterAt = Arrays.copyOf(laterAt, 12 * later);
-            laterShape = Arrays.copyOf(laterShape, 4 * later);
-            laterKept = Arrays.copyOf(laterKept, 2 * later);
-            laterColumn = Arrays.copyOf(laterColumn, 2 * later);
+            laterHeight = Arrays.copyOf(laterHeight, 2 * later);
         }
         laterFace[later] = f;
-        laterKept[later] = kept;
-        laterColumn[later] = column;
         laterAt[6 * later] = x;
         laterAt[6 * later + 1] = y;
         laterAt[6 * later + 2] = z;
         laterAt[6 * later + 3] = d.get3DDataValue() | round << 8;
         laterAt[6 * later + 4] = v0;
         laterAt[6 * later + 5] = v1;
-        laterShape[2 * later] = height;
-        laterShape[2 * later + 1] = raise;
+        laterHeight[later] = height;
         later++;
+    }
+
+    /**
+     * Has the needs of face {@code f} of voxel (x, y, z) worked out off the render thread, unless they are there or
+     * asked for already. Faces behind the camera are asked for too: looked for only once in view, a lair one turned
+     * round to came in face by face over a second.
+     */
+    private static void ask(LairClient.Seen seen, int x, int y, int z, int f) {
+        Kept k = seen.kept;
+        long key = BlockPos.asLong(x, y, z) ^ (long) f << 61;
+        if (!k.faces.containsKey(key) && k.asked.add(key)) {
+            LairStain stain = seen.stain;
+            WORKERS.execute(() -> k.ready.add(new Ready(key, stain.face(x, y, z, f))));
+        }
     }
 
     /**
@@ -349,13 +390,9 @@ public final class LairPaint {
     private static Face face(LairClient.Seen seen, int x, int y, int z, int f, double radius, double soaked,
                              double black, double seconds) {
         Kept k = seen.kept;
-        long key = BlockPos.asLong(x, y, z) ^ (long) f << 61;
-        Face face = k.faces.get(key);
+        Face face = k.faces.get(BlockPos.asLong(x, y, z) ^ (long) f << 61);
         if (face == null) {
-            if (k.asked.add(key)) {
-                LairStain stain = seen.stain;
-                WORKERS.execute(() -> k.ready.add(new Ready(key, stain.face(x, y, z, f))));
-            }
+            ask(seen, x, y, z, f);
             return null;
         }
         LairStain.Face of = face.face;
@@ -410,66 +447,30 @@ public final class LairPaint {
 
     /**
      * The rectangles of one tone of face {@code d} of voxel (x, y, z), rows {@code v0..v1} only; the top face lowered
-     * to {@code height} of the block (a layer, the oil's bed, a path); the whole of it {@code raise} blocks out along
-     * its normal, where a tremor's hill has carried its voxel's copies; those that end at an edge of the face named
+     * to {@code height} of the block (a layer, the oil's bed, a path); those that end at an edge of the face named
      * in {@code round} drawn out past it by their lift.
      */
     private static void emit(VertexConsumer out, Matrix4f m, ClientLevel level, Face face, int tone, int x, int y, int z,
-                             Direction d, float height, int v0, int v1, int round, float raise, Vec3 cam,
+                             Direction d, float height, int v0, int v1, int round, Vec3 cam,
                              TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos) {
         if (face.n[tone] == 0) {
             return;
         }
         int f = d.ordinal();
-        int light = LevelRenderer.getLightColor(level, pos.set(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ())
-                .move(d, (int) Math.ceil(raise)));
-        float ox = (float) (x - cam.x), oy = (float) (y - cam.y - (d == Direction.UP ? 1 - height : 0)),
-                oz = (float) (z - cam.z);
-        // Over a copy a little more: the copies are drawn a hair bigger than the blocks.
-        float off = (raise > 0 ? RAISED_LIFT : LIFT) * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz)
-                / LIFT_DISTANCE), lift = off + raise;
+        int light = LevelRenderer.getLightColor(level, pos.set(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()));
+        double ox = x - cam.x, oy = y - cam.y - (d == Direction.UP ? 1 - height : 0), oz = z - cam.z;
+        float off = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
         int[] r = face.rects[tone];
         for (int n = 0; n < face.n[tone]; n++) {
             int r0 = Math.max(v0, r[4 * n + 1]), r1 = Math.min(v1, r[4 * n + 3]);
             if (r1 > r0) {
-                quad(out, m, f, ox, oy, oz, r[4 * n] == 0 && (round & U_LOW) != 0 ? -off : r[4 * n] / 16f,
-                        r0 == 0 && (round & V_LOW) != 0 ? -off : r0 / 16f,
-                        r[4 * n + 2] == 16 && (round & U_HIGH) != 0 ? 1 + off : r[4 * n + 2] / 16f,
-                        r1 == 16 && (round & V_HIGH) != 0 ? 1 + off : r1 / 16f, lift, 0, light, STRENGTH[tone], sprite);
-            }
-        }
-    }
-
-    /**
-     * The sides a hill has bared on the stack of copies under a top the stain has taken: from the top, {@code raise}
-     * up, down to where the next column's own top (raised or not) hides them, or to the real block, whose sides are
-     * the stain's own; covered by {@code strength} as the top is.
-     */
-    private static void strips(VertexConsumer out, Matrix4f m, ClientLevel level, Kept k, int i, int x, int y, int z,
-                               double raise, float strength, Vec3 cam, TextureAtlasSprite sprite,
-                               BlockPos.MutableBlockPos pos) {
-        int span = 2 * k.half + 1;
-        float ox = (float) (x - cam.x), oy = (float) (y - cam.y), oz = (float) (z - cam.z);
-        float lift = RAISED_LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
-        double high = k.top[i] + raise;
-        for (Direction d : Direction.Plane.HORIZONTAL) {
-            int jx = i / span + d.getStepX(), jz = i % span + d.getStepZ(), j = jx * span + jz;
-            double low = k.top[i];
-            if (jx >= 0 && jz >= 0 && jx < span && jz < span && k.ground[j] != NONE) {
-                low = Math.max(low, k.ground[j] + k.top[j] + DeformationRenderer.raised(x + d.getStepX(), k.ground[j],
-                        z + d.getStepZ(), Direction.UP) - y);
-            }
-            if (high <= low + 1e-3) {
-                continue;
-            }
-            int light = LevelRenderer.getLightColor(level, pos.set(x + d.getStepX(), y + (int) Math.ceil(high),
-                    z + d.getStepZ()));
-            // A block of the texture at a time, so it never runs off its sprite.
-            for (double from = low; from < high; ) {
-                double to = Math.min(high, Math.floor(from + 1e-6) + 1);
-                quad(out, m, d.ordinal(), ox, oy, oz, 0, (float) from, 1, (float) to, lift, (float) Math.floor(from + 1e-6),
-                        light, strength, sprite);
-                from = to;
+                // Past the corner by twice the lift: two runs that only met there, each on its own plane, left
+                // pixels of the bare block's edge between them (a thin bright line along a ledge).
+                quad(out, m, f, ox, oy, oz, r[4 * n] == 0 && (round & U_LOW) != 0 ? -2 * off : r[4 * n] / 16f,
+                        r0 == 0 && (round & V_LOW) != 0 ? -2 * off : r0 / 16f,
+                        r[4 * n + 2] == 16 && (round & U_HIGH) != 0 ? 1 + 2 * off : r[4 * n + 2] / 16f,
+                        r1 == 16 && (round & V_HIGH) != 0 ? 1 + 2 * off : r1 / 16f, off, 0, light, STRENGTH[tone],
+                        sprite);
             }
         }
     }
@@ -478,9 +479,11 @@ public final class LairPaint {
      * A rectangle on face {@code f} of the voxel at (ox, oy, oz) from the camera, from (u0, v0) to (u1, v1) along the
      * face's axes (blocks), {@code off} blocks off the face along its normal; the oil's texture taken where it lies on
      * the face, {@code slide} down its v (a box's side higher than the block), covering what is under it by
-     * {@code strength} (1: the oil itself, opaque).
+     * {@code strength} (1: the oil itself, opaque). The voxel's place is kept in doubles down to each vertex: two
+     * runs side by side on neighbouring blocks must come out with the very same edge, or pixels of the bare ground
+     * show between them (a thin dotted line across level ground).
      */
-    private static void quad(VertexConsumer out, Matrix4f m, int f, float ox, float oy, float oz, float u0, float v0,
+    private static void quad(VertexConsumer out, Matrix4f m, int f, double ox, double oy, double oz, float u0, float v0,
                              float u1, float v1, float off, float slide, int light, float strength,
                              TextureAtlasSprite sprite) {
         int[] o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
@@ -491,10 +494,14 @@ public final class LairPaint {
         for (int j = 0; j < 4; j++) {
             // Counter-clockwise seen from outside, as the belly's stain.
             float ca = j == 1 || j == 2 ? u1 : u0, cb = j >= 2 ? v1 : v0;
-            // The texture never off its sprite, however far past the face's edge a run is drawn out.
-            out.addVertex(m, o[0] + a[0] * ca + b[0] * cb + nx * off + ox, o[1] + a[1] * ca + b[1] * cb + ny * off + oy,
-                            o[2] + a[2] * ca + b[2] * cb + nz * off + oz).setColor(colour)
-                    .setUv(sprite.getU(Mth.clamp(ca, 0, 1)), sprite.getV(1 - Mth.clamp(cb - slide, 0, 1)))
+            // The texture never off its sprite, however far past the face's edge a run is drawn out, nor on its
+            // very edge: there a pixel now and then took the sprite beside it in the atlas, and a run drawn out past
+            // a ledge showed a thin bright line of some other texture along it.
+            out.addVertex(m, (float) (ox + o[0] + a[0] * ca + b[0] * cb + nx * off),
+                            (float) (oy + o[1] + a[1] * ca + b[1] * cb + ny * off),
+                            (float) (oz + o[2] + a[2] * ca + b[2] * cb + nz * off)).setColor(colour)
+                    .setUv(sprite.getU(Mth.clamp(ca, INSET, 1 - INSET)),
+                            sprite.getV(1 - Mth.clamp(cb - slide, INSET, 1 - INSET)))
                     .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);
         }
     }
@@ -759,13 +766,12 @@ public final class LairPaint {
             // Up over the first part of its time, held a while, down over the rest: nothing of it comes or goes at once.
             double up = age < 0.45 ? smooth(age / 0.45) : age < 0.6 ? 1 : 1 - smooth((age - 0.6) / 0.4);
             float high = (float) (h.high * up / 16);
-            double base = Float.isNaN(k.wet[i]) ? k.ground[i] + k.top[i] + DeformationRenderer.raised(x, k.ground[i], z,
-                    Direction.UP) : k.wet[i];
+            double base = !Float.isNaN(k.wet[i]) ? k.wet[i] : k.ground[i] + k.top[i];
             int by = Mth.floor(base - 1e-4);
             float from = (float) (base - by), u0 = Math.floorMod(h.tx, 16) / 16f, w0 = Math.floorMod(h.tz, 16) / 16f,
                     s = h.size / 16f;
             int light = LevelRenderer.getLightColor(level, pos.set(x, by + 1, z));
-            float ox = (float) (x - cam.x), oy = (float) (by - cam.y), oz = (float) (z - cam.z);
+            double ox = x - cam.x, oy = by - cam.y, oz = z - cam.z;
             // The top (its u runs along z, its v along x), then the sides, each on its own plane inside the block.
             quad(out, m, Direction.UP.ordinal(), ox, oy, oz, w0, u0, w0 + s, u0 + s, from + high - 1, 0, light, 1, sprite);
             float slide = Math.max(0, from + high - 1);

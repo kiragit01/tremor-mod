@@ -51,8 +51,18 @@ final class VertexList implements VertexConsumer {
     /** What is being emitted, for the tint; the renderer sets it back to {@link #STACK}. */
     static int kind = STACK;
 
-    /** The colour {@code argb}, tinted by {@link #kind} if {@link #tinted}. */
+    /**
+     * The copies emitted now keep this much of their colour (0..255; 255: all of it): what darkens the ground darkens
+     * a hill's copies of it too (a lair's stain; {@link DeformationRenderer} sets it column by column).
+     */
+    static int dim = 255;
+
+    /** The colour {@code argb}, darkened by {@link #dim}, tinted by {@link #kind} if {@link #tinted}. */
     private static int tint(int argb) {
+        if (dim != 255) {
+            argb = argb & 0xFF000000 | (argb >> 16 & 0xFF) * dim / 255 << 16 | (argb >> 8 & 0xFF) * dim / 255 << 8
+                    | (argb & 0xFF) * dim / 255;
+        }
         return tinted ? tint(argb, kind) : argb;
     }
 
