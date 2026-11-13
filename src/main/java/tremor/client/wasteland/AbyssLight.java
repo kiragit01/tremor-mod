@@ -9,7 +9,6 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import tremor.network.TremorWastelandPayload;
 import tremor.wasteland.Wasteland;
@@ -100,11 +99,13 @@ public final class AbyssLight {
         RenderSystem.setShaderFogEnd((float) (fogEnd * push));
         // Fixed in place and growing only in brightness, so the soft foot is never squeezed into an edge.
         float height = (float) (TOP - FOOT);
+        // The camera's turn goes to the shader, the vertices stay in world axes about the camera: the haze measures
+        // its cylinder from those, and with the turn baked into the vertices it was measured along the view, so the
+        // pillar faded and brightened in other places as the head went up and down.
         Matrix4fStack view = RenderSystem.getModelViewStack();
         view.pushMatrix();
-        view.identity();
+        view.set(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
-        Matrix4f m = event.getModelViewMatrix();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(RenderType.lightning());
         for (int i = 0; i < SHELLS; i++) {
@@ -117,14 +118,14 @@ public final class AbyssLight {
                 float a0 = (float) (alpha * fade(f0)), a1 = (float) (alpha * fade(f1));
                 float x0 = (float) x - rx * w, z0 = (float) z - rz * w, x1 = (float) x + rx * w, z1 = (float) z + rz * w;
                 // Both windings: whichever faces the camera is drawn, the other is culled.
-                out.addVertex(m, x0, y0, z0).setColor(RED, GREEN, BLUE, a0);
-                out.addVertex(m, x1, y0, z1).setColor(RED, GREEN, BLUE, a0);
-                out.addVertex(m, x1, y1, z1).setColor(RED, GREEN, BLUE, a1);
-                out.addVertex(m, x0, y1, z0).setColor(RED, GREEN, BLUE, a1);
-                out.addVertex(m, x0, y1, z0).setColor(RED, GREEN, BLUE, a1);
-                out.addVertex(m, x1, y1, z1).setColor(RED, GREEN, BLUE, a1);
-                out.addVertex(m, x1, y0, z1).setColor(RED, GREEN, BLUE, a0);
-                out.addVertex(m, x0, y0, z0).setColor(RED, GREEN, BLUE, a0);
+                out.addVertex(x0, y0, z0).setColor(RED, GREEN, BLUE, a0);
+                out.addVertex(x1, y0, z1).setColor(RED, GREEN, BLUE, a0);
+                out.addVertex(x1, y1, z1).setColor(RED, GREEN, BLUE, a1);
+                out.addVertex(x0, y1, z0).setColor(RED, GREEN, BLUE, a1);
+                out.addVertex(x0, y1, z0).setColor(RED, GREEN, BLUE, a1);
+                out.addVertex(x1, y1, z1).setColor(RED, GREEN, BLUE, a1);
+                out.addVertex(x1, y0, z1).setColor(RED, GREEN, BLUE, a0);
+                out.addVertex(x0, y0, z0).setColor(RED, GREEN, BLUE, a0);
             }
         }
         buffers.endBatch(RenderType.lightning());
@@ -143,7 +144,18 @@ public final class AbyssLight {
         return in * out;
     }
 
-    /** Now and then a soft mote rising slowly from the pillar's foot; nothing bright at the surface. */
+    /**
+     * Petals born this many a tick ({@link AbyssPetal}), between these distances from the shaft's axis and these
+     * heights over the pool, while the camera is within {@code PETALS_SEEN} blocks: the air carries them in, so they
+     * gather about the light more than anywhere else.
+     */
+    static final double PETALS_PER_TICK = 0.4, PETALS_NEAR = 6, PETALS_FAR = 40, PETALS_LOW = 2, PETALS_HIGH = 14,
+            PETALS_SEEN = 160;
+
+    /**
+     * Now and then a soft mote rising slowly from the pillar's foot; nothing bright at the surface. Petals drifting in
+     * on a slow air toward the light and down into the abyss.
+     */
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         double age = age(0);
@@ -152,6 +164,15 @@ public final class AbyssLight {
         }
         TremorWastelandPayload s = state();
         var random = mc.player.getRandom();
+        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
+        if (Math.hypot(cam.x - s.holeX(), cam.z - s.holeZ()) < PETALS_SEEN && random.nextDouble() < PETALS_PER_TICK) {
+            // Even over the ring's area, not bunched at the middle.
+            double a = random.nextDouble() * Math.PI * 2;
+            double r = Math.sqrt(PETALS_NEAR * PETALS_NEAR + random.nextDouble() * (PETALS_FAR * PETALS_FAR - PETALS_NEAR * PETALS_NEAR));
+            mc.particleEngine.add(new AbyssPetal(mc.level, s.holeX() + Math.cos(a) * r,
+                    s.holeY() + PETALS_LOW + random.nextDouble() * (PETALS_HIGH - PETALS_LOW), s.holeZ() + Math.sin(a) * r,
+                    s.holeX(), s.holeZ()));
+        }
         if (random.nextFloat() < 0.03F) {
             double a = random.nextDouble() * Math.PI * 2, r = random.nextDouble() * 2.2;
             mc.level.addParticle(ParticleTypes.END_ROD, s.holeX() + Math.cos(a) * r, s.holeY() + FOOT,

@@ -1,0 +1,203 @@
+# The owner's finds in the wasteland (seed 7), played as he did: running for the pool and looking back at the wave now
+# and then. w<secs>_<n>: one frame a tick from the first frame after looking back again, having run facing away for
+# 1, 2 and 5 seconds (w0: the first look back). Then as a spectator: r* walking round the pool looking at one point
+# of it, t* turning on the shore level and looking down, p* the petals from the pool's edge, f* from far off.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-fix-film.txt
+render 14
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+look 180 3
+press forward+sprint
+waitfor 400 wasteland: WAVE
+wait 30
+# A low frame rate, as when the owner played beside other games running: the bakes fall behind at 60 fps less.
+fps 30
+pops on
+release
+look 0 3
+screenshot w0_00
+screenshot w0_01
+screenshot w0_02
+screenshot w0_03
+screenshot w0_04
+screenshot w0_05
+screenshot w0_06
+screenshot w0_07
+cmd tremor wasteland status
+look 180 3
+press forward+sprint
+wait 20
+release
+look 0 3
+screenshot w1_00
+screenshot w1_01
+screenshot w1_02
+screenshot w1_03
+screenshot w1_04
+screenshot w1_05
+screenshot w1_06
+screenshot w1_07
+cmd tremor wasteland status
+look 180 3
+press forward+sprint
+wait 40
+release
+look 0 3
+screenshot w2_00
+screenshot w2_01
+screenshot w2_02
+screenshot w2_03
+screenshot w2_04
+screenshot w2_05
+screenshot w2_06
+screenshot w2_07
+cmd tremor wasteland status
+look 180 3
+press forward+sprint
+wait 100
+release
+look 0 3
+screenshot w5_00
+screenshot w5_01
+screenshot w5_02
+screenshot w5_03
+screenshot w5_04
+screenshot w5_05
+screenshot w5_06
+screenshot w5_07
+cmd tremor wasteland status
+look 180 3
+press forward+sprint
+pops off
+release
+cmd gamemode spectator
+cmd tp @s -0.5 66 -180.5 180 0
+waitchunks
+wait 20
+cmd tp @s -0.50 66 -180.50 -180.0 -7.6
+screenshot r000
+cmd tp @s 4.71 66 -180.96 170.0 -7.6
+screenshot r002
+cmd tp @s 9.76 66 -182.31 160.0 -7.6
+screenshot r004
+cmd tp @s 14.50 66 -184.52 150.0 -7.6
+screenshot r006
+cmd tp @s 18.78 66 -187.52 140.0 -7.6
+screenshot r008
+cmd tp @s 22.48 66 -191.22 130.0 -7.6
+screenshot r010
+cmd tp @s 25.48 66 -195.50 120.0 -7.6
+screenshot r012
+cmd tp @s 27.69 66 -200.24 110.0 -7.6
+screenshot r014
+cmd tp @s 29.04 66 -205.29 100.0 -7.6
+screenshot r016
+cmd tp @s 29.50 66 -210.50 90.0 -7.6
+screenshot r018
+cmd tp @s 29.04 66 -215.71 80.0 -7.6
+screenshot r020
+cmd tp @s 27.69 66 -220.76 70.0 -7.6
+screenshot r022
+cmd tp @s 25.48 66 -225.50 60.0 -7.6
+screenshot r024
+cmd tp @s 22.48 66 -229.78 50.0 -7.6
+screenshot r026
+cmd tp @s 18.78 66 -233.48 40.0 -7.6
+screenshot r028
+cmd tp @s 14.50 66 -236.48 30.0 -7.6
+screenshot r030
+cmd tp @s 9.76 66 -238.69 20.0 -7.6
+screenshot r032
+cmd tp @s 4.71 66 -240.04 10.0 -7.6
+screenshot r034
+cmd tp @s -0.50 66 -240.50 0.0 -7.6
+screenshot r036
+cmd tp @s -0.5 65.6 -186.5 180 0
+wait 2
+look 150 -10
+screenshot t0_150
+look 180 -10
+screenshot t0_180
+look 210 -10
+screenshot t0_210
+look 150 0
+screenshot t1_150
+look 180 0
+screenshot t1_180
+look 210 0
+screenshot t1_210
+look 150 15
+screenshot t2_150
+look 180 15
+screenshot t2_180
+look 210 15
+screenshot t2_210
+look 150 30
+screenshot t3_150
+look 180 30
+screenshot t3_180
+look 210 30
+screenshot t3_210
+cmd tp @s 2.5 65.8 -183.5 185 -8
+wait 2
+wait 10
+screenshot p00
+wait 10
+screenshot p01
+wait 10
+screenshot p02
+wait 10
+screenshot p03
+wait 10
+screenshot p04
+wait 10
+screenshot p05
+wait 10
+screenshot p06
+wait 10
+screenshot p07
+wait 10
+screenshot p08
+wait 10
+screenshot p09
+wait 10
+screenshot p10
+wait 10
+screenshot p11
+wait 10
+screenshot p12
+wait 10
+screenshot p13
+wait 10
+screenshot p14
+wait 10
+screenshot p15
+cmd tp @s 1.5 72 -115.5 180 -3
+waitchunks
+wait 2
+wait 10
+screenshot f00
+wait 10
+screenshot f01
+wait 10
+screenshot f02
+wait 10
+screenshot f03
+wait 10
+screenshot f04
+wait 10
+screenshot f05
+wait 10
+screenshot f06
+wait 10
+screenshot f07
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+hud on
+quit
