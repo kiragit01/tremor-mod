@@ -1329,7 +1329,7 @@ public final class Depth {
     private static void buildShelters(Event e, ServerLevel level) {
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             BlockPos origin = BlockPos.containing(e.route.x(i), e.route.y(i), e.route.z(i));
-            java.util.Random pick = new java.util.Random(e.seed ^ i * 0x5DEECE66DL);
+            java.util.Random pick = new java.util.Random(tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(e.seed, 0x5DEECE66DL), i));
             Block[] palette = {SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)]};
             java.util.List<BlockPos> blocks = new java.util.ArrayList<>();
             for (int[] c : DepthShelter.cells(e.seed, i, e.route.x(i + 1) - e.route.x(i - 1), e.route.z(i + 1) - e.route.z(i - 1))) {
@@ -1637,7 +1637,7 @@ public final class Depth {
             place(level, onBarrel, Blocks.LANTERN.defaultBlockState());
             e.built.add(onBarrel);
         }
-        java.util.Random random = new java.util.Random(e.seed ^ 0x11C4E7L);
+        java.util.Random random = new java.util.Random(tremor.core.math.SeedMix.of(e.seed, 0x11C4E7L));
         java.util.List<int[]> way = e.tunnels().way();
         for (int i = DepthTunnels.ROOM_END; i <= DepthTunnels.ROOM_END + 1; i++) {
             int[] w = way.get(i);
@@ -1806,7 +1806,7 @@ public final class Depth {
         if (tick < 0 || tick >= BLOW_TICKS) {
             return;
         }
-        java.util.Random r = new java.util.Random(e.seed * 31 + now);
+        java.util.Random r = new java.util.Random(tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(e.seed, 31), now));
         if (tick == 0) {
             Vec3 mouth = Vec3.atCenterOf(e.cell(0, 0, -1));
             level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
@@ -1994,7 +1994,7 @@ public final class Depth {
         java.util.List<int[]> way = e.tunnels().way();
         int[] top = way.get(way.size() - 1);
         Map<Long, Integer> cells = e.tunnels().cells();
-        java.util.Random random = new java.util.Random(e.seed ^ 0xFA11L);
+        java.util.Random random = new java.util.Random(tremor.core.math.SeedMix.of(e.seed, 0xFA11L));
         java.util.Set<Long> hung = new java.util.HashSet<>();
         for (long c : lanterns(e.tunnels())) {
             hung.add(DepthTunnels.key(DepthTunnels.a(c), DepthTunnels.b(c) + 1, DepthTunnels.k(c)));
