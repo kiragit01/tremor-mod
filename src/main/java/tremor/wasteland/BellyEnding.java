@@ -102,6 +102,11 @@ public final class BellyEnding {
     /** About this many stacks to a cache, at most CACHES_MAX, CACHE_BEYOND..+CACHE_SPAN blocks past the oil, along CACHE_WIDTH. */
     static final int CACHE_STACKS = 3, CACHES_MAX = 4;
     static final double CACHE_BEYOND = 2.5, CACHE_SPAN = 4, CACHE_WIDTH = 50;
+    /** With nothing of the player's in the store, this many caches of old loot ({@link #OLD_LOOT}). */
+    static final int OLD_CACHES = 3;
+    static final ResourceKey<net.minecraft.world.level.storage.loot.LootTable> OLD_LOOT = ResourceKey.create(
+            net.minecraft.core.registries.Registries.LOOT_TABLE,
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "chests/belly_cache"));
     /** How far on out a cache may be put to find a place where it sinks halfway (blocks). */
     static final int CACHE_SEARCH = 14;
     /** Stepping this near the abyss's centre is walking into the light (blocks). */
@@ -287,13 +292,12 @@ public final class BellyEnding {
     }
 
     /**
-     * From a screen already black (the end of the Depth's tunnels, the player just brought home): on to the shore if
-     * the store holds anything of theirs; false (nothing done) if not, or if the ending is in use.
+     * From a screen already black (the end of the Depth's tunnels, the player just brought home): on to the shore,
+     * also with nothing of theirs in the store (a first run: the calm shore with caches of old loot, no creatures, no
+     * lure); false (nothing done) if the ending is in use or there is no wasteland.
      */
     public static boolean enterFromDark(ServerPlayer player) {
-        if (event != null || player.server.getLevel(Wasteland.KEY) == null
-                || Belly.mobsOf(player.server, player.getUUID()).isEmpty()
-                && Belly.itemsOf(player.server, player.getUUID()).isEmpty()) {
+        if (event != null || player.server.getLevel(Wasteland.KEY) == null) {
             return false;
         }
         event = new Event(player);
@@ -391,6 +395,18 @@ public final class BellyEnding {
         }
     }
 
+    /**
+     * A cache's old loot, from the table {@code tremor:chests/belly_cache} (the mod has no loot of old things of its
+     * own; this small table holds a few of its own items).
+     */
+    private static List<ItemStack> oldLoot(ServerLevel level, BlockPos pos) {
+        var table = level.getServer().reloadableRegistries().getLootTable(OLD_LOOT);
+        return table.getRandomItems(new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
+                        Vec3.atCenterOf(pos))
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST));
+    }
+
     /** How big a kept mob is (its type's box), to bring the biggest up first. */
     private static double bulk(Belly.KeptMob kept) {
         return net.minecraft.world.entity.EntityType.byString(kept.type())
@@ -415,10 +431,9 @@ public final class BellyEnding {
      * middle at about the surface), at places scattered by a hash. The store keeps the stacks until a cache is opened.
      */
     private static void layCaches(Event e, ServerLevel level, List<Belly.KeptItem> items) {
-        if (items.isEmpty()) {
-            return;
-        }
-        int n = Math.min(CACHES_MAX, (items.size() + CACHE_STACKS - 1) / CACHE_STACKS);
+        // Nothing of theirs in the store: caches of old loot lie about instead (the owner's words), never empty.
+        boolean old = items.isEmpty();
+        int n = old ? OLD_CACHES : Math.min(CACHES_MAX, (items.size() + CACHE_STACKS - 1) / CACHE_STACKS);
         double[] at = BellyLayout.spread(SEED + 5, n, CACHE_WIDTH);
         double r = PoolEdge.outer(e.arriveAngle, e.phaseOfEdge);
         for (int i = 0; i < n; i++) {
@@ -441,10 +456,10 @@ public final class BellyEnding {
                 held.add(items.get(k));
             }
             if (level.getBlockEntity(pos) instanceof RubbleCacheBlockEntity cache) {
-                cache.add(held.stream().map(Belly.KeptItem::stack).toList());
+                cache.add(old ? oldLoot(level, pos) : held.stream().map(Belly.KeptItem::stack).toList());
                 e.caches.add(new Cache(pos, held));
                 Tremor.LOGGER.info("belly ending: cache at {} {} {} with {} stacks", pos.getX(), pos.getY(), pos.getZ(),
-                        held.size());
+                        cache.stacks().size());
             }
         }
     }

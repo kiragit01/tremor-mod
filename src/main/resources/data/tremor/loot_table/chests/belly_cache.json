@@ -1,0 +1,40 @@
+{
+  "type": "minecraft:chest",
+  "pools": [
+    {
+      "rolls": {
+        "type": "minecraft:uniform",
+        "min": 1,
+        "max": 2
+      },
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "tremor:resonance_arrow",
+          "weight": 5,
+          "functions": [
+            {
+              "function": "minecraft:set_count",
+              "count": {
+                "type": "minecraft:uniform",
+                "min": 2,
+                "max": 6
+              }
+            }
+          ]
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tremor:hush_charm",
+          "weight": 2
+        },
+        {
+          "type": "minecraft:item",
+          "name": "tremor:geophone",
+          "weight": 1
+        }
+      ]
+    }
+  ],
+  "random_sequence": "tremor:chests/belly_cache"
+}
