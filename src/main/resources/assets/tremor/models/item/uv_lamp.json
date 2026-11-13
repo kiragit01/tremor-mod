@@ -1,6 +1,121 @@
 {
   "parent": "minecraft:item/generated",
   "textures": {
-    "layer0": "tremor:item/uv_lamp"
-  }
+    "layer0": "tremor:item/uv_lamp_crank0",
+    "layer1": "tremor:item/uv_lamp_lens_full"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "tremor:crank": 0.0,
+        "tremor:charge": 0.0
+      },
+      "model": "tremor:item/uv_lamp_c0_spent"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.0,
+        "tremor:charge": 0.02
+      },
+      "model": "tremor:item/uv_lamp_c0_low"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.0,
+        "tremor:charge": 0.34
+      },
+      "model": "tremor:item/uv_lamp_c0_mid"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.0,
+        "tremor:charge": 0.67
+      },
+      "model": "tremor:item/uv_lamp_c0_full"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.25,
+        "tremor:charge": 0.0
+      },
+      "model": "tremor:item/uv_lamp_c1_spent"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.25,
+        "tremor:charge": 0.02
+      },
+      "model": "tremor:item/uv_lamp_c1_low"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.25,
+        "tremor:charge": 0.34
+      },
+      "model": "tremor:item/uv_lamp_c1_mid"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.25,
+        "tremor:charge": 0.67
+      },
+      "model": "tremor:item/uv_lamp_c1_full"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.5,
+        "tremor:charge": 0.0
+      },
+      "model": "tremor:item/uv_lamp_c2_spent"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.5,
+        "tremor:charge": 0.02
+      },
+      "model": "tremor:item/uv_lamp_c2_low"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.5,
+        "tremor:charge": 0.34
+      },
+      "model": "tremor:item/uv_lamp_c2_mid"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.5,
+        "tremor:charge": 0.67
+      },
+      "model": "tremor:item/uv_lamp_c2_full"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.75,
+        "tremor:charge": 0.0
+      },
+      "model": "tremor:item/uv_lamp_c3_spent"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.75,
+        "tremor:charge": 0.02
+      },
+      "model": "tremor:item/uv_lamp_c3_low"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.75,
+        "tremor:charge": 0.34
+      },
+      "model": "tremor:item/uv_lamp_c3_mid"
+    },
+    {
+      "predicate": {
+        "tremor:crank": 0.75,
+        "tremor:charge": 0.67
+      },
+      "model": "tremor:item/uv_lamp_c3_full"
+    }
+  ]
 }

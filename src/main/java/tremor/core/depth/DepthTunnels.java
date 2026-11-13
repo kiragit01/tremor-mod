@@ -47,7 +47,7 @@ public final class DepthTunnels {
     /** How high the shaft into the cave climbs, and how thick the rock round everything is. */
     public static final int SHAFT = 4, SHELL = 2;
     /** How far round the shaft's top the cave's pool reaches (cells); past it is the cave's floor. */
-    public static final double POOL = 2.3;
+    public static final double POOL = 3.4;
     /** How high and low the way may wander from the hole (the cave over its end stays under the surface). */
     public static final int UP = 3, DOWN = -10;
 
@@ -530,17 +530,17 @@ public final class DepthTunnels {
             }
             pocketAir.add(new double[]{c[0] + 0.5, c[1] + 2.5, c[2] + 0.5});
         }
-        // The cave: a rough lump of air some seven blocks across over a pool, the shaft coming up through the
-        // pool's floor near its edge.
+        // The cave: a rough lump of air some ten blocks across over a pool, the shaft coming up through the pool's
+        // floor (larger since the owner asked for a collapse that showers a whole space).
         int[] top = last(way);
         int[] off = new int[][]{{2, 0, 0}, {-2, 0, 0}, {0, 0, 2}}[r.nextInt(3)];
-        double ca = top[0] + 0.5 + off[0], cb = top[1] + 4.2, ck = top[2] + 0.5 + off[2];
-        double rx = 3.3 + r.nextDouble() * 0.7, ry = 2.6 + r.nextDouble() * 0.5, rz = 3.3 + r.nextDouble() * 0.7;
+        double ca = top[0] + 0.5 + off[0], cb = top[1] + 4.8, ck = top[2] + 0.5 + off[2];
+        double rx = 4.7 + r.nextDouble() * 0.8, ry = 3.2 + r.nextDouble() * 0.6, rz = 4.7 + r.nextDouble() * 0.8;
         double[] bump = {r.nextDouble() * 6.3, r.nextDouble() * 6.3, r.nextDouble() * 6.3};
         List<int[]> caveAirCells = new ArrayList<>();
-        for (int a = (int) (ca - 5); a <= ca + 5; a++) {
-            for (int b = top[1] + 1; b <= top[1] + 7; b++) {
-                for (int k = (int) (ck - 5); k <= ck + 5; k++) {
+        for (int a = (int) (ca - 7); a <= ca + 7; a++) {
+            for (int b = top[1] + 1; b <= top[1] + 9; b++) {
+                for (int k = (int) (ck - 7); k <= ck + 7; k++) {
                     double dx = a + 0.5 - ca, dy = b + 0.5 - cb, dz = k + 0.5 - ck;
                     double ang = Math.atan2(dz, dx), up = Math.atan2(dy, Math.hypot(dx, dz));
                     double lump = 1 + 0.15 * Math.sin(3 * ang + bump[0]) * Math.cos(up) + 0.1 * Math.sin(5 * ang + 2 * up + bump[1])
@@ -561,7 +561,7 @@ public final class DepthTunnels {
                 }
             }
         }
-        // Four dim lights high in the cave, so the fall of the rock can be seen.
+        // Four lights high in the cave (lanterns hung from its roof), so the fall of the rock can be seen.
         caveAirCells.sort((x, y) -> Integer.compare(y[1], x[1]));
         for (int n = 0; n < 4 && n < caveAirCells.size(); n++) {
             int[] c = caveAirCells.get(r.nextInt(Math.max(1, caveAirCells.size() / 3)));

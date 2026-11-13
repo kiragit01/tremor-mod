@@ -20,8 +20,8 @@ import tremor.depth.Depth;
  * the air, breathes and cranks the lamp (holding the use key), and goes down again once it has what it needs and the
  * pursuer either lurks (it wavers when one leaves) or is far, or before the grace runs out. Swimming, it cranks
  * whenever nothing presses (the pursuer well behind, no barring oil near, the air enough for the slower swim). A
- * barring oil it lights from the moment it has woken, if the charge will see the dash through (else it waits short of
- * it, cranking), until it is at the junction. The pursuer it lights only when it is within a few blocks in open water,
+ * barring oil it passes as a player does, swimming straight on with the view along the way and the ultraviolet on
+ * while the oil is in sight ahead. The pursuer it lights only when it is within a few blocks in open water,
  * turned on it, stopped, until it has drawn back. In the cave it climbs out and turns to the pool.
  * <p>
  * A slow player swims at 60% of the input and breathes twice as long as needed ({@link DepthClient#onMovementInput}).
@@ -33,7 +33,7 @@ final class DepthPilot {
     private static final double AHEAD = 1.4, TURN = 16;
     private static Mode mode = Mode.ENTER;
     private static int index, lastPocket = -1, modeTicks, breatheTicks;
-    private static boolean driving, dashing;
+    private static boolean driving;
     /** Ticks since it last clicked the swap-hands key: it waits for the server's answer before clicking again. */
     private static int sinceSwap = 100;
     /** Where the pursuer's head was a little while ago, to tell whether it lurks (stands). */
@@ -102,12 +102,13 @@ final class DepthPilot {
         }
         double toJunction = bar == null ? 99 : bar.at() - index;
         long barFront = bar == null ? Long.MIN_VALUE : barFront(t, bar, way, oil.body());
-        // Out: welled up to its mouth (its first two cells or the crossing), or awake (the player near: it is coming);
-        // once lit, followed back into its side way.
-        boolean barOut = barFront != Long.MIN_VALUE && (dashing || mouth(bar, way, barFront) || toJunction <= tremor.core.depth.DepthBar.AWAKE + 1);
+        // Out: some of it in the crossing or its side way's first cells.
+        boolean barOut = barFront != Long.MIN_VALUE;
         boolean crank = false;
-        if (modeTicks % 20 == 1) {
-            tremor.Tremor.LOGGER.info("pilot: {} at {} near {} charge {} bar {} out {} air {}", mode, index,
+        if (modeTicks % 10 == 1) {
+            tremor.Tremor.LOGGER.info("pilot: {} at {} ({}) near {} charge {} bar {} out {} air {}", mode, index,
+                    String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f%s h%.1f%s%s%s", c[0], c[1], c[2], p.isInWater() ? " water" : "",
+                            p.getBbHeight(), p.onGround() ? " ground" : "", p.isSwimming() ? " swim" : "", o.keyShift.isDown() ? " shift" : ""),
                     String.format(java.util.Locale.ROOT, "%.1f", Math.min(99, near)), String.format(java.util.Locale.ROOT, "%.2f", charge),
                     bar == null ? "-" : bar.at(), barOut, p.getAirSupply());
         }
@@ -174,53 +175,44 @@ final class DepthPilot {
                     set(Mode.CLIMB);
                     return;
                 }
-                if (lamp && seen && near < 2.2 && charge > 0.1 && index < way.size() - 6 && !dashing) {
+                if (lamp && seen && near < 2.2 && charge > 0.1 && index < way.size() - 6) {
                     set(Mode.BACK);
                     return;
                 }
-                boolean barNear = bar != null && toJunction < 12 && toJunction > -2;
-                double dash = (Math.max(0, toJunction) + 2.5) / pace + 0.4;
-                boolean enough = charge * act.charge() >= dash || dashing;
-                // As a player does: the beam kept on the oil in its side way until it is past the crossing, and the
-                // swim by it done with the keys as they fall from where it looks (sideways, up or down as needed).
-                // Only once it can see the oil: from behind a step the beam would fall on rock, so it swims on first.
-                // Where its side way cannot be seen into yet (it drops or turns off behind rock), the beam waits on
-                // the crossing itself, short of it, for the oil to come into the light.
-                boolean sight = barFront != Long.MIN_VALUE && clear(mc, p, world(center(barFront)));
-                double[] junction = bar == null ? null : new double[]{way.get(bar.at())[0] + 0.5, way.get(bar.at())[1] + 0.5, way.get(bar.at())[2] + 0.5};
-                boolean watch = !sight && junction != null && toJunction <= 2.5 && toJunction > 0.5 && clear(mc, p, world(junction));
-                boolean lightBar = barNear && barOut && enough && (sight || watch || dashing) && toJunction <= 9 && toJunction >= -1.5 && charge > 0;
-                dashing = lightBar;
+                // As a player does (the owner: one shines, it gives back, one swims quickly right past it): never
+                // stopping or turning aside, the view along the way, the ultraviolet on while the oil is in sight
+                // ahead; it draws back into its side way and wells out again behind.
+                boolean barNear = bar != null && toJunction < 12 && toJunction > -1.5;
+                // Seen as the server lights it: the line meets nothing short of the oil's own block (a block with a
+                // collider: a plain clear line to its middle never misses it, and the pilot never lit it).
+                boolean sight = barFront != Long.MIN_VALUE && reaches(mc, p, world(center(barFront)));
+                boolean lightBar = barNear && barOut && sight && charge > 0;
                 double wanted = ChasePace.wanted(tuning, DepthAct.SWIM);
                 double stretch = (nextStop(t, index) - index) / (pace * 0.6) * 20;
-                crank = lamp && !lightBar && charge < 1
-                        && (barNear && barOut && !enough || !barNear && near > wanted * 1.1 && p.getAirSupply() - stretch > 60);
-                boolean hold = bar != null && barOut && !lightBar && sight && toJunction > 0 && toJunction < 3.5;
+                crank = lamp && !lightBar && charge < 1 && !barNear && near > wanted * 1.1 && p.getAirSupply() - stretch > 60;
                 double[] middle = t.caveAir();
                 double[] aim = index >= way.size() - 1 ? new double[]{middle[0], way.get(index)[1] + 3.2, middle[2]}
                         : ahead(way, c);
                 uv(o, lightBar, oil.uv());
-                if (lightBar) {
-                    steer(p, sight ? center(barFront) : junction, 24);
-                    // Cell by cell along the way (a step down or up taken straight, not cut across the corner).
-                    int[] next = way.get(Math.min(way.size() - 1, index + 1));
-                    double[] step = {next[0] + 0.5, next[1] + 0.5, next[2] + 0.5};
-                    if (Math.pow(step[0] - c[0], 2) + Math.pow(step[1] - c[1], 2) + Math.pow(step[2] - c[2], 2) < 0.35 * 0.35) {
-                        next = way.get(Math.min(way.size() - 1, index + 2));
-                        step = new double[]{next[0] + 0.5, next[1] + 0.5, next[2] + 0.5};
-                    }
-                    if (toJunction > 0.6 && inCrossing(bar, way, barFront)) {
-                        // The oil in the crossing (or not yet seen): it waits for the light to drive it back.
-                        keys(o, false, false, false, false);
-                    } else {
-                        move(o, p, step);
-                    }
+                // Out of the lamp room it sinks into the hole in the pool's floor: over the hole first (a player
+                // standing in a pool one deep cannot swim down; the old way, crouched and pressing on, it stood on the
+                // hole's edge for seconds, held there by the crouch), then down it.
+                int hole = DepthTunnels.ROOM_START;
+                while (hole < way.size() - 1 && way.get(hole)[1] >= way.get(DepthTunnels.ROOM_START)[1]) {
+                    hole++;
+                }
+                int[] h = way.get(hole);
+                // Until its eyes are under the water (afloat, it is held where it is: DepthClient) it cannot start
+                // the swim that takes it on into the way one block high; once they are, it swims on as anywhere.
+                if (lamp && index <= hole && c[2] > DepthTunnels.ROOM_START && c[2] < h[2] + 1 && !p.isUnderWater()) {
+                    double off = Math.hypot(h[0] + 0.5 - c[0], h[2] + 0.5 - c[2]);
+                    steer(p, new double[]{h[0] + 0.5, c[1] - 0.6, h[2] + 0.5}, TURN);
+                    // Crouching only while afloat: standing on the floor, crouching would hold it at the hole's edge.
+                    keys(o, off > 0.12, false, false, !p.onGround());
                     break;
                 }
                 steer(p, aim, TURN);
-                // Out of the lamp room it sinks into the hole in the pool's floor.
-                boolean sink = index >= DepthTunnels.ROOM_END - 3 && index <= DepthTunnels.ROOM_END && c[1] > -0.4;
-                keys(o, !hold, !crank && !hold, false, sink);
+                keys(o, true, !crank, false, false);
             }
             case RISE -> {
                 int[] w = way.get(index);
@@ -314,27 +306,7 @@ final class DepthPilot {
         return Long.MIN_VALUE;
     }
 
-    /** Whether a cell is the crossing itself (the junction or the way's cells beside it) or its side way's first. */
-    private static boolean inCrossing(DepthTunnels.Crossing x, List<int[]> way, long cell) {
-        int j = x.at();
-        for (int[] c : new int[][]{way.get(j - 1), way.get(j), way.get(j + 1), x.side().get(0)}) {
-            if (DepthTunnels.key(c[0], c[1], c[2]) == cell) {
-                return true;
-            }
-        }
-        return false;
-    }
 
-    /** Whether a cell is the crossing (the junction or the way's cells beside it) or its side way's first two. */
-    private static boolean mouth(DepthTunnels.Crossing x, List<int[]> way, long cell) {
-        int j = x.at();
-        for (int[] c : new int[][]{way.get(j - 1), way.get(j), way.get(j + 1), x.side().get(0), x.side().get(1)}) {
-            if (DepthTunnels.key(c[0], c[1], c[2]) == cell) {
-                return true;
-            }
-        }
-        return false;
-    }
 
     private static Vec3 world(double[] cell) {
         double[] w = DepthClient.tunnelPoint(cell[0], cell[1], cell[2]);
@@ -343,6 +315,14 @@ final class DepthPilot {
 
     private static double[] center(long key) {
         return new double[]{DepthTunnels.a(key) + 0.5, DepthTunnels.b(key) + 0.5, DepthTunnels.k(key) + 0.5};
+    }
+
+    /** Whether the line from the eye to {@code to} meets nothing until 0.6 short of it (its own block). */
+    private static boolean reaches(Minecraft mc, LocalPlayer p, Vec3 to) {
+        Vec3 eye = p.getEyePosition();
+        var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(eye, to,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(eye) > eye.distanceTo(to) - 0.6;
     }
 
     private static boolean clear(Minecraft mc, LocalPlayer p, Vec3 to) {
@@ -401,20 +381,6 @@ final class DepthPilot {
         p.setXRot(p.getXRot() + (float) Math.max(-turn, Math.min(turn, pitch - p.getXRot())));
     }
 
-    /**
-     * Swims toward a point in cells whatever way it looks: forward or back, left or right, up or down as the point
-     * lies from the view (the game's own keys); sprinting (in water: swimming) only when the point is mostly ahead.
-     */
-    private static void move(Options o, LocalPlayer p, double[] cell) {
-        double[] w = DepthClient.tunnelPoint(cell[0], cell[1], cell[2]);
-        Vec3 d = new Vec3(w[0], w[1], w[2]).subtract(p.position().add(0, p.getBbHeight() / 2, 0));
-        double yaw = Math.toRadians(p.getYRot()), len = Math.max(1e-6, d.length());
-        double fwd = (-d.x * Math.sin(yaw) + d.z * Math.cos(yaw)) / len, left = (d.x * Math.cos(yaw) + d.z * Math.sin(yaw)) / len;
-        keys(o, fwd > 0.3, fwd > 0.7, d.y / len > 0.3, d.y / len < -0.3);
-        o.keyDown.setDown(fwd < -0.3);
-        o.keyLeft.setDown(left > 0.3);
-        o.keyRight.setDown(left < -0.3);
-    }
 
     private static void keys(Options o, boolean forward, boolean sprint, boolean jump, boolean sneak) {
         o.keyDown.setDown(false);

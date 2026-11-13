@@ -427,28 +427,20 @@ public final class DepthClient {
     }
 
     /**
-     * The ultraviolet's charge, a small violet bar over the hearts while in the Depth's play: brighter while it is on,
-     * dim while it comes back.
+     * The lamp shows its own charge and its cranking as the game shows an item's state (the strip over the hearts
+     * there was read as a cheap add-on): {@code tremor:charge} picks its lens, bright to spent, and {@code tremor:crank}
+     * turns its crank a quarter every two ticks while the use key winds it (as a bow is seen drawn).
      */
-    public static void onRegisterGuiLayers(net.neoforged.neoforge.client.event.RegisterGuiLayersEvent event) {
-        event.registerAbove(net.neoforged.neoforge.client.gui.VanillaGuiLayers.HOTBAR,
-                ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_uv"), DepthClient::uvBar);
-    }
-
-    private static void uvBar(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.DeltaTracker delta) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.player == null || !here() || !state.active() || !Depth.hasLamp(mc.player)) {
-            return;
-        }
-        int width = 81, x = g.guiWidth() / 2 - 91, y = g.guiHeight() - 50;
-        int filled = Math.round(width * Math.max(0, Math.min(1, oil.charge())));
-        g.fill(x - 1, y - 1, x + width + 1, y + 4, 0xB0000000);
-        g.fill(x, y, x + width, y + 3, 0xFF1A1030);
-        // On, it pulses; cranked, it flickers up quickly with the generator's whir; else it lies dim.
-        double pulse = oil.uv() ? 0.8 + 0.2 * Math.sin(System.nanoTime() / 1.2e8)
-                : Depth.cranking(mc.player) ? 0.7 + 0.15 * Math.sin(System.nanoTime() / 4e7) : 0.55;
-        int r = (int) (150 * pulse), gr = (int) (80 * pulse), b = (int) (255 * pulse);
-        g.fill(x, y, x + filled, y + 3, 0xFF000000 | r << 16 | gr << 8 | b);
+    public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+        event.enqueueWork(() -> {
+            net.minecraft.client.renderer.item.ItemProperties.register(tremor.item.TremorItems.UV_LAMP.get(),
+                    ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "charge"),
+                    (stack, level, entity, seed) -> tremor.item.UvLampItem.charge(stack));
+            net.minecraft.client.renderer.item.ItemProperties.register(tremor.item.TremorItems.UV_LAMP.get(),
+                    ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "crank"),
+                    (stack, level, entity, seed) -> entity != null && entity.isUsingItem() && entity.getUseItem() == stack
+                            ? (entity.getTicksUsingItem() / 2 % 4) / 4f : 0f);
+        });
     }
 
     /** How fast the player swims while cranking, as a share of their pace. */
@@ -526,17 +518,30 @@ public final class DepthClient {
     }
 
     /**
-     * While the cave's roof falls the view shakes a little, fading out (cosmetic, on the client only, added to wherever
-     * the player looks).
+     * The view shakes a little, fading out (cosmetic, on the client only, added to wherever the player looks): hard
+     * at the wall's blow as the player goes into the hole, dying away over {@value #BLOW_SHAKE} seconds, and while the
+     * cave's roof falls.
      */
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         DepthFilmCamera.onCameraAngles(event);
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || !here() || oil.collapse() < 0) {
+        if (level == null || !here()) {
             return;
         }
-        double since = (level.getGameTime() + event.getPartialTick() - oil.collapse()) / 20.0;
-        double amp = 0.7 * Math.max(0, 1 - since / 3.4) * Math.min(1, since / 0.2);
+        double now = level.getGameTime() + event.getPartialTick(), amp = 0, since = 0;
+        if (state().tunnels() >= 0) {
+            since = (now - state().tunnels()) / 20.0;
+            double left = 1 - since / BLOW_SHAKE;
+            amp = since >= 0 && left > 0 ? 2.2 * left * left : 0;
+        }
+        if (oil.collapse() >= 0) {
+            double fall = (now - oil.collapse()) / 20.0;
+            double a = 0.7 * Math.max(0, 1 - fall / 3.4) * Math.min(1, fall / 0.2);
+            if (a > amp) {
+                amp = a;
+                since = fall;
+            }
+        }
         if (amp <= 0) {
             return;
         }
@@ -544,6 +549,9 @@ public final class DepthClient {
         event.setPitch(event.getPitch() + (float) (amp * Math.sin(since * 29 + 1)));
         event.setRoll(event.getRoll() + (float) (0.5 * amp * Math.sin(since * 43 + 2)));
     }
+
+    /** Seconds the wall's blow shakes the view. */
+    static final double BLOW_SHAKE = 1.8;
 
     /** The player is never let into the creature: near its side they are pushed gently out across it. */
     public static void onPlayerTickPre(PlayerTickEvent.Pre event) {

@@ -1,0 +1,233 @@
+# The lamp as a newcomer meets it, a film on normal (seed 1), HUD on, frames lp<number>: the pilot takes the lamp from
+# the barrel (the line naming the ultraviolet's key appears), then in the first pocket's air the ultraviolet switched on
+# for the first time, its charge running out on the slot's bar and in the lens (the line naming the crank's key
+# appears), and the use key held: the lamp's crank turning in the hand, the bar climbing.
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth glow on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd tremor depth pilot
+screenshot lp000
+wait 4
+screenshot lp001
+wait 4
+screenshot lp002
+wait 4
+screenshot lp003
+wait 4
+screenshot lp004
+wait 4
+screenshot lp005
+wait 4
+screenshot lp006
+wait 4
+screenshot lp007
+wait 4
+screenshot lp008
+wait 4
+screenshot lp009
+wait 4
+screenshot lp010
+wait 4
+screenshot lp011
+wait 4
+screenshot lp012
+wait 4
+screenshot lp013
+wait 4
+screenshot lp014
+wait 4
+screenshot lp015
+wait 4
+screenshot lp016
+wait 4
+screenshot lp017
+wait 4
+screenshot lp018
+wait 4
+screenshot lp019
+wait 4
+screenshot lp020
+wait 4
+screenshot lp021
+wait 4
+screenshot lp022
+wait 4
+screenshot lp023
+wait 4
+screenshot lp024
+wait 4
+screenshot lp025
+wait 4
+screenshot lp026
+wait 4
+screenshot lp027
+wait 4
+screenshot lp028
+wait 4
+screenshot lp029
+wait 4
+screenshot lp030
+wait 4
+screenshot lp031
+wait 4
+screenshot lp032
+wait 4
+screenshot lp033
+wait 4
+screenshot lp034
+wait 4
+screenshot lp035
+wait 4
+cmd tremor depth pilot
+release
+cmd tremor depth breathe 120
+cmd tremor depth way 120
+wait 10
+log lp: ultraviolet on at frame 36
+cmd tremor depth uv
+screenshot lp036
+wait 4
+screenshot lp037
+wait 4
+screenshot lp038
+wait 4
+screenshot lp039
+wait 4
+screenshot lp040
+wait 4
+screenshot lp041
+wait 4
+screenshot lp042
+wait 4
+screenshot lp043
+wait 4
+screenshot lp044
+wait 4
+screenshot lp045
+wait 4
+screenshot lp046
+wait 4
+screenshot lp047
+wait 4
+screenshot lp048
+wait 4
+screenshot lp049
+wait 4
+screenshot lp050
+wait 4
+screenshot lp051
+wait 4
+screenshot lp052
+wait 4
+screenshot lp053
+wait 4
+screenshot lp054
+wait 4
+screenshot lp055
+wait 4
+screenshot lp056
+wait 4
+screenshot lp057
+wait 4
+screenshot lp058
+wait 4
+screenshot lp059
+wait 4
+screenshot lp060
+wait 4
+screenshot lp061
+wait 4
+screenshot lp062
+wait 4
+screenshot lp063
+wait 4
+screenshot lp064
+wait 4
+screenshot lp065
+wait 4
+log lp: cranking from frame 66
+press use
+screenshot lp066
+wait 4
+screenshot lp067
+wait 4
+screenshot lp068
+wait 4
+screenshot lp069
+wait 4
+screenshot lp070
+wait 4
+screenshot lp071
+wait 4
+screenshot lp072
+wait 4
+screenshot lp073
+wait 4
+screenshot lp074
+wait 4
+screenshot lp075
+wait 4
+screenshot lp076
+wait 4
+screenshot lp077
+wait 4
+screenshot lp078
+wait 4
+screenshot lp079
+wait 4
+screenshot lp080
+wait 4
+screenshot lp081
+wait 4
+screenshot lp082
+wait 4
+screenshot lp083
+wait 4
+screenshot lp084
+wait 4
+screenshot lp085
+wait 4
+screenshot lp086
+wait 4
+screenshot lp087
+wait 4
+screenshot lp088
+wait 4
+screenshot lp089
+wait 4
+screenshot lp090
+wait 4
+screenshot lp091
+wait 4
+screenshot lp092
+wait 4
+screenshot lp093
+wait 4
+screenshot lp094
+wait 4
+screenshot lp095
+wait 4
+screenshot lp096
+wait 4
+screenshot lp097
+wait 4
+screenshot lp098
+wait 4
+screenshot lp099
+wait 4
+release
+cmd tremor depth leave
+wait 100
