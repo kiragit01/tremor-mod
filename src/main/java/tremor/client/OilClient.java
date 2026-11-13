@@ -19,6 +19,8 @@ import tremor.fluid.TremorFluids;
 public final class OilClient {
     private static final ResourceLocation STILL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
     private static final ResourceLocation FLOW = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_flow");
+    /** The fog inside the oil: black, all of it within a block of the eyes. */
+    public static final float FOG_RED = 0.01F, FOG_GREEN = 0.01F, FOG_BLUE = 0.012F, FOG_START = -0.5F, FOG_END = 1.0F;
 
     private OilClient() {
     }
@@ -39,14 +41,14 @@ public final class OilClient {
             @Override
             public Vector3f modifyFogColor(Camera camera, float partialTick, ClientLevel level, int renderDistance,
                                            float darkenWorldAmount, Vector3f fluidFogColor) {
-                return new Vector3f(0.01F, 0.01F, 0.012F);
+                return new Vector3f(FOG_RED, FOG_GREEN, FOG_BLUE);
             }
 
             @Override
             public void modifyFogRender(Camera camera, FogRenderer.FogMode mode, float renderDistance,
                                         float partialTick, float nearDistance, float farDistance, FogShape shape) {
-                RenderSystem.setShaderFogStart(-0.5F);
-                RenderSystem.setShaderFogEnd(1.0F);
+                RenderSystem.setShaderFogStart(FOG_START);
+                RenderSystem.setShaderFogEnd(FOG_END);
                 RenderSystem.setShaderFogShape(FogShape.SPHERE);
             }
         }, TremorFluids.OIL_TYPE.get());
