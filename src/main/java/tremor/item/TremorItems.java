@@ -47,6 +47,10 @@ public final class TremorItems {
     public static final DeferredItem<HushCharmItem> HUSH_CHARM = ITEMS.registerItem("hush_charm",
             HushCharmItem::new, new Item.Properties().stacksTo(16).rarity(Rarity.RARE));
 
+    /** The Depth's ultraviolet lamp, found in its tunnels ({@link UvLampItem}); not in any creative tab. */
+    public static final DeferredItem<UvLampItem> UV_LAMP = ITEMS.registerItem("uv_lamp", UvLampItem::new,
+            new Item.Properties().stacksTo(1));
+
     private TremorItems() {
     }
 

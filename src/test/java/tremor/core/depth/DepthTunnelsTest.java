@@ -121,7 +121,7 @@ class DepthTunnelsTest {
         Set<Long> seen = new HashSet<>();
         boolean blackened = false;
         for (int n = 0; n < 20 * 120 && oil.head() != target; n++) {
-            oil.step(0.05, target, false);
+            oil.step(0.05, target, false, false);
             seen.add(oil.head());
             blackened |= oil.blackening() != DepthOil.NONE;
             assertTrue(oil.body().size() <= DepthOil.BODY);
@@ -133,15 +133,35 @@ class DepthTunnelsTest {
             rock |= t.cells().get(c) == DepthTunnels.ROCK;
         }
         assertTrue(rock);
-        // Held in the beam it draws back the way it came, no more than six blocks.
-        double[] before = oil.headPosition();
-        for (int n = 0; n < 20 * 10; n++) {
-            oil.step(0.05, target, true);
+        // Lit, it draws back the way it came at a steady pace for exactly as long as it is lit: a flick a flinch, a
+        // long light a long retreat; at the beam's edge (no push) it holds; unlit it wavers, then comes on.
+        double before = progress(oil);
+        oil.step(0.05, target, true, true);
+        oil.step(0.05, target, true, true);
+        assertEquals(before - 0.1 * DepthOil.RETREAT, progress(oil), 1e-6, "a flick");
+        for (int n = 0; n < 20; n++) {
+            oil.step(0.05, target, true, true);
         }
-        double[] after = oil.headPosition();
-        double moved = Math.abs(after[0] - before[0]) + Math.abs(after[1] - before[1]) + Math.abs(after[2] - before[2]);
-        assertTrue(moved > 1 && moved <= DepthOil.RETREAT_MAX + 1e-6, "moved " + moved);
+        double back = progress(oil);
+        assertEquals(before - 1.1 * DepthOil.RETREAT, back, 1e-6, "a second more");
+        for (int n = 0; n < 20; n++) {
+            oil.step(0.05, target, true, false);
+        }
+        assertEquals(back, progress(oil), 1e-9, "held at the edge of the reach");
+        for (int n = 0; n < 9; n++) {
+            oil.step(0.05, target, false, false);
+        }
+        assertEquals(back, progress(oil), 1e-9, "wavering");
+        for (int n = 0; n < 6; n++) {
+            oil.step(0.05, target, false, false);
+        }
+        assertTrue(progress(oil) > back + 0.1, "on again");
         assertTrue(oil.body().size() >= 1);
+    }
+
+    /** How far along its trail the head is (cells passed through, and the fraction into the next). */
+    private static double progress(DepthOil oil) {
+        return oil.trailLength();
     }
 
     @Test
@@ -235,7 +255,7 @@ class DepthTunnelsTest {
                     if (lantern && now > near) {
                         charge = Math.min(5, charge + (Math.max(near, stopped) - chargedAt) / 2);
                         double held = Math.min(charge, now - Math.max(near, stopped));
-                        lag += held + Math.min(held * DepthOil.RETREAT, DepthOil.RETREAT_MAX) / DepthOil.SPEED;
+                        lag += held + held * DepthOil.RETREAT / DepthOil.SPEED;
                         charge -= held;
                         chargedAt = now;
                     }

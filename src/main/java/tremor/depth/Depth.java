@@ -69,10 +69,11 @@ public final class Depth {
     static final int[] BEAM_LEVEL = {15, 14, 13, 12};
     /** The ultraviolet beam lights almost nothing: its lights' levels. */
     static final int[] UV_LEVEL = {3, 3, 2, 2};
-    /** The ultraviolet: seconds of it in a full charge, seconds for the charge to come back while it is off. */
-    static final double UV_SECONDS = 5, UV_BACK = 10;
     /** How far along the view the ultraviolet holds the oil, and the half angle of its narrow cone (degrees). */
     static final double UV_REACH = 10, UV_CONE = 12;
+    /** Just past its reach the beam still holds the oil where it is (it can push it no further), so it does not
+     * waver and come on at the very edge of the light. */
+    static final double UV_EDGE = 1.5;
     static final int BEAM_TICKS = 2;
 
     enum Phase { ENTERING, INSIDE, ENDING }
@@ -143,6 +144,10 @@ public final class Depth {
         /** Whether the lantern is on ultraviolet, what is left of its charge (0..1), and whether it holds the oil now. */
         boolean uv, held;
         double charge = 1;
+        /** Whether the player is cranking the lamp's generator now (holding the use key with it). */
+        boolean cranking;
+        /** This run's numbers by the world's difficulty when it began. */
+        final tremor.core.depth.DepthAct act;
         /** Game time the player's head came out of the water in the cave and the tunnel's mouth began to fall in; -1:
          * not yet. The blocks that fall, each with the second it goes at. */
         long collapse = -1;
@@ -177,6 +182,7 @@ public final class Depth {
             this.facing = DepthWall.facing(route);
             int h = route.hole();
             this.mouth = BlockPos.containing(route.x(h), route.y(h), route.z(h));
+            this.act = tremor.core.depth.DepthAct.of(p.level().getDifficulty().getId());
         }
 
         DepthTunnels tunnels() {
@@ -627,7 +633,8 @@ public final class Depth {
     private static void beam(Event e, ServerPlayer player, ServerLevel level) {
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
         Map<BlockPos, Integer> wanted = new HashMap<>();
-        for (int n = 0; n < BEAM_AT.length; n++) {
+        // Cranking, the lamp is dark.
+        for (int n = 0; n < BEAM_AT.length && !e.cranking; n++) {
             BlockPos pos = BlockPos.containing(eye.add(look.scale(BEAM_AT[n])));
             if (!e.keep.contains(pos)) {
                 wanted.merge(pos, e.uv ? UV_LEVEL[n] : BEAM_LEVEL[n], Math::max);
@@ -1011,8 +1018,13 @@ public final class Depth {
                 e.oil = new DepthOil(e.tunnels());
                 Tremor.LOGGER.info("depth: the oil sets off from the hole");
             }
-            e.held = e.uv && holds(e, player, level);
-            e.oil.step(0.05, target(e, player), e.held);
+            Vec3 head = e.world(e.oil.headPosition());
+            boolean lit = e.uv && lit(player, level, head, UV_REACH + UV_EDGE);
+            e.oil.step(0.05, target(e, player), lit, lit && player.getEyePosition().distanceTo(head) < UV_REACH);
+            e.held = e.oil.lit();
+            if (e.uv) {
+                sear(e, player, now);
+            }
             oil(e, level);
             double[] c = e.cells(centre);
             if (e.oil.catches(c[0], c[1], c[2])) {
@@ -1183,35 +1195,85 @@ public final class Depth {
     }
 
     /**
-     * Whether the ultraviolet beam is on the creature's head: within {@link #UV_REACH} blocks along the player's view, in
-     * a narrow cone round it, with no rock between.
+     * Whether the ultraviolet beam falls on {@code at}: within {@code reach} blocks along the player's view, in a narrow
+     * cone round it, with no rock between.
      */
-    private static boolean holds(Event e, ServerPlayer player, ServerLevel level) {
-        Vec3 eye = player.getEyePosition(), head = e.world(e.oil.headPosition()), to = head.subtract(eye);
-        double d = to.length();
-        Vec3 look = player.getLookAngle();
-        double along = to.dot(look), off = to.subtract(look.scale(along)).length();
-        // A narrow cone, but never narrower than the beam's own width close by (a block and a half across).
-        if (d > UV_REACH || along <= 0 || off > Math.max(along * Math.tan(Math.toRadians(UV_CONE)), 0.75)) {
+    private static boolean lit(ServerPlayer player, ServerLevel level, Vec3 at, double reach) {
+        if (!inBeam(player, at, reach)) {
             return false;
         }
-        var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, head,
+        Vec3 eye = player.getEyePosition();
+        double d = at.distanceTo(eye);
+        var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, at,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, player));
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(eye) > d - 0.6;
     }
 
-    /** The ultraviolet's charge runs down while it is on and comes back while it is off; spent, the beam is light again. */
+    /** Whether {@code at} lies in the ultraviolet's cone within {@code reach}, whatever stands between. */
+    private static boolean inBeam(ServerPlayer player, Vec3 at, double reach) {
+        Vec3 eye = player.getEyePosition(), to = at.subtract(eye);
+        double d = to.length();
+        Vec3 look = player.getLookAngle();
+        double along = to.dot(look), off = to.subtract(look.scale(along)).length();
+        // A narrow cone, but never narrower than the beam's own width close by (a block and a half across).
+        return d <= reach && along > 0 && off <= Math.max(along * Math.tan(Math.toRadians(UV_CONE)), 0.75);
+    }
+
+    /**
+     * The ink running ahead of the oil gives way to the ultraviolet too (the owner: "when one shines on them, they also
+     * disappear"): every stain still coming over rock in the beam is put back in time, two ticks a tick, so the client,
+     * which draws a stain by how near its time is, shrinks it pixel by pixel the reverse of how it grew, until it is
+     * gone; out of the light it grows again. A vein's trail likewise. Rock already turned to oil stays.
+     */
+    private static void sear(Event e, ServerPlayer player, long now) {
+        // The client draws a stain over its last 24 ticks: put that far off, it is gone.
+        int window = 24;
+        for (var due : e.stainDue.entrySet()) {
+            BlockPos b = due.getKey();
+            if (due.getValue() > now && due.getValue() < now + window && inBeam(player, Vec3.atCenterOf(b), UV_REACH)) {
+                due.setValue(Math.min(due.getValue() + 2, now + window));
+            }
+        }
+        for (var mark : e.trails.entrySet()) {
+            if (inBeam(player, Vec3.atCenterOf(mark.getKey()), UV_REACH)) {
+                mark.setValue(Math.min(mark.getValue() + 2, now));
+            }
+        }
+    }
+
+    /**
+     * The ultraviolet's charge runs down while it is on (spent, the beam is light again) and never comes back by
+     * itself: it is wound back by hand, holding the use key with the lamp ({@link tremor.item.UvLampItem}), one second
+     * of ultraviolet for {@link tremor.core.depth.DepthAct#crank} seconds of cranking. While cranking the lamp is dark
+     * (no light, no ultraviolet); the client slows the player's swim and whirs the generator.
+     */
     private static void charge(Event e, ServerPlayer player) {
-        if (e.uv) {
-            e.charge -= 0.05 / UV_SECONDS;
+        boolean was = e.cranking;
+        e.cranking = cranking(player);
+        if (e.cranking != was) {
+            Tremor.LOGGER.info("depth: cranking {}", e.cranking ? "on" : "off");
+        }
+        if (e.cranking) {
+            e.uv = false;
+            e.charge = Math.min(1, e.charge + 0.05 / (e.act.crank() * e.act.charge()));
+        } else if (e.uv) {
+            e.charge -= 0.05 / e.act.charge();
             if (e.charge <= 0) {
                 e.charge = 0;
                 e.uv = false;
                 player.displayClientMessage(Component.literal("Lantern: light (the ultraviolet is spent)"), true);
             }
-        } else {
-            e.charge = Math.min(1, e.charge + 0.05 / UV_BACK);
         }
+    }
+
+    /** Whether the player holds the use key with the lamp in hand. */
+    public static boolean cranking(net.minecraft.world.entity.player.Player player) {
+        return player.isUsingItem() && player.getUseItem().is(tremor.item.TremorItems.UV_LAMP.get());
+    }
+
+    /** Whether the player has the ultraviolet lamp with them. */
+    public static boolean hasLamp(net.minecraft.world.entity.player.Player player) {
+        return player.getInventory().contains(new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.UV_LAMP.get()));
     }
 
     /**
@@ -1227,6 +1289,9 @@ public final class Depth {
     }
 
     private static void toggleUv(Event e, ServerPlayer player) {
+        if (!e.uv && (!hasLamp(player) || e.cranking)) {
+            return;
+        }
         if (!e.uv && e.charge < 0.05) {
             player.displayClientMessage(Component.literal("Lantern: light (the ultraviolet is spent)"), true);
             return;
@@ -1680,6 +1745,7 @@ public final class Depth {
             moving = false;
         }
         player.removeEffect(MobEffects.WATER_BREATHING);
+        dropLamp(player);
         player.setDeltaMovement(Vec3.ZERO);
         player.hurtMarked = true;
         player.resetFallDistance();
@@ -1697,6 +1763,17 @@ public final class Depth {
         }
         PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
         blackout(player, false, 0);
+        dropLamp(player);
+    }
+
+    /** The lamp belongs to the Depth: it is gone from the player's things when the run ends. */
+    private static void dropLamp(ServerPlayer player) {
+        var inv = player.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            if (inv.getItem(i).is(tremor.item.TremorItems.UV_LAMP.get())) {
+                inv.setItem(i, net.minecraft.world.item.ItemStack.EMPTY);
+            }
+        }
     }
 
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent logout) {

@@ -265,6 +265,7 @@ public final class DepthClient {
             mc.particleEngine.add(new Snow(mc.level, px, py, pz, random));
         }
         uvMotes(mc);
+        crankSound(mc);
         DepthPilot.tick(mc);
     }
 
@@ -340,17 +341,82 @@ public final class DepthClient {
 
     private static void uvBar(net.minecraft.client.gui.GuiGraphics g, net.minecraft.client.DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.player == null || !here() || !state.active() || state.tunnels() < 0
-                && !oil.uv() && oil.charge() >= 1) {
+        if (mc.options.hideGui || mc.player == null || !here() || !state.active() || !Depth.hasLamp(mc.player)) {
             return;
         }
         int width = 81, x = g.guiWidth() / 2 - 91, y = g.guiHeight() - 50;
         int filled = Math.round(width * Math.max(0, Math.min(1, oil.charge())));
         g.fill(x - 1, y - 1, x + width + 1, y + 4, 0xB0000000);
         g.fill(x, y, x + width, y + 3, 0xFF1A1030);
-        double pulse = oil.uv() ? 0.8 + 0.2 * Math.sin(System.nanoTime() / 1.2e8) : 0.55;
+        // On, it pulses; cranked, it flickers up quickly with the generator's whir; else it lies dim.
+        double pulse = oil.uv() ? 0.8 + 0.2 * Math.sin(System.nanoTime() / 1.2e8)
+                : Depth.cranking(mc.player) ? 0.7 + 0.15 * Math.sin(System.nanoTime() / 4e7) : 0.55;
         int r = (int) (150 * pulse), gr = (int) (80 * pulse), b = (int) (255 * pulse);
         g.fill(x, y, x + filled, y + 3, 0xFF000000 | r << 16 | gr << 8 | b);
+    }
+
+    /** How fast the player swims while cranking, as a share of their pace. */
+    private static final float CRANK_PACE = 0.6f;
+
+    /**
+     * While cranking the lamp the player swims slower: the movement input as the player gives it, scaled to
+     * {@value #CRANK_PACE} of itself (the game scales an item in use to 0.2 after this, so it is set to three times
+     * that here). On the client, as input: the server never pushes the player.
+     */
+    public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+        if (event.getEntity() instanceof LocalPlayer player && here() && Depth.cranking(player)) {
+            event.getInput().forwardImpulse *= CRANK_PACE / 0.2f;
+            event.getInput().leftImpulse *= CRANK_PACE / 0.2f;
+        }
+    }
+
+    private static CrankSound crankSound;
+
+    /** The generator's whir while cranking: one looped sound, eased in and out. */
+    private static void crankSound(Minecraft mc) {
+        if (Depth.cranking(mc.player) && (crankSound == null || crankSound.isStopped())) {
+            crankSound = new CrankSound(mc.player);
+            mc.getSoundManager().play(crankSound);
+        }
+    }
+
+    /**
+     * A placeholder from vanilla's sounds: a bee's buzzing loop pitched down to a small dynamo's whir, rising a little
+     * as it spins up and falling away when let go.
+     */
+    private static final class CrankSound extends net.minecraft.client.resources.sounds.AbstractTickableSoundInstance {
+        private final LocalPlayer player;
+        private float spin;
+
+        CrankSound(LocalPlayer player) {
+            super(net.minecraft.sounds.SoundEvents.BEE_LOOP, net.minecraft.sounds.SoundSource.PLAYERS,
+                    net.minecraft.util.RandomSource.create());
+            this.player = player;
+            looping = true;
+            delay = 0;
+            volume = 0.01f;
+            pitch = 0.4f;
+            relative = false;
+        }
+
+        @Override
+        public void tick() {
+            if (player.isRemoved()) {
+                stop();
+                return;
+            }
+            boolean on = Depth.cranking(player) && here();
+            spin = Math.max(0, Math.min(1, spin + (on ? 0.08f : -0.12f)));
+            if (spin <= 0 && !on) {
+                stop();
+                return;
+            }
+            x = player.getX();
+            y = player.getEyeY();
+            z = player.getZ();
+            volume = 0.5f * spin;
+            pitch = 0.45f + 0.25f * spin + 0.03f * (float) Math.sin(player.tickCount * 1.3);
+        }
     }
 
     /**

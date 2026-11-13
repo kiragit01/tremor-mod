@@ -64,6 +64,9 @@ public final class OilRenderer {
         }
         Vec3 way = way();
         var random = mc.level.random;
+        if (oil.held() && !oil.inRock()) {
+            sear(mc, head, oil.body());
+        }
         int specks = wasInRock && !oil.inRock() ? 10 : way.lengthSqr() > 0 && random.nextFloat() < 0.6f ? 1 : 0;
         wasInRock = oil.inRock();
         for (int n = 0; n < specks; n++) {
@@ -76,6 +79,38 @@ public final class OilRenderer {
             Vec3 at = head.add(way.scale(0.45)).add(across.scale(0.42 * Math.cos(angle))).add(over.scale(0.42 * Math.sin(angle)));
             Vec3 v = way.scale(0.04 + random.nextDouble() * 0.04);
             mc.level.addParticle(ParticleTypes.SQUID_INK, at.x, at.y, at.z, v.x, v.y, v.z);
+        }
+    }
+
+    /**
+     * The oil seared by the ultraviolet: a wet hiss of living slime burning (vanilla's fire going out, high, over the
+     * slime's small squelch, low, laid over each other tick by tick so they run on as one sound while it is lit),
+     * louder the more of it lies in the beam, and dark wisps coming off the lit part.
+     */
+    public static void sear(Minecraft mc, Vec3 at, long[] body) {
+        var random = mc.level.random;
+        Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+        int inBeam = 0;
+        for (long c : body) {
+            Vec3 to = Vec3.atCenterOf(BlockPos.of(c)).subtract(eye);
+            double along = to.dot(look);
+            if (along > 0 && along < 11.5 && to.subtract(look.scale(along)).length() < Math.max(0.9, along * 0.25)) {
+                inBeam++;
+            }
+        }
+        float loud = (float) Math.min(1, 0.3 + 0.1 * inBeam);
+        if (random.nextFloat() < 0.55f) {
+            mc.level.playLocalSound(at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH,
+                    net.minecraft.sounds.SoundSource.HOSTILE, 0.3f * loud, 1.5f + random.nextFloat() * 0.5f, false);
+        }
+        if (random.nextFloat() < 0.3f) {
+            mc.level.playLocalSound(at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.SLIME_SQUISH_SMALL,
+                    net.minecraft.sounds.SoundSource.HOSTILE, 0.5f * loud, 0.5f + random.nextFloat() * 0.2f, false);
+        }
+        for (int n = 0; n < 2; n++) {
+            Vec3 p = at.add((random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8);
+            mc.level.addParticle(ParticleTypes.SQUID_INK, p.x, p.y, p.z, (random.nextDouble() - 0.5) * 0.02,
+                    0.02 + random.nextDouble() * 0.03, (random.nextDouble() - 0.5) * 0.02);
         }
     }
 
