@@ -129,6 +129,16 @@ final class ZoneColumns {
     private boolean zoneFollows;
     /** Scan in progress, null if none. */
     private ZoneScan scan;
+    /**
+     * The cells of a complete scan being put together a slice a frame, within the scan's time ({@link #SCAN_NANOS}):
+     * a hundred thousand columns at once held the frame some 50 to 80 ms, and the wave jumped on in the hitch. The old
+     * cells are drawn until the new ones are whole. Null when none is being put together.
+     */
+    private List<SurfacePoint> building;
+    private int buildAt;
+    private Map<Long, Cell> buildCells;
+    /** The voxels of the cells now drawn, and of those being put together, to tell the columns a scan found anew. */
+    private LongOpenHashSet known = new LongOpenHashSet(), buildKnown;
     /** Terrain box the scans of this zone read, for dropping it from the cache. */
     private int boxMinX, boxMinY, boxMinZ, boxMaxX, boxMaxY, boxMaxZ;
     private long scanTick;
@@ -258,28 +268,33 @@ final class ZoneColumns {
      * Picks up to {@code slots} unbaked columns the ground is going to raise ({@link GroundField#ahead}), nearest cells
      * first, whether in view or not, into {@code out}, for baking right away: the zone gets baked ahead in the frames
      * before it first rises, and the ground behind the camera is ready when it turns, instead of rising patch by
-     * patch as it is baked.
+     * patch as it is baked. The cells the ground may lift into sight now ({@link GroundField#mayRaise}) come first: the
+     * wasteland's whole plain is going to rise, and baked nearest first it left the wave's foot and the carpet ahead of
+     * it unbaked behind a player looking away, so that they came up patch by patch when the player turned back.
      */
     void prebake(GroundField ground, int slots, List<Column> out) {
-        for (int c = 0, nc = cells.size(); c < nc && slots > 0; c++) {
-            Cell cell = cells.get(c);
-            if (cell.baked) {
-                continue;
-            }
-            boolean all = true;
-            for (int i = 0, n = cell.columns.size(); i < n; i++) {
-                Column col = cell.columns.get(i);
-                if (col.baked || ground.ahead(col.cx, col.cy, col.cz) < BumpShape.RENDER_THRESHOLD) {
+        for (int pass = 0; pass < 2 && slots > 0; pass++) {
+            for (int c = 0, nc = cells.size(); c < nc && slots > 0; c++) {
+                Cell cell = cells.get(c);
+                if (cell.baked || pass == 0
+                        && !ground.mayRaise(cell.minX + 0.5, cell.minZ + 0.5, cell.maxX + 0.5, cell.maxZ + 0.5)) {
                     continue;
                 }
-                if (slots == 0) {
-                    all = false;
-                    break;
+                boolean all = true;
+                for (int i = 0, n = cell.columns.size(); i < n; i++) {
+                    Column col = cell.columns.get(i);
+                    if (col.baked || ground.ahead(col.cx, col.cy, col.cz) < BumpShape.RENDER_THRESHOLD) {
+                        continue;
+                    }
+                    if (slots == 0) {
+                        all = false;
+                        break;
+                    }
+                    out.add(col);
+                    slots--;
                 }
-                out.add(col);
-                slots--;
+                cell.baked = all;
             }
-            cell.baked = all;
         }
     }
 
@@ -337,6 +352,14 @@ final class ZoneColumns {
                 columns.get(i).lastUsed = tick;
             }
         }
+        if (buildCells != null) {
+            // Being put together over frames: kept as well, or a slow frame rate would drop them before they are drawn.
+            for (Cell cell : buildCells.values()) {
+                for (Column col : cell.columns) {
+                    col.lastUsed = tick;
+                }
+            }
+        }
     }
 
     /** Forgets the zone and drops its terrain from the cache: the Awakening is over, or far from the camera. */
@@ -351,6 +374,10 @@ final class ZoneColumns {
     void clear() {
         cells.clear();
         scan = null;
+        building = null;
+        buildCells = null;
+        buildKnown = null;
+        known = new LongOpenHashSet();
         zoneCenter = null;
         rescanRequested = false;
         coverage = null;
@@ -397,28 +424,37 @@ final class ZoneColumns {
     private void advanceScan(long tick) {
         voxels.setTime(tick);
         long start = System.nanoTime();
-        while (!scan.advance(SCAN_STEP)) {
-            if (System.nanoTime() - start >= SCAN_NANOS) {
+        if (building == null) {
+            while (!scan.advance(SCAN_STEP)) {
+                if (System.nanoTime() - start >= SCAN_NANOS) {
+                    return;
+                }
+            }
+            building = scan.points();
+            buildAt = 0;
+            buildCells = new HashMap<>();
+            buildKnown = new LongOpenHashSet(building.size());
+        }
+        for (int n = building.size(); buildAt < n; buildAt++) {
+            if ((buildAt & (SCAN_STEP - 1)) == 0 && System.nanoTime() - start >= SCAN_NANOS) {
                 return;
             }
-        }
-        LongOpenHashSet before = new LongOpenHashSet();
-        for (Cell cell : cells) {
-            for (Column col : cell.columns) {
-                before.add(VoxelPos.pack(col.x, col.y, col.z));
-            }
-        }
-        cells.clear();
-        Map<Long, Cell> byKey = new HashMap<>();
-        for (SurfacePoint p : scan.points()) {
+            SurfacePoint p = building.get(buildAt);
             Column col = factory.column(p, tick);
-            if (!before.isEmpty() && !before.contains(VoxelPos.pack(p.x(), p.y(), p.z()))) {
+            long voxel = VoxelPos.pack(p.x(), p.y(), p.z());
+            buildKnown.add(voxel);
+            if (!known.isEmpty() && !known.contains(voxel)) {
                 rising.put(col, new double[]{0}); // found by a scan again: comes up, as a column new to a bump
             }
             long key = VoxelPos.pack(p.x() >> CELL_SHIFT, p.y() >> CELL_SHIFT, p.z() >> CELL_SHIFT);
-            byKey.computeIfAbsent(key, k -> new Cell()).add(col);
+            buildCells.computeIfAbsent(key, k -> new Cell()).add(col);
         }
-        cells.addAll(byKey.values());
+        cells.clear();
+        cells.addAll(buildCells.values());
+        known = buildKnown;
+        building = null;
+        buildCells = null;
+        buildKnown = null;
         scan = null;
     }
 }

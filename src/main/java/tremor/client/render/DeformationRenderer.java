@@ -107,8 +107,15 @@ public final class DeformationRenderer {
      */
     private static final double RADIUS_STEP = 0.5;
     private static final double RADIUS_SHRINK = 1.0;
-    /** Columns baked per frame at most; the other newly raised ones wait for the next frames. */
+    /** Columns baked per frame whatever the time; the other newly raised ones wait for the next frames. */
     private static final int MAX_BAKES_PER_FRAME = 48;
+    /**
+     * Beyond those, columns are baked on while the frame has spent less than this on its bakes (ns), those of the
+     * zone ahead of time ({@link ZoneColumns#prebake}) a slice at a time: at a low frame rate 48 a frame fell behind
+     * the wasteland's wave, whose foot and carpet then came up patch by patch when the player looked back at it.
+     */
+    private static final long BAKE_NANOS = 2_000_000;
+    private static final int PREBAKE_SLICE = 16;
     /** Ticks between checks whether the blocks under the drawn copies changed. */
     private static final int VALIDATE_INTERVAL = 5;
     /** Ticks between re-reads of the light of the drawn copies. */
@@ -1954,34 +1961,42 @@ public final class DeformationRenderer {
     }
 
     /**
-     * Bakes this frame's newly raised columns, the highest first and at most {@link #MAX_BAKES_PER_FRAME}; the rest
-     * are left unbaked (and undrawn) until a later frame. Bakes to spare go to the zone's ground that is going to rise
-     * ({@link ZoneColumns#prebake}), nearest first.
+     * Bakes this frame's newly raised columns, the highest first, {@link #MAX_BAKES_PER_FRAME} and then more while
+     * the frame's bakes took less than {@link #BAKE_NANOS}; the rest are left unbaked (and undrawn) until a later
+     * frame. Bakes to spare go to the zone's ground that is going to rise ({@link ZoneColumns#prebake}).
      */
     private static void bakePending(ClientLevel level, GroundField ground) {
+        long start = System.nanoTime();
         if (pending.size() > MAX_BAKES_PER_FRAME) {
             pending.sort(HIGHEST_FIRST);
-            pending.subList(MAX_BAKES_PER_FRAME, pending.size()).clear();
         }
         LevelVoxelView view = null;
-        if (!pending.isEmpty()) {
-            view = source.begin(level);
-            for (int i = 0, n = pending.size(); i < n; i++) {
-                bake(level, view, pending.get(i));
-            }
-        }
-        int spare = MAX_BAKES_PER_FRAME - pending.size();
-        pending.clear();
-        if (ground != null && spare > 0) {
-            zone.prebake(ground, spare, pending);
-            if (!pending.isEmpty() && view == null) {
+        int baked = 0;
+        for (int i = 0, n = pending.size(); i < n && more(baked, start); i++, baked++) {
+            if (view == null) {
                 view = source.begin(level);
             }
-            for (int i = 0, n = pending.size(); i < n; i++) {
+            bake(level, view, pending.get(i));
+        }
+        pending.clear();
+        while (ground != null && more(baked, start)) {
+            zone.prebake(ground, PREBAKE_SLICE, pending);
+            if (pending.isEmpty()) {
+                break;
+            }
+            if (view == null) {
+                view = source.begin(level);
+            }
+            for (int i = 0, n = pending.size(); i < n; i++, baked++) {
                 bake(level, view, pending.get(i));
             }
             pending.clear();
         }
+    }
+
+    /** Whether a frame that baked {@code baked} columns since {@code start} may bake more ({@link #BAKE_NANOS}). */
+    private static boolean more(int baked, long start) {
+        return baked < MAX_BAKES_PER_FRAME || System.nanoTime() - start < BAKE_NANOS;
     }
 
     /** The block looked at in the frame before, or null ({@link #validateTarget}). */
