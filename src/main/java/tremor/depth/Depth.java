@@ -1730,7 +1730,7 @@ public final class Depth {
             roomDark(e, level);
         }
         blow(e, level, now);
-        if (t >= e.oilHunt.setOffAt() && !sealed && e.oil == null) {
+        if (e.oilHunt.setsOff(t, me) && !sealed && e.oil == null) {
             e.oilHunt.setOff();
             e.oil = e.oilHunt.oil();
             Tremor.LOGGER.info("depth: the oil sets off from the hole");

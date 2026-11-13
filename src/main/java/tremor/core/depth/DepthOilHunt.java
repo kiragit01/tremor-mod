@@ -83,6 +83,15 @@ public final class DepthOilHunt {
         return Math.max(1, act.room() + 2.5 - DepthTunnels.ROOM_END / (tuning.floor() * DepthAct.SWIM));
     }
 
+    /**
+     * Whether the pursuer sets off now, {@code t} seconds after the player came through the hole, the player at index
+     * {@code along} of the way: at {@link #setOffAt}, or at once when the player leaves the lamp room, so that the
+     * room's time is never free time in the tunnels beyond it.
+     */
+    public boolean setsOff(double t, int along) {
+        return t >= setOffAt() || along > DepthTunnels.ROOM_END;
+    }
+
     /** The pursuer sets off from the hole's mouth. */
     public void setOff() {
         if (oil == null) {
