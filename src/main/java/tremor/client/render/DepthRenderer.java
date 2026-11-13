@@ -106,6 +106,11 @@ public final class DepthRenderer {
         level = Minecraft.getInstance().level;
         bake(level);
         TremorDepthPayload s = DepthClient.state();
+        if (s.tunnels() >= 0 && !DepthClient.hunt().on()) {
+            // In the tunnels, the hole's mouth shut behind: the huge creature is gone (the server took it away).
+            route(event.getCamera(), t, partialTick);
+            return;
+        }
         double vis = s.visibility();
         Vec3 cam = event.getCamera().getPosition();
         camX = cam.x;

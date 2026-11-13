@@ -241,6 +241,8 @@ public final class Depth {
         /** Rock a vein's trail runs over ahead of the oil (its veins as trails), and the game tick it was marked at. */
         final Map<BlockPos, Long> trails = new HashMap<>();
         final Map<BlockPos, BlockState> under = new HashMap<>();
+        /** The wall's rock fallen into the hole's mouth behind the player ({@link #shutMouth}): it stays when oil passes. */
+        final Map<BlockPos, BlockState> shut = new HashMap<>();
         /** The ground the lamp room's rock was put over, to be put back when the run ends. */
         final Map<BlockPos, BlockState> ground = new HashMap<>();
 
@@ -1414,12 +1416,14 @@ public final class Depth {
         BlockPos mouth = BlockPos.containing(e.route.x(h), e.route.y(h), e.route.z(h));
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0).subtract(Vec3.atCenterOf(mouth));
         double in = c.x * n[0] + c.z * n[1], across = -c.x * n[1] + c.z * n[0];
-        if (in > 0 && Math.abs(across) < 0.8 && Math.abs(c.y) < 0.8) {
+        // In only once wholly past the mouth's cell, so that it can shut behind them: until then they are outside
+        // and the creature still hunts them, at the wall as anywhere (swimming in and straight out was a way out).
+        if (in > 0.9 && Math.abs(across) < 0.8 && Math.abs(c.y) < 0.8) {
             return true;
         }
         // Or anywhere further in (a film's jump straight into the tunnels).
         double[] cell = e.cells(player.position().add(0, player.getBbHeight() / 2, 0));
-        return cell[2] >= 1 && e.tunnels().kind((int) Math.floor(cell[0]), (int) Math.floor(cell[1]),
+        return cell[2] >= 1.4 && e.tunnels().kind((int) Math.floor(cell[0]), (int) Math.floor(cell[1]),
                 (int) Math.floor(cell[2])) == DepthTunnels.WATER;
     }
 
@@ -1729,6 +1733,7 @@ public final class Depth {
         if (e.inTunnels == now) {
             roomDark(e, level);
         }
+        shutMouth(e, player, level, now);
         blow(e, level, now);
         if (e.oilHunt.setsOff(t, me) && !sealed && e.oil == null) {
             e.oilHunt.setOff();
@@ -1789,6 +1794,46 @@ public final class Depth {
                 finish(e, player, level, "The oil took you", "CAUGHT");
                 return;
             }
+        }
+    }
+
+    /** How many cells of the hole, from its mouth in, the wall's rock fills behind the player. */
+    static final int SHUT_CELLS = 2;
+
+    /**
+     * The hole's mouth falls shut behind the player with the wall's blow (the owner: no swimming in and straight back
+     * out): the mouth's cell as the player goes in, the next one as soon as they are clear of it, each a block of the
+     * wall's own rock crumbling into place with the game's breaking specks and sound. With the first, the huge creature
+     * outside is taken away: nothing of it can be seen through the shut mouth, and nothing hunts from there again.
+     */
+    private static void shutMouth(Event e, ServerPlayer player, ServerLevel level, long now) {
+        int k = e.shut.size();
+        if (k >= SHUT_CELLS) {
+            return;
+        }
+        double[] c = e.cells(player.position().add(0, player.getBbHeight() / 2, 0));
+        if (c[2] - player.getBbWidth() / 2 < k + 1.05) {
+            return; // never a block on the player
+        }
+        BlockPos pos = e.cell(0, 0, k);
+        BlockState rock = WALL[(int) Math.floorMod(tremor.core.math.SeedMix.of(e.seed, 0x5407 + k), (long) WALL.length)]
+                .defaultBlockState();
+        e.shut.put(pos, rock);
+        e.built.add(pos);
+        if (e.body.contains(pos)) {
+            e.under.put(pos, rock); // the oil there now: the rock is what stays when it has gone
+        } else {
+            place(level, pos, rock);
+            level.levelEvent(2001, pos, Block.getId(rock));
+            Vec3 at = Vec3.atCenterOf(pos);
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, rock), at.x, at.y + 0.4, at.z, 6, 0.3, 0.1, 0.3, 0);
+        }
+        Tremor.LOGGER.info("depth: the hole's mouth shuts behind the player, cell {} of {}", k + 1, SHUT_CELLS);
+        if (k == 0 && e.hunt != null) {
+            e.hunt = null;
+            sendHunt(e, player);
+            Tremor.LOGGER.info("depth: the huge creature is taken away");
         }
     }
 
@@ -2544,7 +2589,7 @@ public final class Depth {
         }
         for (BlockPos pos : e.body) {
             if (!now.contains(pos)) {
-                BlockState was = e.under.remove(pos);
+                BlockState was = e.shut.getOrDefault(pos, e.under.remove(pos));
                 place(level, pos, was == null ? Blocks.WATER.defaultBlockState() : was);
             }
         }
