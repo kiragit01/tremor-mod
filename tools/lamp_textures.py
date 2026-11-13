@@ -29,7 +29,7 @@ from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 ASSETS = ROOT + "/src/main/resources/assets/tremor/"
-CHOSEN = "bullseye"
+CHOSEN = "torpedo"
 
 
 def shades(jar, name):
