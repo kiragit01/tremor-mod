@@ -834,7 +834,8 @@ public final class DepthRenderer {
 
     /**
      * The maw of plates: shut, the head's front is its own hide cut along ragged seams into plates ({@link DepthMaw},
-     * the model's); as the maw opens each plate draws apart outward, back and up off the hide at its own moment and
+     * the model's); as the maw opens each plate draws apart outward over the face and up off it (not back into the
+     * head, whose front is a flat face hundreds of blocks wide) at its own moment and
      * pace, baring the bed it lay on and the throat behind, black in its depth; going back down the last to open is the
      * first to shut. Plates and bed breathe with the skin round them. Each cell is drawn where the body's own was
      * (left out of the skin there), lit and dimmed as the skin.
@@ -845,7 +846,7 @@ public final class DepthRenderer {
         DepthMaw maw = headMaw.maw;
         double[][] off = new double[maw.count][];
         for (int k = 0; k < maw.count; k++) {
-            off[k] = maw.offset(k, maw.at(k, open), t);
+            off[k] = maw.offset(k, maw.at(k, open), t, true);
         }
         for (int n = 0; n < m.plateI.length; n++) {
             int i = m.plateI[n], j = m.plateJ[n], k = m.plateK[n];
@@ -859,8 +860,9 @@ public final class DepthRenderer {
             double cavity = headMaw.cavity(i, j, k), depth = headMaw.depth(i);
             double dim, breath = 0;
             if (cavity < 1.5 && !m.bed[n]) {
-                // The throat: darker the deeper, and the whirl's goes black within a few blocks, as the chase's.
-                dim = whirlMaw ? 0.6 * Math.max(0, 1 - depth * MAW_DEEP / 3.0) : 0.85 - 0.75 * depth;
+                // The throat goes black within a few blocks, as the maelstrom's: lit as the hide, the bared throat read
+                // as more hide in the films, and the parting showed only by its teeth-less outline.
+                dim = 0.6 * Math.max(0, 1 - depth * MAW_DEEP / 3.0);
             } else {
                 dim = skinDim * BED_DIM;
                 breath = DepthLook.breath(i + 0.5, Math.atan2(j + 0.5, k + 0.5) * DepthBody.RADIUS, t);

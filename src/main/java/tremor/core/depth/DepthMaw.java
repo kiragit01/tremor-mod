@@ -124,8 +124,16 @@ public final class DepthMaw {
 
     /** Where plate {@code k}, {@code a} open, has gone from its shut place at {@code t} seconds (real u, v, w). */
     public double[] offset(int k, double a, double t) {
+        return offset(k, a, t, false);
+    }
+
+    /**
+     * {@link #offset}; {@code flat}: for a head whose front is a flat face hundreds of blocks wide (the hunting
+     * creature's), no going back along the body, which would sink the plate into it: only outward over the face and up.
+     */
+    public double[] offset(int k, double a, double t, boolean flat) {
         double[] d = new double[3];
-        double[] way = {back[k], out[k] * Math.sin(mid[k]), out[k] * Math.cos(mid[k])};
+        double[] way = {flat ? 0 : back[k], out[k] * Math.sin(mid[k]), out[k] * Math.cos(mid[k])};
         for (int c = 0; c < 3; c++) {
             double stir = 0.05 * cap * (DepthForm.drift(t * 0.35, seed + 11 * k + c) - 0.5) * 2;
             d[c] = a * (way[c] + lift[k] * normal[k][c] + stir);
