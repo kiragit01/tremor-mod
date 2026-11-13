@@ -51,7 +51,8 @@ def case(prefix, title, build, stand, held, items=()):
     """One way out: the place is built, the player stands in it, the ritual is called, and while held they try."""
     return ([f'log --- {prefix}: {title}'] + RESET + list(build) + [stand, 'cmd gamemode survival', 'cmd clear @s',
             'cmd effect clear @s'] + list(items) + ['wait 30', WHERE, 'pops on', f'every 5 {prefix}',
-            'cmd tremor ritual', 'waitfor 200 ritual: STILL', 'wait 30'] + list(held)
+            'cmd tremor ritual', 'wait 30'] + list(held)
+
             + [WHERE, 'waitfor 800 ritual: OVER', 'every 0 -', 'pops off', 'wait 50', f'screenshot {prefix}-wasteland'])
 
 

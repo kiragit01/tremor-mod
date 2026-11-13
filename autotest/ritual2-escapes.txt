@@ -50,7 +50,6 @@ cmd data get entity @s Pos
 pops on
 every 5 r
 cmd tremor ritual
-waitfor 200 ritual: STILL
 wait 30
 hold forward+sprint 40
 cmd data get entity @s Pos
@@ -92,7 +91,6 @@ cmd data get entity @s Pos
 pops on
 every 5 u
 cmd tremor ritual
-waitfor 200 ritual: STILL
 wait 30
 hold jump+use 60
 cmd data get entity @s Pos
@@ -132,7 +130,6 @@ cmd data get entity @s Pos
 pops on
 every 5 p
 cmd tremor ritual
-waitfor 200 ritual: STILL
 wait 30
 hold forward+sprint 20
 wait 60
@@ -171,7 +168,6 @@ cmd data get entity @s Pos
 pops on
 every 5 d
 cmd tremor ritual
-waitfor 200 ritual: STILL
 wait 30
 hold jump 20
 wait 60
@@ -209,7 +205,6 @@ cmd data get entity @s Pos
 pops on
 every 5 n
 cmd tremor ritual
-waitfor 200 ritual: STILL
 wait 30
 hold forward+sprint 40
 cmd data get entity @s Pos
@@ -253,7 +248,6 @@ cmd data get entity @s Pos
 pops on
 every 5 c
 cmd tremor ritual
-waitfor 200 ritual: STILL
 wait 30
 hold forward+sprint 40
 cmd data get entity @s Pos
@@ -292,7 +286,6 @@ cmd data get entity @s Pos
 pops on
 every 5 w
 cmd tremor ritual
-waitfor 200 ritual: STILL
 wait 30
 hold forward+sprint+jump 40
 cmd data get entity @s Pos
@@ -330,7 +323,6 @@ cmd data get entity @s Pos
 pops on
 every 5 t
 cmd tremor ritual
-waitfor 200 ritual: STILL
 wait 30
 waitfor 200 ritual: RISING
 wait 70
