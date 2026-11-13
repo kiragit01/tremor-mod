@@ -14,6 +14,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
 import tremor.client.depth.DepthClient;
+import tremor.core.depth.DepthOilLook;
 import tremor.network.TremorOilPayload;
 
 /**
@@ -24,6 +25,10 @@ import tremor.network.TremorOilPayload;
  * glide down the tunnel ahead of the real blocks, with a few black specks before them. Its eyes are two small white
  * dots at its head, at full brightness whatever the light, a little apart, turned to the player, now and then blinking,
  * not drawn while the head is inside rock.
+ * <p>
+ * That is its old look. Its eyes and the light on it are the owner's to choose ({@link DepthOilLook}): no eyes, two that
+ * read as eyes, or none and its front reaching for the player in the dark ({@link #knowing}); no glint, or its faces
+ * wet in the world's own light ({@link #oilBox}).
  */
 public final class OilRenderer {
     /** Where the head was, tick by tick, newest last: the copies behind the head follow its way. */
@@ -58,6 +63,8 @@ public final class OilRenderer {
         }
         if (mc.level == null || mc.isPaused() || !oil.on() || !DepthClient.here()) {
             trail.clear();
+            front = gaze = null;
+            reach = new DepthOilLook.Reach();
             return;
         }
         Vec3 head = new Vec3(oil.x(), oil.y(), oil.z());
@@ -151,7 +158,7 @@ public final class OilRenderer {
                 continue;
             }
             BlockPos p = BlockPos.of(c);
-            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, (float) (-0.5 + 0.512 * size));
+            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, (float) (-0.5 + 0.512 * size), c);
         }
     }
 
@@ -206,6 +213,11 @@ public final class OilRenderer {
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Vec3 cam = event.getCamera().getPosition();
         double time = (mc.level.getGameTime() + pt) / 20.0;
+        int eyesLook = DepthOilLook.eyes(oil.look());
+        wet = DepthOilLook.glint(oil.look()) == DepthOilLook.GLINT_WET;
+        wetSprite = mc.getTextureAtlas(net.minecraft.world.inventory.InventoryMenu.BLOCK_ATLAS).apply(WETNESS);
+        frameCam = cam;
+        flow = Vec3.ZERO;
         if (oil.collapse() >= 0) {
             lastGap(event, cam, time, (mc.level.getGameTime() + pt - oil.collapse()) / 20.0);
         }
@@ -242,15 +254,28 @@ public final class OilRenderer {
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         cells(out, oil.body(), cam, time);
+        if (eyesLook == DepthOilLook.EYES_TWO || eyesLook == DepthOilLook.EYES_REACH) {
+            knowing(out, oil, head, cam, time, mc.level.getGameTime() + pt, eyesLook == DepthOilLook.EYES_TWO);
+            // The old glint, if that is the one chosen with these eyes, as below.
+            long now = System.nanoTime();
+            sheen += ((oil.held() && oil.glow() ? 1 : 0) - sheen) * Math.min(1, (easedAt < 0 ? 0 : Math.min(0.25, (now - easedAt) / 1e9)) / 0.1);
+            easedAt = now;
+            if (sheen > 0.01) {
+                sheen(event, head, cam, front, time);
+            }
+            beamSheen(oil, cam, time);
+            return;
+        }
         // Its front: copies along its way behind the head and one a little ahead, each swelling and drawing in.
         Vec3 way = way();
+        flow = way;
         Vec3 across = way.cross(new Vec3(0, 1, 0));
         across = across.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : across.normalize();
         Vec3 over = across.cross(way).lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : across.cross(way).normalize();
         for (int n = 0; n < 3; n++) {
             Vec3 at = behind(head, n * 0.33);
             float grow = (float) (0.02 + 0.05 * Math.sin(time * 5.3 + n * 1.9) * Math.sin(time * 2.1 + n));
-            black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow);
+            black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow, n);
         }
         // Lumps reaching forward along one side of the way, then another (the side eased from one hashed angle to the
         // next every second or so), the rest closing in behind them: never a plug filling the whole way at once.
@@ -262,7 +287,7 @@ public final class OilRenderer {
             double phi = turn + n * 0.5, off = 0.33 - 0.06 * n;
             Vec3 at = head.add(way.scale(lead)).add(across.scale(off * Math.cos(phi))).add(over.scale(off * Math.sin(phi)));
             float grow = (float) ((n == 0 ? -0.25 : n == 1 ? -0.17 : -0.1) + 0.04 * Math.sin(time * 4.4 + n * 3));
-            black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow);
+            black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow, 8 + n);
         }
         dabs(out, oil.stains(), oil.fullFill(), cam, head, (mc.level.getGameTime() + pt));
         buffers.endBatch(RenderType.solid());
@@ -294,6 +319,10 @@ public final class OilRenderer {
         }
         // Under the water at the bottom of the pool, in the last gap between the fallen blocks.
         eyes(event, new Vec3(top[0], top[1] + 0.6, top[2]), cam, time, (float) show, 1, 0);
+        if (DepthOilLook.eyes(DepthClient.oil().look()) == DepthOilLook.EYES_TWO) {
+            Vec3 at = new Vec3(top[0], top[1] + 0.6, top[2]);
+            pair(at.subtract(cam), turnedTo(cam.subtract(at).normalize(), new Vec3(1, 0, 0)), show, 0, time);
+        }
     }
 
     private static double smooth(double x) {
@@ -633,7 +662,12 @@ public final class OilRenderer {
                 RenderType.solid());
     }
 
-    private static void black(VertexConsumer out, double x, double y, double z, float grow) {
+    private static void black(VertexConsumer out, double x, double y, double z, float grow, long id) {
+        if (wet) {
+            double half = 0.5 + grow;
+            oilBox(out, new Vec3(x, y, z), AXES, new double[]{half, half, half}, id);
+            return;
+        }
         mass.emitShaded(out, (float) x - 0.5f, (float) y - 0.5f, (float) z - 0.5f, grow, 0);
     }
 
@@ -650,6 +684,9 @@ public final class OilRenderer {
      * crawls and shimmers pixel by pixel. Drawn with the depth test, so the tunnel hides it.
      */
     private static void sheen(RenderLevelStageEvent event, Vec3 head, Vec3 cam, Vec3 way, double time) {
+        if (DepthOilLook.glint(DepthClient.oil().look()) != DepthOilLook.GLINT_OLD) {
+            return;
+        }
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
         VertexConsumer out = buffers.getBuffer(GlowType.sheen(SHEEN));
         float strength = (float) (0.5 * sheen);
@@ -681,6 +718,11 @@ public final class OilRenderer {
      * crawling, dimmer further off, so an oil standing in a junction reads as a thing in the way, not a dark gap.
      */
     private static void beamSheen(TremorOilPayload oil, Vec3 cam, double time) {
+        if (DepthOilLook.glint(oil.look()) != DepthOilLook.GLINT_OLD) {
+            cellSheen.clear();
+            cellWet.clear();
+            return;
+        }
         long now = System.nanoTime();
         double dt = cellSheenAt < 0 ? 0 : Math.min(0.25, (now - cellSheenAt) / 1e9);
         cellSheenAt = now;
@@ -776,6 +818,9 @@ public final class OilRenderer {
     /** The eyes to be drawn this frame, after the particles. */
     private static void eyes(RenderLevelStageEvent event, Vec3 head, Vec3 cam, double time, float alpha, double squash,
                              double tremble) {
+        if (DepthOilLook.eyes(DepthClient.oil().look()) != DepthOilLook.EYES_OLD) {
+            return;
+        }
         eyesToDraw.add(new Eye(head, time, alpha, squash, tremble));
     }
 
@@ -834,6 +879,213 @@ public final class OilRenderer {
 
     private static void vertex(VertexConsumer out, float x, float y, float z, int colour, float u, float v) {
         out.addVertex(x, y, z, colour, u, v, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 0xF000F0, 0, 1, 0);
+    }
+
+    // ---- the looks the owner chooses among: the knowing front, the two eyes, the wetness ----
+
+    /** The world's own axes, for the boxes that lie square to it. */
+    private static final Vec3[] AXES = {new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1)};
+    /** The oil's wet face among the blocks' textures: black, a few pale crests creeping over it, the game's to animate
+     * (tools/oil_wetness_texture.py). */
+    private static final net.minecraft.resources.ResourceLocation WETNESS =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "block/oil_wet");
+    /** The two eyes' pale blocks: the first act's eye's own pupils. */
+    private static final net.minecraft.resources.ResourceLocation PUPIL =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/pupil_block.png");
+    /** This frame: whether the oil is drawn wet, its wet face in the blocks' atlas, the camera, and the way the oil's
+     * front goes (zero for what stands). */
+    private static boolean wet;
+    private static net.minecraft.client.renderer.texture.TextureAtlasSprite wetSprite;
+    private static Vec3 frameCam = Vec3.ZERO, flow = Vec3.ZERO;
+    /** The knowing front: the way it faces and where its head looks (eased; null before it has any), how far it has
+     * flinched from the ultraviolet, how far its eyes are out of the rock, its fingers, and the game time (seconds) it
+     * was last eased at. */
+    private static Vec3 front, gaze;
+    private static double flinch, seen = 1, knownAt = -1;
+    private static DepthOilLook.Reach reach = new DepthOilLook.Reach();
+
+    /**
+     * The front of the two looks that know where the player is, drawn in place of the old front: the same copies and
+     * lumps, but facing a way that turns smoothly at a corner and is not turned round when the ultraviolet drives it
+     * back, the lumps drawn in while the ultraviolet holds it. With {@code eyes}, its foremost lump is a head that
+     * turns to the player, two pale eyes on its face ({@link #pair}); without, thin fingers reach from its front for
+     * the player in the dark and are snatched back from their lamp ({@link DepthOilLook.Reach}). Ends the solid batch.
+     */
+    private static void knowing(VertexConsumer out, TremorOilPayload oil, Vec3 head, Vec3 cam, double time, double ticks,
+                                boolean eyes) {
+        Minecraft mc = Minecraft.getInstance();
+        // Eased by the game's own time, so that a film shot at a slowed tick rate shows it at its real pace.
+        double dt = knownAt < 0 ? 0 : Math.max(0, Math.min(0.25, time - knownAt));
+        knownAt = time;
+        Vec3 way = way(), to = way.lengthSqr() > 0 && (front == null || way.dot(front) > -0.5) ? way : front;
+        if (to == null) {
+            // It has not moved yet: toward the player, along the nearest axis.
+            Vec3 d = cam.subtract(head);
+            to = Vec3.atLowerCornerOf(net.minecraft.core.Direction.getNearest(d.x, d.y, d.z).getNormal());
+        }
+        front = front == null ? to : front.lerp(to, 1 - Math.exp(-dt / 0.12)).normalize();
+        flow = front;
+        Vec3 across = front.cross(new Vec3(0, 1, 0));
+        across = across.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : across.normalize();
+        Vec3 over = across.cross(front).normalize();
+        flinch += ((oil.held() ? 1 : 0) - flinch) * (1 - Math.exp(-dt / 0.08));
+        seen += ((oil.inRock() ? 0 : 1) - seen) * (1 - Math.exp(-dt / 0.1));
+        squash += ((oil.held() ? 1.0 / 3 : 1) - squash) * (1 - Math.exp(-dt / 0.07));
+        for (int n = 0; n < 3; n++) {
+            // Straight behind its face, not back along its trail: drawing back, the trail lies before it.
+            Vec3 at = head.subtract(front.scale(n * 0.33));
+            float grow = (float) (0.02 + 0.05 * Math.sin(time * 5.3 + n * 1.9) * Math.sin(time * 2.1 + n));
+            black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow, n);
+        }
+        double slot = time / 1.3, f0 = slot - Math.floor(slot);
+        double from = 2 * Math.PI * hash((long) Math.floor(slot) * 7 + 3), till = 2 * Math.PI * hash((long) Math.floor(slot + 1) * 7 + 3);
+        double turn = from + Math.IEEEremainder(till - from, 2 * Math.PI) * f0 * f0 * (3 - 2 * f0);
+        Vec3 headAt = head;
+        for (int n = eyes ? 0 : 1; n < 3; n++) {
+            // The head keeps clear of the copies behind it even drawn in (its eyes are never inside the black).
+            double lead = (n == 0 ? 0.95 : n == 1 ? 0.6 : 0.3) + 0.12 * Math.sin(time * 3.1 + n * 2);
+            lead = n == 0 ? lead - 0.4 * flinch : lead * (1 - 0.85 * flinch);
+            double phi = turn + n * 0.5, off = n == 0 ? 0.2 : 0.33 - 0.06 * n;
+            Vec3 at = head.add(front.scale(lead)).add(across.scale(off * Math.cos(phi))).add(over.scale(off * Math.sin(phi)));
+            if (n == 0) {
+                headAt = at;
+                continue;
+            }
+            float grow = (float) ((n == 1 ? -0.17 : -0.1) + 0.04 * Math.sin(time * 4.4 + n * 3));
+            black(out, at.x - cam.x, at.y - cam.y, at.z - cam.z, grow, 8 + n);
+        }
+        Vec3[] axes = null;
+        if (eyes) {
+            Vec3 toward = cam.subtract(headAt).normalize();
+            gaze = gaze == null ? toward : gaze.lerp(toward, 1 - Math.exp(-dt / 0.1));
+            gaze = gaze.lengthSqr() < 1e-6 ? toward : gaze.normalize();
+            axes = turnedTo(gaze, across);
+            oilBox(out, headAt.subtract(cam), axes, new double[]{0.25, 0.25, 0.25}, 20);
+        } else {
+            Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+            boolean lamp = oil.uv() || mc.player.getMainHandItem().is(tremor.item.TremorItems.LAMP.get())
+                    || mc.player.getOffhandItem().is(tremor.item.TremorItems.LAMP.get());
+            boolean inLight = lamp && inBeam(head.add(front.scale(0.5)), eye, look);
+            for (int k = 0; k < DepthOilLook.Reach.FINGERS; k++) {
+                Vec3 tip = null;
+                long id = 64 + k * 64L;
+                for (double[] cube : DepthOilLook.finger(k, reach.episode(k), reach.length(k), time)) {
+                    tip = head.add(front.scale(cube[0])).add(across.scale(cube[1])).add(over.scale(cube[2]));
+                    black(out, tip.x - cam.x, tip.y - cam.y, tip.z - cam.z, (float) (cube[3] - 1) / 2, id++);
+                }
+                inLight |= lamp && tip != null && inBeam(tip, eye, look);
+            }
+            reach.step(dt, time, inLight, oil.held(), eye.distanceTo(head) - DepthOilLook.Reach.KEEP - DepthOilLook.BASE);
+        }
+        dabs(out, oil.stains(), oil.fullFill(), cam, head, ticks);
+        DeformationRenderer.buffers().endBatch(RenderType.solid());
+        if (eyes) {
+            pair(headAt.subtract(cam), axes, seen * squash * DepthOilLook.lids(time), oil.held() ? 0.012 : 0, time);
+        }
+    }
+
+    /** Axes for a box that faces along {@code f} (unit): its right, its up (as near the world's as may be) and
+     * {@code f}, right-handed; {@code spare} its right if it faces straight up or down. */
+    private static Vec3[] turnedTo(Vec3 f, Vec3 spare) {
+        Vec3 r = new Vec3(0, 1, 0).cross(f);
+        r = r.lengthSqr() < 1e-6 ? spare : r.normalize();
+        return new Vec3[]{r, f.cross(r).normalize(), f};
+    }
+
+    /**
+     * The two eyes on the face of a head at {@code at} (from the camera) that looks along {@code axes[2]}: two pale
+     * blocks two texels square and one proud of the face, two texels apart, level, alike, a texel over its middle;
+     * {@code open} of their height is left (the lids, the slits under the ultraviolet), and they shake {@code tremble}
+     * blocks. Blocks at full brightness whatever the light, as the game's own eyes are, and hidden by whatever is
+     * before them: they never show through the oil or one another.
+     */
+    private static void pair(Vec3 at, Vec3[] axes, double open, double tremble, double time) {
+        if (open < 0.04) {
+            return;
+        }
+        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        RenderType type = RenderType.eyes(PUPIL);
+        VertexConsumer out = buffers.getBuffer(type);
+        Vec3 r = axes[0], u = axes[1], f = axes[2];
+        Vec3 shake = r.scale(tremble * Math.sin(time * 71)).add(u.scale(tremble * Math.sin(time * 53 + 1)));
+        double[] half = {TEXEL, TEXEL * open, TEXEL / 2};
+        for (int s = -1; s <= 1; s += 2) {
+            Vec3 c = at.add(f.scale(0.25 + TEXEL / 2)).add(r.scale(2 * TEXEL * s)).add(u.scale(TEXEL)).add(shake);
+            // Its own two texels of the pupils' texture on every face.
+            float u0 = (s < 0 ? 3 : 10) / 16f, v0 = 6 / 16f;
+            for (int i = 0; i < 3; i++) {
+                for (int side = -1; side <= 1; side += 2) {
+                    if (i == 2 && side < 0) {
+                        continue; // its back lies on the head
+                    }
+                    int j = (i + 1) % 3, k = (i + 2) % 3;
+                    Vec3 n = axes[i].scale(side);
+                    face(out, c.add(n.scale(half[i])), side > 0 ? axes[j] : axes[k], side > 0 ? axes[k] : axes[j],
+                            half[side > 0 ? j : k], half[side > 0 ? k : j], n, u0, v0, u0 + 2 / 16f, v0 + 2 / 16f, -1, 0xF000F0);
+                }
+            }
+        }
+        buffers.endBatch(type);
+    }
+
+    /**
+     * A box of the oil in the solid layer: its middle {@code c} from the camera, its three axes (unit, right-handed)
+     * and its half sizes along them. Black whatever the light; or, in the wet look, each face that looks on open water
+     * or air wears the oil's wet texture at the game's grain (sixteen texels to a block, a window of the texture as
+     * large as the face, {@code id} choosing which), lit by the light before that face as a block is: black where no
+     * light falls, a few pale crests in the lamp's beam, violet under the ultraviolet. The crests creep with the oil
+     * ({@link DepthOilLook#creep}) because the texture is laid that way on each face, and ride with the box.
+     */
+    private static void oilBox(VertexConsumer out, Vec3 c, Vec3[] ax, double[] half, long id) {
+        ClientLevel level = Minecraft.getInstance().level;
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < 3; i++) {
+            for (int s = -1; s <= 1; s += 2) {
+                Vec3 n = ax[i].scale(s), m = c.add(n.scale(half[i]));
+                if (m.dot(n) >= 0) {
+                    continue; // turned away from the camera
+                }
+                // The way the wetness creeps over this face (b, along axis j), and a across it: a then b, their cross
+                // the normal. A turned box: down its sides, forward over its top and bottom.
+                int creep = ax == AXES ? DepthOilLook.creep(n.x, n.y, n.z, flow.x, flow.y, flow.z, hash(id * 6 + i * 2 + s))
+                        : i == 1 ? 5 : 2;
+                int j = creep / 2, k = 3 - i - j;
+                Vec3 b = ax[j].scale(creep % 2 == 0 ? -1 : 1), a = b.cross(n);
+                int colour = 0xFF000000, light = 0;
+                if (wet) {
+                    at.set(frameCam.x + m.x + n.x * 0.3, frameCam.y + m.y + n.y * 0.3, frameCam.z + m.z + n.z * 0.3);
+                    var state = level.getBlockState(at);
+                    if (!state.is(tremor.block.TremorBlocks.OIL.get()) && !state.isSolidRender(level, at)) {
+                        int shade = Math.round(255 * level.getShade(net.minecraft.core.Direction.getNearest(n.x, n.y, n.z), true));
+                        colour = 0xFF000000 | shade << 16 | shade << 8 | shade;
+                        light = net.minecraft.client.renderer.LevelRenderer.getLightColor(level, at);
+                    }
+                }
+                // As many texels as the face is wide, round a middle of its own that stays put as the box swells.
+                double wa = Math.min(16, 32 * half[k]), wb = Math.min(16, 32 * half[j]);
+                double ua = Math.max(wa / 2, Math.min(16 - wa / 2, Math.round(4 + 8 * hash(id * 31 + i * 2 + s + 7)))),
+                        vb = Math.max(wb / 2, Math.min(16 - wb / 2, Math.round(4 + 8 * hash(id * 37 + i * 2 + s + 11))));
+                double mirror = hash(id * 41 + i * 2 + s) < 0.5 ? -wa / 2 : wa / 2;
+                face(out, m, a, b, half[k], half[j], n, wetSprite.getU((float) ((ua - mirror) / 16)),
+                        wetSprite.getV((float) ((vb - wb / 2) / 16)), wetSprite.getU((float) ((ua + mirror) / 16)),
+                        wetSprite.getV((float) ((vb + wb / 2) / 16)), colour, light);
+            }
+        }
+    }
+
+    /**
+     * One face: its middle {@code m} from the camera, its two unit ways across it ({@code a} then {@code b}: their
+     * cross its outward normal {@code n}) and its half sizes along them, the texture from {@code (u0, v0)} at its
+     * corner least along both to {@code (u1, v1)} at the one most along both.
+     */
+    private static void face(VertexConsumer out, Vec3 m, Vec3 a, Vec3 b, double ha, double hb, Vec3 n, float u0, float v0,
+                             float u1, float v1, int colour, int light) {
+        for (int corner = 0; corner < 4; corner++) {
+            int sa = corner == 0 || corner == 3 ? -1 : 1, sb = corner < 2 ? -1 : 1;
+            out.addVertex((float) (m.x + a.x * ha * sa + b.x * hb * sb), (float) (m.y + a.y * ha * sa + b.y * hb * sb),
+                    (float) (m.z + a.z * ha * sa + b.z * hb * sb), colour, sa < 0 ? u0 : u1, sb < 0 ? v0 : v1,
+                    net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, light, (float) n.x, (float) n.y, (float) n.z);
+        }
     }
 
     private static double hash(long n) {

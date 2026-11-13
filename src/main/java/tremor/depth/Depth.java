@@ -109,6 +109,8 @@ public final class Depth {
     /** Whether the oil fluoresces faintly under the ultraviolet ({@code /tremor depth glow on|off}), for the owner to
      * compare. */
     private static boolean glow = true;
+    /** The oil creature's eyes and the light on it ({@code /tremor depth oil eyes|glint <name>}), for the owner to compare. */
+    private static int oilEyes = tremor.core.depth.DepthOilLook.DEFAULT_EYES, oilGlint = tremor.core.depth.DepthOilLook.DEFAULT_GLINT;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
     /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and look ({@code /tremor depth eye <name>}; a run opens the staring one unless another is asked for). */
@@ -387,7 +389,9 @@ public final class Depth {
                         .then(Commands.literal("blocks").executes(ctx -> veinsCommand(ctx, false))))
                         .then(Commands.literal("fill")
                                 .then(Commands.literal("loose").executes(ctx -> fillCommand(ctx, false)))
-                                .then(Commands.literal("full").executes(ctx -> fillCommand(ctx, true)))))
+                                .then(Commands.literal("full").executes(ctx -> fillCommand(ctx, true))))
+                        .then(oilLooks(Commands.literal("eyes"), tremor.core.depth.DepthOilLook.EYES, true))
+                        .then(oilLooks(Commands.literal("glint"), tremor.core.depth.DepthOilLook.GLINTS, false)))
                 .then(Commands.literal("wall").executes(ctx -> wallCommand(ctx, false))
                         .then(Commands.literal("lantern").executes(ctx -> wallCommand(ctx, true))))
                 .then(Commands.literal("pilot").executes(ctx -> {
@@ -912,7 +916,9 @@ public final class Depth {
      * patch is seen coming.
      */
     private static void oilEyeLights(Event e, ServerPlayer player, ServerLevel level, Map<BlockPos, Integer> wanted) {
-        if (e.oil == null || e.oil.inRock()) {
+        // No eyes, no light of theirs (a light with nothing that gives it is a false glow); the pair's is steady.
+        boolean pair = oilEyes == tremor.core.depth.DepthOilLook.EYES_TWO;
+        if (e.oil == null || e.oil.inRock() || oilEyes != tremor.core.depth.DepthOilLook.EYES_OLD && !pair) {
             return;
         }
         Vec3 head = e.world(e.oil.headPosition()), to = player.getEyePosition().subtract(head);
@@ -924,7 +930,7 @@ public final class Depth {
         side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
         double seconds = level.getGameTime() / 20.0;
         for (int which = 0; which < 2; which++) {
-            if (tremor.core.depth.DepthLook.oilEyeShut(which, seconds)) {
+            if (!pair && tremor.core.depth.DepthLook.oilEyeShut(which, seconds)) {
                 continue;
             }
             // Shared between the cell the eye is in and the next one along the way it goes, by how far it is through
@@ -2634,6 +2640,29 @@ public final class Depth {
         return 1;
     }
 
+    /**
+     * {@code /tremor depth oil eyes old|none|two|reach} and {@code /tremor depth oil glint old|none|wet}: the oil
+     * creature's looks to compare in the running game ({@link tremor.core.depth.DepthOilLook}); the client is told with
+     * the creature's next tick.
+     */
+    private static LiteralArgumentBuilder<CommandSourceStack> oilLooks(LiteralArgumentBuilder<CommandSourceStack> to,
+                                                                       String[] names, boolean eyes) {
+        for (int n = 0; n < names.length; n++) {
+            int look = n;
+            to.then(Commands.literal(names[n]).executes(ctx -> {
+                if (eyes) {
+                    oilEyes = look;
+                } else {
+                    oilGlint = look;
+                }
+                ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's " + (eyes ? "eyes " : "glint ")
+                        + names[look]), false);
+                return 1;
+            }));
+        }
+        return to;
+    }
+
     /** Rock on a vein ahead of the oil: a trail marked over it, or the block scheduled to go black, by the veins' way. */
     private static boolean vein(Event e, ServerLevel level, BlockPos b, long at) {
         if (!veinTrails) {
@@ -2760,7 +2789,8 @@ public final class Depth {
         BlockPos from = w.left().offset(-w.right()[0] * 2, w.height() / 2, -w.right()[1] * 2);
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
                 from.getZ() + 0.5, false, e.uv, false, (float) e.charge, -1, new long[0], pilot, glow,
-                stainPairs(e, player.blockPosition(), 24), fullFill, false, Long.MIN_VALUE));
+                stainPairs(e, player.blockPosition(), 24), fullFill, false, Long.MIN_VALUE,
+                tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint)));
     }
 
     /** Rock at {@code pos} (if it is rock the stain can take) is to go black at game tick {@code at}, or sooner. */
@@ -2826,13 +2856,13 @@ public final class Depth {
         if (e.oil == null) {
             PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.uv, false,
                     (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
-                    slowPilot, e.searAt));
+                    slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint)));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.uv,
                 e.held, (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
-                slowPilot, e.searAt));
+                slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint)));
     }
 
     /** The barrel's slot the lamp lies in (the middle of its middle row). */
