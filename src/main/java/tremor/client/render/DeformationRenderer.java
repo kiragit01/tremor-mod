@@ -719,13 +719,14 @@ public final class DeformationRenderer {
     private static void drawBog(RenderLevelStageEvent event) {
         net.minecraft.world.phys.Vec3 cam = event.getCamera().getPosition();
         MultiBufferSource.BufferSource out = buffers();
-        int n = SwallowPaint.bog(out.getBuffer(RenderType.solid()), Minecraft.getInstance().level, cam.x, cam.y,
-                cam.z);
+        int n = SwallowPaint.bog(out, Minecraft.getInstance().level, cam.x, cam.y, cam.z);
         if (n > 0) {
             RenderSystem.enablePolygonOffset();
             RenderSystem.polygonOffset(POLYGON_OFFSET_FACTOR, POLYGON_OFFSET_UNITS);
         }
         out.endBatch(RenderType.solid());
+        out.endBatch(RenderType.cutoutMipped());
+        out.endBatch(RenderType.cutout());
         if (n > 0) {
             RenderSystem.polygonOffset(0f, 0f);
             RenderSystem.disablePolygonOffset();

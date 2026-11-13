@@ -3,6 +3,7 @@ package tremor.client.render;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
@@ -16,6 +17,7 @@ import tremor.core.shape.AwakeningField;
 import tremor.core.shape.SwallowBlots;
 import tremor.core.shape.SwallowInside;
 import tremor.core.shape.SwallowShape;
+import tremor.core.shape.SwallowStain;
 
 import java.util.List;
 
@@ -131,11 +133,13 @@ final class SwallowPaint {
      * texture; the player sinks into it (the quicksand: real blocks drawn as they were). It heals in dabs as the
      * swallowing settles. {@code cam*} the camera; returns the vertices emitted. Render thread only.
      */
-    static int bog(VertexConsumer out, ClientLevel level, double camX, double camY, double camZ) {
-        if (level == null || AwakeningGround.look() != SwallowShape.BOG || !(AwakeningGround.insideShare() > 0)) {
+    static int bog(MultiBufferSource.BufferSource out, ClientLevel level, double camX, double camY, double camZ) {
+        if (level == null || !SwallowShape.isBog(AwakeningGround.look()) || !(AwakeningGround.insideShare() > 0)) {
             return 0;
         }
         sprites(level);
+        boolean stain = AwakeningGround.look() == SwallowShape.BOG;
+        VertexConsumer solid = out.getBuffer(RenderType.solid());
         Vec3 focus = AwakeningGround.insideFocus();
         double secondsNow = AwakeningGround.insideSeconds(), shareNow = AwakeningGround.insideShare();
         int fx = net.minecraft.util.Mth.floor(focus.x()), fy = net.minecraft.util.Mth.floor(focus.y() - 1e-3);
@@ -157,6 +161,7 @@ final class SwallowPaint {
                     continue;
                 }
                 double column = SwallowInside.chance(SwallowInside.key(x, 0, z, 0, 7));
+                double covered = 0;
                 for (Direction d : Direction.values()) {
                     if (d == Direction.DOWN) {
                         continue;
@@ -170,8 +175,18 @@ final class SwallowPaint {
                     for (int y = top; y >= low; y--) {
                         int f = d.ordinal();
                         long key = SwallowInside.key(x, y, z, 0, f);
-                        double p = Math.min(shareNow, SwallowShape.bog(secondsNow, distance,
-                                SwallowInside.chance(key), column));
+                        int inked = 0;
+                        double p;
+                        if (stain) {
+                            inked = SwallowStain.mask(x, y, z, f, secondsNow, focus.x(), focus.z(), shareNow, rows, 0);
+                            p = inked == 256 ? 1 : inked > 0 ? 0.5 : 0;
+                        } else {
+                            p = Math.min(shareNow, SwallowShape.bog(secondsNow, distance, SwallowInside.chance(key),
+                                    column));
+                        }
+                        if (d == Direction.UP) {
+                            covered = stain ? inked / 256.0 : Math.max(0, p);
+                        }
                         if (!(p > 0)) {
                             continue;
                         }
@@ -180,21 +195,94 @@ final class SwallowPaint {
                         float bx = (float) (x - camX), by = (float) (y - camY), bz = (float) (z - camZ);
                         float lift = DAB_LIFT * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz)
                                 / DeformationRenderer.GROW_DISTANCE);
+                        if (stain && p < 1) {
+                            int count = SwallowBlots.rects(rows, 0, dabs);
+                            for (int k = 0; k < count; k++) {
+                                int o = 4 * k;
+                                n += quad(solid, BOG, f, dabs[o], dabs[o + 1], dabs[o + 2], dabs[o + 3], bx, by, bz, 1,
+                                        0, lift, light, false, 0, shade, key);
+                            }
+                            continue;
+                        }
                         if (p >= 1) {
-                            n += quad(out, BOG, f, 0, 0, 16, 16, bx, by, bz, 1, 0, lift, light, false, 0, shade, key);
+                            n += quad(solid, BOG, f, 0, 0, 16, 16, bx, by, bz, 1, 0, lift, light, false, 0, shade, key);
                             continue;
                         }
                         int count = SwallowInside.dabs(key, p, f >= 2, dabs);
                         for (int k = 0; k < count; k++) {
                             int o = 4 * k;
-                            n += quad(out, BOG, f, dabs[o], dabs[o + 1], dabs[o + 2], dabs[o + 3], bx, by, bz, 1, 0,
+                            n += quad(solid, BOG, f, dabs[o], dabs[o + 1], dabs[o + 2], dabs[o + 3], bx, by, bz, 1, 0,
                                     lift, light, false, 0, shade, key);
                         }
                     }
                 }
+                if (covered > 0) {
+                    n += plant(out, level, pos.set(x, top + 1, z), camX, camY, camZ, covered);
+                }
             }
         }
         return n;
+    }
+
+    /**
+     * A plant standing on the bog goes black with it: drawn again over itself, its colour taken down by the share of
+     * the face under it that is black ({@code covered}). Returns the vertices emitted (a rough count).
+     */
+    private static int plant(MultiBufferSource.BufferSource out, ClientLevel level,
+                             net.minecraft.core.BlockPos pos, double camX, double camY, double camZ, double covered) {
+        net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+        if (state.isAir() || state.isSolidRender(level, pos) || !state.getFluidState().isEmpty()
+                || state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+            return 0;
+        }
+        com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
+        pose.translate(pos.getX() - camX, pos.getY() - camY, pos.getZ() - camZ);
+        RenderType type = net.minecraft.client.renderer.ItemBlockRenderTypes.getChunkRenderType(state);
+        float dim = (float) (1 - covered);
+        VertexConsumer dark = new Dimmed(out.getBuffer(type), dim);
+        Minecraft.getInstance().getBlockRenderer().renderBatched(state, pos, level, pose, dark, false,
+                net.minecraft.util.RandomSource.create(state.getSeed(pos)),
+                net.neoforged.neoforge.client.model.data.ModelData.EMPTY, type);
+        return 4;
+    }
+
+    /** Passes vertices on with their colour taken down by a factor (a plant going black with the bog). */
+    private record Dimmed(VertexConsumer to, float dim) implements VertexConsumer {
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            to.addVertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
+            to.setColor(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            to.setUv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            to.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            to.setUv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            to.setNormal(x, y, z);
+            return this;
+        }
     }
 
     /**

@@ -13,8 +13,16 @@ public final class SwallowShape {
      * lips that fold outward over deeper layers, the player sinking between them, until they close over; no hill at all, the
      * ground round the player going to a black bog that draws them down (the owner, 2026-11-13: odd that the oil, a
      * liquid, rises as a hill), meant for the inside {@link SwallowInside#EATEN} ({@link #bog}). */
-    public static final int PLAIN = 0, WINDOW = 1, FIST = 2, WAVE = 3, FLESH = 4, OPENS = 5, BOG = 6;
-    public static final String[] NAMES = {"plain", "window", "fist", "wave", "flesh", "opens", "bog"};
+    public static final int PLAIN = 0, WINDOW = 1, FIST = 2, WAVE = 3, FLESH = 4, OPENS = 5, BOG = 6, BOG_BLOCKS = 7;
+    public static final String[] NAMES = {"plain", "window", "fist", "wave", "flesh", "opens", "bog", "bogblocks"};
+
+    /**
+     * Whether the look is a bog: {@link #BOG}, its black one continuous stain ({@link SwallowStain}), or
+     * {@link #BOG_BLOCKS}, the same bog in the dabs face by face ({@link #bog}), kept for a before and after.
+     */
+    public static boolean isBog(int look) {
+        return look == BOG || look == BOG_BLOCKS;
+    }
     /**
      * {@link #BOG}: the black starts at the feet this long into the swallowing (seconds), this much later for every
      * block out, and up to this much later by chance; a face takes this long from its first dab to covered. It reaches

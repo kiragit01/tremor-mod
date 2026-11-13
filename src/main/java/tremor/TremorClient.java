@@ -75,6 +75,7 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.HollowStride::onJump);
         // The emerging hill's clock first too: its rumble follows it in the same tick.
         game.addListener(tremor.client.awakening.ClientEmerge::onClientTick);
+        game.addListener(tremor.client.awakening.ClientRise::onClientTick);
         game.addListener(tremor.client.sound.AwakeningSounds::onClientTick);
         game.addListener(tremor.client.sound.AwakeningSounds::onLoggingOut);
         game.addListener(tremor.client.sound.WorldSilence::onClientTick);

@@ -140,6 +140,17 @@ final class Awakening {
      * the focus as in an ambush, held from the start; the clients draw it as a black bog.
      */
     private boolean bog;
+    /**
+     * A victor taken by the bog comes back from under the ground (the owner: as if pulled out of a puddle): a pit of
+     * quicksand is opened at the swallow point ({@link Quicksand#pit}), this wide and deep, they are put into it this
+     * deep as they come out of the hollow under the black screen, and rise out of it on their client
+     * ({@code tremor.client.awakening.ClientRise}) once the screen comes back; the clients draw the puddle.
+     */
+    private static final double BOG_PIT = 2.0, BOG_PIT_DEPTH = 2.4, BOG_UNDER = 2.0;
+    /** {@link #BOG_PIT}: whether this victory's return is from under the ground. */
+    private boolean bogReturn;
+    /** A victor not out of the bog this long (ticks) after the settling should have ended is let go all the same. */
+    private static final int BOG_OUT_LIMIT = 200;
     /** The look bog pulls the target under over this long (ticks): the eyes go under about three seconds in. */
     private static final int BOG_TICKS = 84;
     final Vec3 center;
@@ -300,7 +311,7 @@ final class Awakening {
             case EMERGING -> holdVictor(now);
             case SETTLING -> {
                 holdVictor(now);
-                if (clock.over(now) && victorOut()) {
+                if (clock.over(now) && victorOut() && (victor == null || !bogReturn)) {
                     AwakeningManager.end(this, End.VICTORY, targetName + " came out of the ground at "
                             + text(focus));
                 }
@@ -328,6 +339,12 @@ final class Awakening {
             undarken(player);
         }
         focus = at;
+        bogReturn = bog && Quicksand.fits(level, focus, 1);
+        if (bogReturn) {
+            quicksand = new Quicksand(level, focus, 1);
+            quicksand.quiet = true;
+            quicksand.pit(this, BOG_PIT, BOG_PIT_DEPTH);
+        }
         emergeAt = now + AwakeningRules.emergeDelay(TremorConfig.COMMON.hollow.fadeTicks.get(),
                 TremorConfig.COMMON.awakening.emergeTicks.get());
         Tremor.LOGGER.info("Awakening #{}: {} destroyed the node, the hill at {} rises in {} s", id, targetName,
@@ -389,6 +406,10 @@ final class Awakening {
         }
         victor = player;
         victorRooted = true;
+        if (bogReturn) {
+            // The hand-over under the black screen: into the pit, the eyes under its surface.
+            player.teleportTo(player.getX(), focus.y() - BOG_UNDER, player.getZ());
+        }
         root.start(player);
         Tremor.LOGGER.info("Awakening #{}: {} is in the hill at {}, held", id, targetName,
                 text(vec(player.position())));
@@ -409,6 +430,17 @@ final class Awakening {
             root.release();
             victor = null;
             Tremor.LOGGER.info("Awakening #{}: {} {} in the hill, let go", id, targetName, gone);
+            return;
+        }
+        if (bogReturn && phase == Phase.SETTLING && now >= clock.start()) {
+            // Rising out of the bog on its client: not held up or down, only kept from walking off; let go once out.
+            if (victor.getY() >= focus.y() - 0.1 || clock.elapsed(now) > clock.ticks() + BOG_OUT_LIMIT) {
+                root.release();
+                victor = null;
+                quicksand.closePit(this);
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Awakening #%d: %s is out of the bog %.1f s into "
+                        + "the settling", id, targetName, seconds(clock.elapsed(now))));
+            }
             return;
         }
         if (phase == Phase.SETTLING && now >= clock.start()) {
@@ -616,10 +648,11 @@ final class Awakening {
             }
             // shortcut: where no quicksand can form the bog is drawn but the player is not drawn down (taken at the
             // end as from a hill); upgrade once the bog is chosen.
-            bog = TremorAwakeningPayload.serverLook == tremor.core.shape.SwallowShape.BOG
+            bog = tremor.core.shape.SwallowShape.isBog(TremorAwakeningPayload.serverLook)
                     && Quicksand.fits(level, focus, 1);
             if (bog) {
                 quicksand = new Quicksand(level, focus, 1);
+                quicksand.quiet = true;
             }
             setPhase(Phase.SWALLOWING, now, bog ? BOG_TICKS : TremorConfig.COMMON.awakening.swallowTicks.get());
             Tremor.LOGGER.info("Awakening #{}: {} did not get out, the ground swallows them at {}", id, targetName,

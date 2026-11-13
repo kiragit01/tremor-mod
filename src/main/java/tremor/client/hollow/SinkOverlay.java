@@ -53,6 +53,10 @@ public final class SinkOverlay {
     }
 
     private static void render(GuiGraphics graphics, DeltaTracker delta) {
+        if (HollowSink.under() && net.minecraft.client.Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
+            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xFF000000);
+            return;
+        }
         double sink = HollowSink.at(delta.getGameTimeDeltaPartialTick(false));
         if (SinkCurve.edge(sink) < INVISIBLE) {
             return;
