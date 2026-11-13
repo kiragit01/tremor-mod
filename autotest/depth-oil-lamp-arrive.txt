@@ -1,0 +1,43 @@
+# The plain lamp found by sight at the arrival (the owner: its glow the first thing the player sees in the dark), a
+# film on normal (seed 1), HUD off, at the game's own brightness: arrived at the hole, the lamp floating lit some four
+# blocks off to the side, frames la<number> looking towards it and round about it.
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud off
+look 250 12
+screenshot la000
+wait 20
+screenshot la001
+wait 20
+screenshot la002
+look 210 5
+wait 4
+screenshot la003
+look 290 5
+wait 4
+screenshot la004
+look 170 0
+wait 4
+screenshot la005
+look 250 12
+wait 40
+screenshot la006
+hold forward 8
+wait 10
+screenshot la007
+hud on
+cmd tremor depth leave
+wait 80

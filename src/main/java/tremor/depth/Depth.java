@@ -1778,7 +1778,7 @@ public final class Depth {
     }
 
     /** How bright the plain lamp shines where it floats, let go (its block's light). */
-    static final int FLOATING_LAMP_LIGHT = 14;
+    static final int FLOATING_LAMP_LIGHT = 15;
 
     /**
      * The plain lamp as the player arrives: not given, but floating lit in the water a few blocks in front of where they
@@ -1793,7 +1793,7 @@ public final class Depth {
             flat = new Vec3(-e.facing[1], 0, e.facing[0]);
         }
         Vec3 at = eye;
-        for (double d = 3; d >= 1; d -= 0.5) {
+        for (double d = 4.5; d >= 1; d -= 0.5) {
             Vec3 p = eye.add(flat.scale(d)).add(0, -0.3, 0);
             if (level.getBlockState(BlockPos.containing(p)).getCollisionShape(level, BlockPos.containing(p)).isEmpty()) {
                 at = p;
