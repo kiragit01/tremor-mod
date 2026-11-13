@@ -111,9 +111,9 @@ public final class Depth {
     private static boolean glow = true;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
-    /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and way ({@code /tremor depth eye black}, the one left). */
+    /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and look ({@code /tremor depth eye <name>}; a run opens the staring one unless another is asked for). */
     private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
-    private static int eyeLook;
+    private static int eyeLook = tremor.core.depth.DepthLook.EYE;
     /**
      * Whether the next run's first frame is the creature swimming up out of the dark ({@code /tremor depth opening up},
      * the default) or the old one, its flank found beside the player ({@code old}).

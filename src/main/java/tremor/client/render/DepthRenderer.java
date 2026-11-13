@@ -865,6 +865,10 @@ public final class DepthRenderer {
 
     // ---- the eye: the hide caving into a funnel that follows the player, a black lens in it, a white pupil on it ----
 
+    /** The most the funnel opens or fills back in one frame: under a block of its depth. */
+    private static final double OPEN_STEP = 0.8 / DepthLook.FUNNEL_DEEP;
+    /** The most the funnel travels over the flank in one frame (blocks): its steepest wall then sinks under a block. */
+    private static final double TRAVEL_STEP = 0.12;
     /** The funnel: where it is on the flank, how open, its throat. */
     static double funnelU = Double.NaN, funnelTheta, funnelOpen, throat = DepthLook.THROAT_WIDE;
     private static double flickU, flickT;
@@ -889,7 +893,11 @@ public final class DepthRenderer {
      * the pupil shrinking over four ticks of the scene's time while the beam is on it.
      */
     private static void funnel(double t, Vector3f lookWorld) {
-        funnelOpen = DepthClient.chaseTime(0) >= 0 ? 0 : DepthEyes.open(eye, t);
+        double wide = DepthClient.chaseTime(0) >= 0 ? 0 : DepthEyes.open(eye, t);
+        // Never more than a step a frame, so no column of the funnel sinks more than a block between two frames however
+        // late a frame comes (three ticks' opening popped copies at the throat); a cut of the scene takes it at once.
+        boolean cut = Double.isNaN(funnelAt) || Math.abs(t - funnelAt) > 0.5;
+        funnelOpen = cut ? wide : funnelOpen + Math.max(-OPEN_STEP, Math.min(OPEN_STEP, wide - funnelOpen));
         // Moved by the scene's own time, so a slowed film sees it move as slowly as everything else.
         double dt = Double.isNaN(funnelAt) ? 0 : Math.max(0, Math.min(0.5, t - funnelAt));
         funnelAt = t;
@@ -900,7 +908,9 @@ public final class DepthRenderer {
             heardZ = camZ;
         }
         double[] heard = eye == DepthEyes.BLIND ? pose.body(heardX, heardY, heardZ) : new double[]{cu, cv, cw};
-        double[] target = DepthLook.funnelTarget(heard[0], heard[1], heard[2]);
+        // (A staring eye keeps itself where the player looks at the flank: DepthEyes.place.)
+        double[] target = DepthEyes.place(eye, DepthLook.funnelTarget(heard[0], heard[1], heard[2]), funnelOpen <= 0,
+                -dot(lookWorld, pose.f()), dot(lookWorld, pose.up()), dot(lookWorld, pose.side()));
         if (t > flickUntil || t < flickUntil - 2) {
             double r = Math.random();
             flickU = r < 0.5 ? (Math.random() - 0.5) * 1.2 : 0;
@@ -913,9 +923,12 @@ public final class DepthRenderer {
             lensU = lensS = pupilA = pupilB = 0;
         } else if (eye != DepthEyes.PIT) {
             // (The pit, a hole into the body, stays where it opened.)
-            double k = 1 - Math.exp(-dt / 0.45), q = 1 - Math.exp(-dt / 0.08);
-            funnelU += (target[0] - funnelU) * k + flickU * q * 0.15;
-            funnelTheta += Math.IEEEremainder(target[1] - funnelTheta, 2 * Math.PI) * k + flickT * q * 0.15;
+            // (A staring eye crawls and does not twitch: its pupils do the following.)
+            double k = 1 - Math.exp(-dt / DepthEyes.travel(eye, t)), q = DepthEyes.stares(eye) ? 0 : 1 - Math.exp(-dt / 0.08);
+            // Its travel, too, never more than a step a frame (a late frame took it far enough to pop copies).
+            funnelU += Math.max(-TRAVEL_STEP, Math.min(TRAVEL_STEP, (target[0] - funnelU) * k + flickU * q * 0.15));
+            funnelTheta += Math.max(-TRAVEL_STEP, Math.min(TRAVEL_STEP, DepthBody.RADIUS * (Math.IEEEremainder(
+                    target[1] - funnelTheta, 2 * Math.PI) * k + flickT * q * 0.15))) / DepthBody.RADIUS;
         }
         boolean beam = false;
         if (funnelOpen > 0) {
