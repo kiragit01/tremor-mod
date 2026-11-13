@@ -2,7 +2,9 @@
 # runner autopilot, straight for the oil, on normal): seed 3, where a hill of the swarm runs in the runner's own
 # lane, then seed 1, where none does. From the eyes (e3_, e1_: a frame every 2 ticks from the moment the wave is at
 # their heels), then from behind (b3_, b1_). The changing blocks must stay the floor under the feet: the runner is
-# never to be seen wading in them up to the knees or the chest without being caught.
+# never to be seen wading in them up to the knees or the chest without being caught. Last a plain sprinter on seed 3,
+# who is caught (c3_, from the eyes, a frame every 2 ticks up to a second and a half after the catch): the screen must
+# fade to black as the ground closes over them, never cut to it.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixrender-carpet.txt
 cmd tremor status on
 render 12
@@ -55,6 +57,24 @@ every 2 b1_
 waitfor 600 wasteland: (SINKING|CAUGHT)
 every 0 b1_
 view first
+wait 140
+cmd tremor wasteland leave
+wait 60
+log --- seed 3, a plain sprinter: caught, the screen fading to black as the ground closes over them
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 160
+every 2 c3_
+waitfor 600 wasteland: CAUGHT
+wait 30
+every 0 c3_
 wait 140
 cmd tremor wasteland leave
 wait 60

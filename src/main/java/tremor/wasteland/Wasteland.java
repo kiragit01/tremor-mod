@@ -67,8 +67,12 @@ public final class Wasteland {
     /** The client hears where the wave is this often (ticks). */
     static final int REPORT_TICKS = 5;
     static final double CATCH_HEIGHT = 1.5;
-    /** The ground this high under the player starts the fade of being caught (blocks). */
-    static final double CLOSING_HEIGHT = 0.15;
+    /**
+     * The ground this high under the player starts the fade of being caught (blocks): their feet half a block deep in
+     * what is drawn. The wave's feet are held down until the last block before they catch (FrontField.low), so lower
+     * than this nothing has closed over the player yet, and the screen would go dark round a runner who keeps ahead.
+     */
+    static final double CLOSING_HEIGHT = 0.5;
     static final double DROP_MIN = 20, DROP_MAX = 29;
     static final int LID_TICKS = 40;
     /** The oil takes a player who has not moved more than STILL_RADIUS blocks for STILL_TICKS. */
