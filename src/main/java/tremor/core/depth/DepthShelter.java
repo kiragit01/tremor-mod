@@ -12,12 +12,12 @@ import java.util.Random;
  * round the pocket with knobs and spurs on it and bites out of its outer layer, never a neat box.
  * <p>
  * In cells round the shelter's origin (the floor of the route point there): the pocket is 2 by 2 and 2 high at
- * {@code x, z} in {0, 1}, {@code y} in {0, 1}, a faint light in its top; under it the throat, the same 2 by 2 at
+ * {@code x, z} in {0, 1}, {@code y} in {0, 1}, its lantern in a niche in the roof; under it the throat, the same 2 by 2 at
  * {@code y = -1}, stays water and opens downward into the open water; the pocket is walled on every side and above,
  * so the water round it never flows in (water does not rise) and the air stays.
  */
 public final class DepthShelter {
-    /** Kinds of cell: three dark materials, the air of the pocket, and the air with the light in it. */
+    /** Kinds of cell: three dark materials, the air of the pocket, and the niche in its roof with the lantern in it. */
     public static final int AIR = 3, LIGHT = 4;
 
     private DepthShelter() {
@@ -100,6 +100,14 @@ public final class DepthShelter {
                 }
             }
         }
+        // The pocket's lantern hangs in a niche in its roof over one corner (a different one each), above the pocket,
+        // so a swimmer coming up into it cannot catch a head on it; the niche walled round and capped, so no water
+        // comes in through it.
+        int lx = index & 1, lz = index >> 1 & 1;
+        cells.put(key(lx, 2, lz), LIGHT);
+        put(cells, lx == 0 ? -1 : 2, 2, lz, random.nextInt(3));
+        put(cells, lx, 2, lz == 0 ? -1 : 2, random.nextInt(3));
+        put(cells, lx, 3, lz, random.nextInt(3));
         List<int[]> out = new ArrayList<>();
         for (Map.Entry<Long, Integer> c : cells.entrySet()) {
             long k = c.getKey();
@@ -111,9 +119,7 @@ public final class DepthShelter {
         for (int x = 0; x <= 1; x++) {
             for (int y = 0; y <= 1; y++) {
                 for (int z = 0; z <= 1; z++) {
-                    // The light in one top corner (a different one each), where the head does not go first.
-                    boolean light = y == 1 && x == (index & 1) && z == (index >> 1 & 1);
-                    out.add(new int[]{x, y, z, light ? LIGHT : AIR});
+                    out.add(new int[]{x, y, z, AIR});
                 }
             }
         }

@@ -21,9 +21,18 @@ class DepthShelterTest {
                 }
                 int air = 0, light = 0;
                 for (Map.Entry<String, Integer> c : at.entrySet()) {
-                    if (c.getValue() >= DepthShelter.AIR) {
-                        air++;
-                        light += c.getValue() == DepthShelter.LIGHT ? 1 : 0;
+                    air += c.getValue() == DepthShelter.AIR ? 1 : 0;
+                    if (c.getValue() == DepthShelter.LIGHT) {
+                        light++;
+                        // In a niche over the pocket, out of a rising head's way, walled round and capped.
+                        String[] p = c.getKey().split(" ");
+                        int x = Integer.parseInt(p[0]), y = Integer.parseInt(p[1]), z = Integer.parseInt(p[2]);
+                        assertEquals(2, y);
+                        int[][] round = {{x - 1, y, z}, {x + 1, y, z}, {x, y, z - 1}, {x, y, z + 1}, {x, y + 1, z}};
+                        for (int[] n : round) {
+                            Integer kind = at.get(n[0] + " " + n[1] + " " + n[2]);
+                            assertTrue(kind != null && kind < DepthShelter.AIR, "the niche is open at " + n[0] + " " + n[1] + " " + n[2]);
+                        }
                     }
                 }
                 assertEquals(8, air);
