@@ -49,9 +49,14 @@ public final class RitualRules {
     public static final int TAKE_TICKS = 30;
     /** The huge one aims this many of its side lengths past the player: it rolls over them, it does not stop on them. */
     public static final double OVERSHOOT_SIDES = 2.5;
-    /** A ritual whose huge one has not got the player this long after it was one (game ticks) gives up. */
-    public static final int TAKE_GIVE_UP_TICKS = 45 * 20;
-    /** A whole ritual gives up after this long (game ticks) whatever it is doing. */
+    /**
+     * The huge one that has not got over the player this long after it was one (game ticks) is not waited for: the oil
+     * that holds the player takes them itself.
+     */
+    public static final int TAKE_CAP_TICKS = 12 * 20;
+    /** With no huge one at all (none of the multitude found ground to rise from) the oil takes them after this long. */
+    public static final int ALONE_TICKS = 6 * 20;
+    /** And after this long (game ticks) from the call whatever the ritual is doing: nothing puts the outcome off. */
     public static final int GIVE_UP_TICKS = 150 * 20;
 
     private RitualRules() {

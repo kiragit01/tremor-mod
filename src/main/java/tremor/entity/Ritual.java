@@ -8,7 +8,9 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
+import tremor.awakening.Bog;
 import tremor.core.behavior.RitualRules;
+
 import tremor.core.behavior.Stage;
 import tremor.core.graph.SurfaceGraph;
 import tremor.core.math.Vec3;
@@ -66,6 +68,8 @@ public final class Ritual {
         int next;
         TremorRuntime huge;
         long coveredAt = -1;
+        /** The oil bog that holds the player from the call to the taking. */
+        Bog bog;
 
         State(ServerPlayer player, net.minecraft.world.phys.Vec3 focus, long now, Random random) {
             this.player = player.getUUID();
@@ -161,6 +165,8 @@ public final class Ritual {
         }
         State state = new State(player, focus, level.getGameTime(), new Random(level.getRandom().nextLong()));
         RITUALS.put(level, state);
+        // From this moment the player is held, wherever they are: the oil wells up under their feet.
+        state.bog = focus == null ? Bog.open(player) : Bog.show(level, focus);
         Frenzy.calm(level);
         net.minecraft.world.phys.Vec3 p = state.at(player);
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
@@ -227,18 +233,25 @@ public final class Ritual {
             return;
         }
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(state.player);
+        boolean there = player != null && player.isAlive() && player.level() == level;
+        if (there && state.focus == null) {
+            // Held every tick, whatever the phase; at the taking the mud gives way under them as the screen goes dark.
+            state.bog.tick(player, state.phase != Phase.TAKEN ? 0
+                    : (now - state.coveredAt) / (double) RitualRules.TAKE_TICKS);
+        }
         if (state.phase == Phase.TAKEN) {
             if (now - state.coveredAt >= RitualRules.TAKE_TICKS) {
                 take(level, state, player);
             }
             return;
         }
-        if (player == null || !player.isAlive() || player.level() != level) {
+        if (!there) {
             end(level, state, "its player is gone");
             return;
         }
         if (now - state.started > RitualRules.GIVE_UP_TICKS) {
-            end(level, state, "it took too long");
+            // Whatever held the multitude up, the outcome is the same: the oil has the player and takes them itself.
+            cover(state, player, now, "it took too long: the oil takes them itself");
             return;
         }
         state.members.removeIf(m -> m.entity() == null || m.entity().leaving() || m.entity().absorbed()
@@ -279,10 +292,20 @@ public final class Ritual {
             TremorEntity risen = null;
             for (int attempt = 0; attempt <= RETRIES.length && risen == null; attempt++) {
                 double d = riser.distance() + (attempt == 0 ? 0 : RETRIES[attempt - 1]);
-                BlockPos at = BlockPos.containing(p.x + Math.cos(riser.angle()) * d, p.y,
-                        p.z + Math.sin(riser.angle()) * d);
+                double x = p.x + Math.cos(riser.angle()) * d, z = p.z + Math.sin(riser.angle()) * d;
                 // Natural: once the player is gone and nobody is near, its halves leave by themselves.
-                risen = TremorManager.spawn(level, at, true, false);
+                risen = TremorManager.spawn(level, BlockPos.containing(x, p.y, z), true, false);
+                if (risen == null) {
+                    // No ground at the player's own height there (they stand on a pillar, in a pit, under a hill):
+                    // it rises on the open ground of that place, wherever that lies.
+                    int top = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types
+                            .MOTION_BLOCKING_NO_LEAVES, net.minecraft.util.Mth.floor(x), net.minecraft.util.Mth.floor(z));
+                    risen = TremorManager.spawn(level, BlockPos.containing(x, top, z), true, false);
+                }
+            }
+            if (risen == null) {
+                Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "Ritual: no ground for one of the multitude "
+                        + "%.0f blocks off (way %.0f degrees)", riser.distance(), Math.toDegrees(riser.angle())));
             }
             TremorRuntime runtime = risen == null ? null : TremorManager.byInstance(level, risen.instance());
             if (runtime != null) {
@@ -300,7 +323,13 @@ public final class Ritual {
             return;
         }
         if (allRisen && state.members.isEmpty()) {
-            end(level, state, "none of the multitude could rise");
+            // No ground for any of them (an island in the sky, a sealed vault): the oil alone takes the player.
+            state.phase = Phase.TAKING;
+            state.phaseSince = now;
+            state.huge = null;
+            Tremor.LOGGER.info("Ritual: none of the multitude could rise; the oil will take {} itself",
+                    player.getGameProfile().getName());
+            tell(player, "ritual: TAKING");
             return;
         }
         if (since % AIM_TICKS != 0) {
@@ -337,30 +366,44 @@ public final class Ritual {
 
     private static void taking(ServerLevel level, State state, ServerPlayer player, long now) {
         net.minecraft.world.phys.Vec3 p = state.at(player);
-        TremorEntity huge = state.huge.entity();
+        TremorEntity huge = state.huge == null ? null : state.huge.entity();
         if (huge == null || !state.members.contains(state.huge)) {
-            end(level, state, "the huge one is gone");
+            // No huge one (none could rise, or it is gone): the outcome is the same, a little later.
+            if (now - state.phaseSince >= RitualRules.ALONE_TICKS) {
+                cover(state, player, now, "no huge one: the oil takes them itself");
+            }
             return;
         }
         Vec3 at = huge.crawler().position();
         double side = huge.shape().sigmaSide();
         double d = Math.hypot(at.x() - p.x, at.z() - p.z);
-        // Its middle may be well below the player (down in a pit or a crater) or above: its hill reaches them anyway.
-        if (d <= RitualRules.COVER_SIDES * side && Math.abs(at.y() - p.y) <= side + huge.shape().amplitude()) {
-            state.phase = Phase.TAKEN;
-            state.coveredAt = now;
-            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, RitualRules.CLOSE_TICKS));
-            Tremor.LOGGER.info("Ritual: the huge one has {} under it", player.getGameProfile().getName());
+        // Sideways only: its middle may be far below the player (they stand on a pillar, on a roof) or above (in a
+        // pit, a cellar); the oil that holds them is its own and draws them under all the same.
+        if (d <= RitualRules.COVER_SIDES * side) {
+            cover(state, player, now, "the huge one has them under it");
             return;
         }
-        if (now - state.phaseSince > RitualRules.TAKE_GIVE_UP_TICKS) {
-            end(level, state, "the huge one could not reach its player");
+        if (now - state.phaseSince > RitualRules.TAKE_CAP_TICKS) {
+            cover(state, player, now, "the huge one could not reach them: the oil takes them itself");
             return;
         }
         if ((now - state.phaseSince) % AIM_TICKS == 0) {
             double[] to = RitualRules.past(at.x(), at.z(), p.x, p.z, side);
             goTo(state.huge, to[0], p.y, to[1]);
         }
+    }
+
+    /**
+     * The taking begins, whatever brought it on ({@code why}: the huge one over the player, or the time the ritual
+     * allows itself run out): the screen goes dark on the player's client while the bog draws them under
+     * ({@link Bog#tick}), and {@link RitualRules#TAKE_TICKS} later they are taken ({@link #take}). Nothing a player
+     * does after the call keeps this from coming.
+     */
+    private static void cover(State state, ServerPlayer player, long now, String why) {
+        state.phase = Phase.TAKEN;
+        state.coveredAt = now;
+        PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, RitualRules.CLOSE_TICKS));
+        Tremor.LOGGER.info("Ritual: {} is taken ({})", player.getGameProfile().getName(), why);
     }
 
     /**
@@ -404,6 +447,7 @@ public final class Ritual {
             member.setAi(true);
         }
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(state.player);
+        state.bog.close(player); // the oil lets go and draws back, the ground it softened comes back
         if (player != null) {
             PacketDistributor.sendToPlayer(player, new TremorRitualPayload(false));
             tell(player, "ritual: OVER");
