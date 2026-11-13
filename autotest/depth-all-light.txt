@@ -1,0 +1,70 @@
+# The trial on normal by the pilots as far as the lamp room (depth-all-run.txt up to its second hand-over), then the
+# light over the abyss from the shore of the calm pool (the belly's ending), standing upright or not: l0 and l1 with the
+# shaft to one side of the view looking up a little, l2 across it.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-light.txt -Ptremor_autotest_timeout=1800
+# Home is a meadow at 500 101 500 in the overworld; the light at the belly's end is walked into from a teleport beside it.
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty normal
+# Home on a meadow built for it (the autotest world's spawn stands by a river, and the oil cannot rise out of water).
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd clear @s
+cmd tremor belly clear
+cmd tremor belly fill
+cmd tremor depth quiet off
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd tremor depth autopilot run
+hud on
+log --- the wasteland
+every 100 s
+cmd tremor wasteland enter 1 depth
+waitfor 300 wasteland: CALM
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+log --- hand-over 1: the oil pool into the Depth
+cmd tremor depth autopilot flawless
+every 4 h1_
+waitfor 600 depth: VOID
+wait 160
+every 100 s
+log --- the first act
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died
+log --- hand-over 2: the hole into the lamp room
+every 4 h2_
+wait 400
+every 100 s
+cmd tremor depth leave
+wait 120
+every 0 s
+log --- the light over the abyss from the shore
+hud off
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 60
+cmd tp @s -1591.5 64 1600.5 120 -12
+wait 40
+screenshot l0
+cmd tp @s -1591.5 64 1600.5 60 -12
+wait 40
+screenshot l1
+cmd tp @s -1591.5 64 1600.5 90 -25
+wait 40
+screenshot l2
+cmd tremor belly ending leave
+wait 60
+quit
