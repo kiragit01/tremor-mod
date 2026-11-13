@@ -668,11 +668,17 @@ public final class OilRenderer {
 
     /** How strong the sheen is on each cell of oil the ultraviolet falls on (eased in and out cell by cell). */
     private static final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap cellSheen = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
+    /** Likewise the wet glint on each cell of oil the plain lamp's beam falls on. */
+    private static final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap cellWet = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
     private static long cellSheenAt = -1;
+    private static final net.minecraft.resources.ResourceLocation WET =
+            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/oil_wet.png");
 
     /**
      * The same fluorescence on every cell of oil inside the ultraviolet's beam, the oils barring crossings too: black
      * on black rock they are only seen by it. Each cell's sheen eases in as the beam falls on it and out as it leaves.
+     * Under the plain lamp's beam the oil is wet instead: a few pale specks on its faces where the light catches it,
+     * crawling, dimmer further off, so an oil standing in a junction reads as a thing in the way, not a dark gap.
      */
     private static void beamSheen(TremorOilPayload oil, Vec3 cam, double time) {
         long now = System.nanoTime();
@@ -680,21 +686,36 @@ public final class OilRenderer {
         cellSheenAt = now;
         Minecraft mc = Minecraft.getInstance();
         Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet lit = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        if (oil.uv() && oil.glow()) {
-            for (long c : oil.body()) {
-                if (inBeam(Vec3.atCenterOf(BlockPos.of(c)), eye, look)) {
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet lit = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(), wet =
+                new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        boolean plain = mc.player.getMainHandItem().is(tremor.item.TremorItems.LAMP.get())
+                || mc.player.getOffhandItem().is(tremor.item.TremorItems.LAMP.get());
+        for (long c : oil.body()) {
+            if (inBeam(Vec3.atCenterOf(BlockPos.of(c)), eye, look)) {
+                if (oil.uv() && oil.glow()) {
                     lit.add(c);
-                    cellSheen.putIfAbsent(c, 0);
+                } else if (plain) {
+                    wet.add(c);
                 }
             }
         }
-        if (cellSheen.isEmpty()) {
+        glow(mc, cellSheen, lit, SHEEN, 0.4, cam, eye, time, dt, false);
+        glow(mc, cellWet, wet, WET, 1.0, cam, eye, time, dt, true);
+    }
+
+    /** One kind of glow over the oil's cells in a beam, each cell eased in and out ({@code fade}: dimmer further off). */
+    private static void glow(Minecraft mc, it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap cells,
+                             it.unimi.dsi.fastutil.longs.LongOpenHashSet lit, net.minecraft.resources.ResourceLocation texture,
+                             double strength, Vec3 cam, Vec3 eye, double time, double dt, boolean fade) {
+        for (long c : lit) {
+            cells.putIfAbsent(c, 0);
+        }
+        if (cells.isEmpty()) {
             return;
         }
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer out = buffers.getBuffer(GlowType.sheen(SHEEN));
-        for (var it = cellSheen.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
+        VertexConsumer out = buffers.getBuffer(GlowType.sheen(texture));
+        for (var it = cells.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
             double v = e.getDoubleValue() + ((lit.contains(e.getLongKey()) ? 1 : 0) - e.getDoubleValue()) * Math.min(1, dt / 0.12);
             if (v < 0.01 && !lit.contains(e.getLongKey())) {
@@ -702,8 +723,9 @@ public final class OilRenderer {
                 continue;
             }
             e.setValue(v);
-            BlockPos p = BlockPos.of(e.getLongKey());
-            box(out, Vec3.atCenterOf(p), cam, 0.525, time, (int) (e.getLongKey() & 0xFFFF), (float) (0.4 * v));
+            Vec3 at = Vec3.atCenterOf(BlockPos.of(e.getLongKey()));
+            double far = fade ? Math.max(0.35, 1 - at.distanceTo(eye) / 14) : 1;
+            box(out, at, cam, 0.525, time, (int) (e.getLongKey() & 0xFFFF), (float) Math.min(1, strength * v * far));
         }
         buffers.endBatch();
     }
