@@ -21,6 +21,19 @@ import tremor.core.noise.PerlinNoise;
  * before a wall a tremor is on does not rise in a strip as wide as the wall is near (the user: its hill stretched over
  * blocks it should not touch), and a wall by a tremor on the floor goes up a few blocks and ends soft, not cut off at
  * the band it is taken within ({@link #BAND}; the user: it went two blocks up the wall and stopped short).
+ * <p>
+ * A hill of great mass is torn ({@link BumpParams#ragged}, the owner: the huge one must be ragged, not a neat stepped
+ * pyramid). The formula above is one smooth bell whatever its size, and its only roughness, the jitter, is a pebble's:
+ * a hill four blocks across is rough anyway, by the grain of the blocks, but one twenty-five across is sampled by
+ * hundreds of columns and comes out in even terraces round one middle. So with {@code ragged} the point is first
+ * looked up pulled aside within the plane by a slow noise of the world, by up to {@link #WARP} of the hill's width (the
+ * outline runs out in tongues and is bitten into bays, the crest is off the middle), and what the bell gives there is
+ * cut down, never raised: by clefts (the creases of a second noise, a block or two wide, where it rises to a share
+ * only), and then by so many blocks taken off, not by a share: by hollows (a noise some blocks across, which bite
+ * whole pieces out of its flanks and leave its top in several heads) and by the grit of each block (a hash of the
+ * voxel: no two neighbours end level, down to its foot). All of it lies in the world, not on the hill: as the hill
+ * crawls on, each block rises as far as its own place lets it. The hollows and the outline sway slowly in time, so
+ * that it heaves while it stands.
  * All methods are allocation-free and thread-safe.
  */
 public final class BumpShape {
@@ -49,6 +62,37 @@ public final class BumpShape {
             return h;
         }
         return h <= RENDER_THRESHOLD ? 0 : EMERGE * (h - RENDER_THRESHOLD) / (EMERGE - RENDER_THRESHOLD);
+    }
+
+    /** A torn hill's outline is pulled aside by up to this share of its width ({@code σside}), times {@code ragged}. */
+    static final double WARP = 0.7;
+    /**
+     * The noise that pulls it runs over this many blocks, the hollows' over this many: lengths of the world, not of
+     * the hill. Measured in the hill's widths they slid across the whole hill whenever it grew or shrank a little (the
+     * world's own coordinates times a changing scale), and the ground jumped where hills joined.
+     */
+    static final double WARP_SPAN = 9, HOLLOW_SPAN = 5.5;
+    /**
+     * Hollows take up to this share of a torn hill's full height off it and the grit of a block up to this (taken
+     * off, so its low flanks are bitten away whole and its top stands in heads); in a cleft it rises to this share
+     * less.
+     */
+    static final double HOLLOWS = 0.45, GRIT = 0.12, CLEFTS = 0.4;
+    /** The grit is whole where the bell is this share of its height or more, and fades out with it toward the rim. */
+    static final double GRIT_FROM = 0.3;
+    /** Clefts lie about this far apart (blocks) and are this wide (a share of that) each side of their crease. */
+    static final double CLEFT_SPAN = 7, CLEFT_WIDTH = 0.1;
+    /**
+     * How far the hollows and the outline sway in time (in their noise's own lattice): slowly there and back, on
+     * whole numbers of turns of the jitter's period, so the wrapped clock ({@link #JITTER_PERIOD_SECONDS}) shows no seam.
+     */
+    static final double SWAY = 0.6;
+    /** Perlin noise seldom leaves ±0.7: stretched by this and clamped, it fills ±1. */
+    static final double NOISE_GAIN = 1.4;
+
+    /** How far beyond the smooth bell's reach a torn hill's outline may be pulled (blocks). */
+    public static double warpReach(BumpParams params) {
+        return params.ragged() * WARP * params.sigmaSide();
     }
 
     /** Spatial frequency of the jitter noise, per block. */
@@ -99,11 +143,45 @@ public final class BumpShape {
 
         double amplitude = params.amplitude();
         double sigmaSide = params.sigmaSide();
+        double ragged = params.ragged();
+        double whole = 1, hollow = 0, grit = 0;
+        if (ragged > 0) {
+            double sway1 = 0, sway2 = 0;
+            if (!Double.isNaN(timeSeconds)) {
+                double turn = 2 * Math.PI * timeSeconds / JITTER_PERIOD_SECONDS;
+                sway1 = SWAY * Math.sin(9 * turn);
+                sway2 = SWAY * Math.cos(7 * turn);
+            }
+            // The outline: looked up aside, along the motion and across it (v = n × f, the way across in the plane).
+            double fw = 1 / WARP_SPAN, reach = ragged * WARP * sigmaSide;
+            double wa = reach * unit(PerlinNoise.noise(px * fw + 31.7, py * fw + sway1, pz * fw - 12.3));
+            double ws = reach * unit(PerlinNoise.noise(px * fw - 47.1, py * fw + sway2, pz * fw + 85.9));
+            double vx = n.y() * f.z() - n.z() * f.y(), vy = n.z() * f.x() - n.x() * f.z();
+            double vz = n.x() * f.y() - n.y() * f.x();
+            a += wa;
+            rx += ws * vx;
+            ry += ws * vy;
+            rz += ws * vz;
+            b2 = rx * rx + ry * ry + rz * rz;
+            // What is left of the bell there: clefts, hollows, the grit of the block.
+            double fh = 1 / HOLLOW_SPAN;
+            hollow = 0.5 + 0.5 * unit(PerlinNoise.noise(px * fh + 7.9, py * fh + sway2, pz * fh + 3.3));
+            hollow = ragged * HOLLOWS * hollow * hollow * (3 - 2 * hollow);
+            double crease = Math.abs(PerlinNoise.noise(px / CLEFT_SPAN - 19.4, py / CLEFT_SPAN, pz / CLEFT_SPAN + 54.2));
+            double cleft = crease < CLEFT_WIDTH ? 1 - crease / CLEFT_WIDTH : 0;
+            whole = 1 - ragged * CLEFTS * cleft;
+            grit = ragged * GRIT * grit(px, py, pz);
+        }
         double side = b2 / (sigmaSide * sigmaSide);
         double sigmaA = a >= 0 ? params.sigmaFront() : params.sigmaBack();
         double off = Math.abs(along) - PLANE;
         double bump = Math.exp(-(a * a / (sigmaA * sigmaA) + side + (off > 0 ? off * off / (OFF_SIGMA * OFF_SIGMA) : 0)));
+        if (ragged > 0) {
+            // The torn hill's own bell from here on: what the clefts, the hollows and the grit leave of it.
+            bump = Math.max(0, bump * whole - hollow - grit * Math.min(1, bump / GRIT_FROM));
+        }
         double h = amplitude * bump;
+
 
         double trailDepth = params.trailDepth();
         if (trailDepth > 0) {
@@ -121,4 +199,19 @@ public final class BumpShape {
                 pz * JITTER_FREQUENCY);
         return h + jitter * amplitude * noise * bump;
     }
+
+    /** Perlin noise stretched to fill ±1 ({@link #NOISE_GAIN}). */
+    private static double unit(double noise) {
+        return Math.max(-1, Math.min(1, noise * NOISE_GAIN));
+    }
+
+    /** The grit of the block the point lies in: 0..1 by a hash of the voxel, the same wherever in it. */
+    private static double grit(double px, double py, double pz) {
+        long h = (long) Math.floor(px) * 0x9E3779B97F4A7C15L ^ (long) Math.floor(py) * 0xC2B2AE3D27D4EB4FL
+                ^ (long) Math.floor(pz) * 0x165667B19E3779F9L;
+        h = (h ^ (h >>> 30)) * 0xBF58476D1CE4E5B9L;
+        h = (h ^ (h >>> 27)) * 0x94D049BB133111EBL;
+        return ((h ^ (h >>> 31)) >>> 11) * 0x1.0p-53;
+    }
+
 }
