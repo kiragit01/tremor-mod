@@ -124,6 +124,22 @@ public final class Wasteland {
         /** Where the player has stood still since, and for how many ticks. */
         double stillX, stillZ;
         int stillTicks;
+        /** A totem of undying answered a killing blow: the stage begins again ({@link #saved}). */
+        boolean saved;
+
+        /** The same stage again, from its start: the same way home, the same wave. */
+        Event(Event old) {
+            player = old.player;
+            fromLevel = old.fromLevel;
+            fromPos = old.fromPos;
+            fromYaw = old.fromYaw;
+            fromPitch = old.fromPitch;
+            seed = old.seed;
+            dropAt = old.dropAt;
+            waveAngle = old.waveAngle;
+            arriveYaw = old.arriveYaw;
+            toDepth = old.toDepth;
+        }
 
         Event(ServerPlayer p, long seed) {
             player = p.getUUID();
@@ -316,6 +332,13 @@ public final class Wasteland {
             event = null;
             return;
         }
+        if (e.saved) {
+            // Back at the stage's start under the black, as on arrival: the plain put back, the calm, the wave again.
+            event = new Event(e);
+            blackout(player, true, FADE_IN_TICKS);
+            send(event, player);
+            return;
+        }
         e.ticks++;
         WastelandScene.repaint(level, e.holeX, e.holeZ, e.waveStart >= 0);
         if (e.forming != null && !e.forming.tick(level)) {
@@ -326,7 +349,8 @@ public final class Wasteland {
             case CALM, WAVE -> running(e, player, level);
             case SINKING -> sinking(e, player, level);
             case CAUGHT -> {
-                if (e.ticks == CAUGHT_DARK_TICKS + 2) {
+                // The wave's catch is a death (TrialRules); home unharmed only where no blow is dealt.
+                if (e.ticks == CAUGHT_DARK_TICKS + 2 && !tremor.depth.TrialRules.take(player, tremor.depth.TrialRules.WAVE)) {
                     bringBack(player);
                     player.sendSystemMessage(Component.literal("The wave caught you"));
                     blackout(player, false, FADE_OUT_TICKS);
@@ -533,6 +557,35 @@ public final class Wasteland {
                 blackout(player, false, 0);
             }
         }
+    }
+
+    /**
+     * A totem of undying answers a blow dealt to the wasteland's player ({@code tremor.depth.TrialRules}): they are put
+     * back at the stage's start on the next tick. True if {@code player} is the wasteland's.
+     */
+    public static boolean saved(ServerPlayer player) {
+        if (event == null || !event.player.equals(player.getUUID())) {
+            return false;
+        }
+        event.saved = true;
+        return true;
+    }
+
+    /**
+     * With the real death off, a blow that would have killed the wasteland's player is not dealt
+     * ({@code tremor.depth.TrialRules}): they are taken, as when the wave catches them: the same black, the same way
+     * home. True if {@code player} is the wasteland's.
+     */
+    public static boolean taken(ServerPlayer player) {
+        Event e = event;
+        if (e == null || !e.player.equals(player.getUUID())) {
+            return false;
+        }
+        if (e.phase != Phase.CAUGHT) {
+            blackout(player, true, CAUGHT_DARK_TICKS);
+            change(e, player, Phase.CAUGHT);
+        }
+        return true;
     }
 
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent change) {

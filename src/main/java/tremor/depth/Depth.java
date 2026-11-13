@@ -163,6 +163,11 @@ public final class Depth {
         int swum, lastShelter;
         /** What the player is told when brought back at the end of a run in play. */
         String said;
+        /** A totem of undying answered a killing blow: the stage begins again ({@link #saved}). An oil barring a
+         * crossing caught them, not the pursuer (for the death's message). */
+        boolean saved, barred;
+        /** The barrels of the player's own things in the lamp room ({@link #things}): the store's entry in each slot. */
+        final Map<BlockPos, tremor.entity.Belly.KeptItem[]> thingsAt = new java.util.LinkedHashMap<>();
         Phase phase = Phase.ENTERING;
         int ticks;
         long start = -1;
@@ -662,6 +667,10 @@ public final class Depth {
             event = null;
             return;
         }
+        if (e.saved) {
+            again(e, player, level);
+            return;
+        }
         e.ticks++;
         switch (e.phase) {
             case ENTERING -> {
@@ -755,6 +764,12 @@ public final class Depth {
                 }
                 if (e.ticks == FADE_OUT_TICKS + 2) {
                     String said = e.said;
+                    // Being taken is a death (TrialRules), dealt under the black: the game's own death ends the run
+                    // (onLivingDeath), a totem begins the stage again (saved). Home unharmed only where no blow is dealt.
+                    if (said != null && !"You got out".equals(said) && TrialRules.take(player, e.lunge >= 0 ? TrialRules.BELOW
+                            : e.inTunnels < 0 ? TrialRules.DEPTH : e.barred ? TrialRules.BAR : TrialRules.OIL)) {
+                        return;
+                    }
                     bringBack(player);
                     if ("You got out".equals(said) && tremor.wasteland.BellyEnding.enterFromDark(player)) {
                         return; // first the belly's ending, under the same black; home after it
@@ -1449,6 +1464,7 @@ public final class Depth {
             barrel.clearContent();
             barrel.setItem(LAMP_SLOT, new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.UV_LAMP.get()));
         }
+        things(e, level);
         // The wrong ways are oil-black from the start, the ink on their mouths, so the right way can be told.
         for (DepthTunnels.Crossing c : e.tunnels().crossings()) {
             if (c.loop()) {
@@ -1465,6 +1481,73 @@ public final class Depth {
                 }
             }
         }
+    }
+
+    /**
+     * The player's own things in the lamp room: what they carried when the trial last killed them (the belly's store,
+     * {@link tremor.entity.Belly#thingsOf}) lies in barrels set into the wall across the pool from the lamp's
+     * ({@link tremor.core.depth.DepthThings}), the last lost first, as many barrels as it takes and three at most; the
+     * rest stays in the store. The barrels show the store: what is taken out is the player's again, what is left in
+     * them when the run ends stays the belly's ({@link #keepThings}).
+     */
+    private static void things(Event e, ServerLevel level) {
+        java.util.List<tremor.entity.Belly.KeptItem> kept = tremor.entity.Belly.thingsOf(level.getServer(), e.player);
+        java.util.List<int[]> cells = tremor.core.depth.DepthThings.cells(e.tunnels(),
+                tremor.core.depth.DepthThings.barrels(kept.size()));
+        for (int n = 0; n < cells.size(); n++) {
+            int[] c = cells.get(n), room = DepthTunnels.toWorld(e.facing, c[3], 0, 0);
+            BlockPos pos = e.cell(c[0], c[1], c[2]);
+            // Lying in the wall, its open end to the room.
+            place(level, pos, Blocks.BARREL.defaultBlockState().setValue(net.minecraft.world.level.block.BarrelBlock.FACING,
+                    net.minecraft.core.Direction.getNearest(room[0], room[1], room[2])));
+            e.built.add(pos);
+            if (level.getBlockEntity(pos) instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity barrel) {
+                tremor.entity.Belly.KeptItem[] in = new tremor.entity.Belly.KeptItem[tremor.core.depth.DepthThings.SLOTS];
+                for (int slot = 0; slot < in.length; slot++) {
+                    int i = kept.size() - 1 - (n * in.length + slot);
+                    if (i >= 0) {
+                        barrel.setItem(slot, kept.get(i).stack().copy());
+                        in[slot] = kept.get(i);
+                    }
+                }
+                e.thingsAt.put(pos, in);
+                Tremor.LOGGER.info("depth: a barrel of the player's own things at {} {} {}", pos.getX(), pos.getY(), pos.getZ());
+            }
+        }
+    }
+
+    /**
+     * The things' barrels put away as the run ends. A slot that lies as it was laid stays the belly's as it is; any
+     * other has its entry forgotten and what lies in it now kept anew: so what the player took out is theirs, and what
+     * they left, left a part of or put in is the belly's. (A barrel broken open has spilled: its things are gone from
+     * the store.)
+     */
+    private static void keepThings(Event e, ServerLevel level) {
+        java.util.List<net.minecraft.world.item.ItemStack> changed = new java.util.ArrayList<>();
+        int gone = 0;
+        for (Map.Entry<BlockPos, tremor.entity.Belly.KeptItem[]> at : e.thingsAt.entrySet()) {
+            net.minecraft.world.Container box = level.getBlockEntity(at.getKey()) instanceof net.minecraft.world.Container c ? c : null;
+            for (int slot = 0; slot < at.getValue().length; slot++) {
+                net.minecraft.world.item.ItemStack now = box == null ? net.minecraft.world.item.ItemStack.EMPTY : box.getItem(slot);
+                tremor.entity.Belly.KeptItem was = at.getValue()[slot];
+                if (was != null && net.minecraft.world.item.ItemStack.matches(now, was.stack())) {
+                    continue;
+                }
+                if (was != null) {
+                    tremor.entity.Belly.forget(level.getServer(), was);
+                    gone++;
+                }
+                if (!TrialRules.own(now)) {
+                    changed.add(now);
+                }
+            }
+        }
+        if (!e.thingsAt.isEmpty()) {
+            tremor.entity.Belly.keepThings(level.getServer(), e.player, changed);
+            Tremor.LOGGER.info("depth: the things' barrels put away: {} stacks taken out or changed, {} kept anew", gone,
+                    changed.stream().filter(st -> !st.isEmpty()).count());
+        }
+        e.thingsAt.clear();
     }
 
     /**
@@ -1597,6 +1680,7 @@ public final class Depth {
                                 ? "an oil barring a crossing" : "the oil", String.format(java.util.Locale.ROOT, "%.1f", t),
                         along, String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.least()),
                         String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.mean()));
+                e.barred = caught == tremor.core.depth.DepthOilHunt.Caught.BAR;
                 finish(e, player, level, "The oil took you", "CAUGHT");
                 return;
             }
@@ -2357,7 +2441,7 @@ public final class Depth {
     private static void schedule(Event e, ServerLevel level, BlockPos pos, long at) {
         BlockState here = level.getBlockState(pos);
         if (here.isAir() || !here.getFluidState().isEmpty() || here.is(Blocks.LIGHT)
-                || here.is(tremor.block.TremorBlocks.OIL_MASS.get()) || !here.isSolid()) {
+                || here.is(tremor.block.TremorBlocks.OIL_MASS.get()) || !here.isSolid() || here.is(Blocks.BARREL)) {
             return;
         }
         e.stainDue.merge(pos.immutable(), at, Math::min);
@@ -2430,6 +2514,7 @@ public final class Depth {
 
     /** Water again wherever this run built (and wherever in the tunnels a falling block came to rest). */
     private static void unbuild(Event e, ServerLevel level) {
+        keepThings(e, level);
         for (BlockPos pos : e.built) {
             if (level.getBlockEntity(pos) instanceof net.minecraft.world.Container box) {
                 box.clearContent(); // nothing spills out of the barrel when it goes
@@ -2558,6 +2643,58 @@ public final class Depth {
             }
             drop(player);
         }
+    }
+
+    /**
+     * A totem of undying answers a blow dealt to the Depth's player ({@link TrialRules}): they are put back at the
+     * start of the stage they were in on the next tick ({@link #again}). True if {@code player} is the Depth's.
+     */
+    static boolean saved(ServerPlayer player) {
+        if (event == null || !event.player.equals(player.getUUID())) {
+            return false;
+        }
+        event.saved = true;
+        return true;
+    }
+
+    /**
+     * The stage begins again for a player a totem saved: under black, back in front of the wall's hole if they were in
+     * the tunnels (as a run at the hole arrives, the same tunnels), else back where the Depth begins, the creature
+     * swimming up again; the way home stays the same. The lamp is the Depth's and lies in its barrel again.
+     */
+    private static void again(Event e, ServerPlayer player, ServerLevel level) {
+        Tremor.LOGGER.info("depth: a totem saved the player: the {} again", e.inTunnels >= 0 || e.direct ? "tunnels" : "first act");
+        clearBeam(e, level);
+        unbuild(e, level);
+        dropLamp(player);
+        PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
+        nextSeed = e.seed;
+        nextDirect = e.inTunnels >= 0 || e.direct;
+        nextPlay = true;
+        event = new Event(player, e.fromLevel, e.fromPos);
+        blackout(player, true, FADE_IN_TICKS);
+    }
+
+    /**
+     * With the real death off, a blow that would have killed the Depth's player is not dealt ({@link TrialRules}):
+     * running out of air, like anything else that would kill here, is being taken home unharmed, as the creature's
+     * catch is then: the same black, the same way home. {@code how} names the blow, for the report. True if
+     * {@code player} is the Depth's.
+     */
+    static boolean taken(ServerPlayer player, String how) {
+        Event e = event;
+        if (e == null || !e.player.equals(player.getUUID())) {
+            return false;
+        }
+        ServerLevel level = player.server.getLevel(KEY);
+        if (e.phase != Phase.ENDING && level != null) {
+            Tremor.LOGGER.info("depth: taken at a blow that would have killed ({})", how);
+            if (e.playing) {
+                report(e, level.getGameTime(), "died (" + how + ")" + passed(e));
+            }
+            finish(e, player, level, e.inTunnels >= 0 ? "The oil took you" : "The Depth swallowed you", "CAUGHT");
+        }
+        return true;
     }
 
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent change) {

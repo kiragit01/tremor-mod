@@ -68,6 +68,11 @@ public final class Tremor {
         game.addListener(tremor.hollow.HollowLight::onChangedDimension);
         game.addListener(tremor.hollow.HollowLight::onPlayerLoggedOut);
         game.addListener(tremor.hollow.HollowLight::onServerStopped);
+        // The trial (the wasteland, the Depth, the belly's ending): what holds for its player.
+        game.addListener(tremor.depth.TrialRules::onLivingDamage);
+        game.addListener(tremor.depth.TrialRules::onUseTotem);
+        game.addListener(EventPriority.HIGHEST, LivingDropsEvent.class, tremor.depth.TrialRules::onLivingDrops);
+        game.addListener(tremor.depth.TrialRules::onExperienceDrop);
 
         game.addListener(TremorManager::onLevelLoad);
         game.addListener(TremorManager::onLevelUnload);

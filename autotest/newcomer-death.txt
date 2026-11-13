@@ -1,0 +1,160 @@
+# Being taken in the trial is the game's own death: a player who carries things (a pick, cobblestone, steak, torches,
+# an iron chestplate on, a shield in the off hand) dies to each cause, on normal, HUD on, the game's own speed:
+#   1. the wave in the wasteland, standing still before it (w_, a frame every 4 ticks from the wave on);
+#   2. the creature's catch in the Depth's first act, floating where they arrived (c_);
+#   3. its lunge from below, out of the route's bounds (l_);
+#   4. the oil in the lamp room, standing in it (o_);
+#   5. running out of air in the first act, floating where they arrived (d_ every second, dx_ every 4 ticks at the end).
+# Each time the chat has the death's own message ("Dev was caught by the wave", "... was swallowed by the Depth",
+# "... swam too far out", "... was taken by the oil", "Dev drowned"), the player wakes at the world's spawn with
+# nothing ("Inventory" is []), nothing lies where they died (the drops never were: the server log says "trial: Dev
+# died, 6 stacks of theirs go into the belly"), and the belly's list grows by their six stacks ("thing ..." lines).
+# The runner respawns a dead player at once and counts each death as an error of the run: five are expected.
+# An oil barring a crossing kills by the same path (TrialRules.BAR) and is not staged here.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=newcomer-death.txt -Ptremor_autotest_timeout=1500
+render 12
+cmd gamerule doImmediateRespawn false
+cmd gamerule keepInventory false
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd scoreboard objectives add deaths deathCount
+cmd scoreboard players set @s deaths 0
+cmd tremor belly clear
+cmd tremor depth quiet off
+cmd tremor depth autopilot off
+wait 20
+hud on
+log --- 1. the wave
+cmd give @s minecraft:diamond_pickaxe
+cmd give @s minecraft:cobblestone 64
+cmd give @s minecraft:cooked_beef 16
+cmd give @s minecraft:torch 16
+cmd item replace entity @s armor.chest with minecraft:iron_chestplate
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd tremor wasteland enter 7
+waitfor 300 wasteland: CALM
+look 180 0
+press forward
+waitfor 400 wasteland: WAVE
+release
+look 0 0
+every 4 w_
+waitfor 1200 was caught by the wave
+wait 60
+every 0 w_
+cmd data get entity @s Inventory
+cmd data get entity @s Dimension
+cmd scoreboard players get @s deaths
+cmd tremor belly list
+cmd tremor wasteland status
+log --- 2. the creature's catch
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 20
+cmd give @s minecraft:diamond_pickaxe
+cmd give @s minecraft:cobblestone 64
+cmd give @s minecraft:cooked_beef 16
+cmd give @s minecraft:torch 16
+cmd item replace entity @s armor.chest with minecraft:iron_chestplate
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd tremor depth enter
+waitfor 300 depth: VOID
+look 0 0
+wait 20
+cmd tremor depth at 76
+waitfor 600 depth: ROUTE
+wait 20
+cmd tremor depth chase 4
+every 4 c_
+waitfor 1200 was swallowed by the Depth
+wait 60
+every 0 c_
+cmd data get entity @s Inventory
+cmd data get entity @s Dimension
+cmd scoreboard players get @s deaths
+cmd tremor belly list
+cmd tremor depth status
+log --- 3. the lunge from below
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 20
+cmd give @s minecraft:diamond_pickaxe
+cmd give @s minecraft:cobblestone 64
+cmd give @s minecraft:cooked_beef 16
+cmd give @s minecraft:torch 16
+cmd item replace entity @s armor.chest with minecraft:iron_chestplate
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd tremor depth enter
+waitfor 300 depth: VOID
+look 0 0
+wait 20
+cmd tremor depth at 76
+waitfor 600 depth: ROUTE
+wait 20
+cmd tp @s 120.5 110 0.5 0 80
+every 4 l_
+waitfor 1200 swam too far out
+wait 60
+every 0 l_
+cmd data get entity @s Inventory
+cmd scoreboard players get @s deaths
+cmd tremor belly list
+log --- 4. the oil in the lamp room
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 20
+cmd give @s minecraft:diamond_pickaxe
+cmd give @s minecraft:cobblestone 64
+cmd give @s minecraft:cooked_beef 16
+cmd give @s minecraft:torch 16
+cmd item replace entity @s armor.chest with minecraft:iron_chestplate
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+wait 20
+cmd tremor depth way 6
+every 4 o_
+waitfor 1200 was taken by the oil
+wait 60
+every 0 o_
+cmd data get entity @s Inventory
+cmd scoreboard players get @s deaths
+cmd tremor belly list
+log --- 5. out of air
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 20
+cmd give @s minecraft:diamond_pickaxe
+cmd give @s minecraft:cobblestone 64
+cmd give @s minecraft:cooked_beef 16
+cmd give @s minecraft:torch 16
+cmd item replace entity @s armor.chest with minecraft:iron_chestplate
+cmd item replace entity @s weapon.offhand with minecraft:shield
+cmd tremor depth enter
+waitfor 300 depth: VOID
+look 0 0
+wait 20
+cmd tremor depth at 76
+every 20 d_
+waitfor 600 depth: ROUTE
+wait 380
+every 4 dx_
+waitfor 900 drowned
+wait 60
+every 0 dx_
+every 0 d_
+cmd data get entity @s Inventory
+cmd data get entity @s Dimension
+cmd scoreboard players get @s deaths
+cmd tremor belly list
+cmd tremor depth status
+cmd scoreboard objectives remove deaths
+quit

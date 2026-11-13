@@ -931,6 +931,23 @@ public final class BellyEnding {
         }
     }
 
+    /**
+     * With the real death off, a blow that would have killed the ending's player is not dealt
+     * ({@code tremor.depth.TrialRules}): on the shore
+     * it is the way home, as walking into the light is (the same black); under the black and at home the ending goes
+     * on. True if {@code player} is the ending's.
+     */
+    public static boolean taken(ServerPlayer player) {
+        Event e = event;
+        if (e == null || !e.player.equals(player.getUUID())) {
+            return false;
+        }
+        if (e.phase == Phase.SHORE) {
+            leave(e, player);
+        }
+        return true;
+    }
+
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent change) {
         if (!moving && event != null && event.player.equals(change.getEntity().getUUID())
                 && change.getEntity() instanceof ServerPlayer player) {

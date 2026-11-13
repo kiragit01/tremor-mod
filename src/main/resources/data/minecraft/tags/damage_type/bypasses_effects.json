@@ -1,5 +1,10 @@
 {
   "values": [
-    "tremor:swallowed"
+    "tremor:swallowed",
+    "tremor:wave",
+    "tremor:depth",
+    "tremor:depth_below",
+    "tremor:oil",
+    "tremor:oil_bar"
   ]
 }
