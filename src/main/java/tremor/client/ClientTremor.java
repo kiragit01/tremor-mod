@@ -31,6 +31,17 @@ public final class ClientTremor {
     private static final Map<Integer, SnapshotPlayback> playbacks = new HashMap<>();
     /** The shape of each entity of the level, by instance (sent to the whole dimension, kept until it is gone). */
     private static final Map<Integer, BumpParams> shapes = new HashMap<>();
+    /**
+     * The shape each was drawn at when its latest one came, and the game time of that: it is drawn going from the one
+     * to the other over {@link #SHAPE_TICKS} ({@link #shape}). A hill growing or shrinking to a new mass is sent a
+     * new shape every few ticks; taken at once, its flanks moved in steps (the ground jumped where hills joined).
+     */
+    private static final Map<Integer, BumpParams> shapesBefore = new HashMap<>();
+    private static final Map<Integer, Double> shapesSince = new HashMap<>();
+    /** A little longer than the server's two ticks between shapes, so one change runs into the next. */
+    private static final double SHAPE_TICKS = 3;
+    /** The game time of the latest frame ({@link #states}). */
+    private static double frameTime = Double.NaN;
     /** The leap of each entity as the server last told it, and how it is drawn, by instance. */
     private static final Map<Integer, TremorStatePayload.Leap> leapsTold = new HashMap<>();
     private static final Map<Integer, LeapView> leaps = new HashMap<>();
@@ -90,6 +101,8 @@ public final class ClientTremor {
         if (!payload.present()) {
             playbacks.remove(payload.instance());
             shapes.remove(payload.instance());
+            shapesBefore.remove(payload.instance());
+            shapesSince.remove(payload.instance());
             leapsTold.remove(payload.instance());
             leaps.remove(payload.instance());
             return;
@@ -113,7 +126,27 @@ public final class ClientTremor {
 
     public static void acceptShape(TremorShapePayload payload) {
         adopt(Minecraft.getInstance().level);
+        BumpParams drawn = shape(payload.instance(), frameTime);
+        if (drawn != null && !Double.isNaN(frameTime)) {
+            shapesBefore.put(payload.instance(), drawn);
+            shapesSince.put(payload.instance(), frameTime);
+        }
         shapes.put(payload.instance(), payload.params());
+    }
+
+    /** The shape of the entity {@code instance} as drawn at {@code gameTime}: on its way to its latest; null: none. */
+    private static BumpParams shape(int instance, double gameTime) {
+        BumpParams latest = shapes.get(instance), before = shapesBefore.get(instance);
+        if (latest == null || before == null) {
+            return latest;
+        }
+        double share = (gameTime - shapesSince.get(instance)) / SHAPE_TICKS;
+        if (!(share >= 0 && share < 1)) { // also a clock set back, or not a number
+            shapesBefore.remove(instance);
+            shapesSince.remove(instance);
+            return latest;
+        }
+        return before.blend(latest, share);
     }
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -149,6 +182,7 @@ public final class ClientTremor {
         long nanos = System.nanoTime();
         double dt = lastStatesNanos == 0 ? 0 : Math.min(0.1, (nanos - lastStatesNanos) / 1e9);
         lastStatesNanos = nanos;
+        frameTime = gameTime;
         net.minecraft.world.phys.Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         Vec3 eye = new Vec3(camera.x, camera.y, camera.z);
         List<RenderState> states = new ArrayList<>();
@@ -173,7 +207,7 @@ public final class ClientTremor {
                 best = sample;
                 bestInstance = entry.getKey();
             }
-            BumpParams shape = shapes.get(entry.getKey());
+            BumpParams shape = shape(entry.getKey(), gameTime);
             if (shape != null) {
                 // Lying in wait it is round, wide, low and breathing (core Ambush), more so as it settles in.
                 BumpParams drawn = shape.lurking(sample.lurk(), tremor.core.behavior.Ambush.SPREAD).withAmplitude(
@@ -331,6 +365,10 @@ public final class ClientTremor {
     private static void clear() {
         playbacks.clear();
         shapes.clear();
+        shapesBefore.clear();
+        shapesSince.clear();
+        frameTime = Double.NaN;
+
         leapsTold.clear();
         leaps.clear();
         owner = null;
