@@ -146,6 +146,28 @@ class FrontFieldTest {
         }
     }
 
+    /**
+     * Where the ground does not catch yet it keeps low (the owner ran inside chaos blocks to the waist that caught
+     * nobody): a block and a half beyond the furthest the swarm catches, nothing stands higher than the carpet lies.
+     */
+    @Test
+    void underTheCatchingHeightTheGroundKeepsLow() {
+        assertEquals(1.5, FrontField.low(1.5), 1e-12);
+        assertEquals(7, FrontField.low(7), 1e-12);
+        assertTrue(FrontField.low(1.49) > 1.45 && FrontField.low(1.0) < 0.45 && FrontField.low(0.7) < 0.16);
+        double furthest = FrontField.SWARM_FAR + FrontField.BUMP_WIDTH * Math.sqrt(Math.log(FrontField.BUMP_HIGH / 1.5));
+        for (double age = 3; age <= 40; age += 0.9) {
+            FrontField f = field(age);
+            for (double x = -400; x <= 400; x += 1.5) {
+                double line = lineZ(f, age, x);
+                for (double d = FrontField.REACH_AHEAD; d > furthest + 1.5; d -= 0.5) {
+                    assertTrue(f.at(x, 64, line - d) < FrontField.CARPET_HIGH + 0.05,
+                            "over the carpet " + d + " ahead at x " + x + " age " + age);
+                }
+            }
+        }
+    }
+
     /** z of the highest point along x within the ridge (behind the swarm). */
     private static double crestZ(FrontField f, double x) {
         double best = -1, bestZ = Double.NaN;

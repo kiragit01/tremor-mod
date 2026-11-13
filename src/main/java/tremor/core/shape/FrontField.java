@@ -90,6 +90,21 @@ public final class FrontField implements GroundField {
     // is all caught from there and frays out to 45, where a running player can see it under their feet.
     static final double CARPET_REACH = 45, CARPET_FULL = 18, CARPET_LOW = 0.12, CARPET_HIGH = 0.4, CARPET_MASK = 0.6;
     static final double CARPET_SEEN = 70, CARPET_UNSEEN = 100;
+    /** The ground this high under a player catches them ({@code Wasteland.CATCH_HEIGHT}); lower, it does not yet. */
+    static final double CATCH = 1.5;
+
+    /**
+     * The wall's or a hill's height where it does not catch yet, held down: the cube of its share of {@link #CATCH},
+     * so a foot that lay knee and waist high over three blocks of ground stays a hair high, under the carpet, and
+     * rises to the catching height over its last block. The wave keeps a breath behind a sprint-jumper, so the
+     * swarm's feet lay under and round the runner: the owner ran inside chaos blocks that caught nobody. Where it
+     * catches is where it did.
+     */
+    static double low(double h) {
+        double share = h / CATCH;
+        return h >= CATCH ? h : CATCH * share * share * share;
+    }
+
     /** The highest the field can be anywhere. */
     public static final double MAX = CREST_MAX + SPIRE_MAX;
     /** Seconds the whole field takes to grow from nothing. */
@@ -630,6 +645,7 @@ public final class FrontField implements GroundField {
         if (across * across < 16) {
             h += spikes(s) * Math.exp(-across * across);
         }
+        h = low(h);
         if (carpet && d > 0) {
             // Hashed by the column, so a column catches the carpet whole, at its own distance; one that has not caught
             // it yet is not drawn even under the faint tail of the face, so the chaos frays out ahead.
@@ -648,7 +664,7 @@ public final class FrontField implements GroundField {
                 double[] b = stretch(BUMP, j);
                 double ds = s - b[0], dd = d - b[1], reach = 16 * b[3] * b[3], r2 = ds * ds + dd * dd;
                 if (r2 < reach) {
-                    h = Math.max(h, b[2] * Math.exp(-16 * r2 / reach));
+                    h = Math.max(h, low(b[2] * Math.exp(-16 * r2 / reach)));
                 }
             }
         }
