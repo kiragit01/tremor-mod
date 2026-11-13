@@ -639,6 +639,9 @@ public final class Depth {
                 }
             }
             case ENDING -> {
+                if (player.containerMenu != player.inventoryMenu) {
+                    player.closeContainer(); // no barrel opened in the black after a catch
+                }
                 if (e.playing) {
                     // The creature goes on eating while the screen goes black.
                     breakShelters(e, level);
@@ -1075,6 +1078,7 @@ public final class Depth {
             barrel.clearContent();
             barrel.setItem(LAMP_SLOT, new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.UV_LAMP.get()));
         }
+        roomLights(e, level, bc);
         // The wrong ways are oil-black from the start, the ink on their mouths, so the right way can be told.
         for (DepthTunnels.Crossing c : e.tunnels().crossings()) {
             if (c.loop()) {
@@ -1100,6 +1104,39 @@ public final class Depth {
     private static void place(ServerLevel level, BlockPos pos, BlockState state) {
         level.setBlock(pos, state, Block.UPDATE_CLIENTS);
         level.getFluidTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(pos));
+    }
+
+    /**
+     * The lamp room read at a glance by a newcomer, by real things that give light: a lantern standing on the barrel,
+     * so the barrel is what the eye goes to, and glow lichen on the rock round the hole in the pool's floor (ragged, on
+     * some faces and not others), so the way out glows faintly from below.
+     */
+    private static void roomLights(Event e, ServerLevel level, int[] bc) {
+        BlockPos onBarrel = e.cell(bc[0], bc[1] + 1, bc[2]);
+        if (level.getBlockState(onBarrel).isAir()) {
+            place(level, onBarrel, Blocks.LANTERN.defaultBlockState());
+            e.built.add(onBarrel);
+        }
+        java.util.Random random = new java.util.Random(e.seed ^ 0x11C4E7L);
+        java.util.List<int[]> way = e.tunnels().way();
+        for (int i = DepthTunnels.ROOM_END; i <= DepthTunnels.ROOM_END + 1; i++) {
+            int[] w = way.get(i);
+            BlockPos pos = e.cell(w[0], w[1], w[2]);
+            BlockState lichen = Blocks.GLOW_LICHEN.defaultBlockState()
+                    .setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.WATERLOGGED, true);
+            boolean any = false;
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                BlockPos rock = pos.relative(d);
+                if (level.getBlockState(rock).isFaceSturdy(level, rock, d.getOpposite()) && random.nextDouble() < 0.6) {
+                    lichen = lichen.setValue(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(d), true);
+                    any = true;
+                }
+            }
+            if (any) {
+                place(level, pos, lichen);
+                e.built.add(pos);
+            }
+        }
     }
 
     /**
