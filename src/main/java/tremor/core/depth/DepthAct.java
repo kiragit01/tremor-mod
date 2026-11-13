@@ -10,13 +10,14 @@ package tremor.core.depth;
  * @param retreat how fast the oil draws back while it is lit, blocks a second
  * @param barred  how many crossings an oil bars ({@link DepthTunnels#crossings})
  * @param room    seconds from coming into the lamp room until the dark has spread over it to the far tunnel's mouth:
- *                a brisk player (in through the hole, the barrel, the lamp, out through the pool's floor) needs 4.9 to
- *                5.5 in the game, so a little above that, the margin shrinking with the difficulty
+ *                set by a first visit (a brisk player who knows the room needs 4.9 to 5.5 in the game): on easy and
+ *                normal there is time to look round once (the lantern on the barrel and the glow of the way out show
+ *                what matters) and then go for the barrel; on hard only for going straight for it
  */
 public record DepthAct(double charge, double crank, double retreat, int barred, double room) {
-    public static final DepthAct EASY = new DepthAct(5.0, 1.0, 2.6, 1, 6.5);
-    public static final DepthAct NORMAL = new DepthAct(4.0, 1.2, 2.2, 2, 6.1);
-    public static final DepthAct HARD = new DepthAct(3.2, 1.0, 2.0, 3, 5.8);
+    public static final DepthAct EASY = new DepthAct(5.0, 1.0, 2.6, 1, 9.5);
+    public static final DepthAct NORMAL = new DepthAct(4.0, 1.2, 2.2, 2, 8.5);
+    public static final DepthAct HARD = new DepthAct(4.0, 1.0, 2.0, 3, 6.0);
     /** The tunnels' real sprint-swim, corners and all, blocks a second: the hunted's fastest pace there. */
     public static final double SWIM = 3.3;
 

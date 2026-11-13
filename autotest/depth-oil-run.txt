@@ -7,6 +7,7 @@ cmd difficulty normal
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
 waitchunks
 cmd gamemode survival
+cmd clear @s
 cmd effect clear @s
 cmd effect give @s minecraft:resistance infinite 2 true
 cmd tremor depth quiet on

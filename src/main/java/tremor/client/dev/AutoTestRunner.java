@@ -1040,6 +1040,7 @@ final class AutoTestRunner {
      */
     private void mine(LocalPlayer player) {
         if (mc.gameMode != null && mc.level != null && mc.screen == null
+                && !(tremor.client.depth.DepthClient.here() && tremor.depth.Depth.lampInHand(player)) // the lamp shines, never mines
                 && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
                 && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
                 && !mc.level.getBlockState(hit.getBlockPos()).isAir()

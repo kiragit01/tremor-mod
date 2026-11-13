@@ -68,7 +68,7 @@ public final class TrialRules {
 
     /** The trial's own things, which are no player's: never kept for them. */
     public static boolean own(ItemStack stack) {
-        return stack.is(TremorItems.UV_LAMP.get()) || stack.is(TremorItems.BELLY_LURE.get());
+        return stack.is(TremorItems.UV_LAMP.get()) || stack.is(TremorItems.LAMP.get()) || stack.is(TremorItems.BELLY_LURE.get());
     }
 
     /**

@@ -50,9 +50,17 @@ class DepthCrossingsTest {
                     assertTrue(pocketBetween(t, barred.get(n - 1).at(), barred.get(n).at()));
                 }
                 for (DepthTunnels.Crossing c : barred) {
-                    double used = passStraight(t, c, act.retreat(), DepthAct.SWIM);
-                    assertTrue(used >= 0, "seed " + seed + ": crossing at " + c.at() + " not passed");
-                    assertTrue(used <= act.charge(), "seed " + seed + ": " + used + " s of light against " + act.charge());
+                    // The eye as it is in the game: at the cell's middle height (logged 0.45 to 0.51 of it in the
+                    // proof), but anywhere across the cell as the swimmer drifts (0.0 to 0.99 logged).
+                    // And at the brisk swim or a little under it, as the pilot swims in the game (corners, steps).
+                    for (double[] off : EYES) for (double swim : new double[]{DepthAct.SWIM, DepthBar.PASS + 0.1}) {
+                        double used = passStraight(t, c, act.retreat(), swim, off);
+                        assertTrue(used >= 0, "seed " + seed + ": crossing at " + c.at() + " not passed, eye off by "
+                                + java.util.Arrays.toString(off));
+                        // Within the charge at the brisk swim (a slower one keeps the light on longer).
+                        assertTrue(swim < DepthAct.SWIM || used <= act.charge(), "seed " + seed + ": " + used
+                                + " s of light against " + act.charge());
+                    }
                 }
             }
         }
@@ -165,10 +173,21 @@ class DepthCrossingsTest {
      * touched them. From twenty cells short (or the lamp room's far end) to three cells past the junction.
      */
     static double passStraight(DepthTunnels t, DepthTunnels.Crossing c, double retreat, double swim) {
+        return passStraight(t, c, retreat, swim, new double[3]);
+    }
+
+    /** Where the eye may be off the cell's middle (cells): across the cell either way, a touch low. */
+    static final double[][] EYES = {{0, 0, 0}, {0.4, -0.05, 0}, {-0.4, -0.05, 0}, {0, -0.05, 0.4}, {0, -0.05, -0.4},
+            {0.4, -0.05, 0.4}, {-0.4, -0.05, -0.4}, {0.4, -0.05, -0.4}, {-0.4, -0.05, 0.4}};
+
+    /** As above, with the eye {@code off} the middle of the way (cells; the part along the way is left out). */
+    static double passStraight(DepthTunnels t, DepthTunnels.Crossing c, double retreat, double swim, double[] off) {
         DepthBar bar = new DepthBar(c, t.way());
         double pos = Math.max(DepthTunnels.ROOM_END, c.at() - 20), used = 0, dt = 0.05;
         for (int tick = 0; tick < 1200; tick++) {
-            double[] eye = at(t, pos), look = look(t, pos);
+            double[] look = look(t, pos), mid = at(t, pos);
+            double along = off[0] * look[0] + off[1] * look[1] + off[2] * look[2];
+            double[] eye = {mid[0] + off[0] - look[0] * along, mid[1] + off[1] - look[1] * along, mid[2] + off[2] - look[2] * along};
             boolean lit = DepthSight.lights(t.cells(), bar, eye, look);
             long front = bar.frontCell();
             boolean push = front != DepthOil.NONE && dist(eye, DepthSight.middle(front)) < DepthSight.REACH;

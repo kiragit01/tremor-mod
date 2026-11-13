@@ -1,0 +1,61 @@
+# A part of the proof (see depth-oil-proof5.txt): the pilot from the hole to the cave, slow, easy, seeds 1 2 3 4 5.
+render 6
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd gamemode survival
+cmd tremor depth quiet off
+log --- proof slow easy seed 1
+cmd difficulty easy
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth pilot slow
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 2
+cmd difficulty easy
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth pilot slow
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 3
+cmd difficulty easy
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth pilot slow
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 4
+cmd difficulty easy
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth pilot slow
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 5
+cmd difficulty easy
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth pilot slow
+cmd tremor depth tunnels 5
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100

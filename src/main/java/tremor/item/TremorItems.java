@@ -55,6 +55,9 @@ public final class TremorItems {
     public static final DeferredItem<BellyLureItem> BELLY_LURE = ITEMS.registerItem("belly_lure",
             BellyLureItem::new, new Item.Properties().durability(BellyLureItem.USES).rarity(Rarity.RARE));
 
+    /** The Depth's plain hand lamp, given on arrival: the ordinary beam shines while a lamp is in hand. */
+    public static final DeferredItem<Item> LAMP = ITEMS.registerSimpleItem("lamp", new Item.Properties().stacksTo(1));
+
     private TremorItems() {
     }
 

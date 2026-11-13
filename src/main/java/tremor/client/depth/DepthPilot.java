@@ -27,15 +27,17 @@ import tremor.depth.Depth;
  * A slow player swims at 60% of the input and breathes twice as long as needed ({@link DepthClient#onMovementInput}).
  */
 final class DepthPilot {
-    private enum Mode { ENTER, LAMP, SWIM, RISE, BREATHE, SINK, BACK, TURN, CLIMB, OUT }
+    private enum Mode { FETCH, ENTER, LAMP, SWIM, RISE, BREATHE, SINK, BACK, TURN, CLIMB, OUT }
 
     /** How far ahead along the way it aims (cells), and the most it turns the view in a tick (degrees). */
     private static final double AHEAD = 1.4, TURN = 16;
-    private static Mode mode = Mode.ENTER;
+    private static Mode mode = Mode.FETCH;
     private static int index, lastPocket = -1, modeTicks, breatheTicks;
     private static boolean driving;
-    /** Ticks since it last clicked the swap-hands key: it waits for the server's answer before clicking again. */
-    private static int sinceSwap = 100;
+    /** Whether it holds the attack key for the ultraviolet. */
+    private static boolean wantUv;
+    /** Ticks the pursuer has been under the pocket the pilot breathes in. */
+    private static int lurkTicks;
     /** Where the pursuer's head was a little while ago, to tell whether it lurks (stands). */
     private static Vec3 headBefore;
     private static int headStill;
@@ -55,9 +57,11 @@ final class DepthPilot {
             if (driving) {
                 keys(mc.options, false, false, false, false);
                 mc.options.keyUse.setDown(false);
+                mc.options.keyAttack.setDown(false);
+                wantUv = false;
                 driving = false;
             }
-            mode = Mode.ENTER;
+            mode = Mode.FETCH;
             index = 0;
             lastPocket = -1;
             return;
@@ -75,7 +79,6 @@ final class DepthPilot {
             }
         }
         modeTicks++;
-        sinceSwap++;
         Options o = mc.options;
         int difficulty = mc.level.getDifficulty().getId();
         DepthAct act = DepthAct.of(difficulty);
@@ -113,6 +116,34 @@ final class DepthPilot {
                     bar == null ? "-" : bar.at(), barOut, p.getAirSupply());
         }
         switch (mode) {
+            case FETCH -> {
+                // The plain lamp floats lit a few blocks off: swim to it, pick it up, and hold it in the off hand (the
+                // main hand is for the ultraviolet lamp, once there is one).
+                net.minecraft.world.item.Item plain = tremor.item.TremorItems.LAMP.get();
+                int slot = -1;
+                for (int i = 0; i < 9; i++) {
+                    slot = p.getInventory().getItem(i).is(plain) ? i : slot;
+                }
+                if (p.getOffhandItem().is(plain) || modeTicks > 300) {
+                    set(Mode.ENTER);
+                } else if (slot >= 0) {
+                    keys(o, false, false, false, false);
+                    p.getInventory().selected = slot;
+                    if (modeTicks % 6 == 0) {
+                        net.minecraft.client.KeyMapping.click(o.keySwapOffhand.getKey());
+                    }
+                } else {
+                    var floating = mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            p.getBoundingBox().inflate(12), it -> it.getItem().is(plain));
+                    if (floating.isEmpty()) {
+                        set(Mode.ENTER);
+                    } else {
+                        Vec3 lampAt = floating.get(0).position();
+                        steer(p, DepthClient.cellOf(lampAt.x, lampAt.y + 0.2, lampAt.z));
+                        keys(o, true, false, false, false);
+                    }
+                }
+            }
             case ENTER -> {
                 // Into the room, to the barrel on its shelf (with the lamp already, put further on by a film: on).
                 if (lamp) {
@@ -229,7 +260,9 @@ final class DepthPilot {
                 steer(p, new double[]{w[0] + 0.5, w[1] + 0.3, w[2] + 0.51}, 10);
                 uv(o, false, oil.uv());
                 crank = lamp && charge < 0.995;
-                boolean graceLeft = modeTicks < (tuning.grace() - 0.8) * 20;
+                // The grace runs only while the pursuer waits under the neck.
+                lurkTicks = modeTicks <= 1 ? 0 : lurkTicks + (headAt != null && near < 7 ? 1 : 0);
+                boolean graceLeft = lurkTicks < (tuning.grace() - 0.8) * 20;
                 boolean lurks = headAt != null && headStill > 10 && near < 7;
                 boolean safe = headAt == null || lurks || near > 9;
                 if (!graceLeft || modeTicks >= breatheTicks && (charge >= 0.99 || !lamp) && safe) {
@@ -283,6 +316,7 @@ final class DepthPilot {
             }
         }
         o.keyUse.setDown(crank && p.getMainHandItem().is(tremor.item.TremorItems.UV_LAMP.get()) && mc.screen == null);
+        o.keyAttack.setDown(wantUv && !crank && p.getMainHandItem().is(tremor.item.TremorItems.UV_LAMP.get()) && mc.screen == null);
     }
 
     /** The foremost cell of a barring oil near its mouth (in the junction or the way's cells beside it, or its side
@@ -331,12 +365,9 @@ final class DepthPilot {
                 .getType() == net.minecraft.world.phys.HitResult.Type.MISS;
     }
 
-    /** Clicks the swap-hands key if the lantern is not as wanted (once, then waits for the server to answer). */
+    /** Holds the attack key (with the lamp in hand) while the ultraviolet is wanted, until it is not. */
     private static void uv(Options o, boolean want, boolean on) {
-        if (want != on && sinceSwap > 8) {
-            net.minecraft.client.KeyMapping.click(o.keySwapOffhand.getKey());
-            sinceSwap = 0;
-        }
+        wantUv = want;
     }
 
     private static void set(Mode m) {

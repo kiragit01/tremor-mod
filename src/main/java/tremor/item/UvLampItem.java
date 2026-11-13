@@ -18,8 +18,8 @@ import net.minecraft.world.level.Level;
 
 /**
  * The cave diver's ultraviolet lamp, found in the Depth's tunnels ({@code tremor.depth.Depth}): with it the lantern can
- * be switched to ultraviolet (the swap-hands key), and its small charge is wound back by hand: holding the use key with
- * it cranks a little generator (the player swims slower meanwhile, and the lamp is dark). The charge and what it does
+ * shine ultraviolet while the attack key is held with it in hand, and its small charge is wound back by hand: holding the use key with
+ * it cranks a little generator (the player swims slower meanwhile). It gives no ordinary light: that is the plain lamp's. The charge and what it does
  * live in the Depth; here only the holding of the key, as the game's own using of an item, so the server sees it too,
  * and how the lamp shows its charge as the game shows such things: a bar on its slot in the lamp's violet (as a tool
  * shows its wear, hidden when full), its lens bright to dark in the hand (the models' {@code tremor:charge}), its crank
@@ -39,6 +39,12 @@ public final class UvLampItem extends Item {
     @Override
     public int getUseDuration(ItemStack stack, LivingEntity entity) {
         return 72000;
+    }
+
+    /** Its charge is written on it as it runs down or is wound: the lamp stays held out, not lowered and raised again. */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || !oldStack.is(newStack.getItem());
     }
 
     @Override
@@ -75,7 +81,7 @@ public final class UvLampItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("item.tremor.uv_lamp.switch", Component.keybind("key.swapOffhand")).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("item.tremor.uv_lamp.switch", Component.keybind("key.attack")).withStyle(ChatFormatting.GRAY));
         lines.add(Component.translatable("item.tremor.uv_lamp.crank", Component.keybind("key.use")).withStyle(ChatFormatting.GRAY));
     }
 }

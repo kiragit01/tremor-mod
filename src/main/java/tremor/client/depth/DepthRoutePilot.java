@@ -50,6 +50,7 @@ final class DepthRoutePilot {
                 // A new run starts afresh; switched off and on within one run, it goes on where it was.
                 mode = Mode.SWIM;
                 next = 1;
+                fetched = 0;
             }
             last = null;
             return;
@@ -90,6 +91,9 @@ final class DepthRoutePilot {
                 steer(p, light);
             }
             keys(o, !there, !there);
+            return;
+        }
+        if (fetchLamp(mc, p, o)) {
             return;
         }
         switch (mode) {
@@ -203,6 +207,42 @@ final class DepthRoutePilot {
         p.setYRot(p.getYRot() + (float) Math.max(-TURN, Math.min(TURN, dy)));
         p.setXRot(p.getXRot() + (float) Math.max(-TURN, Math.min(TURN, pitch - p.getXRot())));
     }
+
+    /**
+     * The plain lamp first, as the tunnels' pilot does it: swim to it where it floats near the arrival, pick it up and
+     * hold it in the off hand, so the first act is seen by its beam. False once it is held or none floats near.
+     */
+    private static boolean fetchLamp(Minecraft mc, LocalPlayer p, Options o) {
+        net.minecraft.world.item.Item plain = tremor.item.TremorItems.LAMP.get();
+        if (p.getOffhandItem().is(plain)) {
+            return false;
+        }
+        fetched++;
+        if (fetched > 300) {
+            return false; // never stuck on it: on without the lamp
+        }
+        for (int i = 0; i < 9; i++) {
+            if (p.getInventory().getItem(i).is(plain)) {
+                keys(o, false, false);
+                p.getInventory().selected = i;
+                if (fetched % 6 == 0) {
+                    net.minecraft.client.KeyMapping.click(o.keySwapOffhand.getKey());
+                }
+                return true;
+            }
+        }
+        var floating = mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                p.getBoundingBox().inflate(12), it -> it.getItem().is(plain));
+        if (floating.isEmpty()) {
+            return false;
+        }
+        steer(p, floating.get(0).position().add(0, 0.2, 0));
+        keys(o, true, false);
+        return true;
+    }
+
+    /** Ticks spent fetching the plain lamp this run. */
+    private static int fetched;
 
     private static void keys(Options o, boolean forward, boolean sprint) {
         o.keyUp.setDown(forward);

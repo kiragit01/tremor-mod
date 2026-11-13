@@ -39,6 +39,15 @@ public final class DepthBar {
      */
     public static final double WAVER = 3.75;
     private final DepthOil.Recoil recoil = new DepthOil.Recoil(WAVER);
+    /**
+     * Lit from far off, it holds back besides for as long as one who was that many cells short when the light left
+     * needs to reach the junction and get clear past it at {@value #PASS} cells a second (a little under the brisk swim: corners, steps), if
+     * that is longer than its waver: in the game on hard the pilot lit it eleven cells short, the light left as it went
+     * back into its side way, and its waver ran out a cell or two before the junction.
+     */
+    public static final double PASS = 2.5;
+    private double extra;
+    private boolean wasLit;
     private double front = REST;
     private boolean awake;
 
@@ -69,7 +78,15 @@ public final class DepthBar {
      */
     public void step(double dt, int near, boolean lit, boolean inReach, double retreat) {
         awake |= near <= AWAKE;
+        if (wasLit && !lit) {
+            extra = Math.max(0, (near + 1.5) / PASS - WAVER); // to the junction and clear past it
+        }
+        wasLit = lit;
         int way = recoil.step(dt, lit, inReach && front > BACK);
+        if (way > 0 && extra > 0) {
+            extra = Math.max(0, extra - dt);
+            way = 0;
+        }
         if (way < 0) {
             front = Math.max(BACK, front - retreat * dt);
         } else if (way > 0 && awake) {

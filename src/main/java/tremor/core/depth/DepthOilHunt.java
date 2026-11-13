@@ -18,7 +18,8 @@ import tremor.core.chase.ChasePace;
  * the tunnels' real sprint-swim ({@link DepthAct#SWIM}), and how fast the player is getting away is how fast their
  * distance to the cave (along the open cells) shrinks, eased over half a second. While the player's head is in a
  * pocket's air the pursuer lurks: it comes up to {@value #LURK} cells from the foot of the neck and waits there for the
- * tuning's grace; after that it comes regardless. From a pocket the light does not drive it (in the pocket one hardly
+ * tuning's grace, counted only while it waits there (a quick swimmer sees it arrive and lurk) and in total for that
+ * pocket, so that dipping the head out and back cannot renew it; after that it comes regardless. From a pocket the light does not drive it (in the pocket one hardly
  * sees it: one drives it off while swimming). When the player leaves a pocket it was lurking under, it wavers
  * {@value #STIR} of a second before it comes on.
  */
@@ -36,6 +37,8 @@ public final class DepthOilHunt {
     private DepthOil oil;
     private double sheltered, stir, fleeing = Double.NaN, lastToEnd = Double.NaN;
     private boolean lurking, lurked;
+    /** The pocket whose grace {@code sheltered} counts, or -1. */
+    private int graceOf = -1;
     /** The distance behind, for the report: the least, and the sum and count for the mean, while it hunts. */
     private double least = Double.MAX_VALUE, sum;
     private int count;
@@ -119,13 +122,15 @@ public final class DepthOilHunt {
             fleeing = Double.isNaN(fleeing) ? now : fleeing + (now - fleeing) * Math.min(1, dt / 0.5);
         }
         lastToEnd = here;
-        if (in.pocket >= 0) {
-            sheltered += dt;
-        } else {
+        if (in.pocket >= 0 && in.pocket != graceOf) {
+            // A new pocket, a fresh grace; the same pocket again keeps what is spent of it.
+            graceOf = in.pocket;
+            sheltered = 0;
+        }
+        if (in.pocket < 0) {
             if (lurked) {
                 stir = STIR;
             }
-            sheltered = 0;
             lurked = false;
         }
         for (int n = 0; n < bars.size(); n++) {
@@ -148,6 +153,9 @@ public final class DepthOilHunt {
             double toFoot = oil.behind(goal);
             lurking = toFoot <= LURK;
             lurked |= lurking;
+            if (lurking) {
+                sheltered += dt;
+            }
             speed = lurking ? 0 : ChasePace.speed(tuning, DepthAct.SWIM, toFoot, 0);
         } else {
             lurking = false;
@@ -172,7 +180,7 @@ public final class DepthOilHunt {
         return lurking;
     }
 
-    /** Seconds the player's head has been in a pocket's air. */
+    /** Seconds of the grace spent in the pocket the player is in (or was last in): the pursuer lurking under it. */
     public double sheltered() {
         return sheltered;
     }
