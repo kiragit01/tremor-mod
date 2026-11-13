@@ -757,6 +757,8 @@ final class AutoTestRunner {
         }
         if (++settleExtra >= SETTLE_EXTRA_TICKS && advance(State.SETTLING, State.RUNNING)) {
             report.line("running script: " + script.steps().size() + " steps");
+            // Told here, not in the header: a pack's pipeline exists only once a world is being drawn.
+            report.line("shader pack: " + (tremor.client.render.ShaderPack.active() ? "in use" : "none"));
         }
     }
 
