@@ -1,0 +1,50 @@
+# The trial's sounds through the Depth's first act, on easy (route seed 5): the first frame with its clock jumped to
+# each of its moments (/tremor depth at): the call from the dark, the nearer call, the eye opening, the body going by;
+# then the chase by the flawless autopilot to the wall's hole (its call as it sets off, itself by its nearness, the
+# shelters' pockets and the breath in them, the shelters eaten, the wall's blow); then a second run put out of bounds:
+# the warning from below and the maw shutting (a real death). For the cue log (TREMOR_CUE_LOG=<file> in the
+# environment; tools/sounds/cue_log.py reads it).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-act1.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor lair clear
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+log --- the first frame
+cmd tremor depth enter
+waitfor 200 depth: VOID
+wait 300
+cmd tremor depth at 37
+wait 60
+cmd tremor depth at 49.5
+wait 240
+cmd tremor depth at 76
+waitfor 400 depth: ROUTE
+log --- the chase to the wall's hole
+cmd tremor depth autopilot flawless
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+wait 100
+cmd tremor depth leave
+wait 60
+log --- out of bounds: it comes up from below
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+cmd tremor depth enter
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 400 depth: ROUTE
+wait 20
+cmd execute at @s run tp @s ~70 ~ ~ ~ 60
+waitfor 600 depth: CAUGHT
+wait 160
+cmd tremor lair clear
+quit

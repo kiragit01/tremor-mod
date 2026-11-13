@@ -1076,12 +1076,7 @@ public final class Depth {
         double k = 1 - Math.exp(-0.05 / 0.25);
         e.lungeX += (c.x - e.lungeX) * k;
         e.lungeZ += (c.z - e.lungeZ) * k;
-        if ((now - e.lunge) % 10 == 0 && since < tremor.core.depth.DepthLunge.WARN + tremor.core.depth.DepthLunge.RISE) {
-            // The rumble swells from below.
-            double dread = tremor.core.depth.DepthLunge.dread(since);
-            level.playSound(null, c.x, c.y - 24, c.z, tremor.sound.TremorSounds.RUMBLE.get(),
-                    net.minecraft.sounds.SoundSource.HOSTILE, (float) (0.4 + 2.6 * dread), (float) (0.55 + 0.15 * dread));
-        }
+        // The rumble swelling from below is the client's (TrialCue.LUNGE_WARN), timed with what it draws.
         sendHunt(e, player);
         if (tremor.core.depth.DepthLunge.done(since)) {
             Tremor.LOGGER.info("depth: swallowed from below");
@@ -1198,6 +1193,7 @@ public final class Depth {
             double[] pocket = pocket(e, i);
             if (e.eaten[i] < 0 && e.hunt.touches(pocket[0], pocket[1], pocket[2], 1.5)) {
                 e.eaten[i] = now;
+                tremor.sound.TrialCues.shelterEaten(level, pocket[0], pocket[1], pocket[2]);
                 Tremor.LOGGER.info("depth: the creature eats shelter {} {} s after it set off", i,
                         String.format(java.util.Locale.ROOT, "%.1f", (now - e.chase) / 20.0));
             }
@@ -1313,6 +1309,7 @@ public final class Depth {
     /** The end of a run in play: the screen goes black, then the player is brought back and told {@code said}. */
     private static void finish(Event e, ServerPlayer player, ServerLevel level, String said, String part) {
         tremor.lair.Lairs.trialOver(player, "OUT".equals(part)); // a win ends the pool they were taken at
+        tremor.sound.TrialCues.depthEnd(player, "OUT".equals(part), e.inTunnels >= 0, e.lunge >= 0);
         clearBeam(e, level);
         e.phase = Phase.ENDING;
         e.ticks = 0;
@@ -1781,6 +1778,7 @@ public final class Depth {
             int along = along(e, c), pocket = pocketOf(e, player);
             var caught = e.oilHunt.tick(0.05, new tremor.core.depth.DepthOilHunt.Input(target(e, player), c,
                     along < 0 ? -1000 : along, pocket, oilLit, oilPush, barLit, barPush));
+            tremor.sound.TrialCues.bars(level, bars, cell -> Vec3.atCenterOf(e.cell(cell))); // one welling out is heard
             e.held = e.oil != null && e.oil.lit();
             if (e.held && e.searAt == Long.MIN_VALUE) {
                 e.searAt = BlockPos.containing(e.world(e.oil.headPosition())).asLong();
@@ -1831,6 +1829,7 @@ public final class Depth {
         } else {
             place(level, pos, rock);
             level.levelEvent(2001, pos, Block.getId(rock));
+            tremor.sound.TrialCues.holeShut(level, pos);
             Vec3 at = Vec3.atCenterOf(pos);
             level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                     net.minecraft.core.particles.ParticleTypes.FALLING_DUST, rock), at.x, at.y + 0.4, at.z, 6, 0.3, 0.1, 0.3, 0);
@@ -1858,20 +1857,9 @@ public final class Depth {
             return;
         }
         java.util.Random r = new java.util.Random(tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(e.seed, 31), now));
-        if (tick == 0) {
+        if (tick == 1) { // the first tick of the tunnels: they begin the tick after the player went in, never at 0
             Vec3 mouth = Vec3.atCenterOf(e.cell(0, 0, -1));
-            level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
-                    net.minecraft.sounds.SoundSource.HOSTILE, 2.0f, 0.3f);
-            level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.DEEPSLATE_BREAK,
-                    net.minecraft.sounds.SoundSource.HOSTILE, 2.0f, 0.5f);
-            level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.ANVIL_LAND,
-                    net.minecraft.sounds.SoundSource.HOSTILE, 0.5f, 0.5f);
-        }
-        if (tick == 6) {
-            // The rock settling after it.
-            Vec3 mouth = Vec3.atCenterOf(e.cell(0, 0, 1));
-            level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.GRAVEL_BREAK,
-                    net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 0.5f);
+            tremor.sound.TrialCues.wallBlow(level, mouth); // the blow, the rock cracking and settling after it
         }
         double left = 1 - tick / (double) BLOW_TICKS;
         int spots = (int) Math.round((tick < 4 ? 6 : 3) * left + r.nextDouble());
@@ -2088,9 +2076,8 @@ public final class Depth {
             e.fallAt.add(times.get(n));
         }
         Vec3 pool = e.world(new double[]{top[0] + 0.5, top[1] + 2.5, top[2] + 0.5});
-        // A low rumble as it begins.
-        level.playSound(null, pool.x, pool.y, pool.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
-                net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 0.4f);
+        // Its crack as it begins, and the rumble of the whole fall.
+        tremor.sound.TrialCues.collapse(level, pool);
         Tremor.LOGGER.info("depth: the roof falls {} s into the tunnels, {} pieces ({} of the roof)", String.format(java.util.Locale.ROOT,
                 "%.1f", t), e.falls.size(), roof.size());
     }
@@ -2167,12 +2154,6 @@ public final class Depth {
             level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                     net.minecraft.core.particles.ParticleTypes.FALLING_DUST, Blocks.COBBLED_DEEPSLATE.defaultBlockState()),
                     roof.x, roof.y, roof.z, 10, 3.5, 0.4, 3.5, 0);
-        }
-        if (tc < FALL && level.getGameTime() % 16 == 0) {
-            // The rumble rolls on.
-            Vec3 pool = e.world(e.tunnels().caveAir());
-            level.playSound(null, pool.x, pool.y, pool.z, net.minecraft.sounds.SoundEvents.DEEPSLATE_BREAK,
-                    net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 0.4f);
         }
         java.util.List<int[]> way = e.tunnels().way();
         int[] top = way.get(way.size() - 1);

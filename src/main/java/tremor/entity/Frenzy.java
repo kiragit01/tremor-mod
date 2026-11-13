@@ -275,6 +275,7 @@ public final class Frenzy {
         }
         level.playSound(null, shard.getX(), shard.getY(), shard.getZ(), tremor.sound.TremorSounds.CRACK.get(),
                 SoundSource.HOSTILE, 1.5F, 0.6F);
+        tremor.sound.TrialCues.shardTaken(level, shard.getX(), shard.getY(), shard.getZ(), shard.getItem().getCount());
         shard.discard();
     }
 

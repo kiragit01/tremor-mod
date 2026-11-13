@@ -206,6 +206,7 @@ public final class TremorCommands {
                 .then(tremor.lair.Lairs.command())
                 .then(tremor.wasteland.Wasteland.command())
                 .then(tremor.depth.Depth.command())
+                .then(tremor.sound.TrialCues.command())
                 // Merged into the hollow branch above: hollow outcome <victory|edge|defeat>.
                 .then(AwakeningCommands.hollowOutcome())
                 .then(AwakeningCommands.awaken())

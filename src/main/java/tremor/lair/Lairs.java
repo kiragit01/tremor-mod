@@ -18,7 +18,6 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.Level;
@@ -379,6 +378,7 @@ public final class Lairs {
         lair.stageSince = now;
         lair.spread(now, LairRules.radius(1, config.stages.get(), config.stainRadius.get()), spreadTicks);
         data.setDirty();
+        tremor.sound.TrialCues.lairGrows(level, lair.x, lair.y, lair.z, 1);
         status(level, "lair: STAGE 1");
     }
 
@@ -402,6 +402,7 @@ public final class Lairs {
         lair.stageSince = now;
         lair.spread(now, LairRules.radius(stage, config.stages.get(), config.stainRadius.get()), spreadTicks);
         data.setDirty();
+        tremor.sound.TrialCues.lairGrows(level, lair.x, lair.y, lair.z, stage);
         Tremor.LOGGER.info("Lair #{}: stage {} of {}", lair.id, stage, config.stages.get());
         status(level, "lair: STAGE " + stage);
     }
@@ -580,7 +581,7 @@ public final class Lairs {
         if (!cells.isEmpty()) {
             lair.version++;
             data.setDirty();
-            level.playSound(null, lair.x, g + 1, lair.z, SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.BLOCKS, 1.0F, 0.5F);
+            tremor.sound.TrialCues.rises(level, lair.x, g + 1, lair.z);
             Tremor.LOGGER.info("Lair #{}: its oil wells up at {} {} {}, {} columns", lair.id, cx, g, cz, cells.size());
             status(level, "lair: OIL");
         }
@@ -715,8 +716,7 @@ public final class Lairs {
                 if (in && now >= NOT_BEFORE.getOrDefault(id, 0L) && free(level.getServer())) {
                     SINKING.put(id, new int[]{lair.id, 0});
                     PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.SINK, lair.id));
-                    level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.HONEY_BLOCK_SLIDE,
-                            SoundSource.PLAYERS, 1.0F, 0.5F);
+                    tremor.sound.TrialCues.grip(level, player.getX(), player.getY(), player.getZ());
                     status(level, "lair: SINK");
                 }
                 continue;
@@ -884,6 +884,7 @@ public final class Lairs {
         long now = level.getGameTime();
         LairConfig config = TremorConfig.COMMON.lair;
         uncore(level, data, lair);
+        tremor.sound.TrialCues.lairEnds(level, lair.x, lair.y, lair.z, lair.stage, cleansed);
         if (lair.stage >= 1) {
             scatter(level, lair, now);
         }
@@ -973,6 +974,7 @@ public final class Lairs {
         int g = ground(level, (int) Math.floor(at.x), (int) Math.floor(at.y + 0.5), (int) Math.floor(at.z), 12);
         Lair lair = data.add(at.x, g == Integer.MIN_VALUE ? at.y : g + 1, at.z, seed, now);
         lair.spread(now, LairRules.POOL_RADIUS, LairRules.POOL_SPREAD_TICKS);
+        tremor.sound.TrialCues.stain(level, lair.x, lair.y, lair.z, false);
         status(level, "lair: POOL");
         return lair;
     }

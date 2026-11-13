@@ -1,0 +1,26 @@
+# The trial's sounds, a smoke run: /tremor sound (list, play, stop, variant, volume), then the wasteland's calm bed
+# coming in and going out with the black, by the cue log (TREMOR_CUE_LOG=<file> in the environment).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-smoke.txt
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+cmd tremor sound list
+cmd tremor sound play eye_open
+wait 30
+cmd tremor sound play wave_near c
+wait 40
+cmd tremor sound stop
+wait 20
+cmd tremor sound variant wave_near c
+cmd tremor sound volume wave_near 80
+cmd tremor sound list
+cmd tremor sound variant wave_near b
+cmd tremor sound volume wave_near 100
+cmd tremor sound play no_such_cue
+cmd tremor sound variant heart z
+log --- the wasteland
+cmd tremor wasteland enter 1
+waitfor 300 wasteland: CALM
+wait 100
+cmd tremor wasteland leave
+wait 100
+quit

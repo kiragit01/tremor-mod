@@ -206,6 +206,7 @@ public final class Ritual {
             }
         }
         PacketDistributor.sendToPlayer(player, new TremorRitualPayload(true));
+        tremor.sound.TrialCues.ritualHush(player);
         Tremor.LOGGER.info("Ritual: called for {} at {} {}; {} tremors will rise", player.getGameProfile().getName(),
                 (int) player.getX(), (int) player.getZ(), state.risers.size());
         tell(player, "ritual: STILL"); // the status words of the first pass, which the older scripts wait for
@@ -318,6 +319,7 @@ public final class Ritual {
             }
         }
         PacketDistributor.sendToPlayer(player, new TremorRitualPayload(false));
+        tremor.sound.TrialCues.ritualCall(level, p.x, p.y, p.z); // the multitude rising far round the place
         tell(player, "ritual: RISING");
     }
 
@@ -432,6 +434,7 @@ public final class Ritual {
             TremorEntity huge = state.huge.entity();
             Vec3 at = huge.crawler().position();
             level.playSound(null, at.x(), at.y(), at.z(), TremorSounds.RAGE.get(), SoundSource.HOSTILE, 4.0F, 0.6F);
+            tremor.sound.TrialCues.ritualRoar(level, at.x(), at.y(), at.z());
             Tremor.LOGGER.info("Ritual: one huge tremor #{} of mass {} is left; it comes for {}", huge.instance(),
                     huge.mass(), player.getGameProfile().getName());
             tell(player, "ritual: TAKING");
@@ -608,6 +611,8 @@ public final class Ritual {
         Tremor.LOGGER.info("Ritual: tremor #{} flows into tremor #{}: mass {} and {} make {}", g.instance(),
                 k.instance(), g.mass(), k.mass(), mass);
         k.setMass(mass);
+        tremor.sound.TrialCues.ritualJoin(keeper.level(), k.crawler().position().x(), k.crawler().position().y(),
+                k.crawler().position().z(), mass);
         k.easeMass(k.shownMass(), mass, now, RitualRules.POUR_TICKS);
         g.easeMass(g.shownMass(), 0, now, RitualRules.POUR_TICKS);
         // Its height keeps up with its mass: lagging a third of a second behind (a tremor's own smoothing), the hill

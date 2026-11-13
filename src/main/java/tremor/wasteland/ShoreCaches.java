@@ -388,6 +388,7 @@ final class ShoreCaches {
                 c.state = 3;
                 if (c.stain >= 0) {
                     stain(player, c, level.getGameTime(), RECEDE);
+                    tremor.sound.TrialCues.stain(level, c.x, c.y, c.z, true);
                 }
             }
         }
@@ -451,6 +452,7 @@ final class ShoreCaches {
                     c.things.get(i).at = i == 0 ? 0 : 3 + EVERY * i + (int) (4 * unit(c.seed, 500 + i));
                 }
                 level.playSound(null, c.x, c.y, c.z, SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.BLOCKS, 0.9F, 0.5F);
+                tremor.sound.TrialCues.rises(level, c.x, c.y, c.z); // the things coming up out of the stain
             }
             case WRECK -> {
                 for (int i = 0; i < c.parts.size(); i++) {

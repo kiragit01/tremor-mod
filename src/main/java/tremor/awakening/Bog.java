@@ -116,6 +116,7 @@ public final class Bog {
             tell(-1);
             level.playSound(null, at.x(), at.y(), at.z(), tremor.sound.TremorSounds.PULL.get(), SoundSource.HOSTILE,
                     1.6F, 0.7F);
+            tremor.sound.TrialCues.grip(level, at.x(), at.y(), at.z());
             Tremor.LOGGER.info("Bog: it holds {} at {} {} {}", name(player), (int) Math.floor(at.x()),
                     (int) Math.floor(at.y()), (int) Math.floor(at.z()));
         }

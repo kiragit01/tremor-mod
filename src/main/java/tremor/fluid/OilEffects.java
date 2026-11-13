@@ -5,7 +5,6 @@ import java.util.WeakHashMap;
 
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -14,14 +13,15 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
  * What the oil gives off instead of water's splashes, bubbles and sounds (which only water's tag brings): a few black
- * drops when a player steps or lands in it, a low dull sound when they sink into its deep, nothing while they are
- * under. (There was a puff of drops with that sound: thrown up past the eyes of the one sinking, each drop a block
- * across, it covered their sky in black squares as they went under.) Its steps are the thick wet steps of
- * {@link #BED_SOUND}. Drawn on each client for the players it sees; the sounds are vanilla's for now.
+ * drops when a player steps or lands in it, none when they sink into its deep, nothing while they are under. (There
+ * was a puff of drops there: thrown up past the eyes of the one sinking, each drop a block across, it covered their
+ * sky in black squares as they went under.) Its steps are the oil's own, played as a block's are ({@link #BED_SOUND});
+ * its other sounds are the trial's ({@code tremor.sound.TrialCue}: OIL_GRIP, OIL_PLUNGE, OIL_SINK, OIL_SURFACE). Drawn
+ * on each client for the players it sees.
  */
 public final class OilEffects {
-    /** The steps on the oil's bed: mud, pitched low. */
-    public static final SoundType BED_SOUND = new SoundType(1.0F, 0.6F, SoundEvents.MUD_BREAK, SoundEvents.MUD_STEP,
+    /** The oil's bed: mud, pitched low; its step the oil's own ({@code tremor.sound.TrialCue#OIL_STEP}). */
+    public static final SoundType BED_SOUND = new SoundType(1.0F, 0.6F, SoundEvents.MUD_BREAK, tremor.sound.TrialCues.OIL_STEP,
             SoundEvents.MUD_PLACE, SoundEvents.MUD_HIT, SoundEvents.MUD_FALL);
     /** How much oil over the feet counts as its deep (blocks). */
     private static final double DEEP = 0.6;
@@ -46,8 +46,7 @@ public final class OilEffects {
         double was = before == null ? 0 : before;
         double fall = -player.getDeltaMovement().y;
         if (was < DEEP && depth >= DEEP && fall > 0.05) {
-            level.playLocalSound(player.getX(), player.getY(), player.getZ(), SoundEvents.MUD_BREAK,
-                    SoundSource.PLAYERS, 1.0F, 0.45F, false);
+            // Sinking into its deep: no drops; its sound is the trial's (TrialCue.OIL_GRIP, then OIL_PLUNGE).
         } else if (before == null && fall > 0.2) {
             drops(level, player, 6, 0.25);
         } else if (player.onGround() && player.getDeltaMovement().horizontalDistanceSqr() > 0.001
