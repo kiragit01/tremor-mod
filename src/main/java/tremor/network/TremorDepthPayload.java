@@ -33,9 +33,9 @@ public record TremorDepthPayload(long start, int visibility, int skin, double x,
     public static final String[] SKIN_NAMES = {"eaten", "flesh", "slick", "basalt", "hide", "glass"};
     /**
      * The look's switches, packed over the skin's family: the old staircase skin, the lantern's glint on the dark
-     * skins, their faint specks.
+     * skins, their faint specks, and the head's maw as a maelstrom of blocks instead of teeth.
      */
-    public static final int VOXEL = 1 << 4, GLINT = 1 << 5, SPECKS = 1 << 6;
+    public static final int VOXEL = 1 << 4, GLINT = 1 << 5, SPECKS = 1 << 6, MAW_WHIRL = 1 << 7;
 
     public static int family(int skin) {
         return skin & 15;

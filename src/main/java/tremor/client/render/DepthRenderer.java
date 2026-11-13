@@ -128,6 +128,7 @@ public final class DepthRenderer {
         smoothSkin = (s.skin() & TremorDepthPayload.VOXEL) == 0;
         glintOn = dark && (s.skin() & TremorDepthPayload.GLINT) != 0;
         specksOn = dark && (s.skin() & TremorDepthPayload.SPECKS) != 0;
+        whirlMaw = (s.skin() & TremorDepthPayload.MAW_WHIRL) != 0;
         skinDim = dark ? DepthLook.BASE : 1;
         specks.clear();
         pool = fleshSkin ? flesh : DeformationRenderer.chaosPool(level);
@@ -280,8 +281,12 @@ public final class DepthRenderer {
             DepthEyes.solid(eye, out, t);
         }
         if (mawOpen > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
-            mawInside(out, mawOpen);
-            teeth(out, mawOpen, t);
+            mawInside(out, mawOpen, whirlMaw);
+            if (whirlMaw) {
+                maelstrom(out, mawOpen, DepthClient.chaseTime(partialTick));
+            } else {
+                teeth(out, mawOpen, t);
+            }
         }
         buffers.endBatch(RenderType.solid());
         drawSpecks();
@@ -651,7 +656,7 @@ public final class DepthRenderer {
      * them; its copies drawn darker the deeper they are (from most of the light at them at the rim to a tenth at the
      * back), so the hole is darker than the skin round it and black in its depth.
      */
-    private static void mawInside(VertexConsumer out, double open) {
+    private static void mawInside(VertexConsumer out, double open, boolean black) {
         for (int d = 0; d <= MAW_DEEP; d++) {
             double narrow = 1 - 0.75 * d / MAW_DEEP;
             double most = MAW_RADIUS * open * 1.2 * narrow + 0.5;
@@ -659,7 +664,9 @@ public final class DepthRenderer {
             for (int a = 0; a < n; a++) {
                 double theta = 2 * Math.PI * a / n, r = rim(theta, open) * narrow + 0.5;
                 double u = front(r) + d, v = r * Math.sin(theta), w = r * Math.cos(theta);
-                emit(out, skin(d, a, 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, 0.85 - 0.7 * d / MAW_DEEP);
+                // The maelstrom's funnel goes black within a few blocks: everything drawn down it is lost in the dark.
+                double dim = black ? 0.6 * Math.max(0, 1 - d / 3.0) : 0.85 - 0.7 * d / MAW_DEEP;
+                emit(out, skin(d, a, 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, dim);
             }
         }
         double back = MAW_RADIUS * open * (1 - 0.75) + 0.5;
@@ -668,7 +675,7 @@ public final class DepthRenderer {
                 double v = a + 0.5, w = b + 0.5;
                 if (Math.hypot(v, w) < rim(Math.atan2(v, w), open) * 0.25 + 0.5) {
                     double u = front(Math.hypot(v, w)) + MAW_DEEP + 1;
-                    emit(out, skin(MAW_DEEP + 1, a, b + 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, 0.1);
+                    emit(out, skin(MAW_DEEP + 1, a, b + 900), cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, 0, black ? 0 : 0.1);
                 }
             }
         }
@@ -699,6 +706,58 @@ public final class DepthRenderer {
                     emit(out, mesh, cu - u - 0.5, v - cv - 0.5, w - cw - 0.5, 0, TEETH_LIGHT);
                 }
             }
+        }
+    }
+
+    /** The maw as a maelstrom ({@code /tremor depth maw maelstrom}) instead of teeth, and how many blocks it draws in. */
+    private static boolean whirlMaw;
+    private static final int WHIRL = 260;
+    /** The maelstrom's own time (slow while the head is far, quicker as it nears) and when it was last moved. */
+    private static double whirlClock, whirlAt = Double.NaN;
+    private static tremor.core.depth.Tumble[] whirlTumbles;
+
+    /**
+     * The maw as a maelstrom: blocks of the head's own hide and of the eaten world among them come off the rim and
+     * spiral inward down the black funnel, quicker round and quicker in toward the middle, shrinking and darkening
+     * until they are lost in the black there. Each block's every pass is hashed anew (where round the rim it comes
+     * off, how far out, how many times it goes round, its size, which block it is), and each tumbles on its own
+     * wandering axes, so nothing of it repeats. It turns slowly while the head is far, and quicker as it nears;
+     * {@code chase} is the chase's time (seconds).
+     */
+    private static void maelstrom(VertexConsumer out, double open, double chase) {
+        double dt = Double.isNaN(whirlAt) ? 0 : Math.max(0, Math.min(0.5, chase - whirlAt));
+        whirlAt = chase;
+        // The camera is -cu ahead of the head's tip: from the maw's first opening at MAW_NEAR to full pace at 8.
+        double near = Math.max(0, Math.min(1, (DepthChase.MAW_NEAR + cu) / (DepthChase.MAW_NEAR - 8)));
+        double pace = 0.25 + 1.25 * near * near;
+        whirlClock += dt * pace;
+        if (whirlTumbles == null) {
+            whirlTumbles = new tremor.core.depth.Tumble[WHIRL];
+            for (int n = 0; n < WHIRL; n++) {
+                whirlTumbles[n] = new tremor.core.depth.Tumble(n * 11 + 2003, 0.3, 3.5);
+            }
+        }
+        List<VertexList> world = DeformationRenderer.chaosPool(level);
+        for (int n = 0; n < WHIRL; n++) {
+            whirlTumbles[n].advance(chase, dt * (0.4 + near));
+            double f = whirlClock * (0.08 + 0.07 * unit(n, 0, 0, 40)) + unit(n, 0, 0, 41);
+            int pass = (int) Math.floor(f), h = n * 1009 + pass;
+            double life = f - pass;
+            double theta0 = 2 * Math.PI * unit(h, 1, 0, 42), r0 = rim(theta0, open) * (0.9 + 0.3 * unit(h, 1, 0, 43)) + 0.3;
+            // Round faster the nearer the middle it is drawn: the angle grows most at the end of its way.
+            double turns = (0.9 + 1.3 * unit(h, 1, 0, 44)) * 2 * Math.PI;
+            double theta = theta0 + turns * (0.3 * life + 0.7 * life * life * life);
+            double r = r0 * (1 - Math.pow(life, 1.3)) + 0.2 * open
+                    + 0.8 * (DepthLook.noise3(whirlClock * 0.7, h, 3, 45) - 0.5) * (1 - life);
+            double u = front(Math.min(r, DepthBody.RADIUS)) - 0.4 + MAW_DEEP * Math.pow(life, 1.7);
+            // Out of the hide at the rim, and nothing left by the time it reaches the black.
+            double size = (0.55 + 0.9 * unit(h, 1, 0, 46)) * smooth(life / 0.12) * smooth((1 - life) / 0.3) * open;
+            VertexList mesh = unit(h, 1, 0, 47) < 0.55 || world.isEmpty() ? skin(n, pass, 950)
+                    : world.get((int) (unit(h, 1, 0, 48) * world.size()));
+            // Never darker than the teeth's faint light, as they are: the whirl shows from afar beyond the beam, and
+            // its own darkening toward the middle takes it into the black.
+            double[] p = {u, r * Math.sin(theta), r * Math.cos(theta)};
+            DepthEyes.cube(out, mesh, p, size, Math.pow(1 - life, 1.4), whirlTumbles[n].matrix(), p, TEETH_LIGHT);
         }
     }
 
@@ -818,7 +877,7 @@ public final class DepthRenderer {
     private static double heardX = Double.NaN, heardY, heardZ;
     /** The lantern's beam counts as falling on the pupil within this angle of the look and this far (blocks). */
     private static final double BEAM_COS = Math.cos(Math.toRadians(9)), BEAM_REACH = 22;
-    static VertexList oilMesh, bone;
+    static VertexList oilMesh, bone, coal;
     /** The eye in use ({@link DepthLook#EYES}). */
     static int eye;
 
@@ -1070,6 +1129,7 @@ public final class DepthRenderer {
         }
         oilMesh = DeformationRenderer.bakeSolid(level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
         bone = DeformationRenderer.bakeSolid(level, net.minecraft.world.level.block.Blocks.BONE_BLOCK.defaultBlockState());
+        coal = DeformationRenderer.bakeSolid(level, net.minecraft.world.level.block.Blocks.COAL_BLOCK.defaultBlockState());
         teethMeshes = new ArrayList<>();
         for (var block : new net.minecraft.world.level.block.Block[]{net.minecraft.world.level.block.Blocks.BONE_BLOCK,
                 net.minecraft.world.level.block.Blocks.CALCITE, net.minecraft.world.level.block.Blocks.QUARTZ_BLOCK,
