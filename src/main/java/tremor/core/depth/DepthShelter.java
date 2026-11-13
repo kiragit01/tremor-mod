@@ -173,6 +173,60 @@ public final class DepthShelter {
         return new int[]{x, lowest == Integer.MAX_VALUE ? -1 : lowest - 1, z};
     }
 
+    /** How many more lanterns hang under the first shelter, and the most links of chain one hangs on. */
+    public static final int CLUSTER = 4, CLUSTER_LINKS = 5;
+
+    /**
+     * The lanterns hung under shelter {@code index} besides its own ({@link #chain}), so that the first shelter stands in
+     * the dark as a warm patch the eye finds at once: {@link #CLUSTER} of them, each from the underside of the shell in a
+     * column of its own (none in the throat's, the lantern's or the long chain's, none beside another), on a chain of 1
+     * to {@value #CLUSTER_LINKS} links, every one a different length. Each {@code {x, top, z, links}} from the origin:
+     * the chain's cells run down from {@code top} (the first open cell under the shell), the lantern hangs in the cell
+     * under its last link.
+     */
+    public static List<int[]> cluster(long seed, int index, double ax, double az) {
+        List<int[]> cells = cells(seed, index);
+        int[] lamp = chain(seed, index, ax, az), rope = rope(seed, index, ax, az);
+        Map<Long, Integer> lowest = new HashMap<>();
+        for (int[] c : cells) {
+            if (c[3] < AIR) {
+                lowest.merge(key(c[0], 0, c[2]), c[1], Math::min);
+            }
+        }
+        List<int[]> columns = new ArrayList<>();
+        for (Map.Entry<Long, Integer> c : lowest.entrySet()) {
+            long k = c.getKey();
+            int x = (int) (k >> 40) - 512, z = (int) (k & 0xFFFFF) - 512;
+            if (!(x >= 0 && x <= 1 && z >= 0 && z <= 1)) {
+                columns.add(new int[]{x, c.getValue() - 1, z});
+            }
+        }
+        columns.sort((p, q) -> p[0] != q[0] ? p[0] - q[0] : p[2] - q[2]);
+        Random random = new Random(seed * 0x2545F4914F6CDD1DL + index * 0x9E3779B97F4A7C15L + 77);
+        java.util.Collections.shuffle(columns, random);
+        List<Integer> lengths = new ArrayList<>();
+        for (int n = 1; n <= CLUSTER_LINKS; n++) {
+            lengths.add(n);
+        }
+        java.util.Collections.shuffle(lengths, random);
+        List<int[]> taken = new ArrayList<>(List.of(lamp, rope));
+        List<int[]> out = new ArrayList<>();
+        for (int[] c : columns) {
+            if (out.size() == CLUSTER) {
+                break;
+            }
+            boolean clear = true;
+            for (int[] t : taken) {
+                clear &= Math.max(Math.abs(t[0] - c[0]), Math.abs(t[2] - c[2])) >= 2;
+            }
+            if (clear) {
+                taken.add(c);
+                out.add(new int[]{c[0], c[1], c[2], lengths.get(out.size())});
+            }
+        }
+        return out;
+    }
+
     private static double dist(int[] c) {
         double dx = c[0] + 0.5 - 1, dy = c[1] + 0.5 - 1, dz = c[2] + 0.5 - 1;
         return dx * dx + dy * dy + dz * dz;

@@ -1227,6 +1227,19 @@ public final class Depth {
                 e.built.add(pos);
                 blocks.add(pos);
             }
+            // The first shelter is the one thing to find in the dark: more lanterns hang under it on chains of
+            // different lengths (drawn by the client as the first one is), their real light falling on the shell.
+            if (i == 1) {
+                for (int[] c : DepthShelter.cluster(e.seed, i, ax, az)) {
+                    for (int n = 0; n <= c[3]; n++) {
+                        BlockPos pos = origin.offset(c[0], c[1] - n, c[2]);
+                        level.setBlock(pos, n < c[3] ? link : Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15)
+                                .setValue(LightBlock.WATERLOGGED, true), Block.UPDATE_CLIENTS);
+                        e.built.add(pos);
+                        blocks.add(pos);
+                    }
+                }
+            }
             e.shelters.put(i, blocks);
         }
     }

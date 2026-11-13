@@ -361,6 +361,9 @@ public final class DepthRenderer {
             // Once the shelter is eaten its lantern falls away into the maw that took it.
             double fall = 6 * (1 - left1) * (1 - left1);
             lantern(lamp[0], lamp[1] - fall, lamp[2], buffers);
+            if (i == 1) {
+                firstShelter(r, fall, vis, buffers);
+            }
         }
         float fogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart(),
                 fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
@@ -492,6 +495,55 @@ public final class DepthRenderer {
                     continue;
                 }
                 lantern(p[0], p[1], p[2], buffers);
+            }
+        }
+    }
+
+    /** How far round the first shelter's origin its blocks are looked for to be drawn clear of the fog (blocks). */
+    private static final int FIRST_REACH = 9;
+    private static final net.minecraft.util.RandomSource FIRST_RANDOM = net.minecraft.util.RandomSource.create();
+
+    /**
+     * The first shelter as a warm patch in the dark: the lanterns hung under it on their chains ({@link
+     * DepthShelter#cluster}), and the shell, its chains and everything of it the world has there drawn again a hair
+     * outside the world's own blocks, at the world's light (the lanterns' real light, smooth as the game's), into the
+     * batch the caller draws with the fog held back to the edge of sight; so the lit shell stands clear where it is, the
+     * thing the eye goes to. The long chain into the dark is left to the fog below the shell.
+     */
+    private static void firstShelter(DepthRoute r, double fall, double vis, MultiBufferSource buffers) {
+        long seed = DepthClient.state().seed();
+        double ax = r.x(2) - r.x(0), az = r.z(2) - r.z(0);
+        int ox = (int) Math.floor(r.x(1)), oy = (int) Math.floor(r.y(1)), oz = (int) Math.floor(r.z(1));
+        double dx = ox + 1 - camX, dy = oy + 1 - camY, dz = oz + 1 - camZ;
+        if (dx * dx + dy * dy + dz * dz > (vis + LAMP_FADE + FIRST_REACH) * (vis + LAMP_FADE + FIRST_REACH)) {
+            return;
+        }
+        for (int[] c : DepthShelter.cluster(seed, 1, ax, az)) {
+            lantern(ox + c[0] + 0.5, oy + c[1] - c[3] + 1 - fall, oz + c[2] + 0.5, buffers);
+        }
+        int[] rope = DepthShelter.rope(seed, 1, ax, az);
+        VertexConsumer out = buffers.getBuffer(RenderType.cutout());
+        var dispatcher = Minecraft.getInstance().getBlockRenderer();
+        com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
+        for (int x = -FIRST_REACH; x <= FIRST_REACH; x++) {
+            for (int z = -FIRST_REACH; z <= FIRST_REACH; z++) {
+                for (int y = -FIRST_REACH; y <= FIRST_REACH; y++) {
+                    if (x == rope[0] && z == rope[2] && y < rope[1]) {
+                        continue;
+                    }
+                    pos.set(ox + x, oy + y, oz + z);
+                    net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos);
+                    if (state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+                        continue;
+                    }
+                    pose.pushPose();
+                    // A hair larger round its middle, so it lies over the world's own copy instead of fighting it.
+                    pose.translate(pos.getX() + 0.5 - camX, pos.getY() + 0.5 - camY, pos.getZ() + 0.5 - camZ);
+                    pose.scale(1.004f, 1.004f, 1.004f);
+                    pose.translate(-0.5, -0.5, -0.5);
+                    dispatcher.renderBatched(state, pos, level, pose, out, true, FIRST_RANDOM);
+                    pose.popPose();
+                }
             }
         }
     }
