@@ -21,13 +21,14 @@ import tremor.Tremor;
  *                first frame (along the world's x), 1 the creature swimming up
  * @param pilot   the first act's autopilot, a script's tool ({@code /tremor depth autopilot}): 0 off, 1 a flawless
  *                player, 2 a slow one
+ * @param legs    the difficulty the route was laid on, which sets its legs ({@link tremor.core.depth.DepthRoute#legs})
  */
 public record TremorHuntPayload(boolean on, double x, double y, double z, float fx, float fy, float fz, long[] eaten,
                                 long lunge, double rx, double ry, double rz, float yaw, float first, float wx, float wz,
-                                int opening, int pilot)
+                                int opening, int pilot, int legs)
         implements CustomPacketPayload {
     public static final TremorHuntPayload NONE = new TremorHuntPayload(false, 0, 0, 0, 1, 0, 0, new long[0], -1, 0, 0, 0,
-            0, 0, 1, 0, 1, 0);
+            0, 0, 1, 0, 1, 0, 3);
 
     public static final Type<TremorHuntPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_hunt"));
@@ -54,13 +55,14 @@ public record TremorHuntPayload(boolean on, double x, double y, double z, float 
         buf.writeFloat(wz);
         buf.writeVarInt(opening);
         buf.writeVarInt(pilot);
+        buf.writeVarInt(legs);
     }
 
     private static TremorHuntPayload read(FriendlyByteBuf buf) {
         return new TremorHuntPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readLongArray(), buf.readLong(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
-                buf.readVarInt(), buf.readVarInt());
+                buf.readVarInt(), buf.readVarInt(), buf.readVarInt());
     }
 
     /** Whether the route has been laid. */

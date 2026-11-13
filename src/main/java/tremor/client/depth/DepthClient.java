@@ -200,7 +200,8 @@ public final class DepthClient {
         }
         if (route == null || routeSeed != state.seed() || routeFirst != hunt.first() || routeX != hunt.rx()) {
             // Laid when the first frame ended, from where the player was; until then (and at the hole) the seed's own.
-            route = hunt.laid() ? DepthRoute.of(state.seed(), hunt.rx(), hunt.ry(), hunt.rz(), hunt.yaw(), hunt.first())
+            route = hunt.laid() ? DepthRoute.of(state.seed(), hunt.rx(), hunt.ry(), hunt.rz(), hunt.yaw(), hunt.first(),
+                    hunt.legs())
                     : DepthRoute.of(state.seed(), state.x(), state.y(), state.z());
             routeSeed = state.seed();
             routeFirst = hunt.first();

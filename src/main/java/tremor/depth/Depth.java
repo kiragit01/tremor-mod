@@ -132,6 +132,8 @@ public final class Depth {
         DepthRoute route;
         /** Where the route was laid from, its set-off yaw and first leg; a first leg of -1: the seed's own route. */
         double routeX, routeY, routeZ, routeYaw, routeFirst;
+        /** The difficulty the route was laid on: it sets the legs. */
+        int routeLegs = 3;
         /** The first frame: the creature swimming up ({@link DepthMotion#along}), and the way it swims once chosen. */
         final boolean up;
         double wayX = 1, wayZ;
@@ -506,7 +508,7 @@ public final class Depth {
             sendHunt(event, player);
         } else {
             PacketDistributor.sendToPlayer(player, new tremor.network.TremorHuntPayload(false, 0, 0, 0, 1, 0, 0, new long[0],
-                    -1, 0, 0, 0, 0, 0, 1, 0, 1, mode));
+                    -1, 0, 0, 0, 0, 0, 1, 0, 1, mode, 3));
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: autopilot "
                 + new String[]{"off", "flawless", "slow", "run (wasteland)", "walk (wasteland)"}[mode]), false);
@@ -891,8 +893,9 @@ public final class Depth {
         e.routeY = Math.max(ARRIVE_Y - 25, Math.min(ARRIVE_Y + 25, c.y));
         e.routeZ = c.z;
         e.routeYaw = Math.atan2(ax, -az);
-        e.routeFirst = Math.max(20, visibility - FIRST_SHORT_OF_SIGHT);
-        e.lay(DepthRoute.of(e.seed, e.routeX, e.routeY, e.routeZ, e.routeYaw, e.routeFirst));
+        e.routeLegs = level.getDifficulty().getId();
+        e.routeFirst = DepthRoute.firstLeg(e.routeLegs, Math.max(20, visibility - FIRST_SHORT_OF_SIGHT));
+        e.lay(DepthRoute.of(e.seed, e.routeX, e.routeY, e.routeZ, e.routeYaw, e.routeFirst, e.routeLegs));
         buildShelters(e, level);
         buildWall(e, level);
         buildTunnels(e, level);
@@ -1111,7 +1114,7 @@ public final class Depth {
                 p == null ? 0 : p.x(), p == null ? 0 : p.y(), p == null ? 0 : p.z(),
                 p == null ? 1 : (float) p.f()[0], p == null ? 0 : (float) p.f()[1], p == null ? 0 : (float) p.f()[2],
                 e.eaten.clone(), e.lunge, e.routeX, e.routeY, e.routeZ, (float) e.routeYaw, (float) e.routeFirst,
-                (float) e.wayX, (float) e.wayZ, e.up ? 1 : 0, autopilot));
+                (float) e.wayX, (float) e.wayZ, e.up ? 1 : 0, autopilot, e.routeLegs));
     }
 
     /** Seconds after the route is laid when the creature sets off even if the player has not reached the first shelter. */
