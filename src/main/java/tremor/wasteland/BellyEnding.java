@@ -61,8 +61,11 @@ import tremor.network.TremorBlackoutPayload;
  */
 public final class BellyEnding {
     static final int FADE_TICKS = 20;
-    /** Ticks of the pool's forming run each server tick under the black, so it is whole on arrival. */
-    static final int FORM_PER_TICK = 16;
+    /**
+     * Ticks of the pool's forming run each server tick under the black, so it is whole on arrival: about 300 of them,
+     * so it takes a handful of server ticks (each one longer: the same blocks are set, sooner).
+     */
+    static final int FORM_PER_TICK = 64;
     /** Dark after the move, for the chunks round the shore to arrive. */
     static final int ARRIVE_TICKS = 30;
     /** The belly's pool lies here, far from the wasteland's own scene, and is always the same shape. */
@@ -344,6 +347,7 @@ public final class BellyEnding {
                 if (!e.forming.tick(level)) {
                     e.forming = null;
                     e.formed = true;
+                    Tremor.LOGGER.info("belly ending: the pool formed in {} server ticks", e.ticks - FADE_TICKS);
                     break;
                 }
             }
