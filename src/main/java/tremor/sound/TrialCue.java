@@ -20,7 +20,7 @@ import java.util.Locale;
 public enum TrialCue {
     // ---- beds: the sound of a place, all round the listener
     /** The calm plain of the wasteland, and the belly's shore. */
-    PLAIN_CALM("abc", 'c', loop(30), Mix.AMBIENT, 1.0f, At.OWN),
+    PLAIN_CALM("abc", 'c', loop(20), Mix.AMBIENT, 1.0f, At.OWN),
     /** The Depth's open water. */
     DEPTH_BED("abc", 'b', loop(20), Mix.AMBIENT, 0.8f, At.OWN),
     /** The water of the tunnels, shut in rock. */
@@ -29,20 +29,23 @@ public enum TrialCue {
     AIR_BED("a", 'a', loop(12), Mix.AMBIENT, 1.0f, At.OWN),
 
     // ---- the wasteland
-    /** The wave still far: from where its crest is, by how near it is. */
-    WAVE_FAR("abc", 'c', loop(20), Mix.HOSTILE, 1.0f, At.FREE),
+    /**
+     * The wave still far: from where its crest is, by how near it is. The wave's loops turn fast: their loudness is
+     * a smooth law of its nearness already, and under the oil they are to be gone as the head goes under.
+     */
+    WAVE_FAR("abc", 'c', loop(6), Mix.HOSTILE, 1.0f, At.FREE),
     /** The wave at the runner's back. */
-    WAVE_NEAR("abc", 'b', loop(20), Mix.HOSTILE, 1.0f, At.FREE),
+    WAVE_NEAR("abc", 'b', loop(6), Mix.HOSTILE, 1.0f, At.FREE),
     /** The ground under the feet turning into other blocks, in the carpet the wave sends ahead of itself. */
-    CHAOS_FLOOR("abc", 'b', loop(12), Mix.HOSTILE, 0.8f, At.OWN),
+    CHAOS_FLOOR("abc", 'b', loop(6), Mix.HOSTILE, 0.65f, At.OWN),
     /** The light over the abyss, from the light. */
-    ABYSS_LIGHT("abc", 'a', loop(30), Mix.AMBIENT, 1.0f, At.FREE),
+    ABYSS_LIGHT("abc", 'a', loop(12), Mix.AMBIENT, 1.0f, At.FREE),
     /** A step in the shallow oil: the oil bed's step sound, played by the game as any block's is. */
     OIL_STEP("abc", 'c', shot(4), Mix.PLAYERS, 1.0f, 16),
     /** The head going under the oil. */
-    OIL_PLUNGE("abc", 'b', shot(1), Mix.PLAYERS, 1.0f, At.OWN),
+    OIL_PLUNGE("abc", 'b', shot(1), Mix.PLAYERS, 0.75f, At.OWN),
     /** Drawn down through the oil into the dark, to silence. */
-    OIL_SINK("abc", 'b', shot(1), Mix.PLAYERS, 1.0f, At.OWN, At.DARK),
+    OIL_SINK("abc", 'b', shot(1), Mix.PLAYERS, 0.8f, At.OWN, At.DARK),
     /** The head coming up out of the oil. */
     OIL_SURFACE("a", 'a', shot(1), Mix.PLAYERS, 0.9f, At.OWN),
     /** Caught by the wave: the ground shut over the head. */
@@ -60,7 +63,7 @@ public enum TrialCue {
     /** The huge one that is left comes for its player. */
     RITUAL_ROAR("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 96),
     /** The oil takes hold of the feet: the ritual's bog, the deep of a lair. */
-    OIL_GRIP("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 24),
+    OIL_GRIP("a", 'a', shot(1), Mix.HOSTILE, 0.8f, 24),
     /** The ground swallows the one it will keep (the drafts' name: it was made for a mob kept in the belly). */
     BELLY_KEEP("abc", 'a', shot(1), Mix.HOSTILE, 1.0f, 32, At.DARK),
 

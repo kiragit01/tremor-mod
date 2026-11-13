@@ -57,6 +57,8 @@ public final class TrialSoundscape {
     /** The oil's sinking is let go this many ticks after it began: before the move on into the Depth at 80. */
     // shortcut: Wasteland.SINK_TICKS (80) is not public; read it from the payload if that number is ever tuned.
     private static final int SINK_LIFE = 74;
+    /** The sinking's own sound begins this many ticks after the head went under. */
+    private static final int SINK_AFTER = 8;
     /** Under the oil the plain above is all but gone. */
     private static final double UNDER_OIL = 0.2;
     /** In air the water round the pocket is heard this much. */
@@ -334,8 +336,10 @@ public final class TrialSoundscape {
         double grown = lit ? Mth.clamp((mc.level.getGameTime() - s.waveStart()) / 40.0, 0, 1) : 0;
         Vec3 light = lit ? new Vec3(s.holeX(), s.holeY() + 14, s.holeZ()) : null;
         LIGHT.run(mc, lit ? TrialTone.light(Math.hypot(ear.x - s.holeX(), ear.z - s.holeZ())) * grown * under : 0, 1, light);
-        if (now == TremorWastelandPayload.SINKING && !sunk && (underOil || phaseAge >= 30) && phaseAge < SINK_LIFE - 24) {
-            // Drawn down: its own sound to silence, heard in the dark, let go before the move on.
+        if (now == TremorWastelandPayload.SINKING && !sunk && (underOil && oilTicks >= SINK_AFTER || phaseAge >= 40)
+                && phaseAge < SINK_LIFE - 24) {
+            // Drawn down, a moment after the head went under (the plunge has its say first): its own sound to
+            // silence, heard in the dark, let go before the move on.
             sunk = true;
             TrialSounds.own(TrialCue.OIL_SINK, 1, 1, SINK_LIFE - phaseAge);
         }
@@ -362,7 +366,7 @@ public final class TrialSoundscape {
         double stare = first && t >= DepthMotion.OPEN_AT && t < DepthMotion.LEAVE_AT ? STARE_BED : 1;
         DEPTH_BED.run(mc, here && !tunnels ? wet * stare : 0, 1, null);
         TUNNEL_BED.run(mc, tunnels ? wet : 0, 1, null);
-        AIR_BED.run(mc, here && !water && !underOil ? 1 : 0, 1, null);
+        AIR_BED.run(mc, on && !water && !underOil ? 1 : 0, 1, null); // not in the dark of arrival, before there is water
 
         // The first frame: a call from the dark, a nearer one as it comes into sight, the eye, the body going by.
         if (first) {
