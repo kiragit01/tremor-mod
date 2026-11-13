@@ -47,6 +47,10 @@ public final class DepthModelCommand {
         }
         LiteralArgumentBuilder<CommandSourceStack> forms = Commands.literal("form");
         for (int f = 0; f < DepthForm.NAMES.length; f++) {
+            // The owner chose the moray: these two are no longer offered (their classes stay).
+            if (DepthForm.NAMES[f].equals("formless") || DepthForm.NAMES[f].equals("world")) {
+                continue;
+            }
             int index = f;
             forms.then(Commands.literal(DepthForm.NAMES[f]).executes(ctx -> show(ctx, scale, skin, index)));
         }

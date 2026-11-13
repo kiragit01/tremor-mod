@@ -39,7 +39,7 @@ public final class DepthShelter {
 
     /** Every cell of shelter {@code index} of the route of {@code seed}: {@code {x, y, z, kind}} from its origin. */
     public static List<int[]> cells(long seed, int index) {
-        Random random = new Random(seed * 0x9E3779B97F4A7C15L + index * 0x632BE59BD9B4E019L);
+        Random random = new Random(tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(seed, 0x632BE59BD9B4E019L), index));
         Map<Long, Integer> cells = new HashMap<>();
         // The blob: a lumpy ellipsoid round the pocket, its radius changed by a few broad bumps.
         // Squat or tall, long one way or the other, leaning: no two alike, none a box.
@@ -173,7 +173,7 @@ public final class DepthShelter {
     public static int[] chain(long seed, int index, double ax, double az) {
         List<int[]> cells = cells(seed, index, ax, az);
         double l = Math.max(1e-9, Math.hypot(ax, az));
-        boolean flip = Math.floorMod(seed * 31 + index * 7L, 2L) == 1;
+        boolean flip = (tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(seed, 31), index) & 1) == 1;
         // The columns most square to the way first, one side or the other by the seed.
         int[][] order = BESIDE.clone();
         java.util.Arrays.sort(order, java.util.Comparator.comparingDouble((int[] c) -> {
@@ -240,7 +240,7 @@ public final class DepthShelter {
             }
         }
         columns.sort((p, q) -> p[0] != q[0] ? p[0] - q[0] : p[2] - q[2]);
-        Random random = new Random(seed * 0x2545F4914F6CDD1DL + index * 0x9E3779B97F4A7C15L + 77);
+        Random random = new Random(tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(seed, 77), index));
         java.util.Collections.shuffle(columns, random);
         List<Integer> lengths = new ArrayList<>();
         for (int n = 1; n <= CLUSTER_LINKS; n++) {

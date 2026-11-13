@@ -241,6 +241,8 @@ public final class Depth {
         /** Rock a vein's trail runs over ahead of the oil (its veins as trails), and the game tick it was marked at. */
         final Map<BlockPos, Long> trails = new HashMap<>();
         final Map<BlockPos, BlockState> under = new HashMap<>();
+        /** The wall's rock fallen into the hole's mouth behind the player ({@link #shutMouth}): it stays when oil passes. */
+        final Map<BlockPos, BlockState> shut = new HashMap<>();
         /** The ground the lamp room's rock was put over, to be put back when the run ends. */
         final Map<BlockPos, BlockState> ground = new HashMap<>();
 
@@ -1329,7 +1331,7 @@ public final class Depth {
     private static void buildShelters(Event e, ServerLevel level) {
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             BlockPos origin = BlockPos.containing(e.route.x(i), e.route.y(i), e.route.z(i));
-            java.util.Random pick = new java.util.Random(e.seed ^ i * 0x5DEECE66DL);
+            java.util.Random pick = new java.util.Random(tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(e.seed, 0x5DEECE66DL), i));
             Block[] palette = {SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)]};
             java.util.List<BlockPos> blocks = new java.util.ArrayList<>();
             for (int[] c : DepthShelter.cells(e.seed, i, e.route.x(i + 1) - e.route.x(i - 1), e.route.z(i + 1) - e.route.z(i - 1))) {
@@ -1414,12 +1416,14 @@ public final class Depth {
         BlockPos mouth = BlockPos.containing(e.route.x(h), e.route.y(h), e.route.z(h));
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0).subtract(Vec3.atCenterOf(mouth));
         double in = c.x * n[0] + c.z * n[1], across = -c.x * n[1] + c.z * n[0];
-        if (in > 0 && Math.abs(across) < 0.8 && Math.abs(c.y) < 0.8) {
+        // In only once wholly past the mouth's cell, so that it can shut behind them: until then they are outside
+        // and the creature still hunts them, at the wall as anywhere (swimming in and straight out was a way out).
+        if (in > 0.9 && Math.abs(across) < 0.8 && Math.abs(c.y) < 0.8) {
             return true;
         }
         // Or anywhere further in (a film's jump straight into the tunnels).
         double[] cell = e.cells(player.position().add(0, player.getBbHeight() / 2, 0));
-        return cell[2] >= 1 && e.tunnels().kind((int) Math.floor(cell[0]), (int) Math.floor(cell[1]),
+        return cell[2] >= 1.4 && e.tunnels().kind((int) Math.floor(cell[0]), (int) Math.floor(cell[1]),
                 (int) Math.floor(cell[2])) == DepthTunnels.WATER;
     }
 
@@ -1637,7 +1641,7 @@ public final class Depth {
             place(level, onBarrel, Blocks.LANTERN.defaultBlockState());
             e.built.add(onBarrel);
         }
-        java.util.Random random = new java.util.Random(e.seed ^ 0x11C4E7L);
+        java.util.Random random = new java.util.Random(tremor.core.math.SeedMix.of(e.seed, 0x11C4E7L));
         java.util.List<int[]> way = e.tunnels().way();
         for (int i = DepthTunnels.ROOM_END; i <= DepthTunnels.ROOM_END + 1; i++) {
             int[] w = way.get(i);
@@ -1729,8 +1733,9 @@ public final class Depth {
         if (e.inTunnels == now) {
             roomDark(e, level);
         }
+        shutMouth(e, player, level, now);
         blow(e, level, now);
-        if (t >= e.oilHunt.setOffAt() && !sealed && e.oil == null) {
+        if (e.oilHunt.setsOff(t, me) && !sealed && e.oil == null) {
             e.oilHunt.setOff();
             e.oil = e.oilHunt.oil();
             Tremor.LOGGER.info("depth: the oil sets off from the hole");
@@ -1792,6 +1797,46 @@ public final class Depth {
         }
     }
 
+    /** How many cells of the hole, from its mouth in, the wall's rock fills behind the player. */
+    static final int SHUT_CELLS = 2;
+
+    /**
+     * The hole's mouth falls shut behind the player with the wall's blow (the owner: no swimming in and straight back
+     * out): the mouth's cell as the player goes in, the next one as soon as they are clear of it, each a block of the
+     * wall's own rock crumbling into place with the game's breaking specks and sound. With the first, the huge creature
+     * outside is taken away: nothing of it can be seen through the shut mouth, and nothing hunts from there again.
+     */
+    private static void shutMouth(Event e, ServerPlayer player, ServerLevel level, long now) {
+        int k = e.shut.size();
+        if (k >= SHUT_CELLS) {
+            return;
+        }
+        double[] c = e.cells(player.position().add(0, player.getBbHeight() / 2, 0));
+        if (c[2] - player.getBbWidth() / 2 < k + 1.05) {
+            return; // never a block on the player
+        }
+        BlockPos pos = e.cell(0, 0, k);
+        BlockState rock = WALL[(int) Math.floorMod(tremor.core.math.SeedMix.of(e.seed, 0x5407 + k), (long) WALL.length)]
+                .defaultBlockState();
+        e.shut.put(pos, rock);
+        e.built.add(pos);
+        if (e.body.contains(pos)) {
+            e.under.put(pos, rock); // the oil there now: the rock is what stays when it has gone
+        } else {
+            place(level, pos, rock);
+            level.levelEvent(2001, pos, Block.getId(rock));
+            Vec3 at = Vec3.atCenterOf(pos);
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, rock), at.x, at.y + 0.4, at.z, 6, 0.3, 0.1, 0.3, 0);
+        }
+        Tremor.LOGGER.info("depth: the hole's mouth shuts behind the player, cell {} of {}", k + 1, SHUT_CELLS);
+        if (k == 0 && e.hunt != null) {
+            e.hunt = null;
+            sendHunt(e, player);
+            Tremor.LOGGER.info("depth: the huge creature is taken away");
+        }
+    }
+
     /** The wall's blow: how long its dust and stones keep coming off the tunnel's roof (ticks). */
     static final int BLOW_TICKS = 36;
 
@@ -1806,7 +1851,7 @@ public final class Depth {
         if (tick < 0 || tick >= BLOW_TICKS) {
             return;
         }
-        java.util.Random r = new java.util.Random(e.seed * 31 + now);
+        java.util.Random r = new java.util.Random(tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(e.seed, 31), now));
         if (tick == 0) {
             Vec3 mouth = Vec3.atCenterOf(e.cell(0, 0, -1));
             level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
@@ -1994,7 +2039,7 @@ public final class Depth {
         java.util.List<int[]> way = e.tunnels().way();
         int[] top = way.get(way.size() - 1);
         Map<Long, Integer> cells = e.tunnels().cells();
-        java.util.Random random = new java.util.Random(e.seed ^ 0xFA11L);
+        java.util.Random random = new java.util.Random(tremor.core.math.SeedMix.of(e.seed, 0xFA11L));
         java.util.Set<Long> hung = new java.util.HashSet<>();
         for (long c : lanterns(e.tunnels())) {
             hung.add(DepthTunnels.key(DepthTunnels.a(c), DepthTunnels.b(c) + 1, DepthTunnels.k(c)));
@@ -2446,8 +2491,8 @@ public final class Depth {
         tremor.command.ScriptStatus.bar(player, "depth: " + part);
     }
 
-    /** The look's switches over the skin ({@link TremorDepthPayload#VOXEL}, ...), for the owner to compare. */
-    private static int lookFlags;
+    /** The look's switches over the skin ({@link TremorDepthPayload#VOXEL}, ...), for the owner to compare; the maw teeth with the whirl inside by default (his choice). */
+    private static int lookFlags = TremorDepthPayload.MAW_TEETH | TremorDepthPayload.MAW_WHIRL;
 
     private static int lookFlag(CommandContext<CommandSourceStack> ctx, int flag, boolean on, String said)
             throws CommandSyntaxException {
@@ -2544,7 +2589,7 @@ public final class Depth {
         }
         for (BlockPos pos : e.body) {
             if (!now.contains(pos)) {
-                BlockState was = e.under.remove(pos);
+                BlockState was = e.shut.getOrDefault(pos, e.under.remove(pos));
                 place(level, pos, was == null ? Blocks.WATER.defaultBlockState() : was);
             }
         }

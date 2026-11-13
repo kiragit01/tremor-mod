@@ -34,7 +34,7 @@ public final class DepthWall {
 
     /** Every cell of the wall for {@code seed} seen at {@code visibility}: {@code {a, b, k, kind}}. */
     public static List<int[]> cells(long seed, int visibility) {
-        Random random = new Random(seed ^ 0x3A11L);
+        Random random = new Random(tremor.core.math.SeedMix.of(seed, 0x3A11L));
         double p1 = random.nextDouble() * 6.3, p2 = random.nextDouble() * 6.3, p3 = random.nextDouble() * 6.3;
         int reach = visibility + 10;
         List<int[]> out = new ArrayList<>();

@@ -472,7 +472,7 @@ public final class Lairs {
             }
         }
         // From the bottom up, the blocks of a layer in no order.
-        java.util.Collections.shuffle(blocks, new java.util.Random(lair.seed ^ stage));
+        java.util.Collections.shuffle(blocks, new java.util.Random(tremor.core.math.SeedMix.of(lair.seed, stage)));
         blocks.sort(java.util.Comparator.comparingInt(s -> s.pos().getY()));
         SPOIL.addAll(blocks);
         Tremor.LOGGER.info("Lair #{}: {} blocks of dug earth are heaped round its crater, up to {} high", lair.id,

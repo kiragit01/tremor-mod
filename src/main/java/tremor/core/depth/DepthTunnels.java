@@ -92,7 +92,7 @@ public final class DepthTunnels {
 
     /** The tunnels of {@code seed}: the same every time for the same seed. */
     public static DepthTunnels of(long seed) {
-        Random random = new Random(seed ^ 0x7E11E15L);
+        Random random = new Random(tremor.core.math.SeedMix.of(seed, 0x7E11E15L));
         while (true) {
             DepthTunnels t = attempt(random);
             if (t != null) {

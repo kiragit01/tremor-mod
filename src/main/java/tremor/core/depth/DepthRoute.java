@@ -58,13 +58,14 @@ public final class DepthRoute {
      * Each leg's shortest and longest (blocks) on the world's {@code difficulty} (1 easy, 2 normal, 3 hard; anything
      * else as hard), so that the chase stays a breath behind the slowest player as well as the fastest: a player at 60%
      * of a sprint-swim has some 35 blocks of air, and from a pocket to the next one they also drop out and climb up a
-     * throat (some 14 blocks more). On easy they reach every pocket with a little air to spare, on normal with almost
-     * none; hard keeps the legs a fast player needs. Provisional.
+     * throat (some 14 blocks more). On easy they reach every pocket with a little air to spare; on normal the legs are
+     * longer (the owner swam past every other shelter at 18 to 22), so a slow swimmer must not dawdle; hard keeps the
+     * legs a fast player needs. Provisional.
      */
     public static double[] legs(int difficulty) {
         return switch (difficulty) {
             case 1 -> new double[]{13, 17};
-            case 2 -> new double[]{18, 22};
+            case 2 -> new double[]{26, 32};
             default -> new double[]{LEG_MIN, LEG_MAX};
         };
     }

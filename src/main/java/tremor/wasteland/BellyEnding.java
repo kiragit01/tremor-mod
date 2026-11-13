@@ -491,7 +491,7 @@ public final class BellyEnding {
                 if (e.caches.stream().noneMatch(c -> c.pos.equals(pos))) {
                     cache.clearContent(); // one left there by an ending cut short keeps its block entity: start empty
                 }
-                List<ItemStack> loot = old ? oldLoot(level, pos, e.oldSeed + j * 0x9E3779B97F4A7C15L) : List.of();
+                List<ItemStack> loot = old ? oldLoot(level, pos, tremor.core.math.SeedMix.of(e.oldSeed, j)) : List.of();
                 cache.add(old ? loot : held.stream().map(Belly.KeptItem::stack).toList());
                 e.caches.add(new Cache(pos, held, loot));
                 Tremor.LOGGER.info("belly ending: {} cache at {} {} {} with {}", old ? "old" : "own", pos.getX(),

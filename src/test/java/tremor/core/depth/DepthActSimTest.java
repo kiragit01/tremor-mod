@@ -32,7 +32,7 @@ class DepthActSimTest {
         for (int tick = 0; tick < 20 * 400; tick++) {
             time += dt;
             modeTime += dt;
-            if (time >= hunt.setOffAt()) {
+            if (hunt.setsOff(time, (int) Math.floor(pos))) {
                 hunt.setOff();
             }
             int along = (int) Math.min(way.size() - 1, Math.floor(pos));
