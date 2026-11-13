@@ -185,6 +185,20 @@ public final class Belly extends SavedData {
         }
     }
 
+    /**
+     * {@code count} of a kept stack has gone back into its player's pack: the entry is that much smaller, and is
+     * forgotten once nothing of it is left. The one way a stack leaves the store for a pack, so the two never both
+     * hold it and never both lack it.
+     */
+    public static void took(MinecraftServer server, KeptItem entry, int count) {
+        entry.stack().shrink(count);
+        if (entry.stack().isEmpty()) {
+            forget(server, entry);
+        } else {
+            get(server).setDirty();
+        }
+    }
+
     /** A kept mob made again as it was, not yet in the level (a new id if its old one is about); null if it cannot be. */
     public static Mob revive(ServerLevel level, KeptMob mob) {
         CompoundTag data = mob.data.copy();

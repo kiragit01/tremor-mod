@@ -21,19 +21,37 @@ import net.minecraft.world.item.Items;
 /**
  * {@code /tremor belly fill}: a test set put straight into the store, as if the tremor had eaten it from the player who
  * runs the command: a named cat, a tamed wolf, two villagers of different trades, a named creeper, a saddled horse
- * (tamed), and a few stacks the player dropped. For the ending's films.
+ * (tamed), and a few stacks the player dropped. For the ending's films. {@code /tremor belly fill things}: the stacks
+ * alone, so that no mob walks into a film of the caches.
  */
 final class BellyFill {
     private BellyFill() {
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> command() {
-        return Commands.literal("fill").executes(BellyFill::fill);
+        return Commands.literal("fill").executes(ctx -> fill(ctx, true))
+                .then(Commands.literal("things").executes(ctx -> fill(ctx, false)));
     }
 
-    private static int fill(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    private static int fill(CommandContext<CommandSourceStack> ctx, boolean mobs) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         ServerLevel level = player.serverLevel();
+        if (mobs) {
+            mobs(level, player);
+        }
+        ItemStack[] stacks = {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.TORCH, 23),
+                new ItemStack(Items.BREAD, 7), new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.OAK_LOG, 16),
+                new ItemStack(Items.ENDER_PEARL, 2), new ItemStack(Items.SHIELD), new ItemStack(Items.GOLD_INGOT, 5)};
+        for (ItemStack stack : stacks) {
+            Belly.keep(level, new ItemEntity(level, player.getX(), player.getY(), player.getZ(), stack),
+                    player.getUUID());
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Belly filled: " + (mobs ? "6 mobs, " : "") + stacks.length
+                + " stacks"), false);
+        return 1;
+    }
+
+    private static void mobs(ServerLevel level, ServerPlayer player) {
         var cat = make(level, player, EntityType.CAT);
         cat.setCustomName(Component.literal("Mittens"));
         var wolf = make(level, player, EntityType.WOLF);
@@ -50,16 +68,6 @@ final class BellyFill {
         for (Mob mob : new Mob[]{cat, wolf, farmer, librarian, creeper, horse}) {
             Belly.keep(level, mob);
         }
-        ItemStack[] stacks = {new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.TORCH, 23),
-                new ItemStack(Items.BREAD, 7), new ItemStack(Items.DIAMOND, 3), new ItemStack(Items.OAK_LOG, 16),
-                new ItemStack(Items.ENDER_PEARL, 2), new ItemStack(Items.SHIELD), new ItemStack(Items.GOLD_INGOT, 5)};
-        for (ItemStack stack : stacks) {
-            Belly.keep(level, new ItemEntity(level, player.getX(), player.getY(), player.getZ(), stack),
-                    player.getUUID());
-        }
-        ctx.getSource().sendSuccess(() -> Component.literal("Belly filled: 6 mobs, " + stacks.length + " stacks"),
-                false);
-        return 1;
     }
 
     private static <T extends Mob> T make(ServerLevel level, ServerPlayer player, EntityType<T> type) {

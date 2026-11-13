@@ -88,6 +88,60 @@ public final class BellyLayout {
         return at;
     }
 
+    /**
+     * Where the caches of the belly's ending lie before the place the player arrives at, each as {along the shore,
+     * beyond the oil's edge} in blocks (the arrival is {0, arrive}, looking at the oil): the player's own on the
+     * shore between the player and the oil, in sight as the black lifts, the first of them straight ahead four or
+     * five blocks off, the rest scattered to both sides of it; the old ones far along the shore both ways. Each takes
+     * the first place tried that lies four blocks clear of the others, or else the roomiest of thirty, so they keep
+     * apart without ever failing to find a place. The player's own come first in the result, then the old.
+     */
+    public static double[][] caches(long seed, int own, int old, double arrive) {
+        Random random = new Random(seed);
+        double[][] at = new double[own + old][];
+        int side = random.nextBoolean() ? 1 : -1;
+        for (int i = 0; i < at.length; i++) {
+            double most = -1;
+            for (int k = 0; k < 30; k++) {
+                double[] p;
+                if (i == 0 && own > 0) {
+                    p = new double[]{(random.nextDouble() - 0.5) * 1.4, arrive - 4 - random.nextDouble()};
+                } else if (i < own) {
+                    double ahead = 3 + (arrive - 4.5) * random.nextDouble();
+                    p = new double[]{(2 * random.nextDouble() - 1) * 1.6 * ahead, arrive - ahead};
+                } else {
+                    p = new double[]{side * (16 + 22 * random.nextDouble()), 3 + 8 * random.nextDouble()};
+                }
+                double room = Double.MAX_VALUE;
+                for (int j = 0; j < i; j++) {
+                    room = Math.min(room, Math.hypot(p[0] - at[j][0], p[1] - at[j][1]));
+                }
+                if (room > most) {
+                    most = room;
+                    at[i] = p;
+                }
+                if (room >= 4) {
+                    break;
+                }
+            }
+            if (i >= own) {
+                side = -side;
+            }
+        }
+        return at;
+    }
+
+    /**
+     * The seed of the {@code index}-th generator drawn from one seed. Mixed through: {@code seed + index} gives
+     * {@link Random} nearly the same first numbers for neighbouring indices, and for neighbouring seeds.
+     */
+    public static long mix(long seed, long index) {
+        long h = seed + 0x9E3779B97F4A7C15L * (index + 1);
+        h = (h ^ (h >>> 30)) * 0xBF58476D1CE4E5B9L;
+        h = (h ^ (h >>> 27)) * 0x94D049BB133111EBL;
+        return h ^ (h >>> 31);
+    }
+
     /** A per-cell hash, 0..1. */
     public static double hash(int x, int z, long seed) {
         long h = (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL) ^ seed * 0x5DEECE66DL;
