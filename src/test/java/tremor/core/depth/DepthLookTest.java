@@ -130,4 +130,35 @@ class DepthLookTest {
             assertTrue(bare > 0, "a third of the way, some of block " + block + " is still rock");
         }
     }
+
+    @Test
+    void theSwarmClustersPupilsLieApartAndUneven() {
+        // A clump reaches about 0.4 of its size from its middle, loosened in the dark (DepthEyes.pupilClumps): none may touch.
+        for (double[] eye : new double[][]{{5, 1}, {12, 1.6}}) {
+            double[][] p = DepthLook.pupilPlaces((int) eye[0], eye[1]);
+            double least = 9, most = 0;
+            for (int i = 0; i < p.length; i++) {
+                least = Math.min(least, p[i][2]);
+                most = Math.max(most, p[i][2]);
+                for (int j = 0; j < i; j++) {
+                    double gap = Math.hypot(p[i][0] - p[j][0], p[i][1] - p[j][1]) - 0.35 * 1.15 * (p[i][2] + p[j][2]);
+                    assertTrue(gap > 0.05, "pupils " + i + " and " + j + " of " + p.length + " too near: " + gap);
+                }
+            }
+            assertTrue(most - least > 0.2, "uneven sizes " + least + ".." + most);
+        }
+    }
+
+    @Test
+    void theVoidsEdgeIsRaggedAndShifts() {
+        double low = 9, high = 0, moved = 0;
+        for (int a = 0; a < 360; a += 5) {
+            double e = DepthLook.voidEdge(Math.toRadians(a), 0);
+            low = Math.min(low, e);
+            high = Math.max(high, e);
+            moved = Math.max(moved, Math.abs(DepthLook.voidEdge(Math.toRadians(a), 20) - e));
+        }
+        assertTrue(high - low > 0.1 && low > 0.6 && high < 1.3, "edge " + low + ".." + high);
+        assertTrue(moved > 0.05, "it shifts: " + moved);
+    }
 }

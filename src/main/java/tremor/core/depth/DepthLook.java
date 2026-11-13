@@ -187,6 +187,36 @@ public final class DepthLook {
         return e > 1 ? new double[]{a / e, b / e} : new double[]{a, b};
     }
 
+    // ---- the swarm-cluster eye ----
+
+    /**
+     * How far the swarm-cluster's void reaches at the angle {@code round} round its middle at {@code t} seconds, as a
+     * share of the lens (about 0.7 to 1.2): two octaves of noise round it, each drifting at its own slow pace, so the
+     * outline is ragged and never still and never on a loop.
+     */
+    public static double voidEdge(double round, double t) {
+        double c = Math.cos(round), s = Math.sin(round);
+        double a = noise(1.3 * c + 0.07 * t + 3, 1.3 * s + 11), b = noise(3.1 * c + 20, 3.1 * s - 0.11 * t + 5);
+        return 0.95 + 0.38 * (a - 0.5) + 0.2 * (b - 0.5);
+    }
+
+    /**
+     * The swarm-cluster's {@code count} pupils, for an eye {@code s} times across the plain one: each one's place round
+     * where the eye looks (along, round, blocks) and its size (about 0.75 to 1.25 times, scaled with the eye), laid out
+     * as a sunflower's seeds, jittered, so they lie apart and uneven and never in a row.
+     */
+    public static double[][] pupilPlaces(int count, double s) {
+        double[][] out = new double[count][3];
+        double reach = 0.7 * Math.sqrt(count);
+        for (int n = 0; n < count; n++) {
+            double r = reach * Math.sqrt((n + 0.5) / count), a = n * 2.39996 + 0.15 * (unit(n, 1, 0, 150) - 0.5);
+            out[n][0] = r * Math.cos(a);
+            out[n][1] = r * Math.sin(a) * 1.15;
+            out[n][2] = (0.75 + 0.5 * unit(n, 2, 0, 150)) * Math.pow(s, 0.3);
+        }
+        return out;
+    }
+
     // ---- the oil creature's eyes ----
 
     /**
