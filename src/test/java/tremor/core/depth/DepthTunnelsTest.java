@@ -57,7 +57,8 @@ class DepthTunnelsTest {
         for (long seed = 0; seed < 60; seed++) {
             DepthTunnels t = DepthTunnels.of(seed);
             int[] pockets = t.pockets();
-            assertTrue(pockets[0] >= 12 && pockets[0] <= 17, "the first pocket soon after the hole");
+            assertTrue(pockets[0] >= DepthTunnels.ROOM_END + 18 && pockets[0] <= DepthTunnels.ROOM_END + 22,
+                    "the first pocket some way past the lamp room");
             for (int n = 1; n < pockets.length; n++) {
                 int gap = pockets[n] - pockets[n - 1];
                 assertTrue(gap >= 26 && gap <= 40, "seed " + seed + ": pockets " + gap + " apart");
@@ -97,18 +98,6 @@ class DepthTunnelsTest {
             assertTrue(quickest < along - 0.5 * t.loops().size(), "seed " + seed + ": " + quickest + " against " + along);
             assertTrue(quickest > along - 3 * t.loops().size(), "seed " + seed);
         }
-    }
-
-    @Test
-    void aPlayerWhoBreathesOnlyWhatIsNeededStaysAhead() {
-        double worst = Double.MAX_VALUE;
-        for (long seed = 0; seed < 200; seed++) {
-            double[] margins = Pace.margins(DepthTunnels.of(seed), 300, true);
-            for (double m : margins) {
-                worst = Math.min(worst, m);
-            }
-        }
-        assertTrue(worst > 0.5, "the closest call " + worst);
     }
 
     @Test
@@ -198,98 +187,6 @@ class DepthTunnelsTest {
         }
     }
 
-    /** The pace of a run, for the tests and for the report ({@code main}). */
-    static final class Pace {
-        /** A sprint-swim through the winding tunnels as measured (corners and all), blocks a second; air in ticks, used
-         * one a tick, back four. */
-        static final double SWIM = 3.3;
-
-        /**
-         * The margins (seconds) of a player who goes in with {@code air} ticks of air, sprint-swims the way and breathes
-         * at a pocket only what the next stretch needs (and a second more): at each pocket, the time from their leaving
-         * it to the creature reaching it, and at the end from their head coming out in the cave to the creature
-         * reaching the shaft's top.
-         */
-        static double[] margins(DepthTunnels t, double air) {
-            return margins(t, air, false);
-        }
-
-        /**
-         * {@link #margins(DepthTunnels, double)}, and with {@code lantern} the player also turns the ultraviolet on it
-         * from a pocket once it has come within its reach (ten blocks), for as long as they breathe there and the
-         * charge lasts: it stands meanwhile and draws back up to six blocks, and the charge comes back while swimming.
-         */
-        static double[] margins(DepthTunnels t, double air, boolean lantern) {
-            double lag = 0, charge = 5, chargedAt = 0;
-            Map<Long, Double> times = DepthOil.times(t);
-            List<int[]> way = t.way();
-            int[] pockets = t.pockets();
-            double[] out = new double[pockets.length + 1];
-            double now = 0;
-            int at = 0;
-            for (int n = 0; n <= pockets.length; n++) {
-                int to = n < pockets.length ? pockets[n] : way.size() - 1;
-                double swim = (to - at) / SWIM;
-                now += swim;
-                air -= swim * 20;
-                at = to;
-                if (n == pockets.length) {
-                    now += 2 / SWIM; // up into the pool, the head out
-                    out[n] = DepthOil.DELAY + times.get(key(way.get(to))) + lag - now;
-                    break;
-                }
-                int next = n + 1 < pockets.length ? pockets[n + 1] : way.size() - 1;
-                double need = ((next - to) / SWIM + 1) * 20;
-                if (air < need) {
-                    double arrive = DepthOil.DELAY + times.get(key(way.get(to))) + lag;
-                    double stopped = now;
-                    // Stop under the neck, up into the air, breathe, down again and on: half a second of stopping
-                    // and rising, half a second of sinking and setting off again.
-                    now += 0.5;
-                    air = Math.max(air - 10, 0);
-                    now += (need + 10 - air) / 80;
-                    air = need + 10;
-                    now += 0.5;
-                    air -= 10;
-                    double near = arrive - 10 / DepthOil.SPEED;
-                    if (lantern && now > near) {
-                        charge = Math.min(5, charge + (Math.max(near, stopped) - chargedAt) / 2);
-                        double held = Math.min(charge, now - Math.max(near, stopped));
-                        lag += held + held * DepthOil.RETREAT / DepthOil.SPEED;
-                        charge -= held;
-                        chargedAt = now;
-                    }
-                }
-                out[n] = DepthOil.DELAY + times.get(key(way.get(to))) + lag - now;
-            }
-            return out;
-        }
-
-        private static long key(int[] c) {
-            return DepthTunnels.key(c[0], c[1], c[2]);
-        }
-
-        public static void main(String[] args) {
-            for (long seed = 0; seed < 12; seed++) {
-                DepthTunnels t = DepthTunnels.of(seed);
-                StringBuilder s = new StringBuilder("seed " + seed + " loops " + t.loops().size() + " pockets "
-                        + java.util.Arrays.toString(t.pockets()) + " full air:");
-                for (double m : margins(t, 300)) {
-                    s.append(String.format(java.util.Locale.ROOT, " %.1f", m));
-                }
-                s.append(" | with the lantern:");
-                for (double m : margins(t, 300, true)) {
-                    s.append(String.format(java.util.Locale.ROOT, " %.1f", m));
-                }
-                s.append(" | from the wall (80) with it:");
-                for (double m : margins(t, 80, true)) {
-                    s.append(String.format(java.util.Locale.ROOT, " %.1f", m));
-                }
-                System.out.println(s);
-            }
-        }
-    }
-
     @Test
     void cellsAndTheWorldTurnIntoEachOther() {
         for (int[] f : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
@@ -333,10 +230,5 @@ class DepthTunnelsTest {
             assertEquals(DepthOil.times(t.withoutNiches()), DepthOil.times(t), "seed " + seed);
         }
         assertTrue(total > 30 * 50, "about one face in six along the way: " + total);
-    }
-
-    @Test
-    void printThePace() {
-        Pace.main(new String[0]);
     }
 }

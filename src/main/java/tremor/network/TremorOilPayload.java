@@ -24,13 +24,16 @@ import tremor.Tremor;
  * @param stains   rock the stain is coming to, in pairs: its place (packed) and the game tick it goes black at
  * @param fullFill whether the stain inks every texel of a block before it turns ({@code /tremor depth oil fill full},
  *                 the default) or lands loose, in big splats ({@code loose})
+ * @param slow     whether the pilot plays a slow player (60% of the swim, breathing twice as long as needed)
+ * @param searAt   the block of oil the ultraviolet sears now ({@link net.minecraft.core.BlockPos#asLong}), for its hiss and
+ *                 wisps; {@code Long.MIN_VALUE} if none
  */
 public record TremorOilPayload(boolean on, double x, double y, double z, boolean inRock, boolean uv, boolean held,
                                float charge, long collapse, long[] body, boolean pilot,
-                               boolean glow, long[] stains, boolean fullFill)
+                               boolean glow, long[] stains, boolean fullFill, boolean slow, long searAt)
         implements CustomPacketPayload {
     public static final TremorOilPayload NONE = new TremorOilPayload(false, 0, 0, 0, false, false, false, 1, -1,
-            new long[0], false, true, new long[0], true);
+            new long[0], false, true, new long[0], true, false, Long.MIN_VALUE);
 
     public static final Type<TremorOilPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_oil"));
@@ -53,12 +56,14 @@ public record TremorOilPayload(boolean on, double x, double y, double z, boolean
         buf.writeBoolean(glow);
         buf.writeLongArray(stains);
         buf.writeBoolean(fullFill);
+        buf.writeBoolean(slow);
+        buf.writeLong(searAt);
     }
 
     private static TremorOilPayload read(FriendlyByteBuf buf) {
         return new TremorOilPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readLong(), buf.readLongArray(),
-                buf.readBoolean(), buf.readBoolean(), buf.readLongArray(), buf.readBoolean());
+                buf.readBoolean(), buf.readBoolean(), buf.readLongArray(), buf.readBoolean(), buf.readBoolean(), buf.readLong());
     }
 
     @Override

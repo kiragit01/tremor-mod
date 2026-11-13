@@ -96,6 +96,8 @@ public final class Depth {
      * needed would.
      */
     private static boolean pilot;
+    /** Whether the pilot plays a slow player ({@code /tremor depth pilot slow}): for the proof that the act can be lost. */
+    private static boolean slowPilot;
     /** Whether the oil fluoresces faintly under the ultraviolet ({@code /tremor depth glow on|off}), for the owner to
      * compare. */
     private static boolean glow = true;
@@ -141,6 +143,12 @@ public final class Depth {
         long inTunnels = -1;
         /** The oil creature, once it has set off from the hole. */
         DepthOil oil;
+        /** The hunt's rules (the pursuer's pace and lurking, the oils barring crossings), from the hole on. */
+        tremor.core.depth.DepthHunt hunt;
+        /** The cell of the oil the ultraviolet sears now (a bar's front, or the pursuer's head), packed; or none. */
+        long searAt = Long.MIN_VALUE;
+        /** Seconds the pursuer has lurked under the pocket the player is in, for its ink creeping on. */
+        double lurkFor;
         /** Whether the lantern is on ultraviolet, what is left of its charge (0..1), and whether it holds the oil now. */
         boolean uv, held;
         double charge = 1;
@@ -168,6 +176,8 @@ public final class Depth {
         /** Rock a vein's trail runs over ahead of the oil (its veins as trails), and the game tick it was marked at. */
         final Map<BlockPos, Long> trails = new HashMap<>();
         final Map<BlockPos, BlockState> under = new HashMap<>();
+        /** The ground the lamp room's rock was put over, to be put back when the run ends. */
+        final Map<BlockPos, BlockState> ground = new HashMap<>();
 
         Event(ServerPlayer p, ResourceKey<Level> fromLevel, Vec3 fromPos) {
             player = p.getUUID();
@@ -280,9 +290,15 @@ public final class Depth {
                         .then(Commands.literal("lantern").executes(ctx -> wallCommand(ctx, true))))
                 .then(Commands.literal("pilot").executes(ctx -> {
                     pilot = !pilot;
+                    slowPilot = false;
                     ctx.getSource().sendSuccess(() -> Component.literal("The Depth: pilot " + (pilot ? "on" : "off")), false);
                     return 1;
-                }))
+                }).then(Commands.literal("slow").executes(ctx -> {
+                    pilot = true;
+                    slowPilot = true;
+                    ctx.getSource().sendSuccess(() -> Component.literal("The Depth: pilot on, slow"), false);
+                    return 1;
+                })))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
                 .then(Commands.literal("status").executes(Depth::statusCommand));
     }
@@ -938,16 +954,47 @@ public final class Depth {
             BlockState want = switch (kind) {
                 case DepthTunnels.ROCK -> ROCK[(int) Math.floorMod(pos.asLong() * 0x9E3779B97F4A7C15L >>> 33, (long) ROCK.length)]
                         .defaultBlockState();
-                case DepthTunnels.POCKET_AIR, DepthTunnels.CAVE_AIR -> Blocks.AIR.defaultBlockState();
+                case DepthTunnels.POCKET_AIR, DepthTunnels.CAVE_AIR, DepthTunnels.ROOM_AIR -> Blocks.AIR.defaultBlockState();
+                case DepthTunnels.BARREL -> Blocks.BARREL.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.BarrelBlock.FACING, net.minecraft.core.Direction.UP);
                 case DepthTunnels.POCKET_LIGHT -> Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, POCKET_LIGHT);
                 case DepthTunnels.CAVE_LIGHT -> Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, CAVE_LIGHT);
                 default -> Blocks.WATER.defaultBlockState();
             };
-            if (kind == DepthTunnels.ROCK ? !here.is(Blocks.WATER) : here == want || e.keep.contains(pos)) {
+            // Round the lamp room the rock is the tunnels' own even where the ground stood (kept, to be put back).
+            boolean roomRock = kind == DepthTunnels.ROCK && DepthTunnels.k(c.getKey()) >= DepthTunnels.ROOM_START
+                    && DepthTunnels.k(c.getKey()) <= DepthTunnels.ROOM_END + 1 && !here.is(Blocks.WATER) && !e.built.contains(pos)
+                    && !here.is(ROCK[0]) && !here.is(ROCK[1]) && !here.is(ROCK[2]);
+            if (roomRock) {
+                e.ground.put(pos.immutable(), here);
+            } else if (kind == DepthTunnels.ROCK ? !here.is(Blocks.WATER) : here == want || e.keep.contains(pos)) {
                 continue;
             }
             place(level, pos, want);
             e.built.add(pos);
+        }
+        // The lamp in the barrel.
+        int[] bc = e.tunnels().barrel();
+        if (level.getBlockEntity(e.cell(bc[0], bc[1], bc[2]))
+                instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity barrel) {
+            barrel.clearContent();
+            barrel.setItem(LAMP_SLOT, new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.UV_LAMP.get()));
+        }
+        // The wrong ways are oil-black from the start, the ink on their mouths, so the right way can be told.
+        for (DepthTunnels.Crossing c : e.tunnels().crossings()) {
+            if (c.loop()) {
+                continue;
+            }
+            for (int n = 0; n < Math.min(2, c.side().size()); n++) {
+                int[] s = c.side().get(n);
+                for (int[] d : DepthTunnels.NEIGHBOURS) {
+                    if (e.tunnels().kind(s[0] + d[0], s[1] + d[1], s[2] + d[2]) == DepthTunnels.ROCK) {
+                        BlockPos pos = e.cell(s[0] + d[0], s[1] + d[1], s[2] + d[2]);
+                        place(level, pos, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
+                        e.built.add(pos);
+                    }
+                }
+            }
         }
     }
 
@@ -961,7 +1008,7 @@ public final class Depth {
     }
 
     /**
-     * The tunnels, each tick from the player swimming into the hole: {@link DepthOil#DELAY} later the oil creature sets
+     * The tunnels, each tick from the player swimming into the hole: {@link tremor.core.depth.DepthHunt#setOffAt} later the oil creature sets
      * off from the hole after them; its body is real oil in the tunnel, the rock beside it goes black, and whoever its
      * head reaches is caught.
      */
@@ -1011,27 +1058,150 @@ public final class Depth {
             // For the report: where the player and the oil are along the way, every second.
             Tremor.LOGGER.info("depth: {} s, the player at cell {} of the way, air {}, the oil at {}{}",
                     String.format(java.util.Locale.ROOT, "%.0f", t), along(e, e.cells(centre)), player.getAirSupply(),
-                    e.oil == null ? "the hole, not yet out" : along(e, e.oil.headPosition()), e.uv ? ", ultraviolet" : "");
+                    e.oil == null ? "the hole, not yet out" : along(e, e.oil.headPosition()) + String.format(java.util.Locale.ROOT,
+                            " (%.1f behind%s)", e.hunt.behind(), e.hunt.lurking() ? ", lurking" : "")
+                            + e.hunt.bars().stream().filter(b -> b.awake()).map(b -> String.format(java.util.Locale.ROOT,
+                            "; bar %d front %.1f%s", b.crossing().at(), b.front(), b.lit() ? " lit" : "")).reduce("", String::concat),
+                    e.uv ? ", ultraviolet" + (e.held ? " on it" : "") : "");
         }
-        if (t >= DepthOil.DELAY && !sealed) {
-            if (e.oil == null) {
-                e.oil = new DepthOil(e.tunnels());
-                Tremor.LOGGER.info("depth: the oil sets off from the hole");
+        if (e.hunt == null) {
+            e.hunt = new tremor.core.depth.DepthHunt(e.tunnels(), e.act,
+                    tremor.core.chase.ChasePace.of(level.getDifficulty().getId()));
+        }
+        if (e.inTunnels == now) {
+            roomDark(e, level);
+        }
+        if (t >= e.hunt.setOffAt() && !sealed && e.oil == null) {
+            e.hunt.setOff();
+            e.oil = e.hunt.oil();
+            Tremor.LOGGER.info("depth: the oil sets off from the hole");
+        }
+        if (!sealed) {
+            double[] c = e.cells(centre);
+            Vec3 eye = player.getEyePosition();
+            boolean oilLit = false, oilPush = false;
+            e.searAt = Long.MIN_VALUE;
+            if (e.oil != null) {
+                Vec3 head = e.world(e.oil.headPosition());
+                oilLit = e.uv && lit(player, level, head, UV_REACH + UV_EDGE);
+                oilPush = eye.distanceTo(head) < UV_REACH;
             }
-            Vec3 head = e.world(e.oil.headPosition());
-            boolean lit = e.uv && lit(player, level, head, UV_REACH + UV_EDGE);
-            e.oil.step(0.05, target(e, player), lit, lit && player.getEyePosition().distanceTo(head) < UV_REACH);
-            e.held = e.oil.lit();
+            java.util.List<tremor.core.depth.DepthBar> bars = e.hunt.bars();
+            boolean[] barLit = new boolean[bars.size()], barPush = new boolean[bars.size()];
+            for (int n = 0; n < bars.size(); n++) {
+                long front = bars.get(n).frontCell();
+                if (front == DepthOil.NONE) {
+                    continue;
+                }
+                Vec3 at = Vec3.atCenterOf(e.cell(front));
+                // Lit if the beam falls on any of it, not only its front.
+                barLit[n] = false;
+                for (long cell : bars.get(n).filled()) {
+                    barLit[n] |= e.uv && lit(player, level, Vec3.atCenterOf(e.cell(cell)), UV_REACH + UV_EDGE);
+                }
+                barPush[n] = eye.distanceTo(at) < UV_REACH;
+                if (barLit[n]) {
+                    e.searAt = e.cell(front).asLong();
+                }
+            }
+            int along = along(e, c), pocket = pocketOf(e, player);
+            var caught = e.hunt.tick(0.05, new tremor.core.depth.DepthHunt.Input(target(e, player), c,
+                    along < 0 ? -1000 : along, pocket, oilLit, oilPush, barLit, barPush));
+            e.held = e.oil != null && e.oil.lit();
+            if (e.held && e.searAt == Long.MIN_VALUE) {
+                e.searAt = BlockPos.containing(e.world(e.oil.headPosition())).asLong();
+            }
             if (e.uv) {
                 sear(e, player, now);
             }
             oil(e, level);
-            double[] c = e.cells(centre);
-            if (e.oil.catches(c[0], c[1], c[2])) {
-                Tremor.LOGGER.info("depth: the oil caught the player {} s into the tunnels", String.format(java.util.Locale.ROOT,
-                        "%.1f", t));
+            creep(e, level, pocket);
+            if (caught != tremor.core.depth.DepthHunt.Caught.NONE) {
+                Tremor.LOGGER.info("depth: {} caught the player {} s into the tunnels at cell {} of the way; the pursuer"
+                                + " behind least {} mean {}", caught == tremor.core.depth.DepthHunt.Caught.BAR
+                                ? "an oil barring a crossing" : "the oil", String.format(java.util.Locale.ROOT, "%.1f", t),
+                        along, String.format(java.util.Locale.ROOT, "%.1f", e.hunt.least()),
+                        String.format(java.util.Locale.ROOT, "%.1f", e.hunt.mean()));
                 finish(e, player, level, "The oil took you", "CAUGHT");
                 return;
+            }
+        }
+    }
+
+    /**
+     * The dark comes after the player into the lamp room: the ink spreads from the hole over the room's walls, floor
+     * and roof (each block of rock round the room goes black at its time, by how far it is from the hole, a little of
+     * its own on top), reaching the far tunnel's mouth some {@link tremor.core.depth.DepthAct#room} seconds after the
+     * player came in; the pursuer's body follows it out of the hole.
+     */
+    private static void roomDark(Event e, ServerLevel level) {
+        DepthTunnels t = e.tunnels();
+        long now = level.getGameTime();
+        double length = DepthTunnels.ROOM_END - DepthTunnels.ROOM_START + 1;
+        for (long c : t.cells().keySet()) {
+            int a = DepthTunnels.a(c), b = DepthTunnels.b(c), k = DepthTunnels.k(c);
+            if (!t.inRoom(a, b, k) && !(a == 0 && b == 0 && k < DepthTunnels.ROOM_START)) {
+                continue;
+            }
+            for (int[] d : DepthTunnels.NEIGHBOURS) {
+                int ka = a + d[0], kb = b + d[1], kk = k + d[2];
+                if (t.kind(ka, kb, kk) != DepthTunnels.ROCK || kk < DepthTunnels.ROOM_START - 1) {
+                    continue;
+                }
+                BlockPos pos = e.cell(ka, kb, kk);
+                double far = (kk - DepthTunnels.ROOM_START + 1 + 0.4 * Math.abs(ka) + 0.3 * Math.max(0, kb)) / length;
+                double at = e.act.room() * Math.min(1, far) * 0.9
+                        + 0.6 * tremor.core.depth.DepthLook.stainDelay(pos.getX(), pos.getY(), pos.getZ(), e.seed);
+                schedule(e, level, pos, now + Math.round(20 * (STAIN_DABS + at)));
+            }
+        }
+    }
+
+    /** The pocket whose air the player's head is in, or -1. */
+    private static int pocketOf(Event e, ServerPlayer player) {
+        double[] eye = e.cells(player.getEyePosition());
+        int kind = e.tunnels().kind((int) Math.floor(eye[0]), (int) Math.floor(eye[1]), (int) Math.floor(eye[2]));
+        if (kind != DepthTunnels.POCKET_AIR && kind != DepthTunnels.POCKET_LIGHT) {
+            return -1;
+        }
+        int best = -1;
+        double bestD = Double.MAX_VALUE;
+        for (int n = 0; n < e.tunnels().pockets().length; n++) {
+            double[] air = e.tunnels().pocketAir(n);
+            double d = Math.pow(air[0] - eye[0], 2) + Math.pow(air[1] - eye[1], 2) + Math.pow(air[2] - eye[2], 2);
+            if (d < bestD) {
+                bestD = d;
+                best = n;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * While the pursuer lurks under a pocket its ink creeps on: the rock beside its way on to the foot of the neck and
+     * up the neck goes black cell by cell, a cell every second and a half or so, each block after its own delay.
+     */
+    private static void creep(Event e, ServerLevel level, int pocket) {
+        if (!e.hunt.lurking() || pocket < 0) {
+            e.lurkFor = 0;
+            return;
+        }
+        e.lurkFor += 0.05;
+        if (level.getGameTime() % 5 != 0) {
+            return;
+        }
+        int[] foot = e.tunnels().way().get(e.tunnels().pockets()[pocket]);
+        java.util.List<Long> ahead = new java.util.ArrayList<>(e.oil.ahead(DepthTunnels.key(foot[0], foot[1], foot[2])));
+        ahead.add(DepthTunnels.key(foot[0], foot[1] + 1, foot[2]));
+        int reach = Math.min(ahead.size(), 1 + (int) (e.lurkFor / 1.5));
+        for (int n = 0; n < reach; n++) {
+            BlockPos at = e.cell(ahead.get(n));
+            for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+                BlockPos b = at.relative(d);
+                if (!e.stainDue.containsKey(b)) {
+                    schedule(e, level, b, level.getGameTime() + Math.round(20 * (STAIN_DABS
+                            + tremor.core.depth.DepthLook.stainDelay(b.getX(), b.getY(), b.getZ(), e.seed))));
+                }
             }
         }
     }
@@ -1189,7 +1359,10 @@ public final class Depth {
             }
         }
         if (tc >= OUT && e.phase == Phase.INSIDE) {
-            Tremor.LOGGER.info("depth: out");
+            Tremor.LOGGER.info("depth: out; the head out in the cave {} s into the tunnels; the pursuer behind least {} mean {}",
+                    String.format(java.util.Locale.ROOT, "%.1f", (e.out - e.inTunnels) / 20.0),
+                    e.hunt == null ? "-" : String.format(java.util.Locale.ROOT, "%.1f", e.hunt.least()),
+                    e.hunt == null ? "-" : String.format(java.util.Locale.ROOT, "%.1f", e.hunt.mean()));
             finish(e, player, level, "You got out", "OUT");
         }
     }
@@ -1378,7 +1551,8 @@ public final class Depth {
                     int a = (int) Math.floor(c[0]) + da, b = (int) Math.floor(c[1]) + db, k = (int) Math.floor(c[2]) + dk;
                     long key = DepthTunnels.key(a, b, k);
                     int kind = cells.getOrDefault(key, -1);
-                    if (kind != DepthTunnels.WATER && kind != DepthTunnels.POCKET_AIR && kind != DepthTunnels.POCKET_LIGHT) {
+                    if (kind != DepthTunnels.WATER && kind != DepthTunnels.POCKET_AIR && kind != DepthTunnels.POCKET_LIGHT
+                            && kind != DepthTunnels.ROOM_AIR) {
                         continue;
                     }
                     double d = Math.pow(a + 0.5 - c[0], 2) + Math.pow(b + 0.5 - c[1], 2) + Math.pow(k + 0.5 - c[2], 2);
@@ -1399,7 +1573,7 @@ public final class Depth {
      */
     private static void oil(Event e, ServerLevel level) {
         java.util.Set<BlockPos> now = new java.util.HashSet<>();
-        for (long c : e.oil.body()) {
+        for (long c : bodyCells(e)) {
             now.add(e.cell(c));
         }
         for (BlockPos pos : e.body) {
@@ -1430,12 +1604,28 @@ public final class Depth {
         }
         e.body.clear();
         e.body.addAll(now);
-        veins(e, level);
+        if (e.oil != null) {
+            veins(e, level);
+        }
         stainDue(e, level);
-        long black = e.oil.blackening();
+        long black = e.oil == null ? DepthOil.NONE : e.oil.blackening();
         if (black != DepthOil.NONE) {
             stain(e, level, e.cell(black));
         }
+    }
+
+    /** Every cell of oil in the tunnels now: the pursuer's body and the oils barring crossings. */
+    private static java.util.List<Long> bodyCells(Event e) {
+        java.util.List<Long> out = new java.util.ArrayList<>();
+        if (e.oil != null) {
+            out.addAll(e.oil.body());
+        }
+        if (e.hunt != null) {
+            for (var bar : e.hunt.bars()) {
+                out.addAll(bar.filled());
+            }
+        }
+        return out;
     }
 
     /** The rock whose time has come goes black. */
@@ -1603,7 +1793,7 @@ public final class Depth {
         BlockPos from = w.left().offset(-w.right()[0] * 2, w.height() / 2, -w.right()[1] * 2);
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
                 from.getZ() + 0.5, false, e.uv, false, (float) e.charge, -1, new long[0], pilot, glow,
-                stainPairs(e, player.blockPosition(), 24), fullFill));
+                stainPairs(e, player.blockPosition(), 24), fullFill, false, Long.MIN_VALUE));
     }
 
     /** Rock at {@code pos} (if it is rock the stain can take) is to go black at game tick {@code at}, or sooner. */
@@ -1665,20 +1855,28 @@ public final class Depth {
     }
 
     private static void sendOil(Event e, ServerPlayer player) {
+        long[] body = bodyCells(e).stream().mapToLong(c -> e.cell(c).asLong()).toArray();
         if (e.oil == null) {
             PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.uv, false,
-                    (float) e.charge, e.collapse, new long[0], pilot, glow, new long[0], fullFill));
+                    (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
+                    slowPilot, e.searAt));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
-        long[] body = e.oil.body().stream().mapToLong(c -> e.cell(c).asLong()).toArray();
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.uv,
-                e.held, (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill));
+                e.held, (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
+                slowPilot, e.searAt));
     }
+
+    /** The barrel's slot the lamp lies in (the middle of its middle row). */
+    public static final int LAMP_SLOT = 13;
 
     /** Water again wherever this run built (and wherever in the tunnels a falling block came to rest). */
     private static void unbuild(Event e, ServerLevel level) {
         for (BlockPos pos : e.built) {
+            if (level.getBlockEntity(pos) instanceof net.minecraft.world.Container box) {
+                box.clearContent(); // nothing spills out of the barrel when it goes
+            }
             if (!level.getBlockState(pos).is(Blocks.WATER)) {
                 level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
             }
@@ -1696,6 +1894,10 @@ public final class Depth {
                 }
             }
         }
+        for (var g : e.ground.entrySet()) {
+            level.setBlock(g.getKey(), g.getValue(), Block.UPDATE_CLIENTS);
+        }
+        e.ground.clear();
         e.built.clear();
         e.keep.clear();
     }

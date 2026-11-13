@@ -26,8 +26,6 @@ public final class DepthOil {
     public static final int BODY = 20;
     /** Whoever its head comes within this many blocks of is caught. */
     public static final double CATCH = 1.2;
-    /** It sets off from the hole this long after the player has gone in. */
-    public static final double DELAY = 6;
 
     private final Map<Long, Integer> cells;
     /** Every cell the head has passed through, in order; its body is the last {@link #BODY} of them. */
@@ -52,7 +50,7 @@ public final class DepthOil {
     private boolean passable(long c) {
         int kind = cells.getOrDefault(c, -1);
         return kind == DepthTunnels.WATER || kind == DepthTunnels.POCKET_AIR || kind == DepthTunnels.POCKET_LIGHT
-                || opened.contains(c);
+                || kind == DepthTunnels.ROOM_AIR || opened.contains(c);
     }
 
     /** Rock, or a niche in the tunnel's wall, which it counts as the rock it was. */
@@ -72,8 +70,18 @@ public final class DepthOil {
     public static final class Recoil {
         /** Seconds it wavers once the light has left it. */
         public static final double WAVER = 0.5;
+        private final double waver;
         private double wavering;
         private boolean lit;
+
+        public Recoil() {
+            this(WAVER);
+        }
+
+        /** With a waver of its own, seconds. */
+        public Recoil(double waver) {
+            this.waver = waver;
+        }
 
         /**
          * One step: {@code lit} whether the beam is on it now, {@code push} whether the light can push it further
@@ -82,7 +90,7 @@ public final class DepthOil {
         public int step(double dt, boolean lit, boolean push) {
             if (lit) {
                 this.lit = true;
-                wavering = WAVER;
+                wavering = waver;
                 return push ? -1 : 0;
             }
             if (this.lit) {
@@ -493,7 +501,7 @@ public final class DepthOil {
 
     /**
      * How long the creature takes from the hole's mouth to every open cell of {@code tunnels} by its quickest way
-     * (counting the rock it would come through), not counting {@link #DELAY}: for each cell's key.
+     * (counting the rock it would come through): for each cell's key.
      */
     public static Map<Long, Double> times(DepthTunnels tunnels) {
         Map<Long, Integer> cells = tunnels.cells();
@@ -521,7 +529,8 @@ public final class DepthOil {
                 int nk = cells.getOrDefault(n, -1);
                 double cost = 1 / SPEED;
                 int nRun;
-                if (nk == DepthTunnels.WATER || nk == DepthTunnels.POCKET_AIR || nk == DepthTunnels.POCKET_LIGHT) {
+                if (nk == DepthTunnels.WATER || nk == DepthTunnels.POCKET_AIR || nk == DepthTunnels.POCKET_LIGHT
+                        || nk == DepthTunnels.ROOM_AIR) {
                     nRun = 0;
                 } else if ((nk == DepthTunnels.ROCK || nk == DepthTunnels.NICHE) && run < 2) {
                     cost += run == 0 ? ROCK_1 : ROCK_2;

@@ -34,7 +34,14 @@ import java.util.Set;
 public final class DepthTunnels {
     /** Kinds of cell. */
     public static final int WATER = 0, ROCK = 1, POCKET_AIR = 2, POCKET_LIGHT = 3, CAVE_AIR = 4, CAVE_WATER = 5,
-            CAVE_LIGHT = 6, NICHE = 7;
+            CAVE_LIGHT = 6, NICHE = 7, ROOM_AIR = 8, BARREL = 9;
+    /**
+     * The lamp room right behind the hole: from this index of the way to {@link #ROOM_END} (exclusive) the way runs
+     * straight through a small rough cave room, some seven cells long and five across, a pool one cell deep on its floor
+     * (the way's own level) and air over it up to three cells high, a barrel standing on a shelf of rock at its side;
+     * the way leaves it down a hole in the pool's floor at its far end.
+     */
+    public static final int ROOM_START = DepthWall.TUNNEL, ROOM_END = DepthWall.TUNNEL + 7;
     /** Cells of the way from the hole's mouth to the foot of the shaft. */
     public static final int LENGTH = 170;
     /** How high the shaft into the cave climbs, and how thick the rock round everything is. */
@@ -48,23 +55,36 @@ public final class DepthTunnels {
     private static final int TURN = 4;
     private static final int[] K = {0, 0, 1}, BACK = {0, 0, -1}, UP_DIR = {0, 1, 0};
     private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}};
+    /** Which way a short loop goes aside: never up, where it could come near a pocket's air or the surface. */
+    private static final int[][] LOOP_SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, -1, 0}};
 
     private final List<int[]> way;
     private final List<List<int[]>> deadEnds;
     private final int[] pockets, forks;
     private final List<int[]> loops;
+    private final List<Crossing> crossings;
+    /** The crossings in the order an oil takes them to bar: the first {@code n} are barred where {@code n} are. */
+    private final List<Crossing> barOrder;
     private final Map<Long, Integer> cells;
+    /** The lamp room's cells and its barrel. */
+    private final Set<Long> room;
+    private final int[] barrel;
     /** The middle of each pocket's air (where a head breathes) and of the cave's air. */
     private final List<double[]> pocketAir;
     private final double[] caveAir;
 
     private DepthTunnels(List<int[]> way, List<List<int[]>> deadEnds, int[] pockets, int[] forks, List<int[]> loops,
-                         Map<Long, Integer> cells, List<double[]> pocketAir, double[] caveAir) {
+                         List<Crossing> crossings, List<Crossing> barOrder, Map<Long, Integer> cells,
+                         Set<Long> room, int[] barrel, List<double[]> pocketAir, double[] caveAir) {
+        this.room = room;
+        this.barrel = barrel;
         this.way = way;
         this.deadEnds = deadEnds;
         this.pockets = pockets;
         this.forks = forks;
         this.loops = loops;
+        this.crossings = crossings;
+        this.barOrder = barOrder;
         this.cells = cells;
         this.pocketAir = pocketAir;
         this.caveAir = caveAir;
@@ -110,6 +130,26 @@ public final class DepthTunnels {
     /** Each loop's stretch of the way, {@code {from, to}} indices: in it the legs lie one or two blocks apart. */
     public List<int[]> loops() {
         return Collections.unmodifiableList(loops);
+    }
+
+    /**
+     * A crossing: where a side way joins the way, at index {@code at} of {@link #way}; {@code side} its cells from the
+     * mouth outward. A dead end (a fork's: the wrong way, its mouth inked black from the start) or a short loop that
+     * comes back into the way ({@code loop}), either way longer than the way itself.
+     */
+    public record Crossing(int at, List<int[]> side, boolean loop) {
+    }
+
+    /** The crossings, in order along the way: never two between the same two pockets. */
+    public List<Crossing> crossings() {
+        return Collections.unmodifiableList(crossings);
+    }
+
+    /** The {@code n} crossings an oil bars ({@link DepthBar}), chosen by the seed, in order along the way. */
+    public List<Crossing> barred(int n) {
+        List<Crossing> out = new ArrayList<>(barOrder.subList(0, Math.min(n, barOrder.size())));
+        out.sort((x, y) -> Integer.compare(x.at(), y.at()));
+        return out;
     }
 
     /** Every cell built, its key ({@link #key}) to its kind. */
@@ -159,7 +199,17 @@ public final class DepthTunnels {
 
     /** Whether a cell of this kind is open (water or air), not rock. */
     public static boolean open(int kind) {
-        return kind >= 0 && kind != ROCK;
+        return kind >= 0 && kind != ROCK && kind != BARREL;
+    }
+
+    /** The barrel in the lamp room, in cells. */
+    public int[] barrel() {
+        return barrel.clone();
+    }
+
+    /** Whether a cell lies in the lamp room (its pool, its air, its shelf and barrel, not its walls). */
+    public boolean inRoom(int a, int b, int k) {
+        return room.contains(key(a, b, k));
     }
 
     // ---- how it is made ----
@@ -180,7 +230,8 @@ public final class DepthTunnels {
         }
         // The plan, in cells of the way: pockets, forks a few cells before some of them, loops between.
         List<Integer> pocketList = new ArrayList<>();
-        for (int p = 13 + r.nextInt(4); p <= LENGTH - 14; p += 30 + r.nextInt(11)) {
+        // The first pocket some way past the lamp room (whose air the player has just breathed).
+        for (int p = ROOM_END + 18 + r.nextInt(5); p <= LENGTH - 14; p += 30 + r.nextInt(11)) {
             pocketList.add(p);
         }
         // The last stretch, up the shaft into the cave, is never longer than the others.
@@ -201,7 +252,7 @@ public final class DepthTunnels {
         forkList.sort((x, y) -> Integer.compare(x.at, y.at));
         boolean[] straight = new boolean[LENGTH + 1];
         // Straight on out of the wall's hole for a few cells before it first wanders.
-        mark(straight, 0, DepthWall.TUNNEL + 3);
+        mark(straight, 0, ROOM_END + 3);
         for (int p : pocketList) {
             mark(straight, p - 2, p + 2);
         }
@@ -230,6 +281,40 @@ public final class DepthTunnels {
             return null;
         }
         loopList.sort((x, y) -> Integer.compare(x.start, y.start));
+        // Short loops aside, each in a stretch between two pockets that has no fork, so that the crossings (forks and
+        // these) are never two between the same pockets: three to five crossings in all.
+        List<int[]> sideLoops = new ArrayList<>();
+        int wantLoops = 3 + r.nextInt(3) - forkList.size();
+        List<Integer> sections = new ArrayList<>();
+        for (int n = 0; n < pocketList.size(); n++) {
+            int from = pocketList.get(n), to = n + 1 < pocketList.size() ? pocketList.get(n + 1) : LENGTH;
+            boolean forked = false;
+            for (Fork f : forkList) {
+                forked |= f.at > from && f.at < to;
+            }
+            if (!forked) {
+                sections.add(n);
+            }
+        }
+        Collections.shuffle(sections, r);
+        for (int n : sections) {
+            if (sideLoops.size() >= wantLoops) {
+                break;
+            }
+            int from = pocketList.get(n), to = n + 1 < pocketList.size() ? pocketList.get(n + 1) : LENGTH - 6;
+            for (int tries = 0; tries < 20; tries++) {
+                int length = 4 + r.nextInt(2), at = from + 5 + r.nextInt(Math.max(1, to - from - 16));
+                if (at + length + 4 >= to || busy(straight, at - 3, at + length + 3)) {
+                    continue;
+                }
+                sideLoops.add(new int[]{at, length, r.nextInt(LOOP_SIDES.length)});
+                mark(straight, at - 3, at + length + 3);
+                break;
+            }
+        }
+        if (forkList.size() + sideLoops.size() < 3) {
+            return null;
+        }
         // The way, step by step.
         List<int[]> loopRanges = new ArrayList<>();
         int[] run = K, lastDrift = null;
@@ -281,6 +366,12 @@ public final class DepthTunnels {
                 runLeft = 0;
                 continue;
             }
+            if (i == ROOM_END) {
+                // Out of the lamp room down a hole in its pool's floor at the far end: a player standing in the
+                // shallow pool could not get into a tunnel one cell high at its own level, but can sink into it.
+                steps(way, new int[]{0, -1, 0}, 1);
+                continue;
+            }
             if (straight[Math.min(i, LENGTH)]) {
                 steps(way, K, 1);
                 run = K;
@@ -319,6 +410,40 @@ public final class DepthTunnels {
         for (int[] c : way) {
             cells.put(key(c[0], c[1], c[2]), WATER);
         }
+        // The lamp room: a rough lump over the way's first cells past the hole, a pool one cell deep on its floor and
+        // air over it, its roof two or three cells high, its corners eaten away; a shelf of rock at one side with the
+        // barrel on it.
+        Set<Long> room = new HashSet<>();
+        int shelfSide = r.nextBoolean() ? 1 : -1, barrelK = ROOM_START + 2 + r.nextInt(3);
+        int[] barrelAt = {2 * shelfSide, 1, barrelK};
+        for (int k = ROOM_START; k < ROOM_END; k++) {
+            int along = k - ROOM_START, ends = Math.min(along, ROOM_END - 1 - k);
+            for (int a = -2; a <= 2; a++) {
+                // Narrower at its two ends, ragged along its sides.
+                if (Math.abs(a) > 1 + ends || Math.abs(a) == 2 && r.nextDouble() < 0.25 && !(a == 2 * shelfSide && k == barrelK)) {
+                    continue;
+                }
+                boolean shelf = a == 2 * shelfSide && Math.abs(k - barrelK) <= 1;
+                int high = Math.abs(a) == 2 || ends == 0 ? 2 : 2 + (r.nextDouble() < 0.6 ? 1 : 0);
+                long pool = key(a, 0, k);
+                if (!(a == 0)) {
+                    if (cells.containsKey(pool)) {
+                        return null;
+                    }
+                    cells.put(pool, shelf ? ROCK : WATER);
+                }
+                room.add(pool);
+                for (int b = 1; b <= high; b++) {
+                    boolean isBarrel = a == barrelAt[0] && b == 1 && k == barrelK;
+                    long c = key(a, b, k);
+                    if (cells.containsKey(c)) {
+                        return null;
+                    }
+                    cells.put(c, isBarrel ? BARREL : ROOM_AIR);
+                    room.add(c);
+                }
+            }
+        }
         // The dead ends: straight on where the way turned aside, otherwise off to the side; one may kink once.
         List<List<int[]>> deadEnds = new ArrayList<>();
         int[] forkAt = new int[forkList.size()];
@@ -344,6 +469,33 @@ public final class DepthTunnels {
             }
             deadEnds.add(dead);
         }
+        // The short loops aside: out three cells, along beside the way, back in three cells further on.
+        List<Crossing> crossingList = new ArrayList<>();
+        for (int n = 0; n < forkList.size(); n++) {
+            crossingList.add(new Crossing(forkList.get(n).at, deadEnds.get(n), false));
+        }
+        for (int[] l : sideLoops) {
+            int[] d = LOOP_SIDES[l[2]], a = way.get(l[0]), b = way.get(l[0] + l[1]);
+            List<int[]> side = new ArrayList<>();
+            for (int s = 1; s <= 3; s++) {
+                side.add(new int[]{a[0] + d[0] * s, a[1] + d[1] * s, a[2] + d[2] * s});
+            }
+            for (int s = 1; s < l[1]; s++) {
+                side.add(new int[]{a[0] + d[0] * 3, a[1] + d[1] * 3, a[2] + s});
+            }
+            for (int s = 3; s >= 1; s--) {
+                side.add(new int[]{b[0] + d[0] * s, b[1] + d[1] * s, b[2] + d[2] * s});
+            }
+            for (int[] c : side) {
+                if (cells.put(key(c[0], c[1], c[2]), WATER) != null) {
+                    return null;
+                }
+            }
+            crossingList.add(new Crossing(l[0], side, true));
+        }
+        crossingList.sort((x, y) -> Integer.compare(x.at(), y.at()));
+        List<Crossing> barOrder = new ArrayList<>(crossingList);
+        Collections.shuffle(barOrder, r);
         // The pockets: a neck of water one cell high up from the way and a rough chamber of air over it, two high, a
         // faint light in its top: a player stops under it and rises, and their head is in the air (standing in the
         // tunnel with their head in a chamber right over it, they could not get down into the swim again).
@@ -441,7 +593,20 @@ public final class DepthTunnels {
                 }
             }
         }
-        if (!apart(cells, way, deadEnds, loopRanges, forkAt)) {
+        // A dead end touches nothing open but its own cells (and the way at its mouth): it ends.
+        for (List<int[]> dead : deadEnds) {
+            for (int n = 1; n < dead.size(); n++) {
+                int[] c = dead.get(n);
+                int open = 0;
+                for (int[] d : NEIGHBOURS) {
+                    open += open(cells.getOrDefault(key(c[0] + d[0], c[1] + d[1], c[2] + d[2]), -1)) ? 1 : 0;
+                }
+                if (open > (n == dead.size() - 1 ? 1 : 2)) {
+                    return null;
+                }
+            }
+        }
+        if (!apart(cells, way, deadEnds, loopRanges, forkAt, room)) {
             return null;
         }
         // The rock: a shell round everything open, never in front of the wall's face.
@@ -462,7 +627,8 @@ public final class DepthTunnels {
         cells.putAll(rock);
         niches(r, cells, way, loopRanges, forkAt, pocketAt);
         double[] caveMiddle = {top[0] + 0.5 + off[0], top[1] + 4.5, top[2] + 0.5 + off[2]};
-        return new DepthTunnels(way, deadEnds, pocketAt, forkAt, loopRanges, cells, pocketAir, caveMiddle);
+        return new DepthTunnels(way, deadEnds, pocketAt, forkAt, loopRanges, crossingList, barOrder, cells, room, barrelAt,
+                pocketAir, caveMiddle);
     }
 
     /**
@@ -471,7 +637,7 @@ public final class DepthTunnels {
      * tunnels less than three blocks, which the creature cannot cut through.
      */
     private static boolean apart(Map<Long, Integer> cells, List<int[]> way, List<List<int[]>> deadEnds,
-                                 List<int[]> loopRanges, int[] forks) {
+                                 List<int[]> loopRanges, int[] forks, Set<Long> room) {
         Map<Long, Integer> loopOf = new HashMap<>();
         for (int n = 0; n < loopRanges.size(); n++) {
             for (int i = loopRanges.get(n)[0]; i <= loopRanges.get(n)[1]; i++) {
@@ -508,7 +674,7 @@ public final class DepthTunnels {
                         if (other == null || near.containsKey(n)) {
                             continue;
                         }
-                        boolean cave = (kind >= CAVE_AIR) && (other >= CAVE_AIR);
+                        boolean cave = (kind >= CAVE_AIR) && (other >= CAVE_AIR) || room.contains(c) && room.contains(n);
                         Integer l1 = loopOf.get(c), l2 = loopOf.get(n);
                         if (!cave && !(l1 != null && l1.equals(l2))) {
                             return false;
@@ -529,7 +695,7 @@ public final class DepthTunnels {
      */
     private static void niches(Random r, Map<Long, Integer> cells, List<int[]> way, List<int[]> loopRanges, int[] forks,
                                int[] pockets) {
-        for (int i = DepthWall.TUNNEL + 2; i < LENGTH - 2; i++) {
+        for (int i = ROOM_END + 2; i < LENGTH - 2; i++) {
             boolean near = false;
             for (int[] l : loopRanges) {
                 near |= i >= l[0] - 3 && i <= l[1] + 3;
@@ -579,7 +745,8 @@ public final class DepthTunnels {
     DepthTunnels withoutNiches() {
         Map<Long, Integer> plain = new HashMap<>(cells);
         plain.replaceAll((k, v) -> v == NICHE ? ROCK : v);
-        return new DepthTunnels(way, deadEnds, pockets, forks, loops, plain, pocketAir, caveAir);
+        return new DepthTunnels(way, deadEnds, pockets, forks, loops, crossings, barOrder, plain, room, barrel, pocketAir,
+                caveAir);
     }
 
     /** The six neighbours of a cell, face to face. */

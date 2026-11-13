@@ -51,6 +51,11 @@ public final class OilRenderer {
             stainDue.clear();
             stainSeen.clear();
         }
+        if (mc.level != null && !mc.isPaused() && DepthClient.here() && oil.searAt() != Long.MIN_VALUE
+                && (!oil.on() || !oil.held())) {
+            // A bar's front seared (the pursuer's own hiss is below).
+            sear(mc, Vec3.atCenterOf(BlockPos.of(oil.searAt())), oil.body());
+        }
         if (mc.level == null || mc.isPaused() || !oil.on() || !DepthClient.here()) {
             trail.clear();
             return;
@@ -65,7 +70,7 @@ public final class OilRenderer {
         Vec3 way = way();
         var random = mc.level.random;
         if (oil.held() && !oil.inRock()) {
-            sear(mc, head, oil.body());
+            sear(mc, oil.searAt() != Long.MIN_VALUE ? Vec3.atCenterOf(BlockPos.of(oil.searAt())) : head, oil.body());
         }
         int specks = wasInRock && !oil.inRock() ? 10 : way.lengthSqr() > 0 && random.nextFloat() < 0.6f ? 1 : 0;
         wasInRock = oil.inRock();
@@ -111,6 +116,37 @@ public final class OilRenderer {
             Vec3 p = at.add((random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8);
             mc.level.addParticle(ParticleTypes.SQUID_INK, p.x, p.y, p.z, (random.nextDouble() - 0.5) * 0.02,
                     0.02 + random.nextDouble() * 0.03, (random.nextDouble() - 0.5) * 0.02);
+        }
+    }
+
+    /** Over every cell of oil, black: each swelling in after its own delay, and sinking away once left. */
+    private static void cells(VertexConsumer out, long[] cells, Vec3 cam, double time) {
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet inBody = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(cells);
+        for (long c : cells) {
+            if (!cellSeen.containsKey(c)) {
+                cellSeen.put(c, time);
+            }
+            cellLeft.remove(c);
+        }
+        for (var it = cellSeen.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
+            var entry = it.next();
+            long c = entry.getLongKey();
+            if (!inBody.contains(c)) {
+                cellLeft.putIfAbsent(c, time);
+                if (time - cellLeft.get(c) > CELL_GROW) {
+                    it.remove();
+                    cellLeft.remove(c);
+                    continue;
+                }
+            }
+            double in = Math.max(0, Math.min(1, (time - entry.getDoubleValue() - CELL_DELAY * hash(c)) / CELL_GROW));
+            double out2 = cellLeft.containsKey(c) ? Math.max(0, 1 - (time - cellLeft.get(c)) / CELL_GROW) : 1;
+            double size = in * in * (3 - 2 * in) * out2;
+            if (size <= 0.01) {
+                continue;
+            }
+            BlockPos p = BlockPos.of(c);
+            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, (float) (-0.5 + 0.512 * size));
         }
     }
 
@@ -168,6 +204,19 @@ public final class OilRenderer {
         if (oil.collapse() >= 0) {
             lastGap(event, cam, time, (mc.level.getGameTime() + pt - oil.collapse()) / 20.0);
         }
+        if (!oil.on() && oil.body().length > 0) {
+            // No pursuer yet, but the oils barring crossings: their cells, black, swelling in and sinking away.
+            if (bakedFor != mc.level || mass == null) {
+                bakedFor = mc.level;
+                mass = DeformationRenderer.bakeSolid(mc.level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
+            }
+            MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
+            VertexConsumer out = buffers.getBuffer(RenderType.solid());
+            cells(out, oil.body(), cam, time);
+            dabs(out, oil.stains(), oil.fullFill(), cam, cam, mc.level.getGameTime() + pt);
+            buffers.endBatch(RenderType.solid());
+            return;
+        }
         if (!oil.on()) {
             // No creature: only its stain coming over rock (the wall's film), the oil coming from (x, y, z).
             if (oil.stains().length > 0 || !stainDue.isEmpty()) {
@@ -186,34 +235,7 @@ public final class OilRenderer {
                 before.z() + (oil.z() - before.z()) * pt);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
-        // Over every cell of its body, black: each swelling in after its own delay, and sinking away once left.
-        it.unimi.dsi.fastutil.longs.LongOpenHashSet inBody = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(oil.body());
-        for (long c : oil.body()) {
-            if (!cellSeen.containsKey(c)) {
-                cellSeen.put(c, time);
-            }
-            cellLeft.remove(c);
-        }
-        for (var it = cellSeen.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
-            var entry = it.next();
-            long c = entry.getLongKey();
-            if (!inBody.contains(c)) {
-                cellLeft.putIfAbsent(c, time);
-                if (time - cellLeft.get(c) > CELL_GROW) {
-                    it.remove();
-                    cellLeft.remove(c);
-                    continue;
-                }
-            }
-            double in = Math.max(0, Math.min(1, (time - entry.getDoubleValue() - CELL_DELAY * hash(c)) / CELL_GROW));
-            double out2 = cellLeft.containsKey(c) ? Math.max(0, 1 - (time - cellLeft.get(c)) / CELL_GROW) : 1;
-            double size = in * in * (3 - 2 * in) * out2;
-            if (size <= 0.01) {
-                continue;
-            }
-            BlockPos p = BlockPos.of(c);
-            black(out, p.getX() + 0.5 - cam.x, p.getY() + 0.5 - cam.y, p.getZ() + 0.5 - cam.z, (float) (-0.5 + 0.512 * size));
-        }
+        cells(out, oil.body(), cam, time);
         // Its front: copies along its way behind the head and one a little ahead, each swelling and drawing in.
         Vec3 way = way();
         Vec3 across = way.cross(new Vec3(0, 1, 0));

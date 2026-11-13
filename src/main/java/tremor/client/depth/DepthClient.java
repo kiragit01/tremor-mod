@@ -368,6 +368,11 @@ public final class DepthClient {
             event.getInput().forwardImpulse *= CRANK_PACE / 0.2f;
             event.getInput().leftImpulse *= CRANK_PACE / 0.2f;
         }
+        if (event.getEntity() instanceof LocalPlayer && here() && oil.pilot() && oil.slow()) {
+            // The pilot playing a slow player (a proof's tool): 60% of the swim.
+            event.getInput().forwardImpulse *= 0.6f;
+            event.getInput().leftImpulse *= 0.6f;
+        }
     }
 
     private static CrankSound crankSound;
