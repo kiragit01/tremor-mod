@@ -47,6 +47,10 @@ public final class TremorItems {
     public static final DeferredItem<HushCharmItem> HUSH_CHARM = ITEMS.registerItem("hush_charm",
             HushCharmItem::new, new Item.Properties().stacksTo(16).rarity(Rarity.RARE));
 
+    /** The belly's ending: chooses which of the mobs on the shore come home ({@link BellyLureItem}). */
+    public static final DeferredItem<BellyLureItem> BELLY_LURE = ITEMS.registerItem("belly_lure",
+            BellyLureItem::new, new Item.Properties().durability(BellyLureItem.USES).rarity(Rarity.RARE));
+
     private TremorItems() {
     }
 

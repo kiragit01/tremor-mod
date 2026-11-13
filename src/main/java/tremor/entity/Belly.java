@@ -46,7 +46,7 @@ public final class Belly extends SavedData {
     private static final SavedData.Factory<Belly> FACTORY = new SavedData.Factory<>(Belly::new, Belly::load);
 
     /** A kept mob: its type, its data without the id, its owner and name if any, where and when it was taken. */
-    private record KeptMob(String type, CompoundTag data, UUID owner, String name, String dimension, Vec3 at,
+    public record KeptMob(String type, CompoundTag data, UUID owner, String name, String dimension, Vec3 at,
                            long time) {
         CompoundTag save() {
             CompoundTag tag = new CompoundTag();
@@ -75,7 +75,7 @@ public final class Belly extends SavedData {
     }
 
     /** A kept stack: the stack, the player who dropped it (null for a death drop stamped before its player was), when. */
-    private record KeptItem(ItemStack stack, UUID player, long time) {
+    public record KeptItem(ItemStack stack, UUID player, long time) {
         CompoundTag save(HolderLookup.Provider registries) {
             CompoundTag tag = new CompoundTag();
             tag.put("stack", stack.save(registries));
@@ -138,11 +138,44 @@ public final class Belly extends SavedData {
         belly.setDirty();
     }
 
+    /** For the ending: the kept mobs that are {@code player}'s or nobody's, oldest first (the store's own entries). */
+    public static List<KeptMob> mobsOf(MinecraftServer server, UUID player) {
+        return get(server).mobs.stream().filter(m -> m.owner == null || m.owner.equals(player)).toList();
+    }
+
+    /** For the ending: the kept stacks {@code player} dropped (or nobody known did), oldest first. */
+    public static List<KeptItem> itemsOf(MinecraftServer server, UUID player) {
+        return get(server).items.stream().filter(i -> i.player == null || i.player.equals(player)).toList();
+    }
+
+    /** Forgets an entry of the store (a {@link KeptMob} or {@link KeptItem}, the very one), given back. */
+    public static void forget(MinecraftServer server, Object entry) {
+        Belly belly = get(server);
+        if (belly.mobs.removeIf(m -> m == entry) | belly.items.removeIf(i -> i == entry)) {
+            belly.setDirty();
+        }
+    }
+
+    /** A kept mob made again as it was, not yet in the level (a new id if its old one is about); null if it cannot be. */
+    public static Mob revive(ServerLevel level, KeptMob mob) {
+        CompoundTag data = mob.data.copy();
+        data.putString("id", mob.type);
+        if (!(EntityType.create(data, level).orElse(null) instanceof Mob made)) {
+            return null;
+        }
+        if (level.getEntity(made.getUUID()) != null) {
+            made.setUUID(UUID.randomUUID());
+        }
+        return made;
+    }
+
     /** {@code /tremor belly <list|clear|spit <index>>}: indices run over the mobs, then over the stacks. */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("belly")
                 .then(Commands.literal("list").executes(Belly::list))
                 .then(Commands.literal("clear").executes(Belly::clear))
+                .then(BellyFill.command())
+                .then(tremor.wasteland.BellyEnding.command())
                 .then(Commands.literal("spit").then(Commands.argument("index", IntegerArgumentType.integer(0))
                         .executes(ctx -> spit(ctx, IntegerArgumentType.getInteger(ctx, "index")))));
     }
