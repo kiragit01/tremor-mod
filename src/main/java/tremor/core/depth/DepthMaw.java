@@ -110,6 +110,18 @@ public final class DepthMaw {
         return from + ((opening ? 1 : 0) - from) * p;
     }
 
+    /** The longest a parting takes (seconds): the latest start and the longest length. */
+    public static final double SPAN = 0.75 + 1.5;
+
+    /**
+     * How far plate {@code k} is open when the maw as a whole is {@code open} (0..1, as the chase's maw opens and
+     * shuts): the parting played to {@code open} of its span, so each plate still goes at its own moment and pace, and
+     * going back down the last to open is the first to shut. No state: it follows the maw however that moves.
+     */
+    public double at(int k, double open) {
+        return amount(k, true, Math.max(0, Math.min(1, open)) * SPAN, 0);
+    }
+
     /** Where plate {@code k}, {@code a} open, has gone from its shut place at {@code t} seconds (real u, v, w). */
     public double[] offset(int k, double a, double t) {
         double[] d = new double[3];

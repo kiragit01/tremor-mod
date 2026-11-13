@@ -18,7 +18,10 @@ import org.joml.Vector3f;
 import tremor.client.depth.DepthClient;
 import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthChase;
+import tremor.core.depth.DepthHeadMaw;
 import tremor.core.depth.DepthLook;
+import tremor.core.depth.DepthMaw;
+import tremor.core.depth.DepthModel;
 import tremor.core.depth.DepthMotion;
 import tremor.core.depth.DepthRoute;
 import tremor.core.depth.DepthShelter;
@@ -132,6 +135,7 @@ public final class DepthRenderer {
         glintOn = dark && (s.skin() & TremorDepthPayload.GLINT) != 0;
         specksOn = dark && (s.skin() & TremorDepthPayload.SPECKS) != 0;
         whirlMaw = (s.skin() & TremorDepthPayload.MAW_WHIRL) != 0;
+        platesMaw = (s.skin() & TremorDepthPayload.MAW_PLATES) != 0 && head();
         skinDim = dark ? DepthLook.BASE : 1;
         specks.clear();
         pool = fleshSkin ? flesh : DeformationRenderer.chaosPool(level);
@@ -185,7 +189,8 @@ public final class DepthRenderer {
                     if (ahead < d * VIEW_COS - 2) {
                         continue;
                     }
-                    if (mawOpen > 0 && i < MAW_DEEP && inMaw(j + 0.5, k + 0.5, mawOpen, -0.3)) {
+                    if (platesMaw ? i < PLATES_DEEP && headMaw.taken(i, j, k)
+                            : mawOpen > 0 && i < MAW_DEEP && inMaw(j + 0.5, k + 0.5, mawOpen, -0.3)) {
                         continue;
                     }
                     double dim = skinDim;
@@ -307,7 +312,13 @@ public final class DepthRenderer {
         } else {
             DepthEyes.solid(eye, out, t);
         }
-        if (mawOpen > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
+        if (platesMaw && cu * cu + cv * cv + cw * cw < (vis + 30) * (vis + 30)) {
+            // Shut or open, the plates are the head's front: drawn whenever it is near, as the skin is.
+            plates(out, mawOpen, t, bendV, bendW, look, vis2);
+            if (whirlMaw) {
+                maelstrom(out, mawOpen, DepthClient.chaseTime(partialTick));
+            }
+        } else if (mawOpen > 0 && cu * cu + cv * cv + cw * cw < (vis + 20) * (vis + 20)) {
             mawInside(out, mawOpen, whirlMaw);
             if (whirlMaw) {
                 maelstrom(out, mawOpen, DepthClient.chaseTime(partialTick));
@@ -773,20 +784,107 @@ public final class DepthRenderer {
             int pass = (int) Math.floor(f), h = n * 1009 + pass;
             double life = f - pass;
             double theta0 = 2 * Math.PI * unit(h, 1, 0, 42), r0 = rim(theta0, open) * (0.9 + 0.3 * unit(h, 1, 0, 43)) + 0.3;
+            // Behind plates the throat is always whole: each piece starts buried in its wall at the rim, and is torn
+            // out of it whole as it is drawn in, so none grows out of the water.
+            double buried = 0;
+            if (platesMaw) {
+                r0 = rim(theta0, 1) * (1.05 + 0.2 * unit(h, 1, 0, 43)) + 1.2;
+                buried = 1.6;
+            }
             // Round faster the nearer the middle it is drawn: the angle grows most at the end of its way.
             double turns = (0.9 + 1.3 * unit(h, 1, 0, 44)) * 2 * Math.PI;
             double theta = theta0 + turns * (0.3 * life + 0.7 * life * life * life);
             double r = r0 * (1 - Math.pow(life, 1.3)) + 0.2 * open
                     + 0.8 * (DepthLook.noise3(whirlClock * 0.7, h, 3, 45) - 0.5) * (1 - life);
-            double u = front(Math.min(r, DepthBody.RADIUS)) - 0.4 + MAW_DEEP * Math.pow(life, 1.7);
+            double u = front(Math.min(r, DepthBody.RADIUS)) - 0.4 + buried + MAW_DEEP * Math.pow(life, 1.7);
             // Out of the hide at the rim, and nothing left by the time it reaches the black.
-            double size = (0.55 + 0.9 * unit(h, 1, 0, 46)) * smooth(life / 0.12) * smooth((1 - life) / 0.3) * open;
+            double size = (0.55 + 0.9 * unit(h, 1, 0, 46)) * (platesMaw ? 1 : smooth(life / 0.12) * open)
+                    * smooth((1 - life) / 0.3);
             VertexList mesh = unit(h, 1, 0, 47) < 0.55 || world.isEmpty() ? skin(n, pass, 950)
                     : world.get((int) (unit(h, 1, 0, 48) * world.size()));
             // Never darker than the teeth's faint light, as they are: the whirl shows from afar beyond the beam, and
             // its own darkening toward the middle takes it into the black.
             double[] p = {u, r * Math.sin(theta), r * Math.cos(theta)};
             DepthEyes.cube(out, mesh, p, size, Math.pow(1 - life, 1.4), whirlTumbles[n].matrix(), p, TEETH_LIGHT);
+        }
+    }
+
+    /** The maw of plates ({@code /tremor depth maw plates|whirl}) instead of teeth, and the head cut for it. */
+    private static boolean platesMaw;
+    private static DepthHeadMaw headMaw;
+    private static CompletableFuture<DepthHeadMaw> headBuilding;
+    /** Every cell of the body the plates may take lies this short of the head's tip. */
+    private static final int PLATES_DEEP = 24;
+    /** The bed bared under a plate, and a plate's cells along a seam: darker, as on the model. */
+    private static final double BED_DIM = 0.45, SEAM_DIM = 0.62;
+
+    /** Whether the head's plates are ready, starting their working out (a moment, away from the render thread). */
+    private static boolean head() {
+        if (headMaw == null) {
+            if (headBuilding == null) {
+                headBuilding = CompletableFuture.supplyAsync(DepthHeadMaw::new);
+            }
+            if (!headBuilding.isDone()) {
+                return false;
+            }
+            headMaw = headBuilding.join();
+        }
+        return true;
+    }
+
+    /**
+     * The maw of plates: shut, the head's front is its own hide cut along ragged seams into plates ({@link DepthMaw},
+     * the model's); as the maw opens each plate draws apart outward, back and up off the hide at its own moment and
+     * pace, baring the bed it lay on and the throat behind, black in its depth; going back down the last to open is the
+     * first to shut. Plates and bed breathe with the skin round them. Each cell is drawn where the body's own was
+     * (left out of the skin there), lit and dimmed as the skin.
+     */
+    private static void plates(VertexConsumer out, double open, double t, double[] bendV, double[] bendW, Vector3f look,
+                               double vis2) {
+        DepthModel m = headMaw.model;
+        DepthMaw maw = headMaw.maw;
+        double[][] off = new double[maw.count][];
+        for (int k = 0; k < maw.count; k++) {
+            off[k] = maw.offset(k, maw.at(k, open), t);
+        }
+        for (int n = 0; n < m.plateI.length; n++) {
+            int i = m.plateI[n], j = m.plateJ[n], k = m.plateK[n];
+            double[] o = off[m.plateOf[n]];
+            double breath = DepthLook.breath(i + 0.5, Math.atan2(j + 0.5, k + 0.5) * DepthBody.RADIUS, t);
+            headCell(out, i, j, k, o[0] - breath, o[1], o[2], m.plateHidden[n],
+                    skinDim * (m.plateSeam[n] ? SEAM_DIM : 1), 0, bendV, bendW, look, vis2);
+        }
+        for (int n : headMaw.walls) {
+            int i = m.i[n], j = m.j[n], k = m.k[n];
+            double cavity = headMaw.cavity(i, j, k), depth = headMaw.depth(i);
+            double dim, breath = 0;
+            if (cavity < 1.5 && !m.bed[n]) {
+                // The throat: darker the deeper, and the whirl's goes black within a few blocks, as the chase's.
+                dim = whirlMaw ? 0.6 * Math.max(0, 1 - depth * MAW_DEEP / 3.0) : 0.85 - 0.75 * depth;
+            } else {
+                dim = skinDim * BED_DIM;
+                breath = DepthLook.breath(i + 0.5, Math.atan2(j + 0.5, k + 0.5) * DepthBody.RADIUS, t);
+            }
+            headCell(out, i, j, k, -breath, 0, 0, ~m.open[n] & 63, dim, 1, bendV, bendW, look, vis2);
+        }
+    }
+
+    /** One cell of the head's front at its place on the body moved by {@code (du, dv, dw)}, culled as the skin is. */
+    private static void headCell(VertexConsumer out, int i, int j, int k, double du, double dv, double dw, int hidden,
+                                 double dim, int kind, double[] bendV, double[] bendW, Vector3f look, double vis2) {
+        int b = Math.max(0, i);
+        double x = cu - i - 0.5 - du, y = j + 0.5 - cv + bendV[b] + dv, z = k + 0.5 - cw + bendW[b] + dw;
+        double d2 = x * x + y * y + z * z;
+        if (d2 > vis2) {
+            return;
+        }
+        double d = Math.sqrt(d2), ahead = x * look.x() + y * look.y() + z * look.z();
+        if (ahead < d * VIEW_COS - 2) {
+            return;
+        }
+        emitSmooth(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, hidden, dim);
+        if (d < POP_KEPT) {
+            note(i, j, k, kind, d < POP_SEEN && ahead >= d * POP_COS);
         }
     }
 
