@@ -38,6 +38,8 @@ public record TremorDepthPayload(long start, int visibility, int skin, double x,
     public static final int VOXEL = 1 << 4, GLINT = 1 << 5, SPECKS = 1 << 6, MAW_WHIRL = 1 << 7;
     /** The head's maw as its hide's plates parting (with {@link #MAW_WHIRL}: and the whirl inside them). */
     public static final int MAW_PLATES = 1 << 13;
+    /** With {@link #MAW_WHIRL}: the ring of teeth stays round the whirl ({@code /tremor depth maw teeth-whirl}). */
+    public static final int MAW_TEETH = 1 << 14;
 
     public static int family(int skin) {
         return skin & 15;
