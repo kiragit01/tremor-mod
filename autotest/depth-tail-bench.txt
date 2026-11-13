@@ -1,0 +1,68 @@
+# The frame time with and without the Depth creature's tail of lagging blocks, the machine held alone: following the
+# end of the tail as it goes at full speed (tail_on, tail_off, twice each over the same stretch of the scene), and at
+# the arrival with the flank in view and the tail far off (flank_on, flank_off); and a still by the end of the tail with
+# and without it (hide_on, hide_off).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-tail-bench.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor depth enter 48 slick scene
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+cmd tremor depth glint on
+cmd tremor depth smooth on
+waitchunks
+wait 200
+cmd tp @s -498.00 160.16 143.43 -24.4 18.3
+waitchunks
+wait 20
+cmd tremor depth tail on
+cmd tremor depth at 63
+wait 10
+bench tail_on 60
+cmd tremor depth tail off
+cmd tremor depth at 63
+wait 10
+bench tail_off 60
+cmd tremor depth tail on
+cmd tremor depth at 63
+wait 10
+bench tail_on2 60
+cmd tremor depth tail off
+cmd tremor depth at 63
+wait 10
+bench tail_off2 60
+cmd tp @s 0.5 158.38 5.5 0 2
+waitchunks
+wait 20
+cmd tremor depth tail on
+cmd tremor depth at 38
+wait 10
+bench flank_on 60
+cmd tremor depth tail off
+cmd tremor depth at 38
+wait 10
+bench flank_off 60
+cmd tremor depth tail on
+# The same still by the end of the tail with and without it: whether the dark patches in the hide are loose blocks.
+cmd tp @s -527.90 161.33 143.85 -16.7 10.8
+waitchunks
+wait 10
+cmd tremor depth at 59.5
+cmd tp @s -527.90 161.33 143.85 -16.7 10.8
+wait 2
+screenshot hide_on
+cmd tremor depth tail off
+cmd tremor depth at 59.5
+cmd tp @s -527.90 161.33 143.85 -16.7 10.8
+wait 2
+screenshot hide_off
+cmd tremor depth tail on
+cmd tremor depth leave
+wait 60
+hud on
+quit
