@@ -82,10 +82,10 @@ public final class Lairs {
     /** A winner counts as back by their pool within this distance of its middle (blocks, across). */
     static final double HOME_NEAR = 12;
     /**
-     * One sinking in a lair's oil is taken once their eyes are under, no sooner than SINK_LEAST ticks after they went
-     * in and at SINK_MOST at the latest; one the trial cannot take is let go and not pulled again for SINK_AGAIN.
+     * One sinking in a lair's oil is taken once sunk {@code lair.sinkDepth} under its surface; one not down there after
+     * SINK_MOST ticks, or that the trial cannot take, is let go and not pulled again for SINK_AGAIN.
      */
-    static final int SINK_LEAST = 16, SINK_MOST = 70, SINK_AGAIN = 100;
+    static final int SINK_MOST = 100, SINK_AGAIN = 100;
     /** A tremor of a lair rises this far from its middle at least (blocks), and a scattering one makes for this far off. */
     static final double RISE_LEAST = 7, SCATTER = 48;
     /** Every half second this many places of a lair's black are looked at for a plant or a leaf to die ({@link #wither}). */
@@ -561,22 +561,19 @@ public final class Lairs {
         BlockState oil = TremorBlocks.OIL.get().defaultBlockState(), bed = TremorBlocks.OIL_BED.get().defaultBlockState();
         for (LairPool.Cell cell : cells) {
             int x = cell.x(), z = cell.z();
-            if (!level.getBlockState(pos.set(x, g + 1, z)).isAir()) {
-                put(level, lair, pos, Blocks.AIR.defaultBlockState()); // a plant or a layer on it
-            }
+            // The air over it is the pool's too (a plant or a layer on it goes): what is put there it swallows.
+            put(level, lair, pos.set(x, g + 1, z), Blocks.AIR.defaultBlockState());
             put(level, lair, pos.set(x, g, z), cell.deep() > 0 ? oil : bed);
-            // Deeper toward the middle, each block down only where its sides are closed too.
-            for (int down = 1; down < cell.deep(); down++) {
-                boolean closed = plainBody(level, pos.set(x, g - down, z));
-                for (Direction side : Direction.Plane.HORIZONTAL) {
-                    closed &= whole(level, pos.set(x, g - down, z).move(side));
-                }
-                if (!closed) {
+            // Deeper toward the middle, through ground or a hollow under it alike (its sides are crusted after).
+            int deep = LairRules.columnDeep(cell.deep(), TremorConfig.COMMON.lair.sinkDepth.get());
+            for (int down = 1; down < deep; down++) {
+                if (!plainBody(level, pos.set(x, g - down, z)) && !hollow(level, pos)) {
                     break;
                 }
-                put(level, lair, pos.set(x, g - down, z), oil);
+                put(level, lair, pos, oil);
             }
         }
+        crust(level, lair, true);
         if (!cells.isEmpty()) {
             lair.version++;
             data.setDirty();
@@ -588,7 +585,54 @@ public final class Lairs {
 
     private static void put(ServerLevel level, Lair lair, BlockPos pos, BlockState state) {
         lair.oil.putIfAbsent(pos.asLong(), level.getBlockState(pos));
+        lair.want.put(pos.asLong(), state);
         level.setBlock(pos, state, FLAGS);
+    }
+
+    /** What closes a side of the pool that lies open: the oil set hard, black, not to be broken or blown away. */
+    private static BlockState crustState() {
+        return TremorBlocks.OIL_MASS.get().defaultBlockState();
+    }
+
+    private static final Direction[] CRUST_SIDES = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST,
+            Direction.DOWN};
+
+    /**
+     * Every side and bottom of the pool's oil that is not closed by something whole (a cave under it, a hole dug or
+     * blown beside it) is closed by its crust, so its oil never runs out of it. {@code now}: laid at once (as the pool
+     * wells up); else only taken as the pool's, for {@link #mend} to close. Whether any was found.
+     */
+    private static boolean crust(ServerLevel level, Lair lair, boolean now) {
+        List<BlockPos> open = new ArrayList<>();
+        for (Map.Entry<Long, BlockState> e : lair.want.entrySet()) {
+            if (e.getValue().getFluidState().isEmpty()) {
+                continue;
+            }
+            BlockPos at = BlockPos.of(e.getKey());
+            for (Direction side : CRUST_SIDES) {
+                BlockPos n = at.relative(side);
+                if (!lair.want.containsKey(n.asLong()) && level.isLoaded(n) && !whole(level, n)
+                        && level.getBlockState(n).getDestroySpeed(level, n) >= 0 && !open.contains(n)) {
+                    open.add(n);
+                }
+            }
+        }
+        for (BlockPos n : open) {
+            if (now) {
+                put(level, lair, n, crustState());
+            } else {
+                lair.oil.putIfAbsent(n.asLong(), level.getBlockState(n));
+                lair.want.put(n.asLong(), crustState());
+            }
+        }
+        return !open.isEmpty();
+    }
+
+    /** Room the oil may fill as it deepens: air, a fluid or a plant, nothing held, nothing kept. */
+    private static boolean hollow(ServerLevel level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return !whole(level, pos) && (state.isAir() || state.canBeReplaced() || !state.getFluidState().isEmpty())
+                && !state.hasBlockEntity() && !state.is(TremorTags.PROTECTED);
     }
 
     /** The lair's oil taken away again: every block it took as it was, the last taken first. */
@@ -600,13 +644,18 @@ public final class Lairs {
         for (int i = blocks.size() - 1; i >= 0; i--) {
             BlockPos pos = BlockPos.of(blocks.get(i).getKey());
             BlockState now = level.getBlockState(pos), was = blocks.get(i).getValue();
-            if (now.is(TremorBlocks.OIL.get()) || now.is(TremorBlocks.OIL_BED.get()) || now.isAir()) {
+            if (was.getFluidState().is(TremorFluids.OIL_TAG)) {
+                was = Blocks.AIR.defaultBlockState(); // its own leak that a crust closed over: dried
+            }
+            if (now.is(TremorBlocks.OIL.get()) || now.is(TremorBlocks.OIL_BED.get()) || now.is(TremorBlocks.OIL_MASS.get())
+                    || now.isAir()) {
                 // Whatever stands in it is lifted onto the ground as it comes back, as vanilla does on farmland.
                 Block.pushEntitiesUp(now, was, level, pos);
                 level.setBlock(pos, was, FLAGS);
             }
         }
         lair.oil.clear();
+        lair.want.clear();
         lair.version++;
         data.setDirty();
     }
@@ -698,8 +747,10 @@ public final class Lairs {
                 continue;
             }
             BlockPos feet = BlockPos.containing(player.getX(), player.getY() + 0.1, player.getZ());
-            boolean in = player.isAlive() && !player.isSpectator() && !player.isCreative()
-                    && lair.oil.containsKey(feet.asLong()) && level.getBlockState(feet).is(TremorBlocks.OIL.get());
+            boolean in = player.isAlive() && !player.isSpectator() && !player.isCreative() && pooled(level, lair, feet);
+            // Sunk far enough under the surface of the very column of the pool they are in.
+            boolean deep = in && LairRules.sunk(top(level, lair, feet), player.getY(),
+                    TremorConfig.COMMON.lair.sinkDepth.get());
             if (sink == null) {
                 int[] back = CAME_BACK.get(id);
                 if (back != null && back[0] == lair.id) {
@@ -713,6 +764,10 @@ public final class Lairs {
                     continue;
                 }
                 if (in && now >= NOT_BEFORE.getOrDefault(id, 0L) && free(level.getServer())) {
+                    if (deep) {
+                        take(player, now); // came in under it at once (a dive, a fall)
+                        continue;
+                    }
                     SINKING.put(id, new int[]{lair.id, 0});
                     PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.SINK, lair.id));
                     level.playSound(null, player.getX(), player.getY(), player.getZ(), SoundEvents.HONEY_BLOCK_SLIDE,
@@ -724,15 +779,37 @@ public final class Lairs {
             sink[1]++;
             if (!in) {
                 release(player, now, 20);
-            } else if (player.isEyeInFluidType(TremorFluids.OIL_TYPE.get()) && sink[1] >= SINK_LEAST
-                    || sink[1] >= SINK_MOST) {
+            } else if (deep) {
                 SINKING.remove(id);
-                // Taken under the oil's own black; their client goes on pulling until they are moved.
-                if (!Wasteland.enter(player, null, true)) {
-                    release(player, now, SINK_AGAIN);
-                }
+                take(player, now);
+            } else if (sink[1] >= SINK_MOST) {
+                release(player, now, SINK_AGAIN); // could not get down there: let go
             }
         }
+    }
+
+    /** Taken under the oil's own black; their client goes on pulling until they are moved. */
+    private static void take(ServerPlayer player, long now) {
+        Tremor.LOGGER.info("Lair: {} has sunk {} blocks under its oil and is taken", player.getGameProfile().getName(),
+                TremorConfig.COMMON.lair.sinkDepth.get());
+        if (!Wasteland.enter(player, null, true)) {
+            release(player, now, SINK_AGAIN);
+        }
+    }
+
+    /** Whether {@code pos} is of the deep oil of the lair's pool as it lies now. */
+    private static boolean pooled(ServerLevel level, Lair lair, BlockPos pos) {
+        BlockState want = lair.want.get(pos.asLong());
+        return want != null && want.is(TremorBlocks.OIL.get()) && level.getBlockState(pos).is(TremorBlocks.OIL.get());
+    }
+
+    /** The y of the topmost block of the pool's oil in the column of {@code feet}, one of them. */
+    private static int top(ServerLevel level, Lair lair, BlockPos feet) {
+        BlockPos.MutableBlockPos pos = feet.mutable();
+        while (pooled(level, lair, pos.move(Direction.UP))) {
+            // up through the column
+        }
+        return pos.getY() - 1;
     }
 
     /** Whether the trial can take a player now: nobody is in it (it takes one at a time), and its place is there. */

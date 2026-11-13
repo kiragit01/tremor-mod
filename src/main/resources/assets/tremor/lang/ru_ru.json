@@ -302,6 +302,7 @@
   "tremor.configuration.lair.pastLimit": "Смерть сверх этого",
   "tremor.configuration.lair.cleansedDistance": "Победа очищает место на (блоки)",
   "tremor.configuration.lair.cleansedMinutes": "...на (мин)",
+  "tremor.configuration.lair.sinkDepth": "Забирает, утонув на (блоков)",
   "tremor.configuration.stalactites": "Сталактитники",
   "tremor.configuration.stalactites.enabled": "Появляются сами",
   "tremor.configuration.stalactites.spawnChance": "Шанс появиться (каждые 5 с)",

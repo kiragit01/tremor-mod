@@ -93,4 +93,38 @@ class LairRulesTest {
         assertFalse(LairRules.cleansed(10, 10, 0, 0, 20, 100, 100), "its time is over");
         assertFalse(LairRules.cleansed(30, 10, 0, 0, 20, 5, 100));
     }
+
+    @Test
+    void theDeepColumnsAreDeepEnoughToSinkThatFar() {
+        assertEquals(0, LairRules.columnDeep(0, 3), "the shore stays a bed");
+        assertEquals(2, LairRules.columnDeep(2, 2));
+        assertEquals(3, LairRules.columnDeep(3, 2), "the middle a block deeper");
+        assertEquals(3, LairRules.columnDeep(2, 3));
+        assertEquals(4, LairRules.columnDeep(3, 3));
+        assertEquals(3, LairRules.columnDeep(2, 2.5), "two and a half wants three");
+        assertEquals(2, LairRules.columnDeep(2, 1), "never shallower than it was");
+    }
+
+    @Test
+    void oneIsTakenOnceSunkThatFarUnderTheSurface() {
+        // The topmost oil block at 63: its surface at 64.
+        assertTrue(LairRules.sunk(63, 62.0, 2), "feet on the bottom of a two-deep column");
+        assertFalse(LairRules.sunk(63, 62.3, 2), "still sinking");
+        assertFalse(LairRules.sunk(63, 63.0, 2), "wading at the top");
+        assertTrue(LairRules.sunk(63, 61.0, 3));
+        assertFalse(LairRules.sunk(63, 62.0, 3));
+    }
+
+    @Test
+    void thePoolAnswersWhatIsDoneToIt() {
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(true, false, false, false, false));
+        assertEquals(LairRules.Answer.WELL, LairRules.answer(false, false, true, false, false), "scooped or emptied");
+        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, false, false, true, false), "a block put in");
+        assertEquals(LairRules.Answer.SPIT, LairRules.answer(false, false, false, false, true), "a chest put in");
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, true, false, true, false),
+                "a crust's place closed by a whole block all the same");
+        assertEquals(LairRules.Answer.WELL, LairRules.answer(false, true, true, false, false), "a crust blown away");
+        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, true, false, false, false),
+                "a slab where the crust was does not close it");
+    }
 }

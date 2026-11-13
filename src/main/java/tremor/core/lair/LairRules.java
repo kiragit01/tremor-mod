@@ -155,6 +155,47 @@ public final class LairRules {
         return ticks >= TAKING_TICKS && !(online && inTrial);
     }
 
+    /**
+     * How many blocks of oil a column of a lair's pool wants ({@link LairPool.Cell#deep}: 0 the shore's bed, else 2 or
+     * 3), deepened so that one who has sunk {@code sinkDepth} blocks under its surface can be there: the deep columns
+     * at least that deep, the very middle a block deeper.
+     */
+    public static int columnDeep(int cellDeep, double sinkDepth) {
+        return cellDeep == 0 ? 0 : cellDeep + Math.max(0, (int) Math.ceil(sinkDepth - 1e-6) - 2);
+    }
+
+    /**
+     * Whether one whose feet are at {@code feetY}, in a column of the pool's oil whose topmost block is at
+     * {@code topY}, has sunk {@code sinkDepth} blocks under its surface (the top of that block) and is taken.
+     */
+    public static boolean sunk(int topY, double feetY, double sinkDepth) {
+        return topY + 1 - feetY >= sinkDepth - 1e-3;
+    }
+
+    /** What a lair's pool does at a place of it it keeps, seeing there something else ({@link #answer}). */
+    public enum Answer {
+        /** It is as the pool keeps it, or a crust's place is closed by something whole all the same. */
+        NONE,
+        /** Emptied or flooded (a bucket, a command, water, lava, its own leak): the pool's own wells back. */
+        WELL,
+        /** A block put into it or onto it: swallowed, sinking out of sight, and its own back over it. */
+        SWALLOW,
+        /** A block holding things: thrown up out of it with what it holds, never eaten with it. */
+        SPIT
+    }
+
+    /**
+     * What the pool does at one of its places: {@code same}, what is there is what it keeps; {@code crust}, the place
+     * is a crust closing its side, which anything {@code whole} closes as well; {@code empty}, air, a fluid or a plant;
+     * {@code holds}, a block with things in it.
+     */
+    public static Answer answer(boolean same, boolean crust, boolean empty, boolean whole, boolean holds) {
+        if (same || crust && whole) {
+            return Answer.NONE;
+        }
+        return empty ? Answer.WELL : holds ? Answer.SPIT : Answer.SWALLOW;
+    }
+
     /** Whether {@code (x, z)} lies in a place cleansed round {@code (cx, cz)} out to {@code distance} until {@code until}. */
     public static boolean cleansed(double x, double z, double cx, double cz, double distance, long now, long until) {
         return now < until && (x - cx) * (x - cx) + (z - cz) * (z - cz) < distance * distance;

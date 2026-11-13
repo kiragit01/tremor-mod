@@ -26,6 +26,7 @@ public final class LairConfig {
     public final ModConfigSpec.EnumValue<LairRules.Past> pastLimit;
     public final ModConfigSpec.DoubleValue cleansedDistance;
     public final ModConfigSpec.DoubleValue cleansedMinutes;
+    public final ModConfigSpec.DoubleValue sinkDepth;
 
     LairConfig(ModConfigSpec.Builder b) {
         b.comment("Lairs. Where a player is taken into the trial a pool of black oil stays in the world. If the player",
@@ -90,6 +91,10 @@ public final class LairConfig {
                 .translation(KEY + ".cleansedDistance").defineInRange("cleansedDistance", 160.0, 0.0, 2048.0);
         cleansedMinutes = b.comment("...for this long after the win (minutes of game time; 60 is three Minecraft days)")
                 .translation(KEY + ".cleansedMinutes").defineInRange("cleansedMinutes", 60.0, 0.0, 14400.0);
+        sinkDepth = b.comment("A player whose feet have sunk this far under the surface of a lair's oil (blocks) is",
+                        "taken into the trial again. Its deep columns are dug at least this deep, its middle a block",
+                        "deeper")
+                .translation(KEY + ".sinkDepth").defineInRange("sinkDepth", 2.0, 1.0, 4.0);
         b.pop();
     }
 }
