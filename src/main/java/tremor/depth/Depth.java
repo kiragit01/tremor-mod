@@ -1162,6 +1162,7 @@ public final class Depth {
         if (e.inTunnels == now) {
             roomDark(e, level);
         }
+        blow(e, level, now);
         if (t >= e.hunt.setOffAt() && !sealed && e.oil == null) {
             e.hunt.setOff();
             e.oil = e.hunt.oil();
@@ -1215,6 +1216,60 @@ public final class Depth {
                         String.format(java.util.Locale.ROOT, "%.1f", e.hunt.mean()));
                 finish(e, player, level, "The oil took you", "CAUGHT");
                 return;
+            }
+        }
+    }
+
+    /** The wall's blow: how long its dust and stones keep coming off the tunnel's roof (ticks). */
+    static final int BLOW_TICKS = 36;
+
+    /**
+     * The creature rams the wall behind the player as they go into the hole (the owner: "with a huge blow and the
+     * camera shaking"): a deep boom at the hole's mouth, and for under two seconds dust and small stones coming off the
+     * roof of the hole and the lamp room's near end, at ragged moments from ragged places, thinning out. The shake is
+     * the client's own ({@code DepthClient}, from the moment the player went in); the server never moves the view.
+     */
+    private static void blow(Event e, ServerLevel level, long now) {
+        int tick = (int) (now - e.inTunnels);
+        if (tick < 0 || tick >= BLOW_TICKS) {
+            return;
+        }
+        java.util.Random r = new java.util.Random(e.seed * 31 + now);
+        if (tick == 0) {
+            Vec3 mouth = Vec3.atCenterOf(e.cell(0, 0, -1));
+            level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE.value(),
+                    net.minecraft.sounds.SoundSource.HOSTILE, 2.0f, 0.3f);
+            level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.DEEPSLATE_BREAK,
+                    net.minecraft.sounds.SoundSource.HOSTILE, 2.0f, 0.5f);
+            level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.ANVIL_LAND,
+                    net.minecraft.sounds.SoundSource.HOSTILE, 0.5f, 0.5f);
+        }
+        if (tick == 6) {
+            // The rock settling after it.
+            Vec3 mouth = Vec3.atCenterOf(e.cell(0, 0, 1));
+            level.playSound(null, mouth.x, mouth.y, mouth.z, net.minecraft.sounds.SoundEvents.GRAVEL_BREAK,
+                    net.minecraft.sounds.SoundSource.BLOCKS, 1.0f, 0.5f);
+        }
+        double left = 1 - tick / (double) BLOW_TICKS;
+        int spots = (int) Math.round((tick < 4 ? 6 : 3) * left + r.nextDouble());
+        for (int n = 0; n < spots; n++) {
+            // A ragged place on the roof of the hole or the first cells of the room.
+            int k = r.nextInt(DepthTunnels.ROOM_START + 3);
+            int a = k < DepthTunnels.ROOM_START ? 0 : r.nextInt(3) - 1;
+            int b = k < DepthTunnels.ROOM_START ? 0 : 2;
+            BlockPos roof = e.cell(a, b + 1, k);
+            BlockState rock = level.getBlockState(roof);
+            if (rock.isAir() || !rock.getFluidState().isEmpty()) {
+                continue;
+            }
+            Vec3 at = Vec3.atCenterOf(e.cell(a, b, k));
+            double x = at.x + r.nextDouble() - 0.5, y = at.y + 0.45, z = at.z + r.nextDouble() - 0.5;
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, rock), x, y, z, 1 + r.nextInt(4), 0.25, 0.02, 0.25, 0);
+            if (r.nextDouble() < 0.5 * left) {
+                // Small stones: the game's own breaking specks of the roof's rock.
+                level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                        net.minecraft.core.particles.ParticleTypes.BLOCK, rock), x, y, z, 2 + r.nextInt(5), 0.15, 0.02, 0.15, 0.02);
             }
         }
     }

@@ -426,16 +426,29 @@ public final class DepthClient {
     }
 
     /**
-     * While the cave's roof falls the view shakes a little, fading out (cosmetic, on the client only, added to wherever
-     * the player looks).
+     * The view shakes a little, fading out (cosmetic, on the client only, added to wherever the player looks): hard
+     * at the wall's blow as the player goes into the hole, dying away over {@value #BLOW_SHAKE} seconds, and while the
+     * cave's roof falls.
      */
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         ClientLevel level = Minecraft.getInstance().level;
-        if (level == null || !here() || oil.collapse() < 0) {
+        if (level == null || !here()) {
             return;
         }
-        double since = (level.getGameTime() + event.getPartialTick() - oil.collapse()) / 20.0;
-        double amp = 0.7 * Math.max(0, 1 - since / 3.4) * Math.min(1, since / 0.2);
+        double now = level.getGameTime() + event.getPartialTick(), amp = 0, since = 0;
+        if (state().tunnels() >= 0) {
+            since = (now - state().tunnels()) / 20.0;
+            double left = 1 - since / BLOW_SHAKE;
+            amp = since >= 0 && left > 0 ? 2.2 * left * left : 0;
+        }
+        if (oil.collapse() >= 0) {
+            double fall = (now - oil.collapse()) / 20.0;
+            double a = 0.7 * Math.max(0, 1 - fall / 3.4) * Math.min(1, fall / 0.2);
+            if (a > amp) {
+                amp = a;
+                since = fall;
+            }
+        }
         if (amp <= 0) {
             return;
         }
@@ -443,6 +456,9 @@ public final class DepthClient {
         event.setPitch(event.getPitch() + (float) (amp * Math.sin(since * 29 + 1)));
         event.setRoll(event.getRoll() + (float) (0.5 * amp * Math.sin(since * 43 + 2)));
     }
+
+    /** Seconds the wall's blow shakes the view. */
+    static final double BLOW_SHAKE = 1.8;
 
     /** The player is never let into the creature: near its side they are pushed gently out across it. */
     public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
