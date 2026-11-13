@@ -167,6 +167,39 @@ public final class DepthTunnels {
         return pocketAir.get(i).clone();
     }
 
+    /**
+     * The rock round pocket {@code i}'s air, each with when the pursuer's ink reaches it while it lurks under the neck,
+     * as a share of the grace: so that its coming shows inside though it stays out of sight, the ink climbs out of the
+     * water, the floor at the water's edge first, then the walls at head height in a ragged order, the last of them as
+     * the grace runs out; the walls above the head and the roof only past 1, when it comes regardless.
+     */
+    public Map<Long, Double> pocketWalls(int i) {
+        int[] c = way.get(pockets[i]);
+        Map<Long, Double> walls = new HashMap<>();
+        int[][] six = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        for (int da = -1; da <= 1; da++) {
+            for (int db = 2; db <= 3; db++) {
+                for (int dk = -1; dk <= 1; dk++) {
+                    int a = c[0] + da, b = c[1] + db, k = c[2] + dk, kind = kind(a, b, k);
+                    if (kind != POCKET_AIR && kind != POCKET_LIGHT) {
+                        continue;
+                    }
+                    for (int[] d : six) {
+                        int wa = a + d[0], wb = b + d[1], wk = k + d[2];
+                        if (!open(kind(wa, wb, wk))) {
+                            double u = DepthLook.unit(wa, wb, wk, 7311);
+                            walls.put(key(wa, wb, wk), wb <= c[1] + 1 ? 0.25 * u : wb == c[1] + 2 ? -u : 1 + 0.3 * u);
+                        }
+                    }
+                }
+            }
+        }
+        // The head-high walls (marked negative above) spread over the rest of the grace, the last right at its end.
+        double most = walls.values().stream().filter(s -> s < 0).mapToDouble(s -> -s).max().orElse(1);
+        walls.replaceAll((w, s) -> s < 0 ? 0.25 + 0.75 * -s / most : s);
+        return walls;
+    }
+
     /** The middle of the cave's air. */
     public double[] caveAir() {
         return caveAir.clone();

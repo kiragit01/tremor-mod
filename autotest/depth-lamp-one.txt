@@ -1,0 +1,28 @@
+# One plain lamp per player per run: arriving with the plain lamp already in the off hand (as after a totem's restart
+# of the arrival), no second one floats; arriving without it, one does.
+render 6
+cmd gamerule sendCommandFeedback false
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 20
+cmd execute in tremor:depth if entity @e[type=item,tag=tremor_depth_lamp] run say ONE with a lamp held: a second floats
+cmd execute in tremor:depth unless entity @e[type=item,tag=tremor_depth_lamp] run say ONE with a lamp held: none floats
+cmd tremor depth leave
+wait 120
+cmd clear @s
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 20
+cmd execute in tremor:depth if entity @e[type=item,tag=tremor_depth_lamp] run say ONE with none held: one floats
+cmd tremor depth leave
+wait 80

@@ -210,6 +210,9 @@ public final class Depth {
         long barLogged;
         /** The lamps floating in the water, let go (the plain one given so on arrival, or either dropped). */
         final java.util.List<net.minecraft.world.entity.item.ItemEntity> floating = new java.util.ArrayList<>();
+        /** This run's mark on its lamps let go, so that one met again after the run (in a chunk saved meanwhile) is
+         * known for a stale one. */
+        final String runTag = "tremor_depth_run_" + UUID.randomUUID();
         double charge = 1;
         /** Whether the player is cranking the lamp's generator now (holding the use key with it). */
         boolean cranking;
@@ -688,6 +691,7 @@ public final class Depth {
             return;
         }
         e.ticks++;
+        holdFloating(e);
         switch (e.phase) {
             case ENTERING -> {
                 if (e.ticks == FADE_IN_TICKS) {
@@ -747,12 +751,6 @@ public final class Depth {
                     // In play the first frame goes with the player (DepthAnchor), wherever they swim meanwhile.
                     Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
                     e.anchor.step(c.x, c.y, c.z, e.wayX, e.wayZ, t >= DepthMotion.WAY_AT);
-                }
-                // Held every tick, not with the beam's every other: the water's lift between those added up, and the
-                // lamp left at the arrival rose some four blocks above the player in the first act's first minute.
-                for (var item : e.floating) {
-                    Vec3 v = item.getDeltaMovement();
-                    item.setDeltaMovement(v.x * 0.5, 0, v.z * 0.5);
                 }
                 if (e.ticks % BEAM_TICKS == 0) {
                     beam(e, player, level);
@@ -1720,7 +1718,8 @@ public final class Depth {
                             " (%.1f behind%s)", e.oilHunt.behind(), e.oilHunt.lurking() ? ", lurking" : "")
                             + e.oilHunt.bars().stream().filter(b -> b.awake()).map(b -> String.format(java.util.Locale.ROOT,
                             "; bar %d front %.1f%s", b.crossing().at(), b.front(), b.lit() ? " lit" : "")).reduce("", String::concat),
-                    e.uv ? ", ultraviolet" + (e.held ? " on it" : "") : "");
+                    (e.uv ? ", ultraviolet" + (e.held ? " on it" : "") : "")
+                            + String.format(java.util.Locale.ROOT, ", charge %.2f", e.charge));
         }
         if (e.oilHunt == null) {
             e.oilHunt = new tremor.core.depth.DepthOilHunt(e.tunnels(), e.act,
@@ -1900,6 +1899,7 @@ public final class Depth {
      * up the neck goes black cell by cell, a cell every second and a half or so, each block after its own delay.
      */
     private static void creep(Event e, ServerLevel level, int pocket) {
+        climb(e, level, pocket);
         if (!e.oilHunt.lurking() || pocket < 0) {
             e.lurkFor = 0;
             return;
@@ -1921,6 +1921,54 @@ public final class Depth {
                             + tremor.core.depth.DepthLook.stainDelay(b.getX(), b.getY(), b.getZ(), e.seed))));
                 }
             }
+        }
+    }
+
+    /** Seconds a climbing stain is dabbed before its block goes black: the client's whole window, so it grows slowly. */
+    private static final double CLIMB_DABS = 1.2;
+
+    /**
+     * While the pursuer lurks under a pocket its ink climbs the pocket's own walls out of the water (the owner: from a
+     * pocket one hardly sees it, which is more frightening; but it must not feel as if it simply stands beside you):
+     * each block is dabbed once the grace spent comes near its share ({@link DepthTunnels#pocketWalls}), so it goes
+     * black on its share and the head-high walls are black as the grace runs out; then, the oil coming, all round.
+     * Nothing is dabbed while it does not lurk, so a player who leaves finds the ink where it got to (the grace is a
+     * total per pocket).
+     */
+    private static void climb(Event e, ServerLevel level, int pocket) {
+        long now = level.getGameTime();
+        if (pocket < 0 || now % 5 != 0) {
+            return;
+        }
+        double grace = tremor.core.chase.ChasePace.of(level.getDifficulty().getId()).grace(), spent = e.oilHunt.sheltered();
+        boolean come = spent >= grace;
+        var walls = e.tunnels().pocketWalls(pocket);
+        if (e.oilHunt.lurking() || come) {
+            for (var w : walls.entrySet()) {
+                BlockPos b = e.cell(w.getKey());
+                if (e.stainDue.containsKey(b)) {
+                    continue;
+                }
+                if (come) {
+                    schedule(e, level, b, now + Math.round(20 * (CLIMB_DABS + 2 * Math.max(0, w.getValue() - 1))));
+                } else if (spent >= w.getValue() * grace - CLIMB_DABS) {
+                    schedule(e, level, b, now + Math.round(20 * CLIMB_DABS));
+                }
+            }
+        }
+        if (now % 20 == 0 && (e.oilHunt.lurking() || come)) {
+            // How far it has climbed, for the film's report: blocks black and dabbed of the floor, head height, above.
+            int[] black = new int[3], dabbed = new int[3], all = new int[3];
+            for (var w : walls.entrySet()) {
+                int band = w.getValue() < 0.25 ? 0 : w.getValue() <= 1 ? 1 : 2;
+                BlockPos b = e.cell(w.getKey());
+                all[band]++;
+                black[band] += level.getBlockState(b).is(tremor.block.TremorBlocks.OIL_MASS.get()) ? 1 : 0;
+                dabbed[band] += e.stainDue.containsKey(b) ? 1 : 0;
+            }
+            Tremor.LOGGER.info("depth: pocket {} ink climbing, grace {} of {} s{}: floor {}+{}/{}, head {}+{}/{}, above {}+{}/{}",
+                    pocket, String.format(java.util.Locale.ROOT, "%.2f", spent), grace, come ? " (it comes)" : "",
+                    black[0], dabbed[0], all[0], black[1], dabbed[1], all[1], black[2], dabbed[2], all[2]);
         }
     }
 
@@ -2249,13 +2297,20 @@ public final class Depth {
     }
 
     /** How bright the plain lamp shines where it floats, let go (its block's light). */
-    static final int FLOATING_LAMP_LIGHT = 14;
+    static final int FLOATING_LAMP_LIGHT = 15;
 
     /**
      * The plain lamp as the player arrives: not given, but floating lit in the water a few blocks in front of where they
      * look, an item they swim to and pick up as any other (its glow the first thing seen in the dark).
      */
     private static void floatLamp(Event e, ServerPlayer player, ServerLevel level) {
+        // One plain lamp per player per run: an arrival made again (a totem's restart) while the player still carries
+        // the first, or while it floats, floats no second one.
+        if (player.getInventory().contains(new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.LAMP.get()))
+                || e.floating.stream().anyMatch(i -> !i.isRemoved() && i.getItem().is(tremor.item.TremorItems.LAMP.get()))) {
+            Tremor.LOGGER.info("depth: the player has the plain lamp already, none floated");
+            return;
+        }
         Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
         Vec3 flat = new Vec3(look.x, 0, look.z).lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : new Vec3(look.x, 0, look.z).normalize();
         if (e.direct) {
@@ -2264,7 +2319,7 @@ public final class Depth {
             flat = new Vec3(-e.facing[1], 0, e.facing[0]);
         }
         Vec3 at = eye;
-        for (double d = 3; d >= 1; d -= 0.5) {
+        for (double d = 4.5; d >= 1; d -= 0.5) {
             Vec3 p = eye.add(flat.scale(d)).add(0, -0.3, 0);
             if (level.getBlockState(BlockPos.containing(p)).getCollisionShape(level, BlockPos.containing(p)).isEmpty()) {
                 at = p;
@@ -2274,8 +2329,8 @@ public final class Depth {
         var item = new net.minecraft.world.entity.item.ItemEntity(level, at.x, at.y, at.z,
                 new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.LAMP.get()), 0, 0, 0);
         item.setPickUpDelay(10);
+        floating(e, item); // marked before it joins, so the stale-lamp check lets it in
         level.addFreshEntity(item);
-        floating(e, item);
         Tremor.LOGGER.info("depth: the lamp floats at {} {} {}", String.format(java.util.Locale.ROOT, "%.1f", at.x),
                 String.format(java.util.Locale.ROOT, "%.1f", at.y), String.format(java.util.Locale.ROOT, "%.1f", at.z));
     }
@@ -2284,6 +2339,8 @@ public final class Depth {
     private static void floating(Event e, net.minecraft.world.entity.item.ItemEntity item) {
         item.setNoGravity(true);
         item.setUnlimitedLifetime();
+        item.addTag(LAMP_TAG);
+        item.addTag(e.runTag);
         e.floating.add(item);
     }
 
@@ -2300,6 +2357,53 @@ public final class Depth {
                     wanted.merge(pos, FLOATING_LAMP_LIGHT, Math::max);
                 }
             }
+        }
+    }
+
+    /**
+     * The lamps floating are held still every tick: held only with the beam (every other tick), the water's lift in
+     * between added up and a lamp rose four blocks in a minute.
+     */
+    private static void holdFloating(Event e) {
+        for (var item : e.floating) {
+            Vec3 v = item.getDeltaMovement();
+            item.setDeltaMovement(v.x * 0.5, 0, v.z * 0.5);
+        }
+    }
+
+    /** The mark of a lamp let go in a run (besides its run's own, {@link Event#runTag}). */
+    private static final String LAMP_TAG = "tremor_depth_lamp";
+
+    /**
+     * A lamp of a finished run is never met again: one left floating in a chunk that unloaded outlived the run in the
+     * save, out of the cleanup's reach; when its chunk loads, a lamp that belongs to no running run is discarded.
+     */
+    public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent join) {
+        var tags = join.getEntity().getTags();
+        if (!join.getLevel().isClientSide() && tags.contains(LAMP_TAG) && (event == null || !tags.contains(event.runTag))) {
+            join.setCanceled(true);
+        } else if (!join.getLevel().isClientSide() && join.getLevel().dimension() == KEY
+                && join.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item && item.getOwner() == null) {
+            // The trial's furniture lying loose (lanterns dropped by earlier runs' endings, saved in the Depth), and
+            // outside a run any lamp left from before lamps were marked: never picked up.
+            var stack = item.getItem();
+            if (stack.is(Blocks.LANTERN.asItem()) || stack.is(Blocks.BARREL.asItem()) || stack.is(Blocks.GLOW_LICHEN.asItem())
+                    || event == null && (stack.is(tremor.item.TremorItems.LAMP.get()) || stack.is(tremor.item.TremorItems.UV_LAMP.get()))) {
+                join.setCanceled(true);
+            }
+        }
+    }
+
+    /**
+     * Nothing of the trial's own furniture ends up in the player's pack: no block in the Depth drops anything (a
+     * lantern whose support has gone, broken by hand, or anything the run unbuilds).
+     */
+    public static void onBlockDrops(net.neoforged.neoforge.event.level.BlockDropsEvent drops) {
+        if (drops.getLevel().dimension() == KEY) {
+            if (!drops.getDrops().isEmpty()) {
+                Tremor.LOGGER.info("depth: {} at {} dropped nothing", drops.getState(), drops.getPos());
+            }
+            drops.setCanceled(true);
         }
     }
 
@@ -2741,7 +2845,7 @@ public final class Depth {
                 box.clearContent(); // nothing spills out of the barrel when it goes
             }
             if (!level.getBlockState(pos).is(Blocks.WATER)) {
-                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
         }
         if (e.collapse >= 0) {
@@ -2753,12 +2857,12 @@ public final class Depth {
             for (long c : e.tunnels().cells().keySet()) {
                 BlockPos pos = e.cell(c);
                 if (!level.getBlockState(pos).is(Blocks.WATER)) {
-                    level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS);
+                    level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
                 }
             }
         }
         for (var g : e.ground.entrySet()) {
-            level.setBlock(g.getKey(), g.getValue(), Block.UPDATE_CLIENTS);
+            level.setBlock(g.getKey(), g.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
         e.ground.clear();
         e.built.clear();

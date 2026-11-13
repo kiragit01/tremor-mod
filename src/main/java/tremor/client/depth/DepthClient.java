@@ -51,6 +51,8 @@ public final class DepthClient {
     private static final double SNOW_NEAR = 5, SNOW_FULL = 9;
     /** The slow current the snow drifts on (blocks a tick): level, a little sinking, the same way everywhere. */
     private static final double[] CURRENT = {0.0042, -0.0018, 0.0026};
+    /** How far round a plain lamp floating lit its halo of specks reaches (blocks). */
+    private static final double HALO = 2.5;
     /** Closer than this to the creature's side (blocks) the player is pushed away from it, harder the closer. */
     private static final double PUSH_FROM = 3.5;
     /**
@@ -370,7 +372,25 @@ public final class DepthClient {
             if (mc.level.getFluidState(net.minecraft.core.BlockPos.containing(px, py, pz)).isEmpty()) {
                 continue;
             }
-            mc.particleEngine.add(new Snow(mc.level, px, py, pz, random));
+            mc.particleEngine.add(new Snow(mc.level, px, py, pz, random, false));
+        }
+        // Thicker round a plain lamp floating lit (as specks gather to a light), so its light stands as a halo of lit
+        // specks in the dark and the lamp is found by sight: one every few ticks within a couple of blocks of it.
+        if (mc.player.tickCount % 3 == 0) {
+            for (var item : mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                    new net.minecraft.world.phys.AABB(c, c).inflate(SNOW_RADIUS * 2),
+                    i -> i.getItem().is(tremor.item.TremorItems.LAMP.get()))) {
+                double x, y, z;
+                do {
+                    x = random.nextDouble() * 2 - 1;
+                    y = random.nextDouble() * 2 - 1;
+                    z = random.nextDouble() * 2 - 1;
+                } while (x * x + y * y + z * z > 1);
+                Vec3 p = item.position().add(x * HALO, 0.25 + y * HALO, z * HALO);
+                if (!mc.level.getFluidState(net.minecraft.core.BlockPos.containing(p)).isEmpty()) {
+                    mc.particleEngine.add(new Snow(mc.level, p.x, p.y, p.z, random, true));
+                }
+            }
         }
         double lunge = lungeTime(0);
         pull = lunge >= 0 ? DepthLunge.dread(lunge) : 0;
@@ -663,9 +683,12 @@ public final class DepthClient {
      */
     private static final class Snow extends TextureSheetParticle {
         private final float peak, size;
+        /** One of a floating lamp's halo: lit up close, so it may come nearer the camera before it fades. */
+        private final boolean halo;
 
-        Snow(ClientLevel level, double x, double y, double z, RandomSource random) {
+        Snow(ClientLevel level, double x, double y, double z, RandomSource random, boolean halo) {
             super(level, x, y, z);
+            this.halo = halo;
             setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager()
                     .getTexture(TextureAtlas.LOCATION_PARTICLES))
                     .getSprite(ResourceLocation.withDefaultNamespace("generic_0")));
@@ -674,7 +697,7 @@ public final class DepthClient {
             float g = 0.8f + random.nextFloat() * 0.15f;
             setColor(g, g + 0.03f, g + 0.06f);
             // Never opaque: a third of what it was.
-            peak = 0.18f + random.nextFloat() * 0.13f;
+            peak = (halo ? 2.2f : 1) * (0.18f + random.nextFloat() * 0.13f);
             alpha = 0;
             // All one way, as one slow current, each a little off it.
             xd = CURRENT[0] + (random.nextDouble() - 0.5) * 0.0015;
@@ -691,12 +714,13 @@ public final class DepthClient {
             // Faded by its distance from the camera too, which moves: nothing drifts up close.
             Vec3 c = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double d = Math.sqrt(c.distanceToSqr(x, y, z));
-            double near = Math.max(0, Math.min(1, (d - SNOW_NEAR) / (SNOW_FULL - SNOW_NEAR)));
+            double from = halo ? 1.5 : SNOW_NEAR, full = halo ? 3 : SNOW_FULL;
+            double near = Math.max(0, Math.min(1, (d - from) / (full - from)));
             alpha = (float) (peak * Math.min(1, Math.min(age / 40f, (lifetime - age) / 50f)) * near * near * (3 - 2 * near));
             // Drawn down toward what comes up from below.
             yd -= 0.006 * pull;
             // And no large ones near the camera: the nearer, the smaller.
-            quadSize = (float) (size * Math.min(1, d / 12));
+            quadSize = (float) (size * Math.min(1, d / (halo ? 4 : 12)));
         }
 
         @Override
