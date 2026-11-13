@@ -41,6 +41,8 @@
   "tremor.configuration.items.shardsMin": "Осколков из узла, не меньше",
   "tremor.configuration.items.shardsMax": "Осколков из узла, не больше",
   "tremor.configuration.items.shardFortune": "Удача может дать ещё осколок",
+  "tremor.configuration.belly": "Конец в брюхе",
+  "tremor.configuration.belly.oldCaches": "Тайники со старой добычей",
   "tremor.hud.hollow_time": "Земля смыкается",
   "tremor.configuration.title": "Tremor",
   "tremor.configuration.section.tremor.common.toml": "Общие настройки",

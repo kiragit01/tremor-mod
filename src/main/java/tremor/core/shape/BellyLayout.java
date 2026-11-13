@@ -76,6 +76,18 @@ public final class BellyLayout {
         return at;
     }
 
+    /**
+     * {@code n} places beyond {@code inner} on either side of 0, reaching {@code width} further, scattered as
+     * {@link #spread} scatters them over both sides together (so in a shuffled order, the sides mixed).
+     */
+    public static double[] flanks(long seed, int n, double inner, double width) {
+        double[] at = spread(seed, n, 2 * width);
+        for (int i = 0; i < n; i++) {
+            at[i] = Math.signum(at[i]) * (inner + Math.abs(at[i]));
+        }
+        return at;
+    }
+
     /** A per-cell hash, 0..1. */
     public static double hash(int x, int z, long seed) {
         long h = (x * 0x9E3779B97F4A7C15L) ^ (z * 0xC2B2AE3D27D4EB4FL) ^ seed * 0x5DEECE66DL;
