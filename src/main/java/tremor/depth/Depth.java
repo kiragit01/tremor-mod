@@ -72,11 +72,11 @@ public final class Depth {
      * where it falls; the client turns this light violet in the light map ({@code DepthClient}).
      */
     static final int[] UV_LEVEL = {12, 11, 10, 9};
-    /** How far along the view the ultraviolet holds the oil, and the half angle of its narrow cone (degrees). */
-    static final double UV_REACH = 10, UV_CONE = 12;
+    /** How far along the view the ultraviolet pushes the oil (the beam's cone is {@code DepthSight}'s, as in the tests). */
+    static final double UV_REACH = tremor.core.depth.DepthSight.REACH;
     /** Just past its reach the beam still holds the oil where it is (it can push it no further), so it does not
      * waver and come on at the very edge of the light. */
-    static final double UV_EDGE = 1.5;
+    static final double UV_EDGE = tremor.core.depth.DepthSight.EDGE;
     static final int BEAM_TICKS = 2;
 
     enum Phase { ENTERING, INSIDE, ENDING }
@@ -1402,12 +1402,9 @@ public final class Depth {
 
     /** Whether {@code at} lies in the ultraviolet's cone within {@code reach}, whatever stands between. */
     private static boolean inBeam(ServerPlayer player, Vec3 at, double reach) {
-        Vec3 eye = player.getEyePosition(), to = at.subtract(eye);
-        double d = to.length();
-        Vec3 look = player.getLookAngle();
-        double along = to.dot(look), off = to.subtract(look.scale(along)).length();
-        // A narrow cone, but never narrower than the beam's own width close by (a block and a half across).
-        return d <= reach && along > 0 && off <= Math.max(along * Math.tan(Math.toRadians(UV_CONE)), 0.75);
+        Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
+        return tremor.core.depth.DepthSight.inBeam(new double[]{eye.x, eye.y, eye.z}, new double[]{look.x, look.y, look.z},
+                new double[]{at.x, at.y, at.z}, reach);
     }
 
     /**

@@ -35,8 +35,9 @@ class DepthCrossingsTest {
     }
 
     /**
-     * The fairness rule: on every difficulty, at every barred crossing, a player with a full charge can open it and pass,
-     * and none comes before the player has had a pocket to crank in since the last.
+     * The fairness rule: on every difficulty, at every barred crossing, a player who swims straight on with a charged lamp
+     * passes it whichever way its side way leaves the junction (the light only where they can see the oil), within the
+     * charge; and none comes before the player has had a pocket to crank in since the last.
      */
     @Test
     void everyBarredCrossingCanBeOpenedWithAFullChargeAndAPocketComesBetween() {
@@ -49,7 +50,7 @@ class DepthCrossingsTest {
                     assertTrue(pocketBetween(t, barred.get(n - 1).at(), barred.get(n).at()));
                 }
                 for (DepthTunnels.Crossing c : barred) {
-                    double used = passWithLight(t, c, act.retreat());
+                    double used = passStraight(t, c, act.retreat(), DepthAct.SWIM);
                     assertTrue(used >= 0, "seed " + seed + ": crossing at " + c.at() + " not passed");
                     assertTrue(used <= act.charge(), "seed " + seed + ": " + used + " s of light against " + act.charge());
                 }
@@ -78,11 +79,11 @@ class DepthCrossingsTest {
         assertTrue(bar.open());
         assertEquals(DepthBar.BACK, bar.front(), 1e-9);
         assertFalse(bar.touches(j[0] + 0.5, j[1] + 0.5, j[2] + 0.5));
-        for (int n = 0; n < 23; n++) {
+        for (int n = 0; n < 70; n++) {
             bar.step(0.05, 2, false, false, 2);
         }
         assertTrue(bar.open(), "wavering");
-        for (int n = 0; n < 30; n++) {
+        for (int n = 0; n < 40; n++) {
             bar.step(0.05, 2, false, false, 2);
         }
         assertFalse(bar.open(), "out again behind");
@@ -98,9 +99,12 @@ class DepthCrossingsTest {
             for (DepthTunnels.Crossing c : t.crossings()) {
                 s.append(" ").append(c.at()).append(c.loop() ? "L" : "D");
             }
-            s.append(" barred on normal");
-            for (DepthTunnels.Crossing c : t.barred(DepthAct.NORMAL.barred())) {
-                s.append(" ").append(c.at());
+            s.append(" barred on hard");
+            for (DepthTunnels.Crossing c : t.barred(DepthAct.HARD.barred())) {
+                s.append(" ").append(c.at()).append(" ").append(kind(t, c)).append(String.format(java.util.Locale.ROOT,
+                        " light %.2f/%.2f/%.2f s", passStraight(t, c, DepthAct.EASY.retreat(), DepthAct.SWIM),
+                        passStraight(t, c, DepthAct.NORMAL.retreat(), DepthAct.SWIM),
+                        passStraight(t, c, DepthAct.HARD.retreat(), DepthAct.SWIM)));
             }
             // Straight stretches of six cells looking back (for the films): the index at their far end and the yaw.
             int[] facing = DepthWall.facing(DepthRoute.of(seed, 0.5, 160, 0.5));
@@ -128,35 +132,61 @@ class DepthCrossingsTest {
         return false;
     }
 
+    /** Where a player swimming along the way is at {@code pos} (cells along it, fractional): between the middles. */
+    static double[] at(DepthTunnels t, double pos) {
+        List<int[]> way = t.way();
+        int i = (int) Math.max(0, Math.min(way.size() - 2, Math.floor(pos)));
+        double f = Math.max(0, Math.min(1, pos - i));
+        int[] p = way.get(i), q = way.get(i + 1);
+        return new double[]{p[0] + 0.5 + (q[0] - p[0]) * f, p[1] + 0.5 + (q[1] - p[1]) * f, p[2] + 0.5 + (q[2] - p[2]) * f};
+    }
+
+    /** Where they look: along the way, at the point two cells ahead (as one does swimming a winding way). */
+    static double[] look(DepthTunnels t, double pos) {
+        double[] e = at(t, pos), a = at(t, pos + 2);
+        double dx = a[0] - e[0], dy = a[1] - e[1], dz = a[2] - e[2], d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        return d < 1e-6 ? new double[]{0, 0, 1} : new double[]{dx / d, dy / d, dz / d};
+    }
+
+    /** How a crossing's side way leaves the junction, seen from the way coming into it: up, down or aside, and
+     * whether it turns off behind rock within its first two cells. */
+    static String kind(DepthTunnels t, DepthTunnels.Crossing c) {
+        int[] j = t.way().get(c.at()), s0 = c.side().get(0), s1 = c.side().get(1);
+        int[] d = {s0[0] - j[0], s0[1] - j[1], s0[2] - j[2]};
+        String k = d[1] > 0 ? "up" : d[1] < 0 ? "down" : "aside";
+        boolean bend = s1[0] - s0[0] != d[0] || s1[1] - s0[1] != d[1] || s1[2] - s0[2] != d[2];
+        return k + (bend ? "+bend" : "");
+    }
+
     /**
-     * A player swimming at the tunnels' pace toward a barred crossing, lighting it from the moment it is within the
-     * beam's reach until they are past the cell beyond the junction, and stopping short whenever it is not yet open:
-     * seconds of light used, or -1 if they could not pass in a minute.
+     * A player swimming straight on at {@code swim} blocks a second toward a barred crossing and past it, never
+     * stopping or turning aside, looking along the way with the ultraviolet on whenever the oil is in its beam (the
+     * beam's cone and reach, a clear line from the eye, {@link DepthSight}): seconds of light used, or -1 if the oil
+     * touched them. From twenty cells short (or the lamp room's far end) to three cells past the junction.
      */
-    static double passWithLight(DepthTunnels t, DepthTunnels.Crossing c, double retreat) {
+    static double passStraight(DepthTunnels t, DepthTunnels.Crossing c, double retreat, double swim) {
         DepthBar bar = new DepthBar(c, t.way());
-        double pos = c.at() - 14, used = 0;
+        double pos = Math.max(DepthTunnels.ROOM_END, c.at() - 20), used = 0, dt = 0.05;
         for (int tick = 0; tick < 1200; tick++) {
-            double toJunction = c.at() - pos;
-            boolean lit = toJunction <= 9 && bar.awake();
-            bar.step(0.05, (int) Math.ceil(Math.abs(toJunction)), lit, toJunction > -1 && toJunction < 10, retreat);
-            used += lit ? 0.05 : 0;
-            double step = DepthAct.SWIM * 0.05;
-            // Never into it: stop a cell and a half short of the junction until it is open.
-            if (bar.open() || toJunction - step > 2.4) {
-                pos += step;
+            double[] eye = at(t, pos), look = look(t, pos);
+            boolean lit = DepthSight.lights(t.cells(), bar, eye, look);
+            long front = bar.frontCell();
+            boolean push = front != DepthOil.NONE && dist(eye, DepthSight.middle(front)) < DepthSight.REACH;
+            bar.step(dt, (int) Math.abs(Math.round(pos) - c.at()), lit, push, retreat);
+            used += lit ? dt : 0;
+            pos += swim * dt;
+            double[] p = at(t, pos);
+            if (bar.touches(p[0], p[1], p[2])) {
+                return -1;
             }
-            int i = (int) Math.floor(pos);
-            if (i >= 0 && i < t.way().size()) {
-                int[] w = t.way().get(i);
-                if (bar.touches(w[0] + 0.5, w[1] + 0.5, w[2] + 0.5)) {
-                    return -1;
-                }
-            }
-            if (pos > c.at() + 2.5) {
+            if (pos > c.at() + 3) {
                 return used;
             }
         }
         return -1;
+    }
+
+    private static double dist(double[] a, double[] b) {
+        return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
     }
 }

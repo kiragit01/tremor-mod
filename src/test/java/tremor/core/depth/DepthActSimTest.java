@@ -10,8 +10,8 @@ import tremor.core.chase.ChasePace;
 
 /**
  * Simulated runs of the second act, for tuning its numbers before the game's own proof (the pilot): a player along the
- * way at the tunnels' pace who breathes at the pockets, cranks the lamp there and whenever nothing presses, lights a
- * barring oil until its crossing opens, and turns the light on the pursuer only when it is within a few blocks; with
+ * way at the tunnels' pace who breathes at the pockets, cranks the lamp there and whenever nothing presses, swims
+ * straight past a barring oil with the light on it while it is in sight ({@link DepthSight}), and turns the light on the pursuer only when it is within a few blocks; with
  * the real rules ({@link DepthOilHunt}). A slow player swims at 60% and breathes twice as long as needed.
  */
 class DepthActSimTest {
@@ -28,7 +28,7 @@ class DepthActSimTest {
         String mode = "swim";
         double modeTime = 0, breatheFor = 0;
         int pocket = -1, lastPocket = -1;
-        boolean turned = false, dashing = false, lamp = false;
+        boolean turned = false, lamp = false;
         for (int tick = 0; tick < 20 * 400; tick++) {
             time += dt;
             modeTime += dt;
@@ -93,26 +93,16 @@ class DepthActSimTest {
                         turned = false;
                         break;
                     }
+                    // A barring oil it passes swimming straight on, never stopping: the ultraviolet on while the
+                    // oil is in its beam (looking along the way, a clear line from the eye).
                     boolean barNear = ahead != null && toJunction < 12 && toJunction > -2.5;
-                    // It lights a barring oil only with the charge to see the dash through; short of it, it waits
-                    // there cranking.
-                    double dash = (Math.max(0, toJunction) + 2.5) / pace + 0.4;
-                    boolean enough = charge * act.charge() >= dash || dashing;
-                    boolean waiting = barNear && ahead.awake() && !enough;
-                    if (barNear && ahead.awake() && enough && toJunction <= 9 && charge > 0) {
-                        lightBar = true;
-                        dashing = toJunction < 4;
-                    } else {
-                        dashing = false;
-                    }
+                    lightBar = lamp && barNear && charge > 0
+                            && DepthSight.lights(t.cells(), ahead, DepthCrossingsTest.at(t, pos), DepthCrossingsTest.look(t, pos));
                     double wanted = ChasePace.wanted(tuning, DepthAct.SWIM);
                     // Cranking slows the swim: only while the air would last to the next stop at that pace.
                     double stretch = (nextStop(t, along) - pos) / (pace * 0.6) * 20;
-                    crank = !lightBar && charge < 1 && (waiting || !barNear && behind > wanted * 1.1 && air - stretch > 60);
+                    crank = !lightBar && charge < 1 && !barNear && behind > wanted * 1.1 && air - stretch > 60;
                     speed = pace * (crank ? 0.6 : 1);
-                    if (ahead != null && !ahead.open() && toJunction - speed * dt < 2.4 && toJunction > 0) {
-                        speed = 0;
-                    }
                 }
                 case "rise" -> {
                     centre = new double[]{w[0] + 0.5, w[1] + 1.5, w[2] + 0.5};
@@ -186,9 +176,12 @@ class DepthActSimTest {
                 }
             }
             boolean[] barLit = new boolean[hunt.bars().size()], barPush = new boolean[barLit.length];
+            double[] eye = DepthCrossingsTest.at(t, pos);
             for (int n = 0; n < barLit.length; n++) {
+                long front = hunt.bars().get(n).frontCell();
                 barLit[n] = lightBar && hunt.bars().get(n) == ahead;
-                barPush[n] = barLit[n] && toJunction < 9.5;
+                barPush[n] = barLit[n] && front != DepthOil.NONE
+                        && Math.sqrt(sq(eye, DepthSight.middle(front))) < DepthSight.REACH;
             }
             long target = DepthTunnels.key((int) Math.floor(centre[0]), (int) Math.floor(centre[1]), (int) Math.floor(centre[2]));
             DepthOilHunt.Caught caught = hunt.tick(dt, new DepthOilHunt.Input(target, centre, along, inPocket,
@@ -213,6 +206,10 @@ class DepthActSimTest {
             }
         }
         return !oil.inRock();
+    }
+
+    private static double sq(double[] a, double[] b) {
+        return (a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]);
     }
 
     /** The next place to breathe after way index {@code i}: the next pocket, or the cave. */
