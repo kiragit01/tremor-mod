@@ -1,0 +1,298 @@
+# The first act's proof on normal: the autopilot, flawless and then slow, over route seeds 1 to 10, at the normal
+# tick rate, nothing filmed (the opening skipped with depth at 76). Each run ends with a 'depth: hunt report' line
+# in the log, or a death (a slow player drowns between shelters).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-proof-normal.txt -Ptremor_autotest_timeout=4000
+render 8
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud on
+cmd tremor depth quiet off
+
+cmd difficulty normal
+log proof normal flawless seed 1
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 1
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal flawless seed 2
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 2
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal flawless seed 3
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 3
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal flawless seed 4
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 4
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal flawless seed 5
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 5
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal flawless seed 6
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 6
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal flawless seed 7
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 7
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal flawless seed 8
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 8
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal flawless seed 9
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 9
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal flawless seed 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 10
+cmd tremor depth autopilot flawless
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 1
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 1
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 2
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 2
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 3
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 3
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 4
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 4
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 5
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 5
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 6
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 6
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 7
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 7
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 8
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 8
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 9
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 9
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+log proof normal slow seed 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth seed 10
+cmd tremor depth autopilot slow
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+cmd tremor depth leave
+wait 80
+cmd tremor depth autopilot off
+cmd gamerule sendCommandFeedback true
+quit

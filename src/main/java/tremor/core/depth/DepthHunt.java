@@ -6,8 +6,9 @@ import tremor.core.chase.ChasePace;
  * The creature of the Depth hunting the player in person, after the first frame: its head steers toward the player
  * (never along a fixed way), turning no faster than {@link #TURN}, so it comes on evenly and relentlessly and never
  * snaps round; its speed comes from {@link ChasePace} with the sprint-swim's pace, so it stays a breath behind whoever
- * it hunts, the fastest and the slowest alike. While the player breathes in a shelter it holds off at about its wanted
- * distance, facing them (the caller says when, by {@link ChasePace#lurks}); then it comes regardless.
+ * it hunts, the fastest and the slowest alike. While the player breathes in a shelter it holds off a little beyond
+ * its wanted distance, beside the way out, facing them (the caller says when, by {@link ChasePace#lurks}); then it
+ * comes regardless.
  * <p>
  * Kept by the server and stepped every tick; the client is sent where its head is and which way it faces.
  */
@@ -16,13 +17,15 @@ public final class DepthHunt {
     public static final double TURN = Math.toRadians(9);
     /** How fast its speed may change (blocks a second, each second): nothing in it starts or stops at once. */
     public static final double ACCEL = 2.5;
+    /** How much farther than its wanted distance it holds off while the player breathes in a shelter (blocks). */
+    public static final double LURK_BACK = 2;
     /** It sets off this far beyond the visibility from the player: never seen arriving. */
     public static final double SPAWN_BEYOND = 15;
     /** Its heading never pitches steeper than this (the sine): its pose needs an up. */
     private static final double MAX_PITCH = 0.85;
 
-    private double x, y, z, speed, time;
-    private final double[] f;
+    private double x, y, z, time;
+    private final double[] f, v = new double[3];
 
     /** Its head's tip at {@code (x, y, z)}, facing {@code f}. */
     public DepthHunt(double x, double y, double z, double[] f) {
@@ -45,24 +48,48 @@ public final class DepthHunt {
 
     /**
      * One step of {@code dt} seconds after the player whose middle is at {@code (px, py, pz)}, moving at
-     * {@code (vx, vy, vz)} blocks a second; {@code lurking}: it holds off at its wanted distance instead.
+     * {@code (vx, vy, vz)} blocks a second. With a {@code hold} point (the player is at a shelter and the grace lasts)
+     * it lurks: it still turns to face them, maw on them, but drifts to that point and waits there instead of coming
+     * on ({@link #holdPoint}).
      */
     public void step(double dt, ChasePace.Tuning tuning, double pace, double px, double py, double pz, double vx,
-                     double vy, double vz, boolean lurking) {
+                     double vy, double vz, double[] hold) {
         time += dt;
         turn(px - x, py - y, pz - z, TURN * dt);
-        double behind = behind(px, py, pz);
-        double want;
-        if (lurking) {
-            // Holding off: it comes (surging from afar) to its wanted distance and waits there, never backing.
-            want = Math.min(ChasePace.speed(tuning, pace, behind, 0), Math.max(0, (behind - ChasePace.wanted(tuning, pace)) / 2));
+        double[] want;
+        if (hold != null) {
+            // To the hold point, surging if it is far, easing to a stop on it.
+            double hx = hold[0] - x, hy = hold[1] - y, hz = hold[2] - z, d = Math.sqrt(hx * hx + hy * hy + hz * hz);
+            double s = Math.min(ChasePace.speed(tuning, pace, d + ChasePace.wanted(tuning, pace), 0), d / 2);
+            want = d < 1e-6 ? new double[3] : new double[]{hx / d * s, hy / d * s, hz / d * s};
         } else {
-            want = ChasePace.speed(tuning, pace, behind, vx * f[0] + vy * f[1] + vz * f[2]);
+            double behind = behind(px, py, pz), fleeing = vx * f[0] + vy * f[1] + vz * f[2];
+            // Never faster than it could still slow to the player's own pace within the distance left: a body this
+            // vast cannot stop at once, and coming in from afar it would otherwise overrun its gap.
+            double s = Math.min(ChasePace.speed(tuning, pace, behind, fleeing),
+                    Math.max(0, fleeing) + Math.sqrt(2 * ACCEL * behind));
+            want = new double[]{f[0] * s, f[1] * s, f[2] * s};
         }
-        speed += Math.max(-ACCEL * dt, Math.min(ACCEL * dt, want - speed));
-        x += f[0] * speed * dt;
-        y += f[1] * speed * dt;
-        z += f[2] * speed * dt;
+        // Its motion changes by no more than ACCEL a second, whichever way.
+        double dx = want[0] - v[0], dy = want[1] - v[1], dz = want[2] - v[2], dl = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        double k = dl > ACCEL * dt ? ACCEL * dt / dl : 1;
+        v[0] += dx * k;
+        v[1] += dy * k;
+        v[2] += dz * k;
+        x += v[0] * dt;
+        y += v[1] * dt;
+        z += v[2] * dt;
+    }
+
+    /**
+     * Where it holds off from a player breathing in a shelter: level with the throat's foot {@code (ux, uy, uz)} (the
+     * way out of the shelter is down, then on), on the side it came from {@code (bx, bz)} (level, need not be unit),
+     * {@link #LURK_BACK} beyond its wanted distance: so that dropping out of the shelter is not swimming into its maw.
+     */
+    public static double[] holdPoint(double ux, double uy, double uz, double bx, double bz, ChasePace.Tuning tuning,
+                                     double pace) {
+        double l = Math.max(1e-9, Math.hypot(bx, bz)), d = ChasePace.wanted(tuning, pace) + LURK_BACK + DepthChase.CATCH;
+        return new double[]{ux + bx / l * d, uy, uz + bz / l * d};
     }
 
     /** Turns the heading toward {@code (dx, dy, dz)} by at most {@code most} radians. */
@@ -166,6 +193,6 @@ public final class DepthHunt {
     }
 
     public double speed() {
-        return speed;
+        return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     }
 }

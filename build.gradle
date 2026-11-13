@@ -47,6 +47,8 @@ neoForge {
             gameDirectory = project.file('run-autotest')
             programArguments.addAll '--width', '1600', '--height', '900'
             systemProperty 'tremor.autotest', project.file("autotest/${providers.gradleProperty('tremor_autotest_script').getOrElse('stage0.txt')}").absolutePath
+            // A long script (a proof of many runs) may ask for more than the runner's default 900 s.
+            systemProperty 'tremor.autotest.timeout', providers.gradleProperty('tremor_autotest_timeout').getOrElse('900')
         }
 
         server {

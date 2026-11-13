@@ -1011,8 +1011,10 @@ public final class Depth {
         }
         e.lastCentre = c;
         var tuning = tremor.core.chase.ChasePace.of(level.getDifficulty().getId());
-        // The grace runs only while it is there to be seen holding off, not while it is still coming from afar.
-        boolean near = e.hunt.behind(c.x, c.y, c.z) <= 2 * tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM);
+        // The grace runs only while they breathe (their head in the pocket's air) and it is there to be seen holding
+        // off, not while it is still coming from afar.
+        boolean near = e.hunt.behind(c.x, c.y, c.z) <= 2 * tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)
+                && !player.isEyeInFluid(net.minecraft.tags.FluidTags.WATER);
         int in = 0;
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             if (e.eaten[i] < 0 && inShelter(e, player, i)) {
@@ -1032,7 +1034,14 @@ public final class Depth {
             }
         }
         boolean lurking = at > 0 && tremor.core.chase.ChasePace.lurks(tuning, e.sheltered[at]);
-        e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, e.velocity.x, e.velocity.y, e.velocity.z, lurking);
+        double[] hold = null;
+        if (lurking) {
+            // Beside the throat's foot, on the side away from the way on.
+            double[] pocket = pocket(e, at);
+            hold = tremor.core.depth.DepthHunt.holdPoint(pocket[0], pocket[1] - 7, pocket[2], e.route.x(at) - e.route.x(at + 1),
+                    e.route.z(at) - e.route.z(at + 1), tuning, DepthRoute.SWIM);
+        }
+        e.hunt.step(0.05, tuning, DepthRoute.SWIM, c.x, c.y, c.z, e.velocity.x, e.velocity.y, e.velocity.z, hold);
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             double[] pocket = pocket(e, i);
             if (e.eaten[i] < 0 && e.hunt.touches(pocket[0], pocket[1], pocket[2], 1.5)) {
@@ -1052,7 +1061,9 @@ public final class Depth {
                     String.format(java.util.Locale.ROOT, "%.1f", behind),
                     String.format(java.util.Locale.ROOT, "%.1f", tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)),
                     String.format(java.util.Locale.ROOT, "%.2f", e.hunt.speed()),
-                    in > 0 ? "in shelter " + in + (lurking ? ", it lurks" : ", it comes") : "swimming");
+                    (in > 0 ? "in shelter " + in : at > 0 ? "at shelter " + at : "swimming") + (lurking ? ", it lurks" : "")
+                            + String.format(java.util.Locale.ROOT, " at %.1f %.1f %.1f, it at %.1f %.1f %.1f", c.x, c.y, c.z,
+                            e.hunt.x(), e.hunt.y(), e.hunt.z()));
         }
         sendHunt(e, player);
         if (e.hunt.pose().catches(c.x, c.y, c.z)) {
@@ -2032,6 +2043,9 @@ public final class Depth {
     public static void onLivingDeath(LivingDeathEvent death) {
         if (event != null && event.player.equals(death.getEntity().getUUID())
                 && death.getEntity() instanceof ServerPlayer player) {
+            if (event.playing) {
+                report(event, player.level().getGameTime(), "died (" + death.getSource().getMsgId() + ")" + passed(event));
+            }
             drop(player);
         }
     }

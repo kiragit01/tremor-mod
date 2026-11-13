@@ -27,6 +27,8 @@ final class DepthRoutePilot {
     /** The shelter it goes to next, ticks in its mode, its air on reaching the pocket and the air it wants. */
     private static int next = 1, modeTicks, breathed, need;
     private static boolean driving;
+    /** Ticks it has hardly moved while making for the hole. */
+    private static int stuck;
     private static Vec3 last;
     private static double speed;
 
@@ -74,13 +76,15 @@ final class DepthRoutePilot {
                 Vec3 under = under(r, next);
                 steer(p, under);
                 keys(o, go, go);
-                if (Math.hypot(c.x - under.x, c.z - under.z) < 1.0 && Math.abs(c.y - under.y) < 1.5) {
+                // Right under the middle of the throat (two blocks wide), or it rises into its rim and sticks.
+                if (Math.hypot(c.x - under.x, c.z - under.z) < 0.4 && Math.abs(c.y - under.y) < 1.5) {
                     set(Mode.RISE);
                 }
             }
             case RISE -> {
                 Vec3 pocket = pocket(r, next);
-                steer(p, pocket.add(0, 3, 0));
+                // Up the throat's middle line, aiming a little above itself on it.
+                steer(p, new Vec3(pocket.x, p.getEyeY() + 3, pocket.z));
                 keys(o, go, go);
                 if (p.getEyePosition().distanceTo(pocket) < 1.2 || modeTicks > 60) {
                     keys(o, false, false);
@@ -93,6 +97,10 @@ final class DepthRoutePilot {
             }
             case BREATHE -> {
                 keys(o, false, false);
+                if (p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) && modeTicks > 20) {
+                    set(Mode.RISE); // not in the air after all: up again
+                    return;
+                }
                 boolean enough = p.getAirSupply() >= need;
                 if (enough && (!slow || modeTicks >= 2 * breathed(need - breathed))) {
                     set(Mode.SINK);
@@ -111,15 +119,23 @@ final class DepthRoutePilot {
                 }
             }
             case HOLE -> {
+                // Toward the point out in front of the hole; once near, it follows the hole's axis a couple of blocks
+                // ahead of itself, so it comes onto the axis and swims in square (the hole is a block wide, and a
+                // touch of its rim ends a sprint-swim).
                 int[] n = DepthWall.facing(r);
                 int h = r.hole();
                 Vec3 mouth = new Vec3(Math.floor(r.x(h)) + 0.5, Math.floor(r.y(h)) + 0.5, Math.floor(r.z(h)) + 0.5);
-                Vec3 front = holeFront(r);
-                boolean lined = Math.hypot(c.x - front.x, c.z - front.z) < 1.2 && Math.abs(c.y - mouth.y) < 1;
-                steer(p, lined || modeTicks > 400 ? mouth.add(n[0] * 3, -0.3, n[1] * 3) : front);
+                Vec3 eye = p.getEyePosition(), axis = new Vec3(n[0], 0, n[1]);
+                double along = eye.subtract(mouth).dot(axis);
+                Vec3 off = eye.subtract(mouth).subtract(axis.scale(along));
+                boolean close = along > -8 && off.length() < 4;
+                steer(p, close ? mouth.add(axis.scale(along + 2.5)) : holeFront(r));
                 keys(o, go, go);
-                if (lined) {
-                    modeTicks = 401;
+                stuck = close && speed < 1 ? stuck + 1 : 0;
+                if (stuck > 0 && stuck % 40 == 0) {
+                    tremor.Tremor.LOGGER.info("depth pilot: stuck at the hole, eyes {} {} {}, mouth {} {} {}",
+                            String.format(java.util.Locale.ROOT, "%.2f", eye.x), String.format(java.util.Locale.ROOT, "%.2f", eye.y),
+                            String.format(java.util.Locale.ROOT, "%.2f", eye.z), mouth.x, mouth.y, mouth.z);
                 }
             }
         }
@@ -146,7 +162,7 @@ final class DepthRoutePilot {
     private static Vec3 holeFront(DepthRoute r) {
         int[] n = DepthWall.facing(r);
         int h = r.hole();
-        return new Vec3(Math.floor(r.x(h)) + 0.5 - n[0] * 4, Math.floor(r.y(h)) + 0.5 - 1.2, Math.floor(r.z(h)) + 0.5 - n[1] * 4);
+        return new Vec3(Math.floor(r.x(h)) + 0.5 - n[0] * 4, Math.floor(r.y(h)) + 0.5, Math.floor(r.z(h)) + 0.5 - n[1] * 4);
     }
 
     private static void set(Mode m) {
