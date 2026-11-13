@@ -6,9 +6,10 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import tremor.network.TremorWastelandPayload;
 
 /**
- * A script's tool for the proof, never part of play ({@code /tremor depth autopilot run|walk}): it goes on the way
- * the player faces until the wave comes, then runs straight for the oil's shaft, sprinting or walking, so that a run
- * at the normal tick rate shows how the wave paces itself after a fast player and a slow one.
+ * A script's tool for the proof, never part of play ({@code /tremor depth autopilot run|walk|back}): it goes on the
+ * way the player faces until the wave comes, then makes straight for the oil's shaft, sprinting, walking, or walking
+ * backwards facing the wave, so that a run at the normal tick rate shows how the wave paces itself after a fast player
+ * and slow ones.
  */
 public final class WastelandPilot {
     private static boolean driving;
@@ -21,28 +22,32 @@ public final class WastelandPilot {
         LocalPlayer p = mc.player;
         int mode = tremor.client.depth.DepthClient.hunt().pilot();
         TremorWastelandPayload s = WastelandGround.state();
-        boolean on = p != null && !mc.isPaused() && (mode == 3 || mode == 4)
+        boolean on = p != null && !mc.isPaused() && (mode == 3 || mode == 4 || mode == 5)
                 && (s.phase() == TremorWastelandPayload.WAVE || s.phase() == TremorWastelandPayload.CALM);
         if (!on) {
             if (driving) {
                 mc.options.keyUp.setDown(false);
+                mc.options.keyDown.setDown(false);
                 mc.options.keySprint.setDown(false);
                 driving = false;
             }
             return;
         }
         driving = true;
-        mc.options.keyUp.setDown(true);
+        boolean backwards = mode == 5 && s.phase() == TremorWastelandPayload.WAVE;
+        mc.options.keyUp.setDown(!backwards);
+        mc.options.keyDown.setDown(backwards);
         mc.options.keySprint.setDown(mode == 3);
         if (s.phase() == TremorWastelandPayload.CALM) {
             return; // on the way it faces until the wave comes (it comes after some 40 blocks)
         }
         double dx = s.holeX() - p.getX(), dz = s.holeZ() - p.getZ();
-        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        // Walking backwards, it faces the wave: away from the oil.
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz)) + (backwards ? 180 : 0);
         float turn = net.minecraft.util.Mth.wrapDegrees(yaw - p.getYRot());
         p.setYRot(p.getYRot() + Math.max(-16, Math.min(16, turn)));
         p.setXRot(p.getXRot() * 0.8f);
-        if (mode == 4 && p.isSprinting()) {
+        if (mode != 3 && p.isSprinting()) {
             p.setSprinting(false);
         }
     }

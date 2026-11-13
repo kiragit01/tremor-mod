@@ -15,16 +15,36 @@ import tremor.core.chase.ChasePace;
 public final class FrontTrajectory {
     public static final double FAR_SPEED = 14, SPRINT = 5.6;
     /**
-     * How far ahead of the crest the wave's ground can reach the height that catches a player (the swarm's farthest
-     * hills): the gaps above are measured from there, since the crest itself at 8 blocks would already have caught
-     * them.
+     * How far ahead of the crest the wave's ground comes near the height that catches a player: the gaps above are
+     * measured from there. (31, its farthest hills, put the wave far behind: in the game walkers 9 to 13 blocks inside
+     * that line were still not caught.)
      */
-    public static final double LEAD = 31;
-    public static final double ACCEL = 4;
+    public static final double LEAD = 24;
+    /**
+     * How fast its speed may change (blocks a second, each second): gently, so that easing from its far pace begins
+     * far off and from the player's eyes it only ever seems to come on.
+     */
+    public static final double ACCEL = 1.5;
     /** How far it travels, relative to a sprinter, while easing from its full pace down to a sprint. */
     static final double EASE_DOWN = (FAR_SPEED - SPRINT) * (FAR_SPEED - SPRINT) / (2 * ACCEL);
     /** The player's speed is smoothed over about this long (seconds), so that a hop or a stumble does not count. */
     static final double PLAYER_EASE = 1;
+
+    /**
+     * The wasteland's own numbers for {@link ChasePace} by the world's difficulty (vanilla's id), not the shared ones: on
+     * open ground the wave must bite (the owner, having played it: it slowed so much near him that he could walk
+     * backwards facing it). Its floor is over a walk (4.3 blocks a second, 77% of a sprint) on every difficulty, so
+     * only a sprint keeps ahead and a walker, forwards or backwards, loses ground: run down well before the oil on
+     * normal and hard, scraping through at most on easy; and it sits a breath behind a sprinter, about a second (5.6
+     * blocks) on normal, 0.75 s on hard, 1.4 s on easy. Provisional.
+     */
+    public static final ChasePace.Tuning EASY = new ChasePace.Tuning(1.4, 0.80, 1.05, 1.5, 8.0),
+            NORMAL = new ChasePace.Tuning(1.0, 0.90, 1.12, 1.6, 6.0), HARD = new ChasePace.Tuning(0.75, 0.95, 1.20, 1.8, 4.0);
+
+    /** {@link #EASY}, {@link #NORMAL} or {@link #HARD} by the world's difficulty id (peaceful as easy). */
+    public static ChasePace.Tuning tuning(int difficulty) {
+        return difficulty >= 3 ? HARD : difficulty == 2 ? NORMAL : EASY;
+    }
 
     private double travelled, speed = FAR_SPEED, playerSpeed = SPRINT;
 
@@ -43,7 +63,7 @@ public final class FrontTrajectory {
      * @param ahead       how far the player is ahead of the crest along the line (blocks)
      * @param toOil       how far the player is from the oil's edge (0 or less: in the oil)
      * @param playerSpeed the player's horizontal speed now (blocks a second)
-     * @param tuning      the world's difficulty's numbers ({@link ChasePace#of})
+     * @param tuning      the world's difficulty's numbers ({@link #tuning})
      */
     public void step(double dt, double ahead, double toOil, double playerSpeed, ChasePace.Tuning tuning) {
         this.playerSpeed += (playerSpeed - this.playerSpeed) * Math.min(1, dt / PLAYER_EASE);
