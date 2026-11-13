@@ -153,17 +153,35 @@ public final class BumpShape {
                 sway1 = SWAY * Math.sin(9 * turn);
                 sway2 = SWAY * Math.cos(7 * turn);
             }
-            // The outline: looked up aside, along the motion and across it (v = n × f, the way across in the plane).
+            // The outline: looked up aside within the plane, along two ways of the world's (u = n × z, or n × x where
+            // the normal lies along z, and v = n × u), not the hill's own: pulled along its heading and across it, the
+            // whole outline swung round with the hill as it turned, and the ground jumped as the huge one set off.
             double fw = 1 / WARP_SPAN, reach = ragged * WARP * sigmaSide;
-            double wa = reach * unit(PerlinNoise.noise(px * fw + 31.7, py * fw + sway1, pz * fw - 12.3));
-            double ws = reach * unit(PerlinNoise.noise(px * fw - 47.1, py * fw + sway2, pz * fw + 85.9));
-            double vx = n.y() * f.z() - n.z() * f.y(), vy = n.z() * f.x() - n.x() * f.z();
-            double vz = n.x() * f.y() - n.y() * f.x();
-            a += wa;
-            rx += ws * vx;
-            ry += ws * vy;
-            rz += ws * vz;
+            double wu = reach * unit(PerlinNoise.noise(px * fw + 31.7, py * fw + sway1, pz * fw - 12.3));
+            double wv = reach * unit(PerlinNoise.noise(px * fw - 47.1, py * fw + sway2, pz * fw + 85.9));
+            double ux, uy, uz;
+            if (Math.abs(n.z()) < 0.9) {
+                ux = n.y();
+                uy = -n.x();
+                uz = 0;
+            } else {
+                ux = 0;
+                uy = n.z();
+                uz = -n.y();
+            }
+            double ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+            ux /= ul;
+            uy /= ul;
+            uz /= ul;
+            double vx = n.y() * uz - n.z() * uy, vy = n.z() * ux - n.x() * uz, vz = n.x() * uy - n.y() * ux;
+            double ox = wu * ux + wv * vx, oy = wu * uy + wv * vy, oz = wu * uz + wv * vz;
+            double of = ox * f.x() + oy * f.y() + oz * f.z();
+            a += of;
+            rx += ox - of * f.x();
+            ry += oy - of * f.y();
+            rz += oz - of * f.z();
             b2 = rx * rx + ry * ry + rz * rz;
+
             // What is left of the bell there: clefts, hollows, the grit of the block.
             double fh = 1 / HOLLOW_SPAN;
             double hollow = 0.5 + 0.5 * unit(PerlinNoise.noise(px * fh + 7.9, py * fh + sway2, pz * fh + 3.3));
