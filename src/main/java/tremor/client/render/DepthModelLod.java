@@ -23,7 +23,8 @@ import tremor.core.depth.DepthModel;
  * the game's grain ({@link TiledType}), so the texels stay the world's size. A coarse cube is made to look like the
  * cells it stands for: its shade runs across it from corner to corner as the hide's slow mottle does over the blocks
  * it covers (the same at every level, from the body's own coordinates), and where those blocks are of different
- * kinds its outer face is drawn block by block, each with its own block's texture. The levels hand over far from the
+ * kinds (stone and dirt, not the skin's tiles, which are one texture turned) its outer face is drawn block by block,
+ * each with its own block's texture. The levels hand over far from the
  * camera ({@link #HANDOVER}), where a block is a few pixels, a cell at a time; the finer reaches a coarse cell past the
  * coarser's start so no hole opens between them. The two coarse levels are the whole form, made once; the two fine
  * ones only a box round the camera, made again away from the render thread long before the camera nears its edge.
@@ -211,8 +212,8 @@ final class DepthModelLod {
             boolean plus = face == 1 || face == 3 || face == 5;
             int a1 = axis == 0 ? 1 : 0, a2 = axis == 2 ? 1 : 2;
             double[] lo = {x0, y0, z0};
-            if (used + c * c > pool.length) {
-                pool = Arrays.copyOf(pool, pool.length * 2 + c * c);
+            if (used + 1 + 5 * c * c > pool.length) {
+                pool = Arrays.copyOf(pool, pool.length * 2 + 1 + 5 * c * c);
             }
             boolean mixed = false;
             for (int p = 0; p < c; p++) {
@@ -222,14 +223,17 @@ final class DepthModelLod {
                     at[a2] += q + 0.5;
                     at[axis] += plus ? c - 0.5 : 0.5;
                     double bu = -at[0] * scale, bv = at[1] * scale, bw = at[2] * scale;
-                    int t = texOf(form.material(bu, bv, bw), bu, bv, bw);
-                    pool[used + p * c + q] = t;
-                    mixed |= t != level.tex[a];
+                    int what = form.material(bu, bv, bw);
+                    // Each kind's one texture (the skin's tiles taken as one), so a kind's blocks merge into one quad.
+                    pool[used + p * c + q] = texOf(what, 0, 0, 0);
+                    // Only blocks of another kind split the face: the skin's tiles are one texture turned, and a
+                    // face split for them would cost as much as the fine level itself.
+                    mixed |= what != material;
                 }
             }
             if (mixed) {
                 level.split[a] = used;
-                used += c * c;
+                used = rectangles(pool, used, c);
             }
         }
         level.splitTex = Arrays.copyOf(pool, used);
@@ -243,6 +247,48 @@ final class DepthModelLod {
             level.plateTex[a] = texOf(material, u, v, w);
             corners(form, material, x0, y0, z0, c, m.plateSeam[a] ? (float) SEAM : 1, level.plateGrey, a * 8);
         }
+    }
+
+    /**
+     * The {@code c} by {@code c} textures at {@code pool[at]} merged greedily into rectangles of one texture each (the
+     * texture runs on across a rectangle at the grain, so one quad shows them all), written over them as a count and
+     * then {@code p, q, width, height, texture} for each. Returns where the next cell's start.
+     */
+    static int rectangles(int[] pool, int at, int c) {
+        int[] grid = Arrays.copyOfRange(pool, at, at + c * c);
+        boolean[] done = new boolean[c * c];
+        int count = 0, out = at + 1;
+        int[] rects = new int[5 * c * c];
+        for (int p = 0; p < c; p++) {
+            for (int q = 0; q < c; q++) {
+                if (done[p * c + q]) {
+                    continue;
+                }
+                int tex = grid[p * c + q], h = 1, w = 1;
+                while (q + h < c && !done[p * c + q + h] && grid[p * c + q + h] == tex) {
+                    h++;
+                }
+                grow:
+                while (p + w < c) {
+                    for (int k = q; k < q + h; k++) {
+                        if (done[(p + w) * c + k] || grid[(p + w) * c + k] != tex) {
+                            break grow;
+                        }
+                    }
+                    w++;
+                }
+                for (int i = p; i < p + w; i++) {
+                    for (int k = q; k < q + h; k++) {
+                        done[i * c + k] = true;
+                    }
+                }
+                System.arraycopy(new int[]{p, q, w, h, tex}, 0, rects, count * 5, 5);
+                count++;
+            }
+        }
+        pool[at] = count;
+        System.arraycopy(rects, 0, pool, out, count * 5);
+        return out + count * 5;
     }
 
     private static int texOf(int material, double u, double v, double w) {
@@ -318,15 +364,13 @@ final class DepthModelLod {
                 // The outer face block by block, each with its own block's texture, the shade still spread over the cell.
                 int axis = face < 2 ? 1 : face < 4 ? 2 : 0, a1 = axis == 0 ? 1 : 0, a2 = axis == 2 ? 1 : 2;
                 double[] slo = lo.clone(), shi = hi.clone();
-                for (int p = 0; p < c; p++) {
-                    for (int q = 0; q < c; q++) {
-                        slo[a1] = lo[a1] + p;
-                        shi[a1] = slo[a1] + 1;
-                        slo[a2] = lo[a2] + q;
-                        shi[a2] = slo[a2] + 1;
-                        queue(slo, shi, 63 & ~(1 << face), level.splitTex[split + p * c + q], cx0, cy0, cz0, c,
-                                level.grey, n * 8);
-                    }
+                int[] r = level.splitTex;
+                for (int k = 0, at = split + 1; k < r[split]; k++, at += 5) {
+                    slo[a1] = lo[a1] + r[at];
+                    shi[a1] = slo[a1] + r[at + 2];
+                    slo[a2] = lo[a2] + r[at + 1];
+                    shi[a2] = slo[a2] + r[at + 3];
+                    queue(slo, shi, 63 & ~(1 << face), r[at + 4], cx0, cy0, cz0, c, level.grey, n * 8);
                 }
             }
         }

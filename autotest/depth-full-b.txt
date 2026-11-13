@@ -3463,162 +3463,162 @@ cmd tp @s -198.530 102.380 -579.300 -141.34 -17.35
 cmd tick step 2
 wait 3
 screenshot cl_livinghide199
-cmd tp @s -208.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -208.500 12.380 -649.300 -90.00 -59.04
 wait 80
 screenshot ub_livinghide000
-cmd tp @s -208.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -208.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide001
-cmd tp @s -207.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -207.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide002
-cmd tp @s -207.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -207.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide003
-cmd tp @s -206.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -206.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide004
-cmd tp @s -206.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -206.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide005
-cmd tp @s -205.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -205.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide006
-cmd tp @s -205.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -205.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide007
-cmd tp @s -204.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -204.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide008
-cmd tp @s -204.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -204.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide009
-cmd tp @s -203.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -203.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide010
-cmd tp @s -203.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -203.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide011
-cmd tp @s -202.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -202.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide012
-cmd tp @s -202.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -202.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide013
-cmd tp @s -201.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -201.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide014
-cmd tp @s -201.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -201.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide015
-cmd tp @s -200.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -200.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide016
-cmd tp @s -200.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -200.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide017
-cmd tp @s -199.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -199.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide018
-cmd tp @s -199.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -199.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide019
-cmd tp @s -198.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -198.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide020
-cmd tp @s -198.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -198.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide021
-cmd tp @s -197.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -197.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide022
-cmd tp @s -197.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -197.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide023
-cmd tp @s -196.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -196.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide024
-cmd tp @s -196.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -196.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide025
-cmd tp @s -195.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -195.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide026
-cmd tp @s -195.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -195.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide027
-cmd tp @s -194.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -194.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide028
-cmd tp @s -194.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -194.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide029
-cmd tp @s -193.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -193.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide030
-cmd tp @s -193.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -193.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide031
-cmd tp @s -192.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -192.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide032
-cmd tp @s -192.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -192.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide033
-cmd tp @s -191.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -191.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide034
-cmd tp @s -191.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -191.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide035
-cmd tp @s -190.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -190.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide036
-cmd tp @s -190.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -190.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide037
-cmd tp @s -189.500 30.380 -649.300 -90.00 -59.04
+cmd tp @s -189.500 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide038
-cmd tp @s -189.000 30.380 -649.300 -90.00 -59.04
+cmd tp @s -189.000 12.380 -649.300 -90.00 -59.04
 cmd tick step 2
 wait 3
 screenshot ub_livinghide039

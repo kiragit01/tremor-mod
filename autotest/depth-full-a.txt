@@ -1,0 +1,3626 @@
+# The Depth's creature at full size (/tremor depth model 1, by levels of detail) in the Depth's clear water: written
+# by a scratch generator (gen_full2.py). Its axis at y 100, its head west, its eye toward the camera's side. The
+# game's ticks frozen and stepped two a frame (a tenth of a second); every take starts after a pause of four
+# seconds for the levels round the camera to be made, and its camera moves in small even steps, never jumps.
+# For moray, formless, world, livinghide: the whole creature from far off, drifting (wh_), a slow pass along the
+# flank at 5 blocks a second (fl_), 20 seconds close by the living hide (cl_), under the belly looking up (ub_).
+render 16
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+cmd tick unfreeze
+hud off
+cmd execute in tremor:depth run tp @s 0.5 98.38 0.5 180 0
+waitchunks
+wait 20
+log --- moray
+cmd tick unfreeze
+cmd tp @s 0.5 98.38 0.5 180 0
+wait 3
+cmd tremor depth model form moray
+wait 10
+cmd tremor depth model 1 slick
+wait 60
+cmd tick freeze
+cmd tp @s -9.500 98.380 -249.260 -180.00 -0.00
+wait 80
+screenshot wh_moray000
+cmd tp @s -9.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray001
+cmd tp @s -8.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray002
+cmd tp @s -8.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray003
+cmd tp @s -7.900 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray004
+cmd tp @s -7.500 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray005
+cmd tp @s -7.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray006
+cmd tp @s -6.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray007
+cmd tp @s -6.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray008
+cmd tp @s -5.900 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray009
+cmd tp @s -5.500 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray010
+cmd tp @s -5.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray011
+cmd tp @s -4.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray012
+cmd tp @s -4.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray013
+cmd tp @s -3.900 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray014
+cmd tp @s -3.500 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray015
+cmd tp @s -3.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray016
+cmd tp @s -2.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray017
+cmd tp @s -2.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray018
+cmd tp @s -1.900 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray019
+cmd tp @s -1.500 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray020
+cmd tp @s -1.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray021
+cmd tp @s -0.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray022
+cmd tp @s -0.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray023
+cmd tp @s 0.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray024
+cmd tp @s 0.500 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray025
+cmd tp @s 0.900 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray026
+cmd tp @s 1.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray027
+cmd tp @s 1.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray028
+cmd tp @s 2.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray029
+cmd tp @s 2.500 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray030
+cmd tp @s 2.900 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray031
+cmd tp @s 3.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray032
+cmd tp @s 3.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray033
+cmd tp @s 4.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray034
+cmd tp @s 4.500 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray035
+cmd tp @s 4.900 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray036
+cmd tp @s 5.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray037
+cmd tp @s 5.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray038
+cmd tp @s 6.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray039
+cmd tp @s 6.500 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray040
+cmd tp @s 6.900 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray041
+cmd tp @s 7.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray042
+cmd tp @s 7.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray043
+cmd tp @s 8.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray044
+cmd tp @s 8.500 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray045
+cmd tp @s 8.900 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray046
+cmd tp @s 9.300 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray047
+cmd tp @s 9.700 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray048
+cmd tp @s 10.100 98.380 -249.260 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_moray049
+cmd tp @s -463.500 114.380 -707.300 -119.25 -0.00
+wait 80
+screenshot fl_moray000
+cmd tp @s -463.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray001
+cmd tp @s -462.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray002
+cmd tp @s -462.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray003
+cmd tp @s -461.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray004
+cmd tp @s -461.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray005
+cmd tp @s -460.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray006
+cmd tp @s -460.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray007
+cmd tp @s -459.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray008
+cmd tp @s -459.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray009
+cmd tp @s -458.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray010
+cmd tp @s -458.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray011
+cmd tp @s -457.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray012
+cmd tp @s -457.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray013
+cmd tp @s -456.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray014
+cmd tp @s -456.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray015
+cmd tp @s -455.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray016
+cmd tp @s -455.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray017
+cmd tp @s -454.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray018
+cmd tp @s -454.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray019
+cmd tp @s -453.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray020
+cmd tp @s -453.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray021
+cmd tp @s -452.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray022
+cmd tp @s -452.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray023
+cmd tp @s -451.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray024
+cmd tp @s -451.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray025
+cmd tp @s -450.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray026
+cmd tp @s -450.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray027
+cmd tp @s -449.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray028
+cmd tp @s -449.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray029
+cmd tp @s -448.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray030
+cmd tp @s -448.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray031
+cmd tp @s -447.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray032
+cmd tp @s -447.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray033
+cmd tp @s -446.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray034
+cmd tp @s -446.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray035
+cmd tp @s -445.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray036
+cmd tp @s -445.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray037
+cmd tp @s -444.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray038
+cmd tp @s -444.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray039
+cmd tp @s -443.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray040
+cmd tp @s -443.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray041
+cmd tp @s -442.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray042
+cmd tp @s -442.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray043
+cmd tp @s -441.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray044
+cmd tp @s -441.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray045
+cmd tp @s -440.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray046
+cmd tp @s -440.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray047
+cmd tp @s -439.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray048
+cmd tp @s -439.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray049
+cmd tp @s -438.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray050
+cmd tp @s -438.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray051
+cmd tp @s -437.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray052
+cmd tp @s -437.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray053
+cmd tp @s -436.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray054
+cmd tp @s -436.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray055
+cmd tp @s -435.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray056
+cmd tp @s -435.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray057
+cmd tp @s -434.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray058
+cmd tp @s -434.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray059
+cmd tp @s -433.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray060
+cmd tp @s -433.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray061
+cmd tp @s -432.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray062
+cmd tp @s -432.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray063
+cmd tp @s -431.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray064
+cmd tp @s -431.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray065
+cmd tp @s -430.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray066
+cmd tp @s -430.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray067
+cmd tp @s -429.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray068
+cmd tp @s -429.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray069
+cmd tp @s -428.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray070
+cmd tp @s -428.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray071
+cmd tp @s -427.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray072
+cmd tp @s -427.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray073
+cmd tp @s -426.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray074
+cmd tp @s -426.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray075
+cmd tp @s -425.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray076
+cmd tp @s -425.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray077
+cmd tp @s -424.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray078
+cmd tp @s -424.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray079
+cmd tp @s -423.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray080
+cmd tp @s -423.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray081
+cmd tp @s -422.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray082
+cmd tp @s -422.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray083
+cmd tp @s -421.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray084
+cmd tp @s -421.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray085
+cmd tp @s -420.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray086
+cmd tp @s -420.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray087
+cmd tp @s -419.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray088
+cmd tp @s -419.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray089
+cmd tp @s -418.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray090
+cmd tp @s -418.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray091
+cmd tp @s -417.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray092
+cmd tp @s -417.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray093
+cmd tp @s -416.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray094
+cmd tp @s -416.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray095
+cmd tp @s -415.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray096
+cmd tp @s -415.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray097
+cmd tp @s -414.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray098
+cmd tp @s -414.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray099
+cmd tp @s -413.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray100
+cmd tp @s -413.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray101
+cmd tp @s -412.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray102
+cmd tp @s -412.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray103
+cmd tp @s -411.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray104
+cmd tp @s -411.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray105
+cmd tp @s -410.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray106
+cmd tp @s -410.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray107
+cmd tp @s -409.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray108
+cmd tp @s -409.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray109
+cmd tp @s -408.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray110
+cmd tp @s -408.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray111
+cmd tp @s -407.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray112
+cmd tp @s -407.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray113
+cmd tp @s -406.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray114
+cmd tp @s -406.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray115
+cmd tp @s -405.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray116
+cmd tp @s -405.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray117
+cmd tp @s -404.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray118
+cmd tp @s -404.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray119
+cmd tp @s -403.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray120
+cmd tp @s -403.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray121
+cmd tp @s -402.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray122
+cmd tp @s -402.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray123
+cmd tp @s -401.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray124
+cmd tp @s -401.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray125
+cmd tp @s -400.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray126
+cmd tp @s -400.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray127
+cmd tp @s -399.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray128
+cmd tp @s -399.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray129
+cmd tp @s -398.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray130
+cmd tp @s -398.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray131
+cmd tp @s -397.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray132
+cmd tp @s -397.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray133
+cmd tp @s -396.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray134
+cmd tp @s -396.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray135
+cmd tp @s -395.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray136
+cmd tp @s -395.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray137
+cmd tp @s -394.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray138
+cmd tp @s -394.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray139
+cmd tp @s -393.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray140
+cmd tp @s -393.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray141
+cmd tp @s -392.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray142
+cmd tp @s -392.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray143
+cmd tp @s -391.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray144
+cmd tp @s -391.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray145
+cmd tp @s -390.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray146
+cmd tp @s -390.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray147
+cmd tp @s -389.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray148
+cmd tp @s -389.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray149
+cmd tp @s -388.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray150
+cmd tp @s -388.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray151
+cmd tp @s -387.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray152
+cmd tp @s -387.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray153
+cmd tp @s -386.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray154
+cmd tp @s -386.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray155
+cmd tp @s -385.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray156
+cmd tp @s -385.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray157
+cmd tp @s -384.500 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray158
+cmd tp @s -384.000 114.380 -707.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_moray159
+cmd tp @s -305.500 108.380 -711.300 -141.34 -17.35
+wait 80
+screenshot cl_moray000
+cmd tp @s -305.470 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray001
+cmd tp @s -305.440 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray002
+cmd tp @s -305.410 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray003
+cmd tp @s -305.380 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray004
+cmd tp @s -305.350 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray005
+cmd tp @s -305.320 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray006
+cmd tp @s -305.290 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray007
+cmd tp @s -305.260 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray008
+cmd tp @s -305.230 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray009
+cmd tp @s -305.200 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray010
+cmd tp @s -305.170 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray011
+cmd tp @s -305.140 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray012
+cmd tp @s -305.110 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray013
+cmd tp @s -305.080 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray014
+cmd tp @s -305.050 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray015
+cmd tp @s -305.020 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray016
+cmd tp @s -304.990 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray017
+cmd tp @s -304.960 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray018
+cmd tp @s -304.930 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray019
+cmd tp @s -304.900 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray020
+cmd tp @s -304.870 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray021
+cmd tp @s -304.840 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray022
+cmd tp @s -304.810 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray023
+cmd tp @s -304.780 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray024
+cmd tp @s -304.750 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray025
+cmd tp @s -304.720 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray026
+cmd tp @s -304.690 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray027
+cmd tp @s -304.660 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray028
+cmd tp @s -304.630 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray029
+cmd tp @s -304.600 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray030
+cmd tp @s -304.570 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray031
+cmd tp @s -304.540 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray032
+cmd tp @s -304.510 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray033
+cmd tp @s -304.480 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray034
+cmd tp @s -304.450 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray035
+cmd tp @s -304.420 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray036
+cmd tp @s -304.390 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray037
+cmd tp @s -304.360 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray038
+cmd tp @s -304.330 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray039
+cmd tp @s -304.300 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray040
+cmd tp @s -304.270 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray041
+cmd tp @s -304.240 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray042
+cmd tp @s -304.210 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray043
+cmd tp @s -304.180 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray044
+cmd tp @s -304.150 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray045
+cmd tp @s -304.120 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray046
+cmd tp @s -304.090 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray047
+cmd tp @s -304.060 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray048
+cmd tp @s -304.030 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray049
+cmd tp @s -304.000 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray050
+cmd tp @s -303.970 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray051
+cmd tp @s -303.940 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray052
+cmd tp @s -303.910 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray053
+cmd tp @s -303.880 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray054
+cmd tp @s -303.850 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray055
+cmd tp @s -303.820 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray056
+cmd tp @s -303.790 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray057
+cmd tp @s -303.760 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray058
+cmd tp @s -303.730 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray059
+cmd tp @s -303.700 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray060
+cmd tp @s -303.670 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray061
+cmd tp @s -303.640 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray062
+cmd tp @s -303.610 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray063
+cmd tp @s -303.580 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray064
+cmd tp @s -303.550 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray065
+cmd tp @s -303.520 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray066
+cmd tp @s -303.490 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray067
+cmd tp @s -303.460 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray068
+cmd tp @s -303.430 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray069
+cmd tp @s -303.400 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray070
+cmd tp @s -303.370 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray071
+cmd tp @s -303.340 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray072
+cmd tp @s -303.310 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray073
+cmd tp @s -303.280 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray074
+cmd tp @s -303.250 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray075
+cmd tp @s -303.220 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray076
+cmd tp @s -303.190 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray077
+cmd tp @s -303.160 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray078
+cmd tp @s -303.130 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray079
+cmd tp @s -303.100 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray080
+cmd tp @s -303.070 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray081
+cmd tp @s -303.040 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray082
+cmd tp @s -303.010 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray083
+cmd tp @s -302.980 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray084
+cmd tp @s -302.950 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray085
+cmd tp @s -302.920 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray086
+cmd tp @s -302.890 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray087
+cmd tp @s -302.860 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray088
+cmd tp @s -302.830 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray089
+cmd tp @s -302.800 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray090
+cmd tp @s -302.770 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray091
+cmd tp @s -302.740 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray092
+cmd tp @s -302.710 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray093
+cmd tp @s -302.680 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray094
+cmd tp @s -302.650 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray095
+cmd tp @s -302.620 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray096
+cmd tp @s -302.590 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray097
+cmd tp @s -302.560 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray098
+cmd tp @s -302.530 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray099
+cmd tp @s -302.500 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray100
+cmd tp @s -302.470 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray101
+cmd tp @s -302.440 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray102
+cmd tp @s -302.410 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray103
+cmd tp @s -302.380 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray104
+cmd tp @s -302.350 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray105
+cmd tp @s -302.320 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray106
+cmd tp @s -302.290 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray107
+cmd tp @s -302.260 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray108
+cmd tp @s -302.230 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray109
+cmd tp @s -302.200 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray110
+cmd tp @s -302.170 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray111
+cmd tp @s -302.140 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray112
+cmd tp @s -302.110 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray113
+cmd tp @s -302.080 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray114
+cmd tp @s -302.050 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray115
+cmd tp @s -302.020 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray116
+cmd tp @s -301.990 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray117
+cmd tp @s -301.960 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray118
+cmd tp @s -301.930 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray119
+cmd tp @s -301.900 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray120
+cmd tp @s -301.870 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray121
+cmd tp @s -301.840 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray122
+cmd tp @s -301.810 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray123
+cmd tp @s -301.780 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray124
+cmd tp @s -301.750 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray125
+cmd tp @s -301.720 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray126
+cmd tp @s -301.690 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray127
+cmd tp @s -301.660 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray128
+cmd tp @s -301.630 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray129
+cmd tp @s -301.600 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray130
+cmd tp @s -301.570 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray131
+cmd tp @s -301.540 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray132
+cmd tp @s -301.510 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray133
+cmd tp @s -301.480 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray134
+cmd tp @s -301.450 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray135
+cmd tp @s -301.420 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray136
+cmd tp @s -301.390 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray137
+cmd tp @s -301.360 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray138
+cmd tp @s -301.330 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray139
+cmd tp @s -301.300 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray140
+cmd tp @s -301.270 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray141
+cmd tp @s -301.240 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray142
+cmd tp @s -301.210 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray143
+cmd tp @s -301.180 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray144
+cmd tp @s -301.150 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray145
+cmd tp @s -301.120 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray146
+cmd tp @s -301.090 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray147
+cmd tp @s -301.060 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray148
+cmd tp @s -301.030 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray149
+cmd tp @s -301.000 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray150
+cmd tp @s -300.970 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray151
+cmd tp @s -300.940 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray152
+cmd tp @s -300.910 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray153
+cmd tp @s -300.880 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray154
+cmd tp @s -300.850 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray155
+cmd tp @s -300.820 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray156
+cmd tp @s -300.790 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray157
+cmd tp @s -300.760 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray158
+cmd tp @s -300.730 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray159
+cmd tp @s -300.700 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray160
+cmd tp @s -300.670 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray161
+cmd tp @s -300.640 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray162
+cmd tp @s -300.610 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray163
+cmd tp @s -300.580 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray164
+cmd tp @s -300.550 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray165
+cmd tp @s -300.520 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray166
+cmd tp @s -300.490 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray167
+cmd tp @s -300.460 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray168
+cmd tp @s -300.430 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray169
+cmd tp @s -300.400 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray170
+cmd tp @s -300.370 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray171
+cmd tp @s -300.340 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray172
+cmd tp @s -300.310 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray173
+cmd tp @s -300.280 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray174
+cmd tp @s -300.250 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray175
+cmd tp @s -300.220 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray176
+cmd tp @s -300.190 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray177
+cmd tp @s -300.160 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray178
+cmd tp @s -300.130 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray179
+cmd tp @s -300.100 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray180
+cmd tp @s -300.070 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray181
+cmd tp @s -300.040 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray182
+cmd tp @s -300.010 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray183
+cmd tp @s -299.980 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray184
+cmd tp @s -299.950 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray185
+cmd tp @s -299.920 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray186
+cmd tp @s -299.890 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray187
+cmd tp @s -299.860 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray188
+cmd tp @s -299.830 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray189
+cmd tp @s -299.800 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray190
+cmd tp @s -299.770 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray191
+cmd tp @s -299.740 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray192
+cmd tp @s -299.710 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray193
+cmd tp @s -299.680 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray194
+cmd tp @s -299.650 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray195
+cmd tp @s -299.620 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray196
+cmd tp @s -299.590 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray197
+cmd tp @s -299.560 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray198
+cmd tp @s -299.530 108.380 -711.300 -141.34 -17.35
+cmd tick step 2
+wait 3
+screenshot cl_moray199
+cmd tp @s -293.500 30.380 -802.300 -90.00 -59.04
+wait 80
+screenshot ub_moray000
+cmd tp @s -293.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray001
+cmd tp @s -292.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray002
+cmd tp @s -292.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray003
+cmd tp @s -291.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray004
+cmd tp @s -291.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray005
+cmd tp @s -290.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray006
+cmd tp @s -290.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray007
+cmd tp @s -289.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray008
+cmd tp @s -289.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray009
+cmd tp @s -288.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray010
+cmd tp @s -288.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray011
+cmd tp @s -287.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray012
+cmd tp @s -287.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray013
+cmd tp @s -286.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray014
+cmd tp @s -286.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray015
+cmd tp @s -285.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray016
+cmd tp @s -285.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray017
+cmd tp @s -284.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray018
+cmd tp @s -284.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray019
+cmd tp @s -283.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray020
+cmd tp @s -283.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray021
+cmd tp @s -282.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray022
+cmd tp @s -282.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray023
+cmd tp @s -281.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray024
+cmd tp @s -281.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray025
+cmd tp @s -280.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray026
+cmd tp @s -280.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray027
+cmd tp @s -279.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray028
+cmd tp @s -279.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray029
+cmd tp @s -278.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray030
+cmd tp @s -278.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray031
+cmd tp @s -277.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray032
+cmd tp @s -277.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray033
+cmd tp @s -276.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray034
+cmd tp @s -276.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray035
+cmd tp @s -275.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray036
+cmd tp @s -275.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray037
+cmd tp @s -274.500 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray038
+cmd tp @s -274.000 30.380 -802.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_moray039
+log --- formless
+cmd tick unfreeze
+cmd tp @s 0.5 98.38 0.5 180 0
+wait 3
+cmd tremor depth model form formless
+wait 10
+cmd tremor depth model 1 slick
+wait 60
+cmd tick freeze
+cmd tp @s -9.500 98.380 -176.460 -180.00 -0.00
+wait 80
+screenshot wh_formless000
+cmd tp @s -9.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless001
+cmd tp @s -8.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless002
+cmd tp @s -8.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless003
+cmd tp @s -7.900 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless004
+cmd tp @s -7.500 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless005
+cmd tp @s -7.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless006
+cmd tp @s -6.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless007
+cmd tp @s -6.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless008
+cmd tp @s -5.900 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless009
+cmd tp @s -5.500 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless010
+cmd tp @s -5.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless011
+cmd tp @s -4.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless012
+cmd tp @s -4.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless013
+cmd tp @s -3.900 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless014
+cmd tp @s -3.500 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless015
+cmd tp @s -3.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless016
+cmd tp @s -2.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless017
+cmd tp @s -2.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless018
+cmd tp @s -1.900 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless019
+cmd tp @s -1.500 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless020
+cmd tp @s -1.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless021
+cmd tp @s -0.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless022
+cmd tp @s -0.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless023
+cmd tp @s 0.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless024
+cmd tp @s 0.500 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless025
+cmd tp @s 0.900 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless026
+cmd tp @s 1.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless027
+cmd tp @s 1.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless028
+cmd tp @s 2.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless029
+cmd tp @s 2.500 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless030
+cmd tp @s 2.900 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless031
+cmd tp @s 3.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless032
+cmd tp @s 3.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless033
+cmd tp @s 4.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless034
+cmd tp @s 4.500 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless035
+cmd tp @s 4.900 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless036
+cmd tp @s 5.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless037
+cmd tp @s 5.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless038
+cmd tp @s 6.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless039
+cmd tp @s 6.500 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless040
+cmd tp @s 6.900 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless041
+cmd tp @s 7.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless042
+cmd tp @s 7.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless043
+cmd tp @s 8.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless044
+cmd tp @s 8.500 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless045
+cmd tp @s 8.900 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless046
+cmd tp @s 9.300 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless047
+cmd tp @s 9.700 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless048
+cmd tp @s 10.100 98.380 -176.460 -180.00 -0.00
+cmd tick step 2
+wait 3
+screenshot wh_formless049
+cmd tp @s -333.500 110.380 -488.300 -119.25 -0.00
+wait 80
+screenshot fl_formless000
+cmd tp @s -333.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless001
+cmd tp @s -332.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless002
+cmd tp @s -332.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless003
+cmd tp @s -331.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless004
+cmd tp @s -331.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless005
+cmd tp @s -330.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless006
+cmd tp @s -330.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless007
+cmd tp @s -329.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless008
+cmd tp @s -329.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless009
+cmd tp @s -328.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless010
+cmd tp @s -328.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless011
+cmd tp @s -327.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless012
+cmd tp @s -327.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless013
+cmd tp @s -326.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless014
+cmd tp @s -326.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless015
+cmd tp @s -325.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless016
+cmd tp @s -325.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless017
+cmd tp @s -324.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless018
+cmd tp @s -324.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless019
+cmd tp @s -323.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless020
+cmd tp @s -323.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless021
+cmd tp @s -322.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless022
+cmd tp @s -322.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless023
+cmd tp @s -321.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless024
+cmd tp @s -321.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless025
+cmd tp @s -320.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless026
+cmd tp @s -320.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless027
+cmd tp @s -319.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless028
+cmd tp @s -319.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless029
+cmd tp @s -318.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless030
+cmd tp @s -318.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless031
+cmd tp @s -317.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless032
+cmd tp @s -317.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless033
+cmd tp @s -316.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless034
+cmd tp @s -316.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless035
+cmd tp @s -315.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless036
+cmd tp @s -315.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless037
+cmd tp @s -314.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless038
+cmd tp @s -314.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless039
+cmd tp @s -313.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless040
+cmd tp @s -313.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless041
+cmd tp @s -312.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless042
+cmd tp @s -312.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless043
+cmd tp @s -311.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless044
+cmd tp @s -311.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless045
+cmd tp @s -310.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless046
+cmd tp @s -310.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless047
+cmd tp @s -309.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless048
+cmd tp @s -309.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless049
+cmd tp @s -308.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless050
+cmd tp @s -308.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless051
+cmd tp @s -307.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless052
+cmd tp @s -307.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless053
+cmd tp @s -306.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless054
+cmd tp @s -306.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless055
+cmd tp @s -305.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless056
+cmd tp @s -305.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless057
+cmd tp @s -304.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless058
+cmd tp @s -304.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless059
+cmd tp @s -303.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless060
+cmd tp @s -303.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless061
+cmd tp @s -302.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless062
+cmd tp @s -302.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless063
+cmd tp @s -301.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless064
+cmd tp @s -301.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless065
+cmd tp @s -300.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless066
+cmd tp @s -300.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless067
+cmd tp @s -299.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless068
+cmd tp @s -299.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless069
+cmd tp @s -298.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless070
+cmd tp @s -298.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless071
+cmd tp @s -297.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless072
+cmd tp @s -297.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless073
+cmd tp @s -296.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless074
+cmd tp @s -296.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless075
+cmd tp @s -295.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless076
+cmd tp @s -295.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless077
+cmd tp @s -294.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless078
+cmd tp @s -294.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless079
+cmd tp @s -293.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless080
+cmd tp @s -293.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless081
+cmd tp @s -292.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless082
+cmd tp @s -292.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless083
+cmd tp @s -291.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless084
+cmd tp @s -291.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless085
+cmd tp @s -290.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless086
+cmd tp @s -290.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless087
+cmd tp @s -289.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless088
+cmd tp @s -289.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless089
+cmd tp @s -288.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless090
+cmd tp @s -288.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless091
+cmd tp @s -287.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless092
+cmd tp @s -287.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless093
+cmd tp @s -286.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless094
+cmd tp @s -286.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless095
+cmd tp @s -285.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless096
+cmd tp @s -285.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless097
+cmd tp @s -284.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless098
+cmd tp @s -284.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless099
+cmd tp @s -283.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless100
+cmd tp @s -283.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless101
+cmd tp @s -282.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless102
+cmd tp @s -282.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless103
+cmd tp @s -281.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless104
+cmd tp @s -281.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless105
+cmd tp @s -280.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless106
+cmd tp @s -280.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless107
+cmd tp @s -279.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless108
+cmd tp @s -279.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless109
+cmd tp @s -278.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless110
+cmd tp @s -278.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless111
+cmd tp @s -277.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless112
+cmd tp @s -277.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless113
+cmd tp @s -276.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless114
+cmd tp @s -276.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless115
+cmd tp @s -275.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless116
+cmd tp @s -275.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless117
+cmd tp @s -274.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless118
+cmd tp @s -274.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless119
+cmd tp @s -273.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless120
+cmd tp @s -273.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless121
+cmd tp @s -272.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless122
+cmd tp @s -272.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless123
+cmd tp @s -271.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless124
+cmd tp @s -271.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless125
+cmd tp @s -270.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless126
+cmd tp @s -270.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless127
+cmd tp @s -269.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless128
+cmd tp @s -269.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless129
+cmd tp @s -268.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless130
+cmd tp @s -268.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless131
+cmd tp @s -267.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless132
+cmd tp @s -267.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless133
+cmd tp @s -266.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless134
+cmd tp @s -266.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless135
+cmd tp @s -265.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless136
+cmd tp @s -265.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless137
+cmd tp @s -264.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless138
+cmd tp @s -264.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless139
+cmd tp @s -263.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless140
+cmd tp @s -263.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless141
+cmd tp @s -262.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless142
+cmd tp @s -262.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless143
+cmd tp @s -261.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless144
+cmd tp @s -261.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless145
+cmd tp @s -260.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless146
+cmd tp @s -260.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless147
+cmd tp @s -259.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless148
+cmd tp @s -259.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless149
+cmd tp @s -258.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless150
+cmd tp @s -258.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless151
+cmd tp @s -257.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless152
+cmd tp @s -257.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless153
+cmd tp @s -256.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless154
+cmd tp @s -256.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless155
+cmd tp @s -255.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless156
+cmd tp @s -255.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless157
+cmd tp @s -254.500 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless158
+cmd tp @s -254.000 110.380 -488.300 -119.25 -0.00
+cmd tick step 2
+wait 3
+screenshot fl_formless159
+cmd tp @s -161.500 104.380 -468.300 -166.76 -6.53
+wait 80
+screenshot cl_formless000
+cmd tp @s -161.470 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless001
+cmd tp @s -161.440 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless002
+cmd tp @s -161.410 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless003
+cmd tp @s -161.380 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless004
+cmd tp @s -161.350 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless005
+cmd tp @s -161.320 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless006
+cmd tp @s -161.290 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless007
+cmd tp @s -161.260 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless008
+cmd tp @s -161.230 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless009
+cmd tp @s -161.200 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless010
+cmd tp @s -161.170 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless011
+cmd tp @s -161.140 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless012
+cmd tp @s -161.110 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless013
+cmd tp @s -161.080 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless014
+cmd tp @s -161.050 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless015
+cmd tp @s -161.020 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless016
+cmd tp @s -160.990 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless017
+cmd tp @s -160.960 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless018
+cmd tp @s -160.930 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless019
+cmd tp @s -160.900 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless020
+cmd tp @s -160.870 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless021
+cmd tp @s -160.840 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless022
+cmd tp @s -160.810 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless023
+cmd tp @s -160.780 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless024
+cmd tp @s -160.750 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless025
+cmd tp @s -160.720 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless026
+cmd tp @s -160.690 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless027
+cmd tp @s -160.660 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless028
+cmd tp @s -160.630 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless029
+cmd tp @s -160.600 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless030
+cmd tp @s -160.570 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless031
+cmd tp @s -160.540 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless032
+cmd tp @s -160.510 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless033
+cmd tp @s -160.480 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless034
+cmd tp @s -160.450 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless035
+cmd tp @s -160.420 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless036
+cmd tp @s -160.390 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless037
+cmd tp @s -160.360 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless038
+cmd tp @s -160.330 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless039
+cmd tp @s -160.300 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless040
+cmd tp @s -160.270 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless041
+cmd tp @s -160.240 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless042
+cmd tp @s -160.210 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless043
+cmd tp @s -160.180 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless044
+cmd tp @s -160.150 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless045
+cmd tp @s -160.120 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless046
+cmd tp @s -160.090 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless047
+cmd tp @s -160.060 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless048
+cmd tp @s -160.030 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless049
+cmd tp @s -160.000 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless050
+cmd tp @s -159.970 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless051
+cmd tp @s -159.940 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless052
+cmd tp @s -159.910 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless053
+cmd tp @s -159.880 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless054
+cmd tp @s -159.850 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless055
+cmd tp @s -159.820 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless056
+cmd tp @s -159.790 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless057
+cmd tp @s -159.760 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless058
+cmd tp @s -159.730 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless059
+cmd tp @s -159.700 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless060
+cmd tp @s -159.670 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless061
+cmd tp @s -159.640 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless062
+cmd tp @s -159.610 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless063
+cmd tp @s -159.580 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless064
+cmd tp @s -159.550 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless065
+cmd tp @s -159.520 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless066
+cmd tp @s -159.490 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless067
+cmd tp @s -159.460 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless068
+cmd tp @s -159.430 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless069
+cmd tp @s -159.400 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless070
+cmd tp @s -159.370 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless071
+cmd tp @s -159.340 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless072
+cmd tp @s -159.310 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless073
+cmd tp @s -159.280 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless074
+cmd tp @s -159.250 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless075
+cmd tp @s -159.220 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless076
+cmd tp @s -159.190 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless077
+cmd tp @s -159.160 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless078
+cmd tp @s -159.130 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless079
+cmd tp @s -159.100 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless080
+cmd tp @s -159.070 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless081
+cmd tp @s -159.040 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless082
+cmd tp @s -159.010 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless083
+cmd tp @s -158.980 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless084
+cmd tp @s -158.950 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless085
+cmd tp @s -158.920 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless086
+cmd tp @s -158.890 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless087
+cmd tp @s -158.860 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless088
+cmd tp @s -158.830 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless089
+cmd tp @s -158.800 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless090
+cmd tp @s -158.770 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless091
+cmd tp @s -158.740 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless092
+cmd tp @s -158.710 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless093
+cmd tp @s -158.680 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless094
+cmd tp @s -158.650 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless095
+cmd tp @s -158.620 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless096
+cmd tp @s -158.590 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless097
+cmd tp @s -158.560 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless098
+cmd tp @s -158.530 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless099
+cmd tp @s -158.500 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless100
+cmd tp @s -158.470 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless101
+cmd tp @s -158.440 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless102
+cmd tp @s -158.410 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless103
+cmd tp @s -158.380 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless104
+cmd tp @s -158.350 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless105
+cmd tp @s -158.320 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless106
+cmd tp @s -158.290 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless107
+cmd tp @s -158.260 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless108
+cmd tp @s -158.230 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless109
+cmd tp @s -158.200 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless110
+cmd tp @s -158.170 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless111
+cmd tp @s -158.140 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless112
+cmd tp @s -158.110 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless113
+cmd tp @s -158.080 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless114
+cmd tp @s -158.050 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless115
+cmd tp @s -158.020 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless116
+cmd tp @s -157.990 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless117
+cmd tp @s -157.960 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless118
+cmd tp @s -157.930 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless119
+cmd tp @s -157.900 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless120
+cmd tp @s -157.870 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless121
+cmd tp @s -157.840 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless122
+cmd tp @s -157.810 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless123
+cmd tp @s -157.780 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless124
+cmd tp @s -157.750 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless125
+cmd tp @s -157.720 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless126
+cmd tp @s -157.690 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless127
+cmd tp @s -157.660 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless128
+cmd tp @s -157.630 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless129
+cmd tp @s -157.600 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless130
+cmd tp @s -157.570 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless131
+cmd tp @s -157.540 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless132
+cmd tp @s -157.510 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless133
+cmd tp @s -157.480 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless134
+cmd tp @s -157.450 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless135
+cmd tp @s -157.420 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless136
+cmd tp @s -157.390 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless137
+cmd tp @s -157.360 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless138
+cmd tp @s -157.330 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless139
+cmd tp @s -157.300 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless140
+cmd tp @s -157.270 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless141
+cmd tp @s -157.240 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless142
+cmd tp @s -157.210 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless143
+cmd tp @s -157.180 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless144
+cmd tp @s -157.150 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless145
+cmd tp @s -157.120 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless146
+cmd tp @s -157.090 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless147
+cmd tp @s -157.060 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless148
+cmd tp @s -157.030 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless149
+cmd tp @s -157.000 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless150
+cmd tp @s -156.970 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless151
+cmd tp @s -156.940 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless152
+cmd tp @s -156.910 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless153
+cmd tp @s -156.880 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless154
+cmd tp @s -156.850 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless155
+cmd tp @s -156.820 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless156
+cmd tp @s -156.790 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless157
+cmd tp @s -156.760 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless158
+cmd tp @s -156.730 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless159
+cmd tp @s -156.700 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless160
+cmd tp @s -156.670 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless161
+cmd tp @s -156.640 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless162
+cmd tp @s -156.610 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless163
+cmd tp @s -156.580 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless164
+cmd tp @s -156.550 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless165
+cmd tp @s -156.520 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless166
+cmd tp @s -156.490 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless167
+cmd tp @s -156.460 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless168
+cmd tp @s -156.430 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless169
+cmd tp @s -156.400 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless170
+cmd tp @s -156.370 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless171
+cmd tp @s -156.340 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless172
+cmd tp @s -156.310 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless173
+cmd tp @s -156.280 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless174
+cmd tp @s -156.250 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless175
+cmd tp @s -156.220 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless176
+cmd tp @s -156.190 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless177
+cmd tp @s -156.160 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless178
+cmd tp @s -156.130 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless179
+cmd tp @s -156.100 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless180
+cmd tp @s -156.070 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless181
+cmd tp @s -156.040 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless182
+cmd tp @s -156.010 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless183
+cmd tp @s -155.980 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless184
+cmd tp @s -155.950 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless185
+cmd tp @s -155.920 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless186
+cmd tp @s -155.890 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless187
+cmd tp @s -155.860 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless188
+cmd tp @s -155.830 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless189
+cmd tp @s -155.800 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless190
+cmd tp @s -155.770 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless191
+cmd tp @s -155.740 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless192
+cmd tp @s -155.710 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless193
+cmd tp @s -155.680 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless194
+cmd tp @s -155.650 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless195
+cmd tp @s -155.620 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless196
+cmd tp @s -155.590 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless197
+cmd tp @s -155.560 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless198
+cmd tp @s -155.530 104.380 -468.300 -166.76 -6.53
+cmd tick step 2
+wait 3
+screenshot cl_formless199
+cmd tp @s -163.500 2.380 -568.300 -90.00 -59.04
+wait 80
+screenshot ub_formless000
+cmd tp @s -163.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless001
+cmd tp @s -162.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless002
+cmd tp @s -162.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless003
+cmd tp @s -161.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless004
+cmd tp @s -161.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless005
+cmd tp @s -160.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless006
+cmd tp @s -160.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless007
+cmd tp @s -159.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless008
+cmd tp @s -159.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless009
+cmd tp @s -158.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless010
+cmd tp @s -158.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless011
+cmd tp @s -157.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless012
+cmd tp @s -157.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless013
+cmd tp @s -156.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless014
+cmd tp @s -156.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless015
+cmd tp @s -155.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless016
+cmd tp @s -155.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless017
+cmd tp @s -154.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless018
+cmd tp @s -154.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless019
+cmd tp @s -153.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless020
+cmd tp @s -153.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless021
+cmd tp @s -152.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless022
+cmd tp @s -152.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless023
+cmd tp @s -151.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless024
+cmd tp @s -151.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless025
+cmd tp @s -150.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless026
+cmd tp @s -150.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless027
+cmd tp @s -149.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless028
+cmd tp @s -149.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless029
+cmd tp @s -148.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless030
+cmd tp @s -148.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless031
+cmd tp @s -147.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless032
+cmd tp @s -147.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless033
+cmd tp @s -146.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless034
+cmd tp @s -146.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless035
+cmd tp @s -145.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless036
+cmd tp @s -145.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless037
+cmd tp @s -144.500 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless038
+cmd tp @s -144.000 2.380 -568.300 -90.00 -59.04
+cmd tick step 2
+wait 3
+screenshot ub_formless039
+cmd tick unfreeze
+cmd tremor depth model off
