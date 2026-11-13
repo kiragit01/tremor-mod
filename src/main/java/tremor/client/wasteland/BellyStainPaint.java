@@ -87,7 +87,9 @@ public final class BellyStainPaint {
         view.pushMatrix();
         view.identity();
         RenderSystem.applyModelViewMatrix();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        // The mod's own buffers, drawn at once while the matrix above stands (as the lair's stain: put into the game's
+        // own, with Iris among the mods the stain was drawn later in the frame, turned by the camera a second time).
+        MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         for (Stain s : STAINS.values()) {
             double seconds = (now - s.p.start()) / 20.0;
@@ -101,10 +103,9 @@ public final class BellyStainPaint {
                 draw(out, buffers, event.getModelViewMatrix(), mc.level, s, seconds, share, cam, sprite);
             }
         }
-        buffers.endBatch(RenderType.solid());
-        buffers.endBatch(RenderType.cutoutMipped());
-        buffers.endBatch(RenderType.cutout());
-        buffers.endBatch(RenderType.translucent());
+        for (RenderType layer : RenderType.chunkBufferLayers()) {
+            buffers.endBatch(layer); // each layer has a buffer of its own there: a plant's dark copy may be of any
+        }
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }
