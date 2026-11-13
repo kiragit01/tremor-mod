@@ -422,6 +422,8 @@ public final class DeformationRenderer {
         double normalAt = Double.NaN;
         /** The way a big bump is drawn heading, kept while its own all but vanishes in its plane; null at first. */
         Vec3 heading;
+        /** Tests only (the pops' report): its middle and heading as drawn in the frame before; null at first. */
+        Vec3 shownCenter, shownForward;
         /**
          * How far off its plane ground is still its own this frame (blocks): {@link BumpShape#PLANE} for a bump of
          * the default height, its full height for a big one ({@link #bump}).
@@ -699,16 +701,23 @@ public final class DeformationRenderer {
                     told++;
                     Bump bump = frameBumps.get(b);
                     Vec3 c = bump.field.frame().center(), n = bump.field.frame().normal();
+                    Vec3 f = bump.field.frame().forward();
+                    // How far it moved and turned since the frame before: a step of the playback, or a turn
+                    // too fast for its length, tells itself apart from a column of its own.
+                    String since = bump.shownCenter == null ? "" : String.format(java.util.Locale.ROOT,
+                            ", moved %.3f turned %.4f", c.distance(bump.shownCenter),
+                            Math.atan2(f.cross(bump.shownForward).length(), f.dot(bump.shownForward)));
                     about.append(String.format(java.util.Locale.ROOT,
                             " | bump at %.1f %.1f %.1f normal %.2f %.2f %.2f height %.2f width %.2f ragged %.2f, %d"
-                                    + " columns%s", c.x(), c.y(), c.z(), n.x(), n.y(), n.z(),
+                                    + " columns%s%s", c.x(), c.y(), c.z(), n.x(), n.y(), n.z(),
                             bump.field.params().amplitude(), bump.field.params().sigmaSide(),
-                            bump.field.params().ragged(), bump.active.size(),
+                            bump.field.params().ragged(), bump.active.size(), since,
                             bump.collectTick == (long) Math.floor(now) ? ", collected this tick" : ""));
                 }
 
-                popWatch.accept(String.format(java.util.Locale.ROOT, "POPS at %.2f: %d came%s; %d went%s; %d jumped%s%s",
-                        now, ins, in, outs, out, jumps, jumped, about));
+                popWatch.accept(String.format(java.util.Locale.ROOT,
+                        "POPS at %.2f (frame %.3f ticks): %d came%s; %d went%s; %d jumped%s%s",
+                        now, dt, ins, in, outs, out, jumps, jumped, about));
             }
         }
         shown.clear();
@@ -718,6 +727,11 @@ public final class DeformationRenderer {
             col.shownStamp = frameStamp;
             col.shownH = col.h;
             col.shownBump = col.inBump;
+        }
+        for (int b = 0, n = frameBumps.size(); b < n; b++) {
+            Bump bump = frameBumps.get(b);
+            bump.shownCenter = bump.field.frame().center();
+            bump.shownForward = bump.field.frame().forward();
         }
         shownAt = now;
     }
