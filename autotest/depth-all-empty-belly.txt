@@ -1,0 +1,34 @@
+# The end of the tunnels with an empty belly: the store cleared, the tunnels alone on easy, seed 5 (/tremor depth tunnels
+# 5, the second act's pilot), the cave, then what follows (the calm shore with its caches of old loot), the walk into the
+# light from a teleport beside it, home on the meadow. k: a frame every 10 ticks from the cave on.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-empty-belly.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty peaceful
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+hud on
+cmd tremor depth tunnels 5
+wait 100
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+every 10 k
+waitfor 900 belly: SHORE
+wait 200
+cmd tremor belly ending status
+cmd tp @s -1591.5 64 1600.5 90 -10
+press forward
+waitfor 600 belly: HOME
+release
+wait 300
+every 0 k
+cmd tremor depth pilot
+cmd difficulty normal
+quit
