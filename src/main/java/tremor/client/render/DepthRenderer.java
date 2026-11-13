@@ -165,6 +165,7 @@ public final class DepthRenderer {
         popZ = camZ;
         lightCache.clear();
         funnel(t, lookWorld);
+        long mark = part("prepare", start);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = turned(buffers.getBuffer(RenderType.solid()));
         double mawOpen = maw(partialTick);
@@ -318,11 +319,13 @@ public final class DepthRenderer {
                 }
             }
         }
+        mark = part("skin", mark);
         if (eye == 0) {
             lens(out);
         } else {
             DepthEyes.solid(eye, out, t);
         }
+        mark = part("eye blocks", mark);
         if (platesMaw && cu * cu + cv * cv + cw * cw < (vis + 30) * (vis + 30)) {
             // Shut or open, the plates are the head's front: drawn whenever it is near, as the skin is.
             plates(out, mawOpen, t, bendV, bendW, look, vis2);
@@ -349,17 +352,30 @@ public final class DepthRenderer {
                 }
             }
         }
+        mark = part("maw", mark);
         DepthTailRenderer.draw(buffers, t, cam, lookWorld, pose);
+        mark = part("tail", mark);
         buffers.endBatch(RenderType.solid());
+        mark = part("upload and draw", mark);
         drawSpecks();
         if (eye == 0) {
             pupil();
         } else {
             DepthEyes.texels(eye, t);
         }
+        mark = part("eye texels", mark);
         countPops();
+        mark = part("pop counter", mark);
         route(event.getCamera(), t, partialTick);
+        part("route", mark);
         RenderStats.record(System.nanoTime() - start, copies, vertices);
+    }
+
+    /** Notes the time since {@code since} as the part {@code name} of this frame (a bench's breakdown); returns now. */
+    private static long part(String name, long since) {
+        long now = System.nanoTime();
+        RenderStats.part(name, now - since);
+        return now;
     }
 
     static final ResourceLocation GLOW = tex("glow");
@@ -451,8 +467,41 @@ public final class DepthRenderer {
         into[2] = a[2] + dz * f + sz * sway;
     }
 
+    /**
+     * What of a route never changes while it lasts, worked out once for it and not for every point of the line every
+     * frame (a shelter's chain is found by building the whole shelter again): where the line is tied at each of its
+     * points, and the first shelter's lanterns and long chain.
+     */
+    private static DepthRoute fixedFor;
+    private static long fixedSeed;
+    private static double[][] ties;
+    private static List<int[]> firstCluster;
+    private static int[] firstRope;
+
+    private static void fixed(DepthRoute r) {
+        long seed = DepthClient.state().seed();
+        if (fixedFor == r && fixedSeed == seed) {
+            return;
+        }
+        double[][] to = new double[r.count()][];
+        for (int i = 0; i < to.length; i++) {
+            to[i] = tie(r, i);
+        }
+        ties = to;
+        double ax = r.x(2) - r.x(0), az = r.z(2) - r.z(0);
+        firstCluster = DepthShelter.cluster(seed, 1, ax, az);
+        firstRope = DepthShelter.rope(seed, 1, ax, az);
+        fixedFor = r;
+        fixedSeed = seed;
+    }
+
     /** Where the line is tied at point {@code i} of the route: the start, under a shelter's mouth, the hole. */
     private static double[] lineEnd(DepthRoute r, int i) {
+        fixed(r);
+        return ties[i];
+    }
+
+    private static double[] tie(DepthRoute r, int i) {
         if (i == 0) {
             return new double[]{r.x(i), r.y(i), r.z(i)};
         }
@@ -552,17 +601,16 @@ public final class DepthRenderer {
      * thing the eye goes to. The long chain into the dark is left to the fog below the shell.
      */
     private static void firstShelter(DepthRoute r, double fall, double vis, MultiBufferSource buffers) {
-        long seed = DepthClient.state().seed();
-        double ax = r.x(2) - r.x(0), az = r.z(2) - r.z(0);
         int ox = (int) Math.floor(r.x(1)), oy = (int) Math.floor(r.y(1)), oz = (int) Math.floor(r.z(1));
         double dx = ox + 1 - camX, dy = oy + 1 - camY, dz = oz + 1 - camZ;
         if (dx * dx + dy * dy + dz * dz > (vis + LAMP_FADE + FIRST_REACH) * (vis + LAMP_FADE + FIRST_REACH)) {
             return;
         }
-        for (int[] c : DepthShelter.cluster(seed, 1, ax, az)) {
+        fixed(r);
+        for (int[] c : firstCluster) {
             lantern(ox + c[0] + 0.5, oy + c[1] - c[3] + 1 - fall, oz + c[2] + 0.5, buffers);
         }
-        int[] rope = DepthShelter.rope(seed, 1, ax, az);
+        int[] rope = firstRope;
         VertexConsumer out = buffers.getBuffer(RenderType.cutout());
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();

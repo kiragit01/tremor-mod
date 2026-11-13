@@ -379,6 +379,9 @@ final class AutoTestRunner {
     // ---- events ------------------------------------------------------------------------------------------------
 
     private void onClientTick(ClientTickEvent.Post event) {
+        if (bench != null) {
+            bench.onTickEnd(System.nanoTime());
+        }
         tick++;
         if (state == State.FINISHED) {
             return;
@@ -460,6 +463,9 @@ final class AutoTestRunner {
      * it finds. Releases the keys if another thread has ended the run.
      */
     private void onClientTickPre(ClientTickEvent.Pre event) {
+        if (bench != null) {
+            bench.onTickStart(System.nanoTime());
+        }
         Hold h = hold;
         if (h == null) {
             return;
@@ -513,6 +519,9 @@ final class AutoTestRunner {
     }
 
     private void onFrameEnd(RenderFrameEvent.Post event) {
+        if (bench != null) {
+            bench.onFrameEnd(System.nanoTime());
+        }
         if (pendingShot == null) {
             return;
         }
@@ -1206,6 +1215,8 @@ final class AutoTestRunner {
                 r.renderer().avgCopies(), r.renderer().avgVertices()));
         report.raw(String.format(Locale.ROOT, "  columns     avg %.0f heights evaluated | avg %.0f drawn raised",
                 RenderStats.avgEvaluated(), RenderStats.avgRaised()));
+        report.raw("  parts       " + RenderStats.breakdown());
+        report.raw("  worst       " + r.worst());
         RenderStats.Motion motion = r.renderer().motion();
         if (motion.frames() > 0) {
             report.raw(String.format(Locale.ROOT,
