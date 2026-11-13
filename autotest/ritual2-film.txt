@@ -84,7 +84,7 @@ wait 50
 every 0 -
 pops off
 cmd tremor info
-log --- v: from behind the held player
+log --- v: from behind the held player, with real shards
 cmd tremor ritual stop
 cmd tremor wasteland leave
 wait 60
@@ -103,11 +103,27 @@ cmd tp @s 300.5 201 -880.5 0 12
 cmd gamemode survival
 cmd clear @s
 cmd effect clear @s
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
 view back
 wait 40
 pops on
-every 2 v
-cmd tremor ritual
+every 3 v
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
+hold drop 2
+wait 5
 waitfor 800 ritual: TAKING
 wait 60
 every 0 -
@@ -137,6 +153,7 @@ pops on
 every 2 g
 cmd tremor ritual at 300.5 201.0 -880.5
 waitfor 800 ritual: GATHERING
+cmd tp @s 326.5 216.0 -889.5 90 30
 every 2 h
 waitfor 800 ritual: OVER
 every 0 -

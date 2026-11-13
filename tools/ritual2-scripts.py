@@ -130,15 +130,22 @@ def film():
               'waitfor 200 ritual: RISING', 'every 2 c', 'waitfor 400 ritual: GATHERING', 'every 2 d',
               'waitfor 400 ritual: TAKING', WHERE, 'wait 30', 'every 2 e', 'waitfor 400 ritual: OVER', 'wait 50',
               'every 0 -', 'pops off', 'cmd tremor info']
-    lines += ['log --- v: from behind the held player'] + RESET + [
+    lines += ['log --- v: from behind the held player, with real shards'] + RESET + [
         'cmd tp @s 300.5 201 -880.5 0 12', 'cmd gamemode survival', 'cmd clear @s', 'cmd effect clear @s',
-        'view back', 'wait 40', 'pops on', 'every 2 v', 'cmd tremor ritual', 'waitfor 800 ritual: TAKING', 'wait 60',
-        'every 0 -', 'pops off', 'view first', 'waitfor 400 ritual: OVER', 'wait 20']
+        'cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8', 'view back', 'wait 40', 'pops on',
+        'every 3 v']
+    for _ in range(8):
+        lines += ['hold drop 2', 'wait 5']
+    lines += ['waitfor 800 ritual: TAKING', 'wait 60', 'every 0 -', 'pops off', 'view first',
+              'waitfor 400 ritual: OVER', 'wait 20']
     lines += ['log --- g, h: from high above, an armour stand in the player\'s place'] + RESET + [
         'cmd summon minecraft:armor_stand 300.5 201 -880.5 {Rotation:[180f,0f],NoGravity:1b}',
         'cmd tp @s 300.5 236.0 -922.5 0 42', 'wait 40', 'pops on', 'every 2 g',
-        'cmd tremor ritual at 300.5 201.0 -880.5', 'waitfor 800 ritual: GATHERING', 'every 2 h',
-        'waitfor 800 ritual: OVER', 'every 0 -', 'pops off', 'wait 40']
+        'cmd tremor ritual at 300.5 201.0 -880.5', 'waitfor 800 ritual: GATHERING',
+        # Nearer and from the side for the gathering (it gathers on the side the camera was on) and the taking.
+        'cmd tp @s 326.5 216.0 -889.5 90 30', 'every 2 h', 'waitfor 800 ritual: OVER', 'every 0 -', 'pops off',
+        'wait 40']
+
     lines += RESET + ['quit']
     return lines
 
