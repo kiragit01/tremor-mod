@@ -1,0 +1,344 @@
+# The first act's living body (second pass), on normal, route seed 7, visibility 48, eaten skin, the take lit (film
+# light 10: the creature's blocks drawn at no less than block light 10; a player never sees it). Frame sequences at
+# /tick rate 5 (a wait counts game ticks), named <sequence><number>:
+#   ba  the first frame's leaving from the player's eyes: the long body going by, the swimming wave growing to the tail
+#       (a frame every second of the scene, 55 s to 75 s)
+#   bb  the chase with the autopilot swimming the route, a free camera 24 to the player's right looking at them: the
+#       head coming after them and turning (a frame every half second)
+#   bc  the same from above (30 up, 8 behind)
+#   bd  the same from behind and above the player looking at them (6 up, 14 behind)
+# Pops are watched throughout (a continuous take must print 0) and the frame time is benched in bb.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1b-body.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth film light 10
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+look 180 -4
+cmd tremor depth at 54
+cmd tremor depth quiet on
+wait 20
+pops on
+cmd tick rate 5
+screenshot ba000
+wait 5
+screenshot ba001
+wait 5
+screenshot ba002
+wait 5
+screenshot ba003
+wait 5
+screenshot ba004
+wait 5
+screenshot ba005
+wait 5
+screenshot ba006
+wait 5
+screenshot ba007
+wait 5
+screenshot ba008
+wait 5
+screenshot ba009
+wait 5
+screenshot ba010
+wait 5
+screenshot ba011
+wait 5
+screenshot ba012
+wait 5
+screenshot ba013
+wait 5
+screenshot ba014
+wait 5
+screenshot ba015
+wait 5
+screenshot ba016
+wait 5
+screenshot ba017
+wait 5
+screenshot ba018
+wait 5
+screenshot ba019
+wait 5
+screenshot ba020
+wait 5
+pops off
+cmd tick rate 20
+cmd tremor depth quiet off
+cmd tremor depth autopilot flawless
+waitfor 900 depth: CHASE
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth quiet on
+wait 200
+cmd tremor depth film camera 24 4 -4
+view back
+wait 20
+pops on
+cmd tick rate 5
+screenshot bb000
+wait 2
+screenshot bb001
+wait 2
+screenshot bb002
+wait 2
+screenshot bb003
+wait 2
+screenshot bb004
+wait 2
+screenshot bb005
+wait 2
+screenshot bb006
+wait 2
+screenshot bb007
+wait 2
+screenshot bb008
+wait 2
+screenshot bb009
+wait 2
+screenshot bb010
+wait 2
+screenshot bb011
+wait 2
+screenshot bb012
+wait 2
+screenshot bb013
+wait 2
+screenshot bb014
+wait 2
+screenshot bb015
+wait 2
+screenshot bb016
+wait 2
+screenshot bb017
+wait 2
+screenshot bb018
+wait 2
+screenshot bb019
+wait 2
+screenshot bb020
+wait 2
+screenshot bb021
+wait 2
+screenshot bb022
+wait 2
+screenshot bb023
+wait 2
+screenshot bb024
+wait 2
+screenshot bb025
+wait 2
+screenshot bb026
+wait 2
+screenshot bb027
+wait 2
+screenshot bb028
+wait 2
+screenshot bb029
+wait 2
+screenshot bb030
+wait 2
+screenshot bb031
+wait 2
+screenshot bb032
+wait 2
+screenshot bb033
+wait 2
+screenshot bb034
+wait 2
+screenshot bb035
+wait 2
+screenshot bb036
+wait 2
+screenshot bb037
+wait 2
+screenshot bb038
+wait 2
+screenshot bb039
+wait 2
+bench chase 40
+cmd tremor depth film camera 0 30 8
+wait 10
+screenshot bc000
+wait 2
+screenshot bc001
+wait 2
+screenshot bc002
+wait 2
+screenshot bc003
+wait 2
+screenshot bc004
+wait 2
+screenshot bc005
+wait 2
+screenshot bc006
+wait 2
+screenshot bc007
+wait 2
+screenshot bc008
+wait 2
+screenshot bc009
+wait 2
+screenshot bc010
+wait 2
+screenshot bc011
+wait 2
+screenshot bc012
+wait 2
+screenshot bc013
+wait 2
+screenshot bc014
+wait 2
+screenshot bc015
+wait 2
+screenshot bc016
+wait 2
+screenshot bc017
+wait 2
+screenshot bc018
+wait 2
+screenshot bc019
+wait 2
+screenshot bc020
+wait 2
+screenshot bc021
+wait 2
+screenshot bc022
+wait 2
+screenshot bc023
+wait 2
+screenshot bc024
+wait 2
+screenshot bc025
+wait 2
+screenshot bc026
+wait 2
+screenshot bc027
+wait 2
+screenshot bc028
+wait 2
+screenshot bc029
+wait 2
+screenshot bc030
+wait 2
+screenshot bc031
+wait 2
+screenshot bc032
+wait 2
+screenshot bc033
+wait 2
+screenshot bc034
+wait 2
+screenshot bc035
+wait 2
+screenshot bc036
+wait 2
+screenshot bc037
+wait 2
+screenshot bc038
+wait 2
+screenshot bc039
+wait 2
+cmd tremor depth film camera 0 6 14
+wait 10
+screenshot bd000
+wait 2
+screenshot bd001
+wait 2
+screenshot bd002
+wait 2
+screenshot bd003
+wait 2
+screenshot bd004
+wait 2
+screenshot bd005
+wait 2
+screenshot bd006
+wait 2
+screenshot bd007
+wait 2
+screenshot bd008
+wait 2
+screenshot bd009
+wait 2
+screenshot bd010
+wait 2
+screenshot bd011
+wait 2
+screenshot bd012
+wait 2
+screenshot bd013
+wait 2
+screenshot bd014
+wait 2
+screenshot bd015
+wait 2
+screenshot bd016
+wait 2
+screenshot bd017
+wait 2
+screenshot bd018
+wait 2
+screenshot bd019
+wait 2
+screenshot bd020
+wait 2
+screenshot bd021
+wait 2
+screenshot bd022
+wait 2
+screenshot bd023
+wait 2
+screenshot bd024
+wait 2
+screenshot bd025
+wait 2
+screenshot bd026
+wait 2
+screenshot bd027
+wait 2
+screenshot bd028
+wait 2
+screenshot bd029
+wait 2
+screenshot bd030
+wait 2
+screenshot bd031
+wait 2
+screenshot bd032
+wait 2
+screenshot bd033
+wait 2
+screenshot bd034
+wait 2
+screenshot bd035
+wait 2
+screenshot bd036
+wait 2
+screenshot bd037
+wait 2
+screenshot bd038
+wait 2
+screenshot bd039
+wait 2
+pops off
+cmd tick rate 20
+cmd tremor depth film camera off
+view first
+cmd tremor depth film light 0
+cmd tremor depth autopilot off
+cmd tremor depth leave
+wait 40
+cmd gamerule sendCommandFeedback true
+quit

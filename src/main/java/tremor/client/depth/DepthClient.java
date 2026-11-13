@@ -26,6 +26,7 @@ import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthChase;
 import tremor.core.depth.DepthLunge;
 import tremor.core.depth.DepthRoute;
+import tremor.core.depth.DepthSpine;
 import tremor.depth.Depth;
 import tremor.network.TremorDepthPayload;
 import tremor.network.TremorHuntPayload;
@@ -142,6 +143,24 @@ public final class DepthClient {
     }
 
     private static TremorHuntPayload hunt = TremorHuntPayload.NONE, huntBefore = hunt;
+
+    /** The head's past path and the body's bend this frame ({@link DepthSpine}): each slice's offset up and across. */
+    private static final DepthSpine SPINE = new DepthSpine();
+    private static final double[] BEND_V = new double[DepthBody.LENGTH], BEND_W = new double[DepthBody.LENGTH];
+
+    /** Records where the head is now and works out the body's bend for this frame. */
+    public static void bend(DepthChase.Pose pose, double t) {
+        SPINE.record(pose.x(), pose.y(), pose.z());
+        SPINE.offsets(pose, t, BEND_V, BEND_W);
+    }
+
+    public static double[] bendV() {
+        return BEND_V;
+    }
+
+    public static double[] bendW() {
+        return BEND_W;
+    }
 
     /** The creature as the server last told it, the first frame's way and the route. */
     public static TremorHuntPayload hunt() {
@@ -340,6 +359,7 @@ public final class DepthClient {
         crankSound(mc);
         DepthPilot.tick(mc);
         DepthRoutePilot.tick(mc);
+        DepthFilmCamera.tick(mc);
     }
 
     /**
@@ -507,6 +527,7 @@ public final class DepthClient {
      * the player looks).
      */
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        DepthFilmCamera.onCameraAngles(event);
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !here() || oil.collapse() < 0) {
             return;
@@ -557,6 +578,11 @@ public final class DepthClient {
         Vec3 p = player.position().add(0, player.getBbHeight() / 2, 0);
         double[] b = pose.body(p.x, p.y, p.z);
         double u = b[0], v = b[1], w = b[2];
+        if (u >= 0 && u < DepthBody.LENGTH) {
+            // Against the body as it is bent this frame.
+            v -= BEND_V[(int) u];
+            w -= BEND_W[(int) u];
+        }
         // Not off its head's front while it comes: what that reaches is caught (on the server), not pushed aside.
         double from = chaseTime(0) >= 0 ? DepthBody.HEAD : 0;
         if (u < from || u > DepthBody.LENGTH) {

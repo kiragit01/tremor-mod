@@ -111,6 +111,9 @@ public final class DepthRenderer {
         // Everything of the body is worked out in its own axes round the camera and turned into the world as it is
         // emitted ({@link Turned}): x along it toward the head (-u), y its up, z its side.
         pose = DepthClient.pose(t, partialTick);
+        // The body bends through the head's past path and swims (DepthSpine): each slice slides across by its offset.
+        DepthClient.bend(pose, t);
+        double[] bendV = DepthClient.bendV(), bendW = DepthClient.bendW();
         double[] camera = pose.body(camX, camY, camZ);
         cu = camera[0];
         cv = camera[1];
@@ -160,6 +163,11 @@ public final class DepthRenderer {
         int from = Math.max(0, (int) Math.floor(cu - vis)), to = Math.min(DepthBody.LENGTH - 1, (int) Math.ceil(cu + vis));
         for (int i = from; i <= to; i++) {
             double x = cu - i - 0.5; // the cell's middle from the camera, across the world's x
+            double sy = bendV[i], sz = bendW[i];
+            // How far the slices on either side stand across from this one (+u, the west face's way, then -u).
+            double westV = i + 1 < DepthBody.LENGTH ? bendV[i + 1] - sy : 0, westW = i + 1 < DepthBody.LENGTH ? bendW[i + 1] - sz : 0;
+            double eastV = i > 0 ? bendV[i - 1] - sy : 0, eastW = i > 0 ? bendW[i - 1] - sz : 0;
+            boolean sheared = Math.max(Math.max(Math.abs(westV), Math.abs(westW)), Math.max(Math.abs(eastV), Math.abs(eastW))) > 0.02;
             int[][] slice = slices[i];
             boolean nearFunnel = eye == DepthEyes.MANY ? DepthEyes.nearMany(i)
                     : funnelOpen > 0 && DepthEyes.dents(eye) && Math.abs(i + 0.5 - funnelU) < reach;
@@ -168,7 +176,7 @@ public final class DepthRenderer {
                 for (int n = 0; n < cells.length; n++) {
                     int p = cells[n];
                     int j = DepthBody.j(p), k = DepthBody.k(p);
-                    double y = j + 0.5 - cv, z = k + 0.5 - cw;
+                    double y = j + 0.5 - cv + sy, z = k + 0.5 - cw + sz;
                     double d2 = x * x + y * y + z * z;
                     if (d2 > (layer == 0 || smoothSkin ? vis2 : thick2)) {
                         continue;
@@ -188,6 +196,9 @@ public final class DepthRenderer {
                     }
                     if (!smoothSkin) {
                         int hidden = d2 < thick2 ? 0 : ~DepthBody.open(p) & 63;
+                        if (sheared) {
+                            hidden &= ~(DepthBody.WEST | DepthBody.EAST); // the slices stand apart: their ends show
+                        }
                         emit(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, hidden, 0, dim);
                         continue;
                     }
@@ -234,6 +245,22 @@ public final class DepthRenderer {
                     }
                     boolean dented = Math.abs(dent) > 0.02 || deepest > dent + 0.02;
                     int hidden = d2 < thick2 || dented ? 1 << (face ^ 1) : DepthBody.hidden(sm);
+                    // Where the bend sets a neighbouring slice lower along this block's outward axis, the block's side
+                    // toward it shows and its column reaches down past it, so the bend opens no slit.
+                    int shear = 0;
+                    double sink = 0;
+                    if (sheared && face < 4) {
+                        double west = face < 2 ? e[1] * westV : e[2] * westW, east = face < 2 ? e[1] * eastV : e[2] * eastW;
+                        if (west < -0.02) {
+                            shear |= DepthBody.WEST;
+                            sink = -west;
+                        }
+                        if (east < -0.02) {
+                            shear |= DepthBody.EAST;
+                            sink = Math.max(sink, -east);
+                        }
+                        hidden &= ~shear;
+                    }
                     double ox = x - 0.5 - e[0] * move, oy = y - 0.5 + e[1] * move, oz = z - 0.5 + e[2] * move;
                     emitSmooth(out, skin(i, j, k), ox, oy, oz, hidden, dim * fade(dent) * DepthEyes.shade(eye, dent));
                     boolean counted = d < POP_KEPT, seen = d < POP_SEEN && ahead >= d * POP_COS;
@@ -243,8 +270,8 @@ public final class DepthRenderer {
                     // The column: copies inward from the outer block down below the lowest neighbour's outer face
                     // (and one more), however many a steep wall takes, so no gap shows from any side. A copy that
                     // comes or goes does so below that neighbour's face, hidden by it: nothing pops.
-                    int sides = DepthBody.lowerSides(sm);
-                    double drop = DepthBody.drop(sm) + 0.15;
+                    int sides = DepthBody.lowerSides(sm) | shear;
+                    double drop = DepthBody.drop(sm) + sink + 0.15;
                     if (dented) {
                         drop += deepest - dent;
                         sides = 63 & ~(3 << (face & ~1));
@@ -536,7 +563,8 @@ public final class DepthRenderer {
         pos.set(bx + (slideAxis == 0 ? 1 : 0), by + (slideAxis == 1 ? 1 : 0), bz + (slideAxis == 2 ? 1 : 0));
         int b1 = level.getBrightness(LightLayer.BLOCK, pos);
         int block = (int) Math.round((b0 + (b1 - b0) * fr) * 16);
-        return Math.max(block, minBlock * 16) | sky << 20;
+        // A film may light the take (DepthFilm, off in play).
+        return Math.max(block, Math.max(minBlock, tremor.core.depth.DepthFilm.light) * 16) | sky << 20;
     }
 
     private static final ResourceLocation SPECK = tex("speck");
@@ -774,7 +802,7 @@ public final class DepthRenderer {
         int v = lightCache.getOrDefault(key, -1);
         if (v < 0) {
             pos.set(x, y, z);
-            v = level.getBrightness(LightLayer.BLOCK, pos);
+            v = Math.max(level.getBrightness(LightLayer.BLOCK, pos), tremor.core.depth.DepthFilm.light);
             lightCache.put(key, v);
         }
         return v;
