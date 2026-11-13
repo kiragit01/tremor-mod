@@ -735,6 +735,9 @@ public final class Depth {
                 if (e.ticks == FADE_OUT_TICKS + 2) {
                     String said = e.said;
                     bringBack(player);
+                    if ("You got out".equals(said) && tremor.wasteland.BellyEnding.enterFromDark(player)) {
+                        return; // first the belly's ending, under the same black; home after it
+                    }
                     blackout(player, false, FADE_OUT_TICKS);
                     if (said != null) {
                         player.sendSystemMessage(Component.literal(said));

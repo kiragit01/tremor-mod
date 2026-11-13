@@ -78,6 +78,10 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.WastelandGround::onMovementInput);
         game.addListener(tremor.client.wasteland.WastelandGround::onPlayerTickPre);
         game.addListener(tremor.client.wasteland.WastelandGround::onLoggingOut);
+        game.addListener(tremor.client.wasteland.BellyEndingClient::onPlayerTickPre);
+        game.addListener(tremor.client.wasteland.BellyEndingClient::onLoggingOut);
+        game.addListener(tremor.client.wasteland.BellyStainPaint::onRenderLevelStage);
+        game.addListener(tremor.client.wasteland.BellyStainPaint::onLoggingOut);
         game.addListener(tremor.client.wasteland.AbyssLight::onRenderLevelStage);
         game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);
         game.addListener(tremor.client.wasteland.WastelandPilot::onClientTick);

@@ -53,10 +53,16 @@ public final class AbyssLight {
     private AbyssLight() {
     }
 
+    /** The way out as the wasteland's event gives it, or the belly's ending's ({@link BellyEndingClient}) if it has one. */
+    private static TremorWastelandPayload state() {
+        TremorWastelandPayload ending = BellyEndingClient.light();
+        return ending != null ? ending : WastelandGround.state();
+    }
+
     /** Seconds since the way out began to form, or NaN if there is none in this level. */
     private static double age(float partialTick) {
         Minecraft mc = Minecraft.getInstance();
-        TremorWastelandPayload s = WastelandGround.state();
+        TremorWastelandPayload s = state();
         if (mc.level == null || mc.level.dimension() != Wasteland.KEY || !s.waving() || s.waveStart() < 0) {
             return Double.NaN;
         }
@@ -74,7 +80,7 @@ public final class AbyssLight {
         double g = Math.min(1, age / GROW_SECONDS);
         double grow = g * g * (3 - 2 * g);
         double breath = 1 + BREATH * Math.sin(2 * Math.PI * age / BREATH_SECONDS);
-        TremorWastelandPayload s = WastelandGround.state();
+        TremorWastelandPayload s = state();
         Vec3 cam = event.getCamera().getPosition();
         double x = s.holeX() - cam.x, z = s.holeZ() - cam.z;
         double len = Math.hypot(x, z);
@@ -144,7 +150,7 @@ public final class AbyssLight {
         if (!(age > GROW_SECONDS) || mc.player == null || mc.isPaused()) {
             return;
         }
-        TremorWastelandPayload s = WastelandGround.state();
+        TremorWastelandPayload s = state();
         var random = mc.player.getRandom();
         if (random.nextFloat() < 0.03F) {
             double a = random.nextDouble() * Math.PI * 2, r = random.nextDouble() * 2.2;

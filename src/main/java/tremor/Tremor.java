@@ -81,7 +81,7 @@ public final class Tremor {
         game.addListener(tremor.entity.Devour::onDrops);
         // Lowest priority: marks what a dead player's drops are once every other listener has had them.
         game.addListener(EventPriority.LOWEST, LivingDropsEvent.class, tremor.entity.Devour::onPlayerDrops);
-        game.addListener(tremor.entity.Devour::onDeadToss);
+        game.addListener(tremor.entity.Devour::onToss);
         game.addListener(tremor.entity.Devour::onEntityJoin);
         game.addListener(tremor.entity.Devour::onServerStopped);
         game.addListener(tremor.entity.Frenzy::onItemToss);
@@ -134,6 +134,13 @@ public final class Tremor {
         game.addListener(tremor.wasteland.Wasteland::onServerStopped);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoadOld);
+        game.addListener(tremor.wasteland.BellyEnding::onServerTick);
+        game.addListener(tremor.wasteland.BellyEnding::onPlayerLoggedOut);
+        game.addListener(tremor.wasteland.BellyEnding::onLivingDeath);
+        game.addListener(tremor.wasteland.BellyEnding::onChangedDimension);
+        game.addListener(tremor.wasteland.BellyEnding::onServerStopping);
+        game.addListener(tremor.wasteland.BellyEnding::onEntityJoin);
+        game.addListener(tremor.wasteland.BellyEnding::onEntityInteract);
         // The Depth, a prototype of the first frame of 1.5.0's second act, entered by a debug command.
         game.addListener(tremor.depth.Depth::onServerTick);
         game.addListener(tremor.depth.Depth::onSwapHands);
