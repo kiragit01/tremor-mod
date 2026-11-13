@@ -138,14 +138,31 @@ final class SwallowPaint {
      * swallowing settles. {@code cam*} the camera; returns the vertices emitted. Render thread only.
      */
     static int bog(MultiBufferSource.BufferSource out, ClientLevel level, double camX, double camY, double camZ) {
-        if (level == null || !SwallowShape.isBog(AwakeningGround.look()) || !(AwakeningGround.insideShare() > 0)) {
+        if (level == null) {
             return 0;
         }
+        int n = 0;
+        if (SwallowShape.isBog(AwakeningGround.look()) && AwakeningGround.insideShare() > 0) {
+            n += bog(out, level, camX, camY, camZ, AwakeningGround.insideFocus(), AwakeningGround.insideSeconds(),
+                    AwakeningGround.insideShare(), AwakeningGround.look() == SwallowShape.BOG);
+        }
+        // The puddles a player taken by the bog comes back out of after another outcome than a victory.
+        double now = level.getGameTime() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        for (tremor.network.TremorPuddlePayload puddle : tremor.client.awakening.ClientPuddles.all()) {
+            double share = tremor.client.awakening.ClientPuddles.share(puddle, now);
+            if (share > 0) {
+                n += bog(out, level, camX, camY, camZ, new Vec3(puddle.x(), puddle.y(), puddle.z()),
+                        (now - puddle.start()) / 20, share, true);
+            }
+        }
+        return n;
+    }
+
+    /** One bog: {@code focus} the feet it spreads from, {@code stain} one stain or else dabs face by face. */
+    private static int bog(MultiBufferSource.BufferSource out, ClientLevel level, double camX, double camY,
+                           double camZ, Vec3 focus, double secondsNow, double shareNow, boolean stain) {
         sprites(level);
-        boolean stain = AwakeningGround.look() == SwallowShape.BOG;
         VertexConsumer solid = out.getBuffer(RenderType.solid());
-        Vec3 focus = AwakeningGround.insideFocus();
-        double secondsNow = AwakeningGround.insideSeconds(), shareNow = AwakeningGround.insideShare();
         int fx = net.minecraft.util.Mth.floor(focus.x()), fy = net.minecraft.util.Mth.floor(focus.y() - 1e-3);
         int fz = net.minecraft.util.Mth.floor(focus.z());
         int span = 2 * BOG_REACH + 3;

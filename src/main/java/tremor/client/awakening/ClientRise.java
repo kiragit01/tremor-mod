@@ -28,13 +28,20 @@ public final class ClientRise {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         TremorAwakeningPayload state = mc.level == null || player == null ? null : ClientEmerge.state();
-        if (state == null || !SwallowShape.isBog(state.look()) || state.phase() != Phase.SETTLING
-                || !player.getUUID().equals(state.target()) || mc.level.getGameTime() < state.phaseStart()
-                || mc.isPaused()) {
+        double top;
+        if (state != null && SwallowShape.isBog(state.look()) && state.phase() == Phase.SETTLING
+                && player.getUUID().equals(state.target()) && mc.level.getGameTime() >= state.phaseStart()) {
+            top = state.focus().y();
+        } else if (player != null && ClientPuddles.mine() != null && !tremor.client.ClientBlackout.dark()) {
+            // Back after another outcome: out of the puddle once the screen is clear.
+            top = ClientPuddles.mine().y();
+        } else {
             reached = Double.NaN;
             return;
         }
-        double top = state.focus().y();
+        if (mc.isPaused()) {
+            return;
+        }
         if (Double.isNaN(reached)) {
             reached = player.getY();
         }

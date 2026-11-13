@@ -340,6 +340,7 @@ final class Awakening {
         }
         focus = at;
         bogReturn = bog && Quicksand.fits(level, focus, 1);
+        BogReturn.forget(target); // a victory's return is its own
         if (bogReturn) {
             quicksand = new Quicksand(level, focus, 1);
             quicksand.quiet = true;
@@ -770,6 +771,9 @@ final class Awakening {
 
     /** The hollow takes the target from where they stepped in, the screen going dark. */
     private void swallow(ServerPlayer player) {
+        if (bog) {
+            BogReturn.taken(player);
+        }
         try {
             hollowEvent = HollowManager.enter(player, new tremor.hollow.Origin(level.dimension(),
                     new net.minecraft.world.phys.Vec3(focus.x(), focus.y(), focus.z()), player.getYRot(),
@@ -908,7 +912,7 @@ final class Awakening {
         return new Vec3(v.x, v.y, v.z);
     }
 
-    private static String text(Vec3 v) {
+    static String text(Vec3 v) {
         return String.format(Locale.ROOT, "%.1f %.1f %.1f", v.x(), v.y(), v.z());
     }
 }

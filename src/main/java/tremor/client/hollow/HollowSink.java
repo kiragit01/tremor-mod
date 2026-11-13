@@ -40,7 +40,7 @@ public final class HollowSink {
         TremorHollowStatePayload state = mc.level == null || player == null || player.isDeadOrDying() ? null
                 : ClientHollow.state();
         previous = current;
-        under = false;
+        surface = Double.NaN;
         double sink = state != null ? state.sink() : mc.level == null || player == null || player.isDeadOrDying() ? 0
                 : quicksand(player);
         current = SinkCurve.approach(current, sink, TICK_SECONDS);
@@ -59,7 +59,11 @@ public final class HollowSink {
         if (rise != null && tremor.core.shape.SwallowShape.isBog(rise.look())
                 && player.getUUID().equals(rise.target())) {
             // Rising out of the bog: dark until the eyes are well out of it.
-            return bog(tremor.hollow.level.SinkTracker.sink(rise.focus().y() + BOG_MARGIN, player.getY(), eye));
+            return bog(rise.focus().y(), player, eye);
+        }
+        tremor.network.TremorPuddlePayload puddle = tremor.client.awakening.ClientPuddles.mine();
+        if (puddle != null) {
+            return bog(puddle.y(), player, eye);
         }
         if (ambush == null || !ambush.ambush() && !tremor.core.shape.SwallowShape.isBog(ambush.look())
                 || ambush.phase() != tremor.network.TremorAwakeningPayload.Phase.SWALLOWING
@@ -70,24 +74,33 @@ public final class HollowSink {
         if (ambush.ambush()) {
             return tremor.hollow.level.SinkTracker.sink(ambush.focus().y(), player.getY(), eye);
         }
-        return bog(tremor.hollow.level.SinkTracker.sink(ambush.focus().y() + BOG_MARGIN, player.getY(), eye));
+        return bog(ambush.focus().y(), player, eye);
     }
 
-    /** A bog's sink, noting whether the eyes are as good as under its surface ({@link #under}). */
-    private static double bog(double sink) {
-        under = sink >= 1;
-        return sink;
+    /** A bog's sink, its surface {@code top} noted for {@link #black}. */
+    private static double bog(double top, LocalPlayer player, double eye) {
+        surface = top;
+        return tremor.hollow.level.SinkTracker.sink(top + BOG_MARGIN, player.getY(), eye);
     }
+
+    /** The surface of the bog the local player is going into or coming out of, NaN if none. */
+    private static double surface = Double.NaN;
 
     /**
-     * Whether the local player's eyes are under the surface of a bog (or {@link #BOG_MARGIN} short of it): the screen
-     * is wholly black then ({@link SinkOverlay}), so the blocks round the eyes are never seen from inside.
+     * How black the screen is over everything (0..1) for eyes at {@code eyeY} (this frame's, so it never lags them):
+     * wholly black once they are {@link #BLACK_FROM} over the bog's surface or lower, so the block they go into is
+     * never seen lit from inside, none from {@link #BLACK_FROM} + {@link #BLACK_RAMP} up: about a quarter of a second
+     * at the speed they sink or rise there. 0 without a bog.
      */
-    private static boolean under;
-
-    public static boolean under() {
-        return under;
+    public static double black(double eyeY) {
+        if (Double.isNaN(surface)) {
+            return 0;
+        }
+        return Math.max(0, Math.min(1, (surface + BLACK_FROM + BLACK_RAMP - eyeY) / BLACK_RAMP));
     }
+
+    /** {@link #black}: wholly black this far over the surface (blocks), clear this much higher. */
+    private static final double BLACK_FROM = 0.05, BLACK_RAMP = 0.22;
 
     /** How far over the bog's surface (blocks) the eyes are as the dark closes wholly. */
     private static final double BOG_MARGIN = 0.45;

@@ -53,9 +53,19 @@ public final class SinkOverlay {
     }
 
     private static void render(GuiGraphics graphics, DeltaTracker delta) {
-        if (HollowSink.under() && net.minecraft.client.Minecraft.getInstance().options.getCameraType().isFirstPerson()) {
-            graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(), 0xFF000000);
-            return;
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player != null && mc.options.getCameraType().isFirstPerson()) {
+            // Going under a bog or coming out of it: black over everything as the eyes near its surface.
+            float pt = delta.getGameTimeDeltaPartialTick(false);
+            double black = HollowSink.black(net.minecraft.util.Mth.lerp(pt, mc.player.yo, mc.player.getY())
+                    + mc.player.getEyeHeight());
+            if (black > 0) {
+                graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(),
+                        (int) Math.round(255 * black) << 24);
+                if (black >= 1) {
+                    return;
+                }
+            }
         }
         double sink = HollowSink.at(delta.getGameTimeDeltaPartialTick(false));
         if (SinkCurve.edge(sink) < INVISIBLE) {
