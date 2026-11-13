@@ -49,6 +49,8 @@ public final class DepthClient {
     private static final int SNOW_PER_TICK = 2;
     /** None nearer the camera than this (blocks), coming in from nothing out to {@link #SNOW_FULL}: never in the face. */
     private static final double SNOW_NEAR = 5, SNOW_FULL = 9;
+    /** The slow current the snow drifts on (blocks a tick): level, a little sinking, the same way everywhere. */
+    private static final double[] CURRENT = {0.0042, -0.0018, 0.0026};
     /** Closer than this to the creature's side (blocks) the player is pushed away from it, harder the closer. */
     private static final double PUSH_FROM = 3.5;
     /**
@@ -548,9 +550,10 @@ public final class DepthClient {
             // Never opaque: a third of what it was.
             peak = 0.18f + random.nextFloat() * 0.13f;
             alpha = 0;
-            xd = (random.nextDouble() - 0.5) * 0.008;
-            yd = -0.002 - random.nextDouble() * 0.004;
-            zd = (random.nextDouble() - 0.5) * 0.008;
+            // All one way, as one slow current, each a little off it.
+            xd = CURRENT[0] + (random.nextDouble() - 0.5) * 0.0015;
+            yd = CURRENT[1] + (random.nextDouble() - 0.5) * 0.0015;
+            zd = CURRENT[2] + (random.nextDouble() - 0.5) * 0.0015;
             friction = 1;
             gravity = 0;
             hasPhysics = false;

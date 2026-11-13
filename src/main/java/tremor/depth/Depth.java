@@ -1181,6 +1181,8 @@ public final class Depth {
             Blocks.POLISHED_BLACKSTONE};
     /** The faint warm light in each shelter's pocket. */
     static final int SHELTER_LIGHT = 10;
+    /** How far down the shelters' chains run (y): a little over the floor, far out of sight. */
+    static final int CHAIN_BOTTOM = 4;
 
     /**
      * Builds the route's shelters ({@link DepthShelter}) under the black of arrival, so none appears in sight. Written
@@ -1195,9 +1197,32 @@ public final class Depth {
             for (int[] c : DepthShelter.cells(e.seed, i)) {
                 BlockPos pos = origin.offset(c[0], c[1], c[2]);
                 BlockState state = c[3] == DepthShelter.AIR ? Blocks.AIR.defaultBlockState()
-                        : c[3] == DepthShelter.LIGHT ? Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, SHELTER_LIGHT)
+                        // The pocket's light is a lantern hung from its roof: no light without a thing that gives it.
+                        : c[3] == DepthShelter.LIGHT ? Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true)
                         : palette[c[3]].defaultBlockState();
                 level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+                e.built.add(pos);
+                blocks.add(pos);
+            }
+            // A chain from under the shell straight down into the dark, nearly to the floor: it gives the depth its
+            // scale. Last in the list, so a shelter that is eaten loses it first, from its unseen bottom up.
+            double ax = e.route.x(i + 1) - e.route.x(i - 1), az = e.route.z(i + 1) - e.route.z(i - 1);
+            BlockState link = Blocks.CHAIN.defaultBlockState().setValue(net.minecraft.world.level.block.ChainBlock.WATERLOGGED, true);
+            // The line's fixing: a lantern on a link of chain under the shell. The client draws the lantern (so the
+            // first one reads far off through the fog); its light is a real light block where it hangs.
+            int[] lamp = DepthShelter.chain(e.seed, i, ax, az);
+            BlockPos fix = origin.offset(lamp[0], lamp[1], lamp[2]);
+            level.setBlock(fix, link, Block.UPDATE_CLIENTS);
+            level.setBlock(fix.below(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15)
+                    .setValue(LightBlock.WATERLOGGED, true), Block.UPDATE_CLIENTS);
+            e.built.add(fix);
+            e.built.add(fix.below());
+            blocks.add(fix);
+            blocks.add(fix.below());
+            int[] chain = DepthShelter.rope(e.seed, i, ax, az);
+            for (int y = origin.getY() + chain[1]; y >= CHAIN_BOTTOM; y--) {
+                BlockPos pos = new BlockPos(origin.getX() + chain[0], y, origin.getZ() + chain[2]);
+                level.setBlock(pos, link, Block.UPDATE_CLIENTS);
                 e.built.add(pos);
                 blocks.add(pos);
             }

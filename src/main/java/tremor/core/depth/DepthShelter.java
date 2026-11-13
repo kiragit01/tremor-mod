@@ -122,6 +122,57 @@ public final class DepthShelter {
         return out;
     }
 
+    /** The columns beside the throat ({@code x, z} from the origin) a shelter's chain may hang in. */
+    private static final int[][] BESIDE = {{-1, 0}, {2, 1}, {0, -1}, {1, 2}, {-1, 1}, {2, 0}, {1, -1}, {0, 2}};
+
+    /**
+     * Where shelter {@code index}'s lantern hangs, on a link of chain from the shell ({@code {x, y, z}} from the origin,
+     * the chain's cell; the lantern hangs in the cell under it): in a column beside the throat,
+     * on one side or the other of the route's way through it {@code (ax, az)} (level, need not be unit), so that it is
+     * never in the way in or out; {@code y} the first cell of open water under the shell there. The chain runs down from
+     * it into the dark, and the line is tied to it just under the shell. The pocket's walls stand in every such column,
+     * so there is always a shell to hang from.
+     */
+    public static int[] chain(long seed, int index, double ax, double az) {
+        List<int[]> cells = cells(seed, index);
+        double l = Math.max(1e-9, Math.hypot(ax, az));
+        boolean flip = Math.floorMod(seed * 31 + index * 7L, 2L) == 1;
+        // The columns most square to the way first, one side or the other by the seed.
+        int[][] order = BESIDE.clone();
+        java.util.Arrays.sort(order, java.util.Comparator.comparingDouble((int[] c) -> {
+            double ox = c[0] - 0.5, oz = c[1] - 0.5, ol = Math.hypot(ox, oz);
+            double along = Math.abs(ox * ax + oz * az) / (ol * l), side = (ox * az - oz * ax) / (ol * l);
+            return Math.round(along * 10) + (flip == side > 0 ? 0 : 0.5);
+        }));
+        for (int[] c : order) {
+            int lowest = Integer.MAX_VALUE;
+            for (int[] cell : cells) {
+                if (cell[0] == c[0] && cell[2] == c[1] && cell[3] < AIR) {
+                    lowest = Math.min(lowest, cell[1]);
+                }
+            }
+            if (lowest != Integer.MAX_VALUE) {
+                return new int[]{c[0], lowest - 1, c[1]};
+            }
+        }
+        return new int[]{-1, -1, 0};
+    }
+
+    /**
+     * Where shelter {@code index}'s long chain hangs from: the column across the throat from its lantern's
+     * ({@link #chain}), {@code y} the first cell of open water under the shell there.
+     */
+    public static int[] rope(long seed, int index, double ax, double az) {
+        int[] lamp = chain(seed, index, ax, az);
+        int x = 1 - lamp[0], z = 1 - lamp[2], lowest = Integer.MAX_VALUE;
+        for (int[] cell : cells(seed, index)) {
+            if (cell[0] == x && cell[2] == z && cell[3] < AIR) {
+                lowest = Math.min(lowest, cell[1]);
+            }
+        }
+        return new int[]{x, lowest == Integer.MAX_VALUE ? -1 : lowest - 1, z};
+    }
+
     private static double dist(int[] c) {
         double dx = c[0] + 0.5 - 1, dy = c[1] + 0.5 - 1, dz = c[2] + 0.5 - 1;
         return dx * dx + dy * dy + dz * dz;

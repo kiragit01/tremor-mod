@@ -338,9 +338,9 @@ public final class DepthRenderer {
     }
 
     /**
-     * The route as the client draws it, after the first frame: each shelter's faint warm light, a small bright core in
-     * its pocket and soft glows round it, the widest twice as wide as the shell, so the dark shell stands against it
-     * from any side; seen as far as the fog lets it.
+     * The route as the client draws it, after the first frame: under each shelter its lantern on a link of chain, where
+     * the line is tied, drawn with the fog held back to the edge of sight (so the first shelter's, laid there, is the
+     * one thing seen far off, and it comes out of the fog rather than appearing); and the line with its lanterns.
      */
     private static void route(net.minecraft.client.Camera camera, double t, float partialTick) {
         DepthRoute r = DepthClient.route();
@@ -350,24 +350,27 @@ public final class DepthRenderer {
         double show = smooth((t - DepthMotion.END) / ROUTE_FADE);
         Vector3f left = camera.getLeftVector(), up = camera.getUpVector();
         MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
-        VertexConsumer out = buffers.getBuffer(RenderType.eyes(GLOW));
+        buffers.endBatch();
+        double vis = DepthClient.state().visibility();
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
-            double alive = show * DepthClient.shelterLeft(i, partialTick);
-            if (alive <= 0.003) {
+            double left1 = DepthClient.shelterLeft(i, partialTick);
+            if (left1 <= 0) {
                 continue;
             }
-            double x = Math.floor(r.x(i)) + DepthShelter.POCKET_X - camX, y = Math.floor(r.y(i)) + DepthShelter.POCKET_Y
-                    + 0.3 - camY, z = Math.floor(r.z(i)) + DepthShelter.POCKET_Z - camZ;
-            // A slow uneven breathing of the light, each its own; far off it is made up for the fog that eats it (the
-            // fog's own straight fall from a twentieth of the visibility to all of it), so the first shelter's light,
-            // laid near the edge of sight, is seen there and nothing else.
-            double vis = DepthClient.state().visibility(), d = Math.sqrt(x * x + y * y + z * z);
-            double fogged = Math.max(0, Math.min(0.8, (d - 0.05 * vis) / (0.95 * vis)));
-            double breath = (0.9 + 0.1 * Math.sin(t * 1.3 + i * 2.1) * Math.sin(t * 0.47 + i)) / (1 - fogged);
-            billboard(out, left, up, x, y, z, 1.4, WARM_R, WARM_G, WARM_B, (float) (0.9 * alive * breath));
-            billboard(out, left, up, x, y, z, 7, WARM_R, WARM_G * 0.9f, WARM_B * 0.8f, (float) (0.55 * alive * breath));
-            billboard(out, left, up, x, y, z, 17, WARM_R, WARM_G * 0.85f, WARM_B * 0.7f, (float) (0.5 * alive * breath));
+            double[] lamp = lineEnd(r, i);
+            // Once the shelter is eaten its lantern falls away into the maw that took it.
+            double fall = 6 * (1 - left1) * (1 - left1);
+            lantern(lamp[0], lamp[1] - fall, lamp[2], buffers);
         }
+        float fogStart = com.mojang.blaze3d.systems.RenderSystem.getShaderFogStart(),
+                fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
+        // As the route comes out of the dark the held-back fog widens from nothing, so no lantern appears at once.
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart((float) ((vis - LAMP_FADE) * show));
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd((float) ((vis + LAMP_FADE) * show + 0.5));
+        buffers.endBatch();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
+        VertexConsumer out = buffers.getBuffer(RenderType.eyes(GLOW));
         // The cave at the tunnels' end: a warm glow round each of its lights, dim, as a shelter's pocket.
         tremor.core.depth.DepthTunnels tunnels = DepthClient.tunnels();
         if (tunnels != null && DepthClient.state().tunnels() >= 0) {
@@ -388,11 +391,20 @@ public final class DepthRenderer {
         // No glow in the hole: the line's last lantern, fixed to the wall beside it, shows where it is.
         buffers.endBatch();
         line(r, t, show, buffers, left, up, DepthClient.eatenTo(partialTick));
+        // The line's lanterns come out of the dark with it too: the fog drawn in close at first.
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart((float) (fogStart * show));
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd((float) (fogEnd * show + 0.5));
         buffers.endBatch();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(fogStart);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(fogEnd);
     }
 
-    /** The line: how far apart its small lights are (blocks), how much it sags in a leg's middle (of the leg's length). */
-    private static final double LINE_LIGHTS = 4, SAG = 0.035;
+    /** The line: how far apart the lanterns hung from it are (blocks), how much it sags in a leg's middle (of its length). */
+    private static final double LINE_LIGHTS = 14, SAG = 0.035;
+    /** Over how far round the visibility a shelter's lantern comes out of the fog (blocks either way). */
+    private static final double LAMP_FADE = 6;
+    private static final net.minecraft.world.level.block.state.BlockState LANTERN = net.minecraft.world.level.block.Blocks.LANTERN
+            .defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true);
     /** How far across the wall from the hole's mouth the line's last lantern is fixed (blocks). */
     private static final double WALL_LANTERN = 2;
 
@@ -425,8 +437,9 @@ public final class DepthRenderer {
             return new double[]{Math.floor(r.x(i)) + 0.5 - n[0] * 0.62 - n[1] * WALL_LANTERN,
                     Math.floor(r.y(i)) + 0.5, Math.floor(r.z(i)) + 0.5 - n[1] * 0.62 + n[0] * WALL_LANTERN};
         }
-        return new double[]{Math.floor(r.x(i)) + DepthShelter.MOUTH_X, Math.floor(r.y(i)) + DepthShelter.MOUTH_Y - 1.5,
-                Math.floor(r.z(i)) + DepthShelter.MOUTH_Z};
+        // Tied where the shelter's lantern hangs from its link of chain under the shell.
+        int[] c = DepthShelter.chain(DepthClient.state().seed(), i, r.x(i + 1) - r.x(i - 1), r.z(i + 1) - r.z(i - 1));
+        return new double[]{Math.floor(r.x(i)) + c[0] + 0.5, Math.floor(r.y(i)) + c[1], Math.floor(r.z(i)) + c[2] + 0.5};
     }
 
     /**
@@ -463,7 +476,6 @@ public final class DepthRenderer {
             }
         }
         buffers.endBatch(RenderType.lines());
-        VertexConsumer glows = buffers.getBuffer(RenderType.eyes(GLOW));
         for (int leg = 1; leg + 1 < r.count(); leg++) {
             double len = r.s(leg + 1) - r.s(leg);
             boolean last = leg + 2 == r.count();
@@ -479,12 +491,20 @@ public final class DepthRenderer {
                 if (x * x + y * y + z * z > reach2) {
                     continue;
                 }
-                // Each light flickers a little at its own pace, never out.
-                double flicker = 0.85 + 0.15 * Math.sin(t * 2.3 + d * 1.7 + leg);
-                billboard(glows, left, up, x, y, z, 0.16, 1.0f, 0.86f, 0.62f, (float) (0.95 * show * flicker));
-                billboard(glows, left, up, x, y, z, 0.8, 1.0f, 0.8f, 0.55f, (float) (0.2 * show * flicker));
+                lantern(p[0], p[1], p[2], buffers);
             }
         }
+    }
+
+    /**
+     * The game's own lantern hung from {@code (x, y, z)} (world; the top of its bail), drawn as the block it is at full
+     * brightness: a light with the thing that gives it.
+     */
+    private static void lantern(double x, double y, double z, MultiBufferSource buffers) {
+        com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
+        pose.translate(x - camX - 0.5, y - camY - 0.95, z - camZ - 0.5);
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(LANTERN, pose, buffers, 0xF000F0,
+                net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
     }
 
     /**
