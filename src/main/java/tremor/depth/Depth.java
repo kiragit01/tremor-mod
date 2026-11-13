@@ -565,6 +565,7 @@ public final class Depth {
             return;
         }
         e.ticks++;
+        holdFloating(e);
         switch (e.phase) {
             case ENTERING -> {
                 if (e.ticks == FADE_IN_TICKS) {
@@ -1822,14 +1823,23 @@ public final class Depth {
     private static void floatingLampLights(Event e, ServerLevel level, Map<BlockPos, Integer> wanted) {
         e.floating.removeIf(item -> item.isRemoved() || item.level() != level);
         for (var item : e.floating) {
-            Vec3 v = item.getDeltaMovement();
-            item.setDeltaMovement(v.x * 0.5, 0, v.z * 0.5);
             if (item.getItem().is(tremor.item.TremorItems.LAMP.get())) {
                 BlockPos pos = BlockPos.containing(item.position().add(0, 0.2, 0));
                 if (!e.keep.contains(pos)) {
                     wanted.merge(pos, FLOATING_LAMP_LIGHT, Math::max);
                 }
             }
+        }
+    }
+
+    /**
+     * The lamps floating are held still every tick: held only with the beam (every other tick), the water's lift in
+     * between added up and a lamp rose four blocks in a minute.
+     */
+    private static void holdFloating(Event e) {
+        for (var item : e.floating) {
+            Vec3 v = item.getDeltaMovement();
+            item.setDeltaMovement(v.x * 0.5, 0, v.z * 0.5);
         }
     }
 
