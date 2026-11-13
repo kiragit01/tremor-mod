@@ -80,6 +80,7 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.WastelandGround::onLoggingOut);
         game.addListener(tremor.client.wasteland.AbyssLight::onRenderLevelStage);
         game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);
+        game.addListener(tremor.client.wasteland.WastelandPilot::onClientTick);
         // After the haze above: the wave darkens and closes it as it comes, moves the air and shakes the view.
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.wasteland.WaveDread::onRenderFog);

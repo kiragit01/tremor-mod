@@ -114,6 +114,9 @@ public final class Wasteland {
         /** Where the player was {@code speedTicks} ago, and how fast they ran over the last half second. */
         double lastX, lastZ, runSpeed = FrontTrajectory.SPRINT;
         int speedTicks;
+        /** For the proof's table: the least and summed gap while the wave was within reach, over how many ticks. */
+        double least = Double.MAX_VALUE, sumGap;
+        int heeled, reported;
         /** Whether the screen is going dark as the wave closes over the player. */
         boolean closing;
         /** Whether the sinking leads on into the Depth ({@code tremor.depth.Depth}) instead of home. */
@@ -156,7 +159,14 @@ public final class Wasteland {
                 speedTicks = 0;
             }
             double speed = runSpeed;
-            trajectory.step(0.05, ahead, toOil, speed);
+            trajectory.step(0.05, ahead, toOil, speed, tremor.core.chase.ChasePace.of(p.level().getDifficulty().getId()));
+            if (toOil > 0 && ahead - FrontTrajectory.LEAD < 2 * tremor.core.chase.ChasePace.wanted(
+                    tremor.core.chase.ChasePace.of(p.level().getDifficulty().getId()), FrontTrajectory.SPRINT)) {
+                // For the proof's table: how near it kept while the player ran within its reach.
+                least = Math.min(least, ahead - FrontTrajectory.LEAD);
+                sumGap += ahead - FrontTrajectory.LEAD;
+                heeled++;
+            }
             if (gameTime % 20 == 0) {
                 // For the film's report: how the wave keeps to the runner.
                 Tremor.LOGGER.info(String.format(java.util.Locale.ROOT,
@@ -363,6 +373,7 @@ public final class Wasteland {
             blackout(player, false, CAUGHT_DARK_TICKS);
         }
         if (under >= CATCH_HEIGHT) {
+            report(e, level, "caught");
             change(e, player, Phase.CAUGHT);
             return;
         }
@@ -374,6 +385,10 @@ public final class Wasteland {
         } else {
             e.stillTicks++;
         }
+        if (inOil && e.phase == Phase.WAVE && e.heeled >= 0 && e.reported == 0) {
+            report(e, level, "reached the oil");
+            e.reported = 1;
+        }
         if (inOil && e.stillTicks >= STILL_TICKS) {
             // The oil itself takes one who stands: the deep oil is made under them, and the bed gives way as below.
             WastelandScene.sinkUnder(level, e.lid, player.getX(), player.getZ(), e.holeX, e.holeZ);
@@ -381,6 +396,13 @@ public final class Wasteland {
         } else if (inOil && Math.hypot(player.getX() - (e.holeX + 0.5), player.getZ() - (e.holeZ + 0.5)) <= e.dropAt) {
             change(e, player, Phase.SINKING);
         }
+    }
+
+    /** One line for the proof's table: how the run went and how near the wave kept while it was within reach. */
+    private static void report(Event e, ServerLevel level, String how) {
+        Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "wasteland report: %s; least %.1f mean %.1f blocks"
+                        + " behind; %.1f s after the wave began", how, e.heeled == 0 ? Double.NaN : e.least,
+                e.heeled == 0 ? Double.NaN : e.sumGap / e.heeled, (level.getGameTime() - e.waveStart) / 20.0));
     }
 
     /**
