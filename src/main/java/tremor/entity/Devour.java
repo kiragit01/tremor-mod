@@ -242,7 +242,9 @@ public final class Devour {
      * for a while, what a player dropped by dying ({@link #onPlayerDrops}, {@link #onToss}).
      */
     public static boolean takeable(net.minecraft.world.entity.item.ItemEntity item) {
-        return item.isAlive() && item.getAge() != UNLIMITED_AGE && !ofFreshDeath(item);
+        // A shard is the ground's already (Frenzy): the little hill takes it and counts it toward a batch (Ritual).
+        return item.isAlive() && item.getAge() != UNLIMITED_AGE && !ofFreshDeath(item)
+                && !item.getItem().is(tremor.item.TremorItems.SHARD.get());
     }
 
     /** Whether {@code item} was dropped by a player who died no longer ago than the bump leaves such things. */

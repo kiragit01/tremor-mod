@@ -246,19 +246,27 @@ public final class Wasteland {
     private static int enterCommand(CommandContext<CommandSourceStack> ctx, Long seed, boolean toDepth)
             throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event != null) {
-            ctx.getSource().sendFailure(Component.literal("The wasteland is already in use"));
+        if (!enter(player, seed, toDepth)) {
+            ctx.getSource().sendFailure(Component.literal(event != null ? "The wasteland is already in use"
+                    : "The wasteland dimension is missing"));
             return 0;
         }
-        if (player.server.getLevel(KEY) == null) {
-            ctx.getSource().sendFailure(Component.literal("The wasteland dimension is missing"));
-            return 0;
+        ctx.getSource().sendSuccess(() -> Component.literal("Into the wasteland"), false);
+        return 1;
+    }
+
+    /**
+     * Takes {@code player} into the wasteland: the screen goes dark and the scene begins (also the shards' ritual,
+     * {@code tremor.entity.Ritual}, under its own black). False if the wasteland is in use or missing.
+     */
+    public static boolean enter(ServerPlayer player, Long seed, boolean toDepth) {
+        if (event != null || player.server.getLevel(KEY) == null) {
+            return false;
         }
         event = new Event(player, seed != null ? seed : player.getRandom().nextLong());
         event.toDepth = toDepth;
         blackout(player, true, FADE_IN_TICKS);
-        ctx.getSource().sendSuccess(() -> Component.literal("Into the wasteland"), false);
-        return 1;
+        return true;
     }
 
     private static int leaveCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {

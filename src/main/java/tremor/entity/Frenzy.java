@@ -37,7 +37,9 @@ import java.util.UUID;
  * following them; reaching them starts an Awakening
  * with a build-up too short to run from ({@link AwakeningManager#frenzy}). A frenzy that has not reached the player
  * in {@code items.frenzySeconds}, or whose player died, left or went into the hollow, dies down: the entity hunts on
- * as usual. One frenzy per level; not saved (after a restart the entity is itself again). Server thread only;
+ * as usual. The frenzy starts once the ground has taken the shard in, and only for a shard given alone: shards given
+ * together are a batch, which calls a ritual or, short of one, starts the frenzy when the ground stops waiting
+ * ({@link Ritual}). One frenzy per level; not saved (after a restart the entity is itself again). Server thread only;
  * registered by {@link Tremor}.
  */
 public final class Frenzy {
@@ -64,11 +66,14 @@ public final class Frenzy {
     private static final class Swallow {
         final ItemEntity shard;
         final long thrown;
+        /** The player who threw it, whose frenzy it starts; null for one dropped by a death. */
+        final UUID thrower;
         long landed = -1;
 
-        Swallow(ItemEntity shard, long thrown) {
+        Swallow(ItemEntity shard, long thrown, UUID thrower) {
             this.shard = shard;
             this.thrown = thrown;
+            this.thrower = thrower;
         }
     }
 
@@ -85,9 +90,14 @@ public final class Frenzy {
                 || item.getOwner() != player || tremor.TremorSwitch.off(level)) {
             return; // not thrown by the player: the show item of /give (the test of 1.3.1 started a frenzy)
         }
-        // The ground takes it, whatever comes of the frenzy: nobody gets it back.
-        takeAway(level, item);
-        if (FRENZIES.containsKey(level)) {
+        // The ground takes it, whatever comes of the frenzy: nobody gets it back. The frenzy starts once it is taken
+        // in, unless it is one of a batch given at once (Ritual).
+        takeAway(level, item, player.getUUID());
+    }
+
+    /** The frenzy over a shard {@code player} threw starts (unless one runs in the level already). */
+    static void begin(ServerLevel level, ServerPlayer player) {
+        if (FRENZIES.containsKey(level) || !player.isAlive() || player.isSpectator() || player.level() != level) {
             return; // one frenzy at a time
         }
         TremorRuntime runtime = TremorManager.nearest(level, player.getX(), player.getY(), player.getZ());
@@ -150,11 +160,17 @@ public final class Frenzy {
      * back.
      */
     public static void takeAway(ServerLevel level, ItemEntity item) {
+        takeAway(level, item, null);
+    }
+
+    /** {@link #takeAway}, a shard {@code thrower} threw (null: dropped by a death): its frenzy starts once taken in. */
+    private static void takeAway(ServerLevel level, ItemEntity item, UUID thrower) {
         if (!item.getItem().is(TremorItems.SHARD.get()) || HollowDimension.is(level)) {
             return;
         }
         item.setNeverPickUp();
-        SWALLOWS.computeIfAbsent(level, l -> new java.util.ArrayList<>()).add(new Swallow(item, level.getGameTime()));
+        SWALLOWS.computeIfAbsent(level, l -> new java.util.ArrayList<>())
+                .add(new Swallow(item, level.getGameTime(), thrower));
     }
 
     /** Leads the frenzy of every level on: the route after the player, the end; and the ground takes the shards. */
@@ -239,6 +255,10 @@ public final class Frenzy {
             } else if (now - s.landed >= SWALLOW_TICKS) {
                 takeIn(level, shard);
                 it.remove();
+                ServerPlayer thrower = s.thrower == null ? null : level.getServer().getPlayerList().getPlayer(s.thrower);
+                if (thrower != null) {
+                    Ritual.shardTaken(level, shard, thrower); // a frenzy, or a batch calling the multitude
+                }
             }
         }
         if (swallows.isEmpty()) {
@@ -281,6 +301,16 @@ public final class Frenzy {
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
         FRENZIES.clear();
         SWALLOWS.clear();
+    }
+
+    /** The frenzy of the level, if any, dies down: a ritual takes over ({@link Ritual}). Returns its tremor, or null. */
+    static TremorRuntime calm(ServerLevel level) {
+        State state = FRENZIES.get(level);
+        if (state == null) {
+            return null;
+        }
+        end(level, state.runtime.entity(), "a ritual takes over");
+        return state.runtime;
     }
 
     private static void end(ServerLevel level, TremorEntity entity, String why) {

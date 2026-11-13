@@ -38,6 +38,7 @@ import java.util.stream.Collectors;
  *                              forward+sprint (vanilla rules: sprint only works together with forward and not while
  *                              sneaking); attack keeps mining the block under the crosshair like a held left button
  * lookat &lt;x&gt; &lt;y&gt; &lt;z&gt;           turn the camera toward a point (from the player's eyes)
+ * lookat tremor                turn the camera toward the middle of the biggest tremor's hill drawn now (none: stay)
  * press &lt;keys&gt;                 press movement keys (as for hold) and go on at once: they stay down while the steps
  *                              after it run (shots of a player who keeps sneaking), until release or the next hold ends
  * release                      release all movement keys now and stop sprinting
@@ -284,7 +285,10 @@ record Script(Path path, List<Step> steps) {
                     yield new Step(line, source, Kind.LOOK, "", 0, yaw, pitch, Set.of(), "");
                 }
                 case "lookat" -> {
-                    expectArgs(args, 3, 3, "lookat <x> <y> <z>");
+                    if (args.length == 1 && args[0].equalsIgnoreCase("tremor")) {
+                        yield Step.of(line, source, Kind.LOOKAT, "tremor", 0);
+                    }
+                    expectArgs(args, 3, 3, "lookat <x> <y> <z> | lookat tremor");
                     for (String a : args) {
                         parseDouble(a);
                     }

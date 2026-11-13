@@ -78,6 +78,8 @@ public final class WorldSilence {
     private static volatile boolean on;
     /** Gain of the sounds of the world now: 1 when there is no silence. Also read on the sound thread. */
     private static volatile float gain = 1;
+    /** The stillness of the shards' ritual is on ({@link #ritualStill}). */
+    private static boolean ritualStill, ritualQuiet;
     /** The sound engine, as the last sound played showed it; every playing sound was played through it. */
     private static SoundEngine engine;
     private static boolean channelsResolved;
@@ -115,6 +117,12 @@ public final class WorldSilence {
         boolean hollow = HollowSounds.heard(mc) != null || HollowSounds.arriving(mc);
         boolean heard = hollow || AwakeningSounds.heard(mc) != null;
         double floor = heard || depth > 0 ? TremorConfig.CLIENT.silenceFloor.get() : 1;
+        // The stillness of the shards' ritual: the world falls wholly silent, and comes back from that silence.
+        ritualQuiet = ritualStill || ritualQuiet && depth > 0;
+        if (ritualQuiet) {
+            heard |= ritualStill;
+            floor = 0;
+        }
         silenced = heard && floor < 1;
         if (!mc.isPaused()) {
             depth = hollow && silenced ? 1 : AwakeningTone.silenceDepth(depth, silenced, TICK_SECONDS);
@@ -308,8 +316,15 @@ public final class WorldSilence {
                 + "it started with while the world falls silent", e.toString());
     }
 
+    /** The shards' ritual's stillness begins or ends ({@code tremor.network.TremorRitualPayload}). */
+    public static void ritualStill(boolean still) {
+        ritualStill = still;
+    }
+
     /** Back to no silence at once: the sound engine has stopped every sound. */
     private static void reset() {
+        ritualStill = false;
+        ritualQuiet = false;
         silenced = false;
         depth = 0;
         on = false;

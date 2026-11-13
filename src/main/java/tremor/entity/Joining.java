@@ -295,6 +295,14 @@ public final class Joining {
         start(level, new Join(group.members.get(nearest[0]), group.members.get(nearest[1]), group, now), "a command");
     }
 
+    /**
+     * Two free tremors ({@link #free}) start going to each other to join, as two that join by themselves do; for the
+     * shards' ritual ({@link Ritual}), which picks the pairs. Unlike joining by itself, no mass limit.
+     */
+    static void join(TremorRuntime a, TremorRuntime b, String why) {
+        start(a.level(), new Join(a, b, null, a.level().getGameTime()), why);
+    }
+
     private static void start(ServerLevel level, Join join, String why) {
         joins(level).add(join);
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d and tremor #%d go to each other to join (%s), %.0f "

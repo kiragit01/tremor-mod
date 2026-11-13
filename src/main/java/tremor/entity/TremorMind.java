@@ -580,8 +580,8 @@ final class TremorMind {
             return Math.abs(entity.crawler().amplitude()) < SUNK || ++leavingTicks >= MAX_LEAVING_TICKS;
         }
         Stage stage = meter.stage();
-        if (stage == Stage.HUNTING || stage == Stage.AWAKENING) {
-            strike(now);
+        if ((stage == Stage.HUNTING || stage == Stage.AWAKENING) && !Ritual.holds(entity)) {
+            strike(now); // the ritual's multitude only takes, under the huge one
         }
         if (stage != Stage.DORMANT
                 && (TremorConfig.COMMON.devourMobs.get() || TremorConfig.COMMON.devourItems.get())) {

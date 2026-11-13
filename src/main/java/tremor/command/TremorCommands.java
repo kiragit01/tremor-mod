@@ -183,6 +183,16 @@ public final class TremorCommands {
                         .then(Commands.argument("radius", DoubleArgumentType.doubleArg(1, 1000))
                                 .executes(ctx -> merge(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
                 .then(Commands.literal("split").executes(TremorCommands::split))
+                .then(Commands.literal("ritual").executes(ctx -> ritual(ctx, null))
+                        .then(Commands.literal("at").then(Commands.argument("pos",
+                                net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3()).executes(ctx -> ritual(
+                                ctx, net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "pos")))))
+                        .then(Commands.literal("stop").executes(ctx -> {
+                            boolean stopped = tremor.entity.Ritual.stop(ctx.getSource().getLevel());
+                            answer(ctx.getSource(), () -> Component.literal(stopped ? "The ritual is over"
+                                    : "No ritual here"));
+                            return stopped ? 1 : 0;
+                        })))
                 .then(Commands.literal("echo").executes(TremorCommands::echo))
                 .then(Commands.literal("ambush").executes(TremorCommands::ambush)
                         .then(Commands.literal("stop").executes(TremorCommands::ambushStop)))
@@ -286,6 +296,21 @@ public final class TremorCommands {
      * {@code /tremor merge [radius]}: every tremor within the radius of whoever runs it joins the others, pair by
      * pair, into one ({@link tremor.entity.Joining}); for trying and filming. Who ran it is told when it is done.
      */
+    /**
+     * {@code /tremor ritual [at <pos>]}: the shards' ritual starts for the player who runs it, as if the shards were
+     * given; with {@code at}, for a film, it closes on that place instead of the player (who is still the one taken).
+     */
+    private static int ritual(CommandContext<CommandSourceStack> ctx, net.minecraft.world.phys.Vec3 focus)
+            throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (!tremor.entity.Ritual.start(player, focus)) {
+            ctx.getSource().sendFailure(Component.literal("A ritual runs here already"));
+            return 0;
+        }
+        answer(ctx.getSource(), () -> Component.literal("The ground falls still"));
+        return 1;
+    }
+
     private static int merge(CommandContext<CommandSourceStack> ctx, double radius) {
         CommandSourceStack source = ctx.getSource();
         net.minecraft.world.phys.Vec3 p = source.getPosition();
