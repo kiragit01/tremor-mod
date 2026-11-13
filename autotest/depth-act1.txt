@@ -13,6 +13,7 @@
 #   fg  the lunge again, third person from in front, level (the camera is within its maw too: not a true side view)
 # Command feedback is off so that no chat line stands in the pictures; the status lines are off (quiet).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true

@@ -1,6 +1,7 @@
 # One block's turn to oil, close and slowed (/tick rate 5): the wall head-on, the view's middle on one block, a frame
 # every tick through its turn.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-turn.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

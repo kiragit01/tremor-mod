@@ -3,6 +3,7 @@
 # 1, 2 and 5 seconds (w0: the first look back). Then as a spectator: r* walking round the pool looking at one point
 # of it, t* turning on the shore level and looking down, p* the petals from the pool's edge, f* from far off.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-fix-film.txt
+cmd tremor status on
 render 14
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
 waitchunks

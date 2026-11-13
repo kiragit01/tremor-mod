@@ -5,6 +5,7 @@
 #   ok   the lantern alone, veins as trails
 #   kb   the lantern alone, veins as blocks
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-wall.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

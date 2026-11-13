@@ -7,6 +7,7 @@
 #   D  shutting as the body leaves (a frame every two ticks)
 # The skin's pops are logged as "depth pops"; the frame times are depth-cluster-bench.txt's.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-cluster.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

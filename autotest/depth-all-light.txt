@@ -3,6 +3,7 @@
 # shaft to one side of the view looking up a little, l2 across it.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-light.txt -Ptremor_autotest_timeout=1800
 # Home is a meadow at 500 101 500 in the overworld; the light at the belly's end is walked into from a teleport beside it.
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true

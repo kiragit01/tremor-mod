@@ -2,6 +2,7 @@
 # tick rate, nothing filmed (the opening skipped with depth at 76). Each run ends with a 'depth: hunt report' line
 # in the log, or a death (a slow player drowns between shelters).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-proof-easy.txt -Ptremor_autotest_timeout=4000
+cmd tremor status on
 render 8
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true

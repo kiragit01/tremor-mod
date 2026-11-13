@@ -2,6 +2,7 @@
 # runner autopilot sprinting, walking, and walking backwards facing the wave, straight for the oil, seeds 1 to 5 on
 # each difficulty (the second run: seeds 1 to 3, as wasteland-proof-walk2.txt), at the normal tick rate, nothing filmed. Each run ends with a 'wasteland report' line in the log.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-proof-walk.txt -Ptremor_autotest_timeout=5000
+cmd tremor status on
 render 8
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true

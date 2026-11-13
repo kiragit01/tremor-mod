@@ -9,6 +9,7 @@
 #   bd  the same from behind and above the player looking at them (6 up, 14 behind)
 # Pops are watched throughout (a continuous take must print 0) and the frame time is benched in bb.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1b-body.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true

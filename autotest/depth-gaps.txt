@@ -3,6 +3,7 @@
 #   wc   the body gliding past, its curve above, a frame a tick (from 38 s)
 # with benches of both views and of the funnel's (as depth-look.txt's funnel_48).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-gaps.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

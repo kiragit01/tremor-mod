@@ -1,6 +1,7 @@
 # A quick look at the Depth's tunnels (seed 7), started at the hole: the hole from outside, along the way, under a
 # pocket and up into it, at a loop, and up the shaft into the cave.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-tunnels-check.txt
+cmd tremor status on
 render 10
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
 waitchunks

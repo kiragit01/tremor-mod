@@ -5,6 +5,7 @@
 # beam off and on), and held on it while it shuts as the body leaves. The Depth renderer logs "depth pops" whenever
 # its count grows; between takes it starts afresh at the cut.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-cluster-take.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

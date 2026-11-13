@@ -4,6 +4,7 @@
 #   fu   fill full
 #   lo   fill loose
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-fill.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

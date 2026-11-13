@@ -1,6 +1,7 @@
 # Frame time of the shards' ritual with the whole multitude in view (all risen, before most have joined), seen from
 # high above the field; then the same view empty. Run alone (mc-client.sh exclusive):
 # gradlew runClientAutotest -Ptremor_autotest_script=ritual-bench.txt
+cmd tremor status on
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
 cmd gamemode spectator

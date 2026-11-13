@@ -1,6 +1,7 @@
 # The frame time of each eye mock (bench eye_<name>), from 9 blocks with the eye open in the beam; run it alone on
 # the machine. Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-eyes-bench.txt
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=%s
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

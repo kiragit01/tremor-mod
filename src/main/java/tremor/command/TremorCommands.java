@@ -198,6 +198,7 @@ public final class TremorCommands {
                         .then(Commands.literal("stop").executes(TremorCommands::ambushStop)))
                 .then(HollowCommands.hollow())
                 .then(HollowCommands.restore())
+                .then(ScriptStatus.command())
                 .then(tremor.wasteland.Wasteland.command())
                 .then(tremor.depth.Depth.command())
                 // Merged into the hollow branch above: hollow outcome <victory|edge|defeat>.

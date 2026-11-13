@@ -11,6 +11,7 @@
 # The creature lies to the south of the arrival (yaw 0). The view is the operator's: turned only slowly and
 # never at the arrival or the fades. Every jump in the scene's time (depth at) is made between sequences.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-film.txt
+cmd tremor status on
 render 10
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 150 0
 waitchunks

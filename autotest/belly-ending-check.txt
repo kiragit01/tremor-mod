@@ -1,6 +1,7 @@
 # The belly's ending end to end, quickly: the store filled with the test set, the shore (mobs rising, caches), one
 # cache opened, three taken, into the light, home: the pool, the rise, the three after, the pool gone. Stills only.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=belly-ending-check.txt
+cmd tremor status on
 render 12
 cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
 waitchunks

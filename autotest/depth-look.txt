@@ -10,6 +10,7 @@
 # The skin's pops (copies coming or going where they could be seen) are logged by the client as "depth pops" with the
 # scene's time; the bench funnel_48 gives the frame time with the funnel in view.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-look.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

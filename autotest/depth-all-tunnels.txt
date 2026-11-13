@@ -3,6 +3,7 @@
 # second act's pilot gets through on every seed of its own proof. s: a frame every 5 seconds; h1, h2 the hand-overs;
 # t: a frame every 5 seconds of the easy tunnels.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-tunnels.txt -Ptremor_autotest_timeout=2400
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true

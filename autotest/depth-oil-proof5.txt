@@ -4,6 +4,7 @@
 # and mean distance behind ("depth: out; ..." or "depth: ... caught ..."). Resistance III keeps drowning damage from
 # killing the slow player outright (a death would stop the script on the respawn screen).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-proof.txt
+cmd tremor status on
 render 6
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0

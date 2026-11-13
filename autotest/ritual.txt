@@ -6,6 +6,7 @@
 # a spectator camera): the rising from high above, the joining from closer, the huge one rolling over the stand from
 # the side, and the wasteland. Each pass counts the pops (POPS lines).
 # Run: gradlew runClientAutotest -Ptremor_autotest_script=ritual.txt
+cmd tremor status on
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
 cmd gamemode spectator

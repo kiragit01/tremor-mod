@@ -1,5 +1,6 @@
 # The tunnels' end (seed 7): the last stretch with the pilot, the cave, the roof falling into the pool.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-end-check.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0

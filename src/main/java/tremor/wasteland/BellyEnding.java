@@ -968,14 +968,9 @@ public final class BellyEnding {
         }
     }
 
-    /**
-     * For the autotest's waitfor, to operators only (nothing is written on a player's screen in play); hidden on a
-     * film shot with the HUD off.
-     */
+    /** For the autotest's waitfor ({@link tremor.command.ScriptStatus}). */
     private static void status(ServerPlayer player, String phase) {
-        if (player.hasPermissions(2)) {
-            player.displayClientMessage(Component.literal("belly: " + phase), true);
-        }
+        tremor.command.ScriptStatus.bar(player, "belly: " + phase);
     }
 
     private static void blackout(ServerPlayer player, boolean dark, int fadeTicks) {

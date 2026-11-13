@@ -392,9 +392,9 @@ public final class Ritual {
         }
     }
 
-    /** For the autotest's waitfor; hidden on a film shot with the HUD off. */
+    /** For the autotest's waitfor ({@link tremor.command.ScriptStatus}). */
     private static void tell(ServerPlayer player, String text) {
-        player.displayClientMessage(Component.literal(text), true);
+        tremor.command.ScriptStatus.bar(player, text);
     }
 
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {

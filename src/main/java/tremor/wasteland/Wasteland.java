@@ -328,7 +328,7 @@ public final class Wasteland {
             case CAUGHT -> {
                 if (e.ticks == CAUGHT_DARK_TICKS + 2) {
                     bringBack(player);
-                    player.sendSystemMessage(Component.literal("The wave caught you"));
+                    tremor.command.ScriptStatus.chat(player, "The wave caught you");
                     blackout(player, false, FADE_OUT_TICKS);
                 }
             }
@@ -474,8 +474,7 @@ public final class Wasteland {
     private static void change(Event e, ServerPlayer player, Phase phase) {
         e.phase = phase;
         e.ticks = 0;
-        // For the autotest's waitfor; hidden on a film shot with the HUD off.
-        player.displayClientMessage(Component.literal("wasteland: " + phase), true);
+        tremor.command.ScriptStatus.bar(player, "wasteland: " + phase);
         send(e, player);
     }
 

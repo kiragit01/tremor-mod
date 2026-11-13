@@ -3,6 +3,7 @@
 # Frames: a every 4 ticks from the huge one coming (TAKING) to the wasteland, b the same for the shards' pass,
 # s every 5 seconds through both passes.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=ritual-trial.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
 render 10
 waitchunks
 cmd gamerule sendCommandFeedback false

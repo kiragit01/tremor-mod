@@ -3,6 +3,7 @@
 # Depth goes on into play (the chain enters it in play); once the route has begun the player leaves, and is brought
 # back where they started, in the overworld.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-chain.txt
+cmd tremor status on
 render 12
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 3
 waitchunks

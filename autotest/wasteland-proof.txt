@@ -1,6 +1,7 @@
 # The wasteland's proof: the runner autopilot sprinting and then walking straight for the oil, seeds 1 to 10 on
 # each difficulty, at the normal tick rate, nothing filmed. Each run ends with a 'wasteland report' line in the log.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-proof.txt -Ptremor_autotest_timeout=6000
+cmd tremor status on
 render 8
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true

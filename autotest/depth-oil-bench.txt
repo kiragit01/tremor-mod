@@ -1,6 +1,7 @@
 # The frame time with the oil's stain spreading over the wall in view (/tremor depth wall, evenly lit), slowed to tick
 # rate 5 so the bench's ten seconds fall in the middle of the spread: filling every pixel, then landing loose. Run it
 # alone on the machine. Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-bench.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

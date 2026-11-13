@@ -5,6 +5,7 @@
 # the lamp room, h3 the cave into the belly's ending, h4 the light into home.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-run.txt -Ptremor_autotest_timeout=3000
 # Home is a meadow at 500 101 500 in the overworld; the light at the belly's end is walked into from a teleport beside it.
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true

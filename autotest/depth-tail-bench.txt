@@ -3,6 +3,7 @@
 # the arrival with the flank in view and the tail far off (flank_on, flank_off); and a still by the end of the tail with
 # and without it (hide_on, hide_off).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-tail-bench.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0

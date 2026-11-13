@@ -335,12 +335,13 @@ public final class Depth {
                             return 1;
                         })))
                 .then(Commands.literal("quiet")
+                        // The older switch of the same words, kept for the scripts that use it (/tremor status).
                         .then(Commands.literal("on").executes(ctx -> {
-                            quiet = true;
+                            tremor.command.ScriptStatus.set(false);
                             return 1;
                         }))
                         .then(Commands.literal("off").executes(ctx -> {
-                            quiet = false;
+                            tremor.command.ScriptStatus.set(true);
                             return 1;
                         })))
                 .then(Commands.literal("smooth")
@@ -761,7 +762,7 @@ public final class Depth {
                     }
                     blackout(player, false, FADE_OUT_TICKS);
                     if (said != null) {
-                        player.sendSystemMessage(Component.literal(said));
+                        tremor.command.ScriptStatus.chat(player, said);
                     }
                 }
             }
@@ -2030,16 +2031,9 @@ public final class Depth {
         Tremor.LOGGER.info("depth: the lantern on {}", e.uv ? "ultraviolet" : "light");
     }
 
-    /**
-     * Whether the debug status lines ("depth: CHASE" and so on, for the autotest's waitfor) are shown in the action bar;
-     * a film turns them off ({@code /tremor depth quiet on}) so that none stands in its frames. They are logged anyway.
-     */
-    private static boolean quiet;
-
+    /** For the autotest's waitfor ({@link tremor.command.ScriptStatus}); logged anyway. */
     private static void status(ServerPlayer player, String part) {
-        if (!quiet) {
-            player.displayClientMessage(Component.literal("depth: " + part), true);
-        }
+        tremor.command.ScriptStatus.bar(player, "depth: " + part);
     }
 
     /** The look's switches over the skin ({@link TremorDepthPayload#VOXEL}, ...), for the owner to compare. */

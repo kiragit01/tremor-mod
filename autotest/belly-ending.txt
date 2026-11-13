@@ -10,6 +10,7 @@
 #   f  home from the eyes: rising out of the oil as the stain spreads round (/tick rate 10, every 2 client ticks)
 #   g  from behind: the three coming up through the stain at its rim, the stain drawing back to whole ground
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=belly-ending.txt
+cmd tremor status on
 render 14
 cmd gamemode creative
 cmd effect give @s minecraft:instant_health 1 10 true

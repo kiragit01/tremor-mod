@@ -10,6 +10,7 @@
 #      passes (every tick)
 # then the oil taking one who stands still, and the finished shore.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-film.txt
+cmd tremor status on
 render 14
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
 waitchunks

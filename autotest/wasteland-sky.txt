@@ -2,6 +2,7 @@
 # stands), at the horizon and toward both ends of the sun's path, before the haze darkens and with the wall near: nothing in the
 # sky but the haze's tone and the petals. The light from the start point (about 170 blocks) and from the pool.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-sky.txt
+cmd tremor status on
 render 14
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
 waitchunks

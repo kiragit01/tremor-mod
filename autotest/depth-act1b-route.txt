@@ -8,6 +8,7 @@
 #   rc  the lunge from below from the player's eyes, looking down: its whole rise (a frame every 0.1 s)
 #   rd  the lunge again from a free camera 24 blocks to the player's side and 10 above, looking at them (a frame every 0.1 s)
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1b-route.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd gamerule doImmediateRespawn true

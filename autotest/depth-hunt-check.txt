@@ -2,6 +2,7 @@
 # reaches the first shelter, holds off at its wanted gap while they breathe, then comes; the player swims on and looks
 # back, then waits too long and is caught. The hunt's lines are in the log.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-hunt-check.txt
+cmd tremor status on
 render 10
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
 waitchunks

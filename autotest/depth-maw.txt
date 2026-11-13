@@ -3,6 +3,7 @@
 # skin; the camera four blocks past the first shelter, five aside of the first leg's line and four under it, out from under
 # the shelter.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-maw.txt
+cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 160 0
