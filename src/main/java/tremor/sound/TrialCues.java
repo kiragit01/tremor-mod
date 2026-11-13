@@ -242,7 +242,8 @@ public final class TrialCues {
     /**
      * {@code /tremor sound play <cue> [variant] | variant <cue> <variant> | volume <cue> <percent> | stop | list}: for
      * choosing among a cue's variants by ear. All of it is the asking player's own: their client plays the cue on the
-     * spot (a loop once through), or keeps the pick and the loudness, also over a restart.
+     * spot in place of the one tried before (a loop until the next or until {@code stop}), or keeps the pick and the
+     * loudness, also over a restart.
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("sound")
