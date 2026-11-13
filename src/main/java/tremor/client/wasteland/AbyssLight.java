@@ -112,7 +112,9 @@ public final class AbyssLight {
         view.pushMatrix();
         view.set(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        // The mod's own buffers, drawn at once, while the haze is pushed out: the game's own Iris holds back to the next
+        // frame's time (its shaders on or off), when the haze is as it was and the camera has moved on.
+        MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.lightning());
         for (int i = 0; i < SHELLS; i++) {
             double share = i / (double) (SHELLS - 1);

@@ -2861,7 +2861,13 @@ public final class DeformationRenderer {
         }
     }
 
-    static MultiBufferSource.BufferSource buffers() {
+    /**
+     * The mod's own buffers, for whatever must be drawn at the moment it is handed over ({@code endBatch}), under the
+     * matrix and the fog set for it. The game's own ({@code RenderBuffers.bufferSource()}) are not ours to empty:
+     * with Iris among the mods, its shaders on or off, an {@code endBatch} of one layer does nothing and everything
+     * put into them waits for a later moment of the frame.
+     */
+    public static MultiBufferSource.BufferSource buffers() {
         if (buffers == null) {
             SequencedMap<RenderType, ByteBufferBuilder> fixed = new LinkedHashMap<>();
             for (RenderType layer : RenderType.chunkBufferLayers()) {

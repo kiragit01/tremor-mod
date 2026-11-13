@@ -230,7 +230,10 @@ public final class LairPaint {
         view.pushMatrix();
         view.identity();
         RenderSystem.applyModelViewMatrix();
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        // The mod's own buffers, drawn at once while the matrix above stands. Put into the game's own, with Iris
+        // among the mods (its shaders on or off) the stain was drawn later in the frame, when the camera's turn is
+        // the matrix again: turned twice, it hung in the air and swung with the view.
+        MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
         Matrix4f m = event.getModelViewMatrix();
         later = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -246,9 +249,9 @@ public final class LairPaint {
             seen.kept.shown = radius;
             draw(buffers, m, mc.level, seen, radius, now, cam, look, sprite, pos);
         }
-        buffers.endBatch(RenderType.solid());
-        buffers.endBatch(RenderType.cutoutMipped());
-        buffers.endBatch(RenderType.cutout());
+        for (RenderType layer : RenderType.chunkBufferLayers()) {
+            buffers.endBatch(layer); // each layer has a buffer of its own there: a plant's dark copy may be of any
+        }
         // What only darkens the ground, over everything solid drawn so far (the hills' copies among it).
         VertexConsumer out = buffers.getBuffer(LairType.DARKENING);
         for (int i = 0; i < later; i++) {
