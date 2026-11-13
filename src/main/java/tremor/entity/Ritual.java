@@ -337,10 +337,13 @@ public final class Ritual {
         }
     }
 
-    /** Under the black: into the wasteland; the huge one rolls on, calm, and the ritual is over. */
+    /**
+     * Under the black: into the wasteland, on into the Depth when it sinks (the whole trial, as {@code /tremor wasteland
+     * enter depth}); the huge one rolls on, calm, and the ritual is over.
+     */
     private static void take(ServerLevel level, State state, ServerPlayer player) {
         boolean taken = player != null && player.isAlive() && player.level() == level
-                && tremor.wasteland.Wasteland.enter(player, null, false);
+                && tremor.wasteland.Wasteland.enter(player, null, true);
         if (player != null && !taken) {
             PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, RitualRules.CLOSE_TICKS));
         }
