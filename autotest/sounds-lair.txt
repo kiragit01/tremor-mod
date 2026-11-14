@@ -1,8 +1,11 @@
-# The trial's sounds of a lair, in the ordinary world: a pool made on a meadow (the stain spreading), grown stage by
-# stage by /tremor lair grow (each stage's groan, its oil welling up), heard breathing from its rim, then from too
-# far to hear, then back; into its oil (the grip, the head going under), taken into the wasteland; the lair ended
-# (its black drawing back). For the cue log (TREMOR_CUE_LOG=<file> in the environment; tools/sounds/cue_log.py).
-# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-lair.txt -Ptremor_autotest_timeout=600
+# The trial's sounds of a lair, in the ordinary world, and of the wave's catch: a pool made on a meadow (the stain
+# spreading), its first stage (the groan, its oil welling up), a block put into its oil (swallowed) and a place of its
+# oil emptied (welling back); into its oil (the grip, the head going under), taken into the wasteland and standing
+# there until the wave catches them (its take heard in the black, a real death); back at the lair, grown stage by
+# stage by /tremor lair grow (each stage's groan, its oil welling up again over the crater), heard breathing from its
+# rim, then from too far to hear, then back; the lair ended (its black drawing back). For the cue log
+# (TREMOR_CUE_LOG=<file> in the environment; tools/sounds/cue_log.py).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-lair.txt -Ptremor_autotest_timeout=1200
 cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
@@ -24,12 +27,32 @@ cmd clear @s
 cmd tremor belly clear
 cmd tremor lair clear
 cmd tremor depth autopilot off
-log --- a pool, then a lair grown stage by stage
+log --- a pool, its first stage
 cmd tremor lair make
-wait 80
+wait 60
 cmd tp @s 500.5 103 512.5 180 20
 cmd tremor lair grow
+waitfor 400 lair: OIL
 wait 100
+log --- a block put into its oil, a place of its oil emptied
+cmd setblock 500 100 500 minecraft:cobblestone
+waitfor 200 lair: SWALLOW
+wait 60
+cmd setblock 501 100 501 minecraft:air
+waitfor 200 lair: WELL
+wait 60
+log --- into its oil, taken; the wave catches them
+cmd gamemode survival
+cmd tp @s 500.5 101.2 500.5 180 60
+waitfor 400 lair: SINK
+waitfor 600 wasteland: CALM
+waitfor 1200 wasteland: WAVE
+waitfor 1200 wasteland: CAUGHT
+wait 160
+log --- back at the lair, grown stage by stage
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 103 512.5 180 20
+wait 40
 cmd tremor lair grow
 wait 100
 cmd tremor lair grow
@@ -41,14 +64,6 @@ cmd tp @s 500.5 103 620.5 180 0
 wait 60
 cmd tp @s 500.5 103 512.5 180 20
 wait 80
-log --- into its oil
-cmd gamemode survival
-cmd tp @s 500.5 104 500.5 180 60
-waitfor 400 lair: SINK
-waitfor 600 wasteland: CALM
-wait 40
-cmd tremor wasteland leave
-wait 60
 log --- the lair ended
 cmd tremor lair end
 wait 100

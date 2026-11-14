@@ -1,0 +1,103 @@
+# The trial's sounds from the Depth to home in one run, on easy, seed 5, the store filled, for the cue log
+# (TREMOR_CUE_LOG=<file> in the environment; tools/sounds/cue_log.py reads it). The first frame with its clock jumped
+# to each of its moments (the call from the dark, the nearer call, the eye opening, the body going by); the chase by
+# the flawless autopilot (its call as it sets off, itself by its nearness, the shelters eaten); the wall's blow and
+# the hole shutting; the tunnels by their pilot (the lamps, the oil by its nearness and its bubbles, the ink, the
+# ultraviolet, the crank, a crossing barred, the cave's fall); the belly's shore (its bed and its light, the
+# creatures rising out of the oil, a cache walked onto: the things rising out of its stain, picked up, the stain
+# drawing back; one creature taken); into the light; home (the stain, the creature coming up out of it, the stain
+# drawing back). Then a run put out of bounds (the warning from below, the maw shutting, the death in the black), and
+# one left in the lamp room without the pilot (the oil takes them in the black). Not in a world younger than a
+# minute and a half: /tremor depth at sets the scene's start that far back, and a start before the world's first
+# tick reads as the Depth over on the client (nothing drives the player then, and they drown).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-trial.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty easy
+# Home on a meadow built for it (the autotest world's spawn stands by a river, and the oil cannot rise out of water).
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor belly clear
+cmd tremor belly fill
+cmd tremor lair clear
+cmd tremor depth seed 5
+cmd tremor depth autopilot flawless
+cmd tremor depth pilot
+log --- the first frame
+cmd tremor depth enter
+waitfor 200 depth: VOID
+wait 300
+cmd tremor depth at 37
+wait 60
+cmd tremor depth at 49.5
+wait 240
+cmd tremor depth at 76
+waitfor 400 depth: ROUTE
+log --- the chase to the wall's hole
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
+log --- the tunnels by the pilot
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+log --- the belly's shore
+waitfor 600 belly: SHORE
+wait 120
+cmd tremor belly ending cache near
+wait 6
+hold forward 12
+wait 75
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 4
+cmd execute at @e[type=item_display,tag=tremor.belly_shade,sort=nearest,limit=1,distance=..7] run tp @s ~ ~ ~
+wait 80
+cmd tremor belly ending take
+wait 80
+log --- into the light
+cmd tp @s -1590.5 64 1600.5 90 -25
+wait 10
+press forward
+waitfor 200 belly: LEAVING
+release
+waitfor 200 belly: HOME
+waitfor 400 belly: UP
+waitfor 600 belly: RECEDE
+waitfor 400 belly: DONE
+wait 60
+log --- out of bounds: it comes up from below
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+cmd tremor depth seed 5
+cmd tremor depth enter
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 400 depth: ROUTE
+wait 20
+cmd execute at @s run tp @s ~ 20 ~
+waitfor 600 depth: CAUGHT
+wait 160
+log --- left in the lamp room: the oil takes them
+cmd tremor depth tunnels 5
+wait 60
+waitchunks
+wait 10
+cmd tremor depth way 2
+wait 24
+cmd tremor depth way 6
+waitfor 3000 depth: (OUT|CAUGHT)|drowned|died
+wait 160
+cmd tremor lair clear
+quit

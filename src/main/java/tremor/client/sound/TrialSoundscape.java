@@ -577,15 +577,21 @@ public final class TrialSoundscape {
         LAIR.run(mc, loud, near ? TrialTone.lairPitch(lair.stage(), lairBreath) : 1, near ? new Vec3(lair.x(), lair.y(), lair.z()) : null);
     }
 
-    // ---- the oil bed's step, played by the game
+    // ---- the game's own sounds: the oil bed's step, the cry at a taking
 
     /**
      * The oil bed's step comes from its block's sound type ({@link tremor.sound.TrialCues#OIL_STEP}) as the event of
      * the variant the cue was built with: the variant this listener picked plays in its place, as loud as they have
-     * the cue. Written to the cue log like the rest.
+     * the cue. Written to the cue log like the rest. The player's own cry at the blow of a taking is not heard
+     * ({@link #cry}).
      */
     private static void onPlaySound(PlaySoundEvent event) {
         SoundInstance sound = event.getSound();
+        if (sound != null && cry(sound)) {
+            TrialSounds.log("skip", sound.getLocation().getPath() + " in the black of a taking");
+            event.setSound(null);
+            return;
+        }
         TrialCue cue = TrialCue.OIL_STEP;
         if (sound == null || sound instanceof Step || !sound.getLocation().getNamespace().equals(Tremor.MODID)
                 || !sound.getLocation().getPath().equals(cue.event(cue.pick))) {
@@ -601,6 +607,19 @@ public final class TrialSoundscape {
                     sound, sound.getVolume() / sound.getSound().getVolume().sample(random)
                     * TrialSounds.trim(cue), sound.getPitch() / sound.getSound().getPitch().sample(random)));
         }
+    }
+
+    /**
+     * The game's own cry of the player at the blow that takes them, dealt under the black ({@code TrialRules.take}):
+     * the taking's cue has said it, and nothing else is heard in that black. A death in the light (drowning) keeps
+     * its cry.
+     */
+    private static boolean cry(SoundInstance sound) {
+        String path = sound.getLocation().getPath();
+        Minecraft mc = Minecraft.getInstance();
+        return (path.startsWith("entity.player.hurt") || path.equals("entity.player.death"))
+                && sound.getLocation().getNamespace().equals("minecraft") && TrialSounds.place() < 0.5f
+                && mc.level != null && (mc.level.dimension() == Wasteland.KEY || DepthClient.here());
     }
 
     /** A step in the oil as this listener has it. */
