@@ -14,7 +14,7 @@ final class TrialTone {
     static final double WAVE_FAR_UNDER = 0.5, WAVE_FAR_UNDER_AT = 30;
     /** The carpet of changing blocks the wave sends ahead of itself: heard under the feet from here, whole here. */
     static final double CARPET_FROM = 45, CARPET_FULL = 18;
-    /** The calm keeps this share of itself under the wave at the runner's back. */
+    /** The run's bed keeps this share of itself under the wave at the runner's back. */
     static final double CALM_UNDER = 0.2;
     /** The light over the abyss: whole within this far, and this share of itself from where the wave begins. */
     static final double LIGHT_NEAR = 12, LIGHT_FAR = 170, LIGHT_FAR_SHARE = 0.12;
@@ -58,7 +58,7 @@ final class TrialTone {
         return smooth((CARPET_FROM - Math.abs(ahead)) / (CARPET_FROM - CARPET_FULL));
     }
 
-    /** What is left of the calm under the wave's near sound at {@code near} of its loudness. */
+    /** What is left of the run's bed under the wave's near sound at {@code near} of its loudness. */
     static double calmUnder(double near) {
         return 1 - (1 - CALM_UNDER) * Math.max(0, Math.min(1, near));
     }
@@ -116,11 +116,6 @@ final class TrialTone {
     /** How loud a heartbeat is with {@code air} of the breath left: louder as it runs out. */
     static double heart(double air) {
         return 0.5 + 0.5 * (1 - Math.max(0, Math.min(1, air / HEART_FROM)));
-    }
-
-    /** How loud the breath drawn at a pocket is, come up with {@code air} of the breath left: a gasp when it was low. */
-    static double breath(double air) {
-        return 0.45 + 0.55 * (1 - Math.max(0, Math.min(1, air)));
     }
 
     /** The ink going over {@code blocks} blocks of rock near the listener. */

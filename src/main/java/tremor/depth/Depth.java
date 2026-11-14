@@ -1829,7 +1829,9 @@ public final class Depth {
         } else {
             place(level, pos, rock);
             level.levelEvent(2001, pos, Block.getId(rock));
-            tremor.sound.TrialCues.holeShut(level, pos);
+            if (k == 0) {
+                tremor.sound.TrialCues.holeShut(level, pos); // once: the next block a tick or two on has the game's own
+            }
             Vec3 at = Vec3.atCenterOf(pos);
             level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                     net.minecraft.core.particles.ParticleTypes.FALLING_DUST, rock), at.x, at.y + 0.4, at.z, 6, 0.3, 0.1, 0.3, 0);

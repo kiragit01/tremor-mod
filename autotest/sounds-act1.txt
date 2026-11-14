@@ -43,7 +43,8 @@ waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 400 depth: ROUTE
 wait 20
-cmd execute at @s run tp @s ~70 ~ ~ ~ 60
+# Down to 20, under the floor's bound: seventy blocks across could still lie along the route (seed 5 runs toward yaw 30).
+cmd execute at @s run tp @s ~ 20 ~
 waitfor 600 depth: CAUGHT
 wait 160
 cmd tremor lair clear

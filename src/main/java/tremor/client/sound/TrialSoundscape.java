@@ -39,7 +39,7 @@ import tremor.wasteland.Wasteland;
 /**
  * The trial as this client hears it, every client tick, from what the client already knows of it: the bed of each
  * place, the things that come by how near they are (the wave, the Depth's creature, the oil creature, a lair), the
- * player's own (the lamps, the crank, the breath, the heart), and the moments the client can time better than the
+ * player's own (the lamps, the crank, the heart), and the moments the client can time better than the
  * server because it draws them (the first frame's calls, the eye, the body going by, the lunge and its maw).
  * <p>
  * The loops are {@link Loop}s: each is aimed every tick at the loudness its thing has now ({@link TrialTone}) and
@@ -136,9 +136,9 @@ public final class TrialSoundscape {
             TUNNEL_BED = new Loop(TrialCue.TUNNEL_BED), AIR_BED = new Loop(TrialCue.AIR_BED),
             CREATURE = new Loop(TrialCue.LEVIATHAN_NEAR), BEAM = new Loop(TrialCue.UV_BEAM),
             CRANK = new Loop(TrialCue.CRANK), INK = new Loop(TrialCue.INK_CREEP), OIL = new Loop(TrialCue.OIL_NEAR),
-            SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH);
+            SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH), CHASE = new Loop(TrialCue.CHASE_BED);
     private static final Loop[] LOOPS = {CALM, WAVE_FAR, WAVE_NEAR, CARPET, LIGHT, DEPTH_BED, TUNNEL_BED, AIR_BED,
-            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR};
+            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE};
 
     /** Client ticks since the game began; the level the state below is of, and ticks in it. */
     private static int tick, inLevel;
@@ -156,9 +156,9 @@ public final class TrialSoundscape {
     private static boolean inOil, sunk;
     // the Depth
     private static long scene = Long.MIN_VALUE, lunge = -1;
-    private static int sceneDone, waterTicks, gulpIn, heartIn, flinched = -1000;
+    private static int sceneDone, gulpIn, heartIn, flinched = -1000;
     private static boolean chasing, lungeWarned, mawShut, oilOn, held, shining, hadPlain, hadUv, plainLit, full, attack,
-            wasWater, lairNear;
+            lairNear;
     private static float spin;
     private static TrialSound pass, warn;
 
@@ -261,11 +261,11 @@ public final class TrialSoundscape {
             loop.wait = 0;
         }
         phase = TremorWastelandPayload.NONE;
-        inOil = sunk = chasing = oilOn = held = shining = hadPlain = hadUv = plainLit = full = attack = wasWater = false;
+        inOil = sunk = chasing = oilOn = held = shining = hadPlain = hadUv = plainLit = full = attack = false;
         lairNear = false;
         scene = Long.MIN_VALUE;
         lunge = -1;
-        waterTicks = gulpIn = heartIn = 0;
+        gulpIn = heartIn = 0;
         spin = 0;
         pass = warn = null;
         part = "";
@@ -316,7 +316,9 @@ public final class TrialSoundscape {
             phaseAge++;
         }
         boolean on = now != TremorWastelandPayload.NONE;
-        boolean waving = on && shore == null && s.waveStart() >= 0 && tick - waveTick <= 4;
+        // Told every frame: a frame that takes up to half a second (the field scanned anew as the runner moves on)
+        // must not let the wave's loops drop out and come back.
+        boolean waving = on && shore == null && s.waveStart() >= 0 && tick - waveTick <= 10;
         double ahead = waving ? waveAhead : Double.POSITIVE_INFINITY, ridge = waving ? waveRidge : 0;
         if (now == TremorWastelandPayload.CAUGHT) {
             ridge = 0; // taken: nothing of it is heard after its slam
@@ -330,7 +332,10 @@ public final class TrialSoundscape {
             double back = Mth.clamp(waveAhead, -16, 16) / Math.max(1e-9, Math.hypot(s.dirX(), s.dirZ()));
             crest = new Vec3(ear.x - s.dirX() * back, ear.y, ear.z - s.dirZ() * back);
         }
-        CALM.run(mc, on && now != TremorWastelandPayload.CAUGHT ? TrialTone.calmUnder(near) * under : 0, 1, null);
+        // The calm's bed while it is calm (and on the belly's shore); the run's own from the moment the wave sets off
+        // until the oil has them, sinking under the wave as it closes in.
+        CALM.run(mc, now == TremorWastelandPayload.CALM ? under : 0, 1, null);
+        CHASE.run(mc, now == TremorWastelandPayload.WAVE ? TrialTone.calmUnder(near) : 0, 1, null);
         WAVE_FAR.run(mc, TrialTone.waveFar(ahead) * ridge * under, 1, crest);
         WAVE_NEAR.run(mc, near * under, 1, crest);
         CARPET.run(mc, now == TremorWastelandPayload.WAVE ? TrialTone.carpet(ahead) * ridge : 0, 1, null);
@@ -366,7 +371,8 @@ public final class TrialSoundscape {
         // The beds: open water, the tunnels' water, and air wherever the head is out of it.
         double wet = water ? 1 : WATER_FROM_AIR;
         double stare = first && t >= DepthMotion.OPEN_AT && t < DepthMotion.LEAVE_AT ? STARE_BED : 1;
-        DEPTH_BED.run(mc, here && !tunnels ? wet * stare : 0, 1, null);
+        // Not begun anew in the black that ends a run (the Depth's state is over then, before the move).
+        DEPTH_BED.run(mc, here && !tunnels && (on || place > 0.5f) ? wet * stare : 0, 1, null);
         TUNNEL_BED.run(mc, tunnels ? wet : 0, 1, null);
         AIR_BED.run(mc, on && !water && !underOil ? 1 : 0, 1, null); // not in the dark of arrival, before there is water
 
@@ -428,7 +434,7 @@ public final class TrialSoundscape {
             }
         }
 
-        own(mc, player, here, on, water, underOil, oil);
+        own(mc, player, here, on, water, oil);
 
         // The tunnels: the oil let loose, itself by how near, its bubbles, its flinch and its searing, the ink.
         boolean loose = tunnels && oil.on();
@@ -475,8 +481,11 @@ public final class TrialSoundscape {
         INK.run(mc, ink == null ? 0 : TrialTone.ink(inked) * Mth.clamp(1 - ear.distanceTo(ink) / 28, 0, 1), 1, ink);
     }
 
-    /** The player's own in the Depth: the lamps, the crank, the breath at a pocket, the heart as the air runs out. */
-    private static void own(Minecraft mc, LocalPlayer player, boolean here, boolean on, boolean water, boolean underOil,
+    /**
+     * The player's own in the Depth: the lamps, the crank, the heart as the air runs out. No breath at a pocket: the
+     * game's own sound of the head coming out of water says it (the owner).
+     */
+    private static void own(Minecraft mc, LocalPlayer player, boolean here, boolean on, boolean water,
                             TremorOilPayload oil) {
         boolean heard = here && inLevel > 20 && place > 0.5f && player.isAlive();
         boolean plain = here && player.getInventory().contains(s -> s.is(TremorItems.LAMP.get()));
@@ -522,11 +531,6 @@ public final class TrialSoundscape {
         full = wound;
 
         double air = player.getAirSupply() / (double) Math.max(1, player.getMaxAirSupply());
-        if (here && wasWater && !water && !underOil && waterTicks >= 30 && air < 1 && heard) {
-            TrialSounds.own(TrialCue.BREATH, (float) TrialTone.breath(air), 0.95f + 0.1f * player.getRandom().nextFloat());
-        }
-        waterTicks = water ? waterTicks + 1 : 0;
-        wasWater = water;
         if (heard && water && air < TrialTone.HEART_FROM && !player.isCreative() && !player.isSpectator()) {
             if (--heartIn <= 0) {
                 TrialSounds.own(TrialCue.HEART, (float) TrialTone.heart(air), 1);
@@ -577,15 +581,21 @@ public final class TrialSoundscape {
         LAIR.run(mc, loud, near ? TrialTone.lairPitch(lair.stage(), lairBreath) : 1, near ? new Vec3(lair.x(), lair.y(), lair.z()) : null);
     }
 
-    // ---- the oil bed's step, played by the game
+    // ---- the game's own sounds: the oil bed's step, the cry at a taking
 
     /**
      * The oil bed's step comes from its block's sound type ({@link tremor.sound.TrialCues#OIL_STEP}) as the event of
      * the variant the cue was built with: the variant this listener picked plays in its place, as loud as they have
-     * the cue. Written to the cue log like the rest.
+     * the cue. Written to the cue log like the rest. The player's own cry at the blow of a taking is not heard
+     * ({@link #cry}).
      */
     private static void onPlaySound(PlaySoundEvent event) {
         SoundInstance sound = event.getSound();
+        if (sound != null && cry(sound)) {
+            TrialSounds.log("skip", sound.getLocation().getPath() + " in the black of a taking");
+            event.setSound(null);
+            return;
+        }
         TrialCue cue = TrialCue.OIL_STEP;
         if (sound == null || sound instanceof Step || !sound.getLocation().getNamespace().equals(Tremor.MODID)
                 || !sound.getLocation().getPath().equals(cue.event(cue.pick))) {
@@ -601,6 +611,19 @@ public final class TrialSoundscape {
                     sound, sound.getVolume() / sound.getSound().getVolume().sample(random)
                     * TrialSounds.trim(cue), sound.getPitch() / sound.getSound().getPitch().sample(random)));
         }
+    }
+
+    /**
+     * The game's own cry of the player at the blow that takes them, dealt under the black ({@code TrialRules.take}):
+     * the taking's cue has said it, and nothing else is heard in that black. A death in the light (drowning) keeps
+     * its cry.
+     */
+    private static boolean cry(SoundInstance sound) {
+        String path = sound.getLocation().getPath();
+        Minecraft mc = Minecraft.getInstance();
+        return (path.startsWith("entity.player.hurt") || path.equals("entity.player.death"))
+                && sound.getLocation().getNamespace().equals("minecraft") && TrialSounds.place() < 0.5f
+                && mc.level != null && (mc.level.dimension() == Wasteland.KEY || DepthClient.here());
     }
 
     /** A step in the oil as this listener has it. */

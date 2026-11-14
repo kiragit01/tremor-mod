@@ -106,9 +106,6 @@ class TrialToneTest {
         assertEquals(TrialTone.HEART_FAST, TrialTone.heartTicks(0));
         assertTrue(TrialTone.heart(0) > TrialTone.heart(TrialTone.HEART_FROM));
         assertEquals(1, TrialTone.heart(0), 1e-12);
-        assertEquals(1, TrialTone.breath(0), 1e-12);
-        assertTrue(TrialTone.breath(0.9) < TrialTone.breath(0.2));
-        assertTrue(TrialTone.breath(1) > 0.3, "a breath is heard even when little air was spent");
     }
 
     @Test
