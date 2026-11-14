@@ -161,7 +161,14 @@ public enum TrialCue {
      * The plain lamp faltering as the oil closes in behind in the tunnels, fighting to stay lit: its buzz dropping out
      * and catching, sputters of crackle; as loud as its beam is dimmed this tick ({@code DepthLampFalter}).
      */
-    LAMP_FALTER("a", 'a', loop(4), Mix.PLAYERS, 0.9f, At.OWN);
+    LAMP_FALTER("a", 'a', loop(4), Mix.PLAYERS, 0.9f, At.OWN),
+    /**
+     * The Depth's chase, all round the swimmer under the creature's own loop: swelling in as it sets off, lower while
+     * they breathe in a shelter's pocket, gone in the tunnels or once it has them (the owner heard its call and then
+     * nothing). His own draft of a hunt's tension (the sound lab's hunt_1: two low notes a semitone apart beating, a
+     * tritone under them, deep thumps in the ground).
+     */
+    HUNT_BED("a", 'a', loop(60), Mix.AMBIENT, 0.8f, At.OWN);
 
     /**
      * Variants that are no sound of their own but a mix of others, by {@code <cue>.<variant>}: each playing, the game

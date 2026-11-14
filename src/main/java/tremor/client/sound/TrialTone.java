@@ -20,6 +20,13 @@ final class TrialTone {
     static final double LIGHT_NEAR = 12, LIGHT_FAR = 170, LIGHT_FAR_SHARE = 0.12;
     /** The Depth's creature hunting: heard from this far, whole this near. */
     static final double CREATURE_HEARD = 80, CREATURE_FULL = 8;
+    /** The Depth's creature hunting a swimmer: heard from this far, whole from the distance it keeps behind them. */
+    static final double HUNT_HEARD = 160, HUNT_FULL = 22;
+    /**
+     * Under the chase the open water's bed draws back to this share (it shares the hunt's low register and drowned it),
+     * and the chase's tension bed to this one while the swimmer breathes in a shelter's pocket.
+     */
+    static final double CHASE_UNDER = 0.5, SHELTER_TENSION = 0.35;
     /** The oil creature: heard from this far, whole this near. */
     static final double OIL_HEARD = 30, OIL_FULL = 4;
     /** Its bubbles break this often when it is first heard, and this often at its nearest (ticks). */
@@ -75,6 +82,16 @@ final class TrialTone {
     static double creature(double distance) {
         double near = smooth((CREATURE_HEARD - distance) / (CREATURE_HEARD - CREATURE_FULL));
         return near * near;
+    }
+
+    /**
+     * The Depth's creature hunting a swimmer, its head {@code distance} blocks off: heard from the moment it sets off,
+     * some seventy blocks behind, swelling as it closes, whole from the twenty or so it keeps. At {@link #creature}'s
+     * law it was all but silent for the chase's first ten seconds and no louder than the open water's bed after (the
+     * owner heard its call and then nothing).
+     */
+    static double hunt(double distance) {
+        return smooth((HUNT_HEARD - distance) / (HUNT_HEARD - HUNT_FULL));
     }
 
     /**

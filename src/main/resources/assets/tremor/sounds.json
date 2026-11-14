@@ -949,6 +949,11 @@
       "tremor:trial/lamp_falter_a"
     ]
   },
+  "trial.hunt_bed.a": {
+    "sounds": [
+      "tremor:trial/hunt_bed_a"
+    ]
+  },
   "trial.oil_recoil.m": {
     "sounds": [
       "tremor:trial/oil_recoil_j",

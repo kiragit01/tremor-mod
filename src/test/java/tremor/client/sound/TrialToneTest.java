@@ -68,6 +68,16 @@ class TrialToneTest {
     }
 
     @Test
+    void theHuntIsHeardThroughTheWholeChase() {
+        fallsAway("the hunt", TrialTone::hunt, 300, 0.02);
+        // Heard from where it sets off, some seventy blocks behind, and whole from the twenty or so it keeps.
+        assertTrue(TrialTone.hunt(70) > 0.6, "heard as it sets off: " + TrialTone.hunt(70));
+        assertEquals(1, TrialTone.hunt(TrialTone.HUNT_FULL), 1e-12);
+        assertEquals(1, TrialTone.hunt(5), 1e-12);
+        assertEquals(0, TrialTone.hunt(TrialTone.HUNT_HEARD));
+    }
+
+    @Test
     void theCreaturesSwellAsTheyClose() {
         assertEquals(0, TrialTone.creature(TrialTone.CREATURE_HEARD));
         assertEquals(1, TrialTone.creature(TrialTone.CREATURE_FULL), 1e-12);

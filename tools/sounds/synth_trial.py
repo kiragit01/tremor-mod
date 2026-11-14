@@ -64,7 +64,7 @@ CUES = {
     'light_enter': ('a', False, 1), 'oil_surface': ('adef', False, 1), 'stain_spread': ('adef', False, 1),
     'stain_recede': ('adef', False, 1), 'lair_breath': ('ab', True, 1), 'lair_grow': ('a', False, 1),
     # added later
-    'chase_bed': ('a', True, 1), 'lamp_falter': ('a', True, 1),
+    'chase_bed': ('a', True, 1), 'lamp_falter': ('a', True, 1), 'hunt_bed': ('a', True, 1),
 }
 #: Variants that are no sound of their own but a mix of others: each playing, the game picks one of the listed
 #: variants' files at random. The same table as TrialCue.MIXES. The oil's flinch alternates a, e and h, the three
@@ -73,6 +73,10 @@ MIX = {'oil_recoil': {'m': 'jkl'}}
 DRAFTS = set(d.ITEMS)
 #: Files that are another cue's file as it is (the owner's choice of a sound for another place).
 SAME = {'chase_bed_a': 'plain_calm_c'}
+#: Files made from the owner's tension drafts (--tension: the sound lab's loops, each previewed there played twice
+#: through, faded in over its first 2 s and out over its last 3 s): one pass of the loop, its start taken from the
+#: second pass and its end from the first, past both fades. Kept as they are when that folder is not there.
+TENSION = {'hunt_bed_a': 'hunt_1'}
 #: What a cue's entries in sounds.json lay on every playing of it. The oil bed's step is played by the game as a
 #: block's step is, at 0.15 of its sound type's loudness and at that type's pitch (0.6, for the mud it otherwise is):
 #: twice a block's step, a slosh being more than a footfall, and its own pitch back.
@@ -1828,6 +1832,13 @@ def encode(name, x, qualities):
     os.remove(wav)
 
 
+def one_pass(twice):
+    """One pass of a loop out of a preview of it played twice through, faded in over its first 2 s and out over its
+    last 3 s: the pass from the second time through, its last 3 s from the first."""
+    n, tail = len(twice) // 2, samples(3.0)
+    return np.concatenate([twice[n:2 * n - tail], twice[n - tail:n]])
+
+
 def read_wav(path):
     import wave
     with wave.open(path, 'rb') as w:
@@ -1905,7 +1916,8 @@ def write_json():
 def main():
     args = sys.argv[1:]
     opts = {'--drafts': os.path.join(ROOT, 'docs', 'sounds_draft', '1.5.0'),
-            '--previews': os.path.join(ROOT, 'docs', 'review', 'media', 'sounds'), '--table': None}
+            '--previews': os.path.join(ROOT, 'docs', 'review', 'media', 'sounds'), '--table': None,
+            '--tension': os.path.join(ROOT, 'docs', 'sounds_draft', 'tension2')}
     while args and args[0] in opts:
         opts[args[0]] = args[1]
         args = args[2:]
@@ -1925,6 +1937,15 @@ def main():
                 made = None
                 if checking:
                     pass
+                elif name in TENSION:
+                    draft = os.path.join(opts['--tension'], TENSION[name] + '.mp3')
+                    if os.path.isfile(draft):
+                        made = one_pass(d.decode(draft))
+                        made = np.roll(made, -gentlest(made))
+                        encode(name, made, (4, 5, 6, 7, 8, 9))
+                        note[name] = f"the owner's tension draft {TENSION[name]}, one pass of its preview"
+                    else:
+                        note[name] = f"the owner's tension draft {TENSION[name]}, kept as it is"
                 elif name in SAME:
                     shutil.copyfile(os.path.join(OUT, SAME[name] + '.ogg'), os.path.join(OUT, name + '.ogg'))
                     note[name] = SAME[name] + "'s file as it is"

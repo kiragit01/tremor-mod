@@ -143,9 +143,10 @@ public final class TrialSoundscape {
             CREATURE = new Loop(TrialCue.LEVIATHAN_NEAR), BEAM = new Loop(TrialCue.UV_BEAM),
             CRANK = new Loop(TrialCue.CRANK), INK = new Loop(TrialCue.INK_CREEP), OIL = new Loop(TrialCue.OIL_NEAR),
             SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH), CHASE = new Loop(TrialCue.CHASE_BED),
-            PASSING = new Loop(TrialCue.LEVIATHAN_PASS), FALTER = new Loop(TrialCue.LAMP_FALTER);
+            PASSING = new Loop(TrialCue.LEVIATHAN_PASS), FALTER = new Loop(TrialCue.LAMP_FALTER),
+            HUNT = new Loop(TrialCue.HUNT_BED);
     private static final Loop[] LOOPS = {CALM, WAVE_FAR, WAVE_NEAR, CARPET, LIGHT, DEPTH_BED, TUNNEL_BED, AIR_BED,
-            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING, FALTER};
+            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING, FALTER, HUNT};
 
     /** Client ticks since the game began; the level the state below is of, and ticks in it. */
     private static int tick, inLevel;
@@ -375,11 +376,15 @@ public final class TrialSoundscape {
                     : first ? "depth: first frame" : "depth: route");
         }
 
+        // The chase: from its call as it sets off until the hole, or until it has them.
+        boolean chase = on && !tunnels && state.chase() >= 0 && hunt.on() && hunt.lunge() < 0;
+
         // The beds: open water, the tunnels' water, and air wherever the head is out of it.
         double wet = water ? 1 : WATER_FROM_AIR;
         double stare = first && t >= DepthMotion.OPEN_AT && t < DepthMotion.LEAVE_AT ? STARE_BED : 1;
+        double under = chase ? TrialTone.CHASE_UNDER : 1; // the hunt and its tension carry over the open water's bed
         // Not begun anew in the black that ends a run (the Depth's state is over then, before the move).
-        DEPTH_BED.run(mc, here && !tunnels && (on || place > 0.5f) ? wet * stare : 0, 1, null);
+        DEPTH_BED.run(mc, here && !tunnels && (on || place > 0.5f) ? wet * stare * under : 0, 1, null);
         TUNNEL_BED.run(mc, tunnels ? wet : 0, 1, null);
         AIR_BED.run(mc, on && !water && !underOil ? 1 : 0, 1, null); // not in the dark of arrival, before there is water
 
@@ -409,14 +414,14 @@ public final class TrialSoundscape {
                 * TrialTone.creature(ear.distanceTo(nearest) * PASS_REACH);
         PASSING.run(mc, passing, 1, passing > 0 ? nearest : null);
 
-        // The chase: its call as it sets off, and itself by how near its head is.
-        boolean chase = on && !tunnels && state.chase() >= 0 && hunt.on() && hunt.lunge() < 0;
+        // The chase: its call as it sets off, itself by how near its head is, and the chase's tension all round.
         Vec3 head = new Vec3(hunt.x(), hunt.y(), hunt.z());
         if (chase && !chasing) {
             TrialSounds.at(TrialCue.LEVIATHAN_MOAN, head, 0.9f, 1.06f);
         }
         chasing = chase;
-        CREATURE.run(mc, chase ? TrialTone.creature(ear.distanceTo(head)) : 0, 1, chase ? head : null);
+        CREATURE.run(mc, chase ? TrialTone.hunt(ear.distanceTo(head)) : 0, 1, chase ? head : null);
+        HUNT.run(mc, chase ? water ? 1 : TrialTone.SHELTER_TENSION : 0, 1, null);
 
         // Out of bounds, it comes up from below: the warning from under the swimmer, its maw shutting behind them.
         long rising = on && hunt.on() ? hunt.lunge() : -1;
