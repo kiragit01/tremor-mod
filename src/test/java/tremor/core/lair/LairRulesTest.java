@@ -1,15 +1,8 @@
 package tremor.core.lair;
 
-import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Set;
-import java.util.function.BiPredicate;
 
 import org.junit.jupiter.api.Test;
 
@@ -132,80 +125,21 @@ class LairRulesTest {
 
     @Test
     void thePoolAnswersWhatIsDoneToIt() {
-        assertEquals(LairRules.Answer.NONE, LairRules.answer(true, false, false, false, false, false));
-        assertEquals(LairRules.Answer.WELL, LairRules.answer(false, false, true, false, false, false), "scooped or emptied");
-        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, false, false, true, false, false), "a block put in");
-        assertEquals(LairRules.Answer.SPIT, LairRules.answer(false, false, false, true, true, true),
-                "a barrel put into its oil: spat out onto the shore with what it holds");
-        assertEquals(LairRules.Answer.SPIT, LairRules.answer(false, false, false, false, true, true),
-                "a chest set on its surface");
-        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, false, false, true, true, false),
-                "one that cannot be broken (a piston's moving block) is given way to");
-        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, true, false, false, true, true), "nor a chest at a crust");
-        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, true, false, true, false, false),
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(true, false, false, false, false));
+        assertEquals(LairRules.Answer.WELL, LairRules.answer(false, false, true, false, false), "scooped or emptied");
+        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, false, false, true, false),
+                "a block put in, a barrel holding things or bedrock alike: into the belly, or gone with no item form");
+        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, false, false, false, false),
+                "a chest, a bed or a sign set on its surface");
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, false, false, true, true),
+                "a block a piston is pushing in is left until it has come to rest");
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, true, false, true, false),
                 "a crust's place closed by a whole block all the same");
-        assertEquals(LairRules.Answer.WELL, LairRules.answer(false, true, true, false, false, false), "a crust blown away");
-        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, true, false, false, false, false),
-                "a slab where the crust was does not close it");
-    }
-
-    private interface Blocks {
-        boolean at(int x, int y, int z);
-    }
-
-    /** A pool's shore: {@code solid} blocks (ground to set a block on), {@code thin} ones (a torch: no room, no ground). */
-    private static LairRules.Shore shore(BiPredicate<Integer, Integer> pool, Blocks solid, Blocks thin) {
-        return new LairRules.Shore() {
-            @Override
-            public boolean pool(int x, int z) {
-                return pool.test(x, z);
-            }
-
-            @Override
-            public int room(int x, int y, int z) {
-                return solid.at(x, y, z) || thin.at(x, y, z) ? 0 : solid.at(x, y - 1, z) ? 2 : 1;
-            }
-        };
-    }
-
-    @Test
-    void aSpatBlockLandsOnTheNearestFreePlaceOfTheShore() {
-        // A pool of the columns within two blocks of (0, 0), its surface at 64 over the meadow's grass at 63.
-        BiPredicate<Integer, Integer> disc = (x, z) -> x * x + z * z <= 4, half = (x, z) -> x <= 0;
-        Blocks none = (x, y, z) -> false, grass = (x, y, z) -> y <= 63;
-        LairRules.Shore flat = shore(disc, grass, none);
-        Set<List<Integer>> landings = new HashSet<>();
-        for (long seed = 0; seed < 16; seed++) {
-            int[] at = LairRules.spitTo(0, 64, 0, 0, seed, flat);
-            assertEquals(2, at[3], "set down whole");
-            assertFalse(disc.test(at[0], at[2]), "never into the pool");
-            assertEquals(5, at[0] * at[0] + at[2] * at[2], "from its middle, just outside its outline");
-            assertEquals(64, at[1], "on the grass");
-            landings.add(List.of(at[0], at[2]));
-        }
-        assertTrue(landings.size() > 2, "equally near places by chance: they do not pile up on one side");
-        int[] edge = LairRules.spitTo(2, 64, 0, 0, 1, flat);
-        assertEquals(1, (edge[0] - 2) * (edge[0] - 2) + edge[2] * edge[2], "from its edge, the place beside it");
-
-        assertArrayEquals(new int[]{1, 65, 0, 2}, LairRules.spitTo(0, 64, 0, 0, 1,
-                shore(half, (x, y, z) -> y <= (x >= 1 ? 64 : 63), none)), "up onto a bank");
-        int[] beside = LairRules.spitTo(0, 64, 0, 0, 1,
-                shore(half, (x, y, z) -> y <= 63 || x == 1 && y == 64 && z == 0, none));
-        assertEquals(64, beside[1], "a barrel spat there before: the next lies beside it, not on it");
-        assertEquals(1, Math.abs(beside[2]));
-        int[] cave = LairRules.spitTo(0, 64, 0, 0, 1, shore(disc, (x, y, z) -> y <= 63 || y >= 67, none));
-        assertEquals(64, cave[1], "under the roof of a cave the pool lies in");
-        // A torch on the shore beside the pool, and a cave under the grass there.
-        int[] torch = LairRules.spitTo(0, 64, 0, 0, 1, shore(half,
-                (x, y, z) -> y <= 63 && !(x == 1 && z == 0 && y == 62), (x, y, z) -> x == 1 && z == 0 && y == 64));
-        assertEquals(64, torch[1], "never into a cave under the shore");
-        assertEquals(1, Math.abs(torch[2]), "beside the torch");
-
-        int[] ledge = LairRules.spitTo(0, 64, 0, 0, 1, shore(disc, (x, y, z) -> disc.test(x, z) && y <= 63, none));
-        assertEquals(1, ledge[3], "no ground on its shore: broken into its things there");
-        assertFalse(disc.test(ledge[0], ledge[2]), "never over the pool");
-        assertNull(LairRules.spitTo(0, 64, 0, 0, 1, shore(disc, (x, y, z) -> !disc.test(x, z) || y <= 63, none)),
-                "no room on its shore at all: it is left");
+        assertEquals(LairRules.Answer.WELL, LairRules.answer(false, true, true, false, false), "a crust blown away");
+        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, true, false, false, false),
+                "a slab or a chest where the crust was does not close it");
+        assertEquals(LairRules.Side.GIVE_WAY, LairRules.side(false, true),
+                "a chest that stood beside or under it before it came is none of its places: left alone");
     }
 
     @Test

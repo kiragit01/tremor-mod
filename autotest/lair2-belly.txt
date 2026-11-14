@@ -1,0 +1,83 @@
+# The lair's pool swallows whatever is put into it (proto/lair2, the owner 2026-11-14): a barrel holding things set
+# on its surface sinks out of sight as any block does, and what it held and the barrel itself go into the belly's store
+# (/tremor belly list before and after it, in the chat); nothing of it drops into the world. After the film: a bed
+# laid across its edge, its head on the shore, goes with both its halves; a chest set on its surface, a lectern with
+# a book and bedrock (no item form: simply gone) are swallowed too; a chest in the ground under its oil from before it
+# came is left as it was, full.
+# Frames: bl_ (the film: from over its south shore, the game slowed to 5 ticks a second, a frame a tick, the chat on),
+# bd_ (the bed) and ch_ (the chest, the lectern and the bedrock), at full speed.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lair2-belly.txt
+cmd tremor status on
+render 12
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 464.5 120 605.5
+wait 100
+waitchunks
+wait 40
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set 5000
+cmd weather clear
+cmd difficulty normal
+cmd kill @e[type=!player,distance=..200]
+config spawn.baseChance 0
+config ambush.enabled false
+config lair.stageMinutes 600
+config lair.riseSeconds 3600
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+log --- a clean patch of the meadow (earlier runs left heaps, a cave and chests here), a chest with emeralds in its ground
+cmd fill 452 60 593 476 67 617 minecraft:dirt
+cmd fill 452 68 593 476 68 617 minecraft:grass_block
+cmd fill 452 69 593 476 78 617 minecraft:air
+cmd setblock 464 65 605 minecraft:chest{Items:[{Slot:4b,id:"minecraft:emerald",count:7}]}
+cmd gamemode spectator
+cmd tp @s 464.5 73 610.5 facing 464.5 68.5 605.5
+wait 20
+log --- a lair at its first stage, its oil welled up over the chest and its stain spread
+cmd execute positioned 464 69 605 run tremor lair make 7
+cmd tremor lair grow
+waitfor 400 lair: OIL
+wait 260
+cmd tremor lair list
+cmd tick rate 5
+wait 4
+every 1 bl_
+cmd tremor belly list
+wait 6
+log --- a barrel holding things set on its surface
+cmd setblock 464 69 605 minecraft:barrel[facing=up]{Items:[{Slot:0b,id:"minecraft:apple",count:3},{Slot:13b,id:"minecraft:iron_ingot",count:2}]}
+wait 40
+cmd tremor belly list
+wait 14
+every 0 bl_
+cmd tick rate 20
+log --- nothing of it lies about, and its place over the oil is open again
+cmd execute if entity @e[type=item,distance=..40]
+cmd execute if block 464 69 605 minecraft:air
+log --- a bed laid across the pool's edge, its foot over the oil and its head on the shore
+every 1 bd_
+cmd setblock 462 69 605 minecraft:red_bed[facing=west,part=head]
+cmd setblock 463 69 605 minecraft:red_bed[facing=west,part=foot]
+wait 40
+every 0 bd_
+cmd execute if block 462 69 605 minecraft:air
+cmd execute if block 463 69 605 minecraft:air
+log --- a chest holding things set on its surface, a lectern with a book, bedrock
+every 1 ch_
+cmd setblock 464 69 605 minecraft:chest[facing=east]{Items:[{Slot:0b,id:"minecraft:bread",count:5},{Slot:26b,id:"minecraft:torch",count:16}]}
+cmd setblock 464 69 604 minecraft:lectern[has_book=true]{Book:{id:"minecraft:writable_book",count:1}}
+cmd setblock 465 69 605 minecraft:bedrock
+wait 60
+every 0 ch_
+cmd execute if entity @e[type=item,distance=..40]
+cmd execute if block 464 69 605 minecraft:air
+cmd execute if block 465 69 605 minecraft:air
+cmd tremor belly list
+log --- the chest under its oil from before it came: left as it was, with its emeralds
+cmd data get block 464 65 605
+cmd tremor lair list
+quit

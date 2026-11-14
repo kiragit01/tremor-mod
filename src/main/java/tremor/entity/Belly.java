@@ -135,12 +135,19 @@ public final class Belly extends SavedData {
 
     /** Keeps the stack of {@code item}, dropped by {@code player}. */
     static void keep(ServerLevel level, ItemEntity item, UUID player) {
-        if (item.getItem().isEmpty()) {
+        keep(level, item.getItem(), player);
+    }
+
+    /**
+     * Keeps {@code stack} as {@code player}'s (null: nobody known, given back to whoever comes for it), as the tremor's
+     * own: what it took, or what the oil of a lair swallowed ({@code tremor.lair.Lairs}).
+     */
+    public static void keep(ServerLevel level, ItemStack stack, UUID player) {
+        if (stack.isEmpty()) {
             return;
         }
         Belly belly = get(level.getServer());
-        BellyRules.add(belly.items, new KeptItem(item.getItem().copy(), player, level.getGameTime()),
-                BellyRules.MAX_ITEMS);
+        BellyRules.add(belly.items, new KeptItem(stack.copy(), player, level.getGameTime()), BellyRules.MAX_ITEMS);
         belly.setDirty();
     }
 
