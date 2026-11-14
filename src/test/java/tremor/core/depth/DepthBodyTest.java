@@ -104,4 +104,22 @@ class DepthBodyTest {
         }
         assertTrue(shut < 0.1, "it blinks");
     }
+
+    @Test
+    void aSlicesCellsLieRowByRowAndTheFirstOfARowIsFound() {
+        int[][][] slices = DepthBody.build();
+        for (int i : new int[]{0, 3, 40, 150, 400, 639}) {
+            for (int layer = 0; layer < 2; layer++) {
+                int[] cells = slices[i][layer];
+                for (int n = 1; n < cells.length; n++) {
+                    assertTrue(DepthBody.j(cells[n - 1]) <= DepthBody.j(cells[n]), "rows in order");
+                }
+                for (int j = -160; j <= 160; j += 7) {
+                    int first = DepthBody.firstRow(cells, j);
+                    assertTrue(first == cells.length || DepthBody.j(cells[first]) >= j, "none before it is skipped");
+                    assertTrue(first == 0 || DepthBody.j(cells[first - 1]) < j, "it is the first");
+                }
+            }
+        }
+    }
 }

@@ -167,6 +167,7 @@ public final class DepthRenderer {
         popY = camY;
         popZ = camZ;
         lightCache.clear();
+        dents.clear();
         boxLight();
         funnel(t, lookWorld);
         long mark = part("prepare", start);
@@ -192,11 +193,19 @@ public final class DepthRenderer {
             int[][] slice = slices[i];
             boolean nearFunnel = eye == DepthEyes.MANY ? DepthEyes.nearMany(i)
                     : funnelOpen > 0 && DepthEyes.dents(eye) && Math.abs(i + 0.5 - funnelU) < reach;
+            // The slice's cells lie row by row: only the rows within sight of the camera are gone through (those
+            // beyond fail the distance below anyway).
+            double rows = Math.sqrt(Math.max(0, Math.max(vis2, thick2) - x * x)) + 0.01, row = cv - sy - 0.5;
+            int firstRow = asBefore ? Integer.MIN_VALUE : (int) Math.ceil(row - rows),
+                    lastRow = asBefore ? Integer.MAX_VALUE : (int) Math.floor(row + rows);
             for (int layer = 0; layer < 2; layer++) {
                 int[] cells = slice[layer];
-                for (int n = 0; n < cells.length; n++) {
+                for (int n = DepthBody.firstRow(cells, firstRow); n < cells.length; n++) {
                     int p = cells[n];
                     int j = DepthBody.j(p), k = DepthBody.k(p);
+                    if (j > lastRow) {
+                        break;
+                    }
                     double y = j + 0.5 - cv + sy, z = k + 0.5 - cw + sz;
                     double d2 = x * x + y * y + z * z;
                     if (d2 > (layer == 0 || smoothSkin ? vis2 : thick2)) {
@@ -238,7 +247,7 @@ public final class DepthRenderer {
                         // The layer under the skin, none where the hide caves in: whole near the camera, so the hollow
                         // inside never shows; farther only its faces toward the skin, the only ones a crack in the
                         // shifted skin can bare, flat-lit and darker, a crack's floor, so the water never shows through.
-                        if (!nearFunnel || dent(i + 0.5, j + 0.5, k + 0.5) < 0.3) {
+                        if (!nearFunnel || dentOf(i, j, k) < 0.3) {
                             if (d2 < thick2) {
                                 emitSmooth(out, skin(i, j, k), x - 0.5, y - 0.5, z - 0.5, 0, 1);
                             } else {
@@ -249,7 +258,7 @@ public final class DepthRenderer {
                     }
                     double sArc = Math.atan2(j + 0.5, k + 0.5) * DepthBody.RADIUS;
                     dim *= DepthLook.mottle(i + 0.5, sArc);
-                    double dent = nearFunnel ? dent(i + 0.5, j + 0.5, k + 0.5) : 0;
+                    double dent = nearFunnel ? dentOf(i, j, k) : 0;
                     int sm = slice[2][n], face = DepthBody.face(sm);
                     int[] e = STEP[face];
                     // Each block moves along its own outward axis: onto the smooth surface, with the breath, and in
@@ -272,7 +281,7 @@ public final class DepthRenderer {
                             if (a == e || a[0] == -e[0] && a[1] == -e[1] && a[2] == -e[2]) {
                                 continue;
                             }
-                            deepest = Math.max(deepest, dent(i + 0.5 + a[0], j + 0.5 + a[1], k + 0.5 + a[2]));
+                            deepest = Math.max(deepest, dentOf(i + a[0], j + a[1], k + a[2]));
                         }
                     }
                     boolean dented = Math.abs(dent) > 0.02 || deepest > dent + 0.02;
@@ -1422,6 +1431,31 @@ public final class DepthRenderer {
         beamOn = beam;
         lit += ((beam ? 1 : 0) - lit) * (1 - Math.exp(-dt / (beam ? 0.12 : 0.3)));
         DepthEyes.update(eye, t, dt);
+    }
+
+    /**
+     * This frame's dents by cell: a drawn cell near the eye asks for its own and its four neighbours' (to reach down to
+     * the deepest of them), so each was worked out up to five times a frame. NaN: not yet this frame.
+     */
+    private static final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap dents =
+            new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
+
+    static {
+        dents.defaultReturnValue(Double.NaN);
+    }
+
+    /** {@link #dent} at the middle of cell {@code (i, j, k)}, worked out once a frame. */
+    private static double dentOf(int i, int j, int k) {
+        if (asBefore) {
+            return dent(i + 0.5, j + 0.5, k + 0.5);
+        }
+        long key = (long) i << 20 | (long) (j + 512) << 10 | (k + 512);
+        double v = dents.get(key);
+        if (Double.isNaN(v)) {
+            v = dent(i + 0.5, j + 0.5, k + 0.5);
+            dents.put(key, v);
+        }
+        return v;
     }
 
     /** How far the hide at cell middle {@code (u, v, w)} is pushed in by the funnel (blocks; negative at its lip). */

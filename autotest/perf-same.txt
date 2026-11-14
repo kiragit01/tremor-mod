@@ -12,6 +12,7 @@
 #         and to the left; l54 the same moment with the whole hide lit (film light 10), so a face left out would show
 #   f62   the body going by (62 s)
 #   teeth, whirl  the chase with the head close, the maw of teeth open and the whirl inside the teeth
+# e54, teeth and whirl are benched as well, drawn now and as before (<name>_cut, <name>_whole): the same frame's cost.
 # The pop counter counts the half-second steps of the frozen first act as pops: it must count the same on every
 # build, and none in the chase.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=perf-same.txt
@@ -168,9 +169,11 @@ wait 20
 still on
 wait 200
 screenshot e54_cut
+bench e54_cut 40
 whole on
 wait 10
 screenshot e54_whole
+bench e54_whole 40
 whole off
 wait 4
 still off
@@ -289,9 +292,11 @@ wait 20
 still on
 wait 200
 screenshot teeth_cut
+bench teeth_cut 40
 whole on
 wait 10
 screenshot teeth_whole
+bench teeth_whole 40
 whole off
 wait 4
 still off
@@ -325,9 +330,11 @@ wait 20
 still on
 wait 200
 screenshot whirl_cut
+bench whirl_cut 40
 whole on
 wait 10
 screenshot whirl_whole
+bench whirl_whole 40
 whole off
 wait 4
 still off
