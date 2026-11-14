@@ -954,7 +954,7 @@ final class DepthEyes {
         if (eye != MANY && DepthRenderer.funnelOpen <= 0.02) {
             return;
         }
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers(); // the mod's own: under Iris the game's are drawn under the camera's matrix
         if (stares(eye)) {
             iris(DepthRenderer.turned(buffers.getBuffer(RenderType.entitySolid(IRIS))), t, scale(eye));
             buffers.endBatch();

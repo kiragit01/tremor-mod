@@ -429,7 +429,8 @@ public final class DepthRenderer {
         }
         double show = smooth((t - DepthMotion.END) / ROUTE_FADE);
         Vector3f left = camera.getLeftVector(), up = camera.getUpVector();
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        // The mod's own buffers: under Iris the game's are drawn later, under the camera's matrix (seen tied to the view).
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         buffers.endBatch();
         double vis = DepthClient.state().visibility();
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
@@ -814,7 +815,8 @@ public final class DepthRenderer {
         if (specks.isEmpty()) {
             return;
         }
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        // The mod's own buffers: under Iris the game's are drawn later, under the camera's matrix (seen tied to the view).
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = turned(buffers.getBuffer(RenderType.eyes(SPECK)));
         for (double[] sp : specks) {
             int face = (int) sp[3];
@@ -1520,7 +1522,8 @@ public final class DepthRenderer {
         float fogEnd = com.mojang.blaze3d.systems.RenderSystem.getShaderFogEnd();
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogStart(Float.MAX_VALUE / 2);
         com.mojang.blaze3d.systems.RenderSystem.setShaderFogEnd(Float.MAX_VALUE);
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        // The mod's own buffers: under Iris the game's are drawn later, under the camera's matrix (seen tied to the view).
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = turned(buffers.getBuffer(RenderType.eyes(PUPIL)));
         double[][] corner = {{-h, -h, 0, 1}, {h, -h, 1, 1}, {h, h, 1, 0}, {-h, h, 0, 0}};
         int white = net.minecraft.util.FastColor.ARGB32.colorFromFloat(1, 1, 1, 1);

@@ -680,7 +680,7 @@ public final class OilRenderer {
         if (DepthOilLook.glint(DepthClient.oil().look()) != DepthOilLook.GLINT_OLD) {
             return;
         }
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers(); // the mod's own: under Iris the game's are drawn under the camera's matrix
         VertexConsumer out = buffers.getBuffer(GlowType.sheen(SHEEN));
         float strength = (float) (0.5 * sheen);
         int n = 0;
@@ -748,7 +748,7 @@ public final class OilRenderer {
         if (cells.isEmpty()) {
             return;
         }
-        MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers(); // the mod's own: under Iris the game's are drawn under the camera's matrix
         VertexConsumer out = buffers.getBuffer(GlowType.sheen(texture));
         for (var it = cells.long2DoubleEntrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
@@ -832,7 +832,7 @@ public final class OilRenderer {
             middle = middle.add(side.scale(tremble * Math.sin(time * 71))).add(up.scale(tremble * Math.sin(time * 53 + 1)));
         }
         Vector3f left = event.getCamera().getLeftVector(), camUp = event.getCamera().getUpVector();
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers(); // the mod's own: under Iris the game's are drawn under the camera's matrix
         VertexConsumer glow = buffers.getBuffer(GlowType.onTop(EYE_GLOW));
         var level = Minecraft.getInstance().level;
         for (int s = -1; s <= 1; s += 2) {
@@ -996,7 +996,7 @@ public final class OilRenderer {
         if (open < 0.04) {
             return;
         }
-        MultiBufferSource.BufferSource buffers = Minecraft.getInstance().renderBuffers().bufferSource();
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers(); // the mod's own: under Iris the game's are drawn under the camera's matrix
         RenderType type = RenderType.eyes(PUPIL);
         VertexConsumer out = buffers.getBuffer(type);
         Vec3 r = axes[0], u = axes[1], f = axes[2];
