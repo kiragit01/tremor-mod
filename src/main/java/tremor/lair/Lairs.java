@@ -1109,7 +1109,9 @@ public final class Lairs {
                     }
                     continue;
                 }
-                if (in && now >= NOT_BEFORE.getOrDefault(id, 0L) && free(level.getServer())) {
+                // A ritual called on an old pool takes its player itself; the pool waits (else two takings race).
+                if (in && now >= NOT_BEFORE.getOrDefault(id, 0L) && free(level.getServer())
+                        && !tremor.entity.Ritual.calls(player)) {
                     if (deep) {
                         take(player, now); // came in under it at once (a dive, a fall)
                         continue;
@@ -1122,7 +1124,7 @@ public final class Lairs {
                 continue;
             }
             sink[1]++;
-            if (!in) {
+            if (!in || tremor.entity.Ritual.calls(player)) {
                 release(player, now, 20);
             } else if (deep) {
                 SINKING.remove(id);

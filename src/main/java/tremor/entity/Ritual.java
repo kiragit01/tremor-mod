@@ -223,6 +223,12 @@ public final class Ritual {
         return true;
     }
 
+    /** Whether a ritual is running for {@code player}: its taking is the ritual's, nothing else may take them. */
+    public static boolean calls(ServerPlayer player) {
+        State state = RITUALS.get(player.serverLevel());
+        return state != null && state.player.equals(player.getUUID());
+    }
+
     /** Whether {@code entity} is one of a ritual's multitude: it strikes nobody ({@link TremorMind}). */
     static boolean holds(TremorEntity entity) {
         for (State state : RITUALS.values()) {
