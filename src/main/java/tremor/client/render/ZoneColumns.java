@@ -222,6 +222,33 @@ final class ZoneColumns {
     }
 
     /**
+     * The ground sank from under {@code old} since the scan (the wasteland's way out, still settling): {@code now}, the
+     * voxel the floor is at now in the same column, takes its place in the drawn ground at once instead of when the
+     * next scan is complete, and goes on as what stood there did, a little lower (no rise from nothing). False, and
+     * {@code old} only taken out, if the drawn ground has a column at that voxel already, or none of {@code old}.
+     */
+    boolean resettle(Column old, Column now) {
+        for (int c = 0, nc = cells.size(); c < nc; c++) {
+            Cell cell = cells.get(c);
+            int i = old.x < cell.minX || old.x > cell.maxX || old.y < cell.minY || old.y > cell.maxY
+                    || old.z < cell.minZ || old.z > cell.maxZ ? -1 : cell.columns.indexOf(old);
+            if (i < 0) {
+                continue;
+            }
+            rising.remove(old);
+            known.remove(VoxelPos.pack(old.x, old.y, old.z));
+            if (!known.add(VoxelPos.pack(now.x, now.y, now.z))) {
+                cell.columns.remove(i);
+                return false;
+            }
+            cell.columns.set(i, now);
+            cell.minY = Math.min(cell.minY, now.y);
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Adds this frame's heights of {@code ground} to the columns of the cells in view, nearest cells first: a column
      * {@code frame} already holds for this {@code stamp} (the bump's) gets the height added, others are set and
      * appended. {@code now} is the game time of the frame.

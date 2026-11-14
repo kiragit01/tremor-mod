@@ -900,6 +900,9 @@ public final class DeformationRenderer {
         }
         if (ground != null) {
             zone.evaluate(ground, event.getFrustum(), frameStamp, frameColumns, now);
+            if (frameWall) {
+                settleWayOut(level, ground, tick);
+            }
             swellZone(level, ground, tick, ((double) tick + partialTick) / 20.0);
         }
         pourBridges();
@@ -2422,6 +2425,71 @@ public final class DeformationRenderer {
         Column col = target == null ? null : columns.get(VoxelPos.pack(target.getX(), target.getY(), target.getZ()));
         if (col != null && col.baked && !col.fill) {
             validateColumn(level, source.begin(level), col, false);
+        }
+    }
+
+    /** How far down a column of the wasteland's way out looks for its floor once the ground sank from under it. */
+    private static final int SINK_REACH = 20;
+    /** The way out has formed, its shore settled, well within this many ticks of the wave's start (some 15 seconds). */
+    private static final int WAY_OUT_FORMING = 600;
+
+    /**
+     * Keeps the wave's ground on the wasteland's way out on the floor as it is now, every frame before it is drawn. The
+     * shore round the pool of oil is still settling as the wave's carpet comes over it ({@code WastelandScene.Forming}
+     * lowers its dunes a layer at a time until some 14 seconds after the wave began), while the zone's columns stand
+     * where the last scan found the ground, two to five seconds before, and were checked against the level only a
+     * slice at a time ({@link #validate}): the carpet's changing blocks stood on dunes no longer there, up to a block
+     * over the floor, until the next scan dropped them onto it all at once (the owner: like a magnet to the floor). A
+     * column whose ground sank from under it gives way at once to the voxel the floor is at now in the same column
+     * ({@link ZoneColumns#resettle}), baked and drawn from this frame on, so one coming into sight is born on the floor
+     * as it is; one whose blocks changed otherwise (a dune's layer over it going down) is baked again. Nothing is
+     * hidden meanwhile: hiding them until the next scan (469444a) left holes all over the shore.
+     */
+    private static void settleWayOut(ClientLevel level, GroundField ground, long tick) {
+        var wave = tremor.client.wasteland.WastelandGround.state();
+        if (wave.waveStart() < 0 || tick - wave.waveStart() > WAY_OUT_FORMING) {
+            return; // no way out yet, or it has formed: the slices of validate are enough again
+        }
+        double reach = tremor.wasteland.WastelandScene.AREA + 1, reach2 = reach * reach;
+        LevelVoxelView view = null;
+        for (int i = 0, n = frameColumns.size(); i < n; i++) {
+            Column col = frameColumns.get(i);
+            double dx = col.cx - wave.holeX(), dz = col.cz - wave.holeZ();
+            if (!col.inZone || col.inBump || col.fill || col.h < BumpShape.RENDER_THRESHOLD || dx * dx + dz * dz >= reach2) {
+                continue;
+            }
+            if (view == null) {
+                view = source.begin(level);
+            }
+            BlockState state = view.stateAt(col.x, col.y, col.z);
+            boolean sank = state != null && !view.isSkin(state, col.pos);
+            if (col.baked || sank) {
+                validateColumn(level, view, col, false); // a sunk one: the terrain round it read afresh, a scan asked for
+            }
+            if (!sank) {
+                continue;
+            }
+            int y = col.y - 1;
+            BlockState below = view.stateAt(col.x, y, col.z);
+            while (below != null && !view.isSkin(below, new BlockPos(col.x, y, col.z)) && y > col.y - SINK_REACH) {
+                below = view.stateAt(col.x, --y, col.z);
+            }
+            if (below == null || y <= col.y - SINK_REACH) {
+                continue; // no floor found (its chunk gone): drawn as what it is now until the scan
+            }
+            Column floor = column(new SurfacePoint(col.x, y, col.z, col.normal), tick);
+            if (!zone.resettle(col, floor) || floor.stamp == frameStamp) {
+                col.h = 0; // the drawn ground has the floor's voxel already: that column is drawn there, not this one
+                continue;
+            }
+            if (!floor.baked) {
+                bake(level, view, floor);
+            }
+            floor.stamp = frameStamp;
+            floor.inZone = true;
+            floor.inBump = false;
+            floor.h = ground.at(floor.cx, floor.cy, floor.cz);
+            frameColumns.set(i, floor);
         }
     }
 
