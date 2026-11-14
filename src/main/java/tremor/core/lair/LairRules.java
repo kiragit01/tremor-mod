@@ -1,5 +1,8 @@
 package tremor.core.lair;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * What a pool of oil left where a player was taken does over time (the owner, 2026-11-13): it lies there while the
  * player is in the trial; a win draws it back into the ground and cleanses the place; a death makes it a lair, which
@@ -190,20 +193,103 @@ public final class LairRules {
         /** Emptied or flooded (a bucket, a command, water, lava, its own leak): the pool's own wells back. */
         WELL,
         /** A block put into it or onto it: swallowed, sinking out of sight, and its own back over it. */
-        SWALLOW
+        SWALLOW,
+        /**
+         * A block holding things or tagged tremor:protected, put into its oil or onto its surface: spat out whole with
+         * what it holds onto its shore ({@link #spitTo}), and its own back over it, so it cannot be plugged with chests.
+         */
+        SPIT
     }
 
     /**
      * What the pool does at one of its places: {@code same}, what is there is what it keeps; {@code crust}, the place
      * is a crust closing its side, which anything {@code whole} closes as well; {@code empty}, air, a fluid or a plant;
-     * {@code kept}, a block holding things (a chest, a sign, a bed) or one the mod keeps: the pool never replaces such
-     * a block by any path, it gives way to it.
+     * {@code kept}, a block holding things (a chest, a sign, a bed), one the mod keeps or one that cannot be broken:
+     * the pool never replaces such a block by any path; {@code spat}, one of them it spits out onto its shore (one
+     * holding things that can be broken, or one tagged tremor:protected), as it does in its oil and the air over it,
+     * not at a crust, which only closes a side. The rest of them it gives way to.
      */
-    public static Answer answer(boolean same, boolean crust, boolean empty, boolean whole, boolean kept) {
-        if (same || kept || crust && whole) {
+    public static Answer answer(boolean same, boolean crust, boolean empty, boolean whole, boolean kept, boolean spat) {
+        if (same || crust && (whole || kept)) {
             return Answer.NONE;
         }
+        if (kept) {
+            return spat ? Answer.SPIT : Answer.NONE;
+        }
         return empty ? Answer.WELL : Answer.SWALLOW;
+    }
+
+    /**
+     * A block the pool spits out lands within the reach of its whole pool and SPIT_BEYOND blocks of its shore across
+     * ({@link #spitTo}), from SPIT_FALL blocks under to SPIT_RISE over the pool's surface (a bank, a crater's slope).
+     */
+    public static final int SPIT_BEYOND = 4, SPIT_RISE = 3, SPIT_FALL = 2;
+
+    /** The shore of a lair's pool as a block it spits out asks it ({@link #spitTo}). */
+    public interface Shore {
+        /** Whether column {@code (x, z)} is the pool's. */
+        boolean pool(int x, int z);
+
+        /**
+         * The room at {@code (x, y, z)}: 0 none (a block, a fluid, a place of the pool, another spat block's landing);
+         * 1 open, but nothing solid under it or somebody there; 2 free: a block may be set down there.
+         */
+        int room(int x, int y, int z);
+    }
+
+    /**
+     * Where a block the pool of a crater of {@code crater} blocks spits out of its column {@code (x, z)} lands,
+     * {@code top} being the pool's surface there: on the free place nearest it on the shore, outside the pool's
+     * columns, the highest of a column's first open stretch from above (never one under a block below such a stretch,
+     * as a cave under the shore), a block of height off the surface counting as two across, so that spat blocks lie
+     * along the shore rather than stacked on each other; with none within reach, on the nearest open place, where it
+     * breaks into its things. Equally near places are taken in an order of {@code seed}'s, so they do not pile up on
+     * one side. As {x, y, z, room} (2 set down whole, 1 broken), or null: no room at all, and it is left where it is.
+     */
+    public static int[] spitTo(int x, int top, int z, int crater, long seed, Shore shore) {
+        int reach = 2 * (int) Math.ceil(core(crater)) + 2 + SPIT_BEYOND;
+        java.util.Random random = new java.util.Random(seed);
+        List<int[]> around = new ArrayList<>();
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                if (dx * dx + dz * dz <= reach * reach) {
+                    around.add(new int[]{dx, dz, (dx * dx + dz * dz) * 1000 + random.nextInt(1000)});
+                }
+            }
+        }
+        around.sort(java.util.Comparator.comparingInt(o -> o[2]));
+        for (int least = 2; least >= 1; least--) {
+            int[] best = null;
+            int bestScore = Integer.MAX_VALUE;
+            for (int[] o : around) {
+                if (o[2] >= bestScore) {
+                    break; // farther across alone than the best place found
+                }
+                if (shore.pool(x + o[0], z + o[1])) {
+                    continue;
+                }
+                boolean open = false;
+                for (int y = top + SPIT_RISE; y >= top - SPIT_FALL; y--) {
+                    int room = shore.room(x + o[0], y, z + o[1]);
+                    if (room >= least) {
+                        int score = o[2] + 4000 * (y - top) * (y - top);
+                        if (score < bestScore) {
+                            bestScore = score;
+                            best = new int[]{x + o[0], y, z + o[1], least};
+                        }
+                        break;
+                    }
+                    if (room == 0 && open) {
+                        break; // a block under an open stretch: what lies below it is covered
+                    }
+                    open |= room > 0;
+                }
+            }
+            if (best != null) {
+                return best;
+            }
+        }
+        return null;
     }
 
     /** What a side or the bottom of a place of the pool's oil is to it ({@link #side}). */

@@ -632,11 +632,13 @@ public final class LairPaint {
 
     /**
      * The height of the top face of the block at (x, y, z) if it is ground the stain lies on (a whole opaque block, or
-     * a lower one: a layer, a path, the oil's bed), else 0.
+     * a lower one: a layer, a path, the oil's bed), else 0. A block holding things is none: a chest the pool spat out
+     * onto its shore stands on the stain as it is, not painted over as if the oil had taken it back.
      */
     private static float top(ClientLevel level, int x, int y, int z, BlockPos.MutableBlockPos pos) {
         BlockState state = level.getBlockState(pos.set(x, y, z));
-        if (state.isAir() || !state.getFluidState().isEmpty() && !state.is(TremorBlocks.OIL_BED.get())) {
+        if (state.isAir() || state.hasBlockEntity()
+                || !state.getFluidState().isEmpty() && !state.is(TremorBlocks.OIL_BED.get())) {
             return 0;
         }
         VoxelShape shape = state.getCollisionShape(level, pos);
