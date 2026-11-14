@@ -9,8 +9,12 @@ import tremor.core.math.SeedMix;
  * flickers the lamp's lens and plays its sputter by the same number, sent with the oil.
  */
 public final class DepthLampFalter {
-    /** Blocks behind the player along the oil's way where the faltering begins, and where it is at its worst. */
-    public static final double FAR = 26, NEAR = 4;
+    /**
+     * Blocks behind the player along the oil's way where the faltering begins, and where it is at its worst: only as
+     * the oil closes in to take them, nearer than the breath behind it keeps (about 5.5 blocks on easy, 3.9 on normal,
+     * 2.9 on hard), so it says "turn and shine now" (the owner, 2026-11-14: at 26 it flickered all the time; from 2.5).
+     */
+    public static final double FAR = 2.5, NEAR = 1.2;
     /** The most the light is ever dimmed by, a share of it: it never goes out. */
     public static final double MOST = 0.82;
 
