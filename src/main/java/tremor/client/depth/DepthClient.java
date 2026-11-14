@@ -159,6 +159,12 @@ public final class DepthClient {
                 hunt.opening() == 1, hunt.wx(), hunt.wz());
     }
 
+    /** The first frame's pose at {@code t} as it is played now, chase or not: the tail's loose blocks follow it. */
+    public static DepthChase.Pose scene(double t) {
+        return DepthChase.scene(t, anchor.x(0), anchor.y(0), anchor.z(0), state.visibility(), hunt.opening() == 1,
+                hunt.wx(), hunt.wz());
+    }
+
     /**
      * Where the first frame is played ({@link tremor.core.depth.DepthAnchor}): the arrival, and in play wherever the
      * player goes meanwhile, stepped every tick from this client's own player as the server steps its own.
@@ -633,11 +639,11 @@ public final class DepthClient {
         if (out >= PUSH_FROM) {
             return;
         }
-        double r = Math.max(1e-6, Math.hypot(v, w));
+        // Across the body, out from its line (curved toward the eye's side behind the head), in the world.
+        double dw = w - DepthBody.centerW(u), r = Math.max(1e-6, Math.hypot(v, dw));
         double push = 0.04 * Math.min(3, (PUSH_FROM - out) / PUSH_FROM);
-        // Across the body, out from its axis, in the world.
         double[] up = pose.up(), side = pose.side();
-        double py = v / r * push, pz = w / r * push;
+        double py = v / r * push, pz = dw / r * push;
         player.setDeltaMovement(player.getDeltaMovement().add(up[0] * py + side[0] * pz, up[1] * py + side[1] * pz,
                 up[2] * py + side[2] * pz));
     }

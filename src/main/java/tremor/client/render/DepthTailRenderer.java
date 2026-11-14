@@ -70,7 +70,7 @@ final class DepthTailRenderer {
         double rate = asked > 0 ? asked : DepthTail.RATE, vis = s.visibility();
         // The two courses the body has been on: the first frame's, and the route from when it set off after the
         // player (it jumps there beyond sight); each block follows the one it came loose on.
-        DoubleFunction<DepthChase.Pose> scene = at -> DepthChase.scene(at, s.x(), s.y(), s.z(), vis);
+        DoubleFunction<DepthChase.Pose> scene = DepthClient::scene;
         DepthRoute route = DepthClient.route();
         double setOff = route != null && s.chase() >= 0 ? (s.chase() - s.start()) / 20.0 : Double.POSITIVE_INFINITY;
         DoubleFunction<DepthChase.Pose> chase = at -> DepthChase.pose(route, at - setOff);
