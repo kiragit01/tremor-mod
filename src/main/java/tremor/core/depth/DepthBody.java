@@ -140,6 +140,24 @@ public final class DepthBody {
     }
 
     /**
+     * The first of a slice's packed cells in row {@code j} or a later one (their count if there is none): the cells of
+     * {@link #build} lie row by row, by {@code j} and then {@code k}, so a renderer goes through only the rows near
+     * the camera instead of every cell of the slice.
+     */
+    public static int firstRow(int[] cells, int j) {
+        int lo = 0, hi = cells.length;
+        while (lo < hi) {
+            int mid = (lo + hi) >>> 1;
+            if (j(cells[mid]) < j) {
+                lo = mid + 1;
+            } else {
+                hi = mid;
+            }
+        }
+        return lo;
+    }
+
+    /**
      * Every slice's skin ({@code [i][0]}: cells inside with a face open to the outside, and those faces) and the layer
      * under it ({@code [i][1]}: cells inside touching a skin cell, with their faces toward the skin as open faces), for
      * {@code i} in {@code [0, LENGTH)}.

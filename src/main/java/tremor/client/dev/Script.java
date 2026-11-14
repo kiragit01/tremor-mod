@@ -31,6 +31,11 @@ import java.util.stream.Collectors;
  *                              stack's red, a seam's green, a swelling's yellow, faces turned inside out blue)
  * pops &lt;on|off&gt;               report every frame in which a copy of a bump came or went at a height, or the ground
  *                              jumped (POPS lines); off writes the totals: nothing may pop, it rises and sinks
+ * still &lt;on|off&gt;              hold the game still, paused with nothing drawn over it: shots taken meanwhile are of
+ *                              one and the same frame, down to the light's flicker
+ * whole &lt;on|off&gt;              draw the Depth's creature as it was drawn before its frame-time pass: every face and
+ *                              copy, those the camera cannot see too, the light looked up block by block (the picture
+ *                              must be the same either way)
  * view &lt;first|back|front&gt;     camera: first person, third person from behind or from the front (F5)
  * look &lt;yaw&gt; &lt;pitch&gt;          set the camera rotation, pitch in [-90, 90]
  * hold &lt;keys&gt; &lt;ticks&gt;          hold movement keys for that many client ticks (at least 1), then release them; keys
@@ -83,7 +88,7 @@ record Script(Path path, List<Step> steps) {
     static final int FPS_UNLIMITED = 260;
 
     enum Kind {
-        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, VIEW, LOOK, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, QUIT,
+        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, STILL, WHOLE, VIEW, LOOK, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, QUIT,
         PROBE,
         INVALID
     }
@@ -262,6 +267,15 @@ record Script(Path path, List<Step> steps) {
                         throw new IllegalArgumentException("usage: pops <on|off>");
                     }
                     yield Step.of(line, source, Kind.POPS, value, value.equals("on") ? 1 : 0);
+                }
+                case "still", "whole" -> {
+                    expectArgs(args, 1, 1, keyword + " <on|off>");
+                    String value = args[0].toLowerCase(Locale.ROOT);
+                    if (!value.equals("on") && !value.equals("off")) {
+                        throw new IllegalArgumentException("usage: " + keyword + " <on|off>");
+                    }
+                    yield Step.of(line, source, keyword.equals("still") ? Kind.STILL : Kind.WHOLE, value,
+                            value.equals("on") ? 1 : 0);
                 }
                 case "hud" -> {
                     expectArgs(args, 1, 1, "hud <on|off|debug>");

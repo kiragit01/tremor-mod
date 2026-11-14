@@ -13,6 +13,12 @@ public final class DepthFilm {
     public static volatile double[] camera;
     /** The least block light the creature's blocks are drawn at, so a take shows its shape in the dark; 0 none. */
     public static volatile int light;
+    /**
+     * The creature drawn as it was before its renderer's frame-time pass: every face and every copy of it, those the
+     * camera cannot see too, and the light looked up block by block. For shots that show the picture is the same
+     * either way (the autotest's {@code whole}).
+     */
+    public static volatile boolean whole;
 
     private DepthFilm() {
     }

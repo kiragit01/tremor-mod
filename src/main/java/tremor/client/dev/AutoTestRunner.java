@@ -828,6 +828,8 @@ final class AutoTestRunner {
                         step.number() == 1 ? report::line : null);
                 report.line(step.number() == 1 ? "pops: watching" : "pops: " + totals);
             }
+            case STILL -> mc.setScreen(step.number() == 1 ? new Still() : null);
+            case WHOLE -> tremor.core.depth.DepthFilm.whole = step.number() == 1;
             case HUD -> {
                 mc.options.hideGui = step.number() == 0;
                 if (mc.getDebugOverlay().showDebugScreen() != (step.number() == 2)) {
@@ -1173,6 +1175,17 @@ final class AutoTestRunner {
             Vec3 d = player.position().subtract(start);
             return String.format(Locale.ROOT, "moved %.2f blocks horizontally (dx %.2f, dz %.2f), dy %.2f",
                     Math.sqrt(d.x * d.x + d.z * d.z), d.x, d.z, d.y);
+        }
+    }
+
+    /** The {@code still} step's screen: it pauses the game as any screen does, and draws nothing over it. */
+    private static final class Still extends Screen {
+        Still() {
+            super(net.minecraft.network.chat.Component.empty());
+        }
+
+        @Override
+        public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         }
     }
 
