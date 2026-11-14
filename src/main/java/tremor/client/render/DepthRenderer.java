@@ -18,6 +18,7 @@ import org.joml.Vector3f;
 import tremor.client.depth.DepthClient;
 import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthChase;
+import tremor.core.depth.DepthFilm;
 import tremor.core.depth.DepthHeadMaw;
 import tremor.core.depth.DepthLook;
 import tremor.core.depth.DepthMaw;
@@ -164,6 +165,7 @@ public final class DepthRenderer {
         popY = camY;
         popZ = camZ;
         lightCache.clear();
+        boxLight();
         funnel(t, lookWorld);
         long mark = part("prepare", start);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
@@ -730,10 +732,9 @@ public final class DepthRenderer {
         w[slideAxis] -= 0.5;
         int bx = (int) Math.floor(w[0]), by = (int) Math.floor(w[1]), bz = (int) Math.floor(w[2]);
         double fr = w[slideAxis] - Math.floor(w[slideAxis]);
-        pos.set(bx, by, bz);
-        int b0 = level.getBrightness(LightLayer.BLOCK, pos), sky = level.getBrightness(LightLayer.SKY, pos);
-        pos.set(bx + (slideAxis == 0 ? 1 : 0), by + (slideAxis == 1 ? 1 : 0), bz + (slideAxis == 2 ? 1 : 0));
-        int b1 = level.getBrightness(LightLayer.BLOCK, pos);
+        int b0 = rawLight(blockBox, LightLayer.BLOCK, bx, by, bz), sky = rawLight(skyBox, LightLayer.SKY, bx, by, bz);
+        int b1 = rawLight(blockBox, LightLayer.BLOCK, bx + (slideAxis == 0 ? 1 : 0), by + (slideAxis == 1 ? 1 : 0),
+                bz + (slideAxis == 2 ? 1 : 0));
         int block = (int) Math.round((b0 + (b1 - b0) * fr) * 16);
         // A film may light the take (DepthFilm, off in play).
         return Math.max(block, Math.max(minBlock, tremor.core.depth.DepthFilm.light) * 16) | sky << 20;
@@ -1085,7 +1086,74 @@ public final class DepthRenderer {
     private static final it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap lightCache =
             new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
 
+    /**
+     * The block and sky light round the camera, each block's looked up once a frame into a box of bytes as wide as the
+     * usual sight and a little over, and read straight from there: every corner of the smooth skin eases eight blocks'
+     * light, a million times a frame, and through the map that was most of the creature's time. -1: not looked up yet
+     * this frame. Beyond the box the map serves the block light, and the sky's is looked up as it always was.
+     */
+    private static final int BOX = 112;
+    private static final byte[] blockBox = new byte[BOX * BOX * BOX], skyBox = new byte[BOX * BOX * BOX];
+    /** Where the boxes were filled this frame, to be emptied for the next: far cheaper than emptying them whole. */
+    private static int[] filled = new int[1 << 14];
+    private static int filledCount, boxX, boxY, boxZ, filmLight;
+    /** The creature drawn as before its frame-time pass ({@link DepthFilm#whole}), this frame. */
+    private static boolean asBefore;
+
+    static {
+        java.util.Arrays.fill(blockBox, (byte) -1);
+        java.util.Arrays.fill(skyBox, (byte) -1);
+    }
+
+    /** Empties the light boxes and sets them round the camera for this frame. */
+    private static void boxLight() {
+        for (int n = 0; n < filledCount; n++) {
+            blockBox[filled[n]] = -1;
+            skyBox[filled[n]] = -1;
+        }
+        filledCount = 0;
+        boxX = (int) Math.floor(camX) - BOX / 2;
+        boxY = (int) Math.floor(camY) - BOX / 2;
+        boxZ = (int) Math.floor(camZ) - BOX / 2;
+        filmLight = DepthFilm.light;
+        asBefore = DepthFilm.whole;
+    }
+
+    /** Where block {@code (x, y, z)} lies in the light boxes, or -1 beyond them (or while drawn as before). */
+    private static int boxed(int x, int y, int z) {
+        int ix = x - boxX, iy = y - boxY, iz = z - boxZ;
+        return asBefore || (ix | iy | iz) < 0 || ix >= BOX || iy >= BOX || iz >= BOX ? -1 : (ix * BOX + iy) * BOX + iz;
+    }
+
+    /** Looks up the light of {@code layer} at block {@code (x, y, z)}, place {@code at} of {@code box}, and keeps it. */
+    private static int fill(byte[] box, LightLayer layer, int at, int x, int y, int z) {
+        pos.set(x, y, z);
+        int v = level.getBrightness(layer, pos);
+        box[at] = (byte) v;
+        if (filledCount == filled.length) {
+            filled = java.util.Arrays.copyOf(filled, filledCount * 2);
+        }
+        filled[filledCount++] = at;
+        return v;
+    }
+
+    /** The light of {@code layer} at block {@code (x, y, z)} as the game has it this frame. */
+    private static int rawLight(byte[] box, LightLayer layer, int x, int y, int z) {
+        int at = boxed(x, y, z);
+        if (at < 0) {
+            pos.set(x, y, z);
+            return level.getBrightness(layer, pos);
+        }
+        int v = box[at];
+        return v >= 0 ? v : fill(box, layer, at, x, y, z);
+    }
+
     private static int blockLight(int x, int y, int z) {
+        int at = boxed(x, y, z);
+        if (at >= 0) {
+            int v = blockBox[at];
+            return Math.max(v >= 0 ? v : fill(blockBox, LightLayer.BLOCK, at, x, y, z), filmLight);
+        }
         long key = BlockPos.asLong(x, y, z);
         int v = lightCache.getOrDefault(key, -1);
         if (v < 0) {
@@ -1136,8 +1204,10 @@ public final class DepthRenderer {
 
     /** The block light at a point given from the camera in the body's axes, eased across blocks. */
     static double blockAt(double x, double y, double z) {
-        double[] w = world(x, y, z);
-        double fx = w[0] - 0.5, fy = w[1] - 0.5, fz = w[2] - 0.5;
+        // world(x, y, z) less half a block, worked out in place: this runs for every corner drawn.
+        double[] f = pose.f(), up = pose.up(), side = pose.side();
+        double fx = camX + x * f[0] + y * up[0] + z * side[0] - 0.5, fy = camY + x * f[1] + y * up[1] + z * side[1] - 0.5,
+                fz = camZ + x * f[2] + y * up[2] + z * side[2] - 0.5;
         int bx = (int) Math.floor(fx), by = (int) Math.floor(fy), bz = (int) Math.floor(fz);
         double tx = fx - bx, ty = fy - by, tz = fz - bz, sum = 0;
         for (int c = 0; c < 8; c++) {

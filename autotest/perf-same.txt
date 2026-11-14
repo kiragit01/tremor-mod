@@ -13,7 +13,8 @@
 #   f62   the body going by (62 s)
 #   teeth, whirl  the chase with the head close, the maw of teeth open and the whirl inside the teeth (paused as it
 #         runs: the chase comes to its moments a little differently each run, so only each pair is compared)
-# The pop counter must stay quiet throughout (no "depth pops" line in the game's log).
+# The pop counter counts the half-second steps of the frozen first act as pops: it must count the same on every
+# build, and none in the chase.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=perf-same.txt
 render 10
 cmd gamerule sendCommandFeedback false
@@ -127,7 +128,7 @@ cmd tremor depth at 47
 wait 4
 wait 20
 still on
-wait 60
+wait 200
 screenshot a47_cut
 whole on
 wait 10
@@ -166,7 +167,7 @@ cmd tremor depth at 54
 wait 4
 wait 20
 still on
-wait 60
+wait 200
 screenshot e54_cut
 whole on
 wait 10
@@ -178,7 +179,7 @@ wait 4
 view back
 wait 20
 still on
-wait 60
+wait 200
 screenshot e54b_cut
 whole on
 wait 10
@@ -191,7 +192,7 @@ view first
 look 75 -35
 wait 40
 still on
-wait 60
+wait 200
 screenshot e54u_cut
 whole on
 wait 10
@@ -205,7 +206,7 @@ wait 40
 cmd tremor depth film light 10
 wait 20
 still on
-wait 60
+wait 200
 screenshot l54_cut
 whole on
 wait 10
@@ -250,7 +251,7 @@ cmd tremor depth at 62
 wait 4
 wait 20
 still on
-wait 60
+wait 200
 screenshot f62_cut
 whole on
 wait 10
@@ -285,7 +286,7 @@ lookat 28.7 164.8 -11.6
 cmd tremor depth chase 0.00
 wait 190
 still on
-wait 60
+wait 200
 screenshot teeth_cut
 whole on
 wait 10
@@ -318,7 +319,7 @@ lookat 28.7 164.8 -11.6
 cmd tremor depth chase 0.00
 wait 190
 still on
-wait 60
+wait 200
 screenshot whirl_cut
 whole on
 wait 10
