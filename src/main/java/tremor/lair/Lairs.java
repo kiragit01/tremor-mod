@@ -21,10 +21,15 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
@@ -123,22 +128,31 @@ public final class Lairs {
 
     private static final java.util.ArrayDeque<Spoil> SPOIL = new java.util.ArrayDeque<>();
 
-    /** A display of a block the pool swallowed, sinking: it slides at {@code slideAt}, and is gone at {@code goneAt}. */
+    /**
+     * A display of a block the pool swallowed, sinking, turned as the block stood ({@link #rest}): it slides at
+     * {@code slideAt}, and is gone at {@code goneAt}.
+     */
     private static final class Swallowed {
         final net.minecraft.world.entity.Display.BlockDisplay shown;
         final long slideAt, goneAt;
         final int ticks;
+        final org.joml.Quaternionf rest;
         boolean slid;
 
-        Swallowed(net.minecraft.world.entity.Display.BlockDisplay shown, long slideAt, int ticks) {
+        Swallowed(net.minecraft.world.entity.Display.BlockDisplay shown, long slideAt, int ticks,
+                  org.joml.Quaternionf rest) {
             this.shown = shown;
             this.slideAt = slideAt;
             this.ticks = ticks;
+            this.rest = rest;
             this.goneAt = slideAt + ticks + 2;
         }
     }
 
     private static final List<Swallowed> SWALLOWED = new ArrayList<>();
+
+    /** While the pool closes over a block it swallowed, what drops of it (a lectern's book) is caught for the belly. */
+    private static List<ItemStack> catching;
 
     private Lairs() {
     }
@@ -147,6 +161,7 @@ public final class Lairs {
         game.addListener(Lairs::onServerTick);
         game.addListener(Lairs::onLoggedOut);
         game.addListener(Lairs::onRespawn);
+        game.addListener(Lairs::onJoin);
         game.addListener(Lairs::onServerStopped);
     }
 
@@ -692,9 +707,10 @@ public final class Lairs {
      * ends it): whatever is done to the places it keeps it answers, a few at a time, at places of their own. Emptied
      * (a bucket, a command, a wither) its oil wells back; flooded with water or lava it swallows them hissing; a block
      * put into it or onto its surface, by hand, a piston, a falling block or a command, sinks into it and is gone,
-     * its oil closing over; a side or a bottom laid open (dug, blown, pushed away) is closed by its crust
-     * ({@link #crust}), which only something whole stands in for. A block holding things or kept ({@link #kept}) it
-     * never replaces: it gives way to it.
+     * its oil closing over, whatever it is (a chest, a bed with both its halves, a sign, bedrock): what it held and the
+     * block itself as an item go to the creature's belly ({@link #take}); a side or a bottom laid open (dug, blown,
+     * pushed away) is closed by its crust ({@link #crust}), which only something whole stands in for. A block holding
+     * things or kept ({@link #kept}) that stood beside or under it before it came it never touches: it gives way to it.
      */
     private static void mend(ServerLevel level, LairData data, Lair lair) {
         if (lair.want.isEmpty() || lair.digging) {
@@ -728,7 +744,7 @@ public final class Lairs {
         // Its own oil, bed or crust in another of its places (a side given way, a bed turned crust) is only reshaped.
         boolean empty = now.isAir() || ours(now) || now.canBeReplaced() && !now.hasBlockEntity();
         return LairRules.answer(now == want, want.is(TremorBlocks.OIL_MASS.get()), empty, whole(level, pos),
-                kept(level, pos));
+                now.is(Blocks.MOVING_PISTON));
     }
 
     /** One place of the pool put back as it keeps it, answering what was there ({@link #mend}). */
@@ -742,6 +758,7 @@ public final class Lairs {
         net.minecraft.core.particles.BlockParticleOption black = new net.minecraft.core.particles.BlockParticleOption(
                 net.minecraft.core.particles.ParticleTypes.BLOCK, crustState());
         String what = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(now.getBlock()).toString();
+        List<ItemStack> into = null;
         switch (answer) {
             case WELL -> {
                 if (!now.getFluidState().isEmpty() && !now.getFluidState().is(TremorFluids.OIL_TAG)) {
@@ -759,7 +776,7 @@ public final class Lairs {
                 }
             }
             case SWALLOW -> {
-                swallow(level, pos, now);
+                into = take(level, lair, pos, now);
                 tremor.sound.TrialCues.swallows(level, x, y, z);
                 level.playSound(null, pos, now.getSoundType().getBreakSound(), SoundSource.BLOCKS, 0.8F, 0.5F);
                 level.playSound(null, pos, SoundEvents.HONEY_BLOCK_SLIDE, SoundSource.BLOCKS, 1.0F, 0.35F);
@@ -772,31 +789,124 @@ public final class Lairs {
         if (!want.getCollisionShape(level, pos).isEmpty()) {
             Block.pushEntitiesUp(level.getBlockState(pos), want, level, pos);
         }
-        level.setBlock(pos, want, Block.UPDATE_ALL);
-        Tremor.LOGGER.info("Lair #{}: {} {} at {} {} {}", lair.id, switch (answer) {
+        catching = into; // what drops as its oil closes over a block it swallowed goes with the block
+        try {
+            level.setBlock(pos, want, Block.UPDATE_ALL);
+        } finally {
+            catching = null;
+        }
+        if (into != null) {
+            // Nobody known put it there (a hand, a piston, a command): it is given back to whoever comes for it.
+            into.forEach(stack -> tremor.entity.Belly.keep(level, stack, null));
+        }
+        Tremor.LOGGER.info("Lair #{}: {} {} at {} {} {}{}", lair.id, switch (answer) {
             case WELL -> want.is(TremorBlocks.OIL_MASS.get()) ? "crusts over" : "wells back over";
             default -> "swallows";
-        }, what, pos.getX(), pos.getY(), pos.getZ());
+        }, what, pos.getX(), pos.getY(), pos.getZ(), into == null || into.isEmpty() ? "" : ", into the belly " + into);
         status(level, "lair: " + (answer == LairRules.Answer.WELL ? want.is(TremorBlocks.OIL_MASS.get()) ? "CRUST"
                 : "WELL" : answer.name()));
     }
 
-    /** A block the pool swallows: a display of it sinks out of sight where it stood, at a pace of its own. */
+    /**
+     * A block the pool swallows, before its oil closes over it: sinking out of sight ({@link #swallow}) with its other
+     * half if it is a bed or a door, wherever that stands; what it held and the block itself as an item, as a silk
+     * touch pick takes it (none for bedrock or a command block, which are simply gone), are what it gives the belly.
+     */
+    private static List<ItemStack> take(ServerLevel level, Lair lair, BlockPos pos, BlockState state) {
+        List<ItemStack> into = new ArrayList<>();
+        BlockPos other = other(pos, state);
+        if (other != null && level.getBlockState(other).is(state.getBlock())) {
+            BlockState half = level.getBlockState(other);
+            give(level, other, half, into);
+            swallow(level, other, half);
+            // Gone without a word to its neighbours, or the half in the oil would break and drop the bed a second time.
+            level.setBlock(other, lair.want.getOrDefault(other.asLong(), Blocks.AIR.defaultBlockState()), FLAGS);
+        }
+        give(level, pos, state, into);
+        swallow(level, pos, state);
+        return into;
+    }
+
+    /** The other half of a bed or a door (or a tall flower) at {@code pos}, or null. */
+    private static BlockPos other(BlockPos pos, BlockState state) {
+        if (state.getBlock() instanceof BedBlock) {
+            return pos.relative(BedBlock.getConnectedDirection(state));
+        }
+        if (state.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+            return state.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF) == DoubleBlockHalf.LOWER ? pos.above()
+                    : pos.below();
+        }
+        return null;
+    }
+
+    /** What the block at {@code pos} holds, taken out of it whole, and the block itself as silk touch takes it. */
+    private static void give(ServerLevel level, BlockPos pos, BlockState state, List<ItemStack> into) {
+        net.minecraft.world.level.block.entity.BlockEntity entity = level.getBlockEntity(pos);
+        if (entity == null) {
+            return; // a plain block is only eaten: a pool filled with dirt must not push older loot out of the belly
+        }
+        if (entity instanceof net.minecraft.world.Container box) {
+            for (int i = 0; i < box.getContainerSize(); i++) {
+                ItemStack stack = box.removeItemNoUpdate(i);
+                if (!stack.isEmpty()) {
+                    into.add(stack);
+                }
+            }
+        }
+        ItemStack pick = new ItemStack(net.minecraft.world.item.Items.NETHERITE_PICKAXE);
+        pick.enchant(level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
+        into.addAll(Block.getDrops(state, level, pos, entity, null, pick));
+    }
+
+    /** What drops as the pool closes over a block it swallows is the belly's, never let into the world. */
+    private static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+        if (!event.getLevel().isClientSide() && catching != null
+                && event.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item) {
+            catching.add(item.getItem());
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * A display of a block the pool swallows sinks out of sight where it stood, at a pace of its own: drawn as its
+     * block, or a chest or a bed as its item, turned as it stands ({@link #rest}; a bed's head draws it all).
+     */
     private static void swallow(ServerLevel level, BlockPos pos, BlockState state) {
-        if (state.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+        net.minecraft.world.level.block.RenderShape shape = state.getRenderShape();
+        if (shape != net.minecraft.world.level.block.RenderShape.MODEL
+                && (shape != net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED
+                || state.hasProperty(BedBlock.PART) && state.getValue(BedBlock.PART) == BedPart.FOOT)) {
             return;
         }
         net.minecraft.world.entity.Display.BlockDisplay shown = new net.minecraft.world.entity.Display.BlockDisplay(
                 net.minecraft.world.entity.EntityType.BLOCK_DISPLAY, level);
         shown.setPos(pos.getX(), pos.getY(), pos.getZ());
         net.minecraft.nbt.CompoundTag tag = shown.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        org.joml.Quaternionf rest = rest(state);
         tag.put("block_state", net.minecraft.nbt.NbtUtils.writeBlockState(state));
-        tag.put("transformation", transformation(0, 0));
+        tag.put("transformation", transformation(0, 0, rest));
+        net.minecraft.nbt.CompoundTag dark = new net.minecraft.nbt.CompoundTag();
+        dark.putInt("block", 0); // drawn in the oil's dark, so a block the stain painted black does not flash its colours
+        dark.putInt("sky", 0);
+        tag.put("brightness", dark);
         shown.load(tag);
         level.addFreshEntity(shown);
         shown.addTag(tremor.entity.Devour.TAG); // saved mid-way, it does not come back
         SWALLOWED.add(new Swallowed(shown, level.getGameTime() + 1,
-                SWALLOW_TICKS + level.random.nextInt(SWALLOW_TICKS_MORE + 1)));
+                SWALLOW_TICKS + level.random.nextInt(SWALLOW_TICKS_MORE + 1), rest));
+    }
+
+    /**
+     * How a display of {@code state} is turned to stand as the block stands: a chest or a bed is drawn by the game as
+     * its item, which faces south whichever way the block does.
+     */
+    private static org.joml.Quaternionf rest(BlockState state) {
+        net.minecraft.world.level.block.state.properties.DirectionProperty facing =
+                BlockStateProperties.HORIZONTAL_FACING;
+        return state.getRenderShape() == net.minecraft.world.level.block.RenderShape.ENTITYBLOCK_ANIMATED
+                && state.hasProperty(facing) ? new org.joml.Quaternionf().rotationY(
+                (float) Math.toRadians(-state.getValue(facing).toYRot())) : new org.joml.Quaternionf();
     }
 
     /** The swallowed blocks sink (smoothly on the clients, as {@code /data merge} does) and are gone. */
@@ -810,7 +920,7 @@ public final class Lairs {
                 s.slid = true;
                 net.minecraft.nbt.CompoundTag tag = s.shown.saveWithoutId(new net.minecraft.nbt.CompoundTag());
                 // Down, and a little askew, as a thing goes under.
-                tag.put("transformation", transformation(-SWALLOW_DEPTH, (s.shown.getId() % 7 - 3) * 0.035F));
+                tag.put("transformation", transformation(-SWALLOW_DEPTH, (s.shown.getId() % 7 - 3) * 0.035F, s.rest));
                 tag.putInt("interpolation_duration", s.ticks);
                 tag.putInt("start_interpolation", 0);
                 s.shown.load(tag);
@@ -823,10 +933,15 @@ public final class Lairs {
         });
     }
 
-    private static net.minecraft.nbt.CompoundTag transformation(float dy, float tilt) {
+    /** A display's transformation: its block turned by {@code rest} about its middle, then askew and down {@code dy}. */
+    private static net.minecraft.nbt.CompoundTag transformation(float dy, float tilt, org.joml.Quaternionf rest) {
         net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
         org.joml.Quaternionf q = new org.joml.Quaternionf().rotateXYZ(tilt, 0, -tilt * 0.6F);
-        t.put("translation", floats(0, dy, 0));
+        // Turning about the middle is turning about the corner and moving back by what that moved the middle.
+        org.joml.Vector3f turned = rest.transform(new org.joml.Vector3f(0.5F));
+        org.joml.Vector3f back = q.transform(new org.joml.Vector3f(0.5F).sub(turned));
+        q.mul(rest);
+        t.put("translation", floats(back.x, back.y + dy, back.z));
         t.put("left_rotation", floats(q.x, q.y, q.z, q.w));
         t.put("right_rotation", floats(0, 0, 0, 1));
         t.put("scale", floats(1, 1, 1));
@@ -842,8 +957,9 @@ public final class Lairs {
     }
 
     /**
-     * A block the pool never takes the place of, by any path: one holding things (a chest, a sign, a bed, a hopper),
-     * one the mod keeps, one that cannot be broken; the pool's own oil, bed and crust are none.
+     * A block the pool never takes the place of as it wells up or closes its sides ({@link #put}, {@link #crust}): one
+     * holding things (a chest, a sign, a bed, a hopper), one the mod keeps, one that cannot be broken; the pool's own
+     * oil, bed and crust are none. One put into its oil or onto its surface after it came is swallowed all the same.
      */
     private static boolean kept(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);

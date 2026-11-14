@@ -127,15 +127,19 @@ class LairRulesTest {
     void thePoolAnswersWhatIsDoneToIt() {
         assertEquals(LairRules.Answer.NONE, LairRules.answer(true, false, false, false, false));
         assertEquals(LairRules.Answer.WELL, LairRules.answer(false, false, true, false, false), "scooped or emptied");
-        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, false, false, true, false), "a block put in");
-        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, false, false, false, true),
-                "a chest put in: never replaced, the pool gives way");
-        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, true, false, false, true), "nor a chest at a crust");
+        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, false, false, true, false),
+                "a block put in, a barrel holding things or bedrock alike: into the belly, or gone with no item form");
+        assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, false, false, false, false),
+                "a chest, a bed or a sign set on its surface");
+        assertEquals(LairRules.Answer.NONE, LairRules.answer(false, false, false, true, true),
+                "a block a piston is pushing in is left until it has come to rest");
         assertEquals(LairRules.Answer.NONE, LairRules.answer(false, true, false, true, false),
                 "a crust's place closed by a whole block all the same");
         assertEquals(LairRules.Answer.WELL, LairRules.answer(false, true, true, false, false), "a crust blown away");
         assertEquals(LairRules.Answer.SWALLOW, LairRules.answer(false, true, false, false, false),
-                "a slab where the crust was does not close it");
+                "a slab or a chest where the crust was does not close it");
+        assertEquals(LairRules.Side.GIVE_WAY, LairRules.side(false, true),
+                "a chest that stood beside or under it before it came is none of its places: left alone");
     }
 
     @Test

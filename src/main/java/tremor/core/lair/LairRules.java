@@ -189,18 +189,23 @@ public final class LairRules {
         NONE,
         /** Emptied or flooded (a bucket, a command, water, lava, its own leak): the pool's own wells back. */
         WELL,
-        /** A block put into it or onto it: swallowed, sinking out of sight, and its own back over it. */
+        /**
+         * A block put into it or onto it, whatever it is (a chest, a bed, a sign, bedrock): swallowed, sinking out of
+         * sight, and its own back over it; what it held and the block itself as an item go to the creature's belly.
+         */
         SWALLOW
     }
 
     /**
      * What the pool does at one of its places: {@code same}, what is there is what it keeps; {@code crust}, the place
      * is a crust closing its side, which anything {@code whole} closes as well; {@code empty}, air, a fluid or a plant;
-     * {@code kept}, a block holding things (a chest, a sign, a bed) or one the mod keeps: the pool never replaces such
-     * a block by any path, it gives way to it.
+     * {@code moving}, a block a piston is pushing there, swallowed once it has come to rest. Whatever else is put there
+     * is swallowed alike, one holding things or kept too (the owner, 2026-11-14: what a player dumps into it is his
+     * own loss, the belly's to give back); blocks that stood beside or under it before it came are none of its places,
+     * and it gives way to them ({@link #side}).
      */
-    public static Answer answer(boolean same, boolean crust, boolean empty, boolean whole, boolean kept) {
-        if (same || kept || crust && whole) {
+    public static Answer answer(boolean same, boolean crust, boolean empty, boolean whole, boolean moving) {
+        if (same || moving || crust && whole) {
             return Answer.NONE;
         }
         return empty ? Answer.WELL : Answer.SWALLOW;
