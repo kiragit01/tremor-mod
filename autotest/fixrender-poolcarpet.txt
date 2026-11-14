@@ -1,0 +1,100 @@
+# The wasteland's changing blocks near the pool of oil at the run's end (the owner: everywhere else they stay the
+# floor, but by the pool they stood at his height and above and he ran inside them). The runner autopilot
+# sprint-jumping straight for the oil on normal, seeds 3 and 1, each run twice: from the side (s3_, s1_: the film's
+# camera 7 blocks to the runner's right) and from behind (b3_, b1_), a frame every 2 ticks from 11 seconds after the
+# wave began, as the runner comes down over the shore to the oil, until the oil takes them. The changing blocks must
+# stay the floor under the feet all the way to the oil, as they do on the plain.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixrender-poolcarpet.txt
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd tremor lair clear
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor depth quiet off
+cmd difficulty normal
+log --- seed 3 from the side
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 220
+view back
+cmd tremor depth film camera 7 0.5 0
+every 2 s3_
+waitfor 600 wasteland: (SINKING|CAUGHT)
+every 0 s3_
+cmd tremor depth film camera off
+view first
+wait 100
+cmd tremor wasteland leave
+wait 60
+log --- seed 3 from behind
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 220
+view back
+every 2 b3_
+waitfor 600 wasteland: (SINKING|CAUGHT)
+every 0 b3_
+view first
+wait 100
+cmd tremor wasteland leave
+wait 60
+log --- seed 1 from the side
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 1
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 220
+view back
+cmd tremor depth film camera 7 0.5 0
+every 2 s1_
+waitfor 600 wasteland: (SINKING|CAUGHT)
+every 0 s1_
+cmd tremor depth film camera off
+view first
+wait 100
+cmd tremor wasteland leave
+wait 60
+log --- seed 1 from behind
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 1
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 220
+view back
+every 2 b1_
+waitfor 600 wasteland: (SINKING|CAUGHT)
+every 0 b1_
+view first
+wait 100
+cmd tremor wasteland leave
+wait 60
+cmd tremor depth autopilot off
+quit

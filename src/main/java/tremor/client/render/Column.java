@@ -57,6 +57,11 @@ final class Column {
     boolean baked;
     /** Its block is a whole opaque block: its copies hide what lies behind their faces ({@code DeformationRenderer}). */
     boolean cube;
+    /**
+     * Its block is ground the surface is made of, as when it was scanned: not so once the ground has sunk from under
+     * it (a dune of the wasteland's shore settling, {@code DeformationRenderer#validateWayOut}).
+     */
+    boolean skin;
     /** The frame it was last drawn in (a frame's {@code stamp}). */
     int drawnStamp;
     /**

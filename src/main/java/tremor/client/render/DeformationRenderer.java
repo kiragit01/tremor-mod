@@ -817,6 +817,11 @@ public final class DeformationRenderer {
             reset();
             boundLevel = level;
         }
+        if (level != null && !Double.isNaN(frameHoleX) && level.getGameTime() != wayOutTick) {
+            // Before this frame's ground is drawn: what the last frame drew there, against the level as it is now.
+            wayOutTick = level.getGameTime();
+            validateWayOut(level);
+        }
         drawn.clear();
         if (level == null) {
             return false;
@@ -850,6 +855,9 @@ public final class DeformationRenderer {
         frameChaos = frameWall && look == tremor.network.TremorWastelandPayload.LOOK_CHAOS;
         frameChaosTicks = Math.max(1, tremor.client.wasteland.WastelandGround.state().chaosTicks());
         frameTick = tick;
+        var wave = tremor.client.wasteland.WastelandGround.state();
+        frameHoleX = frameWall && wave.waveStart() >= 0 ? wave.holeX() : Double.NaN;
+        frameHoleZ = wave.holeZ();
         if (frameChaos && chaosPool == null) {
             chaosPool = bakeChaosPool(level);
         }
@@ -945,10 +953,24 @@ public final class DeformationRenderer {
         }
         int total = 0;
         BlockPos mined = minedBlock();
+        LevelVoxelView born = null;
         for (int i = 0, n = frameColumns.size(); i < n; i++) {
             Column col = frameColumns.get(i);
             if (col.h < BumpShape.RENDER_THRESHOLD) {
                 continue; // the trailing depression (h < 0) needs hidden real blocks: stage 4
+            }
+            if (frameWall && col.baked && col.inZone && !col.inBump && !col.fill) {
+                if (col.drawnStamp != frameStamp - 1 && onWayOut(col)) {
+                    // Coming into sight where the way out's ground may have sunk since the scan: checked against the
+                    // level first, so it is born on the floor as it is now (validateWayOut).
+                    if (born == null) {
+                        born = source.begin(level);
+                    }
+                    validateColumn(level, born, col, false);
+                }
+                if (!col.skin) {
+                    continue; // the ground sank from under it since the scan: the scan this asks for finds the floor
+                }
             }
             if (!col.baked || !col.hasGeometry()) {
                 continue; // waits for its bake in a later frame, or there is nothing to draw
@@ -2411,6 +2433,38 @@ public final class DeformationRenderer {
         }
     }
 
+    /** This frame's hole of the wasteland's way out, NaN for none ({@link #onWayOut}); the last tick it was checked. */
+    private static double frameHoleX = Double.NaN, frameHoleZ;
+    private static long wayOutTick = Long.MIN_VALUE;
+
+    /** Whether a column lies on the ground the wasteland's way out reshapes as the wave comes. */
+    private static boolean onWayOut(Column col) {
+        double dx = col.cx - frameHoleX, dz = col.cz - frameHoleZ, reach = tremor.wasteland.WastelandScene.AREA + 1;
+        return dx * dx + dz * dz < reach * reach; // false for no hole (NaN)
+    }
+
+    /**
+     * Checks the drawn ground of the wasteland's way out against the level every tick rather than a slice at a time
+     * ({@link #validate}): the shore round the pool of oil is still settling as the wave's carpet comes over it
+     * ({@code WastelandScene.Forming}), and its changing blocks stood on the dunes of the last scan, up to a block over
+     * the floor that had sunk under them, until the next scan dropped them onto it at once (the owner: they stood over
+     * the floor, the runner inside them, then snapped down to it). A column whose ground sank from under it is not
+     * drawn ({@link Column#skin}) until the scan this asks for finds the floor, and one coming into sight there is
+     * checked as it comes ({@link #prepare}), so each is born on the floor as it is then.
+     */
+    private static void validateWayOut(ClientLevel level) {
+        LevelVoxelView view = null;
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (col.inZone && !col.inBump && !col.fill && onWayOut(col)) {
+                if (view == null) {
+                    view = source.begin(level);
+                }
+                validateColumn(level, view, col, false);
+            }
+        }
+    }
+
     /**
      * Checks the column of the block looked at in the frame before at once: one just broken goes from the copies with
      * it, instead of floating in its hole until {@link #validate} gets to it.
@@ -3070,6 +3124,7 @@ public final class DeformationRenderer {
         col.state = state;
         col.decoState = deco;
         col.cube = state != null && state.isSolidRender(level, source);
+        col.skin = state != null && view.isSkin(state, source);
         if (state == null || state.getRenderShape() != RenderShape.MODEL) {
             col.lightPos = null;
             return;
