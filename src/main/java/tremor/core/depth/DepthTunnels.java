@@ -168,6 +168,32 @@ public final class DepthTunnels {
     }
 
     /**
+     * Where thin streams of bubbles rise into pocket {@code i}'s air, in cells (the owner could not tell the pockets
+     * from the way): one spring on the floor of the way under the neck and one or two low on that cell's rock walls,
+     * each just out of the rock, picked by {@code seed} so that no two pockets bubble alike. All lie under the neck,
+     * so what rises from them goes up through it into the air.
+     */
+    public List<double[]> springs(int i, long seed) {
+        Random r = new Random(tremor.core.math.SeedMix.of(seed, 0xB0BB1EL + i));
+        int[] c = way.get(pockets[i]);
+        List<double[]> out = new ArrayList<>();
+        out.add(new double[]{c[0] + 0.2 + 0.6 * r.nextDouble(), c[1] + 0.05, c[2] + 0.2 + 0.6 * r.nextDouble()});
+        List<int[]> walls = new ArrayList<>();
+        for (int[] d : NEIGHBOURS) {
+            if (d[1] == 0 && !open(kind(c[0] + d[0], c[1], c[2] + d[2]))) {
+                walls.add(d);
+            }
+        }
+        Collections.shuffle(walls, r);
+        for (int[] d : walls.subList(0, Math.min(walls.size(), 1 + r.nextInt(2)))) {
+            double along = 0.2 + 0.6 * r.nextDouble(), up = c[1] + 0.15 + 0.4 * r.nextDouble();
+            double off = d[0] + d[2] > 0 ? 0.94 : 0.06;
+            out.add(d[0] != 0 ? new double[]{c[0] + off, up, c[2] + along} : new double[]{c[0] + along, up, c[2] + off});
+        }
+        return out;
+    }
+
+    /**
      * The rock round pocket {@code i}'s air, each with when the pursuer's ink reaches it while it lurks under the neck,
      * as a share of the grace: so that its coming shows inside though it stays out of sight, the ink climbs out of the
      * water, the floor at the water's edge first, then the walls at head height in a ragged order, the last of them as

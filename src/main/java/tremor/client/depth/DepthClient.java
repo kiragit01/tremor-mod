@@ -424,6 +424,7 @@ public final class DepthClient {
                 }
             }
         }
+        pocketBubbles(mc, c);
         double lunge = lungeTime(0);
         pull = lunge >= 0 ? DepthLunge.dread(lunge) : 0;
         uvMotes(mc);
@@ -435,6 +436,43 @@ public final class DepthClient {
         if (held != uvHeld) {
             uvHeld = held;
             net.neoforged.neoforge.network.PacketDistributor.sendToServer(new tremor.network.TremorUvPayload(held));
+        }
+    }
+
+    /** How near a pocket's springs must be for its bubbles to rise (blocks), and each spring's chance of one a tick. */
+    private static final double BUBBLES_NEAR = 24, BUBBLE_CHANCE = 0.07, BUBBLE_SURGE = 0.18;
+
+    /**
+     * The tunnels' air pockets found by sight: the owner could not tell them in play, and their light did not help (his
+     * own lamp is as bright), so thin streams of the game's own bubbles rise from the springs under each pocket's neck
+     * ({@link tremor.core.depth.DepthTunnels#springs}) within {@value #BUBBLES_NEAR} blocks of the camera, up through it
+     * into the air: a pocket's place is seen in the beam from afar, and a line of bubbles leads to the air. Each spring
+     * comes in surges at its own pace, never so thick as to crowd the view; the second act only.
+     */
+    private static void pocketBubbles(Minecraft mc, Vec3 camera) {
+        tremor.core.depth.DepthTunnels t = state.tunnels() >= 0 ? tunnels() : null;
+        if (t == null) {
+            return;
+        }
+        long time = mc.level.getGameTime();
+        for (int i = 0; i < t.pockets().length; i++) {
+            java.util.List<double[]> springs = t.springs(i, state.seed());
+            for (int s = 0; s < springs.size(); s++) {
+                double[] cell = springs.get(s);
+                double[] w = tunnelPoint(cell[0], cell[1], cell[2]);
+                if (camera.distanceToSqr(w[0], w[1], w[2]) > BUBBLES_NEAR * BUBBLES_NEAR) {
+                    continue;
+                }
+                double surge = Math.max(0, Math.sin(time * (0.045 + 0.019 * ((i * 7 + s * 3) % 5)) + i * 2.1 + s * 1.3));
+                if (mc.level.random.nextDouble() < BUBBLE_CHANCE + BUBBLE_SURGE * surge * surge) {
+                    var bubble = mc.particleEngine.createParticle(net.minecraft.core.particles.ParticleTypes.BUBBLE_COLUMN_UP,
+                            w[0], w[1], w[2], 0, 0, 0);
+                    if (bubble != null) {
+                        // Long enough to reach the surface, where the game's own bubble ends as it leaves the water.
+                        bubble.setLifetime(200);
+                    }
+                }
+            }
         }
     }
 

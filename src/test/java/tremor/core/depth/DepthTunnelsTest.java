@@ -234,6 +234,30 @@ class DepthTunnelsTest {
 
     /** The ink climbs a pocket's walls out of the water: the floor first, head height through the grace, above after it. */
     @Test
+    void aPocketsBubblesRiseFromTheFloorAndTheRockUnderItsNeck() {
+        for (long seed = 0; seed < 30; seed++) {
+            DepthTunnels t = DepthTunnels.of(seed);
+            for (int i = 0; i < t.pockets().length; i++) {
+                int[] c = t.way().get(t.pockets()[i]);
+                List<double[]> springs = t.springs(i, seed);
+                assertTrue(springs.size() >= 2 && springs.size() <= 3, "seed " + seed + " pocket " + i);
+                for (double[] s : springs) {
+                    assertTrue(Math.floor(s[0]) == c[0] && Math.floor(s[1]) == c[1] && Math.floor(s[2]) == c[2],
+                            "under the neck, seed " + seed);
+                    double fa = s[0] - c[0], fk = s[2] - c[2];
+                    boolean floor = s[1] - c[1] < 0.1;
+                    boolean wall = fa < 0.1 && !DepthTunnels.open(t.kind(c[0] - 1, c[1], c[2]))
+                            || fa > 0.9 && !DepthTunnels.open(t.kind(c[0] + 1, c[1], c[2]))
+                            || fk < 0.1 && !DepthTunnels.open(t.kind(c[0], c[1], c[2] - 1))
+                            || fk > 0.9 && !DepthTunnels.open(t.kind(c[0], c[1], c[2] + 1));
+                    assertTrue(floor || wall, "on the floor or against the rock, seed " + seed + " pocket " + i);
+                }
+                assertEquals(springs.get(0)[0], t.springs(i, seed).get(0)[0], "the same every tick");
+            }
+        }
+    }
+
+    @Test
     void aPocketsInkClimbsFromTheWaterToTheRoof() {
         for (long seed = 0; seed < 30; seed++) {
             DepthTunnels t = DepthTunnels.of(seed);
