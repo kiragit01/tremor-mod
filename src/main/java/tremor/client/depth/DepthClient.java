@@ -287,6 +287,28 @@ public final class DepthClient {
     }
 
     /** Whether the client's level is the Depth. */
+    /** The game's own specks in water ({@code underwater}) are not made nearer the eye than this in the Depth. */
+    private static final double SPECK_NEAR = 4;
+
+    /**
+     * The game's own specks drifting in water are made all round the player, right up to the eye, where one reads as
+     * a big flake in the face (the owner, 2026-11-14): in the Depth none is made nearer than {@link #SPECK_NEAR}.
+     * The game's maker of them stays, wrapped; anywhere else it is as it was.
+     */
+    public static void onRegisterParticles(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(net.minecraft.core.particles.ParticleTypes.UNDERWATER, sprites -> {
+            net.minecraft.client.particle.ParticleProvider<net.minecraft.core.particles.SimpleParticleType> game =
+                    new net.minecraft.client.particle.SuspendedParticle.UnderwaterProvider(sprites);
+            return (type, level, x, y, z, dx, dy, dz) -> {
+                if (here() && Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                        .distanceToSqr(x, y, z) < SPECK_NEAR * SPECK_NEAR) {
+                    return null;
+                }
+                return game.createParticle(type, level, x, y, z, dx, dy, dz);
+            };
+        });
+    }
+
     public static boolean here() {
         ClientLevel level = Minecraft.getInstance().level;
         return level != null && level.dimension() == Depth.KEY;

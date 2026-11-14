@@ -33,6 +33,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.hollow.HollowSky::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.wasteland.WastelandSky::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterDimensionEffects);
+        modBus.addListener(tremor.client.depth.DepthClient::onRegisterParticles);
         modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
         modBus.addListener(tremor.client.OilClient::onRegisterClientExtensions);
 
