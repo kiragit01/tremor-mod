@@ -39,7 +39,7 @@ import tremor.wasteland.Wasteland;
 /**
  * The trial as this client hears it, every client tick, from what the client already knows of it: the bed of each
  * place, the things that come by how near they are (the wave, the Depth's creature, the oil creature, a lair), the
- * player's own (the lamps, the crank, the breath, the heart), and the moments the client can time better than the
+ * player's own (the lamps, the crank, the heart), and the moments the client can time better than the
  * server because it draws them (the first frame's calls, the eye, the body going by, the lunge and its maw).
  * <p>
  * The loops are {@link Loop}s: each is aimed every tick at the loudness its thing has now ({@link TrialTone}) and
@@ -156,9 +156,9 @@ public final class TrialSoundscape {
     private static boolean inOil, sunk;
     // the Depth
     private static long scene = Long.MIN_VALUE, lunge = -1;
-    private static int sceneDone, waterTicks, gulpIn, heartIn, flinched = -1000;
+    private static int sceneDone, gulpIn, heartIn, flinched = -1000;
     private static boolean chasing, lungeWarned, mawShut, oilOn, held, shining, hadPlain, hadUv, plainLit, full, attack,
-            wasWater, lairNear;
+            lairNear;
     private static float spin;
     private static TrialSound pass, warn;
 
@@ -261,11 +261,11 @@ public final class TrialSoundscape {
             loop.wait = 0;
         }
         phase = TremorWastelandPayload.NONE;
-        inOil = sunk = chasing = oilOn = held = shining = hadPlain = hadUv = plainLit = full = attack = wasWater = false;
+        inOil = sunk = chasing = oilOn = held = shining = hadPlain = hadUv = plainLit = full = attack = false;
         lairNear = false;
         scene = Long.MIN_VALUE;
         lunge = -1;
-        waterTicks = gulpIn = heartIn = 0;
+        gulpIn = heartIn = 0;
         spin = 0;
         pass = warn = null;
         part = "";
@@ -428,7 +428,7 @@ public final class TrialSoundscape {
             }
         }
 
-        own(mc, player, here, on, water, underOil, oil);
+        own(mc, player, here, on, water, oil);
 
         // The tunnels: the oil let loose, itself by how near, its bubbles, its flinch and its searing, the ink.
         boolean loose = tunnels && oil.on();
@@ -475,8 +475,11 @@ public final class TrialSoundscape {
         INK.run(mc, ink == null ? 0 : TrialTone.ink(inked) * Mth.clamp(1 - ear.distanceTo(ink) / 28, 0, 1), 1, ink);
     }
 
-    /** The player's own in the Depth: the lamps, the crank, the breath at a pocket, the heart as the air runs out. */
-    private static void own(Minecraft mc, LocalPlayer player, boolean here, boolean on, boolean water, boolean underOil,
+    /**
+     * The player's own in the Depth: the lamps, the crank, the heart as the air runs out. No breath at a pocket: the
+     * game's own sound of the head coming out of water says it (the owner).
+     */
+    private static void own(Minecraft mc, LocalPlayer player, boolean here, boolean on, boolean water,
                             TremorOilPayload oil) {
         boolean heard = here && inLevel > 20 && place > 0.5f && player.isAlive();
         boolean plain = here && player.getInventory().contains(s -> s.is(TremorItems.LAMP.get()));
@@ -522,11 +525,6 @@ public final class TrialSoundscape {
         full = wound;
 
         double air = player.getAirSupply() / (double) Math.max(1, player.getMaxAirSupply());
-        if (here && wasWater && !water && !underOil && waterTicks >= 30 && air < 1 && heard) {
-            TrialSounds.own(TrialCue.BREATH, (float) TrialTone.breath(air), 0.95f + 0.1f * player.getRandom().nextFloat());
-        }
-        waterTicks = water ? waterTicks + 1 : 0;
-        wasWater = water;
         if (heard && water && air < TrialTone.HEART_FROM && !player.isCreative() && !player.isSpectator()) {
             if (--heartIn <= 0) {
                 TrialSounds.own(TrialCue.HEART, (float) TrialTone.heart(air), 1);

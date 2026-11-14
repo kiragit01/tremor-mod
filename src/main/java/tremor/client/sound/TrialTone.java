@@ -118,11 +118,6 @@ final class TrialTone {
         return 0.5 + 0.5 * (1 - Math.max(0, Math.min(1, air / HEART_FROM)));
     }
 
-    /** How loud the breath drawn at a pocket is, come up with {@code air} of the breath left: a gasp when it was low. */
-    static double breath(double air) {
-        return 0.45 + 0.55 * (1 - Math.max(0, Math.min(1, air)));
-    }
-
     /** The ink going over {@code blocks} blocks of rock near the listener. */
     static double ink(int blocks) {
         return Math.min(1, blocks / (double) INK_FULL);
