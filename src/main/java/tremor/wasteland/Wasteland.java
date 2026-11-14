@@ -49,7 +49,7 @@ public final class Wasteland {
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland"));
 
     /** Where the player arrives, facing a random way. */
-    static final double ARRIVE_X = 0.5, ARRIVE_Z = 0.5;
+    public static final double ARRIVE_X = 0.5, ARRIVE_Z = 0.5;
     static final int FADE_IN_TICKS = 20;
     /** Dark after the move, for the chunks around to arrive. */
     static final int ARRIVE_TICKS = 30;

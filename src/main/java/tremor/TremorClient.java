@@ -24,6 +24,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.sound.ResonanceDaze::onEngineLoaded); // a mod bus event
         modBus.addListener(tremor.client.SeismographNeedle::onClientSetup);
         modBus.addListener(tremor.client.hollow.SinkOverlay::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.wasteland.ArrivalPetals::onRegisterGuiLayers);
         modBus.addListener(tremor.client.hollow.HollowTimeBar::onRegisterGuiLayers);
         modBus.addListener(tremor.client.MarksCounter::onRegisterGuiLayers);
         modBus.addListener(tremor.client.DebugProbeHud::onRegisterGuiLayers);
@@ -95,6 +96,7 @@ public final class TremorClient {
         game.addListener(EventPriority.LOWEST, tremor.client.wasteland.WaveDread::onComputeFogColor);
         game.addListener(tremor.client.wasteland.WaveDread::onComputeCameraAngles);
         game.addListener(tremor.client.wasteland.WaveDread::onClientTick);
+        game.addListener(tremor.client.wasteland.ArrivalPetals::onClientTick);
         // The Depth prototype: its water's fog, the marine snow, the push away from the creature, the creature.
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.depth.DepthClient::onRenderFog);

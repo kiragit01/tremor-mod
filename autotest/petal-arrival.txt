@@ -1,0 +1,36 @@
+# The way into the wasteland: as the black lifts on arrival the view is full of the wasteland's petals, drawn over the
+# hand and the hotbar, and a gust blows them off to one side (seed 7, the hud on). Two arrivals, shot at /tick rate 5
+# a frame every tick (a twentieth of a second of the scene; the black itself lifts by the clock on the wall, so
+# quicker than the scene here):
+#   pa  standing still: the petals hang over the eyes as the black lifts and are blown off over a second and a half
+#   pb  sprinting off the moment the black lifts: they are off the face at once
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=petal-arrival.txt
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud on
+cmd tremor wasteland enter 7
+waitfor 400 wasteland: CALM
+cmd tick rate 5
+every 1 pa
+wait 50
+every 0 pa
+cmd tick rate 20
+cmd tremor wasteland leave
+wait 80
+cmd tremor wasteland enter 7
+waitfor 400 wasteland: CALM
+cmd tick rate 5
+press forward+sprint
+every 1 pb
+wait 20
+every 0 pb
+release
+cmd tick rate 20
+cmd tremor wasteland leave
+wait 60
+quit
