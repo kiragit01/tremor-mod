@@ -1,11 +1,16 @@
-# The Depth's creature from right up against it, as a player who swims up to its hide sees it: the skin a run opens
-# with (eaten, smooth), the take lit (film light 10). Stills, named <take><number>:
-#   f  the flank lying still, from 2 blocks, 1 block, half a block and a quarter of a block off, looking straight at
-#      it, along it both ways, up it and down it
-#   g  the same places a block off as the body glides past (a frame every 2 ticks at a tick rate of 5)
-#   e  the staring eye open, from 3 blocks and from 1, straight on and from the side
+# The Depth's creature from right up against it, in play as the owner had it: the swim-up first frame (the default
+# since 2026-11-13, its way chosen at 36 s from where the player faces), the staring eye, the eaten skin, the take lit
+# (film light 10). Played, not jumped to: the first frame of a scene (/tremor depth ... scene) is drawn by the client
+# as the swim-up one whatever /tremor depth opening says (no hunt payload reaches it there), and after jumps of the
+# scene's time (/tremor depth at) or with the ticks frozen the flank was not where it was looked for (reports
+# 20261114-013617 and 20261114-015000 show empty water). Takes, named <take><number>:
+#   p  a swimmer (survival) setting off toward it at 36 s and pressing against its flank as it comes to a stop 12
+#      blocks off at 50 s (a frame every 4 ticks); the eye opens at 51 s where they are
+#   s  a spectator (a creative flier gets as near: the push cannot hold one) stepping on into the hide a quarter of a
+#      block at a time, looking ahead (s0_, into the eye's funnel) and slanting along the flank (s1_)
 #   m  the head coming on with each maw (teeth, teeth-whirl, plates, whirl), its last frames before it is on the camera
-# No part of it may be seen through: a face one looks at from outside must be there, however near.
+# No part of it may be seen through: a face one looks at from outside must be there, however near, and a camera that
+# gets into a block of it sees that block from inside.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixrender-hide.txt
 cmd tremor status on
 render 10
@@ -21,118 +26,123 @@ cmd tremor depth autopilot off
 cmd tremor depth film camera off
 cmd tremor depth film light 10
 cmd tremor depth maw teeth
-cmd tremor depth enter 48 eaten scene
+cmd tremor depth opening up
+cmd tremor depth enter 48 eaten
 waitfor 200 depth: VOID
-cmd tremor depth quiet on
-waitchunks
-# The skin is worked out once on the client, away from the render thread: give it time.
-wait 200
 cmd effect give @s minecraft:water_breathing 900 0 true
-log --- f: the flank lying still, nearer and nearer
-cmd tremor depth at 31
-cmd tp @s 0.5 110 10.5
 look 0 0
-wait 10
-screenshot f2_0
-look 70 0
-wait 2
-screenshot f2_1
-look -70 0
-wait 2
-screenshot f2_2
-look 0 -60
-wait 2
-screenshot f2_3
-look 0 60
-wait 2
-screenshot f2_4
-cmd tremor depth at 31
-cmd tp @s 0.5 110 11.5
+waitfor 900 depth: APPROACH
+wait 130
+log --- p: swimming to it and pressing against its flank as it stops
+every 4 p_
+hold forward 300
+every 0 p_
+log --- s: a spectator stepping on into the flank
+cmd gamemode spectator
 look 0 0
-wait 6
-screenshot f1_0
-look 70 0
 wait 2
-screenshot f1_1
-look -70 0
+screenshot s0_00
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot f1_2
-look 0 -60
+screenshot s0_01
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot f1_3
-look 0 60
+screenshot s0_02
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot f1_4
-cmd tremor depth at 31
-cmd tp @s 0.5 110 12.0
-look 0 0
-wait 6
-screenshot fh_0
-look 70 0
+screenshot s0_03
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot fh_1
-look -70 0
+screenshot s0_04
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot fh_2
-look 0 -60
+screenshot s0_05
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot fh_3
-look 0 60
+screenshot s0_06
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot fh_4
-cmd tremor depth at 31
-cmd tp @s 0.5 110 12.25
-look 0 0
-wait 6
-screenshot fq_0
-look 70 0
+screenshot s0_07
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot fq_1
-look -70 0
+screenshot s0_08
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot fq_2
-look 0 -60
+screenshot s0_09
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot fq_3
-look 0 60
+screenshot s0_10
+cmd tp @s ~ ~ ~0.25
 wait 2
-screenshot fq_4
-log --- g: the body gliding past, a block off
-cmd tremor depth at 38
-cmd tp @s 0.5 110 11.5
-look 60 0
-wait 4
-cmd tick rate 5
-every 2 g_
-wait 60
-every 0 g_
-cmd tick rate 20
-log --- e: the staring eye open
-cmd tremor depth at 50.6
-cmd tp @s 0.5 110 9.0
-lookat 0.5 109.5 12.5
-wait 40
-screenshot e3_0
-cmd tp @s -3.0 110.5 10.0
-lookat 0.5 109.5 12.5
-wait 6
-screenshot e3_1
-cmd tp @s 0.5 110 11.0
-lookat 0.5 109.5 12.5
-wait 6
-screenshot e1_0
-cmd tp @s -1.5 110.2 11.4
-lookat 0.5 109.5 12.5
-wait 6
-screenshot e1_1
-cmd tp @s 2.5 109.0 11.4
-lookat 0.5 109.5 12.5
-wait 6
-screenshot e1_2
-cmd tp @s 0.5 109.6 11.8
-lookat 0.5 109.5 12.5
-wait 6
-screenshot e1_3
+screenshot s0_11
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s0_12
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s0_13
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s0_14
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s0_15
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s0_16
+cmd tp @s ~ ~ ~-4
+look 50 -20
+wait 2
+screenshot s1_00
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_01
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_02
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_03
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_04
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_05
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_06
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_07
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_08
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_09
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_10
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_11
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_12
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_13
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_14
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_15
+cmd tp @s ~ ~ ~0.25
+wait 2
+screenshot s1_16
+cmd gamemode survival
 cmd tremor depth leave
 wait 40
 log --- m: the head coming on, the maw as teeth
