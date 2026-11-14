@@ -158,8 +158,10 @@ class DepthTailTest {
                         double off = m[c] - (a[c] + b[c]) / 2;
                         bend += off * off;
                     }
-                    // Never faster than the tail itself sweeps in the chase's turns, and no step within the tick.
-                    assertTrue(Math.sqrt(move) < 2, "block " + n + " moves " + Math.sqrt(move) + " at " + t + " s");
+                    // Never faster than the tail's end itself sweeps in the chase's turns (some 2 blocks a tick 620
+                    // blocks behind the head, more as far back as it lies), and no step within the tick.
+                    assertTrue(Math.sqrt(move) < 2 * DepthTail.TO / 620, "block " + n + " moves " + Math.sqrt(move)
+                            + " at " + t + " s");
                     assertTrue(Math.sqrt(bend) < 0.1, "block " + n + " jumps at " + t + " s");
                     for (int c = 3; c < 12; c++) {
                         assertTrue(Math.abs(a[c] - b[c]) < 0.08, "block " + n + " turns at once at " + t + " s");

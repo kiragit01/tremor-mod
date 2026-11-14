@@ -21,9 +21,9 @@ class DepthModelTest {
         }
         // From the head's tip to the tail's, but for its last few model blocks, thinner than a model block.
         assertEquals(0, minI);
-        assertTrue(maxI >= 74, "the tail ends at " + maxI);
-        // Some 38 across: the body is some 313 blocks high and wide with its lumps.
-        assertTrue(maxJ - minJ + 1 >= 35 && maxJ - minJ + 1 <= 40, (maxJ - minJ + 1) + " high");
+        assertTrue(maxI >= (DepthBody.LENGTH - 60) / 8, "the tail ends at " + maxI);
+        // Some 38 across, the head 313 blocks high and wide with its lumps; higher where the crest stands on the back.
+        assertTrue(maxJ - minJ + 1 >= 38 && maxJ - minJ + 1 <= 46, (maxJ - minJ + 1) + " high");
         assertTrue(maxK - minK + 1 >= 35 && maxK - minK + 1 <= 40, (maxK - minK + 1) + " wide");
         // The maw is open at the tip: just inside its rim is water, not body.
         assertTrue(DepthTeardrop.INSTANCE.outside(3, 0, 0) > 0);

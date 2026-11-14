@@ -3,21 +3,42 @@ package tremor.core.depth;
 import java.util.Random;
 
 /**
- * The body of the creature of the Depth (a prototype of 1.5.0) in its own space: a vast lumpy tube lying level along
- * {@code u} (the head end at {@code u = 0}, the tail at {@link #LENGTH}), {@code v} up and {@code w} across, cut into
- * cells of one block, each inside or outside. Its radius is {@link #RADIUS} along most of it, rounded off at the blunt
- * head, tapering along the long tail, with smooth lumps and broad ridges on it, and smooth (no lumps) where the eye is.
- * The same on every run: the noise comes from a fixed seed.
+ * The body of the creature of the Depth (a prototype of 1.5.0) in its own space: the moray the owner chose among the
+ * forms (2026-11-13), at the trial's size, lying level along {@code u} (the head end at {@code u = 0}, the tail at
+ * {@link #LENGTH}), {@code v} up and {@code w} across, cut into cells of one block, each inside or outside. A broad
+ * round head, blunt in front where the maw opens, {@link #RADIUS} round where it is fullest; behind it the head narrows
+ * into the neck and the long body, taller than wide; a ragged crest of torn plates leaning back runs along its back and
+ * another under the tail; behind the head it lies in an easy curve toward the eye's side ({@link #centerW}); the tail
+ * narrows to its end and ends torn, its last blocks sticking out every way, not yet come loose ({@link DepthTail} has
+ * those that have). Smooth lumps and broad
+ * ridges all over it, and smooth (no lumps) where the eye is. The same on every run: the noise comes from fixed seeds.
  * <p>
  * Only the cells of its skin are ever drawn, and only those near the camera, so the skin of every slice across the
  * body is worked out once ({@link #build}) and kept: the body never changes shape, it only moves.
  */
 public final class DepthBody {
-    public static final int LENGTH = 640;
-    /** With its lumps never thinner than the farthest view tried (96 blocks) by a third: its edges are never seen. */
+    public static final int LENGTH = 800;
+    /**
+     * The head where it is fullest: with its lumps never thinner than the farthest view tried (96 blocks) by a third,
+     * so beside it its edges are never seen.
+     */
     public static final double RADIUS = 142;
-    /** Where the head's rounding ends and where the tail begins to taper ({@code u}). */
-    public static final double HEAD = 70, TAIL = 230;
+    /** Where the head's rounding ends and where its full breadth ends, narrowing into the neck ({@code u}). */
+    public static final double HEAD = 70, NECK = 140;
+    /**
+     * The body behind the neck from {@code BODY} on: its half height (never nearer the middle of its side than the
+     * farthest view tried, lumps and all, so its top and bottom are never seen from beside it) and half width; and
+     * where the tail begins to narrow.
+     */
+    public static final double BODY_V = 112, BODY_W = 92, BODY = 260, TAIL = 520;
+    /** The tail's end: the half height and half width it narrows to, and how far back its end is torn at most. */
+    static final double END_V = 8, END_W = 4, TORN = 24;
+    /** How much of its narrowing behind the head the body's line curls toward the eye's side ({@code -w}). */
+    static final double CURL = 0.95;
+    /** The crest's plates at their tallest (a share of the half height they stand on) and where it starts. */
+    static final double CREST_MOST = 0.75, CREST_FROM = 165, KEEL_FROM = 420;
+    /** Over the tail's last stretch its blocks stick out, up to this far at its end. */
+    static final double FRAY = 70, FRAY_MOST = 7;
     /**
      * The eye: its middle along the body, its width (blocks; its height is 7/12 of that) and the plane of skin cells
      * its lids lie in ({@code w} cell).
@@ -52,11 +73,58 @@ public final class DepthBody {
         BUMPS = sum + 2.6 + 2.0;
     }
 
+    /**
+     * The crest's plates along the back ({@code +v}) and under the tail ({@code -v}), each: its start along the body,
+     * its length, its height as a share of the half height there, its half thickness as a share of the body's, how far
+     * off the middle line it stands, its seed, and which side (1 up, -1 down).
+     */
+    private static final double[][] PLATES;
+    /** The plate over each whole {@code u} of the back and of the belly (an index into {@link #PLATES}, or -1). */
+    private static final int[] TOP = new int[LENGTH + 1], UNDER = new int[LENGTH + 1];
+
+    static {
+        java.util.List<double[]> plates = new java.util.ArrayList<>();
+        java.util.Arrays.fill(TOP, -1);
+        java.util.Arrays.fill(UNDER, -1);
+        for (int side = 1; side >= -1; side -= 2) {
+            Random random = new Random(side > 0 ? 0xC2E57L : 0x4EE1L);
+            double u = side > 0 ? CREST_FROM : KEEL_FROM;
+            while (u < LENGTH - 12) {
+                double length = 14 + 18 * random.nextDouble();
+                // Lower behind the head, tallest along the body; under the tail lower still.
+                double rise = side > 0 ? 0.35 + 0.65 * smooth((u - CREST_FROM) / 140) : 0.6;
+                double tall = (0.35 + 0.4 * random.nextDouble()) * rise;
+                plates.add(new double[]{u, length, tall, 0.06 + 0.03 * random.nextDouble(),
+                        (random.nextDouble() - 0.5) * 5, plates.size(), side});
+                int[] over = side > 0 ? TOP : UNDER;
+                for (int n = (int) Math.ceil(u); n <= Math.min(LENGTH, u + length); n++) {
+                    over[n] = plates.size() - 1;
+                }
+                u += length + 3 + 9 * random.nextDouble();
+            }
+        }
+        PLATES = plates.toArray(new double[0][]);
+    }
+
     private DepthBody() {
     }
 
-    /** The body's radius along it before the lumps: rounded at the head, full, then tapering to nothing at the tail. */
-    public static double base(double u) {
+    private static double smooth(double x) {
+        double t = Math.max(0, Math.min(1, x));
+        return t * t * (3 - 2 * t);
+    }
+
+    /** The body's half height along it before the lumps: the round head, the neck, the body, the narrowing tail. */
+    public static double halfV(double u) {
+        return half(u, BODY_V, END_V, 1.2);
+    }
+
+    /** The body's half width along it before the lumps; the tail narrows faster across than up, a blade. */
+    public static double halfW(double u) {
+        return half(u, BODY_W, END_W, 2);
+    }
+
+    private static double half(double u, double body, double end, double power) {
         if (u <= 0 || u >= LENGTH) {
             return 0;
         }
@@ -64,10 +132,29 @@ public final class DepthBody {
             double a = 1 - u / HEAD;
             return RADIUS * Math.sqrt(1 - a * a);
         }
-        if (u <= TAIL) {
+        if (u <= NECK) {
             return RADIUS;
         }
-        return RADIUS * Math.pow(1 - (u - TAIL) / (LENGTH - TAIL), 1.3);
+        if (u < BODY) {
+            return RADIUS + (body - RADIUS) * smooth((u - NECK) / (BODY - NECK));
+        }
+        if (u <= TAIL) {
+            return body;
+        }
+        // Easing into the narrowing (no crease where it starts), down to the end's size.
+        double s = (u - TAIL) / (LENGTH - TAIL);
+        return end + (body - end) * Math.pow(1 - s, power) * (1 + power * s);
+    }
+
+    /**
+     * How far the body's line lies toward {@code -w} (the eye's side) at {@code u}: none along the head, then by most
+     * of what the body has narrowed from the head's breadth, so the flank on that side runs on nearly as the head's
+     * does and the narrower body and the tail's end pass within sight of whoever the head passed (every slice follows
+     * the head's path, {@link DepthSpine}; the first frame passes the player on that side). Seen from above the body
+     * lies in an easy curve away from the head.
+     */
+    public static double centerW(double u) {
+        return u <= NECK ? 0 : -CURL * (RADIUS - halfW(u));
     }
 
     /** 1 over the eye and a little round it, 0 farther: the skin is smooth there, for the eye to open in. */
@@ -87,12 +174,18 @@ public final class DepthBody {
         return width * 7 / 24 * (1 - x * x);
     }
 
-    /** The radius of the surface at {@code u} and angle {@code theta = atan2(v, w)} (blocks). */
+    /**
+     * The radius of the surface at {@code u} and angle {@code theta = atan2(v, w - centerW(u))}, from the body's line
+     * (blocks); 0 where there is none (past the ends, and where the tail's end is torn).
+     */
     public static double radius(double u, double theta) {
-        double base = base(u);
-        if (base <= 0) {
+        double hv = halfV(u), hw = halfW(u), c = Math.cos(theta), s = Math.sin(theta);
+        // Noise round the end taken on a circle, so it is the same whichever turn the angle is given in.
+        if (hv <= 0 || u > LENGTH - TORN && u > LENGTH - TORN * DepthLook.noise3(c * 2.2 + 9, s * 2.2, 0.5, 71)) {
             return 0;
         }
+        double cw = c / hw, sv = s / hv;
+        double base = 1 / Math.sqrt(cw * cw + sv * sv);
         double lumps = 0;
         for (int n = 0; n < WAVES; n++) {
             lumps += AMP[n] * Math.sin(FREQ[n] * u + TURNS[n] * theta + PHASE[n]);
@@ -101,24 +194,54 @@ public final class DepthBody {
         double ring = 0.5 + 0.5 * Math.sin(2 * Math.PI * u / 37 + 0.8 * Math.sin(3 * theta + u / 90));
         double along = 0.5 + 0.5 * Math.sin(7 * theta + u / 60);
         lumps += 2.6 * ring * ring * ring + 2.0 * Math.pow(along, 4);
-        return base + lumps * (base / RADIUS) * (1 - eyeMask(u, theta));
+        double r = base + lumps * Math.min(1, Math.sqrt(hv * hw) / RADIUS) * (1 - eyeMask(u, theta));
+        if (u > LENGTH - FRAY) {
+            // The end: its last blocks stick out every way, more toward the tip, never in a pattern.
+            double q = (u - LENGTH + FRAY) / FRAY, jut = DepthLook.noise3(u / 2.6, c * 3.1, s * 3.1, 72);
+            r += FRAY_MOST * q * q * Math.max(0, jut - 0.45) / 0.55;
+        }
+        return Math.max(r, plate(s > 0 ? TOP : UNDER, u, c, s, hv, hw, r));
+    }
+
+    /**
+     * The radius a plate of the crest gives at {@code u} round {@code (c, s)} (the angle's cosine and sine), standing on
+     * the back or the belly of half height {@code hv} and half width {@code hw}; 0 off every plate. Each leans back: it
+     * rises slowly from its front to its top seven tenths along and drops steeply behind; its top torn.
+     */
+    private static double plate(int[] over, double u, double c, double s, double hv, double hw, double r) {
+        int at = u < 0 || u > LENGTH ? -1 : over[(int) Math.floor(u)];
+        if (at < 0) {
+            return 0;
+        }
+        double[] p = PLATES[at];
+        double x = (u - p[0]) / p[1];
+        if (x <= 0 || x >= 1) {
+            return 0;
+        }
+        double rise = x < 0.7 ? Math.pow(x / 0.7, 0.7) : (1 - x) / 0.3;
+        double torn = 0.68 + 0.32 * DepthLook.noise3(u / 5, p[5] * 7.1, 0, 73);
+        double top = hv * (1 + p[2] * rise * torn);
+        // Its thickness across, on the body's middle line or a little off it, its sides steep but not cut.
+        double half = Math.max(1.6, p[3] * Math.max(hw, 0.35 * BODY_W)), off = top * c - p[4];
+        double k = Math.max(0, Math.min(1, (half - Math.abs(off)) / 1.2 + 0.5));
+        return k <= 0 || Math.abs(s) < 0.5 ? 0 : r + (top - r) * k;
     }
 
     /** Whether the cell {@code (i, j, k)} (its middle at {@code (i, j, k) + 0.5}) is inside the body. */
     public static boolean inside(int i, int j, int k) {
-        double v = j + 0.5, w = k + 0.5;
-        return Math.hypot(v, w) < radius(i + 0.5, Math.atan2(v, w));
+        return outside(i + 0.5, j + 0.5, k + 0.5) < 0;
     }
 
     /** How far {@code (u, v, w)} is outside the surface, across the body (negative inside); far ends aside. */
     public static double outside(double u, double v, double w) {
-        return Math.hypot(v, w) - radius(u, Math.atan2(v, w));
+        double dw = w - centerW(u);
+        return Math.hypot(v, dw) - radius(u, Math.atan2(v, dw));
     }
 
     // ---- the skin, slice by slice ----
 
-    /** Half the side of the square every slice's cells lie in. */
-    static final int HALF = (int) Math.ceil(RADIUS + BUMPS) + 2;
+    /** Half the side of the square every slice's cells lie in: the head, or the crest on the body, lumps and all. */
+    static final int HALF = (int) Math.ceil(Math.max(RADIUS, BODY_V * (1 + CREST_MOST)) + BUMPS) + 2;
     private static final int SIDE = 2 * HALF;
     private static final int BINS = 2048;
 
@@ -374,22 +497,27 @@ public final class DepthBody {
         if (i < 0 || i >= LENGTH) {
             return g;
         }
-        double u = i + 0.5;
+        double u = i + 0.5, mid = centerW(u);
         double[] r = new double[BINS + 1];
-        double min = Double.MAX_VALUE, max = 0;
+        double min = Double.MAX_VALUE, max = 0, beside = 0;
         for (int b = 0; b <= BINS; b++) {
-            r[b] = radius(u, -Math.PI + 2 * Math.PI * b / BINS);
+            double theta = -Math.PI + 2 * Math.PI * b / BINS;
+            r[b] = radius(u, theta);
             min = Math.min(min, r[b]);
             max = Math.max(max, r[b]);
+            if (Math.abs(Math.sin(theta)) < 0.5) {
+                beside = Math.max(beside, r[b]);
+            }
         }
-        double min2 = (min - 0.01) * (min - 0.01), max2 = max * max;
+        // The plates stand only up and down: a cell more beside the line than that, beyond its widest there, is out.
+        double min2 = (min - 0.01) * (min - 0.01), max2 = max * max, beside2 = (beside + 0.01) * (beside + 0.01);
         for (int a = 0; a < SIDE; a++) {
             double v = a - HALF + 0.5;
             for (int b = 0; b < SIDE; b++) {
-                double w = b - HALF + 0.5, r2 = v * v + w * w;
+                double w = b - HALF + 0.5 - mid, r2 = v * v + w * w;
                 if (r2 < min2) {
                     g[a * SIDE + b] = true;
-                } else if (r2 < max2) {
+                } else if (r2 < max2 && (r2 < beside2 || 4 * v * v >= r2 * 0.99)) {
                     double f = (Math.atan2(v, w) + Math.PI) / (2 * Math.PI) * BINS;
                     int bin = Math.min(BINS - 1, (int) f);
                     double t = f - bin;

@@ -21,8 +21,8 @@ public final class DepthTail {
     public static final double RATE = 8;
     /** How long each block is followed (seconds); by then it has sunk under the fog. */
     public static final double LIFE = 20;
-    /** Where along the body blocks come loose: the end of the tail, more of them near its tip. */
-    public static final double FROM = 575, TO = 622;
+    /** Where along the body blocks come loose: the end of the tail short of its torn tip, more of them near it. */
+    public static final double FROM = DepthBody.LENGTH - 72, TO = DepthBody.LENGTH - DepthBody.TORN - 4;
     /** How far inside the surface a block comes loose, so that it is wholly under the hide until it slides out. */
     public static final double INSIDE = 1.6;
     /** The share of the body's going a loose block keeps following (its wake), and the drag that takes its own speed. */
@@ -72,7 +72,7 @@ public final class DepthTail {
     public static double[] loose(long n) {
         double x = unit(n, 12), u = TO - (TO - FROM) * x * x, theta = 2 * Math.PI * unit(n, 13);
         double rho = Math.max(0, DepthBody.radius(u, theta) - INSIDE) * Math.sqrt(unit(n, 14));
-        return new double[]{u, rho * Math.sin(theta), rho * Math.cos(theta)};
+        return new double[]{u, rho * Math.sin(theta), DepthBody.centerW(u) + rho * Math.cos(theta)};
     }
 
     /**
