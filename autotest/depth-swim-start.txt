@@ -1,0 +1,39 @@
+# The Depth: the sprint key held with forward swims at once (the owner: in the Depth the sprint key often did not
+# start a swim, at the very start and on the way). At the arrival, standing still in the water, forward and sprint
+# are pressed together and held; the server is asked whether the player swims after 5, 10 and 20 ticks (the sw:
+# lines), and the player is shot from behind (sw_10, sw_20): lying in the water, swimming.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-swim-start.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd tremor depth autopilot off
+hud off
+cmd tremor depth seed 7
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 600 0 true
+wait 60
+view back
+press forward+sprint
+wait 5
+cmd execute if predicate {condition:"minecraft:entity_properties",entity:"this",predicate:{flags:{is_swimming:true}}} run tellraw @s "sw: swimming after 5 ticks"
+cmd execute unless predicate {condition:"minecraft:entity_properties",entity:"this",predicate:{flags:{is_swimming:true}}} run tellraw @s "sw: NOT swimming after 5 ticks"
+wait 5
+cmd execute if predicate {condition:"minecraft:entity_properties",entity:"this",predicate:{flags:{is_swimming:true}}} run tellraw @s "sw: swimming after 10 ticks"
+cmd execute unless predicate {condition:"minecraft:entity_properties",entity:"this",predicate:{flags:{is_swimming:true}}} run tellraw @s "sw: NOT swimming after 10 ticks"
+screenshot sw_10
+wait 10
+cmd execute if predicate {condition:"minecraft:entity_properties",entity:"this",predicate:{flags:{is_swimming:true}}} run tellraw @s "sw: swimming after 20 ticks"
+cmd execute unless predicate {condition:"minecraft:entity_properties",entity:"this",predicate:{flags:{is_swimming:true}}} run tellraw @s "sw: NOT swimming after 20 ticks"
+screenshot sw_20
+release
+view first
+cmd tremor depth leave
+wait 100
+quit

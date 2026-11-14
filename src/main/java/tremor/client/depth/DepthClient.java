@@ -521,17 +521,12 @@ public final class DepthClient {
      * While cranking the lamp the player swims slower: the movement input as the player gives it, scaled to
      * {@value #CRANK_PACE} of itself (the game scales an item in use to 0.2 after this, so it is set to three times
      * that here). On the client, as input: the server never pushes the player. The generator's whir is
-     * {@code tremor.client.sound.TrialSoundscape}'s.
+     * {@code tremor.client.sound.TrialSoundscape}'s. The swim key still swims meanwhile ({@link #onPlayerTickPre}).
      */
     public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
         if (event.getEntity() instanceof LocalPlayer player && here() && Depth.cranking(player)) {
             event.getInput().forwardImpulse *= CRANK_PACE / 0.2f;
             event.getInput().leftImpulse *= CRANK_PACE / 0.2f;
-            // The game will not start a sprint (in water: a swim) while an item is in use, and in a tunnel one block
-            // high a player who is not swimming only crawls: cranking, the swim key still swims.
-            if (player.isInWater() && Minecraft.getInstance().options.keySprint.isDown() && event.getInput().hasForwardImpulse()) {
-                player.setSprinting(true);
-            }
         }
         if (event.getEntity() instanceof LocalPlayer && here() && oil.pilot() && oil.slow()) {
             // The pilot playing a slow player (a proof's tool): 60% of the swim.
@@ -583,6 +578,14 @@ public final class DepthClient {
         }
         if (!here()) {
             return;
+        }
+        if (player.isInWater() && !player.isSprinting() && Minecraft.getInstance().options.keySprint.isDown()
+                && player.input.hasForwardImpulse()) {
+            // In the Depth's water the sprint key held with forward always swims (the owner could not get going, at
+            // the start and on the way): the game starts a swim only with no item in use (the crank) and drops one it
+            // began against a wall before the swim starts (the pockets, the tunnels). Set before the tick, so the
+            // game's own swimming rule sees it this tick; the game still decides the pose (eyes under water).
+            player.setSprinting(true);
         }
         if (player.isInWater() && !player.getAbilities().flying && !player.input.jumping && !player.input.shiftKeyDown
                 && !player.isSwimming()) {
