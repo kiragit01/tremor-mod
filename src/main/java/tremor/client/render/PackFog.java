@@ -24,11 +24,19 @@ import org.lwjgl.opengl.GL11;
  * scene's), nested spheres round the camera in the fog's colour are laid over it, each held back by the depth test
  * where the scene is nearer than it: together they are the game's fog, none up to its start and all of it from its end
  * (a smoothstep between, as the game's own; both fogs are spheres). Nothing is drawn without a pack.
+ * <p>
+ * In the Depth it is laid only toward the edge: none over the nearer {@link #WATER_CLEAR} of the visibility, all of it
+ * from {@link #WATER_FULL} of it on. Laid as the game's fog, from a few blocks out, it wrapped the near creature in a
+ * blue haze, dulled its eye and covered the pack's light in the near water (the owner); the depth it gives is the
+ * scene's main effect, so toward the edge it is as thick as the game's or thicker, and the creature's far edge, where
+ * its copies are left out, is never seen.
  */
 public final class PackFog {
+    /** The Depth's haze under a pack: none over this share of the visibility, all of it from this share on. */
+    static final float WATER_CLEAR = 0.45F, WATER_FULL = 0.85F;
     private static final int STACKS = 16, SLICES = 32;
     private static VertexBuffer sphere;
-    private static boolean wanted;
+    private static boolean wanted, water;
     private static float start, end;
     private static final float[] color = new float[3];
 
@@ -39,8 +47,8 @@ public final class PackFog {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
             // The fog the terrain was drawn with this frame, where it is the mod's own.
             Camera camera = event.getCamera();
-            wanted = ShaderPack.active() && (tremor.client.depth.DepthClient.underWater(camera)
-                    || tremor.client.OilClient.cameraInOil(camera));
+            water = tremor.client.depth.DepthClient.underWater(camera);
+            wanted = ShaderPack.active() && (water || tremor.client.OilClient.cameraInOil(camera));
             if (wanted) {
                 start = RenderSystem.getShaderFogStart();
                 end = RenderSystem.getShaderFogEnd();
@@ -66,7 +74,8 @@ public final class PackFog {
         RenderSystem.defaultBlendFunc();
         RenderSystem.disableCull();
         sphere.bind();
-        float[] shells = FogShells.shells(start, end);
+        float[] shells = water ? FogShells.shells(Math.max(start, WATER_CLEAR * end), WATER_FULL * end)
+                : FogShells.shells(start, end);
         for (int i = 0; i < shells.length; i += 2) {
             RenderSystem.setShaderColor(color[0], color[1], color[2], shells[i + 1]);
             sphere.drawWithShader(new Matrix4f(view).scale(shells[i]), projection, GameRenderer.getPositionShader());

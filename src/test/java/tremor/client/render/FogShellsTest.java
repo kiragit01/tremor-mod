@@ -27,6 +27,14 @@ class FogShellsTest {
     }
 
     @Test
+    void depthWaterUnderAPackOnlyTowardItsEdge() {
+        // PackFog's haze in the Depth (visibility 48): nothing over the near water, all of it before the edge.
+        float clear = PackFog.WATER_CLEAR * 48, full = PackFog.WATER_FULL * 48;
+        check(clear, full);
+        assertTrue(FogShells.shells(clear, full)[0] > clear);
+    }
+
+    @Test
     void oilStartsBehindTheEyes() {
         // The oil's fog is already a third thick at the eyes: the first shell covers that much at once.
         float[] shells = FogShells.shells(-0.5F, 1.0F);
