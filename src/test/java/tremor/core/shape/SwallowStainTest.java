@@ -64,6 +64,27 @@ class SwallowStainTest {
     }
 
     @Test
+    void itClimbsAWallOnlyALittleWayToARaggedEdge() {
+        double least = 9, most = 0;
+        int changes = 0;
+        boolean before = false;
+        for (int tx = -200; tx < 200; tx++) {
+            double creep = SwallowStain.creep(tx, 37);
+            least = Math.min(least, creep);
+            most = Math.max(most, creep);
+            assertTrue(creep > 0 && creep <= SwallowStain.CREEP_MOST, "a little way up: " + creep);
+            boolean high = SwallowStain.climbs(tx, 37, 0.5, 0, 9);
+            changes += tx > -200 && high != before ? 1 : 0;
+            before = high;
+            assertTrue(SwallowStain.climbs(tx, 37, 0, 0, 0.01), "at the foot of the wall with the ground");
+            assertTrue(!SwallowStain.climbs(tx, 37, SwallowStain.CREEP_MOST + 0.01, 0, 99), "never higher");
+        }
+        assertTrue(most - least > 0.5, "ragged, not a level line: " + least + ".." + most);
+        assertTrue(changes > 20, "its edge crosses half a block up again and again: " + changes);
+        assertTrue(!SwallowStain.climbs(0, 0, 0.1, 2, 2), "it climbs after the ground at its foot went black");
+    }
+
+    @Test
     void notTwoSwallowsSpreadAsTheSameDisc() {
         // The reach in eight directions differs between places by more than the slow noise alone gives.
         double most = 0;

@@ -44,18 +44,15 @@ record HeightField(BumpParams params, BumpFrame frame, double time, boolean jitt
      * fades within a few blocks of its plane so that it leaves alone what lies over and under its ground; a big one
      * crossing a ledge lower than itself left its own ground alone that way, the floor as it came up the ledge's
      * side and the top until it was up, and sank to a part of its height in between. The ripple keeps its own
-     * measure, in space.
+     * measure, in space. Looked up at the point itself, not moved onto the plane ({@link BumpShape#height(BumpParams,
+     * BumpFrame, double, double, double, double, double)}), so a torn hill whose middle sinks into a hollow keeps its
+     * own ground as it was.
      */
     double at(double x, double y, double z, double free) {
         if (!(free > BumpShape.PLANE)) {
             return at(x, y, z);
         }
-        Vec3 c = frame.center(), n = frame.normal();
-        double along = (x - c.x()) * n.x() + (y - c.y()) * n.y() + (z - c.z()) * n.z();
-        double back = Math.signum(along) * Math.min(Math.abs(along), free - BumpShape.PLANE);
-        double px = x - back * n.x(), py = y - back * n.y(), pz = z - back * n.z();
-        double h = jitter ? BumpShape.height(params, frame, px, py, pz, time)
-                : BumpShape.height(params, frame, px, py, pz);
+        double h = BumpShape.height(params, frame, x, y, z, jitter ? time : Double.NaN, free);
         return ripple == null ? h : h + Ripple.height(ripple, ringDistance(ringFrame, x, y, z), rippleAge);
     }
 

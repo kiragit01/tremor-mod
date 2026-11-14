@@ -170,9 +170,11 @@ every 5 d
 cmd tremor ritual
 wait 30
 hold jump 20
-wait 60
+wait 40
+look 0 70
+wait 40
 look 0 -80
-wait 60
+wait 40
 look 0 -50
 cmd data get entity @s Pos
 waitfor 800 ritual: OVER

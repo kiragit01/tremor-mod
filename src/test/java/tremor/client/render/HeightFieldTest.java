@@ -85,4 +85,30 @@ class HeightFieldTest {
                 "beyond it, it fades as ever");
         assertEquals(field.at(1, 68, 2), field.at(1, 68, 2, BumpShape.PLANE), 0, "the usual reach changes nothing");
     }
+
+    /**
+     * A torn hill whose middle sinks into a hollow (the pond, the trench of the ritual's escapes) keeps its own ground
+     * as it was: the grit and the hollows are those of the place itself. Looked up where the point was moved onto the
+     * sinking plane, every block's grit was drawn anew, row after row, and the ground jumped.
+     */
+    @Test
+    void aTornHillKeepsItsOwnGroundAsItsMiddleSinks() {
+        BumpParams torn = tremor.core.behavior.Mass.shape(BumpParams.defaults(), 20);
+        double free = 9;
+        double[][] first = new double[13][13];
+        for (double sunk = 0; sunk <= 4; sunk += 0.29) {
+            BumpFrame frame = BumpFrame.of(new Vec3(300.5, 200.5 - sunk, -880.5), Vec3.UNIT_Y, Vec3.UNIT_X);
+            HeightField field = new HeightField(torn, frame, 7.1, true, null, 0);
+            for (int x = -6; x <= 6; x++) {
+                for (int z = -6; z <= 6; z++) {
+                    double h = field.at(300.5 + x, 200.5, -880.5 + z, free);
+                    if (sunk == 0) {
+                        first[x + 6][z + 6] = h;
+                    } else {
+                        assertEquals(first[x + 6][z + 6], h, 1e-9, "at " + x + " " + z + ", sunk " + sunk);
+                    }
+                }
+            }
+        }
+    }
 }

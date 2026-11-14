@@ -84,7 +84,7 @@ def escapes():
     lines += case('d', 'dug into a pit four blocks deep',
                   ['cmd fill 300 197 -881 300 200 -881 minecraft:air'],
                   'cmd tp @s 300.5 197 -880.5 0 -50',
-                  ['hold jump 20', 'wait 60', 'look 0 -80', 'wait 60', 'look 0 -50'])
+                  ['hold jump 20', 'wait 40', 'look 0 70', 'wait 40', 'look 0 -80', 'wait 40', 'look 0 -50'])
     lines += case('n', 'in a narrow trench three blocks deep',
                   ['cmd fill 300 198 -900 300 200 -860 minecraft:air'],
                   'cmd tp @s 300.5 198 -880.5 0 -5',
