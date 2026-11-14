@@ -109,8 +109,8 @@ public final class DepthRenderer {
         bake(level);
         TremorDepthPayload s = DepthClient.state();
         if (s.tunnels() >= 0 && !DepthClient.hunt().on()) {
-            // In the tunnels, the hole's mouth shut behind: the huge creature is gone (the server took it away).
-            route(event.getCamera(), t, partialTick);
+            // In the tunnels, the hole's mouth shut behind: the huge creature is gone (the server took it away), and
+            // nothing of the first act's route is drawn in there (route).
             return;
         }
         double vis = s.visibility();
@@ -424,7 +424,10 @@ public final class DepthRenderer {
      */
     private static void route(net.minecraft.client.Camera camera, double t, float partialTick) {
         DepthRoute r = DepthClient.route();
-        if (r == null || t < DepthMotion.END || !DepthClient.routeShown()) {
+        // None once the player has swum into the hole: nothing of it is to be seen from the tunnels (the line's last
+        // lantern is fixed to the wall outside). Drawn there against the camera's place as it was in the open water,
+        // the rope and a lantern hung in the lamp room by the swimmer wherever they went (the owner).
+        if (r == null || t < DepthMotion.END || !DepthClient.routeShown() || DepthClient.state().tunnels() >= 0) {
             return;
         }
         double show = smooth((t - DepthMotion.END) / ROUTE_FADE);
