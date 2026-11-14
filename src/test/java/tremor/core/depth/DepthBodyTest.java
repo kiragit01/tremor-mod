@@ -28,6 +28,14 @@ class DepthBodyTest {
             double near = DepthBody.centerW(u) - DepthBody.radius(u, Math.PI);
             assertTrue(Math.abs(near + DepthBody.RADIUS) < 18, "near flank " + near + " at " + u);
         }
+        // Along the body its near flank goes by at a steady distance: no lump pokes out at the swimmer.
+        double most = -1e9, least = 1e9;
+        for (double u = DepthBody.BODY; u <= DepthBody.TAIL; u += 0.5) {
+            double near = DepthBody.centerW(u) - DepthBody.radius(u, Math.PI);
+            most = Math.max(most, near);
+            least = Math.min(least, near);
+        }
+        assertTrue(most - least < 9, "the near flank wanders " + (most - least) + " blocks");
         double end = DepthBody.LENGTH - 10;
         assertTrue(DepthBody.halfV(end) < 16 && DepthBody.halfV(end) > 2 * DepthBody.halfW(end), "a blade at the end");
         boolean torn = false;

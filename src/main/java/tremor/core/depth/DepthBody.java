@@ -52,8 +52,16 @@ public final class DepthBody {
     public static final int DOWN = 1, UP = 2, NORTH = 4, SOUTH = 8, WEST = 16, EAST = 32;
 
     private static final int WAVES = 22;
+    /**
+     * How much of their old height the broad lumps keep: the hide was blistered, its hills bulging now strongly and now
+     * weakly, so that some poked at the swimmer while others passed far off (the owner, 2026-11-14); now it is ragged in
+     * smaller, more even lumps and the flank goes by at a steady distance.
+     */
+    private static final double BROAD = 0.3;
     private static final double[] AMP = new double[WAVES], FREQ = new double[WAVES], PHASE = new double[WAVES];
     private static final int[] TURNS = new int[WAVES];
+    /** The ridges' heights: round the body and along it (blocks). */
+    private static final double RING = 1.0, ALONG = 0.8;
     /** The most the lumps and ridges can add to the radius (blocks). */
     private static final double BUMPS;
 
@@ -63,14 +71,15 @@ public final class DepthBody {
         for (int n = 0; n < WAVES; n++) {
             boolean small = n >= 14;
             // Broad lumps first (tens to a couple of hundred blocks across), then a few smaller ones over them.
-            AMP[n] = small ? 0.6 + random.nextDouble() * 0.6 : 3.2 / (1 + n * 0.22) * (0.6 + random.nextDouble() * 0.8);
+            AMP[n] = small ? 0.45 + random.nextDouble() * 0.45
+                    : BROAD * 3.2 / (1 + n * 0.22) * (0.6 + random.nextDouble() * 0.8);
             double wave = small ? 10 + random.nextDouble() * 18 : 34 + random.nextDouble() * 170;
             FREQ[n] = 2 * Math.PI / wave * (random.nextBoolean() ? 1 : -1);
             TURNS[n] = small ? 35 + random.nextInt(45) : 3 + random.nextInt(30);
             PHASE[n] = random.nextDouble() * 2 * Math.PI;
             sum += AMP[n];
         }
-        BUMPS = sum + 2.6 + 2.0;
+        BUMPS = sum + RING + ALONG;
     }
 
     /**
@@ -190,10 +199,10 @@ public final class DepthBody {
         for (int n = 0; n < WAVES; n++) {
             lumps += AMP[n] * Math.sin(FREQ[n] * u + TURNS[n] * theta + PHASE[n]);
         }
-        // Broad ridges ringing the body, a little wavy, and a few long ones down its length.
+        // Low ridges ringing the body, a little wavy, and a few long ones down its length.
         double ring = 0.5 + 0.5 * Math.sin(2 * Math.PI * u / 37 + 0.8 * Math.sin(3 * theta + u / 90));
         double along = 0.5 + 0.5 * Math.sin(7 * theta + u / 60);
-        lumps += 2.6 * ring * ring * ring + 2.0 * Math.pow(along, 4);
+        lumps += RING * ring * ring * ring + ALONG * Math.pow(along, 4);
         double r = base + lumps * Math.min(1, Math.sqrt(hv * hw) / RADIUS) * (1 - eyeMask(u, theta));
         if (u > LENGTH - FRAY) {
             // The end: its last blocks stick out every way, more toward the tip, never in a pattern.
