@@ -57,7 +57,7 @@ CUES = {
     # the tunnels
     'wall_blow': ('ab', False, 1), 'hole_shut': ('a', False, 1), 'tunnel_bed': ('a', True, 1),
     'air_bed': ('a', True, 1), 'ink_creep': ('adef', True, 1), 'oil_near': ('abcdef', True, 1), 'oil_gulp': ('a', False, 3),
-    'oil_sear': ('a', True, 1), 'oil_recoil': ('ade', False, 1), 'oil_pour': ('a', False, 1), 'bar_well': ('a', False, 1),
+    'oil_sear': ('a', True, 1), 'oil_recoil': ('adefgh', False, 1), 'oil_pour': ('a', False, 1), 'bar_well': ('a', False, 1),
     'oil_take': ('a', False, 1), 'cave_collapse': ('a', False, 1),
     # the belly's ending, home, the lair
     'oil_rise': ('a', False, 1), 'oil_swallow': ('adef', False, 1), 'cache_open': ('a', False, 1),
@@ -1618,6 +1618,93 @@ def crank_i(rng):
     creak *= np.minimum(((np.arange(n) * twists / n) % 1) / 0.62, 1) ** 2
     y = x / np.max(np.abs(x)) + creak / np.max(np.abs(creak)) * 0.12
     return level(y, -3, -28, loop=True)
+
+
+# The oil's flinch: the first instant of the burn that oil_sear goes on with: a hiss alone did not read as a burn; a
+# sizzle is a crackle, countless tiny bursts of steam, the sharper ones standing out of a fine fry.
+
+def _sizzle(n, rng, dens, lo=2000, hi=10000, spread=0.7):
+    """Hot fat, a hot iron on something wet: a dense crackle of tiny bursts of steam, its density following dens
+    (bursts a second), their loudness lognormal (a fine fry with sharper ones standing out of it), none huge."""
+    top = np.max(dens)
+    at = rng.integers(0, n, rng.poisson(top * n / SR))
+    at = at[rng.random(len(at)) < dens[at] / top]
+    pops = np.zeros(n)
+    np.add.at(pops, at, rng.choice([-1, 1], len(at)) * np.minimum(rng.lognormal(0, spread, len(at)), 4))
+    return filt(pops, lo=lo, hi=hi, pad=0.05)
+
+
+def _spits(n, rng, dens, lo=800, hi=6000):
+    """Bigger spits in it: little bursts of a few samples, each its own colour."""
+    x = np.zeros(n)
+    top = np.max(dens)
+    for s in rng.integers(0, n, rng.poisson(top * n / SR)):
+        if rng.random() < dens[s] / top:
+            m = int(rng.integers(4, 30))
+            put(x, rng.normal(size=m) * np.hanning(m) * rng.uniform(0.5, 1.0), s / SR)
+    return filt(x, lo=lo, hi=hi, pad=0.05)
+
+
+def _squeal(n, f, rng, rough=0.025):
+    """A thin hurt voice on the pitch curve f: a tone and a little of its octave, wavering roughly."""
+    w = f * (1 + rough * smooth(n, 25, rng))
+    return osc(w) + 0.25 * osc(2 * w, 1.0)
+
+
+def oil_recoil_f(rng):
+    """The light finds the oil: a hot iron meeting something wet: a sudden sizzling hiss, crackling and fluttering as
+    the seared oil does, thinning out; the oil snatched back from the light in a wet slap; a short hurt squeal bending
+    down into the seared oil's own thin note."""
+    n = samples(1.0)
+    t = np.arange(n) / SR
+    shape = np.minimum(t / 0.003, 1) * (0.3 + 0.7 * np.exp(-t / 0.15)) * np.exp(-t / 0.5)
+    fry = _sizzle(n, rng, 4000 * shape, spread=0.9)
+    spit = _spits(n, rng, 70 * shape)
+    hiss = filt(noise(n, 0, rng), lo=2200, hi=7500) * (0.6 + 0.4 * smooth(n, 14, rng))
+    x = (nrm(fry) * 0.6 + peak(spit, 2.0) + nrm(hiss) * 0.5) * shape
+    m = samples(0.09)
+    put(x, nrm(stroke(m, 900, 0.65, rng, width=0.4, slope=-3)) * env(m, 0.002, 0.022) * 1.2, 0.02)
+    put(x, nrm(filt(rng.normal(size=m), lo=50, hi=220)) * env(m, 0.003, 0.025) * 0.8, 0.02)
+    f = 2300 + 800 * np.exp(-np.clip(t - 0.03, 0, None) / 0.1) + 300 * np.exp(-((t - 0.06) / 0.025) ** 2)
+    x += _squeal(n, f, rng) * env(n, 0.03, 0.14) * np.minimum(np.maximum(t - 0.02, 0) / 0.01, 1) * 0.8
+    return level(ends(cave(x, rt=0.5, wet=0.1, lp=7000, rng=rng)[:n], 0.3), -3, -24, fade=0.002, drive=2)
+
+
+def oil_recoil_g(rng):
+    """The light finds the oil: hot fat spitting: the slap of the oil jerking back from it first, then a fierce
+    crackle of spits on a fine fry where it was struck, dying fast; a short high yelp."""
+    n = samples(0.85)
+    t = np.arange(n) / SR
+    shape = np.minimum(t / 0.005, 1) * np.exp(-t / 0.2)
+    fry = _sizzle(n, rng, 3000 * shape, lo=1800, hi=9000, spread=1.0)
+    spit = _spits(n, rng, 160 * shape, lo=600, hi=6500)
+    hiss = filt(noise(n, 0, rng), lo=2500, hi=8000) * (0.6 + 0.4 * smooth(n, 18, rng))
+    x = (nrm(fry) * 0.6 + peak(spit, 3.5) + nrm(hiss) * 0.3) * shape
+    m = samples(0.07)
+    put(x, nrm(stroke(m, 700, -0.8, rng, width=0.35, slope=-3)) * env(m, 0.0015, 0.016) * 1.4, 0.0)
+    put(x, nrm(filt(rng.normal(size=m), lo=50, hi=220)) * env(m, 0.003, 0.02) * 0.8, 0.0)
+    f = 2700 + 700 * np.sin(np.pi * np.clip((t - 0.02) / 0.16, 0, 1)) ** 0.6
+    x += _squeal(n, f, rng, 0.03) * env(n, 0.012, 0.07) * np.minimum(np.maximum(t - 0.015, 0) / 0.008, 1) * 0.9
+    return level(ends(cave(x, rt=0.5, wet=0.1, lp=7000, rng=rng)[:n], 0.25), -3, -25.5, fade=0.002, drive=2)
+
+
+def oil_recoil_h(rng):
+    """The light finds the oil and it snatches itself away: the sizzle bursts and is pulled off duller and lower as
+    the burnt skin folds back into the oil, a heavy wet slop, a squeal wavering as the seared oil's does and
+    breaking off."""
+    n = samples(1.1)
+    t = np.arange(n) / SR
+    shape = np.minimum(t / 0.003, 1) * np.exp(-t / 0.3)
+    fry = _sizzle(n, rng, 4000 * shape, lo=1800, spread=0.9)
+    hiss = filt(noise(n, 0, rng), lo=2200, hi=7500) * (0.55 + 0.45 * smooth(n, 14, rng))
+    x = (nrm(fry) * 0.7 + nrm(hiss) * 0.45) * shape
+    x = mlp(x, 9000 * np.exp(-np.clip(t - 0.05, 0, None) / 0.25) + 1200)
+    m = samples(0.25)
+    put(x, nrm(stroke(m, 500, 0.6, rng, width=0.45)) * swell(m, 0.01, 0.2) * 0.7, 0.05)
+    f = 2300 * (1 + 0.04 * smooth(n, 6, rng) + 0.03 * np.sin(2 * np.pi * 9 * t)) * (1 + 0.15 * np.exp(-t / 0.05))
+    x += _squeal(n, f, rng) * np.minimum(np.maximum(t - 0.03, 0) / 0.02, 1) * np.clip((0.42 - t) / 0.02, 0, 1) \
+        * (0.7 + 0.3 * smooth(n, 20, rng)) * 0.5
+    return level(ends(cave(x, rt=0.5, wet=0.1, lp=7000, rng=rng)[:n], 0.35), -3, -26, fade=0.002, drive=1.5)
 
 
 # ---- output and checks ------------------------------------------------------------------------------------------

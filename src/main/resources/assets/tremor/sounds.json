@@ -779,6 +779,21 @@
       "tremor:trial/oil_recoil_e"
     ]
   },
+  "trial.oil_recoil.f": {
+    "sounds": [
+      "tremor:trial/oil_recoil_f"
+    ]
+  },
+  "trial.oil_recoil.g": {
+    "sounds": [
+      "tremor:trial/oil_recoil_g"
+    ]
+  },
+  "trial.oil_recoil.h": {
+    "sounds": [
+      "tremor:trial/oil_recoil_h"
+    ]
+  },
   "trial.oil_pour.a": {
     "sounds": [
       "tremor:trial/oil_pour_a"

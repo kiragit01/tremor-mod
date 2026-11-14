@@ -122,7 +122,7 @@ public enum TrialCue {
     /** It seared by the ultraviolet, from the seared place. */
     OIL_SEAR("a", 'a', loop(4), Mix.HOSTILE, 1.0f, At.FREE),
     /** It flinching as the light first finds it. */
-    OIL_RECOIL("ade", 'a', shot(1), Mix.HOSTILE, 1.0f, 40),
+    OIL_RECOIL("adefgh", 'f', shot(1), Mix.HOSTILE, 1.0f, 40),
     /** It let loose into the hole after the swimmer. */
     OIL_POUR("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 64),
     /** An oil welling out to bar a crossing. */
