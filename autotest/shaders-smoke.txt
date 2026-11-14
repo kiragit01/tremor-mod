@@ -1,0 +1,13 @@
+# Smoke run of the shader switch: the game starts, the pack (if any) is named in the report, two shots at the spawn.
+# Run plain and with -Ptremor_shaders=true:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=shaders-smoke.txt -Ptremor_shaders=true
+cmd tremor status on
+render 10
+waitchunks
+wait 100
+hud off
+screenshot spawn
+look 90 20
+wait 20
+screenshot spawn-east
+quit

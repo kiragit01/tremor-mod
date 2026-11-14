@@ -6,7 +6,7 @@
     "layer1": "tremor:item/uv_lamp_lens_full"
   },
   "render_types": {
-    "neoforge:item_unlit": [
+    "tremor:item_lens": [
       1
     ]
   },

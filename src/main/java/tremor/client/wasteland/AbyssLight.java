@@ -1,7 +1,9 @@
 package tremor.client.wasteland;
 
+import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.blaze3d.vertex.VertexSorting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -10,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4fStack;
+import tremor.client.render.ShaderPack;
 import tremor.network.TremorWastelandPayload;
 import tremor.wasteland.Wasteland;
 
@@ -75,8 +78,23 @@ public final class AbyssLight {
         return (mc.level.getGameTime() + partialTick - s.waveStart()) / 20.0;
     }
 
+    /** Under a shader pack, the haze the terrain was drawn with this frame, for the light drawn after the pack's frame. */
+    private static float hazeStart, hazeEnd;
+    private static FogShape hazeShape = FogShape.SPHERE;
+
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+        // Under a shader pack the light went through the pack's lightning program and then its bloom and smoothing,
+        // which blurred the shells' hard steps into a soft glow: it is drawn once the pack has finished the frame
+        // instead (AFTER_LEVEL, the main target's depth still the scene's), with the game's own shader and the haze
+        // kept from this frame's terrain.
+        boolean pack = ShaderPack.active();
+        if (pack && event.getStage() == RenderLevelStageEvent.Stage.AFTER_WEATHER) {
+            hazeStart = RenderSystem.getShaderFogStart();
+            hazeEnd = RenderSystem.getShaderFogEnd();
+            hazeShape = RenderSystem.getShaderFogShape();
+            return;
+        }
+        if (event.getStage() != (pack ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_WEATHER)) {
             return;
         }
         double age = age(event.getPartialTick().getGameTimeDeltaPartialTick(false));
@@ -98,11 +116,19 @@ public final class AbyssLight {
         double far = Math.max(0, Math.min(1, (len - BRIGHT_NEAR) / (BRIGHT_FAR - BRIGHT_NEAR)));
         far = far * far * (3 - 2 * far);
         double bright = 1 + FAR_BRIGHTNESS * far;
-        float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
+        float wasStart = RenderSystem.getShaderFogStart(), wasEnd = RenderSystem.getShaderFogEnd();
+        FogShape wasShape = RenderSystem.getShaderFogShape();
+        float fogStart = pack ? hazeStart : wasStart, fogEnd = pack ? hazeEnd : wasEnd;
         double into = fogStart + HAZE_INTO * (fogEnd - fogStart);
         double push = into > 0 ? Math.min(HAZE_PUSH, Math.max(1, len / into)) : 1;
         RenderSystem.setShaderFogStart((float) (fogStart * push));
         RenderSystem.setShaderFogEnd((float) (fogEnd * push));
+        RenderSystem.setShaderFogShape(pack ? hazeShape : wasShape);
+        if (pack) {
+            Minecraft.getInstance().getMainRenderTarget().bindWrite(false);
+            RenderSystem.backupProjectionMatrix();
+            RenderSystem.setProjectionMatrix(event.getProjectionMatrix(), VertexSorting.DISTANCE_TO_ORIGIN);
+        }
         // Fixed in place and growing only in brightness, so the soft foot is never squeezed into an edge.
         float height = (float) (TOP - FOOT);
         // The camera's turn goes to the shader, the vertices stay in world axes about the camera: the haze measures
@@ -137,8 +163,12 @@ public final class AbyssLight {
             }
         }
         buffers.endBatch(RenderType.lightning());
-        RenderSystem.setShaderFogStart(fogStart);
-        RenderSystem.setShaderFogEnd(fogEnd);
+        RenderSystem.setShaderFogStart(wasStart);
+        RenderSystem.setShaderFogEnd(wasEnd);
+        RenderSystem.setShaderFogShape(wasShape);
+        if (pack) {
+            RenderSystem.restoreProjectionMatrix();
+        }
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }

@@ -308,7 +308,8 @@ public final class DepthClient {
         event.register(EFFECTS, new Sky());
     }
 
-    private static boolean underWater(Camera camera) {
+    /** Whether the Depth's water fog is the camera's now (also read by {@link tremor.client.render.PackFog}). */
+    public static boolean underWater(Camera camera) {
         // In a shelter's air pocket of the first act too: else, as the eyes come out, the water in the throat shows
         // for a moment under the game's own fog, pale grey like daylight.
         return here() && (camera.getFluidInCamera() == FogType.WATER

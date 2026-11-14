@@ -35,6 +35,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
         modBus.addListener(tremor.client.OilClient::onRegisterClientExtensions);
+        modBus.addListener(tremor.client.render.LensType::onRegisterNamedRenderTypes);
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(DeformationRenderer::onRenderLevelStage);
@@ -103,6 +104,8 @@ public final class TremorClient {
         game.addListener(tremor.client.depth.DepthClient::onMovementInput);
         game.addListener(tremor.client.depth.DepthClient::onLoggingOut);
         game.addListener(tremor.client.render.DepthRenderer::onRenderLevelStage);
+        // Under a shader pack the Depth's water fog and the oil's, laid over the pack's finished frame.
+        game.addListener(tremor.client.render.PackFog::onRenderLevelStage);
         // The creature as a model to look at whole: after the Depth's own fog, which it pushes out past the model.
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.render.DepthModelRenderer::onRenderFog);
