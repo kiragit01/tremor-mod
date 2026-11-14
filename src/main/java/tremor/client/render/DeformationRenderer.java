@@ -463,6 +463,13 @@ public final class DeformationRenderer {
          */
         final Map<Column, double[]> leaving = new java.util.IdentityHashMap<>();
         /**
+         * Columns whose standing to it its latest collection changed ({@link #level}, {@link #risers}: told anew each
+         * time from where it is then), each with the share of the way it has come (from the height it stood at to the
+         * one it has now) and how far apart the two were then. A torn hill going down into a trench, its plane tilted
+         * some thirty degrees, had a row of them jump a block and a half in one frame at a collection (the escapes).
+         */
+        final Map<Column, double[]> settling = new java.util.IdentityHashMap<>();
+        /**
          * How far the ground it stands on runs along its length, as of its last collection ({@link #room}), and the
          * share of its height it is drawn at for want of room ({@link #cramped}), as of game time {@link #crampAt}.
          */
@@ -757,6 +764,11 @@ public final class DeformationRenderer {
             bump.fadeStep = Double.isNaN(bump.fadeAt) ? 0
                     : Math.max(0, Math.min(COLUMN_FADE_TICKS, now - bump.fadeAt)) / COLUMN_FADE_TICKS;
             bump.fadeAt = now;
+            if (!bump.settling.isEmpty()) {
+                // The higher the hill, the farther a column may have to go: never faster than a third of a block a tick.
+                double step = bump.fadeStep * Math.min(1, ROOM_FREE / Math.max(ROOM_FREE, bump.field.params().amplitude()));
+                bump.settling.values().removeIf(s -> (s[0] += step) >= 1);
+            }
             for (int i = 0, n = bump.active.size(); i < n; i++) {
                 evaluate(bump, b, bump.active.get(i), now, false);
             }
@@ -778,7 +790,7 @@ public final class DeformationRenderer {
                 }
                 col.lastUsed = tick;
                 // As high as it would stand were it still taken (held sideways, turned from the bump), times its share.
-                raise(col, b, sideways(bump, col, shape(bump, col, bump.leavingLevel))
+                raise(col, b, (sideways(bump, col, shape(bump, col, bump.leavingLevel)) + settled(bump, col))
                         * facing(col.normal, bump.field.frame().normal()) * share[0]);
             }
         }
@@ -922,10 +934,24 @@ public final class DeformationRenderer {
         double h = ringOnly ? bump.field.ripple(col.cx, col.cy, col.cz)
                 : col.fill ? fillCoverage(bump.field, col, rise(col, now)) : shape(bump, col, bump.level);
         if (!ringOnly && !col.fill) {
-            h = sideways(bump, col, h) * facing(col.normal, bump.field.frame().normal());
+            h = (sideways(bump, col, h) + settled(bump, col)) * facing(col.normal, bump.field.frame().normal());
             h *= coming(bump, col, h);
         }
         raise(col, b, h);
+    }
+
+    /** What is still left of the jump a change of its standing would have made {@code col} ({@link Bump#settling}). */
+    private static double settled(Bump bump, Column col) {
+        double[] s = bump.settling.isEmpty() ? null : bump.settling.get(col);
+        return s == null ? 0 : s[1] * (1 - s[0]);
+    }
+
+    /**
+     * {@code col}'s standing to {@code bump} changed and would make it jump by {@code jump}: it goes the way over
+     * ({@link Bump#settling}), from wherever it was on its way from a change before.
+     */
+    private static void unsettle(Bump bump, Column col, double jump) {
+        bump.settling.put(col, new double[]{0, jump + settled(bump, col)});
     }
 
     /**
@@ -961,9 +987,13 @@ public final class DeformationRenderer {
      * ({@link #seam}), so it keeps to it too.
      */
     private static double sideways(Bump bump, Column col, double h) {
+        return sideways(bump, col, h, bump.risers.get(col));
+    }
+
+    /** {@link #sideways(Bump, Column, double)} for {@code col} as the side of {@code step} (null: of none). */
+    private static double sideways(Bump bump, Column col, double h, double[] step) {
         HeightField field = bump.field;
         double limit = SIDE_REACH * field.params().sigmaSide(), height = field.params().amplitude();
-        double[] step = bump.risers.get(col);
         if (height <= limit && step == null) {
             return h;
         }
@@ -1730,8 +1760,12 @@ public final class DeformationRenderer {
         for (int i = 0, n = before.size(); i < n; i++) {
             before.get(i).mark = was;
         }
+        List<Column> kept = new ArrayList<>();
         for (int i = 0, n = taken.size(); i < n; i++) {
             Column col = taken.get(i);
+            if (col.mark == was) {
+                kept.add(col);
+            }
             if (col.mark != was && col.mark != is) {
                 // New to this bump. One it had dropped, still going down, comes back up from where it is; any other
                 // is judged when it is first drawn (coming).
@@ -1760,8 +1794,20 @@ public final class DeformationRenderer {
                 if (bump.level.contains(col)) {
                     bump.leavingLevel.add(col); // it goes down from the height it stood at, not from a lower one
                 }
+                double[] step = bump.risers.get(col);
+                if (step != null && bump.field != null) {
+                    // No longer the side of a step as it goes down: from the height it stood at all the same.
+                    double h = shape(bump, col, bump.level);
+                    unsettle(bump, col, sideways(bump, col, h, step) - sideways(bump, col, h, null));
+                }
+            } else {
+                bump.settling.remove(col);
             }
         }
+        // Its standing as it was, for the columns it keeps: a change of it is gone over, not jumped (Bump.settling).
+        Set<Column> wasLevel = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        wasLevel.addAll(bump.level);
+        Map<Column, double[]> wasRisers = new java.util.IdentityHashMap<>(bump.risers);
         bump.level.clear();
         bump.risers.clear();
         if (bump.free > BumpShape.PLANE) {
@@ -1786,6 +1832,17 @@ public final class DeformationRenderer {
                     if (step != null) {
                         bump.risers.put(col, step);
                     }
+                }
+            }
+        }
+        if (bump.field != null && !(wasLevel.isEmpty() && wasRisers.isEmpty() && bump.level.isEmpty()
+                && bump.risers.isEmpty())) {
+            for (int i = 0, n = kept.size(); i < n; i++) {
+                Column col = kept.get(i);
+                double[] wasStep = wasRisers.get(col), isStep = bump.risers.get(col);
+                if (wasLevel.contains(col) != bump.level.contains(col) || !java.util.Arrays.equals(wasStep, isStep)) {
+                    unsettle(bump, col, sideways(bump, col, shape(bump, col, wasLevel), wasStep)
+                            - sideways(bump, col, shape(bump, col, bump.level), isStep));
                 }
             }
         }

@@ -113,7 +113,7 @@ public final class BumpShape {
 
     /** Deterministic part of the shape (main bump minus trailing dip) at world point {@code (px, py, pz)}. */
     public static double height(BumpParams params, BumpFrame frame, double px, double py, double pz) {
-        return evaluate(params, frame, px, py, pz, Double.NaN);
+        return evaluate(params, frame, px, py, pz, Double.NaN, PLANE);
     }
 
     /**
@@ -128,12 +128,24 @@ public final class BumpShape {
      */
     public static double height(BumpParams params, BumpFrame frame, double px, double py, double pz,
                                 double timeSeconds) {
-        return evaluate(params, frame, px, py, pz, timeSeconds);
+        return evaluate(params, frame, px, py, pz, timeSeconds, PLANE);
+    }
+
+    /**
+     * The shape (with the jitter unless {@code timeSeconds} is NaN) on ground that is the bump's own as far as
+     * {@code plane} blocks off its plane instead of {@link #PLANE}: as on the plane within that, fading as ever beyond.
+     * The point is not moved onto the plane for it: what tears a hill lies in the world, and looked up where the point
+     * was moved to, the grit of every block was drawn anew, row after row, as the plane sank with the huge one's
+     * middle into a pond, a trench or a tunnel, and the ground jumped by up to a block (the escapes' pop counter).
+     */
+    public static double height(BumpParams params, BumpFrame frame, double px, double py, double pz,
+                                double timeSeconds, double plane) {
+        return evaluate(params, frame, px, py, pz, timeSeconds, plane);
     }
 
     /** Shared evaluation; {@code timeSeconds = NaN} skips the jitter term. */
     private static double evaluate(BumpParams params, BumpFrame frame, double px, double py, double pz,
-                                   double timeSeconds) {
+                                   double timeSeconds, double plane) {
         Vec3 c = frame.center(), n = frame.normal(), f = frame.forward();
         double dx = px - c.x(), dy = py - c.y(), dz = pz - c.z();
         double a = dx * f.x() + dy * f.y() + dz * f.z();
@@ -194,7 +206,7 @@ public final class BumpShape {
         }
         double side = b2 / (sigmaSide * sigmaSide);
         double sigmaA = a >= 0 ? params.sigmaFront() : params.sigmaBack();
-        double off = Math.abs(along) - PLANE;
+        double off = Math.abs(along) - plane;
         double bump = Math.exp(-(a * a / (sigmaA * sigmaA) + side + (off > 0 ? off * off / (OFF_SIGMA * OFF_SIGMA) : 0)));
         if (ragged > 0) {
             // The torn hill's own bell from here on: what the clefts, the hollows and the grit leave of it.
