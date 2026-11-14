@@ -73,6 +73,16 @@ class LairRulesTest {
     }
 
     @Test
+    void aPlaceIsAtALairAllOverItsStain() {
+        double full = LairRules.radius(4, 4, 28);
+        assertTrue(LairRules.at(20, full), "a win coming home 20 blocks out on a full-grown lair's stain is its");
+        assertTrue(LairRules.at(full, full));
+        assertFalse(LairRules.at(full + 0.5, full), "off its stain");
+        assertTrue(LairRules.at(LairRules.POOL_RADIUS, 0), "a pool still spreading reaches its own reach");
+        assertFalse(LairRules.at(LairRules.POOL_RADIUS + 0.5, 0));
+    }
+
+    @Test
     void aPoolIsAllBlackAndALairsBlackIsItsHeart() {
         assertEquals(2, LairRules.black(2), 1e-9, "a pool spreading is black to its edge");
         assertEquals(LairRules.POOL_RADIUS, LairRules.black(LairRules.POOL_RADIUS), 1e-9);

@@ -73,8 +73,8 @@ import tremor.world.TremorTags;
  *   ground or on the crater's bottom ({@link #lay}; put back exactly when the lair ends). A player who goes into the
  *   deep sinks, pulled by their own client, and once their eyes are under is taken into the trial again
  *   ({@link #sinking}).</li>
- *   <li>Only a win of a run entered through a lair ends it: its oil is put back, its stain draws back over a while,
- *   its tremors scatter, the place is cleansed; the crater stays as the land now is.</li>
+ *   <li>Only a win of a run entered through a lair, or coming home on its stain, ends it: its oil is put back, its
+ *   stain draws back over a while, its tremors scatter, the place is cleansed; the crater stays as the land now is.</li>
  * </ul>
  * The trial takes one player at a time, so one run is open at a time. {@code /tremor lair make [seed]|grow|end|list|
  * clear} for films and tests. Server thread only; registered by {@link #register}.
@@ -84,8 +84,6 @@ public final class Lairs {
     static final double TRACK = 192;
     /** Tremors within the stain's reach and this much more are the lair's: they keep together there. */
     static final double HOLD_MORE = 28;
-    /** A winner counts as back by their pool within this distance of its middle (blocks, across). */
-    static final double HOME_NEAR = 12;
     /**
      * One sinking in a lair's oil is taken once sunk {@code lair.sinkDepth} under its surface; one not down there after
      * SINK_MOST ticks, or that the trial cannot take, is let go and not pulled again for SINK_AGAIN.
@@ -179,14 +177,7 @@ public final class Lairs {
         }
         LairData data = LairData.get(level);
         long now = level.getGameTime();
-        Lair lair = null;
-        for (Lair l : data.lairs()) {
-            if (!l.ending && !l.won && l.distance(player.getX(), player.getZ()) <= Math.max(LairRules.POOL_RADIUS,
-                    l.radius(now)) && (lair == null || l.distance(player.getX(), player.getZ())
-                    < lair.distance(player.getX(), player.getZ()))) {
-                lair = l;
-            }
-        }
+        Lair lair = at(data, player.getX(), player.getZ(), now);
         if (lair == null) {
             lair = make(level, data, player.position(), now, level.random.nextLong());
         }
@@ -202,26 +193,56 @@ public final class Lairs {
     }
 
     /**
-     * The run of {@code player} in the trial is ending ({@code tremor.depth.Depth}); {@code won}: they got out. A win is
-     * told here; every other end is found by the player being out of the trial ({@link LairRules#over}). A lair
-     * they went in through keeps its oil until they are home and out of it ({@link #run}).
+     * The run of {@code player} in the trial is ending ({@code tremor.depth.Depth}); {@code won}: they got out, and
+     * come home at {@code home} in {@code homeLevel}. A win is told here; every other end is found by the player being
+     * out of the trial ({@link LairRules#over}). It ends the lair they went in through, or else the one their way home
+     * lies at ({@link LairRules#at}): the owner (2026-11-14), taken through a lair, died in its tunnels, went back into
+     * them by command from where he came to, on its stain, won, and the lair lived on. That lair keeps its oil until
+     * they are home and out of it ({@link #run}).
      */
-    public static void trialOver(ServerPlayer player, boolean won) {
+    public static void trialOver(ServerPlayer player, boolean won, ResourceKey<Level> homeLevel, Vec3 home) {
         if (!won) {
             return;
         }
+        boolean through = false;
         for (ServerLevel level : player.server.getAllLevels()) {
             LairData data = LairData.get(level);
             for (Lair lair : data.lairs()) {
                 if (player.getUUID().equals(lair.runner) && !lair.ending) {
-                    lair.won = true;
-                    lair.homeTicks = 0;
-                    data.setDirty();
-                    Tremor.LOGGER.info("Lair #{}: {} has won; it draws back once they are home", lair.id,
-                            player.getGameProfile().getName());
+                    won(data, lair, player);
+                    through = true;
                 }
             }
         }
+        ServerLevel level = player.server.getLevel(homeLevel);
+        if (!through && level != null) {
+            LairData data = LairData.get(level);
+            Lair lair = at(data, home.x, home.z, level.getGameTime());
+            if (lair != null && lair.runner == null) {
+                lair.runner = player.getUUID();
+                won(data, lair, player);
+            }
+        }
+    }
+
+    private static void won(LairData data, Lair lair, ServerPlayer player) {
+        lair.won = true;
+        lair.homeTicks = 0;
+        data.setDirty();
+        Tremor.LOGGER.info("Lair #{}: {} has won; it draws back once they are home", lair.id,
+                player.getGameProfile().getName());
+    }
+
+    /** The pool or lair a place is at: the nearest still open whose stain reaches it ({@link LairRules#at}), or null. */
+    private static Lair at(LairData data, double x, double z, long now) {
+        Lair lair = null;
+        for (Lair l : data.lairs()) {
+            if (!l.ending && !l.won && LairRules.at(l.distance(x, z), l.radius(now))
+                    && (lair == null || l.distance(x, z) < lair.distance(x, z))) {
+                lair = l;
+            }
+        }
+        return lair;
     }
 
     /** Whether a tremor may rise by itself at {@code (x, z)}: not in a place a win cleansed ({@code NaturalSpawner}). */
@@ -347,9 +368,10 @@ public final class Lairs {
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(lair.runner);
         if (lair.won) {
             // Home through a lair they come up in its oil (they are brought back to where it took them): it stays
-            // open until they are out of it, or the ground would close round them.
-            boolean home = player != null && player.isAlive() && player.level() == level
-                    && lair.distance(player.getX(), player.getZ()) <= HOME_NEAR && !lair.oil.containsKey(
+            // open until they are out of it, or the ground would close round them. Anywhere else in its level counts
+            // as home: they come home anywhere on its stain, and a lair waiting on a winner who had stepped off it
+            // kept its oil and stain for good.
+            boolean home = player != null && player.isAlive() && player.level() == level && !lair.oil.containsKey(
                     BlockPos.containing(player.getX(), player.getY() + 0.1, player.getZ()).asLong());
             lair.homeTicks = home ? lair.homeTicks + 1 : 0;
             if (player == null || lair.homeTicks >= LairRules.HOME_TICKS) {

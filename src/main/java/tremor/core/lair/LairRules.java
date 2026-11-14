@@ -159,6 +159,15 @@ public final class LairRules {
     }
 
     /**
+     * Whether a place {@code distance} blocks from the middle of a pool or lair whose stain reaches {@code radius} is
+     * at it (a pool's own reach at least): one taken there is taken through it, and a run won whose way home lies there
+     * ends it, also a run not entered through it (gone back into the trial by command after a death in it).
+     */
+    public static boolean at(double distance, double radius) {
+        return distance <= Math.max(POOL_RADIUS, radius);
+    }
+
+    /**
      * Whether the run a pool waits for is over, {@code ticks} after its taking: its player is gone from the server, or
      * is no longer in the trial's places. (Every end that is not told as a win is a death.)
      */
