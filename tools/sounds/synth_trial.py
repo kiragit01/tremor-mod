@@ -37,32 +37,32 @@ JSON = os.path.join(ROOT, 'src', 'main', 'resources', 'assets', 'tremor', 'sound
 #: checks sounds.json against it). New cues go at the end: the seed of each comes from its place here.
 CUES = {
     # the owner's drafts
-    'plain_calm': ('abc', True, 1), 'wave_far': ('abc', True, 1), 'wave_near': ('abc', True, 1),
-    'chaos_floor': ('abc', True, 1), 'oil_step': ('abc', False, 4), 'oil_plunge': ('abc', False, 1),
+    'plain_calm': ('abcdef', True, 1), 'wave_far': ('abc', True, 1), 'wave_near': ('abc', True, 1),
+    'chaos_floor': ('abc', True, 1), 'oil_step': ('abcdef', False, 4), 'oil_plunge': ('abcdef', False, 1),
     'oil_sink': ('abc', False, 1), 'abyss_light': ('abc', True, 1), 'depth_bed': ('abc', True, 1),
-    'leviathan_moan': ('abc', False, 1), 'leviathan_pass': ('abc', False, 1), 'eye_open': ('abc', False, 1),
+    'leviathan_moan': ('abcd', False, 1), 'leviathan_pass': ('abc', False, 1), 'eye_open': ('abcdef', False, 1),
     'belly_keep': ('abc', False, 1),
     # the ritual
-    'ritual_shard': ('a', False, 1), 'ritual_hush': ('a', False, 1), 'ritual_call': ('a', False, 1),
+    'ritual_shard': ('a', False, 1), 'ritual_hush': ('adef', False, 1), 'ritual_call': ('a', False, 1),
     'ritual_join': ('a', False, 1), 'ritual_roar': ('a', False, 1), 'oil_grip': ('a', False, 1),
     # the wasteland
-    'wave_take': ('a', False, 1),
+    'wave_take': ('adef', False, 1),
     # the player's own
-    'lamp_take': ('a', False, 1), 'lamp_click': ('a', False, 1), 'uv_on': ('a', False, 1), 'uv_beam': ('ab', True, 1),
-    'uv_dead': ('a', False, 1), 'uv_empty': ('a', False, 1), 'uv_full': ('a', False, 1), 'crank': ('a', True, 1),
+    'lamp_take': ('a', False, 1), 'lamp_click': ('a', False, 1), 'uv_on': ('adef', False, 1), 'uv_beam': ('abdef', True, 1),
+    'uv_dead': ('a', False, 1), 'uv_empty': ('a', False, 1), 'uv_full': ('a', False, 1), 'crank': ('adef', True, 1),
     'breath': ('a', False, 3), 'heart': ('a', False, 1),
     # the Depth's creature
     'leviathan_near': ('a', True, 1), 'shelter_eaten': ('a', False, 1), 'lunge_warn': ('a', False, 1),
     'maw_shut': ('a', False, 1),
     # the tunnels
     'wall_blow': ('ab', False, 1), 'hole_shut': ('a', False, 1), 'tunnel_bed': ('a', True, 1),
-    'air_bed': ('a', True, 1), 'ink_creep': ('a', True, 1), 'oil_near': ('abc', True, 1), 'oil_gulp': ('a', False, 3),
-    'oil_sear': ('a', True, 1), 'oil_recoil': ('a', False, 1), 'oil_pour': ('a', False, 1), 'bar_well': ('a', False, 1),
+    'air_bed': ('a', True, 1), 'ink_creep': ('adef', True, 1), 'oil_near': ('abcdef', True, 1), 'oil_gulp': ('a', False, 3),
+    'oil_sear': ('a', True, 1), 'oil_recoil': ('ade', False, 1), 'oil_pour': ('a', False, 1), 'bar_well': ('a', False, 1),
     'oil_take': ('a', False, 1), 'cave_collapse': ('a', False, 1),
     # the belly's ending, home, the lair
-    'oil_rise': ('a', False, 1), 'oil_swallow': ('a', False, 1), 'cache_open': ('a', False, 1),
-    'light_enter': ('a', False, 1), 'oil_surface': ('a', False, 1), 'stain_spread': ('a', False, 1),
-    'stain_recede': ('a', False, 1), 'lair_breath': ('ab', True, 1), 'lair_grow': ('a', False, 1),
+    'oil_rise': ('a', False, 1), 'oil_swallow': ('adef', False, 1), 'cache_open': ('a', False, 1),
+    'light_enter': ('a', False, 1), 'oil_surface': ('adef', False, 1), 'stain_spread': ('adef', False, 1),
+    'stain_recede': ('adef', False, 1), 'lair_breath': ('ab', True, 1), 'lair_grow': ('a', False, 1),
     # added later
     'chase_bed': ('a', True, 1),
 }
@@ -794,6 +794,666 @@ def lair_grow_a(rng):
     return level(presence(cave(x, rt=2.2, wet=0.4, lp=1400, rng=rng), 0.6), -1.5, -16, fade=0.01)
 
 
+# ---- the second round: the owner's marks of 2026-11-14 (new variants beside the old, to be compared) ------------
+
+def mlp(x, fc, circular=False):
+    """A low-pass whose corner follows the curve fc (a few fixed ones crossfaded): the world going dull as a head
+    goes under, opening as it comes up."""
+    centres = np.geomspace(np.min(fc) / 1.2, np.max(fc) * 1.2, 10)
+    out = np.zeros(len(x))
+    wsum = np.zeros(len(x))
+    for c in centres:
+        w = np.exp(-(np.log(fc / c) / 0.3) ** 2)
+        out += w * (spectrum_filter(x, lo=25, hi=c, order=2) if circular else filt(x, lo=25, hi=c, order=2, pad=0.2))
+        wsum += w
+    return out / (wsum + 1e-9)
+
+
+def stroke(m, f0, fall, rng, width=0.4, slope=-4):
+    """Thick wet noise whose resonance moves from f0 by the share {@code fall} over its length (negative: rises)."""
+    tt = np.arange(m) / SR
+    return nrm(vfilt(noise(m, slope, rng), f0 * (1 - fall * tt / max(tt[-1], 1e-9)), width=width))
+
+
+def plain_calm_d(rng):
+    """Stillness: the faintest even air low over the plain, its colour changing slowly, no gust at all."""
+    n = samples(24)
+    air = spectrum_filter(noise(n, -4.5, rng), lo=60, hi=700, order=2)
+    high = spectrum_filter(noise(n, -3, rng), lo=400, hi=1800, order=2)
+    x = nrm(air) + nrm(high) * (0.12 + 0.05 * pcos(n, 1, rng.uniform(0, 6.3)))
+    return level(x * (1 + 0.04 * plfo(n, 0.05, rng)), -14, -32, loop=True)
+
+
+def plain_calm_e(rng):
+    """Far hush: open air heard from very far, soft and level, the low room of the sky under it."""
+    n = samples(24)
+    hush = spectrum_filter(noise(n, -3, rng), lo=250, hi=2400, order=2)
+    room = spectrum_filter(noise(n, -6, rng), lo=35, hi=160, order=3)
+    x = cave(nrm(hush) * 0.5 + nrm(room) * 0.6, rt=3.0, wet=0.35, lp=1800, circular=True, rng=rng)
+    return level(x * (1 + 0.05 * pcos(n, 2, rng.uniform(0, 6.3))), -14, -32, loop=True)
+
+
+def plain_calm_f(rng):
+    """Warm stillness: c's chord, an octave lower, softer and darker, hanging still in air that does not move."""
+    n = samples(24)
+    t = np.arange(n)
+    pad = np.zeros(n)
+    for f, a in ((98.0, 1.0), (146.8, 0.6), (196.0, 0.35), (293.7, 0.15)):
+        k = round(f * n / SR)
+        pad += a * (np.sin(2 * np.pi * k * t / n + rng.uniform(0, 6.3)) + np.sin(2 * np.pi * (k + 1) * t / n + rng.uniform(0, 6.3)))
+    air = spectrum_filter(noise(n, -5, rng), lo=60, hi=500, order=2)
+    x = spectrum_filter(nrm(pad) * 0.3 + nrm(air) * 0.7, hi=1500, order=2)
+    return level(cave(x, rt=3.0, wet=0.35, lp=1500, circular=True, rng=rng), -14, -32, loop=True)
+
+
+def eye_open_d(rng):
+    """Under water: the pressure of something vast opening close by, a dull push through the water and a deep drop
+    under it; muffled, no click anywhere."""
+    n = samples(0.95)
+    t = np.arange(n) / SR
+    push = filt(noise(n, -4, rng), lo=40, hi=420) * swell(n, 0.04, 0.6)
+    drop = osc(26 + 44 * np.exp(-t / 0.18)) * swell(n, 0.02, 0.7)
+    skin = vfilt(noise(n, -3, rng), 420 * (0.4 + 0.6 * np.exp(-t / 0.15)), width=0.35) * env(n, 0.03, 0.12)
+    x = nrm(push) * 0.45 + drop * 0.9 + nrm(skin) * 0.3
+    return level(_short_tail(presence(cave(filt(x, hi=700), rt=1.0, wet=0.3, lp=500, rng=rng), 0.4)), -2.5, -18, fade=0.003, drive=2)
+
+
+def eye_open_e(rng):
+    """Under water: a huge lid sliding open, a slow muffled groan of skin over skin, the water shoved aside, a deep
+    soft thud as it stops."""
+    n = samples(0.95)
+    x = np.zeros(n)
+    put(x, peak(filt(creak(0.6, 160, 40, 18, rng), hi=600), 0.7), 0.0)
+    x += nrm(filt(noise(n, -4, rng), lo=60, hi=350)) * swell(n, 0.1, 0.5) * 0.35
+    put(x, thump(0.5, 52, 30, 0.2, rng, click=0.0) * 0.9, 0.42)
+    return level(_short_tail(presence(cave(filt(x, hi=800), rt=0.9, wet=0.3, lp=500, rng=rng), 0.4)), -2.5, -18, fade=0.003, drive=2)
+
+
+def eye_open_f(rng):
+    """Under water: the opening lets go of the water held in it: a soft heavy rush, a few big slow bubbles rolling
+    away, the pressure pulsing once."""
+    n = samples(0.95)
+    t = np.arange(n) / SR
+    x = nrm(filt(noise(n, -3, rng), lo=90, hi=650)) * swell(n, 0.05, 0.55) * 0.5
+    for i in range(4):
+        put(x, filt(bubble(rng.uniform(70, 130), rng.uniform(0.12, 0.2), rise=1.5), hi=500) * rng.uniform(0.5, 0.9),
+            0.06 + 0.12 * i + rng.uniform(0, 0.05))
+    x += osc(30 + 14 * np.exp(-t / 0.3)) * swell(n, 0.06, 0.6) * 0.7
+    return level(_short_tail(presence(cave(filt(x, hi=750), rt=1.0, wet=0.3, lp=550, rng=rng), 0.4)), -2.5, -18, fade=0.003, drive=2)
+
+
+def oil_step_d(rng):
+    """A boot in thick oil: pressed in slowly (the oil's note sinking as it gives), and pulled out with a sticky suck
+    and a soft pop as it lets go. No slap."""
+    n = samples(0.75)
+    k = rng.uniform(0.85, 1.15)
+    x = np.zeros(n)
+    m = samples(0.3)
+    put(x, stroke(m, 320 * k, 0.5, rng) * swell(m, 0.05, 0.18) * 0.8, 0.0)
+    at = rng.uniform(0.3, 0.38)
+    m = samples(0.2)
+    put(x, stroke(m, 260 * k, -1.6, rng, width=0.3, slope=-3) * swell(m, 0.08, 0.06) * 0.6, at)
+    put(x, bubble(rng.uniform(150, 200) * k, rng.uniform(0.04, 0.06), rise=1.8) * 1.4, at + 0.17)
+    return level(_short_tail(cave(filt(x, hi=1600), rt=0.4, wet=0.12, lp=1400, rng=rng), 1.0, 0.3), -3, -19, fade=0.004)
+
+
+def oil_step_e(rng):
+    """A boot in tar: a dull heavy press, then the long sticky stretch as it is pulled free (the oil clinging and
+    creaking low), a small slow bubble closing the hole."""
+    n = samples(0.8)
+    k = rng.uniform(0.85, 1.15)
+    x = nrm(filt(noise(n, -5, rng), lo=50, hi=300 * k)) * env(n, 0.025, 0.09) * 0.7
+    put(x, peak(filt(creak(0.32, 230 * k, 70, 25, rng), lo=80, hi=900), 0.6), rng.uniform(0.2, 0.28))
+    put(x, bubble(rng.uniform(110, 150) * k, rng.uniform(0.07, 0.1), rise=1.5) * 1.1, rng.uniform(0.55, 0.62))
+    return level(_short_tail(cave(filt(x, hi=1400), rt=0.4, wet=0.12, lp=1300, rng=rng), 1.0, 0.3), -3, -19, fade=0.004)
+
+
+def oil_step_f(rng):
+    """Deep oil: the foot sinks in slowly (a low squelch going down), the oil sucks at it as it lifts (a deep
+    drawn-out pull), two slow bubbles where it was."""
+    n = samples(0.85)
+    t = np.arange(n) / SR
+    k = rng.uniform(0.85, 1.15)
+    sink = vfilt(noise(n, -4.5, rng), 220 * k * (0.5 + 0.5 * np.exp(-t / 0.15)), width=0.45)
+    x = nrm(sink) * env(n, 0.04, 0.14, hold=0.06) * 0.8
+    m = samples(0.28)
+    put(x, stroke(m, 140 * k, -1.2, rng, width=0.35) * swell(m, 0.12, 0.08) * 0.55, rng.uniform(0.3, 0.36))
+    for i in range(2):
+        put(x, bubble(rng.uniform(90, 130) * k, rng.uniform(0.08, 0.12), rise=1.6) * (0.9 - 0.3 * i),
+            0.62 + 0.09 * i + rng.uniform(0, 0.03))
+    return level(_short_tail(cave(filt(x, hi=1200), rt=0.45, wet=0.14, lp=1100, rng=rng), 1.05, 0.3), -3, -19, fade=0.004)
+
+
+def oil_plunge_d(rng):
+    """The oil closing over the head: the air's sound shut off softly (its highs first), a slow thick close, one low
+    gulp, the muffled hush the sinking goes on in. Nothing struck."""
+    n = samples(1.2)
+    t = np.arange(n) / SR
+    air = mlp(noise(n, -2, rng), 2500 * np.exp(-t / 0.12) + 220)
+    x = nrm(air) * swell(n, 0.04, 0.6) * 0.5 + nrm(filt(noise(n, -5, rng), lo=40, hi=260)) * swell(n, 0.12, 0.7) * 0.5
+    put(x, filt(bubble(78, 0.22, rise=1.7, decay=0.1), hi=500) * 0.9, 0.18)
+    return level(_short_tail(cave(x, rt=0.6, wet=0.22, lp=800, rng=rng), 1.2, 0.5), -4, -20, fade=0.004)
+
+
+def oil_plunge_e(rng):
+    """Muffled away: the world above going dull and far in a breath (a low-pass closing over it), the oil's pressure
+    in the ears. Nothing struck."""
+    n = samples(1.0)
+    t = np.arange(n) / SR
+    world = mlp(noise(n, -2.5, rng), 3000 * np.exp(-t / 0.18) + 150)
+    x = nrm(world) * swell(n, 0.06, 0.55) * 0.6 + osc(32 + 6 * np.exp(-t / 0.4)) * swell(n, 0.15, 0.6) * 0.5
+    return level(_short_tail(cave(x, rt=0.5, wet=0.2, lp=900, rng=rng), 1.0, 0.45), -4, -21, fade=0.004)
+
+
+def oil_plunge_f(rng):
+    """Swallowed: the oil takes the head in one slow thick gulp (its note sinking), two soft deep bubbles, the hush
+    flowing on into the sinking."""
+    n = samples(1.3)
+    x = gulp(n, 300, 0.05, 0.25, rng, width=0.4) * swell(n, 0.08, 0.8) * 0.7
+    put(x, filt(bubble(70, 0.25, rise=1.6, decay=0.12), hi=450) * 0.8, 0.25)
+    put(x, filt(bubble(95, 0.16, rise=1.5), hi=450) * 0.45, 0.55)
+    return level(_short_tail(cave(filt(x, hi=900), rt=0.6, wet=0.22, lp=700, rng=rng), 1.3, 0.5), -4, -20, fade=0.004)
+
+
+def oil_surface_d(rng):
+    """Out of the oil: it lets the head go slowly and thickly (a heavy peel, its note rising), one soft deep pop as
+    the face clears, a few slow heavy drips."""
+    n = samples(1.4)
+    t = np.arange(n) / SR
+    peel = vfilt(noise(n, -4, rng), 120 * (1 + 3.2 * np.clip(t / 0.45, 0, 1) ** 1.5), width=0.4)
+    x = nrm(peel) * env(n, 0.06, 0.16, hold=0.18) * 0.6
+    put(x, bubble(150, 0.1, rise=1.6), 0.42)
+    for _ in range(5):
+        put(x, bubble(rng.uniform(260, 520), rng.uniform(0.04, 0.07), rise=1.4) * rng.uniform(0.15, 0.35),
+            rng.uniform(0.6, 1.25))
+    return level(cave(filt(x, hi=1600), rt=0.5, wet=0.15, lp=1500, rng=rng), -4, -21, fade=0.004, drive=1.5)
+
+
+def oil_surface_e(rng):
+    """Up through it: the dull hush under the oil opening into the air above (a low-pass opening), the oil running
+    off thick. No splash."""
+    n = samples(1.3)
+    t = np.arange(n) / SR
+    x = nrm(mlp(noise(n, -2.5, rng), 250 + 1600 * np.clip(t / 0.5, 0, 1) ** 2)) * swell(n, 0.08, 0.7) * 0.5
+    off = np.clip((t - 0.3) / 0.3, 0, 1) * np.exp(-np.clip(t - 0.6, 0, None) / 0.4)
+    x += peak(filt(grains(n, 40, (0.02, 0.06), (180, 700), (0.2, 1.0), rng, width=0.5, density_env=off), hi=1000), 0.6)
+    return level(_short_tail(cave(filt(x, hi=2000), rt=0.5, wet=0.15, lp=1800, rng=rng), 1.5, 0.5), -4, -21, fade=0.004, drive=1.5)
+
+
+def oil_surface_f(rng):
+    """Out of tar: a sticky stretch as the oil clings to the face (a low creak drawn out), a soft suck as it gives,
+    drops falling back slowly."""
+    n = samples(1.4)
+    x = np.zeros(n)
+    put(x, peak(filt(creak(0.45, 200, 50, 20, rng), lo=70, hi=900), 0.6), 0.0)
+    m = samples(0.25)
+    put(x, stroke(m, 180, -1.5, rng, width=0.35, slope=-3) * swell(m, 0.1, 0.08) * 0.5, 0.4)
+    for _ in range(5):
+        put(x, bubble(rng.uniform(240, 480), rng.uniform(0.04, 0.07), rise=1.4) * rng.uniform(0.15, 0.3),
+            rng.uniform(0.7, 1.3))
+    return level(cave(filt(x, hi=1500), rt=0.5, wet=0.15, lp=1400, rng=rng), -4, -21, fade=0.004, drive=1.5)
+
+
+def wave_take_d(rng):
+    """Caught by the wave, its front rounded: a's wall of ground shutting over the head with the blow's crack taken
+    off (a soft rise, the burst kept low); still short and dry."""
+    n = samples(0.65)
+    t = np.arange(n) / SR
+    burst = nrm(filt(rng.normal(size=n), lo=50, hi=700)) * env(n, 0.012, 0.05)
+    rub = filt(grains(n, 400, (0.004, 0.02), (150, 1100), (0.2, 1.0), rng, width=0.6, density_env=np.exp(-t / 0.08)), hi=1200)
+    boom = thump(0.65, 72, 26, 0.17, rng, click=0.0)[:n] * np.clip(t / 0.012, 0, 1)
+    x = np.tanh(1.2 * (boom * 1.2 + burst * 0.45 + peak(rub, 0.4)))
+    return level(_short_tail(presence(x, 0.5), 0.65, 0.35), -1.5, -14, fade=0.004)
+
+
+def wave_take_e(rng):
+    """Caught by the wave: one round heavy whump of the ground closing (no crack: it rises over 15 ms), a dull
+    rumble under it, the grit muffled; over before the dark is whole."""
+    n = samples(0.7)
+    t = np.arange(n) / SR
+    whump = osc(30 + 50 * np.exp(-t / 0.06)) * np.clip(t / 0.015, 0, 1) * np.exp(-t / 0.18)
+    rumble = nrm(filt(noise(n, -5, rng), lo=35, hi=320)) * env(n, 0.02, 0.12)
+    grit = filt(grains(n, 260, (0.005, 0.02), (120, 800), (0.2, 1.0), rng, width=0.6, density_env=np.exp(-t / 0.1)), hi=900)
+    x = np.tanh(1.3 * (whump * 1.1 + rumble * 0.35 + peak(grit, 0.3)))
+    return level(_short_tail(presence(x, 0.5), 0.7, 0.35), -1.5, -14, fade=0.004)
+
+
+def wave_take_f(rng):
+    """Caught by the wave: buried rather than struck: a soft heavy press of earth over the head, the pressure
+    dropping deep, a muffled crunch."""
+    n = samples(0.7)
+    t = np.arange(n) / SR
+    press = nrm(filt(noise(n, -4, rng), lo=40, hi=500)) * swell(n, 0.025, 0.5)
+    drop = osc(24 + 46 * np.exp(-t / 0.1)) * swell(n, 0.02, 0.55)
+    crunch = filt(grains(n, 300, (0.004, 0.018), (150, 900), (0.2, 1.0), rng, width=0.6, density_env=np.exp(-t / 0.12)), hi=1000)
+    x = np.tanh(1.2 * (press * 0.4 + drop + peak(crunch, 0.35)))
+    return level(_short_tail(presence(x, 0.5), 0.7, 0.35), -1.5, -14, fade=0.004)
+
+
+def _pawl(rng, f, knock, decay=0.004):
+    """One click of a ratchet's pawl: a small metal tick and the knock of the housing it is fixed in."""
+    m = samples(0.05)
+    tt = np.arange(m) / SR
+    x = np.sin(2 * np.pi * f * tt + rng.uniform(0, 6.3)) * np.exp(-tt / decay)
+    x += 0.5 * np.sin(2 * np.pi * f * 2.7 * tt) * np.exp(-tt / (decay / 2))
+    c = samples(0.0008)
+    x[:c] += rng.normal(size=c) * 0.6
+    return x + knock * np.sin(2 * np.pi * rng.uniform(280, 420) * tt) * np.exp(-tt / 0.012)
+
+
+def crank_d(rng):
+    """Loop: a hand crank winding a spring: a turn every 1.2 s, five pawl clicks to it spaced as the arm pushes
+    (closer in the middle of the stroke), each heavy and separate, a small creak of the handle as each turn begins,
+    the faint strain of the spring under it. No whir."""
+    n = samples(2.4)
+    x = np.zeros(n)
+    turn = n // 2
+    for j in range(2):
+        for i in range(5):
+            u = (i + 0.5) / 5
+            at = j * turn + int(turn * (u - 0.08 * np.sin(2 * np.pi * u)) + rng.integers(-150, 150))
+            place(x, _pawl(rng, rng.uniform(1700, 2300), rng.uniform(0.5, 0.8)) * rng.uniform(0.7, 1.0), at)
+        place(x, filt(creak(0.18, 600, 120, 60, rng), lo=300, hi=2000) * 0.25, j * turn)
+    strain = spectrum_filter(noise(n, -4, rng), lo=120, hi=500, order=2) * (0.5 + 0.5 * pcos(n, 2, -np.pi / 2)) ** 2
+    return level(peak(x, 1.0) * 0.8 + nrm(strain) * 0.06, -3, -24, loop=True)
+
+
+def crank_e(rng):
+    """Loop: winding a clockwork spring by hand: a slower turn (1.5 s), eight fine clicks to it whose note rises a
+    little as the spring tightens within the turn, a small groan of the spring at the top of each turn."""
+    n = samples(3.0)
+    x = np.zeros(n)
+    turn = n // 2
+    for j in range(2):
+        for i in range(8):
+            u = (i + 0.5) / 8
+            at = j * turn + int(turn * u + rng.integers(-120, 120))
+            place(x, _pawl(rng, 1500 * (1 + 0.25 * u) * rng.uniform(0.97, 1.03), 0.7, decay=0.003) * (0.6 + 0.4 * u), at)
+        g = samples(0.25)
+        tt = np.arange(g) / SR
+        place(x, np.sin(2 * np.pi * (180 + 40 * tt / 0.25) * tt) * swell(g, 0.08, 0.12) * 0.15, j * turn + int(turn * 0.85))
+    return level(peak(x, 1.0), -3, -26, loop=True, drive=2)
+
+
+def crank_f(rng):
+    """Loop: a stiff dynamo turned by hand: three clunky clicks to a turn (a turn a second), each a deep knock with
+    a short metal ring, the grip creaking under the hand, the effort in a low grind swelling with each push."""
+    n = samples(2.0)
+    x = np.zeros(n)
+    turn = n // 2
+    for j in range(2):
+        for i in range(3):
+            at = j * turn + int(turn * (i + 0.3) / 3 + rng.integers(-200, 200))
+            place(x, _pawl(rng, rng.uniform(1100, 1400), 1.0, decay=0.006) * rng.uniform(0.8, 1.0), at)
+        place(x, filt(creak(0.3, 450, 60, 30, rng), lo=200, hi=1500) * 0.3, j * turn + int(turn * 0.5))
+    grind = spectrum_filter(noise(n, -5, rng), lo=60, hi=260, order=2) * (0.3 + 0.7 * (0.5 + 0.5 * pcos(n, 2, -np.pi / 2)))
+    return level(peak(x, 1.0) * 0.8 + nrm(grind) * 0.12, -3, -24, loop=True)
+
+
+def _buzz(n, f, rng, top=3500):
+    """An electric buzz: the mains' note and its harmonics as a saw has them, band-limited (whole cycles over n, so
+    it can sit in a loop)."""
+    t = np.arange(n)
+    x = np.zeros(n)
+    for h in range(1, int(top / f)):
+        x += np.sin(2 * np.pi * round(f * h * n / SR) * t / n + rng.uniform(0, 6.3)) / h
+    return spectrum_filter(x, lo=150, hi=top, order=2)
+
+
+def uv_on_d(rng):
+    """The ultraviolet struck as an arc: the contact's click, the arc catching in a crackling burst and settling at
+    once into its buzz."""
+    n = samples(0.5)
+    t = np.arange(n) / SR
+    crackle = filt(grains(n, 600, (0.0005, 0.002), (2000, 7000), (0.1, 1.0), rng, width=0.5, density_env=np.exp(-t / 0.05)), hi=8000)
+    x = click(n, rng, 900, 5000, 0.005) * 0.4 + peak(crackle, 0.5) + nrm(_buzz(n, 100, rng)) * np.clip((t - 0.02) / 0.03, 0, 1) * 0.12
+    return level(ends(filt(x, hi=8000), 0.12), -6, -25, fade=0.002)
+
+
+def uv_on_e(rng):
+    """The ultraviolet struck as a gas tube: the starter's two small ticks, the tube catching in a flutter that
+    steadies into its hum."""
+    n = samples(0.6)
+    t = np.arange(n) / SR
+    x = click(n, rng, 1500, 6000, 0.003) * 0.4
+    put(x, click(n, rng, 1500, 6000, 0.003) * 0.3, 0.09)
+    flutter = 0.6 + 0.4 * np.sign(np.sin(2 * np.pi * 9 * t + 3 * smooth(n, 6, rng)))
+    steady = np.clip((t - 0.35) / 0.15, 0, 1)
+    x += nrm(_buzz(n, 100, rng, top=2400)) * np.clip((t - 0.16) / 0.04, 0, 1) * (flutter * (1 - steady) + steady) * 0.12
+    return level(ends(filt(x, hi=7000), 0.12), -6, -25, fade=0.002)
+
+
+def uv_on_f(rng):
+    """The ultraviolet struck: a relay's soft clack, a high electric note running up, a short crackle as the lamp
+    takes the charge."""
+    n = samples(0.5)
+    t = np.arange(n) / SR
+    f = 1200 + 2000 * (1 - np.exp(-t / 0.08))
+    tone = (osc(f) + 0.3 * osc(1.5 * f, 0.7)) * np.clip(t / 0.04, 0, 1) * (1 + 0.2 * np.sin(2 * np.pi * 100 * t))
+    crackle = filt(grains(n, 300, (0.0005, 0.002), (2500, 7500), (0.1, 1.0), rng, width=0.5,
+                          density_env=np.exp(-np.abs(t - 0.06) / 0.03)), hi=8000)
+    x = click(n, rng, 800, 4000, 0.006) * 0.45 + tone * 0.15 + peak(crackle, 0.3)
+    return level(ends(filt(x, hi=8000), 0.12), -6, -27, fade=0.002)
+
+
+def uv_beam_d(rng):
+    """Loop: the ultraviolet as an arc: a low electric buzz, rough and close (the mains' note and its harmonics),
+    a sparse crackle of the arc in it. Quiet: held for seconds."""
+    n = samples(4)
+    buzz = nrm(_buzz(n, 100, rng, top=3000)) * (1 + 0.15 * plfo(n, 4, rng))
+    crackle = grains(n, 40, (0.0005, 0.002), (2500, 7000), (0.1, 1.0), rng, width=0.5, circular=True)
+    return level(buzz + peak(crackle, 2.0), -12, -31, loop=True)
+
+
+def uv_beam_e(rng):
+    """Loop: the ultraviolet as a gas tube: a soft hum in the middle of the ear with the tube's restless flutter in
+    it (its brightness trembling unevenly), a faint hiss."""
+    n = samples(4)
+    t = np.arange(n)
+    x = np.zeros(n)
+    for f, a in ((600, 1.0), (1200, 0.5), (1800, 0.25), (2400, 0.12)):
+        x += a * np.sin(2 * np.pi * round(f * n / SR) * t / n + rng.uniform(0, 6.3))
+    flutter = 1 + 0.18 * plfo(n, 9, rng) + 0.08 * plfo(n, 23, rng)
+    hiss = spectrum_filter(noise(n, 0, rng), lo=3000, hi=8000, order=2)
+    return level(nrm(x * flutter) + nrm(hiss) * 0.12, -12, -32, loop=True)
+
+
+def uv_beam_f(rng):
+    """Loop: the ultraviolet as a high electric hum: a thin steady note high up (a fifth over it, faint), the mains
+    in it as a fast beat, now and then a tiny crackle."""
+    n = samples(4)
+    t = np.arange(n)
+    x = np.zeros(n)
+    for f, a in ((3200, 1.0), (4800, 0.2)):
+        k = round(f * n / SR)
+        x += a * (np.sin(2 * np.pi * k * t / n + rng.uniform(0, 6.3)) + 0.5 * np.sin(2 * np.pi * (k + 2) * t / n + rng.uniform(0, 6.3)))
+    x *= 1 + 0.2 * pcos(n, 400)
+    crackle = grains(n, 12, (0.0005, 0.0015), (3000, 8000), (0.1, 1.0), rng, width=0.5, circular=True)
+    return level(nrm(x) * 0.6 + peak(crackle, 1.5), -14, -34, loop=True)
+
+
+def ink_creep_d(rng):
+    """Loop: the ink going over rock as slime: a thick wet flow, its note wandering slowly, slow heavy bubbles in it.
+    No crackle."""
+    n = samples(6)
+    flow = pvfilt(noise(n, -4, rng), 260 * (1 + 0.35 * plfo(n, 0.4, rng)), width=0.45) * (0.7 + 0.3 * plfo(n, 0.8, rng))
+    wet = np.zeros(n)
+    for _ in range(14):
+        place(wet, bubble(rng.uniform(110, 260), rng.uniform(0.06, 0.12), rise=rng.uniform(1.3, 1.7)) * rng.uniform(0.3, 0.8),
+              int(rng.integers(n)))
+    x = spectrum_filter(nrm(flow) * 0.7 + nrm(spectrum_filter(wet, hi=900, order=2)) * 0.35, hi=1500, order=2)
+    return level(cave(x, rt=0.5, wet=0.2, lp=1500, circular=True, rng=rng), -6, -25, loop=True)
+
+
+def ink_creep_e(rng):
+    """Loop: the ink smearing over rock: something wet and thick dragged along, slow squelches overlapping (a
+    resonance swelling and sinking in each), never even."""
+    n = samples(6)
+    x = np.zeros(n)
+    for _ in range(18):
+        m = samples(rng.uniform(0.25, 0.6))
+        place(x, stroke(m, rng.uniform(220, 480), 0.35, rng) * swell(m, m / SR * 0.4, m / SR * 0.5) * rng.uniform(0.3, 1.0),
+              int(rng.integers(n)))
+    y = spectrum_filter(x + nrm(spectrum_filter(noise(n, -6, rng), lo=40, hi=160, order=2)) * 0.3, hi=1400, order=2)
+    return level(cave(y, rt=0.5, wet=0.2, lp=1400, circular=True, rng=rng), -6, -25, loop=True)
+
+
+def ink_creep_f(rng):
+    """Loop: the ink seeping: a deep soft gurgle (many slow low bubbles), a faint wet hush over it moving slowly."""
+    n = samples(6)
+    x = np.zeros(n)
+    for _ in range(40):
+        place(x, bubble(rng.uniform(60, 150), rng.uniform(0.08, 0.2), rise=rng.uniform(1.2, 1.6)) * rng.uniform(0.2, 0.7),
+              int(rng.integers(n)))
+    hush = spectrum_filter(noise(n, -3, rng), lo=350, hi=1200, order=2) * (0.5 + 0.5 * plfo(n, 0.3, rng)) ** 2
+    y = nrm(spectrum_filter(x, hi=600, order=2)) * 0.8 + nrm(hush) * 0.2
+    return level(cave(y, rt=0.6, wet=0.22, lp=1200, circular=True, rng=rng), -6, -25, loop=True)
+
+
+def oil_near_d(rng):
+    """Loop: the oil creature's voice as a drowned throat: a low rough voice gargling through the oil (broken up by
+    it), its pitch wandering slowly: something that was alive once."""
+    n = samples(8)
+    voice = psaw_voice(np.full(n, cyc(46, n)) * (1 + 0.06 * plfo(n, 0.35, rng)), ((240, 4, 3.0), (520, 5, 2.0)), 700, rng)
+    gargle = np.clip(0.5 + 0.9 * plfo(n, 7, rng), 0.05, 1.0)
+    wet = np.zeros(n)
+    for _ in range(40):
+        place(wet, bubble(rng.uniform(70, 180), rng.uniform(0.06, 0.14), rise=1.6) * rng.uniform(0.3, 1.0), int(rng.integers(n)))
+    y = voice * gargle * 0.5 + nrm(spectrum_filter(wet, hi=800, order=2)) * 0.35 + _oil_low(n, rng) * 0.4
+    return level(presence(cave(y, rt=0.9, wet=0.3, lp=1100, circular=True, rng=rng), 0.4, circular=True), -4, -17, loop=True)
+
+
+def oil_near_e(rng):
+    """Loop: the oil creature as a deep hum of many: low tones close together beating against each other (no one
+    throat), swelling and thinning, wet bursts surfacing in it now and then."""
+    n = samples(8)
+    t = np.arange(n)
+    x = np.zeros(n)
+    for f, a in ((55, 1.0), (58.3, 0.8), (82.4, 0.6), (87.3, 0.45), (110, 0.3)):
+        x += a * np.sin(2 * np.pi * round(f * n / SR) * t / n + rng.uniform(0, 6.3)) * (0.6 + 0.4 * plfo(n, 0.2, rng))
+    wet = grains(n, 25, (0.02, 0.06), (150, 600), (0.2, 1.0), rng, width=0.5, circular=True)
+    y = nrm(x) * 0.6 + nrm(spectrum_filter(wet, hi=900, order=2)) * 0.25 + _oil_low(n, rng) * 0.4
+    return level(presence(cave(y, rt=1.2, wet=0.35, lp=900, circular=True, rng=rng), 0.5, circular=True), -4, -17, loop=True)
+
+
+def oil_near_f(rng):
+    """Loop: the oil creature as hunger: a huge wet mouth working slowly, sucking in and letting go four times to the
+    loop, deep, the oil slapping softly in it between."""
+    n = samples(8)
+    mouth = 0.5 - 0.5 * pcos(n, 4, np.pi / 2)
+    suck = pvfilt(noise(n, -4, rng), 90 + 260 * mouth, width=0.4) * (0.2 + 0.8 * mouth ** 1.5)
+    slaps = grains(n, 10, (0.02, 0.05), (120, 500), (0.3, 1.0), rng, width=0.5, circular=True, density_env=(1 - mouth) ** 2)
+    y = nrm(suck) * 0.6 + peak(spectrum_filter(slaps, hi=800, order=2), 0.6) + _oil_low(n, rng) * 0.5
+    return level(presence(cave(y, rt=1.0, wet=0.3, lp=1000, circular=True, rng=rng), 0.4, circular=True), -4, -17, loop=True)
+
+
+def _ooze(n, rng, dens, fc):
+    """The oil moving over ground, thick and wet and never crackling: a flow whose note follows fc, slow heavy
+    bubbles breaking in it as often as the density curve says."""
+    x = nrm(vfilt(noise(n, -4.5, rng), fc, width=0.45)) * dens * 0.6
+    t = 0.0
+    while t < n / SR:
+        k = dens[min(n - 1, samples(t))]
+        if rng.random() < k:
+            put(x, filt(bubble(rng.uniform(80, 200), rng.uniform(0.07, 0.15), rise=rng.uniform(1.3, 1.7)), hi=700)
+                * rng.uniform(0.3, 0.8) * k, t)
+        t += rng.uniform(0.08, 0.2)
+    return x
+
+
+def stain_spread_d(rng):
+    """The oil spreads over the ground from a middle, thick and slow: a wet flow swelling outward, its note sinking
+    as the edge slows, slow bubbles breaking in it. No crackle."""
+    n = samples(3.2)
+    t = np.arange(n) / SR
+    dens = np.clip(t / 0.3, 0, 1) * np.exp(-t / 1.4) + 0.04 * (t < 2.8)
+    x = _ooze(n, rng, dens, curve([0, 1.0, 3.2], [300, 190, 130], n, 0.3))
+    return level(cave(filt(x, hi=1400), rt=0.6, wet=0.2, lp=1300, rng=rng), -4, -22, fade=0.004, drive=1.5)
+
+
+def stain_spread_e(rng):
+    """The oil spreads: poured out slowly over the ground, glossy and heavy: soft wet smacks of its edge finding the
+    ground (low, no tick in them) over a low flow."""
+    n = samples(3.2)
+    t = np.arange(n) / SR
+    dens = np.clip(t / 0.25, 0, 1) * np.exp(-t / 1.2) + 0.05 * (t < 2.8)
+    licks = filt(grains(n, 30, (0.03, 0.08), (140, 520), (0.2, 1.0), rng, width=0.5, density_env=dens), hi=800)
+    x = peak(licks, 0.6) + nrm(filt(noise(n, -5, rng), lo=50, hi=300)) * dens * 0.4
+    return level(cave(x, rt=0.6, wet=0.2, lp=1200, rng=rng), -4, -22, fade=0.004, drive=1.5)
+
+
+def stain_spread_f(rng):
+    """The oil spreads: welling up from below and oozing out: a deep gurgle rising at its middle, the flow running
+    off it outward and slowing."""
+    n = samples(3.2)
+    t = np.arange(n) / SR
+    x = np.zeros(n)
+    for i in range(7):
+        put(x, filt(bubble(rng.uniform(60, 110), rng.uniform(0.14, 0.24), rise=1.5, decay=0.1), hi=500) * (0.9 - 0.1 * i),
+            0.05 + i * rng.uniform(0.12, 0.2))
+    dens = np.clip((t - 0.3) / 0.4, 0, 1) * np.exp(-np.clip(t - 0.7, 0, None) / 1.0)
+    flow = nrm(vfilt(noise(n, -4.5, rng), curve([0, 1.2, 3.2], [220, 170, 120], n, 0.3), width=0.45)) * dens
+    return level(cave(filt(peak(x, 0.8) + flow * 0.45, hi=1200), rt=0.7, wet=0.22, lp=1100, rng=rng), -4, -22, fade=0.004, drive=1.5)
+
+
+def stain_recede_d(rng):
+    """The oil draws back into the ground, thick and slow: the wet flow run inward, gathering, its note rising as it
+    closes, a last soft deep suck where it goes. No crackle."""
+    n = samples(2.7)
+    t = np.arange(n) / SR
+    dens = 0.12 + 0.88 * np.clip(t / 2.2, 0, 1) ** 2 * (t < 2.25)
+    x = _ooze(n, rng, dens, curve([0, 1.5, 2.3, 2.7], [130, 190, 380, 280], n, 0.2))
+    m = samples(0.45)
+    put(x, nrm(filt(noise(m, -4, rng), lo=90, hi=360)) * swell(m, 0.3, 0.12) * 0.35, 2.05)
+    put(x, filt(bubble(85, 0.18, rise=1.5), hi=500) * 0.9, 2.3)
+    return level(cave(filt(x, hi=1400), rt=0.6, wet=0.2, lp=1300, rng=rng), -4, -22, fade=0.004, drive=1.5)
+
+
+def stain_recede_e(rng):
+    """The oil draws back: its glossy edge sliding in over the ground (soft wet licks, low), thickening at the middle
+    and going down in a slow glug."""
+    n = samples(2.7)
+    t = np.arange(n) / SR
+    dens = 0.1 + 0.9 * np.clip(t / 2.0, 0, 1) ** 1.5 * (t < 2.15)
+    licks = filt(grains(n, 30, (0.03, 0.08), (140, 520), (0.2, 1.0), rng, width=0.5, density_env=dens), hi=800)
+    x = peak(licks, 0.6) + nrm(filt(noise(n, -5, rng), lo=50, hi=300)) * dens * 0.35
+    m = samples(0.5)
+    put(x, gulp(m, 260, 0.05, 0.15, rng, width=0.4) * swell(m, 0.05, 0.3) * 0.5, 2.1)
+    return level(cave(x, rt=0.6, wet=0.2, lp=1200, rng=rng), -4, -22, fade=0.004, drive=1.5)
+
+
+def stain_recede_f(rng):
+    """The oil draws back: drained from below: a deep slow drain gathering speed (its note sinking), bubbles coming
+    up as it goes, closing with a soft plop."""
+    n = samples(2.7)
+    t = np.arange(n) / SR
+    dens = np.clip(t / 1.8, 0, 1) * (t < 2.3)
+    x = nrm(vfilt(noise(n, -4.5, rng), curve([0, 1.2, 2.3, 2.7], [300, 220, 130, 110], n, 0.2), width=0.45)) * dens * 0.5
+    for _ in range(6):
+        put(x, filt(bubble(rng.uniform(70, 140), rng.uniform(0.1, 0.18), rise=1.5), hi=600) * rng.uniform(0.3, 0.7),
+            rng.uniform(0.6, 2.1))
+    put(x, filt(bubble(75, 0.2, rise=1.4, decay=0.1), hi=450), 2.3)
+    return level(cave(filt(x, hi=1200), rt=0.6, wet=0.2, lp=1100, rng=rng), -4, -22, fade=0.004, drive=1.5)
+
+
+def oil_swallow_d(rng):
+    """Heard from a few blocks off: the oil takes a creature down: two or three heavy sloshes as it sinks and
+    struggles, a deep gulp as it goes under, the oil settling in slow bubbles. Far: more room, less low end."""
+    n = samples(2.6)
+    x = np.zeros(n)
+    at = 0.0
+    for i in range(3):
+        m = samples(0.35)
+        put(x, stroke(m, rng.uniform(260, 360), 0.4, rng, width=0.45) * swell(m, 0.04, 0.25) * (1 - 0.2 * i), at)
+        at += rng.uniform(0.25, 0.38)
+    m = samples(0.6)
+    put(x, gulp(m, 300, 0.05, 0.2, rng, width=0.4) * swell(m, 0.04, 0.4) * 0.9, at + 0.05)
+    for _ in range(4):
+        put(x, bubble(rng.uniform(140, 260), rng.uniform(0.06, 0.1), rise=1.6) * rng.uniform(0.3, 0.6), rng.uniform(at + 0.6, 2.3))
+    return level(cave(filt(x, lo=90, hi=1800), rt=1.2, wet=0.38, lp=1800, rng=rng), -3, -21, fade=0.004, drive=1.5)
+
+
+def oil_swallow_e(rng):
+    """Heard from a few blocks off: the oil takes it calmly and heavily: one long slow sinking (its note going down),
+    the surface closing over it with a deep plop, bubbles coming up after from below."""
+    n = samples(2.6)
+    x = gulp(n, 330, 0.3, 0.7, rng, width=0.4) * swell(n, 0.25, 1.2) * 0.6
+    put(x, bubble(95, 0.2, rise=1.5, decay=0.09) * 1.2, 1.15)
+    for i in range(5):
+        put(x, bubble(rng.uniform(160, 300), rng.uniform(0.05, 0.08), rise=1.6) * rng.uniform(0.2, 0.45), 1.4 + i * rng.uniform(0.12, 0.2))
+    return level(cave(filt(x, lo=80, hi=1700), rt=1.2, wet=0.38, lp=1700, rng=rng), -3, -21, fade=0.004, drive=1.5)
+
+
+def oil_swallow_f(rng):
+    """Heard from a few blocks off: the oil snatches it: a sudden thick suck, one muffled thrash in it, then the
+    still surface and a last bubble."""
+    n = samples(2.2)
+    t = np.arange(n) / SR
+    m = samples(0.3)
+    x = np.zeros(n)
+    put(x, stroke(m, 200, -2.0, rng, width=0.35, slope=-3) * swell(m, 0.03, 0.1) * 0.8, 0.0)
+    thrash = grains(n, 50, (0.02, 0.06), (180, 700), (0.3, 1.0), rng, width=0.5, density_env=np.exp(-np.abs(t - 0.5) / 0.12))
+    x += peak(filt(thrash, hi=900), 0.7)
+    put(x, bubble(120, 0.14, rise=1.5) * 0.7, 1.5)
+    return level(cave(filt(x, lo=90, hi=1800), rt=1.2, wet=0.38, lp=1800, rng=rng), -3, -21, fade=0.004, drive=1.5)
+
+
+def ritual_hush_d(rng):
+    """The stillness falls: the air's sound cut away in a moment and the ears left faintly ringing in the silence,
+    a low pressure under it."""
+    n = samples(2.6)
+    t = np.arange(n) / SR
+    air = nrm(filt(noise(n, -3, rng), lo=150, hi=3000)) * np.exp(-t / 0.15) * np.clip(t / 0.03, 0, 1)
+    ring = osc(np.full(n, rng.uniform(3600, 4400))) * swell(n, 0.25, 1.6) * 0.06
+    press = osc(28 + 10 * np.exp(-t / 0.6)) * swell(n, 0.2, 1.8) * 0.4
+    return level(_short_tail(air * 0.6 + ring + press, 2.6, 0.8), -4, -23, fade=0.01)
+
+
+def ritual_hush_e(rng):
+    """The stillness falls: the land drawing a breath in (a soft rush rising), stopping dead, one low soft blow of
+    the ground in the silence after."""
+    n = samples(2.4)
+    t = np.arange(n) / SR
+    rise = mlp(noise(n, -2, rng), 300 + 2500 * np.clip(t / 0.8, 0, 1) ** 2) * (0.08 + 0.92 * np.clip(t / 0.8, 0, 1) ** 2)
+    x = nrm(rise) * np.clip((0.8 - t) / 0.02, 0, 1) * 0.5
+    put(x, thump(1.4, 50, 26, 0.35, rng, click=0.0) * 0.8, 0.95)
+    return level(_short_tail(cave(x, rt=1.5, wet=0.3, lp=900, rng=rng), 2.4, 0.8), -4, -22, fade=0.01)
+
+
+def ritual_hush_f(rng):
+    """The stillness falls: everything heard going dull and far (a low-pass closing over the air), until only one
+    deep slow pulse of the ground is left."""
+    n = samples(2.6)
+    t = np.arange(n) / SR
+    x = nrm(mlp(noise(n, -2.5, rng), 4000 * np.exp(-t / 0.4) + 120)) * swell(n, 0.05, 1.4) * 0.5
+    put(x, thump(0.9, 48, 30, 0.2, rng, click=0.0) * 0.6, 1.5)
+    return level(_short_tail(cave(x, rt=1.2, wet=0.3, lp=1200, rng=rng), 2.6, 0.7), -4, -22, fade=0.01)
+
+
+def leviathan_moan_d(rng):
+    """Between b and c: b's low rough voice with its fry, c's overtones stretched a little apart (not quite a
+    throat), pitched between the two, falling into a groan at the end."""
+    n = samples(6.5)
+    t = np.arange(n) / SR
+    f = curve([0, 2.1, 4.6, 6.5], [34, 45, 38, 26], n, 0.6) * (1 + 0.04 * smooth(n, 5, rng))
+    stretched = sum(a * osc(f * r, rng.uniform(0, 6.3))
+                    for r, a in ((1.0, 1.0), (2.07, 0.6), (3.2, 0.42), (4.4, 0.28), (5.7, 0.17), (7.0, 0.1)))
+    saw = osc(f, shape='saw') + 0.7 * osc(f * 0.5, shape='saw')
+    rough = filt(saw, lo=20, hi=450, order=2)
+    for p in ((200, 4, 3.0), (440, 5, 2.0)):
+        rough = rough + 0.6 * filt(saw, peak=p, lo=p[0] / 2, hi=p[0] * 2, order=1)
+    v = nrm(stretched) * 0.6 + nrm(rough) * 0.5
+    v = np.tanh(1.5 * v / np.max(np.abs(v))) * (1 + 0.22 * np.sin(2 * np.pi * 10 * t + 2 * smooth(n, 2, rng)))
+    x = (v + osc(f * 0.5) * 0.5) * swell(n, 0.25, 2.5)
+    return level(presence(cave(filt(x, hi=1100), rt=2.4, wet=0.45, lp=1200, rng=rng), 0.45), -1, -14, fade=0.003)
+
+
+def oil_recoil_d(rng):
+    """The light finds the oil: a wet snatch back (its note leaping up as it pulls away), a short sizzle where the
+    light burnt it, a low wet thud as it lands back."""
+    n = samples(0.8)
+    m = samples(0.12)
+    x = np.zeros(n)
+    put(x, stroke(m, 220, -4.0, rng, width=0.3, slope=-3) * swell(m, 0.01, 0.04) * 0.7, 0.0)
+    x += nrm(filt(noise(n, 0, rng), lo=2000, hi=6500)) * env(n, 0.005, 0.1) * (0.6 + 0.4 * smooth(n, 40, rng)) * 0.4
+    m = samples(0.2)
+    put(x, nrm(filt(rng.normal(size=m), lo=60, hi=400)) * env(m, 0.008, 0.04) * 0.5, 0.2)
+    return level(cave(x, rt=0.6, wet=0.2, lp=5000, rng=rng), -3, -19, fade=0.002)
+
+
+def oil_recoil_e(rng):
+    """The light finds the oil: it shrieks thinly as it shrinks (a squeal bending up and falling away), hissing, and
+    slops back."""
+    n = samples(0.9)
+    t = np.arange(n) / SR
+    f = 900 + 1500 * np.sin(np.pi * np.clip(t / 0.5, 0, 1)) ** 0.7
+    x = osc(f * (1 + 0.05 * np.sin(2 * np.pi * 23 * t))) * env(n, 0.01, 0.25) * 0.3
+    x += nrm(filt(noise(n, 0, rng), lo=2500, hi=7500)) * env(n, 0.003, 0.15) * 0.4
+    m = samples(0.3)
+    put(x, stroke(m, 300, 0.4, rng, width=0.45) * swell(m, 0.02, 0.2) * 0.45, 0.35)
+    return level(cave(x, rt=0.6, wet=0.2, lp=5000, rng=rng), -3, -23, fade=0.002)
+
+
 # ---- output and checks ------------------------------------------------------------------------------------------
 
 def k_loudness(x):
@@ -840,13 +1500,14 @@ def file_of(cue, v, take):
 def make(cue, v, take):
     """The samples of one take of a cue's variant, by its recipe and seed."""
     variants, loop, takes = CUES[cue]
+    own = globals().get(f'{cue}_{v}')  # a draft's cue's later variants are made here, the drafts' own there
     if cue in DRAFTS:
         order = list(d.ITEMS)
-        rng = np.random.default_rng(1500 + 37 * order.index(cue) + 7 * 'abc'.index(v) + 1000 * take)
-        return getattr(d, f'{cue}_{v}')(rng)
+        rng = np.random.default_rng(1500 + 37 * order.index(cue) + 7 * 'abcdef'.index(v) + 1000 * take)
+        return (own or getattr(d, f'{cue}_{v}'))(rng)
     order = [c for c in CUES if c not in DRAFTS]
-    rng = np.random.default_rng(2600 + 37 * order.index(cue) + 7 * 'abc'.index(v) + 1000 * take)
-    return globals()[f'{cue}_{v}'](rng)
+    rng = np.random.default_rng(2600 + 37 * order.index(cue) + 7 * 'abcdef'.index(v) + 1000 * take)
+    return own(rng)
 
 
 def encode(name, x, qualities):
@@ -951,7 +1612,7 @@ def main():
     lines, ok, note = [], True, {}
     for cue in args or list(CUES):
         variants, loop, takes = CUES[cue]
-        clips = []
+        clips, fresh = [], False
         for v in variants:
             row = []
             for take in range(takes):
@@ -973,6 +1634,7 @@ def main():
                         note[name] = "the draft's WAV coded anew, cut at its gentlest point (its Ogg ticked at the join)"
                 else:
                     made = make(cue, v, take)
+                    fresh = True
                     if loop:
                         made = np.roll(made, -gentlest(made))
                     encode(name, made, (4, 6) if loop else (6,) if cue == 'light_enter' else (4,))
@@ -983,7 +1645,7 @@ def main():
                 ok &= good
                 row.append(x)
             clips.append(row)
-        if cue not in DRAFTS and not checking:
+        if fresh or cue not in DRAFTS and not checking:
             preview(cue, clips, loop, opts['--previews'])
     write_json()
     lines.append('all checks passed' if ok else 'SOME CHECKS FAILED')
