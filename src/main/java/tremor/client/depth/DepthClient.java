@@ -45,13 +45,10 @@ public final class DepthClient {
     /** How fast the fog's colour follows the view (time constant, seconds): a sense of light, not a switch. */
     private static final double COLOUR_EASE = 0.6;
     /** Marine snow: how far round the camera it drifts (blocks) and how much of it at a time. */
-    private static final double SNOW_RADIUS = 20;
-    private static final int SNOW_PER_TICK = 3;
-    /**
-     * None nearer the camera than this (blocks), coming in from nothing out to {@link #SNOW_FULL}: never in the face
-     * (the owner, 2026-11-14: at 5 blocks it still looked big).
-     */
-    private static final double SNOW_NEAR = 10, SNOW_FULL = 14;
+    private static final double SNOW_RADIUS = 16;
+    private static final int SNOW_PER_TICK = 2;
+    /** None nearer the camera than this (blocks), coming in from nothing out to {@link #SNOW_FULL}: never in the face. */
+    private static final double SNOW_NEAR = 5, SNOW_FULL = 9;
     /** The slow current the snow drifts on (blocks a tick): level, a little sinking, the same way everywhere. */
     private static final double[] CURRENT = {0.0042, -0.0018, 0.0026};
     /** How far round a plain lamp floating lit its halo of specks reaches (blocks). */
@@ -287,6 +284,20 @@ public final class DepthClient {
         }
         int[] top = t.way().get(t.way().size() - 1);
         return tunnelPoint(top[0] + 0.5, top[1] + 0.5, top[2] + 0.5);
+    }
+
+    /**
+     * The game's own specks drifting in water ({@code underwater}) are not made in the Depth at all (the owner,
+     * 2026-11-14: the big flakes he saw were these, not the mod's marine snow); anywhere else the game's maker of them
+     * makes them as ever. The mods' makers are registered after the game's, so this one is the one asked.
+     */
+    public static void onRegisterParticles(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(net.minecraft.core.particles.ParticleTypes.UNDERWATER, sprites -> {
+            net.minecraft.client.particle.ParticleProvider<net.minecraft.core.particles.SimpleParticleType> game =
+                    new net.minecraft.client.particle.SuspendedParticle.UnderwaterProvider(sprites);
+            return (type, level, x, y, z, dx, dy, dz) -> level.dimension() == Depth.KEY ? null
+                    : game.createParticle(type, level, x, y, z, dx, dy, dz);
+        });
     }
 
     /** Whether the client's level is the Depth. */
@@ -698,7 +709,7 @@ public final class DepthClient {
             // Drawn down toward what comes up from below.
             yd -= 0.006 * pull;
             // And no large ones near the camera: the nearer, the smaller.
-            quadSize = (float) (size * Math.min(1, d / (halo ? 4 : 16)));
+            quadSize = (float) (size * Math.min(1, d / (halo ? 4 : 12)));
         }
 
         @Override
