@@ -21,6 +21,8 @@ public final class OilClient {
     private static final ResourceLocation FLOW = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_flow");
     /** The fog inside the oil: black, all of it within a block of the eyes. */
     public static final float FOG_RED = 0.01F, FOG_GREEN = 0.01F, FOG_BLUE = 0.012F, FOG_START = -0.5F, FOG_END = 1.0F;
+    /** The oil's tint under a shader pack (ARGB): 0.55 red and green, 0.70 blue. */
+    private static final int PACK_TINT = 0xFF8C8CB3;
 
     private OilClient() {
     }
@@ -36,6 +38,16 @@ public final class OilClient {
             @Override
             public ResourceLocation getFlowingTexture() {
                 return FLOW;
+            }
+
+            /**
+             * Under a shader pack the oil is lit by the pack's own light, not by the light map the mod tints: it came
+             * out grey and nearly twice as bright as in the plain game, like coal. This takes it back to the plain
+             * game's dark blue (measured on the wasteland's pool from close over it, both ways).
+             */
+            @Override
+            public int getTintColor() {
+                return tremor.client.render.ShaderPack.active() ? PACK_TINT : 0xFFFFFFFF;
             }
 
             @Override
