@@ -26,6 +26,7 @@ import tremor.core.depth.DepthModel;
 import tremor.core.depth.DepthMotion;
 import tremor.core.depth.DepthRoute;
 import tremor.core.depth.DepthShelter;
+import tremor.core.depth.DepthUnseen;
 import tremor.core.depth.DepthWall;
 import tremor.network.TremorDepthPayload;
 
@@ -133,6 +134,7 @@ public final class DepthRenderer {
         double[] f = pose.f();
         slideAxis = Math.abs(f[0]) >= Math.abs(f[1]) && Math.abs(f[0]) >= Math.abs(f[2]) ? 0
                 : Math.abs(f[2]) >= Math.abs(f[1]) ? 2 : 1;
+        view(event.getProjectionMatrix(), event.getModelViewMatrix());
         family = TremorDepthPayload.family(s.skin());
         eye = TremorDepthPayload.eye(s.skin());
         fleshSkin = family == TremorDepthPayload.FLESH;
@@ -185,7 +187,8 @@ public final class DepthRenderer {
             // How far the slices on either side stand across from this one (+u, the west face's way, then -u).
             double westV = i + 1 < DepthBody.LENGTH ? bendV[i + 1] - sy : 0, westW = i + 1 < DepthBody.LENGTH ? bendW[i + 1] - sz : 0;
             double eastV = i > 0 ? bendV[i - 1] - sy : 0, eastW = i > 0 ? bendW[i - 1] - sz : 0;
-            boolean sheared = Math.max(Math.max(Math.abs(westV), Math.abs(westW)), Math.max(Math.abs(eastV), Math.abs(eastW))) > 0.02;
+            double shearMost = Math.max(Math.max(Math.abs(westV), Math.abs(westW)), Math.max(Math.abs(eastV), Math.abs(eastW)));
+            boolean sheared = shearMost > 0.02;
             int[][] slice = slices[i];
             boolean nearFunnel = eye == DepthEyes.MANY ? DepthEyes.nearMany(i)
                     : funnelOpen > 0 && DepthEyes.dents(eye) && Math.abs(i + 0.5 - funnelU) < reach;
@@ -202,6 +205,16 @@ public final class DepthRenderer {
                     double d = Math.sqrt(d2), ahead = x * look.x() + y * look.y() + z * look.z();
                     if (ahead < d * VIEW_COS - 2) {
                         continue;
+                    }
+                    // A cell of the smooth hide whose every copy lies out of view is not worked out at all: its block
+                    // is moved by its shift and the breath at most, its column reaches its drop, a bend's sink and a
+                    // copy more in. Not near the funnel (a dent reaches deeper) nor where the pop counter counts.
+                    if (layer == 0 && smoothSkin && !nearFunnel && d >= POP_KEPT && !asBefore) {
+                        int sm = slice[2][n];
+                        if (DepthUnseen.outside(sides, x, y, z, DepthUnseen.OUT + Math.abs(DepthBody.shift(sm))
+                                + DepthLook.BREATH_MOST + DepthBody.drop(sm) + shearMost + 1.15)) {
+                            continue;
+                        }
                     }
                     if (platesMaw ? i < PLATES_DEEP && headMaw.taken(i, j, k)
                             : hole > 0 && i < MAW_DEEP && inMaw(j + 0.5, k + 0.5, hole, -0.3)) {
@@ -688,6 +701,43 @@ public final class DepthRenderer {
                 camZ + x * f[2] + y * up[2] + z * side[2]};
     }
 
+    // ---- what the camera cannot see is not worked out ----
+
+    /** This frame's view: its left, right, lower and upper sides, planes in the body's axes round the camera. */
+    private static final double[] sides = new double[16];
+    private static final org.joml.Matrix4f clip = new org.joml.Matrix4f();
+    private static final org.joml.Vector4f plane = new org.joml.Vector4f();
+
+    /** Works out {@link #sides} from the frame's projection (the view's bobbing in it) and its camera's turn. */
+    private static void view(org.joml.Matrix4f projection, org.joml.Matrix4f modelView) {
+        clip.set(projection).mul(modelView);
+        double[] world = new double[16];
+        for (int n = 0; n < 4; n++) {
+            clip.frustumPlane(n, plane);
+            double length = Math.sqrt(plane.x * plane.x + plane.y * plane.y + plane.z * plane.z);
+            world[n * 4] = plane.x / length;
+            world[n * 4 + 1] = plane.y / length;
+            world[n * 4 + 2] = plane.z / length;
+            world[n * 4 + 3] = plane.w / length;
+        }
+        DepthUnseen.turned(world, pose.f(), pose.up(), pose.side(), sides);
+    }
+
+    /**
+     * The faces to leave out of the copy whose corner is at {@code (x, y, z)}: those in {@code hidden} and those turned
+     * away from the camera, which the game would throw away itself once drawn (the solid layer culls them); -1 if the
+     * whole copy lies out of view, where nothing of it is drawn either. So nothing seen changes.
+     */
+    private static int unseen(double x, double y, double z, int hidden) {
+        if (asBefore) {
+            return hidden;
+        }
+        if (DepthUnseen.outside(sides, x + 0.5, y + 0.5, z + 0.5, DepthUnseen.OUT)) {
+            return -1;
+        }
+        return hidden | DepthUnseen.away(x, y, z);
+    }
+
     /** One copy, its middle at {@code (x, y, z) + 0.5} from the camera, at the light there (at least {@code minBlock}). */
     private static void emit(VertexConsumer out, VertexList mesh, double x, double y, double z, int hidden, int minBlock) {
         emit(out, mesh, x, y, z, hidden, minBlock, 1);
@@ -696,6 +746,10 @@ public final class DepthRenderer {
     /** {@link #emit}, its colour times {@code dim} besides. */
     private static void emit(VertexConsumer out, VertexList mesh, double x, double y, double z, int hidden, int minBlock,
                              double dim) {
+        hidden = unseen(x, y, z, hidden);
+        if (hidden < 0) {
+            return;
+        }
         int light = light(x + 0.5, y + 0.5, z + 0.5, minBlock);
         // The game's darkest light still shows a block faintly; the creature is to be black where nothing lights it,
         // so a copy's colour fades toward black as the block light at it goes below DARK_BELOW.
@@ -1234,6 +1288,10 @@ public final class DepthRenderer {
     /** One copy lit flat by the light of the block at its middle: cheap, for what is seen only through cracks. */
     private static void emitFlat(VertexConsumer out, VertexList mesh, double x, double y, double z, int hidden,
                                  double dim) {
+        hidden = unseen(x, y, z, hidden);
+        if (hidden < 0) {
+            return;
+        }
         double[] w = world(x + 0.5, y + 0.5, z + 0.5);
         double light = Math.min(15, blockLight((int) Math.floor(w[0]), (int) Math.floor(w[1]), (int) Math.floor(w[2]))
                 * LIFT_LIGHT);
@@ -1249,6 +1307,10 @@ public final class DepthRenderer {
     /** One copy of the smooth skin, its corners lit smoothly ({@link #CORNERS}). */
     private static void emitSmooth(VertexConsumer out, VertexList mesh, double x, double y, double z, int hidden,
                                    double dim) {
+        hidden = unseen(x, y, z, hidden);
+        if (hidden < 0) {
+            return;
+        }
         vertices += mesh.emitCorners(out, (float) x, (float) y, (float) z, hidden, CORNERS, (float) dim);
         if (holds(x, y, z)) {
             float mx = (float) x + 0.5f, my = (float) y + 0.5f, mz = (float) z + 0.5f;

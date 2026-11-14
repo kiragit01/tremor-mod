@@ -89,6 +89,15 @@ class DepthLookTest {
     }
 
     @Test
+    void theBreathNeverGoesPastItsMost() {
+        // The renderer leaves out a cell of the hide out of view by how far its blocks can move: the breath's part.
+        for (int n = 0; n < 50_000; n++) {
+            double b = DepthLook.breath(n * 0.37, n * 0.61 - 400, n * 0.013);
+            assertTrue(Math.abs(b) <= DepthLook.BREATH_MOST, "breath " + b);
+        }
+    }
+
+    @Test
     void theOilsStainRunsInThinVeinsAndGoesBlackPatchByPatchInDabs() {
         int veins = 0, cells = 0;
         double least = 9, most = 0;

@@ -85,6 +85,9 @@ public final class DepthLook {
         return swell + heave;
     }
 
+    /** The most {@link #breath} ever moves the skin either way (blocks). */
+    public static final double BREATH_MOST = 0.25 + 0.22 / 2;
+
     /** A slow darkening over the body, smooth across blocks: a shade factor about 1 (0.84..1.1). */
     public static double mottle(double u, double s) {
         return 0.84 + 0.26 * noise(u / 17 + 3, s / 17 + 5);

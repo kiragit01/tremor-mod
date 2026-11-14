@@ -3,16 +3,15 @@
 # it, <name>_whole as it drew before the pass (whole on: every face and every copy, those the camera cannot see too,
 # and the light looked up block by block as it was). The two must be the same pixel for pixel:
 #   python tools/same-frames.py <report>
-# On a build where whole changes nothing the pairs show the method's own noise. The first act is held (tick freeze,
-# the player a spectator at the arrival) and its time set half a second on at a time while frozen, so every run of any
-# build comes to the same frames of it, and the _cut shots of two builds can be laid side by side too:
-#   python tools/same-frames.py <report> <report of the other build>
+# On a build where whole changes nothing the pairs show the method's own noise. Every moment is held with tick freeze
+# besides the pause (a pause alone lets the blocks' animated textures run on between the two shots): the first act's
+# with the player a spectator at the arrival and its time set half a second on at a time while frozen. (Two runs are
+# not the same frame for frame: the eaten hide's blocks change with the world's time.)
 #   a47   the creature swimming up, its flank closing in by the lamp (47 s)
 #   e54   the eye open in the lamp's beam (54 s); e54b the same from behind the player (third person), e54u looking up
 #         and to the left; l54 the same moment with the whole hide lit (film light 10), so a face left out would show
 #   f62   the body going by (62 s)
-#   teeth, whirl  the chase with the head close, the maw of teeth open and the whirl inside the teeth (paused as it
-#         runs: the chase comes to its moments a little differently each run, so only each pair is compared)
+#   teeth, whirl  the chase with the head close, the maw of teeth open and the whirl inside the teeth
 # The pop counter counts the half-second steps of the frozen first act as pops: it must count the same on every
 # build, and none in the chase.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=perf-same.txt
@@ -285,6 +284,8 @@ cmd tp @s 20.49 163.50 -43.61
 lookat 28.7 164.8 -11.6
 cmd tremor depth chase 0.00
 wait 190
+cmd tick freeze
+wait 20
 still on
 wait 200
 screenshot teeth_cut
@@ -295,6 +296,7 @@ whole off
 wait 4
 still off
 wait 4
+cmd tick unfreeze
 cmd tremor depth leave
 wait 60
 log --- the chase, whirl
@@ -318,6 +320,8 @@ cmd tp @s 20.49 163.50 -43.61
 lookat 28.7 164.8 -11.6
 cmd tremor depth chase 0.00
 wait 190
+cmd tick freeze
+wait 20
 still on
 wait 200
 screenshot whirl_cut
@@ -328,6 +332,7 @@ whole off
 wait 4
 still off
 wait 4
+cmd tick unfreeze
 cmd tremor depth leave
 wait 60
 quit
