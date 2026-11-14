@@ -141,13 +141,17 @@ public final class Mass {
         return 1 / Math.sqrt(Math.sqrt(Math.max(1, mass)));
     }
 
-    /** A hill up to this heavy is the smooth lump a tremor always was; from {@link #TORN_MASS} on it is wholly torn. */
-    static final double SMOOTH_MASS = 3, TORN_MASS = 11;
+    /**
+     * One tremor (mass 1, or less while it flows away) is the smooth lump a tremor always was; two flowed together
+     * (mass {@link #TORN_MASS}) are wholly torn. Torn only from mass 3 to 11, the heaps of the ritual's gathering read
+     * as even stepped cones for a second or two after each joining (the film), while their drawn mass was still low.
+     */
+    static final double SMOOTH_MASS = 1, TORN_MASS = 2;
 
     /**
-     * How torn a hill of {@code mass} is ({@link BumpParams#ragged}), 0..1: a great mass is many blocks across, and
-     * one smooth bell that wide comes out as a neat stepped pyramid (the owner: it must be ragged); eased in between
-     * so a growing hill tears little by little.
+     * How torn a hill of {@code mass} is ({@link BumpParams#ragged}), 0..1: every heap of joined tremors, from the
+     * first joining on (the owner: everything the creature makes is torn and random, never a neat stepped pyramid);
+     * eased in between, so a hill tears as it grows, over the time its mass takes to grow.
      */
     public static double ragged(double mass) {
         return eased(0, 1, (mass - SMOOTH_MASS) / (TORN_MASS - SMOOTH_MASS));

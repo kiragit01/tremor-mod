@@ -103,17 +103,19 @@ class MassTest {
     }
 
     @Test
-    void onlyAGreatMassIsTorn() {
+    void oneTremorIsSmoothEveryJoinedHeapTorn() {
         BumpParams base = BumpParams.defaults();
+        assertEquals(0, Mass.shape(base, 0.5).ragged(), 0);
         assertEquals(0, Mass.shape(base, 1).ragged(), 0);
-        assertEquals(0, Mass.shape(base, 2).ragged(), 0);
         assertEquals(0, Mass.shape(base, Mass.SMOOTH_MASS).ragged(), 0);
+        assertEquals(1, Mass.shape(base, 2).ragged(), 0, "torn from the first joining");
         assertEquals(1, Mass.shape(base, Mass.TORN_MASS).ragged(), 0);
         assertEquals(1, Mass.shape(base, 20).ragged(), 0);
         double before = 0;
         for (double mass = 0; mass <= 20; mass += 0.05) {
             double ragged = Mass.ragged(mass);
-            assertTrue(ragged >= before && ragged - before < 0.02, "it tears little by little, at mass " + mass);
+            // Never at once: the mass itself eases over a second or two, and the tearing with it.
+            assertTrue(ragged >= before && ragged - before < 0.08, "it tears as it grows, at mass " + mass);
             before = ragged;
         }
     }
