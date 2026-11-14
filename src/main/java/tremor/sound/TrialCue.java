@@ -83,7 +83,7 @@ public enum TrialCue {
     /** Wound full. */
     UV_FULL("a", 'a', shot(1), Mix.PLAYERS, 0.8f, At.OWN),
     /** The crank wound. */
-    CRANK("adef", 'd', loop(5), Mix.PLAYERS, 0.8f, At.OWN),
+    CRANK("adefghi", 'i', loop(5), Mix.PLAYERS, 0.8f, At.OWN),
     /**
      * A breath drawn as the head comes out into a pocket's air: not played (the owner: the game's own sound of coming
      * up out of water is enough). Kept in its place: a cue's place is its number on the wire and its seed.

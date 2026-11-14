@@ -630,6 +630,21 @@
       "tremor:trial/crank_f"
     ]
   },
+  "trial.crank.g": {
+    "sounds": [
+      "tremor:trial/crank_g"
+    ]
+  },
+  "trial.crank.h": {
+    "sounds": [
+      "tremor:trial/crank_h"
+    ]
+  },
+  "trial.crank.i": {
+    "sounds": [
+      "tremor:trial/crank_i"
+    ]
+  },
   "trial.breath.a": {
     "sounds": [
       "tremor:trial/breath_a1",

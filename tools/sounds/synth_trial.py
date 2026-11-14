@@ -49,7 +49,7 @@ CUES = {
     'wave_take': ('adef', False, 1),
     # the player's own
     'lamp_take': ('a', False, 1), 'lamp_click': ('a', False, 1), 'uv_on': ('adef', False, 1), 'uv_beam': ('abdef', True, 1),
-    'uv_dead': ('a', False, 1), 'uv_empty': ('a', False, 1), 'uv_full': ('a', False, 1), 'crank': ('adef', True, 1),
+    'uv_dead': ('a', False, 1), 'uv_empty': ('a', False, 1), 'uv_full': ('a', False, 1), 'crank': ('adefghi', True, 1),
     'breath': ('a', False, 3), 'heart': ('a', False, 1),
     # the Depth's creature
     'leviathan_near': ('a', True, 1), 'shelter_eaten': ('a', False, 1), 'lunge_warn': ('a', False, 1),
@@ -1454,6 +1454,172 @@ def oil_recoil_e(rng):
     return level(cave(x, rt=0.6, wet=0.2, lp=5000, rng=rng), -3, -23, fade=0.002)
 
 
+# ---- the third round: the owner's marks of the night of 2026-11-14 ------------------------------------------------
+# The crank: d, e and f read as dripping drops: each click a bright tick whose ring sank at once into a low knock
+# lasting three times longer (its centroid from 5 kHz to 600 Hz within 10 ms), one pure partial, spaced apart in
+# silence. Here every click is steel struck by steel: many inharmonic modes, the low knock shorter than the ring, so
+# that nothing in a click falls in pitch.
+
+def _steel(rng, lo, hi, k=12, ring=(0.004, 0.012)):
+    """A small steel part's modes, drawn once so that it rings alike at every strike: k of them between lo and hi
+    Hz, the higher a little weaker and shorter."""
+    f = np.sort(np.exp(rng.uniform(np.log(lo), np.log(hi), k)))
+    return f, (f / lo) ** -0.5 * rng.uniform(0.4, 1.0, k), rng.uniform(*ring, k) * (lo / f) ** 0.3
+
+
+def _strike(rng, part, pitch=1.0, bounce=0.35, knock=0.0, f_knock=1300, tick=0.5):
+    """Steel struck by steel: a hard tick, the part's modes ringing after it, each with a partner a hair off (the
+    two beat, as metal shimmers), the pawl bouncing once a moment later, and the case's short knock."""
+    f, a, dec = part
+    m = samples(6 * np.max(dec) + 0.004)
+    tt = np.arange(m) / SR
+    ir = np.zeros(m)
+    for fi, ai, di in zip(f * pitch, a, dec):
+        ir += ai * (np.sin(2 * np.pi * fi * tt) + 0.6 * np.sin(2 * np.pi * fi * rng.uniform(1.002, 1.008) * tt
+                                                                + rng.uniform(0, 6.3))) * np.exp(-tt / di)
+    c = samples(0.0003)
+    exc = np.zeros(samples(0.004))
+    exc[:c] = rng.normal(size=c)
+    b = samples(rng.uniform(0.0015, 0.003))
+    exc[b:b + c] += rng.normal(size=c) * bounce
+    x = np.convolve(exc, ir)[:m]
+    x /= np.max(np.abs(x)) + 1e-12
+    h = np.zeros(m)
+    h[:len(exc)] = exc
+    h = filt(h, lo=3000, pad=0.01)
+    x += tick * h / (np.max(np.abs(h)) + 1e-12)
+    if knock:
+        x += knock * np.sin(2 * np.pi * f_knock * tt) * np.exp(-tt / 0.003)
+    return x * np.clip((m - np.arange(m)) / samples(0.003), 0, 1)
+
+
+def _teeth(n, turns, per, push, phase=0.0):
+    """A wheel of {@code per} teeth to a turn, turned {@code turns} times over the loop's n samples by a hand that
+    pushes harder through part of each turn (its pace swinging by the share {@code push}): the sample where each
+    tooth passes, and the pace there (1 on average)."""
+    pace = 1 + push * np.sin(2 * np.pi * turns * np.arange(n) / n + phase)
+    gone = np.cumsum(pace) * turns * per / np.sum(pace)
+    at = np.searchsorted(gone, np.arange(turns * per) + 0.5)
+    return at, pace[at]
+
+
+def _cconv(x, ir):
+    """Circular convolution (a loop's)."""
+    return np.fft.irfft(np.fft.rfft(x) * np.fft.rfft(ir, len(x)), len(x))
+
+
+def _creak(n, times_rates, part, rng):
+    """Metal rubbing on metal under strain: stick-slip jolts at the rates given ((sample, jolts a second) pairs in
+    order) ringing the part, circular."""
+    x = np.zeros(n)
+    for s, r in times_rates:
+        x[s % n] += rng.uniform(0.4, 1.0)
+    f, a, dec = part
+    m = samples(6 * np.max(dec))
+    tt = np.arange(m) / SR
+    return _cconv(x, sum(ai * np.sin(2 * np.pi * fi * tt) * np.exp(-tt / di) for fi, ai, di in zip(f, a, dec)))
+
+
+def _jolts(n, rate, rng):
+    """Stick-slip jolt positions over n samples at rate(fraction of the loop) jolts a second."""
+    out = []
+    t = 0.0
+    while t < n / SR:
+        r = rate((t * SR / n) % 1)
+        if r > 0:
+            out.append((samples(t), r))
+            t += rng.uniform(0.7, 1.3) / r
+        else:
+            t += 0.002
+    return out
+
+
+def crank_g(rng):
+    """Loop: a heavy winch's crank (a turn in 1.2 s): a big steel pawl clacking over eight teeth to a turn, closer and
+    harder through the push, each clack a heavy strike with the pawl's bounce and the wheel ringing low, a little
+    higher as the spring tightens through the turn; the gears meshing under the hand in a fine steel chatter that
+    quickens with the push; the spring groaning with the push; the handle's loose sleeve knocking twice as it goes
+    over the top."""
+    n = samples(2.4)
+    turns = 2
+    x = np.zeros(n)
+    wheel = _steel(rng, 1100, 6500, 14, ring=(0.008, 0.02))
+    at, pace = _teeth(n, turns, 8, 0.3)
+    for s, p in zip(at, pace):
+        u = (s * turns / n) % 1
+        place(x, _strike(rng, wheel, pitch=1 + 0.04 * u, bounce=0.6, knock=0.25, f_knock=rng.uniform(900, 1200))
+              * (0.6 + 0.4 * p) * (0.85 + 0.15 * u) * rng.uniform(0.9, 1.0), s)
+    sleeve = _steel(rng, 2000, 7000, 8, ring=(0.002, 0.005))
+    for j in range(turns):
+        for k, a in ((0.0, 0.35), (0.03, 0.2)):
+            place(x, _strike(rng, sleeve, bounce=0.2) * a, int((j + 0.75) * n / turns) + samples(k))
+    fine, _ = _teeth(n, turns, 40, 0.3)
+    small = _steel(rng, 2500, 8000, 8, ring=(0.001, 0.003))
+    gears = np.zeros(n)
+    for s in fine:
+        place(gears, _strike(rng, small, bounce=0, tick=0.3) * rng.uniform(0.4, 1.0), s)
+    effort = 0.5 + 0.5 * np.sin(2 * np.pi * turns * np.arange(n) / n)
+    creak = _creak(n, _jolts(n, lambda u: 30 + 60 * (0.5 + 0.5 * np.sin(2 * np.pi * turns * u)), rng),
+                   _steel(rng, 900, 2800, 6, ring=(0.004, 0.01)), rng) * effort ** 2
+    y = x / np.max(np.abs(x)) + gears / np.max(np.abs(gears)) * 0.12 + creak / np.max(np.abs(creak)) * 0.14
+    return level(y, -3, -27, loop=True)
+
+
+def crank_h(rng):
+    """Loop: a crank winding a spring over a ratchet: a steel pawl clicking over the wheel, twelve teeth to a turn
+    (a turn in 0.9 s), quicker and harder through the push of each turn; each click a hard steel tick, the wheel
+    ringing short after it and the case knocking; the spring tightening through each turn (the clicks a little
+    higher, its metal creak growing); the gears' fine teeth turning under it."""
+    n = samples(2.7)
+    turns = 3
+    x = np.zeros(n)
+    wheel = _steel(rng, 2400, 10000, 12)
+    at, pace = _teeth(n, turns, 12, 0.35)
+    for s, p in zip(at, pace):
+        u = (s * turns / n) % 1
+        place(x, _strike(rng, wheel, pitch=1 + 0.03 * u, knock=0.3, f_knock=rng.uniform(1200, 1600))
+              * (0.55 + 0.45 * p) * rng.uniform(0.85, 1.0), s)
+    ramp = np.zeros(n)
+    for a, b in zip(at, np.roll(at, -1)):
+        k = (b - a) % n
+        place(ramp, np.linspace(0, 1, k) ** 2, a)
+    scrape = spectrum_filter(noise(n, 0, rng), lo=2500, hi=9000) * ramp
+    fine, _ = _teeth(n, turns, 72, 0.35)
+    small = _steel(rng, 3000, 9000, 8, ring=(0.001, 0.003))
+    gears = np.zeros(n)
+    for s in fine:
+        place(gears, _strike(rng, small, bounce=0, tick=0.2) * rng.uniform(0.3, 1.0), s)
+    creak = _creak(n, _jolts(n, lambda u: 40 + 90 * ((u * turns) % 1), rng), _steel(rng, 1800, 4500, 6, ring=(0.003, 0.007)), rng)
+    creak *= ((np.arange(n) * turns / n) % 1) ** 2
+    y = x / np.max(np.abs(x)) + gears / np.max(np.abs(gears)) * 0.1 + creak / np.max(np.abs(creak)) * 0.1 + nrm(scrape) * 0.012
+    return level(y, -3, -28, loop=True)
+
+
+def crank_i(rng):
+    """Loop: a key winding a clockwork spring, twist by twist (a twist in 0.6 s): each twist a run of ten fine steel
+    clicks (the click spring over the ratchet wheel), slow, quick and slow again with the wrist, rising a little and
+    harder as the spring tightens, the spring's strain creaking under them; a pause as the fingers take the key
+    again, and the pawl settling with one soft click."""
+    n = samples(2.4)
+    twists = 4
+    T = n // twists
+    x = np.zeros(n)
+    wheel = _steel(rng, 3200, 12000, 12, ring=(0.003, 0.009))
+    for j in range(twists):
+        cnt = 10
+        for k in range(cnt):
+            u = (k + 0.5) / cnt
+            at = j * T + int(T * 0.62 * (u + 0.1 * np.sin(2 * np.pi * u))) + int(rng.integers(-40, 40))
+            place(x, _strike(rng, wheel, pitch=1 + 0.05 * u, knock=0.35, f_knock=rng.uniform(1700, 2100))
+                  * (0.55 + 0.45 * u) * rng.uniform(0.85, 1.0), at)
+        place(x, _strike(rng, wheel, pitch=0.97, knock=0.2, bounce=0.1) * 0.3, j * T + int(T * 0.7))
+    creak = _creak(n, _jolts(n, lambda u: 50 + 120 * ((u * twists) % 1) / 0.62 if (u * twists) % 1 < 0.62 else 0, rng),
+                   _steel(rng, 1500, 4000, 6, ring=(0.003, 0.008)), rng)
+    creak *= np.minimum(((np.arange(n) * twists / n) % 1) / 0.62, 1) ** 2
+    y = x / np.max(np.abs(x)) + creak / np.max(np.abs(creak)) * 0.12
+    return level(y, -3, -28, loop=True)
+
+
 # ---- output and checks ------------------------------------------------------------------------------------------
 
 def k_loudness(x):
@@ -1503,10 +1669,10 @@ def make(cue, v, take):
     own = globals().get(f'{cue}_{v}')  # a draft's cue's later variants are made here, the drafts' own there
     if cue in DRAFTS:
         order = list(d.ITEMS)
-        rng = np.random.default_rng(1500 + 37 * order.index(cue) + 7 * 'abcdef'.index(v) + 1000 * take)
+        rng = np.random.default_rng(1500 + 37 * order.index(cue) + 7 * 'abcdefghi'.index(v) + 1000 * take)
         return (own or getattr(d, f'{cue}_{v}'))(rng)
     order = [c for c in CUES if c not in DRAFTS]
-    rng = np.random.default_rng(2600 + 37 * order.index(cue) + 7 * 'abcdef'.index(v) + 1000 * take)
+    rng = np.random.default_rng(2600 + 37 * order.index(cue) + 7 * 'abcdefghi'.index(v) + 1000 * take)
     return own(rng)
 
 
