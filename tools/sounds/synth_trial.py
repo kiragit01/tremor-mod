@@ -57,7 +57,7 @@ CUES = {
     # the tunnels
     'wall_blow': ('ab', False, 1), 'hole_shut': ('a', False, 1), 'tunnel_bed': ('a', True, 1),
     'air_bed': ('a', True, 1), 'ink_creep': ('adef', True, 1), 'oil_near': ('abcdef', True, 1), 'oil_gulp': ('a', False, 3),
-    'oil_sear': ('a', True, 1), 'oil_recoil': ('adefgh', False, 1), 'oil_pour': ('a', False, 1), 'bar_well': ('a', False, 1),
+    'oil_sear': ('a', True, 1), 'oil_recoil': ('adefghjkl', False, 1), 'oil_pour': ('a', False, 1), 'bar_well': ('a', False, 1),
     'oil_take': ('a', False, 1), 'cave_collapse': ('a', False, 1),
     # the belly's ending, home, the lair
     'oil_rise': ('a', False, 1), 'oil_swallow': ('adef', False, 1), 'cache_open': ('a', False, 1),
@@ -68,8 +68,8 @@ CUES = {
 }
 #: Variants that are no sound of their own but a mix of others: each playing, the game picks one of the listed
 #: variants' files at random. The same table as TrialCue.MIXES. The oil's flinch alternates a, e and h, the three
-#: the owner found nearest (2026-11-14).
-MIX = {'oil_recoil': {'m': 'aeh'}}
+#: the owner found nearest, without their slap (j, k, l; 2026-11-14).
+MIX = {'oil_recoil': {'m': 'jkl'}}
 DRAFTS = set(d.ITEMS)
 #: Files that are another cue's file as it is (the owner's choice of a sound for another place).
 SAME = {'chase_bed_a': 'plain_calm_c'}
@@ -590,15 +590,15 @@ def oil_sear_a(rng):
     return level(spectrum_filter(y, hi=8000, order=2), -6, -23, loop=True)
 
 
-def oil_recoil_a(rng):
+def oil_recoil_a(rng, slap=1.0):
     """The light finds the oil: it flinches. A burst of hiss, a wet slap as it pulls back, a squeal falling away."""
     n = samples(0.8)
     t = np.arange(n) / SR
     hiss = nrm(filt(noise(n, 0, rng), lo=1800, hi=7000)) * env(n, 0.004, 0.12)
-    slap = nrm(filt(rng.normal(size=n), lo=120, hi=900)) * env(n, 0.002, 0.03)
+    slap_ = nrm(filt(rng.normal(size=n), lo=120, hi=900)) * env(n, 0.002, 0.03)
     f = 1100 + 2100 * np.exp(-t / 0.18)
     squeal = osc(f * (1 + 0.04 * np.sin(2 * np.pi * 17 * t))) * env(n, 0.01, 0.2) * 0.25
-    return level(cave(hiss * 0.6 + slap * 0.5 + squeal, rt=0.6, wet=0.2, lp=5000, rng=rng), -3, -19, fade=0.002)
+    return level(cave(hiss * 0.6 + slap_ * 0.5 * slap + squeal, rt=0.6, wet=0.2, lp=5000, rng=rng), -3, -19, fade=0.002)
 
 
 def oil_pour_a(rng):
@@ -1445,7 +1445,7 @@ def oil_recoil_d(rng):
     return level(cave(x, rt=0.6, wet=0.2, lp=5000, rng=rng), -3, -19, fade=0.002)
 
 
-def oil_recoil_e(rng):
+def oil_recoil_e(rng, slap=1.0):
     """The light finds the oil: it shrieks thinly as it shrinks (a squeal bending up and falling away), hissing, and
     slops back."""
     n = samples(0.9)
@@ -1454,7 +1454,7 @@ def oil_recoil_e(rng):
     x = osc(f * (1 + 0.05 * np.sin(2 * np.pi * 23 * t))) * env(n, 0.01, 0.25) * 0.3
     x += nrm(filt(noise(n, 0, rng), lo=2500, hi=7500)) * env(n, 0.003, 0.15) * 0.4
     m = samples(0.3)
-    put(x, stroke(m, 300, 0.4, rng, width=0.45) * swell(m, 0.02, 0.2) * 0.45, 0.35)
+    put(x, stroke(m, 300, 0.4, rng, width=0.45) * swell(m, 0.02, 0.2) * 0.45 * slap, 0.35)
     return level(cave(x, rt=0.6, wet=0.2, lp=5000, rng=rng), -3, -23, fade=0.002)
 
 
@@ -1692,7 +1692,7 @@ def oil_recoil_g(rng):
     return level(ends(cave(x, rt=0.5, wet=0.1, lp=7000, rng=rng)[:n], 0.25), -3, -25.5, fade=0.002, drive=2)
 
 
-def oil_recoil_h(rng):
+def oil_recoil_h(rng, slap=1.0):
     """The light finds the oil and it snatches itself away: the sizzle bursts and is pulled off duller and lower as
     the burnt skin folds back into the oil, a heavy wet slop, a squeal wavering as the seared oil's does and
     breaking off."""
@@ -1704,11 +1704,26 @@ def oil_recoil_h(rng):
     x = (nrm(fry) * 0.7 + nrm(hiss) * 0.45) * shape
     x = mlp(x, 9000 * np.exp(-np.clip(t - 0.05, 0, None) / 0.25) + 1200)
     m = samples(0.25)
-    put(x, nrm(stroke(m, 500, 0.6, rng, width=0.45)) * swell(m, 0.01, 0.2) * 0.7, 0.05)
+    put(x, nrm(stroke(m, 500, 0.6, rng, width=0.45)) * swell(m, 0.01, 0.2) * 0.7 * slap, 0.05)
     f = 2300 * (1 + 0.04 * smooth(n, 6, rng) + 0.03 * np.sin(2 * np.pi * 9 * t)) * (1 + 0.15 * np.exp(-t / 0.05))
     x += _squeal(n, f, rng) * np.minimum(np.maximum(t - 0.03, 0) / 0.02, 1) * np.clip((0.42 - t) / 0.02, 0, 1) \
         * (0.7 + 0.3 * smooth(n, 20, rng)) * 0.5
     return level(ends(cave(x, rt=0.5, wet=0.1, lp=7000, rng=rng)[:n], 0.35), -3, -26, fade=0.002, drive=1.5)
+
+
+def oil_recoil_j(rng):
+    """a without the wet slap of the pulling back (the owner, 2026-11-14: the hit heard behind it; take it out)."""
+    return oil_recoil_a(rng, slap=0)
+
+
+def oil_recoil_k(rng):
+    """e without its slop back."""
+    return oil_recoil_e(rng, slap=0)
+
+
+def oil_recoil_l(rng):
+    """h without its heavy wet slop."""
+    return oil_recoil_h(rng, slap=0)
 
 
 # ---- output and checks ------------------------------------------------------------------------------------------
@@ -1754,10 +1769,15 @@ def file_of(cue, v, take):
     return f'{cue}_{v}{take + 1}' if takes > 1 else f'{cue}_{v}'
 
 
+#: Variants made from another's seed (the same recipe with one part left out): (cue, variant) -> the other.
+SEED_AS = {('oil_recoil', 'j'): 'a', ('oil_recoil', 'k'): 'e', ('oil_recoil', 'l'): 'h'}
+
+
 def make(cue, v, take):
     """The samples of one take of a cue's variant, by its recipe and seed."""
     variants, loop, takes = CUES[cue]
     own = globals().get(f'{cue}_{v}')  # a draft's cue's later variants are made here, the drafts' own there
+    v = SEED_AS.get((cue, v), v)
     if cue in DRAFTS:
         order = list(d.ITEMS)
         rng = np.random.default_rng(1500 + 37 * order.index(cue) + 7 * 'abcdefghi'.index(v) + 1000 * take)
