@@ -29,10 +29,11 @@ class DepthSpineTest {
 
     @Test
     void theBodyBendsThroughTheHeadsPastPath() {
-        // The head came round a circle of radius 600 (turning left), and is now at its top facing +x.
+        // The head came round a circle (turning left) no tighter than the body can follow to its tail with its
+        // swimming wave on it, and is now at its top facing +x.
         DepthSpine spine = new DepthSpine();
-        double r = 600;
-        for (int s = 900; s >= 0; s--) {
+        double r = 1400;
+        for (int s = (int) (1.4 * r); s >= 0; s--) {
             double a = -s / r;
             spine.record(r * Math.sin(a), 50, r - r * Math.cos(a));
         }

@@ -25,21 +25,21 @@ class DepthGazeTest {
     @Test
     void itOpensWhereThePlayerLooksAtTheFlank() {
         // The first act's opening: the player 12 blocks off the flank, looking 30 degrees off its line (the creature
-        // came from where they look): the look meets the flank 24 blocks out, and there the eye opens.
+        // came from where they look), beside the head: the look meets the flank 24 blocks out, and there the eye opens.
         double gap = 12, w = -(DepthBody.RADIUS + gap), c = Math.cos(Math.toRadians(30)), s = Math.sin(Math.toRadians(30));
-        double[] seen = DepthLook.funnelSeen(120, 0, w, c, 0, s, 28);
-        assertEquals(120 + gap / Math.tan(Math.toRadians(30)), seen[0], 1e-6);
+        double[] seen = DepthLook.funnelSeen(90, 0, w, c, 0, s, 28);
+        assertEquals(90 + gap / Math.tan(Math.toRadians(30)), seen[0], 1e-6);
         assertEquals(Math.PI, Math.abs(seen[1]), 1e-9);
         // Looked at squarely it opens at the place nearest them, as before.
-        double[] square = DepthLook.funnelSeen(120, 0, w, 0, 0, 1, 28), near = DepthLook.funnelTarget(120, 0, w);
+        double[] square = DepthLook.funnelSeen(90, 0, w, 0, 0, 1, 28), near = DepthLook.funnelTarget(90, 0, w);
         assertEquals(near[0], square[0], 1e-9);
         assertEquals(near[1], square[1], 1e-9);
         // A look that skims the flank is drawn back to within reach, still on the side they look to.
-        double[] far = DepthLook.funnelSeen(120, 0, w, Math.cos(Math.toRadians(8)), 0, Math.sin(Math.toRadians(8)), 28);
-        assertEquals(Math.sqrt(28 * 28 - gap * gap), far[0] - 120, 1e-6);
+        double[] far = DepthLook.funnelSeen(90, 0, w, Math.cos(Math.toRadians(8)), 0, Math.sin(Math.toRadians(8)), 28);
+        assertEquals(Math.sqrt(28 * 28 - gap * gap), far[0] - 90, 1e-6);
         // Looking away from it, or along it, there is no such place.
-        assertEquals(null, DepthLook.funnelSeen(120, 0, w, c, 0, -s, 28));
-        assertEquals(null, DepthLook.funnelSeen(120, 0, w, 1, 0, 0, 28));
+        assertEquals(null, DepthLook.funnelSeen(90, 0, w, c, 0, -s, 28));
+        assertEquals(null, DepthLook.funnelSeen(90, 0, w, 1, 0, 0, 28));
     }
 
     @Test

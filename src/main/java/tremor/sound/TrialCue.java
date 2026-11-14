@@ -95,8 +95,8 @@ public enum TrialCue {
     // ---- the Depth's creature
     /** Its call. */
     LEVIATHAN_MOAN("abcd", 'd', shot(1), Mix.HOSTILE, 1.0f, At.FREE),
-    /** Its body going by. */
-    LEVIATHAN_PASS("abc", 'a', shot(1), Mix.HOSTILE, 1.0f, At.FREE),
+    /** Its body going by, the whole of its length: looped, from the nearest part of its hide, by how near that is. */
+    LEVIATHAN_PASS("abc", 'a', loop(10), Mix.HOSTILE, 1.0f, At.FREE),
     /** Its eye opening. */
     EYE_OPEN("abcdef", 'd', shot(1), Mix.HOSTILE, 1.0f, At.FREE),
     /** It hunting behind the swimmer, by how near it is. */

@@ -150,11 +150,11 @@ public final class DepthLook {
 
     /**
      * Where the funnel wants to be for a camera at {@code (cu, cv, cw)} in the body's space: the point of the flank
-     * nearest it, along the body ({@code u}) and round it ({@code theta}), kept on the full body away from the head's
-     * rounding and the tail's taper.
+     * nearest it, along the body ({@code u}) and round it ({@code theta}), kept on the head's full breadth, between its
+     * rounding and its neck: where a moray's eye is.
      */
     public static double[] funnelTarget(double cu, double cv, double cw) {
-        double u = Math.max(DepthBody.HEAD + 3, Math.min(DepthBody.TAIL - 12, cu));
+        double u = Math.max(DepthBody.HEAD + 3, Math.min(DepthBody.NECK - 12, cu));
         return new double[]{u, Math.atan2(cv, cw)};
     }
 
@@ -184,7 +184,7 @@ public final class DepthLook {
             along *= k;
             theta = near + Math.IEEEremainder(theta - near, 2 * Math.PI) * k;
         }
-        return new double[]{Math.max(DepthBody.HEAD + 3, Math.min(DepthBody.TAIL - 12, cu + along)), theta};
+        return new double[]{Math.max(DepthBody.HEAD + 3, Math.min(DepthBody.NECK - 12, cu + along)), theta};
     }
 
     /** The point {@code depth} blocks under the skin at the funnel's middle {@code (u, theta)}, in the body's space. */

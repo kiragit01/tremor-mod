@@ -14,8 +14,40 @@ class DepthBodyTest {
         assertFalse(DepthBody.inside(150, 0, -160));
         assertFalse(DepthBody.inside(-1, 0, 0));
         for (double theta = -Math.PI; theta < Math.PI; theta += 0.01) {
-            assertTrue(DepthBody.radius(150, theta) >= 1.3 * 96, "thin at " + theta);
+            assertTrue(DepthBody.radius(100, theta) >= 1.3 * 96, "thin at " + theta);
         }
+        // Behind the neck its top and bottom stay beyond the farthest view from beside it.
+        for (double u = DepthBody.BODY; u <= DepthBody.TAIL; u += 3) {
+            assertTrue(DepthBody.radius(u, Math.PI / 2) > 96 && DepthBody.radius(u, -Math.PI / 2) > 96, "low at " + u);
+        }
+    }
+
+    @Test
+    void theMorayNarrowsIntoATornBladeOfATailWhoseNearFlankRunsOnAsTheHeadsAndCarriesACrest() {
+        for (double u = DepthBody.HEAD; u < DepthBody.LENGTH - DepthBody.TORN - 2; u += 2) {
+            double near = DepthBody.centerW(u) - DepthBody.radius(u, Math.PI);
+            assertTrue(Math.abs(near + DepthBody.RADIUS) < 18, "near flank " + near + " at " + u);
+        }
+        // Along the body its near flank goes by at a steady distance: no lump pokes out at the swimmer.
+        double most = -1e9, least = 1e9;
+        for (double u = DepthBody.BODY; u <= DepthBody.TAIL; u += 0.5) {
+            double near = DepthBody.centerW(u) - DepthBody.radius(u, Math.PI);
+            most = Math.max(most, near);
+            least = Math.min(least, near);
+        }
+        assertTrue(most - least < 9, "the near flank wanders " + (most - least) + " blocks");
+        double end = DepthBody.LENGTH - 10;
+        assertTrue(DepthBody.halfV(end) < 16 && DepthBody.halfV(end) > 2 * DepthBody.halfW(end), "a blade at the end");
+        boolean torn = false;
+        for (double theta = -Math.PI; theta < Math.PI; theta += 0.05) {
+            torn |= DepthBody.radius(DepthBody.LENGTH - 3, theta) == 0;
+        }
+        assertTrue(torn, "the end is torn back somewhere round it");
+        int raised = 0;
+        for (double u = DepthBody.BODY; u < DepthBody.TAIL; u += 1) {
+            raised += DepthBody.radius(u, Math.PI / 2) > DepthBody.halfV(u) + 20 ? 1 : 0;
+        }
+        assertTrue(raised > 60 && raised < 240, "plates along the back with gaps between: " + raised);
     }
 
     @Test
@@ -56,6 +88,10 @@ class DepthBodyTest {
                 assertTrue((DepthBody.open(cells[n]) & 1 << face) != 0, "drawn only where its outward face is open");
                 assertTrue((DepthBody.hidden(s) & 1 << (face ^ 1)) != 0 && (DepthBody.hidden(s) & 1 << face) == 0);
                 double shift = DepthBody.shift(s);
+                if (Math.abs(DepthBody.j(cells[n]) + 0.5) > DepthBody.halfV(i + 0.5) - 14
+                        && Math.abs(DepthBody.k(cells[n]) + 0.5 - DepthBody.centerW(i + 0.5)) < 14) {
+                    continue; // on or by a plate of the crest: torn, its blocks may stand off its jagged edge
+                }
                 assertTrue(Math.abs(shift) <= 0.75, "shift " + shift + " at " + i);
                 int[] e = step[face];
                 double t = 0.5 + shift;

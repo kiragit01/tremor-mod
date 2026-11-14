@@ -8,8 +8,9 @@ package tremor.core.depth;
  * The scene: for {@value #VOID_END} seconds nothing (the body lies just beyond sight); it drifts nearer until its side
  * is {@value #WALL_GAP} blocks from the player (a wall); after a while it slides back along its length, slowly, until
  * the eye near its head is level with the player, and stops; the eye opens and follows the player; then the body
- * gathers speed head first and goes off, drifting away as it passes, narrowing toward the tail, until the dark takes
- * it. Every move is eased in and out: nothing in it starts or stops at once, and it only slides, drifts and sways.
+ * gathers speed head first and goes off, the long body sliding by, narrowing into the tail, whose end goes past before
+ * the screen goes black. Every move is eased in and out: nothing in it starts or stops at once, and it only slides,
+ * drifts and sways.
  */
 public final class DepthMotion {
     public static final double VOID_END = 20, DRIFT_END = 30, SLIDE_START = 36, SLIDE_END = 50;
@@ -42,22 +43,24 @@ public final class DepthMotion {
     /** How far it slides back to bring its eye to the player. */
     public static final double SLIDE = 90;
     /**
-     * Going off: its top speed (blocks a second) and how long it takes to reach it; and how far it drifts aside, from
-     * {@code LEAVE_DRIFT_FROM} seconds after it set off over {@code LEAVE_DRIFT_SECONDS}: it passes in the lantern's
-     * reach for a good while, then the tail narrows and drifts off into the dark.
+     * Going off: its top speed (blocks a second) and how long it takes to reach it: fast enough that the whole of the
+     * moray, 800 blocks, goes by and its tail's end passes the player some 16 seconds after it set off, before the
+     * black (the owner, 2026-11-14: "is it really the moray? I don't see a tail"). It goes on straight, never drifting
+     * aside: the body follows its head's way and the tail blocks come loose where the straight body's end would be.
      */
-    public static final double LEAVE_SPEED = 15, LEAVE_RAMP = 6, LEAVE_DRIFT = 50, LEAVE_DRIFT_FROM = 12,
-            LEAVE_DRIFT_SECONDS = 8;
+    public static final double LEAVE_SPEED = 54, LEAVE_RAMP = 6;
 
     /**
      * The creature swimming up (the first frame chosen by default since 2026-11-13): instead of lying beside the player
      * and sliding back, it comes head first along its way from out of the dark where the player looks, from
      * {@value #APPROACH_START} seconds over to {@link #SLIDE_END}, its head's tip {@value #APPROACH} blocks short of where
      * its eye comes level with the player, its side closing in from {@value #APPROACH_GAP} blocks farther than the
-     * wall's gap; it slows to a stop with its eye on the player, then goes on the same way as before, the long body
-     * going by.
+     * wall's gap by {@value #APPROACH_CLOSED} seconds, still in the dark, before its head's tip comes level with the
+     * player: every slice of the body follows its head's way ({@link DepthSpine}), so the line it closes in on is the
+     * one the long body and the tail go by along, and the tail's loose blocks come off where its end is drawn; it slows
+     * to a stop with its eye on the player, then goes on the same way as before, the long body going by.
      */
-    public static final double APPROACH_START = 30, APPROACH = 110, APPROACH_GAP = 14;
+    public static final double APPROACH_START = 30, APPROACH = 110, APPROACH_GAP = 14, APPROACH_CLOSED = 37;
     /**
      * When the way it swims up is chosen, from the way the player faces then: as late as it can be, a second and a half
      * before its hide first comes into sight (at the visibility of 48 it is 58 blocks off here and 48 at 37.6 seconds),
@@ -85,7 +88,7 @@ public final class DepthMotion {
         if (!up || t >= LEAVE_AT) {
             return gap(t, vis);
         }
-        return WALL_GAP + APPROACH_GAP * (1 - smooth((t - APPROACH_START) / (SLIDE_END - APPROACH_START)));
+        return WALL_GAP + APPROACH_GAP * (1 - smooth((t - APPROACH_START) / (APPROACH_CLOSED - APPROACH_START)));
     }
 
     /** The name of the part of the first frame {@code up} at {@code t}. */
@@ -119,7 +122,7 @@ public final class DepthMotion {
             double far = vis + BEYOND;
             return far + (WALL_GAP - far) * smooth((t - VOID_END) / (DRIFT_END - VOID_END));
         }
-        return WALL_GAP + LEAVE_DRIFT * smooth((t - LEAVE_AT - LEAVE_DRIFT_FROM) / LEAVE_DRIFT_SECONDS);
+        return WALL_GAP;
     }
 
     /** The world z of the body's axis: the side toward the player is {@link #gap} from them, swaying a little. */

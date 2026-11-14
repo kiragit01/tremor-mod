@@ -888,7 +888,7 @@ final class DepthEyes {
             double[] s = slit(n);
             double formed = DepthRenderer.smooth(slitOpen[n]), sn = Math.sin(s[1]), cs = Math.cos(s[1]);
             double rr = DepthBody.radius(s[0], s[1]);
-            double[] o = {s[0], rr * sn, rr * cs};
+            double[] o = {s[0], rr * sn, DepthBody.centerW(s[0]) + rr * cs};
             // The socket's own axes are the flank's there (round the body at its angle).
             double[] keepB = B.clone(), keepN = N.clone();
             B[1] = cs;
@@ -1174,12 +1174,12 @@ final class DepthEyes {
     /** Slit {@code n} of those along the flank: its middle along the body and its angle round it, or null. */
     private static double[] slit(int n) {
         double u = DepthBody.HEAD + 6 + n * 7 + 3 * unit(n, 50);
-        if (u > DepthBody.TAIL + 120) {
+        if (u > DepthBody.BODY + 90) {
             return null;
         }
         // On a row of cells (its middle half a block off a whole height), within a few blocks of the flank's middle.
         int row = (int) Math.floor((unit(n, 51) - 0.5) * 9);
-        return new double[]{u, Math.PI + Math.asin((row + 0.5) / DepthBody.RADIUS)};
+        return new double[]{u, Math.PI + Math.asin((row + 0.5) / DepthBody.radius(u, Math.PI))};
     }
 
     /** Whether slice {@code i} lies near an open slit (the skin's pass asks {@link #dentMany} only there). */
@@ -1195,7 +1195,7 @@ final class DepthEyes {
 
     /** How far the hide at cell middle {@code (u, v, w)} sinks into the slits along the flank. */
     static double dentMany(double u, double v, double w) {
-        double theta = Math.atan2(v, w), most = 0;
+        double theta = Math.atan2(v, w - DepthBody.centerW(u)), most = 0;
         for (int c = 0; c < openCount; c++) {
             int n = openSlits[c];
             double[] s = slit(n);
@@ -1218,7 +1218,7 @@ final class DepthEyes {
             }
             double sn = Math.sin(s[1]), cs = Math.cos(s[1]);
             double r = DepthBody.radius(s[0], s[1]) - 1.2;
-            double[] p = {s[0] + slitPupil[n] * 1.3, r * sn, r * cs};
+            double[] p = {s[0] + slitPupil[n] * 1.3, r * sn, DepthBody.centerW(s[0]) + r * cs};
             double k = 0.7 * DepthRenderer.smooth((slitOpen[n] - 0.2) / 0.5);
             for (int x = -1; x < 1; x++) {
                 for (int y = -1; y < 2; y++) {

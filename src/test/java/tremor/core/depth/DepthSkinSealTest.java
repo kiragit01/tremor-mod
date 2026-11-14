@@ -95,13 +95,13 @@ class DepthSkinSealTest {
         double[] tilts = {0, 30, 50, 65, 75, 82};
         int rays = 0, cracks = 0;
         for (int patch = 0; patch < 48; patch++) {
-            double u = 120 + random.nextDouble() * 120, theta = random.nextDouble() * 2 * Math.PI;
+            double u = DepthBody.BODY + random.nextDouble() * 120, theta = random.nextDouble() * 2 * Math.PI;
             double rr = DepthBody.radius(u, theta), time = random.nextDouble() * 20;
-            List<Face> faces = faces(slices, u, rr * Math.sin(theta), rr * Math.cos(theta), 11, time, under);
+            List<Face> faces = faces(slices, u, rr * Math.sin(theta), DepthBody.centerW(u) + rr * Math.cos(theta), 11, time, under);
             for (int n = 0; n < 900; n++) {
                 double pu = u + (random.nextDouble() - 0.5) * 8, th = theta + (random.nextDouble() - 0.5) * 8 / rr;
                 double pr = DepthBody.radius(pu, th);
-                double[] s = {pu, pr * Math.sin(th), pr * Math.cos(th)}, g = DepthBody.normal(s[0], s[1], s[2]);
+                double[] s = {pu, pr * Math.sin(th), DepthBody.centerW(pu) + pr * Math.cos(th)}, g = DepthBody.normal(s[0], s[1], s[2]);
                 norm(g);
                 double tilt = Math.toRadians(tilts[n % tilts.length]), az = random.nextDouble() * 2 * Math.PI;
                 double[] t1 = cross(g, Math.abs(g[0]) < 0.9 ? new double[]{1, 0, 0} : new double[]{0, 1, 0});
