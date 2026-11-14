@@ -136,9 +136,9 @@ public final class TrialSoundscape {
             TUNNEL_BED = new Loop(TrialCue.TUNNEL_BED), AIR_BED = new Loop(TrialCue.AIR_BED),
             CREATURE = new Loop(TrialCue.LEVIATHAN_NEAR), BEAM = new Loop(TrialCue.UV_BEAM),
             CRANK = new Loop(TrialCue.CRANK), INK = new Loop(TrialCue.INK_CREEP), OIL = new Loop(TrialCue.OIL_NEAR),
-            SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH);
+            SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH), CHASE = new Loop(TrialCue.CHASE_BED);
     private static final Loop[] LOOPS = {CALM, WAVE_FAR, WAVE_NEAR, CARPET, LIGHT, DEPTH_BED, TUNNEL_BED, AIR_BED,
-            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR};
+            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE};
 
     /** Client ticks since the game began; the level the state below is of, and ticks in it. */
     private static int tick, inLevel;
@@ -330,7 +330,10 @@ public final class TrialSoundscape {
             double back = Mth.clamp(waveAhead, -16, 16) / Math.max(1e-9, Math.hypot(s.dirX(), s.dirZ()));
             crest = new Vec3(ear.x - s.dirX() * back, ear.y, ear.z - s.dirZ() * back);
         }
-        CALM.run(mc, on && now != TremorWastelandPayload.CAUGHT ? TrialTone.calmUnder(near) * under : 0, 1, null);
+        // The calm's bed while it is calm (and on the belly's shore); the run's own from the moment the wave sets off
+        // until the oil has them, sinking under the wave as it closes in.
+        CALM.run(mc, now == TremorWastelandPayload.CALM ? under : 0, 1, null);
+        CHASE.run(mc, now == TremorWastelandPayload.WAVE ? TrialTone.calmUnder(near) : 0, 1, null);
         WAVE_FAR.run(mc, TrialTone.waveFar(ahead) * ridge * under, 1, crest);
         WAVE_NEAR.run(mc, near * under, 1, crest);
         CARPET.run(mc, now == TremorWastelandPayload.WAVE ? TrialTone.carpet(ahead) * ridge : 0, 1, null);

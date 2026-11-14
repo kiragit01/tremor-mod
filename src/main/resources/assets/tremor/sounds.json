@@ -644,5 +644,10 @@
     "sounds": [
       "tremor:trial/lair_grow_a"
     ]
+  },
+  "trial.chase_bed.a": {
+    "sounds": [
+      "tremor:trial/chase_bed_a"
+    ]
   }
 }

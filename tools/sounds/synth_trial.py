@@ -63,8 +63,12 @@ CUES = {
     'oil_rise': ('a', False, 1), 'oil_swallow': ('a', False, 1), 'cache_open': ('a', False, 1),
     'light_enter': ('a', False, 1), 'oil_surface': ('a', False, 1), 'stain_spread': ('a', False, 1),
     'stain_recede': ('a', False, 1), 'lair_breath': ('ab', True, 1), 'lair_grow': ('a', False, 1),
+    # added later
+    'chase_bed': ('a', True, 1),
 }
 DRAFTS = set(d.ITEMS)
+#: Files that are another cue's file as it is (the owner's choice of a sound for another place).
+SAME = {'chase_bed_a': 'plain_calm_c'}
 #: What a cue's entries in sounds.json lay on every playing of it. The oil bed's step is played by the game as a
 #: block's step is, at 0.15 of its sound type's loudness and at that type's pitch (0.6, for the mud it otherwise is):
 #: twice a block's step, a slosh being more than a footfall, and its own pitch back.
@@ -956,6 +960,9 @@ def main():
                 made = None
                 if checking:
                     pass
+                elif name in SAME:
+                    shutil.copyfile(os.path.join(OUT, SAME[name] + '.ogg'), os.path.join(OUT, name + '.ogg'))
+                    note[name] = SAME[name] + "'s file as it is"
                 elif cue in DRAFTS and os.path.isfile(draft + '.ogg'):
                     shutil.copyfile(draft + '.ogg', os.path.join(OUT, name + '.ogg'))
                     if loop and seam_fails(d.decode(draft + '.ogg')) and os.path.isfile(draft + '.wav'):

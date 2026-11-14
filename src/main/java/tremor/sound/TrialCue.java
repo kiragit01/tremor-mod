@@ -148,7 +148,15 @@ public enum TrialCue {
     /** A lair, from its middle: swelled and sunk by the game with the stain's own breath. */
     LAIR_BREATH("ab", 'b', loop(20), Mix.HOSTILE, 1.0f, At.FREE),
     /** A lair grows a stage. */
-    LAIR_GROW("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 80);
+    LAIR_GROW("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 80),
+
+    // ---- added later, at the end: a cue's place is its number on the wire
+    /**
+     * The run before the wave, all round the runner, under the wave's own loops: from the moment it sets off (the
+     * petals flying ahead) until the oil has them. The owner's pick for it: the sound first made for the calm plain
+     * (its variant c), not calm enough there.
+     */
+    CHASE_BED("a", 'a', loop(40), Mix.AMBIENT, 1.0f, At.OWN);
 
     /** Where a cue is heard from ({@link #range}), and that it is heard in the dark. */
     private static final class At {
