@@ -24,6 +24,12 @@ public final class DepthRoute {
     public static final double WANDER_DEGREES = 60;
     /** How far the route may go above and below the start (blocks): 20 under the surface, far over the floor. */
     public static final double ABOVE = 18, BELOW = 60;
+    /**
+     * The lowest the route goes, whatever its start (a height in the Depth, whose bottom is 0): well above
+     * {@code DepthLunge.FLOOR_Y}, under which a swimmer is out of bounds and taken from below, and the drag that keeps
+     * them 50 blocks off the bottom, which must never be seen (the owner, 2026-11-14).
+     */
+    public static final double LOWEST = 85;
     /** The way it sets off: away from where the creature passed (+z), within this many degrees of -z. */
     public static final double SET_OFF_DEGREES = 40;
     /** The chord over which the creature's heading is taken: its turns are spread over this much of its way. */
@@ -108,7 +114,8 @@ public final class DepthRoute {
             if (random.nextBoolean()) {
                 dy = -dy;
             }
-            if (y[i - 1] + dy > sy + ABOVE || y[i - 1] + dy < sy - BELOW) {
+            double lo = Math.max(sy - BELOW, LOWEST), hi = Math.max(lo, sy + ABOVE);
+            if (y[i - 1] + dy > hi || y[i - 1] + dy < lo) {
                 dy = -dy;
             }
             double leg = legs[0] + random.nextDouble() * (legs[1] - legs[0]);
@@ -117,6 +124,8 @@ public final class DepthRoute {
             }
             // A short leg climbs or sinks less, so the way between pockets is never steep.
             dy = Math.signum(dy) * Math.min(Math.abs(dy), leg / 3);
+            // Turned back from one bound, a big step may pass the other where the band is narrow (a low start).
+            dy = Math.max(lo, Math.min(hi, y[i - 1] + dy)) - y[i - 1];
             double flat = Math.sqrt(leg * leg - dy * dy);
             x[i] = x[i - 1] + flat * Math.sin(yaw);
             y[i] = y[i - 1] + dy;

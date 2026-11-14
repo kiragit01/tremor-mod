@@ -10,7 +10,7 @@ package tremor.core.depth;
  * they are inside it. Times are seconds since it began.
  */
 public final class DepthLunge {
-    public static final double OUT_FOR = 4, FAR = 64, FLOOR_Y = 24;
+    public static final double OUT_FOR = 4, FAR = 64, FLOOR_Y = 70;
     /** The warning, and the rise's speeding part (seconds). */
     public static final double WARN = 2, RISE = 2;
     /** How far under the player its tip starts (beyond sight), and how far past their middle it goes by the end. */

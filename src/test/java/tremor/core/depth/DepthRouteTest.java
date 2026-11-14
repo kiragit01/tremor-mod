@@ -63,6 +63,19 @@ class DepthRouteTest {
         return Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, dot / len))));
     }
 
+    @Test
+    void theRouteNeverGoesDownWhereTheSwimmerIsHeldOffTheBottom() {
+        for (long seed = 0; seed < 300; seed++) {
+            for (double start : new double[]{85, 110, 150}) {
+                DepthRoute r = DepthRoute.of(seed, 0.5, start, 0.5);
+                for (int i = 0; i < r.count(); i++) {
+                    org.junit.jupiter.api.Assertions.assertTrue(r.y(i) >= DepthRoute.LOWEST - 1e-9,
+                            "seed " + seed + " from " + start + ": point " + i + " at " + r.y(i));
+                }
+            }
+        }
+    }
+
     private static double dist(double[] a, double[] b) {
         return Math.sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
     }

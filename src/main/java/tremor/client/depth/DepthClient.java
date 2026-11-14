@@ -60,6 +60,13 @@ public final class DepthClient {
      * {@code RISE_NEVER}: the surface seems near and never comes.
      */
     private static final double RISE_SLOWS = 35, RISE_NEVER = 15;
+    /**
+     * The open water has no floor to reach, and its bottom is never to be seen (the owner, 2026-11-14): swimming down
+     * slows from this height over the dimension's bottom, more and more, to nothing above {@code SINK_NEVER}; under
+     * the same height the server counts them out of bounds ({@code DepthLunge.FLOOR_Y}) and the creature takes them
+     * from below. The route never goes below {@code DepthRoute.LOWEST}.
+     */
+    private static final double SINK_SLOWS = 70, SINK_NEVER = 50;
     /** How strongly the drifting snow is drawn down now (0..1): the creature coming up from below. */
     private static double pull;
 
@@ -588,6 +595,16 @@ public final class DepthClient {
             Vec3 m = player.getDeltaMovement();
             if (m.y > most) {
                 player.setDeltaMovement(m.x, most, m.z);
+            }
+        }
+        if (player.isInWater() && state().tunnels() < 0 && player.getY() < SINK_SLOWS) {
+            // The same drag on the player's own sinking, mirrored, in the open water only (the tunnels' way goes where
+            // it goes): at the bottom the cap is above nothing by more than a sprint-swim's push, so they hang there.
+            double k = Math.max(0, 1 - (SINK_SLOWS - player.getY()) / (SINK_SLOWS - SINK_NEVER));
+            double least = -0.2 * k * k + 0.1 * (1 - k);
+            Vec3 m = player.getDeltaMovement();
+            if (m.y < least) {
+                player.setDeltaMovement(m.x, least, m.z);
             }
         }
         double t = time(0);
