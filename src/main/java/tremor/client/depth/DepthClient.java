@@ -45,10 +45,13 @@ public final class DepthClient {
     /** How fast the fog's colour follows the view (time constant, seconds): a sense of light, not a switch. */
     private static final double COLOUR_EASE = 0.6;
     /** Marine snow: how far round the camera it drifts (blocks) and how much of it at a time. */
-    private static final double SNOW_RADIUS = 16;
-    private static final int SNOW_PER_TICK = 2;
-    /** None nearer the camera than this (blocks), coming in from nothing out to {@link #SNOW_FULL}: never in the face. */
-    private static final double SNOW_NEAR = 5, SNOW_FULL = 9;
+    private static final double SNOW_RADIUS = 20;
+    private static final int SNOW_PER_TICK = 3;
+    /**
+     * None nearer the camera than this (blocks), coming in from nothing out to {@link #SNOW_FULL}: never in the face
+     * (the owner, 2026-11-14: at 5 blocks it still looked big).
+     */
+    private static final double SNOW_NEAR = 10, SNOW_FULL = 14;
     /** The slow current the snow drifts on (blocks a tick): level, a little sinking, the same way everywhere. */
     private static final double[] CURRENT = {0.0042, -0.0018, 0.0026};
     /** How far round a plain lamp floating lit its halo of specks reaches (blocks). */
@@ -287,28 +290,6 @@ public final class DepthClient {
     }
 
     /** Whether the client's level is the Depth. */
-    /** The game's own specks in water ({@code underwater}) are not made nearer the eye than this in the Depth. */
-    private static final double SPECK_NEAR = 4;
-
-    /**
-     * The game's own specks drifting in water are made all round the player, right up to the eye, where one reads as
-     * a big flake in the face (the owner, 2026-11-14): in the Depth none is made nearer than {@link #SPECK_NEAR}.
-     * The game's maker of them stays, wrapped; anywhere else it is as it was.
-     */
-    public static void onRegisterParticles(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
-        event.registerSpriteSet(net.minecraft.core.particles.ParticleTypes.UNDERWATER, sprites -> {
-            net.minecraft.client.particle.ParticleProvider<net.minecraft.core.particles.SimpleParticleType> game =
-                    new net.minecraft.client.particle.SuspendedParticle.UnderwaterProvider(sprites);
-            return (type, level, x, y, z, dx, dy, dz) -> {
-                if (here() && Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
-                        .distanceToSqr(x, y, z) < SPECK_NEAR * SPECK_NEAR) {
-                    return null;
-                }
-                return game.createParticle(type, level, x, y, z, dx, dy, dz);
-            };
-        });
-    }
-
     public static boolean here() {
         ClientLevel level = Minecraft.getInstance().level;
         return level != null && level.dimension() == Depth.KEY;
@@ -710,7 +691,7 @@ public final class DepthClient {
             // Drawn down toward what comes up from below.
             yd -= 0.006 * pull;
             // And no large ones near the camera: the nearer, the smaller.
-            quadSize = (float) (size * Math.min(1, d / (halo ? 4 : 12)));
+            quadSize = (float) (size * Math.min(1, d / (halo ? 4 : 16)));
         }
 
         @Override
