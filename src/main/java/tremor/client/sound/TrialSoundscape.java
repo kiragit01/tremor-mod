@@ -316,7 +316,9 @@ public final class TrialSoundscape {
             phaseAge++;
         }
         boolean on = now != TremorWastelandPayload.NONE;
-        boolean waving = on && shore == null && s.waveStart() >= 0 && tick - waveTick <= 4;
+        // Told every frame: a frame that takes up to half a second (the field scanned anew as the runner moves on)
+        // must not let the wave's loops drop out and come back.
+        boolean waving = on && shore == null && s.waveStart() >= 0 && tick - waveTick <= 10;
         double ahead = waving ? waveAhead : Double.POSITIVE_INFINITY, ridge = waving ? waveRidge : 0;
         if (now == TremorWastelandPayload.CAUGHT) {
             ridge = 0; // taken: nothing of it is heard after its slam
@@ -369,7 +371,8 @@ public final class TrialSoundscape {
         // The beds: open water, the tunnels' water, and air wherever the head is out of it.
         double wet = water ? 1 : WATER_FROM_AIR;
         double stare = first && t >= DepthMotion.OPEN_AT && t < DepthMotion.LEAVE_AT ? STARE_BED : 1;
-        DEPTH_BED.run(mc, here && !tunnels ? wet * stare : 0, 1, null);
+        // Not begun anew in the black that ends a run (the Depth's state is over then, before the move).
+        DEPTH_BED.run(mc, here && !tunnels && (on || place > 0.5f) ? wet * stare : 0, 1, null);
         TUNNEL_BED.run(mc, tunnels ? wet : 0, 1, null);
         AIR_BED.run(mc, on && !water && !underOil ? 1 : 0, 1, null); // not in the dark of arrival, before there is water
 

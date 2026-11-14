@@ -1,8 +1,11 @@
-# The trial's sounds from the taking through the wasteland into the Depth's first half minute, on easy, by the
-# autopilot that sprints and jumps (a plain sprint is caught: sounds-caught.txt): for the cue log (TREMOR_CUE_LOG=<file> in the environment; tools/sounds/cue_log.py reads it).
-# Heard on the way: the taking, the calm, the wave far and near and its carpet underfoot, the light, the steps in the
-# oil, the oil's grip, the plunge and the sinking, the move, the Depth's bed, the first call.
-# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-wasteland.txt -Ptremor_autotest_timeout=600
+# The trial's sounds from the taking through the wasteland into the Depth, on easy, by the autopilot that sprints and
+# jumps (a plain sprint is caught: sounds-caught.txt): for the cue log (TREMOR_CUE_LOG=<file> in the environment;
+# tools/sounds/cue_log.py reads it). Heard on the way: the taking, the calm, the run's own bed from the moment the
+# wave sets off, the wave far and near and its carpet underfoot, the light, the steps in the oil, the oil's grip, the
+# plunge and the sinking (the run's bed going out), the move, the Depth's bed, the first call; then on the route the
+# lamp's own (the ultraviolet shone until it is spent, its key pressed with nothing left, the crank wound until it is
+# full) and the autopilot up into the first shelter's air (no breath of our own there: the game has its own).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-wasteland.txt -Ptremor_autotest_timeout=900
 cmd tremor status on
 render 10
 cmd gamerule sendCommandFeedback false
@@ -24,6 +27,26 @@ log --- the oil into the Depth
 cmd tremor depth autopilot off
 waitfor 600 depth: VOID
 wait 360
+cmd tremor depth at 76
+waitfor 400 depth: ROUTE
+log --- the lamp's own: shone until spent, pressed when spent, cranked full
+cmd tremor depth breathe 90
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+wait 20
+cmd tremor depth uv
+wait 140
+cmd tremor depth uv
+wait 10
+hold attack 4
+wait 20
+hold use 140
+wait 30
+log --- up into the first shelter's air
+cmd item replace entity @s weapon.mainhand with minecraft:air
+cmd tremor depth autopilot flawless
+waitfor 900 depth: CHASE
+wait 200
+cmd tremor depth autopilot off
 cmd tremor depth leave
 wait 100
 cmd tremor lair clear
