@@ -66,6 +66,10 @@ CUES = {
     # added later
     'chase_bed': ('a', True, 1),
 }
+#: Variants that are no sound of their own but a mix of others: each playing, the game picks one of the listed
+#: variants' files at random. The same table as TrialCue.MIXES. The oil's flinch alternates a, e and h, the three
+#: the owner found nearest (2026-11-14).
+MIX = {'oil_recoil': {'m': 'aeh'}}
 DRAFTS = set(d.ITEMS)
 #: Files that are another cue's file as it is (the owner's choice of a sound for another place).
 SAME = {'chase_bed_a': 'plain_calm_c'}
@@ -1846,6 +1850,10 @@ def write_json():
         for v in variants:
             files = f',{nl}'.join(f'      {{"name": "tremor:trial/{file_of(cue, v, k)}"{ENTRY[cue]}}}' if cue in ENTRY
                                   else f'      "tremor:trial/{file_of(cue, v, k)}"' for k in range(takes))
+            body += f',{nl}  "trial.{cue}.{v}": {{{nl}    "sounds": [{nl}{files}{nl}    ]{nl}  }}'
+    for cue, mixes in MIX.items():
+        for v, of in mixes.items():
+            files = f',{nl}'.join(f'      "tremor:trial/{file_of(cue, x, 0)}"' for x in of)
             body += f',{nl}  "trial.{cue}.{v}": {{{nl}    "sounds": [{nl}{files}{nl}    ]{nl}  }}'
     with open(JSON, 'w', encoding='utf-8', newline='') as f:
         f.write(body + nl + '}' + nl)

@@ -928,5 +928,12 @@
     "sounds": [
       "tremor:trial/chase_bed_a"
     ]
+  },
+  "trial.oil_recoil.m": {
+    "sounds": [
+      "tremor:trial/oil_recoil_a",
+      "tremor:trial/oil_recoil_e",
+      "tremor:trial/oil_recoil_h"
+    ]
   }
 }
