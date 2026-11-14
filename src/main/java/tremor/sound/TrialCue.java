@@ -41,21 +41,21 @@ public enum TrialCue {
     /** The light over the abyss, from the light. */
     ABYSS_LIGHT("abc", 'b', loop(12), Mix.AMBIENT, 1.0f, At.FREE),
     /** A step in the shallow oil: the oil bed's step sound, played by the game as any block's is. */
-    OIL_STEP("abcdef", 'd', shot(4), Mix.PLAYERS, 1.0f, 16),
+    OIL_STEP("abcdef", 'e', shot(4), Mix.PLAYERS, 1.0f, 16),
     /** The head going under the oil. */
-    OIL_PLUNGE("abcdef", 'd', shot(1), Mix.PLAYERS, 0.75f, At.OWN),
+    OIL_PLUNGE("abcdef", 'f', shot(1), Mix.PLAYERS, 0.75f, At.OWN),
     /** Drawn down through the oil into the dark, to silence. */
     OIL_SINK("abc", 'b', shot(1), Mix.PLAYERS, 0.8f, At.OWN, At.DARK),
     /** The head coming up out of the oil. */
     OIL_SURFACE("adef", 'd', shot(1), Mix.PLAYERS, 0.9f, At.OWN),
     /** Caught by the wave: the ground shut over the head. */
-    WAVE_TAKE("adef", 'd', shot(1), Mix.HOSTILE, 1.0f, At.OWN, At.DARK),
+    WAVE_TAKE("adef", 'f', shot(1), Mix.HOSTILE, 1.0f, At.OWN, At.DARK),
 
     // ---- the ritual and the taking
     /** A shard given to the ground is answered from below. */
     RITUAL_SHARD("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 32),
     /** The stillness falls. */
-    RITUAL_HUSH("adef", 'd', shot(1), Mix.HOSTILE, 0.9f, At.OWN),
+    RITUAL_HUSH("adef", 'e', shot(1), Mix.HOSTILE, 0.9f, At.OWN),
     /** The multitude rises far round the player. */
     RITUAL_CALL("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 96),
     /** Two of the multitude become one. */
@@ -75,7 +75,7 @@ public enum TrialCue {
     /** The ultraviolet struck. */
     UV_ON("adef", 'e', shot(1), Mix.PLAYERS, 0.9f, At.OWN),
     /** The ultraviolet shining. */
-    UV_BEAM("abdef", 'e', loop(3), Mix.PLAYERS, 0.9f, At.OWN),
+    UV_BEAM("abdef", 'd', loop(3), Mix.PLAYERS, 0.9f, At.OWN),
     /** Its charge gone while it shone. */
     UV_DEAD("a", 'a', shot(1), Mix.PLAYERS, 1.0f, At.OWN),
     /** Its key pressed with no charge left. */
@@ -83,7 +83,7 @@ public enum TrialCue {
     /** Wound full. */
     UV_FULL("a", 'a', shot(1), Mix.PLAYERS, 0.8f, At.OWN),
     /** The crank wound. */
-    CRANK("adef", 'd', loop(5), Mix.PLAYERS, 0.8f, At.OWN),
+    CRANK("adefghi", 'i', loop(5), Mix.PLAYERS, 0.8f, At.OWN),
     /**
      * A breath drawn as the head comes out into a pocket's air: not played (the owner: the game's own sound of coming
      * up out of water is enough). Kept in its place: a cue's place is its number on the wire and its seed.
@@ -94,7 +94,7 @@ public enum TrialCue {
 
     // ---- the Depth's creature
     /** Its call. */
-    LEVIATHAN_MOAN("abcd", 'b', shot(1), Mix.HOSTILE, 1.0f, At.FREE),
+    LEVIATHAN_MOAN("abcd", 'd', shot(1), Mix.HOSTILE, 1.0f, At.FREE),
     /** Its body going by. */
     LEVIATHAN_PASS("abc", 'a', shot(1), Mix.HOSTILE, 1.0f, At.FREE),
     /** Its eye opening. */
@@ -122,7 +122,7 @@ public enum TrialCue {
     /** It seared by the ultraviolet, from the seared place. */
     OIL_SEAR("a", 'a', loop(4), Mix.HOSTILE, 1.0f, At.FREE),
     /** It flinching as the light first finds it. */
-    OIL_RECOIL("ade", 'a', shot(1), Mix.HOSTILE, 1.0f, 40),
+    OIL_RECOIL("adefgh", 'f', shot(1), Mix.HOSTILE, 1.0f, 40),
     /** It let loose into the hole after the swimmer. */
     OIL_POUR("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 64),
     /** An oil welling out to bar a crossing. */
@@ -142,7 +142,7 @@ public enum TrialCue {
     /** Into the light. */
     LIGHT_ENTER("a", 'a', shot(1), Mix.AMBIENT, 1.0f, At.OWN, At.DARK),
     /** The oil spreading over the ground from a middle. */
-    STAIN_SPREAD("adef", 'd', shot(1), Mix.BLOCKS, 0.9f, 32),
+    STAIN_SPREAD("adef", 'f', shot(1), Mix.BLOCKS, 0.9f, 32),
     /** The oil drawing back into the ground. */
     STAIN_RECEDE("adef", 'd', shot(1), Mix.BLOCKS, 0.9f, 32),
     /** A lair, from its middle: swelled and sunk by the game with the stain's own breath. */
