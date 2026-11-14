@@ -32,14 +32,22 @@ import tremor.network.TremorBellyStainPayload;
  * The belly's oil on the ground as one continuous stain on the world's pixel grid ({@link SwallowStain}, the same
  * stain as the swallow's bog): every texel of the top faces round its middle, and of the side faces down a step, goes
  * black at its own time, drawn with the oil's own texture as runs of texels just off the real faces; it draws back the
- * way it came. Nothing of the world changes for it. What of each face stays the same is worked out once per stain and
- * kept. Plants standing on it are drawn again over themselves, darkened with it (as the swallow's paint does). Render
- * thread only.
+ * way it came. It lies on the ground at its own height (the floor of a pit, a trench or a tunnel the player stands
+ * in, not the ground over it), and a wall rising from that ground it climbs only a little way, to a ragged edge
+ * ({@link SwallowStain#climbs}). Nothing of the world changes for it. What of each face stays the same is worked out
+ * once per stain and kept. Plants standing on it are drawn again over themselves, darkened with it (as the swallow's
+ * paint does). Render thread only.
  */
 public final class BellyStainPaint {
     private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
     /** How far round its middle the stain is looked for (blocks: it reaches 6.3 at most, a tongue), and up and down. */
     private static final int REACH = 7, UP = 3, DOWN = 4;
+    /**
+     * Ground up to a block over the stain's own is its ground too (a step); higher ground is a wall round it, whose
+     * top it leaves alone and whose face it climbs only a little: taken over the top and two blocks down every side,
+     * the walls of a pit or a trench the player was held in went black from top to bottom (the frames of the escapes).
+     */
+    private static final double STEP = 1 + 1e-6;
     /** How far a run lies out of its face (blocks), more far off, as the swallow's paint does. */
     private static final float LIFT = 0.0015f, LIFT_DISTANCE = 16;
     /** How far a plant's dark copy is drawn toward the camera (blocks). */
@@ -112,7 +120,7 @@ public final class BellyStainPaint {
     private static void draw(VertexConsumer out, MultiBufferSource.BufferSource buffers, Matrix4f m, ClientLevel level,
                              Stain s, double seconds, double share,
                              Vec3 cam, TextureAtlasSprite sprite) {
-        double fx = s.p.x(), fz = s.p.z();
+        double fx = s.p.x(), fz = s.p.z(), ground = s.p.y();
         int bx = net.minecraft.util.Mth.floor(fx), by = net.minecraft.util.Mth.floor(s.p.y() - 1e-3);
         int bz = net.minecraft.util.Mth.floor(fz);
         int span = 2 * REACH + 3;
@@ -120,19 +128,19 @@ public final class BellyStainPaint {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < span; i++) {
             for (int j = 0; j < span; j++) {
-                surface[i * span + j] = surface(level, bx - REACH - 1 + i, by, bz - REACH - 1 + j, pos);
+                surface[i * span + j] = surface(level, bx - REACH - 1 + i, by, bz - REACH - 1 + j, ground, pos);
             }
         }
         for (int i = 1; i < span - 1; i++) {
             for (int j = 1; j < span - 1; j++) {
                 int x = bx - REACH - 1 + i, z = bz - REACH - 1 + j;
                 double top = surface[i * span + j];
-                if (Double.isNaN(top) || Math.hypot(x + 0.5 - fx, z + 0.5 - fz) > REACH) {
-                    continue;
+                if (Double.isNaN(top) || top - ground > STEP || Math.hypot(x + 0.5 - fx, z + 0.5 - fz) > REACH) {
+                    continue; // nothing to lie on, or the top of a wall round its ground
                 }
                 int y = (int) Math.ceil(top) - 1;
                 int covered = face(out, m, level, s, x, y, z, Direction.UP, top - y, 0, 16, seconds, share, cam,
-                        sprite, pos);
+                        sprite, pos, Double.NaN);
                 if (covered > 0) {
                     for (int up = 1; up <= 2; up++) {
                         plant(buffers, m, level, pos.set(x, y + up, z), cam, covered / 256.0);
@@ -140,14 +148,29 @@ public final class BellyStainPaint {
                     out = buffers.getBuffer(RenderType.solid()); // a plant's layer may have closed the batch
                 }
                 for (Direction d : Direction.Plane.HORIZONTAL) {
-                    // The side down to the neighbour's ground: a step, a slope, a layer lower.
                     double low = surface[(i + d.getStepX()) * span + j + d.getStepZ()];
+                    int nx = x + d.getStepX(), nz = z + d.getStepZ();
+                    if (!(low - ground <= STEP) && solid(level, pos.set(nx, (int) Math.floor(top), nz))) {
+                        // A wall rising from this ground: up its face from the foot, a little way.
+                        for (int vy = (int) Math.floor(top); vy < top + SwallowStain.CREEP_MOST
+                                && solid(level, pos.set(nx, vy, nz)); vy++) {
+                            int v0 = (int) Math.round(Math.max(0, top - vy) * 16);
+                            int v1 = (int) Math.round(Math.min(1, top + SwallowStain.CREEP_MOST - vy) * 16);
+                            if (v1 > v0) {
+                                face(out, m, level, s, nx, vy, nz, d.getOpposite(), 1, v0, v1, seconds, share, cam,
+                                        sprite, pos, top);
+                            }
+                        }
+                        continue;
+                    }
+                    // The side down to the neighbour's ground: a step, a slope, a layer lower.
                     low = Double.isNaN(low) ? top - 2 : Math.max(top - 2, low);
                     for (int vy = y; vy >= Math.floor(low) && low < top; vy--) {
                         int v0 = (int) Math.round(Math.max(0, low - vy) * 16);
                         int v1 = (int) Math.round(Math.min(1, top - vy) * 16);
                         if (v1 > v0) {
-                            face(out, m, level, s, x, vy, z, d, 1, v0, v1, seconds, share, cam, sprite, pos);
+                            face(out, m, level, s, x, vy, z, d, 1, v0, v1, seconds, share, cam, sprite, pos,
+                                    Double.NaN);
                         }
                     }
                 }
@@ -157,11 +180,12 @@ public final class BellyStainPaint {
 
     /**
      * The stained texels of face {@code d} of voxel (x, y, z), rows {@code v0..v1} only; the top face lowered to
-     * {@code height} of the block (a layer, the oil's bed).
+     * {@code height} of the block (a layer, the oil's bed). The face of a wall rising from ground at {@code climb}
+     * (NaN: not a wall) only as far up as the stain climbs it ({@link SwallowStain#climbs}).
      */
     private static int face(VertexConsumer out, Matrix4f m, ClientLevel level, Stain s, int x, int y, int z,
                              Direction d, double height, int v0, int v1, double seconds, double share, Vec3 cam,
-                             TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos) {
+                             TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos, double climb) {
         int f = d.ordinal();
         long key = BlockPos.asLong(x, y, z) ^ (long) f << 61;
         float[] kept = s.faces.get(key);
@@ -178,13 +202,26 @@ public final class BellyStainPaint {
                 rows[r] = 0;
             }
         }
+        int[] o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
+        if (!Double.isNaN(climb)) {
+            for (int r = v0; r < v1; r++) {
+                double rise = y + (r + 0.5) / 16 - climb; // a wall's rows run up (AXIS_V)
+                for (int u = 0; u < 16; u++) {
+                    int tx = (int) Math.floor(16 * (x + o[0]) + a[0] * (u + 0.5));
+                    int tz = (int) Math.floor(16 * (z + o[2]) + a[2] * (u + 0.5));
+                    if ((rows[r] >> u & 1) != 0
+                            && !SwallowStain.climbs(tx, tz, rise, kept[5 * (r * 16 + u)], seconds)) {
+                        rows[r] &= ~(1 << u);
+                    }
+                }
+            }
+        }
         int light = LevelRenderer.getLightColor(level, pos.set(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()));
         float ox = (float) (x - cam.x), oy = (float) (y - cam.y - (d == Direction.UP ? 1 - height : 0)),
                 oz = (float) (z - cam.z);
         float lift = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
         int g = Math.min(255, Math.round(255 * shade[f]));
         int colour = 0xFF000000 | g << 16 | g << 8 | g;
-        int[] o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
         int count = SwallowBlots.rects(rows, 0, rects);
         for (int k = 0; k < count; k++) {
@@ -274,23 +311,41 @@ public final class BellyStainPaint {
     }
 
     /**
-     * The height of the ground's surface at column (x, z) near y: the top of the first block from a few above down
-     * to a few below that has a shape (a layer, the oil's bed, a full block), or NaN.
+     * The height of the ground's surface at column (x, z) nearest to {@code near}, from a few blocks above y to a few
+     * below: the top of a block that has a shape (a layer, the oil's bed, a full block) with none over it, or NaN. The
+     * nearest, not the highest: in a tunnel the floor the stain spreads on, not the ground over its roof.
      */
-    private static double surface(ClientLevel level, int x, int y, int z, BlockPos.MutableBlockPos pos) {
+    private static double surface(ClientLevel level, int x, int y, int z, double near, BlockPos.MutableBlockPos pos) {
+        double best = Double.NaN;
+        boolean open = Double.isNaN(top(level, x, y + UP + 1, z, pos));
         for (int at = y + UP; at >= y - DOWN; at--) {
-            BlockState state = level.getBlockState(pos.set(x, at, z));
-            if (state.isAir() || !state.getFluidState().isEmpty() && !state.is(tremor.block.TremorBlocks.OIL_BED.get())) {
-                continue;
+            double top = top(level, x, at, z, pos);
+            if (open && !Double.isNaN(top) && (Double.isNaN(best) || Math.abs(top - near) < Math.abs(best - near))) {
+                best = top;
             }
-            if (state.is(tremor.block.TremorBlocks.QUICKSAND.get())) {
-                return at + 1; // a bog's mud is drawn as the whole block it was, however far it has given way
-            }
-            var shape = state.getCollisionShape(level, pos);
-            if (!shape.isEmpty() && state.isSolidRender(level, pos) || !shape.isEmpty() && shape.max(Direction.Axis.Y) < 1) {
-                return at + shape.max(Direction.Axis.Y);
-            }
+            open = Double.isNaN(top);
+        }
+        return best;
+    }
+
+    /** The top of the block at (x, at, z) if it has a shape the stain lies on (a layer, the oil's bed, a full block), else NaN. */
+    private static double top(ClientLevel level, int x, int at, int z, BlockPos.MutableBlockPos pos) {
+        BlockState state = level.getBlockState(pos.set(x, at, z));
+        if (state.isAir() || !state.getFluidState().isEmpty() && !state.is(tremor.block.TremorBlocks.OIL_BED.get())) {
+            return Double.NaN;
+        }
+        if (state.is(tremor.block.TremorBlocks.QUICKSAND.get())) {
+            return at + 1; // a bog's mud is drawn as the whole block it was, however far it has given way
+        }
+        var shape = state.getCollisionShape(level, pos);
+        if (!shape.isEmpty() && state.isSolidRender(level, pos) || !shape.isEmpty() && shape.max(Direction.Axis.Y) < 1) {
+            return at + shape.max(Direction.Axis.Y);
         }
         return Double.NaN;
+    }
+
+    /** Whether the block at {@code pos} is whole and opaque: a wall's face the stain may climb. */
+    private static boolean solid(ClientLevel level, BlockPos pos) {
+        return level.getBlockState(pos).isSolidRender(level, pos);
     }
 }

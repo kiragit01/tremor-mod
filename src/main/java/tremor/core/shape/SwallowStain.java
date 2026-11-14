@@ -30,6 +30,15 @@ public final class SwallowStain {
 
     /** The latest a texel can come (seconds), so the drawing back has the whole stain's span. */
     private static final double LAST = START + OUT * (REACH + REACH_MORE + TONGUE) + WAVER + JITTER;
+    /**
+     * A wall rising from the ground the stain lies on takes it up at least this far (blocks), up to this much farther
+     * by a slow noise along it (over this many texels) and this much by each texel's own chance; it climbs there this
+     * slowly (seconds a block) after the texel's own time. Taken up the whole wall, a pit or a trench the player was
+     * held in went black from top to bottom and read as a hole of nothing (the frames of the escapes).
+     */
+    private static final double CREEP = 0.1, CREEP_MORE = 0.75, CREEP_SCALE = 0.12, CREEP_GRAIN = 0.15, CLIMB = 0.7;
+    /** The farthest up a wall the stain climbs anywhere (blocks). */
+    public static final double CREEP_MOST = CREEP + CREEP_MORE + CREEP_GRAIN;
 
     private SwallowStain() {
     }
@@ -157,6 +166,20 @@ public final class SwallowStain {
             }
         }
         return out;
+    }
+
+    /**
+     * Whether a texel of a wall rising from the stain's ground, {@code rise} blocks over that ground, at the column
+     * {@code (tx, tz)} of the grid, is reached {@code seconds} into the stain, its own time being {@code time}: only a
+     * little way up, to a ragged edge, and climbing there over a while.
+     */
+    public static boolean climbs(int tx, int tz, double rise, double time, double seconds) {
+        return rise <= creep(tx, tz) && seconds >= time + CLIMB * Math.max(0, rise);
+    }
+
+    /** How far up a wall the stain climbs at the column {@code (tx, tz)} of the grid (blocks). */
+    static double creep(int tx, int tz) {
+        return CREEP + CREEP_MORE * noise(tx * CREEP_SCALE, 0, tz * CREEP_SCALE, 31) + CREEP_GRAIN * unit(tx, 0, tz, 32);
     }
 
     /** {@link #mask(int, int, int, int, double, double, double, double, int[], int)} of a kept {@link #face}. */
