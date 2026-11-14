@@ -56,6 +56,17 @@ class TrialCueTest {
                 wanted.add(key);
                 List<String> files = events.get(key);
                 assertNotNull(files, "sounds.json has no event trial." + key);
+                String mix = TrialCue.MIXES.get(key);
+                if (mix != null) {
+                    assertEquals(mix.length(), files.size(), "files of the mix trial." + key);
+                    for (char of : mix.toCharArray()) {
+                        assertTrue(cue.variants.indexOf(of) >= 0 && TrialCue.MIXES.get(cue.id + "." + of) == null,
+                                "trial." + key + " mixes a variant it does not have: " + of);
+                        assertTrue(files.contains("trial/" + cue.id + "_" + of), "trial." + key + " lacks " + of);
+                    }
+                    assertEquals("trial." + key, cue.event(variant));
+                    continue;
+                }
                 assertEquals(cue.takes, files.size(), "takes of trial." + key);
                 for (int take = 0; take < cue.takes; take++) {
                     String file = "trial/" + cue.id + "_" + variant + (cue.takes > 1 ? String.valueOf(take + 1) : "");

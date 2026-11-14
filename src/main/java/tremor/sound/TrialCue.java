@@ -83,7 +83,7 @@ public enum TrialCue {
     /** Wound full. */
     UV_FULL("a", 'a', shot(1), Mix.PLAYERS, 0.8f, At.OWN),
     /** The crank wound. */
-    CRANK("adefghi", 'i', loop(5), Mix.PLAYERS, 0.8f, At.OWN),
+    CRANK("adefghi", 'h', loop(5), Mix.PLAYERS, 0.8f, At.OWN),
     /**
      * A breath drawn as the head comes out into a pocket's air: not played (the owner: the game's own sound of coming
      * up out of water is enough). Kept in its place: a cue's place is its number on the wire and its seed.
@@ -122,7 +122,7 @@ public enum TrialCue {
     /** It seared by the ultraviolet, from the seared place. */
     OIL_SEAR("a", 'a', loop(4), Mix.HOSTILE, 1.0f, At.FREE),
     /** It flinching as the light first finds it. */
-    OIL_RECOIL("adefgh", 'f', shot(1), Mix.HOSTILE, 1.0f, 40),
+    OIL_RECOIL("adefghjklm", 'm', shot(1), Mix.HOSTILE, 1.0f, 40),
     /** It let loose into the hole after the swimmer. */
     OIL_POUR("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 64),
     /** An oil welling out to bar a crossing. */
@@ -157,6 +157,14 @@ public enum TrialCue {
      * (its variant c), not calm enough there.
      */
     CHASE_BED("a", 'a', loop(40), Mix.AMBIENT, 1.0f, At.OWN);
+
+    /**
+     * Variants that are no sound of their own but a mix of others, by {@code <cue>.<variant>}: each playing, the game
+     * picks one of the listed variants' files at random ({@code tools/sounds/synth_trial.py} MIX writes their events).
+     * The oil's flinch alternates a, e and h, the three the owner found nearest (2026-11-14: "может, их чередовать"),
+     * each without the wet slap he heard behind them (j, k, l).
+     */
+    public static final java.util.Map<String, String> MIXES = java.util.Map.of("oil_recoil.m", "jkl");
 
     /** Where a cue is heard from ({@link #range}), and that it is heard in the dark. */
     private static final class At {

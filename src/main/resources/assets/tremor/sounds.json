@@ -794,6 +794,21 @@
       "tremor:trial/oil_recoil_h"
     ]
   },
+  "trial.oil_recoil.j": {
+    "sounds": [
+      "tremor:trial/oil_recoil_j"
+    ]
+  },
+  "trial.oil_recoil.k": {
+    "sounds": [
+      "tremor:trial/oil_recoil_k"
+    ]
+  },
+  "trial.oil_recoil.l": {
+    "sounds": [
+      "tremor:trial/oil_recoil_l"
+    ]
+  },
   "trial.oil_pour.a": {
     "sounds": [
       "tremor:trial/oil_pour_a"
@@ -927,6 +942,13 @@
   "trial.chase_bed.a": {
     "sounds": [
       "tremor:trial/chase_bed_a"
+    ]
+  },
+  "trial.oil_recoil.m": {
+    "sounds": [
+      "tremor:trial/oil_recoil_j",
+      "tremor:trial/oil_recoil_k",
+      "tremor:trial/oil_recoil_l"
     ]
   }
 }
