@@ -156,7 +156,12 @@ public enum TrialCue {
      * petals flying ahead) until the oil has them. The owner's pick for it: the sound first made for the calm plain
      * (its variant c), not calm enough there.
      */
-    CHASE_BED("a", 'a', loop(40), Mix.AMBIENT, 1.0f, At.OWN);
+    CHASE_BED("a", 'a', loop(40), Mix.AMBIENT, 1.0f, At.OWN),
+    /**
+     * The plain lamp faltering as the oil closes in behind in the tunnels, fighting to stay lit: its buzz dropping out
+     * and catching, sputters of crackle; as loud as its beam is dimmed this tick ({@code DepthLampFalter}).
+     */
+    LAMP_FALTER("a", 'a', loop(4), Mix.PLAYERS, 0.9f, At.OWN);
 
     /**
      * Variants that are no sound of their own but a mix of others, by {@code <cue>.<variant>}: each playing, the game

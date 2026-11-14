@@ -566,6 +566,10 @@ public final class DepthClient {
                     ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "crank"),
                     (stack, level, entity, seed) -> entity != null && entity.isUsingItem() && entity.getUseItem() == stack
                             ? (entity.getTicksUsingItem() / 2 % 4) / 4f : 0f);
+            // The plain lamp's lens flickers with its beam as the oil closes in (DepthLampFalter, sent with the oil).
+            net.minecraft.client.renderer.item.ItemProperties.register(tremor.item.TremorItems.LAMP.get(),
+                    ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "falter"),
+                    (stack, level, entity, seed) -> here() ? oil.falter() : 0f);
         });
     }
 

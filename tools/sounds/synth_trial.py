@@ -64,7 +64,7 @@ CUES = {
     'light_enter': ('a', False, 1), 'oil_surface': ('adef', False, 1), 'stain_spread': ('adef', False, 1),
     'stain_recede': ('adef', False, 1), 'lair_breath': ('ab', True, 1), 'lair_grow': ('a', False, 1),
     # added later
-    'chase_bed': ('a', True, 1),
+    'chase_bed': ('a', True, 1), 'lamp_falter': ('a', True, 1),
 }
 #: Variants that are no sound of their own but a mix of others: each playing, the game picks one of the listed
 #: variants' files at random. The same table as TrialCue.MIXES. The oil's flinch alternates a, e and h, the three
@@ -245,6 +245,29 @@ def lamp_click_a(rng):
     put(x, click(n, rng, 2500, 8000, 0.003) * 0.35, 0.018)
     x += np.sin(2 * np.pi * 4200 * t) * np.exp(-t / 0.03) * 0.05
     return level(x, -6, -26, fade=0.001)
+
+
+def lamp_falter_a(rng):
+    """Loop: the plain lamp faltering as the oil draws its light out, fighting to stay lit: the filament's buzz
+    dropping out and catching again, sputters of crackle in ragged bursts, the contact's dry ticks between. The game
+    sets its loudness by how much the beam is dimmed."""
+    n = samples(3.0)
+    t = np.arange(n)
+    hum = np.zeros(n)
+    for f, a in ((100, 1.0), (200, 0.55), (300, 0.3), (500, 0.12)):
+        hum += a * np.sin(2 * np.pi * round(f * n / SR) * t / n + rng.uniform(0, 6.3))
+    gate = np.clip(0.45 + 0.8 * plfo(n, 3.0, rng), 0, 1) ** 2
+    x = np.zeros(n)
+    at = rng.uniform(0, 0.1)
+    while at < 2.95:
+        for _ in range(int(rng.integers(3, 14))):
+            m = samples(rng.uniform(0.002, 0.007))
+            place(x, rng.normal(size=m) * np.exp(-np.arange(m) / (m / 4)) * rng.uniform(0.25, 1.0), samples(at))
+            at += rng.uniform(0.004, 0.035)
+        at += rng.uniform(0.06, 0.4)
+    crackle = spectrum_filter(x, lo=1400, hi=7500, order=2)
+    sputter = spectrum_filter(noise(n, 0, rng), lo=700, hi=3200, order=2) * np.clip(plfo(n, 7.0, rng), 0, 1) ** 3
+    return level(nrm(hum) * gate * 0.3 + peak(crackle, 1.0) * 0.7 + nrm(sputter) * 0.25, -7, -27, loop=True)
 
 
 def uv_on_a(rng):

@@ -17,5 +17,19 @@
         "sky_light": 15
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "tremor:falter": 0.2
+      },
+      "model": "tremor:item/lamp_low"
+    },
+    {
+      "predicate": {
+        "tremor:falter": 0.5
+      },
+      "model": "tremor:item/lamp_dim"
+    }
+  ]
 }

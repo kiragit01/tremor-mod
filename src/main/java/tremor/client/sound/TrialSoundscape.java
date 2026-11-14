@@ -137,9 +137,9 @@ public final class TrialSoundscape {
             CREATURE = new Loop(TrialCue.LEVIATHAN_NEAR), BEAM = new Loop(TrialCue.UV_BEAM),
             CRANK = new Loop(TrialCue.CRANK), INK = new Loop(TrialCue.INK_CREEP), OIL = new Loop(TrialCue.OIL_NEAR),
             SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH), CHASE = new Loop(TrialCue.CHASE_BED),
-            PASSING = new Loop(TrialCue.LEVIATHAN_PASS);
+            PASSING = new Loop(TrialCue.LEVIATHAN_PASS), FALTER = new Loop(TrialCue.LAMP_FALTER);
     private static final Loop[] LOOPS = {CALM, WAVE_FAR, WAVE_NEAR, CARPET, LIGHT, DEPTH_BED, TUNNEL_BED, AIR_BED,
-            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING};
+            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING, FALTER};
 
     /** Client ticks since the game began; the level the state below is of, and ticks in it. */
     private static int tick, inLevel;
@@ -502,6 +502,8 @@ public final class TrialSoundscape {
             TrialSounds.own(TrialCue.LAMP_CLICK, lit ? 1 : 0.7f, lit ? 1 : 0.78f);
         }
         plainLit = lit;
+        // Lit in the hand as the oil closes in behind, it sputters as loud as its beam is dimmed (DepthLampFalter).
+        FALTER.run(mc, lit && heard ? Math.min(1, oil.falter() / 0.45) : 0, 1, null);
 
         float charge = oil.charge();
         boolean uv = on && oil.uv();

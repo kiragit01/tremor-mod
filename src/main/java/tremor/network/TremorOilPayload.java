@@ -29,14 +29,17 @@ import tremor.Tremor;
  *                 wisps; {@code Long.MIN_VALUE} if none
  * @param look     which eyes and which glint it is drawn with ({@link tremor.core.depth.DepthOilLook#pack}; {@code
  *                 /tremor depth oil eyes|glint}, for the owner to compare)
+ * @param falter   how much the plain lamp's beam is dimmed this tick as the oil closes in, 0..1
+ *                 ({@link tremor.core.depth.DepthLampFalter}): its lens flickers and its sputter sounds by it
  */
 public record TremorOilPayload(boolean on, double x, double y, double z, boolean inRock, boolean uv, boolean held,
                                float charge, long collapse, long[] body, boolean pilot,
-                               boolean glow, long[] stains, boolean fullFill, boolean slow, long searAt, byte look)
+                               boolean glow, long[] stains, boolean fullFill, boolean slow, long searAt, byte look,
+                               float falter)
         implements CustomPacketPayload {
     public static final TremorOilPayload NONE = new TremorOilPayload(false, 0, 0, 0, false, false, false, 1, -1,
             new long[0], false, true, new long[0], true, false, Long.MIN_VALUE,
-            tremor.core.depth.DepthOilLook.pack(tremor.core.depth.DepthOilLook.DEFAULT_EYES, tremor.core.depth.DepthOilLook.DEFAULT_GLINT));
+            tremor.core.depth.DepthOilLook.pack(tremor.core.depth.DepthOilLook.DEFAULT_EYES, tremor.core.depth.DepthOilLook.DEFAULT_GLINT), 0f);
 
     public static final Type<TremorOilPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_oil"));
@@ -62,13 +65,14 @@ public record TremorOilPayload(boolean on, double x, double y, double z, boolean
         buf.writeBoolean(slow);
         buf.writeLong(searAt);
         buf.writeByte(look);
+        buf.writeFloat(falter);
     }
 
     private static TremorOilPayload read(FriendlyByteBuf buf) {
         return new TremorOilPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readLong(), buf.readLongArray(),
                 buf.readBoolean(), buf.readBoolean(), buf.readLongArray(), buf.readBoolean(), buf.readBoolean(), buf.readLong(),
-                buf.readByte());
+                buf.readByte(), buf.readFloat());
     }
 
     @Override

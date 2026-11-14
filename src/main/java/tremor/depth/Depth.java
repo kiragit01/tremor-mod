@@ -200,6 +200,8 @@ public final class Depth {
         DepthOil oil;
         /** The hunt's rules (the pursuer's pace and lurking, the oils barring crossings), from the hole on. */
         tremor.core.depth.DepthOilHunt oilHunt;
+        /** How much the plain lamp's beam is dimmed this tick as the oil closes in ({@link tremor.core.depth.DepthLampFalter}). */
+        double falter;
         /** The cell of the oil the ultraviolet sears now (a bar's front, or the pursuer's head), packed; or none. */
         long searAt = Long.MIN_VALUE;
         /** Seconds the pursuer has lurked under the pocket the player is in, for its ink creeping on. */
@@ -843,10 +845,15 @@ public final class Depth {
                 : hit.getLocation().distanceTo(eye) - 0.5;
         // A light has a thing that gives it: the ultraviolet lamp shining, or else the plain lamp held in either hand.
         boolean plain = holdsPlainLamp(player);
+        // The plain lamp falters as the oil closes in behind (the owner could not tell when to turn): its beam flickers
+        // and dims, more the nearer it is, never quite out; the client flickers its lens and its sputter by the same.
+        e.falter = plain && !e.uv && e.oilHunt != null ? tremor.core.depth.DepthLampFalter.dim(
+                tremor.core.depth.DepthLampFalter.strength(e.oilHunt.behind()), level.getGameTime(), e.seed) : 0;
         for (int n = 0; n < BEAM_AT.length && (e.uv || plain); n++) {
             BlockPos pos = BlockPos.containing(eye.add(look.scale(Math.max(0.3, Math.min(BEAM_AT[n], open)))));
             if (!e.keep.contains(pos)) {
-                wanted.merge(pos, e.uv ? UV_LEVEL[n] : BEAM_LEVEL[n], Math::max);
+                wanted.merge(pos, e.uv ? UV_LEVEL[n] : tremor.core.depth.DepthLampFalter.level(BEAM_LEVEL[n], e.falter),
+                        Math::max);
             }
         }
         floatingLampLights(e, level, wanted);
@@ -2818,7 +2825,7 @@ public final class Depth {
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
                 from.getZ() + 0.5, false, e.uv, false, (float) e.charge, -1, new long[0], pilot, glow,
                 stainPairs(e, player.blockPosition(), 24), fullFill, false, Long.MIN_VALUE,
-                tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint)));
+                tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), 0f));
     }
 
     /** Rock at {@code pos} (if it is rock the stain can take) is to go black at game tick {@code at}, or sooner. */
@@ -2884,13 +2891,13 @@ public final class Depth {
         if (e.oil == null) {
             PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.uv, false,
                     (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
-                    slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint)));
+                    slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.uv,
                 e.held, (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
-                slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint)));
+                slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter));
     }
 
     /** The barrel's slot the lamp lies in (the middle of its middle row). */
