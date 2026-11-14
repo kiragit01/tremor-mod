@@ -65,6 +65,12 @@ public final class TrialSoundscape {
     private static final double WATER_FROM_AIR = 0.25;
     /** The first frame's calls: when (seconds into the scene), and its bed's share while the eye stares. */
     private static final double FAR_CALL = 14, NEAR_CALL = 38.5, PASS_AFTER = 0.5, PASS_SWELL = 1.5, STARE_BED = 0.45;
+    /**
+     * The body going by is heard from much farther than the hunting head (its distance counted at this share): the
+     * moray's flank passes tens of blocks off, and at the hunt's own law the pass was heard only for a moment (the
+     * owner: too short, not stretched over the whole pass).
+     */
+    private static final double PASS_REACH = 0.35;
     /** The oil is unheard this many ticks after the cave's roof began to fall (the shaft is sealed at three seconds). */
     private static final double SEALED = 50;
     /** The oil's flinches are at least this far apart (ticks). */
@@ -400,7 +406,7 @@ public final class TrialSoundscape {
         // that is near, swelling in as it sets off and dying away as the tail's end draws off (and with the scene).
         Vec3 nearest = first ? hide(DepthClient.pose(t, 0), player) : null;
         double passing = nearest == null ? 0 : TrialTone.smooth((t - DepthMotion.LEAVE_AT - PASS_AFTER) / PASS_SWELL)
-                * TrialTone.creature(ear.distanceTo(nearest));
+                * TrialTone.creature(ear.distanceTo(nearest) * PASS_REACH);
         PASSING.run(mc, passing, 1, passing > 0 ? nearest : null);
 
         // The chase: its call as it sets off, and itself by how near its head is.
