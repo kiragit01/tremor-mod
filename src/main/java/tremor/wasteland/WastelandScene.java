@@ -50,8 +50,7 @@ public final class WastelandScene {
      * second, so the settling front is a slope of 1.25 layers a block.
      */
     static final double SETTLE_RATE = 0.25;
-    /** Nothing the way out forms or settles lies further than this from its hole (blocks). */
-    public static final int AREA = (int) (POOL_OUTER + POOL_RAGGED + 1.5 + SHORE + 2);
+    private static final int AREA = (int) (POOL_OUTER + POOL_RAGGED + 1.5 + SHORE + 2);
     private static final int LOW = TOP - BASIN_DEPTH - 1;
     private static final int HIGH = TOP + 4;
 
