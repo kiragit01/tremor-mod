@@ -361,7 +361,11 @@ public final class DepthClient {
     /** A few new specks of marine snow every tick round the camera. */
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null || mc.isPaused() || !here()) {
+        if (mc.level == null || mc.player == null || mc.isPaused()) {
+            return;
+        }
+        DepthFilmCamera.tick(mc); // a film's camera, anywhere: the wasteland's runner is filmed from the side too
+        if (!here()) {
             return;
         }
         double scene = time(0);
@@ -410,7 +414,6 @@ public final class DepthClient {
         uvTint += ((oil.uv() ? 1 : 0) - uvTint) * 0.45;
         DepthPilot.tick(mc);
         DepthRoutePilot.tick(mc);
-        DepthFilmCamera.tick(mc);
         boolean held = mc.screen == null && Depth.lampInHand(mc.player) && mc.options.keyAttack.isDown();
         if (held != uvHeld) {
             uvHeld = held;

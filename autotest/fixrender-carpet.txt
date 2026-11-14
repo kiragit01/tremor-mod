@@ -1,14 +1,17 @@
 # The wasteland's changing blocks under a runner's feet, as the wave keeps a breath behind a sprint-jumper (the
 # runner autopilot, straight for the oil, on normal): seed 3, where a hill of the swarm runs in the runner's own
 # lane, then seed 1, where none does. From the eyes (e3_, e1_: a frame every 2 ticks from the moment the wave is at
-# their heels), then from behind (b3_, b1_). The changing blocks must stay the floor under the feet: the runner is
-# never to be seen wading in them up to the knees or the chest without being caught. Last a plain sprinter on seed 3,
-# who is caught (c3_, from the eyes, a frame every 2 ticks up to a second and a half after the catch): the screen must
-# fade to black as the ground closes over them, never cut to it.
+# their heels), from the side (s3_, s1_: the film's camera 7 blocks to the runner's right), then from behind (b3_,
+# b1_). The changing blocks must stay the floor under the feet: the runner is never to be seen wading in them up to
+# the knees or the chest without being caught, nor any of them standing at the runner's height. Last a plain
+# sprinter on seed 3, who is caught (c3_, from the eyes, a frame every 2 ticks up to a second and a half after the
+# catch): the screen must fade to black as the ground closes over them, never cut to it.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixrender-carpet.txt
 cmd tremor status on
 render 12
 cmd gamerule sendCommandFeedback false
+# Earlier runs leave a pool or a lair on the meadow (every taking lays one): clear them, or one takes the player first.
+cmd tremor lair clear
 cmd gamerule doImmediateRespawn true
 cmd gamerule naturalRegeneration true
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
@@ -28,9 +31,14 @@ waitfor 200 wasteland: CALM
 waitfor 900 wasteland: WAVE
 wait 250
 every 2 e3_
-wait 70
+wait 40
 every 0 e3_
 view back
+cmd tremor depth film camera 7 0.5 0
+every 2 s3_
+wait 60
+every 0 s3_
+cmd tremor depth film camera off
 every 2 b3_
 waitfor 600 wasteland: (SINKING|CAUGHT)
 every 0 b3_
@@ -50,9 +58,14 @@ waitfor 200 wasteland: CALM
 waitfor 900 wasteland: WAVE
 wait 250
 every 2 e1_
-wait 70
+wait 40
 every 0 e1_
 view back
+cmd tremor depth film camera 7 0.5 0
+every 2 s1_
+wait 60
+every 0 s1_
+cmd tremor depth film camera off
 every 2 b1_
 waitfor 600 wasteland: (SINKING|CAUGHT)
 every 0 b1_

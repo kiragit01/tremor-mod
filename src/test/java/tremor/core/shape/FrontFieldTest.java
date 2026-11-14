@@ -168,6 +168,44 @@ class FrontFieldTest {
         }
     }
 
+    @Test
+    void roundTheRunnerOnlyTheCarpetUntilTheGroundClosesOverThem() {
+        int held = 0, letGo = 0;
+        for (double age = 6; age <= 30; age += 4.7) {
+            FrontField probe = field(age);
+            for (double x = -60; x <= 60; x += 9.7) {
+                double line = lineZ(probe, age, x);
+                for (double d = 12; d <= 32; d += 0.7) {
+                    // Moving toward -z, a runner d blocks ahead of the line stands at z = line - d.
+                    Vec3 runner = new Vec3(x, 64, line - d);
+                    FrontField bare = new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, Double.NaN, Double.NaN,
+                            true, runner, runner, 72);
+                    FrontField f = new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, Double.NaN, Double.NaN,
+                            true, runner, runner, 72, true);
+                    FrontField server = new FrontField(0.5, 216.5, 0, -1, SPEED * age, SEED, age, Double.NaN,
+                            Double.NaN, false, runner, runner, 72);
+                    double under = server.at(runner.x(), 64, runner.z());
+                    for (double r = 0; r <= 8; r += 0.5) {
+                        for (int k = 0; k < 12; k++) {
+                            double px = runner.x() + r * Math.cos(k * Math.PI / 6), pz = runner.z() + r * Math.sin(k * Math.PI / 6);
+                            double b = bare.at(px, 64, pz), h = f.at(px, 64, pz);
+                            assertTrue(h <= b + 1e-9, "only ever held down");
+                            if (under < FrontField.CLEAR_FROM && r <= FrontField.CLEAR_NEAR) {
+                                assertTrue(h <= FrontField.CARPET_HIGH + 1e-9, "over the carpet by the runner: " + h);
+                                held += b > 1 ? 1 : 0;
+                            }
+                            if (under >= FrontField.CLEAR_UNTIL || r >= FrontField.CLEAR_NEAR + FrontField.CLEAR_RISE) {
+                                assertEquals(b, h, 1e-9, "the ground as it is once it closes, and away from the runner");
+                                letGo += under >= FrontField.CLEAR_UNTIL && b > 1 ? 1 : 0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(held > 100 && letGo > 100, "the wave came by the runner: " + held + " held, " + letGo + " let go");
+    }
+
     /** z of the highest point along x within the ridge (behind the swarm). */
     private static double crestZ(FrontField f, double x) {
         double best = -1, bestZ = Double.NaN;

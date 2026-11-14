@@ -105,6 +105,18 @@ public final class FrontField implements GroundField {
         return h >= CATCH ? h : CATCH * share * share * share;
     }
 
+    /**
+     * Round the runner the ground swells no higher than the carpet (the owner, having played: blocks stood at his
+     * height and above while nothing caught him; the floor should only change, or rise a drop). The wave keeps a breath
+     * behind a sprint-jumper, so a hill of the swarm in their lane stands its catching line a block or two behind them,
+     * a few blocks high a step further back, and the camera behind them was inside it. The wall and its hills are held
+     * down to {@link #CARPET_HIGH} within CLEAR_NEAR blocks of the viewer and come back to their own height over
+     * CLEAR_RISE blocks beyond. As the ground under the viewer rises from CLEAR_FROM toward CLEAR_UNTIL, where the
+     * screen starts closing ({@code Wasteland.CLOSING_HEIGHT}), the hold lets go, so the ground rises round them as the
+     * screen darkens. Looks only (the client's field): the server catches where it did.
+     */
+    public static final double CLEAR_NEAR = 2.5, CLEAR_RISE = 4.5, CLEAR_FROM = 0.02, CLEAR_UNTIL = 0.5;
+
     /** The highest the field can be anywhere. */
     public static final double MAX = CREST_MAX + SPIRE_MAX;
     /** Seconds the whole field takes to grow from nothing. */
@@ -180,7 +192,17 @@ public final class FrontField implements GroundField {
     private final double holeX, holeZ, poolPhase, watchX, watchZ, watch, ridge;
     /** Whether the front has gone so far past the pool that every part of the ring has risen. */
     private final boolean ringRisen;
-    private final boolean carpet;
+    private final boolean carpet, clear;
+    /** How much of the hold round the viewer is on this frame ({@link #CLEAR_NEAR}); NaN until first asked. */
+    private double hold = Double.NaN;
+
+    /** As the other constructor, with nothing held down round the viewer (the server's, and the tests'). */
+    public FrontField(double originX, double originZ, double dirX, double dirZ, double travelled, long seed,
+                      double ageSeconds, double holeX, double holeZ, boolean carpet, Vec3 scanCenter, Vec3 viewer,
+                      double scanRadius) {
+        this(originX, originZ, dirX, dirZ, travelled, seed, ageSeconds, holeX, holeZ, carpet, scanCenter, viewer,
+                scanRadius, false);
+    }
 
     /**
      * @param originX    where the front line crosses its axis when the wave starts
@@ -196,11 +218,13 @@ public final class FrontField implements GroundField {
      * @param viewer     where the player is: the wave fades out toward the scan's edge around it ({@link #FOLLOW},
      *                   {@link #VIEW_BAND}); null for no fading
      * @param scanRadius radius of the region scanned, more than {@code FOLLOW + VIEW_BAND}
+     * @param clear      whether the ground is held down round the viewer ({@link #CLEAR_NEAR}): looks only
      */
     public FrontField(double originX, double originZ, double dirX, double dirZ, double travelled, long seed,
                       double ageSeconds, double holeX, double holeZ, boolean carpet, Vec3 scanCenter, Vec3 viewer,
-                      double scanRadius) {
+                      double scanRadius, boolean clear) {
         this.carpet = carpet;
+        this.clear = clear && viewer != null;
         double len = Math.hypot(dirX, dirZ);
         if (!(len > 0) || !Double.isFinite(travelled) || !Double.isFinite(ageSeconds)
                 || !(scanRadius > FOLLOW + VIEW_BAND)) {
@@ -522,6 +546,14 @@ public final class FrontField implements GroundField {
 
     @Override
     public double at(double x, double y, double z) {
+        return at(x, z, carpet, clear);
+    }
+
+    /**
+     * The field at a column, with the carpet or without it (the server measures a player without it), held down round
+     * the viewer or not.
+     */
+    private double at(double x, double z, boolean withCarpet, boolean held) {
         if (grow <= 0) {
             return 0;
         }
@@ -553,8 +585,20 @@ public final class FrontField implements GroundField {
                 ring = dry * ring(shore, slice, r - edge, hx / r, hz / r, x, z);
             }
         }
-        double front = ridge > 0 ? front(x, z, seen) * dry * ridge : 0;
+        double front = ridge > 0 ? front(x, z, seen, withCarpet) * dry * ridge : 0;
+        if (held && front > CARPET_HIGH && seen < (CLEAR_NEAR + CLEAR_RISE) * (CLEAR_NEAR + CLEAR_RISE) && hold() > 0) {
+            double keep = 1 - hold * (1 - smooth((Math.sqrt(seen) - CLEAR_NEAR) / CLEAR_RISE));
+            front = CARPET_HIGH + (front - CARPET_HIGH) * keep;
+        }
         return Math.max(front, ring) * grow * view;
+    }
+
+    /** All of the hold round the viewer while the ground under them, as the server measures it, is low; then none. */
+    private double hold() {
+        if (Double.isNaN(hold)) {
+            hold = 1 - smooth((at(viewX, viewZ, false, false) - CLEAR_FROM) / (CLEAR_UNTIL - CLEAR_FROM));
+        }
+        return hold;
     }
 
     /**
@@ -609,7 +653,7 @@ public final class FrontField implements GroundField {
      * The travelling ridge and its swarm, before the growth and the fading near the edge of the view, at a column
      * {@code seen} blocks squared from the viewer.
      */
-    private double front(double x, double z, double seen) {
+    private double front(double x, double z, double seen, boolean withCarpet) {
         if (smoothTable == null && ++asked > UNTABLED) {
             tabulate();
         }
@@ -646,7 +690,7 @@ public final class FrontField implements GroundField {
             h += spikes(s) * Math.exp(-across * across);
         }
         h = low(h);
-        if (carpet && d > 0) {
+        if (withCarpet && d > 0) {
             // Hashed by the column, so a column catches the carpet whole, at its own distance; one that has not caught
             // it yet is not drawn even under the faint tail of the face, so the chaos frays out ahead.
             long c = mix((long) Math.floor(x) * 0x9E3779B97F4A7C15L ^ (long) Math.floor(z) * 0xC2B2AE3D27D4EB4FL);
