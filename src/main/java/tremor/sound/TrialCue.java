@@ -33,13 +33,13 @@ public enum TrialCue {
      * The wave still far: from where its crest is, by how near it is. The wave's loops turn fast: their loudness is
      * a smooth law of its nearness already, and under the oil they are to be gone as the head goes under.
      */
-    WAVE_FAR("abc", 'c', loop(6), Mix.HOSTILE, 1.0f, At.FREE),
+    WAVE_FAR("abc", 'b', loop(6), Mix.HOSTILE, 1.0f, At.FREE),
     /** The wave at the runner's back. */
-    WAVE_NEAR("abc", 'b', loop(6), Mix.HOSTILE, 1.0f, At.FREE),
+    WAVE_NEAR("abc", 'a', loop(6), Mix.HOSTILE, 1.0f, At.FREE),
     /** The ground under the feet turning into other blocks, in the carpet the wave sends ahead of itself. */
-    CHAOS_FLOOR("abc", 'b', loop(6), Mix.HOSTILE, 0.65f, At.OWN),
+    CHAOS_FLOOR("abc", 'c', loop(6), Mix.HOSTILE, 0.65f, At.OWN),
     /** The light over the abyss, from the light. */
-    ABYSS_LIGHT("abc", 'a', loop(12), Mix.AMBIENT, 1.0f, At.FREE),
+    ABYSS_LIGHT("abc", 'b', loop(12), Mix.AMBIENT, 1.0f, At.FREE),
     /** A step in the shallow oil: the oil bed's step sound, played by the game as any block's is. */
     OIL_STEP("abc", 'c', shot(4), Mix.PLAYERS, 1.0f, 16),
     /** The head going under the oil. */
@@ -91,7 +91,7 @@ public enum TrialCue {
 
     // ---- the Depth's creature
     /** Its call. */
-    LEVIATHAN_MOAN("abc", 'a', shot(1), Mix.HOSTILE, 1.0f, At.FREE),
+    LEVIATHAN_MOAN("abc", 'b', shot(1), Mix.HOSTILE, 1.0f, At.FREE),
     /** Its body going by. */
     LEVIATHAN_PASS("abc", 'a', shot(1), Mix.HOSTILE, 1.0f, At.FREE),
     /** Its eye opening. */
@@ -143,7 +143,7 @@ public enum TrialCue {
     /** The oil drawing back into the ground. */
     STAIN_RECEDE("a", 'a', shot(1), Mix.BLOCKS, 0.9f, 32),
     /** A lair, from its middle: swelled and sunk by the game with the stain's own breath. */
-    LAIR_BREATH("ab", 'a', loop(20), Mix.HOSTILE, 1.0f, At.FREE),
+    LAIR_BREATH("ab", 'b', loop(20), Mix.HOSTILE, 1.0f, At.FREE),
     /** A lair grows a stage. */
     LAIR_GROW("a", 'a', shot(1), Mix.HOSTILE, 1.0f, 80);
 
