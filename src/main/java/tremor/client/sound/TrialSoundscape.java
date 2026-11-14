@@ -64,7 +64,7 @@ public final class TrialSoundscape {
     /** In air the water round the pocket is heard this much. */
     private static final double WATER_FROM_AIR = 0.25;
     /** The first frame's calls: when (seconds into the scene), and its bed's share while the eye stares. */
-    private static final double FAR_CALL = 14, NEAR_CALL = 38.5, PASS_AFTER = 0.5, STARE_BED = 0.45;
+    private static final double FAR_CALL = 14, NEAR_CALL = 38.5, PASS_AFTER = 0.5, PASS_SWELL = 1.5, STARE_BED = 0.45;
     /** The oil is unheard this many ticks after the cave's roof began to fall (the shaft is sealed at three seconds). */
     private static final double SEALED = 50;
     /** The oil's flinches are at least this far apart (ticks). */
@@ -136,9 +136,10 @@ public final class TrialSoundscape {
             TUNNEL_BED = new Loop(TrialCue.TUNNEL_BED), AIR_BED = new Loop(TrialCue.AIR_BED),
             CREATURE = new Loop(TrialCue.LEVIATHAN_NEAR), BEAM = new Loop(TrialCue.UV_BEAM),
             CRANK = new Loop(TrialCue.CRANK), INK = new Loop(TrialCue.INK_CREEP), OIL = new Loop(TrialCue.OIL_NEAR),
-            SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH), CHASE = new Loop(TrialCue.CHASE_BED);
+            SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH), CHASE = new Loop(TrialCue.CHASE_BED),
+            PASSING = new Loop(TrialCue.LEVIATHAN_PASS);
     private static final Loop[] LOOPS = {CALM, WAVE_FAR, WAVE_NEAR, CARPET, LIGHT, DEPTH_BED, TUNNEL_BED, AIR_BED,
-            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE};
+            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING};
 
     /** Client ticks since the game began; the level the state below is of, and ticks in it. */
     private static int tick, inLevel;
@@ -160,7 +161,7 @@ public final class TrialSoundscape {
     private static boolean chasing, lungeWarned, mawShut, oilOn, held, shining, hadPlain, hadUv, plainLit, full, attack,
             lairNear;
     private static float spin;
-    private static TrialSound pass, warn;
+    private static TrialSound warn;
 
     private TrialSoundscape() {
     }
@@ -267,7 +268,7 @@ public final class TrialSoundscape {
         lunge = -1;
         gulpIn = heartIn = 0;
         spin = 0;
-        pass = warn = null;
+        warn = null;
         part = "";
     }
 
@@ -394,13 +395,13 @@ public final class TrialSoundscape {
             if (due(2, t, DepthMotion.OPEN_AT)) {
                 TrialSounds.at(TrialCue.EYE_OPEN, hide, 1, 1);
             }
-            if (due(3, t, DepthMotion.LEAVE_AT + PASS_AFTER)) {
-                pass = TrialSounds.at(TrialCue.LEVIATHAN_PASS, hide, 1, 1);
-            }
-            if (pass != null && !pass.isStopped()) {
-                pass.move(hide); // from the hide where it is nearest, all the while it goes by
-            }
         }
+        // The body going by, for as long as its length passes: from the part of the hide nearest the player, as loud as
+        // that is near, swelling in as it sets off and dying away as the tail's end draws off (and with the scene).
+        Vec3 nearest = first ? hide(DepthClient.pose(t, 0), player) : null;
+        double passing = nearest == null ? 0 : TrialTone.smooth((t - DepthMotion.LEAVE_AT - PASS_AFTER) / PASS_SWELL)
+                * TrialTone.creature(ear.distanceTo(nearest));
+        PASSING.run(mc, passing, 1, passing > 0 ? nearest : null);
 
         // The chase: its call as it sets off, and itself by how near its head is.
         boolean chase = on && !tunnels && state.chase() >= 0 && hunt.on() && hunt.lunge() < 0;
@@ -550,21 +551,25 @@ public final class TrialSoundscape {
         return t < at + LATE;
     }
 
-    /** The point of the creature's hide nearest the player (its head's tip, off either end of it). */
+    /**
+     * The point of the creature's hide nearest the player: its head's tip off its front, its tail's end once that has
+     * gone by.
+     */
     private static Vec3 hide(DepthChase.Pose pose, LocalPlayer player) {
         Vec3 p = player.position().add(0, player.getBbHeight() / 2, 0);
         double[] b = pose.body(p.x, p.y, p.z);
-        double u = b[0], v = b[1], w = b[2], r = Math.hypot(v, w);
-        if (u < 0 || u >= DepthBody.LENGTH || r < 1e-6) {
+        if (b[0] < 0) {
             return new Vec3(pose.x(), pose.y(), pose.z());
         }
-        // Against the body as it is bent this frame; then across it, in from the player to its skin.
-        v -= DepthClient.bendV()[(int) u];
-        w -= DepthClient.bendW()[(int) u];
-        r = Math.max(1e-6, Math.hypot(v, w));
-        double out = Math.max(0, DepthBody.outside(u, v, w)), py = v / r * out, pz = w / r * out;
-        double[] up = pose.up(), side = pose.side();
-        return p.subtract(up[0] * py + side[0] * pz, up[1] * py + side[1] * pz, up[2] * py + side[2] * pz);
+        // Along the body to its last whole slice short of the torn end, if the player is past it.
+        double u = Math.min(b[0], DepthBody.LENGTH - 26), du = u - b[0];
+        // Against the body as it is bent this frame; then across it, in from the player to its skin, out from its line.
+        double v = b[1] - DepthClient.bendV()[(int) u], w = b[2] - DepthClient.bendW()[(int) u];
+        double dw = w - DepthBody.centerW(u), r = Math.max(1e-6, Math.hypot(v, dw));
+        double out = Math.max(0, DepthBody.outside(u, v, w)), py = v / r * out, pz = dw / r * out;
+        double[] f = pose.f(), up = pose.up(), side = pose.side();
+        return p.subtract(f[0] * du + up[0] * py + side[0] * pz, f[1] * du + up[1] * py + side[1] * pz,
+                f[2] * du + up[2] * py + side[2] * pz);
     }
 
     // ---- a lair, in the ordinary world
