@@ -290,6 +290,25 @@ final class VertexList implements VertexConsumer {
         }
     }
 
+    /**
+     * {@link #emitInside} lit as {@link #emitLit} is, at {@code light} and every face's colour times {@code shade}: for
+     * copies that take the light where they are, not the light they were baked with (the Depth's creature).
+     */
+    int emitInsideLit(VertexConsumer out, float dx, float dy, float dz, int light, float shade) {
+        float[] d = data;
+        float pull = 2 * INSET_HALF;
+        for (int q = 0; q + 4 <= size; q += 4) {
+            for (int j = 3; j >= 0; j--) {
+                int o = (q + j) * STRIDE;
+                int colour = Float.floatToRawIntBits(d[o + 8]);
+                out.addVertex(d[o] + (0.5f - d[o]) * pull + dx, d[o + 1] + (0.5f - d[o + 1]) * pull + dy,
+                        d[o + 2] + (0.5f - d[o + 2]) * pull + dz, tint(shade < 1 ? scale(colour, shade) : colour),
+                        d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY, light, -d[o + 5], -d[o + 6], -d[o + 7]);
+            }
+        }
+        return size;
+    }
+
     /** An ARGB colour with red, green and blue times {@code factor} (clamped), alpha kept. */
     /**
      * {@link #emit(VertexConsumer, float, float, float, float)}, its colour times {@code shade} (0: black, whatever the

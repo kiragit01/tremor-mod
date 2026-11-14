@@ -646,7 +646,24 @@ public final class DepthRenderer {
         // so a copy's colour fades toward black as the block light at it goes below DARK_BELOW.
         float shade = (float) (dim * Math.min(1, 0.1 + 0.9 * (light & 0xFFFF) / (DARK_BELOW * 16.0)));
         vertices += mesh.emitLit(out, (float) x, (float) y, (float) z, hidden, light, shade);
+        if (holds(x, y, z)) {
+            vertices += mesh.emitInsideLit(out, (float) x, (float) y, (float) z, light, shade);
+        }
         copies++;
+    }
+
+    /** Within this far of a copy's cube (blocks) the camera counts as in it: the near plane cuts its faces there. */
+    private static final double INSIDE_MARGIN = 0.15;
+
+    /**
+     * Whether the camera (the origin) is in the copy whose corner is {@code (x, y, z)} from it, or so near that the near
+     * plane cuts its faces. Its own faces, wound outward, then all fall away and the water shows through the hide (a
+     * spectator, or a creative flier whom the push cannot hold, gets in), so it is drawn turned inside out as well, as
+     * the hills' copies are ({@code DeformationRenderer.emitInsideIfIn}).
+     */
+    private static boolean holds(double x, double y, double z) {
+        return x <= INSIDE_MARGIN && x >= -1 - INSIDE_MARGIN && y <= INSIDE_MARGIN && y >= -1 - INSIDE_MARGIN
+                && z <= INSIDE_MARGIN && z >= -1 - INSIDE_MARGIN;
     }
 
     /**
@@ -1098,7 +1115,11 @@ public final class DepthRenderer {
         double light = Math.min(15, blockLight((int) Math.floor(w[0]), (int) Math.floor(w[1]), (int) Math.floor(w[2]))
                 * LIFT_LIGHT);
         float shade = (float) (dim * Math.min(1, 0.1 + 0.9 * light / DARK_BELOW));
-        vertices += mesh.emitLit(out, (float) x, (float) y, (float) z, hidden, (int) Math.round(light * 16), shade);
+        int lit = (int) Math.round(light * 16);
+        vertices += mesh.emitLit(out, (float) x, (float) y, (float) z, hidden, lit, shade);
+        if (holds(x, y, z)) {
+            vertices += mesh.emitInsideLit(out, (float) x, (float) y, (float) z, lit, shade);
+        }
         copies++;
     }
 
@@ -1106,6 +1127,11 @@ public final class DepthRenderer {
     private static void emitSmooth(VertexConsumer out, VertexList mesh, double x, double y, double z, int hidden,
                                    double dim) {
         vertices += mesh.emitCorners(out, (float) x, (float) y, (float) z, hidden, CORNERS, (float) dim);
+        if (holds(x, y, z)) {
+            float mx = (float) x + 0.5f, my = (float) y + 0.5f, mz = (float) z + 0.5f;
+            vertices += mesh.emitInsideLit(out, (float) x, (float) y, (float) z, CORNERS.light(mx, my, mz),
+                    (float) dim * CORNERS.shade(mx, my, mz));
+        }
         copies++;
     }
 
