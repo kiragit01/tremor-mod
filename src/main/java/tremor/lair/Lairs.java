@@ -796,7 +796,7 @@ public final class Lairs {
         Tremor.LOGGER.info("Lair #{}: {} {} at {} {} {}{}", lair.id, switch (answer) {
             case WELL -> want.is(TremorBlocks.OIL_MASS.get()) ? "crusts over" : "wells back over";
             default -> "swallows";
-        }, what, pos.getX(), pos.getY(), pos.getZ(), into == null ? "" : ", into the belly " + into);
+        }, what, pos.getX(), pos.getY(), pos.getZ(), into == null || into.isEmpty() ? "" : ", into the belly " + into);
         status(level, "lair: " + (answer == LairRules.Answer.WELL ? want.is(TremorBlocks.OIL_MASS.get()) ? "CRUST"
                 : "WELL" : answer.name()));
     }
@@ -836,6 +836,9 @@ public final class Lairs {
     /** What the block at {@code pos} holds, taken out of it whole, and the block itself as silk touch takes it. */
     private static void give(ServerLevel level, BlockPos pos, BlockState state, List<ItemStack> into) {
         net.minecraft.world.level.block.entity.BlockEntity entity = level.getBlockEntity(pos);
+        if (entity == null) {
+            return; // a plain block is only eaten: a pool filled with dirt must not push older loot out of the belly
+        }
         if (entity instanceof net.minecraft.world.Container box) {
             for (int i = 0; i < box.getContainerSize(); i++) {
                 ItemStack stack = box.removeItemNoUpdate(i);
@@ -877,6 +880,10 @@ public final class Lairs {
         org.joml.Quaternionf rest = rest(state);
         tag.put("block_state", net.minecraft.nbt.NbtUtils.writeBlockState(state));
         tag.put("transformation", transformation(0, 0, rest));
+        net.minecraft.nbt.CompoundTag dark = new net.minecraft.nbt.CompoundTag();
+        dark.putInt("block", 0); // drawn in the oil's dark, so a block the stain painted black does not flash its colours
+        dark.putInt("sky", 0);
+        tag.put("brightness", dark);
         shown.load(tag);
         level.addFreshEntity(shown);
         shown.addTag(tremor.entity.Devour.TAG); // saved mid-way, it does not come back
