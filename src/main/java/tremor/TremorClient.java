@@ -35,6 +35,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
         modBus.addListener(tremor.client.OilClient::onRegisterClientExtensions);
+        modBus.addListener(tremor.client.render.LensType::onRegisterNamedRenderTypes);
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(DeformationRenderer::onRenderLevelStage);

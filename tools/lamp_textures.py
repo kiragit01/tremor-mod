@@ -275,11 +275,12 @@ HELD = {"rotation": [0, -80, 12], "translation": [1.0, 5.0, -1.0], "scale": [0.4
 
 
 def model(body, lens, overrides=None):
-    """An item of two layers, the lens one drawn at full light and unshaded (NeoForge's own loader and render type): a
-    lit lamp looks lit in the dark and in the hand, and the ultraviolet lamp's charge can be read in the dark."""
+    """An item of two layers, the lens one drawn at full light and unshaded (NeoForge's own loader, the mod's render type
+    tremor:item_lens, which is NeoForge's item_unlit with a shader a shader pack knows): a lit lamp looks lit in the dark
+    and in the hand, and the ultraviolet lamp's charge can be read in the dark."""
     m = {"parent": "tremor:item/lamp_held", "loader": "neoforge:item_layers",
          "textures": {"layer0": "tremor:item/" + body, "layer1": "tremor:item/" + lens},
-         "render_types": {"neoforge:item_unlit": [1]},
+         "render_types": {"tremor:item_lens": [1]},
          "neoforge_data": {"layers": {"1": {"block_light": 15, "sky_light": 15}}}}
     if overrides:
         m["overrides"] = overrides
