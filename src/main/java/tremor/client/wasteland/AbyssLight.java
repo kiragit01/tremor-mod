@@ -183,12 +183,24 @@ public final class AbyssLight {
     }
 
     /**
-     * Petals born this many a tick ({@link AbyssPetal}), between these distances from the shaft's axis and these
-     * heights over the pool, while the camera is within {@code PETALS_SEEN} blocks: the air carries them in, so they
-     * gather about the light more than anywhere else.
+     * Petals born this many a tick ({@link AbyssPetal}), between these distances from the hole (out over the shore) and
+     * these heights over the pool, while the camera is within {@code PETALS_SEEN} blocks: the air draws them in from all
+     * round, so they come in as a stream and gather circling over the hole. Born as many at every distance, not evenly
+     * over the area: the stream is whole from the hole out to the shore from its first seconds, the few the run lasts,
+     * and the nearer the hole the thicker; low, so that they are seen against the black oil, not the pale sky.
      */
-    static final double PETALS_PER_TICK = 0.4, PETALS_NEAR = 6, PETALS_FAR = 40, PETALS_LOW = 2, PETALS_HIGH = 14,
+    static final double PETALS_PER_TICK = 3, PETALS_NEAR = 8, PETALS_FAR = 72, PETALS_LOW = 1.5, PETALS_HIGH = 7,
             PETALS_SEEN = 160;
+    /**
+     * Most petals are born in a few streams, each along the spiral a petal from the shore follows in on the air (so a
+     * stream is one arm winding in to the hole, {@code SPIRAL}: radians it turns per block of 1/distance), from a way
+     * round the hole that wanders on its own and on no pattern ({@code STREAM_WANDER} radians either way over the
+     * seconds), spread across by {@code STREAM_SPREAD} radians: arms seen against the black oil lead the eye in where an
+     * even scatter did not.
+     */
+    static final int STREAMS = 3;
+    static final double STREAM_SHARE = 0.85, STREAM_WANDER = Math.PI, STREAM_SPREAD = 0.08,
+            SPIRAL = AbyssPetal.AROUND / (AbyssPetal.INWARD * 0.75);
 
     /**
      * Now and then a soft mote rising slowly from the pillar's foot; nothing bright at the surface. Petals drifting in
@@ -203,13 +215,18 @@ public final class AbyssLight {
         TremorWastelandPayload s = state();
         var random = mc.player.getRandom();
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-        if (Math.hypot(cam.x - s.holeX(), cam.z - s.holeZ()) < PETALS_SEEN && random.nextDouble() < PETALS_PER_TICK) {
-            // Even over the ring's area, not bunched at the middle.
-            double a = random.nextDouble() * Math.PI * 2;
-            double r = Math.sqrt(PETALS_NEAR * PETALS_NEAR + random.nextDouble() * (PETALS_FAR * PETALS_FAR - PETALS_NEAR * PETALS_NEAR));
+        int born = Math.hypot(cam.x - s.holeX(), cam.z - s.holeZ()) >= PETALS_SEEN ? 0
+                : (int) PETALS_PER_TICK + (random.nextDouble() < PETALS_PER_TICK % 1 ? 1 : 0);
+        for (int i = 0; i < born; i++) {
+            double a = random.nextDouble() * Math.PI * 2, r = PETALS_NEAR + random.nextDouble() * (PETALS_FAR - PETALS_NEAR);
+            if (random.nextDouble() < STREAM_SHARE) {
+                int k = random.nextInt(STREAMS);
+                a = k * 2.1 + STREAM_WANDER * tremor.core.noise.PerlinNoise.noise(age * 0.02, k * 5.3, 0.5)
+                        - SPIRAL * (1 / r - 1 / PETALS_FAR) + random.nextGaussian() * STREAM_SPREAD;
+            }
             mc.particleEngine.add(new AbyssPetal(mc.level, s.holeX() + Math.cos(a) * r,
                     s.holeY() + PETALS_LOW + random.nextDouble() * (PETALS_HIGH - PETALS_LOW), s.holeZ() + Math.sin(a) * r,
-                    s.holeX(), s.holeZ()));
+                    s.holeX(), s.holeY(), s.holeZ()));
         }
         if (random.nextFloat() < 0.03F) {
             double a = random.nextDouble() * Math.PI * 2, r = random.nextDouble() * 2.2;

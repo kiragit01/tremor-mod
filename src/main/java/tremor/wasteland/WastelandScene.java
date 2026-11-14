@@ -16,12 +16,13 @@ import tremor.block.TremorBlocks;
 import tremor.block.WastelandLayerBlock;
 import tremor.fluid.TremorFluids;
 import tremor.core.noise.PerlinNoise;
+import tremor.core.shape.AbyssFunnel;
 import tremor.core.shape.PoolEdge;
 
 /**
  * The wasteland's ground: the plain with its patches and dunes (painted into new chunks), and the way out that forms
- * in front of the player when the wave appears ({@link Forming}): an abyss flush with the pool (a ragged shaft going
- * down almost to the bottom of the world; the pillar of light over it is the client's,
+ * in front of the player when the wave appears ({@link Forming}): an abyss flush with the pool (a ragged funnel,
+ * {@link AbyssFunnel}, its throat going down almost to the bottom of the world; the pillar of light over it is the client's,
  * {@code tremor.client.wasteland.AbyssLight}), and around it a wide shallow pool of black oil ({@code oil_bed}, sunk a
  * little into the plain) spreading out from the shaft's edge and running over it down the walls, whose inner part
  * lies over a deep basin of the oil. {@link #restore} puts the plain back where the last one formed.
@@ -29,7 +30,6 @@ import tremor.core.shape.PoolEdge;
 public final class WastelandScene {
     /** The plain's top block. */
     static final int TOP = 63;
-    static final double SHAFT_RADIUS = 3;
     /** The shaft's floor: almost the bottom of the world, never seen. */
     static final int SHAFT_FLOOR = 2;
     /** The pool of oil reaches this far from the hole, its edge wandering in and out by up to POOL_RAGGED (blocks). */
@@ -42,6 +42,8 @@ public final class WastelandScene {
     /** Ticks the shaft takes to open from the top down; the oil starts spreading at SPREAD_START, at SPREAD_SPEED. */
     static final int SHAFT_TICKS = 30, SPREAD_START = 20;
     static final double SPREAD_SPEED = 4;
+    /** The stain's spreading is timed from this far from the hole (blocks): where the shaft's edge was, before the funnel. */
+    static final double SPREAD_FROM = 3;
     /** Everything the scene can touch lies within this radius and these heights. */
     /** How wide the shore round the pool is, where the ground comes down to the oil (blocks). */
     static final double SHORE = 26;
@@ -269,7 +271,7 @@ public final class WastelandScene {
                 }
                 int x = cx + dx, z = cz + dz;
                 // Only the shaft and its walls go deeper than the basin.
-                int from = Math.hypot(dx, dz) <= SHAFT_RADIUS + 2.5 ? SHAFT_FLOOR - 1 : LOW;
+                int from = Math.hypot(dx, dz) <= AbyssFunnel.REACH + 2 ? SHAFT_FLOOR - 1 : LOW;
                 for (int y = from; y <= HIGH; y++) {
                     put(level, pos.set(x, y, z), plain(x, y, z));
                 }
@@ -301,9 +303,9 @@ public final class WastelandScene {
         /** The oil over the deep basin, packed at the plain's top: the cells the drop may open. */
         final Set<Long> lid = new HashSet<>();
         private final double phase;
-        /** The shaft's columns (packed x, z) and the lowest height each is open down to. */
+        /** The funnel's columns (packed x, z), the lowest height each is open down to now, and at the last. */
         private final long[] shaft;
-        private final int[] shaftOpen;
+        private final int[] shaftOpen, shaftFloor;
         /** The pool's columns, packed at the plain's top, sorted by the tick each turns at. */
         private final long[] pool;
         private final int[] poolTick;
@@ -333,13 +335,15 @@ public final class WastelandScene {
                         continue;
                     }
                     int x = hx + dx, z = hz + dz;
-                    if (shaft(dx, dz)) {
-                        shaftCols.add(new long[]{x, z});
+                    int open = funnel(dx, dz);
+                    if (open > 0) {
+                        shaftCols.add(new long[]{x, z, TOP + 1 - open});
                         continue;
                     }
-                    // The shaft's walls: ground all the way down, so the basin never pours into it; on top of them the
+                    // The funnel's walls: ground all the way down, so the basin never pours into it; on top of them the
                     // oil's bed, whose oil runs over the edge.
-                    boolean wall = shaft(dx + 1, dz) || shaft(dx - 1, dz) || shaft(dx, dz + 1) || shaft(dx, dz - 1);
+                    boolean wall = funnel(dx + 1, dz) > 0 || funnel(dx - 1, dz) > 0 || funnel(dx, dz + 1) > 0
+                            || funnel(dx, dz - 1) > 0;
                     if (wall) {
                         for (int y = SHAFT_FLOOR; y < TOP; y++) {
                             put(level, pos.set(x, y, z), groundAt(x, z));
@@ -388,9 +392,11 @@ public final class WastelandScene {
             }
             shaft = new long[shaftCols.size()];
             shaftOpen = new int[shaftCols.size()];
+            shaftFloor = new int[shaftCols.size()];
             for (int i = 0; i < shaft.length; i++) {
                 shaft[i] = BlockPos.asLong((int) shaftCols.get(i)[0], 0, (int) shaftCols.get(i)[1]);
                 shaftOpen[i] = HIGH + 1;
+                shaftFloor[i] = (int) shaftCols.get(i)[2];
             }
             poolCols.sort(Comparator.comparingLong(c -> c[1]));
             pool = new long[poolCols.size()];
@@ -419,13 +425,13 @@ public final class WastelandScene {
          * reaches it, smooth in space (no per-cell hash), so that neighbouring columns settle nearly together.
          */
         private int settleTick(double r, double angle) {
-            double reach = r - SHAFT_RADIUS + 3 * ragged(angle, phase + 31, 4.7);
+            double reach = r - SPREAD_FROM + 3 * ragged(angle, phase + 31, 4.7);
             return (int) Math.round(SPREAD_START + Math.max(0, reach) / SPREAD_SPEED * 20 - 8);
         }
 
         /** The tick the stain reaches a cell this far from the hole at this angle. */
         private int turnTick(double r, double angle, int x, int z) {
-            double reach = r - SHAFT_RADIUS + 3 * ragged(angle, phase + 31, 4.7);
+            double reach = r - SPREAD_FROM + 3 * ragged(angle, phase + 31, 4.7);
             return (int) Math.max(SPREAD_START, SPREAD_START + Math.round(Math.max(0, reach) / SPREAD_SPEED * 20
                     + (hash(x, z) - 0.5) * 8));
         }
@@ -436,9 +442,9 @@ public final class WastelandScene {
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (int i = 0; i < shaft.length; i++) {
                 int x = BlockPos.getX(shaft[i]), z = BlockPos.getZ(shaft[i]);
-                // Each column opens a little behind or ahead of the others, from the top down to the floor.
+                // Each column opens a little behind or ahead of the others, from the top down to its own floor.
                 double share = Math.min(1, Math.max(0, (ticks + (hash(x, z) - 0.5) * 6) / SHAFT_TICKS));
-                int target = (int) Math.round(HIGH + 1 - share * (HIGH + 1 - SHAFT_FLOOR));
+                int target = Math.max(shaftFloor[i], (int) Math.round(HIGH + 1 - share * (HIGH + 1 - SHAFT_FLOOR)));
                 for (int y = shaftOpen[i] - 1; y >= target; y--) {
                     // At the plain's top the neighbours hear of it: an oil bed beside it starts to run over the edge.
                     level.setBlock(pos.set(x, y, z), Blocks.AIR.defaultBlockState(),
@@ -493,8 +499,9 @@ public final class WastelandScene {
             return next < pool.length || nextSettle < settle.length || !settling.isEmpty() || ticks < SHAFT_TICKS + 4;
         }
 
-        private boolean shaft(int dx, int dz) {
-            return Math.hypot(dx, dz) <= SHAFT_RADIUS + 0.7 * ragged(Math.atan2(dz, dx), phase, 1.3);
+        /** How many cells down from the plain's top the funnel opens the column {@code dx, dz} from the hole (0: none). */
+        private int funnel(int dx, int dz) {
+            return AbyssFunnel.depth(dx, dz, phase, hash((hx + dx) * 3, (hz + dz) * 7), TOP + 1 - SHAFT_FLOOR);
         }
     }
 
@@ -512,7 +519,7 @@ public final class WastelandScene {
         int r = (int) Math.ceil(SINK_RADIUS);
         for (int x = (int) Math.floor(px) - r; x <= (int) Math.floor(px) + r; x++) {
             for (int z = (int) Math.floor(pz) - r; z <= (int) Math.floor(pz) + r; z++) {
-                if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) > SINK_RADIUS || Math.hypot(x - hx, z - hz) <= SHAFT_RADIUS + 2.5
+                if (Math.hypot(x + 0.5 - px, z + 0.5 - pz) > SINK_RADIUS || Math.hypot(x - hx, z - hz) <= AbyssFunnel.REACH + 1.5
                         || !level.getBlockState(pos.set(x, TOP, z)).is(TremorBlocks.OIL_BED.get())) {
                     continue;
                 }

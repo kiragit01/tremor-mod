@@ -120,8 +120,8 @@ public final class BellyEnding {
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "chests/belly_cache"));
     /** How far on out a cache may be put to find a place where it sinks halfway (blocks). */
     static final int CACHE_SEARCH = 14;
-    /** Stepping this near the abyss's centre is walking into the light (blocks). */
-    static final double LIGHT_REACH = WastelandScene.SHAFT_RADIUS + 1.2;
+    /** Stepping this near the abyss's centre is walking into the light (blocks): over the funnel's rim, as it goes down. */
+    static final double LIGHT_REACH = tremor.core.shape.AbyssFunnel.RIM - 1;
     /** At home: how deep the real oil is in the one column the player rises through (blocks). */
     static final int HOME_DEPTH = 3;
     /**
