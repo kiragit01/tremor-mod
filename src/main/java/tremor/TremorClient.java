@@ -130,7 +130,8 @@ public final class TremorClient {
         game.addListener(tremor.client.sound.WorldSilence::onClientTick);
         // Lowest priority: the silence wraps the sound other mods settled on.
         game.addListener(EventPriority.LOWEST, tremor.client.sound.WorldSilence::onPlaySound);
-        game.addListener(EventPriority.NORMAL, true, net.neoforged.neoforge.client.event.SelectMusicEvent.class,
+        // Lowest too: no other mod's pick of a track plays in the mod's own places.
+        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.SelectMusicEvent.class,
                 tremor.client.sound.WorldSilence::onSelectMusic);
         game.addListener(tremor.client.sound.WorldSilence::onLoggingOut);
         game.addListener(tremor.client.sound.WorldSilence::onLevelUnload);
