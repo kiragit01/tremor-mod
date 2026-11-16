@@ -64,6 +64,8 @@ public final class DepthRenderer {
     // This frame's.
     private static ClientLevel level;
     static double camX, camY, camZ, cu, cv, cw;
+    /** The eyes of the player the scene is played round (Subject), in the world and in the body's axes. */
+    static double eyeX, eyeY, eyeZ, su, sv, sw;
     private static int copies, vertices;
     private static List<VertexList> pool;
     private static boolean fleshSkin, smoothSkin, dark, glintOn, specksOn;
@@ -113,7 +115,7 @@ public final class DepthRenderer {
             // nothing of the first act's route is drawn in there (route).
             return;
         }
-        double vis = s.visibility();
+        double vis = DepthClient.creatureReach();
         Vec3 cam = event.getCamera().getPosition();
         camX = cam.x;
         camY = cam.y;
@@ -131,6 +133,22 @@ public final class DepthRenderer {
         Vector3f lookWorld = event.getCamera().getLookVector();
         Vector3f look = new Vector3f((float) dot(lookWorld, pose.f()), (float) dot(lookWorld, pose.up()),
                 (float) dot(lookWorld, pose.side()));
+        // The player the scene is played round (Subject): the camera while it is their own eyes, else their eyes and
+        // look wherever the view hangs (the third person, a film's camera, a replay's), so the eye opens toward them
+        // and their lantern's beam is theirs.
+        Minecraft mc = Minecraft.getInstance();
+        net.minecraft.world.entity.player.Player who = tremor.client.Subject.of(mc);
+        boolean own = who == null || who == mc.getCameraEntity() && mc.options.getCameraType().isFirstPerson()
+                && DepthFilm.camera == null;
+        Vec3 eyes = own ? cam : who.getEyePosition(partialTick);
+        Vector3f seeLook = own ? lookWorld : who.getViewVector(partialTick).toVector3f();
+        eyeX = eyes.x;
+        eyeY = eyes.y;
+        eyeZ = eyes.z;
+        double[] seer = pose.body(eyeX, eyeY, eyeZ);
+        su = seer[0];
+        sv = seer[1];
+        sw = seer[2];
         double[] f = pose.f();
         slideAxis = Math.abs(f[0]) >= Math.abs(f[1]) && Math.abs(f[0]) >= Math.abs(f[2]) ? 0
                 : Math.abs(f[2]) >= Math.abs(f[1]) ? 2 : 1;
@@ -169,7 +187,7 @@ public final class DepthRenderer {
         lightCache.clear();
         dents.clear();
         boxLight();
-        funnel(t, lookWorld);
+        funnel(t, seeLook);
         long mark = part("prepare", start);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer out = turned(buffers.getBuffer(RenderType.solid()));
@@ -370,7 +388,7 @@ public final class DepthRenderer {
                     buffers.endBatch(RenderType.solid());
                     out = turned(buffers.getBuffer(RenderType.solid()));
                     teeth(out, mawOpen, hole, t);
-                    risingTeeth(buffers, vis);
+                    risingTeeth(buffers, DepthClient.fog());
                 } else {
                     teeth(out, mawOpen, hole, t);
                 }
@@ -435,7 +453,7 @@ public final class DepthRenderer {
         // The mod's own buffers: under Iris the game's are drawn later, under the camera's matrix (seen tied to the view).
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         buffers.endBatch();
-        double vis = DepthClient.state().visibility();
+        double vis = DepthClient.fog();
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
             double left1 = DepthClient.shelterLeft(i, partialTick);
             if (left1 <= 0) {
@@ -551,7 +569,7 @@ public final class DepthRenderer {
      */
     private static void line(DepthRoute r, double t, double show, MultiBufferSource.BufferSource buffers,
                              Vector3f left, Vector3f up, double eaten) {
-        double reach = DepthClient.state().visibility() + 4, reach2 = reach * reach;
+        double reach = DepthClient.ropeReach(), reach2 = reach * reach;
         VertexConsumer rope = buffers.getBuffer(RenderType.lines());
         int ropeColour = net.minecraft.util.FastColor.ARGB32.colorFromFloat((float) (0.5 * show), 0.5f, 0.47f, 0.4f);
         double[] p = new double[3], q = new double[3];
@@ -1373,12 +1391,12 @@ public final class DepthRenderer {
         double dt = Double.isNaN(funnelAt) ? 0 : Math.max(0, Math.min(0.5, t - funnelAt));
         funnelAt = t;
         // The blind eye goes after where the player was last heard (moved), not where it could see them.
-        if (Double.isNaN(heardX) || Math.abs(camX - heardX) + Math.abs(camY - heardY) + Math.abs(camZ - heardZ) > 0.05) {
-            heardX = camX;
-            heardY = camY;
-            heardZ = camZ;
+        if (Double.isNaN(heardX) || Math.abs(eyeX - heardX) + Math.abs(eyeY - heardY) + Math.abs(eyeZ - heardZ) > 0.05) {
+            heardX = eyeX;
+            heardY = eyeY;
+            heardZ = eyeZ;
         }
-        double[] heard = eye == DepthEyes.BLIND ? pose.body(heardX, heardY, heardZ) : new double[]{cu, cv, cw};
+        double[] heard = eye == DepthEyes.BLIND ? pose.body(heardX, heardY, heardZ) : new double[]{su, sv, sw};
         // (A staring eye keeps itself where the player looks at the flank: DepthEyes.place.)
         double[] target = DepthEyes.place(eye, DepthLook.funnelTarget(heard[0], heard[1], heard[2]), funnelOpen <= 0,
                 -dot(lookWorld, pose.f()), dot(lookWorld, pose.up()), dot(lookWorld, pose.side()));
@@ -1424,7 +1442,7 @@ public final class DepthRenderer {
             // The beam counts as on the eye when it falls on the eye's middle on the skin.
             double[] middle = DepthLook.under(funnelU, funnelTheta, 0);
             double[] on2 = world(cu - middle[0], middle[1] - cv, middle[2] - cw);
-            double px = on2[0] - camX, py = on2[1] - camY, pz = on2[2] - camZ, pd = Math.sqrt(px * px + py * py + pz * pz);
+            double px = on2[0] - eyeX, py = on2[1] - eyeY, pz = on2[2] - eyeZ, pd = Math.sqrt(px * px + py * py + pz * pz);
             double along = (px * lookWorld.x() + py * lookWorld.y() + pz * lookWorld.z()) / Math.max(1e-6, pd);
             beam = pd < BEAM_REACH && along > BEAM_COS;
         }

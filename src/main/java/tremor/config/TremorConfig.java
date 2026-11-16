@@ -1224,6 +1224,9 @@ public final class TremorConfig {
         public final ModConfigSpec.DoubleValue humVolume;
         public final ModConfigSpec.DoubleValue pullVolume;
         public final ModConfigSpec.EnumValue<Quality> quality;
+        public final ModConfigSpec.IntValue filmCreatureDistance;
+        public final ModConfigSpec.IntValue filmFogDistance;
+        public final ModConfigSpec.IntValue filmRopeDistance;
 
         /** Block copies drawn per frame at most, by the quality. */
         public int deformedBlocks() {
@@ -1316,6 +1319,19 @@ public final class TremorConfig {
             pullVolume = b.comment("Volume of the squelch of the soft ground of the hollow pulling you in; it starts",
                             "at 40% of this and grows to all of it the deeper you sink (0 = off)")
                     .translation(KEY + "sound.pullVolume").defineInRange("pullVolume", 0.8, 0.0, 1.0);
+            b.pop();
+
+            b.comment("For filming the Depth, a replay's playback too; 0 leaves each as it is in play")
+                    .translation(KEY + "film").push("film");
+            filmCreatureDistance = b.comment("How far off the Depth's creature is drawn (blocks); 0 = as far as one",
+                            "sees in its water. Far costs frames")
+                    .translation(KEY + "film.creatureDistance").defineInRange("creatureDistance", 0, 0, 1000);
+            filmFogDistance = b.comment("How far one sees in the Depth's water (blocks); 0 = as far as the scene",
+                            "itself lets one see. The creature and the rope are drawn at least this far")
+                    .translation(KEY + "film.fogDistance").defineInRange("fogDistance", 0, 0, 1000);
+            filmRopeDistance = b.comment("How far off the route's rope and its lanterns are drawn (blocks); 0 = a",
+                            "little past where one sees")
+                    .translation(KEY + "film.ropeDistance").defineInRange("ropeDistance", 0, 0, 1000);
             b.pop();
         }
     }

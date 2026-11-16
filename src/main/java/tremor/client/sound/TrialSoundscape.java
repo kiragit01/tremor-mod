@@ -389,14 +389,16 @@ public final class TrialSoundscape {
         AIR_BED.run(mc, on && !water && !underOil ? 1 : 0, 1, null); // not in the dark of arrival, before there is water
 
         // The first frame: a call from the dark, a nearer one as it comes into sight, the eye, the body going by.
+        // Placed by the player the scene is played round, not the camera (in a replay the one recorded, Subject).
+        net.minecraft.world.entity.player.Player who = tremor.client.Subject.of(mc);
         if (first) {
             if (state.start() != scene) {
                 scene = state.start();
                 sceneDone = 0;
             }
-            Vec3 hide = hide(DepthClient.pose(t, 0), player);
+            Vec3 hide = hide(DepthClient.pose(t, 0), who);
             if (due(0, t, FAR_CALL)) {
-                Vec3 look = player.getLookAngle();
+                Vec3 look = who.getLookAngle();
                 double flat = Math.max(1e-6, Math.hypot(look.x, look.z));
                 TrialSounds.at(TrialCue.LEVIATHAN_MOAN, ear.add(look.x / flat * 70, -12, look.z / flat * 70), 0.3f, 0.94f);
             }
@@ -409,7 +411,7 @@ public final class TrialSoundscape {
         }
         // The body going by, for as long as its length passes: from the part of the hide nearest the player, as loud as
         // that is near, swelling in as it sets off and dying away as the tail's end draws off (and with the scene).
-        Vec3 nearest = first ? hide(DepthClient.pose(t, 0), player) : null;
+        Vec3 nearest = first ? hide(DepthClient.pose(t, 0), who) : null;
         double passing = nearest == null ? 0 : TrialTone.smooth((t - DepthMotion.LEAVE_AT - PASS_AFTER) / PASS_SWELL)
                 * TrialTone.creature(ear.distanceTo(nearest) * PASS_REACH);
         PASSING.run(mc, passing, 1, passing > 0 ? nearest : null);
@@ -432,7 +434,7 @@ public final class TrialSoundscape {
         }
         if (lunge >= 0) {
             double since = DepthClient.lungeTime(0);
-            Vec3 below = ear.add(0, -24, 0);
+            Vec3 below = who.getEyePosition().add(0, -24, 0);
             if (!lungeWarned) {
                 lungeWarned = true;
                 warn = since < LATE ? TrialSounds.at(TrialCue.LUNGE_WARN, below, 1, 1) : null;
@@ -568,7 +570,7 @@ public final class TrialSoundscape {
      * The point of the creature's hide nearest the player: its head's tip off its front, its tail's end once that has
      * gone by.
      */
-    private static Vec3 hide(DepthChase.Pose pose, LocalPlayer player) {
+    private static Vec3 hide(DepthChase.Pose pose, net.minecraft.world.entity.Entity player) {
         Vec3 p = player.position().add(0, player.getBbHeight() / 2, 0);
         double[] b = pose.body(p.x, p.y, p.z);
         if (b[0] < 0) {

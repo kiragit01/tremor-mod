@@ -1,7 +1,6 @@
 package tremor.client.render;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -113,6 +112,11 @@ final class DepthEyes {
         return toward(o, new double[]{DepthRenderer.cu, DepthRenderer.cv, DepthRenderer.cw});
     }
 
+    /** The player the scene is played round from {@code o}, in the eye's axes: what its pupils turn to. */
+    private static double[] toPlayer(double[] o) {
+        return toward(o, new double[]{DepthRenderer.su, DepthRenderer.sv, DepthRenderer.sw});
+    }
+
     /** The body point {@code p} from {@code o}, in the eye's axes (along, round, out). */
     private static double[] toward(double[] o, double[] p) {
         double du = p[0] - o[0], dv = p[1] - o[1], dw = p[2] - o[2];
@@ -219,7 +223,7 @@ final class DepthEyes {
         whirlClock += dt * (1 - 0.95 * DepthRenderer.lit);
         if (eye == VAST) {
             // The heavy pupil: slow to turn, slower to settle.
-            double[] toV = toCamera(MID);
+            double[] toV = toPlayer(MID);
             double tlV = Math.max(1e-6, len(toV));
             double k = 1 - Math.exp(-dt / 1.4), tx = toV[0] / tlV * 4.5, ty = toV[1] / tlV * 4.5, e = Math.hypot(tx, ty) / 3.5;
             if (e > 1) {
@@ -266,7 +270,7 @@ final class DepthEyes {
             }
         }
         shine += ((DepthRenderer.beamOn ? 1 : 0) - shine) * (1 - Math.exp(-dt / (DepthRenderer.beamOn ? 0.06 : 0.12)));
-        double[] to = toCamera(MID);
+        double[] to = toPlayer(MID);
         double tl = Math.max(1e-6, len(to));
         if (eye == GUARDIAN || eye == SWARM || eye == SWARM_CLUSTER || eye == BREATH || eye == SWARM_CLUSTER_OLD
                 || eye == SWARM_CLUSTER_BIG) {
@@ -303,7 +307,7 @@ final class DepthEyes {
         if (eye == CLUSTER) {
             for (int n = 0; n < BEADS; n++) {
                 double[] b = bead(n);
-                double[] tc = toCamera(at(MID, b[0], b[1], 0));
+                double[] tc = toPlayer(at(MID, b[0], b[1], 0));
                 double l = Math.max(1e-6, len(tc));
                 double[] want = {tc[0] / l, tc[1] / l, tc[2] / l};
                 // Before it has found the player each looks about on its own, then comes to rest on them.
@@ -326,7 +330,7 @@ final class DepthEyes {
                     continue;
                 }
                 double[] p = DepthLook.under(s[0], s[1], 0);
-                double du = DepthRenderer.cu - p[0], dv = DepthRenderer.cv - p[1], dw = DepthRenderer.cw - p[2];
+                double du = DepthRenderer.su - p[0], dv = DepthRenderer.sv - p[1], dw = DepthRenderer.sw - p[2];
                 boolean near = du * du + dv * dv + dw * dw < (eye == SWARM_MANY ? 15 * 15 : 13 * 13);
                 double k = 1 - Math.exp(-dt / (near ? 0.45 + 0.4 * unit(n, 6) : 0.6));
                 slitOpen[n] += ((near ? 1 : 0) - slitOpen[n]) * k;
@@ -539,8 +543,8 @@ final class DepthEyes {
         if (!stares(eye)) {
             return beside;
         }
-        double gap = Math.max(0, Math.hypot(DepthRenderer.cv, DepthRenderer.cw) - DepthBody.RADIUS);
-        double[] seen = DepthLook.funnelSeen(DepthRenderer.cu, DepthRenderer.cv, DepthRenderer.cw, lu, lv, lw,
+        double gap = Math.max(0, Math.hypot(DepthRenderer.sv, DepthRenderer.sw) - DepthBody.RADIUS);
+        double[] seen = DepthLook.funnelSeen(DepthRenderer.su, DepthRenderer.sv, DepthRenderer.sw, lu, lv, lw,
                 shut ? STARE_OPENS_WITHIN : Math.hypot(gap, STARE_KEEPS));
         return seen != null ? seen : beside;
     }
@@ -613,14 +617,8 @@ final class DepthEyes {
         for (Tumble tumble : irisTumbles) {
             tumble.advance(t, dt);
         }
-        // It looks at the player's own eyes: seen from outside themselves (the third person), not at where the camera hangs.
-        double[] who = {DepthRenderer.cu, DepthRenderer.cv, DepthRenderer.cw};
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && !mc.options.getCameraType().isFirstPerson()) {
-            float partial = mc.getTimer().getGameTimeDeltaPartialTick(false);
-            net.minecraft.world.phys.Vec3 eyes = mc.player.getEyePosition(partial);
-            who = tremor.client.depth.DepthClient.pose(t, partial).body(eyes.x, eyes.y, eyes.z);
-        }
+        // It looks at the player's own eyes, not at where the camera hangs (the third person, a film's or a replay's).
+        double[] who = {DepthRenderer.su, DepthRenderer.sv, DepthRenderer.sw};
         double[] mid = blackMid(s), c = toward(mid, who);
         // The lower the player is over the hide, the farther the pupils stand out of the socket to see them over its rim.
         double low = DepthRenderer.smooth((0.75 - c[2] / Math.max(1e-6, len(c))) / 0.45);
@@ -911,7 +909,7 @@ final class DepthEyes {
                 }
                 cube(out, DepthRenderer.oilMesh, at(o, kx * 0.38, ky * 0.38, -0.3), 0.5 * formed, 0, null);
             }
-            double look = Math.max(-0.4, Math.min(0.4, (DepthRenderer.cu - s[0]) / 10));
+            double look = Math.max(-0.4, Math.min(0.4, (DepthRenderer.su - s[0]) / 10));
             cube(out, DepthRenderer.bone, at(o, look, 0, 0.12), 0.42 * formed, 1, null);
             System.arraycopy(keepB, 0, B, 0, 3);
             System.arraycopy(keepN, 0, N, 0, 3);

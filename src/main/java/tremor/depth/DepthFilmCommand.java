@@ -5,18 +5,28 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import tremor.core.depth.DepthFilm;
+import tremor.core.depth.DepthMotion;
 
 /**
- * {@code /tremor depth film camera <right> <up> <back> | camera off | light <level>}: a script's tools for filming the
- * Depth ({@link DepthFilm}), single player only.
+ * {@code /tremor depth film camera <right> <up> <back> | camera off | light <level> | phase <name>}: a script's tools
+ * for filming the Depth ({@link DepthFilm}), single player only. A phase plays the scene from a little before that
+ * part of it, as {@code /tremor depth at} does.
  */
 final class DepthFilmCommand {
+    private static final String USAGE = "/tremor depth film camera <right> <up> <back> | camera off | light <level>"
+            + " | phase approach|eye|pass|chase";
+
     private DepthFilmCommand() {
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("film")
+                .executes(ctx -> {
+                    ctx.getSource().sendSuccess(() -> Component.literal(USAGE), false);
+                    return 1;
+                })
                 .then(Commands.literal("camera")
                         .then(Commands.literal("off").executes(ctx -> {
                             DepthFilm.camera = null;
@@ -36,6 +46,16 @@ final class DepthFilmCommand {
                         .executes(ctx -> {
                             DepthFilm.light = IntegerArgumentType.getInteger(ctx, "level");
                             return 1;
-                        })));
+                        })))
+                .then(Commands.literal("phase")
+                        // It comes out of the dark toward the player.
+                        .then(Commands.literal("approach").executes(ctx -> Depth.at(ctx, DepthMotion.APPROACH_START)))
+                        // It has slid into place; its eye opens a second later.
+                        .then(Commands.literal("eye").executes(ctx -> Depth.at(ctx, DepthMotion.SLIDE_END)))
+                        // It leaves, its body going by.
+                        .then(Commands.literal("pass").executes(ctx -> Depth.at(ctx, DepthMotion.LEAVE_AT)))
+                        // On the route, three seconds before it sets off after the player whatever they do.
+                        .then(Commands.literal("chase").executes(ctx ->
+                                Depth.at(ctx, DepthMotion.END + Depth.SETS_OFF_ANYWAY - 3))));
     }
 }

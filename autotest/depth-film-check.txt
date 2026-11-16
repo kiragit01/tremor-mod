@@ -1,0 +1,56 @@
+# Filming the Depth: the client's film distances (creature 600, water visibility 400 over the scene's 48), the
+# phases by name, the film's camera hung far back (0 10 60) looking at the player. Frames:
+#   film_eyes_*   from the player's eyes, the approach and the pass, with the film distances
+#   film_back_*   from the camera 60 behind, through the pass: the creature drawn far off, played round the player
+#   film_plain    the same camera with the distances back at 0 (as in play): the fog of 48 hides everything
+# The log says "music: none in tremor:depth" once on the way in.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-film-check.txt
+cmd gamerule sendCommandFeedback true
+cmd tremor status on
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth film light 10
+config client:film.creatureDistance 600
+config client:film.fogDistance 400
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tremor depth film
+look 180 -4
+cmd tremor depth film phase approach
+wait 100
+screenshot film_eyes_approach
+cmd tremor depth film phase pass
+wait 30
+screenshot film_eyes_pass
+cmd tremor depth film camera 0 10 60
+view back
+wait 30
+screenshot film_back_1
+wait 40
+screenshot film_back_2
+wait 40
+screenshot film_back_3
+wait 40
+screenshot film_back_4
+cmd data get entity @s Pos
+cmd tremor depth status
+log --- the distances back at 0, as in play
+config client:film.creatureDistance 0
+config client:film.fogDistance 0
+cmd tremor depth film phase pass
+wait 50
+screenshot film_plain
+cmd tremor depth film camera off
+view first
+cmd tremor depth film light 0
+quit

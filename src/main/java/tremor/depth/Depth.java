@@ -607,13 +607,17 @@ public final class Depth {
 
     /** Moves the scene to {@code seconds} after its start (a film's shortcut). */
     private static int atCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        return at(ctx, DoubleArgumentType.getDouble(ctx, "seconds"));
+    }
+
+    /** The scene played on from {@code seconds} in (also the film's phases, {@link DepthFilmCommand}). */
+    static int at(CommandContext<CommandSourceStack> ctx, double seconds) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         Event e = event;
         if (e == null || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
             ctx.getSource().sendFailure(Component.literal("Not in the Depth's scene"));
             return 0;
         }
-        double seconds = DoubleArgumentType.getDouble(ctx, "seconds");
         e.start = player.level().getGameTime() - Math.round(seconds * 20);
         send(e, player);
         return 1;

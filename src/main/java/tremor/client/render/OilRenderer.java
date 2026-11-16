@@ -101,7 +101,8 @@ public final class OilRenderer {
      */
     public static void sear(Minecraft mc, Vec3 at, long[] body) {
         var random = mc.level.random;
-        Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+        var who = tremor.client.Subject.of(mc); // the swimmer's lamp, not a replay's camera
+        Vec3 eye = who.getEyePosition(), look = who.getLookAngle();
         int inBeam = 0;
         for (long c : body) {
             if (inBeam(Vec3.atCenterOf(BlockPos.of(c)), eye, look)) {
@@ -353,7 +354,8 @@ public final class OilRenderer {
         java.util.List<tremor.core.depth.DepthOil.Ink> blots = new java.util.ArrayList<>();
         it.unimi.dsi.fastutil.longs.LongOpenHashSet near = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(),
                 live = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        Vec3 eye = Minecraft.getInstance().player.getEyePosition(), look = Minecraft.getInstance().player.getLookAngle();
+        var who = tremor.client.Subject.of(Minecraft.getInstance());
+        Vec3 eye = who.getEyePosition(), look = who.getLookAngle();
         boolean uv = DepthClient.oil().uv();
         for (int n = 0; n + 1 < stains.length; n += 2) {
             if (stains[n + 1] < 0) {
@@ -720,11 +722,12 @@ public final class OilRenderer {
         double dt = cellSheenAt < 0 ? 0 : Math.min(0.25, (now - cellSheenAt) / 1e9);
         cellSheenAt = now;
         Minecraft mc = Minecraft.getInstance();
-        Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+        var who = tremor.client.Subject.of(mc);
+        Vec3 eye = who.getEyePosition(), look = who.getLookAngle();
         it.unimi.dsi.fastutil.longs.LongOpenHashSet lit = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(), wet =
                 new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
-        boolean plain = mc.player.getMainHandItem().is(tremor.item.TremorItems.LAMP.get())
-                || mc.player.getOffhandItem().is(tremor.item.TremorItems.LAMP.get());
+        boolean plain = who.getMainHandItem().is(tremor.item.TremorItems.LAMP.get())
+                || who.getOffhandItem().is(tremor.item.TremorItems.LAMP.get());
         for (long c : oil.body()) {
             if (inBeam(Vec3.atCenterOf(BlockPos.of(c)), eye, look)) {
                 if (oil.uv() && oil.glow()) {
@@ -955,9 +958,10 @@ public final class OilRenderer {
             axes = turnedTo(gaze, across);
             oilBox(out, headAt.subtract(cam), axes, new double[]{0.25, 0.25, 0.25}, 20);
         } else {
-            Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
-            boolean lamp = oil.uv() || mc.player.getMainHandItem().is(tremor.item.TremorItems.LAMP.get())
-                    || mc.player.getOffhandItem().is(tremor.item.TremorItems.LAMP.get());
+            var who = tremor.client.Subject.of(mc);
+            Vec3 eye = who.getEyePosition(), look = who.getLookAngle();
+            boolean lamp = oil.uv() || who.getMainHandItem().is(tremor.item.TremorItems.LAMP.get())
+                    || who.getOffhandItem().is(tremor.item.TremorItems.LAMP.get());
             boolean inLight = lamp && inBeam(head.add(front.scale(0.5)), eye, look);
             for (int k = 0; k < DepthOilLook.Reach.FINGERS; k++) {
                 Vec3 tip = null;

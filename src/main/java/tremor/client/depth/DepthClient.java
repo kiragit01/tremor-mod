@@ -333,12 +333,31 @@ public final class DepthClient {
                 || camera.getFluidInCamera() == FogType.NONE && state.active() && state.tunnels() < 0);
     }
 
+    /**
+     * How far one sees in the water: the scene's visibility, or a film's (the client's config, so it holds in a
+     * replay's playback too). Only the sight: the scene is played by the visibility whatever this is.
+     */
+    public static double fog() {
+        int film = tremor.config.TremorConfig.CLIENT.filmFogDistance.get();
+        return film > 0 ? film : state.visibility();
+    }
+
+    /** How far off the creature is drawn: as far as one sees, or farther for a film (the client's config). */
+    public static double creatureReach() {
+        return Math.max(fog(), tremor.config.TremorConfig.CLIENT.filmCreatureDistance.get());
+    }
+
+    /** How far off the route's rope and its lanterns are drawn: a little past sight, or farther for a film. */
+    public static double ropeReach() {
+        return Math.max(fog() + 4, tremor.config.TremorConfig.CLIENT.filmRopeDistance.get());
+    }
+
     /** The water's fog: clear close by, nothing at all past the visibility, the same every way (a sphere). */
     public static void onRenderFog(ViewportEvent.RenderFog event) {
         if (!underWater(event.getCamera())) {
             return;
         }
-        float far = state.visibility();
+        float far = (float) fog();
         event.setNearPlaneDistance(far * 0.05f);
         event.setFarPlaneDistance(far);
         event.setFogShape(FogShape.SPHERE);
@@ -387,8 +406,10 @@ public final class DepthClient {
         }
         double scene = time(0);
         if (state.play() && scene < tremor.core.depth.DepthMotion.END) {
-            // In play the first frame goes with the player, wherever they swim meanwhile (as Depth has it).
-            Vec3 at = mc.player.position().add(0, mc.player.getBbHeight() / 2, 0);
+            // In play the first frame goes with the player, wherever they swim meanwhile (as Depth has it): the
+            // player, not the camera (in a replay the one recorded, Subject).
+            var who = tremor.client.Subject.of(mc);
+            Vec3 at = who.position().add(0, who.getBbHeight() / 2, 0);
             anchor.step(at.x, at.y, at.z, hunt.wx(), hunt.wz(), scene >= tremor.core.depth.DepthMotion.WAY_AT);
         }
         Vec3 c = mc.gameRenderer.getMainCamera().getPosition();
@@ -430,6 +451,9 @@ public final class DepthClient {
         uvMotes(mc);
         // The light map is worked out anew every tick, so easing this per tick turns the light violet over a few.
         uvTint += ((oil.uv() ? 1 : 0) - uvTint) * 0.45;
+        if (tremor.client.Subject.replayCamera(mc.player)) {
+            return; // a replay's camera is nobody's swimmer: no pilot, no lamp key
+        }
         DepthPilot.tick(mc);
         DepthRoutePilot.tick(mc);
         boolean held = mc.screen == null && Depth.lampInHand(mc.player) && mc.options.keyAttack.isDown();
@@ -499,7 +523,8 @@ public final class DepthClient {
         if (!oil.uv()) {
             return;
         }
-        Vec3 eye = mc.player.getEyePosition(), look = mc.player.getLookAngle();
+        var who = tremor.client.Subject.of(mc);
+        Vec3 eye = who.getEyePosition(), look = who.getLookAngle();
         RandomSource random = mc.level.random;
         for (int n = 0; n < 4; n++) {
             double along = 1.2 + random.nextDouble() * 9;
@@ -583,6 +608,9 @@ public final class DepthClient {
      * {@code tremor.client.sound.TrialSoundscape}'s. The swim key still swims meanwhile ({@link #onPlayerTickPre}).
      */
     public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+        if (tremor.client.Subject.replayCamera(event.getEntity())) {
+            return;
+        }
         if (event.getEntity() instanceof LocalPlayer player && here() && Depth.cranking(player)) {
             event.getInput().forwardImpulse *= CRANK_PACE / 0.2f;
             event.getInput().leftImpulse *= CRANK_PACE / 0.2f;
@@ -600,6 +628,9 @@ public final class DepthClient {
      * cave's roof falls.
      */
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        if (tremor.client.Subject.replayCamera(Minecraft.getInstance().player)) {
+            return; // a replay's own camera: neither the film's camera nor the swimmer's shake
+        }
         DepthFilmCamera.onCameraAngles(event);
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !here()) {
@@ -630,9 +661,17 @@ public final class DepthClient {
     /** Seconds the wall's blow shakes the view. */
     static final double BLOW_SHAKE = 1.8;
 
+    /** The film's camera backs the detached view off to where it hangs ({@link DepthFilmCamera}); never a replay's. */
+    public static void onCameraDistance(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent event) {
+        if (!tremor.client.Subject.replayCamera(Minecraft.getInstance().player)) {
+            DepthFilmCamera.onCameraDistance(event);
+        }
+    }
+
     /** The player is never let into the creature: near its side they are pushed gently out across it. */
     public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
-        if (!(event.getEntity() instanceof LocalPlayer player) || player.isSpectator()) {
+        if (!(event.getEntity() instanceof LocalPlayer player) || player.isSpectator()
+                || tremor.client.Subject.replayCamera(player)) {
             return;
         }
         if (!here()) {

@@ -1,38 +1,28 @@
 package tremor.client.depth;
 
-import java.lang.reflect.Method;
-
-import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import tremor.core.depth.DepthFilm;
 
 /**
- * The film's free camera ({@link DepthFilm#camera}): the view is moved, after the game has set it up, to an offset
- * from the player in their facing's frame, looking at their eyes, eased so that it glides as they turn. The player
- * stays the camera's entity, so they (and a script's autopilot) play on as ever; a script pairs it with
- * {@code view back} so that the player's body is drawn and no hand is.
+ * The film's free camera ({@link DepthFilm#camera}): the view hangs at an offset from the player in their facing's
+ * frame, looking at their eyes, eased so that it glides as they turn. The game sets a detached view up at the eyes and
+ * backs it off along its look, so the look is turned toward the eyes from where the camera should be and backed off as
+ * far as that is. The player stays the camera's entity, so they (and a script's autopilot) play on as ever; a script
+ * pairs it with {@code view back} (a detached view: in the first person only the look turns) so that the player's body
+ * is drawn and no hand is.
  */
 final class DepthFilmCamera {
     /** How much of the way to where it should be the camera goes each tick. */
     private static final double EASE = 0.25;
-    private static final Method SET_POSITION;
-
-    static {
-        Method m = null;
-        try {
-            m = Camera.class.getDeclaredMethod("setPosition", double.class, double.class, double.class);
-            m.setAccessible(true);
-        } catch (ReflectiveOperationException | RuntimeException e) {
-            tremor.Tremor.LOGGER.warn("depth film: no free camera ({})", e.toString());
-        }
-        SET_POSITION = m;
-    }
 
     /** Where the camera was a tick ago and is now (eased toward where it should be). */
     private static double[] before, now;
+    /** How far from the eyes the camera hangs this frame, or -1 if the film's camera is off. */
+    private static float distance = -1;
 
     private DepthFilmCamera() {
     }
@@ -58,9 +48,10 @@ final class DepthFilmCamera {
     }
 
     static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
+        distance = -1;
         LocalPlayer p = Minecraft.getInstance().player;
         double[] a = before, b = now;
-        if (a == null || b == null || p == null || SET_POSITION == null || DepthFilm.camera == null) {
+        if (a == null || b == null || p == null || DepthFilm.camera == null) {
             return;
         }
         double k = event.getPartialTick();
@@ -70,10 +61,13 @@ final class DepthFilmCamera {
         event.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
         event.setPitch((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
         event.setRoll(0);
-        try {
-            SET_POSITION.invoke(event.getCamera(), x, y, z);
-        } catch (ReflectiveOperationException e) {
-            DepthFilm.camera = null;
+        distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
+    }
+
+    /** The detached view backed off from the eyes as far as the camera hangs (no farther than blocks let it). */
+    static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
+        if (distance > 0 && DepthFilm.camera != null) {
+            event.setDistance(distance);
         }
     }
 }
