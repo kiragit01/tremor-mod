@@ -16,11 +16,36 @@ public final class Subject {
 
     /**
      * Whether {@code entity} is another mod's replay camera standing in for the local player: Replay Mod's camera is a
-     * subclass of the game's LocalPlayer, the game's own player a LocalPlayer itself. Nothing meant for the swimmer is
-     * done to it.
+     * subclass of the game's LocalPlayer, the game's own player a LocalPlayer itself; Flashback plays back through a
+     * plain LocalPlayer, so it is asked whether a replay is on ({@link #flashbackReplay}). Nothing meant for the
+     * swimmer is done to it.
      */
     public static boolean replayCamera(Entity entity) {
-        return entity instanceof LocalPlayer && entity.getClass() != LocalPlayer.class;
+        return entity instanceof LocalPlayer && (entity.getClass() != LocalPlayer.class || flashbackReplay());
+    }
+
+    /** Flashback's own {@code Flashback.isInReplay()}, looked up once by reflection (no dependency); null if absent. */
+    private static java.lang.reflect.Method flashback;
+    private static boolean lookedForFlashback;
+
+    /** Whether Flashback (the owner records with it) is playing a replay back now; false without Flashback. */
+    private static boolean flashbackReplay() {
+        if (!lookedForFlashback) {
+            lookedForFlashback = true;
+            try {
+                flashback = Class.forName("com.moulberry.flashback.Flashback").getMethod("isInReplay");
+            } catch (ReflectiveOperationException | LinkageError e) {
+                flashback = null;
+            }
+        }
+        if (flashback == null) {
+            return false;
+        }
+        try {
+            return (Boolean) flashback.invoke(null);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            return false;
+        }
     }
 
     /** The player the scene follows now: the local player, or in a replay the one recorded; null if there is none. */
