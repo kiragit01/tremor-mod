@@ -1,0 +1,213 @@
+# QA (2026-11-20): the losses, one after another on normal, survival: caught by the avalanche (walking), then back
+# into that lair's pool and a win from there by the pilots (home on the pool's shore, the lair ended); then out of
+# the ring, drowned in the Depth, the bends, caught by the oil in the tunnels: after each where the player wakes and
+# the lair. Last an early way out: an ender pearl thrown into the funnel during the avalanche.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-losses.txt -Ptremor_autotest_timeout=4800
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty peaceful
+cmd difficulty normal
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor belly clear
+cmd effect give @s minecraft:slow_falling 20 0 true
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+config ambush.enabled false
+config spawn.baseChance 0
+cmd setworldspawn 500 101 470
+cmd spawnpoint @s 500 101 470
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd item replace entity @s hotbar.1 with minecraft:iron_sword 1
+cmd tremor depth quiet off
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+hud on
+every 100 s
+
+log --- L1: caught by the avalanche, walking
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 3 depth
+waitfor 300 wasteland: CALM
+waitfor 1200 wasteland: WAVE
+waitfor 3000 wasteland: (CAUGHT|SINKING)|died|swallowed
+every 4 l1_
+wait 300
+every 100 s
+screenshot l1_wake
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd data get entity @s Health
+cmd tremor lair list
+wait 100
+log --- L1b: from the spawn to the lair, into its oil
+cmd tremor depth autopilot jump
+wait 40
+screenshot l1_oil
+cmd tremor lair list
+lookat 501 100 501
+hold forward+sprint 90
+cmd tp @s 500.5 101 496.5
+lookat 500.5 100 500.5
+hold forward 18
+cmd data get entity @s Pos
+wait 20
+cmd data get entity @s Pos
+waitfor 400 wasteland: CALM|taken|lair: TAKEN
+cmd tremor lair list
+log --- L1c: the win from the lair's run, by the pilots
+waitfor 1200 wasteland: WAVE|depth: VOID
+waitfor 2400 wasteland: (SINKING|CAUGHT)|depth: VOID
+cmd tremor depth autopilot flawless
+waitfor 900 depth: VOID|died|drowned
+waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died|swallowed
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died|swallowed
+waitfor 900 belly: SHORE
+screenshot l1_shore
+wait 100
+press forward+jump
+waitfor 2400 belly: HOME
+release
+every 4 l1h_
+wait 100
+every 100 s
+screenshot l1_home
+cmd data get entity @s Pos
+cmd tremor lair list
+waitfor 1200 lair: ENDING|ends
+wait 200
+cmd tremor lair list
+screenshot l1_ended
+
+log --- L2: out of the ring
+cmd tremor depth pilot
+cmd tremor depth autopilot off
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 520.5 101 520.5 0 18
+wait 40
+cmd tremor wasteland enter 3 depth
+waitfor 300 wasteland: CALM
+cmd tremor depth autopilot jump
+waitfor 1200 wasteland: WAVE
+wait 100
+cmd tremor depth autopilot off
+cmd tremor wasteland beyond
+screenshot l2_beyond
+waitfor 2400 wasteland: (BORDER|CAUGHT|SINKING)|died
+every 4 l2_
+waitfor 600 wasteland: (SINKING|CAUGHT)|depth: VOID|died
+wait 200
+every 100 s
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor lair list
+cmd tremor depth leave
+wait 100
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor lair list
+
+log --- L3: drowned in the Depth (standing still in the dark)
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 470.5 101 520.5 0 18
+wait 40
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth enter 48
+waitfor 600 depth: VOID
+waitfor 6000 drowned|died|swallowed|depth: CAUGHT
+every 4 l3_
+wait 200
+every 100 s
+screenshot l3_wake
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor lair list
+
+log --- L4: the bends, rising out of the route
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 470.5 101 470.5 0 18
+wait 40
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth enter 48
+waitfor 600 depth: VOID
+cmd tremor depth at 74
+wait 40
+hold jump 900
+waitfor 1200 drowned|died|swallowed|depth: CAUGHT
+wait 200
+screenshot l4_wake
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor lair list
+
+log --- L5: caught by the oil in the tunnels (standing still)
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 530.5 101 470.5 0 18
+wait 40
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth tunnels 5
+waitfor 400 depth: TUNNELS
+waitfor 3000 drowned|died|swallowed|depth: CAUGHT
+every 4 l5_
+wait 200
+every 100 s
+screenshot l5_wake
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor lair list
+
+log --- E: an early way out, a pearl into the funnel during the avalanche (seed 7, the hole at -0.5 -210.5)
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 500.5 101 470.5 0 18
+wait 40
+cmd clear @s
+cmd item replace entity @s hotbar.1 with minecraft:iron_sword 1
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor wasteland enter 7 depth
+waitfor 300 wasteland: CALM
+cmd tp @s 0.5 66 -40.5 180 0
+waitfor 300 wasteland: WAVE
+wait 60
+cmd execute in tremor:wasteland positioned -0.5 0 -160.5 positioned over motion_blocking run tp @s ~ ~ ~ 180 0
+wait 10
+cmd item replace entity @s weapon.mainhand with minecraft:ender_pearl 4
+look 180 -17
+wait 5
+every 2 e_
+hold use 1
+wait 80
+cmd data get entity @s Pos
+cmd data get entity @s Health
+look 180 -24
+hold use 1
+wait 80
+look 180 -12
+hold use 1
+waitfor 400 wasteland: OUT|You left the trial early|wasteland: (SINKING|CAUGHT)
+wait 100
+every 100 s
+screenshot e_home
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd data get entity @s Health
+cmd tremor lair list
+wait 100
+every 0 s
+quit

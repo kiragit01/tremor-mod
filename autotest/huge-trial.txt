@@ -1,0 +1,91 @@
+# A huge tremor's swallow leads into the trial, not the hollow (AwakeningManager.intoTrial, the owner 2026-11-20: the
+# police bring the player to the huge one, it swallows them, and by logic that is the Depth). On a flat test floor a
+# huge tremor (mass 4, its mind off) and /tremor carry: its police grabs the survival player and carries them to it,
+# it runs over them and swallows them, and they arrive in the pink wasteland (a pool of oil booked where they were
+# taken: "lair: TAKEN"). The run left (a loss): home, and the pool there becomes a lair ("lair: STAGE 1"). Then a
+# huge one reaching the player itself (/tremor awaken by it, hurried): the wasteland again. Then a plain tremor's
+# swallow: the hollow, as before. The win is not run here (lair-win-retry.txt covers a win's way home).
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=huge-trial.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule doImmediateRespawn true
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor depth autopilot off
+cmd kill @e[type=!player]
+cmd tp @s 300.5 209.0 -879.5 180 32
+wait 40
+waitchunks
+cmd fill 240 160 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.lethal false
+config lair.riseSeconds 6
+cmd effect give @s minecraft:night_vision 99999 0 true
+hud off
+log --- a huge one's carry and swallow: the wasteland
+cmd tremor spawn 300 200 -910 add
+cmd execute positioned 300 201 -910 run tremor mass 4
+cmd execute positioned 300 201 -910 run tremor ai off
+wait 60
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -893.5 180 10
+wait 20
+cmd tremor carry
+waitfor 900 lair: TAKEN
+screenshot c_taken
+waitfor 300 wasteland: CALM
+wait 20
+screenshot c_wasteland
+cmd tremor info
+cmd tremor lair list
+log --- the run left: home, the pool a lair
+cmd tremor wasteland leave
+waitfor 400 lair: STAGE 1
+wait 100
+cmd tremor lair list
+cmd gamemode spectator
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd tp @s 300.5 225.0 -880.5 180 45
+wait 20
+screenshot c_lair
+log --- a huge one reaching the player itself: the wasteland
+cmd tremor despawn all
+cmd tremor spawn 300 200 -850 add
+cmd execute positioned 300 201 -850 run tremor mass 4
+cmd execute positioned 300 201 -850 run tremor ai off
+wait 40
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -852.5 180 10
+wait 20
+cmd tremor awaken
+cmd tremor awaken swallow
+waitfor 600 wasteland: CALM
+wait 20
+screenshot d_wasteland
+cmd tremor wasteland leave
+wait 100
+log --- a plain one's swallow: the hollow
+cmd tremor despawn all
+cmd tremor lair clear
+cmd gamemode survival
+cmd tp @s 260.5 201.0 -940.5 180 10
+wait 20
+cmd tremor awaken
+cmd tremor awaken swallow
+wait 240
+cmd tremor info
+screenshot p_hollow
+cmd tremor hollow outcome victory
+wait 200
+hud on
+quit

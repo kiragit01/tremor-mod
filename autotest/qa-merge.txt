@@ -1,0 +1,103 @@
+# QA (proto/qa-base), several tremors hunting one player on open flat ground, no merge command.
+# j: four tremors 14 blocks round the player (N, E, S, W), set hunting; the player jumps in place for 10 s (heard by
+#    all). Do they flow together by themselves (the log's join lines, tremor info / mass)?
+# l: the player sneaks 25 blocks away (quiet) and stands; the merged one loses them: sleuths and police? Watched 2 min
+#    from behind the player at 14 blocks (l*). Police carrying the player to it, its swallow: let happen (the hollow is
+#    left by outcome victory).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-merge.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+cmd tp @s 300.5 215.0 -880.5 180 38
+wait 40
+waitchunks
+cmd fill 250 194 -940 350 199 -820 minecraft:stone
+cmd fill 250 200 -940 350 200 -820 minecraft:grass_block
+cmd fill 250 201 -940 350 214 -820 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd clear @s
+hud off
+log --- c: with the default crowdDistance (100): four tremors round the player at 300 -860, set hunting
+cmd tp @s 300.5 201.0 -860.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 300 200 -874 add
+cmd execute positioned 300 201 -874 run tremor stage hunting
+cmd tremor spawn 314 200 -860 add
+cmd execute positioned 314 201 -860 run tremor stage hunting
+cmd tremor spawn 300 200 -846 add
+cmd execute positioned 300 201 -846 run tremor stage hunting
+cmd tremor spawn 286 200 -860 add
+cmd execute positioned 286 201 -860 run tremor stage hunting
+view back 14
+every 10 c
+hold jump 200
+wait 300
+every 0 c
+cmd tremor info
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+wait 100
+config spawn.crowdDistance 0
+log --- j: four tremors round the player at 300 -900, set hunting
+cmd tp @s 300.5 201.0 -900.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 300 200 -914 add
+cmd tremor spawn 314 200 -900 add
+cmd tremor spawn 300 200 -886 add
+cmd tremor spawn 286 200 -900 add
+wait 10
+cmd execute positioned 300 201 -914 run tremor stage hunting
+cmd execute positioned 314 201 -900 run tremor stage hunting
+cmd execute positioned 300 201 -886 run tremor stage hunting
+cmd execute positioned 286 201 -900 run tremor stage hunting
+view back 14
+every 10 j
+hold jump 200
+wait 100
+cmd tremor info
+wait 200
+cmd tremor info
+every 0 j
+log --- l: the player sneaks away north 25 blocks and stands
+every 20 l
+cmd tp @s 300.5 201.0 -900.5 180 10
+hold sneak+forward 400
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+wait 600
+cmd tremor info
+every 0 l
+cmd tremor info
+cmd tremor hollow status
+wait 200
+cmd tremor hollow outcome victory
+wait 200
+cmd tremor info
+view first
+cmd tremor awaken stop
+cmd tremor despawn all
+quit
