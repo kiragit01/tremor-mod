@@ -211,7 +211,8 @@ public final class Frenzy {
         }
         Vec3 at = entity.crawler().position();
         double reach = TremorConfig.COMMON.awakening.reachDistance.get();
-        if (horizontal(at, player.getX(), player.getZ()) <= reach && Math.abs(at.y() - player.getY()) <= 5) {
+        if (horizontal(at, player.getX(), player.getZ()) <= reach && Math.abs(at.y() - player.getY()) <= 5
+                && runtime.sees(player)) { // walled in, it gnaws first
             entity.setFrenzy(false);
             FRENZIES.remove(level);
             if (!AwakeningManager.frenzy(player, runtime)) {

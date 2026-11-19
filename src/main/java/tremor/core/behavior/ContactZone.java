@@ -57,11 +57,9 @@ public final class ContactZone {
         if (!(amplitude > 0) || n.isNearZero()) {
             return false;
         }
-        double low = Math.min(BODY_INSET, height / 2);
-        double[] heights = {low, height / 2, Math.max(height - BODY_INSET, height / 2)};
         Vec3 sight = center.add(n.scale(0.5 + SIGHT_LIFT));
         VoxelView open = null;
-        for (double h : heights) {
+        for (double h : bodyHeights(height)) {
             Vec3 p = feet.add(0, h, 0);
             Vec3 d = p.sub(center);
             double along = d.dot(n);
@@ -77,6 +75,32 @@ public final class ContactZone {
             }
         }
         return false;
+    }
+
+    /**
+     * Whether nothing stands between the bump and a player {@code height} blocks tall with feet at {@code feet}, however
+     * far: {@link #touches}' line of sight from inside the bump to one of the body points is clear, the cylinder not
+     * asked. An Awakening starts only so (the owner: walled in, it must gnaw through the wall first). False for a ZERO
+     * normal.
+     */
+    public static boolean sees(VoxelView view, Vec3 center, Vec3 normal, Vec3 feet, double height) {
+        Vec3 n = normal.normalize();
+        if (n.isNearZero()) {
+            return false;
+        }
+        Vec3 sight = center.add(n.scale(0.5 + SIGHT_LIFT));
+        VoxelView open = new OwnVoxelOpen(view, floor(center.x()), floor(center.y()), floor(center.z()));
+        for (double h : bodyHeights(height)) {
+            if (LineOfSight.clear(open, sight, feet.add(0, h, 0))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The body points looked at, above the feet: the bottom, the middle and the top, each end a little inside. */
+    private static double[] bodyHeights(double height) {
+        return new double[]{Math.min(BODY_INSET, height / 2), height / 2, Math.max(height - BODY_INSET, height / 2)};
     }
 
     /**

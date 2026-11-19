@@ -460,7 +460,9 @@ final class TremorMind {
             // A route for filming: its look stays as it was set.
         } else if (meter.stage() == Stage.AWAKENING) {
             seeking.stage(Stage.AWAKENING); // running since the entity got there (settle)
-            if (seeking.tick(TremorRuntime.TICK_SECONDS, TremorConfig.COMMON.awakening.seekSeconds.get())) {
+            // Gnawing its way to a player walled in, the seeking does not run out: once through, the Awakening.
+            if (!gnaw.holds() && seeking.tick(TremorRuntime.TICK_SECONDS,
+                    TremorConfig.COMMON.awakening.seekSeconds.get())) {
                 calmDown();
             }
         } else if (!perch.guarding() && !gnaw.holds()) {

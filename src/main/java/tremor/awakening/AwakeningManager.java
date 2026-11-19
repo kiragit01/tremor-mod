@@ -565,7 +565,7 @@ public final class AwakeningManager {
         List<AwakeningRules.Candidate> candidates = new ArrayList<>();
         for (ServerPlayer player : level.players()) {
             Vec3 feet = new Vec3(player.getX(), player.getY(), player.getZ());
-            if (AwakeningRules.reaches(bump, feet, reach)) {
+            if (AwakeningRules.reaches(bump, feet, reach) && runtime.sees(player)) { // walled in, it gnaws first
                 candidates.add(new AwakeningRules.Candidate(player.getUUID(), feet, takeable(player)));
             }
         }

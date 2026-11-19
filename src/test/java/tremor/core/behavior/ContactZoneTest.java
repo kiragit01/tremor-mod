@@ -132,6 +132,24 @@ class ContactZoneTest {
     }
 
     @Test
+    void seesThePlayerOnlyWithNothingBetween() {
+        Vec3 off = new Vec3(3.3, 1, 0.5);
+        assertTrue(ContactZone.sees(floor(), CENTER, Vec3.UNIT_Y, off, H));
+        // A wall one block thick between them, however near: walled in, a player is not reached.
+        assertFalse(ContactZone.sees(floor().fill(2, 1, -12, 2, 3, 12, true), CENTER, Vec3.UNIT_Y, off, H));
+        // Over a wall too low to hide the head, the head is seen.
+        assertTrue(ContactZone.sees(floor().fill(2, 1, -12, 2, 1, 12, true), CENTER, Vec3.UNIT_Y, off, H));
+        // A bump on a wall sees a player on the floor before it.
+        ArrayVoxelGrid g = ArrayVoxelGrid.thinWallBetweenCaves(0, 6, 0, 1);
+        assertTrue(ContactZone.sees(g, Vec3.voxelCenter(0, 2, 0), Vec3.UNIT_X, new Vec3(3.3, 1, 0.5), H));
+        // A closed box one block thick: the player inside is seen only once a hole is through the wall facing it.
+        Vec3 inside = new Vec3(4.5, 1, 0.5);
+        ArrayVoxelGrid box = floor().fill(2, 1, -2, 6, 4, 2, true).fill(3, 1, -1, 5, 3, 1, false);
+        assertFalse(ContactZone.sees(box, CENTER, Vec3.UNIT_Y, inside, H));
+        assertTrue(ContactZone.sees(box.fill(2, 1, 0, 2, 2, 0, false), CENTER, Vec3.UNIT_Y, inside, H));
+    }
+
+    @Test
     void thePlayerMayStandLowerThanTheBump() {
         // In a pit two blocks deep next to the bump: the head is beside the bump's voxel.
         ArrayVoxelGrid pit = floor().fill(1, -1, -12, 3, 0, 12, false);

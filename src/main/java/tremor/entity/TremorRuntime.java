@@ -697,6 +697,16 @@ public final class TremorRuntime {
         return live;
     }
 
+    /**
+     * Whether nothing solid stands between its bump and {@code player}'s body: the line a strike needs
+     * ({@link tremor.core.behavior.ContactZone#sees}). An Awakening starts only so: walled in, it gnaws first.
+     */
+    public boolean sees(net.minecraft.world.entity.player.Player player) {
+        Crawler crawler = entity == null ? null : entity.crawler();
+        return crawler != null && tremor.core.behavior.ContactZone.sees(live, crawler.position(), crawler.normal(),
+                new Vec3(player.getX(), player.getY(), player.getZ()), player.getBbHeight());
+    }
+
     /** Forgets the target and any search for it, and stops ({@link #halt}). */
     private void forget(TremorEntity entity) {
         search = null;
