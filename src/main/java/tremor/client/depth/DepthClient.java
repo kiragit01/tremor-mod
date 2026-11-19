@@ -863,6 +863,14 @@ public final class DepthClient {
         @Override
         public void adjustLightmapColors(ClientLevel level, float partialTicks, float skyDarken, float blockLightRedFlicker,
                                          float skyLight, int pixelX, int pixelY, org.joml.Vector3f colors) {
+            // The daylight down the cave's way out once its roof falls: the strongest light (only the daylight's, the
+            // lamp keeps under it then) takes the wasteland haze's pale cool tone, against the lanterns' warm.
+            if (oil.collapse() >= 0 && pixelY == 0 && pixelX >= 13) {
+                float day = (float) Math.max(0, Math.min(1, (level.getGameTime() + partialTicks - oil.collapse()) / 40.0));
+                float w = day * (pixelX == 15 ? 0.85f : pixelX == 14 ? 0.55f : 0.25f);
+                float lum = Math.max(colors.x, Math.max(colors.y, colors.z));
+                colors.lerp(new org.joml.Vector3f(lum * 0.87f, lum * 0.92f, Math.min(1, lum * 0.97f)), w);
+            }
             if (uvTint < 0.01 || pixelX == 0 || pixelX == 15) {
                 return;
             }

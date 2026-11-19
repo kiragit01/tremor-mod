@@ -224,6 +224,62 @@ class DepthTunnelsTest {
         assertTrue(whole >= 50, "the way out climbs all the way on " + whole + " of 60 seeds");
     }
 
+    /**
+     * The way out is found by its light: from the pool's edge (standing at the cave's floor round the shaft's top, the
+     * eye a block and a half up) some cell of its stair is in plain sight, rock never between, on most seeds.
+     */
+    @Test
+    void theWayOutIsSeenFromThePool() {
+        int seen = 0, ways = 0;
+        StringBuilder hidden = new StringBuilder();
+        for (long seed = 0; seed < 60; seed++) {
+            DepthTunnels t = DepthTunnels.of(seed);
+            List<int[]> climb = t.climb();
+            if (climb.isEmpty()) {
+                continue;
+            }
+            ways++;
+            int[] top = t.way().get(t.way().size() - 1);
+            int floor = top[1] + 3;
+            boolean any = false;
+            // The eye anywhere on the pool's rim: the cave's floor cells next to the shaft's column, within three.
+            for (int da = -3; da <= 3 && !any; da++) {
+                for (int dk = -3; dk <= 3 && !any; dk++) {
+                    int ka = t.kind(top[0] + da, floor, top[2] + dk);
+                    if (ka != DepthTunnels.CAVE_AIR && ka != DepthTunnels.CAVE_LIGHT) {
+                        continue;
+                    }
+                    double[] eye = {top[0] + da + 0.5, floor + 1.6, top[2] + dk + 0.5};
+                    for (int[] c : climb) {
+                        if (clear(t, eye, new double[]{c[0] + 0.5, c[1] + 0.5, c[2] + 0.5})) {
+                            any = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            seen += any ? 1 : 0;
+            if (!any) {
+                hidden.append(' ').append(seed);
+            }
+        }
+        System.out.println("the way out seen from the pool's rim on " + seen + " of " + ways + " seeds with one; hidden:" + hidden);
+        assertTrue(seen >= ways * 9 / 10, "seen on " + seen + " of " + ways + "; hidden:" + hidden);
+    }
+
+    private static boolean clear(DepthTunnels t, double[] from, double[] to) {
+        double d = Math.sqrt(Math.pow(to[0] - from[0], 2) + Math.pow(to[1] - from[1], 2) + Math.pow(to[2] - from[2], 2));
+        for (double s = 0; s < d - 0.5; s += 0.1) {
+            double f = s / d;
+            int kind = t.kind((int) Math.floor(from[0] + (to[0] - from[0]) * f), (int) Math.floor(from[1] + (to[1] - from[1]) * f),
+                    (int) Math.floor(from[2] + (to[2] - from[2]) * f));
+            if (kind == DepthTunnels.ROCK) {
+                return false;
+            }
+        }
+        return true;
+    }
+
     @Test
     void cellsAndTheWorldTurnIntoEachOther() {
         for (int[] f : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
