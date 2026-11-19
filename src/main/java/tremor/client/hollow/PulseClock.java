@@ -28,7 +28,7 @@ final class PulseClock {
      *
      * @return how many beats fell into that time; 0 if no time passed (or it went back)
      */
-    int advance(long elapsedTicks, int beatTicks) {
+    int advance(long elapsedTicks, double beatTicks) {
         if (elapsedTicks <= 0) {
             return 0;
         }
@@ -41,5 +41,13 @@ final class PulseClock {
     /** Share of the way from the last beat to the next, {@code [0, 1)}. */
     double phase() {
         return phase;
+    }
+
+    /**
+     * Several hearts beat in turn, evenly through the period: of {@code living} hearts, the one whose turn the
+     * {@code beat}th beat (counted on from any start) is. A heart broken drops out, and the turn goes round the rest.
+     */
+    static int turn(int beat, int living) {
+        return Math.floorMod(beat, Math.max(1, living));
     }
 }

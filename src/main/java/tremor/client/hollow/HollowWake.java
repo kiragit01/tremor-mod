@@ -106,34 +106,36 @@ public final class HollowWake {
             return;
         }
         TremorHollowStatePayload state = ClientHollow.state();
-        if (state == null || state.node() == null) {
+        if (state == null || state.nodes().isEmpty()) {
             return;
         }
-        BlockPos at = state.node();
-        Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
         Vec3 chest = new Vec3(player.getX(), player.getY() + player.getBbHeight() / 2, player.getZ());
-        double distance = chest.distance(node);
-        if (distance < 1e-6) {
-            return;
-        }
-        Vec3 way = chest.sub(node).scale(1 / distance);
-        Vec3 across = way.anyPerpendicular();
-        Vec3 up = way.cross(across);
-        // The floor around the player: its height and where the player stands on it as seen from the node.
-        double feet = player.getY(), aboveNode = feet - node.y();
-        double toPlayerX = player.getX() - node.x(), toPlayerZ = player.getZ() - node.z();
-        double toPlayer = Math.sqrt(toPlayerX * toPlayerX + toPlayerZ * toPlayerZ);
-        double facing = Math.atan2(toPlayerZ, toPlayerX);
         RippleParams ring = HollowShape.nodeRing(PARAMS, ClientHollow.closeness(state));
         double sight = HollowFog.far();
         double share = dustShare(mc);
         RandomSource random = level.random;
         long now = level.getGameTime();
-        for (long beat : HollowPulse.beats()) {
+        for (HollowPulse.Beat pulse : HollowPulse.pulses()) {
+            long beat = pulse.time();
             double age = (now - beat) * TICK_SECONDS;
             if (!Ripple.active(ring, age)) {
                 continue;
             }
+            // From the heart that beat (several beat in turn).
+            BlockPos at = pulse.node();
+            Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
+            double distance = chest.distance(node);
+            if (distance < 1e-6) {
+                continue;
+            }
+            Vec3 way = chest.sub(node).scale(1 / distance);
+            Vec3 across = way.anyPerpendicular();
+            Vec3 up = way.cross(across);
+            // The floor around the player: its height and where the player stands on it as seen from the node.
+            double feet = player.getY(), aboveNode = feet - node.y();
+            double toPlayerX = player.getX() - node.x(), toPlayerZ = player.getZ() - node.z();
+            double toPlayer = Math.sqrt(toPlayerX * toPlayerX + toPlayerZ * toPlayerZ);
+            double facing = Math.atan2(toPlayerZ, toPlayerX);
             double strength = strength(ring, age);
             if (beat > passedBeat && WakeCurve.passes(ring, age - TICK_SECONDS, age, distance)) {
                 passedBeat = beat;
