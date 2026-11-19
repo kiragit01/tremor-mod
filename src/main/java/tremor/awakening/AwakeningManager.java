@@ -304,6 +304,7 @@ public final class AwakeningManager {
             return;
         }
         Quicksand.tick(level);
+        BogReturn.tick(level);
         Outcomes.leftDrops(level);
         forgetGone(level);
         Carry.tick(level); // before the Awakenings: one a carry starts now is ticked at once, no gap in the root
@@ -419,6 +420,7 @@ public final class AwakeningManager {
             if (awakening != null) {
                 awakening.victorArrived(player);
             }
+            BogReturn.arrived(player);
         }
     }
 
@@ -435,6 +437,7 @@ public final class AwakeningManager {
      */
     public static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            BogReturn.forget(player.getUUID()); // a death needs no puddle
             Awakening awakening = targetOf(player.getUUID());
             if (awakening != null && !awakening.swallowed()) {
                 awakening.targetDied();

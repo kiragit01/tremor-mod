@@ -129,16 +129,27 @@ final class VertexList implements VertexConsumer {
      * front frame after frame instead of flickering between them (the user).
      */
     void emit(VertexConsumer out, float dx, float dy, float dz, float grow) {
+        emit(out, dx, dy, dz, grow, 1);
+    }
+
+    /** {@link #emit(VertexConsumer, float, float, float, float)} with every colour darkened to {@code factor}. */
+    void emit(VertexConsumer out, float dx, float dy, float dz, float grow, float factor) {
         float[] d = data;
         float s = 1 + 2 * grow, c = 0.5f - 0.5f * s;
         dx += c;
         dy += c;
         dz += c;
         for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
-            out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz, tint(Float.floatToRawIntBits(d[o + 8])),
-                    d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY, Float.floatToRawIntBits(d[o + 9]),
-                    d[o + 5], d[o + 6], d[o + 7]);
+            int colour = Float.floatToRawIntBits(d[o + 8]);
+            out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
+                    tint(factor < 1 ? scale(colour, factor) : colour), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                    Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
         }
+    }
+
+    /** The packed light of the first vertex (a copy is lit evenly, {@code ProbeLevel}); 0 if there is none. */
+    int light() {
+        return size > 0 ? Float.floatToRawIntBits(data[9]) : 0;
     }
 
     /**
@@ -267,14 +278,33 @@ final class VertexList implements VertexConsumer {
      * outward normal. Quads only (4 vertices each, as the chunk layers are).
      */
     void emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade) {
-        emitInside(out, dx, dy, dz, shade, 1);
+        emitInside(out, dx, dy, dz, shade, 1f, 0);
     }
 
     /** {@link #emitInside}, stretched upward by {@code sy} as {@link #emitStretched} does. */
     void emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade, float sy) {
+        emitInside(out, dx, dy, dz, shade, sy, 0);
+    }
+
+    /**
+     * {@link #emitInside(VertexConsumer, float, float, float, float[])} but for the quads on a face of the voxel whose
+     * bit is set in {@code hidden} (by {@link Direction} ordinal); returns how many vertices it emitted.
+     */
+    int emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade, int hidden) {
+        return emitInside(out, dx, dy, dz, shade, 1f, hidden);
+    }
+
+    /** Both: stretched upward by {@code sy}, without the quads on the faces {@code hidden}; the vertices emitted. */
+    private int emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade, float sy, int hidden) {
         float[] d = data;
         float pull = 2 * INSET_HALF;
+        byte[] face = hidden == 0 ? null : faces();
+        int emitted = 0;
         for (int q = 0; q + 4 <= size; q += 4) {
+            if (face != null && face[q >> 2] >= 0 && (hidden >> face[q >> 2] & 1) != 0) {
+                continue;
+            }
+            emitted += 4;
             int first = q * STRIDE;
             float factor = shade[Direction.getNearest(d[first + 5], d[first + 6], d[first + 7]).ordinal()];
             for (int j = 3; j >= 0; j--) {
@@ -288,6 +318,7 @@ final class VertexList implements VertexConsumer {
                         -d[o + 7]);
             }
         }
+        return emitted;
     }
 
     /**

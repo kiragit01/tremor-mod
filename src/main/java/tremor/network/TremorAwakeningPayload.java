@@ -26,20 +26,28 @@ import java.util.UUID;
  * @param focus       where the swallow hill rises (the target's position when SWALLOWING started); the centre otherwise
  * @param ambush      an ambush ({@link tremor.core.behavior.Ambush}): no build-up, the swallowing is quicksand
  * @param look        the mock look of the swallowing hill ({@link tremor.core.shape.SwallowShape})
+ * @param inside      what the swallowed player sees inside it ({@link tremor.core.shape.SwallowInside})
+ * @param blots       how that inside's paint comes ({@link tremor.core.shape.SwallowBlots})
  */
 public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase phase, long phaseStart, int phaseTicks,
-                                     UUID target, Vec3 focus, boolean ambush, int look) implements CustomPacketPayload {
+                                     UUID target, Vec3 focus, boolean ambush, int look, int inside,
+                                     int blots)
+        implements CustomPacketPayload {
 
     /**
      * The look the server sends now ({@code /tremor swallow look}, a mock to choose from; the user, 2026-11-12): set on
      * the server, read by the constructor the server uses, never on a client.
      */
     public static int serverLook = tremor.core.shape.SwallowShape.PLAIN;
+    /** The same for the inside ({@code /tremor swallow inside}). */
+    public static int serverInside = tremor.core.shape.SwallowInside.PLAIN;
+    /** The same for the paint's blots ({@code /tremor swallow blots}). */
+    public static int serverBlots = tremor.core.shape.SwallowBlots.BLOCKS;
 
-    /** The state of an Awakening in the look the server has chosen ({@link #serverLook}). */
+    /** The state of an Awakening in the look and the inside the server has chosen ({@link #serverLook}). */
     public TremorAwakeningPayload(int id, Vec3 center, float radius, Phase phase, long phaseStart, int phaseTicks,
                                   UUID target, Vec3 focus, boolean ambush) {
-        this(id, center, radius, phase, phaseStart, phaseTicks, target, focus, ambush, serverLook);
+        this(id, center, radius, phase, phaseStart, phaseTicks, target, focus, ambush, serverLook, serverInside, serverBlots);
     }
 
     /** Phases of an Awakening as the clients see them. */
@@ -85,6 +93,8 @@ public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase ph
         buf.writeDouble(focus.z());
         buf.writeBoolean(ambush);
         buf.writeVarInt(look);
+        buf.writeVarInt(inside);
+        buf.writeVarInt(blots);
     }
 
     private static TremorAwakeningPayload read(FriendlyByteBuf buf) {
@@ -97,8 +107,9 @@ public record TremorAwakeningPayload(int id, Vec3 center, float radius, Phase ph
         UUID target = buf.readUUID();
         Vec3 focus = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
         boolean ambush = buf.readBoolean();
+        int look = buf.readVarInt();
         return new TremorAwakeningPayload(id, center, radius, phase, phaseStart, phaseTicks, target, focus, ambush,
-                buf.readVarInt());
+                look, buf.readVarInt(), buf.readVarInt());
     }
 
     @Override

@@ -51,6 +51,17 @@ class ScriptTest {
     }
 
     @Test
+    void viewTakesTheCameraAndMaybeItsDistance() {
+        Script.Step step = Script.parse(1, "view front 12");
+        assertEquals(Script.Kind.VIEW, step.kind(), step.text());
+        assertEquals(2, step.number());
+        assertEquals(12, step.yaw());
+        assertEquals(4, Script.parse(1, "view back").yaw(), "vanilla's distance by default");
+        assertEquals(Script.Kind.INVALID, Script.parse(1, "view front 0").kind());
+        assertEquals(Script.Kind.INVALID, Script.parse(1, "view side").kind());
+    }
+
+    @Test
     void holdParsesKeysAndTicks() {
         Script.Step step = Script.parse(1, "HOLD Sprint+forward 20");
         assertEquals(Script.Kind.HOLD, step.kind());

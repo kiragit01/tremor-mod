@@ -110,8 +110,7 @@ public final class AwakeningField implements GroundField {
     public AwakeningField(AwakeningParams params, Vec3 center, double radius, double breath, double peakBreath,
                           Vec3 focus, double hill, double hillSpeed, List<Ring> rings, Swells swells, int look) {
         this.look = look == SwallowShape.FLESH ? SwallowShape.PLAIN : look;
-        double s = Math.sin(focus.x() * 12.9898 + focus.z() * 78.233) * 43758.5453;
-        this.seed = s - Math.floor(s);
+        this.seed = SwallowShape.seed(focus.x(), focus.z());
         this.swells = Objects.requireNonNull(swells, "swells");
         this.params = Objects.requireNonNull(params, "params");
         this.center = Objects.requireNonNull(center, "center");

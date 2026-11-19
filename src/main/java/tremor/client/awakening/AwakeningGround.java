@@ -74,11 +74,67 @@ public final class AwakeningGround {
     }
 
     /**
+     * What the swallowed player sees inside the hill of the last frame ({@link tremor.core.shape.SwallowInside}), how
+     * far into its swallowing (seconds since the hill began to rise; held once it settles) and the share of it shown:
+     * 1, going down to 0 as the hill settles after the player was taken (or got away), so the paint heals as it
+     * sinks. PLAIN when no hill swallows anybody (also its look).
+     */
+    private static int inside, look, blots, insideEvent;
+    private static double insideSeconds, insideShare, insideProgress;
+
+    /** The share of the swallowing that has passed (0..1; held once the hill settles, as the seconds are). */
+    public static double insideProgress() {
+        return insideProgress;
+    }
+
+    /** The id of the Awakening whose swallowing that is. */
+    public static int insideEvent() {
+        return insideEvent;
+    }
+
+    public static int inside() {
+        return inside;
+    }
+
+    /** How that inside's paint comes ({@link tremor.core.shape.SwallowBlots}). */
+    public static int blots() {
+        return blots;
+    }
+
+    /** The look of that hill ({@link tremor.core.shape.SwallowShape}), as long as {@link #inside} is known. */
+    public static int look() {
+        return look;
+    }
+
+    public static double insideSeconds() {
+        return insideSeconds;
+    }
+
+    public static double insideShare() {
+        return insideShare;
+    }
+
+    /** Where that hill rises: the swallowed player's feet as the swallowing started. */
+    public static tremor.core.math.Vec3 insideFocus() {
+        return insideFocus;
+    }
+
+    private static tremor.core.math.Vec3 insideFocus = tremor.core.math.Vec3.ZERO;
+
+    /**
      * The ground of the current Awakening at {@code gameTime} (the level's game time plus the partial tick), or null
      * if it does not move.
      */
     public static AwakeningField frame(double gameTime) {
         TremorAwakeningPayload emerging = ClientEmerge.state();
+        if (emerging != null && tremor.core.shape.SwallowShape.isBog(emerging.look())) {
+            puddle = emerging;
+        } else if (emerging == null && puddle != null && puddle.phase() == Phase.SETTLING) {
+            // The settling's clock is over on this client, the puddle drawing back still: it runs to its end.
+            emerging = puddle;
+        } else {
+            puddle = null;
+        }
         if (emerging != null) {
             // On this client's clock, to its end; it settles by itself, so nothing is kept to settle after it.
             last = null;
@@ -86,6 +142,25 @@ public final class AwakeningGround {
             releaseStart = Double.NaN;
             // The victor's screen comes back inside this hill: it is drawn whole as the one that took them was (the
             // review: its copies left their covered faces out again, the hollow blocks seen on the way in).
+            inside = tremor.core.shape.SwallowInside.PLAIN;
+            look = tremor.core.shape.SwallowShape.PLAIN;
+            if (tremor.core.shape.SwallowShape.isBog(emerging.look())) {
+                // Taken by the bog, the victor comes back out of a puddle of it (ClientRise), no hill: the puddle
+                // spreads as the hill would rise (already spread for the victor, who learns of it in the dark),
+                // holds while they rise, then draws back.
+                look = emerging.look();
+                insideFocus = emerging.focus();
+                double from = ClientEmerge.riseStart();
+                insideSeconds = Double.isNaN(from) ? 60 : (gameTime - from) / TICKS_PER_SECOND;
+                double out = emerging.phase() == Phase.SETTLING ? (gameTime - emerging.phaseStart())
+                        / TICKS_PER_SECOND - PUDDLE_HOLDS : 0;
+                insideShare = Math.max(0, Math.min(1, 1 - out / PUDDLE_DRAWS_BACK));
+                if (insideShare <= 0) {
+                    puddle = null;
+                }
+                swallowing = null;
+                return null;
+            }
             swallowing = emerging(emerging, gameTime);
             return swallowing;
         }
@@ -105,6 +180,7 @@ public final class AwakeningGround {
             if (state.phase() != Phase.BUILDUP && state.phase() != Phase.SWALLOWING) {
                 // In the hollow: smooth at once, nothing settles. An emerging over on this client: it has settled.
                 last = null;
+                insideShare = 0;
                 lastRipples = List.of();
                 return null;
             }
@@ -114,6 +190,7 @@ public final class AwakeningGround {
             lastRipples = ripples;
         } else {
             if (last == null) {
+                insideShare = 0; // nothing swallows anybody, no puddle: no bog to draw
                 return null;
             }
             if (Double.isNaN(releaseStart)) {
@@ -147,8 +224,20 @@ public final class AwakeningGround {
                 0.8f, false);
     }
 
+    /**
+     * A victor's puddle ({@link tremor.core.shape.SwallowShape#isBog}) holds this long (seconds) into the settling, while
+     * they rise out of it, then draws back over this long.
+     */
+    private static final double PUDDLE_HOLDS = 3.5, PUDDLE_DRAWS_BACK = 2.5;
+    /** The state of the puddle a victor rises out of, kept to let it draw back to its end; null if none. */
+    private static TremorAwakeningPayload puddle;
+
+    /** The look bog: the breathing of the ground dies away over this long (seconds) as the swallowing starts. */
+    private static final double BOG_FADE = 0.6;
+
     /** Forgets everything, e.g. when the level changes. */
     public static void reset() {
+        insideShare = 0;
         clocked = false;
         last = null;
         lastRipples = List.of();
@@ -157,15 +246,36 @@ public final class AwakeningGround {
 
     private static AwakeningField field(TremorAwakeningPayload state, List<ClientAwakening.StepRipple> ripples,
                                         double gameTime, double release) {
+        inside = tremor.core.shape.SwallowInside.PLAIN;
+        look = tremor.core.shape.SwallowShape.PLAIN;
         if (state.ambush()) {
             return null;
         }
         boolean swallowing = state.phase() == Phase.SWALLOWING;
+        if (swallowing) {
+            inside = state.inside();
+            look = state.look();
+            blots = state.blots();
+            insideFocus = state.focus();
+            insideEvent = state.id();
+            // Held where it was once the hill settles, so that only the share takes the paint away.
+            insideSeconds = ((release < 1 ? releaseStart : gameTime) - state.phaseStart()) / TICKS_PER_SECOND;
+            insideProgress = phaseProgress(state, release < 1 ? releaseStart : gameTime);
+            insideShare = release;
+        }
+        if (swallowing && tremor.core.shape.SwallowShape.isBog(state.look())) {
+            // No hill: the ground stays as it lies (the player sinks into it, Quicksand) and its breathing dies away.
+            release *= Math.max(0, 1 - (gameTime - state.phaseStart()) / TICKS_PER_SECOND / BOG_FADE);
+            if (release <= 0) {
+                return null;
+            }
+        }
         double progress = phaseProgress(state, gameTime);
         double amplitude = swallowing ? PARAMS.breathEnd() : AwakeningShape.breathAmplitude(PARAMS, progress);
         double breath = AwakeningShape.breath(amplitude, PARAMS.breathPeriod(),
                 (gameTime - breathStart) / TICKS_PER_SECOND);
-        double hill = swallowing ? AwakeningShape.hillPeak(PARAMS, progress) : 0;
+        double hill = swallowing && !tremor.core.shape.SwallowShape.isBog(state.look())
+                ? AwakeningShape.hillPeak(PARAMS, progress) : 0;
         List<AwakeningField.Ring> rings = new ArrayList<>(ripples.size());
         for (ClientAwakening.StepRipple ripple : ripples) {
             RippleParams params = AwakeningShape.stepRipple(PARAMS, ripple.strength());
@@ -175,8 +285,10 @@ public final class AwakeningGround {
                         params.withAmplitude(params.amplitude() * release)));
             }
         }
-        if (state.look() == tremor.core.shape.SwallowShape.FLESH && swallowing) {
-            // The breathing mock: the hill swells and squeezes in pulses, a heartbeat under the player.
+        if ((state.look() == tremor.core.shape.SwallowShape.FLESH
+                || state.inside() == tremor.core.shape.SwallowInside.FLESH) && swallowing) {
+            // The breathing mock: the hill swells and squeezes in pulses, a heartbeat under the player (the flesh
+            // inside breathes as well).
             double seconds = (gameTime - state.phaseStart()) / TICKS_PER_SECOND;
             hill *= 1 + 0.18 * Math.sin(seconds * 2 * Math.PI * 1.1);
             heartbeat(state, gameTime);
