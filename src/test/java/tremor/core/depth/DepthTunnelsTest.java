@@ -188,6 +188,37 @@ class DepthTunnelsTest {
     }
 
     @Test
+    void theCavesWayOutClimbsOnRockStepsToWhereThePlayerIsOut() {
+        int whole = 0;
+        for (long seed = 0; seed < 60; seed++) {
+            DepthTunnels t = DepthTunnels.of(seed);
+            List<int[]> climb = t.climb();
+            for (int[] c : climb) {
+                int kind = t.kind(c[0], c[1], c[2]);
+                assertTrue(kind == DepthTunnels.CAVE_AIR || kind == DepthTunnels.CAVE_LIGHT, "seed " + seed);
+                // Every column of it stands on rock: steps, not a shaft to fall down.
+                int under = t.kind(c[0], c[1] - 1, c[2]);
+                assertTrue(under == DepthTunnels.ROCK || under == DepthTunnels.CAVE_AIR || under == DepthTunnels.CAVE_LIGHT, "seed " + seed);
+            }
+            if (climb.isEmpty()) {
+                continue;
+            }
+            whole += climb.size() >= 3 * (DepthTunnels.CLIMB + 2) ? 1 : 0;
+            double[] air = t.caveAir();
+            assertTrue(!t.climbedOut(air[0], air[1], air[2]), "seed " + seed + ": out in the middle of the cave");
+            int[] last = climb.get(climb.size() - 1);
+            int floor = last[1];
+            for (int[] c : climb) {
+                if (c[0] == last[0] && c[2] == last[2]) {
+                    floor = Math.min(floor, c[1]);
+                }
+            }
+            assertTrue(t.climbedOut(last[0] + 0.5, floor + 0.1, last[2] + 0.5), "seed " + seed + ": not out at its top");
+        }
+        assertTrue(whole >= 50, "the way out climbs all the way on " + whole + " of 60 seeds");
+    }
+
+    @Test
     void cellsAndTheWorldTurnIntoEachOther() {
         for (int[] f : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
             int[] o = DepthTunnels.toWorld(f, 3, -2, 7);

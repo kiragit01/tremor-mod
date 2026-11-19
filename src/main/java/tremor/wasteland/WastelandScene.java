@@ -662,6 +662,42 @@ public final class WastelandScene {
         return true;
     }
 
+    /**
+     * The crack the player comes up out of onto the drained ring at column (x, z), from the cave's way out (the way the
+     * oil went down, climbed): that column opened a block, a step to stand on with the eyes just over the ground; behind
+     * it, out from the hole along {@code angle}, a deeper hole going on down under the ground; a little more of the
+     * crack to either side, by {@code seed}. Returns the height to stand at (the step's top), or NaN where the column
+     * is not the ring's soaked ground.
+     */
+    static double climbOut(ServerLevel level, int x, int z, double angle, long seed) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int top = soakedTop(level, x, z, pos);
+        if (top == Integer.MIN_VALUE) {
+            return Double.NaN;
+        }
+        // Out from the hole and across, by the nearer axis.
+        boolean alongX = Math.abs(Math.cos(angle)) >= Math.abs(Math.sin(angle));
+        int ox = alongX ? (int) Math.signum(Math.cos(angle)) : 0, oz = alongX ? 0 : (int) Math.signum(Math.sin(angle));
+        crack(level, x, z, 1, pos);
+        crack(level, x + ox, z + oz, 3, pos);
+        // On down under the ground behind it, a lid of the ring over it.
+        BlockState soaked = TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState();
+        for (int y = top - 1; y >= top - 2; y--) {
+            put(level, pos.set(x + 2 * ox, y, z + 2 * oz), Blocks.AIR.defaultBlockState());
+        }
+        put(level, pos.set(x + 2 * ox, top - 3, z + 2 * oz), soaked);
+        java.util.Random random = new java.util.Random(seed ^ 0xC1B0L);
+        for (int s = -1; s <= 1; s += 2) {
+            if (random.nextDouble() < 0.7) {
+                crack(level, x - oz * s, z + ox * s, 1, pos);
+            }
+            if (random.nextDouble() < 0.8) {
+                crack(level, x + ox - oz * s, z + oz + ox * s, 1 + random.nextInt(2), pos);
+            }
+        }
+        return top;
+    }
+
     /** How far round a player who stood still in the oil the deep oil is made under the bed (blocks). */
     static final double SINK_RADIUS = 4.5;
 

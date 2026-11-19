@@ -2051,9 +2051,10 @@ public final class Depth {
     /**
      * The end: the cave's roof falls this long after the player has climbed out of the pool onto the cave's
      * floor (time to turn and see it), or this long after their head came out, whichever is first; it comes down over
-     * {@link #FALL} seconds, the shaft is sealed at {@link #SEAL}, and at {@link #OUT} the black. How many pieces fall.
+     * {@link #FALL} seconds, the shaft is sealed at {@link #SEAL}; the black comes once the player has climbed the way
+     * out ({@link DepthTunnels#climb}) to its top, or at {@link #OUT} wherever they are. How many pieces fall.
      */
-    static final double FALL_AFTER_POOL = 1.2, FALL_AFTER_OUT = 4.0, FALL = 4.0, SEAL = 3.0, OUT = 5.6;
+    static final double FALL_AFTER_POOL = 1.2, FALL_AFTER_OUT = 4.0, FALL = 4.0, SEAL = 3.0, OUT = 9.0;
     static final int PIECES = 150;
 
     /**
@@ -2075,10 +2076,15 @@ public final class Depth {
             hung.add(DepthTunnels.key(DepthTunnels.a(c), DepthTunnels.b(c) + 1, DepthTunnels.k(c)));
         }
         java.util.List<Long> roof = new java.util.ArrayList<>(), under = new java.util.ArrayList<>();
+        // The way out stays clear: nothing breaks off over it or falls into it.
+        java.util.Set<Long> climb = new java.util.HashSet<>();
+        for (int[] c : e.tunnels().climb()) {
+            climb.add(DepthTunnels.key(c[0], c[1], c[2]));
+        }
         for (Map.Entry<Long, Integer> c : cells.entrySet()) {
             long k = c.getKey();
             int a = DepthTunnels.a(k), b = DepthTunnels.b(k), kk = DepthTunnels.k(k);
-            if (b < top[1] + 3 || hung.contains(k)) {
+            if (b < top[1] + 3 || hung.contains(k) || climb.contains(k) || climb.contains(DepthTunnels.key(a, b - 1, kk))) {
                 continue;
             }
             int above = cells.getOrDefault(DepthTunnels.key(a, b + 1, kk), -1);
@@ -2203,8 +2209,11 @@ public final class Depth {
                 e.built.add(pos);
             }
         }
-        if (tc >= OUT && e.phase == Phase.INSIDE) {
-            Tremor.LOGGER.info("depth: out; the head out in the cave {} s into the tunnels; the pursuer behind least {} mean {}",
+        double[] feet = e.cells(player.position().add(0, 0.1, 0));
+        boolean climbed = e.tunnels().climbedOut(feet[0], feet[1], feet[2]);
+        if ((tc >= OUT || climbed) && e.phase == Phase.INSIDE) {
+            Tremor.LOGGER.info("depth: out{}; the head out in the cave {} s into the tunnels; the pursuer behind least {} mean {}",
+                    climbed ? String.format(java.util.Locale.ROOT, " up the way out %.1f s into the fall", tc) : "",
                     String.format(java.util.Locale.ROOT, "%.1f", (e.out - e.inTunnels) / 20.0),
                     e.oilHunt == null ? "-" : String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.least()),
                     e.oilHunt == null ? "-" : String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.mean()));

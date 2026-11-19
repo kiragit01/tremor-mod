@@ -72,10 +72,13 @@ public final class DepthTunnels {
     /** The middle of each pocket's air (where a head breathes) and of the cave's air. */
     private final List<double[]> pocketAir;
     private final double[] caveAir;
+    /** The cave's way out ({@link #climb}). */
+    private final List<int[]> climb;
 
     private DepthTunnels(List<int[]> way, List<List<int[]>> deadEnds, int[] pockets, int[] forks, List<int[]> loops,
                          List<Crossing> crossings, List<Crossing> barOrder, Map<Long, Integer> cells,
-                         Set<Long> room, int[] barrel, List<double[]> pocketAir, double[] caveAir) {
+                         Set<Long> room, int[] barrel, List<double[]> pocketAir, double[] caveAir, List<int[]> climb) {
+        this.climb = climb;
         this.room = room;
         this.barrel = barrel;
         this.way = way;
@@ -686,8 +689,142 @@ public final class DepthTunnels {
         cells.putAll(rock);
         niches(r, cells, way, loopRanges, forkAt, pocketAt);
         double[] caveMiddle = {top[0] + 0.5 + off[0], top[1] + 4.5, top[2] + 0.5 + off[2]};
+        List<int[]> climb = climb(cells, top, off, ca, ck);
         return new DepthTunnels(way, deadEnds, pocketAt, forkAt, loopRanges, crossingList, barOrder, cells, room, barrelAt,
-                pocketAir, caveMiddle);
+                pocketAir, caveMiddle, climb);
+    }
+
+    /** How many steps the cave's way out climbs, each a cell up and a cell on, before it turns aside. */
+    public static final int CLIMB = 6;
+
+    /**
+     * The cave's way out: a rough stair climbing from its floor, a cell up and a cell on at a time, three cells high,
+     * here and there a cell wider, then turning aside along a landing, so that where it goes is never seen from below
+     * (the belly's ending comes out of it, on the wasteland's drained shore). On the far side from the shaft if there
+     * is room, else on another; never within three cells of any part but the cave, so the tunnels stay apart
+     * ({@link #apart}): where no side has room for all of it, the longest is cut short there. Made last, by a chance
+     * of its own, so the rest of every seed's tunnels is as it was. Its rock shell is laid here.
+     */
+    private static List<int[]> climb(Map<Long, Integer> cells, int[] top, int[] off, double ca, double ck) {
+        int da = Integer.signum(off[0]), dk = Integer.signum(off[2]);
+        Random r = new Random(key(top[0], top[1], top[2]) * 31 + da * 7L + dk);
+        List<int[]> best = new ArrayList<>();
+        for (int[] d : new int[][]{{da, dk}, {-dk, da}, {dk, -da}, {-da, -dk}}) {
+            List<int[]> stair = stair(cells, top, ca, ck, d[0], d[1], r);
+            if (stair.size() > best.size()) {
+                best = stair;
+            }
+            if (stair.size() >= 3 * (CLIMB + 2)) {
+                break;
+            }
+        }
+        for (int[] c : best) {
+            if (cells.getOrDefault(key(c[0], c[1], c[2]), ROCK) == ROCK) {
+                cells.put(key(c[0], c[1], c[2]), CAVE_AIR);
+            }
+        }
+        return shell(cells, best);
+    }
+
+    /** The cells of a way out of the cave climbing along (da, dk), as {@link #climb} has it (some may be the cave's), none put in yet. */
+    private static List<int[]> stair(Map<Long, Integer> cells, int[] top, double ca, double ck, int da, int dk, Random r) {
+        // From the cave's middle out that way, to the last column with room to stand and jump low in it (three cells of
+        // air): there its floor ends.
+        int a = (int) Math.floor(ca), k = (int) Math.floor(ck), floor = Integer.MIN_VALUE;
+        for (int j = 0; j < 10; j++, a += da, k += dk) {
+            int low = Integer.MIN_VALUE;
+            for (int b = top[1] + 3; b <= top[1] + 6 && low == Integer.MIN_VALUE; b++) {
+                boolean room = true;
+                for (int up = 0; up < 3; up++) {
+                    int kind = cells.getOrDefault(key(a, b + up, k), -1);
+                    room &= kind == CAVE_AIR || kind == CAVE_LIGHT;
+                }
+                low = room ? b : low;
+            }
+            if (low == Integer.MIN_VALUE) {
+                break;
+            }
+            floor = low;
+        }
+        List<int[]> out = new ArrayList<>();
+        if (floor == Integer.MIN_VALUE) {
+            return out;
+        }
+        int across = r.nextBoolean() ? 1 : -1;
+        int[] at = {a - da, k - dk};
+        for (int i = 1; i <= CLIMB + 2; i++) {
+            int up = Math.min(i, CLIMB);
+            // On up the stair; past its top, aside along the landing.
+            at = i <= CLIMB ? new int[]{at[0] + da, at[1] + dk} : new int[]{at[0] - dk * across, at[1] + da * across};
+            List<int[]> step = new ArrayList<>();
+            for (int b = floor + up; b <= floor + up + 2; b++) {
+                step.add(new int[]{at[0], b, at[1]});
+            }
+            if (r.nextDouble() < 0.4) { // a cell wider here, to one side or the other
+                int s = r.nextBoolean() ? 1 : -1, wa = i <= CLIMB ? -dk * s : da * s, wk = i <= CLIMB ? da * s : dk * s;
+                step.add(new int[]{at[0] + wa, floor + up, at[1] + wk});
+                step.add(new int[]{at[0] + wa, floor + up + 1, at[1] + wk});
+            }
+            for (int[] c : step) {
+                if (near(cells, c)) {
+                    return out;
+                }
+            }
+            out.addAll(step);
+        }
+        return out;
+    }
+
+    /** Whether any part of the tunnels but the cave is open within three cells of {@code c}. */
+    private static boolean near(Map<Long, Integer> cells, int[] c) {
+        for (int da = -3; da <= 3; da++) {
+            for (int db = -3; db <= 3; db++) {
+                for (int dk = -3; dk <= 3; dk++) {
+                    int kind = cells.getOrDefault(key(c[0] + da, c[1] + db, c[2] + dk), ROCK);
+                    if (kind != ROCK && kind != CAVE_AIR && kind != CAVE_LIGHT && kind != CAVE_WATER) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    /** Lays the rock shell round the cells of the way out; returns them. */
+    private static List<int[]> shell(Map<Long, Integer> cells, List<int[]> climb) {
+        for (int[] c : climb) {
+            for (int da = -SHELL; da <= SHELL; da++) {
+                for (int db = -SHELL; db <= SHELL; db++) {
+                    for (int dk = -SHELL; dk <= SHELL; dk++) {
+                        if (c[2] + dk >= 0) {
+                            cells.putIfAbsent(key(c[0] + da, c[1] + db, c[2] + dk), ROCK);
+                        }
+                    }
+                }
+            }
+        }
+        return climb;
+    }
+
+    /** The cells of the cave's way out ({@link #climb}), from its foot up, the landing last; none if it had no room. */
+    public List<int[]> climb() {
+        return Collections.unmodifiableList(climb);
+    }
+
+    /** Whether feet at {@code (a, b, k)} (cells, fractional) stand at the top of the cave's way out: they are out. */
+    public boolean climbedOut(double a, double b, double k) {
+        int top = Integer.MIN_VALUE;
+        for (int[] c : climb) {
+            top = Math.max(top, c[1]);
+        }
+        int fa = (int) Math.floor(a), fb = (int) Math.floor(b), fk = (int) Math.floor(k);
+        for (int[] c : climb) {
+            // The last step and the landing: their floor is the stair's top less the three cells of headroom.
+            if (c[0] == fa && c[1] == fb && c[2] == fk && fb >= top - 3) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -805,7 +942,7 @@ public final class DepthTunnels {
         Map<Long, Integer> plain = new HashMap<>(cells);
         plain.replaceAll((k, v) -> v == NICHE ? ROCK : v);
         return new DepthTunnels(way, deadEnds, pockets, forks, loops, crossings, barOrder, plain, room, barrel, pocketAir,
-                caveAir);
+                caveAir, climb);
     }
 
     /** The six neighbours of a cell, face to face. */

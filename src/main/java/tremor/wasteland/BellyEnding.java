@@ -459,12 +459,16 @@ public final class BellyEnding {
         e.arriveAngle = new Random(BellyLayout.mix(e.seed, 1)).nextDouble() * 2 * Math.PI;
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge)
                 + (ShoreCaches.look == ShoreCaches.Look.RUBBLE ? ARRIVE_BEYOND : ARRIVE_BACK);
-        double x = HOLE_X + 0.5 + Math.cos(e.arriveAngle) * r, z = HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * r;
-        Tremor.LOGGER.info("belly ending: arriving at {} {}", x, z);
+        int cx = (int) Math.floor(HOLE_X + 0.5 + Math.cos(e.arriveAngle) * r);
+        int cz = (int) Math.floor(HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * r);
+        double x = cx + 0.5, z = cz + 0.5;
+        // Up out of a crack in the drained ring, as from the cave's way out: on its step, the eyes over the ground.
+        double y = WastelandScene.climbOut(level, cx, cz, e.arriveAngle, BellyLayout.mix(e.seed, 7));
+        Tremor.LOGGER.info("belly ending: arriving at {} {} {}", x, y, z);
         float yaw = (float) Math.toDegrees(Math.atan2(-(HOLE_X + 0.5 - x), HOLE_Z + 0.5 - z));
         moving = true;
         try {
-            player.teleportTo(level, x, surface(level, (int) Math.floor(x), (int) Math.floor(z)), z, Set.of(), yaw, 5);
+            player.teleportTo(level, x, Double.isNaN(y) ? surface(level, cx, cz) : y, z, Set.of(), yaw, 5);
         } finally {
             moving = false;
         }
