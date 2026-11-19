@@ -65,7 +65,9 @@ import java.util.function.Consumer;
  * and a creature in such a block is moved out first ({@link Job#rescue}). Event handlers are registered by
  * {@link tremor.Tremor}; server thread only.
  * <p>
- * Where a huge tremor swallowed the player, a rift opens instead ({@link #opensRift}, {@link #rift}): a long fissure
+ * Where a huge tremor swallowed the player into the hollow, a rift opens instead ({@link #opensRift}, {@link #rift}; a
+ * huge one's swallow leads into the trial, {@link AwakeningManager#intoTrial}, so only while the wasteland is in use,
+ * and {@code /tremor crater rift}): a long fissure
  * ({@link RiftShape}) dug by the same rules. Before its ground splits, a crack runs along its line from the swallow
  * point to its ends ({@link Job#crack}): the cracks of a block being broken on the top blocks of the line, deepening
  * behind the crack's fronts, crumbling and the crack sound at the fronts, a deep rumble; then the ground splits from the
