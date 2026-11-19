@@ -144,6 +144,8 @@ public final class Tremor {
         game.addListener(tremor.wasteland.Wasteland::onServerStopped);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoadOld);
+        game.addListener(EventPriority.LOW, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class,
+                tremor.wasteland.Swallowing::onEntityJoin);
         game.addListener(tremor.wasteland.Swallowing::onPearlLand);
         game.addListener(tremor.wasteland.Swallowing::onServerTick);
         game.addListener(tremor.wasteland.Swallowing::onServerStopped);

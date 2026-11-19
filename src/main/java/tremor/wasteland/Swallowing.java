@@ -16,8 +16,10 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
@@ -25,18 +27,36 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
+import tremor.depth.Depth;
+import tremor.depth.TrialRules;
+import tremor.entity.Belly;
 import tremor.entity.Devour;
 import tremor.fluid.TremorFluids;
 
 /**
- * What the trial's places swallow. An ender pearl landing in the wasteland anywhere but in the oil is eaten by a small
- * ragged hill of its ground rising under it (the owner, 2026-11-17): no teleport, the pearl gone; one landing in the
- * oil works as usual. The hill is displays moved smoothly by the clients (as a lair draws the blocks it swallows), each
+ * What the trial's places swallow (the owner, 2026-11-17; the mod's rule: what the player gives the creature is
+ * swallowed whole into the belly). A thing let go in the wasteland or the Depth, thrown or dropped, sinks where it
+ * comes to rest, into the ground, the oil or the dark water, and is kept in the belly's store as its player's, as what
+ * a lair's oil swallows is kept: it comes back only through the trial's ending ({@link BellyEnding}). What nobody
+ * dropped (a block broken there) is only eaten, as a lair's oil eats a plain block, so it never pushes older loot out of
+ * the store. The trial's own things (its lamps, which float where let go, and the rope) are the trial's
+ * ({@link TrialRules#own}). And an ender pearl landing in the wasteland anywhere but in the oil is eaten by a small
+ * ragged hill of its ground rising under it: no teleport, the pearl gone; one landing in the oil works as usual.
+ * <p>
+ * The sinking and the hill are displays moved smoothly by the clients (as a lair draws the blocks it swallows), each
  * saved mid-way never coming back ({@link Devour#TAG}). Server thread only.
  */
 public final class Swallowing {
+    /** A thing lies this many ticks after it was let go, and has come to rest or touched a fluid, before it sinks. */
+    static final int REST_TICKS = 20;
+    /** In the ground or the oil it sinks this deep (blocks) over SINK ticks; in the Depth's water DEEP over DEEP_TICKS. */
+    static final float SINK = 0.8f, DEEP = 6;
+    static final int SINK_TICKS = 24, DEEP_TICKS = 60;
     /** The pearl's hill: its blocks rise over RISE ticks, the pearl goes into the middle one, they sink over FALL. */
     static final int RISE = 6, EAT = 5, HOLD = 6, FALL = 18;
+
+    /** Things let go in the trial's places, until they come to rest. */
+    private static final List<ItemEntity> LOOSE = new ArrayList<>();
 
     /** A display and what it does next: at each game time a pose, reached over so many ticks; gone at {@code goneAt}. */
     private record Move(long at, Transformation pose, int ticks) {
@@ -55,6 +75,14 @@ public final class Swallowing {
     private static final List<Shown> SHOWN = new ArrayList<>();
 
     private Swallowing() {
+    }
+
+    /** A thing let go in the trial's places is watched until it comes to rest (after the trial's own joins, low priority). */
+    public static void onEntityJoin(EntityJoinLevelEvent join) {
+        if (!join.getLevel().isClientSide() && join.getEntity() instanceof ItemEntity item && TrialRules.in(join.getLevel())
+                && !TrialRules.own(item.getItem())) {
+            LOOSE.add(item);
+        }
     }
 
     /** An ender pearl landing in the wasteland off the oil: no teleport, and a small hill eats it. */
@@ -82,6 +110,19 @@ public final class Swallowing {
     }
 
     public static void onServerTick(ServerTickEvent.Post tick) {
+        LOOSE.removeIf(item -> {
+            if (item.isRemoved() || !TrialRules.in(item.level())) {
+                return true;
+            }
+            boolean deep = Depth.is(item.level());
+            // In the Depth's water a thing floats up: it sinks once its throw has slowed. Elsewhere once it lies still
+            // or touches the oil.
+            if (item.tickCount < REST_TICKS || !deep && !item.onGround() && !item.isInFluidType() && item.tickCount < 200) {
+                return false;
+            }
+            swallow((ServerLevel) item.level(), item, deep);
+            return true;
+        });
         SHOWN.removeIf(s -> {
             if (s.display.isRemoved()) {
                 return true;
@@ -100,7 +141,53 @@ public final class Swallowing {
     }
 
     public static void onServerStopped(ServerStoppedEvent stopped) {
+        LOOSE.clear();
         SHOWN.clear();
+    }
+
+    /**
+     * A thing comes to rest: kept in the belly as its player's if a player let it go, and a display of it sinks where
+     * it lay, the thing itself gone at once.
+     */
+    private static void swallow(ServerLevel level, ItemEntity item, boolean deep) {
+        ItemStack stack = item.getItem().copy();
+        CompoundTag data = item.getPersistentData();
+        boolean kept = data.hasUUID(Devour.DROPPED_BY);
+        if (kept) {
+            Belly.keep(level, stack, data.getUUID(Devour.DROPPED_BY));
+        }
+        item.discard();
+        float yaw = (float) (Math.PI * 2 * level.random.nextFloat()), tilt = (level.random.nextFloat() - 0.5f) * 0.5f;
+        Quaternionf turn = new Quaternionf().rotationY(yaw);
+        Shown s = show(level, EntityType.ITEM_DISPLAY, item.getX(), item.getY() + 0.2, item.getZ(), tag -> {
+            tag.put("item", stack.save(level.registryAccess()));
+            tag.putString("item_display", "ground");
+        }, pose(0, 0, turn, 1));
+        long now = level.getGameTime();
+        Quaternionf askew = new Quaternionf().rotationY(yaw + tilt * 3).rotateX(tilt);
+        if (deep) {
+            // Down into the dark water, turning slowly and growing small as it goes.
+            s.moves.add(new Move(now + 1, pose(0, -DEEP * 0.6f, askew, 0.8f), DEEP_TICKS * 3 / 5));
+            s.moves.add(new Move(now + 1 + DEEP_TICKS * 3 / 5, pose(0, -DEEP, askew.rotateY(1.2f), 0.2f),
+                    DEEP_TICKS * 2 / 5));
+            s.goneAt = now + 2 + DEEP_TICKS;
+        } else {
+            // Into the ground or the oil, a little askew, as a thing goes under.
+            s.moves.add(new Move(now + 1, pose(0, -SINK, askew, 1), SINK_TICKS));
+            s.goneAt = now + 2 + SINK_TICKS;
+            BlockState under = level.getBlockState(BlockPos.containing(item.getX(), item.getY() - 0.2, item.getZ()));
+            if (!item.isInFluidType() && !under.isAir() && under.getFluidState().isEmpty()) {
+                level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, under), item.getX(), item.getY() + 0.1,
+                        item.getZ(), 6, 0.15, 0.05, 0.15, 0.02);
+            } else {
+                level.sendParticles(ParticleTypes.SQUID_INK, item.getX(), item.getY() + 0.2, item.getZ(), 3, 0.15, 0.05,
+                        0.15, 0.02);
+            }
+            tremor.sound.TrialCues.swallows(level, item.getX(), item.getY(), item.getZ());
+        }
+        Tremor.LOGGER.info("trial: {} {} sinks at {} {} {}{}", stack.getCount(), stack.getHoverName().getString(),
+                (int) Math.floor(item.getX()), (int) Math.floor(item.getY()), (int) Math.floor(item.getZ()),
+                kept ? ", into the belly" : ", eaten");
     }
 
     /**
