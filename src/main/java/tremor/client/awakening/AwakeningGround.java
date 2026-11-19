@@ -131,6 +131,22 @@ public final class AwakeningGround {
         return swallowing;
     }
 
+    /** Game tick of the last heartbeat of the breathing mock. */
+    private static long beat = Long.MIN_VALUE;
+
+    /** A heartbeat under the swallowed player every 18 ticks (the warden's heart, quieter and lower). */
+    private static void heartbeat(TremorAwakeningPayload state, double gameTime) {
+        long tick = (long) Math.floor(gameTime);
+        net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null || tick - beat < 18 && tick >= beat) {
+            return;
+        }
+        beat = tick;
+        level.playLocalSound(state.focus().x(), state.focus().y(), state.focus().z(),
+                net.minecraft.sounds.SoundEvents.WARDEN_HEARTBEAT, net.minecraft.sounds.SoundSource.HOSTILE, 1.0f,
+                0.8f, false);
+    }
+
     /** Forgets everything, e.g. when the level changes. */
     public static void reset() {
         clocked = false;
@@ -159,8 +175,15 @@ public final class AwakeningGround {
                         params.withAmplitude(params.amplitude() * release)));
             }
         }
+        if (state.look() == tremor.core.shape.SwallowShape.FLESH && swallowing) {
+            // The breathing mock: the hill swells and squeezes in pulses, a heartbeat under the player.
+            double seconds = (gameTime - state.phaseStart()) / TICKS_PER_SECOND;
+            hill *= 1 + 0.18 * Math.sin(seconds * 2 * Math.PI * 1.1);
+            heartbeat(state, gameTime);
+        }
         return new AwakeningField(PARAMS, state.center(), state.radius(), breath * release,
-                PARAMS.breathEnd() * release, state.focus(), hill * release, 0, rings, AwakeningGround::swell);
+                PARAMS.breathEnd() * release, state.focus(), hill * release, 0, rings, AwakeningGround::swell,
+                state.look());
     }
 
     /**
