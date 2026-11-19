@@ -343,7 +343,7 @@ public final class Wasteland {
         }
         FrontField field = e.field(player.level().getGameTime(), player);
         double d = PoolEdge.OUTER;
-        while (field.beyondRing(e.holeX + 0.5 + e.dirX * d, e.holeZ + 0.5 + e.dirZ * d) < 10) {
+        while (field.beyondRing(e.holeX + 0.5 + e.dirX * d, e.holeZ + 0.5 + e.dirZ * d) < 18) { // past its outer slope too
             d++;
         }
         double x = e.holeX + 0.5 + e.dirX * d, z = e.holeZ + 0.5 + e.dirZ * d, far = d;
