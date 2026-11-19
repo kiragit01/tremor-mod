@@ -705,8 +705,7 @@ public final class Craters {
                     if (under == CraterRules.Cell.AIR) {
                         drop(pos.below());
                         changes++;
-                    } else if (under != CraterRules.Cell.KEEP && (digging.dig().hangs()
-                            || !CraterRules.touchesKeep(cells, x, y - 1, z))) {
+                    } else if (under != CraterRules.Cell.KEEP) {
                         carve(x, y - 1, z);
                     }
                 }
