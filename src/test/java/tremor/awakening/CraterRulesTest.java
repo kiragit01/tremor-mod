@@ -15,9 +15,12 @@ import static tremor.awakening.CraterRules.Cell.SOLID;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 class CraterRulesTest {
@@ -301,6 +304,14 @@ class CraterRulesTest {
     }
 
     @Test
+    void aDigOfNoColumnsIsDoneAtOnce() {
+        CraterRules.Dig dig = new CraterRules.Dig(TOP, List.of());
+        dig.nextChunk();
+        assertFalse(dig.step(new World(), new World()));
+        assertTrue(dig.done());
+    }
+
+    @Test
     void groundLowerThanTheBottomIsLeftOpen() {
         // A column whose ground lies below the crater's bottom (a steep slope): nothing to carve, nothing filled in,
         // and no rubble goes on it.
@@ -365,8 +376,9 @@ class CraterRulesTest {
     @Test
     void aDiggingStoppedByTheClockGoesOnWhereItStopped() {
         // The same crater (a hill over it, a cave across it, water and a chest beside it) planned and dug at once, and
-        // over ticks of a small budget: the same blocks carved and filled in, in the same order; every tick but the
-        // last takes its budget and goes over it by less than its last step; the crater is closed after every tick.
+        // over ticks of a small budget: the same crater in the end (each tick goes on in the next chunk, so the order
+        // differs); every tick but the last takes its budget and goes over it by less than its last step; the crater is
+        // closed after every tick.
         CraterShape shape = new CraterShape(4, 6, 3);
         World once = site();
         CraterRules.Digging whole = new CraterRules.Digging(new CraterRules.Plan(shape, 0, TOP, 0));
@@ -396,10 +408,152 @@ class CraterRulesTest {
             assertTrue(++ticks < 100000, "the digging does not end");
         }
         assertTrue(ticks > 10, "only " + ticks + " ticks");
-        assertEquals(once.carved, ticked.carved);
-        assertEquals(once.sealed, ticked.sealed);
-        assertEquals(places(once.bottomed), places(ticked.bottomed));
+        for (int x = -8; x <= 8; x++) {
+            for (int y = 50; y <= 70; y++) {
+                for (int z = -8; z <= 8; z++) {
+                    assertEquals(once.at(x, y, z), ticked.at(x, y, z), x + " " + y + " " + z);
+                }
+            }
+        }
+        assertEquals(new HashSet<>(places(once.bottomed)), new HashSet<>(places(ticked.bottomed)));
         assertTrue(digging.dig().done());
+    }
+
+    @Test
+    void theClientsRebuildFewChunkSectionsATick() {
+        // The default crater (radius 12, depth 20), a hill over part of it, across the corners of four chunks, dug at
+        // most 120 blocks a tick and sent to the clients every SEND ticks (as Craters does, the dig going on in the next
+        // chunk with each batch): the blocks of a tick lie in less than half as many chunk sections (16 a side) as when
+        // it was dug a layer at a time across the whole crater and sent every tick (the order before), and the clients
+        // rebuild fewer (those of the blocks changed and those beside them that the blocks touch: a chunk dug whole
+        // touches its four neighbours, so fewer only by the batches). Still each column goes from its top down, and no
+        // block goes later than a pass after the latest layer begun.
+        for (long seed = 0; seed < 4; seed++) {
+            CraterShape shape = new CraterShape(12, 20, seed);
+            World world = new World().fill(-6, 64, -4, 3, 70, 5, SOLID);
+            CraterRules.Digging digging = new CraterRules.Digging(new CraterRules.Plan(shape, 0, TOP, 0));
+            List<List<int[]>> batches = new ArrayList<>();
+            List<int[]> batch = new ArrayList<>();
+            boolean going = true;
+            for (int tick = 0; going; tick++) {
+                if (tick % SEND == 0) {
+                    digging.nextChunk();
+                }
+                int carved = world.carved.size();
+                int sealed = world.sealed.size();
+                going = digging.run(world, tops(world), world, () -> world.carved.size() - carved
+                        + world.sealed.size() - sealed < 120);
+                for (String at : world.carved.subList(carved, world.carved.size())) {
+                    batch.add(parse(at));
+                }
+                for (String at : world.sealed.subList(sealed, world.sealed.size())) {
+                    batch.add(parse(at));
+                }
+                if (tick % SEND == SEND - 1 || !going) {
+                    batches.add(batch);
+                    batch = new ArrayList<>();
+                }
+                assertTrue(tick < 10000, "the dig does not end");
+            }
+            CraterRules.Dig dig = digging.dig();
+            // Top down in each column; never more than a pass behind.
+            Map<String, Integer> lowestCarved = new HashMap<>();
+            int latest = 0;
+            for (String at : world.carved) {
+                int[] p = parse(at);
+                Integer above = lowestCarved.put(p[0] + " " + p[2], p[1]);
+                assertTrue(above == null || above > p[1], "not from the top down at " + at);
+                int layer = dig.layerOf(dig.column(p[0], p[2]), p[1]);
+                assertTrue(layer >= latest - (CraterRules.Dig.PASS - 1), "left behind at " + at);
+                latest = Math.max(latest, layer);
+            }
+            // The order before: a layer at a time from the highest, each from the centre out, 120 blocks a tick.
+            List<int[]> layered = new ArrayList<>();
+            for (String at : world.carved) {
+                layered.add(parse(at));
+            }
+            layered.sort(Comparator.comparingInt((int[] p) -> -p[1]).thenComparingInt(p -> p[0] * p[0] + p[2] * p[2]));
+            double changedBefore = 0;
+            double rebuiltBefore = 0;
+            int ticksBefore = 0;
+            for (int from = 0; from < layered.size(); from += 120) {
+                List<int[]> tick = layered.subList(from, Math.min(layered.size(), from + 120));
+                changedBefore += sections(tick, false);
+                rebuiltBefore += sections(tick, true);
+                ticksBefore++;
+            }
+            double changed = 0;
+            double rebuilt = 0;
+            int most = 0;
+            for (List<int[]> sent : batches) {
+                changed += sections(sent, false);
+                rebuilt += sections(sent, true);
+                most = Math.max(most, sections(sent, true));
+            }
+            double ticks = SEND * batches.size();
+            assertTrue(changed / ticks < 0.5 * changedBefore / ticksBefore, "seed " + seed + ": " + changed / ticks
+                    + " sections changed a tick, a layer at a time " + changedBefore / ticksBefore);
+            assertTrue(rebuilt / ticks < 0.8 * rebuiltBefore / ticksBefore, "seed " + seed + ": " + rebuilt / ticks
+                    + " sections rebuilt a tick, a layer at a time " + rebuiltBefore / ticksBefore);
+            assertTrue(most <= 12, "seed " + seed + ": " + most + " sections rebuilt at once");
+            assertTrue(world.carved.size() > 5000, "seed " + seed + ": a crater of " + world.carved.size());
+        }
+    }
+
+    @Test
+    void aRiftIsDugByTheSameRules() {
+        // A rift (lips over its overhangs) under flat ground with a cave across it and a pond on it, dug 120 blocks a
+        // tick: closed after every tick, every column down to its bottom, the ground over each overhang left as its lip.
+        for (long seed = 0; seed < 3; seed++) {
+            RiftShape shape = new RiftShape(40, 30 + 60 * seed, seed);
+            World world = new World().fill(-30, 50, -3, 30, 52, 3, AIR).fill(-4, 63, 6, 4, 63, 9, FLUID);
+            CraterRules.Digging digging = new CraterRules.Digging(new CraterRules.Plan(shape, 0, TOP, 0));
+            boolean going = true;
+            for (int tick = 0; going; tick++) {
+                digging.nextChunk();
+                int carved = world.carved.size();
+                int sealed = world.sealed.size();
+                going = digging.run(world, tops(world), world, () -> world.carved.size() - carved
+                        + world.sealed.size() - sealed < 120);
+                closed(world);
+                assertTrue(tick < 10000, "the dig does not end");
+            }
+            int lips = 0;
+            for (CraterRules.Column column : digging.dig().columns()) {
+                assertTrue(column.through(), shape + ": column " + column.x + " " + column.z + " not through");
+                int roof = shape.roofAt(column.x, column.z);
+                if (roof > 0) {
+                    lips++;
+                    assertEquals(SOLID, world.at(column.x, TOP - 1, column.z), "no lip over " + column.x + " "
+                            + column.z);
+                    assertEquals(AIR, world.at(column.x, column.top, column.z));
+                }
+            }
+            assertTrue(lips > 0, shape + ": no overhang");
+            assertTrue(world.bottomed.size() > 100, shape + ": " + world.bottomed.size() + " columns on the bottom");
+        }
+    }
+
+    /** As {@code awakening.craterSendTicks} by default: the clients are sent the blocks changed every so many ticks. */
+    private static final int SEND = 2;
+
+    /**
+     * The chunk sections of the blocks {@code changed}; {@code around}: also those of the blocks within one block of
+     * each, which a client rebuilds for them (as LevelRenderer.setBlockDirty).
+     */
+    private static int sections(List<int[]> changed, boolean around) {
+        int d = around ? 1 : 0;
+        Set<String> sections = new HashSet<>();
+        for (int[] p : changed) {
+            for (int x = (p[0] - d) >> 4; x <= (p[0] + d) >> 4; x++) {
+                for (int y = (p[1] - d) >> 4; y <= (p[1] + d) >> 4; y++) {
+                    for (int z = (p[2] - d) >> 4; z <= (p[2] + d) >> 4; z++) {
+                        sections.add(x + " " + y + " " + z);
+                    }
+                }
+            }
+        }
+        return sections.size();
     }
 
     @Test

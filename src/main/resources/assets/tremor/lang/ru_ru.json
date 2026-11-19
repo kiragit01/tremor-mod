@@ -282,6 +282,7 @@
   "tremor.configuration.awakening.craterDepth": "Глубина кратера",
   "tremor.configuration.awakening.craterBlocksPerTick": "Кратер: блоков за тик",
   "tremor.configuration.awakening.craterBudgetMillis": "Кратер: время сервера за тик (мс)",
+  "tremor.configuration.awakening.craterSendTicks": "Кратер: игрокам раз в N тиков",
   "tremor.configuration.awakening.lethal": "Поражение смертельно",
   "tremor.configuration.awakening.spawnProtection": "Щадит защиту спавна",
   "tremor.configuration.difficulty": "Сложность",
