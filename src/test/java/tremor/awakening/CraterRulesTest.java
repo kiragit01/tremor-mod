@@ -94,11 +94,6 @@ class CraterRulesTest {
             return new CraterRules.Dig(TOP, list);
         }
 
-        /** As {@link #dig(int[]...)}, a rift's: a kept block hangs in the air ({@link CraterRules.Shape#hangs}). */
-        CraterRules.Dig hangingDig(int[]... columns) {
-            return new CraterRules.Dig(TOP, dig(columns).columns(), true);
-        }
-
         /** Runs the dig to the end, checking {@code after} after every step. */
         void run(CraterRules.Dig dig, Consumer<World> after) {
             int steps = 0;
@@ -175,32 +170,10 @@ class CraterRulesTest {
     }
 
     @Test
-    void aKeptBlockStandsOnAPillar() {
-        // A chest where the player stood: its column stays, the ground beside it goes.
-        World world = new World().set(0, 64, 0, KEEP);
-        CraterRules.Dig dig = world.dig(column(0, 0, 3), column(1, 0, 3), column(0, 1, 3));
-        world.run(dig);
-        assertTrue(dig.column(0, 0).ended());
-        for (int y = 61; y <= 63; y++) {
-            assertEquals(SOLID, world.at(0, y, 0), "under the chest at " + y);
-            assertEquals(AIR, world.at(1, y, 0), "beside it at " + y);
-        }
-        assertEquals(KEEP, world.at(0, 64, 0));
-        // A block touching a kept one (a chest buried in the ground) ends its column: nothing below goes.
-        World buried = new World().set(1, 61, 0, KEEP);
-        CraterRules.Dig deep = buried.dig(column(0, 0, 4), column(1, 0, 4));
-        buried.run(deep);
-        assertEquals(SOLID, buried.at(1, 62, 0));
-        assertEquals(SOLID, buried.at(0, 61, 0), "beside the chest");
-        assertEquals(AIR, buried.at(0, 62, 0));
-        assertTrue(deep.column(1, 0).ended() && deep.column(0, 0).ended());
-    }
-
-    @Test
-    void aRiftLeavesAKeptBlockHangingInTheAir() {
-        // The owner, 2026-11-19: no pillar of ground under what a rift may not break; it hangs.
+    void aKeptBlockHangsInTheAir() {
+        // The owner, 2026-11-19 and 11-20: no pillar of ground under what a crater may not break; it hangs.
         World world = new World().set(0, 62, 0, KEEP);
-        CraterRules.Dig dig = world.hangingDig(column(0, 0, 4), column(1, 0, 4));
+        CraterRules.Dig dig = world.dig(column(0, 0, 4), column(1, 0, 4));
         world.run(dig);
         assertEquals(KEEP, world.at(0, 62, 0));
         for (int y = 60; y <= 63; y++) {
@@ -209,7 +182,6 @@ class CraterRulesTest {
             }
             assertEquals(AIR, world.at(1, y, 0), "beside it at " + y);
         }
-        assertFalse(dig.column(0, 0).ended());
         assertTrue(dig.column(0, 0).through());
     }
 

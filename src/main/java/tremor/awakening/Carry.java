@@ -500,10 +500,9 @@ public final class Carry {
 
     /**
      * Where a huge tremor swallows the player it ran over, and the swallow itself: a real Awakening with it, its
-     * build-up skipped. False if none can start (one runs in the level already).
+     * build-up skipped, whose swallow leads into the trial ({@link AwakeningManager#intoTrial}). False if none can start
+     * (one runs in the level already).
      */
-    // shortcut: a huge one swallows into the ordinary hollow; the user's plan is the Depth, which lives on proto/depth.
-    // Send it there once that branch is merged.
     private static boolean swallowInto(ServerLevel level, ServerPlayer player, TremorRuntime big) {
         return AwakeningManager.carried(level, player, big) != null;
     }

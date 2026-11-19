@@ -468,10 +468,4 @@ public final class RiftShape implements CraterRules.Shape {
     private double wave(double x, double at) {
         return Math.max(-1, Math.min(1, GAIN * PerlinNoise.noise(at + x, at * 0.618 + 0.37, plane)));
     }
-
-    /** A block it may not break hangs in the air: such pillars cheapen it (the owner, 2026-11-19). */
-    @Override
-    public boolean hangs() {
-        return true;
-    }
 }

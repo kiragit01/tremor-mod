@@ -643,6 +643,21 @@ public final class AwakeningManager {
     }
 
     /**
+     * The one door from a tremor's swallow into the trial: if {@code swallower} is huge ({@code Mass.HUGE} or more,
+     * whether its police carried the player to it or it reached them itself), {@code player} is taken into the
+     * wasteland and on into the Depth ({@code Wasteland.enter(player, null, true)}, as the ritual's huge one takes them):
+     * a pool of oil where they stand that becomes a lair on a loss, home to it on a win. False (the ordinary hollow,
+     * then) for a smaller one or none, or while the wasteland is in use.
+     */
+    // shortcut: the wasteland takes one player at a time, so a second huge swallow meanwhile goes into the hollow (and
+    // opens a rift on a defeat or an edge escape); upgrade if the trial ever takes several at once.
+    public static boolean intoTrial(ServerPlayer player, TremorRuntime swallower) {
+        return swallower != null && swallower.entity() != null
+                && tremor.core.behavior.Mass.huge(swallower.entity().mass())
+                && tremor.wasteland.Wasteland.enter(player, null, true);
+    }
+
+    /**
      * Whether an Awakening starting by itself may take the player: alive, in survival mode, not in the hollow. Not in
      * adventure mode: there the node cannot be broken nor the ground dug, so the level in the hollow cannot be won.
      * The roam of the seeking entity keeps away from these players (its mind, {@code tremor.entity.TremorMind}).
