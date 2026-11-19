@@ -13,11 +13,14 @@ import tremor.Tremor;
  * @param dark       true: fade to black and stay black (also over the vanilla loading screen of a dimension change);
  *                   false: fade back in
  * @param fadeTicks  length of the fade in client ticks (0 = at once)
- * @param white      the light of the way out over the edge of the hollow (SPEC 9 "Побег"): the screen fades to white
- *                   instead of black (with a rush of air), and back from white; only a fade out sets the colour, the
- *                   fade back keeps it
+ * @param colour     the cover's colour (RGB): 0 black; {@link #WHITE} the light of the way out over the edge of the
+ *                   hollow (with a rush of air); any other a glare, the eyes blinded by daylight (the Depth's cave
+ *                   climbed out of onto the wasteland's shore), drawn as an overexposure that leaves the darks last; only
+ *                   a fade out sets the colour, the fade back keeps it
+ * @param level      how far the fade out goes, 0..1 (1 whole): a glare rising step by step
  */
-public record TremorBlackoutPayload(boolean dark, int fadeTicks, boolean white) implements CustomPacketPayload {
+public record TremorBlackoutPayload(boolean dark, int fadeTicks, int colour, float level) implements CustomPacketPayload {
+    public static final int WHITE = 0xFFFFFF;
 
     public static final Type<TremorBlackoutPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "blackout"));
@@ -27,6 +30,7 @@ public record TremorBlackoutPayload(boolean dark, int fadeTicks, boolean white) 
 
     public TremorBlackoutPayload {
         fadeTicks = Math.max(0, fadeTicks);
+        level = Math.max(0, Math.min(1, level));
     }
 
     /** A black one. */
@@ -34,14 +38,24 @@ public record TremorBlackoutPayload(boolean dark, int fadeTicks, boolean white) 
         this(dark, fadeTicks, false);
     }
 
+    /** A black one, or the white of the hollow's way out. */
+    public TremorBlackoutPayload(boolean dark, int fadeTicks, boolean white) {
+        this(dark, fadeTicks, white ? WHITE : 0, 1);
+    }
+
+    public boolean white() {
+        return colour == WHITE;
+    }
+
     private void write(FriendlyByteBuf buf) {
         buf.writeBoolean(dark);
         buf.writeVarInt(fadeTicks);
-        buf.writeBoolean(white);
+        buf.writeInt(colour);
+        buf.writeFloat(level);
     }
 
     private static TremorBlackoutPayload read(FriendlyByteBuf buf) {
-        return new TremorBlackoutPayload(buf.readBoolean(), buf.readVarInt(), buf.readBoolean());
+        return new TremorBlackoutPayload(buf.readBoolean(), buf.readVarInt(), buf.readInt(), buf.readFloat());
     }
 
     @Override

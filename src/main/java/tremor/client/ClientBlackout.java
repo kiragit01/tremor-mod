@@ -42,6 +42,8 @@ public final class ClientBlackout {
     private static final BlackoutFade fade = new BlackoutFade();
     /** The blackout is the white of the way out, not black; set by every fade out, kept by the fade back. */
     private static boolean white;
+    /** The colour of the cover when it is neither black nor the white (a glare: {@link TremorBlackoutPayload#colour}). */
+    private static int glare;
     /**
      * A lift held back while the victor's hill is not drawn yet: its fade (ticks), or -1; and since when. It is let go
      * once the hill shows, or after {@link #HOLD_NANOS} at most.
@@ -61,13 +63,14 @@ public final class ClientBlackout {
                 rush(mc);
             }
             white = payload.white();
+            glare = payload.white() ? 0 : payload.colour();
             heldLift = -1;
         } else if (tremor.client.awakening.ClientEmerge.awaitsHill()) {
             heldLift = payload.fadeTicks(); // lifted once the hill shows ({@link #advance})
             heldSince = System.nanoTime();
             return;
         }
-        fade.set(payload.dark(), payload.fadeTicks());
+        fade.set(payload.dark() ? payload.level() : 0, payload.fadeTicks());
     }
 
     /**
@@ -160,7 +163,49 @@ public final class ClientBlackout {
         return mc.screen instanceof ReceivingLevelScreen;
     }
 
+    /**
+     * The glare: the eyes blinded by daylight. The first half of the way the colour is added over the picture (an
+     * overexposure: the bright sky blows out first and comes back last, the dark walls show through longest), the second
+     * half it covers it, so at whole it is the plain colour. Flat, no shapes.
+     */
+    private static void glare(GuiGraphics graphics, double o) {
+        graphics.flush();
+        float add = (float) Math.min(1, 2 * o), cover = (float) Math.max(0, 2 * o - 1);
+        float r = (glare >> 16 & 255) / 255f, g = (glare >> 8 & 255) / 255f, b = (glare & 255) / 255f;
+        org.joml.Matrix4f pose = graphics.pose().last().pose();
+        float w = graphics.guiWidth(), h = graphics.guiHeight();
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
+        for (int pass = 0; pass < 2; pass++) {
+            float a = pass == 0 ? add : cover;
+            if (a <= 0) {
+                continue;
+            }
+            if (pass == 0) {
+                com.mojang.blaze3d.systems.RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA,
+                        com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
+            } else {
+                com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+            }
+            com.mojang.blaze3d.vertex.BufferBuilder quad = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
+                    com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
+            quad.addVertex(pose, 0, 0, 0).setColor(r, g, b, a);
+            quad.addVertex(pose, 0, h, 0).setColor(r, g, b, a);
+            quad.addVertex(pose, w, h, 0).setColor(r, g, b, a);
+            quad.addVertex(pose, w, 0, 0).setColor(r, g, b, a);
+            com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(quad.buildOrThrow());
+        }
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
+    }
+
     private static void draw(GuiGraphics graphics) {
+        if (glare != 0 && fade.opacity() > 0) {
+            glare(graphics, fade.opacity());
+            return;
+        }
         int alpha = (int) Math.round(fade.opacity() * 255);
         if (alpha > 0) {
             // As vanilla's sleep overlay: no depth test, so it covers whatever was drawn before it.
