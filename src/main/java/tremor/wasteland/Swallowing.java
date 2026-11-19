@@ -157,18 +157,20 @@ public final class Swallowing {
             Belly.keep(level, stack, data.getUUID(Devour.DROPPED_BY));
         }
         item.discard();
-        float yaw = (float) (Math.PI * 2 * level.random.nextFloat()), tilt = (level.random.nextFloat() - 0.5f) * 0.5f;
-        Quaternionf turn = new Quaternionf().rotationY(yaw);
+        // Turned to the eye as a thing lying is mostly seen (its own spin is the client's, not to be matched), so the
+        // change from the thing to its display is not a turn.
+        float tilt = (level.random.nextFloat() - 0.5f) * 0.6f;
         Shown s = show(level, EntityType.ITEM_DISPLAY, item.getX(), item.getY() + 0.2, item.getZ(), tag -> {
             tag.put("item", stack.save(level.registryAccess()));
             tag.putString("item_display", "ground");
-        }, pose(0, 0, turn, 1));
+            tag.putString("billboard", "vertical");
+        }, pose(0, 0, new Quaternionf(), 1));
         long now = level.getGameTime();
-        Quaternionf askew = new Quaternionf().rotationY(yaw + tilt * 3).rotateX(tilt);
+        Quaternionf askew = new Quaternionf().rotationZ(tilt);
         if (deep) {
-            // Down into the dark water, turning slowly and growing small as it goes.
+            // Down into the dark water, leaning more and growing small as it goes.
             s.moves.add(new Move(now + 1, pose(0, -DEEP * 0.6f, askew, 0.8f), DEEP_TICKS * 3 / 5));
-            s.moves.add(new Move(now + 1 + DEEP_TICKS * 3 / 5, pose(0, -DEEP, askew.rotateY(1.2f), 0.2f),
+            s.moves.add(new Move(now + 1 + DEEP_TICKS * 3 / 5, pose(0, -DEEP, askew.rotateZ(tilt * 2), 0.2f),
                     DEEP_TICKS * 2 / 5));
             s.goneAt = now + 2 + DEEP_TICKS;
         } else {
