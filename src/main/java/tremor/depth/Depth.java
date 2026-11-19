@@ -588,7 +588,8 @@ public final class Depth {
                     -1, 0, 0, 0, 0, 0, 1, 0, 1, mode, 3));
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: autopilot "
-                + new String[]{"off", "flawless", "slow", "run (wasteland)", "walk (wasteland)"}[mode]), false);
+                + new String[]{"off", "flawless", "slow", "run (wasteland)", "walk (wasteland)", "back (wasteland)",
+                "jump (wasteland)", "naive"}[mode]), false);
         return 1;
     }
 
@@ -642,7 +643,7 @@ public final class Depth {
         if (e == null) {
             text = "Depth: no event; visibility " + visibility + ", " + skinName();
         } else {
-            double t = e.start < 0 ? 0 : (ctx.getSource().getLevel().getGameTime() - e.start) / 20.0;
+            double t = e.phase != Phase.INSIDE && e.start < 0 ? 0 : (ctx.getSource().getLevel().getGameTime() - e.start) / 20.0;
             Vec3 at = ctx.getSource().getPosition();
             text = String.format(java.util.Locale.ROOT, "Depth: %s, %s at %.1f s, visibility %d, %s, lantern %d lights, player at %.1f %.2f %.1f",
                     e.phase, part(e, t), t, visibility, skinName(), e.lights.size(), at.x, at.y, at.z);
@@ -2988,7 +2989,7 @@ public final class Depth {
     }
 
     private static void send(Event e, ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : -1,
+        PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : TremorDepthPayload.NO_SCENE,
                 visibility, skin | lookFlags | eyeLook << 8, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
     }
 

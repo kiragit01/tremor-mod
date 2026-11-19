@@ -11,7 +11,8 @@ import tremor.Tremor;
  * the time it started ({@link tremor.core.depth.DepthMotion}); sent when it starts and whenever a setting changes, and
  * an inactive one at the end.
  *
- * @param start      game time the scene started at (the player out of the black); -1: no scene
+ * @param start      game time the scene started at (the player out of the black), before the world's first tick for a
+ *                   scene moved on in a young world ({@code /tremor depth at}); {@link #NO_SCENE}: no scene
  * @param visibility how far one sees under water (blocks)
  * @param skin       the skin's family ({@link #FLESH}, {@link #EATEN}, ...) in its low four bits, and the look's
  *                   switches over it: {@link #VOXEL} (the old staircase skin instead of the smooth one),
@@ -58,7 +59,10 @@ public record TremorDepthPayload(long start, int visibility, int skin, double x,
         return skin >>> 17 & 0xFF;
     }
 
-    public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(-1, 48, EATEN, 0, 0, 0, 12, false, 0, -1, -1);
+    /** No scene ({@link #start}): a start may be negative (a scene moved on before the world's first tick). */
+    public static final long NO_SCENE = Long.MIN_VALUE;
+
+    public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(NO_SCENE, 48, EATEN, 0, 0, 0, 12, false, 0, -1, -1);
 
     public static final Type<TremorDepthPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth"));
@@ -86,7 +90,7 @@ public record TremorDepthPayload(long start, int visibility, int skin, double x,
     }
 
     public boolean active() {
-        return start >= 0;
+        return start != NO_SCENE;
     }
 
     @Override

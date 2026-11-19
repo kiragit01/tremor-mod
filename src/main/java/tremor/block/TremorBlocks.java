@@ -237,7 +237,15 @@ public final class TremorBlocks {
                     .pushReaction(PushReaction.BLOCK)
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
-    public static final DeferredItem<BlockItem> NODE_ITEM = ITEMS.registerSimpleBlockItem(NODE);
+    public static final DeferredItem<BlockItem> NODE_ITEM = ITEMS.registerItem("node", properties ->
+            new BlockItem(NODE.get(), properties) {
+                /** Burnt, blown up or pricked on the ground, it bursts there ({@code Traps#lost}). */
+                @Override
+                public void onDestroyed(net.minecraft.world.entity.item.ItemEntity entity) {
+                    super.onDestroyed(entity);
+                    tremor.entity.Traps.lost(entity);
+                }
+            });
     /** What a {@link #NODE} holds. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NodeBlockEntity>> NODE_ENTITY =
             BLOCK_ENTITIES.register("node", () -> BlockEntityType.Builder.of(NodeBlockEntity::new, NODE.get()).build(null));
