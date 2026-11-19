@@ -1,6 +1,7 @@
 package tremor.core.shape;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -291,6 +292,24 @@ class FrontFieldTest {
             }
         }
         return at;
+    }
+
+    /**
+     * The ring is the border once it has closed (the owner, 2026-11-17): closed only after the front has gone past the
+     * pool, and a point beyond its crest is told from one inside it all round.
+     */
+    @Test
+    void theRingClosesOnceTheFrontHasPassedAndTellsWhoIsOutside() {
+        Vec3 viewer = new Vec3(0.5, 64, 130.5);
+        assertFalse(withPool(116, viewer).ringClosed(), "closed as the front reaches the hole");
+        FrontField closed = withPool(400, viewer);
+        assertTrue(closed.ringClosed(), "not closed long after");
+        for (double a = -Math.PI; a < Math.PI; a += 0.1) {
+            double r = ringR(closed, a);
+            assertTrue(closed.beyondRing(0.5 + (r - 1) * Math.cos(a), 100.5 + (r - 1) * Math.sin(a)) < 0, "inside at " + a);
+            assertTrue(closed.beyondRing(0.5 + (r + 1) * Math.cos(a), 100.5 + (r + 1) * Math.sin(a)) > 0, "outside at " + a);
+            assertTrue(closed.beyondRing(0.5 + edge(a) / 2 * Math.cos(a), 100.5 + edge(a) / 2 * Math.sin(a)) < 0, "oil at " + a);
+        }
     }
 
     @Test

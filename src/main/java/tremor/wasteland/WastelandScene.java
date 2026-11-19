@@ -532,6 +532,87 @@ public final class WastelandScene {
     }
 
     /**
+     * The oil that comes for whoever is outside the ring once it has closed ({@code Wasteland}): a stain spreading on
+     * the plain from under them and crawling after them along the ground, so it is under a flyer when they come down.
+     * The ground it takes settles into it a few layers a tick, each cell at a pace of its own inside a frayed edge, and
+     * lies as the oil's bed at the plain's top, left behind as it crawls on. Once they stand in it the deep oil is made
+     * under them and the bed gives way, as in the lake ({@link #sinkUnder}). Every column it touched is put back to the
+     * plain at the next entry ({@link #restore(ServerLevel)}).
+     */
+    static final class Crawl {
+        /** Its reach round its middle (blocks), grown to at GROW blocks a tick from nothing. */
+        static final double RADIUS = 4.5, GROW = 0.25;
+        /** How far it crawls a tick after the player (blocks): 9 a second, over a sprint-jump's 7. */
+        static final double SPEED = 0.45;
+        private double cx, cz, radius;
+        /** The columns still settling (packed at the plain's top) and their height now in eighths ({@link #column}). */
+        private final java.util.Map<Long, Integer> settling = new java.util.HashMap<>();
+        private final Set<Long> touched = new HashSet<>();
+        private int turned;
+
+        Crawl(double x, double z) {
+            cx = x;
+            cz = z;
+        }
+
+        /** One tick: it crawls toward the player at (px, pz), grows, and the ground it covers settles into it. */
+        void tick(ServerLevel level, double px, double pz) {
+            double dx = px - cx, dz = pz - cz, d = Math.hypot(dx, dz);
+            cx = d > SPEED ? cx + dx / d * SPEED : px;
+            cz = d > SPEED ? cz + dz / d * SPEED : pz;
+            radius = Math.min(RADIUS, radius + GROW);
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            BlockState bed = TremorBlocks.OIL_BED.get().defaultBlockState();
+            int r = (int) Math.ceil(radius) + 1;
+            for (int x = (int) Math.floor(cx) - r; x <= (int) Math.floor(cx) + r; x++) {
+                for (int z = (int) Math.floor(cz) - r; z <= (int) Math.floor(cz) + r; z++) {
+                    // Each cell has a reach of its own, so no run of the edge is round.
+                    if (Math.hypot(x + 0.5 - cx, z + 0.5 - cz) > radius * (0.7 + 0.45 * hash(x * 7, z * 13))) {
+                        continue;
+                    }
+                    long cell = BlockPos.asLong(x, TOP, z);
+                    Integer now = settling.get(cell);
+                    if (now == null) {
+                        double h = surfaceEighths(level, x, z);
+                        if (touched.contains(cell) || Double.isNaN(h)
+                                || level.getBlockState(pos.set(x, TOP, z)).is(TremorBlocks.OIL_BED.get())) {
+                            continue; // its own bed already, the lake's oil, or the abyss
+                        }
+                        touched.add(cell);
+                        now = (int) Math.round(h);
+                    }
+                    // One to three layers a tick by the cell, down to the layer at the oil's level, then the bed.
+                    now -= 1 + (int) (3 * hash(z * 5 + turned, x * 3));
+                    if (now > 7) {
+                        settling.put(cell, now);
+                        column(level, x, z, now, pos);
+                        continue;
+                    }
+                    settling.remove(cell);
+                    for (int y = HIGH; y > TOP; y--) {
+                        put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
+                    }
+                    level.setBlock(pos.set(x, TOP, z), bed, Block.UPDATE_CLIENTS);
+                    if (turned++ % 4 == 0) {
+                        level.sendParticles(ParticleTypes.SQUID_INK, x + 0.5, TOP + 1.0, z + 0.5, 2, 0.3, 0.05, 0.3, 0.02);
+                    }
+                }
+            }
+        }
+
+        /** Puts the plain back wherever it went, the deep oil made under it included. */
+        void restore(ServerLevel level) {
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (long cell : touched) {
+                int x = BlockPos.getX(cell), z = BlockPos.getZ(cell);
+                for (int y = LOW; y <= HIGH; y++) {
+                    put(level, pos.set(x, y, z), plain(x, y, z));
+                }
+            }
+        }
+    }
+
+    /**
      * Writes a column of the plain to a height in eighths of a block over the bottom of its top block: whole blocks of
      * ground, a layer block for the rest, air above.
      */
