@@ -52,11 +52,12 @@ bench B-ring-other-side 200
 screenshot B_ring_other
 log --- C. a survival player on the beach once the ring has closed
 look 115.6 55
-cmd gamemode survival
 every 10 beach_
-waitfor 300 wasteland: (BORDER|SINKING|CAUGHT)
-waitfor 300 wasteland: (SINKING|CAUGHT)
-wait 100
+cmd gamemode survival
+# The beach's cell turns to the oil's bed in the stain's first tick: BORDER and SINKING come before a waitfor on the
+# next line could start; the Depth's arrival comes after the sinking.
+waitfor 400 depth: VOID
+wait 40
 every 0 -
 cmd gamemode creative
 cmd tremor wasteland leave
