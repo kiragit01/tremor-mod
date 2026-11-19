@@ -110,6 +110,10 @@ public final class Tremor {
         game.addListener(tremor.entity.ResonanceArrows::onUseItem);
         game.addListener(tremor.hollow.Marks::onClone);
         game.addListener(tremor.entity.ResonanceArrows::onServerStopped);
+        game.addListener(tremor.entity.Traps::onLevelTick);
+        game.addListener(tremor.entity.Traps::onPlayerTick);
+        game.addListener(tremor.entity.Traps::onLivingDeath);
+        game.addListener(tremor.entity.Traps::onServerStopped);
         game.addListener(tremor.hearing.Voices::onLevelTick);
         game.addListener(tremor.hearing.Voices::onPlayerLoggedIn);
         // Lowest priority, cancelled ones included: what matters is the final state of the world.

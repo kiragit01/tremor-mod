@@ -210,6 +210,38 @@ public final class TremorBlocks {
                     .liquid()
                     .sound(SoundType.EMPTY));
 
+    /**
+     * The trap's thumper ({@link ThumperBlock}): strikes the ground on a redstone signal. A machine of deepslate, copper
+     * and an anvil's iron, as heavy as an anvil to dig; pistons may move it.
+     */
+    public static final DeferredBlock<ThumperBlock> THUMPER = BLOCKS.registerBlock("thumper", ThumperBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.DEEPSLATE)
+                    .strength(3.5F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    // Not solid: no oil of a node's pool lies on it (the pool takes the node under it for its middle).
+                    .noOcclusion()
+                    .sound(SoundType.HEAVY_CORE));
+    public static final DeferredItem<BlockItem> THUMPER_ITEM = ITEMS.registerSimpleBlockItem(THUMPER);
+
+    /**
+     * The trap's node ({@link NodeBlock}): given by command for now ({@code /tremor trap node}), later by a lair. No
+     * loot table (dug out with Silk Touch it drops itself with what it holds, else it bursts); pistons do not move it.
+     */
+    public static final DeferredBlock<NodeBlock> NODE = BLOCKS.registerBlock("node", NodeBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.5F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.SCULK_CATALYST)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+    public static final DeferredItem<BlockItem> NODE_ITEM = ITEMS.registerSimpleBlockItem(NODE);
+    /** What a {@link #NODE} holds. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NodeBlockEntity>> NODE_ENTITY =
+            BLOCK_ENTITIES.register("node", () -> BlockEntityType.Builder.of(NodeBlockEntity::new, NODE.get()).build(null));
+
     /** What a {@link #QUICKSAND} was. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuicksandBlockEntity>>
             QUICKSAND_ENTITY = BLOCK_ENTITIES.register("quicksand",

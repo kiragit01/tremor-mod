@@ -230,7 +230,7 @@ public final class Joining {
     /** Whether the runtime's tremor may start joining: there, not leaving, not taken by an Awakening, not busy. */
     public static boolean free(TremorRuntime runtime) {
         TremorEntity entity = runtime.entity();
-        if (entity == null || entity.leaving() || entity.absorbed() || runtime.absorbed()) {
+        if (entity == null || entity.leaving() || entity.absorbed() || runtime.absorbed() || Traps.pulled(runtime)) {
             return false;
         }
         for (Join join : joins(runtime.level())) {

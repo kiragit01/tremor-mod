@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "fill=0": {
+      "model": "tremor:block/node_0"
+    },
+    "fill=1": {
+      "model": "tremor:block/node_1"
+    },
+    "fill=2": {
+      "model": "tremor:block/node_2"
+    },
+    "fill=3": {
+      "model": "tremor:block/node_3"
+    },
+    "fill=4": {
+      "model": "tremor:block/node_4"
+    }
+  }
+}

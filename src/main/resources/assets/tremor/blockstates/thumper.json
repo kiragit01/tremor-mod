@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "hammer=0": {
+      "model": "tremor:block/thumper_0"
+    },
+    "hammer=1": {
+      "model": "tremor:block/thumper_1"
+    },
+    "hammer=2": {
+      "model": "tremor:block/thumper_2"
+    }
+  }
+}

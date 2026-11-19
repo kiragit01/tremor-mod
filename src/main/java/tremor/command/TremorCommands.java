@@ -211,7 +211,8 @@ public final class TremorCommands {
                 .then(AwakeningCommands.hollowOutcome())
                 .then(AwakeningCommands.awaken())
                 .then(AwakeningCommands.crater())
-                .then(tremor.entity.Belly.command()));
+                .then(tremor.entity.Belly.command())
+                .then(tremor.entity.Traps.command()));
     }
 
     /** {@code /tremor stage <dormant|alert|hunting|awakening>} */

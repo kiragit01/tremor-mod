@@ -2,6 +2,8 @@
   "replace": false,
   "values": [
     "tremor:heart_node",
-    "tremor:geophone"
+    "tremor:geophone",
+    "tremor:thumper",
+    "tremor:node"
   ]
 }

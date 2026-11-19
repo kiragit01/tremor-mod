@@ -276,13 +276,22 @@ public final class VibrationListener {
      * into the ground under them; in the hollow it is noise like any other.
      */
     public static void spoke(net.minecraft.server.level.ServerPlayer player, double loudness, String note) {
+        fromPlayer(player, "voice", loudness, note);
+    }
+
+    /**
+     * Something {@code player} has on them is heard ({@code event}, {@code loudness} loud): like a step, it goes into
+     * the ground under them. A voice ({@link #spoke}), a nearly full node carried ({@code tremor.entity.Traps}).
+     */
+    public static void fromPlayer(net.minecraft.server.level.ServerPlayer player, String event, double loudness,
+                                  String note) {
         ServerLevel level = player.serverLevel();
         List<TremorRuntime> runtimes = TremorManager.runtimes(level);
         if (!(loudness > 0) || tremor.TremorSwitch.off(level) || !wanted(level, runtimes, player.position())) {
             return;
         }
         Contact contact = Contact.ofEntity(new LevelVoxelView(level), player, false);
-        emit(level, runtimes, new Vibration("voice", contact.point(), loudness, contact.footing(), 0,
+        emit(level, runtimes, new Vibration(event, contact.point(), loudness, contact.footing(), 0,
                 join(note, contact.note()), contact.rustling(), false), player);
     }
 
@@ -291,6 +300,16 @@ public final class VibrationListener {
      * ({@code tremor.entity.ResonanceArrows}): {@code loudness} loud, as a block event there.
      */
     public static void resonance(ServerLevel level, net.minecraft.core.BlockPos pos, double loudness) {
+        // A lure even a calm tremor notices however faint it comes (the user: sometimes nothing came).
+        lure(level, pos, "resonance", loudness, "resonance arrow");
+    }
+
+    /**
+     * A blow into the block at {@code pos} that is a lure, {@code loudness} loud, as a block event there, noticed even
+     * calm: a resonance arrow's miss ({@link #resonance}), a thumper's strike ({@code tremor.block.ThumperBlock}).
+     */
+    public static void lure(ServerLevel level, net.minecraft.core.BlockPos pos, String event, double loudness,
+                            String note) {
         if (tremor.TremorSwitch.off(level)) {
             return;
         }
@@ -300,9 +319,8 @@ public final class VibrationListener {
             return;
         }
         Contact contact = Contact.ofBlock(new LevelVoxelView(level), at, null);
-        // A lure even a calm tremor notices however faint it comes (the user: sometimes nothing came).
-        emit(level, runtimes, new Vibration("resonance", contact.point(), loudness, contact.footing(), RESONANCE_BONUS,
-                "resonance arrow"), null);
+        emit(level, runtimes, new Vibration(event, contact.point(), loudness, contact.footing(), RESONANCE_BONUS, note),
+                null);
     }
 
     /**

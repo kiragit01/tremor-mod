@@ -1,0 +1,310 @@
+package tremor.entity;
+
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import tremor.Tremor;
+import tremor.block.NodeBlock;
+import tremor.block.NodeBlockEntity;
+import tremor.block.TremorBlocks;
+import tremor.core.behavior.Stage;
+import tremor.core.behavior.TrapRules;
+import tremor.core.graph.SurfaceGraph;
+import tremor.core.math.Vec3;
+import tremor.hearing.VibrationListener;
+import tremor.sound.TremorSounds;
+
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * The trap at work among the tremors ({@link TrapRules}; the blocks are {@code tremor.block.ThumperBlock} and
+ * {@link NodeBlock}). A thumper's strike is a lure into the ground ({@value #LOUDNESS} loud, noticed even calm), so
+ * tremors come to it; over a node it passes into the node through the nearest tremor pressed against it: one tremor is
+ * pulled in whole (it crawls into the node's column, its hill sinking to nothing over {@value #PULL_TICKS} ticks, then
+ * it is gone), a merged one has one tremor torn off it (its hill shrinks by one), a huge one breaks the thumper, which
+ * goes into the belly. What comes out of a node (a spill, a burst) rises out of the ground round it, angry. A node
+ * carried nearly full hums, and tremors hear whoever carries it; one who dies with it bursts it there. Nothing of a pull
+ * is saved: one under way when the world is saved comes back as the tremor (the node has it counted already). Server
+ * thread only.
+ */
+public final class Traps {
+    /** A strike is this loud (a door is 14, an explosion 20). */
+    static final double LOUDNESS = 18;
+    /** A tremor pulled in sinks to nothing over this long (ticks)... */
+    static final int PULL_TICKS = 50;
+    /** ...crawling into the node at most this fast (blocks a second). */
+    static final double PULL_SPEED = 0.6;
+    /** A tremor is pressed against the node when its middle is at most this far from the node's column (blocks)... */
+    static final double PRESS_REACH = 2.5;
+    /** ...or nearer than this many side lengths of its hill, and at most this far above or under the node. */
+    static final double PRESS_SIDES = 1.2, PRESS_HEIGHT = 4;
+    /** What comes out rises this far from the node at least (blocks), and as much farther as the crater is wide. */
+    static final double OUT_NEAR = 3, OUT_MORE = 3;
+    /** One after another, this many ticks apart: they rise out of the ground, they do not pop up. */
+    static final int OUT_LAG = 5;
+    /** A carried node is heard this often (ticks); its hum (8 s long) is played this often. */
+    static final int HUM_TICKS = 40, HUM_SOUND_TICKS = 160;
+
+    /** The tremors being pulled into nodes, since when. */
+    private static final Map<TremorRuntime, Long> PULLED = new HashMap<>();
+
+    private Traps() {
+    }
+
+    /** Whether the runtime's tremor is being pulled into a node: nothing else takes it (joining, dividing). */
+    static boolean pulled(TremorRuntime runtime) {
+        return PULLED.containsKey(runtime);
+    }
+
+    /** A thumper at {@code thumper} struck the block under it. */
+    public static void struck(ServerLevel level, BlockPos thumper) {
+        BlockPos at = thumper.below();
+        VibrationListener.lure(level, at, "thumper", LOUDNESS, "thumper");
+        if (!(level.getBlockEntity(at) instanceof NodeBlockEntity node)) {
+            return; // into the ground
+        }
+        TremorRuntime key = pressed(level, at);
+        if (key == null) {
+            return; // nobody to pass through: into the ground
+        }
+        TremorEntity entity = key.entity();
+        long now = level.getGameTime();
+        switch (TrapRules.strike(entity.mass())) {
+            case BREAK -> {
+                Tremor.LOGGER.info("Tremor #{} of mass {} does not fit into the node at {}: the thumper breaks",
+                        entity.instance(), entity.mass(), at.toShortString());
+                level.destroyBlock(thumper, false);
+                Belly.keep(level, new ItemStack(TremorBlocks.THUMPER_ITEM.get()), null); // what it takes is its own
+            }
+            case TEAR -> {
+                entity.setMass(entity.mass() - 1);
+                entity.easeMass(entity.shownMass(), entity.mass(), now);
+                entity.calmSince = -1;
+                Tremor.LOGGER.info("The node at {} tears a tremor off tremor #{}, now of mass {}", at.toShortString(),
+                        entity.instance(), entity.mass());
+                caught(level, at, node);
+            }
+            case PULL -> {
+                pull(key, at, now);
+                caught(level, at, node);
+            }
+        }
+    }
+
+    /** The free tremor nearest the node at {@code node} that is pressed against it, or null. */
+    private static TremorRuntime pressed(ServerLevel level, BlockPos node) {
+        double x = node.getX() + 0.5, z = node.getZ() + 0.5;
+        TremorRuntime best = null;
+        double bestDistance = Double.POSITIVE_INFINITY;
+        for (TremorRuntime runtime : TremorManager.runtimes(level)) {
+            TremorEntity entity = runtime.entity();
+            if (entity == null || !Joining.free(runtime)) {
+                continue;
+            }
+            double distance = TremorManager.horizontal(entity, x, z);
+            double reach = Math.max(PRESS_REACH, PRESS_SIDES * entity.shape().sigmaSide());
+            if (distance <= reach && distance < bestDistance
+                    && Math.abs(entity.crawler().position().y() - (node.getY() + 0.5)) <= PRESS_HEIGHT) {
+                best = runtime;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /** One tremor is pulled into the node: it crawls into the node's column, its hill sinking to nothing. */
+    private static void pull(TremorRuntime runtime, BlockPos node, long now) {
+        TremorEntity entity = runtime.entity();
+        PULLED.put(runtime, now);
+        entity.easeMass(entity.shownMass(), 0, now, PULL_TICKS);
+        entity.speedCap = PULL_SPEED;
+        long goal = runtime.snap(node);
+        if (goal != SurfaceGraph.NO_NODE) {
+            runtime.moveTo(goal, null);
+        }
+        Tremor.LOGGER.info("The node at {} pulls tremor #{} in", node.toShortString(), entity.instance());
+    }
+
+    /** The node holds one more: heard taking it, and nearly full it may spill one, overfull it bursts. */
+    private static void caught(ServerLevel level, BlockPos at, NodeBlockEntity node) {
+        level.playSound(null, at, TremorSounds.PULL.get(), SoundSource.BLOCKS, 1.6f, 0.6f);
+        level.playSound(null, at, TremorSounds.SIGH.get(), SoundSource.BLOCKS, 0.9f, 0.7f);
+        int held = node.held() + 1, capacity = NodeBlock.capacity();
+        TrapRules.Catch outcome = TrapRules.afterCatch(held, capacity, level.random.nextDouble());
+        Tremor.LOGGER.info("The node at {} holds {} of {}: {}", at.toShortString(), held, capacity, outcome);
+        node.setHeld(outcome == TrapRules.Catch.SPILL ? held - 1 : held);
+        if (outcome == TrapRules.Catch.SPILL) {
+            release(level, at, 1, 0);
+        } else if (outcome == TrapRules.Catch.BURST) {
+            level.destroyBlock(at, false); // its removal bursts it with all it holds (NodeBlock.onRemove)
+        }
+    }
+
+    /**
+     * A node holding {@code held} bursts at {@code at} (overfull, broken, or carried by one who died): every tremor in
+     * it comes out at once, and from half full on the ground tears into a ragged crater as wide as it held.
+     */
+    public static void burst(ServerLevel level, BlockPos at, int held) {
+        int radius = TrapRules.craterRadius(held, NodeBlock.capacity());
+        Tremor.LOGGER.info("A node bursts at {} in {}: {} tremors come out{}", at.toShortString(),
+                level.dimension().location(), held, radius > 0 ? ", a crater of radius " + radius : "");
+        level.playSound(null, at, TremorSounds.CRACK.get(), SoundSource.BLOCKS, 3.0f, 0.7f);
+        if (radius > 0) {
+            level.playSound(null, at, TremorSounds.RAGE.get(), SoundSource.HOSTILE, 4.0f, 0.8f);
+            tremor.awakening.Craters.dig(level, at.above(), "a node bursts", radius, radius, () -> true, crater -> {
+            });
+        }
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.NODE.get().defaultBlockState()),
+                at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 40, 1.2, 0.4, 1.2, 0.3);
+        release(level, at, held, radius);
+    }
+
+    /**
+     * {@code count} tremors come out of the node at {@code at}, each rising out of the ground somewhere round it a few
+     * ticks after the one before, angry, one brood (they do not keep apart).
+     */
+    private static void release(ServerLevel level, BlockPos at, int count, int crater) {
+        long now = level.getGameTime();
+        int brood = 0;
+        for (int i = 0; i < count; i++) {
+            double angle = level.random.nextDouble() * 2 * Math.PI;
+            double distance = OUT_NEAR + crater + OUT_MORE * level.random.nextDouble();
+            BlockPos to = BlockPos.containing(at.getX() + 0.5 + Math.cos(angle) * distance, at.getY() + 1,
+                    at.getZ() + 0.5 + Math.sin(angle) * distance);
+            TremorEntity entity = TremorManager.spawn(level, to, true, false);
+            TremorRuntime runtime = entity == null ? null : TremorManager.byInstance(level, entity.instance());
+            if (runtime == null) {
+                continue; // no ground to rise from: it stays in
+            }
+            brood = brood == 0 ? entity.instance() : brood;
+            entity.setBrood(brood);
+            entity.easeMass(0, 1, now + (long) i * OUT_LAG);
+            runtime.forceStage(Stage.HUNTING);
+            Tremor.LOGGER.info("Tremor #{} comes out of the node at {}", entity.instance(), at.toShortString());
+        }
+    }
+
+    // ---- events ----
+
+    /** The pulled tremors go on sinking; one sunk (or long enough) is gone into its node. */
+    public static void onLevelTick(LevelTickEvent.Post event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || PULLED.isEmpty()) {
+            return;
+        }
+        long now = level.getGameTime();
+        PULLED.entrySet().removeIf(pull -> {
+            TremorRuntime runtime = pull.getKey();
+            if (runtime.level() != level) {
+                return false;
+            }
+            TremorEntity entity = runtime.entity();
+            if (entity == null) {
+                return true;
+            }
+            if (!entity.massEasing(now) && entity.crawler().amplitude() < Joining.GONE_HEIGHT
+                    || now - pull.getValue() > PULL_TICKS + Joining.GONE_TICKS) {
+                Tremor.LOGGER.info("Tremor #{} is gone into the node", entity.instance());
+                TremorManager.despawn(runtime);
+                return true;
+            }
+            return false;
+        });
+    }
+
+    /** A nearly full node carried hums, and the tremors hear whoever carries it. */
+    public static void onPlayerTick(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % HUM_TICKS != 0) {
+            return;
+        }
+        int held = 0;
+        for (ItemStack stack : player.getInventory().items) {
+            held = Math.max(held, stack.is(TremorBlocks.NODE_ITEM.get()) ? NodeBlock.held(stack) : 0);
+        }
+        for (ItemStack stack : player.getInventory().offhand) {
+            held = Math.max(held, stack.is(TremorBlocks.NODE_ITEM.get()) ? NodeBlock.held(stack) : 0);
+        }
+        double loudness = TrapRules.humLoudness(held, NodeBlock.capacity());
+        if (loudness > 0) {
+            VibrationListener.fromPlayer(player, "node_hum", loudness, "a node carried");
+            if (player.tickCount % HUM_SOUND_TICKS == 0) {
+                player.level().playSound(null, player, TremorSounds.HUM.get(), SoundSource.PLAYERS,
+                        (float) (0.3 + 0.08 * loudness), 0.7f);
+            }
+        }
+    }
+
+    /** One who dies with a node holding tremors bursts it where they died (it is gone from what they leave). */
+    public static void onLivingDeath(LivingDeathEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.isCanceled()) {
+            return;
+        }
+        ServerLevel level = player.serverLevel();
+        for (java.util.List<ItemStack> slots : java.util.List.of(player.getInventory().items,
+                player.getInventory().offhand)) {
+            for (int i = 0; i < slots.size(); i++) {
+                ItemStack stack = slots.get(i);
+                int held = stack.is(TremorBlocks.NODE_ITEM.get()) ? NodeBlock.held(stack) * stack.getCount() : 0;
+                if (held > 0) {
+                    slots.set(i, ItemStack.EMPTY);
+                    burst(level, player.blockPosition(), held);
+                }
+            }
+        }
+    }
+
+    public static void onServerStopped(ServerStoppedEvent event) {
+        PULLED.clear();
+    }
+
+    // ---- the command ----
+
+    /**
+     * {@code /tremor trap node [held]}: a node into the inventory, holding {@code held} tremors (none by default);
+     * {@code /tremor trap fill <pos> <held>}: the node at {@code pos} holds {@code held}.
+     */
+    public static LiteralArgumentBuilder<CommandSourceStack> command() {
+        return Commands.literal("trap")
+                .then(Commands.literal("node").executes(ctx -> give(ctx.getSource(), 0))
+                        .then(Commands.argument("held", IntegerArgumentType.integer(0, 64))
+                                .executes(ctx -> give(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "held")))))
+                .then(Commands.literal("fill").then(Commands.argument("pos", BlockPosArgument.blockPos())
+                        .then(Commands.argument("held", IntegerArgumentType.integer(0, 64)).executes(ctx -> {
+                            BlockPos pos = BlockPosArgument.getLoadedBlockPos(ctx, "pos");
+                            int held = IntegerArgumentType.getInteger(ctx, "held");
+                            if (!(ctx.getSource().getLevel().getBlockEntity(pos) instanceof NodeBlockEntity node)) {
+                                ctx.getSource().sendFailure(Component.literal("No node at " + pos.toShortString()));
+                                return 0;
+                            }
+                            node.setHeld(held);
+                            ctx.getSource().sendSuccess(() -> Component.literal("The node at " + pos.toShortString()
+                                    + " holds " + held + " of " + NodeBlock.capacity()), true);
+                            return 1;
+                        }))));
+    }
+
+    private static int give(CommandSourceStack source, int held) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ItemStack stack = NodeBlock.item(held);
+        if (!player.getInventory().add(stack)) {
+            player.drop(stack, false);
+        }
+        source.sendSuccess(() -> Component.literal("A node holding " + held + " of " + NodeBlock.capacity()), true);
+        return 1;
+    }
+}
