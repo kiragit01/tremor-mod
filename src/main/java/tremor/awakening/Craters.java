@@ -235,9 +235,8 @@ public final class Craters {
      * rift is a huge tremor's.
      */
     static boolean opensRift(TremorRuntime swallower) {
-        // shortcut: huge tremors (mass 4 or more) live on the branches proto/merge and proto/police, so always a crater
-        // here; when they meet: a rift for a swallower of mass 4 or more.
-        return false;
+        return swallower != null && swallower.entity() != null
+                && tremor.core.behavior.Mass.huge(swallower.entity().mass());
     }
 
     /**
