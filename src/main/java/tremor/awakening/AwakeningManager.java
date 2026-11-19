@@ -561,7 +561,9 @@ public final class AwakeningManager {
      */
     private static boolean awakenBy(ServerLevel level, TremorRuntime runtime, TremorEntity entity) {
         Vec3 bump = entity.crawler().position();
-        double reach = TremorConfig.COMMON.awakening.reachDistance.get();
+        // Its hill's reach: a merged one's as much farther as its hill is wider.
+        double reach = TremorConfig.COMMON.awakening.reachDistance.get()
+                * tremor.core.behavior.Mass.lengthScale(entity.shownMass());
         List<AwakeningRules.Candidate> candidates = new ArrayList<>();
         for (ServerPlayer player : level.players()) {
             Vec3 feet = new Vec3(player.getX(), player.getY(), player.getZ());

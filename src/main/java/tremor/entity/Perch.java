@@ -40,7 +40,7 @@ import tremor.network.TremorStatePayload;
 
 /**
  * The answer to a player out of reach up high (the user's design): HUNTING or seeking, the entity heard a player more
- * than {@link AwakeningRules#REACH_HEIGHT} over it, while it is within {@code awakening.reachDistance} of the place,
+ * than {@link AwakeningRules#REACH_HEIGHT} over it, while it is within {@value #REACH} blocks of the place,
  * standing on ground too narrow for it ({@code movement.minGroundWidth}: a pillar, a bridge) or that no way leads to
  * from where it is (a platform on a pillar: {@link #noPath}). It guards from below: it stands under the player facing
  * there, and its brain waits, so no other sound draws it off; heard higher up, or aside out of reach still (a bridge
@@ -74,7 +74,12 @@ final class Perch {
     static final int RECENT_TICKS = 1200;
     /** It gives the guard up after this long (ticks): its anger holds meanwhile, the player could not wait it out. */
     static final int MAX_GUARD_TICKS = 2400;
-    /** Following a guarded player aside, it hears them out of reach this far (times {@code reachDistance}). */
+    /**
+     * It guards a player out of reach up high once its bump is this near the place (blocks, across): the Awakening's
+     * reach before it shrank to the hill's own.
+     */
+    static final double REACH = 8;
+    /** Following a guarded player aside, it hears them out of reach this far (times {@link #REACH}). */
     static final double FOLLOW_REACH = 2;
     /** The guarded player this far (blocks, horizontally) from where they were heard last got away. */
     static final double AWAY_DISTANCE = 24;
@@ -254,8 +259,7 @@ final class Perch {
                 : Math.hypot(at.x() - (build.x() + 0.5), at.z() - (build.z() + 0.5)) > STAY_RADIUS;
         int top = topUnder(at), ground = groundUnder(at);
         if (!moved && at.y() <= perch.y() + 0.5 || top == Integer.MIN_VALUE || ground == Integer.MIN_VALUE
-                || !outOfReach(at, ground + 1, perch, TremorConfig.COMMON.awakening.reachDistance.get() * FOLLOW_REACH,
-                now)) {
+                || !outOfReach(at, ground + 1, perch, REACH * FOLLOW_REACH, now)) {
             return;
         }
         perch = at;
@@ -348,8 +352,7 @@ final class Perch {
         Vec3 at = frenzied == null ? heardAt : player == null ? null : new Vec3(player.getX(), player.getY(),
                 player.getZ());
         if (!free || !hunting || at == null || frenzied == null && now - heardTime > RECENT_TICKS
-                || !outOfReach(at, entity.crawler().position().y(), entity.crawler().position(),
-                TremorConfig.COMMON.awakening.reachDistance.get(), now)) {
+                || !outOfReach(at, entity.crawler().position().y(), entity.crawler().position(), REACH, now)) {
             return false;
         }
         if (player == null || player.level() != level || !AwakeningManager.takeable(player) || !near(player, at)) {

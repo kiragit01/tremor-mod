@@ -210,7 +210,8 @@ public final class Frenzy {
             runtime.forceStage(Stage.HUNTING);
         }
         Vec3 at = entity.crawler().position();
-        double reach = TremorConfig.COMMON.awakening.reachDistance.get();
+        double reach = TremorConfig.COMMON.awakening.reachDistance.get()
+                * tremor.core.behavior.Mass.lengthScale(entity.shownMass()); // its hill's reach
         if (horizontal(at, player.getX(), player.getZ()) <= reach && Math.abs(at.y() - player.getY()) <= 5
                 && runtime.sees(player)) { // walled in, it gnaws first
             entity.setFrenzy(false);

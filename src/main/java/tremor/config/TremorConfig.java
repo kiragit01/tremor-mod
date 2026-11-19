@@ -899,11 +899,12 @@ public final class TremorConfig {
                     .translation(KEY + "awakening.seekSeconds").defineInRange("seekSeconds", 35, 1, 600);
             reachDistance = b.comment("The Awakening starts once the bump of the seeking entity is this close to a",
                             "player in survival mode (blocks, horizontally, and at most 5 blocks above or below the",
-                            "feet); the zone is around that player")
-                    .translation(KEY + "awakening.reachDistance").defineInRange("reachDistance", 8.0, 1.0, 32.0);
+                            "feet) with nothing solid between them: its hill touches the player (a merged one's as",
+                            "much farther as its hill is wider); the zone is around that player")
+                    .translation(KEY + "awakening.reachDistance").defineInRange("reachDistance", 3.0, 1.0, 32.0);
             searchRadius = b.comment("The seeking entity searches only this far around the last sound it heard",
                             "(blocks; behavior.huntSearchRadius applies while hunting). So a player who makes a noise,",
-                            "then gets quietly a little more than searchRadius + reachDistance (12) blocks away from",
+                            "then gets quietly a little more than searchRadius + reachDistance (7) blocks away from",
                             "it before the entity is there, not toward the entity coming for it, and keeps still, is",
                             "not found; with nothing to go for the entity roams away from the players",
                             "(behavior.minWanderDistance)")
