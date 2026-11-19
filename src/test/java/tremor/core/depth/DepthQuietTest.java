@@ -1,0 +1,75 @@
+package tremor.core.depth;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class DepthQuietTest {
+    @Test
+    void quietOnlyWhereNothingIsScripted() {
+        assertFalse(DepthQuiet.quiet(2, true, true, false), "just out of the black");
+        assertTrue(DepthQuiet.quiet(6, true, true, false));
+        assertFalse(DepthQuiet.quiet(14, true, true, false), "the far call");
+        assertTrue(DepthQuiet.quiet(25, true, true, false));
+        for (double t = 35; t < DepthMotion.END + 5; t += 0.5) {
+            assertFalse(DepthQuiet.quiet(t, true, true, false), "the creature comes, stares and goes, the route lit: " + t);
+        }
+        assertTrue(DepthQuiet.quiet(90, true, true, false), "the route before it sets off");
+        assertFalse(DepthQuiet.quiet(90, true, true, true), "it hunts");
+        assertFalse(DepthQuiet.quiet(90, true, false, false), "the first frame alone ends in black");
+    }
+
+    @Test
+    void anEventBeginsOnlyWhereTheQuietLastsToItsEndAndNeverOften() {
+        int[] seen = new int[DepthQuiet.Kind.values().length];
+        for (long seed = 0; seed < 300; seed++) {
+            DepthQuiet.Clock clock = new DepthQuiet.Clock(seed);
+            double lastEnd = Double.NEGATIVE_INFINITY;
+            int count = 0;
+            for (int tick = 0; tick < 150 * 20; tick++) {
+                double t = tick / 20.0;
+                boolean busy = t >= DepthMotion.END + 30; // it sets off after the player
+                boolean lanterns = t >= DepthMotion.END;
+                int k = clock.tick(t, true, true, busy, lanterns);
+                if (k < 0) {
+                    continue;
+                }
+                count++;
+                seen[k]++;
+                assertFalse(busy, "never once it hunts");
+                // When the creature will set off is not known beforehand (the client fades an event out then); the
+                // first frame's script is.
+                for (double s = t; s <= t + DepthQuiet.LASTS[k]; s += 0.05) {
+                    assertTrue(DepthQuiet.quiet(s, true, true, false), k + " at " + t + " runs into " + s);
+                }
+                assertTrue(t - lastEnd >= DepthQuiet.GAP_MIN, "apart: " + t);
+                assertFalse(k == DepthQuiet.Kind.CALL.ordinal() && t < DepthMotion.END, "the first frame has its own call");
+                lastEnd = t + DepthQuiet.LASTS[k];
+            }
+            assertTrue(count >= 1 && count <= 4, "a run's events: " + count);
+        }
+        int all = 0;
+        for (int k = 0; k < seen.length; k++) {
+            assertTrue(seen[k] > 0, "every kind comes up: " + DepthQuiet.Kind.values()[k]);
+            all += seen[k];
+        }
+        assertTrue(seen[DepthQuiet.Kind.SILHOUETTE.ordinal()] < 0.15 * all, "the silhouette is rare");
+    }
+
+    @Test
+    void theFarCopyIsAFewHundredFacesHeadToTail() {
+        int[] faces = DepthQuiet.coarse();
+        assertTrue(faces.length > 200 && faces.length < 3000, "faces: " + faces.length);
+        int last = (int) Math.ceil(DepthBody.LENGTH / (double) DepthQuiet.CELL) - 1;
+        boolean head = false, tail = false;
+        for (int p : faces) {
+            int i = p & 63;
+            head |= i == 0;
+            tail |= i >= last - 1;
+        }
+        assertTrue(head && tail, "the head's tip and the tail's end are kept");
+        assertEquals(faces.length, java.util.Arrays.stream(faces).distinct().count(), "no face twice");
+    }
+}

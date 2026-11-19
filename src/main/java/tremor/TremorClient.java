@@ -108,6 +108,9 @@ public final class TremorClient {
         game.addListener(tremor.client.depth.DepthClient::onMovementInput);
         game.addListener(tremor.client.depth.DepthClient::onLoggingOut);
         game.addListener(tremor.client.render.DepthRenderer::onRenderLevelStage);
+        // The quiet stretches' small events, after the creature (a lantern to falter is picked as it draws them).
+        game.addListener(tremor.client.render.DepthQuietRenderer::onClientTick);
+        game.addListener(tremor.client.render.DepthQuietRenderer::onRenderLevelStage);
         // Under a shader pack the Depth's water fog and the oil's, laid over the pack's finished frame.
         game.addListener(tremor.client.render.PackFog::onRenderLevelStage);
         // The creature as a model to look at whole: after the Depth's own fog, which it pushes out past the model.

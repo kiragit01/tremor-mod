@@ -690,7 +690,8 @@ public final class DepthRenderer {
     private static void lantern(double x, double y, double z, MultiBufferSource buffers) {
         com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
         pose.translate(x - camX - 0.5, y - camY - 0.95, z - camZ - 0.5);
-        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(LANTERN, pose, buffers, 0xF000F0,
+        // Full, unless it falters in a quiet stretch (DepthQuietRenderer).
+        Minecraft.getInstance().getBlockRenderer().renderSingleBlock(LANTERN, pose, buffers, DepthQuietRenderer.lantern(x, y, z),
                 net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY);
     }
 

@@ -8,21 +8,31 @@ import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.Component;
 import tremor.core.depth.DepthFilm;
 import tremor.core.depth.DepthMotion;
+import tremor.core.depth.DepthQuiet;
 
 /**
- * {@code /tremor depth film camera <right> <up> <back> | camera off | light <level> | phase <name>}: a script's tools
- * for filming the Depth ({@link DepthFilm}), single player only. A phase plays the scene from a little before that
- * part of it, as {@code /tremor depth at} does.
+ * {@code /tremor depth film camera <right> <up> <back> | camera off | light <level> | phase <name> | event <name>}: a
+ * script's tools for filming the Depth ({@link DepthFilm}), single player only. A phase plays the scene from a little
+ * before that part of it, as {@code /tremor depth at} does; an event of the quiet stretches ({@link DepthQuiet}) is
+ * played at once, in front of the swimmer, whatever the stretch.
  */
 final class DepthFilmCommand {
     private static final String USAGE = "/tremor depth film camera <right> <up> <back> | camera off | light <level>"
-            + " | phase approach|eye|pass|chase";
+            + " | phase approach|eye|pass|chase | event call|mass|bubbles|falter|debris|eye|silhouette";
 
     private DepthFilmCommand() {
     }
 
     static LiteralArgumentBuilder<CommandSourceStack> command() {
+        LiteralArgumentBuilder<CommandSourceStack> event = Commands.literal("event");
+        for (DepthQuiet.Kind kind : DepthQuiet.Kind.values()) {
+            event.then(Commands.literal(kind.name().toLowerCase(java.util.Locale.ROOT)).executes(ctx -> {
+                DepthQuiet.forced = kind.ordinal();
+                return 1;
+            }));
+        }
         return Commands.literal("film")
+                .then(event)
                 .executes(ctx -> {
                     ctx.getSource().sendSuccess(() -> Component.literal(USAGE), false);
                     return 1;

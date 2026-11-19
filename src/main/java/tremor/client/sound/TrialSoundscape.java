@@ -188,6 +188,17 @@ public final class TrialSoundscape {
         waveTick = tick;
     }
 
+    /** The vast mass passing far below in the Depth's quiet ({@code DepthQuietRenderer}), told every tick it is heard. */
+    public static void mass(Vec3 at, double loud) {
+        massAt = at;
+        massLoud = loud;
+        massTick = tick;
+    }
+
+    private static Vec3 massAt;
+    private static double massLoud;
+    private static int massTick = -100;
+
     /** The ultraviolet sears oil at {@code at} this tick, {@code loud} 0..1 by how much of it lies in the beam. */
     public static void sear(Vec3 at, float loud) {
         searAt = at;
@@ -414,7 +425,9 @@ public final class TrialSoundscape {
         Vec3 nearest = first ? hide(DepthClient.pose(t, 0), who) : null;
         double passing = nearest == null ? 0 : TrialTone.smooth((t - DepthMotion.LEAVE_AT - PASS_AFTER) / PASS_SWELL)
                 * TrialTone.creature(ear.distanceTo(nearest) * PASS_REACH);
-        PASSING.run(mc, passing, 1, passing > 0 ? nearest : null);
+        // A vast mass passing far below in a quiet stretch (never while this body goes by): the same loop, lower.
+        boolean mass = passing <= 0 && tick - massTick <= 1;
+        PASSING.run(mc, mass ? massLoud : passing, mass ? 0.72 : 1, mass ? massAt : passing > 0 ? nearest : null);
 
         // The chase: its call as it sets off, itself by how near its head is, and the chase's tension all round.
         Vec3 head = new Vec3(hunt.x(), hunt.y(), hunt.z());
