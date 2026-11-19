@@ -75,6 +75,7 @@ public final class TremorConfig {
         public final ModConfigSpec.DoubleValue mobAngerFactor;
         public final ModConfigSpec.DoubleValue geophoneRange;
         public final ModConfigSpec.DoubleValue seismographRange;
+        public final ModConfigSpec.IntValue nodeCapacity;
         public final ModConfigSpec.DoubleValue muffledStepsFactor;
         public final ModConfigSpec.IntValue shardsMin;
         public final ModConfigSpec.IntValue shardsMax;
@@ -458,6 +459,9 @@ public final class TremorConfig {
             seismographRange = b.comment("The needle of a seismograph points at the entity within this many blocks",
                             "(as far as the client knows of it); beyond, it turns idly")
                     .translation(KEY + "items.seismographRange").defineInRange("seismographRange", 64.0, 8.0, 160.0);
+            nodeCapacity = b.comment("How many tremors a node of the trap holds, counted by mass (a merged one of three",
+                            "takes three places); one more and it bursts")
+                    .translation(KEY + "items.nodeCapacity").defineInRange("nodeCapacity", 8, 1, 64);
             muffledStepsFactor = b.comment("Loudness of the steps and landings of a player whose boots have the",
                             "\"muffled steps\" enchantment, as a share of the usual")
                     .translation(KEY + "items.muffledStepsFactor")

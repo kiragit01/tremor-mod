@@ -77,6 +77,7 @@ public final class TremorItems {
             event.accept(RESONANCE_ARROW);
         } else if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
             event.accept(GEOPHONE_ITEM);
+            event.accept(tremor.block.TremorBlocks.THUMPER_ITEM);
         } else if (event.getTabKey() == CreativeModeTabs.OP_BLOCKS && event.hasPermissions()) {
             event.accept(DEBUG_PROBE);
         }
