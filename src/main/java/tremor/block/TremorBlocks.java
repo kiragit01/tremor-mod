@@ -123,6 +123,24 @@ public final class TremorBlocks {
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
 
+    /** The drained lake's bed next to its oil, where it went last: nearly black, still wet. */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_SOAKED_WET =
+            BLOCKS.registerSimpleBlock("wasteland_ground_soaked_wet", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.MUD)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** The drained lake's bed toward its old shore, where it went first: the pink coming back, the oil a grey crust. */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_SOAKED_DRY =
+            BLOCKS.registerSimpleBlock("wasteland_ground_soaked_dry", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.PACKED_MUD)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
     /** The paler patches of the wasteland's ground: the same ground, another look. */
     public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_PALE =
             BLOCKS.registerSimpleBlock("wasteland_ground_pale", BlockBehaviour.Properties.of()
