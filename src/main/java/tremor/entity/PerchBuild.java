@@ -144,6 +144,12 @@ final class PerchBuild {
     private static final float DOWN = -0.98f;
 
     private final ServerLevel level;
+    /**
+     * How much faster and wilder it builds than a tremor of mass 1 ({@link GnawRules#speedup}; the owner, 2026-11-17:
+     * merged, faster and more aggressively): blocks set off that much more often and more at a time, sliding quicker;
+     * from 1 up to 3 more and more the trunk leans, and farther, more blocks stick out of it, more spikes off the heap.
+     */
+    double fury = 1;
     private int x, z, footY, topY;
     /** The heap's height, from the first top: it does not grow as the player builds higher. */
     private int heapHeight;
@@ -473,12 +479,13 @@ final class PerchBuild {
             }
         }
         if (!done && now >= nextAt) {
-            nextAt = now + MIN_INTERVAL + random.nextInt(MAX_INTERVAL - MIN_INTERVAL + 1);
+            nextAt = now + Math.max(1, (int) Math.round((MIN_INTERVAL
+                    + random.nextInt(MAX_INTERVAL - MIN_INTERVAL + 1)) / fury));
             if (startedAt == Long.MIN_VALUE) {
                 startedAt = now;
             }
-            int atOnce = Math.min(MAX_AT_ONCE, 1 + (plan == null ? 0 : plan.size() / CELLS_PER_BLOCK)
-                    + (int) ((now - startedAt) / SPEED_UP_TICKS));
+            int atOnce = (int) Math.min(MAX_AT_ONCE * fury, (1 + (plan == null ? 0 : plan.size() / CELLS_PER_BLOCK)
+                    + (int) ((now - startedAt) / SPEED_UP_TICKS)) * fury);
             for (int k = atOnce; k > 0 && !done; k--) {
                 BlockPos to = nextCell();
                 if (to == null) {
@@ -576,6 +583,11 @@ final class PerchBuild {
      */
     private void plan() {
         Random r = new Random(seed);
+        // The same draws as ever, against higher chances the heavier it is: one of mass 1 builds as it always did.
+        double wild = Math.min(1, (fury - 1) / 2);
+        double leanChance = LEAN_CHANCE + (1 - LEAN_CHANCE) * 0.5 * wild, spikeChance = SPIKE_CHANCE * (1 + 2 * wild);
+        double stickChance = STICK_CHANCE + (1 - STICK_CHANCE) * 0.6 * wild, branchChance = BRANCH_CHANCE * (1 + wild);
+        int leanMax = LEAN_MAX + (int) Math.round(wild);
         int height = topY - footY;
         Set<BlockPos> cells = new HashSet<>();
         for (int dz = -HEAP_RING; dz <= HEAP_RING; dz++) {
@@ -584,7 +596,7 @@ final class PerchBuild {
                 int ring = Math.max(Math.abs(dx), Math.abs(dz));
                 if (ring > 1) {
                     double most = heapHeight * (1 - (ring - 1) / (double) HEAP_RING);
-                    int h = Math.min(height, ring == 2 && spike < SPIKE_CHANCE ? heapHeight - 1 - (int) (share * 2)
+                    int h = Math.min(height, ring == 2 && spike < spikeChance ? heapHeight - 1 - (int) (share * 2)
                             : (int) Math.floor(share * (most + 1)));
                     int base = footY + 1;
                     while (base > footY + 1 - DIP
@@ -602,9 +614,9 @@ final class PerchBuild {
         for (int h = 1; h <= height; h++) {
             double lean = r.nextDouble();
             int way = r.nextInt(4);
-            if (lean < LEAN_CHANCE) {
-                ox = Math.max(-LEAN_MAX, Math.min(LEAN_MAX, ox + (way == 0 ? 1 : way == 1 ? -1 : 0)));
-                oz = Math.max(-LEAN_MAX, Math.min(LEAN_MAX, oz + (way == 2 ? 1 : way == 3 ? -1 : 0)));
+            if (lean < leanChance) {
+                ox = Math.max(-leanMax, Math.min(leanMax, ox + (way == 0 ? 1 : way == 1 ? -1 : 0)));
+                oz = Math.max(-leanMax, Math.min(leanMax, oz + (way == 2 ? 1 : way == 3 ? -1 : 0)));
             }
             boolean solid = h >= height - 1; // the top two layers whole: it comes up there, beside the player
             int y = footY + h;
@@ -637,10 +649,10 @@ final class PerchBuild {
             }
             double stick = r.nextDouble(), branch = r.nextDouble();
             int side = r.nextInt(4), along = r.nextInt(3) - 1;
-            if (stick < STICK_CHANCE) {
+            if (stick < stickChance) {
                 int sx = side == 0 ? 2 : side == 1 ? -2 : along, sz = side == 2 ? 2 : side == 3 ? -2 : along;
                 cells.add(new BlockPos(x + ox + sx, y, z + oz + sz));
-                if (branch < BRANCH_CHANCE) {
+                if (branch < branchChance) {
                     cells.add(new BlockPos(x + ox + sx + Integer.signum(sx) * (Math.abs(sx) == 2 ? 1 : 0), y,
                             z + oz + sz + Integer.signum(sz) * (Math.abs(sz) == 2 ? 1 : 0)));
                 }
@@ -865,10 +877,11 @@ final class PerchBuild {
         level.setBlock(from, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
         level.playSound(null, from, state.getSoundType().getBreakSound(), SoundSource.BLOCKS, 0.8f, 0.6f);
         BlockPos holder = sides.containsKey(to) ? sides.get(to) : holder(to);
-        int slide = Math.max(MIN_SLIDE_TICKS, SLIDE_TICKS - (int) ((now - startedAt) / SPEED_UP_TICKS));
+        int slide = Math.max(2, (int) Math.round(Math.max(MIN_SLIDE_TICKS,
+                SLIDE_TICKS - (int) ((now - startedAt) / SPEED_UP_TICKS)) / fury));
         BlockState placed = packed(state);
         Move m = new Move(placed, from, to, holder != null ? holder : to.below(), slide);
-        m.shown = display(placed, from, 0, 0, 0);
+        m.shown = display(level, placed, from, 0, 0, 0);
         pending.add(to);
         moves.add(m);
     }
@@ -880,7 +893,7 @@ final class PerchBuild {
             slide(m.shown, 0, DOWN, 0, m.slide);
         } else if (m.ticks == m.slide + 1) {
             m.shown.discard();
-            m.shown = display(m.state, m.to, -DOWN * (m.support.getX() - m.to.getX()),
+            m.shown = display(level, m.state, m.to, -DOWN * (m.support.getX() - m.to.getX()),
                     -DOWN * (m.support.getY() - m.to.getY()), -DOWN * (m.support.getZ() - m.to.getZ()));
         } else if (m.ticks == m.slide + 2) {
             slide(m.shown, 0, 0, 0, m.slide);
@@ -905,8 +918,8 @@ final class PerchBuild {
         return false;
     }
 
-    /** A display of {@code state} at the block {@code at}, moved by {@code dx, dy, dz}. */
-    private Display.BlockDisplay display(BlockState state, BlockPos at, float dx, float dy, float dz) {
+    /** A display of {@code state} at the block {@code at}, moved by {@code dx, dy, dz} (also what {@link Gnaw} eats). */
+    static Display.BlockDisplay display(ServerLevel level, BlockState state, BlockPos at, float dx, float dy, float dz) {
         Display.BlockDisplay shown = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
         shown.setPos(at.getX(), at.getY(), at.getZ());
         CompoundTag tag = shown.saveWithoutId(new CompoundTag());
@@ -920,19 +933,43 @@ final class PerchBuild {
 
     /** Moves the display by {@code dx, dy, dz}, smoothly over {@code ticks} on the clients (as {@code /data merge}). */
     private static void slide(Display.BlockDisplay shown, float dx, float dy, float dz, int ticks) {
+        move(shown, dx, dy, dz, 1, 0, 0, 1, ticks);
+    }
+
+    /**
+     * Moves the display's middle by {@code dx, dy, dz}, turned by {@code angle} radians about the level axis
+     * {@code ax, az} (a unit vector) and scaled to {@code scale}, both about its middle, smoothly over {@code ticks} on
+     * the clients (also what {@link Gnaw} eats: it sags, tilts and shrinks into the hill).
+     */
+    static void move(Display.BlockDisplay shown, float dx, float dy, float dz, float ax, float az, float angle,
+                     float scale, int ticks) {
+        // Turned about the axis a = (ax, 0, az) by +angle (Rodrigues, as the quaternion below turns it), the middle
+        // v = (0.5, 0.5, 0.5) goes to r = v cos + (a x v) sin + a (a.v)(1 - cos); the translation brings the scaled
+        // middle back to the middle, moved.
+        double c = Math.cos(angle), sn = Math.sin(angle), dot = 0.5 * (ax + az);
+        double rx = 0.5 * c - 0.5 * az * sn + ax * dot * (1 - c);
+        double ry = 0.5 * c + 0.5 * (az - ax) * sn;
+        double rz = 0.5 * c + 0.5 * ax * sn + az * dot * (1 - c);
         CompoundTag tag = shown.saveWithoutId(new CompoundTag());
-        tag.put("transformation", transformation(dx, dy, dz));
+        float h = (float) Math.sin(angle / 2);
+        tag.put("transformation", transformation((float) (0.5 + dx - scale * rx), (float) (0.5 + dy - scale * ry),
+                (float) (0.5 + dz - scale * rz), ax * h, 0, az * h, (float) Math.cos(angle / 2), scale));
         tag.putInt("interpolation_duration", ticks);
         tag.putInt("start_interpolation", 0);
         shown.load(tag);
     }
 
     private static CompoundTag transformation(float dx, float dy, float dz) {
+        return transformation(dx, dy, dz, 0, 0, 0, 1, 1);
+    }
+
+    private static CompoundTag transformation(float dx, float dy, float dz, float qx, float qy, float qz, float qw,
+                                              float scale) {
         CompoundTag t = new CompoundTag();
         t.put("translation", floats(dx, dy, dz));
-        t.put("left_rotation", floats(0, 0, 0, 1));
+        t.put("left_rotation", floats(qx, qy, qz, qw));
         t.put("right_rotation", floats(0, 0, 0, 1));
-        t.put("scale", floats(1, 1, 1));
+        t.put("scale", floats(scale, scale, scale));
         return t;
     }
 

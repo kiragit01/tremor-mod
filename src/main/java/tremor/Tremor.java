@@ -91,6 +91,7 @@ public final class Tremor {
         game.addListener(EventPriority.LOWEST, LivingDropsEvent.class, tremor.entity.Devour::onPlayerDrops);
         game.addListener(tremor.entity.Devour::onToss);
         game.addListener(tremor.entity.Devour::onEntityJoin);
+        game.addListener(tremor.entity.Gnaw::onEntityJoin);
         game.addListener(tremor.entity.Devour::onServerStopped);
         game.addListener(tremor.entity.Frenzy::onItemToss);
         game.addListener(tremor.entity.Frenzy::onLevelTick);
