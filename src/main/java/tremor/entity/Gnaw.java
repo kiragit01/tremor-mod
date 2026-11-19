@@ -68,7 +68,7 @@ public final class Gnaw {
     /** ...and gnaws nothing again for this long; nor after finding a block it cannot eat in the way. */
     static final int REST_TICKS = 600;
     static final int BLOCKED_TICKS = 200;
-    /** Through, it goes for the player for this long (ticks), every {@value #APPROACH_EVERY} while it stands. */
+    /** Through, it goes for the player for this long (ticks), sent again every {@value #APPROACH_EVERY}. */
     static final int APPROACH_TICKS = 200;
     static final int APPROACH_EVERY = 20;
     /** A block eaten shrinks to this on its way down into the hill. */
@@ -89,6 +89,8 @@ public final class Gnaw {
     /** Ticks its bump has stood with the prey near and something between. */
     private int still;
     private boolean gnawing;
+    /** Through: it goes in for the player, its brain still waiting (it would go after an old sound). */
+    private boolean approaching;
     private long since;
     private int eaten;
     /** The block it works on now, the ticks it has worked and needs, the crack shown. */
@@ -128,9 +130,9 @@ public final class Gnaw {
         heardAt = now;
     }
 
-    /** Whether it gnaws now: its brain waits, its anger holds. */
+    /** Whether it gnaws now, or goes in for the player it got through to: its brain waits, its anger holds. */
     boolean holds() {
-        return gnawing;
+        return gnawing || approaching;
     }
 
     /**
@@ -146,17 +148,20 @@ public final class Gnaw {
         if (block == GnawRules.NONE) {
             if (gnawing && player != null) {
                 approachUntil = now + APPROACH_TICKS; // through: nothing between it and them now
+                nextApproach = now + 2; // once the graph has the hole
                 stop(now, "through to " + player.getGameProfile().getName());
             } else if (gnawing) {
                 stop(now, "the prey is gone or out of reach");
             }
             still = 0;
-            if (player != null && now < approachUntil && now >= nextApproach && !entity.frenzy()
-                    && runtime.bodyIdle(entity)) {
-                nextApproach = now + APPROACH_EVERY;
-                runtime.brainGo(entity, new Vec3(player.getX(), player.getY(), player.getZ()),
-                        TremorEntity.TargetKind.ROAM, 0, false);
-            }
+        }
+        approaching = player != null && now < approachUntil && !gnawing && !entity.frenzy();
+        if (approaching && now >= nextApproach) {
+            nextApproach = now + APPROACH_EVERY;
+            runtime.brainGo(entity, new Vec3(player.getX(), player.getY(), player.getZ()),
+                    TremorEntity.TargetKind.ROAM, 0, false);
+        }
+        if (block == GnawRules.NONE) {
             return;
         }
         if (!gnawing) {
@@ -165,8 +170,13 @@ public final class Gnaw {
                 return;
             }
             gnawing = true;
+            approaching = false;
+            approachUntil = Long.MIN_VALUE;
             since = now;
             eaten = 0;
+            if (!entity.frenzy()) {
+                runtime.dropTarget(entity); // it stays at the wall: no route it had under way takes it off
+            }
             Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d (mass %d%s) gnaws its way to %s, %.1f blocks "
                             + "off", entity.instance(), entity.mass(), entity.frenzy() ? ", frenzy" : "",
                     player.getGameProfile().getName(), Math.sqrt(player.distanceToSqr(entity.crawler().position().x(),
@@ -201,7 +211,7 @@ public final class Gnaw {
             d.shown.discard();
         }
         drawn.clear();
-        gnawing = false;
+        gnawing = approaching = false;
         target = null;
     }
 
