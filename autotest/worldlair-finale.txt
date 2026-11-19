@@ -1,0 +1,151 @@
+# A lair in the world (proto/worldlair, milestone 3): the finale. The lair made as in worldlair-place.txt; the player in
+# survival (resistance) by the heart starts the raid, the clock skipped to the finale: the sleepers go in to the middle
+# and flow into one, it rises, the socket breaks apart and the node comes loose (f*, a frame every half second, from
+# by the heart). The node jumps out toward the player; they take it and go up the tunnel by steps, stopping half way to look back down it
+# at the closing coming up (u*); out at the top (o*, the hole closing behind, from over the meadow). Then the lair put
+# back by command and the same again, but the player stands still in the tunnel with the node: the closing catches
+# them and the trial takes them (c*). The game log has a line for each step ("Lair #N: ...").
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=worldlair-finale.txt
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd fill 540 60 540 660 69 660 minecraft:stone
+cmd fill 540 70 540 660 79 660 minecraft:stone
+cmd fill 540 80 540 660 89 660 minecraft:stone
+cmd fill 540 90 540 660 99 660 minecraft:stone
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+wait 20
+cmd tremor worldlair make 600 75 600 7
+cmd kill @e[type=item]
+cmd tremor worldlair go
+cmd gamemode survival
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+wait 60
+log --- the raid, skipped to the finale
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 283
+every 10 f
+waitfor 900 worldlair: LOOSE
+wait 30
+every 0 f
+screenshot f_loose
+cmd tremor worldlair list
+log --- the node taken (it jumped out toward the player), up the tunnel
+cmd tp @s @e[type=item,limit=1,sort=nearest]
+wait 20
+cmd clear @s tremor:node 0
+cmd tremor worldlair go tunnel 1
+wait 3
+cmd tremor worldlair go tunnel 3
+wait 5
+cmd tremor worldlair go tunnel 5
+wait 5
+cmd tremor worldlair go tunnel 7
+wait 5
+cmd tremor worldlair go tunnel 9
+wait 5
+cmd tremor worldlair go tunnel 11
+wait 5
+cmd tremor worldlair go tunnel 13
+wait 5
+cmd tremor worldlair go tunnel 15
+wait 5
+cmd tp @s ~ ~ ~ ~180 25
+every 5 u
+wait 30
+every 0 u
+cmd tremor worldlair go tunnel 17
+wait 5
+cmd tremor worldlair go tunnel 19
+wait 5
+cmd tremor worldlair go tunnel 21
+wait 5
+cmd tremor worldlair go tunnel 23
+wait 5
+cmd tremor worldlair go tunnel 25
+wait 5
+cmd tremor worldlair go tunnel 27
+wait 5
+cmd tremor worldlair go tunnel 29
+wait 5
+cmd tremor worldlair go tunnel 31
+wait 5
+cmd tremor worldlair go tunnel 33
+wait 5
+cmd tremor worldlair go tunnel 35
+wait 5
+cmd tremor worldlair go tunnel 37
+wait 5
+cmd tremor worldlair go tunnel 39
+wait 5
+cmd tremor worldlair go tunnel 41
+wait 5
+cmd tremor worldlair go tunnel 43
+wait 5
+cmd tremor worldlair go tunnel 45
+wait 5
+cmd tremor worldlair go tunnel 47
+wait 5
+cmd tremor worldlair go tunnel 49
+wait 5
+cmd tremor worldlair go tunnel 51
+wait 5
+cmd tremor worldlair go tunnel 53
+wait 5
+cmd tremor worldlair go tunnel 55
+wait 5
+cmd tremor worldlair go tunnel 57
+wait 5
+cmd tremor worldlair go tunnel 59
+wait 5
+log --- out at the top
+cmd clear @s tremor:node 0
+cmd tremor worldlair list
+cmd gamemode spectator
+cmd tremor worldlair go entrance
+every 10 o
+wait 200
+every 0 o
+cmd tremor worldlair list
+log --- again: caught in the tunnel
+cmd tremor worldlair go
+cmd tremor worldlair reset
+wait 40
+cmd tremor worldlair go
+cmd gamemode survival
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 283
+waitfor 900 worldlair: LOOSE
+wait 30
+cmd tp @s @e[type=item,limit=1,sort=nearest]
+wait 20
+cmd clear @s tremor:node 0
+cmd tremor worldlair go tunnel 12
+cmd tp @s ~ ~ ~ ~180 25
+every 5 c
+waitfor 600 worldlair: CAUGHT
+wait 60
+every 0 c
+cmd clear @s tremor:node 0
+cmd tremor worldlair list
+wait 100
