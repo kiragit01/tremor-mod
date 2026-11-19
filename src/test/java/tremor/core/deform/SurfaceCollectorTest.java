@@ -197,6 +197,31 @@ class SurfaceCollectorTest {
         assertVec(Vec3.UNIT_Y, points.get(0).normal());
     }
 
+    /**
+     * A box walled in on the ground right beside the bump, a roof six thick (the owner: the hill reached into the box
+     * before the creature got there): nothing of it rises into the box, its floor or the inner faces of its walls,
+     * until a block of its wall is gone; then the floor inside rises through the breach.
+     */
+    @Test
+    void aSealedBoxBesideTheBumpIsLeftStillUntilItsWallIsBreached() {
+        ArrayVoxelGrid g = ArrayVoxelGrid.flatFloor(0);
+        g.fill(3, 1, -2, 7, 9, 2, true); // walls x 3..7, z -2..2, roof y 4..9
+        g.fill(4, 1, -1, 6, 3, 1, false); // inside x 4..6, y 1..3, z -1..1
+        BumpFrame frame = BumpFrame.of(new Vec3(1.5, 1.0, 0.5), Vec3.UNIT_Y, Vec3.UNIT_X); // at the west wall
+        SurfaceCollector.Options options = new SurfaceCollector.Options(7.5, 2.5, -0.2);
+        List<SurfacePoint> sealed = SurfaceCollector.collect(g, frame, options);
+        assertTrue(containsVoxel(sealed, 0, 0, 0) && containsVoxel(sealed, 2, 0, -3), "the ground outside rises");
+        for (SurfacePoint p : sealed) {
+            Vec3 push = SurfaceCollector.pushNormal(g, p.x(), p.y(), p.z(), p.normal());
+            int[] a = ThinSwell.axisStep(push == null ? p.normal() : push);
+            int wx = p.x() + a[0], wy = p.y() + a[1], wz = p.z() + a[2];
+            assertFalse(wx >= 4 && wx <= 6 && wy >= 1 && wy <= 3 && wz >= -1 && wz <= 1, "into the box: " + p);
+        }
+        g.set(3, 1, 0, false); // the breach at the foot of the west wall
+        List<SurfacePoint> breached = SurfaceCollector.collect(g, frame, options);
+        assertTrue(containsVoxel(breached, 5, 0, 0) && containsVoxel(breached, 6, 0, 1), "the floor inside rises");
+    }
+
     /** The collection as it was before its rows were cut: every voxel of the box through the same tests. */
     private static List<SurfacePoint> wholeBox(VoxelView view, BumpFrame frame, SurfaceCollector.Options options) {
         Vec3 c = frame.center(), n = frame.normal();

@@ -58,6 +58,8 @@ public final class SurfaceCollector {
     /** A voxel faces an open side at least this much (the cosine) for its copies to go out that way instead. */
     static final double MIN_SIDE_DOT = 0.2;
     private static final int[][] AXES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+    /** The open space on a bump's own side is looked for this far beyond its radius (blocks, {@link #collect}). */
+    static final double FLOOD_BEYOND = 2;
 
     /**
      * The normal the copies of a surface voxel go out along: straight up if it is open above and faces up by
@@ -177,7 +179,10 @@ public final class SurfaceCollector {
      * and {@code smoothNormal(p)·n >= minNormalDot} ({@code c}, {@code n} from the frame). The band and normal filters
      * keep e.g. a cave ceiling right above a floor bump from bulging too. A voxel whose smoothed normal cancels to zero
      * or faces no open side takes {@link #openWay} instead (skipped if it has none), so every returned normal is a
-     * unit vector.
+     * unit vector. Only ground on the bump's own side: the open cell its copies go out into must be one the open space
+     * in front of the bump reaches across faces within {@value #FLOOD_BEYOND} blocks more than the radius (the owner:
+     * a tremor gnawing at a box a player walled themselves into raised the floor inside before it got in; through the
+     * breach the hill swells in). A bump with no open voxel in front of it (buried) holds nothing back.
      *
      * @return a new mutable list, sorted by y, then z, then x
      */
@@ -197,6 +202,8 @@ public final class SurfaceCollector {
     public static final class Scan {
         /** Slack for rounding when a whole row is cut away: far above it, far below a voxel. */
         private static final double ROUNDING = 1e-6;
+        /** A box bigger than this (voxels) is not flooded: nothing held back (no hill comes near it). */
+        private static final long MAX_FLOOD = 1L << 26;
         private final VoxelView view;
         private final NormalField field;
         private final Vec3 n;
@@ -206,6 +213,15 @@ public final class SurfaceCollector {
         private int y, z, x, rowEnd;
         private boolean done;
         private final List<SurfacePoint> points = new ArrayList<>();
+        /**
+         * The open voxels on the bump's own side, a bit each ({@link #reached}), flooded before the rows are scanned;
+         * null if none is held back. The flood's box, its sphere, and the voxels still to spread from (indices).
+         */
+        private long[] reached;
+        private int floodX, floodY, floodZ, sizeX, sizeY, sizeZ;
+        private double flood2;
+        private int[] stack;
+        private int stacked;
 
         public Scan(VoxelView view, BumpFrame frame, Options options) {
             this.view = view;
@@ -234,15 +250,27 @@ public final class SurfaceCollector {
             z = minZ - 1; // the first advance steps into the first row
             x = 1;
             rowEnd = 0;
+            if (!done) {
+                startFlood();
+            }
         }
 
         /**
-         * Looks at up to {@code maxVoxels} more voxels of the box (a row cut away whole counts as one).
+         * Looks at up to {@code maxVoxels} more voxels: first those the flood spreads from, then those of the box (a row
+         * cut away whole counts as one).
          *
          * @return true once the scan is complete (then {@link #points} is final)
          */
         public boolean advance(int maxVoxels) {
-            for (int left = maxVoxels; left > 0 && !done; left--) {
+            int left = maxVoxels;
+            for (; left > 0 && stacked > 0; left--) {
+                int i = stack[--stacked];
+                int fx = floodX + i % sizeX, rest = i / sizeX, fz = floodZ + rest % sizeZ, fy = floodY + rest / sizeZ;
+                for (int[] d : AXES) {
+                    spread(fx + d[0], fy + d[1], fz + d[2]);
+                }
+            }
+            for (; left > 0 && !done; left--) {
                 if (x > rowEnd) {
                     nextRow();
                 } else {
@@ -250,6 +278,79 @@ public final class SurfaceCollector {
                 }
             }
             return done;
+        }
+
+        /**
+         * The flood starts at the first open voxel in front of the centre along the normal (as a ring's scan does,
+         * {@link ZoneScan}), out to {@value #FLOOD_BEYOND} blocks beyond the radius; none there, nothing is held back.
+         */
+        private void startFlood() {
+            double fr = r + FLOOD_BEYOND;
+            floodX = (int) Math.ceil(cx - fr - 0.5);
+            floodY = (int) Math.ceil(cy - fr - 0.5);
+            floodZ = (int) Math.ceil(cz - fr - 0.5);
+            sizeX = (int) Math.floor(cx + fr - 0.5) - floodX + 1;
+            sizeY = (int) Math.floor(cy + fr - 0.5) - floodY + 1;
+            sizeZ = (int) Math.floor(cz + fr - 0.5) - floodZ + 1;
+            long volume = (long) sizeX * sizeY * sizeZ;
+            if (volume > MAX_FLOOD) {
+                return;
+            }
+            flood2 = fr * fr;
+            reached = new long[(int) ((volume + 63) >>> 6)];
+            stack = new int[64];
+            for (double t = 0.6; t < 3.2 && stacked == 0; t += 0.5) {
+                spread((int) Math.floor(cx + nx * t), (int) Math.floor(cy + ny * t), (int) Math.floor(cz + nz * t));
+            }
+            if (stacked == 0) {
+                reached = null; // buried: no open side to hold it to
+                stack = null;
+            }
+        }
+
+        /** The flood takes the voxel if it is open, in its sphere and new to it. */
+        private void spread(int vx, int vy, int vz) {
+            double dx = vx + 0.5 - cx, dy = vy + 0.5 - cy, dz = vz + 0.5 - cz;
+            int i = index(vx, vy, vz);
+            if (i < 0 || dx * dx + dy * dy + dz * dz > flood2 || (reached[i >>> 6] & 1L << i) != 0
+                    || !view.isOpen(vx, vy, vz)) {
+                return;
+            }
+            reached[i >>> 6] |= 1L << i;
+            if (stacked == stack.length) {
+                stack = java.util.Arrays.copyOf(stack, stack.length * 2);
+            }
+            stack[stacked++] = i;
+        }
+
+        /** The voxel's bit in the flood's box, or -1 outside it. */
+        private int index(int vx, int vy, int vz) {
+            int lx = vx - floodX, ly = vy - floodY, lz = vz - floodZ;
+            return lx < 0 || lx >= sizeX || ly < 0 || ly >= sizeY || lz < 0 || lz >= sizeZ ? -1
+                    : (ly * sizeZ + lz) * sizeX + lx; // under MAX_FLOOD: fits
+        }
+
+        private boolean reached(int vx, int vy, int vz) {
+            int i = index(vx, vy, vz);
+            return i >= 0 && (reached[i >>> 6] & 1L << i) != 0;
+        }
+
+        /**
+         * Whether the copies of the surface voxel go out into the bump's own side: the open cell along the way they go
+         * (as the renderer takes it: {@link #pushNormal}, else the normal), or, with that one shut, any open cell beside it.
+         */
+        private boolean ownSide(int vx, int vy, int vz, Vec3 normal) {
+            Vec3 push = pushNormal(view, vx, vy, vz, normal);
+            int[] a = ThinSwell.axisStep(push == null ? normal : push);
+            if (view.isOpen(vx + a[0], vy + a[1], vz + a[2])) {
+                return reached(vx + a[0], vy + a[1], vz + a[2]);
+            }
+            for (int[] d : AXES) {
+                if (reached(vx + d[0], vy + d[1], vz + d[2])) {
+                    return true;
+                }
+            }
+            return false;
         }
 
         public boolean done() {
@@ -306,7 +407,7 @@ public final class SurfaceCollector {
             if (normal.isNearZero() || pushNormal(view, x, y, z, normal) == null) {
                 normal = openWay(view, x, y, z);
             }
-            if (normal == null || normal.dot(n) < minDot) {
+            if (normal == null || normal.dot(n) < minDot || reached != null && !ownSide(x, y, z, normal)) {
                 return;
             }
             points.add(new SurfacePoint(x, y, z, normal));
