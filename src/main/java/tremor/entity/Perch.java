@@ -628,6 +628,7 @@ final class Perch {
             PerchBuild going = last;
             last = null;
             going.resume();
+            going.fury = GnawRules.speedup(entity.shownMass(), false); // heavier since, faster
             boolean aside = Math.hypot(perch.x() - (going.x() + 0.5), perch.z() - (going.z() + 0.5)) > STAY_RADIUS;
             if (!aside) {
                 going.raise(top);
@@ -642,6 +643,7 @@ final class Perch {
             }
         }
         build = new PerchBuild(level, x, z, foot, top, ours);
+        build.fury = GnawRules.speedup(entity.shownMass(), false); // a merged one builds faster and wilder
         hidden = true; // under the ground first, then the heap rises
         buildFrom = now + SINK_TICKS;
         Tremor.LOGGER.info("Tremor #{} in {} builds the pillar up at {} {} from {} to {} ({} stalactites missed)",
