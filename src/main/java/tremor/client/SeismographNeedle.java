@@ -19,12 +19,15 @@ import tremor.item.TremorItems;
  * The needle of the seismograph (SPEC 15, stage 5): the item property {@code tremor:angle} (0..1 of a turn, 0 straight
  * ahead) its model picks one of 16 faces by. It points at the entity this client knows of
  * ({@link ClientTremor#presence}) within {@code items.seismographRange} blocks of whoever holds it, trembling the more
- * the angrier the entity is ({@link Sensing#tremble}); with none in range it turns slowly round and round.
+ * the angrier the entity is ({@link Sensing#tremble}); with none in range it points steadily to the nearest lair in the
+ * world it knows of, and with none of those either it turns slowly round and round.
  */
 public final class SeismographNeedle {
     public static final ResourceLocation ANGLE = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "angle");
     /** Turns per tick of the idle needle. */
     private static final double IDLE_TURN = 1.0 / 160;
+    /** It points to a lair in the world this far off at most (blocks): as far as the lair's stain is told. */
+    private static final double LAIR_RANGE = 192;
 
     private SeismographNeedle() {
     }
@@ -55,6 +58,14 @@ public final class SeismographNeedle {
                 double tremble = Sensing.tremble(presence.stage()) * Math.sin(time * 1.7 + seed);
                 return (float) Mth.positiveModulo(bearing - facing + tremble, 1.0);
             }
+        }
+        // With no tremor near, it points to the nearest lair in the world this client knows of (its stain), steadily.
+        double[] lair = who.level() == world ? tremor.client.lair.WorldLairClient.nearestLair(world, who.getX(), who.getZ(),
+                LAIR_RANGE) : null;
+        if (lair != null) {
+            double bearing = Math.atan2(lair[1] - who.getZ(), lair[0] - who.getX()) / (2 * Math.PI);
+            double facing = (who.getVisualRotationYInDegrees() + 90) / 360.0;
+            return (float) Mth.positiveModulo(bearing - facing + 0.004 * Math.sin(time * 0.7 + seed), 1.0);
         }
         return (float) Mth.positiveModulo(time * IDLE_TURN + seed * 0.13, 1.0);
     }

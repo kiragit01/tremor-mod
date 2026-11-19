@@ -44,6 +44,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -111,6 +112,8 @@ public final class WorldLairs {
         long looseAt, escapeAt, overAt;
         List<long[]> closeOrder;
         int closed, top;
+        /** Blocks a player put into the lair's air, and when: eaten once the raid is on. */
+        final Map<BlockPos, Long> placed = new HashMap<>();
 
         Live(ResourceKey<Level> level, int id) {
             this.level = level;
@@ -130,6 +133,9 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onServerStopped);
         game.addListener(WorldLairs::onRightClickBlock);
         game.addListener(WorldLairs::onLeftClickBlock);
+        // Lowest priority: a placing is the player's once everyone else let it be.
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlockEvent.EntityPlaceEvent.class,
+                WorldLairs::onPlaced);
     }
 
     /** The heart is touched by a hand (with or without a thing in it, sneaking or not): nothing else is done with it. */
@@ -313,6 +319,7 @@ public final class WorldLairs {
         level.setBlock(new BlockPos(x, y, z), TremorBlocks.LAIR_HEART.get().defaultBlockState(), FLAGS);
         WorldLairData data = WorldLairData.get(level);
         Lair lair = data.add(x, y, z, seed, sleepers, looks[0], level.getGameTime());
+        signs(level, lair, shape, air, random);
         Tremor.LOGGER.info("World lair #{} formed at {} {} {} (radius {}, {} sleepers, tunnel {} steps): {} blocks in {} ms",
                 lair.id, x, y, z, shape.radius, sleepers, shape.tunnel.size(), carved,
                 (System.nanoTime() - started) / 1_000_000);
@@ -428,8 +435,14 @@ public final class WorldLairs {
                     live.nextBeat = now + TrapRules.beatTicks(0);
                 }
             }
-            case RAID, FINALE -> raid(level, lair, live, now);
-            case LOOSE, ESCAPE -> finale(level, lair, live, now);
+            case RAID, FINALE -> {
+                raid(level, lair, live, now);
+                eat(level, lair, live, now);
+            }
+            case LOOSE, ESCAPE -> {
+                finale(level, lair, live, now);
+                eat(level, lair, live, now);
+            }
             case CLOSING -> closing(level, lair, live, now);
             default -> {
             }
@@ -1256,6 +1269,203 @@ public final class WorldLairs {
                         entity.instance());
             }
         }
+    }
+
+    // ---- the signs over it ----
+
+    /** Patches of withered grass over the cave, and sags in the ground: this many each, at most. */
+    static final int PATCHES = 6, SAGS = 3;
+    /** The oil seeps into the caves round a lair: this many streaks at most, looked for this many times. */
+    static final int SEEPS = 8, SEEP_TRIES = 4000;
+
+    /**
+     * What shows over a new lair: here and there over the cave the grass withers (coarse dirt and podzol where it
+     * was, a dead bush in place of a plant), the ground sags a block in a few ragged hollows, and in the caves round it
+     * the oil seeps out in black streaks down their walls. All of the ground's own stuff, nothing built touched.
+     */
+    static void signs(ServerLevel level, Lair lair, LairShape shape, Set<Long> air, Random random) {
+        int reach = shape.radius + 6;
+        int patches = 0, sags = 0;
+        for (int i = 0; i < 40 && (patches < PATCHES || sags < SAGS); i++) {
+            double a = random.nextDouble() * 2 * Math.PI, d = random.nextDouble() * reach;
+            int x = lair.x + (int) Math.round(d * Math.cos(a)), z = lair.z + (int) Math.round(d * Math.sin(a));
+            if (!level.hasChunk(x >> 4, z >> 4)) {
+                continue;
+            }
+            if (patches < PATCHES) {
+                patches += wither(level, x, z, 1.5 + random.nextDouble() * 1.8, random) ? 1 : 0;
+            } else if (sag(level, x, z, random)) {
+                sags++;
+            }
+        }
+        int seeps = 0;
+        int box = shape.radius + 24;
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < SEEP_TRIES && seeps < SEEPS; i++) {
+            int dx = random.nextInt(2 * box + 1) - box, dz = random.nextInt(2 * box + 1) - box,
+                    dy = random.nextInt(32) - 16;
+            pos.set(lair.x + dx, lair.y + dy, lair.z + dz);
+            if (air.contains(LairShape.key(dx, dy, dz)) || !level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)
+                    || !level.getBlockState(pos).isAir() || level.canSeeSky(pos)) {
+                continue;
+            }
+            // A cave of its own: a wall beside this air, the oil runs down it.
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                BlockPos wall = pos.relative(side);
+                if (level.getBlockState(wall).is(BlockTags.BASE_STONE_OVERWORLD)) {
+                    int length = 2 + random.nextInt(4);
+                    for (int k = 0; k < length; k++) {
+                        BlockPos at = wall.above(2 - k);
+                        if (level.getBlockState(at).is(BlockTags.BASE_STONE_OVERWORLD)
+                                && level.getBlockState(at.relative(side.getOpposite())).isAir()) {
+                            level.setBlock(at, TremorBlocks.OILED_STONE.get().defaultBlockState(), FLAGS);
+                        }
+                    }
+                    seeps++;
+                    break;
+                }
+            }
+        }
+        Tremor.LOGGER.info("World lair #{}: {} withered patches, {} sags over it, {} seeps in the caves round it", lair.id,
+                patches, sags, seeps);
+    }
+
+    /** A ragged patch of withered grass round {@code x, z}; whether there was grass to wither. */
+    private static boolean wither(ServerLevel level, int x, int z, double radius, Random random) {
+        boolean any = false;
+        int r = (int) Math.ceil(radius);
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                if (Math.hypot(dx, dz) > radius * (0.7 + 0.3 * random.nextDouble())) {
+                    continue;
+                }
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + dx, z + dz) - 1;
+                BlockPos top = new BlockPos(x + dx, y, z + dz);
+                BlockState state = level.getBlockState(top);
+                BlockPos over = top.above();
+                BlockState plant = level.getBlockState(over);
+                if (state.is(Blocks.GRASS_BLOCK)) {
+                    level.setBlock(top, random.nextInt(3) == 0 ? Blocks.PODZOL.defaultBlockState()
+                            : Blocks.COARSE_DIRT.defaultBlockState(), FLAGS);
+                    any = true;
+                }
+                if (!plant.isAir() && (plant.is(BlockTags.REPLACEABLE) || plant.is(BlockTags.FLOWERS))
+                        && plant.getFluidState().isEmpty() && !plant.is(Blocks.SNOW)) {
+                    boolean dead = random.nextInt(3) == 0 && Blocks.DEAD_BUSH.defaultBlockState().canSurvive(level, over);
+                    level.setBlock(over, dead ? Blocks.DEAD_BUSH.defaultBlockState() : Blocks.AIR.defaultBlockState(),
+                            FLAGS);
+                    // a tall plant's upper half goes with it
+                    if (level.getBlockState(over.above()).is(plant.getBlock())) {
+                        level.setBlock(over.above(), Blocks.AIR.defaultBlockState(), FLAGS);
+                    }
+                }
+            }
+        }
+        return any;
+    }
+
+    /** The ground sags a block in a small ragged hollow round {@code x, z}; whether it did. */
+    private static boolean sag(ServerLevel level, int x, int z, Random random) {
+        int n = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                if (Math.abs(dx) + Math.abs(dz) == 2 && random.nextBoolean() || random.nextInt(5) == 0 && (dx != 0 || dz != 0)) {
+                    continue;
+                }
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x + dx, z + dz) - 1;
+                BlockPos top = new BlockPos(x + dx, y, z + dz), under = top.below();
+                BlockState state = level.getBlockState(top), below = level.getBlockState(under);
+                if (!(state.is(BlockTags.DIRT) || state.is(Blocks.SAND) || state.is(Blocks.GRAVEL)) || !natural(below)
+                        || below.isAir() || !level.getBlockState(top.above()).isAir() && !level.getBlockState(top.above())
+                        .is(BlockTags.REPLACEABLE)) {
+                    continue;
+                }
+                level.setBlock(top.above(), Blocks.AIR.defaultBlockState(), FLAGS);
+                level.setBlock(under, state, FLAGS);
+                level.setBlock(top, Blocks.AIR.defaultBlockState(), FLAGS);
+                n++;
+            }
+        }
+        return n > 0;
+    }
+
+    // ---- the player's blocks inside ----
+
+    /** A block put into the lair is eaten this long after the raid began or it was put, whichever is later (ticks)... */
+    static final int EAT_WAIT = 60;
+    /** ...cracking over this long whatever it is, obsidian too (ticks). */
+    static final int EAT_TICKS = 100;
+    /** The breaker ids of the blocks being eaten, out of the way of the entities' and the socket's. */
+    static final int EATER = 0x5B000000;
+
+    /** A player puts a block into a lair's air (its cave or its tunnel): the lair will eat it once its raid is on. */
+    private static void onPlaced(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer)) {
+            return;
+        }
+        Map<Integer, Live> lives = LIVE.get(level.dimension());
+        if (lives == null) {
+            return;
+        }
+        BlockPos pos = event.getPos();
+        for (Live live : lives.values()) {
+            Lair lair = lair(level, live.id);
+            if (lair != null && live.phase != Phase.SPENT && live.phase != Phase.CLOSING
+                    && live.shape.air(pos.getX() - lair.x, pos.getY() - lair.y, pos.getZ() - lair.z)) {
+                live.placed.put(pos.immutable(), level.getGameTime());
+                return;
+            }
+        }
+    }
+
+    /**
+     * The blocks a player put into the lair are eaten while its raid is on, whatever they are: each cracks (vanilla's
+     * cracks) over {@link #EAT_TICKS} and goes, with what it held, into the creature's belly, crumbs and its breaking
+     * sound where it stood.
+     */
+    static void eat(ServerLevel level, Lair lair, Live live, long now) {
+        if (live.placed.isEmpty() || now % 5 != 0) {
+            return;
+        }
+        live.placed.entrySet().removeIf(e -> {
+            BlockPos pos = e.getKey();
+            BlockState state = level.getBlockState(pos);
+            int id = EATER + (int) (pos.asLong() & 0xFFFFFF);
+            if (state.isAir() || state.getDestroySpeed(level, pos) < 0 || state.is(TremorBlocks.LAIR_HEART.get())) {
+                level.destroyBlockProgress(id, pos, -1);
+                return true;
+            }
+            long age = now - Math.max(e.getValue(), live.start) - EAT_WAIT;
+            if (age < 0) {
+                return false;
+            }
+            if (age < EAT_TICKS) {
+                level.destroyBlockProgress(id, pos, (int) (age * 10 / EAT_TICKS));
+                return false;
+            }
+            level.destroyBlockProgress(id, pos, -1);
+            if (level.getBlockEntity(pos) instanceof net.minecraft.world.Container held) {
+                for (int i = 0; i < held.getContainerSize(); i++) {
+                    tremor.entity.Belly.keep(level, held.getItem(i), null);
+                }
+                held.clearContent(); // not spilled as well when it goes
+            }
+            tremor.entity.Belly.keep(level, new ItemStack(state.getBlock().asItem()), null);
+            level.levelEvent(2001, pos, Block.getId(state));
+            if (state.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF)) {
+                BlockPos other = state.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties
+                        .DOUBLE_BLOCK_HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER
+                        ? pos.above() : pos.below();
+                if (level.getBlockState(other).is(state.getBlock())) {
+                    level.setBlock(other, Blocks.CAVE_AIR.defaultBlockState(), FLAGS);
+                }
+            }
+            level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), FLAGS);
+            Tremor.LOGGER.info("Lair #{}: eats {} at {} {} {}", lair.id,
+                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()), pos.getX(), pos.getY(),
+                    pos.getZ());
+            return true;
+        });
     }
 
     // ---- hearing: a sleeper hears who comes ----
