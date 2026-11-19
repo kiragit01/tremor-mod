@@ -172,12 +172,12 @@ public final class Swallowing {
                               Consumer<CompoundTag> look, Transformation first) {
         Display d = type.create(level);
         d.moveTo(x, y, z, 0, 0);
-        d.addTag(Devour.TAG); // saved mid-way, it does not come back
         retag(d, tag -> {
             look.accept(tag);
             pose(tag, first, 0);
         });
         level.addFreshEntity(d);
+        d.addTag(Devour.TAG); // once in: saved mid-way, it does not come back (Devour turns away such a join)
         Shown s = new Shown(d);
         SHOWN.add(s);
         return s;
