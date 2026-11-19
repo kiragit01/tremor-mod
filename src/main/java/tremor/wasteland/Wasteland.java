@@ -380,6 +380,17 @@ public final class Wasteland {
         return 1;
     }
 
+    /**
+     * Whether (x, z) is in the oil: inside its outline short of the frayed edge (the way out in its middle with it), or
+     * on a cell of its bed or deep oil. The beach round it, a block or two of ground at the oil's level, is not.
+     */
+    private static boolean overOil(ServerLevel level, Event e, double x, double z) {
+        double dx = x - (e.holeX + 0.5), dz = z - (e.holeZ + 0.5);
+        // The edge frays by up to 0.8 a cell, and a point lies up to 0.71 from the middle of its cell.
+        return Math.hypot(dx, dz) < PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(e.seed)) - 1.6
+                || inOil(level, (int) Math.floor(x), (int) Math.floor(z));
+    }
+
     /** Whether the column at (x, z) is the oil's at the plain's top: its bed or the deep oil. */
     private static boolean inOil(ServerLevel level, int x, int z) {
         var state = level.getBlockState(new BlockPos(x, WastelandScene.TOP, z));
@@ -496,13 +507,14 @@ public final class Wasteland {
         }
         boolean inOil = level.getBlockState(player.blockPosition()).is(TremorBlocks.OIL_BED.get());
         if (e.crawl == null && e.phase == Phase.WAVE && !camera && !inOil && field.ringClosed()
-                && field.beyondRing(player.getX(), player.getZ()) > 0) {
+                && !overOil(level, e, player.getX(), player.getZ())) {
             // The ring is the border: whoever is outside it once it has closed (run, flown or pearled off) is taken
-            // as the lake takes them, by the oil coming for them along the ground (the owner, 2026-11-17).
+            // as the lake takes them, by the oil coming for them along the ground (the owner, 2026-11-17); and so is
+            // whoever is not in the oil inside it, on the block or two of beach the wave never reaches.
             e.crawl = lastCrawl = new WastelandScene.Crawl(player.getX(), player.getZ());
             tremor.sound.TrialCues.stain(level, player.getX(), WastelandScene.TOP + 1, player.getZ(), false);
             tremor.command.ScriptStatus.bar(player, "wasteland: BORDER");
-            report(e, level, "outside the ring");
+            report(e, level, field.beyondRing(player.getX(), player.getZ()) > 0 ? "outside the ring" : "on the beach");
         }
         if (e.crawl != null) {
             e.crawl.tick(level, player.getX(), player.getZ());

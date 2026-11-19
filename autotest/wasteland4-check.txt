@@ -1,0 +1,43 @@
+# The quality setting in the wasteland and the beach rule (proto/wasteland4): a creative camera on the beach inside the
+# ring once it has closed, looking across the lake on HIGH and on LOW (the bench lines: fewer copies, the far ring
+# beyond LOW's reach left out); then a survival player on that beach, whom the oil should take (wasteland: BORDER),
+# then the lake's sinking, on into the Depth (depth: VOID).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland4-check.txt
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+hud off
+log --- the ring at the lake from the beach, HIGH then LOW
+cmd gamemode creative
+cmd tremor wasteland enter 3 depth
+waitfor 300 wasteland: CALM
+waitchunks
+cmd tp @s ~41 ~3 ~
+waitfor 100 wasteland: WAVE
+wait 1000
+cmd tremor wasteland beach
+wait 40
+look -64.4 2
+bench lake-HIGH 200
+screenshot lake_high
+config client:render.quality LOW
+wait 60
+bench lake-LOW 200
+screenshot lake_low
+config client:render.quality HIGH
+wait 60
+log --- the beach rule: a survival player on the beach once the ring has closed
+look 115.6 55
+every 5 beach_
+cmd gamemode survival
+# The beach's own cell turns to the oil's bed at once: wasteland: BORDER and SINKING come within a tick or two of the
+# command, before a waitfor on the next line could start; the Depth's arrival comes after the sinking.
+waitfor 400 depth: VOID
+wait 40
+every 0 -
+quit
