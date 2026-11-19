@@ -5,8 +5,8 @@
     "copper": "minecraft:block/cut_copper",
     "slate": "minecraft:block/polished_deepslate",
     "base": "minecraft:block/deepslate_tiles",
-    "iron": "minecraft:block/anvil",
-    "shaft": "minecraft:block/iron_block"
+    "iron": "minecraft:block/iron_block",
+    "shaft": "minecraft:block/cut_copper"
   },
   "elements": [
     {
