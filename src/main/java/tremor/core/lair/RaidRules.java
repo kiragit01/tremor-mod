@@ -124,7 +124,7 @@ public final class RaidRules {
 
     /** Two sleepers of these masses flow together once their middles are this near (blocks). */
     public static double contact(int massA, int massB) {
-        return 1.2 + 0.9 * (Math.sqrt(massA) + Math.sqrt(massB));
+        return 0.6 + 0.7 * (Math.sqrt(massA) + Math.sqrt(massB));
     }
 
     /** Of two sleepers meeting, whether the first is the one the other flows into: the heavier, or the older. */

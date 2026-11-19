@@ -196,6 +196,7 @@ public final class WorldLairClient {
             BlockState ground = mini.level().getBlockState(net.minecraft.core.BlockPos.containing(mini.getX(),
                     mini.getY() - 0.5, mini.getZ()));
             BlockState oil = TremorBlocks.OILED_STONE.get().defaultBlockState();
+            BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState(); // the creature's own, among the ground's
             if (ground.isAir() || !ground.getFluidState().isEmpty()) {
                 ground = oil;
             }
@@ -206,7 +207,8 @@ public final class WorldLairClient {
                 double high = random.nextDouble();
                 float size = 0.3F + 0.3F * random.nextFloat(), spin = random.nextFloat() * 6.283F,
                         wobble = random.nextFloat() * 6.283F;
-                BlockState block = random.nextInt(3) == 0 ? oil : ground;
+                int pick = random.nextInt(7);
+                BlockState block = pick < 2 ? flesh : pick < 4 ? oil : ground;
                 double x = ox, z = oz, y;
                 float scale = size;
                 if (state == MiniTremor.UP) {
