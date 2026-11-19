@@ -1,0 +1,136 @@
+# proto/exit2 in one run (2026-11-19). A: an early way out: taken from a flat field (the wasteland "depth", seed 7, so
+# a pool is left where they were taken), the wave started from 0.5 -40.5 (the hole forms at -0.5 -210.5, as in
+# lakeexit.txt), then put down into the funnel: out (wasteland: OUT), home, and the pool becomes a lair (lair: STAGE 1),
+# its stain drawn. D: sinking into the lake seen from behind (F5), frames every 3 ticks. B: that lair grown to its last
+# stage (crater, oil, tremors), stills of its stain's edge; then the tunnels by command from its stain beside its oil,
+# won by the pilot, home by the belly's ending: on the shore of its oil (log: "on the lair's shore"), the stain drawn,
+# then the lair ends. C: decompression in the Depth: rising with jump held, frames as the edges darken, until the
+# creature takes them from below.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=exit2-check.txt -Ptremor_autotest_timeout=1800
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+config lair.stageMinutes 600
+config lair.riseSeconds 6
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 470 80 470 530 86 530 minecraft:stone
+cmd fill 470 87 470 530 93 530 minecraft:stone
+cmd fill 470 94 470 530 99 530 minecraft:stone
+cmd fill 470 100 470 530 100 530 minecraft:grass_block
+cmd fill 470 101 470 530 115 530 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tremor depth autopilot off
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+log --- A: taken, the wave, down into the way out
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor wasteland enter 7 depth
+waitfor 300 wasteland: CALM
+cmd tp @s 0.5 66 -40.5 180 0
+waitfor 300 wasteland: WAVE
+wait 60
+cmd execute in tremor:wasteland run tp @s -0.5 52 -210.5 180 60
+waitfor 100 wasteland: OUT
+waitfor 200 You left the trial early
+waitfor 400 lair: STAGE 1
+cmd gamemode creative
+cmd tp @s 500.5 110 512.5 180 45
+wait 60
+screenshot a_lair
+log --- D: sinking into the lake, seen from behind
+cmd tp @s 520.5 101 520.5
+cmd gamemode survival
+cmd tremor wasteland enter 7
+waitfor 300 wasteland: CALM
+cmd tp @s 0.5 66 -40.5 180 0
+waitfor 300 wasteland: WAVE
+wait 200
+view back
+cmd execute in tremor:wasteland run tp @s -0.5 65 -192.5 180 25
+waitfor 100 wasteland: SINKING
+every 3 d_f5sink
+wait 60
+every 0 d_f5sink
+view first
+wait 80
+cmd gamemode creative
+log --- B: the lair grown to its last stage
+cmd execute in minecraft:overworld run tp @s 500.5 112 520.5 180 30
+waitchunks
+wait 100
+cmd tremor lair grow
+wait 100
+cmd tremor lair grow
+wait 100
+cmd tremor lair grow
+wait 300
+cmd tremor lair list
+screenshot b_stain_far
+cmd tp @s 500.5 108 512.5 180 50
+wait 40
+screenshot b_stain_near
+cmd tp @s 512.5 106 500.5 90 40
+wait 40
+screenshot b_stain_side
+log --- B: the tunnels by command from its stain beside its oil, won by the pilot
+cmd execute positioned 500 0 509 positioned over motion_blocking_no_leaves run tp @s ~0.5 ~ ~0.5 180 20
+wait 20
+cmd gamemode survival
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+cmd tremor depth tunnels 5
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+cmd tremor depth pilot
+release
+waitfor 1200 belly: SHORE
+wait 40
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+wait 50
+screenshot b_home
+cmd data get entity @s Pos
+cmd tremor lair list
+wait 40
+view back
+wait 5
+screenshot b_home_back
+view first
+waitfor 600 belly: DONE
+waitfor 1200 lair: ENDING
+screenshot b_ending
+log --- C: decompression: rising with jump held
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 300 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd effect give @s minecraft:resistance 600 1 true
+cmd tremor depth at 74
+wait 100
+cmd data get entity @s Pos
+every 20 c_bends
+hold jump 300
+cmd data get entity @s Pos
+hold jump 300
+every 0 c_bends
+cmd data get entity @s Pos
+waitfor 600 depth: CAUGHT|died
+wait 60
+quit

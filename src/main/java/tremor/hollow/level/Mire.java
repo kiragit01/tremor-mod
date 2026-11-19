@@ -12,13 +12,18 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import tremor.block.MireBlock;
+import net.neoforged.neoforge.network.PacketDistributor;
+import tremor.block.QuicksandBlockEntity;
 import tremor.block.TremorBlocks;
+import tremor.network.TremorBellyStainPayload;
 
 /**
  * The soft ground under the player (SPEC 9, "Затягивание") made real: as the player stands still
- * ({@link SinkTracker}), the ground the player stands on turns into {@code tremor:mire} and gives way level by level,
- * then the blocks under it, so the player sinks into the ground. Any ground does: a full block, a slab, a path,
+ * ({@link SinkTracker}), the ground the player stands on gives way level by level, then the blocks under it, so the
+ * player sinks into the ground. It is seen as the ragged blot of the oil welling up under the feet (the owner,
+ * 2026-11-19: like the lair's pool, not even blocks of mud): the ritual's bog's stain on the world's pixel grid
+ * ({@link TremorBellyStainPayload}), growing as the player sinks and drawing back once they step off, while the ground
+ * gives way as {@code tremor:quicksand}, which looks like the block it was. Any ground does: a full block, a slab, a path,
  * farmland, soul sand, mud (it starts as low as the block was), the top of a fence or a wall (it sinks to a block's
  * height); a thin covering lower than {@value #THIN} of a block (a carpet, a few layers of snow) is pushed into the
  * ground (taken away) and the block under it softens. Each changed block remembers what it was and where the ground's
@@ -45,11 +50,25 @@ final class Mire {
     /** Soft blocks are looked at for setting again this often (ticks). */
     private static final int RECOVER_EVERY = 5;
     private static final double EPSILON = 1e-3;
+    /**
+     * The blot reaches this far round the feet (blocks) as the ground starts to give way, and this much more once the
+     * eyes are under; its clock is held there (the swallow's own: its front leaves the feet at {@code STAIN_START}
+     * seconds and comes {@code STAIN_OUT} seconds later for every block); it draws back over {@code STAIN_RECEDE} ticks.
+     */
+    private static final double STAIN_LEAST = 0.9, STAIN_MORE = 1.5, STAIN_START = 0.05, STAIN_OUT = 0.3;
+    private static final int STAIN_RECEDE = 40;
+    /** Blots are counted down from here, apart from the bog's and the belly's own. */
+    private static int nextStain = -1_000_000;
 
     private final SinkTracker tracker;
     private final int recoverTicks;
     private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>();
     private double sink;
+    /** The blot under the feet: its id, where it wells up (none: NaN) and since when, and how far its clock is held. */
+    private int stain;
+    private double stainX = Double.NaN, stainY, stainZ;
+    private long stainStart;
+    private float stainHold;
 
     /**
      * A changed block: what it was, which column it is of (its top block, the top of the ground and how much of the
@@ -111,7 +130,39 @@ final class Mire {
             recover(level, body, tick);
         }
         sink = deepest;
+        blot(player, depth > 0, feet);
         return sink;
+    }
+
+    /**
+     * The oil's blot under the feet: it wells up where the ground starts to give way, grows as the player sinks (its
+     * clock held a little farther each time, so it spreads on from where it was), and draws back once they are off.
+     */
+    private void blot(ServerPlayer player, boolean giving, double feet) {
+        long now = player.level().getGameTime();
+        if (giving && Double.isNaN(stainX)) {
+            stain = nextStain--;
+            stainX = player.getX();
+            stainY = feet;
+            stainZ = player.getZ();
+            stainStart = now;
+            stainHold = 0;
+        }
+        if (Double.isNaN(stainX)) {
+            return;
+        }
+        if (!giving) {
+            PacketDistributor.sendToPlayer(player, new TremorBellyStainPayload(stain, stainX, stainY, stainZ, stainStart,
+                    now, STAIN_RECEDE, stainHold));
+            stainX = Double.NaN;
+            return;
+        }
+        float hold = (float) (STAIN_START + STAIN_OUT * (STAIN_LEAST + STAIN_MORE * sink));
+        if (hold > stainHold + 0.02f) {
+            stainHold = hold;
+            PacketDistributor.sendToPlayer(player, new TremorBellyStainPayload(stain, stainX, stainY, stainZ, stainStart,
+                    -1, 0, stainHold));
+        }
     }
 
     /** How deep the player was pulled in on the last tick: 0 (feet at the ground's top) .. 1 (eyes under it). */
@@ -198,7 +249,7 @@ final class Mire {
             long key = pos.asLong();
             Cell cell = cells.get(key);
             if (cell == null ? !Materials.softenable(level, pos, level.getBlockState(pos)) || owner.isNode(pos)
-                    : !level.getBlockState(pos).is(TremorBlocks.MIRE)) {
+                    : !level.getBlockState(pos).is(TremorBlocks.QUICKSAND)) {
                 if (cell != null) {
                     // Something else changed it meanwhile: it is not ours any more.
                     cells.remove(key);
@@ -236,9 +287,13 @@ final class Mire {
             }
             cell.touched = tick;
             if (want[layer] > cell.softness) {
+                if (cell.softness < 0) {
+                    level.setBlock(pos, TremorBlocks.QUICKSAND.get().defaultBlockState(), Materials.FLAGS);
+                }
                 cell.softness = want[layer];
-                level.setBlock(pos, TremorBlocks.MIRE.get().defaultBlockState().setValue(MireBlock.SOFTNESS,
-                        want[layer]), Materials.FLAGS);
+                if (level.getBlockEntity(pos) instanceof QuicksandBlockEntity entity) {
+                    entity.set(cell.original, want[layer]); // seen as the block it was: the blot over it is the mire
+                }
             }
         }
     }
@@ -262,7 +317,7 @@ final class Mire {
                 continue;
             }
             BlockState now = level.getBlockState(pos);
-            if (cell.covering ? now.isAir() : now.is(TremorBlocks.MIRE)) {
+            if (cell.covering ? now.isAir() : now.is(TremorBlocks.QUICKSAND)) {
                 level.setBlock(pos, cell.original, Materials.FLAGS);
             }
             it.remove();
