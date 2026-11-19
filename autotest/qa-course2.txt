@@ -1,0 +1,123 @@
+# QA (2026-11-20): the second course right after qa-course.txt in the same world (the belly kept, not refilled), the caches opened. One whole course as a player goes, from /tremor ritual to home, survival on normal, steered only by the
+# autopilots: the wasteland (sprint-jump runner), the Depth's first act (flawless), the tunnels (the pilot), then the
+# shore walked into the funnel. A diamond let go on the plain, a gold ingot in the Depth, the belly filled before
+# (named mobs), one taken with the Rope; the inventory read before and after. Benches at each stage.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-course2.txt -Ptremor_autotest_timeout=3600
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty peaceful
+cmd difficulty normal
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd effect give @s minecraft:slow_falling 20 0 true
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd item replace entity @s hotbar.0 with minecraft:diamond 1
+cmd item replace entity @s hotbar.1 with minecraft:iron_sword 1
+cmd item replace entity @s hotbar.2 with minecraft:bread 12
+cmd item replace entity @s hotbar.3 with minecraft:gold_ingot 1
+cmd item replace entity @s inventory.0 with minecraft:oak_log 32
+cmd item replace entity @s armor.chest with minecraft:iron_chestplate 1
+cmd tremor belly list
+cmd tremor depth quiet off
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd tremor depth autopilot jump
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+log --- inventory before
+cmd data get entity @s Inventory
+hud on
+every 100 s
+
+log --- the ritual
+cmd tremor ritual
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+waitfor 1200 wasteland: CALM
+screenshot w_calm
+log --- a diamond let go on the plain
+hold drop 2
+waitfor 1200 wasteland: WAVE
+cmd tremor belly list
+screenshot w_wave
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+screenshot w_sink
+log --- into the Depth
+cmd tremor depth autopilot flawless
+every 4 h1_
+waitfor 600 depth: VOID
+every 100 s
+bench void 160
+log --- a gold ingot let go in the Depth
+cmd item replace entity @s weapon.mainhand with minecraft:gold_ingot 1
+cmd data get entity @s Inventory
+hold drop 2
+wait 60
+cmd tremor belly list
+log --- the first act
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|swallowed
+screenshot d_tunnels
+log --- the tunnels
+waitfor 12000 depth: (OUT|CAUGHT)|drowned|died|swallowed
+every 4 h3_
+waitfor 900 belly: SHORE
+every 100 s
+screenshot s_arrive
+bench shore 200
+cmd tremor belly ending status
+cmd data get entity @s Inventory
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 60
+cmd data get entity @s Inventory
+cmd tremor belly ending take
+wait 200
+cmd tremor belly ending status
+log --- walk into the funnel
+press forward+jump
+waitfor 2400 belly: HOME
+release
+every 4 h4_
+wait 100
+every 100 s
+screenshot home
+bench home 200
+log --- inventory at home
+cmd data get entity @s Inventory
+cmd data get entity @s Pos
+cmd execute in minecraft:overworld run data get entity @e[type=!player,distance=..30,limit=5] CustomName
+cmd tremor belly list
+cmd tremor lair list
+wait 200
+screenshot home2
+every 0 s
+quit

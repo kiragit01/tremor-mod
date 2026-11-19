@@ -1,0 +1,25 @@
+# QA: /tremor depth pilot from /tremor depth tunnels with the first act's autopilot off (the drain agent's note: the
+# pilot never started). The log's "pilot:" lines say whether it drives.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-pilot.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+cmd gamerule doImmediateRespawn true
+cmd difficulty easy
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+wait 40
+cmd gamemode survival
+cmd clear @s
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+cmd tremor depth tunnels 5
+waitfor 400 depth: ROUTE|depth: TUNNELS
+screenshot p_start
+waitfor 1200 depth: TUNNELS
+screenshot p_in
+wait 400
+cmd tremor depth status
+cmd tremor depth pilot
+cmd tremor depth leave
+wait 100
+quit
