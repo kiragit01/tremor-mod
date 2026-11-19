@@ -125,7 +125,10 @@ public final class LairStain {
                 + far * STREAK * (2 * ring(turn, STREAKS, d / 6, 41) - 1)
                 + far * STREAK_FINE * (2 * ring(turn, STREAKS_FINE, d / 3.5, 42) - 1)
                 + far * WAVER * (2 * noise(tx * WAVER_SCALE, 0.5, tz * WAVER_SCALE, 5) - 1)
-                + far * FINGER * (2 * noise(tx * FINGER_SCALE, 0.5, tz * FINGER_SCALE, 9) - 1)
+                // Up and down as well as across: on the face of a wall, a step or a crater's side the front runs in
+                // fingers too (across only, a wall's face, whose texels lie at one distance up its height, was cut
+                // along one straight line).
+                + far * FINGER * (2 * noise(tx * FINGER_SCALE, ty * FINGER_SCALE, tz * FINGER_SCALE, 9) - 1)
                 + far * (blots(tx, tz, BLOT_CELL, BLOT_SMALL, BLOT_BIG, BLOT_CHANCE, BLOT_EARLY, BLOT_LEAST, BLOT_MOST, 31)
                 + blots(tx, tz, SPATTER_CELL, SPATTER_SMALL, SPATTER_BIG, SPATTER_CHANCE, 1, SPATTER_LEAST, SPATTER_MOST, 51))
                 + FINE * (2 * noise(tx * FINE_SCALE, ty * FINE_SCALE, tz * FINE_SCALE, 6) - 1)

@@ -338,7 +338,10 @@ public final class BellyStainPaint {
         if (state.is(tremor.block.TremorBlocks.QUICKSAND.get())) {
             return at + 1; // a bog's mud is drawn as the whole block it was, however far it has given way
         }
-        var shape = state.getCollisionShape(level, pos);
+        // At the height it is seen (as the lair's: mud and soul sand look whole, a single layer of snow is there).
+        var shape = state.getCollisionShape(level, pos).isEmpty()
+                && !(state.getBlock() instanceof net.minecraft.world.level.block.SnowLayerBlock)
+                ? net.minecraft.world.phys.shapes.Shapes.empty() : state.getShape(level, pos);
         if (!shape.isEmpty() && state.isSolidRender(level, pos) || !shape.isEmpty() && shape.max(Direction.Axis.Y) < 1) {
             return at + shape.max(Direction.Axis.Y);
         }
