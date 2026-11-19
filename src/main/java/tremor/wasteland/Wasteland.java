@@ -94,6 +94,8 @@ public final class Wasteland {
     private static int look = TremorWastelandPayload.LOOK_CHAOS, chaosTicks = 8;
     /** Where the last way out formed, to put the plain back there at the next entry; null if none yet. */
     private static int[] lastHole;
+    /** The last oil that came for someone outside the ring, put back to the plain at the next entry; or null. */
+    private static WastelandScene.Crawl lastCrawl;
 
     private static final class Event {
         final UUID player;
@@ -130,6 +132,8 @@ public final class Wasteland {
         int stillTicks;
         /** A totem of undying answered a killing blow: the stage begins again ({@link #saved}). */
         boolean saved;
+        /** The oil coming for the player outside the ring once it has closed; null while they keep inside it. */
+        WastelandScene.Crawl crawl;
 
         /** The same stage again, from its start: the same way home, the same wave. */
         Event(Event old) {
@@ -192,8 +196,9 @@ public final class Wasteland {
             if (gameTime % 20 == 0) {
                 // For the film's report: how the wave keeps to the runner.
                 Tremor.LOGGER.info(String.format(java.util.Locale.ROOT,
-                        "wasteland front: speed %.2f, player %.1f ahead of the crest (%.1f of its lead), %.1f from the"
-                                + " oil, running %.2f", trajectory.speed(), ahead, ahead - FrontTrajectory.LEAD, toOil, speed));
+                        "wasteland front: speed %.2f, player %.1f ahead of the crest (%.1f of its lead, wanted %.1f),"
+                                + " %.1f from the oil, running %.2f", trajectory.speed(), ahead, ahead - FrontTrajectory.LEAD,
+                        trajectory.wanted(toOil, FrontTrajectory.tuning(p.level().getDifficulty().getId())), toOil, speed));
             }
             if (gameTime % REPORT_TICKS == 0) {
                 send(this, p);
@@ -209,6 +214,16 @@ public final class Wasteland {
         return level.dimension() == KEY;
     }
 
+    /** Whether (x, z) lies in the oil's outline round the way out of the run now, the way out too; false before it. */
+    static boolean inLake(double x, double z) {
+        Event e = event;
+        if (e == null || e.waveStart < 0) {
+            return false;
+        }
+        double dx = x - (e.holeX + 0.5), dz = z - (e.holeZ + 0.5);
+        return Math.hypot(dx, dz) <= PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(e.seed)) + 1;
+    }
+
     // ---- commands ----
 
     /** {@code /tremor wasteland <enter|leave|status>} */
@@ -222,6 +237,7 @@ public final class Wasteland {
                                 .then(Commands.literal("depth").executes(ctx -> enterCommand(ctx,
                                         com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed"), true)))))
                 .then(Commands.literal("leave").executes(Wasteland::leaveCommand))
+                .then(Commands.literal("beyond").executes(Wasteland::beyondCommand))
                 .then(Commands.literal("status").executes(Wasteland::statusCommand))
                 .then(Commands.literal("check").executes(ctx -> checkCommand(ctx, 80))
                         .then(Commands.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 200))
@@ -314,6 +330,29 @@ public final class Wasteland {
         return 1;
     }
 
+    /**
+     * Puts the player outside the ring, past the pool's far side on the wave's own way, on the ground, as a pearl or an
+     * elytra would: to see the border take them once the ring has closed.
+     */
+    private static int beyondCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Event e = event;
+        if (e == null || e.waveStart < 0 || !e.player.equals(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("No pool yet"));
+            return 0;
+        }
+        FrontField field = e.field(player.level().getGameTime(), player);
+        double d = PoolEdge.OUTER;
+        while (field.beyondRing(e.holeX + 0.5 + e.dirX * d, e.holeZ + 0.5 + e.dirZ * d) < 18) { // past its outer slope too
+            d++;
+        }
+        double x = e.holeX + 0.5 + e.dirX * d, z = e.holeZ + 0.5 + e.dirZ * d, far = d;
+        player.teleportTo(x, WastelandScene.surface((int) Math.floor(x), (int) Math.floor(z)), z);
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT,
+                "Beyond the ring, %.0f blocks from the hole", far)), false);
+        return 1;
+    }
+
     private static int statusCommand(CommandContext<CommandSourceStack> ctx) {
         Event e = event;
         String text = e == null ? "Wasteland: no event" : String.format(java.util.Locale.ROOT,
@@ -374,6 +413,10 @@ public final class Wasteland {
                 WastelandScene.restore(level, lastHole[0], lastHole[1]);
                 lastHole = null;
             }
+            if (lastCrawl != null) {
+                lastCrawl.restore(level);
+                lastCrawl = null;
+            }
             e.startX = ARRIVE_X;
             e.startZ = ARRIVE_Z;
             moving = true;
@@ -401,8 +444,9 @@ public final class Wasteland {
         }
         e.advance(player, level.getGameTime());
         // A spectator or a creative player (a camera for a film) is not caught.
-        double under = player.isSpectator() || player.isCreative() ? 0
-                : e.field(level.getGameTime(), player).at(player.getX(), player.getY(), player.getZ());
+        boolean camera = player.isSpectator() || player.isCreative();
+        FrontField field = e.field(level.getGameTime(), player);
+        double under = camera ? 0 : field.at(player.getX(), player.getY(), player.getZ());
         if (!e.closing && under >= CLOSING_HEIGHT) {
             // The ground starts to rise under the player: the screen starts going dark now, so that it is nearly
             // black by the time the wall has closed over their head (blocks filling the view, not a cut to black).
@@ -418,6 +462,24 @@ public final class Wasteland {
             return;
         }
         boolean inOil = level.getBlockState(player.blockPosition()).is(TremorBlocks.OIL_BED.get());
+        if (e.crawl == null && e.phase == Phase.WAVE && !camera && !inOil && field.ringClosed()
+                && field.beyondRing(player.getX(), player.getZ()) > 0) {
+            // The ring is the border: whoever is outside it once it has closed (run, flown or pearled off) is taken
+            // as the lake takes them, by the oil coming for them along the ground (the owner, 2026-11-17).
+            e.crawl = lastCrawl = new WastelandScene.Crawl(player.getX(), player.getZ());
+            tremor.sound.TrialCues.stain(level, player.getX(), WastelandScene.TOP + 1, player.getZ(), false);
+            tremor.command.ScriptStatus.bar(player, "wasteland: BORDER");
+            report(e, level, "outside the ring");
+        }
+        if (e.crawl != null) {
+            e.crawl.tick(level, player.getX(), player.getZ());
+            if (inOil) {
+                // In its oil (or the lake's, flown back): the bed gives way under them as when they stand in the lake.
+                WastelandScene.sinkUnder(level, e.lid, player.getX(), player.getZ(), e.holeX, e.holeZ);
+                change(e, player, Phase.SINKING);
+                return;
+            }
+        }
         if (Math.hypot(player.getX() - e.stillX, player.getZ() - e.stillZ) > STILL_RADIUS) {
             e.stillX = player.getX();
             e.stillZ = player.getZ();
@@ -607,6 +669,7 @@ public final class Wasteland {
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) {
         event = null;
         lastHole = null;
+        lastCrawl = null;
         WastelandScene.onServerStopped();
     }
 

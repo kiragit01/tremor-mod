@@ -47,6 +47,34 @@ class FrontTrajectoryTest {
         }
     }
 
+    /**
+     * The owner, 2026-11-17: behind a fast runner no block round them changes until the shore (its carpet reaches
+     * {@code FrontField.CARPET_REACH} ahead of the crest), and it is never seen slowing: once its crest is within 54
+     * blocks of them its speed only ever rises.
+     */
+    @Test
+    void aSprintJumperKeepsTheCarpetOffUntilTheShoreAndNeverSeesTheWaveSlow() {
+        for (int difficulty = 1; difficulty <= 3; difficulty++) {
+            FrontTrajectory w = new FrontTrajectory();
+            double player = 200, toOil = 122, last = w.speed();
+            while (toOil > 0) {
+                double gap = player - w.travelled() - FrontTrajectory.LEAD;
+                if (toOil > 22) {
+                    assertTrue(gap > FrontField.CARPET_REACH - FrontTrajectory.LEAD,
+                            "carpet under the runner " + toOil + " from the oil on " + difficulty + ": gap " + gap);
+                }
+                if (gap < 30) {
+                    assertTrue(w.speed() >= last - 1e-9, "slowing near the runner on " + difficulty + " at gap " + gap);
+                }
+                assertTrue(gap > 0, "caught on " + difficulty);
+                last = w.speed();
+                w.step(DT, player - w.travelled(), toOil, FrontTrajectory.PACE, FrontTrajectory.tuning(difficulty));
+                player += FrontTrajectory.PACE * DT;
+                toOil -= FrontTrajectory.PACE * DT;
+            }
+        }
+    }
+
     @Test
     void whoeverStopsIsRunDownAndAWalkerOnHardIsGainedOn() {
         double[] stop = run(200, 122, t -> t < 16 ? FrontTrajectory.PACE : 0);

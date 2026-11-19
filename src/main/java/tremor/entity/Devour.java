@@ -61,7 +61,7 @@ public final class Devour {
      * Persistent data of an item a player dropped, thrown or by dying: the player's id. The bump keeps such a stack in
      * the {@link Belly} rather than destroying it.
      */
-    static final String DROPPED_BY = Tremor.MODID + ":dropped_by";
+    public static final String DROPPED_BY = Tremor.MODID + ":dropped_by";
     /** On a mob being pulled under that is kept in the {@link Belly} (as it was when taken): it is not killed. */
     private static final String KEPT_TAG = "tremor_kept";
 

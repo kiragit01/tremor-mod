@@ -287,6 +287,25 @@ public final class FrontField implements GroundField {
         return ridge;
     }
 
+    /** Whether every part of the ring round the pool has risen: from then on it is the border. */
+    public boolean ringClosed() {
+        return ringRisen;
+    }
+
+    /**
+     * How far beyond the ring's crest a point lies, out from the hole (blocks; less than 0: inside it, toward the
+     * oil), or negative infinity with no pool.
+     */
+    public double beyondRing(double x, double z) {
+        double hx = x - holeX, hz = z - holeZ;
+        if (Double.isNaN(holeX) || hx == 0 && hz == 0) {
+            return Double.NEGATIVE_INFINITY;
+        }
+        Shore shore = shore();
+        double slice = Shore.slice(hx, hz);
+        return Math.hypot(hx, hz) - shore.at(Shore.EDGE, slice) - shore.at(Shore.LINE, slice);
+    }
+
     /** Where the point lies along the front: across its axis (blocks). */
     private double along(double x, double z) {
         return (x - originX) * -dirZ + (z - originZ) * dirX;
