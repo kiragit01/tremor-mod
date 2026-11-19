@@ -144,6 +144,9 @@ public final class Tremor {
         game.addListener(tremor.wasteland.Wasteland::onServerStopped);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoadOld);
+        game.addListener(tremor.wasteland.Swallowing::onPearlLand);
+        game.addListener(tremor.wasteland.Swallowing::onServerTick);
+        game.addListener(tremor.wasteland.Swallowing::onServerStopped);
         game.addListener(tremor.wasteland.BellyEnding::onServerTick);
         game.addListener(tremor.wasteland.BellyEnding::onPlayerLoggedOut);
         game.addListener(tremor.wasteland.BellyEnding::onLivingDeath);

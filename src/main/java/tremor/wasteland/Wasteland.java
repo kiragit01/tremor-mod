@@ -214,6 +214,16 @@ public final class Wasteland {
         return level.dimension() == KEY;
     }
 
+    /** Whether (x, z) lies in the oil's outline round the way out of the run now, the way out too; false before it. */
+    static boolean inLake(double x, double z) {
+        Event e = event;
+        if (e == null || e.waveStart < 0) {
+            return false;
+        }
+        double dx = x - (e.holeX + 0.5), dz = z - (e.holeZ + 0.5);
+        return Math.hypot(dx, dz) <= PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(e.seed)) + 1;
+    }
+
     // ---- commands ----
 
     /** {@code /tremor wasteland <enter|leave|status>} */
