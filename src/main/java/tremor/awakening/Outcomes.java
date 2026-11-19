@@ -175,6 +175,18 @@ public final class Outcomes {
     }
 
     /**
+     * A heart broken while others are left (a hollow of merged tremors): its shard at once, as the victory gives one
+     * ({@link #reward}); a nightmare gives none. Whatever happens to the player afterwards happens to it too.
+     */
+    public static void heart(ServerPlayer player) {
+        HollowEvent event = HollowManager.event(player);
+        if (event == null || tremor.hollow.Nightmare.is(player.getUUID())) {
+            return;
+        }
+        reward(player, player.server.getLevel(event.origin().dimension()), event.origin().position());
+    }
+
+    /**
      * The node's reward (SPEC 15, stage 5): {@code items.shardsMin}..{@code shardsMax} shards of the entity, into the
      * victor's inventory (it goes out of the hollow with the player), or dropped at the swallow point if it is full.
      */
