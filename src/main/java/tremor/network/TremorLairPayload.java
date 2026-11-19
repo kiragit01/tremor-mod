@@ -24,6 +24,8 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
                                 long t1, int stage, float wet, int flags) implements CustomPacketPayload {
     public static final int STATE = 0, GONE = 1, SINK = 2, RELEASE = 3;
     public static final int DIGGING = 1;
+    /** Of a lair in the world: the stain round its tunnel's hole (and what the seismograph points to). */
+    public static final int WORLD = 2;
 
     public static final Type<TremorLairPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "lair"));
