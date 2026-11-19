@@ -151,6 +151,8 @@ public final class Depth {
         /** Ticks the player has been out of bounds ({@link tremor.core.depth.DepthLunge}); the game tick the lunge
          * began, -1: not; and where under the player it rises (eased after them). */
         int outTicks;
+        /** Decompression sickness: rising too fast or too high in the open water. */
+        final tremor.core.depth.DepthBends bends = new tremor.core.depth.DepthBends();
         long lunge = -1;
         double lungeX, lungeZ, lookX = 1, lookZ;
         /** Game time the creature set off after the player along the route; -1: not yet. */
@@ -779,6 +781,7 @@ public final class Depth {
                     }
                 }
                 if (e.play && !e.direct && e.inTunnels < 0 && e.phase == Phase.INSIDE) {
+                    bends(e, player, level);
                     bounds(e, player, level);
                 }
                 if (e.playing && e.phase == Phase.INSIDE) {
@@ -1053,6 +1056,26 @@ public final class Depth {
         Tremor.LOGGER.info("depth: the route laid from {} {} {} toward yaw {}", String.format(java.util.Locale.ROOT, "%.1f", c.x),
                 String.format(java.util.Locale.ROOT, "%.1f", e.routeY), String.format(java.util.Locale.ROOT, "%.1f", c.z),
                 String.format(java.util.Locale.ROOT, "%.0f", Math.toDegrees(e.routeYaw)));
+    }
+
+    /**
+     * Decompression sickness ({@link tremor.core.depth.DepthBends}), kept here as the client keeps it for what it
+     * shows: whole, it hurts, a point a second (the game's own hurt: its sound, its red flash).
+     */
+    private static void bends(Event e, ServerPlayer player, ServerLevel level) {
+        double was = e.bends.sickness();
+        e.bends.step(player.getY() + player.getBbHeight() / 2, tremor.core.depth.DepthBends.top(e.route));
+        if (e.bends.sickness() > 0 && was == 0) {
+            Tremor.LOGGER.info("depth: the bends at {} ({} over the route's top)", String.format(java.util.Locale.ROOT,
+                    "%.1f", player.getY()), String.format(java.util.Locale.ROOT, "%.1f", player.getY()
+                    - tremor.core.depth.DepthBends.top(e.route)));
+            status(player, "BENDS");
+        }
+        if (e.bends.sickness() >= 1 && level.getGameTime() % 20 == 0 && !player.isCreative() && !player.isSpectator()) {
+            player.hurt(new net.minecraft.world.damagesource.DamageSource(level.registryAccess()
+                    .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
+                    .getHolderOrThrow(TrialRules.DEPTH)), 1);
+        }
     }
 
     /**

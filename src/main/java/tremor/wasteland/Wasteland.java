@@ -26,6 +26,7 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
+import tremor.core.shape.AbyssFunnel;
 import tremor.core.shape.FrontField;
 import tremor.core.shape.FrontTrajectory;
 import tremor.core.shape.PoolEdge;
@@ -84,7 +85,7 @@ public final class Wasteland {
     static final int SINK_DARK_TICKS = 40;
     static final int CAUGHT_DARK_TICKS = 10;
 
-    enum Phase { ENTERING, CALM, WAVE, SINKING, CAUGHT }
+    enum Phase { ENTERING, CALM, WAVE, SINKING, CAUGHT, OUT }
 
     /** The one event; null when there is none. */
     private static Event event;
@@ -403,6 +404,15 @@ public final class Wasteland {
                     blackout(player, false, FADE_OUT_TICKS);
                 }
             }
+            case OUT -> {
+                // Home unharmed under the black: no win, so the pool where they were taken becomes a lair as after any
+                // loss (tremor.lair.Lairs: the run over with its player out of the trial and nothing won).
+                if (e.ticks == FADE_OUT_TICKS + 2) {
+                    bringBack(player);
+                    tremor.command.ScriptStatus.chat(player, "You left the trial early");
+                    blackout(player, false, FADE_OUT_TICKS);
+                }
+            }
         }
     }
 
@@ -443,6 +453,19 @@ public final class Wasteland {
             return;
         }
         e.advance(player, level.getGameTime());
+        if (player.getY() < WastelandScene.TOP
+                && Math.hypot(player.getX() - (e.holeX + 0.5), player.getZ() - (e.holeZ + 0.5)) <= AbyssFunnel.REACH) {
+            // Down into the way out in the middle of the lake before the Depth (an ender pearl over the wave and the
+            // oil, wings): the owner keeps it, but it wins nothing (2026-11-17: the lair forms all the same, "fair").
+            // Into its light as on the belly's shore, and home.
+            report(e, level, "out through the way out");
+            e.phase = Phase.OUT;
+            e.ticks = 0;
+            tremor.command.ScriptStatus.bar(player, "wasteland: OUT");
+            tremor.sound.TrialCues.intoLight(player);
+            blackout(player, true, FADE_OUT_TICKS);
+            return;
+        }
         // A spectator or a creative player (a camera for a film) is not caught.
         boolean camera = player.isSpectator() || player.isCreative();
         FrontField field = e.field(level.getGameTime(), player);
@@ -580,6 +603,7 @@ public final class Wasteland {
             case WAVE -> TremorWastelandPayload.WAVE;
             case SINKING -> TremorWastelandPayload.SINKING;
             case CAUGHT -> TremorWastelandPayload.CAUGHT;
+            case OUT -> TremorWastelandPayload.WAVE; // the client's wave goes on under the black until home
         };
         PacketDistributor.sendToPlayer(player, new TremorWastelandPayload(code, e.waveStart, e.originX, e.originZ,
                 e.dirX, e.dirZ, e.trajectory.travelled(), e.trajectory.speed(), player.level().getGameTime(), e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5, look, chaosTicks));
@@ -650,7 +674,7 @@ public final class Wasteland {
         if (e == null || !e.player.equals(player.getUUID())) {
             return false;
         }
-        if (e.phase != Phase.CAUGHT) {
+        if (e.phase != Phase.CAUGHT && e.phase != Phase.OUT) {
             blackout(player, true, CAUGHT_DARK_TICKS);
             change(e, player, Phase.CAUGHT);
         }

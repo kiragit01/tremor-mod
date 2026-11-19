@@ -635,14 +635,18 @@ public final class LairPaint {
 
     /**
      * The height of the top face of the block at (x, y, z) if it is ground the stain lies on (a whole opaque block, or
-     * a lower one: a layer, a path, the oil's bed), else 0.
+     * a lower one: a layer, a path, the oil's bed), else 0. The height it is seen at, not stood on: mud and soul sand
+     * stand lower than they look, and the stain laid at their feet's height lay inside them, unseen, cut off square at
+     * their edges; a single layer of snow, nothing to stand on, hid the stain under it.
      */
     private static float top(ClientLevel level, int x, int y, int z, BlockPos.MutableBlockPos pos) {
         BlockState state = level.getBlockState(pos.set(x, y, z));
-        if (state.isAir() || !state.getFluidState().isEmpty() && !state.is(TremorBlocks.OIL_BED.get())) {
+        if (state.isAir() || !state.getFluidState().isEmpty() && !state.is(TremorBlocks.OIL_BED.get())
+                || state.getCollisionShape(level, pos).isEmpty()
+                && !(state.getBlock() instanceof net.minecraft.world.level.block.SnowLayerBlock)) {
             return 0;
         }
-        VoxelShape shape = state.getCollisionShape(level, pos);
+        VoxelShape shape = state.getShape(level, pos);
         if (shape.isEmpty()) {
             return 0;
         }

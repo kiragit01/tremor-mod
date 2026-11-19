@@ -69,6 +69,8 @@ public final class DepthClient {
     private static final double SINK_SLOWS = 70, SINK_NEVER = 50;
     /** How strongly the drifting snow is drawn down now (0..1): the creature coming up from below. */
     private static double pull;
+    /** Decompression sickness, kept as the server keeps it ({@link tremor.core.depth.DepthBends}), for what it shows. */
+    private static final tremor.core.depth.DepthBends BENDS = new tremor.core.depth.DepthBends();
 
     private static TremorDepthPayload state = TremorDepthPayload.INACTIVE;
     private static double look = 0;
@@ -84,6 +86,7 @@ public final class DepthClient {
         state = payload;
         if (!payload.active()) {
             hunt = huntBefore = TremorHuntPayload.NONE;
+            BENDS.reset();
         }
         if (!payload.active() || payload.tunnels() < 0) {
             oil = oilBefore = tremor.network.TremorOilPayload.NONE;
@@ -92,6 +95,15 @@ public final class DepthClient {
 
     public static TremorDepthPayload state() {
         return state;
+    }
+
+    /**
+     * How sick with decompression the player is now, 0..1 ({@link tremor.core.depth.DepthBends#sickness}): the edges
+     * of the view darken with it ({@code tremor.client.hollow.SinkOverlay}), the ears ring and the heart pounds
+     * ({@code tremor.client.sound.TrialSoundscape}); whole, the server hurts them. Nothing moves the camera.
+     */
+    public static double bends() {
+        return state.active() && here() ? BENDS.sickness() : 0;
     }
 
     private static tremor.network.TremorOilPayload oil = tremor.network.TremorOilPayload.NONE, oilBefore = oil;
@@ -676,6 +688,12 @@ public final class DepthClient {
         }
         if (!here()) {
             return;
+        }
+        DepthRoute way = route();
+        if (way != null && state.tunnels() < 0 && !player.isCreative()) {
+            BENDS.step(player.getY() + player.getBbHeight() / 2, tremor.core.depth.DepthBends.top(way));
+        } else {
+            BENDS.reset();
         }
         if (player.isInWater() && !player.isSprinting() && Minecraft.getInstance().options.keySprint.isDown()
                 && player.input.hasForwardImpulse()) {

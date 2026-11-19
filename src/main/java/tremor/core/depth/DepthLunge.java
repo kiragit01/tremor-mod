@@ -11,6 +11,11 @@ package tremor.core.depth;
  */
 public final class DepthLunge {
     public static final double OUT_FOR = 4, FAR = 64, FLOOR_Y = 70;
+    /**
+     * Out of bounds too this far over the route's highest point (blocks): one who rose on though decompression
+     * sickness ({@link DepthBends}) was whole and hurting, "in the last resort" (the owner, 2026-11-15).
+     */
+    public static final double CEILING = 30;
     /** The warning, and the rise's speeding part (seconds). */
     public static final double WARN = 2, RISE = 2;
     /** How far under the player its tip starts (beyond sight), and how far past their middle it goes by the end. */
@@ -35,6 +40,9 @@ public final class DepthLunge {
         }
         if (route == null) {
             return Math.hypot(px - ax, pz - az) > FAR;
+        }
+        if (py > DepthBends.top(route) + CEILING) {
+            return true;
         }
         double best = Double.MAX_VALUE;
         for (int i = 0; i + 1 < route.count(); i++) {
