@@ -1,0 +1,142 @@
+# A lair in the world (proto/worldlair, milestone 2): the raid. The lair made as in worldlair-place.txt; the player
+# in survival (resistance: bites do not kill) beside a sleeper starts the raid by command (as a touch would). The
+# first wave: small ones crawl out of the sleepers as bumps and come up by the player as clumps of blocks, bite, sink
+# (w*, a frame every quarter second, the first eight seconds untouched); then each one up is struck by /damage (any hit
+# bursts one that is up; it does nothing to one in the ground). Then the clock skipped on to the fourth wave, seen from
+# over the heart: it beats faster, the socket cracked, the sleepers drawn together, flowing into one (m*). Last, the
+# hole on the meadow with its stain (e_hole).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=worldlair-raid.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd fill 540 60 540 660 69 660 minecraft:stone
+cmd fill 540 70 540 660 79 660 minecraft:stone
+cmd fill 540 80 540 660 89 660 minecraft:stone
+cmd fill 540 90 540 660 99 660 minecraft:stone
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+wait 20
+cmd tremor worldlair make 600 75 600 7
+cmd kill @e[type=item]
+cmd tremor worldlair go sleeper
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+wait 60
+log --- the touch: the raid begins
+cmd tremor worldlair raid
+wait 150
+log --- the first wave, untouched
+every 5 w
+wait 160
+log --- struck when up
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+cmd execute as @e[type=tremor:mini_tremor] at @s if entity @p[distance=..3.5] run damage @s 1 minecraft:player_attack by @p
+wait 7
+every 0 w
+cmd tremor worldlair list
+log --- on to the fourth wave, from over the heart
+cmd tremor worldlair skip 150
+cmd setblock 600 80 600 minecraft:barrier
+cmd tp @s 600.5 81 600.5 0 80
+wait 60
+screenshot r_wave4
+every 20 m
+wait 400
+every 0 m
+cmd tremor worldlair list
+log --- the hole on the meadow, the stain round it
+cmd gamemode spectator
+cmd tremor worldlair go entrance
+wait 60
+screenshot e_hole

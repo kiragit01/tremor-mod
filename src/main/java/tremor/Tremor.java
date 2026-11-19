@@ -51,6 +51,7 @@ public final class Tremor {
         TremorSounds.register(modBus);
         tremor.effect.TremorEffects.register(modBus);
         TremorBlocks.register(modBus);
+        tremor.lair.LairEntities.register(modBus);
         tremor.fluid.TremorFluids.register(modBus);
         tremor.item.TremorItems.register(modBus);
         // A dispenser shoots resonance arrows ringing (a modded arrow is not one it knows by itself).
@@ -115,6 +116,7 @@ public final class Tremor {
         game.addListener(tremor.entity.Traps::onLivingDeath);
         game.addListener(EventPriority.LOWEST, tremor.entity.Traps::onItemExpire); // after any that gives it more time
         game.addListener(tremor.entity.Traps::onServerStopped);
+        tremor.lair.WorldLairs.register(game);
         game.addListener(tremor.hearing.Voices::onLevelTick);
         game.addListener(tremor.hearing.Voices::onPlayerLoggedIn);
         // Lowest priority, cancelled ones included: what matters is the final state of the world.

@@ -543,5 +543,22 @@
   "tremor.probe.tip.view.hearing": "Как далеко она слышит, вкл/выкл",
   "tremor.probe.none_seen": "Не видно ни одной твари",
   "tremor.probe.none_looked_at": "Там, куда смотришь, твари нет",
-  "tremor.probe.report.copied": "Отчёт скопирован в буфер обмена: %s строк, %s символов"
+  "tremor.probe.report.copied": "Отчёт скопирован в буфер обмена: %s строк, %s символов",
+  "block.tremor.oiled_stone": "Камень в мазуте",
+  "block.tremor.lair_vein": "Жила логова",
+  "block.tremor.lair_heart": "Сердце логова",
+  "entity.tremor.sleeper": "Спящий",
+  "entity.tremor.mini_tremor": "Мелкий тремор",
+  "death.attack.tremor.miniBite": "%1$s укушен землёй",
+  "death.attack.tremor.miniBite.player": "%1$s укушен землёй, сражаясь с %2$s",
+  "tremor.configuration.worldLair": "Логова в мире",
+  "tremor.configuration.worldLair.enabled": "Логова появляются сами",
+  "tremor.configuration.worldLair.checkMinutes": "Как часто проверять каждого игрока (минуты)",
+  "tremor.configuration.worldLair.chance": "Шанс, что логово появится при проверке",
+  "tremor.configuration.worldLair.spacing": "Наименьшее расстояние между логовами (блоки)",
+  "tremor.configuration.worldLair.sleepers": "Спящих треморов в логове",
+  "tremor.configuration.worldLair.raidSeconds": "Длина рейда (секунды)",
+  "tremor.configuration.worldLair.waves": "Волн в рейде",
+  "tremor.configuration.worldLair.cleansedDays": "После рейда без треморов рядом (дни)",
+  "tremor.configuration.worldLair.cleansedDistance": "...в пределах (блоки)"
 }

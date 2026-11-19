@@ -231,6 +231,7 @@ public final class TremorCommands {
                 .then(HollowCommands.restore())
                 .then(ScriptStatus.command())
                 .then(tremor.lair.Lairs.command())
+                .then(tremor.lair.WorldLairs.command())
                 .then(tremor.wasteland.Wasteland.command())
                 .then(tremor.depth.Depth.command())
                 .then(tremor.sound.TrialCues.command())

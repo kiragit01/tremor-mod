@@ -543,5 +543,22 @@
   "tremor.probe.tip.view.hearing": "How far it hears, on or off",
   "tremor.probe.none_seen": "No tremor in sight",
   "tremor.probe.none_looked_at": "No tremor where you look",
-  "tremor.probe.report.copied": "Report copied to the clipboard: %s lines, %s characters"
+  "tremor.probe.report.copied": "Report copied to the clipboard: %s lines, %s characters",
+  "block.tremor.oiled_stone": "Oiled Stone",
+  "block.tremor.lair_vein": "Lair Vein",
+  "block.tremor.lair_heart": "Lair Heart",
+  "entity.tremor.sleeper": "Sleeper",
+  "entity.tremor.mini_tremor": "Small Tremor",
+  "death.attack.tremor.miniBite": "%1$s was bitten by the ground",
+  "death.attack.tremor.miniBite.player": "%1$s was bitten by the ground while fighting %2$s",
+  "tremor.configuration.worldLair": "Lairs in the world",
+  "tremor.configuration.worldLair.enabled": "Lairs form by themselves",
+  "tremor.configuration.worldLair.checkMinutes": "How often each player is looked at (minutes)",
+  "tremor.configuration.worldLair.chance": "Chance a lair forms at each look",
+  "tremor.configuration.worldLair.spacing": "Least distance between lairs (blocks)",
+  "tremor.configuration.worldLair.sleepers": "Tremors asleep in a lair",
+  "tremor.configuration.worldLair.raidSeconds": "Length of the raid (seconds)",
+  "tremor.configuration.worldLair.waves": "Waves of the raid",
+  "tremor.configuration.worldLair.cleansedDays": "After the raid no tremors near it for (days)",
+  "tremor.configuration.worldLair.cleansedDistance": "...within (blocks)"
 }

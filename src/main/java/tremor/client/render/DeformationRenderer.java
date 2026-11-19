@@ -1278,6 +1278,7 @@ public final class DeformationRenderer {
         List<ClientTremor.RenderState> states = new java.util.ArrayList<>(ClientTremor.renderStates(level,
                 partialTick));
         states.addAll(tremor.client.ShardMounds.states(level, partialTick));
+        states.addAll(tremor.client.lair.WorldLairClient.states(level, partialTick));
         java.util.Set<Integer> known = new java.util.HashSet<>();
         frameBridges.clear();
         for (ClientTremor.RenderState state : states) {

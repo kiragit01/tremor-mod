@@ -1,0 +1,261 @@
+package tremor.lair;
+
+import java.util.UUID;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import tremor.core.lair.RaidRules;
+import tremor.sound.TremorSounds;
+
+/**
+ * A small tremor a lair's sleeper lets out ({@link WorldLairs}). In the ground it is only a bump crawling toward its
+ * player (drawn by the hill renderer, {@code tremor.client.lair.WorldLairClient}); near them it comes up for a moment
+ * as a solid clump of blocks and bites ({@link RaidRules#UP_TICKS}), and only then can it be struck, by anything (a
+ * sword, an axe, an arrow, a fist): struck, it bursts. Like a shulker or the warden's open moments: one strikes it
+ * when it shows. Not saved.
+ */
+public final class MiniTremor extends Entity {
+    static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(MiniTremor.class,
+            EntityDataSerializers.INT);
+    public static final int UNDER = 0, UP = 1, BURST = 2, SINK = 3;
+    /** It goes back under for good this long after it is called back (ticks). */
+    public static final int SINK_TICKS = 20;
+
+    /** Client: the tick count at which its state last changed. */
+    private int clientSince;
+    // ---- the lair's, on the server ----
+    UUID target;
+    int lair, wave;
+    private int stateTicks, rest;
+
+    public MiniTremor(EntityType<? extends MiniTremor> type, Level level) {
+        super(type, level);
+        noPhysics = true;
+        setNoGravity(true);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(STATE, UNDER);
+    }
+
+    @Override
+    public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (STATE.equals(key)) {
+            clientSince = tickCount;
+            if (level().isClientSide && state() == UP) {
+                crumbs(10, 0.18);
+            }
+        }
+    }
+
+    public int state() {
+        return entityData.get(STATE);
+    }
+
+    /** Ticks since its state began, on either side. */
+    public int stateAge() {
+        return level().isClientSide ? tickCount - clientSince : stateTicks;
+    }
+
+    private void setState(int state) {
+        entityData.set(STATE, state);
+        stateTicks = 0;
+    }
+
+    /** Called back under the ground for good (the raid is over, or its sleeper rose). */
+    void sinkAway() {
+        if (state() != BURST && state() != SINK) {
+            setState(SINK);
+        }
+    }
+
+    /** Only while it is up out of the ground. */
+    @Override
+    public boolean isPickable() {
+        int age = stateAge();
+        return state() == UP && age >= RaidRules.HIT_FROM && age <= RaidRules.HIT_UNTIL && !isRemoved();
+    }
+
+    @Override
+    public boolean hurt(DamageSource source, float amount) {
+        if (level().isClientSide || !isPickable()) {
+            return false;
+        }
+        burst();
+        return true;
+    }
+
+    /** Struck while up: its blocks fly apart and it is gone. */
+    private void burst() {
+        setState(BURST);
+        if (level() instanceof ServerLevel level) {
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground()), getX(), getY() + 0.6,
+                    getZ(), 26, 0.3, 0.3, 0.3, 0.15);
+            level.playSound(null, getX(), getY(), getZ(), TremorSounds.CRACK.get(), SoundSource.HOSTILE, 1.0F, 1.35F);
+            level.playSound(null, getX(), getY(), getZ(), SoundEvents.MUD_BREAK, SoundSource.HOSTILE, 1.0F, 0.7F);
+            tremor.Tremor.LOGGER.info("Lair #{}: a mini tremor is struck and bursts at {} {} {}", lair, (int) getX(),
+                    (int) getY(), (int) getZ());
+        }
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        if (level().isClientSide) {
+            if (state() == UNDER && tickCount % 7 == 0) {
+                crumbs(1, 0.08);
+            }
+            return;
+        }
+        ServerLevel level = (ServerLevel) level();
+        stateTicks++;
+        switch (state()) {
+            case BURST -> {
+                if (stateTicks >= RaidRules.BURST_TICKS) {
+                    discard();
+                }
+            }
+            case SINK -> {
+                if (stateTicks >= SINK_TICKS) {
+                    discard();
+                }
+            }
+            case UP -> up(level);
+            default -> under(level);
+        }
+    }
+
+    private Player prey(ServerLevel level) {
+        Player player = target == null ? null : level.getPlayerByUUID(target);
+        return player == null || !player.isAlive() || player.isSpectator() || distanceToSqr(player) > 48 * 48
+                ? null : player;
+    }
+
+    /** In the ground: it crawls toward its player along the floor, and comes up once near enough. */
+    private void under(ServerLevel level) {
+        Player player = prey(level);
+        if (player == null) {
+            sinkAway();
+            return;
+        }
+        if (rest > 0) {
+            rest--;
+        }
+        double dx = player.getX() - getX(), dz = player.getZ() - getZ(), d = Math.hypot(dx, dz);
+        if (rest == 0 && d <= RaidRules.SURFACE_REACH && Math.abs(player.getY() - getY()) <= RaidRules.SURFACE_HEIGHT) {
+            setState(UP);
+            level.playSound(null, getX(), getY(), getZ(), TremorSounds.PULL.get(), SoundSource.HOSTILE, 0.8F, 1.3F);
+            return;
+        }
+        if (d < 0.6) {
+            return;
+        }
+        double step = Math.min(d - 0.5, RaidRules.miniSpeed(wave));
+        double nx = getX() + dx / d * step, nz = getZ() + dz / d * step;
+        Double ny = floor(level, nx, getY(), nz);
+        if (ny == null) { // a wall in the way: along it, one way or the other
+            ny = floor(level, nx, getY(), getZ());
+            if (ny != null) {
+                nz = getZ();
+            } else {
+                ny = floor(level, getX(), getY(), nz);
+                nx = getX();
+            }
+        }
+        if (ny != null) {
+            setPos(nx, ny, nz);
+            setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+        }
+    }
+
+    /** Up out of the ground: it bites once at the height of its rise, then sinks back and rests. */
+    private void up(ServerLevel level) {
+        if (stateTicks == RaidRules.BITE_AT) {
+            Player player = prey(level);
+            if (player != null && player.position().add(0, 0.9, 0).distanceTo(position().add(0, 0.5, 0))
+                    <= RaidRules.BITE_REACH && !player.isCreative()) {
+                player.hurt(bite(level), RaidRules.bite(level.getDifficulty().getId()));
+                level.playSound(null, getX(), getY(), getZ(), TremorSounds.STRIKE.get(), SoundSource.HOSTILE, 0.7F,
+                        1.5F);
+            }
+        }
+        if (stateTicks >= RaidRules.UP_TICKS) {
+            setState(UNDER);
+            rest = RaidRules.REST_TICKS + random.nextInt(RaidRules.REST_TICKS + 1);
+        }
+    }
+
+    static DamageSource bite(ServerLevel level) {
+        return new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+                .getHolderOrThrow(WorldLairs.BITE));
+    }
+
+    /** The y of the first air over a floor at {@code x, z} near {@code y}: the same, a step up, or down to four; null if none. */
+    static Double floor(ServerLevel level, double x, double y, double z) {
+        int fx = (int) Math.floor(x), fy = (int) Math.floor(y + 0.01), fz = (int) Math.floor(z);
+        for (int dy : new int[]{0, 1, -1, -2, -3, -4}) {
+            BlockPos at = new BlockPos(fx, fy + dy, fz), below = at.below();
+            if (level.getBlockState(at).getCollisionShape(level, at).isEmpty()
+                    && level.getBlockState(below).isFaceSturdy(level, below, Direction.UP)) {
+                return (double) at.getY();
+            }
+        }
+        return null;
+    }
+
+    /** The block under it (its own blocks are the ground's). */
+    BlockState ground() {
+        BlockState state = level().getBlockState(BlockPos.containing(getX(), getY() - 0.5, getZ()));
+        return state.isAir() ? tremor.block.TremorBlocks.OILED_STONE.get().defaultBlockState() : state;
+    }
+
+    private void crumbs(int n, double up) {
+        BlockState ground = ground();
+        for (int i = 0; i < n; i++) {
+            level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground),
+                    getX() + (random.nextDouble() - 0.5) * 0.9, getY() + 0.15, getZ() + (random.nextDouble() - 0.5) * 0.9,
+                    0, up, 0);
+        }
+    }
+
+    @Override
+    public boolean isPushable() {
+        return false;
+    }
+
+    @Override
+    public boolean canBeCollidedWith() {
+        return false;
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
+    protected void readAdditionalSaveData(CompoundTag tag) {
+    }
+
+    @Override
+    protected void addAdditionalSaveData(CompoundTag tag) {
+    }
+}

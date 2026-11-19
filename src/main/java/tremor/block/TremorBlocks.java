@@ -262,6 +262,39 @@ public final class TremorBlocks {
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NodeBlockEntity>> NODE_ENTITY =
             BLOCK_ENTITIES.register("node", () -> BlockEntityType.Builder.of(NodeBlockEntity::new, NODE.get()).build(null));
 
+    /**
+     * The walls of a lair in the world ({@code tremor.lair.WorldLairs}): stone black with the creature's oil. Dug as
+     * deepslate, it gives cobbled deepslate (the oil is the creature's, not a thing to carry off).
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> OILED_STONE = BLOCKS.registerSimpleBlock(
+            "oiled_stone", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(tremor.fluid.OilEffects.BED_SOUND));
+
+    /** A vein of a lair's heart ({@link LairVeinBlock}), lit by the pulse that runs along it on each beat. */
+    public static final DeferredBlock<LairVeinBlock> LAIR_VEIN = BLOCKS.registerBlock("lair_vein", LairVeinBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .lightLevel(LairVeinBlock::light)
+                    .emissiveRendering((state, level, pos) -> state.getValue(LairVeinBlock.PULSE) == 1)
+                    .sound(SoundType.SCULK));
+
+    /** The heart of a lair in the world ({@link LairHeartBlock}): only touched, never broken. */
+    public static final DeferredBlock<LairHeartBlock> LAIR_HEART = BLOCKS.registerBlock("lair_heart",
+            LairHeartBlock::new, BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(-1.0F, BLAST_PROOF)
+                    .lightLevel(state -> 5)
+                    .emissiveRendering((state, level, pos) -> true)
+                    .sound(SoundType.SCULK_CATALYST)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
     /** What a {@link #QUICKSAND} was. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuicksandBlockEntity>>
             QUICKSAND_ENTITY = BLOCK_ENTITIES.register("quicksand",

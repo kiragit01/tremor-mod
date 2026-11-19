@@ -173,8 +173,8 @@ public final class Lairs {
      */
     public static void taken(ServerPlayer player, boolean whole) {
         ServerLevel level = player.serverLevel();
-        if (!whole || Wasteland.is(level) || Depth.is(level)) {
-            return;
+        if (!whole || Wasteland.is(level) || Depth.is(level) || WorldLairs.taking(player)) {
+            return; // a lair in the world that took them is the place: no pool of its own there
         }
         LairData data = LairData.get(level);
         long now = level.getGameTime();
@@ -202,6 +202,7 @@ public final class Lairs {
      * they are home and out of it ({@link #run}).
      */
     public static void trialOver(ServerPlayer player, boolean won, ResourceKey<Level> homeLevel, Vec3 home) {
+        WorldLairs.trialOver(player, won); // taken there by a lair in the world, a win still gives the node
         if (!won) {
             return;
         }
