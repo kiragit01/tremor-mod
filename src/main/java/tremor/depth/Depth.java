@@ -606,10 +606,11 @@ public final class Depth {
             return 0;
         }
         int[] foot = climb.get(0);
-        int high = climb.stream().mapToInt(c -> c[1]).max().getAsInt();
-        double[] top = climb.stream().filter(c -> c[1] >= high - 2).map(c -> new double[]{c[0] + 0.5, c[1] - 1.0, c[2] + 0.5})
+        // Up the stair itself, not toward its landing, which turns aside: the middle of the steps under its top one.
+        int below = foot[1] - 1 + DepthTunnels.CLIMB - 1;
+        double[] top = climb.stream().filter(c -> c[1] <= below).map(c -> new double[]{c[0] + 0.5, c[1] - 1.0, c[2] + 0.5})
                 .reduce(new double[3], (a, b) -> new double[]{a[0] + b[0], a[1] + b[1], a[2] + b[2]});
-        long n = climb.stream().filter(c -> c[1] >= high - 2).count();
+        long n = climb.stream().filter(c -> c[1] <= below).count();
         Vec3 from = e.world(new double[]{foot[0] + 0.5, foot[1] - 1 + 0.01, foot[2] + 0.5}); // its first cell is over the floor
         Vec3 to = e.world(new double[]{top[0] / n, top[1] / n, top[2] / n});
         Vec3 d = to.subtract(from.add(0, player.getEyeHeight(), 0));
@@ -617,7 +618,7 @@ public final class Depth {
         float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
         player.teleportTo(player.serverLevel(), from.x, from.y, from.z, Set.of(), yaw, pitch);
         player.setDeltaMovement(Vec3.ZERO);
-        Tremor.LOGGER.info("depth: at the foot of the way out at {}, its top at {}", from, to);
+        Tremor.LOGGER.info("depth: at the foot of the way out at {}, looking up it at {}", from, to);
         return 1;
     }
 
@@ -2658,7 +2659,8 @@ public final class Depth {
             if (age >= 6) {
                 // A thread of ink out of the crack, sinking: thicker as it gets going, thinning out at the end.
                 double share = Math.min(1, (age - 6) / 10.0) * Math.min(1, (SEEP_TICKS - age) / 15.0);
-                // At most one a tick: two a tick hung a curtain of black across the tunnel, read as the oil ahead.
+                // Each puff of ink swells as it sinks: two a tick hung a curtain of black across the tunnel (read as the
+                // oil ahead), one every other tick was hardly seen; this hangs a blot from the roof that thins out.
                 if (random.nextDouble() < 0.15 + 0.6 * share) {
                     Vec3 at = e.world(new double[]{c[0] + 0.5 + (random.nextDouble() - 0.5) * 0.25, c[1] + 0.97,
                             c[2] + 0.5 + (random.nextDouble() - 0.5) * 0.25});
