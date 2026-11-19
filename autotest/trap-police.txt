@@ -1,0 +1,93 @@
+# The trap and the police (proto/integrate): a caught policeman takes one off its huge tremor's mass (it never flows
+# back). A node flush with the floor at the end of a tunnel one wide and two high in a block of stone (as police-film's
+# pass n), its thumper on it, powered by a redstone block in the wall. A huge tremor (mass 4) outside cannot get in;
+# its police (/tremor police 1) hears the strikes, crawls in and is pulled into the node (the log's "pulls tremor",
+# "takes police"): the huge one is of mass 3 at once (/tremor info). No longer huge, it then gets into the tunnel
+# itself and is torn off a strike a piece and pulled in: the node holds 4 (data get block), the huge one's 4 in all.
+# p*: from inside the tunnel by the column, every second while the police comes; a_*: after.
+# Run 20261119-234146: police #10 pulled in, tremor #9 of mass 3 at once, then torn to 2 and 1 and pulled in; Held 4.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=trap-police.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 320.5 212.0 -890.5 135 30
+wait 40
+waitchunks
+cmd fill 280 194 -940 360 199 -860 minecraft:stone
+cmd fill 280 200 -940 360 200 -860 minecraft:grass_block
+cmd fill 280 201 -940 360 240 -860 minecraft:air
+config ambush.enabled false
+config spawn.crowdDistance 0
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd fill 330 201 -906 346 206 -894 minecraft:stone
+cmd fill 330 201 -900 344 202 -900 minecraft:air
+cmd setblock 344 200 -900 tremor:node
+cmd setblock 344 201 -900 tremor:thumper
+cmd setblock 345 201 -900 minecraft:redstone_block
+hud off
+log --- a huge tremor outside the stone, its police sent out
+cmd tremor spawn 312 200 -900 add
+cmd execute positioned 312 201 -900 run tremor mass 4
+wait 60
+cmd execute positioned 312 201 -900 run tremor police 1
+cmd execute positioned 312 201 -900 run tremor info
+cmd tp @s 336.5 201.2 -899.5 270 10
+wait 20
+log --- p: the police comes in to the strikes
+screenshot p00
+wait 20
+screenshot p01
+wait 20
+screenshot p02
+wait 20
+screenshot p03
+wait 20
+screenshot p04
+wait 20
+screenshot p05
+wait 20
+screenshot p06
+wait 20
+screenshot p07
+wait 20
+screenshot p08
+wait 20
+screenshot p09
+cmd execute positioned 312 201 -900 run tremor info
+wait 20
+screenshot p10
+wait 20
+screenshot p11
+wait 20
+screenshot p12
+wait 20
+screenshot p13
+wait 20
+screenshot p14
+wait 20
+screenshot p15
+wait 20
+screenshot p16
+wait 20
+screenshot p17
+wait 20
+screenshot p18
+wait 20
+screenshot p19
+cmd execute positioned 312 201 -900 run tremor info
+wait 200
+log --- a: after: the huge one's mass, the node's count
+cmd execute positioned 312 201 -900 run tremor info
+cmd data get block 344 200 -900
+screenshot a_tunnel
+cmd tp @s 312.5 214.0 -884.5 180 40
+wait 20
+screenshot a_outside
+hud on
+quit

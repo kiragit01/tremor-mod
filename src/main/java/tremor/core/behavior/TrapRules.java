@@ -10,7 +10,7 @@ package tremor.core.behavior;
  */
 public final class TrapRules {
     /** A tremor this heavy (a huge one) does not fit: the strike through it breaks the thumper. */
-    public static final int HUGE = 4;
+    public static final int HUGE = Mass.HUGE;
     /** From this share of its places a node is nearly full... */
     static final double NEARLY = 0.75;
     /** ...and a catch then spills one tremor back out with this chance (on every catch it could never overfill). */

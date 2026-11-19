@@ -85,7 +85,12 @@ public final class Traps {
         }
         TremorEntity entity = key.entity();
         long now = level.getGameTime();
-        switch (TrapRules.strike(entity.mass())) {
+        TremorRuntime parent = Police.parent(key);
+        if (parent != null) {
+            Joining.callOff(key); // on its way back to its huge one: caught on the way
+        }
+        TrapRules.Strike strike = TrapRules.strike(entity.mass());
+        switch (strike) {
             case BREAK -> {
                 Tremor.LOGGER.info("Tremor #{} of mass {} does not fit into the node at {}: the thumper breaks",
                         entity.instance(), entity.mass(), at.toShortString());
@@ -105,16 +110,45 @@ public final class Traps {
                 caught(level, at, node);
             }
         }
+        if (parent != null && strike != TrapRules.Strike.BREAK) {
+            caughtPolice(key, parent, now);
+        }
     }
 
-    /** The free tremor nearest the node at {@code node} that is pressed against it, or null. */
+    /**
+     * A police caught by a node never flows back: its huge one, which sent it out without giving up any of its mass
+     * ({@link Police}), is one lighter for it, and it is nobody's police any more.
+     */
+    private static void caughtPolice(TremorRuntime police, TremorRuntime parent, long now) {
+        police.entity().setParent(0);
+        TremorEntity big = parent.entity();
+        if (big == null) {
+            return;
+        }
+        big.setMass(Math.max(1, big.mass() - 1));
+        big.easeMass(big.shownMass(), big.mass(), now);
+        Tremor.LOGGER.info("The node takes police #{} of tremor #{}: it never flows back, tremor #{} is of mass {} now",
+                police.entity().instance(), big.instance(), big.instance(), big.mass());
+    }
+
+    /**
+     * Whether a police may be taken as a free tremor is ({@link Joining#free} leaves the police out): there, not flowing
+     * into its huge one already, not carrying a player off.
+     */
+    private static boolean freePolice(TremorRuntime runtime) {
+        TremorEntity entity = runtime.entity();
+        return entity.parent() != 0 && !entity.leaving() && !entity.absorbed() && !runtime.absorbed() && !pulled(runtime)
+                && !Joining.flowingIn(runtime) && !tremor.awakening.Carry.grabbing(runtime);
+    }
+
+    /** The free tremor (or police) nearest the node at {@code node} that is pressed against it, or null. */
     private static TremorRuntime pressed(ServerLevel level, BlockPos node) {
         double x = node.getX() + 0.5, z = node.getZ() + 0.5;
         TremorRuntime best = null;
         double bestDistance = Double.POSITIVE_INFINITY;
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
             TremorEntity entity = runtime.entity();
-            if (entity == null || !Joining.free(runtime)) {
+            if (entity == null || !Joining.free(runtime) && !freePolice(runtime)) {
                 continue;
             }
             double distance = TremorManager.horizontal(entity, x, z);
