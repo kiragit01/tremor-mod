@@ -81,7 +81,9 @@ public final class WastelandGround {
         if (anchor == null || anchor.distanceSquared(here) > FrontField.FOLLOW * FrontField.FOLLOW) {
             anchor = here;
         }
-        double radius = Math.min(FrontField.MAX_SCAN_RADIUS, mc.options.getEffectiveRenderDistance() * 16 - SCAN_MARGIN);
+        // Nearer on a lower quality (the client config), never so near that the field's fading has no room.
+        double radius = Math.max(FrontField.FOLLOW + FrontField.VIEW_BAND + 4, tremor.config.TremorConfig.CLIENT
+                .wastelandReach(Math.min(FrontField.MAX_SCAN_RADIUS, mc.options.getEffectiveRenderDistance() * 16 - SCAN_MARGIN)));
         // Before the wave starts the field is there with nothing raised, so its region is scanned by the time it comes.
         double time = clock(gameTime);
         double age = s.waveStart() < 0 ? -1 : (time - s.waveStart()) / 20.0;

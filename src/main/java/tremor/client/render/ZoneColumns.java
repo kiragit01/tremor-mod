@@ -298,32 +298,50 @@ final class ZoneColumns {
      * patch as it is baked. The cells the ground may lift into sight now ({@link GroundField#mayRaise}) come first: the
      * wasteland's whole plain is going to rise, and baked nearest first it left the wave's foot and the carpet ahead of
      * it unbaked behind a player looking away, so that they came up patch by patch when the player turned back.
+     * {@code stamp}: the frame's number; its later calls go on from where the one before stopped.
      */
-    void prebake(GroundField ground, int slots, List<Column> out) {
-        for (int pass = 0; pass < 2 && slots > 0; pass++) {
-            for (int c = 0, nc = cells.size(); c < nc && slots > 0; c++) {
-                Cell cell = cells.get(c);
-                if (cell.baked || pass == 0
-                        && !ground.mayRaise(cell.minX + 0.5, cell.minZ + 0.5, cell.maxX + 0.5, cell.maxZ + 0.5)) {
+    void prebake(GroundField ground, int slots, List<Column> out, int stamp) {
+        if (stamp != prebakeStamp) {
+            prebakeStamp = stamp;
+            prebakePass = 0;
+            prebakeAt = 0;
+        }
+        // Each call of a frame goes on where the one before stopped: begun again from the nearest cell every time,
+        // a frame's slices looked again and again at every cell not baked yet.
+        while (prebakePass < 2 && slots > 0) {
+            if (prebakeAt >= cells.size()) {
+                prebakePass++;
+                prebakeAt = 0;
+                continue;
+            }
+            Cell cell = cells.get(prebakeAt);
+            if (cell.baked || prebakePass == 0
+                    && !ground.mayRaise(cell.minX + 0.5, cell.minZ + 0.5, cell.maxX + 0.5, cell.maxZ + 0.5)) {
+                prebakeAt++;
+                continue;
+            }
+            boolean all = true;
+            for (int i = 0, n = cell.columns.size(); i < n; i++) {
+                Column col = cell.columns.get(i);
+                if (col.baked || ground.ahead(col.cx, col.cy, col.cz) < BumpShape.RENDER_THRESHOLD) {
                     continue;
                 }
-                boolean all = true;
-                for (int i = 0, n = cell.columns.size(); i < n; i++) {
-                    Column col = cell.columns.get(i);
-                    if (col.baked || ground.ahead(col.cx, col.cy, col.cz) < BumpShape.RENDER_THRESHOLD) {
-                        continue;
-                    }
-                    if (slots == 0) {
-                        all = false;
-                        break;
-                    }
-                    out.add(col);
-                    slots--;
+                if (slots == 0) {
+                    all = false;
+                    break;
                 }
-                cell.baked = all;
+                out.add(col);
+                slots--;
+            }
+            cell.baked = all;
+            if (all) {
+                prebakeAt++;
             }
         }
     }
+
+    /** Where {@link #prebake} stopped in the frame {@code prebakeStamp}: its pass and the cell. */
+    private int prebakeStamp, prebakePass, prebakeAt;
 
     /**
      * Collects into {@code out} the columns on the front of a ring (a step's, the node's): centres within

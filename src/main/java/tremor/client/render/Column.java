@@ -51,8 +51,8 @@ final class Column {
     int skyLight;
     int blockLight;
     /** Block-local model of the voxel itself and of a plant/snow layer sitting on it (offset by {@link #axis}). */
-    final Map<RenderType, VertexList> meshes = new IdentityHashMap<>();
-    final Map<RenderType, VertexList> decoMeshes = new IdentityHashMap<>();
+    final Map<RenderType, VertexList> meshes = new IdentityHashMap<>(2);
+    final Map<RenderType, VertexList> decoMeshes = new IdentityHashMap<>(2);
     /** Whether the meshes were baked; columns start unbaked and are baked once they rise above the threshold. */
     boolean baked;
     /** Its block is a whole opaque block: its copies hide what lies behind their faces ({@code DeformationRenderer}). */
@@ -71,7 +71,7 @@ final class Column {
      */
     Column wallNorth, wallSouth, wallWest, wallEast;
     /** In the wasteland: the copy of the creature's oil the wall's body is drawn in under its crust, by layer. */
-    final java.util.Map<net.minecraft.client.renderer.RenderType, VertexList> oilMeshes = new java.util.HashMap<>();
+    final Map<RenderType, VertexList> oilMeshes = new IdentityHashMap<>(2);
     /** Tells the columns of two collections of a bump apart, within {@code DeformationRenderer.collect} only. */
     int mark;
     /** A bump raised it before it was baked: how it comes up is settled in the frame it is first drawn. */
