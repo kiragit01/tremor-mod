@@ -113,6 +113,7 @@ public final class Tremor {
         game.addListener(tremor.entity.Traps::onLevelTick);
         game.addListener(tremor.entity.Traps::onPlayerTick);
         game.addListener(tremor.entity.Traps::onLivingDeath);
+        game.addListener(EventPriority.LOWEST, tremor.entity.Traps::onItemExpire); // after any that gives it more time
         game.addListener(tremor.entity.Traps::onServerStopped);
         game.addListener(tremor.hearing.Voices::onLevelTick);
         game.addListener(tremor.hearing.Voices::onPlayerLoggedIn);

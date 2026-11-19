@@ -6,14 +6,17 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
+import net.neoforged.neoforge.event.entity.item.ItemExpireEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
@@ -265,6 +268,26 @@ public final class Traps {
                     burst(level, player.blockPosition(), held);
                 }
             }
+        }
+    }
+
+    /**
+     * A node's item lost on the ground (burnt in lava or fire, blown up, despawned) bursts where it is, as strongly as it
+     * holds, as breaking it does.
+     */
+    public static void lost(ItemEntity item) {
+        ItemStack stack = item.getItem();
+        int held = stack.is(TremorBlocks.NODE_ITEM.get()) ? NodeBlock.held(stack) * stack.getCount() : 0;
+        if (held > 0 && item.level() instanceof ServerLevel level) {
+            stack.remove(DataComponents.BLOCK_ENTITY_DATA); // it bursts once
+            burst(level, item.blockPosition(), held);
+        }
+    }
+
+    /** A node's item despawning on the ground (registered last: nobody gave it more time) bursts there. */
+    public static void onItemExpire(ItemExpireEvent event) {
+        if (event.getExtraLife() <= 0) {
+            lost(event.getEntity());
         }
     }
 
