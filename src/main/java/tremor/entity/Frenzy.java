@@ -82,6 +82,12 @@ public final class Frenzy {
     private Frenzy() {
     }
 
+    /** The player the frenzy of {@code entity} is after; null if it is in none. */
+    static UUID playerOf(ServerLevel level, TremorEntity entity) {
+        State state = FRENZIES.get(level);
+        return state != null && state.runtime.entity() == entity ? state.player : null;
+    }
+
     /** A player threw a shard on the ground: the frenzy starts (unless one runs in the level already). */
     public static void onItemToss(ItemTossEvent event) {
         ItemEntity item = event.getEntity();

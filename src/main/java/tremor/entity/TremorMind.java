@@ -230,12 +230,15 @@ final class TremorMind {
     private final Map<UUID, Vec3> feetBefore = new HashMap<>();
     /** A player out of reach on a pillar: guarded from below, stalactites dropped from the ceiling. */
     private final Perch perch;
+    /** A player walled in: it eats its way to them. */
+    private final Gnaw gnaw;
 
     TremorMind(TremorRuntime runtime, TremorEntity entity) {
         this.runtime = runtime;
         this.level = runtime.level();
         this.entity = entity;
         this.perch = new Perch(runtime, entity, this);
+        this.gnaw = new Gnaw(runtime, entity);
         this.params = configParams();
         if (entity.stage() == Stage.AWAKENING && !entity.absorbed()) {
             // Loaded while seeking (a new entity is DORMANT): the seeking is not saved, it calms down at once.
@@ -280,6 +283,7 @@ final class TremorMind {
     void heardPlayer(UUID player, Vec3 at, long now) {
         quarry = player;
         perch.heard(player, at, now);
+        gnaw.heard(player, at, now);
     }
 
     /** The player it heard last, the one it is after when it hunts (two after the same may join, Joining); or null. */
@@ -333,6 +337,7 @@ final class TremorMind {
     /** The entity is gone: what it sent out goes with it. */
     void discard() {
         perch.discard();
+        gnaw.discard();
     }
 
     /**
@@ -448,8 +453,9 @@ final class TremorMind {
             if (seeking.tick(TremorRuntime.TICK_SECONDS, TremorConfig.COMMON.awakening.seekSeconds.get())) {
                 calmDown();
             }
-        } else if (!perch.guarding()) {
-            // Guarding a player up a pillar the anger holds (the user: it calmed down and forgot them up there).
+        } else if (!perch.guarding() && !gnaw.holds()) {
+            // Guarding a player up a pillar the anger holds (the user: it calmed down and forgot them up there), and
+            // gnawing its way to one walled in (walls delay, they do not save).
             meter.tick(TremorRuntime.TICK_SECONDS, secondsSinceHeard(now));
         }
         settle(before);
@@ -467,6 +473,9 @@ final class TremorMind {
                 && entity.targetKind() != TremorEntity.TargetKind.MANUAL;
         if (perch.guard(now, meter.stage(), free)) {
             return; // guarding a player out of reach on a pillar: the brain waits
+        }
+        if (gnaw.holds()) {
+            return; // eating its way to a player walled in: the brain waits
         }
         if (!entity.aiEnabled() || entity.frenzy()) {
             return;
@@ -558,6 +567,7 @@ final class TremorMind {
      */
     boolean afterMove(long now) {
         perch.tick(now, motion());
+        gnaw.tick(now, meter.stage(), perch.hidden() || lurkAt != null || Ritual.holds(entity));
         boolean heard = heardSinceTick;
         heardSinceTick = false;
         if (ambushLook && !AwakeningManager.pullingWith(level, entity.instance())) {

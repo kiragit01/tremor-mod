@@ -1,0 +1,129 @@
+# Tremors eat blocks (proto/eat): a player in survival walled into a closed cobblestone box (3x3 inside, a roof), a
+# tremor summoned beside it, hunting (its anger held). The player jumps inside: heard. The
+# tremor comes to the wall, stands, and gnaws through it: cracks, knocks and crumbs, each block drawn down into its
+# hill, a few around it at random; then it goes in for the player. Stills from inside every five seconds (e*). Then the
+# same at a second box with three tremors merged into one (mass 3): faster (m*). The game log has a line per block
+# eaten ("Tremor #N eats ...: K blocks in T s, R a second"), and when it begins and stops.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=eat-check.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -900.5 180 38
+wait 40
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+config ambush.enabled false
+config spawn.crowdDistance 0
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd clear @s
+cmd give @s minecraft:cobblestone 64
+# Box A: walls x 278..282, z -902..-898, y 201..203, a roof at y 204.
+cmd fill 278 201 -902 282 204 -898 minecraft:cobblestone
+cmd fill 279 201 -901 281 203 -899 minecraft:air
+log --- e: one tremor beside box A
+cmd tp @s 279.5 201.0 -899.5 270 18
+cmd gamemode survival
+wait 20
+cmd tremor spawn 286 200 -900
+cmd tremor stage hunting
+cmd tremor hold on
+hud off
+wait 20
+hold jump 30
+cmd tremor info
+screenshot e00
+wait 100
+screenshot e05
+wait 100
+screenshot e10
+wait 100
+screenshot e15
+wait 100
+screenshot e20
+cmd tremor info
+wait 100
+screenshot e25
+wait 100
+screenshot e30
+wait 100
+screenshot e35
+wait 100
+screenshot e40
+cmd tremor info
+wait 100
+screenshot e45
+wait 100
+screenshot e50
+wait 100
+screenshot e55
+wait 100
+screenshot e60
+cmd tremor info
+log --- box A from outside
+cmd gamemode spectator
+cmd tp @s 289.5 205.0 -896.5 125 30
+wait 20
+screenshot e_outside
+cmd tremor despawn all
+cmd tremor awaken stop
+wait 40
+log --- m: three tremors merged into one beside box B
+# Box B: walls x 278..282, z -942..-938, as box A.
+cmd fill 278 201 -942 282 204 -938 minecraft:cobblestone
+cmd fill 279 201 -941 281 203 -939 minecraft:air
+cmd tp @s 300.5 212.0 -930.5 180 38
+cmd tremor spawn 290 200 -940 add
+cmd tremor spawn 294 200 -936 add
+cmd tremor spawn 294 200 -944 add
+wait 20
+cmd execute positioned 292 201 -940 run tremor merge
+wait 400
+cmd execute positioned 292 201 -940 run tremor info
+cmd tp @s 279.5 201.0 -939.5 270 18
+cmd gamemode survival
+wait 10
+cmd execute positioned 286 201 -940 run tremor goto 286 200 -940
+cmd execute positioned 286 201 -940 run tremor stage hunting
+cmd execute positioned 286 201 -940 run tremor hold on
+wait 100
+cmd execute positioned 286 201 -940 run tremor stop
+hold jump 30
+screenshot m00
+wait 100
+screenshot m05
+wait 100
+screenshot m10
+wait 100
+screenshot m15
+wait 100
+screenshot m20
+cmd execute positioned 286 201 -940 run tremor info
+wait 100
+screenshot m25
+wait 100
+screenshot m30
+wait 100
+screenshot m35
+wait 100
+screenshot m40
+cmd execute positioned 286 201 -940 run tremor info
+log --- box B from outside
+cmd gamemode spectator
+cmd tp @s 289.5 205.0 -936.5 125 30
+wait 20
+screenshot m_outside
+cmd tremor despawn all
+cmd tremor awaken stop
+hud on
+quit

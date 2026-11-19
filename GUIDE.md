@@ -73,6 +73,10 @@ It doesn't crawl on raised ground narrower than 3 blocks (`movement.minGroundWid
 
 Stalactites and building can be turned off: `contact.stalactites` and `contact.buildUp`.
 
+## Walling yourself in
+
+A box of blocks doesn't save you, it only buys time. If the creature is hunting you and gets stuck at your wall, after a couple of seconds it starts eating through: the block between it and you cracks as if someone were digging it, and gets dragged down into its hill, often with a block or two next to it. Then the next one, until there's nothing between you, and it comes in. The harder the block, the longer it takes: cobblestone holds it for about 12 seconds a block, obsidian for a minute and a half. While it eats, it doesn't calm down. A frenzied one eats three times faster and wider, and if you're up high, it eats the ground out from under your feet. It doesn't touch what you can't break yourself (bedrock, barriers, portal frames). Whatever was in a chest or barrel it eats is swallowed along with it.
+
 ## Climbing a tree
 
 It doesn't crawl on leaves, but it doesn't bump into them either: it goes along the ground under the crown. If you're up a tree and it can't get to you, after 3 seconds it starts "shaking the trunk". The crown around you (about 6 blocks) falls from the edges in to the trunk in about 4 seconds. Still on leaves — it shakes again.

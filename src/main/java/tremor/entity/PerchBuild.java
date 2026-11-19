@@ -868,7 +868,7 @@ final class PerchBuild {
         int slide = Math.max(MIN_SLIDE_TICKS, SLIDE_TICKS - (int) ((now - startedAt) / SPEED_UP_TICKS));
         BlockState placed = packed(state);
         Move m = new Move(placed, from, to, holder != null ? holder : to.below(), slide);
-        m.shown = display(placed, from, 0, 0, 0);
+        m.shown = display(level, placed, from, 0, 0, 0);
         pending.add(to);
         moves.add(m);
     }
@@ -880,7 +880,7 @@ final class PerchBuild {
             slide(m.shown, 0, DOWN, 0, m.slide);
         } else if (m.ticks == m.slide + 1) {
             m.shown.discard();
-            m.shown = display(m.state, m.to, -DOWN * (m.support.getX() - m.to.getX()),
+            m.shown = display(level, m.state, m.to, -DOWN * (m.support.getX() - m.to.getX()),
                     -DOWN * (m.support.getY() - m.to.getY()), -DOWN * (m.support.getZ() - m.to.getZ()));
         } else if (m.ticks == m.slide + 2) {
             slide(m.shown, 0, 0, 0, m.slide);
@@ -905,8 +905,8 @@ final class PerchBuild {
         return false;
     }
 
-    /** A display of {@code state} at the block {@code at}, moved by {@code dx, dy, dz}. */
-    private Display.BlockDisplay display(BlockState state, BlockPos at, float dx, float dy, float dz) {
+    /** A display of {@code state} at the block {@code at}, moved by {@code dx, dy, dz} (also what {@link Gnaw} eats). */
+    static Display.BlockDisplay display(ServerLevel level, BlockState state, BlockPos at, float dx, float dy, float dz) {
         Display.BlockDisplay shown = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
         shown.setPos(at.getX(), at.getY(), at.getZ());
         CompoundTag tag = shown.saveWithoutId(new CompoundTag());
@@ -920,19 +920,29 @@ final class PerchBuild {
 
     /** Moves the display by {@code dx, dy, dz}, smoothly over {@code ticks} on the clients (as {@code /data merge}). */
     private static void slide(Display.BlockDisplay shown, float dx, float dy, float dz, int ticks) {
+        slide(shown, dx, dy, dz, 1, ticks);
+    }
+
+    /** {@link #slide}, scaled to {@code scale} about the block's middle on the way. */
+    static void slide(Display.BlockDisplay shown, float dx, float dy, float dz, float scale, int ticks) {
         CompoundTag tag = shown.saveWithoutId(new CompoundTag());
-        tag.put("transformation", transformation(dx, dy, dz));
+        float in = (1 - scale) / 2;
+        tag.put("transformation", transformation(dx + in, dy + in, dz + in, scale));
         tag.putInt("interpolation_duration", ticks);
         tag.putInt("start_interpolation", 0);
         shown.load(tag);
     }
 
     private static CompoundTag transformation(float dx, float dy, float dz) {
+        return transformation(dx, dy, dz, 1);
+    }
+
+    private static CompoundTag transformation(float dx, float dy, float dz, float scale) {
         CompoundTag t = new CompoundTag();
         t.put("translation", floats(dx, dy, dz));
         t.put("left_rotation", floats(0, 0, 0, 1));
         t.put("right_rotation", floats(0, 0, 0, 1));
-        t.put("scale", floats(1, 1, 1));
+        t.put("scale", floats(scale, scale, scale));
         return t;
     }
 
