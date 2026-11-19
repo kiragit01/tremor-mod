@@ -8,8 +8,8 @@ package tremor.core.shape;
 public final class DrainedBed {
     /** The drained oil reaches this share of its old reach ({@link #outer}). */
     public static final double SHARE = 0.55;
-    /** Ticks the last of the oil holds at its first level (the black lifts in them), then sinks over. */
-    public static final int HOLD = 50, SINK_TICKS = 180;
+    /** Ticks the last of the oil holds at its first level (the cover lifts and the player climbs the fissure in them), then sinks over. */
+    public static final int HOLD = 40, SINK_TICKS = 200;
 
     private DrainedBed() {
     }
@@ -37,7 +37,7 @@ public final class DrainedBed {
         double second = 0.64 + 0.1 * PoolEdge.ragged(angle, phase + 79, 4.1) + (hash(x * 11, z * 5) - 0.5) * 0.07;
         double v = u <= first ? 1 + u / first : u <= second ? 2 + (u - first) / (second - first)
                 : 3 + Math.min(1, (u - second) / (1 - second));
-        return Math.min(v, Math.floor(v) + 0.999);
+        return Math.min(Math.min(v, Math.floor(v) + 0.999), 3.999);
     }
 
     /**

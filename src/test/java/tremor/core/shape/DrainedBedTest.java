@@ -17,6 +17,7 @@ class DrainedBedTest {
                 int x = (int) (Math.cos(angle) * 40), z = (int) (Math.sin(angle) * 40);
                 assertEquals(0, (int) DrainedBed.tide(inner - 1.5, angle, x, z, phase));
                 assertEquals(3, (int) DrainedBed.tide(outer - 0.5, angle, x, z, phase));
+                assertEquals(3, (int) DrainedBed.tide(outer + 6, angle, x, z, phase));
                 boolean middle = false;
                 for (double r = inner - 2; r < outer; r += 0.25) {
                     double t = DrainedBed.tide(r, angle, x, z, phase);

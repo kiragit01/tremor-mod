@@ -290,7 +290,9 @@ final class ShoreCaches {
         retag(d, tag -> {
             tag.put("block_state", NbtUtils.writeBlockState(state));
             bright(tag);
-            pose(tag, new Transformation(m), 0);
+            Transformation whole = new Transformation(m); // decomposed: the codec reads the parts, not the matrix
+            pose(tag, new Transformation(whole.getTranslation(), whole.getLeftRotation(), whole.getScale(),
+                    whole.getRightRotation()), 0);
         });
         level.addFreshEntity(d);
         return d;

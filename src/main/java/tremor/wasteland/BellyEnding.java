@@ -195,6 +195,19 @@ public final class BellyEnding {
         boolean formed;
         /** The last of the lake going down, once the player is on the shore. */
         WastelandScene.Draining draining;
+        /**
+         * Made ready while the player is still in the Depth's cave ({@link #prepare}): the shore formed and waiting for
+         * the climb out ({@link #climbIn}); the fissure they come up in, once made; where on its first step and how
+         * they look (along, across, up, yaw from the stair's line, pitch) and the cover's colour, once they climb in.
+         */
+        boolean prepared;
+        /** The next row (dx from the hole) of the restoring of the plain, or MAX_VALUE when none is going. */
+        int restoreDx = Integer.MAX_VALUE;
+        /** The drained lake's tide bands laid (a tick after the drain, when made ready ahead). */
+        boolean banded;
+        WastelandScene.FarStair far;
+        double[] pose;
+        int cover;
         final List<net.minecraft.world.entity.Display.BlockDisplay> stranded = new ArrayList<>();
         int arrivedAt = -1;
         double phaseOfEdge, arriveAngle;
@@ -223,9 +236,13 @@ public final class BellyEnding {
         int nextHome;
 
         Event(ServerPlayer p) {
+            this(p, p.level().dimension(), p.position());
+        }
+
+        Event(ServerPlayer p, ResourceKey<Level> from, Vec3 at) {
             player = p.getUUID();
-            fromLevel = p.level().dimension();
-            fromPos = p.position();
+            fromLevel = from;
+            fromPos = at;
             fromYaw = p.getYRot();
             fromPitch = p.getXRot();
             seed = nextSeed != null ? nextSeed : p.getRandom().nextLong();
@@ -399,6 +416,60 @@ public final class BellyEnding {
      * also with nothing of theirs in the store (a first run: the calm shore with caches of old loot, no creatures, no
      * lure); false (nothing done) if the ending is in use or there is no wasteland.
      */
+    /** The time a tick the shore made ready ahead of the climb out may take. */
+    private static final long PREPARE_NANOS = 8_000_000;
+    private static final tremor.hollow.TickBudget BUDGET = new tremor.hollow.TickBudget(System::nanoTime);
+    /** Keeps the shore's chunks loaded while it is made ready ahead of the climb out. */
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> SHORE_TICKET =
+            net.minecraft.server.level.TicketType.create("tremor_shore", java.util.Comparator.comparingLong(
+                    net.minecraft.world.level.ChunkPos::toLong));
+    private static final net.minecraft.world.level.ChunkPos SHORE_CHUNK = new net.minecraft.world.level.ChunkPos(HOLE_X >> 4,
+            HOLE_Z >> 4);
+    /** The shore's chunks round the hole: the scene's reach in chunks. */
+    private static final int SHORE_CHUNKS = WastelandScene.AREA / 16 + 2;
+
+    /**
+     * From the Depth's cave, as the player's head comes out in it: the shore made ready out of sight (its pool formed
+     * and drained, the fissure they will come up in), so that the climb out is only a move ({@link #climbIn}). Their
+     * home is where the Depth took them from. Nothing if the ending is in use or there is no wasteland.
+     */
+    public static void prepare(ServerPlayer player, ResourceKey<Level> fromLevel, Vec3 fromPos) {
+        ServerLevel level = player.server.getLevel(Wasteland.KEY);
+        if (event != null || level == null) {
+            return;
+        }
+        event = new Event(player, fromLevel, fromPos);
+        event.prepared = true;
+        event.ticks = FADE_TICKS - 1;
+        level.getChunkSource().addRegionTicket(SHORE_TICKET, SHORE_CHUNK, SHORE_CHUNKS, SHORE_CHUNK);
+        Tremor.LOGGER.info("belly ending: the shore made ready ahead of the climb out");
+    }
+
+    /** Whether the shore made ready for this player can take them now. */
+    public static boolean readyFor(ServerPlayer player) {
+        Event e = event;
+        return e != null && e.prepared && e.player.equals(player.getUUID()) && e.phase == Phase.ENTERING && e.pose == null;
+    }
+
+    /**
+     * The climb out of the Depth's cave, under its cover (the glare of the daylight, {@code colour}; or black, 0): the
+     * player onto the shore's fissure at the same place on its first step as on the cave's top step ({@code along},
+     * {@code across}, {@code up} from its middle, the yaw from the stair's line), so one holding forward climbs on; the
+     * cover falls away there. If the shore is not quite ready, the move waits for it under the cover.
+     */
+    public static void climbIn(ServerPlayer player, double along, double across, double up, float yaw, float pitch,
+                               int colour) {
+        Event e = event;
+        if (!readyFor(player)) {
+            return;
+        }
+        e.pose = new double[]{along, across, up, yaw, pitch};
+        e.cover = colour;
+        if (e.far != null) {
+            land(e, player, player.server.getLevel(Wasteland.KEY));
+        }
+    }
+
     public static boolean enterFromDark(ServerPlayer player) {
         if (event != null || player.server.getLevel(Wasteland.KEY) == null) {
             return false;
@@ -440,26 +511,52 @@ public final class BellyEnding {
     }
 
     private static void entering(Event e, ServerPlayer player, ServerLevel level) {
+        // Made ready ahead of the climb out, while the player watches the cave's roof fall: a few milliseconds a tick,
+        // so the server never stalls there. Under the black (no cave before it) all at once, as ever.
+        BUDGET.start(e.prepared ? PREPARE_NANOS : Long.MAX_VALUE / 4);
         if (e.ticks == FADE_TICKS) {
+            e.restoreDx = -WastelandScene.AREA;
+        }
+        if (e.restoreDx != Integer.MAX_VALUE) {
             // Whatever an earlier visit left (the level is saved) is put back to the plain first.
-            WastelandScene.restore(level, HOLE_X, HOLE_Z);
-        } else if (e.ticks == FADE_TICKS + 1) {
-            e.forming = new WastelandScene.Forming(level, HOLE_X, HOLE_Z, BellyLayout.mix(e.seed, 2));
+            e.restoreDx = WastelandScene.restoreRows(level, HOLE_X, HOLE_Z, e.restoreDx, BUDGET);
+            if (e.restoreDx > WastelandScene.AREA) {
+                e.restoreDx = Integer.MAX_VALUE;
+                long t0 = System.nanoTime();
+                e.forming = new WastelandScene.Forming(level, HOLE_X, HOLE_Z, BellyLayout.mix(e.seed, 2), false);
+                Tremor.LOGGER.info("belly ending: restored in {} server ticks, the forming laid out in {} ms",
+                        e.ticks - FADE_TICKS + 1, (System.nanoTime() - t0) / 1_000_000);
+            }
         } else if (e.forming != null) {
-            for (int i = 0; i < FORM_PER_TICK; i++) {
+            for (int i = 0; e.prepared ? BUDGET.hasTime() : i < FORM_PER_TICK; i++) {
                 if (!e.forming.tick(level)) {
                     e.forming = null;
                     e.formed = true;
                     // The oil that chased the player through the tunnels was this pool draining down into them.
+                    long t0 = System.nanoTime();
                     e.draining = WastelandScene.drain(level, HOLE_X, HOLE_Z, BellyLayout.mix(e.seed, 2));
-                    Tremor.LOGGER.info("belly ending: the pool formed and drained in {} server ticks",
-                            e.ticks - FADE_TICKS);
+                    Tremor.LOGGER.info("belly ending: the pool formed and drained in {} server ticks (the drain {} ms)",
+                            e.ticks - FADE_TICKS, (System.nanoTime() - t0) / 1_000_000);
+                    if (!e.prepared) {
+                        e.draining.bands(level);
+                        e.banded = true;
+                    }
                     break;
                 }
             }
-        } else if (e.formed && e.arrivedAt < 0) {
-            arrive(e, player, level);
-        } else if (e.arrivedAt >= 0 && e.ticks == e.arrivedAt + ARRIVE_TICKS) {
+        } else if (e.formed && !e.banded) {
+            long t0 = System.nanoTime();
+            e.draining.bands(level);
+            e.banded = true;
+            Tremor.LOGGER.info("belly ending: the tide bands laid in {} ms", (System.nanoTime() - t0) / 1_000_000);
+        } else if (e.formed && e.far == null) {
+            ready(e, level);
+            if (!e.prepared || e.pose != null) {
+                land(e, player, level);
+            }
+        } else if (e.prepared && e.arrivedAt < 0 && e.pose == null && !tremor.depth.Depth.is(player.level())) {
+            end(player.server, false); // the run ended some other way: no climb out after all
+        } else if (!e.prepared && e.arrivedAt >= 0 && e.ticks == e.arrivedAt + ARRIVE_TICKS) {
             blackout(player, false, FADE_TICKS);
             e.phase = Phase.SHORE;
             e.ticks = 0;
@@ -469,31 +566,68 @@ public final class BellyEnding {
     }
 
     /** The move to the shore under the black: the store's mobs set waiting, the caches laid, the lure given. */
-    private static void arrive(Event e, ServerPlayer player, ServerLevel level) {
-        e.arrivedAt = e.ticks;
+    private static void ready(Event e, ServerLevel level) {
         e.phaseOfEdge = PoolEdge.phase(BellyLayout.mix(e.seed, 2));
         e.arriveAngle = new Random(BellyLayout.mix(e.seed, 1)).nextDouble() * 2 * Math.PI;
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge)
                 + (ShoreCaches.look == ShoreCaches.Look.RUBBLE ? ARRIVE_BEYOND : ARRIVE_BACK);
         int cx = (int) Math.floor(HOLE_X + 0.5 + Math.cos(e.arriveAngle) * r);
         int cz = (int) Math.floor(HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * r);
-        // On the upper terrace, out of reach of the last of the oil going down over the lower ones: out (or in) to it.
+        // On the upper terrace, out of reach of the last of the oil going down over the lower ones, and the ground
+        // before it toward the lake too: out (or in) to it.
         int upper = WastelandScene.TOP - WastelandScene.DRAIN_DROP + 2;
-        for (int k = 0; k <= 24 && WastelandScene.ringTop(level, cx, cz) != upper; k++) {
+        double ox = -Math.cos(e.arriveAngle), oz = -Math.sin(e.arriveAngle);
+        for (int k = 0; k <= 24 && (WastelandScene.ringTop(level, cx, cz) != upper
+                || WastelandScene.ringTop(level, (int) Math.floor(cx + 0.5 + 2 * ox), (int) Math.floor(cz + 0.5 + 2 * oz)) != upper); k++) {
             double rk = r + (k % 2 == 0 ? k / 2 : -(k + 1) / 2) * 0.8;
             cx = (int) Math.floor(HOLE_X + 0.5 + Math.cos(e.arriveAngle) * rk);
             cz = (int) Math.floor(HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * rk);
         }
-        double x = cx + 0.5, z = cz + 0.5;
-        // Up out of a crack in the drained ring, as from the cave's way out: on its step, the eyes over the ground.
-        double y = WastelandScene.climbOut(level, cx, cz, e.arriveAngle, BellyLayout.mix(e.seed, 7));
+        // The fissure the cave's way out comes up in, its mouth here.
+        e.far = WastelandScene.climbOut(level, cx, cz, e.arriveAngle, BellyLayout.mix(e.seed, 7));
+        if (e.far == null) { // never so on the upper terrace; a stand on the ground all the same
+            e.far = new WastelandScene.FarStair(cx + 0.5, surface(level, cx, cz), cz + 0.5,
+                    (int) -Math.signum(Math.round(Math.cos(e.arriveAngle))), (int) -Math.signum(Math.round(Math.sin(e.arriveAngle))), List.of());
+        }
+        Tremor.LOGGER.info("belly ending: the fissure ready, its first step at {} {} {}", e.far.x(), e.far.y(), e.far.z());
+    }
+
+    /**
+     * The move onto the shore: into the fissure's first step (where the cave's top step was, when climbed into), the
+     * store's mobs set waiting, the caches laid, the lure given, the last of the lake set going down.
+     */
+    private static void land(Event e, ServerPlayer player, ServerLevel level) {
+        e.arrivedAt = e.ticks;
+        WastelandScene.FarStair f = e.far;
+        float stairYaw = (float) Math.toDegrees(Math.atan2(-f.dx(), f.dz()));
+        double x = f.x(), y = f.y(), z = f.z();
+        float yaw = stairYaw, pitch = 5;
+        if (e.pose != null) {
+            double along = Math.max(-0.7, Math.min(0.7, e.pose[0])), across = Math.max(-0.7, Math.min(0.7, e.pose[1]));
+            x += along * f.dx() - across * f.dz();
+            z += along * f.dz() + across * f.dx();
+            y += Math.max(0, Math.min(1.2, e.pose[2]));
+            yaw = stairYaw + (float) e.pose[3];
+            pitch = (float) e.pose[4];
+        }
         Tremor.LOGGER.info("belly ending: arriving at {} {} {}", x, y, z);
-        float yaw = (float) Math.toDegrees(Math.atan2(-(HOLE_X + 0.5 - x), HOLE_Z + 0.5 - z));
+        Vec3 motion = player.getDeltaMovement();
         moving = true;
         try {
-            player.teleportTo(level, x, Double.isNaN(y) ? surface(level, cx, cz) : y, z, Set.of(), yaw, 5);
+            player.teleportTo(level, x, y, z, Set.of(), yaw, pitch);
         } finally {
             moving = false;
+        }
+        if (e.pose != null) {
+            // The climb goes on: the cover falls away as the eyes adjust (or the black lifts), on the far side at once.
+            player.setDeltaMovement(new Vec3(0, Math.max(0, motion.y), 0));
+            player.hurtMarked = true;
+            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, e.cover != 0 ? 30 : 10, e.cover, 1));
+            e.phase = Phase.SHORE;
+            e.ticks = 0;
+            status(player, "SHORE");
+            Tremor.LOGGER.info("belly ending: climbed in from the cave, on the shore, the cover ({}) falling away",
+                    e.cover != 0 ? "glare" : "black");
         }
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
@@ -516,7 +650,7 @@ public final class BellyEnding {
         strand(e, level, player);
         // Last, on the ground as it lies now: the oil standing over the lower terraces, going down as the black lifts.
         if (e.draining != null) {
-            e.draining.start(level, x, z);
+            e.draining.start(level, f.x() + (WastelandScene.FAR_STEPS - 1) * f.dx(), f.z() + (WastelandScene.FAR_STEPS - 1) * f.dz());
         }
         if (!e.waiting.isEmpty()) {
             ItemStack lure = new ItemStack(TremorItems.BELLY_LURE.get());
@@ -688,6 +822,20 @@ public final class BellyEnding {
         }
         if (e.phase == Phase.SHORE) {
             ShoreCaches.tick(e.caches, level, player);
+            // The lake's oil running down the fissure the player came up: thin threads down its walls a while.
+            if (e.far != null && !e.far.walls().isEmpty() && e.ticks < 900 && level.random.nextDouble() < 0.3) {
+                BlockPos w = e.far.walls().get(level.random.nextInt(e.far.walls().size()));
+                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    if (level.getBlockState(w.relative(d)).isAir()) { // its face to the slot
+                        double along = (level.random.nextDouble() - 0.5) * 0.8;
+                        level.sendParticles(player, net.minecraft.core.particles.ParticleTypes.SQUID_INK, true,
+                                w.getX() + 0.5 + d.getStepX() * 0.56 + (d.getStepX() == 0 ? along : 0), w.getY() + 0.9,
+                                w.getZ() + 0.5 + d.getStepZ() * 0.56 + (d.getStepZ() == 0 ? along : 0),
+                                0, 0, -1, 0, 0.04 + 0.03 * level.random.nextDouble());
+                        break;
+                    }
+                }
+            }
         }
         if (e.phase == Phase.SHORE && e.ticks >= e.nextRise && !e.waiting.isEmpty()) {
             for (int s = 0; s < SHORE_MAX; s++) {
@@ -1154,6 +1302,9 @@ public final class BellyEnding {
         }
         ServerPlayer player = server.getPlayerList().getPlayer(e.player);
         ServerLevel wasteland = server.getLevel(Wasteland.KEY);
+        if (e.prepared && wasteland != null) {
+            wasteland.getChunkSource().removeRegionTicket(SHORE_TICKET, SHORE_CHUNK, SHORE_CHUNKS, SHORE_CHUNK);
+        }
         if (e.phase != Phase.HOME && wasteland != null) {
             endShore(e, player, wasteland);
             if (bringHome && player != null && Wasteland.is(player.level())) {
