@@ -42,6 +42,8 @@ public final class ClosingSchedule {
     private long pausedUntil;
     private long lastLure = Long.MIN_VALUE / 2;
     private int lures;
+    /** The closing goes at this share of its speed: less once a broken heart added time ({@link HeartClock#pace}). */
+    private double pace = 1;
 
     public ClosingSchedule(Params params) {
         this.params = params;
@@ -88,7 +90,12 @@ public final class ClosingSchedule {
 
     /** The closing speed now, blocks per second (also during the grace and pauses, when it does not apply). */
     public double speed() {
-        return params.baseSpeed() + params.noiseFactor() * noise;
+        return (params.baseSpeed() + params.noiseFactor() * noise) * pace;
+    }
+
+    /** From now on the closing goes at {@code pace} (0..1) of its speed; it never goes back. */
+    public void pace(double pace) {
+        this.pace = Math.max(0, Math.min(1, pace));
     }
 
     /** The smoothed noise, loudness per second. */

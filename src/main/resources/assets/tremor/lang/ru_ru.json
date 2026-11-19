@@ -231,6 +231,8 @@
   "tremor.configuration.hollow.fadeTicks": "Затемнение (тики)",
   "tremor.configuration.hollow.settleTicks": "Темнота после переноса (тики)",
   "tremor.configuration.hollow.maxEvents": "Событий одновременно",
+  "tremor.configuration.hollow.heartsByMass": "Сердец по числу слитых тварей",
+  "tremor.configuration.hollow.heartBonusSeconds": "Время за каждое сердце (секунды)",
   "block.tremor.heart_node": "Узел",
   "block.tremor.mire": "Топь",
   "block.tremor.oil": "Мазут",

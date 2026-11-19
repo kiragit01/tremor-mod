@@ -231,6 +231,8 @@
   "tremor.configuration.hollow.fadeTicks": "Fade to black (ticks)",
   "tremor.configuration.hollow.settleTicks": "Dark after arriving (ticks)",
   "tremor.configuration.hollow.maxEvents": "Events at the same time",
+  "tremor.configuration.hollow.heartsByMass": "Hearts by the merged tremors",
+  "tremor.configuration.hollow.heartBonusSeconds": "Time for each heart (seconds)",
   "block.tremor.heart_node": "Heart Node",
   "block.tremor.mire": "Mire",
   "block.tremor.oil": "Oil",
