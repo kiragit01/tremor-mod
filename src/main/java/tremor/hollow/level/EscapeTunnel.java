@@ -57,7 +57,7 @@ public record EscapeTunnel(Set<Long> carve, Set<Long> floor) {
         VoxelGrid dug = grid.copy();
         way.applyTo(dug);
         Set<Long> keep = new HashSet<>();
-        keep.add(way.node());
+        keep.addAll(way.nodes());
         for (long cell : way.fill()) {
             if (way.network().contains(CellKey.above(cell, 1))) {
                 keep.add(cell); // the floor of a way

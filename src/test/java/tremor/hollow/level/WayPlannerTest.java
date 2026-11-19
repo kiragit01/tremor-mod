@@ -744,4 +744,91 @@ class WayPlannerTest {
         // A cave: rock up to the top of the grid.
         assertFalse(WayPlanner.nearSurface(widenedTunnel(1), 0, 0, 0));
     }
+
+    /**
+     * Several nodes (a hollow of merged tremors): each with its own way from the player, in the usual length, all
+     * under the ground, at least {@link WayPlanner#NODE_APART} apart and well spread round the player; as many as fit,
+     * at least one. The places that had room for fewer are counted (the report tells how many).
+     */
+    /**
+     * Steps on foot of the clean run to all of {@code nodes} in {@code grid} (all open) from the player at the origin:
+     * the best order, each next one walked to from the one just broken.
+     */
+    private static int tour(VoxelGrid grid, List<Long> nodes) {
+        int n = nodes.size();
+        int[][] between = new int[n + 1][n];
+        for (int from = 0; from <= n; from++) {
+            long at = from == n ? CellKey.of(0, 0, 0) : nodes.get(from);
+            WayPlanner.Walk walk = WayPlanner.distances(grid, CellKey.x(at), CellKey.y(at), CellKey.z(at), 1000);
+            for (int to = 0; to < n; to++) {
+                between[from][to] = distance(walk, nodes.get(to));
+            }
+        }
+        int best = Integer.MAX_VALUE;
+        int[][] orders = n == 1 ? new int[][] {{0}} : n == 2 ? new int[][] {{0, 1}, {1, 0}}
+                : new int[][] {{0, 1, 2}, {0, 2, 1}, {1, 0, 2}, {1, 2, 0}, {2, 0, 1}, {2, 1, 0}};
+        for (int[] order : orders) {
+            int steps = between[n][order[0]];
+            for (int k = 1; k < n; k++) {
+                steps += between[order[k - 1]][order[k]];
+            }
+            best = Math.min(best, steps);
+        }
+        return best;
+    }
+
+    @Test
+    void severalNodesLieInDifferentEndsEachWithItsOwnWay() {
+        int plans = 0;
+        int short_ = 0;
+        StringBuilder tours = new StringBuilder();
+        StringBuilder fewer = new StringBuilder();
+        for (int nodes = 2; nodes <= 3; nodes++) {
+            WayPlanner.Params params = new WayPlanner.Params(40, 60, 12, 3, 5, nodes);
+            for (long seed = 0; seed < 8; seed++) {
+                VoxelGrid hills = ground((x, z) -> (int) Math.round(4 * Math.sin(x / 7.0) * Math.cos(z / 9.0)));
+                VoxelGrid[] grids = {widenedTunnel(seed), field(), hills};
+                for (int g = 0; g < grids.length; g++) {
+                    VoxelGrid grid = grids[g];
+                    String what = new String[] {"tunnel", "field", "hills"}[g] + ", " + nodes + " nodes, seed " + seed;
+                    WayPlanner.Plan plan = WayPlanner.plan(grid, GAME, 0, 0, 0, params, seed);
+                    plans++;
+                    VoxelGrid dug = check(grid, GAME, plan, what);
+                    assertEquals(nodes, plan.wanted());
+                    assertTrue(plan.nodes().size() >= 1 && plan.nodes().size() <= nodes, what);
+                    assertEquals(plan.node(), (long) plan.nodes().get(0), what);
+                    if (plan.nodes().size() < nodes) {
+                        short_++;
+                        fewer.append(" ").append(what).append(" (").append(plan.nodes().size()).append(")");
+                    }
+                    VoxelGrid reach = dug.copy();
+                    plan.nodes().forEach(reach::carve);
+                    WayPlanner.Walk walk = WayPlanner.distances(reach, 0, 0, 0, 400);
+                    for (int i = 0; i < plan.nodes().size(); i++) {
+                        long node = plan.nodes().get(i);
+                        assertFalse(open(dug, node), what + ": the node is not placed");
+                        assertFalse(plan.way().contains(node), what);
+                        assertEquals((int) plan.lengths().get(i), distance(walk, node), what + ": steps to node " + i);
+                        // A way after the first is dug only a few steps off the usual length.
+                        assertTrue(plan.lengths().get(i) >= 40 - 15 && plan.lengths().get(i) <= 60 + 15,
+                                what + ": node " + i + " is " + plan.lengths().get(i) + " steps away");
+                        for (int j = 0; j < i; j++) {
+                            long other = plan.nodes().get(j);
+                            double apart = Math.sqrt(square(CellKey.x(node) - CellKey.x(other))
+                                    + square(CellKey.y(node) - CellKey.y(other))
+                                    + square(CellKey.z(node) - CellKey.z(other)));
+                            assertTrue(apart >= WayPlanner.NODE_APART, what + ": nodes " + j + " and " + i + " "
+                                    + apart + " apart");
+                        }
+                    }
+                    tours.append(String.format(java.util.Locale.ROOT, "%n  %s: %d hearts, %s steps to each, %d steps "
+                            + "to all in the best order", what, plan.nodes().size(), plan.lengths(), tour(reach,
+                            plan.nodes())));
+                }
+            }
+        }
+        System.out.println("Several nodes: " + short_ + " of " + plans + " places had room for fewer:" + fewer
+                + "%nThe clean runs:".formatted() + tours);
+        assertTrue(short_ <= plans / 4, short_ + " of " + plans + " places had room for fewer nodes:" + fewer);
+    }
 }
