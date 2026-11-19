@@ -1,0 +1,149 @@
+# QA (proto/qa-base), a base and the perch in survival on a plain flat field.
+# h: a closed house (cobblestone footing, oak plank walls, a roof of planks one thick, the ground for its floor), a
+#    chest of things inside against the west wall, the player inside jumping; a hunting tremor (anger held) outside
+#    to the west. Frames from behind the player (h*, tinted copies), belly list after, info.
+# s: the same house a second time with a seeking tremor (AWAKENING, not held): the Awakening after the breach.
+# p: a hunting tremor (held) and a player on a cobblestone pillar 8 high; then the player walks off along a bridge
+#    (p*, frames from behind); stills of the whole from the side.
+# Awakenings hang in a build-up of 600 s and are stopped by command; lethal off, no crater.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-base.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -900.5 180 38
+wait 40
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 230 -840 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.crowdDistance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+config awakening.buildupSeconds 600
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd effect give @s minecraft:invisibility 99999 0 true
+cmd clear @s
+hud off
+log --- h: a house, a hunting tremor (held) to the west; walls x 278..284 z -904..-898
+cmd fill 278 201 -904 284 201 -898 minecraft:cobblestone
+cmd fill 278 202 -904 284 204 -898 minecraft:oak_planks
+cmd fill 278 205 -904 284 205 -898 minecraft:oak_planks
+cmd fill 279 201 -903 283 204 -899 minecraft:air
+cmd setblock 279 201 -901 minecraft:chest[facing=east]{Items:[{Slot:0b,id:"minecraft:diamond",count:5},{Slot:1b,id:"minecraft:bread",count:12},{Slot:2b,id:"minecraft:iron_pickaxe",count:1}]}
+cmd tp @s 282.5 201.0 -900.5 90 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 270 200 -901
+cmd tremor stage hunting
+cmd tremor hold on
+wait 20
+hold jump 30
+cmd tremor info
+view back
+tint on
+every 10 h
+wait 600
+hold jump 20
+wait 600
+cmd tremor info
+cmd tremor belly list
+hold jump 20
+wait 600
+every 0 h
+tint off
+cmd tremor info
+cmd tremor belly list
+view first
+cmd gamemode spectator
+cmd tp @s 271.5 204.5 -900.5 270 20
+wait 20
+screenshot h_outside
+cmd tp @s 281.5 203.5 -900.5 90 30
+wait 10
+screenshot h_inside
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+wait 40
+log --- s: the same house at z -944..-938, a seeking tremor (AWAKENING, not held) to the west
+cmd fill 278 201 -944 284 201 -938 minecraft:cobblestone
+cmd fill 278 202 -944 284 204 -938 minecraft:oak_planks
+cmd fill 278 205 -944 284 205 -938 minecraft:oak_planks
+cmd fill 279 201 -943 283 204 -939 minecraft:air
+cmd setblock 279 201 -941 minecraft:chest[facing=east]{Items:[{Slot:0b,id:"minecraft:diamond",count:5}]}
+cmd tp @s 282.5 201.0 -940.5 90 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 272 200 -941
+cmd tremor stage awakening
+wait 10
+hold jump 30
+view back
+tint on
+every 10 s
+wait 600
+hold jump 10
+wait 600
+every 0 s
+tint off
+cmd tremor info
+cmd tremor belly list
+view first
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd gamemode spectator
+wait 40
+log --- p: a hunting tremor (held) and the player on a pillar 8 high at 320 -920, a bridge east along y 208
+cmd fill 320 201 -920 320 208 -920 minecraft:cobblestone
+cmd fill 321 208 -920 334 208 -920 minecraft:cobblestone
+cmd tp @s 320.5 209.0 -919.5 -90 40
+cmd gamemode survival
+wait 20
+cmd tremor spawn 308 200 -920
+cmd tremor stage hunting
+cmd tremor hold on
+wait 10
+hold jump 20
+view back
+every 20 p
+wait 400
+hold jump 10
+wait 400
+hold jump 10
+wait 400
+cmd tremor info
+log --- p: off along the bridge
+hold forward 45
+hold jump 10
+wait 400
+hold jump 10
+wait 400
+hold jump 10
+wait 400
+every 0 p
+cmd tremor info
+view first
+cmd gamemode spectator
+cmd tp @s 326.5 207.0 -898.5 180 18
+wait 20
+screenshot p_side_south
+cmd tp @s 345.5 210.0 -922.5 90 18
+wait 10
+screenshot p_side_east
+cmd tremor awaken stop
+cmd tremor despawn all
+hud on
+quit
