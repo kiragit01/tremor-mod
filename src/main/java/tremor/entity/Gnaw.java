@@ -89,8 +89,12 @@ public final class Gnaw {
     /** Ticks its bump has stood with the prey near and something between. */
     private int still;
     private boolean gnawing;
-    /** Through: it goes in for the player, its brain still waiting (it would go after an old sound). */
+    /**
+     * Going up to the wall it will gnaw (to {@link #approachTo}), or through, in for the player (null): its brain still
+     * waiting (it would go after an old sound, or roam).
+     */
     private boolean approaching;
+    private Vec3 approachTo;
     private long since;
     private int eaten;
     /** The block it works on now, the ticks it has worked and needs, the crack shown. */
@@ -148,18 +152,22 @@ public final class Gnaw {
         if (block == GnawRules.NONE) {
             if (gnawing && player != null) {
                 approachUntil = now + APPROACH_TICKS; // through: nothing between it and them now
+                approachTo = null;
                 nextApproach = now + 2; // once the graph has the hole
                 stop(now, "through to " + player.getGameProfile().getName());
             } else if (gnawing) {
                 stop(now, "the prey is gone or out of reach");
+            } else if (approachTo != null) {
+                approachUntil = Long.MIN_VALUE; // nothing between any more: the brain goes on
+                approachTo = null;
             }
             still = 0;
         }
         approaching = player != null && now < approachUntil && !gnawing && !entity.frenzy();
         if (approaching && now >= nextApproach) {
             nextApproach = now + APPROACH_EVERY;
-            runtime.brainGo(entity, new Vec3(player.getX(), player.getY(), player.getZ()),
-                    TremorEntity.TargetKind.ROAM, 0, false);
+            runtime.brainGo(entity, approachTo != null ? approachTo
+                    : new Vec3(player.getX(), player.getY(), player.getZ()), TremorEntity.TargetKind.ROAM, 0, false);
         }
         if (block == GnawRules.NONE) {
             return;
@@ -169,9 +177,21 @@ public final class Gnaw {
             if (still < (entity.frenzy() ? FRENZY_SETTLE_TICKS : SETTLE_TICKS)) {
                 return;
             }
+            Vec3 at = entity.crawler().position();
+            if (Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) > GnawRules.range(entity.frenzy())) {
+                // Too far to gnaw from: first up to the wall, beside the block in the way on its side.
+                still = 0;
+                Vec3 c = VoxelPos.center(block);
+                double dx = at.x() - c.x(), dz = at.z() - c.z(), d = Math.max(1e-6, Math.hypot(dx, dz));
+                approachTo = new Vec3(c.x() + dx / d * 1.2, c.y(), c.z() + dz / d * 1.2);
+                approachUntil = now + APPROACH_TICKS;
+                nextApproach = now;
+                return;
+            }
             gnawing = true;
             approaching = false;
             approachUntil = Long.MIN_VALUE;
+            approachTo = null;
             since = now;
             eaten = 0;
             if (!entity.frenzy()) {
@@ -255,8 +275,8 @@ public final class Gnaw {
         }
         Vec3 at = crawler.position();
         double up = player.getY() - at.y();
-        return Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) <= GnawRules.range(frenzy)
-                && up <= GnawRules.height(frenzy) && up >= -GnawRules.HEIGHT ? player : null;
+        return Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) <= Math.max(GnawRules.SEEK,
+                GnawRules.range(frenzy)) && up <= GnawRules.height(frenzy) && up >= -GnawRules.HEIGHT ? player : null;
     }
 
     /**

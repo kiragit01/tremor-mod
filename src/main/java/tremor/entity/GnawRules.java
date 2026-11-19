@@ -25,7 +25,12 @@ final class GnawRules {
     static final double MASS_POWER = 0.75;
     /** ...and one in a frenzy this many times faster again. */
     static final double FRENZY_SPEEDUP = 3;
-    /** It eats toward a prey at most this far from its bump (blocks, across)... */
+    /**
+     * Walled off from a prey this near (blocks, across), its way to them failing, it comes up to what stands between
+     * (a sealed box: its search found no way in nor anywhere near, the third run)...
+     */
+    static final double SEEK = 16;
+    /** ...and eats toward a prey at most this far from its bump (blocks, across)... */
     static final double RANGE = 6;
     /** ...and this far above or below it (as far as an Awakening reaches up)... */
     static final double HEIGHT = AwakeningRules.REACH_HEIGHT;

@@ -30,10 +30,11 @@ cmd effect give @s minecraft:saturation 99999 0 true
 cmd clear @s
 cmd give @s minecraft:cobblestone 64
 log --- e: one tremor beside box A
-# Box A: walls x 278..282, z -902..-898, y 201..203, a roof at y 204; the player in the middle, facing east.
-cmd fill 278 201 -902 282 204 -898 minecraft:cobblestone
+# Box A: walls x 278..282, z -902..-898, y 201..203, a roof six thick at y 204..209 (a thinner one it leaps or
+# dives through); the player against the east wall facing it: the side nearest the player is the one it comes at.
+cmd fill 278 201 -902 282 209 -898 minecraft:cobblestone
 cmd fill 279 201 -901 281 203 -899 minecraft:air
-cmd tp @s 280.5 201.0 -899.5 270 35
+cmd tp @s 281.5 201.0 -899.5 270 40
 cmd gamemode survival
 wait 20
 cmd tremor spawn 286 200 -900
@@ -88,7 +89,7 @@ cmd tremor awaken stop
 wait 40
 log --- m: three tremors merged into one beside box B
 # Box B: walls x 278..282, z -942..-938, as box A.
-cmd fill 278 201 -942 282 204 -938 minecraft:cobblestone
+cmd fill 278 201 -942 282 209 -938 minecraft:cobblestone
 cmd fill 279 201 -941 281 203 -939 minecraft:air
 cmd tp @s 300.5 212.0 -931.5 180 38
 cmd tremor spawn 290 200 -940 add
@@ -101,7 +102,7 @@ cmd execute positioned 292 201 -940 run tremor goto 286 200 -940
 wait 100
 cmd execute positioned 286 201 -940 run tremor stop
 cmd execute positioned 286 201 -940 run tremor info
-cmd tp @s 280.5 201.0 -939.5 270 35
+cmd tp @s 281.5 201.0 -939.5 270 40
 cmd gamemode survival
 cmd execute positioned 286 201 -940 run tremor stage hunting
 cmd execute positioned 286 201 -940 run tremor hold on
