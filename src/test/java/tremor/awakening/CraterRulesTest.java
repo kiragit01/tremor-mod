@@ -94,6 +94,11 @@ class CraterRulesTest {
             return new CraterRules.Dig(TOP, list);
         }
 
+        /** As {@link #dig(int[]...)}, a rift's: a kept block hangs in the air ({@link CraterRules.Shape#hangs}). */
+        CraterRules.Dig hangingDig(int[]... columns) {
+            return new CraterRules.Dig(TOP, dig(columns).columns(), true);
+        }
+
         /** Runs the dig to the end, checking {@code after} after every step. */
         void run(CraterRules.Dig dig, Consumer<World> after) {
             int steps = 0;
@@ -189,6 +194,23 @@ class CraterRulesTest {
         assertEquals(SOLID, buried.at(0, 61, 0), "beside the chest");
         assertEquals(AIR, buried.at(0, 62, 0));
         assertTrue(deep.column(1, 0).ended() && deep.column(0, 0).ended());
+    }
+
+    @Test
+    void aRiftLeavesAKeptBlockHangingInTheAir() {
+        // The owner, 2026-11-19: no pillar of ground under what a rift may not break; it hangs.
+        World world = new World().set(0, 62, 0, KEEP);
+        CraterRules.Dig dig = world.hangingDig(column(0, 0, 4), column(1, 0, 4));
+        world.run(dig);
+        assertEquals(KEEP, world.at(0, 62, 0));
+        for (int y = 60; y <= 63; y++) {
+            if (y != 62) {
+                assertEquals(AIR, world.at(0, y, 0), "its column at " + y);
+            }
+            assertEquals(AIR, world.at(1, y, 0), "beside it at " + y);
+        }
+        assertFalse(dig.column(0, 0).ended());
+        assertTrue(dig.column(0, 0).through());
     }
 
     @Test

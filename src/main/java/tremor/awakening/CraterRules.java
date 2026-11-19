@@ -29,7 +29,7 @@ import java.util.function.BooleanSupplier;
  * A kept block (a block entity, {@code #tremor:protected}, an unbreakable or burning block, the spawn protection, what
  * is not loaded) is never carved, nor is a block fixed to it (a whole block or anything to bump into touching it): it
  * ends its column for good (nothing below it is carved either), so a kept block stands on a pillar of the ground under
- * it. A fluid in the crater (a pond, a stream, the edge of a lake, the water the player stood in) is carved like the
+ * it; but a rift's hangs in the air ({@link Shape#hangs}). A fluid in the crater (a pond, a stream, the edge of a lake, the water the player stood in) is carved like the
  * rest, no column stops at it: the fluid around is plugged at its own blocks (below), and the walls of the crater keep
  * their shape.
  * <p>
@@ -116,6 +116,14 @@ public final class CraterRules {
 
         /** Layers the column waits after the first ones begin: the order the ground caves in ({@link Dig}). */
         int delayAt(int dx, int dz);
+
+        /**
+         * Whether a kept block hangs in the air: its column goes on under it, and the blocks touching it go too, so no
+         * pillar of ground is left under it. Else it ends its column for good (a crater's).
+         */
+        default boolean hangs() {
+            return false;
+        }
     }
 
     /** What the dig does to the world; the world must see each change at once. */
@@ -313,7 +321,7 @@ public final class CraterRules {
 
         /** The dig of the columns planned (all of them once {@link #done}); asked once. */
         public Dig dig() {
-            return new Dig(y, columns);
+            return new Dig(y, columns, shape.hangs());
         }
     }
 
@@ -381,6 +389,7 @@ public final class CraterRules {
     public static final class Dig {
         /** Layers of a pass: a chunk gets as many ahead of the next for a moment. */
         public static final int PASS = 4;
+        private final boolean hangs;
         private final int top;
         private final List<Column> columns;
         private final Map<Long, Column> byPosition = new HashMap<>();
@@ -401,6 +410,12 @@ public final class CraterRules {
          * @param columns the crater's columns, the nearest to the centre first
          */
         public Dig(int top, List<Column> columns) {
+            this(top, columns, false);
+        }
+
+        /** As {@link #Dig(int, List)}; {@code hangs}: a kept block hangs in the air ({@link Shape#hangs}). */
+        public Dig(int top, List<Column> columns, boolean hangs) {
+            this.hangs = hangs;
             this.top = top;
             this.columns = List.copyOf(columns);
             int low = Integer.MAX_VALUE;
@@ -467,6 +482,11 @@ public final class CraterRules {
             return byPosition.get(key(x, z));
         }
 
+        /** Whether a kept block hangs in the air ({@link Shape#hangs}) rather than ending its column. */
+        public boolean hangs() {
+            return hangs;
+        }
+
         /** Whether every column is through or stopped. */
         public boolean done() {
             return pass >= passes;
@@ -520,7 +540,15 @@ public final class CraterRules {
             int z = column.z;
             Cell cell = cells.at(x, y, z);
             boolean ground = cell != Cell.AIR && cell != Cell.PLANT;
-            if (cell == Cell.KEEP || ground && touchesKeep(cells, x, y, z)) {
+            if (hangs && cell == Cell.KEEP) {
+                // A rift leaves it hanging in the air, no pillar of ground under it (the owner, 2026-11-19).
+                if (y <= top) {
+                    column.open = false;
+                }
+                column.next = y - 1;
+                return;
+            }
+            if (cell == Cell.KEEP || ground && !hangs && touchesKeep(cells, x, y, z)) {
                 column.ended = true;
                 return;
             }

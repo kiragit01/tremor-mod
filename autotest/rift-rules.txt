@@ -1,8 +1,8 @@
 # The rift keeps the crater's rules: /tremor crater rift 40 at 1300 201 300 facing south (yaw 0), on a block of ground
 # in the sky (x 1270..1330, z 270..330, y 150..200: stone, dirt, grass on top). Its shape there (RiftShape for that
 # swallow point and the autotest seed 1337, length 40, yaw 0): 33 deep at the swallow point, from z 278 to z 317.
-# A block of #tremor:protected (reinforced deepslate, dx 0 dz -6, in the grass) is kept, on a pillar of the ground
-# under it (the columns beside it end where they touch it); a chest with things in it (dx 1 dz -3, on the grass, the floor 33 deep there) goes, and what it held lies in
+# A block of #tremor:protected (reinforced deepslate, dx 0 dz -6, in the grass) is kept, hanging in the air with no
+# pillar of ground under it (the owner, 2026-11-19); a chest with things in it (dx 1 dz -3, on the grass, the floor 33 deep there) goes, and what it held lies in
 # the rift; another crater's cache (dx 0 dz 3, on the grass, the floor 32 deep there) is not carved but comes down whole
 # with the ground to lie on the bottom, what it holds in it; water in a channel across the rift (dz -12, in the grass
 # layer, dx -12..5) is carved inside it and plugged where it touches it, also after its neighbours are updated.
@@ -57,15 +57,15 @@ cmd tp @s 1300.5 245 300.5 0 89.9
 wait 20
 screenshot 14_after_above
 
-log --- 1. the protected block is kept, on its pillar (the columns beside it end where they touch it, as a crater's do)
+log --- 1. the protected block is kept, hanging in the air: no pillar of ground under it (a crater's stands on one)
 cmd execute if block 1300 200 294 minecraft:reinforced_deepslate
-cmd execute if block 1300 199 294 minecraft:dirt
-cmd execute if block 1300 190 294 minecraft:stone
+cmd execute if block 1300 199 294 minecraft:air
+cmd execute if block 1300 190 294 minecraft:air
 cmd execute if block 1302 190 294 minecraft:air
 cmd execute if block 1298 190 294 minecraft:air
 cmd tp @s 1293.5 195 291.5 315 20
 wait 20
-screenshot 20_pillar
+screenshot 20_hanging
 
 log --- 2. the chest is gone, its things lie in the rift (not on the bottom yet if still falling)
 cmd execute if block 1301 201 297 minecraft:air
