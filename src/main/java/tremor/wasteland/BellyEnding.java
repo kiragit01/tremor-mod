@@ -80,16 +80,24 @@ public final class BellyEnding {
     /** At most this many mobs about the shore at once; the rest stay under until one is taken. */
     static final int SHORE_MAX = 12;
     /**
-     * The first comes up this many ticks after the black starts lifting (a stillness of about a second and a half once
-     * it has), then one every RISE_EVERY, each rising RISE_TICKS; the nearest places first.
+     * The first comes up this many ticks after the black starts lifting (as the last of the lake goes down off the bed
+     * it rises from, {@link WastelandScene.Draining}), then one every RISE_EVERY, each rising RISE_TICKS; the nearest
+     * places first.
      */
-    static final int FIRST_RISE = 40, RISE_EVERY = 22, RISE_TICKS = 50;
+    static final int FIRST_RISE = WastelandScene.Draining.HOLD + WastelandScene.Draining.SINK_TICKS - 30 - 40,
+            RISE_EVERY = 22, RISE_TICKS = 50;
+    /** Mobs come up out of the drained bed RISE_OUT..+RISE_SPAN blocks past the oil's edge; every other one stops half out. */
+    static final double RISE_OUT = 1.5, RISE_SPAN = 2.5;
+    /** The half-out ones hold there this long (ticks) before the rest of them comes up. */
+    static final int HALF_HOLD = 30;
+    /** Blocks the lake swallowed, left stranded on its bed: at least this many, at most twice as many. */
+    static final int STRANDED = 7;
     /** Black specks drip off one risen for this long (ticks), thinning out. */
     static final int DRIP_TICKS = 80;
     /** The stretch of shore the mobs come up along, round the player's arrival (blocks of the edge). */
     static final double SHORE_WIDTH = 30;
-    /** They rise this far inside the oil's edge, then keep within ROAM of a spot SHORE_OUT beyond it (blocks). */
-    static final double RISE_IN = 1.5, SHORE_OUT = 5, ROAM = 3;
+    /** Once up they keep within ROAM of a spot SHORE_OUT beyond the oil's edge (blocks). */
+    static final double SHORE_OUT = 5, ROAM = 3;
     /**
      * Risen, it wades out WADE_STEP blocks a tick to WADE_OUT blocks past the oil's edge; one that strays into the oil
      * later is steered out at WADE_SPEED of its own speed (a villager's 0.5 would be a run at 1).
@@ -149,6 +157,8 @@ public final class BellyEnding {
         /** 0 rising, 4 wading out, 1 about the shore, 2 sinking, 3 gone. */
         int state;
         int t, slot = -1;
+        /** Stops half out of the bed a while before the rest of it comes up. */
+        boolean half;
         BlockPos shore, wade;
         double sinkFrom, sinkTo;
 
@@ -183,6 +193,9 @@ public final class BellyEnding {
         int ticks;
         WastelandScene.Forming forming;
         boolean formed;
+        /** The last of the lake going down, once the player is on the shore. */
+        WastelandScene.Draining draining;
+        final List<net.minecraft.world.entity.Display.BlockDisplay> stranded = new ArrayList<>();
         int arrivedAt = -1;
         double phaseOfEdge, arriveAngle;
         final List<Riser> risers = new ArrayList<>();
@@ -410,6 +423,9 @@ public final class BellyEnding {
             return;
         }
         e.ticks++;
+        if (e.draining != null) {
+            e.draining.tick(level);
+        }
         switch (e.phase) {
             case ENTERING -> entering(e, player, level);
             case SHORE -> shore(e, player, level);
@@ -435,7 +451,7 @@ public final class BellyEnding {
                     e.forming = null;
                     e.formed = true;
                     // The oil that chased the player through the tunnels was this pool draining down into them.
-                    WastelandScene.drain(level, HOLE_X, HOLE_Z, BellyLayout.mix(e.seed, 2));
+                    e.draining = WastelandScene.drain(level, HOLE_X, HOLE_Z, BellyLayout.mix(e.seed, 2));
                     Tremor.LOGGER.info("belly ending: the pool formed and drained in {} server ticks",
                             e.ticks - FADE_TICKS);
                     break;
@@ -461,6 +477,13 @@ public final class BellyEnding {
                 + (ShoreCaches.look == ShoreCaches.Look.RUBBLE ? ARRIVE_BEYOND : ARRIVE_BACK);
         int cx = (int) Math.floor(HOLE_X + 0.5 + Math.cos(e.arriveAngle) * r);
         int cz = (int) Math.floor(HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * r);
+        // On the upper terrace, out of reach of the last of the oil going down over the lower ones: out (or in) to it.
+        int upper = WastelandScene.TOP - WastelandScene.DRAIN_DROP + 2;
+        for (int k = 0; k <= 24 && WastelandScene.ringTop(level, cx, cz) != upper; k++) {
+            double rk = r + (k % 2 == 0 ? k / 2 : -(k + 1) / 2) * 0.8;
+            cx = (int) Math.floor(HOLE_X + 0.5 + Math.cos(e.arriveAngle) * rk);
+            cz = (int) Math.floor(HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * rk);
+        }
         double x = cx + 0.5, z = cz + 0.5;
         // Up out of a crack in the drained ring, as from the cave's way out: on its step, the eyes over the ground.
         double y = WastelandScene.climbOut(level, cx, cz, e.arriveAngle, BellyLayout.mix(e.seed, 7));
@@ -490,6 +513,11 @@ public final class BellyEnding {
         }
         layCaches(e, level, player, Belly.itemsOf(player.server, player.getUUID()).stream()
                 .map(ShoreCaches.Thing::new).toList(), olds);
+        strand(e, level, player);
+        // Last, on the ground as it lies now: the oil standing over the lower terraces, going down as the black lifts.
+        if (e.draining != null) {
+            e.draining.start(level, x, z);
+        }
         if (!e.waiting.isEmpty()) {
             ItemStack lure = new ItemStack(TremorItems.BELLY_LURE.get());
             int hand = player.getInventory().selected;
@@ -497,6 +525,36 @@ public final class BellyEnding {
                 player.getInventory().setItem(hand, lure); // in the hand, its bar in sight
             } else if (!player.getInventory().add(lure)) {
                 player.drop(lure, false);
+            }
+        }
+    }
+
+    /**
+     * Blocks the lake swallowed, left stranded on its drained bed between the oil and the old shore, most of them in
+     * sight of the arrival, each half sunk and tipped its own way ({@link ShoreCaches#strand}).
+     */
+    private static void strand(Event e, ServerLevel level, ServerPlayer player) {
+        Random random = new Random(BellyLayout.mix(e.seed, 9));
+        ServerLevel home = player.server.getLevel(e.fromLevel);
+        List<net.minecraft.world.level.block.state.BlockState> ground = home == null ? List.of()
+                : ShoreCaches.groundAt(home, BlockPos.containing(e.fromPos));
+        int n = STRANDED + random.nextInt(STRANDED + 1);
+        for (int i = 0; i < n; i++) {
+            double angle = e.arriveAngle + (i < n * 2 / 3 ? (random.nextDouble() - 0.5) * 1.6 : random.nextDouble() * 2 * Math.PI);
+            double inner = WastelandScene.drainedOuter(angle, e.phaseOfEdge);
+            double out = PoolEdge.outer(angle, e.phaseOfEdge) - inner;
+            double r = inner + 1 + (out - 3) * random.nextDouble();
+            double x = HOLE_X + 0.5 + Math.cos(angle) * r, z = HOLE_Z + 0.5 + Math.sin(angle) * r;
+            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+            long seed = random.nextLong(), second = random.nextLong();
+            if (WastelandScene.ringTop(level, bx, bz) == Integer.MIN_VALUE
+                    || Math.hypot(x - player.getX(), z - player.getZ()) < 3) {
+                continue; // a crack, a pool, the player's own hole
+            }
+            e.stranded.add(ShoreCaches.strand(level, x, z, seed, ground));
+            // Now and then a second beside it, as it came apart.
+            if ((second & 7) < 2 && WastelandScene.ringTop(level, bx + 1, bz) != Integer.MIN_VALUE) {
+                e.stranded.add(ShoreCaches.strand(level, x + 1, z, second, ground));
             }
         }
     }
@@ -652,10 +710,14 @@ public final class BellyEnding {
             }
             switch (r.state) {
                 case 0 -> {
-                    double k = smooth(r.t / (double) RISE_TICKS);
+                    int end = r.half ? RISE_TICKS + HALF_HOLD : RISE_TICKS;
+                    double k = !r.half ? smooth(r.t / (double) RISE_TICKS)
+                            : r.t < RISE_TICKS / 2 ? 0.55 * smooth(r.t / (RISE_TICKS / 2.0))
+                            : r.t < RISE_TICKS / 2 + HALF_HOLD ? 0.55
+                            : 0.55 + 0.45 * smooth((r.t - RISE_TICKS / 2.0 - HALF_HOLD) / (RISE_TICKS / 2.0));
                     r.mob.setPos(r.x, r.fromY + (r.toY - r.fromY) * k, r.z);
                     drip(level, r.mob, r.toY, 2);
-                    if (r.t >= RISE_TICKS) {
+                    if (r.t >= end) {
                         r.state = 4;
                         r.t = 0;
                     }
@@ -686,21 +748,27 @@ public final class BellyEnding {
         mob.setUUID(UUID.randomUUID()); // a copy: the one in the store stays there until it comes home
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge);
         double angle = e.arriveAngle + e.slotAt[slot] / r;
-        BlockPos cell = edge(e, angle, -RISE_IN - BellyLayout.hash(slot, 7, e.seed));
-        // Inward until the oil's bed: the edge frays by a block or so.
-        for (int k = 0; k < 4 && !level.getBlockState(cell).is(TremorBlocks.OIL_BED.get()); k++) {
-            cell = edge(e, angle, -RISE_IN - 1 - k);
-        }
-        for (Riser other : e.risers) {
-            if (other.state < 3 && Math.hypot(other.x - cell.getX() - 0.5, other.z - cell.getZ() - 0.5) < 1.2) {
-                cell = edge(e, angle, -RISE_IN - 2.5); // never two out of one place
+        // Up out of the drained bed it lay in, just past the oil's edge; out until the ring's ground (not a crack or a
+        // pool), never two out of one place.
+        double beyond = RISE_OUT + RISE_SPAN * BellyLayout.hash(slot, 7, e.seed);
+        BlockPos cell = edge(e, angle, beyond);
+        for (int k = 0; k < 8; k++) {
+            BlockPos c = edge(e, angle, beyond + 0.8 * k);
+            boolean taken = false;
+            for (Riser other : e.risers) {
+                taken |= other.state < 3 && Math.hypot(other.x - c.getX() - 0.5, other.z - c.getZ() - 0.5) < 1.2;
+            }
+            if (!taken && WastelandScene.ringTop(level, c.getX(), c.getZ()) != Integer.MIN_VALUE) {
+                cell = c;
+                beyond += 0.8 * k;
                 break;
             }
         }
-        double top = cell.getY() + OilPatch.BED_TOP;
+        double top = surface(level, cell.getX(), cell.getZ());
         Riser riser = new Riser(kept, mob, cell.getX() + 0.5, cell.getZ() + 0.5, top - mob.getBbHeight() - 0.3, top);
         riser.slot = slot;
-        riser.wade = edge(e, angle, WADE_OUT);
+        riser.half = slot % 2 == 1;
+        riser.wade = edge(e, angle, beyond + WADE_OUT);
         riser.shore = edge(e, angle, SHORE_OUT + 2 * BellyLayout.hash(slot, 11, e.seed));
         riser.shore = new BlockPos(riser.shore.getX(), (int) Math.floor(surface(level, riser.shore.getX(),
                 riser.shore.getZ())), riser.shore.getZ());
@@ -1061,6 +1129,8 @@ public final class BellyEnding {
             }
         }
         e.risers.clear();
+        e.stranded.forEach(net.minecraft.world.entity.Entity::discard);
+        e.stranded.clear();
         if (player != null) {
             for (Blot b : e.blots) {
                 stain(player, b.id, b.x, b.y, b.z, b.start, 0, 0, b.hold); // gone under the black
