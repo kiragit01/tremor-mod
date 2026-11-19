@@ -1,10 +1,16 @@
 package tremor.client.hollow;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ReceivingLevelScreen;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.config.TremorConfig;
 import tremor.core.shape.HollowShape;
+import tremor.hollow.HollowDimension;
+import tremor.network.TremorHollowDrawnPayload;
 import tremor.network.TremorHollowStatePayload;
 
 /**
@@ -21,6 +27,15 @@ public final class ClientHollow {
     private static int widestEvent;
     /** Widest closing radius sent for {@link #widestEvent}: where its closing started; NaN if none. */
     private static double widest = Double.NaN;
+    /** Whether the server was told that this level of the hollow is drawn ({@link #onClientTick}). */
+    private static boolean toldDrawn;
+    /** Client ticks the hollow has looked drawn in a row; the server is told after {@value #DRAWN_TICKS}. */
+    private static int drawnTicks;
+    /**
+     * The look must hold this long: a section meshed before its chunk came is meshed empty, and the chunk's own mesh
+     * is queued a frame after it comes.
+     */
+    private static final int DRAWN_TICKS = 10;
 
     private ClientHollow() {
     }
@@ -41,6 +56,35 @@ public final class ClientHollow {
         }
         heardOf = true;
         state = payload;
+    }
+
+    /**
+     * Tells the server, once per arrival in the hollow, that the hollow is drawn around the player: for
+     * {@value #DRAWN_TICKS} ticks in a row the loading screen of the dimension change is gone, the chunks round the
+     * player are in, the player's own section is meshed and the mesher has nothing more queued (only the sections in
+     * view get meshed, so the ones behind the player are not waited for). The level's clock starts then.
+     */
+    public static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        adopt(mc.level);
+        if (toldDrawn || mc.level == null || mc.player == null || !HollowDimension.is(mc.level)
+                || mc.screen instanceof ReceivingLevelScreen) {
+            return;
+        }
+        BlockPos feet = mc.player.blockPosition();
+        boolean drawn = (mc.level.isOutsideBuildHeight(feet) || mc.levelRenderer.isSectionCompiled(feet))
+                && mc.levelRenderer.hasRenderedAllSections();
+        for (int dz = -1; dz <= 1 && drawn; dz++) {
+            for (int dx = -1; dx <= 1 && drawn; dx++) {
+                drawn = mc.level.getChunkSource().hasChunk((feet.getX() >> 4) + dx, (feet.getZ() >> 4) + dz);
+            }
+        }
+        drawnTicks = drawn ? drawnTicks + 1 : 0;
+        if (drawnTicks < DRAWN_TICKS) {
+            return;
+        }
+        toldDrawn = true;
+        PacketDistributor.sendToServer(TremorHollowDrawnPayload.INSTANCE);
     }
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -90,6 +134,8 @@ public final class ClientHollow {
     private static void forget() {
         state = null;
         heardOf = false;
+        toldDrawn = false;
+        drawnTicks = 0;
         widest = Double.NaN;
     }
 }
