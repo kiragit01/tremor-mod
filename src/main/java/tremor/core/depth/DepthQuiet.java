@@ -18,8 +18,8 @@ public final class DepthQuiet {
      */
     public enum Kind { CALL, MASS, BUBBLES, FALTER, DEBRIS, EYE, SILHOUETTE }
 
-    /** How often each is drawn, by the kinds' order: the silhouette rarely. */
-    private static final int[] WEIGHT = {3, 2, 3, 2, 3, 2, 1};
+    /** How often each is drawn, by the kinds' order; the far eye and the silhouette are off until they are redone (the owner, 2026-11-19: they look very bad), still played by /tremor depth film event. */
+    private static final int[] WEIGHT = {3, 2, 3, 2, 3, 0, 0};
     /** How long each lasts (seconds), by the kinds' order: none begins unless the stretch stays quiet to its end. */
     public static final double[] LASTS = {6, 14, 6, 3, 12, 5, 5};
     /** Out of the black this long before anything (seconds). */
