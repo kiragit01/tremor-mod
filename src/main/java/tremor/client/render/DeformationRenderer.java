@@ -756,6 +756,7 @@ public final class DeformationRenderer {
     /** Drops everything that references the old level. */
     public static void reset() {
         groundShownAt = Long.MIN_VALUE / 2; // a new level's ground is not shown yet
+        shared.clear();
         columns.clear();
         bumps.clear();
         frameBumps.clear();
@@ -793,9 +794,11 @@ public final class DeformationRenderer {
             if (frameReady) {
                 RenderStats.recordPrepare(prepareNanos);
                 RenderStats.recordColumns(zone.evaluated, drawn.size());
+                long emit = System.nanoTime();
                 for (RenderType layer : OPAQUE) {
                     draw(layer);
                 }
+                lap("emit", emit);
                 RenderStats.record(System.nanoTime() - start + pendingNanos, frameCopies, frameVertices);
             }
             pendingNanos = 0;
@@ -808,6 +811,13 @@ public final class DeformationRenderer {
             draw(RenderType.tripwire());
             pendingNanos += System.nanoTime() - start;
         }
+    }
+
+    /** Counts the time since {@code from} as the part {@code name} of the frame (a bench's breakdown); returns now. */
+    private static long lap(String name, long from) {
+        long now = System.nanoTime();
+        RenderStats.part(name, now - from);
+        return now;
     }
 
     /** Brings the collections and the bakes up to date and computes this frame's heights and the columns to draw. */
@@ -823,6 +833,7 @@ public final class DeformationRenderer {
         }
         if (modelsChanged) {
             modelsChanged = false;
+            shared.clear();
             columns.clear();
             bumps.clear();
             bridgeCells.clear();
@@ -841,8 +852,10 @@ public final class DeformationRenderer {
         camX = cam.x;
         camY = cam.y;
         camZ = cam.z;
+        long part = System.nanoTime();
         bumps(level, partialTick, tick);
         GroundField ground = ground(level, (double) tick + partialTick, partialTick, tick);
+        part = lap("ground", part);
         frameSwallowing = AwakeningGround.swallowing(ground);
         frameWall = ground instanceof tremor.core.shape.FrontField;
         int look = tremor.client.wasteland.WastelandGround.state().look();
@@ -906,6 +919,7 @@ public final class DeformationRenderer {
             swellZone(level, ground, tick, ((double) tick + partialTick) / 20.0);
         }
         pourBridges();
+        part = lap("heights", part);
         for (int i = 0, n = frameColumns.size(); i < n; i++) {
             Column col = frameColumns.get(i);
             if (!col.baked && col.h >= BumpShape.RENDER_THRESHOLD) {
@@ -913,6 +927,7 @@ public final class DeformationRenderer {
             }
         }
         bakePending(level, ground);
+        part = lap("bakes", part);
         boolean bumpRipple = false;
         for (Bump bump : frameBumps) {
             bumpRipple |= bump.field.ripple() != null;
@@ -989,6 +1004,7 @@ public final class DeformationRenderer {
         }
         frameCut = Double.NaN;
         markWall();
+        part = lap("pick", part);
         int budget = ground != null ? TremorConfig.CLIENT.awakeningBlocks()
                 : TremorConfig.CLIENT.deformedBlocks();
         if (frameWall) {
@@ -1005,6 +1021,7 @@ public final class DeformationRenderer {
         if (total > budget) {
             trim(budget, ground != null);
         }
+        part = lap("trim", part);
         LevelVoxelView seams = source.begin(level);
         for (int i = 0, n = drawn.size(); i < n; i++) {
             Column col = drawn.get(i);
@@ -1027,6 +1044,7 @@ public final class DeformationRenderer {
         if (popWatch != null) {
             lookForPops(now);
         }
+        lap("seams", part);
         frameCopies = 0;
         frameVertices = 0;
         return !drawn.isEmpty();
@@ -2077,7 +2095,11 @@ public final class DeformationRenderer {
         } else if (!col.hasGeometry()) {
             col.baked = false; // baked empty (no model, chunk not loaded): look again when it rises next
         }
-        col.normal = n;
+        if (!n.equals(col.normal)) {
+            // Set again only if it changed: a new one in every column at every scan was a hundred thousand fresh
+            // objects held by old ones, for each young collection to find and copy.
+            col.normal = n;
+        }
         col.lastUsed = tick;
         return col;
     }
@@ -2362,8 +2384,10 @@ public final class DeformationRenderer {
             bake(level, view, pending.get(i));
         }
         pending.clear();
-        while (ground != null && more(baked, start)) {
-            zone.prebake(ground, PREBAKE_SLICE, pending);
+        // Ahead of time only within the frame's fixed time: the share was a frame's more again, each slow frame
+        // making the next one slow (6 to 11 ms of the wasteland's frames went on it for seconds on end).
+        while (ground != null && System.nanoTime() - start < BAKE_NANOS) {
+            zone.prebake(ground, PREBAKE_SLICE, pending, frameStamp);
             if (pending.isEmpty()) {
                 break;
             }
@@ -2375,15 +2399,20 @@ public final class DeformationRenderer {
             }
             pending.clear();
         }
+        bakeNanos = System.nanoTime() - start;
     }
+
+    /** How long the last frame's bakes took ({@link #more}). */
+    private static long bakeNanos;
 
     /**
      * Whether a frame that baked {@code baked} columns since {@code start} may bake more ({@link #BAKE_NANOS},
      * {@link #BAKE_SHARE}).
      */
     private static boolean more(int baked, long start) {
-        // The joining's giants spend long on the deformation anyway: then half of that again goes to the bakes.
-        long allowed = Math.max(BAKE_NANOS, (long) (prepareNanos * BAKE_SHARE));
+        // The joining's giants spend long on the deformation anyway: then half of that again goes to the bakes. Half
+        // of the rest of it, not of the bakes too: else the share fed itself, and one slow frame made the next slow.
+        long allowed = Math.max(BAKE_NANOS, (long) ((prepareNanos - bakeNanos) * BAKE_SHARE));
         return baked < MIN_BAKES_PER_FRAME || System.nanoTime() - start < allowed;
     }
 
@@ -2647,7 +2676,7 @@ public final class DeformationRenderer {
                         double off = col.h - k;
                         VertexList any = chaosPool.get(chaosPick(col.x, col.z, k));
                         frameVertices += any.emitCulled(consumer, bx, by + (float) off, bz,
-                                byCamera ? 0 : hiddenOfWall(col, k, off, bx, by + (float) off, bz), Column.stackGrow(grow, k));
+                                byCamera ? 0 : hiddenOfWall(col, k, off, bx, by + (float) off, bz, true), Column.stackGrow(grow, k));
                         if (byCamera) {
                             emitInsideIfIn(consumer, any, bx, by + (float) off, bz);
                         }
@@ -2658,7 +2687,7 @@ public final class DeformationRenderer {
                         if (oil != null) {
                             double off = col.h - k;
                             frameVertices += oil.emitCulled(consumer, bx, by + (float) off, bz,
-                                    byCamera ? 0 : hiddenOfWall(col, k, off, bx, by + (float) off, bz), Column.stackGrow(grow, k));
+                                    byCamera ? 0 : hiddenOfWall(col, k, off, bx, by + (float) off, bz, true), Column.stackGrow(grow, k));
                             if (byCamera) {
                                 emitInsideIfIn(consumer, oil, bx, by + (float) off, bz);
                             }
@@ -2965,14 +2994,17 @@ public final class DeformationRenderer {
     /**
      * {@link #hidden} for copy {@code k} of a column of the wasteland's wall, with the faces turned from the camera
      * left out too (the game would not draw them, but each was still handed over, four vertices of it: from the
-     * ground that is the top of nearly every column of the wall). {@code (bx, y, bz)} is the copy from the camera.
+     * ground that is the top of nearly every column of the wall). {@code (bx, y, bz)} is the copy from the camera;
+     * {@code whole}: the copy is a whole block whatever the column's own is (the chaos look's, the oil's).
      */
-    private static int hiddenOfWall(Column col, int k, double off, float bx, float y, float bz) {
+    private static int hiddenOfWall(Column col, int k, double off, float bx, float y, float bz, boolean whole) {
         // A hair inside each face's own plane, the copies being grown a hair: a face seen edge-on is still drawn.
         int hidden = (bz < -0.02f ? 1 << Direction.NORTH.ordinal() : 0) | (bz > -0.98f ? 1 << Direction.SOUTH.ordinal() : 0)
                 | (bx < -0.02f ? 1 << Direction.WEST.ordinal() : 0) | (bx > -0.98f ? 1 << Direction.EAST.ordinal() : 0)
                 | (y > -0.98f ? 1 << Direction.UP.ordinal() : 0);
-        if (!col.cube) {
+        // A column whose own block is a thin layer (the plain's dunes, the whole beach) drew every face of its copies
+        // that faced the camera, hidden or not, and so did the columns beside it toward it.
+        if (!col.cube && !whole) {
             return hidden;
         }
         hidden |= 1 << Direction.DOWN.ordinal();
@@ -2987,7 +3019,7 @@ public final class DeformationRenderer {
 
     /** Whether the column beside a copy {@code off} up its own column is drawn this frame, whole and as high. */
     private static boolean covers(Column side, double off) {
-        return side != null && side.drawnStamp == frameStamp && side.cube && side.h >= off;
+        return side != null && side.drawnStamp == frameStamp && (side.cube || frameChaos) && side.h >= off;
     }
 
     /**
@@ -3148,20 +3180,49 @@ public final class DeformationRenderer {
         col.blockLight = level.getBrightness(LightLayer.BLOCK, col.lightPos);
         BlockRenderDispatcher dispatcher = Minecraft.getInstance().getBlockRenderer();
         probe.set(level, col.skyLight, col.blockLight);
-        bakeBlock(dispatcher, level, state, source, col.meshes);
+        int light = col.skyLight << 4 | col.blockLight;
+        bakeInto(dispatcher, level, state, source, light, col.meshes);
         col.oilMeshes.clear();
         if (level.dimension() == tremor.wasteland.Wasteland.KEY && !col.fill) {
             // The body of the wave, should it rise here: a block of the creature's oil, lit as the column is.
-            bakeBlock(dispatcher, level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState(), source,
+            bakeInto(dispatcher, level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState(), source, light,
                     col.oilMeshes);
         }
         // Grass, flowers and snow layers ride on top of the ground they grow on.
         if (!col.fill && col.axis == Direction.UP && deco != null && !deco.isAir() && deco.getRenderShape() == RenderShape.MODEL
                 && !deco.hasBlockEntity() && deco.getFluidState().isEmpty()
                 && view.isOpen(decoPos.getX(), decoPos.getY(), decoPos.getZ())) {
-            bakeBlock(dispatcher, level, deco, decoPos, col.decoMeshes);
+            bakeInto(dispatcher, level, deco, decoPos, light, col.decoMeshes);
         }
         probe.set(null, 0, 0);
+    }
+
+    /**
+     * The meshes of the wasteland's own blocks (its ground, its layers, the creature's oil), by state and light: a copy
+     * of one looks the same wherever it is (one model, one biome, the probe's empty world round it, evenly lit), so all
+     * the columns share them. Each column's own were most of what the young collections had to copy in the wasteland,
+     * some 3 KB a column, a hundred thousand columns, baked hundreds a frame (pauses of 10 to 30 ms, several a run).
+     */
+    private static final Map<BlockState, Map<RenderType, VertexList>[]> shared = new HashMap<>();
+
+    /** {@link #bakeBlock} into {@code into}; for the wasteland's own blocks from {@link #shared} ({@code light}: sky, block). */
+    private static void bakeInto(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,
+                                 int light, Map<RenderType, VertexList> into) {
+        if (!(state.getBlock() instanceof tremor.block.WastelandLayerBlock)
+                && !state.is(tremor.block.TremorBlocks.WASTELAND_GROUND.get())
+                && !state.is(tremor.block.TremorBlocks.WASTELAND_GROUND_PALE.get())
+                && !state.is(tremor.block.TremorBlocks.OIL_MASS.get())) {
+            bakeBlock(dispatcher, level, state, pos, into);
+            return;
+        }
+        @SuppressWarnings("unchecked")
+        Map<RenderType, VertexList>[] byLight = shared.computeIfAbsent(state, s -> new Map[256]);
+        Map<RenderType, VertexList> meshes = byLight[light];
+        if (meshes == null) {
+            byLight[light] = meshes = new java.util.IdentityHashMap<>(2);
+            bakeBlock(dispatcher, level, state, pos, meshes);
+        }
+        into.putAll(meshes);
     }
 
     private static void bakeBlock(BlockRenderDispatcher dispatcher, ClientLevel level, BlockState state, BlockPos pos,

@@ -635,10 +635,11 @@ public final class FrontField implements GroundField {
         if (seen >= viewFar) {
             return false;
         }
-        if (!Double.isNaN(holeX) && nearest(cx, cz, hx, hz, holeX, holeZ) < POOL_REACH) {
+        boolean pool = !Double.isNaN(holeX) && nearest(cx, cz, hx, hz, holeX, holeZ) < POOL_REACH;
+        if (pool && ringRisen) {
             return true;
         }
-        if (ridge <= 0) {
+        if (ridge <= 0 && !pool) {
             return false;
         }
         if (smoothTable == null) {
@@ -659,7 +660,12 @@ public final class FrontField implements GroundField {
             most = Math.max(most, smoothTable[i + LEAD]);
             back = Math.max(back, smoothTable[i + BACK_REACH]);
         }
-        return a - aReach - most <= (carpet && seen < CARPET_UNSEEN ? REACH_AHEAD : REACH_BARE)
+        // Before it has closed, the ring has risen only where the front has come within FACE of it (ring's rise): the
+        // pool's ground far ahead of the front was worked out for nothing, column by column, all the way to the oil.
+        if (pool && a - aReach - most < FACE) {
+            return true;
+        }
+        return ridge > 0 && a - aReach - most <= (carpet && seen < CARPET_UNSEEN ? REACH_AHEAD : REACH_BARE)
                 && a + aReach - least >= -back;
     }
 
@@ -870,15 +876,24 @@ public final class FrontField implements GroundField {
         return MAX * grow;
     }
 
-    /** Everything near the front or ahead of it is about to be lifted by the wall at its highest. */
+    /**
+     * Everything near the front or ahead of it is about to be lifted by the wall at its highest. Told by the bend alone,
+     * the line's wandering taken as far as it can go either way: the exact line costs its noise wherever the frame's
+     * table does not reach, and the renderer asks this of every column of a new scan that it has not baked (some
+     * 40 ms in one frame once the wave had passed, the ground behind it never baked).
+     */
     @Override
     public double ahead(double x, double y, double z) {
-        if (!Double.isNaN(holeX) && Math.hypot(x - holeX, z - holeZ) < POOL_REACH) {
+        double hx = x - holeX, hz = z - holeZ;
+        if (!Double.isNaN(holeX) && hx * hx + hz * hz < POOL_REACH * POOL_REACH) {
             return MAX;
         }
-        double d = ahead(x, z);
-        return d < -BACK_MAX || d > 2 * scanRadius ? 0 : MAX;
+        double d = (x - originX) * dirX + (z - originZ) * dirZ - travelled - bend(along(x, z));
+        return d + WANDER_MOST < -BACK_MAX || d - WANDER_MOST > 2 * scanRadius ? 0 : MAX;
     }
+
+    /** The most the line's wandering ({@link #wander}, less that on the axis) can put it off its bend, either way. */
+    private static final double WANDER_MOST = 2 * (LOBE + LOBE_SMALL + HEAD_LEAN);
 
     @Override
     public Vec3 scanCenter() {

@@ -238,6 +238,7 @@ public final class Wasteland {
                                         com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "seed"), true)))))
                 .then(Commands.literal("leave").executes(Wasteland::leaveCommand))
                 .then(Commands.literal("beyond").executes(Wasteland::beyondCommand))
+                .then(Commands.literal("beach").executes(Wasteland::beachCommand))
                 .then(Commands.literal("status").executes(Wasteland::statusCommand))
                 .then(Commands.literal("check").executes(ctx -> checkCommand(ctx, 80))
                         .then(Commands.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 200))
@@ -351,6 +352,38 @@ public final class Wasteland {
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT,
                 "Beyond the ring, %.0f blocks from the hole", far)), false);
         return 1;
+    }
+
+    /**
+     * Puts the player on the beach inside the ring, on the first cell out of the oil on the side the wave comes from:
+     * to see the ring take one who is not in the oil once it has closed, and to watch the ring rise round them.
+     */
+    private static int beachCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Event e = event;
+        if (e == null || e.waveStart < 0 || !e.player.equals(player.getUUID())) {
+            ctx.getSource().sendFailure(Component.literal("No pool yet"));
+            return 0;
+        }
+        ServerLevel level = (ServerLevel) player.level();
+        double d = PoolEdge.OUTER - PoolEdge.RAGGED - 3;
+        int x, z;
+        do {
+            d += 0.5;
+            x = (int) Math.floor(e.holeX + 0.5 - e.dirX * d);
+            z = (int) Math.floor(e.holeZ + 0.5 - e.dirZ * d);
+        } while (d < PoolEdge.OUTER + PoolEdge.RAGGED + 4 && inOil(level, x, z));
+        double eighths = WastelandScene.surfaceEighths(level, x, z), far = d;
+        player.teleportTo(x + 0.5, WastelandScene.TOP + (Double.isNaN(eighths) ? 8 : eighths) / 8.0 + 0.05, z + 0.5);
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(java.util.Locale.ROOT,
+                "On the beach, %.1f blocks from the hole", far)), false);
+        return 1;
+    }
+
+    /** Whether the column at (x, z) is the oil's at the plain's top: its bed or the deep oil. */
+    private static boolean inOil(ServerLevel level, int x, int z) {
+        var state = level.getBlockState(new BlockPos(x, WastelandScene.TOP, z));
+        return state.is(TremorBlocks.OIL_BED.get()) || state.is(TremorBlocks.OIL.get());
     }
 
     private static int statusCommand(CommandContext<CommandSourceStack> ctx) {
