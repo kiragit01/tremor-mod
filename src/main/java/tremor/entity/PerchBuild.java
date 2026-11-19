@@ -933,27 +933,41 @@ final class PerchBuild {
 
     /** Moves the display by {@code dx, dy, dz}, smoothly over {@code ticks} on the clients (as {@code /data merge}). */
     private static void slide(Display.BlockDisplay shown, float dx, float dy, float dz, int ticks) {
-        slide(shown, dx, dy, dz, 1, ticks);
+        move(shown, dx, dy, dz, 1, 0, 0, 1, ticks);
     }
 
-    /** {@link #slide}, scaled to {@code scale} about the block's middle on the way. */
-    static void slide(Display.BlockDisplay shown, float dx, float dy, float dz, float scale, int ticks) {
+    /**
+     * Moves the display's middle by {@code dx, dy, dz}, turned by {@code angle} radians about the level axis
+     * {@code ax, az} (a unit vector) and scaled to {@code scale}, both about its middle, smoothly over {@code ticks} on
+     * the clients (also what {@link Gnaw} eats: it sags, tilts and shrinks into the hill).
+     */
+    static void move(Display.BlockDisplay shown, float dx, float dy, float dz, float ax, float az, float angle,
+                     float scale, int ticks) {
+        // Turned about the axis a = (ax, 0, az) by +angle (Rodrigues, as the quaternion below turns it), the middle
+        // v = (0.5, 0.5, 0.5) goes to r = v cos + (a x v) sin + a (a.v)(1 - cos); the translation brings the scaled
+        // middle back to the middle, moved.
+        double c = Math.cos(angle), sn = Math.sin(angle), dot = 0.5 * (ax + az);
+        double rx = 0.5 * c - 0.5 * az * sn + ax * dot * (1 - c);
+        double ry = 0.5 * c + 0.5 * (az - ax) * sn;
+        double rz = 0.5 * c + 0.5 * ax * sn + az * dot * (1 - c);
         CompoundTag tag = shown.saveWithoutId(new CompoundTag());
-        float in = (1 - scale) / 2;
-        tag.put("transformation", transformation(dx + in, dy + in, dz + in, scale));
+        float h = (float) Math.sin(angle / 2);
+        tag.put("transformation", transformation((float) (0.5 + dx - scale * rx), (float) (0.5 + dy - scale * ry),
+                (float) (0.5 + dz - scale * rz), ax * h, 0, az * h, (float) Math.cos(angle / 2), scale));
         tag.putInt("interpolation_duration", ticks);
         tag.putInt("start_interpolation", 0);
         shown.load(tag);
     }
 
     private static CompoundTag transformation(float dx, float dy, float dz) {
-        return transformation(dx, dy, dz, 1);
+        return transformation(dx, dy, dz, 0, 0, 0, 1, 1);
     }
 
-    private static CompoundTag transformation(float dx, float dy, float dz, float scale) {
+    private static CompoundTag transformation(float dx, float dy, float dz, float qx, float qy, float qz, float qw,
+                                              float scale) {
         CompoundTag t = new CompoundTag();
         t.put("translation", floats(dx, dy, dz));
-        t.put("left_rotation", floats(0, 0, 0, 1));
+        t.put("left_rotation", floats(qx, qy, qz, qw));
         t.put("right_rotation", floats(0, 0, 0, 1));
         t.put("scale", floats(scale, scale, scale));
         return t;

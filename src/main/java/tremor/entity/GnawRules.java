@@ -1,6 +1,9 @@
 package tremor.entity;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Random;
+import java.util.function.LongPredicate;
 
 import tremor.awakening.AwakeningRules;
 import tremor.core.VoxelView;
@@ -8,9 +11,11 @@ import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
 
 /**
- * The pace and the rules of a tremor eating its way to its prey ({@link Gnaw}), kept free of the game for tests. A
- * block takes it a time by its hardness (vanilla's destroy time); a heavier tremor eats faster, one in a frenzy faster
- * again, and both take more around each block (the hole ragged), a frenzy diagonally too.
+ * The pace and the rules of a tremor eating its way to its prey ({@link Gnaw}), kept free of the game for tests. It
+ * tears at several blocks at once (a bite), around the first one in its way, the more of them the nearer the prey
+ * (it presses hardest toward them): never a neat tunnel a block wide. Each block takes it a time by its hardness
+ * (vanilla's destroy time), give or take a lot, and they start at uneven moments; a heavier tremor eats faster and
+ * bites wider, one in a frenzy faster and wider again, under it and diagonally too.
  */
 final class GnawRules {
     /** Seconds a tremor of mass 1 takes over a block: this... */
@@ -19,8 +24,10 @@ final class GnawRules {
     static final double SECONDS_PER_HARDNESS = 4;
     /** ...at most this (obsidian: a wall of it holds a minute and a half a block, it does not save). */
     static final double MAX_SECONDS = 90;
-    /** Each block takes its time give or take this share, at random (never a steady beat). */
-    static final double SPREAD = 0.25;
+    /** Each block takes its time give or take this share, at random (never a steady beat)... */
+    static final double SPREAD = 0.4;
+    /** ...and, but the first, starts up to this share of it late (the blocks of a bite loosen at uneven moments). */
+    static final double LATE = 0.6;
     /** A heavier tremor eats faster: by its mass to this power (mass 2: 1.7 times, 3: 2.3, 9: 5.2)... */
     static final double MASS_POWER = 0.75;
     /** ...and one in a frenzy this many times faster again. */
@@ -37,37 +44,16 @@ final class GnawRules {
     /** ...in a frenzy this far across and up: a player high over it has the ground under their feet eaten. */
     static final double FRENZY_RANGE = 12;
     static final double FRENZY_HEIGHT = 24;
-    /** With each block it takes up to this many more around it, each at this chance: one tremor... */
-    static final int EXTRA = 1;
-    static final double EXTRA_CHANCE = 0.35;
-    /** ...a heavier one... */
-    static final int HEAVY_EXTRA = 2;
-    static final double HEAVY_EXTRA_CHANCE = 0.5;
-    /** ...one in a frenzy. */
-    static final int FRENZY_EXTRA = 3;
-    static final double FRENZY_EXTRA_CHANCE = 0.75;
+    /** Blocks in a bite: one tremor 2 or 3, a heavier one 3 to 5, one in a frenzy 4 to 7. */
+    static final int BITE = 2, HEAVY_BITE = 3, FRENZY_BITE = 4;
+    static final int BITE_MORE = 1, HEAVY_BITE_MORE = 2, FRENZY_BITE_MORE = 3;
+    /** A block around the first is the likelier in the bite the nearer the prey: its distance plus up to this. */
+    static final double JITTER = 1.5;
     /** The line to the prey is looked along in steps this long (blocks). */
     static final double STEP = 0.2;
     /** No block on the line. */
     static final long NONE = Long.MIN_VALUE;
 
-    /** Around a block it eats: over it and beside it, never under it (the floor it crawls in on stays). */
-    private static final int[][] FACES = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}};
-    /** In a frenzy every block around, under and diagonal too. */
-    private static final int[][] AROUND = new int[26][];
-
-    static {
-        int i = 0;
-        for (int dy = -1; dy <= 1; dy++) {
-            for (int dz = -1; dz <= 1; dz++) {
-                for (int dx = -1; dx <= 1; dx++) {
-                    if (dx != 0 || dy != 0 || dz != 0) {
-                        AROUND[i++] = new int[]{dx, dy, dz};
-                    }
-                }
-            }
-        }
-    }
 
     private GnawRules() {
     }
@@ -87,20 +73,44 @@ final class GnawRules {
         return seconds * (1 + SPREAD * (2 * roll - 1)) / speedup(mass, frenzy);
     }
 
-    /** How many more blocks around it go with the one it has eaten. */
-    static int extras(double mass, boolean frenzy, Random random) {
-        int max = frenzy ? FRENZY_EXTRA : mass >= 2 ? HEAVY_EXTRA : EXTRA;
-        double chance = frenzy ? FRENZY_EXTRA_CHANCE : mass >= 2 ? HEAVY_EXTRA_CHANCE : EXTRA_CHANCE;
-        int n = 0;
-        while (n < max && random.nextDouble() < chance) {
-            n++;
-        }
-        return n;
+    /** How many blocks its next bite takes ({@link #BITE} and so on). */
+    static int biteSize(double mass, boolean frenzy, Random random) {
+        return frenzy ? FRENZY_BITE + random.nextInt(FRENZY_BITE_MORE + 1)
+                : mass >= 2 ? HEAVY_BITE + random.nextInt(HEAVY_BITE_MORE + 1) : BITE + random.nextInt(BITE_MORE + 1);
     }
 
-    /** Where those may be, as offsets from the block eaten: over and beside it; in a frenzy all 26 around. */
-    static int[][] around(boolean frenzy) {
-        return frenzy ? AROUND : FACES;
+    /**
+     * The blocks of a bite: {@code first} (the first in its way) and up to {@code size - 1} of the 26 around it that
+     * it may eat ({@code eatable}), the nearer {@code prey} the likelier (each scored by its distance to the prey plus a
+     * random 0..{@link #JITTER}, the lowest taken); never one under {@code first} but in a frenzy (the floor it crawls in
+     * on stays). Voxels as {@link VoxelPos} packs, {@code first} first.
+     */
+    static List<Long> bite(long first, Vec3 prey, int size, boolean frenzy, Random random, LongPredicate eatable) {
+        List<Long> around = new ArrayList<>();
+        List<Double> score = new ArrayList<>();
+        for (int dy = frenzy ? -1 : 0; dy <= 1; dy++) {
+            for (int dz = -1; dz <= 1; dz++) {
+                for (int dx = -1; dx <= 1; dx++) {
+                    long v = VoxelPos.offset(first, dx, dy, dz);
+                    if ((dx != 0 || dy != 0 || dz != 0) && eatable.test(v)) {
+                        around.add(v);
+                        score.add(VoxelPos.center(v).distance(prey) + random.nextDouble() * JITTER);
+                    }
+                }
+            }
+        }
+        List<Long> bite = new ArrayList<>(List.of(first));
+        while (bite.size() < size && !around.isEmpty()) {
+            int best = 0;
+            for (int i = 1; i < around.size(); i++) {
+                if (score.get(i) < score.get(best)) {
+                    best = i;
+                }
+            }
+            bite.add(around.remove(best));
+            score.remove(best);
+        }
+        return bite;
     }
 
     static double range(boolean frenzy) {

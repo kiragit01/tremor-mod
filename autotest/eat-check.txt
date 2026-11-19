@@ -1,8 +1,8 @@
 # Tremors eat blocks (proto/eat): a player in survival walled into a closed cobblestone box (3x3 inside, a roof), a
 # tremor summoned beside it, hunting (its anger held). The player jumps inside: heard. The
 # tremor comes to the wall, stands, and gnaws through it: cracks, knocks and crumbs, each block drawn down into its
-# hill, a few around it at random; then it goes in for the player. Stills from inside, facing the wall it comes at,
-# every three seconds (e*), and from outside at the end. Then the
+# hill, several blocks at once, ragged; then it goes in for the player. A sparse film from inside, facing the wall it
+# comes at, a frame every half second for a minute (e*), and a still from outside at the end. Then the
 # same at a second box with three tremors merged into one (mass 3): faster (m*). The game log has a line per block
 # eaten ("Tremor #N eats ...: K blocks in T s, R a second"), and when it begins and stops.
 # Run: gradlew runClientAutotest -Ptremor_autotest_script=eat-check.txt
@@ -44,41 +44,12 @@ hud off
 wait 20
 hold jump 30
 cmd tremor info
-screenshot e00
-wait 60
-screenshot e01
-wait 60
-screenshot e02
-wait 60
-screenshot e03
-wait 60
-screenshot e04
-wait 60
+every 10 e
+wait 600
 cmd tremor info
-screenshot e05
-wait 60
-screenshot e06
-wait 60
-screenshot e07
-wait 60
-screenshot e08
-wait 60
-screenshot e09
-wait 60
+wait 600
 cmd tremor info
-screenshot e10
-wait 60
-screenshot e11
-wait 60
-screenshot e12
-wait 60
-screenshot e13
-wait 60
-screenshot e14
-wait 60
-cmd tremor info
-screenshot e15
-wait 60
+every 0 e
 log --- box A from outside, east
 cmd gamemode spectator
 cmd tp @s 287.5 203.5 -899.5 90 20
@@ -110,41 +81,12 @@ hud off
 wait 20
 hold jump 30
 cmd execute positioned 286 201 -940 run tremor info
-screenshot m00
-wait 40
-screenshot m01
-wait 40
-screenshot m02
-wait 40
-screenshot m03
-wait 40
-screenshot m04
-wait 40
+every 10 m
+wait 600
 cmd execute positioned 286 201 -940 run tremor info
-screenshot m05
-wait 40
-screenshot m06
-wait 40
-screenshot m07
-wait 40
-screenshot m08
-wait 40
-screenshot m09
-wait 40
+wait 600
 cmd execute positioned 286 201 -940 run tremor info
-screenshot m10
-wait 40
-screenshot m11
-wait 40
-screenshot m12
-wait 40
-screenshot m13
-wait 40
-screenshot m14
-wait 40
-cmd execute positioned 286 201 -940 run tremor info
-screenshot m15
-wait 40
+every 0 m
 log --- box B from outside, east
 cmd gamemode spectator
 cmd tp @s 287.5 203.5 -939.5 90 20

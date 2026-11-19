@@ -543,6 +543,7 @@ final class TremorMind {
         if (perch.hidden()) {
             amplitude = 0; // under the ground while it builds up to a player out of reach
         }
+        amplitude *= gnaw.swell(level.getGameTime()); // gnawing: swollen against the wall, breathing
         // Giving way, it hurries off whatever its stage.
         double speed = base.maxSpeed() * TremorConfig.COMMON.speedFactor(yielding ? Stage.HUNTING : stage)
                 * (level.dimension() == net.minecraft.world.level.Level.NETHER

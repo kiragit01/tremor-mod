@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
@@ -18,8 +19,8 @@ class GnawRulesTest {
     void aSingleTremorTakesSecondsOverEachBlockOfCobblestoneAHeavierOneLessAFrenzyLittle() {
         double single = GnawRules.blockSeconds(2, 1, false, 0.5); // cobblestone, no spread
         assertEquals(12, single, EPS);
-        assertEquals(12 * 0.75, GnawRules.blockSeconds(2, 1, false, 0), EPS);
-        assertEquals(12 * 1.25, GnawRules.blockSeconds(2, 1, false, 1), 1e-6);
+        assertEquals(12 * (1 - GnawRules.SPREAD), GnawRules.blockSeconds(2, 1, false, 0), EPS);
+        assertEquals(12 * (1 + GnawRules.SPREAD), GnawRules.blockSeconds(2, 1, false, 1), 1e-6);
         double merged = GnawRules.blockSeconds(2, 3, false, 0.5);
         double heavy = GnawRules.blockSeconds(2, 9, false, 0.5);
         double frenzy = GnawRules.blockSeconds(2, 1, true, 0.5);
@@ -51,30 +52,52 @@ class GnawRulesTest {
     }
 
     @Test
-    void aBigTremorTakesMoreAroundEachBlockAndAFrenzyMostAndDiagonally() {
+    void itBitesSeveralBlocksAtOnceABigTremorMoreAFrenzyMost() {
         Random random = new Random(7);
-        int single = 0, merged = 0, frenzy = 0, maxSingle = 0, maxMerged = 0, maxFrenzy = 0;
-        for (int i = 0; i < 10_000; i++) {
-            int s = GnawRules.extras(1, false, random), m = GnawRules.extras(3, false, random),
-                    f = GnawRules.extras(1, true, random);
-            single += s;
-            merged += m;
-            frenzy += f;
-            maxSingle = Math.max(maxSingle, s);
-            maxMerged = Math.max(maxMerged, m);
-            maxFrenzy = Math.max(maxFrenzy, f);
+        int[] min = {99, 99, 99}, max = {0, 0, 0};
+        for (int i = 0; i < 1000; i++) {
+            int[] n = {GnawRules.biteSize(1, false, random), GnawRules.biteSize(3, false, random),
+                    GnawRules.biteSize(1, true, random)};
+            for (int k = 0; k < 3; k++) {
+                min[k] = Math.min(min[k], n[k]);
+                max[k] = Math.max(max[k], n[k]);
+            }
         }
-        assertEquals(GnawRules.EXTRA, maxSingle);
-        assertEquals(GnawRules.HEAVY_EXTRA, maxMerged);
-        assertEquals(GnawRules.FRENZY_EXTRA, maxFrenzy);
-        assertEquals(0.35, single / 10_000.0, 0.02);
-        assertTrue(single < merged && merged < frenzy);
-        for (int[] d : GnawRules.around(false)) {
-            assertTrue(d[1] >= 0 && Math.abs(d[0]) + Math.abs(d[1]) + Math.abs(d[2]) == 1,
-                    "one tremor: over and beside, never under the floor it crawls in on");
-        }
-        assertEquals(26, GnawRules.around(true).length);
+        assertEquals(2, min[0]);
+        assertEquals(3, max[0]);
+        assertEquals(3, min[1]);
+        assertEquals(5, max[1]);
+        assertEquals(4, min[2]);
+        assertEquals(7, max[2]);
         assertTrue(GnawRules.range(true) > GnawRules.range(false) && GnawRules.height(true) > GnawRules.height(false));
+    }
+
+    @Test
+    void aBiteIsRaggedAroundTheFirstBlockPressingTowardThePreyNeverUnderItButInAFrenzy() {
+        long first = VoxelPos.pack(2, 1, 0);
+        Vec3 prey = new Vec3(0.5, 1.9, 0.5); // inside, toward -x
+        int toward = 0, away = 0;
+        for (int seed = 0; seed < 400; seed++) {
+            List<Long> bite = GnawRules.bite(first, prey, 3, false, new Random(seed), v -> true);
+            assertEquals(3, bite.size());
+            assertEquals(first, bite.get(0));
+            for (long v : bite.subList(1, 3)) {
+                assertTrue(VoxelPos.y(v) >= 1, "one tremor never bites under the block in its way");
+                assertTrue(Math.abs(VoxelPos.x(v) - 2) <= 1 && Math.abs(VoxelPos.z(v)) <= 1);
+                toward += VoxelPos.x(v) < 2 ? 1 : 0;
+                away += VoxelPos.x(v) > 2 ? 1 : 0;
+            }
+        }
+        assertTrue(toward > 2 * away, "it presses toward the prey: " + toward + " toward, " + away + " away");
+        boolean under = false;
+        for (int seed = 0; seed < 200 && !under; seed++) {
+            for (long v : GnawRules.bite(first, new Vec3(2.5, -3, 0.5), 7, true, new Random(seed), v -> true)) {
+                under |= VoxelPos.y(v) < 1;
+            }
+        }
+        assertTrue(under, "a frenzy bites under it too, toward a prey below");
+        // Only what it may eat: nothing around but the first.
+        assertEquals(List.of(first), GnawRules.bite(first, prey, 5, false, new Random(1), v -> false));
     }
 
     @Test
