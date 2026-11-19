@@ -42,29 +42,30 @@ cmd tremor depth film event mass
 wait 140
 screenshot quiet_mass
 wait 180
-log --- on the route
-cmd tremor depth at 82
+log --- on the route (the jump needs the world older than 79 s, or the scene's start is below 0 and the client has none)
+cmd tremor depth at 79
 wait 80
+cmd effect give @s minecraft:water_breathing 900 0 true
 cmd tremor depth status
 cmd tremor depth film event falter
 wait 18
 screenshot quiet_falter
-wait 60
+wait 40
 cmd tremor depth film event debris
-wait 190
-look 180 -25
+wait 150
+look 180 -35
 wait 2
 screenshot quiet_debris_up
 look 180 -2
-wait 70
+wait 60
 screenshot quiet_debris
-wait 30
+wait 20
 look 180 18
 cmd tremor depth film event bubbles
 wait 80
 screenshot quiet_bubbles
 look 180 -2
-wait 30
+wait 20
 cmd tremor depth film event call
-wait 80
+wait 60
 quit

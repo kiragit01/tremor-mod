@@ -78,9 +78,9 @@ public final class DepthQuietRenderer {
     private static final float[] PLANKTON = {0.18f, 0.66f, 0.92f}, PLANKTON_CORE = {0.66f, 0.95f, 1.0f};
     /** The far eye's colour, how bright it is at most, and its texel (degrees across). */
     private static final float[] EYE_COLOUR = {0.86f, 0.72f, 0.38f};
-    private static final double EYE_DIM = 0.55, EYE_TEXEL = 0.26;
-    /** The eye's almond: half its width (texels) in its middle row and the rows above and below. */
-    private static final int[] EYE_HALF = {6, 5, 3};
+    private static final double EYE_DIM = 0.55, EYE_TEXEL = 0.42;
+    /** The eye's almond: half its width (texels) in its middle row and the rows above and below it, outward. */
+    private static final int[] EYE_HALF = {7, 6, 5, 3};
     private static final BlockState[] DEBRIS_BLOCKS = {Blocks.COBBLED_DEEPSLATE.defaultBlockState(),
             Blocks.TUFF.defaultBlockState(), Blocks.GRAVEL.defaultBlockState(), Blocks.DEEPSLATE.defaultBlockState(),
             Blocks.BASALT.defaultBlockState(), Blocks.BONE_BLOCK.defaultBlockState()};
@@ -371,12 +371,15 @@ public final class DepthQuietRenderer {
      * ragged at its edges, lit from its middle outward.
      */
     private static float[] cloud() {
-        int count = 2400;
+        int count = 3400;
         float[] c = new float[count * 8];
-        double cx = random.nextDouble() * 2 - 1, cy = random.nextDouble() * 2 - 1;
+        // Right behind some part of it as it is at the flare, the head end more often, a little above or below.
+        double[] part = arc(MID_U - 520 * Math.pow(random.nextDouble(), 1.5));
+        double pl = Math.sqrt(part[0] * part[0] + part[1] * part[1] + part[2] * part[2]), back = (pl + 700) / pl;
+        double cy = (random.nextDouble() * 2 - 1) * 120;
         double[] middle = new double[3];
         for (int a = 0; a < 3; a++) {
-            middle[a] = dir[a] * (farR + 700) + arcB[a] * cx * 260 + viewUp[a] * cy * 150;
+            middle[a] = part[a] * back + viewUp[a] * cy;
         }
         for (int n = 0; n < count; n++) {
             double gx, gy;
@@ -386,12 +389,12 @@ public final class DepthQuietRenderer {
             } while (gx * gx + gy * gy > 1);
             double off = Math.sqrt(gx * gx + gy * gy), core = 1 - off, deep = (random.nextDouble() - 0.5) * 200;
             for (int a = 0; a < 3; a++) {
-                c[n * 8 + a] = (float) (middle[a] + arcB[a] * gx * 560 + viewUp[a] * gy * 320 + dir[a] * deep);
+                c[n * 8 + a] = (float) (middle[a] + arcB[a] * gx * 820 + viewUp[a] * gy * 430 + dir[a] * deep);
             }
             c[n * 8 + 3] = (float) ((9 + 9 * random.nextDouble()) * (1 + 0.6 * core));
             c[n * 8 + 4] = (float) (0.16 * off + 0.03 * random.nextDouble());
             c[n * 8 + 5] = random.nextFloat();
-            c[n * 8 + 6] = (float) ((0.55 + 0.45 * core) * (0.8 + 0.4 * random.nextDouble()));
+            c[n * 8 + 6] = (float) ((0.75 + 0.6 * core) * (0.8 + 0.4 * random.nextDouble()));
             c[n * 8 + 7] = (float) core;
         }
         return c;
@@ -434,10 +437,11 @@ public final class DepthQuietRenderer {
         Minecraft mc = Minecraft.getInstance();
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         double tau = t - began, drawn = Math.min(FAR, 0.45 * mc.gameRenderer.getDepthFar());
+        boolean drew = !pieces.isEmpty();
         if (kind == MASS || kind == SILHOUETTE) {
-            farCreature(buffers, tau, t, drawn);
+            drew |= farCreature(buffers, tau, t, drawn);
         } else if (kind == EYE) {
-            eye(buffers, tau, drawn);
+            drew |= eye(buffers, tau, drawn);
         } else if (kind == FALTER && lantern == null && best != null) {
             lantern = best; // picked from the lanterns the creature's renderer drew this frame (before this)
             Tremor.LOGGER.info("depth quiet: the lantern at {} falters", String.format(java.util.Locale.ROOT,
@@ -445,7 +449,7 @@ public final class DepthQuietRenderer {
         }
         best = null;
         debris(mc, buffers, event.getCamera().getPosition(), partialTick);
-        if (kind >= 0) {
+        if (kind >= 0 && drew) {
             long took = System.nanoTime() - start;
             frames++;
             nanos += took;
@@ -492,7 +496,7 @@ public final class DepthQuietRenderer {
     }
 
     /** The mass below or the silhouette with its plankton: the coarse body along its spine, sun-like. */
-    private static void farCreature(MultiBufferSource.BufferSource buffers, double tau, double t, double drawn) {
+    private static boolean farCreature(MultiBufferSource.BufferSource buffers, double tau, double t, double drawn) {
         boolean mass = kind == MASS;
         double s = headArc(tau);
         double[] head = arc(s);
@@ -501,7 +505,7 @@ public final class DepthQuietRenderer {
         int[] faces = coarse == null ? null : coarse.getNow(null);
         // In the water's own colour the silhouette is nothing to see but where it hides the flare: drawn only then.
         if (faces == null || (mass ? dark < 0.003 : since < 0 || since > 2)) {
-            return;
+            return false;
         }
         DepthChase.Pose pose = DepthChase.Pose.facing(head[0], head[1], head[2], arcWay(s));
         SPINE.offsets(pose, t, BEND_V, BEND_W);
@@ -528,6 +532,7 @@ public final class DepthQuietRenderer {
         if (!mass) {
             plankton(buffers, since, k, fog);
         }
+        return true;
     }
 
     /**
@@ -561,18 +566,19 @@ public final class DepthQuietRenderer {
      * again, its pupil a slit of the water's own colour that moves to the middle once it is open: it has found the
      * swimmer.
      */
-    private static void eye(MultiBufferSource.BufferSource buffers, double tau, double drawn) {
+    private static boolean eye(MultiBufferSource.BufferSource buffers, double tau, double drawn) {
         double open = (DepthRenderer.smooth((tau - 0.7) / 0.6) - DepthRenderer.smooth((tau - 3.7) / 0.6)) * hush;
         if (open <= 0.002) {
-            return;
+            return false;
         }
         float[] fog = RenderSystem.getShaderFogColor();
         double texel = drawn * Math.tan(Math.toRadians(EYE_TEXEL));
         double[] up = cross(right, dir);
         int pupil = tau < 1.75 ? pupilFrom : 0;
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
-        for (int row = -2; row <= 2; row++) {
-            double shown = Math.max(0, Math.min(1, open * 3 - Math.abs(row)));
+        int rows = EYE_HALF.length - 1;
+        for (int row = -rows; row <= rows; row++) {
+            double shown = Math.max(0, Math.min(1, open * (rows + 1) - Math.abs(row)));
             if (shown <= 0) {
                 continue;
             }
@@ -583,7 +589,7 @@ public final class DepthQuietRenderer {
                 }
                 // A texel's own shade, as the game's are, and darker at the almond's rim.
                 double grain = 0.88 + 0.24 * (((col * 73856093) ^ (row * 19349663)) & 255) / 255.0;
-                double b = EYE_DIM * grain * (Math.abs(col) == half || Math.abs(row) == 2 ? 0.72 : 1);
+                double b = EYE_DIM * grain * (Math.abs(col) == half || Math.abs(row) == rows ? 0.72 : 1);
                 int colour = FastColor.ARGB32.colorFromFloat(1, mix(fog[0], EYE_COLOUR[0] * b, shown),
                         mix(fog[1], EYE_COLOUR[1] * b, shown), mix(fog[2], EYE_COLOUR[2] * b, shown));
                 texel(out, dir[0] * drawn + (right[0] * col + up[0] * row) * texel,
@@ -592,6 +598,7 @@ public final class DepthQuietRenderer {
             }
         }
         buffers.endBatch(RenderType.debugQuads());
+        return true;
     }
 
     /** The debris: each a small block tumbling as it sinks, lit by the world where it is (black but in the light). */
