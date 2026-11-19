@@ -233,6 +233,11 @@ public final class Depth {
         boolean sealed;
         /** Game time the player's head came out in the cave, and they stood on its floor out of the pool; -1: not yet. */
         long out = -1, leftPool = -1, leftRoom = -1;
+        /** The wasteland's oil draining in over the tunnels ({@link #seep}): when the next trickle and the next sound of
+         * the draining come, where the trickle is now (a cell of the way) and since when, and how many there have been. */
+        long seepAt = -1, seepFrom = -1, drainAt = -1;
+        int[] seep;
+        int seeps;
         /** Which pockets the player has left behind and the oil has reached (bits), for the report. */
         long leftPocket, oilPocket;
         final java.util.List<net.minecraft.world.entity.item.FallingBlockEntity> falling = new java.util.ArrayList<>();
@@ -1718,6 +1723,9 @@ public final class Depth {
                                 : "at cell " + along(e, e.oil.headPosition()) + " of the way");
             }
         }
+        if (e.out < 0) {
+            seep(e, player, level, centre);
+        }
         if (e.out >= 0 && e.leftPool < 0 && !player.isInWater() && player.onGround()) {
             e.leftPool = now;
         }
@@ -2560,6 +2568,70 @@ public final class Depth {
         }
         setUvKey(e, player, !e.uvKey);
         return 1;
+    }
+
+    /**
+     * The wasteland's oil draining down over the tunnels (it is the oil that comes after the player): now and then the
+     * rock of the roof cracks a few cells ahead of them and a thin dark trickle of the oil seeps out of the crack and
+     * sinks through the water for a few seconds; every so often the sound of a great mass of liquid draining away
+     * somewhere above. Ticks from first to last are {@link #SEEP_EVERY} and {@link #DRAIN_EVERY}, each with as much
+     * again by chance.
+     */
+    static final int SEEP_EVERY = 100, SEEP_TICKS = 60, DRAIN_EVERY = 260;
+    /** The roof's cracks are told to the client under these breaker ids, a few in turn, so the last ones stay. */
+    private static final int SEEP_BREAKER = -0x5EE900, SEEP_CRACKS = 4;
+
+    private static void seep(Event e, ServerPlayer player, ServerLevel level, Vec3 centre) {
+        long now = level.getGameTime();
+        net.minecraft.util.RandomSource random = level.getRandom();
+        if (e.seepAt < 0) {
+            e.seepAt = now + SEEP_EVERY / 2 + random.nextInt(SEEP_EVERY);
+            e.drainAt = now + DRAIN_EVERY / 3 + random.nextInt(DRAIN_EVERY);
+        }
+        java.util.List<int[]> way = e.tunnels().way();
+        if (now >= e.seepAt) {
+            e.seepAt = now + SEEP_EVERY + random.nextInt(SEEP_EVERY);
+            int me = along(e, e.cells(centre));
+            for (int tries = 0; me >= 0 && tries < 8; tries++) {
+                int[] c = way.get(Math.min(way.size() - 1, me + 3 + random.nextInt(7)));
+                if (e.tunnels().kind(c[0], c[1], c[2]) == DepthTunnels.WATER
+                        && e.tunnels().kind(c[0], c[1] + 1, c[2]) == DepthTunnels.ROCK) {
+                    e.seep = c;
+                    e.seepFrom = now;
+                    e.seeps++;
+                    BlockPos roof = e.cell(c[0], c[1] + 1, c[2]);
+                    level.playSound(null, roof, net.minecraft.sounds.SoundEvents.DEEPSLATE_HIT,
+                            net.minecraft.sounds.SoundSource.BLOCKS, 0.35f, 0.55f);
+                    break;
+                }
+            }
+        }
+        if (e.seep != null && now - e.seepFrom <= SEEP_TICKS) {
+            long age = now - e.seepFrom;
+            int[] c = e.seep;
+            if (age <= 12 && age % 3 == 0) { // the crack spreads, it does not appear
+                level.destroyBlockProgress(SEEP_BREAKER - e.seeps % SEEP_CRACKS, e.cell(c[0], c[1] + 1, c[2]),
+                        2 + (int) age / 3);
+            }
+            if (age >= 6) {
+                // A thread of ink out of the crack, sinking: thicker as it gets going, thinning out at the end.
+                double share = Math.min(1, (age - 6) / 10.0) * Math.min(1, (SEEP_TICKS - age) / 15.0);
+                if (random.nextDouble() < 0.25 + 0.75 * share) {
+                    Vec3 at = e.world(new double[]{c[0] + 0.5 + (random.nextDouble() - 0.5) * 0.25, c[1] + 0.97,
+                            c[2] + 0.5 + (random.nextDouble() - 0.5) * 0.25});
+                    level.sendParticles(player, net.minecraft.core.particles.ParticleTypes.SQUID_INK, true, at.x, at.y,
+                            at.z, 0, (random.nextDouble() - 0.5) * 0.15, -1, (random.nextDouble() - 0.5) * 0.15,
+                            0.03 + 0.03 * random.nextDouble());
+                }
+            }
+        }
+        if (now >= e.drainAt) {
+            e.drainAt = now + DRAIN_EVERY + random.nextInt(DRAIN_EVERY);
+            // A whirlpool's churning, slowed and deepened: the lake going down somewhere over all this rock.
+            level.playSound(null, player.getX(), player.getY() + 14, player.getZ(),
+                    net.minecraft.sounds.SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT, net.minecraft.sounds.SoundSource.AMBIENT,
+                    1.6f, 0.5f + 0.06f * random.nextFloat());
+        }
     }
 
     /** Where along the way a point in cells is: the index of the nearest cell of the way within two cells, or -1. */

@@ -1,0 +1,83 @@
+# proto/drain (2026-11-19): the wasteland's lake drained down into the tunnels. The tunnels by the pilot on easy (route
+# seed 5): a frame every second (t) for the roof's trickles of oil and on into the cave as its roof falls, the way out
+# climbing from its far side. Out: the belly's ending, under the black, on the drained lake's shore: coming up out of a
+# crack in the drained ring (s_arrive, then from behind and in front), the lake from above on two sides, the ring near.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=drain-check.txt -Ptremor_autotest_timeout=1800
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+# The plain lamp in the off hand, so the tunnels are lit where the pilot looks.
+cmd clear @s
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+log --- the tunnels by the pilot, seed 5
+cmd tremor depth tunnels 5
+waitfor 400 depth: TUNNELS
+every 20 t
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+every 0 t
+cmd tremor depth pilot
+release
+log --- the shore of the drained lake
+waitfor 1200 belly: SHORE
+wait 30
+screenshot s_arrive
+cmd data get entity @s Pos
+view back
+wait 5
+screenshot s_back
+view front
+wait 5
+screenshot s_front
+view first
+look 0 60
+wait 5
+screenshot s_down
+cmd gamemode spectator
+cmd execute in tremor:wasteland run tp @s -1600.5 92 1658.5
+lookat -1600 61 1600
+waitchunks
+wait 20
+screenshot s_over_south
+cmd execute in tremor:wasteland run tp @s -1542.5 86 1600.5
+lookat -1600 61 1600
+waitchunks
+wait 20
+screenshot s_over_east
+cmd execute in tremor:wasteland run tp @s -1600.5 67 1563.5
+lookat -1600 61 1600
+wait 20
+screenshot s_ring_north
+cmd execute in tremor:wasteland run tp @s -1636.5 66 1600.5
+lookat -1600 60 1600
+wait 20
+screenshot s_ring_west
+cmd gamemode survival
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+wait 60
+quit
