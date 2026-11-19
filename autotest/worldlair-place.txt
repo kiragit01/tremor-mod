@@ -5,6 +5,7 @@
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=worldlair-place.txt
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback false
 cmd gamerule doDaylightCycle false
 cmd gamerule doMobSpawning false
 cmd gamerule doImmediateRespawn true
@@ -47,7 +48,6 @@ wait 10
 screenshot n_high_back
 log --- the hole on the meadow
 cmd tremor worldlair go entrance
-cmd tp @s ~3 ~6 ~3 ~135 55
 wait 60
 screenshot e_hole
 cmd effect clear @s minecraft:night_vision

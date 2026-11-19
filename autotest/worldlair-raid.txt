@@ -8,6 +8,7 @@
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=worldlair-raid.txt
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback false
 cmd gamerule doDaylightCycle false
 cmd gamerule doMobSpawning false
 cmd gamerule doImmediateRespawn true
