@@ -1243,6 +1243,16 @@ public final class TremorConfig {
             return renderDistance.get() * quality.get().distance;
         }
 
+        /** How far round the player the wasteland's wave is drawn, of {@code full} (its reach on HIGH), by the quality. */
+        public double wastelandReach(double full) {
+            return full * quality.get().distance;
+        }
+
+        /** Block copies the wasteland's wave may draw in a frame, of {@code full} (its bound on HIGH), by the quality. */
+        public int wastelandBlocks(int full) {
+            return (int) Math.round(full * quality.get().blocks);
+        }
+
         /** Whether the fine tremble of the ground is drawn (never on LOW). */
         public boolean drawJitter() {
             return jitter.get() && quality.get().jitter;
@@ -1257,7 +1267,9 @@ public final class TremorConfig {
             b.comment("Rendering quality of the ground deformation").translation(KEY + "render").push("render");
             quality = b.comment("One switch for weaker computers: LOW draws a third of the block copies within half the",
                             "distance, with no fine tremble and no dust; MEDIUM two thirds within three quarters;",
-                            "HIGH everything as set below")
+                            "HIGH everything as set below. So too the wasteland's wave and the ring round its lake:",
+                            "drawn within half or three quarters of the distance HIGH draws them at, with a third or",
+                            "two thirds of the copies")
                     .translation(KEY + "render.quality").defineEnum("quality", Quality.HIGH);
             maxDeformedBlocks = b.comment("Upper bound of block copies drawn per frame; the rest is skipped")
                     .translation(KEY + "render.maxDeformedBlocks").defineInRange("maxDeformedBlocks", 1500, 0, 500000);

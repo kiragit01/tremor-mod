@@ -1008,7 +1008,7 @@ public final class DeformationRenderer {
         int budget = ground != null ? TremorConfig.CLIENT.awakeningBlocks()
                 : TremorConfig.CLIENT.deformedBlocks();
         if (frameWall) {
-            budget = Math.max(budget, WALL_BUDGET);
+            budget = Math.max(budget, TremorConfig.CLIENT.wastelandBlocks(WALL_BUDGET));
             // Counted again now that this frame's wall is marked: above, a column's count was last frame's.
             total = 0;
             for (int i = 0, n = drawn.size(); i < n; i++) {
