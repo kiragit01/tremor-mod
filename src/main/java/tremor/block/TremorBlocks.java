@@ -111,6 +111,18 @@ public final class TremorBlocks {
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
 
+    /**
+     * The wasteland's ground where its pool's oil lay and drained away ({@code WastelandScene.drain}): dark and wet,
+     * clumps of the black left in it; it squelches underfoot.
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_SOAKED =
+            BLOCKS.registerSimpleBlock("wasteland_ground_soaked", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.MUD)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
     /** The paler patches of the wasteland's ground: the same ground, another look. */
     public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_PALE =
             BLOCKS.registerSimpleBlock("wasteland_ground_pale", BlockBehaviour.Properties.of()

@@ -434,7 +434,10 @@ public final class BellyEnding {
                 if (!e.forming.tick(level)) {
                     e.forming = null;
                     e.formed = true;
-                    Tremor.LOGGER.info("belly ending: the pool formed in {} server ticks", e.ticks - FADE_TICKS);
+                    // The oil that chased the player through the tunnels was this pool draining down into them.
+                    WastelandScene.drain(level, HOLE_X, HOLE_Z, BellyLayout.mix(e.seed, 2));
+                    Tremor.LOGGER.info("belly ending: the pool formed and drained in {} server ticks",
+                            e.ticks - FADE_TICKS);
                     break;
                 }
             }
@@ -454,14 +457,18 @@ public final class BellyEnding {
         e.arrivedAt = e.ticks;
         e.phaseOfEdge = PoolEdge.phase(BellyLayout.mix(e.seed, 2));
         e.arriveAngle = new Random(BellyLayout.mix(e.seed, 1)).nextDouble() * 2 * Math.PI;
-        double r = PoolEdge.outer(e.arriveAngle, e.phaseOfEdge)
+        double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge)
                 + (ShoreCaches.look == ShoreCaches.Look.RUBBLE ? ARRIVE_BEYOND : ARRIVE_BACK);
-        double x = HOLE_X + 0.5 + Math.cos(e.arriveAngle) * r, z = HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * r;
-        Tremor.LOGGER.info("belly ending: arriving at {} {}", x, z);
+        int cx = (int) Math.floor(HOLE_X + 0.5 + Math.cos(e.arriveAngle) * r);
+        int cz = (int) Math.floor(HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * r);
+        double x = cx + 0.5, z = cz + 0.5;
+        // Up out of a crack in the drained ring, as from the cave's way out: on its step, the eyes over the ground.
+        double y = WastelandScene.climbOut(level, cx, cz, e.arriveAngle, BellyLayout.mix(e.seed, 7));
+        Tremor.LOGGER.info("belly ending: arriving at {} {} {}", x, y, z);
         float yaw = (float) Math.toDegrees(Math.atan2(-(HOLE_X + 0.5 - x), HOLE_Z + 0.5 - z));
         moving = true;
         try {
-            player.teleportTo(level, x, surface(level, (int) Math.floor(x), (int) Math.floor(z)), z, Set.of(), yaw, 5);
+            player.teleportTo(level, x, Double.isNaN(y) ? surface(level, cx, cz) : y, z, Set.of(), yaw, 5);
         } finally {
             moving = false;
         }
@@ -518,10 +525,13 @@ public final class BellyEnding {
         return WastelandScene.TOP + (Double.isNaN(eighths) ? 8 : eighths) / 8.0;
     }
 
-    /** The point at {@code angle} round the abyss, {@code beyond} blocks past the oil's edge (negative: inside it). */
+    /**
+     * The point at {@code angle} round the abyss, {@code beyond} blocks past the drained oil's edge (negative: inside
+     * it), at the height of its bed.
+     */
     private static BlockPos edge(Event e, double angle, double beyond) {
-        double r = PoolEdge.outer(angle, e.phaseOfEdge) + beyond;
-        return BlockPos.containing(HOLE_X + 0.5 + Math.cos(angle) * r, WastelandScene.TOP,
+        double r = WastelandScene.drainedOuter(angle, e.phaseOfEdge) + beyond;
+        return BlockPos.containing(HOLE_X + 0.5 + Math.cos(angle) * r, WastelandScene.TOP - WastelandScene.DRAIN_DROP,
                 HOLE_Z + 0.5 + Math.sin(angle) * r);
     }
 
@@ -545,7 +555,7 @@ public final class BellyEnding {
         ServerLevel home = player.server.getLevel(e.fromLevel);
         List<net.minecraft.world.level.block.state.BlockState> ground = home == null ? List.of()
                 : ShoreCaches.groundAt(home, BlockPos.containing(e.fromPos));
-        double r = PoolEdge.outer(e.arriveAngle, e.phaseOfEdge);
+        double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge);
         for (int i = 0; i < n + m; i++) {
             boolean old = i >= n;
             int j = old ? i - n : i;
@@ -581,7 +591,7 @@ public final class BellyEnding {
                     column = edge(e, angle, beyond);
                 }
             }
-            double d = PoolEdge.outer(angle, e.phaseOfEdge) + beyond;
+            double d = WastelandScene.drainedOuter(angle, e.phaseOfEdge) + beyond;
             ShoreCaches.Cache cache = ShoreCaches.lay(level, player, old, rubble ? column.getX() + 0.5
                     : HOLE_X + 0.5 + Math.cos(angle) * d, rubble ? column.getZ() + 0.5
                     : HOLE_Z + 0.5 + Math.sin(angle) * d, seed, held, pos, ground);
@@ -674,7 +684,7 @@ public final class BellyEnding {
             return;
         }
         mob.setUUID(UUID.randomUUID()); // a copy: the one in the store stays there until it comes home
-        double r = PoolEdge.outer(e.arriveAngle, e.phaseOfEdge);
+        double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge);
         double angle = e.arriveAngle + e.slotAt[slot] / r;
         BlockPos cell = edge(e, angle, -RISE_IN - BellyLayout.hash(slot, 7, e.seed));
         // Inward until the oil's bed: the edge frays by a block or so.

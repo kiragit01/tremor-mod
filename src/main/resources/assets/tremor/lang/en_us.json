@@ -240,6 +240,7 @@
   "block.tremor.oil_mass": "Oil Mass",
   "block.tremor.wasteland_ground": "Wasteland Ground",
   "block.tremor.wasteland_ground_pale": "Pale Wasteland Ground",
+  "block.tremor.wasteland_ground_soaked": "Soaked Wasteland Ground",
   "block.tremor.wasteland_layer": "Wasteland Ground Layer",
   "block.tremor.wasteland_layer_pale": "Pale Wasteland Ground Layer",
   "tremor.configuration.hollow.level": "The level inside",

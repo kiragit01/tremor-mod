@@ -188,6 +188,43 @@ class DepthTunnelsTest {
     }
 
     @Test
+    void theCavesWayOutClimbsOnRockStepsToWhereThePlayerIsOut() {
+        int whole = 0;
+        for (long seed = 0; seed < 60; seed++) {
+            DepthTunnels t = DepthTunnels.of(seed);
+            List<int[]> climb = t.climb();
+            int[] top = t.way().get(t.way().size() - 1);
+            Set<Long> keys = new HashSet<>();
+            for (int[] c : climb) {
+                keys.add(DepthTunnels.key(c[0], c[1], c[2]));
+            }
+            for (int[] c : climb) {
+                int kind = t.kind(c[0], c[1], c[2]);
+                assertTrue(kind == DepthTunnels.CAVE_AIR || kind == DepthTunnels.CAVE_LIGHT, "seed " + seed);
+                // Steps, each on rock: under it only rock, more of the stair, or the cave's own floor's air.
+                int under = t.kind(c[0], c[1] - 1, c[2]);
+                assertTrue(under == DepthTunnels.ROCK || keys.contains(DepthTunnels.key(c[0], c[1] - 1, c[2]))
+                        || c[1] - 1 == top[1] + 3, "seed " + seed + ": a step over a hole at " + c[0] + " " + c[1] + " " + c[2]);
+            }
+            if (climb.isEmpty()) {
+                continue;
+            }
+            whole += climb.size() >= 3 * (DepthTunnels.CLIMB + 2) ? 1 : 0;
+            double[] air = t.caveAir();
+            assertTrue(!t.climbedOut(air[0], air[1], air[2]), "seed " + seed + ": out in the middle of the cave");
+            int[] last = climb.get(climb.size() - 1);
+            int floor = last[1];
+            for (int[] c : climb) {
+                if (c[0] == last[0] && c[2] == last[2]) {
+                    floor = Math.min(floor, c[1]);
+                }
+            }
+            assertTrue(t.climbedOut(last[0] + 0.5, floor + 0.1, last[2] + 0.5), "seed " + seed + ": not out at its top");
+        }
+        assertTrue(whole >= 50, "the way out climbs all the way on " + whole + " of 60 seeds");
+    }
+
+    @Test
     void cellsAndTheWorldTurnIntoEachOther() {
         for (int[] f : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
             int[] o = DepthTunnels.toWorld(f, 3, -2, 7);

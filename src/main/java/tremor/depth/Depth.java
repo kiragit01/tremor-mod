@@ -233,6 +233,11 @@ public final class Depth {
         boolean sealed;
         /** Game time the player's head came out in the cave, and they stood on its floor out of the pool; -1: not yet. */
         long out = -1, leftPool = -1, leftRoom = -1;
+        /** The wasteland's oil draining in over the tunnels ({@link #seep}): when the next trickle and the next sound of
+         * the draining come, where the trickle is now (a cell of the way) and since when, and how many there have been. */
+        long seepAt = -1, seepFrom = -1, drainAt = -1;
+        int[] seep;
+        int seeps;
         /** Which pockets the player has left behind and the oil has reached (bits), for the report. */
         long leftPocket, oilPocket;
         final java.util.List<net.minecraft.world.entity.item.FallingBlockEntity> falling = new java.util.ArrayList<>();
@@ -352,6 +357,17 @@ public final class Depth {
                                 .executes(ctx -> tunnelsCommand(ctx, LongArgumentType.getLong(ctx, "seed")))))
                 .then(Commands.literal("way").then(Commands.argument("index", IntegerArgumentType.integer(0, 400))
                         .executes(Depth::wayCommand)))
+                .then(Commands.literal("climb").executes(Depth::climbCommand))
+                .then(Commands.literal("seep").executes(ctx -> {
+                    // A film's: the roof cracks and trickles ahead of the player now ({@link #seep}).
+                    Event e = event;
+                    if (e == null || e.inTunnels < 0) {
+                        ctx.getSource().sendFailure(Component.literal("Not in the tunnels"));
+                        return 0;
+                    }
+                    e.seepAt = 0;
+                    return 1;
+                }))
                 .then(Commands.literal("uv").executes(Depth::uvCommand))
                 .then(Commands.literal("breathe").then(Commands.argument("seconds", IntegerArgumentType.integer(1, 600))
                         .executes(ctx -> {
@@ -574,6 +590,35 @@ public final class Depth {
         Vec3 to = e.world(new double[]{c[0] + 0.5, c[1] + 0.2, c[2] + 0.5});
         player.teleportTo(player.serverLevel(), to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot());
         player.setDeltaMovement(Vec3.ZERO);
+        return 1;
+    }
+
+    /**
+     * Stands the player on the cave's floor at the foot of its way out, looking up it at its top (a film's shortcut, from
+     * the cave: the stair is climbed with the game's own keys from there).
+     */
+    private static int climbCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Event e = event;
+        java.util.List<int[]> climb = e == null ? java.util.List.of() : e.tunnels().climb();
+        if (e == null || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID()) || climb.isEmpty()) {
+            ctx.getSource().sendFailure(Component.literal("No way out to climb here"));
+            return 0;
+        }
+        int[] foot = climb.get(0);
+        // Up the stair itself, not toward its landing, which turns aside: the middle of the steps under its top one.
+        int below = foot[1] - 1 + DepthTunnels.CLIMB - 1;
+        double[] top = climb.stream().filter(c -> c[1] <= below).map(c -> new double[]{c[0] + 0.5, c[1] - 1.0, c[2] + 0.5})
+                .reduce(new double[3], (a, b) -> new double[]{a[0] + b[0], a[1] + b[1], a[2] + b[2]});
+        long n = climb.stream().filter(c -> c[1] <= below).count();
+        Vec3 from = e.world(new double[]{foot[0] + 0.5, foot[1] - 1 + 0.01, foot[2] + 0.5}); // its first cell is over the floor
+        Vec3 to = e.world(new double[]{top[0] / n, top[1] / n, top[2] / n});
+        Vec3 d = to.subtract(from.add(0, player.getEyeHeight(), 0));
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+        player.teleportTo(player.serverLevel(), from.x, from.y, from.z, Set.of(), yaw, pitch);
+        player.setDeltaMovement(Vec3.ZERO);
+        Tremor.LOGGER.info("depth: at the foot of the way out at {}, looking up it at {}", from, to);
         return 1;
     }
 
@@ -1719,6 +1764,9 @@ public final class Depth {
                                 : "at cell " + along(e, e.oil.headPosition()) + " of the way");
             }
         }
+        if (e.out < 0) {
+            seep(e, player, level, centre);
+        }
         if (e.out >= 0 && e.leftPool < 0 && !player.isInWater() && player.onGround()) {
             e.leftPool = now;
         }
@@ -2052,9 +2100,10 @@ public final class Depth {
     /**
      * The end: the cave's roof falls this long after the player has climbed out of the pool onto the cave's
      * floor (time to turn and see it), or this long after their head came out, whichever is first; it comes down over
-     * {@link #FALL} seconds, the shaft is sealed at {@link #SEAL}, and at {@link #OUT} the black. How many pieces fall.
+     * {@link #FALL} seconds, the shaft is sealed at {@link #SEAL}; the black comes once the player has climbed the way
+     * out ({@link DepthTunnels#climb}) to its top, or at {@link #OUT} wherever they are. How many pieces fall.
      */
-    static final double FALL_AFTER_POOL = 1.2, FALL_AFTER_OUT = 4.0, FALL = 4.0, SEAL = 3.0, OUT = 5.6;
+    static final double FALL_AFTER_POOL = 1.2, FALL_AFTER_OUT = 4.0, FALL = 4.0, SEAL = 3.0, OUT = 9.0;
     static final int PIECES = 150;
 
     /**
@@ -2076,10 +2125,15 @@ public final class Depth {
             hung.add(DepthTunnels.key(DepthTunnels.a(c), DepthTunnels.b(c) + 1, DepthTunnels.k(c)));
         }
         java.util.List<Long> roof = new java.util.ArrayList<>(), under = new java.util.ArrayList<>();
+        // The way out stays clear: nothing breaks off over it or falls into it.
+        java.util.Set<Long> climb = new java.util.HashSet<>();
+        for (int[] c : e.tunnels().climb()) {
+            climb.add(DepthTunnels.key(c[0], c[1], c[2]));
+        }
         for (Map.Entry<Long, Integer> c : cells.entrySet()) {
             long k = c.getKey();
             int a = DepthTunnels.a(k), b = DepthTunnels.b(k), kk = DepthTunnels.k(k);
-            if (b < top[1] + 3 || hung.contains(k)) {
+            if (b < top[1] + 3 || hung.contains(k) || climb.contains(k) || climb.contains(DepthTunnels.key(a, b - 1, kk))) {
                 continue;
             }
             int above = cells.getOrDefault(DepthTunnels.key(a, b + 1, kk), -1);
@@ -2204,8 +2258,11 @@ public final class Depth {
                 e.built.add(pos);
             }
         }
-        if (tc >= OUT && e.phase == Phase.INSIDE) {
-            Tremor.LOGGER.info("depth: out; the head out in the cave {} s into the tunnels; the pursuer behind least {} mean {}",
+        double[] feet = e.cells(player.position().add(0, 0.1, 0));
+        boolean climbed = e.tunnels().climbedOut(feet[0], feet[1], feet[2]);
+        if ((tc >= OUT || climbed) && e.phase == Phase.INSIDE) {
+            Tremor.LOGGER.info("depth: out{}; the head out in the cave {} s into the tunnels; the pursuer behind least {} mean {}",
+                    climbed ? String.format(java.util.Locale.ROOT, " up the way out %.1f s into the fall", tc) : "",
                     String.format(java.util.Locale.ROOT, "%.1f", (e.out - e.inTunnels) / 20.0),
                     e.oilHunt == null ? "-" : String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.least()),
                     e.oilHunt == null ? "-" : String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.mean()));
@@ -2552,6 +2609,75 @@ public final class Depth {
         }
         setUvKey(e, player, !e.uvKey);
         return 1;
+    }
+
+    /**
+     * The wasteland's oil draining down over the tunnels (it is the oil that comes after the player): now and then the
+     * rock of the roof cracks a few cells ahead of them and a thin dark trickle of the oil seeps out of the crack and
+     * sinks through the water for a few seconds; every so often the sound of a great mass of liquid draining away
+     * somewhere above. Ticks from first to last are {@link #SEEP_EVERY} and {@link #DRAIN_EVERY}, each with as much
+     * again by chance.
+     */
+    static final int SEEP_EVERY = 100, SEEP_TICKS = 60, DRAIN_EVERY = 260;
+    /** The roof's cracks are told to the client under these breaker ids, a few in turn, so the last ones stay. */
+    private static final int SEEP_BREAKER = -0x5EE900, SEEP_CRACKS = 4;
+
+    private static void seep(Event e, ServerPlayer player, ServerLevel level, Vec3 centre) {
+        long now = level.getGameTime();
+        net.minecraft.util.RandomSource random = level.getRandom();
+        if (e.seepAt < 0) {
+            e.seepAt = now + 20 + random.nextInt(SEEP_EVERY / 2); // the first soon after the hole
+            e.drainAt = now + DRAIN_EVERY / 3 + random.nextInt(DRAIN_EVERY);
+        }
+        java.util.List<int[]> way = e.tunnels().way();
+        if (now >= e.seepAt) {
+            boolean called = e.seepAt == 0; // by the film's command: right in front, in sight
+            e.seepAt = now + SEEP_EVERY + random.nextInt(SEEP_EVERY);
+            int me = along(e, e.cells(centre));
+            for (int tries = 0; me >= 0 && tries < 8; tries++) {
+                int[] c = way.get(Math.min(way.size() - 1, me + 2 + (called ? 0 : random.nextInt(4))));
+                if (e.tunnels().kind(c[0], c[1], c[2]) == DepthTunnels.WATER
+                        && e.tunnels().kind(c[0], c[1] + 1, c[2]) == DepthTunnels.ROCK) {
+                    e.seep = c;
+                    e.seepFrom = now;
+                    e.seeps++;
+                    BlockPos roof = e.cell(c[0], c[1] + 1, c[2]);
+                    Tremor.LOGGER.info("depth: the roof seeps at {} {} {}, cell {} of the way, the player at {}",
+                            roof.getX(), roof.getY(), roof.getZ(), way.indexOf(c), me);
+                    level.playSound(null, roof, net.minecraft.sounds.SoundEvents.DEEPSLATE_HIT,
+                            net.minecraft.sounds.SoundSource.BLOCKS, 0.35f, 0.55f);
+                    break;
+                }
+            }
+        }
+        if (e.seep != null && now - e.seepFrom <= SEEP_TICKS) {
+            long age = now - e.seepFrom;
+            int[] c = e.seep;
+            if (age <= 12 && age % 3 == 0) { // the crack spreads, it does not appear
+                level.destroyBlockProgress(SEEP_BREAKER - e.seeps % SEEP_CRACKS, e.cell(c[0], c[1] + 1, c[2]),
+                        2 + (int) age / 3);
+            }
+            if (age >= 6) {
+                // A thread of ink out of the crack, sinking: thicker as it gets going, thinning out at the end.
+                double share = Math.min(1, (age - 6) / 10.0) * Math.min(1, (SEEP_TICKS - age) / 15.0);
+                // Each puff of ink swells as it sinks: two a tick hung a curtain of black across the tunnel (read as the
+                // oil ahead), one every other tick was hardly seen; this hangs a blot from the roof that thins out.
+                if (random.nextDouble() < 0.15 + 0.6 * share) {
+                    Vec3 at = e.world(new double[]{c[0] + 0.5 + (random.nextDouble() - 0.5) * 0.25, c[1] + 0.97,
+                            c[2] + 0.5 + (random.nextDouble() - 0.5) * 0.25});
+                    level.sendParticles(player, net.minecraft.core.particles.ParticleTypes.SQUID_INK, true, at.x, at.y,
+                            at.z, 0, (random.nextDouble() - 0.5) * 0.15, -1, (random.nextDouble() - 0.5) * 0.15,
+                            0.03 + 0.03 * random.nextDouble());
+                }
+            }
+        }
+        if (now >= e.drainAt) {
+            e.drainAt = now + DRAIN_EVERY + random.nextInt(DRAIN_EVERY);
+            // A whirlpool's churning, slowed and deepened: the lake going down somewhere over all this rock.
+            level.playSound(null, player.getX(), player.getY() + 14, player.getZ(),
+                    net.minecraft.sounds.SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT, net.minecraft.sounds.SoundSource.AMBIENT,
+                    1.6f, 0.5f + 0.06f * random.nextFloat());
+        }
     }
 
     /** Where along the way a point in cells is: the index of the nearest cell of the way within two cells, or -1. */
