@@ -708,71 +708,87 @@ public final class DepthTunnels {
     private static List<int[]> climb(Map<Long, Integer> cells, int[] top, int[] off, double ca, double ck) {
         int da = Integer.signum(off[0]), dk = Integer.signum(off[2]);
         Random r = new Random(key(top[0], top[1], top[2]) * 31 + da * 7L + dk);
-        List<int[]> best = new ArrayList<>();
+        Stair best = new Stair(List.of(), List.of(), 0);
         for (int[] d : new int[][]{{da, dk}, {-dk, da}, {dk, -da}, {-da, -dk}}) {
-            List<int[]> stair = stair(cells, top, ca, ck, d[0], d[1], r);
-            if (stair.size() > best.size()) {
+            Stair stair = stair(cells, top, ca, ck, d[0], d[1], r);
+            if (stair.steps > best.steps) {
                 best = stair;
             }
-            if (stair.size() >= 3 * (CLIMB + 2)) {
+            if (stair.steps >= CLIMB + 2) {
                 break;
             }
         }
-        for (int[] c : best) {
+        for (int[] c : best.open) {
             if (cells.getOrDefault(key(c[0], c[1], c[2]), ROCK) == ROCK) {
                 cells.put(key(c[0], c[1], c[2]), CAVE_AIR);
             }
         }
-        return shell(cells, best);
+        // Each step stands on rock, though the cave's wall bulged out over it there.
+        for (int[] c : best.solid) {
+            if (cells.getOrDefault(key(c[0], c[1], c[2]), ROCK) == CAVE_AIR) {
+                cells.put(key(c[0], c[1], c[2]), ROCK);
+            }
+        }
+        return shell(cells, best.open);
     }
 
-    /** The cells of a way out of the cave climbing along (da, dk), as {@link #climb} has it (some may be the cave's), none put in yet. */
-    private static List<int[]> stair(Map<Long, Integer> cells, int[] top, double ca, double ck, int da, int dk, Random r) {
-        // From the cave's middle out that way, to the last column with room to stand and jump low in it (three cells of
-        // air): there its floor ends.
-        int a = (int) Math.floor(ca), k = (int) Math.floor(ck), floor = Integer.MIN_VALUE;
-        for (int j = 0; j < 10; j++, a += da, k += dk) {
-            int low = Integer.MIN_VALUE;
-            for (int b = top[1] + 3; b <= top[1] + 6 && low == Integer.MIN_VALUE; b++) {
-                boolean room = true;
-                for (int up = 0; up < 3; up++) {
-                    int kind = cells.getOrDefault(key(a, b + up, k), -1);
-                    room &= kind == CAVE_AIR || kind == CAVE_LIGHT;
-                }
-                low = room ? b : low;
-            }
-            if (low == Integer.MIN_VALUE) {
-                break;
-            }
-            floor = low;
+    /**
+     * A way out of the cave as {@link #stair} lays it: the cells it opens, the rock each of its steps stands on, and how
+     * many steps it has (the landing's two counted).
+     */
+    private record Stair(List<int[]> open, List<int[]> solid, int steps) {
+    }
+
+    /**
+     * A way out of the cave climbing along (da, dk), as {@link #climb} has it, none put in yet: from the cave's floor
+     * (air standing on rock from three cells over the shaft's top, round its pool) out that way to the last column of
+     * it, room to jump there, then the steps, each on rock a cell higher than the last.
+     */
+    private static Stair stair(Map<Long, Integer> cells, int[] top, double ca, double ck, int da, int dk, Random r) {
+        int floor = top[1] + 3;
+        int a = (int) Math.floor(ca), k = (int) Math.floor(ck);
+        List<int[]> open = new ArrayList<>(), solid = new ArrayList<>();
+        if (!air(cells, a, floor, k)) {
+            return new Stair(open, solid, 0);
         }
-        List<int[]> out = new ArrayList<>();
-        if (floor == Integer.MIN_VALUE) {
-            return out;
+        for (int j = 0; j < 10 && air(cells, a + da, floor, k + dk); j++) {
+            a += da;
+            k += dk;
         }
+        open.add(new int[]{a, floor + 1, k});
+        open.add(new int[]{a, floor + 2, k});
         int across = r.nextBoolean() ? 1 : -1;
-        int[] at = {a - da, k - dk};
+        int[] at = {a, k};
         for (int i = 1; i <= CLIMB + 2; i++) {
             int up = Math.min(i, CLIMB);
             // On up the stair; past its top, aside along the landing.
             at = i <= CLIMB ? new int[]{at[0] + da, at[1] + dk} : new int[]{at[0] - dk * across, at[1] + da * across};
-            List<int[]> step = new ArrayList<>();
+            List<int[]> step = new ArrayList<>(), under = new ArrayList<>();
             for (int b = floor + up; b <= floor + up + 2; b++) {
                 step.add(new int[]{at[0], b, at[1]});
             }
+            under.add(new int[]{at[0], floor + up - 1, at[1]});
             if (r.nextDouble() < 0.4) { // a cell wider here, to one side or the other
                 int s = r.nextBoolean() ? 1 : -1, wa = i <= CLIMB ? -dk * s : da * s, wk = i <= CLIMB ? da * s : dk * s;
                 step.add(new int[]{at[0] + wa, floor + up, at[1] + wk});
                 step.add(new int[]{at[0] + wa, floor + up + 1, at[1] + wk});
+                under.add(new int[]{at[0] + wa, floor + up - 1, at[1] + wk});
             }
             for (int[] c : step) {
                 if (near(cells, c)) {
-                    return out;
+                    return new Stair(open, solid, i - 1);
                 }
             }
-            out.addAll(step);
+            open.addAll(step);
+            solid.addAll(under);
         }
-        return out;
+        return new Stair(open, solid, CLIMB + 2);
+    }
+
+    /** Whether cell (a, b, k) is the cave's air. */
+    private static boolean air(Map<Long, Integer> cells, int a, int b, int k) {
+        int kind = cells.getOrDefault(key(a, b, k), -1);
+        return kind == CAVE_AIR || kind == CAVE_LIGHT;
     }
 
     /** Whether any part of the tunnels but the cave is open within three cells of {@code c}. */

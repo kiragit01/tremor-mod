@@ -508,8 +508,11 @@ public final class WastelandScene {
 
     /** The drained pool's oil reaches this share of its old reach ({@link #drainedOuter})... */
     static final double DRAIN_SHARE = 0.55;
-    /** ...and lies this many blocks lower; the ring it left steps down to it in as many terraces, a block each. */
-    static final int DRAIN_DROP = 2;
+    /**
+     * ...and lies this many blocks lower: the ring it left steps down to it in two terraces a block each, the old shore
+     * a bank of nearly two blocks over them, stained up to where the oil stood.
+     */
+    static final int DRAIN_DROP = 3;
     /** Streaks of oil left in the ring, running down it into cracks: at least this many, at most twice as many. */
     static final int DRAIN_STREAKS = 14;
 
@@ -548,6 +551,21 @@ public final class WastelandScene {
         BlockState soaked = TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState();
         int lake = TOP - DRAIN_DROP;
         List<BlockPos> running = new ArrayList<>();
+        // The funnel's rim goes down with the oil: its upper steps, under the oil before, would stand out of it now.
+        int reach = (int) Math.ceil(AbyssFunnel.REACH) + 1;
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                int x = hx + dx, z = hz + dz;
+                BlockState at = level.getBlockState(pos.set(x, TOP, z));
+                if (!at.isAir() && (at.getFluidState().isEmpty() || at.is(TremorBlocks.OIL_BED.get()))) {
+                    continue; // not the funnel
+                }
+                // Its oil running down from the old rim goes too; below, what still runs dries up by itself.
+                for (int y = TOP; y >= lake - 1; y--) {
+                    put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
+                }
+            }
+        }
         for (int dx = -AREA; dx <= AREA; dx++) {
             for (int dz = -AREA; dz <= AREA; dz++) {
                 int x = hx + dx, z = hz + dz;
@@ -571,6 +589,16 @@ public final class WastelandScene {
                         put(level, pos, groundAt(x, z));
                     }
                 }
+                // The old shore's bank beside it, stained up to the oil's old level (under the beach's top, kept).
+                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    BlockState top = level.getBlockState(pos.set(x, TOP, z).move(d));
+                    if (top.isAir() || !top.getFluidState().isEmpty()) {
+                        continue; // the drained pool itself, or its oil
+                    }
+                    for (int y = floor + 1; y < TOP; y++) {
+                        put(level, pos.set(x + d.getStepX(), y, z + d.getStepZ()), soaked);
+                    }
+                }
             }
         }
         java.util.Random random = new java.util.Random(seed ^ 0x5EEB5L);
@@ -587,12 +615,13 @@ public final class WastelandScene {
                         (int) Math.floor(hz + 0.5 + Math.sin(angle) * r + Math.cos(angle) * side), 2 + random.nextInt(3),
                         pos);
             }
-            // The streak, from the crack up the slope, bending a little as it goes.
+            // The streak, from the crack up the slope, wandering aside now and then as it goes.
             int length = 3 + random.nextInt(7);
-            double bend = (random.nextDouble() - 0.5) * 1.2;
+            double side = 0;
             for (int n = 1; n <= length; n++) {
-                double a = angle + bend * n / (r + n);
-                int x = (int) Math.floor(hx + 0.5 + Math.cos(a) * (r + n)), z = (int) Math.floor(hz + 0.5 + Math.sin(a) * (r + n));
+                side = Math.max(-2, Math.min(2, side + (random.nextDouble() < 0.4 ? random.nextBoolean() ? 1 : -1 : 0)));
+                int x = (int) Math.floor(hx + 0.5 + Math.cos(angle) * (r + n) - Math.sin(angle) * side * 0.9);
+                int z = (int) Math.floor(hz + 0.5 + Math.sin(angle) * (r + n) + Math.cos(angle) * side * 0.9);
                 int y = soakedTop(level, x, z, pos);
                 if (y != Integer.MIN_VALUE && held(level, x, y, z, pos)) {
                     put(level, pos.set(x, y, z), bed);
@@ -648,18 +677,22 @@ public final class WastelandScene {
         if (top == Integer.MIN_VALUE) {
             return false;
         }
-        BlockState soaked = TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState();
         for (int y = top; y > top - deep; y--) {
-            put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
-            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-                BlockState wall = level.getBlockState(pos.set(x, y, z).move(side));
-                if (!wall.isAir() && wall.getFluidState().isEmpty()) {
-                    put(level, pos, soaked);
-                }
+            dig(level, x, y, z, pos);
+        }
+        put(level, pos.set(x, top - deep, z), TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState());
+        return true;
+    }
+
+    /** Opens the block at (x, y, z) of a crack, the ground on its sides soaked (the oil went down there). */
+    private static void dig(ServerLevel level, int x, int y, int z, BlockPos.MutableBlockPos pos) {
+        put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
+        for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            BlockState wall = level.getBlockState(pos.set(x, y, z).move(side));
+            if (!wall.isAir() && wall.getFluidState().isEmpty()) {
+                put(level, pos, TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState());
             }
         }
-        put(level, pos.set(x, top - deep, z), soaked);
-        return true;
     }
 
     /**
@@ -681,11 +714,10 @@ public final class WastelandScene {
         crack(level, x, z, 1, pos);
         crack(level, x + ox, z + oz, 3, pos);
         // On down under the ground behind it, a lid of the ring over it.
-        BlockState soaked = TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState();
         for (int y = top - 1; y >= top - 2; y--) {
-            put(level, pos.set(x + 2 * ox, y, z + 2 * oz), Blocks.AIR.defaultBlockState());
+            dig(level, x + 2 * ox, y, z + 2 * oz, pos);
         }
-        put(level, pos.set(x + 2 * ox, top - 3, z + 2 * oz), soaked);
+        put(level, pos.set(x + 2 * ox, top - 3, z + 2 * oz), TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState());
         java.util.Random random = new java.util.Random(seed ^ 0xC1B0L);
         for (int s = -1; s <= 1; s += 2) {
             if (random.nextDouble() < 0.7) {

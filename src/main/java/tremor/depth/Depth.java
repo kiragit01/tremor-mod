@@ -357,6 +357,17 @@ public final class Depth {
                                 .executes(ctx -> tunnelsCommand(ctx, LongArgumentType.getLong(ctx, "seed")))))
                 .then(Commands.literal("way").then(Commands.argument("index", IntegerArgumentType.integer(0, 400))
                         .executes(Depth::wayCommand)))
+                .then(Commands.literal("climb").executes(Depth::climbCommand))
+                .then(Commands.literal("seep").executes(ctx -> {
+                    // A film's: the roof cracks and trickles ahead of the player now ({@link #seep}).
+                    Event e = event;
+                    if (e == null || e.inTunnels < 0) {
+                        ctx.getSource().sendFailure(Component.literal("Not in the tunnels"));
+                        return 0;
+                    }
+                    e.seepAt = 0;
+                    return 1;
+                }))
                 .then(Commands.literal("uv").executes(Depth::uvCommand))
                 .then(Commands.literal("breathe").then(Commands.argument("seconds", IntegerArgumentType.integer(1, 600))
                         .executes(ctx -> {
@@ -579,6 +590,34 @@ public final class Depth {
         Vec3 to = e.world(new double[]{c[0] + 0.5, c[1] + 0.2, c[2] + 0.5});
         player.teleportTo(player.serverLevel(), to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot());
         player.setDeltaMovement(Vec3.ZERO);
+        return 1;
+    }
+
+    /**
+     * Stands the player on the cave's floor at the foot of its way out, looking up it at its top (a film's shortcut, from
+     * the cave: the stair is climbed with the game's own keys from there).
+     */
+    private static int climbCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Event e = event;
+        java.util.List<int[]> climb = e == null ? java.util.List.of() : e.tunnels().climb();
+        if (e == null || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID()) || climb.isEmpty()) {
+            ctx.getSource().sendFailure(Component.literal("No way out to climb here"));
+            return 0;
+        }
+        int[] foot = climb.get(0);
+        int high = climb.stream().mapToInt(c -> c[1]).max().getAsInt();
+        double[] top = climb.stream().filter(c -> c[1] >= high - 2).map(c -> new double[]{c[0] + 0.5, c[1] - 1.0, c[2] + 0.5})
+                .reduce(new double[3], (a, b) -> new double[]{a[0] + b[0], a[1] + b[1], a[2] + b[2]});
+        long n = climb.stream().filter(c -> c[1] >= high - 2).count();
+        Vec3 from = e.world(new double[]{foot[0] + 0.5, foot[1] - 1 + 0.01, foot[2] + 0.5}); // its first cell is over the floor
+        Vec3 to = e.world(new double[]{top[0] / n, top[1] / n, top[2] / n});
+        Vec3 d = to.subtract(from.add(0, player.getEyeHeight(), 0));
+        float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
+        float pitch = (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)));
+        player.teleportTo(player.serverLevel(), from.x, from.y, from.z, Set.of(), yaw, pitch);
+        player.setDeltaMovement(Vec3.ZERO);
+        Tremor.LOGGER.info("depth: at the foot of the way out at {}, its top at {}", from, to);
         return 1;
     }
 
@@ -2585,21 +2624,24 @@ public final class Depth {
         long now = level.getGameTime();
         net.minecraft.util.RandomSource random = level.getRandom();
         if (e.seepAt < 0) {
-            e.seepAt = now + SEEP_EVERY / 2 + random.nextInt(SEEP_EVERY);
+            e.seepAt = now + 20 + random.nextInt(SEEP_EVERY / 2); // the first soon after the hole
             e.drainAt = now + DRAIN_EVERY / 3 + random.nextInt(DRAIN_EVERY);
         }
         java.util.List<int[]> way = e.tunnels().way();
         if (now >= e.seepAt) {
+            boolean called = e.seepAt == 0; // by the film's command: right in front, in sight
             e.seepAt = now + SEEP_EVERY + random.nextInt(SEEP_EVERY);
             int me = along(e, e.cells(centre));
             for (int tries = 0; me >= 0 && tries < 8; tries++) {
-                int[] c = way.get(Math.min(way.size() - 1, me + 3 + random.nextInt(7)));
+                int[] c = way.get(Math.min(way.size() - 1, me + 2 + (called ? 0 : random.nextInt(4))));
                 if (e.tunnels().kind(c[0], c[1], c[2]) == DepthTunnels.WATER
                         && e.tunnels().kind(c[0], c[1] + 1, c[2]) == DepthTunnels.ROCK) {
                     e.seep = c;
                     e.seepFrom = now;
                     e.seeps++;
                     BlockPos roof = e.cell(c[0], c[1] + 1, c[2]);
+                    Tremor.LOGGER.info("depth: the roof seeps at {} {} {}, cell {} of the way, the player at {}",
+                            roof.getX(), roof.getY(), roof.getZ(), way.indexOf(c), me);
                     level.playSound(null, roof, net.minecraft.sounds.SoundEvents.DEEPSLATE_HIT,
                             net.minecraft.sounds.SoundSource.BLOCKS, 0.35f, 0.55f);
                     break;
@@ -2616,7 +2658,8 @@ public final class Depth {
             if (age >= 6) {
                 // A thread of ink out of the crack, sinking: thicker as it gets going, thinning out at the end.
                 double share = Math.min(1, (age - 6) / 10.0) * Math.min(1, (SEEP_TICKS - age) / 15.0);
-                if (random.nextDouble() < 0.25 + 0.75 * share) {
+                // At most one a tick: two a tick hung a curtain of black across the tunnel, read as the oil ahead.
+                if (random.nextDouble() < 0.15 + 0.6 * share) {
                     Vec3 at = e.world(new double[]{c[0] + 0.5 + (random.nextDouble() - 0.5) * 0.25, c[1] + 0.97,
                             c[2] + 0.5 + (random.nextDouble() - 0.5) * 0.25});
                     level.sendParticles(player, net.minecraft.core.particles.ParticleTypes.SQUID_INK, true, at.x, at.y,

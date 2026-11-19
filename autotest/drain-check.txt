@@ -1,7 +1,10 @@
-# proto/drain (2026-11-19): the wasteland's lake drained down into the tunnels. The tunnels by the pilot on easy (route
-# seed 5): a frame every second (t) for the roof's trickles of oil and on into the cave as its roof falls, the way out
-# climbing from its far side. Out: the belly's ending, under the black, on the drained lake's shore: coming up out of a
-# crack in the drained ring (s_arrive, then from behind and in front), the lake from above on two sides, the ring near.
+# proto/drain (2026-11-19): the wasteland's lake drained down into the tunnels. The tunnels on easy (route seed 5),
+# moved along by command (/tremor depth way; the pilot did not start in this branch's first run), 4.5 s at each of
+# four places ahead of the oil, a trickle from the roof called at three of them (/tremor depth seep), a frame every 5
+# ticks (t); up the shaft into the cave, frames round it (c_*), then at the foot of the way out (/tremor depth climb,
+# c_climb) climbing it with the keys, a frame every 5 ticks (c), until the black at its top (or at the fall's time);
+# then the belly's ending on the drained lake's shore: coming up out of a crack in the drained ring (s_arrive, then
+# from behind and in front, s_down into the crack), the lake from above on two sides and the ring near.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=drain-check.txt -Ptremor_autotest_timeout=1800
 cmd tremor status on
 render 12
@@ -29,19 +32,51 @@ wait 20
 cmd gamemode survival
 cmd effect clear @s
 cmd effect give @s minecraft:instant_health 1 10 true
-# The plain lamp in the off hand, so the tunnels are lit where the pilot looks.
 cmd clear @s
 cmd item replace entity @s weapon.offhand with tremor:lamp
 cmd tremor depth autopilot off
-cmd tremor depth pilot
-log --- the tunnels by the pilot, seed 5
+log --- the tunnels, seed 5, moved along by command
 cmd tremor depth tunnels 5
-waitfor 400 depth: TUNNELS
-every 20 t
-waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+waitfor 400 depth: ROUTE
+waitchunks
+wait 20
+cmd tremor depth breathe 600
+every 5 t
+cmd tremor depth way 24
+wait 90
+cmd tremor depth way 60
+cmd tremor depth seep
+wait 90
+cmd tremor depth way 96
+cmd tremor depth seep
+wait 90
+cmd tremor depth way 132
+cmd tremor depth seep
+wait 90
 every 0 t
-cmd tremor depth pilot
-release
+log --- the cave
+cmd tremor depth way 173
+wait 30
+look 0 -10
+wait 4
+screenshot c_s
+look 90 -10
+wait 4
+screenshot c_w
+look 180 -10
+wait 4
+screenshot c_n
+look -90 -10
+wait 4
+screenshot c_e
+every 5 c
+wait 20
+cmd tremor depth climb
+wait 6
+screenshot c_climb
+hold forward+jump 120
+waitfor 600 depth: (OUT|CAUGHT)|drowned|died
+every 0 c
 log --- the shore of the drained lake
 waitfor 1200 belly: SHORE
 wait 30

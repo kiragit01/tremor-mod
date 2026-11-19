@@ -193,12 +193,18 @@ class DepthTunnelsTest {
         for (long seed = 0; seed < 60; seed++) {
             DepthTunnels t = DepthTunnels.of(seed);
             List<int[]> climb = t.climb();
+            int[] top = t.way().get(t.way().size() - 1);
+            Set<Long> keys = new HashSet<>();
+            for (int[] c : climb) {
+                keys.add(DepthTunnels.key(c[0], c[1], c[2]));
+            }
             for (int[] c : climb) {
                 int kind = t.kind(c[0], c[1], c[2]);
                 assertTrue(kind == DepthTunnels.CAVE_AIR || kind == DepthTunnels.CAVE_LIGHT, "seed " + seed);
-                // Every column of it stands on rock: steps, not a shaft to fall down.
+                // Steps, each on rock: under it only rock, more of the stair, or the cave's own floor's air.
                 int under = t.kind(c[0], c[1] - 1, c[2]);
-                assertTrue(under == DepthTunnels.ROCK || under == DepthTunnels.CAVE_AIR || under == DepthTunnels.CAVE_LIGHT, "seed " + seed);
+                assertTrue(under == DepthTunnels.ROCK || keys.contains(DepthTunnels.key(c[0], c[1] - 1, c[2]))
+                        || c[1] - 1 == top[1] + 3, "seed " + seed + ": a step over a hole at " + c[0] + " " + c[1] + " " + c[2]);
             }
             if (climb.isEmpty()) {
                 continue;
