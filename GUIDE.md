@@ -67,7 +67,7 @@ It doesn't crawl on raised ground narrower than 3 blocks (`movement.minGroundWid
 
 - If there's a ceiling, it sends a small mound up. It crawls across the ceiling over you, shakes and drops a stalactite. At that moment the creature turns into quicksand for a second, and the hit knocks you into it.
 - If there's no ceiling, or three stalactites missed, after 10 seconds it sinks underground and builds a heap up to you out of the ground around: a crooked trunk with holes and growths. Pits stay around where it took the ground. The longer it builds, the faster. Once it's done, it comes up right beside you.
-- Build higher and it builds higher. Walk off sideways along a bridge or up a staircase and it follows, growing blocks around your path, even if you break the bridge behind you.
+- Build higher and it builds higher. Walk off sideways along a bridge or up a staircase and it follows, growing blocks around your path, even if you break the bridge behind you. However you leave, down or with a jump to another spot too, what it built grows on toward you out of its nearest part, at any angle: while it's after you it never starts a new pillar.
 - A frenzied one drops no stalactites and doesn't wait: it builds at once, faster than any and wilder, its blocks catching on corners and climbing on diagonals. If what you stand on is sand or gravel, it may eat it out from under you instead.
 - Pillars of doors and trapdoors don't help, and neither does sand (it packs it into sandstone).
 - If it knocked you down, it comes down after you.

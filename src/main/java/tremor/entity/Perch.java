@@ -79,8 +79,11 @@ final class Perch {
      * reach before it shrank to the hill's own.
      */
     static final double REACH = 8;
-    /** Following a guarded player aside, it hears them out of reach this far (times {@link #REACH}). */
-    static final double FOLLOW_REACH = 2;
+    /**
+     * Following a guarded player aside, it hears them out of reach this far (times {@link #REACH}): as far as they may
+     * go before they got away ({@link #AWAY_DISTANCE}).
+     */
+    static final double FOLLOW_REACH = 3;
     /** The guarded player this far (blocks, horizontally) from where they were heard last got away. */
     static final double AWAY_DISTANCE = 24;
     /** Up beside the player, it is sent after them every this many ticks. */
@@ -244,8 +247,9 @@ final class Perch {
     /**
      * A sound of {@code player} the entity heard at {@code at}. The guarded player heard out of reach still, higher up
      * (building the pillar up to get away) or aside (a bridge out of it): the guard follows them, the entity going
-     * under them, and so does what it builds. Aside of what it builds is off its core's column, however the player got
-     * there (the user: up a staircase out of the pillar, a block aside a step, it only built up where it began).
+     * under them, and so does what it builds ({@link #follow}). Aside of what it builds is off its core's column,
+     * however the player got there (the user: up a staircase out of the pillar, a block aside a step, it only built up
+     * where it began).
      */
     void heard(UUID player, Vec3 at, long now) {
         heardPlayer = player;
@@ -255,8 +259,6 @@ final class Perch {
             return;
         }
         boolean moved = Math.hypot(at.x() - perch.x(), at.z() - perch.z()) > STAY_RADIUS;
-        boolean aside = build == null ? moved
-                : Math.hypot(at.x() - (build.x() + 0.5), at.z() - (build.z() + 0.5)) > STAY_RADIUS;
         int top = topUnder(at), ground = groundUnder(at);
         if (!moved && at.y() <= perch.y() + 0.5 || top == Integer.MIN_VALUE || ground == Integer.MIN_VALUE
                 || !outOfReach(at, ground + 1, perch, REACH * FOLLOW_REACH, now)) {
@@ -265,17 +267,28 @@ final class Perch {
         perch = at;
         groundY = ground;
         guardMoved = now; // still climbing away: it does not give up (the user's staircase took minutes)
-        if (build == null) {
-            if (aside) {
-                runtime.brainGo(entity, new Vec3(at.x(), ground + 1, at.z()), TremorEntity.TargetKind.ROAM, 0, false);
-            }
-        } else if (!aside) {
-            build.raise(top);
-        } else if (!build.walkTo(new BlockPos(floor(at.x()), top, floor(at.z())))) {
-            build.retarget(floor(at.x()), floor(at.z()), ground, top); // no walkway there: anew under them
-            Tremor.LOGGER.info("Tremor #{} in {} builds anew under the player at {} {} from {} to {}", entity.instance(),
-                    level.dimension().location(), floor(at.x()), floor(at.z()), ground + 1, top);
+        if (build != null) {
+            follow(build, at, top);
+        } else if (moved) {
             runtime.brainGo(entity, new Vec3(at.x(), ground + 1, at.z()), TremorEntity.TargetKind.ROAM, 0, false);
+        }
+    }
+
+    /**
+     * What it builds follows the player standing at {@code at} on the block {@code top}: up its core's column on their
+     * pillar ({@link PerchBuild#raise}), else out of its nearest cell toward them at whatever angle
+     * ({@link PerchBuild#walkTo}): never a new pillar while it is after them (the owner).
+     */
+    private void follow(PerchBuild b, Vec3 at, int top) {
+        if (Math.hypot(at.x() - (b.x() + 0.5), at.z() - (b.z() + 0.5)) <= STAY_RADIUS) {
+            b.raise(top);
+            return;
+        }
+        BlockPos to = new BlockPos(floor(at.x()), top, floor(at.z()));
+        BlockPos from = b.walkTo(to);
+        if (from != null) {
+            Tremor.LOGGER.info("Tremor #{} in {} builds on toward the player at {} out of {}", entity.instance(),
+                    level.dimension().location(), to.toShortString(), from.toShortString());
         }
     }
 
@@ -361,7 +374,11 @@ final class Perch {
         prey = who;
         perch = at;
         if (build != null) {
-            build.resume(); // the last guard's build still under way: on with it
+            build.resume(); // the last guard's build still under way: on with it, toward them
+            int top = topUnder(at);
+            if (top != Integer.MIN_VALUE) {
+                follow(build, at, top);
+            }
         }
         drops = 0;
         nextCrown = now + CROWN_RETRY_TICKS;
@@ -649,25 +666,19 @@ final class Perch {
             return;
         }
         if (last != null && last.near(x, top, z)) {
-            // Its own build of the last guard is near: on with it, out of its end toward the player.
-            PerchBuild going = last;
+            // Its own build of the last guard is near: on with it, out of its nearest cell toward the player.
+            build = last;
             last = null;
-            going.resume();
-            going.fury = GnawRules.speedup(entity.shownMass(), entity.frenzy()); // heavier since, faster
-            going.frenzy = entity.frenzy();
-            boolean aside = Math.hypot(perch.x() - (going.x() + 0.5), perch.z() - (going.z() + 0.5)) > STAY_RADIUS;
-            if (!aside) {
-                going.raise(top);
-            }
-            if (!aside || going.walkTo(new BlockPos(x, top, z))) {
-                build = going;
-                hidden = true;
-                buildFrom = now + (entity.frenzy() ? RESINK_TICKS : SINK_TICKS);
-                placedFrom = placedLogged = going.placed();
-                Tremor.LOGGER.info("Tremor #{} in {} goes on with its build toward {} {} {}", entity.instance(),
-                        level.dimension().location(), x, top, z);
-                return;
-            }
+            build.resume();
+            build.fury = GnawRules.speedup(entity.shownMass(), entity.frenzy()); // heavier since, faster
+            build.frenzy = entity.frenzy();
+            follow(build, perch, top);
+            hidden = true;
+            buildFrom = now + (entity.frenzy() ? RESINK_TICKS : SINK_TICKS);
+            placedFrom = placedLogged = build.placed();
+            Tremor.LOGGER.info("Tremor #{} in {} goes on with its build toward {} {} {}", entity.instance(),
+                    level.dimension().location(), x, top, z);
+            return;
         }
         build = new PerchBuild(level, x, z, foot, top, ours);
         // A merged one builds faster and wilder, a frenzy faster again, wildest and on diagonals (the owner).
