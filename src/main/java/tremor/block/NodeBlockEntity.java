@@ -144,8 +144,6 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
      * ({@code tremor.entity.Traps#burst}).
      */
     void gone(ServerLevel level, boolean burst) {
-        int was = held;
-        held = 0;
         for (int i = cracked.nextSetBit(0); i >= 0; i = cracked.nextSetBit(i + 1)) {
             int dx = i / CRACK_SPAN - CRACK_REACH, dz = i % CRACK_SPAN - CRACK_REACH;
             BlockPos at = top(level, worldPosition.getX() + dx, worldPosition.getZ() + dz);
@@ -163,7 +161,9 @@ public final class NodeBlockEntity extends BlockEntity implements Clearable {
         PacketDistributor.sendToPlayersNear(level, null, x, worldPosition.getY(), z, POOL_TRACK,
                 new TremorLairPayload(TremorLairPayload.STATE, poolId(), x, worldPosition.getY() - 2, z,
                         worldPosition.asLong() ^ level.getSeed(), (float) r0, t0, (float) r1, t1, 0, 0, 0));
-        if (burst && was > 0) {
+        if (burst && held > 0) {
+            int was = held;
+            held = 0; // carried off, it keeps them: its drop is made after this (NodeBlock.playerDestroy)
             tremor.entity.Traps.burst(level, worldPosition, was);
         }
     }
