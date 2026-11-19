@@ -19,6 +19,17 @@ public final class Mass {
     /** Game ticks a hill takes to grow or shrink to a new mass (two seconds), eased at both ends ({@link #eased}). */
     public static final int FLOW_TICKS = 40;
 
+    /**
+     * A tremor this heavy is huge (the user's police, 2026-11-12; the number is a proposal): it no longer gets into
+     * passages much narrower than its hill ({@link tremor.core.surface.Room}), and emits police to go there instead.
+     */
+    public static final int HUGE = 4;
+
+    /** Whether a tremor of {@code mass} is huge ({@link #HUGE}). */
+    public static boolean huge(int mass) {
+        return mass >= HUGE;
+    }
+
     /** Two tremors join by themselves only this near each other (blocks, horizontally). */
     public static final double JOIN_DISTANCE = 16;
     /** Two tremors join by themselves only into a tremor at most this heavy. */

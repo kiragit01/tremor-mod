@@ -381,6 +381,8 @@ public final class DeformationRenderer {
         return false;
     }
 
+    /** Whether the copies of that hill near the player are painted this frame ({@link SwallowPaint}). */
+    private static boolean framePaint;
     /** Distance from the camera at which the budget cut an Awakening's ground off ({@link RenderBudget}); NaN: none. */
 
     private static double frameCut = Double.NaN;
@@ -802,6 +804,7 @@ public final class DeformationRenderer {
                 RenderStats.record(System.nanoTime() - start + pendingNanos, frameCopies, frameVertices);
             }
             pendingNanos = 0;
+            drawBog(event);
         } else if (frameReady && stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
             long start = System.nanoTime();
             draw(RenderType.translucent());
@@ -818,6 +821,24 @@ public final class DeformationRenderer {
         long now = System.nanoTime();
         RenderStats.part(name, now - from);
         return now;
+    }
+
+    /** The swallow's look bog, painted on the real ground ({@link SwallowPaint#bog}). */
+    private static void drawBog(RenderLevelStageEvent event) {
+        net.minecraft.world.phys.Vec3 cam = event.getCamera().getPosition();
+        MultiBufferSource.BufferSource out = buffers();
+        int n = SwallowPaint.bog(out, Minecraft.getInstance().level, cam.x, cam.y, cam.z);
+        if (n > 0) {
+            RenderSystem.enablePolygonOffset();
+            RenderSystem.polygonOffset(POLYGON_OFFSET_FACTOR, POLYGON_OFFSET_UNITS);
+        }
+        out.endBatch(RenderType.solid());
+        out.endBatch(RenderType.cutoutMipped());
+        out.endBatch(RenderType.cutout());
+        if (n > 0) {
+            RenderSystem.polygonOffset(0f, 0f);
+            RenderSystem.disablePolygonOffset();
+        }
     }
 
     /** Brings the collections and the bakes up to date and computes this frame's heights and the columns to draw. */
@@ -866,6 +887,7 @@ public final class DeformationRenderer {
         if (frameChaos && chaosPool == null) {
             chaosPool = bakeChaosPool(level);
         }
+        framePaint = SwallowPaint.frame(frameSwallowing, level);
         if (frameBumps.isEmpty() && ground == null && frameBridges.isEmpty()) {
             return false;
         }
@@ -2653,8 +2675,9 @@ public final class DeformationRenderer {
                 int stack = (int) Math.ceil(col.h); // copies at h, h-1, ... fill the gap down to the original
                 // The hill swallowing a player draws all its faces: it is seen from inside, through the gaps between
                 // its stacks, and the faces left out showed its blocks hollow (the user, on the edge of a ledge).
-                boolean whole = col.inZone && frameSwallowing != null
-                        && frameSwallowing.hill(col.cx, col.cy, col.cz) >= BumpShape.RENDER_THRESHOLD;
+                double hill = col.inZone && frameSwallowing != null ? frameSwallowing.hill(col.cx, col.cy, col.cz) : 0;
+                boolean whole = hill >= BumpShape.RENDER_THRESHOLD;
+                boolean painted = whole && framePaint && !frameWarp && SwallowPaint.paints(col);
                 boolean wall = frameWall && col.inZone && !col.inBump && !frameWarp && col.axis == Direction.UP;
                 // A copy of a thin layer under the top of the wall is drawn as a whole block of it.
                 float stretch = wall && mesh.top() > 0.05f && mesh.top() < 0.99f ? 1 / mesh.top() : 1;
@@ -2711,6 +2734,12 @@ public final class DeformationRenderer {
                         double off = col.h - k;
                         float x = bx + (float) (ax * off), y = by + (float) (ay * off);
                         float z = bz + (float) (az * off);
+                        if (painted) {
+                            // What the swallowed player sees inside: the copies near them eaten or turned to hide.
+                            frameVertices += SwallowPaint.emit(consumer, layer, mesh, col, k, x, y, z,
+                                    Column.stackGrow(grow, k), insideShade, within(x, y, z, INSIDE_MARGIN), hill);
+                            continue;
+                        }
                         // Near the camera every face: swallowed by the hill off the middle of a block, the copy
                         // beside the one it is in showed hollow, the face toward it left out (the user).
                         boolean near = within(x, y, z, NEAR_CAMERA);
@@ -2753,8 +2782,13 @@ public final class DeformationRenderer {
                 if (frameWarp) {
                     emitWarped(consumer, deco, col, 0, bx, by, bz, ax, ay, az);
                 } else {
+                    // On a painted hill the plants darken with the face they stand on.
+                    double hill = framePaint && col.inZone && frameSwallowing != null
+                            ? frameSwallowing.hill(col.cx, col.cy, col.cz) : 0;
+                    float shade = hill >= BumpShape.RENDER_THRESHOLD && SwallowPaint.paints(col)
+                            ? SwallowPaint.decoShade(col, hill) : 1;
                     deco.emit(consumer, bx + ax + (float) (ax * col.h), by + ay + (float) (ay * col.h),
-                            bz + az + (float) (az * col.h));
+                            bz + az + (float) (az * col.h), 0, shade);
                 }
                 frameVertices += deco.size();
                 frameCopies++;

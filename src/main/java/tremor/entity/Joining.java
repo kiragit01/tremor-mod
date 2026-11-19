@@ -48,14 +48,24 @@ public final class Joining {
     private static final class Join {
         final TremorRuntime a, b;
         final Group group;
+        /**
+         * A police ({@code a}) flowing back into the huge one that emitted it ({@code b}, {@link Police}): only it goes,
+         * and no mass passes (it took none when it came out).
+         */
+        final boolean back;
         long since;
         TremorRuntime keeper, giver;
 
         Join(TremorRuntime a, TremorRuntime b, Group group, long now) {
+            this(a, b, group, now, false);
+        }
+
+        Join(TremorRuntime a, TremorRuntime b, Group group, long now, boolean back) {
             this.a = a;
             this.b = b;
             this.group = group;
             this.since = now;
+            this.back = back;
         }
 
         boolean has(TremorRuntime r) {
@@ -227,10 +237,14 @@ public final class Joining {
         GROUPS.remove(level.dimension());
     }
 
-    /** Whether the runtime's tremor may start joining: there, not leaving, not taken by an Awakening, not busy. */
+    /**
+     * Whether the runtime's tremor may start joining: there, not leaving, not taken by an Awakening, not busy, not pulled
+     * into a node ({@link Traps}), nobody's police (a police only flows back into its own huge one, {@link #flowBack}).
+     */
     public static boolean free(TremorRuntime runtime) {
         TremorEntity entity = runtime.entity();
-        if (entity == null || entity.leaving() || entity.absorbed() || runtime.absorbed() || Traps.pulled(runtime)) {
+        if (entity == null || entity.leaving() || entity.absorbed() || runtime.absorbed() || Traps.pulled(runtime)
+                || entity.parent() != 0) {
             return false;
         }
         for (Join join : joins(runtime.level())) {
@@ -304,6 +318,55 @@ public final class Joining {
         start(a.level(), new Join(a, b, null, a.level().getGameTime()), why);
     }
 
+    /**
+     * A police ({@code police}) flows back into the huge one that emitted it ({@code parent}, {@link Police}): it crawls
+     * to it, slowing as it nears as two joining do, and flows into it as a join does, but the huge one does not go to
+     * meet it, and no mass passes. The caller checked both are there and the huge one is {@link #free}.
+     */
+    static void flowBack(TremorRuntime police, TremorRuntime parent) {
+        ServerLevel level = police.level();
+        Join join = new Join(police, parent, null, level.getGameTime(), true);
+        joins(level).add(join);
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Police #%d goes back to tremor #%d, %.0f blocks away",
+                police.entity().instance(), parent.entity().instance(), horizontal(police.entity(), parent.entity())));
+        aim(join);
+    }
+
+    /** Whether the runtime's tremor is flowing back into its huge one ({@link #flowBack}), coming or flowing in. */
+    static boolean flowingBack(TremorRuntime police) {
+        for (Join join : joins(police.level())) {
+            if (join.back && join.a == police) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Whether the runtime's tremor is flowing into its huge one now, past the coming: too late to call it off. */
+    static boolean flowingIn(TremorRuntime police) {
+        for (Join join : joins(police.level())) {
+            if (join.back && join.a == police && join.keeper != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A police coming back is called off before it flows in ({@link Police}: it heard something); false if too late. */
+    static boolean callOff(TremorRuntime police) {
+        for (Join join : joins(police.level())) {
+            if (join.back && join.a == police && join.keeper == null) {
+                joins(police.level()).remove(join);
+                stop(police);
+                if (police.entity() != null) {
+                    police.entity().speedCap = Double.POSITIVE_INFINITY;
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
     private static void start(ServerLevel level, Join join, String why) {
         joins(level).add(join);
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d and tremor #%d go to each other to join (%s), %.0f "
@@ -327,9 +390,12 @@ public final class Joining {
                 return true;
             }
             TremorEntity x = join.a.entity(), y = join.b.entity();
-            boolean aKeeps = Mass.firstKeeps(x.mass(), x.instance(), y.mass(), y.instance());
+            boolean aKeeps = !join.back && Mass.firstKeeps(x.mass(), x.instance(), y.mass(), y.instance());
             double contact = Mass.CONTACT_SIDES * (aKeeps ? x : y).shape().sigmaSide(), distance = horizontal(x, y);
-            x.speedCap = y.speedCap = Mass.meetingSpeed(distance, contact);
+            x.speedCap = Mass.meetingSpeed(distance, contact);
+            if (!join.back) {
+                y.speedCap = x.speedCap; // the huge one a police comes back to goes its own way meanwhile
+            }
             if (distance <= contact) {
                 flow(join, aKeeps ? join.a : join.b, aKeeps ? join.b : join.a, now);
             } else if ((now - join.since) % AIM_TICKS == 0) {
@@ -372,23 +438,34 @@ public final class Joining {
         join.giver = giver;
         join.since = now;
         TremorEntity k = keeper.entity(), g = giver.entity();
-        int mass = k.mass() + g.mass();
-        Tremor.LOGGER.info("Tremor #{} flows into tremor #{}: mass {} and {} make {}", g.instance(), k.instance(),
-                g.mass(), k.mass(), mass);
-        k.setMass(mass);
-        k.easeMass(k.shownMass(), mass, now);
+        if (join.back) {
+            Tremor.LOGGER.info("Police #{} flows back into tremor #{}, which stays of mass {}", g.instance(),
+                    k.instance(), k.mass());
+        } else {
+            int mass = k.mass() + g.mass();
+            Tremor.LOGGER.info("Tremor #{} flows into tremor #{}: mass {} and {} make {}", g.instance(), k.instance(),
+                    g.mass(), k.mass(), mass);
+            k.setMass(mass);
+            k.easeMass(k.shownMass(), mass, now);
+        }
         g.easeMass(g.shownMass(), 0, now);
-        g.speedCap = Math.max(MIN_FLOW_SPEED, horizontal(k, g) / (Mass.FLOW_TICKS / 20.0));
-        k.speedCap = 0; // it brakes where it is, slow by now (Mass.meetingSpeed): the other comes into it
-        keeper.stop();
+        // Coming back into a huge one that goes on its way, it keeps up with it too.
+        g.speedCap = Math.max(MIN_FLOW_SPEED, horizontal(k, g) / (Mass.FLOW_TICKS / 20.0))
+                + (join.back ? k.crawler().speed() : 0);
+        if (!join.back) {
+            k.speedCap = 0; // it brakes where it is, slow by now (Mass.meetingSpeed): the other comes into it
+            keeper.stop();
+        } // a huge one goes on with what it does (a run-over, a hunt) while its police flows back into it
         goTo(giver, k);
     }
 
-    /** Each goes for where the other is now. */
+    /** Each goes for where the other is now; a police coming back alone. */
     private static void aim(Join join) {
         TremorEntity x = join.a.entity(), y = join.b.entity();
         goTo(join.a, y);
-        goTo(join.b, x);
+        if (!join.back) {
+            goTo(join.b, x);
+        }
     }
 
     /** The runtime's tremor heads for where {@code other} is (a {@code goto}, which sounds do not override). */

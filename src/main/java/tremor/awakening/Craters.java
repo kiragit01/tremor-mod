@@ -1,7 +1,10 @@
 package tremor.awakening;
 
+import it.unimi.dsi.fastutil.longs.LongArrayList;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.ResourceKey;
@@ -27,12 +30,14 @@ import tremor.Tremor;
 import tremor.block.RubbleCacheBlockEntity;
 import tremor.block.TremorBlocks;
 import tremor.config.TremorConfig;
+import tremor.entity.TremorRuntime;
 import tremor.sound.TremorSounds;
 import tremor.world.TremorTags;
 
 import java.lang.management.GarbageCollectorMXBean;
 import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -47,15 +52,24 @@ import java.util.function.Consumer;
  * Digs the craters of the Awakening into the real world (SPEC 9 "Исходы", 12: the one lasting change it makes there):
  * after a defeat and after an escape through the edge, at the place the player was swallowed, and where
  * {@code /tremor crater} asks for one. The funnel of a {@link CraterShape} of the configured size
- * ({@code awakening.craterRadius}, {@code awakening.craterDepth}) is carved as {@link CraterRules} allows, layer by layer
- * from the top down, so the ground caves in: with the crack and the rumble of the ground, and dust and crumbling
- * blocks over the layer being carved. A crater at the surface also takes all that stands over its funnel, up to the
+ * ({@code awakening.craterRadius}, {@code awakening.craterDepth}) is carved as {@link CraterRules} allows, from the top
+ * down, the middle a few layers ahead of the rim, a chunk at a time ({@link CraterRules.Dig}), so the ground caves in:
+ * with the crack and the rumble of the ground, and dust and crumbling blocks over the part being carved. The players
+ * are told of what changed every {@code awakening.craterSendTicks} ticks, the dig in one chunk meanwhile ({@link
+ * Job#send}): their game rebuilds each chunk section it touched once for all of it, not every tick (their FPS while
+ * it is dug). A crater at the surface also takes all that stands over its funnel, up to the
  * top of the terrain there (trees, a hill, a house; {@value #REACH_UP} blocks over the swallow point at most), so
  * nothing is left hanging over it ({@link Job#carveTop}). A column carved through gets its rubble
  * ({@link CraterShape#rubbleAt}: gravel, some tuff and cobbled deepslate); what is filled in to close the crater (a
  * cavity beside it, the blocks of a fluid that touch it) is the ground around it (stone or deepslate if there is none),
  * and a creature in such a block is moved out first ({@link Job#rescue}). Event handlers are registered by
  * {@link tremor.Tremor}; server thread only.
+ * <p>
+ * Where a huge tremor swallowed the player, a rift opens instead ({@link #opensRift}, {@link #rift}): a long fissure
+ * ({@link RiftShape}) dug by the same rules. Before its ground splits, a crack runs along its line from the swallow
+ * point to its ends ({@link Job#crack}): the cracks of a block being broken on the top blocks of the line, deepening
+ * behind the crack's fronts, crumbling and the crack sound at the fronts, a deep rumble; then the ground splits from the
+ * swallow point outwards ({@link RiftShape#delayAt}) and caves in from the top down, as a crater does.
  * <p>
  * Each crater holds a ticket on the chunks it touches (and the blocks around it) until it is done ({@link RealArea}),
  * and waits for them to load; then it is planned and dug a step at a time ({@link CraterRules.Digging}: a place of its
@@ -64,7 +78,8 @@ import java.util.function.Consumer;
  * and a step is begun only if one as slow as the slowest of the tick so far still ends within the budget, so a tick
  * goes over it only by a step slower than those before it (the first steps on a JVM warming up, a GC pause); the next
  * tick goes on where it stopped. The server time of each crater (its worst tick, whether a GC pause fell in
- * it, the ticks over the budget) is logged once it is over and shown by {@code /tremor info}. A crater that is no
+ * it, the ticks over the budget, the chunk sections a tick changed) is logged once it is over and shown by
+ * {@code /tremor info}. A crater that is no
  * longer wanted (its defeat was called off) is not dug, or no further.
  * <p>
  * What is kept ({@link CraterRules.Cell#KEEP}), the user: a crater takes everything: only blocks of
@@ -103,6 +118,21 @@ public final class Craters {
     private static final int CRUMBLES_PER_TICK = 3;
     /** At most this many carved blocks of a tick raise dust. */
     private static final int DUST_PER_TICK = 6;
+    /** The rumble of a rift is deeper (its pitch). */
+    private static final float RIFT_RUMBLE_PITCH = 0.45f;
+    /**
+     * A rift's crack runs this many blocks of its line a tick from the swallow point, the cracks on a block deepen a
+     * stage every so many ticks (to the 10th, a block about to break), the crack sounds at a front every so many ticks,
+     * and the ground splits so many ticks after the crack began. Provisional, as all of a rift.
+     */
+    private static final double CRACK_SPEED = 1.2;
+    private static final int CRACK_STAGE_TICKS = 2;
+    private static final int CRACK_SOUND_TICKS = 4;
+    private static final int CRACK_LEAD = 20;
+    /** The top block of a line's column is looked for this many blocks down at most. */
+    private static final int CRACK_SEARCH = 8;
+    /** The cracks of a rift's line are shown as those of blocks broken by ids from here down (no entity has them). */
+    private static final int CRACK_IDS = -0x40000000;
     private static final Direction[] SIDES = {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
 
     private static final List<Job> JOBS = new ArrayList<>();
@@ -166,6 +196,11 @@ public final class Craters {
         }
     }
 
+    /** Whether a crater is being dug anywhere. */
+    public static boolean digging() {
+        return !JOBS.isEmpty();
+    }
+
     /**
      * Starts a crater of the configured size under {@code top} (the swallow point: its middle column goes down from
      * there; the caller checks that {@code awakening.craterRadius} is not 0) and returns its id. {@code why} says what
@@ -173,11 +208,6 @@ public final class Craters {
      * says no (asked before any digging, and on every tick of it) the crater is called off: it stays as far as it got,
      * and {@code done} is not told.
      */
-    /** Whether a crater is being dug anywhere. */
-    public static boolean digging() {
-        return !JOBS.isEmpty();
-    }
-
     static int dig(ServerLevel level, BlockPos top, String why, BooleanSupplier wanted, Consumer<Crater> done) {
         TremorConfig.Awakening config = TremorConfig.COMMON.awakening;
         return dig(level, top, why, Math.max(1, config.craterRadius.get()), config.craterDepth.get(), wanted, done);
@@ -186,14 +216,54 @@ public final class Craters {
     /** The same, of a size of its own: a lair's crater ({@code tremor.lair.Lairs}), dug again wider at each stage. */
     public static int dig(ServerLevel level, BlockPos top, String why, int radius, int depth, BooleanSupplier wanted,
                           Consumer<Crater> done) {
+        return start(level, top, why, new CraterShape(radius, depth, top.asLong() ^ level.getSeed()), wanted, done);
+    }
+
+    /** As {@link #dig}, a rift of {@code shape} instead of a crater: a crack runs along its line before it opens. */
+    static int rift(ServerLevel level, BlockPos top, RiftShape shape, String why, BooleanSupplier wanted,
+                    Consumer<Crater> done) {
+        return start(level, top, why, shape, wanted, done);
+    }
+
+    /** The rift at {@code top} along {@code yaw}, its length by its seed (as its depth and roughness). */
+    static RiftShape riftShape(ServerLevel level, BlockPos top, float yaw) {
+        return new RiftShape(0, yaw, top.asLong() ^ level.getSeed());
+    }
+
+    /**
+     * Whether a rift opens where {@code swallower} (null: none) took a player, in the outcomes that dig a crater: the
+     * rift is a huge tremor's.
+     */
+    static boolean opensRift(TremorRuntime swallower) {
+        return swallower != null && swallower.entity() != null
+                && tremor.core.behavior.Mass.huge(swallower.entity().mass());
+    }
+
+    /**
+     * As {@link #dig}: what {@code swallower} leaves where it took a player at {@code top}, its rift along {@code yaw}
+     * or a crater ({@link #opensRift}).
+     */
+    static int open(ServerLevel level, BlockPos top, float yaw, TremorRuntime swallower, String why,
+                    BooleanSupplier wanted, Consumer<Crater> done) {
+        return opensRift(swallower) ? rift(level, top, riftShape(level, top, yaw), why, wanted, done)
+                : dig(level, top, why, wanted, done);
+    }
+
+    /** {@link #footprint(int)} of what {@code swallower} leaves at {@code top}: its rift's, else the crater's. */
+    static int footprint(ServerLevel level, BlockPos top, float yaw, TremorRuntime swallower) {
+        return opensRift(swallower) ? riftShape(level, top, yaw).reach() + MARGIN
+                : footprint(TremorConfig.COMMON.awakening.craterRadius.get());
+    }
+
+    private static int start(ServerLevel level, BlockPos top, String why, CraterRules.Shape shape,
+                             BooleanSupplier wanted, Consumer<Crater> done) {
         if (collectors.isEmpty()) {
             collectors = ManagementFactory.getGarbageCollectorMXBeans();
         }
-        CraterShape shape = new CraterShape(radius, depth, top.asLong() ^ level.getSeed());
         Job job = new Job(nextId++, level, top.immutable(), why, shape, wanted, done);
         JOBS.add(job);
-        Tremor.LOGGER.info("Crater #{} ({}) opens at {} in {} (radius {}, depth {})", job.id, why, top.toShortString(),
-                level.dimension().location(), shape.radius(), shape.depth());
+        Tremor.LOGGER.info("Crater #{} ({}) opens at {} in {}: {}", job.id, why, top.toShortString(),
+                level.dimension().location(), shape);
         return job.id;
     }
 
@@ -301,7 +371,9 @@ public final class Craters {
         final ServerLevel level;
         final BlockPos top;
         final String why;
-        final CraterShape shape;
+        final CraterRules.Shape shape;
+        /** The shape of a rift, whose crack runs along its line before the ground splits ({@link #crack}); else null. */
+        final RiftShape rift;
         final BooleanSupplier wanted;
         final Consumer<Crater> done;
         final long startTick;
@@ -351,18 +423,46 @@ public final class Craters {
         int seen;
         final List<BlockPos> shown = new ArrayList<>();
         final List<BlockState> shownStates = new ArrayList<>();
+        /**
+         * The blocks changed that the clients are not told of yet ({@link #send}: every
+         * {@code awakening.craterSendTicks} ticks, the dig in one chunk meanwhile), and the ticks since they were last.
+         */
+        final LongArrayList unsent = new LongArrayList();
+        int unsentTicks;
+        /**
+         * The chunk sections (16 blocks a side) of the blocks not sent yet, and those the clients rebuild for them (a
+         * block on a section's face rebuilds the section beside it too); their counts summed over what was sent, the
+         * most at once, and the ticks that changed blocks.
+         */
+        final LongOpenHashSet sections = new LongOpenHashSet();
+        final LongOpenHashSet rebuilt = new LongOpenHashSet();
+        long sectionsSum;
+        long rebuiltSum;
+        int sectionsMost;
+        int rebuiltMost;
+        int busyTicks;
+        /**
+         * A rift's crack: the blocks it runs over, the tick (after the dig began) each cracks, and the stage of the
+         * cracks shown on each (-1: none yet).
+         */
+        final List<BlockPos> cracks = new ArrayList<>();
+        int[] crackTicks;
+        int[] crackStages;
+        /** This tick (the server's). */
+        long tick;
         /** No longer wanted: given up without telling {@link #done}. */
         boolean calledOff;
         /** Where the caches of other craters that came down with this one lie now ({@link #move}). */
         final Set<BlockPos> lowered = new java.util.LinkedHashSet<>();
 
-        Job(int id, ServerLevel level, BlockPos top, String why, CraterShape shape, BooleanSupplier wanted,
+        Job(int id, ServerLevel level, BlockPos top, String why, CraterRules.Shape shape, BooleanSupplier wanted,
             Consumer<Crater> done) {
             this.id = id;
             this.level = level;
             this.top = top;
             this.why = why;
             this.shape = shape;
+            this.rift = shape instanceof RiftShape r ? r : null;
             this.wanted = wanted;
             this.done = done;
             this.startTick = level.getServer().getTickCount();
@@ -401,8 +501,12 @@ public final class Craters {
                 reachUp = atSurface() ? REACH_UP : shape.depth();
                 digging = new CraterRules.Digging(new CraterRules.Plan(shape, top.getX(), top.getY(), top.getZ()));
                 digStartTick = now;
-                sound(TremorSounds.RUMBLE.get(), centre(), 0.6f);
+                sound(TremorSounds.RUMBLE.get(), centre(), rumblePitch());
+                if (rift != null) {
+                    crack();
+                }
             }
+            tick = now;
             limit = TremorConfig.COMMON.awakening.craterBlocksPerTick.get();
             stepDeadline = deadline - Math.min(showNanos, budget / 4);
             this.first = first;
@@ -412,9 +516,19 @@ public final class Craters {
             seen = 0;
             shown.clear();
             shownStates.clear();
+            if (unsentTicks == 0) {
+                digging.nextChunk();
+            }
             boolean going = digging.run(cells, tops, this, more);
+            busyTicks += changes > 0 ? 1 : 0;
+            if (++unsentTicks >= TremorConfig.COMMON.awakening.craterSendTicks.get() || !going) {
+                send();
+            }
             long showing = System.nanoTime();
             show(now);
+            if (rift != null) {
+                showCrack(now);
+            }
             showNanos = System.nanoTime() - showing;
             return !going && System.nanoTime() < deadline;
         }
@@ -430,7 +544,7 @@ public final class Craters {
                 slowest = Math.max(slowest, now - askedAt);
             }
             askedAt = now;
-            if (changes >= limit) {
+            if (changes >= limit || rift != null && digging.dig() != null && cracking()) {
                 return false;
             }
             return asked++ == 0 && first || now + slowest < stepDeadline;
@@ -459,8 +573,13 @@ public final class Craters {
                 text += String.format(Locale.ROOT, " with a GC pause in it (%.2f ms without one)",
                         worstCleanNanos / 1e6);
             }
-            return overBudget == 0 ? text : text + String.format(Locale.ROOT, ", %d %s over the budget", overBudget,
-                    overBudget == 1 ? "tick" : "ticks");
+            if (overBudget > 0) {
+                text += String.format(Locale.ROOT, ", %d %s over the budget", overBudget, overBudget == 1 ? "tick"
+                        : "ticks");
+            }
+            return busyTicks == 0 ? text : text + String.format(Locale.ROOT, "; chunk sections changed a tick: %.1f "
+                            + "(%d at once at most), rebuilt by the clients: %.1f a tick (%d at once at most)",
+                    (double) sectionsSum / busyTicks, sectionsMost, (double) rebuiltSum / busyTicks, rebuiltMost);
         }
 
         /**
@@ -493,7 +612,13 @@ public final class Craters {
          */
         Crater finish() {
             settle();
+            send();
             area.release();
+            for (int i = 0; i < cracks.size(); i++) {
+                if (crackStages[i] >= 0) {
+                    level.destroyBlockProgress(crackId(i), cracks.get(i), -1);
+                }
+            }
             int blocks = carved + sealed + rubble;
             if (blocks > 0) {
                 sound(TremorSounds.CRACK.get(), centre(), 0.8f);
@@ -540,10 +665,12 @@ public final class Craters {
         }
 
         String describe() {
-            String head = String.format(Locale.ROOT, "Crater #%d (%s) at %s: radius %d, depth %d", id, why,
-                    top.toShortString(), shape.radius(), shape.depth());
+            String head = String.format(Locale.ROOT, "Crater #%d (%s) at %s: %s", id, why, top.toShortString(), shape);
             if (digging == null) {
                 return head + "; waiting for its chunks";
+            }
+            if (rift != null && cracking()) {
+                head += "; the crack runs along its line";
             }
             long ticks = level.getServer().getTickCount() - digStartTick;
             CraterRules.Dig dig = digging.dig();
@@ -552,10 +679,10 @@ public final class Craters {
                 return head + String.format(Locale.ROOT, "; planned %d of %d places, %d ticks, %s", plan.looked(),
                         plan.places(), ticks, cost());
             }
-            int layers = Math.max(1, dig.highest() - dig.lowest() + 1);
-            return head + String.format(Locale.ROOT, "; layer %d (%d to %d, %.0f%% dug), %d blocks carved, %d filled "
-                            + "in, %d of rubble, %d ticks, %s", dig.layer(), dig.highest(), dig.lowest(),
-                    100.0 * (dig.highest() - dig.layer()) / layers, carved, sealed, rubble, ticks, cost());
+            return head + String.format(Locale.ROOT, "; pass %d of %d (%d to %d, %.0f%% dug), %d blocks carved, %d "
+                            + "filled in, %d of rubble, %d ticks, %s", Math.min(dig.pass() + 1, dig.passes()),
+                    dig.passes(), dig.highest(), dig.lowest(), 100.0 * dig.pass() / dig.passes(), carved, sealed,
+                    rubble, ticks, cost());
         }
 
         // ---- the works ----
@@ -578,7 +705,8 @@ public final class Craters {
                     if (under == CraterRules.Cell.AIR) {
                         drop(pos.below());
                         changes++;
-                    } else if (under != CraterRules.Cell.KEEP && !CraterRules.touchesKeep(cells, x, y - 1, z)) {
+                    } else if (under != CraterRules.Cell.KEEP && (digging.dig().hangs()
+                            || !CraterRules.touchesKeep(cells, x, y - 1, z))) {
                         carve(x, y - 1, z);
                     }
                 }
@@ -712,14 +840,44 @@ public final class Craters {
         }
 
         /**
-         * The block at {@code pos} was changed without {@link Block#UPDATE_CLIENTS}: the clients are told, and the path
-         * finding forgets what it knew of the block, as {@code setBlock} with that flag does; but no mob plans its path
-         * again on the spot, which vanilla does for each mob whose path ends near the block (for a villager in the
-         * crater, 4 ms for one block): the mobs find out as they go, or fall in.
+         * The block at {@code pos} was changed without {@link Block#UPDATE_CLIENTS}: the clients are told (with the
+         * next {@link #send}), and the path finding forgets what it knew of the block, as {@code setBlock} with that
+         * flag does; but no mob plans its path again on the spot, which vanilla does for each mob whose path ends near
+         * the block (for a villager in the crater, 4 ms for one block): the mobs find out as they go, or fall in.
          */
         private void told(BlockPos pos) {
-            level.getChunkSource().blockChanged(pos);
+            unsent.add(pos.asLong());
             level.getPathTypeCache().invalidate(pos);
+            sections.add(SectionPos.asLong(pos));
+            // As the client's LevelRenderer.setBlockDirty: the sections of the block and of the blocks around it.
+            for (int x = (pos.getX() - 1) >> 4; x <= (pos.getX() + 1) >> 4; x++) {
+                for (int y = (pos.getY() - 1) >> 4; y <= (pos.getY() + 1) >> 4; y++) {
+                    for (int z = (pos.getZ() - 1) >> 4; z <= (pos.getZ() + 1) >> 4; z++) {
+                        rebuilt.add(SectionPos.asLong(x, y, z));
+                    }
+                }
+            }
+        }
+
+        /**
+         * Tells the clients of the blocks changed since they were last told, all at once: each chunk section they lie
+         * in, or touch, is rebuilt once for them, not every tick (a player stands on a block gone a tick or two longer,
+         * as with a little lag; nothing is pulled).
+         */
+        private void send() {
+            for (int i = 0; i < unsent.size(); i++) {
+                level.getChunkSource().blockChanged(BlockPos.of(unsent.getLong(i)));
+            }
+            unsent.clear();
+            unsentTicks = 0;
+            if (!sections.isEmpty()) {
+                sectionsSum += sections.size();
+                rebuiltSum += rebuilt.size();
+                sectionsMost = Math.max(sectionsMost, sections.size());
+                rebuiltMost = Math.max(rebuiltMost, rebuilt.size());
+                sections.clear();
+                rebuilt.clear();
+            }
         }
 
         /**
@@ -848,8 +1006,91 @@ public final class Craters {
                         0.7f + 0.3f * level.random.nextFloat());
             }
             if (ticks > 0 && ticks % RUMBLE_TICKS == 0) {
-                sound(TremorSounds.RUMBLE.get(), centre(), 0.6f);
+                sound(TremorSounds.RUMBLE.get(), centre(), rumblePitch());
             }
+        }
+
+        private float rumblePitch() {
+            return rift != null ? RIFT_RUMBLE_PITCH : 0.6f;
+        }
+
+        // ---- a rift's crack ----
+
+        /** Whether a rift's ground has not split yet: its crack runs ({@value #CRACK_LEAD} ticks). */
+        private boolean cracking() {
+            return tick < digStartTick + CRACK_LEAD;
+        }
+
+        /**
+         * Where the crack of a rift runs, and when: the top block of each column of its centre line from the swallow
+         * point outwards ({@link RiftShape#line}; not leaves, nor a plant, nor a fluid), within the dig's reach over the
+         * swallow point (under a thick roof, the floor at its height), {@value #CRACK_SPEED} blocks of the line a tick.
+         */
+        private void crack() {
+            List<Integer> ticks = new ArrayList<>();
+            for (int[] point : rift.line()) {
+                int x = top.getX() + point[0];
+                int z = top.getZ() + point[1];
+                int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
+                if (y > top.getY() + reachUp) {
+                    y = top.getY();
+                }
+                for (int down = 0; down < CRACK_SEARCH && open(cell(x, y, z)); down++) {
+                    y--;
+                }
+                CraterRules.Cell cell = cell(x, y, z);
+                if (!open(cell) && cell != CraterRules.Cell.FLUID) {
+                    cracks.add(new BlockPos(x, y, z));
+                    ticks.add((int) (point[2] / CRACK_SPEED));
+                }
+            }
+            crackTicks = ticks.stream().mapToInt(Integer::intValue).toArray();
+            crackStages = new int[cracks.size()];
+            Arrays.fill(crackStages, -1);
+        }
+
+        private static boolean open(CraterRules.Cell cell) {
+            return cell == CraterRules.Cell.AIR || cell == CraterRules.Cell.PLANT;
+        }
+
+        /**
+         * This tick of a rift's crack: it runs on along the line and deepens behind its fronts (the cracks of a block
+         * being broken, a stage every {@value #CRACK_STAGE_TICKS} ticks); at its fronts the ground crumbles, raises dust
+         * and cracks audibly.
+         */
+        private void showCrack(long now) {
+            long ticks = now - digStartTick;
+            BlockPos front = null;
+            for (int i = 0; i < cracks.size(); i++) {
+                long since = ticks - crackTicks[i];
+                if (since < 0) {
+                    continue;
+                }
+                BlockPos pos = cracks.get(i);
+                int stage = (int) Math.min(9, since / CRACK_STAGE_TICKS);
+                if (stage != crackStages[i]) {
+                    level.destroyBlockProgress(crackId(i), pos, stage);
+                    crackStages[i] = stage;
+                }
+                if (since == 0) {
+                    BlockState state = level.getBlockState(pos);
+                    if (level.random.nextBoolean()) {
+                        level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(state));
+                    }
+                    level.sendParticles(new BlockParticleOption(ParticleTypes.FALLING_DUST, state), pos.getX() + 0.5,
+                            pos.getY() + 1.1, pos.getZ() + 0.5, 4, 0.35, 0.1, 0.35, 0);
+                    front = pos;
+                }
+            }
+            if (front != null && ticks % CRACK_SOUND_TICKS == 0) {
+                sound(TremorSounds.CRACK.get(), new Vec3(front.getX() + 0.5, front.getY() + 1.0, front.getZ() + 0.5),
+                        0.6f + 0.3f * level.random.nextFloat());
+            }
+        }
+
+        /** The id the cracks of the {@code i}-th block of the line are shown by. */
+        private int crackId(int i) {
+            return CRACK_IDS - (id << 10) - i;
         }
 
         private Vec3 centre() {

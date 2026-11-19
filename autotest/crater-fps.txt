@@ -1,0 +1,365 @@
+# The client's FPS standing at the rim while a crater is dug (part 1), a rift (part 2) and a big crater (part 3), on
+# natural terrain: frame times (bench: average FPS and frame time, p99, the worst frame) over the same view with
+# nothing dug (idle) and while it is dug, and what was dug (/tremor info: blocks, ticks, server time, the chunk
+# sections changed and rebuilt by the clients a tick). The ground is the same for every crater and every rift of a
+# part: a copy of it is kept 200 blocks east and cloned back before each. Parts 1 and 2 dig with the blocks sent to
+# the players every 1, 2, 3, 4 ticks (awakening.craterSendTicks), back and forth, so noise of the machine falls on
+# all alike; part 3 with the default; part 4 digs the crater of part 1 at 120, 60 and 240 blocks a tick.
+# Run it on a fresh world (the terrain is the generated one every time), alone on the machine:
+#   JAVA_TOOL_OPTIONS=-Dtremor.autotest.fresh=true ./gradlew runClientAutotest -Ptremor_autotest_script=crater-fps.txt
+# The crater is the configured one (radius 12, depth 20) at 60 -40; the rift is 50 long, along z, at 60 120; the big
+# crater radius 20, depth 30 at 60 300.
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd kill @e[type=!player]
+hud off
+fps 260
+
+# ---- 1. crater ----
+log --- 1. crater
+cmd tp @s 43.5 120 -40.5 270 30
+wait 40
+waitchunks
+cmd forceload add 36 -64 84 -16
+cmd forceload add 236 -64 284 -16
+wait 40
+cmd clone 36 44 -64 84 124 -16 236 44 -64
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+screenshot crater1_0_before
+config awakening.craterSendTicks 1
+bench crater1_0_idle 60
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+bench crater1_0_dig 80
+cmd tick query
+cmd tremor info
+screenshot crater1_0_after
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterSendTicks 2
+bench crater2_1_idle 60
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+bench crater2_1_dig 80
+cmd tick query
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterSendTicks 3
+bench crater3_2_idle 60
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+bench crater3_2_dig 80
+cmd tick query
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterSendTicks 4
+bench crater4_3_idle 60
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+bench crater4_3_dig 80
+cmd tick query
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterSendTicks 4
+bench crater4_4_idle 60
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+bench crater4_4_dig 80
+cmd tick query
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterSendTicks 3
+bench crater3_5_idle 60
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+bench crater3_5_dig 80
+cmd tick query
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterSendTicks 2
+bench crater2_6_idle 60
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+bench crater2_6_dig 80
+cmd tick query
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterSendTicks 1
+bench crater1_7_idle 60
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+bench crater1_7_dig 80
+cmd tick query
+cmd tremor info
+config awakening.craterSendTicks 2
+cmd forceload remove 36 -64 84 -16
+cmd forceload remove 236 -64 284 -16
+
+# ---- 2. rift ----
+log --- 2. rift
+cmd tp @s 43.5 120 120.5 270 30
+wait 40
+waitchunks
+cmd forceload add 36 80 84 160
+cmd forceload add 236 80 284 160
+wait 40
+cmd clone 36 24 80 84 134 160 236 24 80
+cmd clone 236 24 80 284 134 160 36 24 80
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves run tp @s ~-24 ~14 ~ 270 30
+wait 40
+waitchunks
+screenshot rift1_0_before
+config awakening.craterSendTicks 1
+bench rift1_0_idle 60
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves rotated 0 0 run tremor crater rift 50
+bench rift1_0_dig 150
+cmd tick query
+cmd tremor info
+screenshot rift1_0_after
+cmd clone 236 24 80 284 134 160 36 24 80
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves run tp @s ~-24 ~14 ~ 270 30
+wait 40
+waitchunks
+config awakening.craterSendTicks 2
+bench rift2_1_idle 60
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves rotated 0 0 run tremor crater rift 50
+bench rift2_1_dig 150
+cmd tick query
+cmd tremor info
+cmd clone 236 24 80 284 134 160 36 24 80
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves run tp @s ~-24 ~14 ~ 270 30
+wait 40
+waitchunks
+config awakening.craterSendTicks 3
+bench rift3_2_idle 60
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves rotated 0 0 run tremor crater rift 50
+bench rift3_2_dig 150
+cmd tick query
+cmd tremor info
+cmd clone 236 24 80 284 134 160 36 24 80
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves run tp @s ~-24 ~14 ~ 270 30
+wait 40
+waitchunks
+config awakening.craterSendTicks 3
+bench rift3_3_idle 60
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves rotated 0 0 run tremor crater rift 50
+bench rift3_3_dig 150
+cmd tick query
+cmd tremor info
+cmd clone 236 24 80 284 134 160 36 24 80
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves run tp @s ~-24 ~14 ~ 270 30
+wait 40
+waitchunks
+config awakening.craterSendTicks 2
+bench rift2_4_idle 60
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves rotated 0 0 run tremor crater rift 50
+bench rift2_4_dig 150
+cmd tick query
+cmd tremor info
+cmd clone 236 24 80 284 134 160 36 24 80
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves run tp @s ~-24 ~14 ~ 270 30
+wait 40
+waitchunks
+config awakening.craterSendTicks 1
+bench rift1_5_idle 60
+cmd execute positioned 60.5 0 120.5 positioned over motion_blocking_no_leaves rotated 0 0 run tremor crater rift 50
+bench rift1_5_dig 150
+cmd tick query
+cmd tremor info
+config awakening.craterSendTicks 2
+cmd forceload remove 36 80 84 160
+cmd forceload remove 236 80 284 160
+
+config awakening.craterRadius 20
+config awakening.craterDepth 30
+# ---- 3. bigcrater ----
+log --- 3. bigcrater
+cmd tp @s 43.5 120 300.5 270 30
+wait 40
+waitchunks
+cmd forceload add 28 268 92 332
+cmd forceload add 228 268 292 332
+wait 40
+cmd clone 28 24 268 92 134 332 228 24 268
+cmd clone 228 24 268 292 134 332 28 24 268
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 300.5 positioned over motion_blocking_no_leaves run tp @s ~-26 ~12 ~ 270 30
+wait 40
+waitchunks
+screenshot bigcrater0_0_before
+bench bigcrater0_0_idle 100
+cmd execute positioned 60.5 0 300.5 positioned over motion_blocking_no_leaves run tremor crater
+bench bigcrater0_0_dig 400
+cmd tick query
+cmd tremor info
+screenshot bigcrater0_0_after
+config awakening.craterSendTicks 2
+cmd forceload remove 28 268 92 332
+cmd forceload remove 228 268 292 332
+
+
+# ---- 4. The crater of part 1 again, 120, 60 and 240 blocks a tick (the same effects a tick: does the cost go with the
+#      blocks?), each on the same ground, a 30-tick window from 5 ticks after it began ----
+log --- 4. blocks a tick
+config awakening.craterRadius 12
+config awakening.craterDepth 20
+cmd tp @s 43.5 120 -40.5 270 30
+wait 40
+waitchunks
+cmd forceload add 36 -64 84 -16
+cmd forceload add 236 -64 284 -16
+wait 40
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 120
+bench rate120_0_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate120_0_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 60
+bench rate60_1_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate60_1_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 240
+bench rate240_2_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate240_2_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 240
+bench rate240_3_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate240_3_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 60
+bench rate60_4_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate60_4_dig 30
+wait 150
+cmd tremor info
+cmd clone 236 44 -64 284 124 -16 36 44 -64
+cmd kill @e[type=item]
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tp @s ~-17 ~9 ~ 270 32
+wait 40
+waitchunks
+config awakening.craterBlocksPerTick 120
+bench rate120_5_idle 30
+cmd execute positioned 60.5 0 -40.5 positioned over motion_blocking_no_leaves run tremor crater
+wait 5
+bench rate120_5_dig 30
+wait 150
+cmd tremor info
+config awakening.craterBlocksPerTick 120
+cmd forceload remove 36 -64 84 -16
+cmd forceload remove 236 -64 284 -16
+hud on
+quit

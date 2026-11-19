@@ -76,6 +76,12 @@ final class Column {
     int mark;
     /** A bump raised it before it was baked: how it comes up is settled in the frame it is first drawn. */
     boolean awaited;
+    /**
+     * The highest a hill swallowing a player has raised it in the swallowing {@link #paintEvent} (an Awakening's id), for
+     * the paint of what is seen inside ({@code SwallowPaint}).
+     */
+    double paintPeak;
+    int paintEvent = Integer.MIN_VALUE;
     /** Tests only ({@code DeformationRenderer.watchPops}): the frame it was last seen drawn in, and as what. */
     int shownStamp;
     double shownH;

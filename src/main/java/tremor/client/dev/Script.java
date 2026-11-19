@@ -36,7 +36,8 @@ import java.util.stream.Collectors;
  * whole &lt;on|off&gt;              draw the Depth's creature as it was drawn before its frame-time pass: every face and
  *                              copy, those the camera cannot see too, the light looked up block by block (the picture
  *                              must be the same either way)
- * view &lt;first|back|front&gt;     camera: first person, third person from behind or from the front (F5)
+ * view &lt;first|back|front&gt; [distance]  camera: first person, third person from behind or from the front (F5), in
+ *                              third person this many blocks away (default 4, vanilla's)
  * look &lt;yaw&gt; &lt;pitch&gt;          set the camera rotation, pitch in [-90, 90]
  * hold &lt;keys&gt; &lt;ticks&gt;          hold movement keys for that many client ticks (at least 1), then release them; keys
  *                              are forward back left right jump sneak sprint attack drop use joined with '+', e.g.
@@ -168,6 +169,7 @@ record Script(Path path, List<Step> steps) {
      *               canonical {@link ConfigPath#toString() form} / waitfor regex, or the error message of an invalid
      *               step
      * @param number ticks (wait, waitchunks timeout, hold, bench, waitfor limit), {@code 1}/{@code 0} for hud on/off, the camera for view (0 first, 1 back, 2 front)
+     * @param yaw    the yaw of a look; for view, the third-person camera's distance
      * @param keys   the keys of a hold, empty for every other step
      * @param value  the value of a config step as written, empty for every other step
      */
@@ -286,15 +288,19 @@ record Script(Path path, List<Step> steps) {
                     yield Step.of(line, source, Kind.HUD, value, value.equals("debug") ? 2 : value.equals("on") ? 1 : 0);
                 }
                 case "view" -> {
-                    expectArgs(args, 1, 1, "view <first|back|front>");
+                    expectArgs(args, 1, 2, "view <first|back|front> [distance]");
                     String value = args[0].toLowerCase(Locale.ROOT);
                     int camera = switch (value) {
                         case "first" -> 0;
                         case "back" -> 1;
                         case "front" -> 2;
-                        default -> throw new IllegalArgumentException("usage: view <first|back|front>");
+                        default -> throw new IllegalArgumentException("usage: view <first|back|front> [distance]");
                     };
-                    yield Step.of(line, source, Kind.VIEW, value, camera);
+                    float distance = args.length > 1 ? parseFloat(args[1]) : 4;
+                    if (!(distance > 0) || distance > 64) {
+                        throw new IllegalArgumentException("distance must be within (0, 64]: " + args[1]);
+                    }
+                    yield new Step(line, source, Kind.VIEW, value, camera, distance, 0, Set.of(), "");
                 }
                 case "look" -> {
                     expectArgs(args, 2, 2, "look <yaw> <pitch>");

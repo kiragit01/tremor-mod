@@ -37,6 +37,7 @@ import tremor.core.math.Vec3;
 import tremor.core.motion.Crawler;
 import tremor.core.motion.MotionParams;
 import tremor.core.path.Path;
+import tremor.core.surface.Room;
 import tremor.core.voxel.LineOfSight;
 import tremor.network.TremorStatePayload;
 import tremor.sound.TremorSounds;
@@ -129,6 +130,8 @@ final class TremorMind {
     static final int WANDER_ATTEMPTS = 48;
     /** Candidates tried for a search target: each a column scan. */
     static final int SEARCH_ATTEMPTS = 24;
+    /** A huge tremor draws a roam or search target this many times at most before it finds one with room. */
+    static final int ROOMY_PICKS = 4;
     /**
      * While the entity seeks, the way of a roam leg passes no player who can be taken nearer than
      * {@code awakening.reachDistance} plus this horizontally ({@link #keepAway}): the bump's route through the node
@@ -507,13 +510,22 @@ final class TremorMind {
         Decision decision = brain.tick(TremorRuntime.TICK_SECONDS, meter.stage(), entity.crawler().position(), idle,
                 world);
         if (brain.takeGivenUp()) {
-            Listeners.lost(runtime, brain.lastHeard()); // lost the one it hunted: it leaves listeners there
-            // ...and sends its echo out to find them again (the user: hunting it was more helpless than alert).
-            if (!entity.crawler().diving() && ripple.freeze(now, false)) {
-                Vec3 at = entity.crawler().position(), ahead = entity.crawler().forward();
-                runtime.freeze(entity, new Vec3(at.x() + ahead.x(), at.y() + ahead.y(), at.z() + ahead.z()));
-                charge(now);
-                tremor.Tremor.LOGGER.info("Tremor #{}: lost the one it hunted, it sends its echo out", entity.instance());
+            if (entity.parent() != 0) {
+                Police.searchedOut(runtime); // a police that found nothing goes back to its huge one
+            } else {
+                if (Mass.huge(entity.mass())) {
+                    Police.lost(runtime, brain.lastHeard()); // a huge one sends its police out instead
+                } else {
+                    Listeners.lost(runtime, brain.lastHeard()); // lost the one it hunted: it leaves listeners there
+                }
+                // ...and sends its echo out to find them again (the user: hunting it was more helpless than alert).
+                if (!entity.crawler().diving() && ripple.freeze(now, false)) {
+                    Vec3 at = entity.crawler().position(), ahead = entity.crawler().forward();
+                    runtime.freeze(entity, new Vec3(at.x() + ahead.x(), at.y() + ahead.y(), at.z() + ahead.z()));
+                    charge(now);
+                    tremor.Tremor.LOGGER.info("Tremor #{}: lost the one it hunted, it sends its echo out",
+                            entity.instance());
+                }
             }
         }
         BrainOrders.Order order = orders.next(decision, brain.lastHeardLoudness(), manual,
@@ -1423,19 +1435,38 @@ final class TremorMind {
             double max = Math.max(min, config.wanderMaxRadius.get());
             // A lair draws a calm one: its legs end round the lair (a big one's in its middle) rather than round itself.
             double[] home = meter.stage() == Stage.DORMANT ? tremor.lair.Lairs.home(level, from, entity.mass()) : null;
-            Vec3 round = home == null ? null : SurfacePicker.wanderTarget(runtime.graph(), new Vec3(home[0], home[1],
-                    home[2]), home[3], home[4], WANDER_VERTICAL_RANGE, viewerEye(from), params.minWanderDistance(),
-                    keepAway(minDistanceToPlayer), random, WANDER_ATTEMPTS);
+            Vec3 round = home == null ? null : roomy(() -> SurfacePicker.wanderTarget(runtime.graph(), new Vec3(home[0],
+                    home[1], home[2]), home[3], home[4], WANDER_VERTICAL_RANGE, viewerEye(from),
+                    params.minWanderDistance(), keepAway(minDistanceToPlayer), random, WANDER_ATTEMPTS));
             if (round != null) {
                 return round;
             }
-            return SurfacePicker.wanderTarget(runtime.graph(), from, min, max, WANDER_VERTICAL_RANGE, viewerEye(from),
-                    params.minWanderDistance(), keepAway(minDistanceToPlayer), random, WANDER_ATTEMPTS);
+            return roomy(() -> SurfacePicker.wanderTarget(runtime.graph(), from, min, max, WANDER_VERTICAL_RANGE,
+                    viewerEye(from), params.minWanderDistance(), keepAway(minDistanceToPlayer), random,
+                    WANDER_ATTEMPTS));
         }
 
         @Override
         public Vec3 searchTarget(Vec3 center, double radius, RandomGenerator random) {
-            return SurfacePicker.searchTarget(runtime.graph(), center, radius, random, SEARCH_ATTEMPTS);
+            return roomy(() -> SurfacePicker.searchTarget(runtime.graph(), center, radius, random, SEARCH_ATTEMPTS));
+        }
+
+        /**
+         * A target {@code pick} draws; for a huge tremor only one with room for its hill ({@link Room}), drawn again up
+         * to {@value #ROOMY_PICKS} times: it does not roam or search into narrow places.
+         */
+        private Vec3 roomy(java.util.function.Supplier<Vec3> pick) {
+            if (!Mass.huge(entity.mass())) {
+                return pick.get();
+            }
+            for (int i = 0; i < ROOMY_PICKS; i++) {
+                Vec3 p = pick.get();
+                if (p == null || Room.roomy(runtime.graph().view(), (int) Math.floor(p.x()), (int) Math.floor(p.y()),
+                        (int) Math.floor(p.z()), Room.HUGE)) {
+                    return p;
+                }
+            }
+            return null;
         }
 
         /** Eye of the nearest player (not a spectator) within {@value #VIEWER_RANGE} blocks of {@code from}, or null. */

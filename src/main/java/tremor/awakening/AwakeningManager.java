@@ -84,6 +84,8 @@ public final class AwakeningManager {
     private static final double VIBRATION_MARGIN = 3;
 
     private static final Map<ResourceKey<Level>, LevelState> LEVELS = new HashMap<>();
+    /** The Awakening gives its Darkness ({@code /tremor swallow dark on|off}: off only to film the swallow's looks). */
+    public static boolean swallowDark = true;
     /** Id of the next Awakening; ids are never reused while the server runs. */
     private static int nextId = 1;
 
@@ -224,12 +226,16 @@ public final class AwakeningManager {
     public static String describe(ServerLevel level, double x, double z) {
         List<Awakening> awakenings = awakenings(level);
         long pause = NaturalSpawner.pauseLeft(level, x, z, tremor.spawn.SpawnPauses.Kind.AWAKENING);
-        if (awakenings.isEmpty() && pause == 0) {
+        String carries = Carry.describe(level);
+        if (awakenings.isEmpty() && pause == 0 && carries == null) {
             return null;
         }
-        List<String> lines = new ArrayList<>(awakenings.size() + 1);
+        List<String> lines = new ArrayList<>(awakenings.size() + 2);
         for (Awakening awakening : awakenings) {
             lines.add(awakening.describe(level.getGameTime()));
+        }
+        if (carries != null) {
+            lines.add(carries);
         }
         if (pause > 0) {
             lines.add(String.format(Locale.ROOT, "Gone deep after an Awakening near here: no natural spawn for %.0f s",
@@ -298,8 +304,10 @@ public final class AwakeningManager {
             return;
         }
         Quicksand.tick(level);
+        BogReturn.tick(level);
         Outcomes.leftDrops(level);
         forgetGone(level);
+        Carry.tick(level); // before the Awakenings: one a carry starts now is ticked at once, no gap in the root
         for (Awakening awakening : awakenings(level)) {
             if (awakening.ended()) {
                 continue; // ended by another's tick
@@ -315,7 +323,8 @@ public final class AwakeningManager {
             for (TremorRuntime runtime : TremorManager.runtimes(level)) {
                 TremorEntity entity = runtime.entity();
                 if (entity != null && entity.stage() == Stage.AWAKENING && !entity.leaving() && !entity.absorbed()
-                        && awakenBy(level, runtime, entity)) {
+                        && (tremor.entity.Police.parent(runtime) != null ? grab(level, runtime)
+                        : awakenBy(level, runtime, entity))) {
                     break; // one at a time
                 }
             }
@@ -389,6 +398,9 @@ public final class AwakeningManager {
      */
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID id = event.getEntity().getUUID();
+        if (event.getEntity() instanceof ServerPlayer player) {
+            Carry.loggedOut(player);
+        }
         for (Awakening awakening : all()) {
             awakening.forget(id);
             if (awakening.target.equals(id) && awakening.hollowEvent() == null) {
@@ -408,6 +420,7 @@ public final class AwakeningManager {
             if (awakening != null) {
                 awakening.victorArrived(player);
             }
+            BogReturn.arrived(player);
         }
     }
 
@@ -424,6 +437,7 @@ public final class AwakeningManager {
      */
     public static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            BogReturn.forget(player.getUUID()); // a death needs no puddle
             Awakening awakening = targetOf(player.getUUID());
             if (awakening != null && !awakening.swallowed()) {
                 awakening.targetDied();
@@ -473,6 +487,7 @@ public final class AwakeningManager {
             end(awakening, Awakening.End.CANCELLED, "the server stops");
         }
         Quicksand.stopAll();
+        Carry.clear();
         LEVELS.clear();
     }
 
@@ -590,6 +605,44 @@ public final class AwakeningManager {
     }
 
     /**
+     * A police seeks in AWAKENING without an Awakening in the level: once its bump has come over a player who can be
+     * taken ({@link Carry#grabs}), it grabs them and carries them to its huge tremor instead of an Awakening
+     * ({@link Carry}). Returns whether it did.
+     */
+    private static boolean grab(ServerLevel level, TremorRuntime police) {
+        if (Carry.grabbing(police)) {
+            return false;
+        }
+        Vec3 bump = police.entity().crawler().position();
+        List<AwakeningRules.Candidate> candidates = new ArrayList<>();
+        for (ServerPlayer player : level.players()) {
+            Vec3 feet = new Vec3(player.getX(), player.getY(), player.getZ());
+            if (Carry.grabs(bump, feet)) {
+                candidates.add(new AwakeningRules.Candidate(player.getUUID(), feet, takeable(player)));
+            }
+        }
+        LevelState state = state(level, false);
+        UUID lastHeard = state == null ? null : state.lastHeard.get(police.entity().instance());
+        UUID chosen = candidates.isEmpty() ? null
+                : AwakeningRules.chooseTarget(lastHeard, bump, candidates, Carry.GRAB_REACH);
+        ServerPlayer target = chosen == null ? null : level.getServer().getPlayerList().getPlayer(chosen);
+        return target != null && Carry.start(level, target, police, tremor.entity.Police.parent(police));
+    }
+
+    /**
+     * The carry brought {@code target} to the huge {@code entity}, which ran over them ({@link Carry}): an Awakening
+     * starts with it, its build-up skipped. Null (nothing starts) while another runs in the level.
+     */
+    static Awakening carried(ServerLevel level, ServerPlayer target, TremorRuntime entity) {
+        if (running(level) != null || targetOf(target.getUUID()) != null) {
+            return null;
+        }
+        Awakening awakening = start(level, target, true, 1, entity);
+        awakening.hurry(level.getGameTime());
+        return awakening;
+    }
+
+    /**
      * Whether an Awakening starting by itself may take the player: alive, in survival mode, not in the hollow. Not in
      * adventure mode: there the node cannot be broken nor the ground dug, so the level in the hollow cannot be won.
      * The roam of the seeking entity keeps away from these players (its mind, {@code tremor.entity.TremorMind}).
@@ -600,7 +653,8 @@ public final class AwakeningManager {
             return false; // movement.cavesOnly: the surface is safe
         }
         return player.isAlive() && player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
-                && HollowManager.event(player) == null && targetOf(player.getUUID()) == null;
+                && HollowManager.event(player) == null && targetOf(player.getUUID()) == null
+                && !Carry.carried(player.getUUID());
     }
 
     /**
@@ -735,6 +789,13 @@ public final class AwakeningManager {
         return all;
     }
 
+    /** The tremor that swallowed the player of {@code event}: its Awakening's entity; null if none (or gone). */
+    static TremorRuntime swallower(HollowEvent event) {
+        Awakening awakening = swallowedBy(event);
+        return awakening == null || awakening.entity == 0 ? null
+                : TremorManager.byInstance(awakening.level, awakening.entity);
+    }
+
     /** The running Awakening that swallowed the player of {@code event} (the event is its), in any level, or null. */
     private static Awakening swallowedBy(HollowEvent event) {
         for (Awakening awakening : all()) {
@@ -745,9 +806,12 @@ public final class AwakeningManager {
         return null;
     }
 
-    /** Whether an Awakening has {@code player} for its target (its zone, its quicksand or its hollow). */
+    /**
+     * Whether an Awakening has {@code player} for its target (its zone, its quicksand or its hollow), or a police carries
+     * them ({@link Carry}): another one's prey, struck by no tremor.
+     */
     public static boolean taken(net.minecraft.world.entity.player.Player player) {
-        return targetOf(player.getUUID()) != null;
+        return targetOf(player.getUUID()) != null || Carry.carried(player.getUUID());
     }
 
     /** Once a minute: who the entities that are gone heard last is forgotten (their numbers never come back). */

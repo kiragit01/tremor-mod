@@ -50,6 +50,10 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.DebugProbeHud.accept(payload));
         registrar.playToServer(TremorUvPayload.TYPE, TremorUvPayload.STREAM_CODEC,
                 (payload, context) -> tremor.depth.Depth.onUvKey(context.player(), payload.held()));
+        registrar.playToClient(TremorSleuthPayload.TYPE, TremorSleuthPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.render.SleuthRenderer.accept(payload));
+        registrar.playToClient(TremorPuddlePayload.TYPE, TremorPuddlePayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.awakening.ClientPuddles.accept(payload));
         registrar.playToClient(TremorReportPayload.TYPE, TremorReportPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.ProbeReport.accept(payload));
     }

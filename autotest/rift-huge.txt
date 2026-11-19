@@ -1,0 +1,66 @@
+# A huge tremor's defeat leaves a rift, not a crater (proto/integrate: Craters.opensRift once the huge tremors of
+# proto/police are in). On a flat test floor a huge tremor (mass 4, its mind off) and /tremor carry: its police grabs
+# the survival player and carries them to it, it runs over them and swallows them; in the hollow the outcome is a defeat
+# survived (awakening.lethal false): the log's "Crater #N ... a rift", the player put on its bottom (blind: the
+# effects are cleared for the shots). Then a plain
+# tremor's defeat in the same way (/tremor awaken), a crater. r*: from high above each.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=rift-huge.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 209.0 -879.5 180 32
+wait 40
+waitchunks
+cmd fill 240 160 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+config ambush.enabled false
+config awakening.lethal false
+cmd effect give @s minecraft:night_vision 99999 0 true
+hud off
+log --- a huge one's defeat: a rift
+cmd tremor spawn 300 200 -910 add
+cmd execute positioned 300 201 -910 run tremor mass 4
+cmd execute positioned 300 201 -910 run tremor ai off
+wait 60
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -893.5 180 10
+wait 20
+cmd tremor carry
+wait 240
+cmd tremor info
+cmd tremor hollow outcome defeat
+wait 300
+cmd tremor info
+cmd gamemode spectator
+cmd effect clear @s
+cmd tp @s 300.5 262.0 -905.5 180 89.9
+wait 20
+screenshot r_huge_above
+cmd tp @s 285.5 214.0 -910.5 270 35
+wait 10
+screenshot r_huge_rim
+log --- a plain one's defeat: a crater
+cmd tremor despawn all
+cmd gamemode survival
+cmd tp @s 270.5 201.0 -870.5 180 10
+wait 20
+cmd tremor awaken
+cmd tremor awaken swallow
+wait 240
+cmd tremor hollow outcome defeat
+wait 300
+cmd tremor info
+cmd gamemode spectator
+cmd effect clear @s
+cmd tp @s 270.5 252.0 -870.5 180 89.9
+wait 20
+screenshot r_plain_above
+hud on
+quit

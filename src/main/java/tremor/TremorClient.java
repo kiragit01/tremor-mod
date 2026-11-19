@@ -41,6 +41,7 @@ public final class TremorClient {
 
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(DeformationRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.SleuthRenderer::onRenderLevelStage);
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);
@@ -126,6 +127,7 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.HollowStride::onJump);
         // The emerging hill's clock first too: its rumble follows it in the same tick.
         game.addListener(tremor.client.awakening.ClientEmerge::onClientTick);
+        game.addListener(tremor.client.awakening.ClientRise::onClientTick);
         // The trial's sounds: after the wasteland's, the Depth's and the lairs' own ticks, which tell them of this tick.
         tremor.client.sound.TrialSoundscape.register(game);
         game.addListener(tremor.client.sound.AwakeningSounds::onClientTick);

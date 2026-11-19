@@ -1,0 +1,96 @@
+# The rift keeps the crater's rules: /tremor crater rift 40 at 1300 201 300 facing south (yaw 0), on a block of ground
+# in the sky (x 1270..1330, z 270..330, y 150..200: stone, dirt, grass on top). Its shape there (RiftShape for that
+# swallow point and the autotest seed 1337, length 40, yaw 0): 33 deep at the swallow point, from z 278 to z 317.
+# A block of #tremor:protected (reinforced deepslate, dx 0 dz -6, in the grass) is kept, hanging in the air with no
+# pillar of ground under it (the owner, 2026-11-19); a chest with things in it (dx 1 dz -3, on the grass, the floor 33 deep there) goes, and what it held lies in
+# the rift; another crater's cache (dx 0 dz 3, on the grass, the floor 32 deep there) is not carved but comes down whole
+# with the ground to lie on the bottom, what it holds in it; water in a channel across the rift (dz -12, in the grass
+# layer, dx -12..5) is carved inside it and plugged where it touches it, also after its neighbours are updated.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=rift-rules.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 1300.5 230 300.5 0 60
+wait 40
+waitchunks
+# The block (it also repairs the rift of an earlier run)
+cmd fill 1270 150 270 1330 196 330 minecraft:stone
+cmd fill 1270 197 270 1330 199 330 minecraft:dirt
+cmd fill 1270 200 270 1330 200 330 minecraft:grass_block
+cmd fill 1270 201 270 1330 250 330 minecraft:air
+cmd setblock 1300 200 294 minecraft:reinforced_deepslate
+cmd setblock 1301 201 297 minecraft:chest{Items:[{Slot:0b,id:"minecraft:diamond",count:3},{Slot:1b,id:"minecraft:iron_ingot",count:7}]}
+cmd setblock 1300 201 303 tremor:rubble_cache{Items:[{id:"minecraft:emerald",count:5},{id:"minecraft:golden_apple",count:2}]}
+cmd fill 1288 200 288 1305 200 288 minecraft:water
+cmd kill @e[type=item]
+wait 10
+hud off
+cmd tp @s 1285.5 214 300.5 270 35
+wait 20
+screenshot 00_before_rim
+cmd tp @s 1300.5 245 300.5 0 89.9
+wait 10
+screenshot 01_before_above
+
+log --- the rift
+cmd tp @s 1300.5 201 300.5 0 0
+cmd tremor crater rift 40
+cmd tp @s 1285.5 214 300.5 270 35
+wait 25
+screenshot 10_cracking
+wait 40
+cmd tremor info
+screenshot 11_splitting
+wait 60
+cmd tremor info
+screenshot 12_digging
+wait 200
+cmd tremor info
+screenshot 13_after_rim
+cmd tp @s 1300.5 245 300.5 0 89.9
+wait 20
+screenshot 14_after_above
+
+log --- 1. the protected block is kept, hanging in the air: no pillar of ground under it (a crater's stands on one)
+cmd execute if block 1300 200 294 minecraft:reinforced_deepslate
+cmd execute if block 1300 199 294 minecraft:air
+cmd execute if block 1300 190 294 minecraft:air
+cmd execute if block 1302 190 294 minecraft:air
+cmd execute if block 1298 190 294 minecraft:air
+cmd tp @s 1293.5 195 291.5 315 20
+wait 20
+screenshot 20_hanging
+
+log --- 2. the chest is gone, its things lie in the rift (not on the bottom yet if still falling)
+cmd execute if block 1301 201 297 minecraft:air
+cmd execute if block 1301 180 297 minecraft:air
+cmd execute as @e[type=item,x=1290,y=150,z=280,dx=20,dy=60,dz=40] run data get entity @s Item
+
+log --- 3. the other crater's cache came down whole: on the bottom (y 169), what it held in it
+cmd execute if block 1300 201 303 minecraft:air
+cmd execute if block 1300 169 303 tremor:rubble_cache
+cmd data get block 1300 169 303 Items
+cmd execute if block 1300 168 303 minecraft:stone
+cmd tp @s 1300.5 175 306.5 180 40
+wait 20
+screenshot 30_cache_on_the_bottom
+
+log --- 4. the water: carved inside, plugged where it touched, none in the rift also after an update
+cmd execute if block 1288 200 288 minecraft:water
+cmd execute if block 1305 200 288 minecraft:water
+cmd fill 1290 150 278 1310 199 318 minecraft:air replace minecraft:water
+cmd fill 1288 201 288 1305 201 288 minecraft:stone
+cmd fill 1288 201 288 1305 201 288 minecraft:air
+wait 60
+cmd fill 1290 150 278 1310 199 318 minecraft:air replace minecraft:water
+cmd tp @s 1296.5 206 282.5 20 40
+wait 20
+screenshot 40_water_plugged
+hud on
+quit
