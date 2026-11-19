@@ -201,6 +201,8 @@ public final class BellyEnding {
         OilPatch.Cell centre;
         double target = Double.NaN;
         boolean up;
+        /** Home through a lair: on the shore of its oil, which is the pool here; no column, no stain of the ending's. */
+        boolean lair;
         int homeStain = -1;
         long homeRecede = -1, homeStart;
         double homeX, homeY, homeZ;
@@ -863,26 +865,39 @@ public final class BellyEnding {
             home = player.server.overworld();
         }
         BlockPos under = BlockPos.containing(e.fromPos).below();
-        // The one column the player rises through is real oil; the rest of what is seen is the stain over the ground.
-        e.pool = new OilPatch(home, under, 0, 0, 1);
-        e.centre = e.pool.at(under.getX(), under.getZ());
         double x = e.fromPos.x, y = e.fromPos.y, z = e.fromPos.z;
-        if (e.centre != null) {
-            int depth = e.pool.deepen(e.centre, HOME_DEPTH);
-            x = e.centre.top.getX() + 0.5;
-            z = e.centre.top.getZ() + 0.5;
-            y = e.centre.top.getY() - depth + 1 + 0.05;
-            e.target = e.centre.top.getY() + 1.04;
-            e.homeY = e.centre.top.getY() + 1;
+        float yaw = e.fromYaw;
+        double[] shore = tremor.lair.Lairs.shore(home, player.getUUID());
+        if (shore != null) {
+            // Taken through a lair, they were brought back to the bottom of its oil: out on its shore instead, under
+            // the black, its oil and stain the pool here (the win ends it once they are home, out of its oil).
+            e.lair = e.up = true;
+            x = shore[0];
+            y = shore[1];
+            z = shore[2];
+            yaw = (float) shore[3];
+            e.homeY = y;
         } else {
-            e.up = true; // no ground to rise out of: standing where they were
-            e.homeY = e.fromPos.y;
+            // The one column the player rises through is real oil; the rest of what is seen is the stain over the ground.
+            e.pool = new OilPatch(home, under, 0, 0, 1);
+            e.centre = e.pool.at(under.getX(), under.getZ());
+            if (e.centre != null) {
+                int depth = e.pool.deepen(e.centre, HOME_DEPTH);
+                x = e.centre.top.getX() + 0.5;
+                z = e.centre.top.getZ() + 0.5;
+                y = e.centre.top.getY() - depth + 1 + 0.05;
+                e.target = e.centre.top.getY() + 1.04;
+                e.homeY = e.centre.top.getY() + 1;
+            } else {
+                e.up = true; // no ground to rise out of: standing where they were
+                e.homeY = e.fromPos.y;
+            }
         }
         e.homeX = x;
         e.homeZ = z;
         moving = true;
         try {
-            player.teleportTo(home, x, y, z, Set.of(), e.fromYaw, 0);
+            player.teleportTo(home, x, y, z, Set.of(), yaw, 0);
         } finally {
             moving = false;
         }
@@ -891,7 +906,8 @@ public final class BellyEnding {
         player.setAirSupply(player.getMaxAirSupply());
         e.phase = Phase.HOME;
         e.ticks = 0;
-        Tremor.LOGGER.info("belly ending: home, {} column of oil, {} to come", e.centre != null ? "a" : "no",
+        Tremor.LOGGER.info("belly ending: home, {}, {} to come", e.lair ? String.format(java.util.Locale.ROOT,
+                "on the lair's shore at %.1f %.1f %.1f", x, y, z) : e.centre != null ? "a column of oil" : "no column",
                 e.taken.size());
         status(player, "HOME");
     }
@@ -901,7 +917,7 @@ public final class BellyEnding {
         if (e.ticks == 2) {
             blackout(player, false, FADE_TICKS + 10);
         }
-        if (e.ticks == STAIN_AT) {
+        if (e.ticks == STAIN_AT && !e.lair) {
             e.homeStain = nextStain++;
             e.homeStart = level.getGameTime();
             stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, -1, 0, 0);
@@ -938,6 +954,12 @@ public final class BellyEnding {
             }
         }
         boolean allUp = e.up && e.nextHome >= e.taken.size() && e.risers.stream().allMatch(r -> r.state != 0);
+        if (e.lair && allUp && e.ticks >= Math.max(STAIN_AT + 40, e.lastRiseEnd) + HOME_HOLD) {
+            Tremor.LOGGER.info("belly ending: done, on the lair's shore");
+            status(player, "DONE");
+            event = null;
+            return;
+        }
         if (allUp && e.homeRecede < 0 && e.homeStain >= 0
                 && e.ticks >= Math.max(Math.max(e.upAt, STAIN_AT + 40), e.lastRiseEnd) + HOME_HOLD) {
             e.homeRecede = level.getGameTime();
@@ -976,8 +998,8 @@ public final class BellyEnding {
             double d = HOME_RIM_IN + (HOME_RIM_OUT - HOME_RIM_IN) * level.random.nextDouble();
             double cx = Math.floor(e.homeX + Math.cos(a) * d) + 0.5, cz = Math.floor(e.homeZ + Math.sin(a) * d) + 0.5;
             double ground = ground(level, (int) Math.floor(cx), (int) Math.floor(e.homeY), (int) Math.floor(cz));
-            if (Double.isNaN(ground)) {
-                continue;
+            if (Double.isNaN(ground) || !level.getFluidState(BlockPos.containing(cx, ground, cz)).isEmpty()) {
+                continue; // not up into a lair's oil on its shore
             }
             double room = Math.hypot(cx - player.getX(), cz - player.getZ());
             for (Riser r : e.risers) {
@@ -1073,7 +1095,9 @@ public final class BellyEnding {
             if (e.centre != null) {
                 e.pool.fill(e.centre);
             }
-            e.pool.restoreNow();
+            if (e.pool != null) {
+                e.pool.restoreNow();
+            }
         }
         if (player != null) {
             PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);

@@ -159,6 +159,7 @@ public final class Lairs {
         game.addListener(Lairs::onServerTick);
         game.addListener(Lairs::onLoggedOut);
         game.addListener(Lairs::onRespawn);
+        game.addListener(Lairs::onChangedDimension);
         game.addListener(Lairs::onJoin);
         game.addListener(Lairs::onServerStopped);
     }
@@ -223,6 +224,41 @@ public final class Lairs {
                 won(data, lair, player);
             }
         }
+    }
+
+    /**
+     * Where the winner of a run entered through a lair of {@code level} comes home ({@code tremor.wasteland.BellyEnding}):
+     * on the shore of its oil, a whole block just off it with room over it, facing its middle, so they need not swim
+     * up out of it and the ending makes no pool of its own there; {x, y, z, yaw}, or null when no lair with its oil
+     * waits for them (a pool where they were first taken has none: the ending's own rise is the way home then).
+     */
+    public static double[] shore(ServerLevel level, UUID player) {
+        for (Lair lair : LairData.get(level).lairs()) {
+            if (!lair.won || !player.equals(lair.runner) || lair.oil.isEmpty()) {
+                continue;
+            }
+            int over = Integer.MIN_VALUE; // the air over its oil, the highest of its places
+            for (long p : lair.oil.keySet()) {
+                over = Math.max(over, BlockPos.getY(p));
+            }
+            double reach = LairRules.core(lair.craterRadius), start = level.random.nextDouble() * 2 * Math.PI;
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            for (double d = reach + 0.5; d <= reach + 6; d += 0.5) {
+                for (int k = 0; k < 24; k++) {
+                    double a = start + k * Math.PI / 12;
+                    int x = (int) Math.floor(lair.x + Math.cos(a) * d), z = (int) Math.floor(lair.z + Math.sin(a) * d);
+                    int g = ground(level, x, over + 2, z, 6);
+                    if (g == Integer.MIN_VALUE || lair.oil.containsKey(BlockPos.asLong(x, g, z))
+                            || lair.oil.containsKey(BlockPos.asLong(x, g + 1, z)) || whole(level, pos.set(x, g + 2, z))
+                            || !level.getFluidState(pos.set(x, g + 1, z)).isEmpty()) {
+                        continue;
+                    }
+                    double yaw = Math.toDegrees(Math.atan2(-(lair.x - x - 0.5), lair.z - z - 0.5));
+                    return new double[]{x + 0.5, g + 1, z + 0.5, yaw};
+                }
+            }
+        }
+        return null;
     }
 
     private static void won(LairData data, Lair lair, ServerPlayer player) {
@@ -1400,6 +1436,14 @@ public final class Lairs {
     private static void onRespawn(PlayerEvent.PlayerRespawnEvent event) {
         SENT.remove(event.getEntity().getUUID());
         SINKING.remove(event.getEntity().getUUID());
+    }
+
+    /**
+     * Nor does a client that went into another level (the trial and back) know this one's lairs any more: told again.
+     * (A winner home through a lair saw its stain only once it ended, its next change.)
+     */
+    private static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        SENT.remove(event.getEntity().getUUID());
     }
 
     private static void onServerStopped(ServerStoppedEvent event) {
