@@ -3027,6 +3027,8 @@ public final class DeformationRenderer {
         for (net.minecraft.world.level.block.Block block : net.minecraft.core.registries.BuiltInRegistries.BLOCK) {
             BlockState state = block.defaultBlockState();
             if (state.isAir() || !state.getFluidState().isEmpty() || state.hasBlockEntity()
+                    // the mod's own blocks (the heart node, the oil) are not things it swallowed (the owner, 2026-11-19)
+                    || tremor.Tremor.MODID.equals(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).getNamespace())
                     || state.getRenderShape() != RenderShape.MODEL
                     || !state.isSolidRender(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, at)
                     || !net.minecraft.world.level.block.Block.isShapeFullBlock(state.getShape(net.minecraft.world.level.EmptyBlockGetter.INSTANCE, at))) {
