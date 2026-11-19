@@ -220,7 +220,10 @@ public final class Frenzy {
             }
             return;
         }
-        route(runtime, state, now, player.blockPosition().below());
+        if (!runtime.buildsHidden()) {
+            // Building up to them under the ground it stays at the foot: it comes up beside them once it is up (Perch).
+            route(runtime, state, now, player.blockPosition().below());
+        }
     }
 
     /** Sends the bump after {@code target}, at most every {@value #RETARGET_TICKS} ticks and when it moved. */

@@ -3,6 +3,7 @@ package tremor.entity;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
+import java.util.function.IntPredicate;
 import java.util.function.LongPredicate;
 
 import tremor.awakening.AwakeningRules;
@@ -119,6 +120,21 @@ final class GnawRules {
 
     static double height(boolean frenzy) {
         return frenzy ? FRENZY_HEIGHT : HEIGHT;
+    }
+
+    /**
+     * Whether eating the block at height {@code y} of the column a player stands on, the block under their feet at
+     * {@code feet}, brings them down (the owner: a pillar of ordinary blocks eaten from under just hangs there): it is
+     * that block, or every block over it up to that one falls once nothing holds it ({@code falls}, by height: sand,
+     * gravel, concrete powder, which the game's own physics drop).
+     */
+    static boolean bringsDown(int y, int feet, IntPredicate falls) {
+        for (int k = y + 1; k <= feet; k++) {
+            if (!falls.test(k)) {
+                return false;
+            }
+        }
+        return y <= feet;
     }
 
     /**

@@ -150,6 +150,16 @@ final class PerchBuild {
      * from 1 up to 3 more and more the trunk leans, and farther, more blocks stick out of it, more spikes off the heap.
      */
     double fury = 1;
+    /**
+     * A frenzy's build (the owner: in the frenzy more chaotically, even diagonally, to reach the player at any cost): a
+     * block holds on to one it built under it aside or at a corner, or beside it at a corner, or to the ground at the
+     * foot so ({@link #DIAGONAL}), sliding out of it slantwise: the heap climbs on diagonals, never waiting for the block
+     * straight under; and it rises unevenly, any of the lowest {@value #FRENZY_RAGGED} + 1 layers of what is ready.
+     */
+    boolean frenzy;
+    static final int FRENZY_RAGGED = 4;
+    private static final int[][] DIAGONAL = {{1, -1, 0}, {-1, -1, 0}, {0, -1, 1}, {0, -1, -1}, {1, -1, 1},
+            {-1, -1, -1}, {1, -1, -1}, {-1, -1, 1}, {1, 0, 1}, {-1, 0, -1}, {1, 0, -1}, {-1, 0, 1}};
     private int x, z, footY, topY;
     /** The heap's height, from the first top: it does not grow as the player builds higher. */
     private int heapHeight;
@@ -558,7 +568,7 @@ final class PerchBuild {
         if (ready.isEmpty()) {
             return pending.isEmpty() ? null : WAIT;
         }
-        int reach = lowest + RAGGED;
+        int reach = lowest + (frenzy ? FRENZY_RAGGED : RAGGED);
         ready.removeIf(p -> p.getY() > reach);
         if (random.nextDouble() < CORE_FIRST) {
             List<BlockPos> cores = ready.stream().filter(core::contains).toList();
@@ -720,8 +730,8 @@ final class PerchBuild {
     /**
      * What a block at {@code p} holds on to, so it can be put there: the block under it, or else one beside it that it
      * built itself (it slides out of that one: holes and overhangs build out of what is built, never out of the
-     * player's pillar; the user: a ring at their feet rose before the trunk got there); none on its way. Null if
-     * there is nothing.
+     * player's pillar; the user: a ring at their feet rose before the trunk got there); a frenzy's also one on a
+     * diagonal ({@link #frenzy}); none on its way. Null if there is nothing.
      */
     private BlockPos holder(BlockPos p) {
         BlockPos below = p.below();
@@ -732,6 +742,18 @@ final class PerchBuild {
             BlockPos n = p.relative(d);
             if (built.contains(n) && !pending.contains(n) && !open(level.getBlockState(n))) {
                 return n;
+            }
+        }
+        if (frenzy) {
+            // On diagonals, from a way of its own for each cell (drawn from it): now one corner, now another.
+            int first = (int) (draw(p) * DIAGONAL.length);
+            for (int k = 0; k < DIAGONAL.length; k++) {
+                int[] o = DIAGONAL[(first + k) % DIAGONAL.length];
+                BlockPos n = p.offset(o[0], o[1], o[2]);
+                if ((built.contains(n) || n.getY() <= footY) && !pending.contains(n)
+                        && !open(level.getBlockState(n))) {
+                    return n;
+                }
             }
         }
         return null;

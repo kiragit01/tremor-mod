@@ -324,6 +324,16 @@ final class TremorMind {
         felt(new Vec3(player.getX(), player.getY(), player.getZ()));
     }
 
+    /** Whether it eats its way to a player, or is about to ({@link Gnaw}): what it would build up to them waits. */
+    boolean gnawing() {
+        return gnaw.holds() || gnaw.presses();
+    }
+
+    /** Whether its bump is down under the ground while it builds up to a player ({@link Perch#hidden}). */
+    boolean buildsHidden() {
+        return perch.hidden();
+    }
+
     /** The guarded player came down at {@code at} ({@link Perch}): the brain is sure where they are. */
     void felt(Vec3 at) {
         brain.hear(at, STRIKE_LOUDNESS);
@@ -469,8 +479,9 @@ final class TremorMind {
             }
             stopLurking(now, over);
         }
-        boolean free = entity.aiEnabled() && !entity.frenzy()
-                && entity.targetKind() != TremorEntity.TargetKind.MANUAL;
+        // A frenzy builds up to its player too (the owner), its route after them a goto of its own.
+        boolean free = entity.aiEnabled()
+                && (entity.frenzy() || entity.targetKind() != TremorEntity.TargetKind.MANUAL);
         if (perch.guard(now, meter.stage(), free)) {
             return; // guarding a player out of reach on a pillar: the brain waits
         }

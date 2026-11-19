@@ -62,8 +62,12 @@ import tremor.network.TremorStatePayload;
  * ({@link Strike#aimed}); it ends {@value #LAND_TICKS} ticks after the strike, {@value #MISS_TICKS} after a miss, or at
  * once when the player comes down elsewhere. The guard ends once the player is down (no more than
  * {@link AwakeningRules#REACH_HEIGHT} over the ground under where they were heard), gone, can no longer be taken, or
- * got {@value #AWAY_DISTANCE} blocks away, or the entity calmed down below HUNTING. Not saved: the small bump is no
- * entity of the level, only drawn by the clients (its own instance); the stalactite already falling falls on.
+ * got {@value #AWAY_DISTANCE} blocks away, or the entity calmed down below HUNTING. A frenzy guards its own player so
+ * (the owner: in the frenzy it builds too, to reach them at any cost), felt wherever they are: no stalactites, it
+ * builds at once, sinking {@value #RESINK_TICKS} ticks, faster and wilder than any ({@link PerchBuild#frenzy}); while
+ * it eats its way to them instead ({@link Gnaw}: sand that falls under them), the build waits. Not saved: the small
+ * bump is no entity of the level, only drawn by the clients (its own instance); the stalactite already falling falls
+ * on.
  */
 final class Perch {
     /** A sound of the player older than this (ticks) finds no perch. */
@@ -191,6 +195,8 @@ final class Perch {
      */
     private PerchBuild last;
     private boolean built;
+    /** Blocks its build had put when this guard's building began, and at the last line of its pace in the log. */
+    private int placedFrom, placedLogged;
     /** The top of the ground under where the player was heard last. */
     private int groundY;
     private long nextClimb;
@@ -284,8 +290,11 @@ final class Perch {
      */
     boolean guard(long now, Stage stage, boolean free) {
         boolean hunting = stage == Stage.HUNTING || stage == Stage.AWAKENING;
+        // A frenzy guards its own player, wherever they are (the owner: it builds too, to reach them at any cost).
+        UUID frenzied = entity.frenzy() ? Frenzy.playerOf(level, entity) : null;
         if (prey != null) {
             String over = !free ? "held by something else" : !hunting ? "calmed down"
+                    : frenzied != null && !frenzied.equals(prey) ? "a frenzy after somebody else"
                     : now - Math.max(guardSince, guardMoved) > MAX_GUARD_TICKS ? "it gave up" : preyLeft();
             if (over != null) {
                 stop(over);
@@ -316,10 +325,13 @@ final class Perch {
                     chase();
                 }
             }
-            if (build == null && mini == null && falling.isEmpty() && due.isEmpty() && now >= nextDrop) {
+            // Eating its way to them meanwhile (sand that falls under them, a wall): whichever gets there first.
+            if (build == null && mini == null && falling.isEmpty() && due.isEmpty() && now >= nextDrop
+                    && !mind.gnawing()) {
                 boolean stalactites = TremorConfig.COMMON.contactStalactites.get();
                 boolean buildUp = TremorConfig.COMMON.contactBuildUp.get() && !built;
-                if (buildUp && (drops >= MAX_DROPS || !stalactites && now - guardSince >= BUILD_AFTER_TICKS)) {
+                if (buildUp && (entity.frenzy() || drops >= MAX_DROPS
+                        || !stalactites && now - guardSince >= BUILD_AFTER_TICKS)) { // a frenzy builds at once
                     startBuild(now);
                 } else if (stalactites && send(now)) {
                     nextDrop = now + COOLDOWN_TICKS;
@@ -331,17 +343,20 @@ final class Perch {
             }
             return true;
         }
-        if (!free || !hunting || heardPlayer == null || now - heardTime > RECENT_TICKS
-                || !outOfReach(heardAt, entity.crawler().position().y(), entity.crawler().position(),
+        UUID who = frenzied != null ? frenzied : heardPlayer;
+        ServerPlayer player = who == null ? null : level.getServer().getPlayerList().getPlayer(who);
+        Vec3 at = frenzied == null ? heardAt : player == null ? null : new Vec3(player.getX(), player.getY(),
+                player.getZ());
+        if (!free || !hunting || at == null || frenzied == null && now - heardTime > RECENT_TICKS
+                || !outOfReach(at, entity.crawler().position().y(), entity.crawler().position(),
                 TremorConfig.COMMON.awakening.reachDistance.get(), now)) {
             return false;
         }
-        ServerPlayer player = level.getServer().getPlayerList().getPlayer(heardPlayer);
-        if (player == null || player.level() != level || !AwakeningManager.takeable(player) || !near(player, heardAt)) {
+        if (player == null || player.level() != level || !AwakeningManager.takeable(player) || !near(player, at)) {
             return false;
         }
-        prey = heardPlayer;
-        perch = heardAt;
+        prey = who;
+        perch = at;
         if (build != null) {
             build.resume(); // the last guard's build still under way: on with it
         }
@@ -381,6 +396,13 @@ final class Perch {
                     level.dimension().location(), build.placed());
             last = build;
             build = null;
+        }
+        if (build != null && now > buildFrom && (now - buildFrom) % 20 == 0 && build.placed() > placedLogged) {
+            placedLogged = build.placed(); // a line a second while blocks go in: its pace
+            double seconds = (now - buildFrom) / 20.0;
+            Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d builds%s: %d blocks in %.0f s, %.1f a second",
+                    entity.instance(), build.frenzy ? " in a frenzy" : "", placedLogged - placedFrom, seconds,
+                    (placedLogged - placedFrom) / seconds));
         }
     }
 
@@ -628,7 +650,8 @@ final class Perch {
             PerchBuild going = last;
             last = null;
             going.resume();
-            going.fury = GnawRules.speedup(entity.shownMass(), false); // heavier since, faster
+            going.fury = GnawRules.speedup(entity.shownMass(), entity.frenzy()); // heavier since, faster
+            going.frenzy = entity.frenzy();
             boolean aside = Math.hypot(perch.x() - (going.x() + 0.5), perch.z() - (going.z() + 0.5)) > STAY_RADIUS;
             if (!aside) {
                 going.raise(top);
@@ -636,16 +659,20 @@ final class Perch {
             if (!aside || going.walkTo(new BlockPos(x, top, z))) {
                 build = going;
                 hidden = true;
-                buildFrom = now + SINK_TICKS;
+                buildFrom = now + (entity.frenzy() ? RESINK_TICKS : SINK_TICKS);
+                placedFrom = placedLogged = going.placed();
                 Tremor.LOGGER.info("Tremor #{} in {} goes on with its build toward {} {} {}", entity.instance(),
                         level.dimension().location(), x, top, z);
                 return;
             }
         }
         build = new PerchBuild(level, x, z, foot, top, ours);
-        build.fury = GnawRules.speedup(entity.shownMass(), false); // a merged one builds faster and wilder
+        // A merged one builds faster and wilder, a frenzy faster again, wildest and on diagonals (the owner).
+        build.fury = GnawRules.speedup(entity.shownMass(), entity.frenzy());
+        build.frenzy = entity.frenzy();
         hidden = true; // under the ground first, then the heap rises
-        buildFrom = now + SINK_TICKS;
+        buildFrom = now + (entity.frenzy() ? RESINK_TICKS : SINK_TICKS);
+        placedFrom = placedLogged = 0;
         Tremor.LOGGER.info("Tremor #{} in {} builds the pillar up at {} {} from {} to {} ({} stalactites missed)",
                 entity.instance(), level.dimension().location(), x, z, foot + 1, top, drops);
     }

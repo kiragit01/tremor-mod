@@ -118,4 +118,19 @@ class GnawRulesTest {
         long under = GnawRules.firstSolid(g, low.add(0, 0.75, 0), new Vec3(3.5, -1, 0.5), VoxelPos.containing(low));
         assertEquals(VoxelPos.pack(3, 2, 0), under);
     }
+
+    /** Eaten from under, a player comes down only if what they stand on falls: sand, gravel (the owner). */
+    @Test
+    void eatingUnderAPlayerBringsThemDownOnlyThroughBlocksThatFall() {
+        // The block under the feet at 10: eating it brings them down, whatever it is.
+        assertTrue(GnawRules.bringsDown(10, 10, y -> false));
+        // Sand from 4 up to the feet: eating at 3 (any block) or at 6 brings it all down.
+        assertTrue(GnawRules.bringsDown(3, 10, y -> y >= 4));
+        assertTrue(GnawRules.bringsDown(6, 10, y -> y >= 4));
+        // One block of cobblestone over it holds the rest: the pillar would just hang there.
+        assertFalse(GnawRules.bringsDown(3, 10, y -> y != 7));
+        assertFalse(GnawRules.bringsDown(3, 10, y -> false));
+        // Over the feet is nothing that holds them up.
+        assertFalse(GnawRules.bringsDown(11, 10, y -> true));
+    }
 }

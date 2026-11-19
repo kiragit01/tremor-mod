@@ -24,6 +24,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -49,10 +50,11 @@ import tremor.world.TremorTags;
  * is open. Too far off to gnaw (its way to them failing far off), it first goes up to what stands between. While it
  * gnaws or goes in its brain waits and its anger holds: walls delay, they do not save; after {@value #MAX_TICKS} ticks
  * it gives up for a while (a player walling up anew as fast as it eats). A player high over a frenzy has the ground
- * under their feet eaten. Never a block a player cannot break (bedrock, barriers, portal frames: unbreakable or
- * {@code #tremor:protected}), nor the mod's own, nor where a crater would not dig (the spawn protection, outside the
- * world border); a container's contents, the container as silk touch takes it, and whatever falls off what it eats go
- * to the {@link Belly}. Not saved; server thread only.
+ * under their feet eaten only where that brings them down (sand, gravel: {@link GnawRules#bringsDown}); else the
+ * frenzy builds up to them ({@link Perch}). Never a block a player cannot break (bedrock, barriers, portal frames:
+ * unbreakable or {@code #tremor:protected}), nor the mod's own, nor where a crater would not dig (the spawn protection,
+ * outside the world border); a container's contents, the container as silk touch takes it, and whatever falls off
+ * what it eats go to the {@link Belly}. Not saved; server thread only.
  */
 public final class Gnaw {
     /** A player it heard longer ago than this (ticks), or this far (blocks) from there since, is nobody it gnaws toward. */
@@ -97,6 +99,8 @@ public final class Gnaw {
     /** Ticks its bump has stood with the prey near and something between. */
     private int still;
     private boolean gnawing;
+    /** {@link #presses}, as of the last tick. */
+    private boolean presses;
     /**
      * Going up to the wall it will gnaw (to {@link #approachTo}), or through, in for the player (null): its brain still
      * waiting (it would go after an old sound, or roam).
@@ -169,6 +173,14 @@ public final class Gnaw {
         return gnawing || approaching;
     }
 
+    /**
+     * Whether it has a prey with something in the way it would eat, gnawing or not yet (its bump still to stand):
+     * a build up to them waits ({@link Perch}), sand eaten from under them brings them down sooner.
+     */
+    boolean presses() {
+        return presses;
+    }
+
     /** How much higher than its stage's its hill stands now: swollen against the wall and breathing while it gnaws. */
     double swell(long now) {
         return gnawing ? SWELL + BREATH * Math.sin(2 * Math.PI * (now % BREATH_TICKS) / BREATH_TICKS) : 1;
@@ -184,6 +196,11 @@ public final class Gnaw {
         }
         ServerPlayer player = held ? null : preyNear(now, stage);
         long block = player == null ? GnawRules.NONE : blocking(player);
+        if (block != GnawRules.NONE && high(player) && !bringsDown(block, player)) {
+            player = null; // eaten from under, a pillar of ordinary blocks just hangs there: a frenzy builds instead
+            block = GnawRules.NONE;
+        }
+        presses = player != null && (block != GnawRules.NONE || !bite.isEmpty());
         if (block == GnawRules.NONE && bite.isEmpty()) {
             if (gnawing && player != null) {
                 approachUntil = now + APPROACH_TICKS; // through: nothing between it and them now
@@ -309,9 +326,24 @@ public final class Gnaw {
 
     /** Where it aims at the player: their body's middle; for one higher up than a strike reaches, under their feet. */
     private Vec3 aim(ServerPlayer player) {
-        boolean high = player.getY() - entity.crawler().position().y() > GnawRules.HEIGHT;
-        return new Vec3(player.getX(), high ? player.getY() - 0.5 : player.getY() + player.getBbHeight() / 2,
+        return new Vec3(player.getX(), high(player) ? player.getY() - 0.5 : player.getY() + player.getBbHeight() / 2,
                 player.getZ());
+    }
+
+    /** Whether the player is higher up than a strike reaches (only a frenzy's prey may be: {@link #preyNear}). */
+    private boolean high(ServerPlayer player) {
+        return player.getY() - entity.crawler().position().y() > GnawRules.HEIGHT;
+    }
+
+    /**
+     * Whether eating {@code block} brings the player down ({@link GnawRules#bringsDown}): a block of the column under
+     * their feet with nothing but blocks that fall over it up to them (sand, gravel, concrete powder).
+     */
+    private boolean bringsDown(long block, ServerPlayer player) {
+        int x = VoxelPos.x(block), z = VoxelPos.z(block);
+        return x == (int) Math.floor(player.getX()) && z == (int) Math.floor(player.getZ())
+                && GnawRules.bringsDown(VoxelPos.y(block), (int) Math.floor(player.getY() - 0.5),
+                y -> level.getBlockState(new BlockPos(x, y, z)).getBlock() instanceof FallingBlock);
     }
 
     /**

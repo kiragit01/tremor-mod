@@ -713,6 +713,12 @@ public final class TremorRuntime {
         }
     }
 
+    /** Whether the entity's bump is down under the ground, building up to a player ({@link TremorMind#buildsHidden}). */
+    boolean buildsHidden() {
+        TremorEntity entity = this.entity;
+        return entity != null && mind(entity).buildsHidden();
+    }
+
     /** The stage behaviour of the entity, made anew for a new entity. */
     private TremorMind mind(TremorEntity entity) {
         if (mind == null || mind.entity() != entity) {
