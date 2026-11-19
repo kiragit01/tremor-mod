@@ -144,9 +144,9 @@ public final class TrialSoundscape {
             CRANK = new Loop(TrialCue.CRANK), INK = new Loop(TrialCue.INK_CREEP), OIL = new Loop(TrialCue.OIL_NEAR),
             SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH), CHASE = new Loop(TrialCue.CHASE_BED),
             PASSING = new Loop(TrialCue.LEVIATHAN_PASS), FALTER = new Loop(TrialCue.LAMP_FALTER),
-            HUNT = new Loop(TrialCue.HUNT_BED);
+            HUNT = new Loop(TrialCue.HUNT_BED), RING = new Loop(TrialCue.EAR_RING);
     private static final Loop[] LOOPS = {CALM, WAVE_FAR, WAVE_NEAR, CARPET, LIGHT, DEPTH_BED, TUNNEL_BED, AIR_BED,
-            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING, FALTER, HUNT};
+            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING, FALTER, HUNT, RING};
 
     /** Client ticks since the game began; the level the state below is of, and ticks in it. */
     private static int tick, inLevel;
@@ -546,7 +546,10 @@ public final class TrialSoundscape {
         }
         full = wound;
 
-        double air = player.getAirSupply() / (double) Math.max(1, player.getMaxAirSupply());
+        // Decompression sickness rings in the ears and pounds in the heart as the air running out does.
+        double sick = here ? tremor.client.depth.DepthClient.bends() : 0;
+        RING.run(mc, heard ? TrialTone.ring(sick) : 0, 1, null);
+        double air = Math.min(player.getAirSupply() / (double) Math.max(1, player.getMaxAirSupply()), TrialTone.sickAir(sick));
         if (heard && water && air < TrialTone.HEART_FROM && !player.isCreative() && !player.isSpectator()) {
             if (--heartIn <= 0) {
                 TrialSounds.own(TrialCue.HEART, (float) TrialTone.heart(air), 1);

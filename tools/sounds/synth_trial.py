@@ -64,7 +64,7 @@ CUES = {
     'light_enter': ('a', False, 1), 'oil_surface': ('adef', False, 1), 'stain_spread': ('adef', False, 1),
     'stain_recede': ('adef', False, 1), 'lair_breath': ('ab', True, 1), 'lair_grow': ('a', False, 1),
     # added later
-    'chase_bed': ('a', True, 1), 'lamp_falter': ('a', True, 1), 'hunt_bed': ('a', True, 1),
+    'chase_bed': ('a', True, 1), 'lamp_falter': ('a', True, 1), 'hunt_bed': ('a', True, 1), 'ear_ring': ('a', True, 1),
 }
 #: Variants that are no sound of their own but a mix of others: each playing, the game picks one of the listed
 #: variants' files at random. The same table as TrialCue.MIXES. The oil's flinch alternates a, e and h, the three
@@ -297,6 +297,20 @@ def uv_beam_a(rng):
     x *= 1 + 0.25 * pcos(n, 400)
     hiss = spectrum_filter(noise(n, 0, rng), lo=3500, hi=9000, order=2)
     return level(nrm(x) + nrm(hiss) * 0.15, -12, -32, loop=True)
+
+
+def ear_ring_a(rng):
+    """Loop: the ears ringing, a swimmer in the Depth sick with decompression: a thin high tone heard from inside the
+    head, a second a hair off it beating slowly, a faint overtone, the whole wavering a little. The game sets its
+    loudness by how sick."""
+    n = samples(6)
+    t = np.arange(n)
+    x = np.zeros(n)
+    for f, a in ((3950, 1.0), (5925, 0.12)):
+        k = round(f * n / SR)
+        x += a * (np.sin(2 * np.pi * k * t / n + rng.uniform(0, 6.3)) + 0.8 * np.sin(2 * np.pi * (k + 9) * t / n + rng.uniform(0, 6.3)))
+    x *= 1 + 0.2 * pcos(n, 2)
+    return level(nrm(x), -14, -30, loop=True)
 
 
 def uv_beam_b(rng):

@@ -168,7 +168,9 @@ public enum TrialCue {
      * nothing). His own draft of a hunt's tension (the sound lab's hunt_1: two low notes a semitone apart beating, a
      * tritone under them, deep thumps in the ground).
      */
-    HUNT_BED("a", 'a', loop(60), Mix.AMBIENT, 0.8f, At.OWN);
+    HUNT_BED("a", 'a', loop(60), Mix.AMBIENT, 0.8f, At.OWN),
+    /** The ears ringing, a swimmer in the Depth sick with decompression: as loud as how sick (the heart is HEART). */
+    EAR_RING("a", 'a', loop(10), Mix.PLAYERS, 0.5f, At.OWN);
 
     /**
      * Variants that are no sound of their own but a mix of others, by {@code <cue>.<variant>}: each playing, the game

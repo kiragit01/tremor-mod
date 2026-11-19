@@ -954,6 +954,11 @@
       "tremor:trial/hunt_bed_a"
     ]
   },
+  "trial.ear_ring.a": {
+    "sounds": [
+      "tremor:trial/ear_ring_a"
+    ]
+  },
   "trial.oil_recoil.m": {
     "sounds": [
       "tremor:trial/oil_recoil_j",

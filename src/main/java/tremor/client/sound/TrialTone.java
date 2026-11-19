@@ -130,6 +130,22 @@ final class TrialTone {
         return (int) Math.round(HEART_FAST + (HEART_SLOW - HEART_FAST) * k);
     }
 
+    /**
+     * The breath as the heart hears it with decompression sickness at {@code sick} (0..1): whole until it is
+     * {@link #HEART_SICK}, then as if running out, to none once whole; the heart pounds by the worse of the two.
+     */
+    static double sickAir(double sick) {
+        return sick < HEART_SICK ? 1 : HEART_FROM * (1 - (sick - HEART_SICK) / (1 - HEART_SICK));
+    }
+
+    /** How loud the ears ring with decompression sickness at {@code sick}: from its first, whole by half of it. */
+    static double ring(double sick) {
+        double k = Math.max(0, Math.min(1, sick / 0.5));
+        return k * k * (3 - 2 * k);
+    }
+
+    static final double HEART_SICK = 0.35;
+
     /** How loud a heartbeat is with {@code air} of the breath left: louder as it runs out. */
     static double heart(double air) {
         return 0.5 + 0.5 * (1 - Math.max(0, Math.min(1, air / HEART_FROM)));
