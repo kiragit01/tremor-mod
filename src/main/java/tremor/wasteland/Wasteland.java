@@ -192,8 +192,9 @@ public final class Wasteland {
             if (gameTime % 20 == 0) {
                 // For the film's report: how the wave keeps to the runner.
                 Tremor.LOGGER.info(String.format(java.util.Locale.ROOT,
-                        "wasteland front: speed %.2f, player %.1f ahead of the crest (%.1f of its lead), %.1f from the"
-                                + " oil, running %.2f", trajectory.speed(), ahead, ahead - FrontTrajectory.LEAD, toOil, speed));
+                        "wasteland front: speed %.2f, player %.1f ahead of the crest (%.1f of its lead, wanted %.1f),"
+                                + " %.1f from the oil, running %.2f", trajectory.speed(), ahead, ahead - FrontTrajectory.LEAD,
+                        trajectory.wanted(toOil, FrontTrajectory.tuning(p.level().getDifficulty().getId())), toOil, speed));
             }
             if (gameTime % REPORT_TICKS == 0) {
                 send(this, p);

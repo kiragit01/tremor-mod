@@ -5,12 +5,16 @@ import tremor.core.chase.ChasePace;
 /**
  * How far the wasteland's wave has travelled along its line, and how fast it goes: the one thing the server decides
  * about it and tells the client, which draws the {@link FrontField} from it. From afar it comes at
- * {@value #FAR_SPEED} blocks a second. Once its ground is within its wanted gap behind the player (and what it needs to ease down) it paces itself
- * by {@link ChasePace} with a sprint-jump's pace ({@value #PACE}) and the world's difficulty, as every chase of the mod
- * does: a breath behind whoever runs, the fastest and the slowest alike, never slower than the difficulty's floor (so
- * whoever stops is run down within seconds). Once the player is in the oil it comes on at full pace again, to close
- * round the pool. Its speed changes smoothly (at most {@value #ACCEL} blocks a second each second) and it never moves
- * backward. Pure math, mutable, the server's.
+ * {@value #FAR_SPEED} blocks a second. It wants to be a breath behind the runner when they reach the oil (by the
+ * world's difficulty, {@link ChasePace#wanted} at a sprint-jump's pace, {@value #PACE}) and {@value #CLOSING} blocks
+ * more for every block they still have to go: so it keeps well behind one who flees by a sprint-jump most of the way,
+ * its carpet reaching their feet only by the shore, and closes in over the shore, gaining on them all the while at
+ * {@value #CLOSING} of their speed, never once slowing to their pace where they can see it; all its easing from its
+ * far pace is done while it is still far off. One no faster than a plain sprint ({@value #SPRINT}) gets no such lead:
+ * it wants to be a breath behind them all the way, and never goes slower than the difficulty's floor, so whoever
+ * walks, sprints or stops is run down (the owner: get away by sprint-jumping). Once the player is in the oil it
+ * comes on at full pace again, to close round the pool. Its speed changes smoothly (at most {@value #ACCEL} blocks a
+ * second each second) and it never moves backward. Pure math, mutable, the server's.
  */
 public final class FrontTrajectory {
     /**
@@ -35,8 +39,22 @@ public final class FrontTrajectory {
      * far off and from the player's eyes it only ever seems to come on.
      */
     public static final double ACCEL = 1.5;
-    /** How far it travels, relative to the runner, while easing from its full pace down to {@link #PACE}. */
-    static final double EASE_DOWN = (FAR_SPEED - PACE) * (FAR_SPEED - PACE) / (2 * ACCEL);
+    /**
+     * The gap it wants grows by this many blocks for every block the runner still has to go to the oil (the owner,
+     * 2026-11-17: it caught runners or came too soon, and halfway the blocks changed round a fast runner and it plainly
+     * slowed itself; it should keep its distance most of the way and close in only by the shore, its slowing never
+     * seen). Behind a sprint-jumper it eases from its far pace to about {@value #PACE} times 1.8 while its crest is
+     * some 100 to 60 blocks behind them, then holds that, so its carpet ({@code FrontField.CARPET_REACH} ahead of the
+     * crest) reaches them some 17 blocks from the oil.
+     */
+    static final double CLOSING = 0.8;
+    /**
+     * A plain sprint (blocks a second, 5.6 measured on the wasteland's ground): one going no faster has the wave
+     * wanting a breath behind them all the way, a sprint-jumper ({@value #PACE}) the whole lead of {@link #CLOSING}.
+     */
+    static final double SPRINT = 5.6;
+    /** Seconds over which a gap a little off is put right. */
+    static final double SETTLE = 2;
     /** The player's speed is smoothed over about this long (seconds), so that a hop or a stumble does not count. */
     static final double PLAYER_EASE = 1;
 
@@ -46,8 +64,8 @@ public final class FrontTrajectory {
      * backwards facing it; then: the player should have to get away by sprint-jumping, not by an ordinary sprint).
      * Shares of {@link #PACE}: its floor is over a plain sprint on normal and hard (6.3 and 6.65 blocks a second against
      * 5.6), so only a sprint-jump keeps ahead there and a sprinter is run down before the oil; on easy it is a hair
-     * over a sprint (5.6), which may scrape through; a walk is hopeless everywhere. It sits a breath behind a
-     * sprint-jumper: about a second (7 blocks) on normal, 0.75 s on hard, 1.4 s on easy. Provisional.
+     * over a sprint (5.6), which may scrape through; a walk is hopeless everywhere. It is a breath behind a
+     * sprint-jumper by the oil's edge: about a second (7 blocks) on normal, 0.75 s on hard, 1.4 s on easy. Provisional.
      */
     public static final ChasePace.Tuning EASY = new ChasePace.Tuning(1.4, 0.80, 1.05, 1.5, 8.0),
             NORMAL = new ChasePace.Tuning(1.0, 0.90, 1.12, 1.6, 6.0), HARD = new ChasePace.Tuning(0.75, 0.95, 1.20, 1.8, 4.0);
@@ -84,13 +102,31 @@ public final class FrontTrajectory {
         speed = next;
     }
 
+    /**
+     * The gap it wants now (blocks past where its ground catches), {@code toOil} from the oil's edge, by the runner's
+     * smoothed speed: a breath at the oil, {@link #CLOSING} more for every block out for a sprint-jumper.
+     */
+    public double wanted(double toOil, ChasePace.Tuning tuning) {
+        return ChasePace.wanted(tuning, PACE) + CLOSING * Math.max(0, toOil) * lead(playerSpeed);
+    }
+
+    /** How much of a sprint-jumper's lead a runner at this speed is given: none at a plain sprint, all at a sprint-jump. */
+    private static double lead(double speed) {
+        double v = Math.max(0, Math.min(1, (speed - SPRINT) / (PACE - SPRINT)));
+        return v * v * (3 - 2 * v);
+    }
+
     private double target(double gap, double toOil, ChasePace.Tuning tuning) {
-        // In the oil it closes round the pool (the wave guards its edges); from afar it comes at full pace.
-        // It keeps its full pace until it is just as far out as it needs to ease down to a sprint by its wanted gap.
-        if (toOil <= 0 || gap > ChasePace.wanted(tuning, PACE) + EASE_DOWN) {
-            return FAR_SPEED;
+        if (toOil <= 0) {
+            return FAR_SPEED; // in the oil it closes round the pool (the wave guards its edges)
         }
-        return ChasePace.speed(tuning, PACE, gap, playerSpeed);
+        double off = gap - wanted(toOil, tuning);
+        // Further back than it wants it comes on no faster than it could still ease down from by then (ACCEL), so all
+        // its easing is done far off; nearer, it settles over SETTLE seconds. It gains on the runner at CLOSING of
+        // their speed as the gap it wants shrinks with every block they come nearer the oil.
+        double come = off > 0 ? Math.min(Math.sqrt(2 * ACCEL * off), off / SETTLE) : off / SETTLE;
+        return Math.max(tuning.floor() * PACE,
+                Math.min(FAR_SPEED, playerSpeed * (1 + CLOSING * lead(playerSpeed)) + come));
     }
 
     /**
