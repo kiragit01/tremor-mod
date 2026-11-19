@@ -52,10 +52,12 @@ class DepthQuietTest {
         }
         int all = 0;
         for (int k = 0; k < seen.length; k++) {
-            assertTrue(seen[k] > 0, "every kind comes up: " + DepthQuiet.Kind.values()[k]);
+            boolean off = k == DepthQuiet.Kind.EYE.ordinal() || k == DepthQuiet.Kind.SILHOUETTE.ordinal();
+            // The far eye and the silhouette are off until they are redone (the owner, 2026-11-19).
+            assertTrue(off ? seen[k] == 0 : seen[k] > 0, (off ? "off: " : "every kind comes up: ") + DepthQuiet.Kind.values()[k]);
             all += seen[k];
         }
-        assertTrue(seen[DepthQuiet.Kind.SILHOUETTE.ordinal()] < 0.15 * all, "the silhouette is rare");
+        assertTrue(all > 0, "events come up");
     }
 
     @Test
