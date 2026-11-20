@@ -24,19 +24,23 @@ public final class WorldLairConfig {
     public final ModConfigSpec.IntValue cleansedDistance;
 
     WorldLairConfig(ModConfigSpec.Builder b) {
-        b.comment("Lairs in the world. Now and then a lair forms deep under the ground some way from a player, in",
-                        "old worlds too: a torn mouth, a long descent, and a string of caves joined by winding passages,",
+        b.comment("Lairs in the world. They come with the world's generation, deep under ground nobody has been to",
+                        "(/locate structure tremor:lair finds them): a torn mouth, a long descent, and a string of caves joined by winding passages,",
                         "tremors asleep under their floors; in the last and deepest cave its heart, veins running from it",
                         "to every sleeper. Signs show over it, the seismograph points to its mouth. Touching the heart",
                         "starts a raid; the one who lives through it takes the node and runs out as the lair closes")
                 .translation(KEY).push("worldLair");
-        enabled = b.comment("Whether lairs form in the world by themselves (the commands make them all the same)")
+        enabled = b.comment("Whether lairs come in the world by themselves: with the world's generation, and by chance",
+                        "if chance is above 0 (the commands make them all the same)")
                 .translation(KEY + ".enabled").define("enabled", true);
         checkMinutes = b.comment("How often each player in the overworld is looked at for a lair to form near them",
                         "(minutes of game time)")
                 .translation(KEY + ".checkMinutes").defineInRange("checkMinutes", 10.0, 0.1, 1440.0);
-        chance = b.comment("The chance at each look that one forms, if none is near yet and the ground there suits")
-                .translation(KEY + ".chance").defineInRange("chance", 0.15, 0.0, 1.0);
+        chance = b.comment("The chance at each look that one forms near a player, if none is near yet and the ground",
+                        "there suits. 0: lairs come only with the world's generation (structure tremor:lair, in chunks",
+                        "generated from now on), never by a player's base; above 0, also by chance near players, old",
+                        "worlds too (as before 2.0's world lairs became a structure)")
+                .translation(KEY + ".chance").defineInRange("chance", 0.0, 0.0, 1.0);
         spacing = b.comment("No lair forms within this many blocks of another")
                 .translation(KEY + ".spacing").defineInRange("spacing", 400, 64, 10000);
         chambers = b.comment("How many caves a lair has, the heart's among them (some 30 blocks of way more a cave)")

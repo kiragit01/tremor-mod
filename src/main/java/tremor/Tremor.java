@@ -52,6 +52,7 @@ public final class Tremor {
         tremor.effect.TremorEffects.register(modBus);
         TremorBlocks.register(modBus);
         tremor.lair.LairEntities.register(modBus);
+        tremor.lair.LairGen.register(modBus); // the lair as a structure of the world's generation
         tremor.hollow.HollowEntities.register(modBus);
         tremor.fluid.TremorFluids.register(modBus);
         tremor.item.TremorItems.register(modBus);
@@ -119,6 +120,7 @@ public final class Tremor {
         game.addListener(EventPriority.LOWEST, tremor.entity.Traps::onItemExpire); // after any that gives it more time
         game.addListener(tremor.entity.Traps::onServerStopped);
         tremor.lair.WorldLairs.register(game);
+        tremor.lair.LairGen.registerGame(game);
         game.addListener(tremor.hearing.Voices::onLevelTick);
         game.addListener(tremor.hearing.Voices::onPlayerLoggedIn);
         // Lowest priority, cancelled ones included: what matters is the final state of the world.

@@ -1,0 +1,7 @@
+{
+  "type": "tremor:lair",
+  "biomes": "#tremor:has_structure/lair",
+  "step": "top_layer_modification",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {}
+}
