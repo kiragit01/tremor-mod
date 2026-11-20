@@ -52,6 +52,7 @@ public final class Tremor {
         tremor.effect.TremorEffects.register(modBus);
         TremorBlocks.register(modBus);
         tremor.lair.LairEntities.register(modBus);
+        tremor.hollow.HollowEntities.register(modBus);
         tremor.fluid.TremorFluids.register(modBus);
         tremor.item.TremorItems.register(modBus);
         tremor.block.TrapLook.register(modBus); // prototype: the trap's looks to choose from

@@ -215,12 +215,14 @@ public final class WayPlanner {
      *                     cells being in {@code network}; fewer than asked where none fitted
      * @param cacheSteps   steps of each pocket from its fork to its end
      * @param paths        the path of each way, from its mouth to its node, in the order of {@code nodes}
+     * @param pockets      every cell of the caches' pockets (to be kept open as the way is: a moving wall must not
+     *                     cut a cache off a moment after it was laid)
      */
     public record Plan(long node, Set<Long> carve, Set<Long> fill, Set<Long> way, Set<Long> network, int length,
                        double straight, double clearance, boolean covered, boolean throat, long mouth, int branches,
                        int fromStart, int decoys, List<Long> branchStarts, List<Long> branchEnds, int tries,
                        int stuck, List<Long> nodes, List<Integer> lengths, int wanted, List<Long> caches,
-                       List<Integer> cacheSteps, List<List<Long>> paths) {
+                       List<Integer> cacheSteps, List<List<Long>> paths, Set<Long> pockets) {
         /** Writes the plan into the grid: the nodes are solid. */
         public void applyTo(VoxelGrid grid) {
             for (long cell : carve) {
@@ -332,6 +334,7 @@ public final class WayPlanner {
     private final List<Long> branchEnds = new ArrayList<>();
     private final List<Long> cacheEnds = new ArrayList<>();
     private final List<Integer> cacheSteps = new ArrayList<>();
+    private final Set<Long> pockets = new HashSet<>();
     /** Reused by the walks of {@link #stepsTo}, {@link #walksBack} and {@link #stuck}: all -1 between walks. */
     private int[] scratchDistance;
     private int[] scratchOrder;
@@ -475,7 +478,7 @@ public final class WayPlanner {
                     fromStart, decoys, List.copyOf(branchStarts), List.copyOf(branchEnds), tries, chosen.stuck(),
                     chosenWays.stream().map(Try::node).toList(), List.copyOf(lengths), params.nodes(),
                     List.copyOf(cacheEnds), List.copyOf(cacheSteps),
-                    chosenWays.stream().map(t -> List.copyOf(t.path())).toList());
+                    chosenWays.stream().map(t -> List.copyOf(t.path())).toList(), Set.copyOf(pockets));
             phase = Phase.DONE;
             return;
         }
@@ -783,6 +786,7 @@ public final class WayPlanner {
         if (cache) {
             cacheEnds.add(dig.end());
             cacheSteps.add(dig.steps());
+            pockets.addAll(cells);
             return true;
         }
         branchStarts.add(start);

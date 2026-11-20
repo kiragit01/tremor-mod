@@ -61,9 +61,33 @@ public final class HollowCommands {
                                         .executes(ctx -> toTunnel(ctx, IntegerArgumentType.getInteger(ctx,
                                                 "blocks"))))))
                 .then(Commands.literal("walk").executes(ctx -> walk(ctx, 0))
+                        .then(Commands.literal("cache").executes(ctx -> walk(ctx, 0, true))
+                                .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
+                                        .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps"),
+                                                true))))
                         .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
                                 .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps")))))
-                .then(complication());
+                .then(complication())
+                .then(Commands.literal("tosleeper").executes(ctx -> toSleeper(ctx, 0, 6))
+                        .then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
+                                .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"), 6))
+                                .then(Commands.argument("blocks", IntegerArgumentType.integer(0, 12))
+                                        .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"),
+                                                IntegerArgumentType.getInteger(ctx, "blocks"))))));
+    }
+
+    /** {@code /tremor hollow tosleeper [n] [blocks]}: along the way before a sleeper in the wall, facing it. */
+    private static int toSleeper(CommandContext<CommandSourceStack> ctx, int n, int blocks)
+            throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HollowEvent event = HollowManager.event(player);
+        if (event == null) {
+            ctx.getSource().sendFailure(Component.literal("You are not in a hollow"));
+            return 0;
+        }
+        String found = HollowLevels.toSleeper(event, player, n, blocks);
+        ctx.getSource().sendSuccess(() -> Component.literal(found), false);
+        return 1;
     }
 
     /**
@@ -199,13 +223,18 @@ public final class HollowCommands {
      * {@code steps} steps along the walk ({@link HollowLevels#walk}).
      */
     private static int walk(CommandContext<CommandSourceStack> ctx, int steps) throws CommandSyntaxException {
+        return walk(ctx, steps, false);
+    }
+
+    private static int walk(CommandContext<CommandSourceStack> ctx, int steps, boolean toCache)
+            throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         HollowEvent event = HollowManager.event(player);
         if (event == null || !HollowDimension.is(player.serverLevel())) {
             ctx.getSource().sendFailure(Component.literal("You are not in a hollow"));
             return 0;
         }
-        String found = HollowLevels.walk(event, player, steps);
+        String found = toCache ? HollowLevels.walkToCache(event, player, steps) : HollowLevels.walk(event, player, steps);
         ctx.getSource().sendSuccess(() -> Component.literal(found), false);
         return 1;
     }
