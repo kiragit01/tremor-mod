@@ -676,6 +676,9 @@ public final class TremorRuntime {
             forget(entity);
             return;
         }
+        if (sound) {
+            soundCut = false; // a new sound's search: what it says, not the last one's, decides (Gnaw)
+        }
         head(entity, start, goal, kind, null);
         wanderRoute = wander;
     }
