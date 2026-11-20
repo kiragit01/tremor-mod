@@ -37,6 +37,19 @@ class LairMoundsTest {
     }
 
     @Test
+    void aHeapComesUpWithinFiveSecondsRaggedly() {
+        java.util.Set<Integer> starts = new java.util.HashSet<>();
+        for (int dx = -12; dx <= 12; dx++) {
+            for (int dz = -12; dz <= 12; dz++) {
+                int delay = LairMounds.riseDelay(3, dx, dz), ticks = LairMounds.riseTicks(3, dx, dz);
+                assertTrue(delay >= 0 && ticks >= 30 && delay + ticks <= 100, dx + " " + dz + ": " + delay + "+" + ticks);
+                starts.add(delay);
+            }
+        }
+        assertTrue(starts.size() > 15, "not one even lift: " + starts.size() + " different starts");
+    }
+
+    @Test
     void theSameForTheSameSeedAndNoneWithoutACrater() {
         int differ = 0;
         for (int dx = -20; dx <= 20; dx++) {

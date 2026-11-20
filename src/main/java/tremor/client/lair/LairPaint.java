@@ -72,11 +72,8 @@ public final class LairPaint {
     private static final float LIFT = 0.0015f, LIFT_DISTANCE = 16;
     /** The oil's texture is taken this far inside its sprite's edges (a sixteenth of a texel). */
     private static final float INSET = 1 / 256f;
-    /**
-     * How strongly the oil covers the ground's own look where it is soaked, and where it is only damp; and how much
-     * of its colour a hill's copy loses in the black itself (not all: a block of nothing reads as a hole).
-     */
-    private static final float SOAKED = 0.84f, DAMP = 0.6f, BLACKEST = 0.93f;
+    /** {@link LairRules#SOAKED}: shared with the heaps' displays, which are drawn as dark as this paints them. */
+    private static final float SOAKED = LairRules.SOAKED, DAMP = LairRules.DAMP;
     private static final int BLACK = 0, SOAK = 1, WET = 2;
     private static final float[] STRENGTH = {1, SOAKED, DAMP};
     /** How far a plant's dark copy is drawn toward the camera (blocks), and how near the camera plants are darkened. */
@@ -358,9 +355,7 @@ public final class LairPaint {
                 need = (float) seen.stain.need(16 * x + 8, 16 * y + 15, 16 * z + 8);
                 k.needs.put(key, need);
             }
-            dark = Math.max(dark, DAMP * Mth.clamp(radius - need, 0, 1)
-                    + (SOAKED - DAMP) * Mth.clamp(soaked(seen, radius) - need + 0.5, 0, 1)
-                    + (BLACKEST - SOAKED) * Mth.clamp(black(seen, radius) - need + 0.5, 0, 1));
+            dark = Math.max(dark, LairRules.dark(need, radius, soaked(seen, radius), black(seen, radius)));
         }
         return (int) Math.round(255 * (1 - dark));
     }

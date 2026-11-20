@@ -50,6 +50,22 @@ public final class LairRules {
 
     static final double BLACK_SHARE = 0.16, SOAKED_SHARE = 0.62;
 
+    /**
+     * How strongly the oil covers the ground's own look where it is soaked, and where it is only damp; and how much of
+     * its colour a block loses in the black itself (not all: a block of nothing reads as a hole).
+     */
+    public static final float SOAKED = 0.84f, DAMP = 0.6f, BLACKEST = 0.93f;
+
+    /**
+     * How much of its own look a block loses under a stain of {@code radius} whose texel there needs {@code need}
+     * ({@link LairStain#need}), its soaked and black reaching {@code soaked} and {@code black}: 0 bare, BLACKEST at most.
+     */
+    public static double dark(double need, double radius, double soaked, double black) {
+        return DAMP * Math.max(0, Math.min(1, radius - need))
+                + (SOAKED - DAMP) * Math.max(0, Math.min(1, soaked - need + 0.5))
+                + (BLACKEST - SOAKED) * Math.max(0, Math.min(1, black - need + 0.5));
+    }
+
     /** What happens to the pool of a death once the world holds as many lairs as it may. */
     public enum Past {
         /** No new lair: that pool draws back into the ground. */
