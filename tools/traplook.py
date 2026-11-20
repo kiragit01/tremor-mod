@@ -1,6 +1,10 @@
 """The trap's blocks' models, the looks chosen from proto/traplook and proto/thumper2 (the owner, 2026-11-20): the
-geophone is look A. Written as the game's own block models are: few boxes, vanilla textures (the anvil's iron, copper,
-the redstone torch's tip for a lit pip), rotations of 22.5 and 45 degrees only.
+geophone is look A, the thumper look D. Written as the game's own block models are: few boxes, vanilla textures (the
+anvil's iron, the iron block, copper, the redstone torch's tip for a lit pip), rotations of 22.5 and 45 degrees only.
+
+The thumper, the instrument: an iron rod and a copper plate on top that carries the geophone; its heavy collar is a
+model of its own, drawn sliding on the rod by the block entity renderer (tremor.client.ThumperRenderer); the item shows
+it down, as it rests.
 
 The geophone, an ear to the ground: a cast plate of the anvil's iron, a low copper housing (the head of a spike driven
 down through it), an iron needle out of the housing's top, and on the plate before and behind it a row of three pips.
@@ -19,7 +23,9 @@ ASSETS = ROOT + "/src/main/resources/assets/tremor"
 
 ANVIL, COPPER, CUT = "minecraft:block/anvil", "minecraft:block/copper_block", "minecraft:block/cut_copper"
 TORCH, TORCH_OFF = "minecraft:block/redstone_torch", "minecraft:block/redstone_torch_off"
+IRON = "minecraft:block/iron_block"
 FACES = ("north", "south", "east", "west", "up", "down")
+SIDES = ("north", "south", "east", "west")
 
 
 def box(lo, hi, tex, faces=FACES, rot=None, uv=None):
@@ -75,6 +81,18 @@ def geophone(power, side):
     return model(els, CUT)
 
 
+def frame():
+    """The thumper: an iron rod, a copper plate on top that carries the geophone."""
+    return [box((6, 0, 6), (10, 14, 10), IRON, SIDES), box((1, 14, 1), (15, 16, 15), CUT)]
+
+
+def collar():
+    """Its collar at rest: a heavy ring of the anvil's iron round the rod, a copper band under and over it."""
+    return [box((2, 0, 2), (14, 1, 14), COPPER, SIDES + ("down",)),
+            box((2, 1, 2), (14, 5, 14), ANVIL, SIDES),
+            box((2, 5, 2), (14, 6, 14), COPPER, SIDES + ("up",))]
+
+
 def write(path, obj):
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -94,6 +112,10 @@ def main():
             variants[f"power={p},swing={str(side).lower()}"] = {"model": "tremor:block/" + seen[key]}
     write(f"{ASSETS}/blockstates/geophone.json", {"variants": variants})
     write(f"{ASSETS}/models/item/geophone.json", {"parent": "tremor:block/geophone"})
+    write(f"{ASSETS}/models/block/thumper.json", model(frame(), IRON))
+    write(f"{ASSETS}/models/block/thumper_collar.json", model(collar(), ANVIL))
+    write(f"{ASSETS}/blockstates/thumper.json", {"variants": {"": {"model": "tremor:block/thumper"}}})
+    write(f"{ASSETS}/models/item/thumper.json", model(frame() + collar(), IRON))
 
 
 if __name__ == "__main__":

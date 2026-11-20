@@ -36,6 +36,15 @@ public final class TrapRules {
     private static final int[] BEAT_TICKS = {64, 48, 32, 16, 10};
     /** A carried node nearly full is heard this loud at full (a step is 3, a door 14). */
     static final double HUM_LOUDNESS = 8;
+    /**
+     * A thumper's stroke (ticks): its collar lifts on the rod at one speed (a ratchet click every {@code CLICK}),
+     * hangs, falls onto the block under it (the blow) and settles back from under its rest.
+     */
+    public static final int LIFT = 26, HANG = 4, FALL = 2, SETTLE = 2, CLICK = 5;
+    /** From a stroke's start to its blow (ticks). */
+    public static final int BLOW = LIFT + HANG + FALL;
+    /** How high the collar lifts, and how far under its rest the blow drives it (model pixels). */
+    static final double TRAVEL = 8, SINK = 2;
 
     /** What a strike does to the tremor pressed against the node. */
     public enum Strike {
@@ -127,5 +136,23 @@ public final class TrapRules {
     /** How loud a carried node is heard every so often; 0 unless it is nearly full. */
     public static double humLoudness(int held, int capacity) {
         return nearlyFull(held, capacity) ? HUM_LOUDNESS * Math.min(1, held / (double) capacity) : 0;
+    }
+
+    /** The collar's height over its rest (model pixels) {@code ticks} after its stroke began; 0 before and after it. */
+    public static double collar(double ticks) {
+        if (!(ticks > 0) || ticks >= BLOW + SETTLE) {
+            return 0;
+        }
+        if (ticks < LIFT) {
+            return TRAVEL * ticks / LIFT;
+        }
+        if (ticks < LIFT + HANG) {
+            return TRAVEL;
+        }
+        if (ticks < BLOW) {
+            double f = (ticks - LIFT - HANG) / FALL; // falling, faster and faster
+            return TRAVEL - (TRAVEL + SINK) * f * f;
+        }
+        return -SINK * (1 - (ticks - BLOW) / SETTLE);
     }
 }
