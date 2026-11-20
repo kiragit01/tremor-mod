@@ -25,8 +25,9 @@ import java.util.List;
  * @param hearts      hearts the hollow has, the broken ones included (1, or up to 3 for merged tremors)
  * @param beatTicks   game ticks between two beats of the node (its pulse quickens as the hollow closes)
  * @param sink        how deep the soft ground has pulled the player in, 0 (free) .. 1 (fully pulled in)
- * @param breath      the time the player has left in the hollow, 1 (on arrival) .. 0 (run out: the defeat);
- *                    1 for a hollow without the limit
+ * @param breath      the time the player has left in the hollow, 1 (on arrival) .. 0 (run out: the defeat), as a
+ *                    share of the time given: over 1 while a broken heart added more than was used; 1 for a hollow
+ *                    without the limit
  * @param exit        how near the player is to the light at the end of the escape tunnel, while in it: 0 .. 1 (at it)
  * @param marks       the player's marks, this one counted ({@code tremor.hollow.Marks}); 0 with the marks off
  * @param gameTime    level game time of this state

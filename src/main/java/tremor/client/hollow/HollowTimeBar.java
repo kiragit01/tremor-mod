@@ -94,7 +94,8 @@ public final class HollowTimeBar {
         }
         double time = (double) mc.level.getGameTime() + delta.getGameTimeDeltaPartialTick(false); // in doubles: see ClientTremor
         marks(graphics, mc, state, time);
-        if (!(state.breath() < 1)) {
+        if (!(state.breath() < 1) && state.nodes().size() == state.hearts()) {
+            // Not before some of the time is used (a heart's time may fill it over the top later: still drawn).
             return;
         }
         double target = Mth.clamp(state.breath(), 0, 1);

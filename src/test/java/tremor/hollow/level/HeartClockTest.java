@@ -56,14 +56,21 @@ class HeartClockTest {
             clock.tick();
             double now = clock.breath(ticks, 60);
             assertTrue(now > last, "the bar fills while the time comes in");
-            // In steps of a twentieth of the gain at most (and the tick used): no jump.
+            // In steps of a twentieth of the gain (and the tick used): no jump.
             assertTrue(now - last < 0.04, "a jump of " + (now - last));
             last = now;
         }
         assertFalse(clock.ramping());
         assertEquals(40, clock.addedSeconds(), EPS);
-        // 60 + 40 s in all, 41 s of it used.
-        assertEquals(1 - 820 / 2000.0, clock.breath(ticks, 60), EPS);
+        // 60 + 40 s in all, 41 s of it used: 59 s left, nearly all the 60 s given.
+        assertEquals(59 / 60.0, clock.breath(ticks, 60), EPS);
+        // Broken early, more is added than was used: the bar is full and over.
+        HeartClock early = new HeartClock();
+        early.grant(40);
+        for (int i = 0; i < HeartClock.RAMP_TICKS; i++) {
+            early.tick();
+        }
+        assertEquals(1 + 40 / 60.0 - 0.5, early.breath(600, 60), EPS);
         // The time runs out 40 s later than without the heart.
         assertTrue(clock.breath(1999, 60) > 0);
         assertEquals(0, clock.breath(2000, 60), EPS);

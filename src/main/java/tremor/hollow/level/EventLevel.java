@@ -845,8 +845,8 @@ final class EventLevel {
             text.append(String.format(Locale.ROOT, "\n  hearts: %d of %d broken, %d beating in turn (a beat every "
                             + "%.1f ticks), %.1f s added, the time left %.0f%% (%.1f s), the closing at %.0f%% of its "
                             + "pace", nodes.size() - living().size(), nodes.size(), living().size(),
-                    schedule.beatTicks() / (double) Math.max(1, living().size()), clock.addedSeconds(), 100 * breath(), breath() * (baseSeconds()
-                            + clock.addedSeconds()), 100 * clock.pace()));
+                    schedule.beatTicks() / (double) Math.max(1, living().size()), clock.addedSeconds(),
+                    100 * breath(), breath() * baseSeconds(), 100 * clock.pace()));
         }
         return text.toString();
     }

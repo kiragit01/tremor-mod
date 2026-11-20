@@ -3,8 +3,8 @@ package tremor.hollow.level;
 /**
  * The time a hollow of several hearts adds (the user, 2026-11-20: "каждое разбитое добавляет время"): each heart
  * broken while others are left grants some seconds, taken in over {@value #RAMP_TICKS} ticks rather than at once, so
- * neither the clock nor the bar jumps. The time left is the share of the whole time (the base and what was added) not
- * yet used. The closing keeps to the clock: it goes as far as a hollow of one heart would have closed by the same share
+ * neither the clock nor the bar jumps. The time left is counted against the time given on arrival: what is added
+ * fills the bar by its share of that (10 s of 60 a sixth of it), and may fill it over the top. The closing keeps to the clock: it goes as far as a hollow of one heart would have closed by the same share
  * of its time used, so time added holds it (until the clock catches up again) and then slows it, never turns it back,
  * and by the end of the clock it has closed exactly as far as with one heart. Plain Java.
  */
@@ -63,15 +63,14 @@ public final class HeartClock {
     }
 
     /**
-     * The time left after {@code ticks} of play with {@code baseSeconds} given (0 or less: no limit, always 1): the
-     * share of the whole time not yet used, 1 .. 0.
+     * The time left after {@code ticks} of play with {@code baseSeconds} given (0 or less: no limit, always 1), as a
+     * share of the time given: 1 on arrival, 0 when it has run out, over 1 while more was added than used.
      */
     public double breath(long ticks, double baseSeconds) {
         if (baseSeconds <= 0) {
             return 1;
         }
-        double whole = baseSeconds * 20 + taken;
-        return Math.max(0, Math.min(1, 1 - ticks / whole));
+        return Math.max(0, (baseSeconds * 20 + taken - ticks) / (baseSeconds * 20));
     }
 
     /**
