@@ -92,6 +92,22 @@ class TrapRulesTest {
     }
 
     @Test
+    void aStrokeLiftsHangsFallsOnTheBlowAndSettlesWithoutAJump() {
+        assertEquals(0, TrapRules.collar(-3));
+        assertEquals(0, TrapRules.collar(0));
+        assertEquals(TrapRules.TRAVEL, TrapRules.collar(TrapRules.LIFT), 1e-9);
+        assertEquals(TrapRules.TRAVEL, TrapRules.collar(TrapRules.BLOW - TrapRules.FALL), 1e-9, "hangs to the fall");
+        assertEquals(-TrapRules.SINK, TrapRules.collar(TrapRules.BLOW), 1e-9, "the blow drives it under its rest");
+        assertEquals(0, TrapRules.collar(TrapRules.BLOW + TrapRules.SETTLE));
+        assertTrue(TrapRules.BLOW + TrapRules.SETTLE <= 40, "the stroke fits a strike (ThumperBlock.STRIKE_TICKS)");
+        double step = 0.01, fastest = 2 * (TrapRules.TRAVEL + TrapRules.SINK) / TrapRules.FALL; // the fall's end
+        for (double t = -1; t < TrapRules.BLOW + TrapRules.SETTLE + 1; t += step) {
+            assertTrue(Math.abs(TrapRules.collar(t + step) - TrapRules.collar(t)) <= fastest * step + 1e-9,
+                    "no jump at " + t);
+        }
+    }
+
+    @Test
     void onlyANearlyFullCarriedNodeHums() {
         assertEquals(0, TrapRules.humLoudness(3, 8));
         assertTrue(TrapRules.humLoudness(8, 8) > TrapRules.humLoudness(6, 8));

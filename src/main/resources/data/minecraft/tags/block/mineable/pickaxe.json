@@ -4,12 +4,6 @@
     "tremor:heart_node",
     "tremor:geophone",
     "tremor:thumper",
-    "tremor:geophone_a",
-    "tremor:geophone_b",
-    "tremor:geophone_c",
-    "tremor:thumper_a",
-    "tremor:thumper_b",
-    "tremor:thumper_c",
     "tremor:node",
     "tremor:oiled_stone",
     "tremor:lair_vein"

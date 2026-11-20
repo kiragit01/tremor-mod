@@ -1601,7 +1601,7 @@ public final class DeformationRenderer {
             ground = AwakeningGround.frame(gameTime);
         }
         if (ground == null) {
-            ground = tremor.client.awakening.ThumpRing.frame(gameTime); // prototype: the trap looks' demo
+            ground = tremor.client.awakening.ThumpRing.frame(gameTime); // a thumper's blow
         }
         if (ground == null || !nearCamera(ground)) {
             zone.release();

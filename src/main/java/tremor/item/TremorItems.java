@@ -38,6 +38,7 @@ public final class TremorItems {
                     .strength(3.0F, 6.0F)
                     .requiresCorrectToolForDrops()
                     .lightLevel(state -> state.getValue(GeophoneBlock.POWER) > 0 ? 3 : 0)
+                    .noOcclusion() // a low instrument: its neighbours keep their faces
                     .sound(SoundType.DEEPSLATE));
     public static final DeferredItem<BlockItem> GEOPHONE_ITEM = ITEMS.registerSimpleBlockItem(GEOPHONE);
 

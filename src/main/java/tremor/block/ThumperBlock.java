@@ -15,28 +15,40 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.neoforged.neoforge.network.PacketDistributor;
+import tremor.core.behavior.TrapRules;
+import tremor.core.math.Vec3;
+import tremor.network.TremorStepRipplePayload;
 import tremor.sound.TremorSounds;
 
 import java.util.List;
 
 /**
- * {@code tremor:thumper}, the striking half of the trap ({@link tremor.core.behavior.TrapRules}): while it has a
- * redstone signal it strikes the ground every {@value #STRIKE_TICKS} ticks, its hammer dropping on the block under it
- * and rising again ({@link #HAMMER}), each strike loud in the tremors' hearing, so it calls them from around. Over a
- * {@link NodeBlock} the strike passes into the node through a tremor pressed against it ({@code tremor.entity.Traps});
- * otherwise it just goes into the ground. One scheduled tick at a time carries the hammer and the strikes on.
+ * {@code tremor:thumper}, the striking half of the trap ({@link TrapRules}): while it has a redstone signal it strikes
+ * the ground every {@value #STRIKE_TICKS} ticks. Each stroke its collar lifts on the rod with a ratchet's clicks, hangs
+ * and falls on the block under it ({@link TrapRules#collar}, drawn by the clients from {@link ThumperBlockEntity}); a
+ * stroke once begun is finished. Each blow is loud in the tremors' hearing, so it calls them from around, and raises
+ * dust pillars round the column and a small ring wave of the ground. Over a {@link NodeBlock} the strike passes into the
+ * node through a tremor pressed against it ({@code tremor.entity.Traps}); otherwise it just goes into the ground. One
+ * scheduled tick at a time carries the strokes on.
  */
-public final class ThumperBlock extends Block {
+public final class ThumperBlock extends Block implements EntityBlock {
     public static final MapCodec<ThumperBlock> CODEC = simpleCodec(ThumperBlock::new);
-    /** Where its hammer is: 0 down (it just struck), 1 rising, 2 up and ready. */
+    /** Where its stroke is: 0 it just struck (the collar settles and lies), 1 under way (lift, hang, fall), 2 ready. */
     public static final IntegerProperty HAMMER = IntegerProperty.create("hammer", 0, 2);
     /** Ticks from a strike to the next while the signal lasts. */
     static final int STRIKE_TICKS = 40;
-    /** The hammer lies this long after a strike, then rises this long. */
-    private static final int LIE_TICKS = 6, RISE_TICKS = 10;
+    /** The step ripple's event id that means a blow's ground ring instead ({@code client.awakening.ThumpRing}). */
+    public static final int THUMP_RING = -1;
+    /** Pillars of dust round a blow; the players this near (blocks) see its ground ring. */
+    private static final int PILLARS = 20, RING_REACH = 64;
 
     public ThumperBlock(Properties properties) {
         super(properties);
@@ -54,13 +66,25 @@ public final class ThumperBlock extends Block {
     }
 
     @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new ThumperBlockEntity(pos, state);
+    }
+
+    /** The clients click the ratchet themselves, in step with the collar they draw. */
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
+                                                                  BlockEntityType<T> type) {
+        return level.isClientSide ? (l, pos, s, thumper) -> ((ThumperBlockEntity) thumper).click() : null;
+    }
+
+    @Override
     protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moved) {
         if (!level.isClientSide && !old.is(this) && level.hasNeighborSignal(pos)) {
             level.scheduleTick(pos, this, 2);
         }
     }
 
-    /** A signal coming on starts the strikes (a tick already waiting carries them on by itself). */
+    /** A signal coming on starts the strokes (a tick already waiting carries them on by itself). */
     @Override
     protected void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos from,
                                    boolean moved) {
@@ -71,24 +95,27 @@ public final class ThumperBlock extends Block {
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (TrapLook.demoing(level, pos)) {
-            return; // prototype: the looks' demo moves the hammer itself and must not strike
-        }
         int hammer = state.getValue(HAMMER);
-        if (hammer == 0) {
-            level.setBlock(pos, state.setValue(HAMMER, 1), Block.UPDATE_CLIENTS);
-            level.scheduleTick(pos, this, RISE_TICKS);
-        } else if (hammer == 1) {
-            level.setBlock(pos, state.setValue(HAMMER, 2), Block.UPDATE_CLIENTS);
-            level.scheduleTick(pos, this, STRIKE_TICKS - LIE_TICKS - RISE_TICKS);
-        } else if (level.hasNeighborSignal(pos)) {
+        if (hammer == 1) {
             level.setBlock(pos, state.setValue(HAMMER, 0), Block.UPDATE_CLIENTS);
             strike(level, pos, random);
-            level.scheduleTick(pos, this, LIE_TICKS);
+            level.scheduleTick(pos, this, STRIKE_TICKS - TrapRules.BLOW);
+        } else if (level.hasNeighborSignal(pos)) {
+            level.setBlock(pos, state.setValue(HAMMER, 1), Block.UPDATE_CLIENTS);
+            if (level.getBlockEntity(pos) instanceof ThumperBlockEntity thumper) {
+                thumper.begin(level.getGameTime());
+            }
+            level.scheduleTick(pos, this, TrapRules.BLOW);
+        } else if (hammer == 0) {
+            level.setBlock(pos, state.setValue(HAMMER, 2), Block.UPDATE_CLIENTS);
         }
     }
 
-    /** The hammer hits the block under it: the blow heard, crumbs of that block, and the tremors told. */
+    /**
+     * The collar hits the block under it: the blow heard, crumbs of that block, a ring of dust pillars round the column
+     * each of its own ground (as the mace's smash raises them), the ground's own ring wave on the clients near, and the
+     * tremors told.
+     */
     private static void strike(ServerLevel level, BlockPos pos, RandomSource random) {
         BlockPos under = pos.below();
         BlockState ground = level.getBlockState(under);
@@ -99,6 +126,26 @@ public final class ThumperBlock extends Block {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), pos.getX() + 0.5, pos.getY() + 0.05,
                     pos.getZ() + 0.5, 6 + random.nextInt(6), 0.45, 0.02, 0.45, 0.12);
         }
+        for (int k = 0; k < PILLARS; k++) {
+            double a = (k + random.nextDouble() * 0.7) * Math.PI * 2 / PILLARS, r = 1.2 + random.nextDouble() * 1.2;
+            double x = pos.getX() + 0.5 + Math.cos(a) * r, z = pos.getZ() + 0.5 + Math.sin(a) * r;
+            BlockPos top = BlockPos.containing(x, pos.getY() + 1, z);
+            for (int dy = 0; dy < 4 && level.getBlockState(top).isAir(); dy++) {
+                top = top.below();
+            }
+            BlockState s = level.getBlockState(top);
+            if (s.isAir() || s.is(TremorBlocks.NODE.get()) || !s.isCollisionShapeFullBlock(level, top)) {
+                continue; // no ground there, or the column's own
+            }
+            for (int m = random.nextInt(2); m >= 0; m--) {
+                // Count 0: the numbers are the speed; the pillar's particle adds its own spread, as the smash's do.
+                level.sendParticles(new BlockParticleOption(ParticleTypes.DUST_PILLAR, s), x, top.getY() + 1.02, z,
+                        0, 0, 0.05, 0, 1);
+            }
+        }
+        Vec3 foot = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
+        PacketDistributor.sendToPlayersNear(level, null, foot.x(), foot.y(), foot.z(), RING_REACH,
+                new TremorStepRipplePayload(THUMP_RING, foot, level.getGameTime(), 1));
         tremor.entity.Traps.struck(level, pos);
     }
 

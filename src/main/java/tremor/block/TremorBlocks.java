@@ -259,8 +259,9 @@ public final class TremorBlocks {
                     .sound(SoundType.EMPTY));
 
     /**
-     * The trap's thumper ({@link ThumperBlock}): strikes the ground on a redstone signal. A machine of deepslate, copper
-     * and an anvil's iron, as heavy as an anvil to dig; pistons may move it.
+     * The trap's thumper ({@link ThumperBlock}): strikes the ground on a redstone signal. An iron rod with a copper plate
+     * and a heavy collar of an anvil's iron, as heavy as an anvil to dig; pistons do not move it (a block entity draws
+     * its collar).
      */
     public static final DeferredBlock<ThumperBlock> THUMPER = BLOCKS.registerBlock("thumper", ThumperBlock::new,
             BlockBehaviour.Properties.of()
@@ -271,6 +272,10 @@ public final class TremorBlocks {
                     .noOcclusion()
                     .sound(SoundType.HEAVY_CORE));
     public static final DeferredItem<BlockItem> THUMPER_ITEM = ITEMS.registerSimpleBlockItem(THUMPER);
+    /** When its last stroke began ({@link ThumperBlockEntity}): its collar is drawn from it. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ThumperBlockEntity>> THUMPER_ENTITY =
+            BLOCK_ENTITIES.register("thumper",
+                    () -> BlockEntityType.Builder.of(ThumperBlockEntity::new, THUMPER.get()).build(null));
 
     /**
      * The trap's node ({@link NodeBlock}): given by command for now ({@code /tremor trap node}), later by a lair. No

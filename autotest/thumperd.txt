@@ -1,0 +1,176 @@
+# The real thumper (look D: rod, copper plate, collar sliding on the rod) and geophone (look A: plate, housing, needle)
+# (proto/thumperd). A column placed in survival (a node in a hole in the grass, the thumper on it, the geophone on top),
+# frames round placing the thumper (place*), a still of the item in the hand, frames round breaking it with a pickaxe
+# (break*) before it is placed again; a tremor 14 blocks off with its AI off,
+# heard by the geophone, which powers the thumper: films of two strokes from 3.5 blocks (close_*) and 8 blocks (far_*),
+# by day and by night; the tremor despawned, the power gone (lose*); a redstone block beside it instead, the chunk left
+# and loaded again mid-stroke (reload*); the power cut mid-lift (cut*). Then the cost: a row of 20 columns, the frame
+# (bench) at rest and striking, with 20 and with 1 in sight, the server's tick (/tick query) with 20 striking.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=thumperd.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd time set 6000
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.crowdDistance 0
+cmd gamemode spectator
+cmd tp @s 300.5 212.0 -890.5 180 38
+wait 40
+waitchunks
+cmd fill 280 194 -920 320 198 -880 minecraft:stone
+cmd fill 280 199 -920 320 199 -880 minecraft:grass_block
+cmd fill 280 200 -920 320 215 -880 minecraft:air
+wait 5
+hud off
+log --- the column placed in survival
+cmd gamemode survival
+cmd tp @s 300.5 200.0 -895.0 180 0
+wait 10
+cmd setblock 300 199 -898 minecraft:air
+cmd item replace entity @s weapon.mainhand with tremor:node
+lookat 300.5 199.5 -898.0
+wait 3
+hold use 1
+wait 5
+cmd item replace entity @s weapon.mainhand with tremor:thumper
+lookat 300.5 200.0 -897.5
+wait 3
+every 1 place
+wait 4
+hold use 1
+wait 12
+every 0 -
+cmd item replace entity @s weapon.mainhand with tremor:geophone
+lookat 300.5 201.0 -897.5
+wait 3
+hold use 1
+wait 5
+cmd execute if block 300 199 -898 tremor:node
+cmd execute if block 300 200 -898 tremor:thumper
+cmd execute if block 300 201 -898 tremor:geophone
+cmd item replace entity @s weapon.mainhand with tremor:thumper
+lookat 300.5 200.6 -897.5
+hud on
+wait 210
+screenshot item_in_hand
+hud off
+log --- the thumper broken with a pickaxe, then placed again
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+lookat 300.5 200.5 -897.0
+wait 3
+every 1 break
+hold attack 22
+wait 8
+every 0 -
+cmd item replace entity @s weapon.mainhand with tremor:thumper
+lookat 300.5 200.0 -897.5
+wait 3
+hold use 1
+wait 5
+cmd execute if block 300 200 -898 tremor:thumper
+log --- a tremor heard: the geophone powers the thumper
+cmd tremor spawn 300 200 -884 add
+cmd tremor ai off
+cmd gamemode spectator
+wait 60
+log --- films, day
+cmd tp @s 302.0 199.4 -894.3
+lookat 300.5 200.75 -897.5
+wait 3
+every 1 close_day
+wait 92
+every 0 -
+cmd tp @s 303.5 200.0 -890.1
+lookat 300.5 200.6 -897.5
+wait 3
+every 1 far_day
+wait 92
+every 0 -
+log --- films, night
+cmd time set 18000
+cmd tp @s 302.0 199.4 -894.3
+lookat 300.5 200.75 -897.5
+wait 10
+every 1 close_night
+wait 92
+every 0 -
+cmd tp @s 303.5 200.0 -890.1
+lookat 300.5 200.6 -897.5
+wait 3
+every 1 far_night
+wait 92
+every 0 -
+log --- the tremor gone: the power goes, the stroke under way ends, the collar lies
+cmd time set 6000
+cmd tp @s 302.0 199.4 -894.3
+lookat 300.5 200.75 -897.5
+wait 5
+every 1 lose
+cmd tremor despawn all
+wait 70
+every 0 -
+log --- a redstone block instead; the chunk left and loaded again mid-stroke (kept ticking by forceload)
+cmd forceload add 296 -902 304 -894
+cmd setblock 299 200 -898 minecraft:redstone_block
+wait 50
+cmd tp @s 300.5 230.0 -2500.5
+wait 80
+cmd tp @s 303.5 200.0 -890.1
+lookat 300.5 200.6 -897.5
+every 1 reload
+wait 60
+every 0 -
+log --- the power cut 16 ticks into a lift
+cmd setblock 299 200 -898 minecraft:air
+wait 50
+cmd tp @s 302.0 199.4 -894.3
+lookat 300.5 200.75 -897.5
+cmd setblock 299 200 -898 minecraft:redstone_block
+wait 12
+every 1 cut
+wait 6
+cmd setblock 299 200 -898 minecraft:air
+wait 50
+every 0 -
+cmd forceload remove 296 -902 304 -894
+log --- cost: a row of 20 columns
+cmd fill 290 199 -912 309 199 -912 tremor:node
+cmd fill 290 200 -912 309 200 -912 tremor:thumper
+cmd fill 290 201 -912 309 201 -912 tremor:geophone
+cmd tp @s 299.5 201.0 -899.5
+lookat 299.5 200.5 -912.0
+wait 40
+screenshot cost_row
+bench rest20 200
+cmd tick query
+cmd fill 290 200 -911 309 200 -911 minecraft:redstone_block
+wait 60
+bench strike20 200
+cmd tick query
+wait 100
+cmd tick query
+screenshot cost_row_striking
+cmd setblock 299 200 -898 minecraft:redstone_block
+cmd tp @s 300.5 200.0 -902.0
+lookat 300.5 200.6 -897.5
+wait 40
+bench strike1 200
+screenshot cost_one
+cmd tp @s 300.5 200.0 -902.0
+lookat 300.5 230.0 -870.0
+wait 20
+bench none 200
+cmd tick query
+cmd fill 290 200 -911 309 200 -911 minecraft:air
+cmd setblock 299 200 -898 minecraft:air
+wait 60
+cmd tick query
+hud on
+quit
