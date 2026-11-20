@@ -850,6 +850,7 @@ public final class WorldLairs {
     private static void onServerStopped(ServerStoppedEvent event) {
         LIVE.clear();
         NEXT_LOOK.clear();
+        SLIDES.clear(); // those still waiting for their turn hold the old level
         FORMING.clear(); // what was held loaded for them is not kept; a lair half carved is carved again next time
     }
 
