@@ -1,52 +1,100 @@
 {
   "variants": {
-    "power=0": {
+    "power=0,swing=false": {
       "model": "tremor:block/geophone"
     },
-    "power=1": {
-      "model": "tremor:block/geophone_on"
+    "power=0,swing=true": {
+      "model": "tremor:block/geophone"
     },
-    "power=2": {
-      "model": "tremor:block/geophone_on"
+    "power=1,swing=false": {
+      "model": "tremor:block/geophone_1"
     },
-    "power=3": {
-      "model": "tremor:block/geophone_on"
+    "power=1,swing=true": {
+      "model": "tremor:block/geophone_2"
     },
-    "power=4": {
-      "model": "tremor:block/geophone_on"
+    "power=2,swing=false": {
+      "model": "tremor:block/geophone_1"
     },
-    "power=5": {
-      "model": "tremor:block/geophone_on"
+    "power=2,swing=true": {
+      "model": "tremor:block/geophone_2"
     },
-    "power=6": {
-      "model": "tremor:block/geophone_on"
+    "power=3,swing=false": {
+      "model": "tremor:block/geophone_1"
     },
-    "power=7": {
-      "model": "tremor:block/geophone_on"
+    "power=3,swing=true": {
+      "model": "tremor:block/geophone_2"
     },
-    "power=8": {
-      "model": "tremor:block/geophone_on"
+    "power=4,swing=false": {
+      "model": "tremor:block/geophone_1"
     },
-    "power=9": {
-      "model": "tremor:block/geophone_on"
+    "power=4,swing=true": {
+      "model": "tremor:block/geophone_2"
     },
-    "power=10": {
-      "model": "tremor:block/geophone_on"
+    "power=5,swing=false": {
+      "model": "tremor:block/geophone_1"
     },
-    "power=11": {
-      "model": "tremor:block/geophone_on"
+    "power=5,swing=true": {
+      "model": "tremor:block/geophone_2"
     },
-    "power=12": {
-      "model": "tremor:block/geophone_on"
+    "power=6,swing=false": {
+      "model": "tremor:block/geophone_3"
     },
-    "power=13": {
-      "model": "tremor:block/geophone_on"
+    "power=6,swing=true": {
+      "model": "tremor:block/geophone_4"
     },
-    "power=14": {
-      "model": "tremor:block/geophone_on"
+    "power=7,swing=false": {
+      "model": "tremor:block/geophone_3"
     },
-    "power=15": {
-      "model": "tremor:block/geophone_on"
+    "power=7,swing=true": {
+      "model": "tremor:block/geophone_4"
+    },
+    "power=8,swing=false": {
+      "model": "tremor:block/geophone_5"
+    },
+    "power=8,swing=true": {
+      "model": "tremor:block/geophone_6"
+    },
+    "power=9,swing=false": {
+      "model": "tremor:block/geophone_5"
+    },
+    "power=9,swing=true": {
+      "model": "tremor:block/geophone_6"
+    },
+    "power=10,swing=false": {
+      "model": "tremor:block/geophone_5"
+    },
+    "power=10,swing=true": {
+      "model": "tremor:block/geophone_6"
+    },
+    "power=11,swing=false": {
+      "model": "tremor:block/geophone_7"
+    },
+    "power=11,swing=true": {
+      "model": "tremor:block/geophone_8"
+    },
+    "power=12,swing=false": {
+      "model": "tremor:block/geophone_7"
+    },
+    "power=12,swing=true": {
+      "model": "tremor:block/geophone_8"
+    },
+    "power=13,swing=false": {
+      "model": "tremor:block/geophone_7"
+    },
+    "power=13,swing=true": {
+      "model": "tremor:block/geophone_8"
+    },
+    "power=14,swing=false": {
+      "model": "tremor:block/geophone_7"
+    },
+    "power=14,swing=true": {
+      "model": "tremor:block/geophone_8"
+    },
+    "power=15,swing=false": {
+      "model": "tremor:block/geophone_7"
+    },
+    "power=15,swing=true": {
+      "model": "tremor:block/geophone_8"
     }
   }
 }
