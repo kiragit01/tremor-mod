@@ -350,6 +350,7 @@
   "tremor.configuration.echo.rings": "Колец подряд, пока никого не нашли",
   "tremor.configuration.summon": "Зов",
   "tremor.configuration.summon.enabled": "Тварь, долго охотящаяся, зовёт ещё одну",
+  "tremor.configuration.summon.quietSeconds": "Счёт замирает после стольких секунд тишины",
   "tremor.configuration.summon.afterSeconds": "Секунд охоты до зова",
   "tremor.configuration.listeners": "Подслушиватели",
   "tremor.configuration.listeners.enabled": "Тварь оставляет подслушивателей",

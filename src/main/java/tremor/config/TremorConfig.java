@@ -1078,6 +1078,7 @@ public final class TremorConfig {
     public static final class Summon {
         public final ModConfigSpec.BooleanValue enabled;
         public final ModConfigSpec.DoubleValue afterSeconds;
+        public final ModConfigSpec.DoubleValue quietSeconds;
 
         Summon(ModConfigSpec.Builder b) {
             b.comment("The call: a tremor that has hunted (or sought) this long in a row without taking anyone stands,",
@@ -1088,6 +1089,9 @@ public final class TremorConfig {
                     .translation(KEY + "summon.enabled").define("enabled", true);
             afterSeconds = b.comment("Seconds at HUNTING or above in a row before it calls (and between calls)")
                     .translation(KEY + "summon.afterSeconds").defineInRange("afterSeconds", 45.0, 5.0, 3600.0);
+            quietSeconds = b.comment("The count holds (not lost) while the tremor has heard nothing for longer than this,",
+                            "and runs on when it hears again: slipping away quietly stops the call")
+                    .translation(KEY + "summon.quietSeconds").defineInRange("quietSeconds", 8.0, 1.0, 600.0);
             b.pop();
         }
     }

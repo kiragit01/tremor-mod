@@ -350,6 +350,7 @@
   "tremor.configuration.echo.rings": "Rings in a row while they find nobody",
   "tremor.configuration.summon": "The call",
   "tremor.configuration.summon.enabled": "A tremor long hunting calls one more",
+  "tremor.configuration.summon.quietSeconds": "Count holds after this many silent seconds",
   "tremor.configuration.summon.afterSeconds": "Seconds hunting before it calls",
   "tremor.configuration.listeners": "Listeners",
   "tremor.configuration.listeners.enabled": "A tremor leaves listeners",

@@ -58,6 +58,8 @@ public final class Summons {
     /** The clock of each tremor of the level, by instance. */
     private static final Map<ServerLevel, Map<Integer, Summon.Clock>> CLOCKS = new HashMap<>();
     private static final Map<ServerLevel, List<Call>> CALLS = new HashMap<>();
+    /** The instances whose clocks hold in silence now, for the log. */
+    private static final java.util.Set<Integer> HOLDING = new java.util.HashSet<>();
 
     private Summons() {
     }
@@ -138,7 +140,21 @@ public final class Summons {
             double before = clock.seconds();
             boolean took = entity.absorbed() || runtime.absorbed();
             boolean waiting = inCall(runtime) || entity.frenzy() || Ritual.holds(entity) || !Joining.free(runtime);
-            if (clock.tick(TremorRuntime.TICK_SECONDS, entity.stage(), took, entity.mass(), waiting, after)) {
+            TremorEntity.Heard heard = entity.lastHeard();
+            boolean quiet = heard == null || (now - heard.gameTime()) * TremorRuntime.TICK_SECONDS
+                    > TremorConfig.COMMON.summon.quietSeconds.get();
+            boolean counting = !took && !quiet && entity.stage().ordinal() >= Stage.HUNTING.ordinal()
+                    && !tremor.core.behavior.Mass.huge(entity.mass());
+            if (quiet && clock.seconds() > 0 && !took && entity.stage().ordinal() >= Stage.HUNTING.ordinal()
+                    && HOLDING.add(entity.instance())) {
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d's clock holds at %.1f s (nothing "
+                        + "heard for %.0f s)", entity.instance(), clock.seconds(),
+                        TremorConfig.COMMON.summon.quietSeconds.get()));
+            } else if (counting && HOLDING.remove(entity.instance())) {
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d heard something: its clock runs on "
+                        + "from %.1f s", entity.instance(), clock.seconds()));
+            }
+            if (clock.tick(TremorRuntime.TICK_SECONDS, entity.stage(), took, entity.mass(), waiting, quiet, after)) {
                 call(level, runtime, after, now);
             } else if (before >= 5 && clock.seconds() == 0) {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d's clock starts again after %.0f s "
@@ -147,6 +163,7 @@ public final class Summons {
             }
         }
         clocks.keySet().retainAll(seen);
+        HOLDING.retainAll(seen);
     }
 
     /** {@code runtime}'s tremor calls: it stands, rumbles, its ring goes out a moment later; one more answers. */

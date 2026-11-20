@@ -38,14 +38,21 @@ public final class Summon {
 
         /**
          * One step of {@code dt} seconds. The clock starts again when the anger is below HUNTING, when it took someone,
-         * or once it is huge (the huge one's own rules apply then). It does not call while its last call is still
-         * being answered ({@code answering}): it waits at the full time and calls as soon as that is over.
+         * or once it is huge (the huge one's own rules apply then). While it has heard nothing for a while
+         * ({@code quiet}, {@code summon.quietSeconds}) it holds where it is and runs on once it hears again (the owner:
+         * leaving the noisy place quietly stops the call; pulsing noise cannot dodge it, the time is held, not lost).
+         * It does not call while its last call is still being answered ({@code answering}): it waits at the full time
+         * and calls as soon as that is over.
          *
          * @return true when it calls now (the clock starts again)
          */
-        public boolean tick(double dt, Stage stage, boolean took, int mass, boolean answering, double afterSeconds) {
+        public boolean tick(double dt, Stage stage, boolean took, int mass, boolean answering, boolean quiet,
+                            double afterSeconds) {
             if (took || stage.ordinal() < Stage.HUNTING.ordinal() || Mass.huge(mass)) {
                 seconds = 0;
+                return false;
+            }
+            if (quiet) {
                 return false;
             }
             seconds = Math.min(seconds + dt, afterSeconds);
