@@ -187,8 +187,10 @@ final class DepthQuietNear {
     private static final double VEIL_SPAN = 90;
     /**
      * The veil lies this far in front of the shelter's foremost block (blocks) and must then be this far from the
-     * swimmer when it begins: past where the lamp would show a hide (the creature's is black from some 15 blocks), so
-     * nothing can be missed there; and what hid the lights goes on by if the swimmer comes within {@code VEIL_NEAR}.
+     * swimmer when it begins: well past the lamp's last light (11 blocks out) and the snow that shows in it, so
+     * nothing lit is seen to be cut off by it (a hide that near would itself be faintly lit down the beam: a first
+     * guess, to be moved out if it is ever missed); and what hid the lights goes on by if the swimmer comes within
+     * {@code VEIL_NEAR}.
      */
     private static final double VEIL_CLEAR = 2.2, VEIL_FAR = 15.5, VEIL_NEAR = 11;
     /** A shell's foremost block is never farther than this from its pocket's middle (blocks), spurs and all. */
@@ -224,7 +226,7 @@ final class DepthQuietNear {
 
     /**
      * Whether the first shelter's lights stand far off before the swimmer's eyes at {@code t}: out of the dark, within
-     * sight, far enough for the veil to lie beyond the lamp's reach, and where the swimmer looks (a film that asks for
+     * sight, far enough for the veil to lie beyond the lamp's light, and where the swimmer looks (a film that asks for
      * it need only have them in view). Never under a shader pack: the veil is the water's colour only as the game
      * itself draws the water, and what a pack would make of it has not been seen.
      */
