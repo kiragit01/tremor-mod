@@ -1364,7 +1364,7 @@ public final class WorldLairs {
         if (big.level().getGameTime() - live.looseAt < RISE_TICKS) {
             return false; // still rising
         }
-        move(lair, live, big, gx, gz, BIG_SPEED * tremor.core.behavior.Mass.speedScale(big.mass()));
+        move(lair, live, big, gx, gz, BIG_SPEED * tremor.core.behavior.Mass.heavyScale(big.mass()));
         double reach = 1.0 + 0.4 * Math.sqrt(big.mass());
         return cave && Math.hypot(big.getX() - player.getX(), big.getZ() - player.getZ()) <= reach
                 && Math.abs(player.getY() - big.getY()) <= 4;

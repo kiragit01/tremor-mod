@@ -25,10 +25,20 @@ class MassTest {
         assertEquals(2 * 2, Mass.height(2, 4), 1e-9);
         assertEquals(2, Mass.lengthScale(8), 1e-9);
         assertEquals(0.5, Mass.speedScale(16), 1e-9);
+        assertEquals(0.5, Mass.heavyScale(16), 1e-9);
+        assertEquals(1 / Math.sqrt(Math.sqrt(2)), Mass.heavyScale(2), 1e-9);
         BumpParams nine = Mass.shape(BumpParams.defaults(), 9);
         assertEquals(6, nine.amplitude(), 1e-9);
         assertEquals(2.2 * Math.cbrt(9), nine.sigmaSide(), 1e-9);
         assertEquals(BumpParams.defaults().trailDepth(), nine.trailDepth(), 1e-9, "relative factors kept");
+    }
+
+    @Test
+    void belowHugeAMergedOneCrawlsAsFastAsOne() {
+        assertEquals(1, Mass.speedScale(2), 1e-9);
+        assertEquals(1, Mass.speedScale(3), 1e-9);
+        assertEquals(1, Mass.speedScale(3.9), 1e-9, "while it grows to huge");
+        assertEquals(1 / Math.sqrt(2), Mass.speedScale(Mass.HUGE), 1e-9, "the huge one as before");
     }
 
     @Test
