@@ -831,4 +831,57 @@ class WayPlannerTest {
                 + "%nThe clean runs:".formatted() + tours);
         assertTrue(short_ <= plans / 4, short_ + " of " + plans + " places had room for fewer nodes:" + fewer);
     }
+
+    @Test
+    void cachePocketsAreDeadEndsOfTheirOwnClearOfTheStartAndTheHearts() {
+        int places = 0;
+        int withNone = 0;
+        int pockets = 0;
+        StringBuilder steps = new StringBuilder();
+        for (int nodes = 1; nodes <= 2; nodes++) {
+            for (long seed = 0; seed < 6; seed++) {
+                VoxelGrid hills = ground((x, z) -> (int) Math.round(4 * Math.sin(x / 7.0) * Math.cos(z / 9.0)));
+                VoxelGrid[] grids = {widenedTunnel(seed), field(), hills};
+                for (int g = 0; g < grids.length; g++) {
+                    String what = new String[] {"tunnel", "field", "hills"}[g] + ", " + nodes + " nodes, seed " + seed;
+                    WayPlanner.Plan without = WayPlanner.plan(grids[g].copy(), GAME, 0, 0, 0,
+                            new WayPlanner.Params(40, 60, 12, 3, 5, nodes, 0), seed);
+                    WayPlanner.Plan plan = WayPlanner.plan(grids[g], GAME, 0, 0, 0,
+                            new WayPlanner.Params(40, 60, 12, 3, 5, nodes, 2), seed);
+                    places++;
+                    VoxelGrid dug = check(grids[g], GAME, plan, what);
+                    // The pockets come last: the hearts, their ways and the dead ends are as without them.
+                    assertEquals(without.nodes(), plan.nodes(), what);
+                    assertEquals(without.lengths(), plan.lengths(), what);
+                    assertEquals(without.branchEnds(), plan.branchEnds(), what);
+                    assertTrue(plan.caches().size() <= 2, what);
+                    withNone += plan.caches().isEmpty() ? 1 : 0;
+                    WayPlanner.Walk walk = WayPlanner.distances(dug, 0, 0, 0, 400);
+                    for (int i = 0; i < plan.caches().size(); i++) {
+                        long end = plan.caches().get(i);
+                        pockets++;
+                        steps.append(" ").append(plan.cacheSteps().get(i));
+                        assertFalse(plan.way().contains(end), what + ": a pocket on the way to a heart");
+                        assertTrue(plan.network().contains(end), what);
+                        assertTrue(open(dug, end), what);
+                        assertTrue(distance(walk, end) >= 0, what + ": a pocket not walked to");
+                        assertTrue(plan.cacheSteps().get(i) >= WayPlanner.CACHE_MIN
+                                && plan.cacheSteps().get(i) <= WayPlanner.CACHE_MAX, what);
+                        List<Long> near = new ArrayList<>(plan.nodes());
+                        near.add(CellKey.of(0, 0, 0));
+                        for (long other : near) {
+                            double apart = Math.sqrt(square(CellKey.x(end) - CellKey.x(other))
+                                    + square(CellKey.y(end) - CellKey.y(other))
+                                    + square(CellKey.z(end) - CellKey.z(other)));
+                            assertTrue(apart >= WayPlanner.CACHE_CLEAR, what + ": a pocket " + apart + " from "
+                                    + CellKey.x(other) + " " + CellKey.y(other) + " " + CellKey.z(other));
+                        }
+                    }
+                }
+            }
+        }
+        System.out.println("Cache pockets: " + pockets + " in " + places + " places (" + withNone
+                + " with none), steps:" + steps);
+        assertTrue(withNone <= places / 6, withNone + " of " + places + " places had no pocket");
+    }
 }

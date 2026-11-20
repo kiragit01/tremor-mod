@@ -112,6 +112,16 @@ public final class WayPlanner {
     private static final int START_GRACE = 2;
     /** Tries of each dead end. */
     private static final int BRANCH_TRIES = 3;
+    /**
+     * A side pocket for a cache ({@link Params#caches}): a fork of this many steps ending in a small chamber, so that
+     * going in and back costs a runner some 8 to 15 seconds...
+     */
+    static final int CACHE_MIN = 16;
+    static final int CACHE_MAX = 24;
+    /** ...whose end lies at least this far from the player's start and from every node (blocks, straight line)... */
+    static final double CACHE_CLEAR = 8;
+    /** ...tried this many times. */
+    private static final int CACHE_TRIES = 6;
     /** The length aimed at lies this many steps (at most a quarter of the range) over the shortest allowed. */
     private static final int SLACK = 3;
     /** The chamber of the node, and the small one at the end of a dead end: horizontal radius and height. */
@@ -148,15 +158,24 @@ public final class WayPlanner {
      * @param minBranches fewest dead ends
      * @param maxBranches most dead ends (at least {@code minBranches})
      * @param nodes       nodes wanted, each with its own way from the player (at least 1); as many as fit are dug
+     * @param caches      side pockets wanted for caches, each a dead end of its own ({@value #CACHE_MIN}..{@value
+     *                    #CACHE_MAX} steps) off a way, its end {@value #CACHE_CLEAR} blocks or more from the start and
+     *                    the nodes; as many as fit are dug
      */
     public record Params(int minLength, int maxLength, double minStraight, int minBranches, int maxBranches,
-                         int nodes) {
+                         int nodes, int caches) {
         public Params {
             minLength = Math.max(1, minLength);
             maxLength = Math.max(minLength, maxLength);
             minBranches = Math.max(0, minBranches);
             maxBranches = Math.max(minBranches, maxBranches);
             nodes = Math.max(1, nodes);
+            caches = Math.max(0, caches);
+        }
+
+        /** No caches. */
+        public Params(int minLength, int maxLength, double minStraight, int minBranches, int maxBranches, int nodes) {
+            this(minLength, maxLength, minStraight, minBranches, maxBranches, nodes, 0);
         }
 
         /** One node. */
@@ -192,11 +211,16 @@ public final class WayPlanner {
      *                     {@code network} hold the ways to all of them
      * @param lengths      steps from the player to each of them, with all dug
      * @param wanted       nodes asked for ({@link Params#nodes}): more than {@code nodes} where no way fitted
+     * @param caches       where each side pocket for a cache ends (the feet of a player there), the pocket's own
+     *                     cells being in {@code network}; fewer than asked where none fitted
+     * @param cacheSteps   steps of each pocket from its fork to its end
+     * @param paths        the path of each way, from its mouth to its node, in the order of {@code nodes}
      */
     public record Plan(long node, Set<Long> carve, Set<Long> fill, Set<Long> way, Set<Long> network, int length,
                        double straight, double clearance, boolean covered, boolean throat, long mouth, int branches,
                        int fromStart, int decoys, List<Long> branchStarts, List<Long> branchEnds, int tries,
-                       int stuck, List<Long> nodes, List<Integer> lengths, int wanted) {
+                       int stuck, List<Long> nodes, List<Integer> lengths, int wanted, List<Long> caches,
+                       List<Integer> cacheSteps, List<List<Long>> paths) {
         /** Writes the plan into the grid: the nodes are solid. */
         public void applyTo(VoxelGrid grid) {
             for (long cell : carve) {
@@ -224,7 +248,7 @@ public final class WayPlanner {
 
     /** Where a dead end starts. */
     private enum Kind {
-        FORK, START, DECOY
+        FORK, START, DECOY, CACHE
     }
 
     /** What some cells dug change around them: the cells to empty, and the floors, walls and seals to fill. */
@@ -306,6 +330,8 @@ public final class WayPlanner {
     private int decoys;
     private final List<Long> branchStarts = new ArrayList<>();
     private final List<Long> branchEnds = new ArrayList<>();
+    private final List<Long> cacheEnds = new ArrayList<>();
+    private final List<Integer> cacheSteps = new ArrayList<>();
     /** Reused by the walks of {@link #stepsTo}, {@link #walksBack} and {@link #stuck}: all -1 between walks. */
     private int[] scratchDistance;
     private int[] scratchOrder;
@@ -435,6 +461,10 @@ public final class WayPlanner {
         while (kinds.size() < count) {
             kinds.add(Kind.FORK);
         }
+        // The caches' pockets last, so that the dead ends before them are as without.
+        for (int i = 0; i < params.caches(); i++) {
+            kinds.add(Kind.CACHE);
+        }
         phase = Phase.BRANCHES;
     }
 
@@ -443,7 +473,9 @@ public final class WayPlanner {
             plan = new Plan(chosen.node(), carve, fill, way, ways, lengths.get(0), chosen.straight(),
                     chosen.clearance(), chosen.covered(), chosen.throat(), chosen.path().get(0), branchEnds.size(),
                     fromStart, decoys, List.copyOf(branchStarts), List.copyOf(branchEnds), tries, chosen.stuck(),
-                    chosenWays.stream().map(Try::node).toList(), List.copyOf(lengths), params.nodes());
+                    chosenWays.stream().map(Try::node).toList(), List.copyOf(lengths), params.nodes(),
+                    List.copyOf(cacheEnds), List.copyOf(cacheSteps),
+                    chosenWays.stream().map(t -> List.copyOf(t.path())).toList());
             phase = Phase.DONE;
             return;
         }
@@ -451,13 +483,15 @@ public final class WayPlanner {
         boolean dug = branch(kinds.get(kind), r);
         kindTries++;
         branchTries++;
-        if (dug || kindTries >= BRANCH_TRIES) {
+        if (dug || kindTries >= (kinds.get(kind) == Kind.CACHE ? CACHE_TRIES : BRANCH_TRIES)) {
             kind++;
             kindTries = 0;
             // One that could not be dug is made up for by another fork, while there are too few.
-            if (!dug && branchEnds.size() + kinds.size() - kind < params.minBranches()
+            if (!dug && kinds.get(kind - 1) != Kind.CACHE
+                    && branchEnds.size() + kinds.subList(kind, kinds.size()).stream().filter(k -> k != Kind.CACHE)
+                    .count() < params.minBranches()
                     && branchTries < BRANCH_TRIES * (params.maxBranches() + 2)) {
-                kinds.add(Kind.FORK);
+                kinds.add(kinds.size() - params.caches(), Kind.FORK); // before the caches' pockets, which come last
             }
         }
     }
@@ -646,14 +680,15 @@ public final class WayPlanner {
 
     /** One try of a dead end of the kind; true if it was dug. */
     private boolean branch(Kind what, Random r) {
-        List<Long> path = what == Kind.FORK && chosenWays.size() > 1
+        boolean cache = what == Kind.CACHE;
+        List<Long> path = (what == Kind.FORK || cache) && chosenWays.size() > 1
                 ? chosenWays.get(r.nextInt(chosenWays.size())).path() : chosen.path();
         long start;
         double heading;
         int grace;
         Worm.Slope slope = Worm.Slope.LEVEL;
         switch (what) {
-            case FORK -> {
+            case FORK, CACHE -> {
                 int first = Math.min(FORK_FROM, path.size() - 1);
                 int last = Math.max(first, path.size() - 1 - FORK_TO);
                 int at = first + r.nextInt(last - first + 1);
@@ -699,14 +734,18 @@ public final class WayPlanner {
             }
             default -> throw new IllegalStateException();
         }
-        int steps = BRANCH_MIN + r.nextInt(BRANCH_MAX - BRANCH_MIN + 1);
+        int steps = cache ? CACHE_MIN + r.nextInt(CACHE_MAX - CACHE_MIN + 1)
+                : BRANCH_MIN + r.nextInt(BRANCH_MAX - BRANCH_MIN + 1);
         Worm worm = new Worm(grid, carvable, ways, taken, r.nextLong(), r);
         Worm.Dig dig = worm.dig(CellKey.x(start), CellKey.y(start), CellKey.z(start), heading, steps, slope, grace);
-        if (dig.steps() < BRANCH_MIN) {
+        if (dig.steps() < (cache ? CACHE_MIN : BRANCH_MIN)) {
+            return false;
+        }
+        if (cache && !clearOfStartAndNodes(dig.end())) {
             return false;
         }
         Set<Long> cells = new HashSet<>(dig.cells());
-        if (r.nextBoolean()) {
+        if (cache || r.nextBoolean()) {
             long end = dig.end();
             cells.addAll(worm.chamber(CellKey.x(end), CellKey.y(end), CellKey.z(end), SMALL_RADIUS, SMALL_HEIGHT, true,
                     dig.cells()));
@@ -741,11 +780,36 @@ public final class WayPlanner {
         fill.addAll(changes.fill());
         ways.addAll(cells);
         taken.addAll(cells);
+        if (cache) {
+            cacheEnds.add(dig.end());
+            cacheSteps.add(dig.steps());
+            return true;
+        }
         branchStarts.add(start);
         branchEnds.add(dig.end());
         fromStart += what == Kind.START ? 1 : 0;
         decoys += what == Kind.DECOY ? 1 : 0;
         return true;
+    }
+
+    /** Whether {@code cell} lies {@value #CACHE_CLEAR} blocks or more from the start and from every node. */
+    private boolean clearOfStartAndNodes(long cell) {
+        if (distance(cell, CellKey.of(x, y, z)) < CACHE_CLEAR) {
+            return false;
+        }
+        for (Try way : chosenWays) {
+            if (distance(cell, way.node()) < CACHE_CLEAR) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static double distance(long a, long b) {
+        double dx = CellKey.x(a) - CellKey.x(b);
+        double dy = CellKey.y(a) - CellKey.y(b);
+        double dz = CellKey.z(a) - CellKey.z(b);
+        return Math.sqrt(dx * dx + dy * dy + dz * dz);
     }
 
     // ---- the walk ----

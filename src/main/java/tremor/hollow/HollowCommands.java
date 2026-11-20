@@ -11,6 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import tremor.config.TremorConfig;
+import tremor.hollow.level.Complications;
 import tremor.hollow.level.HollowLevels;
 
 import java.util.List;
@@ -61,7 +62,32 @@ public final class HollowCommands {
                                                 "blocks"))))))
                 .then(Commands.literal("walk").executes(ctx -> walk(ctx, 0))
                         .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
-                                .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps")))));
+                                .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps")))))
+                .then(complication());
+    }
+
+    /**
+     * {@code /tremor hollow complication <caches|sleepers|darkness> <on|off|marks>}: forces one of the hollow's answers
+     * to the marks on (at least at its own first mark) or off for the next hollows, or back to the marks.
+     */
+    private static LiteralArgumentBuilder<CommandSourceStack> complication() {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("complication");
+        for (Complications.Kind kind : Complications.Kind.values()) {
+            LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal(kind.name().toLowerCase(Locale.ROOT));
+            node.then(Commands.literal("on").executes(ctx -> force(ctx, kind, true)));
+            node.then(Commands.literal("off").executes(ctx -> force(ctx, kind, false)));
+            node.then(Commands.literal("marks").executes(ctx -> force(ctx, kind, null)));
+            root.then(node);
+        }
+        return root;
+    }
+
+    private static int force(CommandContext<CommandSourceStack> ctx, Complications.Kind kind, Boolean on) {
+        Complications.force(kind, on);
+        ctx.getSource().sendSuccess(() -> Component.literal("The hollow's " + kind.name().toLowerCase(Locale.ROOT)
+                + ": " + (on == null ? "by the marks" : on ? "forced on" : "forced off") + " for the next hollows"),
+                true);
+        return 1;
     }
 
     /** {@code /tremor restore} */

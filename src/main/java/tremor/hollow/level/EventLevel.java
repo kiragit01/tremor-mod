@@ -239,6 +239,8 @@ final class EventLevel {
         ServerPlayer taken = hollow.getServer().getPlayerList().getPlayer(event.player());
         // The tremor takes them once more: counted once they are in (HollowManager), not by a level made again.
         marks = taken != null ? tremor.hollow.Marks.next(taken) : 1;
+        boolean marksOn = TremorConfig.COMMON.marks.enabled.get();
+        cachesWanted = Complications.caches(Complications.marksFor(Complications.Kind.CACHES, marks, marksOn));
         box = event.hollowBox();
         centreX = (box.minX() + box.maxX() + 1) / 2.0;
         centreZ = (box.minZ() + box.maxZ() + 1) / 2.0;
@@ -346,7 +348,7 @@ final class EventLevel {
         maxLength = Math.max(minLength, (int) Math.round(config.nodeMaxDistance.get() * far));
         planner = new WayPlanner(grid, region, start.getX(), start.getY(), start.getZ(), new WayPlanner.Params(
                 minLength, maxLength, config.nodeMinStraight.get(), config.minDeadEnds.get(),
-                Math.max(config.minDeadEnds.get(), config.maxDeadEnds.get()), event.hearts()), seed + 1);
+                Math.max(config.minDeadEnds.get(), config.maxDeadEnds.get()), event.hearts(), cachesWanted), seed + 1);
         stage = Stage.PLAN;
     }
 
@@ -464,6 +466,9 @@ final class EventLevel {
             }
         }
         broken = new boolean[nodes.size()];
+        for (BlockPos at : caches.lay(hollow, event.player(), plan.caches(), plan.cacheSteps())) {
+            changedChunks.add(ChunkPos.asLong(at));
+        }
         for (long chunk : changedChunks) {
             light.add(hollow.getChunkSource().getLightEngine().waitForPendingTasks(ChunkPos.getX(chunk),
                     ChunkPos.getZ(chunk)));
@@ -540,6 +545,7 @@ final class EventLevel {
                 plan.covered() ? ", under the ground" : ", NOT under the ground (nowhere deep enough)",
                 plan.stuck() == 0 ? "" : ", STUCK: " + plan.stuck() + " places walked to without a way on to it",
                 throat, plan.branches(), plan.fromStart(), plan.decoys(), way.size(), plan.tries())
+                + "; " + caches.describe(cachesWanted, plan.caches().size())
                 + (nightmare ? "; no escape tunnel (a nightmare)" : tunnel.carve().isEmpty() ? "; NO escape tunnel"
                 : "; an escape tunnel from " + text(BlockPos.of(tunnel.carve().iterator().next())) + ", "
                 + tunnel.carve().size() / 2 + " blocks long, " + tunnel.carve().stream()
@@ -703,6 +709,9 @@ final class EventLevel {
 
     /** The player's marks, this one counted ({@link tremor.hollow.Marks}). */
     private final int marks;
+    /** Side pockets with a cache asked of the planning ({@link Complications}), and the caches laid. */
+    private final int cachesWanted;
+    private final LevelCaches caches = new LevelCaches();
 
     /** The player made a vibration that reached the ground with {@code loudness} (SPEC 9: the noise speeds the closing). */
     void noise(double loudness) {
@@ -752,8 +761,14 @@ final class EventLevel {
         return true;
     }
 
+    /** A cache at {@code pos} broke open; true if it was one of this level's (what it held leaves the belly then). */
+    boolean cacheSpilled(BlockPos pos) {
+        return running() && caches.spilled(hollow, pos);
+    }
+
     /** The event ended: the player's client drops the state. */
     void ended() {
+        caches.clear(hollow);
         ServerPlayer player = hollow.getServer().getPlayerList().getPlayer(event.player());
         if (player != null && sentTick > Long.MIN_VALUE / 2) {
             PacketDistributor.sendToPlayer(player, TremorHollowStatePayload.inactive(id,

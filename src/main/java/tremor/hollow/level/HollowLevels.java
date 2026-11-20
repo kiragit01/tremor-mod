@@ -156,6 +156,18 @@ public final class HollowLevels {
         }
     }
 
+    /** A cache broke open at {@code pos} of {@code level}: if it was one of a level's, what it held leaves the belly. */
+    public static void cacheSpilled(ServerLevel level, BlockPos pos) {
+        if (!HollowDimension.is(level)) {
+            return;
+        }
+        for (EventLevel owner : LEVELS.values()) {
+            if (owner.cacheSpilled(pos)) {
+                return;
+            }
+        }
+    }
+
     /** The escape tunnel of the level of {@code event} at the player's feet ({@link EventLevel#tunnel}). */
     public static java.util.List<BlockPos> tunnel(HollowEvent event) {
         EventLevel level = LEVELS.get(event);

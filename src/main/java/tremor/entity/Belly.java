@@ -178,6 +178,20 @@ public final class Belly extends SavedData {
         }
     }
 
+    /**
+     * For a cache of the hollow ({@code tremor.hollow.level.LevelCaches}): the stacks the creature swallowed of
+     * {@code player} (dropped, or taken off them by the trial), oldest first, then the stacks of nobody known, oldest
+     * first (the store's own entries).
+     */
+    public static List<KeptItem> forCache(MinecraftServer server, UUID player) {
+        Belly belly = get(server);
+        List<KeptItem> found = new ArrayList<>();
+        belly.items.stream().filter(i -> player.equals(i.player)).forEach(found::add);
+        belly.things.stream().filter(i -> player.equals(i.player)).forEach(found::add);
+        belly.items.stream().filter(i -> i.player == null).forEach(found::add);
+        return found;
+    }
+
     /** What the trial took off {@code player} and they have not taken back, oldest first (the store's own entries). */
     public static List<KeptItem> thingsOf(MinecraftServer server, UUID player) {
         return get(server).things.stream().filter(i -> player.equals(i.player)).toList();
