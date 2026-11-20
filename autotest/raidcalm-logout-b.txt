@@ -1,0 +1,15 @@
+# proto/raidcalm, logout with the node, part two (after raidcalm-logout-a.txt, the same world): the player's things,
+# their ender chest, the belly, and the lair's state after the runner left the game with its node.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidcalm-logout-b.txt -Ptremor_autotest_timeout=600
+waitchunks
+wait 100
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Inventory
+cmd data get entity @s EnderItems
+cmd tremor belly list
+cmd tremor worldlair list
+cmd tremor worldlair go entrance
+wait 200
+cmd tremor worldlair list
+screenshot l_mouth_after_logout
+quit

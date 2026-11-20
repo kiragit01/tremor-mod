@@ -178,6 +178,8 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onServerStopped);
         game.addListener(WorldLairs::onRightClickBlock);
         game.addListener(WorldLairs::onLeftClickBlock);
+        game.addListener(WorldLairs::onLoggedOut);
+        game.addListener(WorldLairs::onDrops);
         // Lowest priority: a placing is the player's once everyone else let it be.
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlockEvent.EntityPlaceEvent.class,
                 WorldLairs::onPlaced);
@@ -629,7 +631,8 @@ public final class WorldLairs {
         for (ServerLevel level : event.getServer().getAllLevels()) {
             WorldLairData data = WorldLairData.get(level);
             long now = level.getGameTime();
-            if (now % 20 == 0 && data.lairs().stream().anyMatch(l -> l.spent && now < l.cleansedUntil)) {
+            if (now % 20 == 0 && (data.lairs().stream().anyMatch(l -> l.spent && now < l.cleansedUntil)
+                    || LIVE.getOrDefault(level.dimension(), Map.of()).values().stream().anyMatch(WorldLairs::raids))) {
                 cleanse(level);
             }
             if (level.dimension() == Level.OVERWORLD && now % 20 == 0) {
@@ -668,7 +671,8 @@ public final class WorldLairs {
                         lair.spent = true;
                         lair.cleansedUntil = now + (long) (TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
                         data.setDirty();
-                        Tremor.LOGGER.info("Lair #{}: nobody near any more after its heart was torn off; spent", lair.id);
+                        Tremor.LOGGER.info("Lair #{}: nobody near any more after its heart was torn off; spent, {} node(s) "
+                                + "lying in it go into the belly", lair.id, sweepNodes(level, lair, shape));
                     }
                     forget(live);
                     lives.remove(lair.id);
@@ -898,9 +902,22 @@ public final class WorldLairs {
         for (SleeperEntity sleeper : live.sleepers) {
             sleeper.stir(now);
         }
-        Tremor.LOGGER.info("Lair #{}: {} touched its heart; the raid begins ({} s, {} waves)", lair.id,
-                player.getGameProfile().getName(), TremorConfig.COMMON.worldLair.raidSeconds.get(),
-                TremorConfig.COMMON.worldLair.waves.get());
+        // Whatever was put into its air before anyone was near enough for it to know (nothing of its own, no fluid).
+        for (long key : live.shape.air.keySet()) {
+            int[] c = LairShape.cell(key);
+            BlockPos pos = at(lair, c[0], c[1], c[2]);
+            BlockState state = level.getBlockState(pos);
+            boolean pocket = live.shape.caches.stream().anyMatch(k -> Math.abs(k[0] - c[0]) <= 2
+                    && Math.abs(k[1] - c[1]) <= 2 && Math.abs(k[2] - c[2]) <= 2); // its caches' own rubble
+            if (!pocket && !state.isAir() && state.getFluidState().isEmpty() && !natural(state) && !live.placed.containsKey(pos)
+                    && !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace()
+                    .equals(Tremor.MODID)) {
+                live.placed.put(pos, now);
+            }
+        }
+        Tremor.LOGGER.info("Lair #{}: {} touched its heart; the raid begins ({} s, {} waves; {} things put in it to eat)",
+                lair.id, player.getGameProfile().getName(), TremorConfig.COMMON.worldLair.raidSeconds.get(),
+                TremorConfig.COMMON.worldLair.waves.get(), live.placed.size());
         status(level, "worldlair: RAID");
     }
 
@@ -916,8 +933,27 @@ public final class WorldLairs {
             return null;
         }
         double[] mid = middle(lair);
+        // With the heart torn off, anywhere in the lair's reach is in it: a shaft of their own, or out of one.
+        boolean escape = live.phase == Phase.LOOSE || live.phase == Phase.ESCAPE;
         return Math.hypot(player.getX() - mid[0], player.getZ() - mid[1]) <= LEASH
-                || level(lair, live.shape, player.getX(), player.getY(), player.getZ(), 8) != Integer.MIN_VALUE ? player : null;
+                || level(lair, live.shape, player.getX(), player.getY(), player.getZ(), 8) != Integer.MIN_VALUE
+                || escape && reach(lair, live.shape, 16, 48).contains(player.position()) ? player : null;
+    }
+
+    /**
+     * Out under the open sky: nothing over the player's head and the ground round them no higher than a step or two
+     * (not the foot of a shaft open to the sky).
+     */
+    static boolean open(ServerLevel level, ServerPlayer player) {
+        BlockPos eye = BlockPos.containing(player.getEyePosition());
+        if (!level.canSeeSky(eye)) {
+            return false;
+        }
+        int low = Integer.MAX_VALUE;
+        for (int[] d : new int[][]{{8, 0}, {-8, 0}, {0, 8}, {0, -8}}) {
+            low = Math.min(low, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, eye.getX() + d[0], eye.getZ() + d[1]));
+        }
+        return player.getY() >= low - 3;
     }
 
     private static void raid(ServerLevel level, Lair lair, Live live, long now) {
@@ -1268,13 +1304,16 @@ public final class WorldLairs {
         return isNode(player.containerMenu.getCarried(), id);
     }
 
-    /** The node of lair {@code id} out of {@code player}'s hands, back into the ground; whether they had it. */
+    /** The node of lair {@code id} out of {@code player}'s hands (or their ender chest), back into the ground; whether they had it. */
     static boolean takeNode(ServerPlayer player, int id) {
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (isNode(stack, id)) {
-                stack.shrink(1);
-                return true;
+        for (net.minecraft.world.Container held : List.of(player.getInventory(), player.getEnderChestInventory())) {
+            for (int i = 0; i < held.getContainerSize(); i++) {
+                ItemStack stack = held.getItem(i);
+                if (isNode(stack, id)) {
+                    stack.shrink(1);
+                    held.setChanged();
+                    return true;
+                }
             }
         }
         if (isNode(player.containerMenu.getCarried(), id)) {
@@ -1285,6 +1324,107 @@ public final class WorldLairs {
     }
 
     /**
+     * The node is the creature's until it is carried out: every node of lair {@code id} {@code player} has goes into
+     * the belly, from their ender chest and, unless {@code carried} (they are out with it in hand), from their hands;
+     * how many.
+     */
+    static int swallowNodes(ServerLevel level, ServerPlayer player, int id, boolean carried) {
+        int n = 0;
+        for (net.minecraft.world.Container held : carried ? List.of(player.getEnderChestInventory())
+                : List.of(player.getInventory(), player.getEnderChestInventory())) {
+            for (int i = 0; i < held.getContainerSize(); i++) {
+                ItemStack stack = held.getItem(i);
+                if (isNode(stack, id)) {
+                    tremor.entity.Belly.keep(level, stack.copy(), null);
+                    n += stack.getCount();
+                    held.setItem(i, ItemStack.EMPTY);
+                }
+            }
+        }
+        if (!carried && isNode(player.containerMenu.getCarried(), id)) {
+            tremor.entity.Belly.keep(level, player.containerMenu.getCarried().copy(), null);
+            n += player.containerMenu.getCarried().getCount();
+            player.containerMenu.setCarried(ItemStack.EMPTY);
+        }
+        return n;
+    }
+
+    /** The lair's reach: its box and {@code margin} round it, up to {@code up} over its mouth. */
+    static net.minecraft.world.phys.AABB reach(Lair lair, LairShape shape, double margin, double up) {
+        return new net.minecraft.world.phys.AABB(lair.x + shape.min[0] - margin, lair.y + shape.min[1] - margin,
+                lair.z + shape.min[2] - margin, lair.x + shape.max[0] + 1 + margin, lair.y + up,
+                lair.z + shape.max[2] + 1 + margin);
+    }
+
+    /** The nodes of {@code lair} lying anywhere in its reach (left, thrown, dropped by the dead) go into the belly; how many. */
+    static int sweepNodes(ServerLevel level, Lair lair, LairShape shape) {
+        int n = 0;
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, reach(lair, shape, 16, 48),
+                e -> isNode(e.getItem(), lair.id))) {
+            tremor.entity.Belly.keep(level, item.getItem().copy(), null);
+            n += item.getItem().getCount();
+            item.discard();
+        }
+        return n;
+    }
+
+    /** The lair whose heart is torn off with {@code player} its runner, and its level in {@code where[0]}; or null. */
+    private static Live heldBy(ServerLevel[] where, ServerPlayer player) {
+        for (ServerLevel level : player.server.getAllLevels()) {
+            for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
+                if ((live.phase == Phase.LOOSE || live.phase == Phase.ESCAPE) && player.getUUID().equals(live.runner)
+                        && lair(level, live.id) != null) {
+                    where[0] = level;
+                    return live;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A runner who logs out with the heart torn off: the node stays the creature's (this comes before the player is
+     * saved), and the run is over there and then (a server stopping with them is a logout too).
+     */
+    private static void onLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            ServerLevel[] level = new ServerLevel[1];
+            Live live = heldBy(level, player);
+            if (live != null) {
+                Lair lair = lair(level[0], live.id);
+                Tremor.LOGGER.info("Lair #{}: {} logs out with its heart torn off: {} node(s) go into the belly", lair.id,
+                        player.getGameProfile().getName(), swallowNodes(level[0], player, lair.id, false));
+                over(level[0], lair, live, level[0].getGameTime(), "its player logged out", false);
+            }
+        }
+    }
+
+    /**
+     * A runner who dies in the lair with its heart torn off: all they carried is swallowed whole, into the belly (as
+     * their things), nothing left lying for a run back.
+     */
+    private static void onDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
+        if (!(event.getEntity() instanceof ServerPlayer player) || event.getDrops().isEmpty()) {
+            return;
+        }
+        ServerLevel[] level = new ServerLevel[1];
+        Live live = heldBy(level, player);
+        Lair lair = live == null ? null : lair(level[0], live.id);
+        if (lair == null || player.level() != level[0]
+                || !reach(lair, shape(lair), 16, 8).contains(player.getX(), player.getY(), player.getZ())) {
+            return;
+        }
+        List<ItemStack> things = new ArrayList<>();
+        for (ItemEntity drop : event.getDrops()) {
+            things.add(drop.getItem());
+        }
+        tremor.entity.Belly.keepThings(player.server, player.getUUID(), things);
+        event.setCanceled(true);
+        Tremor.LOGGER.info("Lair #{}: {} dies in it with its heart torn off: {} stacks go into the belly", lair.id,
+                player.getGameProfile().getName(), things.size());
+    }
+
+    /**
      * After the rise: the big one goes for the player in the heart's cave; once they hold the node (or it has lain
      * long enough) the lair closes behind them, from the foot of the way out on, at their heels all the way through
      * the caves and up the descent; caught by either, the trial takes them; out at the top, they have it.
@@ -1292,12 +1432,11 @@ public final class WorldLairs {
     private static void finale(ServerLevel level, Lair lair, Live live, long now) {
         ServerPlayer player = runner(level, lair, live);
         if (player == null) {
-            // Dead or gone with the node loose or in hand: the creature keeps it.
-            if (live.node != null && !live.node.isRemoved()) {
-                tremor.entity.Belly.keep(level, live.node.getItem().copy(), null);
-                live.node.discard();
-            }
-            over(level, lair, live, now, "its player is gone, dead or far; the node goes back into the ground", false);
+            // Dead or gone (far, another dimension, a spectator) with the node loose or in hand: the creature keeps it.
+            ServerPlayer gone = live.runner == null ? null : level.getServer().getPlayerList().getPlayer(live.runner);
+            int kept = (gone == null ? 0 : swallowNodes(level, gone, lair.id, false)) + sweepNodes(level, lair, live.shape);
+            over(level, lair, live, now, "its player is gone, dead or far; " + kept + " node(s) go back into the ground",
+                    false);
             return;
         }
         if (now % 40 == 0 && live.big != null) {
@@ -1305,7 +1444,9 @@ public final class WorldLairs {
                     tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.5F, 0.5F);
         }
         LairShape shape = live.shape;
-        int at = level(lair, shape, player.getX(), player.getY(), player.getZ(), 6);
+        // Off the way (a nook, a shaft of their own) the closing follows them all the same, from the heart cave's door.
+        int way = level(lair, shape, player.getX(), player.getY(), player.getZ(), 6);
+        int at = shape.chased(player.getX() - lair.x, player.getY() - lair.y, player.getZ() - lair.z, 6);
         if (chase(level, lair, live, player, at == LairShape.HEART)) {
             caught(level, lair, live, player, now, "the big one has them in the cave");
             return;
@@ -1332,11 +1473,15 @@ public final class WorldLairs {
             close(level, lair, live, now, CLOSE_CELLS);
         }
         if (at >= 0 && live.front >= at + 0.6) {
-            caught(level, lair, live, player, now, "the lair closed on them");
-        } else if (at >= shape.route.size() - 4 || at == Integer.MIN_VALUE
-                && shape.nearestRoute(player.getX() - lair.x - 0.5, player.getY() - lair.y, player.getZ() - lair.z - 0.5)[1] > 16) {
-            Tremor.LOGGER.info("Lair #{}: {} is out with {}", lair.id, player.getGameProfile().getName(),
-                    holds(player, lair.id) ? "the node" : "nothing");
+            caught(level, lair, live, player, now, way == Integer.MIN_VALUE || way < shape.foot
+                    ? String.format(Locale.ROOT, "the lair closed on them off its way, at %.0f %.0f %.0f", player.getX(),
+                    player.getY(), player.getZ()) : "the lair closed on them");
+        } else if (way >= shape.route.size() - 4 || open(level, player)) {
+            // Out means out: at the mouth, or under the open sky (out of a shaft of their own, faster than the closing).
+            Tremor.LOGGER.info("Lair #{}: {} is out with {} ({})", lair.id, player.getGameProfile().getName(),
+                    holds(player, lair.id) ? "the node" : "nothing", way >= shape.route.size() - 4 ? "at the mouth"
+                            : String.format(Locale.ROOT, "under the sky at %.0f %.0f %.0f", player.getX(), player.getY(),
+                            player.getZ()));
             over(level, lair, live, now, "out", true);
             status(level, "worldlair: OUT");
         }
@@ -1400,7 +1545,7 @@ public final class WorldLairs {
             }
             int[] c = LairShape.cell(live.closeOrder.get(live.closed++)[0]);
             BlockPos pos = at(lair, c[0], c[1], c[2]);
-            if (!level.getBlockState(pos).isAir() || !level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class,
+            if (!fillable(level.getBlockState(pos)) || !level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class,
                     new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
                 continue;
             }
@@ -1417,6 +1562,11 @@ public final class WorldLairs {
             e.getValue().discard();
             return true;
         });
+    }
+
+    /** What the closing fills: air, and water or lava poured in (a flooded part closes all the same). */
+    static boolean fillable(BlockState state) {
+        return state.isAir() || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock;
     }
 
     /** The mouth's bowl closes with the meadow's own ground down to this far under it (blocks); below, with the oil's. */
@@ -1501,7 +1651,7 @@ public final class WorldLairs {
             }
             if (now >= s.at + 1 + SLIDE_TICKS) {
                 s.shown.discard();
-                if (s.level.getBlockState(s.pos).isAir() && s.level.getEntitiesOfClass(
+                if (fillable(s.level.getBlockState(s.pos)) && s.level.getEntitiesOfClass(
                         net.minecraft.world.entity.player.Player.class, new net.minecraft.world.phys.AABB(s.pos)).isEmpty()) {
                     s.level.setBlock(s.pos, s.state, FLAGS);
                 }
@@ -1569,6 +1719,14 @@ public final class WorldLairs {
         }
         live.phase = Phase.CLOSING;
         live.overAt = now;
+        int swept = sweepNodes(level, lair, live.shape); // a node left lying, thrown or dropped was not carried out
+        ServerPlayer runner = live.runner == null ? null : level.getServer().getPlayerList().getPlayer(live.runner);
+        if (runner != null && shut) {
+            swept += swallowNodes(level, runner, lair.id, true); // out with it in hand they keep it; not in an ender chest
+        }
+        if (swept > 0) {
+            Tremor.LOGGER.info("Lair #{}: {} node(s) not carried out go into the belly", lair.id, swept);
+        }
         if (live.big != null && !live.big.isRemoved()) {
             live.big.setLook(SleeperEntity.SINKING);
         }
@@ -1628,22 +1786,53 @@ public final class WorldLairs {
         });
     }
 
-    /** Natural tremors come into a cleansed place: they sink away, as at a lair a win cleansed. */
+    /**
+     * Natural tremors come into a cleansed place: they sink away, as at a lair a win cleansed. While a lair's raid is
+     * on, every tremor by it goes down under the ground, whatever it was doing (the raid is the strength of them all),
+     * and an Awakening on a player there is called off.
+     */
     private static void cleanse(ServerLevel level) {
         for (tremor.entity.TremorRuntime runtime : tremor.entity.TremorManager.runtimes(level)) {
             tremor.entity.TremorEntity entity = runtime.entity();
-            if (entity == null || entity.leaving() || entity.absorbed() || entity.frenzy() || !entity.aiEnabled()
-                    || !entity.natural()) {
+            if (entity == null || entity.leaving() || entity.absorbed()) {
                 continue;
             }
             tremor.core.math.Vec3 at = entity.crawler().position();
-            if (!mayRise(level, at.x(), at.z())) {
-                entity.setLeaving(true);
-                runtime.stop();
-                Tremor.LOGGER.info("Tremor #{} came into a lair or a place its raid cleansed: it sinks away",
-                        entity.instance());
+            boolean raid = raiding(level, at.x(), at.z());
+            if (!raid && (entity.frenzy() || !entity.aiEnabled() || !entity.natural() || mayRise(level, at.x(), at.z()))) {
+                continue;
+            }
+            entity.setLeaving(true);
+            runtime.stop();
+            Tremor.LOGGER.info(raid ? "Tremor #{} is by a lair whose raid is on: it goes down under the ground"
+                    : "Tremor #{} came into a lair or a place its raid cleansed: it sinks away", entity.instance());
+        }
+        for (ServerPlayer player : level.players()) {
+            if (raiding(level, player.getX(), player.getZ())
+                    && tremor.awakening.AwakeningManager.callOff(player, "a lair's raid is on round them")) {
+                Tremor.LOGGER.info("World lairs: the Awakening on {} is called off, a lair's raid is on round them",
+                        player.getGameProfile().getName());
             }
         }
+    }
+
+    /** From the heart's touch until the way out is over: no other tremor rises or stays within RAID_CALM of the lair. */
+    static boolean raids(Live live) {
+        return live.phase.ordinal() >= Phase.RAID.ordinal() && live.phase.ordinal() <= Phase.ESCAPE.ordinal();
+    }
+
+    /** How far round a raiding lair's box the other tremors yield (blocks across). */
+    static final double RAID_CALM = 48;
+
+    /** Whether {@code x, z} is within {@link #RAID_CALM} of a lair whose raid or way out is on. */
+    public static boolean raiding(ServerLevel level, double x, double z) {
+        for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
+            Lair lair = raids(live) ? lair(level, live.id) : null;
+            if (lair != null && about(lair, live.shape, x, z, RAID_CALM)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---- the signs over it ----
@@ -1775,7 +1964,10 @@ public final class WorldLairs {
     /** The breaker ids of the blocks being eaten, out of the way of the entities' and the socket's. */
     static final int EATER = 0x5B000000;
 
-    /** A player puts a block into a lair's air (its cave or its tunnel): the lair will eat it once its raid is on. */
+    /**
+     * A player puts a block anywhere in a lair's reach under its mouth (its air, or a shaft or nook of their own): the
+     * lair will eat it once its raid is on.
+     */
     private static void onPlaced(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer)) {
             return;
@@ -1788,7 +1980,7 @@ public final class WorldLairs {
         for (Live live : lives.values()) {
             Lair lair = lair(level, live.id);
             if (lair != null && live.phase != Phase.SPENT && live.phase != Phase.CLOSING
-                    && live.shape.air(pos.getX() - lair.x, pos.getY() - lair.y, pos.getZ() - lair.z)) {
+                    && reach(lair, live.shape, 2, 0).contains(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)) {
                 live.placed.put(pos.immutable(), level.getGameTime());
                 return;
             }
@@ -1927,6 +2119,9 @@ public final class WorldLairs {
 
     /** Whether a tremor may rise by itself at {@code x, z}: not at a lair's mouth or heart, nor near one its raid cleansed. */
     public static boolean mayRise(ServerLevel level, double x, double z) {
+        if (raiding(level, x, z)) {
+            return false;
+        }
         long now = level.getGameTime();
         int cleansed = TremorConfig.COMMON.worldLair.cleansedDistance.get();
         for (Lair lair : WorldLairData.get(level).lairs()) {
@@ -1954,6 +2149,7 @@ public final class WorldLairs {
                         .then(Commands.literal("entrance").executes(ctx -> go(ctx, "entrance", 0)))
                         .then(Commands.literal("mouth").executes(ctx -> go(ctx, "mouth", 0)))
                         .then(Commands.literal("sleeper").executes(ctx -> go(ctx, "sleeper", 0)))
+                        .then(Commands.literal("far").executes(ctx -> go(ctx, "far", 0)))
                         .then(Commands.literal("cave").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
                                 .executes(ctx -> go(ctx, "cave", IntegerArgumentType.getInteger(ctx, "n")))))
                         .then(Commands.literal("cache").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
@@ -2077,6 +2273,35 @@ public final class WorldLairs {
                 lx = lair.x + c[0] + 0.5;
                 ly = lair.y + c[1] + 0.5;
                 lz = lair.z + c[2] + 0.5;
+            }
+            case "far" -> {
+                // The study's trick: three blocks into the rock beyond the heart cave's far wall, in a pocket dug there.
+                double[] door = shape.route.get(shape.foot);
+                double dx = shape.heart.x - door[0], dz = shape.heart.z - door[2], d = Math.max(1e-3, Math.hypot(dx, dz));
+                double last = 0;
+                int floor = shape.heart.y;
+                for (double r = 0; r < 60; r += 0.5) {
+                    int cx = (int) Math.floor(shape.heart.x + 0.5 + dx / d * r), cz = (int) Math.floor(shape.heart.z + 0.5 + dz / d * r);
+                    if (!shape.heart.over(cx, cz) || !shape.air(cx, shape.heart.floorAt(cx, cz) + 1, cz)) {
+                        break;
+                    }
+                    last = r;
+                    floor = shape.heart.floorAt(cx, cz);
+                }
+                int bx = 0, bz = 0;
+                for (double r = last + 0.5; r <= last + 4; r += 0.5) {
+                    bx = (int) Math.floor(shape.heart.x + 0.5 + dx / d * r);
+                    bz = (int) Math.floor(shape.heart.z + 0.5 + dz / d * r);
+                    for (int up = 0; up < 2; up++) {
+                        level.setBlock(at(lair, bx, floor + up, bz), Blocks.CAVE_AIR.defaultBlockState(), FLAGS);
+                    }
+                }
+                x = lair.x + bx + 0.5;
+                y = lair.y + floor;
+                z = lair.z + bz + 0.5;
+                lx = mid[0];
+                ly = lair.y + shape.heartAt[1] + 0.5;
+                lz = mid[1];
             }
             case "way", "way in" -> {
                 int i = Math.min(n, shape.route.size() - 1), to = Math.max(0, Math.min(shape.route.size() - 1,

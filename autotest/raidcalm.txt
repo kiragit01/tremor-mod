@@ -1,0 +1,288 @@
+# proto/raidcalm: the world lair's holes closed, by script, on the lairlook test bed (seed 21, mouth at 545 101 610).
+# Raid 1: a hunting tremor summoned by the mouth while the runner stands there (it must go down under the ground, no
+# Awakening), an Awakening begun on them by command (called off); a nook 3 up a wall in the heart's cave (a small one
+# must come through the rock and bite); a water bucket poured in the lair (is it eaten?); then the node, and a pocket
+# dug 3 blocks into the heart cave's far wall (not out: followed and caught). Raid 2: water set in the way, a torch set
+# in it beforehand, a fast stair dug up out of the descent (out under the sky), the closing taking the water. Raid 3:
+# the same stair dug slowly (caught off the way). Raid 4: death in the lair with the node, keepInventory off.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidcalm.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd tremor worldlair list
+hud on
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 60
+log --- RAID 1
+cmd tremor worldlair raid
+wait 20
+log --- A: by the mouth during the raid, a tremor summoned hunting next to the runner
+cmd tremor worldlair go way 229
+wait 10
+cmd tremor spawn 552 100 616 add
+cmd execute positioned 552 100 616 run tremor stage hunting
+every 20 a_
+wait 240
+every 0 a_
+cmd tremor list
+cmd tremor info
+log --- A: an Awakening begun on the runner by command
+cmd tremor awaken
+wait 60
+cmd tremor info
+cmd tremor list
+log --- D: a nook 3 up a wall in the heart's cave
+cmd tremor worldlair go
+cmd execute at @s run fill ~2 ~ ~-1 ~4 ~5 ~1 minecraft:stone
+cmd execute at @s run fill ~2 ~3 ~ ~3 ~4 ~ minecraft:air
+cmd execute at @s run tp @s ~3 ~3 ~ 90 50
+wait 10
+cmd data get entity @s Pos
+every 10 d_
+wait 700
+every 0 d_
+log --- E: a water bucket poured on the way
+cmd item replace entity @s weapon.mainhand with minecraft:water_bucket
+cmd tp @s 567.5 74 560.5 0 90
+wait 10
+hold use 3
+wait 10
+cmd execute if block 567 74 560 minecraft:water run say BUCKET POURED: water at 567 74 560
+wait 220
+cmd execute if block 567 74 560 minecraft:water run say AFTER 11 S: the bucket's water still at 567 74 560
+cmd execute unless block 567 74 560 minecraft:water run say AFTER 11 S: no water at 567 74 560
+cmd clear @s
+log --- C: the node, and a pocket 3 blocks into the heart cave's far wall
+cmd tremor worldlair go
+cmd execute at @s run fill ~2 ~ ~-1 ~4 ~5 ~1 minecraft:air
+wait 10
+cmd tremor worldlair skip 240
+waitfor 900 worldlair: LOOSE
+wait 56
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go far
+cmd data get entity @s Pos
+every 10 c_
+waitfor 900 worldlair: (OUT|CAUGHT)
+every 0 c_
+cmd tremor worldlair list
+wait 400
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd data get entity @s Dimension
+cmd tremor belly list
+log --- RAID 2: water in the way, a torch set in it beforehand; a fast stair up out of the descent
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 20
+cmd tremor worldlair reset
+wait 20
+cmd setblock 608 68 567 minecraft:water
+cmd setblock 600 70 562 minecraft:torch
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+cmd tremor worldlair go
+wait 60
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 281
+waitfor 900 worldlair: LOOSE
+wait 56
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 192
+wait 4
+log --- the fast stair: a step every 2 ticks
+cmd execute if dimension minecraft:overworld run fill 556 85 587 556 87 587 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 85 587.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 86 586 556 88 586 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 86 586.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 87 585 556 89 585 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 87 585.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 88 584 556 90 584 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 88 584.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 89 583 556 91 583 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 89 583.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 90 582 556 92 582 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 90 582.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 91 581 556 93 581 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 91 581.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 92 580 556 94 580 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 92 580.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 93 579 556 95 579 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 93 579.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 94 578 556 96 578 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 94 578.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 95 577 556 97 577 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 95 577.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 96 576 556 98 576 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 96 576.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 97 575 556 99 575 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 97 575.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 98 574 556 100 574 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 98 574.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 99 573 556 101 573 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 99 573.5
+wait 2
+cmd execute if dimension minecraft:overworld run fill 556 100 572 556 102 572 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 100 572.5
+wait 2
+cmd execute if dimension minecraft:overworld run tp @s 556.5 101 571.5
+wait 100
+cmd data get entity @s Inventory
+wait 900
+cmd tremor worldlair list
+cmd execute if block 608 68 567 minecraft:water run say CLOSED? water still at 608 68 567
+cmd execute unless block 608 68 567 minecraft:water run say CLOSED: no water at 608 68 567
+cmd execute if block 608 68 567 tremor:oiled_stone run say CLOSED: oiled stone at 608 68 567
+cmd clear @s
+log --- RAID 3: the same stair dug slowly, a step a second
+cmd tremor worldlair reset
+wait 20
+cmd tremor worldlair go
+wait 60
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 281
+waitfor 900 worldlair: LOOSE
+wait 56
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 192
+wait 4
+cmd execute if dimension minecraft:overworld run fill 556 85 587 556 87 587 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 85 587.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 86 586 556 88 586 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 86 586.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 87 585 556 89 585 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 87 585.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 88 584 556 90 584 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 88 584.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 89 583 556 91 583 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 89 583.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 90 582 556 92 582 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 90 582.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 91 581 556 93 581 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 91 581.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 92 580 556 94 580 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 92 580.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 93 579 556 95 579 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 93 579.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 94 578 556 96 578 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 94 578.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 95 577 556 97 577 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 95 577.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 96 576 556 98 576 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 96 576.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 97 575 556 99 575 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 97 575.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 98 574 556 100 574 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 98 574.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 99 573 556 101 573 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 99 573.5
+wait 20
+cmd execute if dimension minecraft:overworld run fill 556 100 572 556 102 572 minecraft:air
+cmd execute if dimension minecraft:overworld run tp @s 556.5 100 572.5
+wait 20
+cmd execute if dimension minecraft:overworld run tp @s 556.5 101 571.5
+wait 100
+cmd tremor worldlair list
+wait 400
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+log --- RAID 4: death in the lair with the node, keepInventory off
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 20
+cmd tremor worldlair reset
+wait 20
+cmd tremor belly clear
+cmd gamerule keepInventory false
+cmd tremor worldlair go
+wait 60
+cmd give @s minecraft:apple 5
+cmd give @s minecraft:iron_pickaxe 1
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 281
+waitfor 900 worldlair: LOOSE
+wait 56
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 160
+wait 10
+cmd effect clear @s minecraft:resistance
+cmd kill @s
+wait 40
+cmd data get entity @s Inventory
+cmd tremor belly list
+cmd tremor worldlair list
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair list
+cmd gamerule keepInventory true
+quit

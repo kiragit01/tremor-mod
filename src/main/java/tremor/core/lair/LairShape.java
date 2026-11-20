@@ -858,6 +858,19 @@ public final class LairShape {
     }
 
     /**
+     * Where the closing must come to to take someone at {@code (x, y, z)} (feet): {@link #level} on the way or within
+     * {@code onWay} of it; else, off the way (in a shaft or a nook of their own), the nearest point of the way, never
+     * short of its {@link #foot} (the heart's cave does not close: the closing follows them from its door).
+     */
+    public int chased(double x, double y, double z, double onWay) {
+        int at = level(x, y, z, onWay);
+        if (at == HEART) {
+            return HEART;
+        }
+        return Math.max(foot, at != Integer.MIN_VALUE ? at : (int) nearestRoute(x - 0.5, y, z - 0.5)[0]);
+    }
+
+    /**
      * Whether the lair is walked through: from the mouth to the heart, back out again (every step up one a runner
      * jumps), and to every cache. One seed in a thousand or so is not; the lair is not made of it.
      */
