@@ -1,6 +1,7 @@
 # The real thumper (look D: rod, copper plate, collar sliding on the rod) and geophone (look A: plate, housing, needle)
 # (proto/thumperd). A column placed in survival (a node in a hole in the grass, the thumper on it, the geophone on top),
-# frames round placing the thumper (place*), a still of the item in the hand; a tremor 14 blocks off with its AI off,
+# frames round placing the thumper (place*), a still of the item in the hand, frames round breaking it with a pickaxe
+# (break*) before it is placed again; a tremor 14 blocks off with its AI off,
 # heard by the geophone, which powers the thumper: films of two strokes from 3.5 blocks (close_*) and 8 blocks (far_*),
 # by day and by night; the tremor despawned, the power gone (lose*); a redstone block beside it instead, the chunk left
 # and loaded again mid-stroke (reload*); the power cut mid-lift (cut*). Then the cost: a row of 20 columns, the frame
@@ -57,9 +58,23 @@ cmd execute if block 300 201 -898 tremor:geophone
 cmd item replace entity @s weapon.mainhand with tremor:thumper
 lookat 300.5 200.6 -897.5
 hud on
-wait 5
+wait 210
 screenshot item_in_hand
 hud off
+log --- the thumper broken with a pickaxe, then placed again
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+lookat 300.5 200.5 -897.0
+wait 3
+every 1 break
+hold attack 22
+wait 8
+every 0 -
+cmd item replace entity @s weapon.mainhand with tremor:thumper
+lookat 300.5 200.0 -897.5
+wait 3
+hold use 1
+wait 5
+cmd execute if block 300 200 -898 tremor:thumper
 log --- a tremor heard: the geophone powers the thumper
 cmd tremor spawn 300 200 -884 add
 cmd tremor ai off
