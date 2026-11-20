@@ -65,6 +65,8 @@ public final class Listeners {
     static final double PLACE_RADIUS = 6;
     static final double SPACING = 3;
     static final int PLACE_TRIES = 24;
+    /** A piece of ground cut off from the rest with fewer nodes than this is out of its tremor's reach. */
+    static final int ISLAND_LIMIT = 2048;
     /** It sits on ground flat this far around ({@link Flatness}): steps of a block at most, mostly level. */
     static final double FLAT_RADIUS = 2;
     static final double FLAT_LEVEL = 0.75;
@@ -218,12 +220,16 @@ public final class Listeners {
     static Integer place(TremorRuntime runtime, Vec3 where, RandomSource random, String why) {
         ServerLevel level = runtime.level();
         SurfaceGraph graph = runtime.graph();
+        long home = runtime.entity() == null ? SurfaceGraph.NO_NODE
+                : graph.nearestNode(runtime.entity().crawler().position(), 2);
+        java.util.Map<Long, Boolean> islands = new java.util.HashMap<>();
         for (int t = 0; t < PLACE_TRIES; t++) {
             double a = random.nextDouble() * Math.PI * 2, d = t == 0 ? 0 : random.nextDouble() * PLACE_RADIUS;
             Vec3 p = new Vec3(where.x() + Math.cos(a) * d, where.y(), where.z() + Math.sin(a) * d);
             long node = graph.nearestNode(p, 3);
-            if (node == SurfaceGraph.NO_NODE) {
-                continue;
+            if (node == SurfaceGraph.NO_NODE
+                    || !tremor.core.graph.Islands.open(graph, node, home, ISLAND_LIMIT, islands)) {
+                continue; // never where its tremor cannot get: the floor of a sealed room (the QA's B2)
             }
             Vec3 normal = graph.normal(VoxelPos.x(node), VoxelPos.y(node), VoxelPos.z(node));
             Vec3 at = VoxelPos.center(node);
