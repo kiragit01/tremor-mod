@@ -1164,7 +1164,9 @@ public final class Depth {
      */
     private static void bends(Event e, ServerPlayer player, ServerLevel level) {
         double was = e.bends.sickness();
-        e.bends.step(player.getY() + player.getBbHeight() / 2, tremor.core.depth.DepthBends.top(e.route));
+        double mid = player.getY() + player.getBbHeight() / 2;
+        e.bends.step(mid, tremor.core.depth.DepthBends.top(e.route),
+                tremor.core.depth.DepthBends.sheltered(e.route, player.getX(), mid, player.getZ()));
         if (e.bends.sickness() > 0 && was == 0) {
             Tremor.LOGGER.info("depth: the bends at {} ({} over the route's top)", String.format(java.util.Locale.ROOT,
                     "%.1f", player.getY()), String.format(java.util.Locale.ROOT, "%.1f", player.getY()

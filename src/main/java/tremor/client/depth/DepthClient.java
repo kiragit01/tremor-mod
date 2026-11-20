@@ -756,7 +756,9 @@ public final class DepthClient {
         }
         DepthRoute way = route();
         if (way != null && state.tunnels() < 0 && !player.isCreative()) {
-            BENDS.step(player.getY() + player.getBbHeight() / 2, tremor.core.depth.DepthBends.top(way));
+            double mid = player.getY() + player.getBbHeight() / 2;
+            BENDS.step(mid, tremor.core.depth.DepthBends.top(way),
+                    tremor.core.depth.DepthBends.sheltered(way, player.getX(), mid, player.getZ()));
         } else {
             BENDS.reset();
         }
