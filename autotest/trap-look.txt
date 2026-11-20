@@ -1,0 +1,606 @@
+# The trap's looks to choose from (proto/traplook): /tremor trap look builds four columns (node in the ground, thumper,
+# geophone): the present blocks, then the variants A, B and C. Stills of each block at 3 blocks and of each column at 8
+# in four states (thumper up/rising/down, geophone silent/small swing/wide swing to either side), set by setblock with
+# the world's ticks frozen; the row at 8 and 20 blocks by day and at dusk; the thumpers striking on a redstone block
+# (t*), the geophones' power stepped 0..15 and back (g*), and a tremor summoned by the row to see a variant trap work.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=trap-look.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd gamemode spectator
+cmd time set 6000
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -890.5 180 38
+wait 40
+waitchunks
+cmd fill 260 194 -940 340 199 -840 minecraft:stone
+cmd fill 260 200 -940 340 200 -840 minecraft:grass_block
+cmd fill 260 201 -940 340 240 -840 minecraft:air
+config ambush.enabled false
+config spawn.crowdDistance 0
+cmd clear @s
+cmd tp @s 300.5 201.0 -890.5 180 0
+wait 5
+cmd tremor trap look
+wait 10
+cmd tick freeze
+hud off
+wait 20
+log --- state 0: hammer 2, power 0
+cmd setblock 294 201 -897 tremor:thumper[hammer=2]
+cmd setblock 294 202 -897 tremor:geophone[power=0]
+cmd setblock 298 201 -897 tremor:thumper_a[hammer=2]
+cmd setblock 298 202 -897 tremor:geophone_a[power=0]
+cmd setblock 302 201 -897 tremor:thumper_b[hammer=2]
+cmd setblock 302 202 -897 tremor:geophone_b[power=0]
+cmd setblock 306 201 -897 tremor:thumper_c[hammer=2]
+cmd setblock 306 202 -897 tremor:geophone_c[power=0]
+wait 6
+cmd tp @s 296.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tnow_s0_3
+cmd tp @s 296.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gnow_s0_3
+cmd tp @s 296.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cnow_s0_8
+cmd tp @s 300.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot ta_s0_3
+cmd tp @s 300.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot ga_s0_3
+cmd tp @s 300.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot ca_s0_8
+cmd tp @s 304.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tb_s0_3
+cmd tp @s 304.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gb_s0_3
+cmd tp @s 304.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cb_s0_8
+cmd tp @s 308.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tc_s0_3
+cmd tp @s 308.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gc_s0_3
+cmd tp @s 308.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cc_s0_8
+cmd tp @s 300.50 201.58 -888.50 -180.0 8.5
+wait 4
+screenshot row8_day
+cmd tp @s 300.50 203.88 -876.50 -180.0 9.9
+wait 4
+screenshot row20_day
+cmd time set 12900
+wait 40
+cmd tp @s 300.50 201.58 -888.50 -180.0 8.5
+wait 4
+screenshot row8_dusk
+cmd tp @s 300.50 203.88 -876.50 -180.0 9.9
+wait 4
+screenshot row20_dusk
+cmd time set 6000
+wait 10
+log --- state 1: hammer 1, power 3
+cmd setblock 294 201 -897 tremor:thumper[hammer=1]
+cmd setblock 294 202 -897 tremor:geophone[power=3]
+cmd setblock 298 201 -897 tremor:thumper_a[hammer=1]
+cmd setblock 298 202 -897 tremor:geophone_a[power=3]
+cmd setblock 302 201 -897 tremor:thumper_b[hammer=1]
+cmd setblock 302 202 -897 tremor:geophone_b[power=3]
+cmd setblock 306 201 -897 tremor:thumper_c[hammer=1]
+cmd setblock 306 202 -897 tremor:geophone_c[power=3]
+wait 6
+cmd tp @s 296.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tnow_s1_3
+cmd tp @s 296.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gnow_s1_3
+cmd tp @s 296.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cnow_s1_8
+cmd tp @s 300.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot ta_s1_3
+cmd tp @s 300.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot ga_s1_3
+cmd tp @s 300.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot ca_s1_8
+cmd tp @s 304.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tb_s1_3
+cmd tp @s 304.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gb_s1_3
+cmd tp @s 304.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cb_s1_8
+cmd tp @s 308.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tc_s1_3
+cmd tp @s 308.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gc_s1_3
+cmd tp @s 308.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cc_s1_8
+log --- state 2: hammer 0, power 12
+cmd setblock 294 201 -897 tremor:thumper[hammer=0]
+cmd setblock 294 202 -897 tremor:geophone[power=12]
+cmd setblock 298 201 -897 tremor:thumper_a[hammer=0]
+cmd setblock 298 202 -897 tremor:geophone_a[power=12]
+cmd setblock 302 201 -897 tremor:thumper_b[hammer=0]
+cmd setblock 302 202 -897 tremor:geophone_b[power=12]
+cmd setblock 306 201 -897 tremor:thumper_c[hammer=0]
+cmd setblock 306 202 -897 tremor:geophone_c[power=12]
+wait 6
+cmd tp @s 296.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tnow_s2_3
+cmd tp @s 296.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gnow_s2_3
+cmd tp @s 296.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cnow_s2_8
+cmd tp @s 300.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot ta_s2_3
+cmd tp @s 300.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot ga_s2_3
+cmd tp @s 300.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot ca_s2_8
+cmd tp @s 304.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tb_s2_3
+cmd tp @s 304.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gb_s2_3
+cmd tp @s 304.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cb_s2_8
+cmd tp @s 308.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tc_s2_3
+cmd tp @s 308.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gc_s2_3
+cmd tp @s 308.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cc_s2_8
+log --- state 3: hammer 2, power 13
+cmd setblock 294 201 -897 tremor:thumper[hammer=2]
+cmd setblock 294 202 -897 tremor:geophone[power=13]
+cmd setblock 298 201 -897 tremor:thumper_a[hammer=2]
+cmd setblock 298 202 -897 tremor:geophone_a[power=13]
+cmd setblock 302 201 -897 tremor:thumper_b[hammer=2]
+cmd setblock 302 202 -897 tremor:geophone_b[power=13]
+cmd setblock 306 201 -897 tremor:thumper_c[hammer=2]
+cmd setblock 306 202 -897 tremor:geophone_c[power=13]
+wait 6
+cmd tp @s 296.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tnow_s3_3
+cmd tp @s 296.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gnow_s3_3
+cmd tp @s 296.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cnow_s3_8
+cmd tp @s 300.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot ta_s3_3
+cmd tp @s 300.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot ga_s3_3
+cmd tp @s 300.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot ca_s3_8
+cmd tp @s 304.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tb_s3_3
+cmd tp @s 304.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gb_s3_3
+cmd tp @s 304.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cb_s3_8
+cmd tp @s 308.40 201.08 -894.40 137.9 23.0
+wait 4
+screenshot tc_s3_3
+cmd tp @s 308.40 201.78 -894.30 139.2 20.7
+wait 4
+screenshot gc_s3_3
+cmd tp @s 308.00 202.98 -888.70 169.1 18.1
+wait 4
+screenshot cc_s3_8
+log --- t: the thumpers striking on a redstone block behind each
+cmd tick unfreeze
+cmd setblock 294 202 -897 tremor:geophone
+cmd setblock 294 201 -897 tremor:thumper
+cmd setblock 298 202 -897 tremor:geophone_a
+cmd setblock 298 201 -897 tremor:thumper_a
+cmd setblock 302 202 -897 tremor:geophone_b
+cmd setblock 302 201 -897 tremor:thumper_b
+cmd setblock 306 202 -897 tremor:geophone_c
+cmd setblock 306 201 -897 tremor:thumper_c
+cmd setblock 294 201 -898 minecraft:redstone_block
+cmd setblock 298 201 -898 minecraft:redstone_block
+cmd setblock 302 201 -898 minecraft:redstone_block
+cmd setblock 306 201 -898 minecraft:redstone_block
+cmd tp @s 296.40 200.88 -894.10 141.6 16.4
+wait 4
+every 2 tnow_
+wait 44
+every 0 -
+cmd tp @s 300.40 200.88 -894.10 141.6 16.4
+wait 4
+every 2 ta_
+wait 44
+every 0 -
+cmd tp @s 304.40 200.88 -894.10 141.6 16.4
+wait 4
+every 2 tb_
+wait 44
+every 0 -
+cmd tp @s 308.40 200.88 -894.10 141.6 16.4
+wait 4
+every 2 tc_
+wait 44
+every 0 -
+cmd setblock 294 201 -898 minecraft:air
+cmd setblock 298 201 -898 minecraft:air
+cmd setblock 302 201 -898 minecraft:air
+cmd setblock 306 201 -898 minecraft:air
+wait 60
+log --- g: the geophones' power stepped up and down, ticks frozen
+cmd tick freeze
+cmd tp @s 296.40 201.78 -894.30 139.2 20.7
+wait 4
+cmd setblock 294 202 -897 tremor:geophone[power=0]
+wait 3
+screenshot gnow_00
+cmd setblock 294 202 -897 tremor:geophone[power=0]
+wait 3
+screenshot gnow_01
+cmd setblock 294 202 -897 tremor:geophone[power=1]
+wait 3
+screenshot gnow_02
+cmd setblock 294 202 -897 tremor:geophone[power=2]
+wait 3
+screenshot gnow_03
+cmd setblock 294 202 -897 tremor:geophone[power=3]
+wait 3
+screenshot gnow_04
+cmd setblock 294 202 -897 tremor:geophone[power=4]
+wait 3
+screenshot gnow_05
+cmd setblock 294 202 -897 tremor:geophone[power=5]
+wait 3
+screenshot gnow_06
+cmd setblock 294 202 -897 tremor:geophone[power=6]
+wait 3
+screenshot gnow_07
+cmd setblock 294 202 -897 tremor:geophone[power=7]
+wait 3
+screenshot gnow_08
+cmd setblock 294 202 -897 tremor:geophone[power=8]
+wait 3
+screenshot gnow_09
+cmd setblock 294 202 -897 tremor:geophone[power=9]
+wait 3
+screenshot gnow_10
+cmd setblock 294 202 -897 tremor:geophone[power=10]
+wait 3
+screenshot gnow_11
+cmd setblock 294 202 -897 tremor:geophone[power=11]
+wait 3
+screenshot gnow_12
+cmd setblock 294 202 -897 tremor:geophone[power=12]
+wait 3
+screenshot gnow_13
+cmd setblock 294 202 -897 tremor:geophone[power=13]
+wait 3
+screenshot gnow_14
+cmd setblock 294 202 -897 tremor:geophone[power=14]
+wait 3
+screenshot gnow_15
+cmd setblock 294 202 -897 tremor:geophone[power=15]
+wait 3
+screenshot gnow_16
+cmd setblock 294 202 -897 tremor:geophone[power=15]
+wait 3
+screenshot gnow_17
+cmd setblock 294 202 -897 tremor:geophone[power=13]
+wait 3
+screenshot gnow_18
+cmd setblock 294 202 -897 tremor:geophone[power=11]
+wait 3
+screenshot gnow_19
+cmd setblock 294 202 -897 tremor:geophone[power=9]
+wait 3
+screenshot gnow_20
+cmd setblock 294 202 -897 tremor:geophone[power=7]
+wait 3
+screenshot gnow_21
+cmd setblock 294 202 -897 tremor:geophone[power=5]
+wait 3
+screenshot gnow_22
+cmd setblock 294 202 -897 tremor:geophone[power=3]
+wait 3
+screenshot gnow_23
+cmd setblock 294 202 -897 tremor:geophone[power=1]
+wait 3
+screenshot gnow_24
+cmd setblock 294 202 -897 tremor:geophone[power=0]
+wait 3
+screenshot gnow_25
+cmd tp @s 300.40 201.78 -894.30 139.2 20.7
+wait 4
+cmd setblock 298 202 -897 tremor:geophone_a[power=0]
+wait 3
+screenshot ga_00
+cmd setblock 298 202 -897 tremor:geophone_a[power=0]
+wait 3
+screenshot ga_01
+cmd setblock 298 202 -897 tremor:geophone_a[power=1]
+wait 3
+screenshot ga_02
+cmd setblock 298 202 -897 tremor:geophone_a[power=2]
+wait 3
+screenshot ga_03
+cmd setblock 298 202 -897 tremor:geophone_a[power=3]
+wait 3
+screenshot ga_04
+cmd setblock 298 202 -897 tremor:geophone_a[power=4]
+wait 3
+screenshot ga_05
+cmd setblock 298 202 -897 tremor:geophone_a[power=5]
+wait 3
+screenshot ga_06
+cmd setblock 298 202 -897 tremor:geophone_a[power=6]
+wait 3
+screenshot ga_07
+cmd setblock 298 202 -897 tremor:geophone_a[power=7]
+wait 3
+screenshot ga_08
+cmd setblock 298 202 -897 tremor:geophone_a[power=8]
+wait 3
+screenshot ga_09
+cmd setblock 298 202 -897 tremor:geophone_a[power=9]
+wait 3
+screenshot ga_10
+cmd setblock 298 202 -897 tremor:geophone_a[power=10]
+wait 3
+screenshot ga_11
+cmd setblock 298 202 -897 tremor:geophone_a[power=11]
+wait 3
+screenshot ga_12
+cmd setblock 298 202 -897 tremor:geophone_a[power=12]
+wait 3
+screenshot ga_13
+cmd setblock 298 202 -897 tremor:geophone_a[power=13]
+wait 3
+screenshot ga_14
+cmd setblock 298 202 -897 tremor:geophone_a[power=14]
+wait 3
+screenshot ga_15
+cmd setblock 298 202 -897 tremor:geophone_a[power=15]
+wait 3
+screenshot ga_16
+cmd setblock 298 202 -897 tremor:geophone_a[power=15]
+wait 3
+screenshot ga_17
+cmd setblock 298 202 -897 tremor:geophone_a[power=13]
+wait 3
+screenshot ga_18
+cmd setblock 298 202 -897 tremor:geophone_a[power=11]
+wait 3
+screenshot ga_19
+cmd setblock 298 202 -897 tremor:geophone_a[power=9]
+wait 3
+screenshot ga_20
+cmd setblock 298 202 -897 tremor:geophone_a[power=7]
+wait 3
+screenshot ga_21
+cmd setblock 298 202 -897 tremor:geophone_a[power=5]
+wait 3
+screenshot ga_22
+cmd setblock 298 202 -897 tremor:geophone_a[power=3]
+wait 3
+screenshot ga_23
+cmd setblock 298 202 -897 tremor:geophone_a[power=1]
+wait 3
+screenshot ga_24
+cmd setblock 298 202 -897 tremor:geophone_a[power=0]
+wait 3
+screenshot ga_25
+cmd tp @s 304.40 201.78 -894.30 139.2 20.7
+wait 4
+cmd setblock 302 202 -897 tremor:geophone_b[power=0]
+wait 3
+screenshot gb_00
+cmd setblock 302 202 -897 tremor:geophone_b[power=0]
+wait 3
+screenshot gb_01
+cmd setblock 302 202 -897 tremor:geophone_b[power=1]
+wait 3
+screenshot gb_02
+cmd setblock 302 202 -897 tremor:geophone_b[power=2]
+wait 3
+screenshot gb_03
+cmd setblock 302 202 -897 tremor:geophone_b[power=3]
+wait 3
+screenshot gb_04
+cmd setblock 302 202 -897 tremor:geophone_b[power=4]
+wait 3
+screenshot gb_05
+cmd setblock 302 202 -897 tremor:geophone_b[power=5]
+wait 3
+screenshot gb_06
+cmd setblock 302 202 -897 tremor:geophone_b[power=6]
+wait 3
+screenshot gb_07
+cmd setblock 302 202 -897 tremor:geophone_b[power=7]
+wait 3
+screenshot gb_08
+cmd setblock 302 202 -897 tremor:geophone_b[power=8]
+wait 3
+screenshot gb_09
+cmd setblock 302 202 -897 tremor:geophone_b[power=9]
+wait 3
+screenshot gb_10
+cmd setblock 302 202 -897 tremor:geophone_b[power=10]
+wait 3
+screenshot gb_11
+cmd setblock 302 202 -897 tremor:geophone_b[power=11]
+wait 3
+screenshot gb_12
+cmd setblock 302 202 -897 tremor:geophone_b[power=12]
+wait 3
+screenshot gb_13
+cmd setblock 302 202 -897 tremor:geophone_b[power=13]
+wait 3
+screenshot gb_14
+cmd setblock 302 202 -897 tremor:geophone_b[power=14]
+wait 3
+screenshot gb_15
+cmd setblock 302 202 -897 tremor:geophone_b[power=15]
+wait 3
+screenshot gb_16
+cmd setblock 302 202 -897 tremor:geophone_b[power=15]
+wait 3
+screenshot gb_17
+cmd setblock 302 202 -897 tremor:geophone_b[power=13]
+wait 3
+screenshot gb_18
+cmd setblock 302 202 -897 tremor:geophone_b[power=11]
+wait 3
+screenshot gb_19
+cmd setblock 302 202 -897 tremor:geophone_b[power=9]
+wait 3
+screenshot gb_20
+cmd setblock 302 202 -897 tremor:geophone_b[power=7]
+wait 3
+screenshot gb_21
+cmd setblock 302 202 -897 tremor:geophone_b[power=5]
+wait 3
+screenshot gb_22
+cmd setblock 302 202 -897 tremor:geophone_b[power=3]
+wait 3
+screenshot gb_23
+cmd setblock 302 202 -897 tremor:geophone_b[power=1]
+wait 3
+screenshot gb_24
+cmd setblock 302 202 -897 tremor:geophone_b[power=0]
+wait 3
+screenshot gb_25
+cmd tp @s 308.40 201.78 -894.30 139.2 20.7
+wait 4
+cmd setblock 306 202 -897 tremor:geophone_c[power=0]
+wait 3
+screenshot gc_00
+cmd setblock 306 202 -897 tremor:geophone_c[power=0]
+wait 3
+screenshot gc_01
+cmd setblock 306 202 -897 tremor:geophone_c[power=1]
+wait 3
+screenshot gc_02
+cmd setblock 306 202 -897 tremor:geophone_c[power=2]
+wait 3
+screenshot gc_03
+cmd setblock 306 202 -897 tremor:geophone_c[power=3]
+wait 3
+screenshot gc_04
+cmd setblock 306 202 -897 tremor:geophone_c[power=4]
+wait 3
+screenshot gc_05
+cmd setblock 306 202 -897 tremor:geophone_c[power=5]
+wait 3
+screenshot gc_06
+cmd setblock 306 202 -897 tremor:geophone_c[power=6]
+wait 3
+screenshot gc_07
+cmd setblock 306 202 -897 tremor:geophone_c[power=7]
+wait 3
+screenshot gc_08
+cmd setblock 306 202 -897 tremor:geophone_c[power=8]
+wait 3
+screenshot gc_09
+cmd setblock 306 202 -897 tremor:geophone_c[power=9]
+wait 3
+screenshot gc_10
+cmd setblock 306 202 -897 tremor:geophone_c[power=10]
+wait 3
+screenshot gc_11
+cmd setblock 306 202 -897 tremor:geophone_c[power=11]
+wait 3
+screenshot gc_12
+cmd setblock 306 202 -897 tremor:geophone_c[power=12]
+wait 3
+screenshot gc_13
+cmd setblock 306 202 -897 tremor:geophone_c[power=13]
+wait 3
+screenshot gc_14
+cmd setblock 306 202 -897 tremor:geophone_c[power=14]
+wait 3
+screenshot gc_15
+cmd setblock 306 202 -897 tremor:geophone_c[power=15]
+wait 3
+screenshot gc_16
+cmd setblock 306 202 -897 tremor:geophone_c[power=15]
+wait 3
+screenshot gc_17
+cmd setblock 306 202 -897 tremor:geophone_c[power=13]
+wait 3
+screenshot gc_18
+cmd setblock 306 202 -897 tremor:geophone_c[power=11]
+wait 3
+screenshot gc_19
+cmd setblock 306 202 -897 tremor:geophone_c[power=9]
+wait 3
+screenshot gc_20
+cmd setblock 306 202 -897 tremor:geophone_c[power=7]
+wait 3
+screenshot gc_21
+cmd setblock 306 202 -897 tremor:geophone_c[power=5]
+wait 3
+screenshot gc_22
+cmd setblock 306 202 -897 tremor:geophone_c[power=3]
+wait 3
+screenshot gc_23
+cmd setblock 306 202 -897 tremor:geophone_c[power=1]
+wait 3
+screenshot gc_24
+cmd setblock 306 202 -897 tremor:geophone_c[power=0]
+wait 3
+screenshot gc_25
+cmd tick unfreeze
+log --- live: a tremor summoned by the row; the geophones hear it, the thumpers strike, a trap takes it
+cmd tp @s 300.50 204.38 -885.50 -180.0 22.2
+cmd tremor spawn 300 200 -886 add
+every 10 live
+wait 600
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+hud on
+quit

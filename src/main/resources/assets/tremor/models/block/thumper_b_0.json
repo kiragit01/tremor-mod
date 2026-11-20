@@ -1,0 +1,297 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/piston_side",
+    "piston_side": "minecraft:block/piston_side",
+    "piston_bottom": "minecraft:block/piston_bottom",
+    "piston_inner": "minecraft:block/piston_inner",
+    "piston_top": "minecraft:block/piston_top",
+    "anvil": "minecraft:block/anvil"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        7,
+        0
+      ],
+      "to": [
+        16,
+        16,
+        16
+      ],
+      "faces": {
+        "north": {
+          "texture": "#piston_side",
+          "uv": [
+            0,
+            4,
+            16,
+            13
+          ],
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#piston_side",
+          "uv": [
+            0,
+            4,
+            16,
+            13
+          ],
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#piston_side",
+          "uv": [
+            0,
+            4,
+            16,
+            13
+          ],
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#piston_side",
+          "uv": [
+            0,
+            4,
+            16,
+            13
+          ],
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#piston_bottom",
+          "cullface": "up"
+        },
+        "down": {
+          "texture": "#piston_inner"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        0
+      ],
+      "to": [
+        2.5,
+        7,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#piston_bottom",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#piston_bottom"
+        },
+        "east": {
+          "texture": "#piston_bottom"
+        },
+        "west": {
+          "texture": "#piston_bottom",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#piston_bottom"
+        },
+        "down": {
+          "texture": "#piston_bottom",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        13.5,
+        0,
+        0
+      ],
+      "to": [
+        16.0,
+        7,
+        2.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#piston_bottom",
+          "cullface": "north"
+        },
+        "south": {
+          "texture": "#piston_bottom"
+        },
+        "east": {
+          "texture": "#piston_bottom",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#piston_bottom"
+        },
+        "up": {
+          "texture": "#piston_bottom"
+        },
+        "down": {
+          "texture": "#piston_bottom",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        0,
+        0,
+        13.5
+      ],
+      "to": [
+        2.5,
+        7,
+        16.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#piston_bottom"
+        },
+        "south": {
+          "texture": "#piston_bottom",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#piston_bottom"
+        },
+        "west": {
+          "texture": "#piston_bottom",
+          "cullface": "west"
+        },
+        "up": {
+          "texture": "#piston_bottom"
+        },
+        "down": {
+          "texture": "#piston_bottom",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        13.5,
+        0,
+        13.5
+      ],
+      "to": [
+        16.0,
+        7,
+        16.0
+      ],
+      "faces": {
+        "north": {
+          "texture": "#piston_bottom"
+        },
+        "south": {
+          "texture": "#piston_bottom",
+          "cullface": "south"
+        },
+        "east": {
+          "texture": "#piston_bottom",
+          "cullface": "east"
+        },
+        "west": {
+          "texture": "#piston_bottom"
+        },
+        "up": {
+          "texture": "#piston_bottom"
+        },
+        "down": {
+          "texture": "#piston_bottom",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        2.5,
+        0,
+        2.5
+      ],
+      "to": [
+        13.5,
+        2,
+        13.5
+      ],
+      "faces": {
+        "north": {
+          "texture": "#piston_side",
+          "uv": [
+            2.5,
+            0,
+            13.5,
+            2
+          ]
+        },
+        "south": {
+          "texture": "#piston_side",
+          "uv": [
+            2.5,
+            0,
+            13.5,
+            2
+          ]
+        },
+        "east": {
+          "texture": "#piston_side",
+          "uv": [
+            2.5,
+            0,
+            13.5,
+            2
+          ]
+        },
+        "west": {
+          "texture": "#piston_side",
+          "uv": [
+            2.5,
+            0,
+            13.5,
+            2
+          ]
+        },
+        "up": {
+          "texture": "#piston_top"
+        },
+        "down": {
+          "texture": "#piston_top",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        6,
+        2,
+        6
+      ],
+      "to": [
+        10,
+        7,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#anvil"
+        },
+        "south": {
+          "texture": "#anvil"
+        },
+        "east": {
+          "texture": "#anvil"
+        },
+        "west": {
+          "texture": "#anvil"
+        }
+      }
+    }
+  ]
+}
