@@ -1,4 +1,4 @@
-# Integration QA (proto/qa-int): a trap of look variants (thumper A, geophone C) in ordinary play, a pool of oil
+# Integration QA (proto/qa-int): a trap (node, thumper, geophone) in ordinary play, a pool of oil
 # two blocks beside the column. Filled to 6 by command, then tremors come one after another and are caught (7, 8),
 # the 9th bursts it into a rift; the hills pass the pool and the column meanwhile (tinted frames).
 # Game log: "pulls tremor #N in", "holds N of 8", "BURST", "a rift".
