@@ -640,6 +640,45 @@ public final class DeformationRenderer {
         return String.format(Locale.ROOT, "%.3f %.3f %.3f", v.x(), v.y(), v.z());
     }
 
+    /** Whether the ground under and near the creature's oil keeps still ({@link Column#dry}); a dev switch (probe dry-off). */
+    public static boolean dryPools = true;
+
+    /**
+     * Where the copy standing for the block at (x, y, z) is drawn this frame: the top copy of its stack, {@code h}
+     * blocks out along {@code axis}, grown by {@code grow} on every side about its middle (as {@link VertexList#emit}).
+     */
+    public record Copy(Direction axis, double h, float grow) {
+        public double dx() {
+            return axis.getStepX() * h;
+        }
+
+        public double dy() {
+            return axis.getStepY() * h;
+        }
+
+        public double dz() {
+            return axis.getStepZ() * h;
+        }
+    }
+
+    /**
+     * The copy the block at (x, y, z) rides in this frame, for paint lying on the ground that must ride with it (the
+     * oil's stains); null if the block shows where it is. Valid from this renderer's {@code AFTER_BLOCK_ENTITIES} on
+     * (its listener runs first there); earlier in the frame it tells the frame before's.
+     */
+    public static Copy copy(int x, int y, int z) {
+        if (!frameReady || frameWarp) {
+            return null; // shortcut: the warp style bends its copies, paint stays on the still ground; rarely used
+        }
+        Column col = columns.get(VoxelPos.pack(x, y, z));
+        if (col == null || col.fill || col.drawnStamp != frameStamp || col.meshes.isEmpty()) {
+            return null;
+        }
+        float bx = (float) (x - camX), by = (float) (y - camY), bz = (float) (z - camZ);
+        return new Copy(col.axis, col.h,
+                col.grow * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz) / GROW_DISTANCE));
+    }
+
     /** Tests only: the copies drawn tinted red, told from the real blocks on shots ({@code tint} of an autotest). */
     public static void tintCopies(boolean on) {
         VertexList.tinted = on;
@@ -995,6 +1034,9 @@ public final class DeformationRenderer {
         BlockPos mined = minedBlock();
         for (int i = 0, n = frameColumns.size(); i < n; i++) {
             Column col = frameColumns.get(i);
+            if (dryPools) {
+                col.h *= col.dry; // oil lies level: no ground rises through a pool, and the hill eases down to it
+            }
             if (col.h < BumpShape.RENDER_THRESHOLD) {
                 continue; // the trailing depression (h < 0) needs hidden real blocks: stage 4
             }
@@ -3278,6 +3320,7 @@ public final class DeformationRenderer {
         col.state = state;
         col.decoState = deco;
         col.cube = state != null && state.isSolidRender(level, source);
+        col.dry = Column.dry(oilNear(level, view, col));
         if (state == null || state.getRenderShape() != RenderShape.MODEL) {
             col.lightPos = null;
             return;
@@ -3303,6 +3346,35 @@ public final class DeformationRenderer {
             bakeInto(dispatcher, level, deco, decoPos, light, col.decoMeshes);
         }
         probe.set(null, 0, 0);
+    }
+
+    /**
+     * How far across (blocks) the nearest of the creature's oil lying on the ground is from the column of an upward
+     * copy: oil in the block over it or a block higher, within {@link Column#DRY_REACH}; NaN if none, or in the
+     * wasteland (its lake and its wave are the oil's own). A pool's ground must not rise through its oil.
+     */
+    private static double oilNear(ClientLevel level, LevelVoxelView view, Column col) {
+        if (col.fill || col.axis != Direction.UP || level.dimension() == tremor.wasteland.Wasteland.KEY) {
+            return Double.NaN;
+        }
+        int reach = (int) Math.ceil(Column.DRY_REACH);
+        double best = Double.NaN;
+        for (int dx = -reach; dx <= reach; dx++) {
+            for (int dz = -reach; dz <= reach; dz++) {
+                double d = Math.sqrt(dx * dx + dz * dz);
+                if (d > Column.DRY_REACH || d >= best) {
+                    continue;
+                }
+                for (int dy = 0; dy <= 1; dy++) {
+                    BlockState s = view.stateAt(col.x + dx, col.y + dy + (dx == 0 && dz == 0 ? 1 : 0), col.z + dz);
+                    if (s != null && s.getFluidState().getType().isSame(tremor.fluid.TremorFluids.OIL.get())) {
+                        best = d;
+                        break;
+                    }
+                }
+            }
+        }
+        return best;
     }
 
     /**

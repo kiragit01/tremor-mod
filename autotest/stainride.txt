@@ -1,0 +1,283 @@
+# proto/stainride: the oil rides the ground that lifts it. On a flat grass field in the sky:
+# C: a pool of real oil (tremor:oil, 4 by 4, one deep) with a tremor driven under it (ai off, goto), from above;
+# A: the hollow's blot under the feet with the pulse's ring and its wake over it, first person as in the owner's picture,
+#    then a pool of real oil set beside the player in the hollow, the ring passing it;
+# B: the ritual's bog: its stain round the held player's feet, the huge one rolling over it; the sides of the lifted
+#    stain with the run-off and without it (probe runoff-off / runoff-on), two frames a tick apart.
+# A also: the blot from behind, a frame every 10 ticks (the base-game tester's part L of qa-hollow.txt: there 6 of
+# 14 frames had the blot gone under the ring's copies); it must be in every frame.
+# In A and B, pairs of frames a tick apart: probe ride-off (the stain left on the still ground, the old look) and on;
+# at the pools, probe dry-off (the ground under the oil rises through it, the old look) and on.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=stainride.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd gamerule doDaylightCycle false
+config ambush.enabled false
+config spawn.baseChance 0
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd tremor belly clear
+cmd execute in minecraft:overworld run tp @s 300.5 201 -899.5 0 10
+wait 100
+wait 60
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+hud off
+
+log --- C: a hill passes under a pool of real oil
+cmd fill 300 200 -912 303 200 -909 tremor:oil
+cmd tp @s 301.5 207 -920.5 facing 301.5 200 -910.5
+wait 20
+screenshot c_pool_still
+cmd tremor spawn 286 201 -910
+cmd tremor ai off
+wait 40
+cmd tremor goto 318 201 -910
+every 4 c_pool
+wait 22
+probe dry-off
+screenshot c_old0
+probe dry-on
+screenshot c_new0
+wait 22
+probe dry-off
+screenshot c_old1
+probe dry-on
+screenshot c_new1
+wait 22
+probe dry-off
+screenshot c_old2
+probe dry-on
+screenshot c_new2
+wait 22
+probe dry-off
+screenshot c_old3
+probe dry-on
+screenshot c_new3
+wait 22
+probe dry-off
+screenshot c_old4
+probe dry-on
+screenshot c_new4
+wait 22
+probe dry-off
+screenshot c_old5
+probe dry-on
+screenshot c_new5
+wait 22
+probe dry-off
+screenshot c_old6
+probe dry-on
+screenshot c_new6
+wait 22
+probe dry-off
+screenshot c_old7
+probe dry-on
+screenshot c_new7
+wait 22
+probe dry-off
+screenshot c_old8
+probe dry-on
+screenshot c_new8
+wait 22
+probe dry-off
+screenshot c_old9
+probe dry-on
+screenshot c_new9
+wait 20
+every 0 -
+cmd tremor despawn all
+wait 40
+
+log --- A: the hollow's blot under the feet, the pulse's ring over it
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:instant_health 1 4 true
+cmd tp @s 300.5 201 -899.5 0 55
+config client:effects.hollowFogDistance 32
+config hollow.level.sinkSeconds 40
+config hollow.level.breathSeconds 300
+config hollow.level.wallShifts 0
+wait 20
+cmd tremor hollow enter
+wait 120
+waitchunks
+wait 40
+cmd fill ~2 ~-1 ~1 ~4 ~-1 ~3 tremor:oil
+look 0 55
+wait 120
+every 3 a_ring
+wait 20
+probe ride-off
+screenshot a_old0
+probe ride-on
+screenshot a_new0
+wait 20
+probe ride-off
+screenshot a_old1
+probe ride-on
+screenshot a_new1
+wait 20
+probe ride-off
+screenshot a_old2
+probe ride-on
+screenshot a_new2
+wait 20
+probe ride-off
+screenshot a_old3
+probe ride-on
+screenshot a_new3
+wait 20
+probe ride-off
+screenshot a_old4
+probe ride-on
+screenshot a_new4
+wait 20
+probe ride-off
+screenshot a_old5
+probe ride-on
+screenshot a_new5
+wait 30
+every 0 -
+view back
+look 0 50
+every 10 m_blot
+wait 140
+every 0 -
+view first
+look -45 40
+every 3 a_pool
+wait 14
+probe dry-off
+screenshot ap_old0
+probe dry-on
+screenshot ap_new0
+wait 14
+probe dry-off
+screenshot ap_old1
+probe dry-on
+screenshot ap_new1
+wait 14
+probe dry-off
+screenshot ap_old2
+probe dry-on
+screenshot ap_new2
+wait 14
+probe dry-off
+screenshot ap_old3
+probe dry-on
+screenshot ap_new3
+wait 14
+probe dry-off
+screenshot ap_old4
+probe dry-on
+screenshot ap_new4
+wait 14
+probe dry-off
+screenshot ap_old5
+probe dry-on
+screenshot ap_new5
+wait 10
+every 0 -
+cmd tremor hollow leave
+wait 120
+waitchunks
+
+log --- B: the ritual's bog, the huge one rolling over its stain (the field of ritual2-hold: there it finds its way)
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 100
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 500.5 101 500.5 0 30
+wait 40
+cmd tremor ritual
+wait 80
+screenshot b_stain_still
+waitfor 900 ritual: TAKING
+every 3 b_take
+wait 12
+probe ride-off
+screenshot b_old0
+probe ride-on
+probe runoff-off
+screenshot b_dry0
+probe runoff-on
+screenshot b_new0
+wait 12
+probe ride-off
+screenshot b_old1
+probe ride-on
+probe runoff-off
+screenshot b_dry1
+probe runoff-on
+screenshot b_new1
+wait 12
+probe ride-off
+screenshot b_old2
+probe ride-on
+probe runoff-off
+screenshot b_dry2
+probe runoff-on
+screenshot b_new2
+wait 12
+probe ride-off
+screenshot b_old3
+probe ride-on
+probe runoff-off
+screenshot b_dry3
+probe runoff-on
+screenshot b_new3
+wait 12
+probe ride-off
+screenshot b_old4
+probe ride-on
+probe runoff-off
+screenshot b_dry4
+probe runoff-on
+screenshot b_new4
+wait 12
+probe ride-off
+screenshot b_old5
+probe ride-on
+probe runoff-off
+screenshot b_dry5
+probe runoff-on
+screenshot b_new5
+wait 12
+probe ride-off
+screenshot b_old6
+probe ride-on
+probe runoff-off
+screenshot b_dry6
+probe runoff-on
+screenshot b_new6
+wait 12
+probe ride-off
+screenshot b_old7
+probe ride-on
+probe runoff-off
+screenshot b_dry7
+probe runoff-on
+screenshot b_new7
+wait 60
+every 0 -
+wait 100
+quit
