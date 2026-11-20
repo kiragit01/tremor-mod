@@ -242,6 +242,7 @@ final class EventLevel {
         boolean marksOn = TremorConfig.COMMON.marks.enabled.get();
         cachesWanted = Complications.caches(Complications.marksFor(Complications.Kind.CACHES, marks, marksOn));
         sleepersWanted = Complications.sleepers(Complications.marksFor(Complications.Kind.SLEEPERS, marks, marksOn));
+        darkness = Complications.marksFor(Complications.Kind.DARKNESS, marks, marksOn) > 0;
         box = event.hollowBox();
         centreX = (box.minX() + box.maxX() + 1) / 2.0;
         centreZ = (box.minZ() + box.maxZ() + 1) / 2.0;
@@ -549,6 +550,7 @@ final class EventLevel {
                 plan.stuck() == 0 ? "" : ", STUCK: " + plan.stuck() + " places walked to without a way on to it",
                 throat, plan.branches(), plan.fromStart(), plan.decoys(), way.size(), plan.tries())
                 + "; " + caches.describe(cachesWanted, plan.caches().size()) + "; " + sleepers.describe(sleepersWanted)
+                + (darkness ? String.format(Locale.ROOT, "; the dark answers noise (now %.2f)", hush.level()) : "")
                 + (nightmare ? "; no escape tunnel (a nightmare)" : tunnel.carve().isEmpty() ? "; NO escape tunnel"
                 : "; an escape tunnel from " + text(BlockPos.of(tunnel.carve().iterator().next())) + ", "
                 + tunnel.carve().size() / 2 + " blocks long, " + tunnel.carve().stream()
@@ -703,6 +705,14 @@ final class EventLevel {
         closer.tick(hollow, this, schedule.radius(), at, player.getBbHeight(), ticks,
                 begin + (long) (config.budgetMillis.get() * 1e6), config.fillsPerTick.get());
         sleepers.tick(hollow, player, loud);
+        if (darkness) {
+            hush.tick(loud);
+            float dark = (float) hush.level();
+            if (Math.abs(dark - sentDark) >= 0.04 || dark == 0 && sentDark != 0 || dark == 1 && sentDark != 1) {
+                PacketDistributor.sendToPlayer(player, new tremor.network.TremorHollowDarkPayload(dark));
+                sentDark = dark;
+            }
+        }
         loud = false;
         sync(player, false);
         long spent = System.nanoTime() - begin;
@@ -720,6 +730,10 @@ final class EventLevel {
     /** Sleepers in the walls asked for ({@link Complications}), and the ones set. */
     private final int sleepersWanted;
     private final LevelSleepers sleepers = new LevelSleepers();
+    /** Whether the dark answers noise here ({@link Complications}), how far it has closed, what the client was sent. */
+    private final boolean darkness;
+    private final Hush hush = new Hush();
+    private float sentDark;
     /** A loud act ({@link #LOUD} or louder) of the player came this tick: it wakes sleepers, darkens the dark. */
     private boolean loud;
     /** A vibration of the player this loud (its base loudness, before the ground it went into) is a loud act: a jump
@@ -802,6 +816,10 @@ final class EventLevel {
     void ended() {
         caches.clear(hollow);
         sleepers.remove();
+        ServerPlayer gone = hollow.getServer().getPlayerList().getPlayer(event.player());
+        if (darkness && gone != null && sentDark != 0) {
+            PacketDistributor.sendToPlayer(gone, new tremor.network.TremorHollowDarkPayload(0));
+        }
         ServerPlayer player = hollow.getServer().getPlayerList().getPlayer(event.player());
         if (player != null && sentTick > Long.MIN_VALUE / 2) {
             PacketDistributor.sendToPlayer(player, TremorHollowStatePayload.inactive(id,
