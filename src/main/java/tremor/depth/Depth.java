@@ -47,7 +47,8 @@ import tremor.network.TremorDepthPayload;
 import tremor.network.TremorOilPayload;
 
 /**
- * The Depth, a prototype of the first frame of 1.5.0's second act, for one player at a time, entered by a debug command
+ * The Depth, a prototype of the first frame of 1.5.0's second act, one event per run of the trial ({@link TrialRuns},
+ * each in its own region, slot 0 at today's places; the dev settings here are one for all runs), entered by a debug command
  * (or from the end of the wasteland) and kept only in memory: water with no bottom and no sky, the player's lantern
  * finding nothing; then a creature too vast to see whole comes out of the dark beside them, slides, opens an eye on
  * them, and goes. The client plays the scene from the time it started ({@link TremorDepthPayload},
@@ -61,7 +62,7 @@ public final class Depth {
     /** The water's surface (the flat world's 199 blocks of water over its bedrock). */
     public static final double SURFACE_Y = 200;
     /**
-     * Where the player arrives: 90 blocks under the surface (so that swimming straight up is no way out:
+     * Where the player arrives (slot 0's: a run's own is shifted by its slot): 90 blocks under the surface (so that swimming straight up is no way out:
      * {@link tremor.client.depth.DepthClient} slows it more and more over the last 35), 109 over the floor.
      */
     public static final double ARRIVE_X = 0.5, ARRIVE_Y = SURFACE_Y - 90, ARRIVE_Z = 0.5;
@@ -86,7 +87,8 @@ public final class Depth {
 
     enum Phase { ENTERING, INSIDE, ENDING }
 
-    private static Event event;
+    /** The events by their run's id. */
+    private static final Map<Integer, Event> events = new java.util.LinkedHashMap<>();
     /** True while this class moves its player across dimensions, so that the move does not end the event. */
     private static boolean moving;
     private static int visibility = 48, skin = TremorDepthPayload.EATEN;
@@ -127,10 +129,56 @@ public final class Depth {
      */
     private static int autopilot;
 
-    private static final class Event {
+    /**
+     * What belongs to one member of a run, apart from the run's own scene (the seed, the route, the creature, the
+     * tunnels and the oil): who they are and their home, their body's peace, the air they took in each shelter, their
+     * lantern and its lights, the lamps they let go, their things in the lamp room's barrels, how their run ended for
+     * them. One per run for now.
+     */
+    private static final class Member {
         final UUID player;
         final ResourceKey<Level> fromLevel;
         final Vec3 fromPos;
+        /** Decompression sickness: rising too fast or too high in the open water. */
+        final tremor.core.depth.DepthBends bends = new tremor.core.depth.DepthBends();
+        /** Seconds the player has breathed in each shelter, by its number. */
+        final double[] sheltered = new double[DepthRoute.SHELTERS + 1];
+        /** What the player is told when brought back at the end of a run in play. */
+        String said;
+        /** A totem of undying answered a killing blow: the stage begins again ({@link #saved}). An oil barring a
+         * crossing caught them, not the pursuer (for the death's message). */
+        boolean saved, barred;
+        /** The barrels of the player's own things in the lamp room ({@link #things}): the store's entry in each slot. */
+        final Map<BlockPos, tremor.entity.Belly.KeptItem[]> thingsAt = new java.util.LinkedHashMap<>();
+        /** The lantern's lights now, by place, and their levels. */
+        final Map<BlockPos, Integer> lights = new HashMap<>();
+        /** Those of the lantern's lights that stand in air (dry, like a pocket's own, so told apart by place). */
+        final java.util.Set<BlockPos> airLights = new java.util.HashSet<>();
+        /** Whether the lantern is on ultraviolet, what is left of its charge (0..1), and whether it holds the oil now. */
+        boolean uv, held;
+        /** Whether the attack key is held with the lamp (the client says so), which the ultraviolet shines for. */
+        boolean uvKey;
+        /** The lamps floating in the water, let go (the plain one given so on arrival, or either dropped). */
+        final java.util.List<net.minecraft.world.entity.item.ItemEntity> floating = new java.util.ArrayList<>();
+        double charge = 1;
+        /** Whether the player is cranking the lamp's generator now (holding the use key with it). */
+        boolean cranking;
+        /** Whether the player has been told the ultraviolet's key (on first having the lamp) and the crank's (when the
+         * charge first ran out): once each a run, in the action bar, by the keys' real bindings. */
+        boolean uvHinted, crankHinted;
+
+        Member(UUID player, TrialRuns.Home home) {
+            this.player = player;
+            fromLevel = home.level();
+            fromPos = home.pos();
+        }
+    }
+
+    private static final class Event {
+        final TrialRuns.Run run;
+        final Member m;
+        /** This run's arrival (the slot's shift of {@link #ARRIVE_X}, {@link #ARRIVE_Z}). */
+        final double arriveX, arriveZ;
         final boolean play;
         /**
          * The route of this run: at first from the arrival, as the seed draws it; in play laid anew when the first
@@ -147,33 +195,23 @@ public final class Depth {
         double wayX = 1, wayZ;
         boolean wayChosen;
         /** Where the first frame is played: the arrival, and in play wherever the player goes meanwhile. */
-        final tremor.core.depth.DepthAnchor anchor = new tremor.core.depth.DepthAnchor(ARRIVE_X, ARRIVE_Y, ARRIVE_Z);
+        final tremor.core.depth.DepthAnchor anchor;
         /** Ticks the player has been out of bounds ({@link tremor.core.depth.DepthLunge}); the game tick the lunge
          * began, -1: not; and where under the player it rises (eased after them). */
         int outTicks;
-        /** Decompression sickness: rising too fast or too high in the open water. */
-        final tremor.core.depth.DepthBends bends = new tremor.core.depth.DepthBends();
         long lunge = -1;
         double lungeX, lungeZ, lookX = 1, lookZ;
         /** Game time the creature set off after the player along the route; -1: not yet. */
         long chase = -1;
         /** The creature hunting the player once it has set off ({@link tremor.core.depth.DepthHunt}). */
         tremor.core.depth.DepthHunt hunt;
-        /** Game tick each shelter was eaten at, by its number; -1: not yet. Seconds the player has breathed in each. */
+        /** Game tick each shelter was eaten at, by its number; -1: not yet. */
         final long[] eaten = new long[DepthRoute.SHELTERS + 1];
-        final double[] sheltered = new double[DepthRoute.SHELTERS + 1];
         /** The player's middle a tick ago and their velocity (blocks a second, eased over a few ticks). */
         Vec3 lastCentre, velocity = Vec3.ZERO;
         /** For the report: the least and the summed distance behind while the player swam, and over how many ticks. */
         double least = Double.MAX_VALUE, sumBehind;
         int swum, lastShelter;
-        /** What the player is told when brought back at the end of a run in play. */
-        String said;
-        /** A totem of undying answered a killing blow: the stage begins again ({@link #saved}). An oil barring a
-         * crossing caught them, not the pursuer (for the death's message). */
-        boolean saved, barred;
-        /** The barrels of the player's own things in the lamp room ({@link #things}): the store's entry in each slot. */
-        final Map<BlockPos, tremor.entity.Belly.KeptItem[]> thingsAt = new java.util.LinkedHashMap<>();
         Phase phase = Phase.ENTERING;
         int ticks;
         long start = -1;
@@ -189,14 +227,12 @@ public final class Depth {
         final java.util.ArrayDeque<Piece> laying = new java.util.ArrayDeque<>();
         long layWorst;
         int layTicks;
+        /** Whether its route waited for another run's build (logged once). */
+        boolean waitedTurn;
         /** Lights this run built that the lantern must never take (the hole's). */
         final java.util.Set<BlockPos> keep = new java.util.HashSet<>();
         /** Each shelter's blocks by its number on the route, outside last. */
         final Map<Integer, java.util.List<BlockPos>> shelters = new HashMap<>();
-        /** The lantern's lights now, by place, and their levels. */
-        final Map<BlockPos, Integer> lights = new HashMap<>();
-        /** Those of the lantern's lights that stand in air (dry, like a pocket's own, so told apart by place). */
-        final java.util.Set<BlockPos> airLights = new java.util.HashSet<>();
         /** Started at the wall's hole ({@code /tremor depth tunnels}): no first frame, no route behind. */
         final boolean direct;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
@@ -217,23 +253,11 @@ public final class Depth {
         long searAt = Long.MIN_VALUE;
         /** Seconds the pursuer has lurked under the pocket the player is in, for its ink creeping on. */
         double lurkFor;
-        /** Whether the lantern is on ultraviolet, what is left of its charge (0..1), and whether it holds the oil now. */
-        boolean uv, held;
-        /** Whether the attack key is held with the lamp (the client says so), which the ultraviolet shines for. */
-        boolean uvKey;
         /** The barring oils whose first lighting has been logged (for the proof), by their index in the hunt's list. */
         long barLogged;
-        /** The lamps floating in the water, let go (the plain one given so on arrival, or either dropped). */
-        final java.util.List<net.minecraft.world.entity.item.ItemEntity> floating = new java.util.ArrayList<>();
         /** This run's mark on its lamps let go, so that one met again after the run (in a chunk saved meanwhile) is
          * known for a stale one. */
         final String runTag = "tremor_depth_run_" + UUID.randomUUID();
-        double charge = 1;
-        /** Whether the player is cranking the lamp's generator now (holding the use key with it). */
-        boolean cranking;
-        /** Whether the player has been told the ultraviolet's key (on first having the lamp) and the crank's (when the
-         * charge first ran out): once each a run, in the action bar, by the keys' real bindings. */
-        boolean uvHinted, crankHinted;
         /** This run's numbers by the world's difficulty when it began. */
         final tremor.core.depth.DepthAct act;
         /** Game time the player's head came out of the water in the cave and the tunnel's mouth began to fall in; -1:
@@ -271,19 +295,21 @@ public final class Depth {
         /** The ground the lamp room's rock was put over, to be put back when the run ends. */
         final Map<BlockPos, BlockState> ground = new HashMap<>();
 
-        Event(ServerPlayer p, ResourceKey<Level> fromLevel, Vec3 fromPos) {
-            player = p.getUUID();
-            this.fromLevel = fromLevel;
-            this.fromPos = fromPos;
+        Event(ServerPlayer p, TrialRuns.Run run) {
+            this.run = run;
+            m = new Member(p.getUUID(), run.home(p.getUUID()));
+            arriveX = ARRIVE_X + run.dx;
+            arriveZ = ARRIVE_Z + run.dz;
+            anchor = new tremor.core.depth.DepthAnchor(arriveX, ARRIVE_Y, arriveZ);
             this.play = nextPlay;
             this.seed = nextSeed != null ? nextSeed : new java.util.Random().nextLong();
             nextSeed = null;
-            this.route = DepthRoute.of(seed, ARRIVE_X, ARRIVE_Y, ARRIVE_Z);
+            this.route = DepthRoute.of(seed, arriveX, ARRIVE_Y, arriveZ);
             long tunnelSeed = seed;
             this.tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> DepthTunnels.of(tunnelSeed));
-            this.routeX = ARRIVE_X;
+            this.routeX = arriveX;
             this.routeY = ARRIVE_Y;
-            this.routeZ = ARRIVE_Z;
+            this.routeZ = arriveZ;
             this.up = nextUp;
             this.direct = nextDirect;
             nextDirect = false;
@@ -336,6 +362,42 @@ public final class Depth {
     private Depth() {
     }
 
+    /** The event of {@code player}, or null. */
+    private static Event of(UUID player) {
+        for (Event e : events.values()) {
+            if (e.m.player.equals(player)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /** The event of the player giving a command, or null. */
+    private static Event of(CommandContext<CommandSourceStack> ctx) {
+        ServerPlayer player = ctx.getSource().getPlayer();
+        return player == null ? null : of(player.getUUID());
+    }
+
+    /**
+     * Ends the event of {@code player}, returning it (or null). A route still being built gives the next run its turn
+     * ({@link TrialRuns#build}).
+     */
+    private static Event remove(UUID player) {
+        Event e = of(player);
+        if (e != null) {
+            events.remove(e.run.id);
+            if (!e.laying.isEmpty()) {
+                TrialRuns.built(e.run);
+            }
+        }
+        return e;
+    }
+
+    /** Whether the Depth holds {@code run} now. */
+    public static boolean holds(TrialRuns.Run run) {
+        return events.containsKey(run.id);
+    }
+
     public static boolean is(Level level) {
         return level.dimension() == KEY;
     }
@@ -376,7 +438,7 @@ public final class Depth {
                 .then(Commands.literal("climb").executes(Depth::climbCommand))
                 .then(Commands.literal("seep").executes(ctx -> {
                     // A film's: the roof cracks and trickles ahead of the player now ({@link #seep}).
-                    Event e = event;
+                    Event e = of(ctx);
                     if (e == null || e.inTunnels < 0) {
                         ctx.getSource().sendFailure(Component.literal("Not in the tunnels"));
                         return 0;
@@ -499,15 +561,20 @@ public final class Depth {
     private static int enter(CommandContext<CommandSourceStack> ctx, boolean play) throws CommandSyntaxException {
         nextPlay = play;
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event != null) {
-            ctx.getSource().sendFailure(Component.literal("The Depth is already in use"));
-            return 0;
-        }
         if (player.server.getLevel(KEY) == null) {
             ctx.getSource().sendFailure(Component.literal("The Depth dimension is missing"));
             return 0;
         }
-        event = new Event(player, player.level().dimension(), player.position());
+        // The player's own run if they are in one (a film's way in from the wasteland), else one of their own.
+        TrialRuns.Run run = TrialRuns.of(player);
+        if (run == null) {
+            run = TrialRuns.open(player);
+        }
+        if (run == null || events.containsKey(run.id)) {
+            ctx.getSource().sendFailure(Component.literal("The Depth is already in use"));
+            return 0;
+        }
+        events.put(run.id, new Event(player, run));
         blackout(player, true, FADE_IN_TICKS);
         ctx.getSource().sendSuccess(() -> Component.literal("Into the Depth: visibility " + visibility + ", "
                 + skinName() + (play ? ", play" : ", the scene alone")), false);
@@ -518,29 +585,23 @@ public final class Depth {
      * Into the Depth from a screen already black (the end of the wasteland), the way back being where the player came
      * from before that: the move is now, the scene starts once the chunks around have come.
      */
-    /** Whether {@link #enterFromDark} would take a player now: the Depth is one scene for the whole server. */
-    /** Whether the Depth holds a player now. */
-    public static boolean busy() {
-        return event != null;
-    }
-
-    public static boolean free(net.minecraft.server.MinecraftServer server) {
-        return event == null && server.getLevel(KEY) != null;
-    }
-
-    public static void enterFromDark(ServerPlayer player, ResourceKey<Level> fromLevel, Vec3 fromPos) {
-        if (event != null || player.server.getLevel(KEY) == null) {
-            return;
+    /** The run handed on from the wasteland; false (nothing done) if the Depth holds it already or is missing. */
+    public static boolean enterFromDark(ServerPlayer player, TrialRuns.Run run) {
+        if (events.containsKey(run.id) || player.server.getLevel(KEY) == null) {
+            return false;
         }
         nextPlay = true;
-        event = new Event(player, fromLevel, fromPos);
-        event.ticks = FADE_IN_TICKS - 1;
+        Event e = new Event(player, run);
+        e.ticks = FADE_IN_TICKS - 1;
+        events.put(run.id, e);
+        return true;
     }
 
     private static int lookCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event != null && event.player.equals(player.getUUID())) {
-            send(event, player);
+        Event ev = of(player.getUUID());
+        if (ev != null) {
+            send(ev, player);
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: visibility " + visibility + ", " + skinName()),
                 false);
@@ -553,8 +614,9 @@ public final class Depth {
             eye.then(Commands.literal(tremor.core.depth.DepthLook.EYES[n]).executes(ctx -> {
                 eyeLook = look;
                 ServerPlayer player = ctx.getSource().getPlayerOrException();
-                if (event != null && event.player.equals(player.getUUID())) {
-                    send(event, player);
+                Event ev = of(player.getUUID());
+                if (ev != null) {
+                    send(ev, player);
                 }
                 ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the eye "
                         + tremor.core.depth.DepthLook.EYES[look]), false);
@@ -567,8 +629,9 @@ public final class Depth {
     private static int eyeCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         eyeWidth = DoubleArgumentType.getDouble(ctx, "width");
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event != null && event.player.equals(player.getUUID())) {
-            send(event, player);
+        Event ev = of(player.getUUID());
+        if (ev != null) {
+            send(ev, player);
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the eye " + eyeWidth + " blocks wide"), false);
         return 1;
@@ -577,8 +640,8 @@ public final class Depth {
     /** Sets the creature on its way as if it had set off {@code seconds} ago (a film's shortcut). */
     private static int chaseCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
-        if (e == null || !e.playing || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null || !e.playing || e.phase != Phase.INSIDE) {
             ctx.getSource().sendFailure(Component.literal("Not on the Depth's route"));
             return 0;
         }
@@ -606,8 +669,8 @@ public final class Depth {
      */
     private static int wayCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
-        if (e == null || !e.play || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null || !e.play || e.phase != Phase.INSIDE) {
             ctx.getSource().sendFailure(Component.literal("Not in the Depth's play"));
             return 0;
         }
@@ -625,9 +688,9 @@ public final class Depth {
      */
     private static int climbCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
+        Event e = of(player.getUUID());
         java.util.List<int[]> climb = e == null ? java.util.List.of() : e.tunnels().climb();
-        if (e == null || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID()) || climb.isEmpty()) {
+        if (e == null || e.phase != Phase.INSIDE || climb.isEmpty()) {
             ctx.getSource().sendFailure(Component.literal("No way out to climb here"));
             return 0;
         }
@@ -652,8 +715,9 @@ public final class Depth {
         autopilot = mode;
         // Told at once, for the wasteland's runner too (it reads it from the same payload).
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event != null && event.player.equals(player.getUUID())) {
-            sendHunt(event, player);
+        Event ev = of(player.getUUID());
+        if (ev != null) {
+            sendHunt(ev, player);
         } else {
             PacketDistributor.sendToPlayer(player, new tremor.network.TremorHuntPayload(false, 0, 0, 0, 1, 0, 0, new long[0],
                     -1, 0, 0, 0, 0, 0, 1, 0, 1, mode, 3));
@@ -687,8 +751,8 @@ public final class Depth {
     /** The scene played on from {@code seconds} in (also the film's phases, {@link DepthFilmCommand}). */
     static int at(CommandContext<CommandSourceStack> ctx, double seconds) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
-        if (e == null || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null || e.phase != Phase.INSIDE) {
             ctx.getSource().sendFailure(Component.literal("Not in the Depth's scene"));
             return 0;
         }
@@ -699,7 +763,7 @@ public final class Depth {
 
     private static int leaveCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event == null || !event.player.equals(player.getUUID())) {
+        if (of(player.getUUID()) == null) {
             ctx.getSource().sendFailure(Component.literal("Not in the Depth"));
             return 0;
         }
@@ -708,8 +772,12 @@ public final class Depth {
         return 1;
     }
 
+    /** {@code /tremor depth status}: the asking player's run (or the only one), then every run. */
     private static int statusCommand(CommandContext<CommandSourceStack> ctx) {
-        Event e = event;
+        Event e = of(ctx);
+        if (e == null && events.size() == 1) {
+            e = events.values().iterator().next();
+        }
         String text;
         if (e == null) {
             text = "Depth: no event; visibility " + visibility + ", " + skinName();
@@ -717,7 +785,7 @@ public final class Depth {
             double t = e.phase != Phase.INSIDE && e.start < 0 ? 0 : (ctx.getSource().getLevel().getGameTime() - e.start) / 20.0;
             Vec3 at = ctx.getSource().getPosition();
             text = String.format(java.util.Locale.ROOT, "Depth: %s, %s at %.1f s, visibility %d, %s, lantern %d lights, player at %.1f %.2f %.1f",
-                    e.phase, part(e, t), t, visibility, skinName(), e.lights.size(), at.x, at.y, at.z);
+                    e.phase, part(e, t), t, visibility, skinName(), e.m.lights.size(), at.x, at.y, at.z);
             if (e.play) {
                 StringBuilder route = new StringBuilder(String.format(java.util.Locale.ROOT, "; route %d, %.0f blocks:",
                         e.seed, e.route.length()));
@@ -741,6 +809,9 @@ public final class Depth {
                         tn.loops().stream().map(java.util.Arrays::toString).toList());
             }
         }
+        if (!events.isEmpty()) {
+            text += "\n" + TrialRuns.describe();
+        }
         String said = text;
         ctx.getSource().sendSuccess(() -> Component.literal(said), false);
         return 1;
@@ -761,18 +832,19 @@ public final class Depth {
     // ---- the timeline ----
 
     public static void onServerTick(ServerTickEvent.Post tick) {
-        Event e = event;
-        if (e == null) {
-            return;
+        for (Event e : java.util.List.copyOf(events.values())) {
+            tick(e, tick.getServer());
         }
-        MinecraftServer server = tick.getServer();
-        ServerPlayer player = server.getPlayerList().getPlayer(e.player);
+    }
+
+    private static void tick(Event e, MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayer(e.m.player);
         ServerLevel level = server.getLevel(KEY);
         if (player == null || level == null) {
-            event = null;
+            remove(e.m.player);
             return;
         }
-        if (e.saved) {
+        if (e.m.saved) {
             again(e, player, level);
             return;
         }
@@ -780,13 +852,17 @@ public final class Depth {
         holdFloating(e);
         switch (e.phase) {
             case ENTERING -> {
+                if (e.ticks == FADE_IN_TICKS && e.play && e.direct && !TrialRuns.build(e.run)) {
+                    e.ticks--; // a run at the hole is built at once: under its black until no other run builds
+                    break;
+                }
                 if (e.ticks == FADE_IN_TICKS) {
                     moving = true;
                     try {
                         // The player's own view is kept: the mod never turns their head. A run at the hole puts them
                         // three blocks out from it, their eyes level with it.
                         Vec3 to = e.direct ? Vec3.atCenterOf(e.mouth).add(-3 * e.facing[0], -1.62, -3 * e.facing[1])
-                                : new Vec3(ARRIVE_X, ARRIVE_Y, ARRIVE_Z);
+                                : new Vec3(e.arriveX, ARRIVE_Y, e.arriveZ);
                         player.teleportTo(level, to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot());
                     } finally {
                         moving = false;
@@ -804,6 +880,7 @@ public final class Depth {
                         buildShelters(e, level);
                         buildWall(e, level);
                         buildTunnels(e, level);
+                        TrialRuns.built(e.run);
                     }
                     floatLamp(e, player, level);
                     send(e, player);
@@ -844,7 +921,7 @@ public final class Depth {
                 if (e.up && !e.wayChosen && !e.direct && t >= DepthMotion.WAY_AT) {
                     chooseWay(e, player);
                 }
-                if (e.play && t >= DepthMotion.END && !e.playing) {
+                if (e.play && t >= DepthMotion.END && !e.playing && (e.direct || layTurn(e))) {
                     // The first frame is over: from here the air is vanilla's, running down under water as always.
                     e.playing = true;
                     player.removeEffect(MobEffects.WATER_BREATHING);
@@ -885,15 +962,15 @@ public final class Depth {
                     breakShelters(e, level);
                 }
                 if (e.ticks == FADE_OUT_TICKS + 2) {
-                    String said = e.said;
+                    String said = e.m.said;
                     // Being taken is a death (TrialRules), dealt under the black: the game's own death ends the run
                     // (onLivingDeath), a totem begins the stage again (saved). Home unharmed only where no blow is dealt.
                     if (said != null && !"You got out".equals(said) && TrialRules.take(player, e.lunge >= 0 ? TrialRules.BELOW
-                            : e.inTunnels < 0 ? TrialRules.DEPTH : e.barred ? TrialRules.BAR : TrialRules.OIL)) {
+                            : e.inTunnels < 0 ? TrialRules.DEPTH : e.m.barred ? TrialRules.BAR : TrialRules.OIL)) {
                         return;
                     }
                     bringBack(player);
-                    if ("You got out".equals(said) && tremor.wasteland.BellyEnding.enterFromDark(player)) {
+                    if ("You got out".equals(said) && tremor.wasteland.BellyEnding.enterFromDark(player, e.run)) {
                         return; // first the belly's ending, under the same black; home after it
                     }
                     blackout(player, false, FADE_OUT_TICKS);
@@ -929,39 +1006,39 @@ public final class Depth {
         boolean plain = holdsPlainLamp(player);
         // The plain lamp falters as the oil closes in behind (the owner could not tell when to turn): its beam flickers
         // and dims, more the nearer it is, never quite out; the client flickers its lens and its sputter by the same.
-        e.falter = plain && !e.uv && e.oilHunt != null ? tremor.core.depth.DepthLampFalter.dim(
+        e.falter = plain && !e.m.uv && e.oilHunt != null ? tremor.core.depth.DepthLampFalter.dim(
                 tremor.core.depth.DepthLampFalter.strength(e.oilHunt.behind()), level.getGameTime(), e.seed) : 0;
-        for (int n = 0; n < BEAM_AT.length && (e.uv || plain); n++) {
+        for (int n = 0; n < BEAM_AT.length && (e.m.uv || plain); n++) {
             BlockPos pos = BlockPos.containing(eye.add(look.scale(Math.max(0.3, Math.min(BEAM_AT[n], open)))));
             if (!e.keep.contains(pos)) {
                 // Once the daylight comes down the way out, the lamp keeps under its strongest, which is the day's tone.
                 int beam = e.collapse >= 0 ? Math.min(12, BEAM_LEVEL[n]) : BEAM_LEVEL[n];
-                wanted.merge(pos, e.uv ? UV_LEVEL[n] : tremor.core.depth.DepthLampFalter.level(beam, e.falter),
+                wanted.merge(pos, e.m.uv ? UV_LEVEL[n] : tremor.core.depth.DepthLampFalter.level(beam, e.falter),
                         Math::max);
             }
         }
         floatingLampLights(e, level, wanted);
         eyeLights(e, player, level, wanted);
         oilEyeLights(e, player, level, wanted);
-        for (Map.Entry<BlockPos, Integer> old : e.lights.entrySet()) {
+        for (Map.Entry<BlockPos, Integer> old : e.m.lights.entrySet()) {
             if (!wanted.containsKey(old.getKey())) {
                 unlight(e, level, old.getKey());
             }
         }
-        e.lights.clear();
+        e.m.lights.clear();
         for (Map.Entry<BlockPos, Integer> want : wanted.entrySet()) {
             BlockPos pos = want.getKey();
             BlockState here = level.getBlockState(pos);
-            boolean dry = here.isAir() || e.airLights.contains(pos) && here.is(Blocks.LIGHT);
+            boolean dry = here.isAir() || e.m.airLights.contains(pos) && here.is(Blocks.LIGHT);
             BlockState light = Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, want.getValue())
                     .setValue(LightBlock.WATERLOGGED, !dry);
             if (here == light) {
-                e.lights.put(pos, want.getValue());
+                e.m.lights.put(pos, want.getValue());
             } else if (dry || here.is(Blocks.WATER) && here.getFluidState().isSource() || ownLight(here)) {
                 level.setBlock(pos, light, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-                e.lights.put(pos, want.getValue());
+                e.m.lights.put(pos, want.getValue());
                 if (dry) {
-                    e.airLights.add(pos);
+                    e.m.airLights.add(pos);
                 }
             }
         }
@@ -1111,7 +1188,7 @@ public final class Depth {
         // the route sets off back the way it came (the old: toward -z).
         double ax = e.up ? -e.wayX : 0, az = e.up ? -e.wayZ : -1;
         e.routeX = c.x;
-        e.routeY = Math.max(ARRIVE_Y - 25, Math.min(ROUTE_TOP, c.y));
+        e.routeY = Math.max(ARRIVE_Y - 25, Math.min(ROUTE_TOP, c.y)); // the depth band is one for every slot
         e.routeZ = c.z;
         e.routeYaw = Math.atan2(ax, -az);
         e.routeLegs = level.getDifficulty().getId();
@@ -1163,17 +1240,17 @@ public final class Depth {
      * shows: whole, it hurts, a point a second (the game's own hurt: its sound, its red flash).
      */
     private static void bends(Event e, ServerPlayer player, ServerLevel level) {
-        double was = e.bends.sickness();
+        double was = e.m.bends.sickness();
         double mid = player.getY() + player.getBbHeight() / 2;
-        e.bends.step(mid, tremor.core.depth.DepthBends.top(e.route),
+        e.m.bends.step(mid, tremor.core.depth.DepthBends.top(e.route),
                 tremor.core.depth.DepthBends.sheltered(e.route, player.getX(), mid, player.getZ()));
-        if (e.bends.sickness() > 0 && was == 0) {
+        if (e.m.bends.sickness() > 0 && was == 0) {
             Tremor.LOGGER.info("depth: the bends at {} ({} over the route's top)", String.format(java.util.Locale.ROOT,
                     "%.1f", player.getY()), String.format(java.util.Locale.ROOT, "%.1f", player.getY()
                     - tremor.core.depth.DepthBends.top(e.route)));
             status(player, "BENDS");
         }
-        if (e.bends.sickness() >= 1 && level.getGameTime() % 20 == 0 && !player.isCreative() && !player.isSpectator()) {
+        if (e.m.bends.sickness() >= 1 && level.getGameTime() % 20 == 0 && !player.isCreative() && !player.isSpectator()) {
             player.hurt(new net.minecraft.world.damagesource.DamageSource(level.registryAccess()
                     .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE)
                     .getHolderOrThrow(TrialRules.DEPTH)), 1);
@@ -1191,7 +1268,7 @@ public final class Depth {
             // No bounds before the route is laid: until the creature has come, looked and left, a player who strays
             // is simply where that happens (DepthAnchor). After it the bounds are the route's.
             boolean laid = e.routeFirst > 0;
-            e.outTicks = laid && tremor.core.depth.DepthLunge.out(c.x, c.y, c.z, e.route, ARRIVE_X, ARRIVE_Z)
+            e.outTicks = laid && tremor.core.depth.DepthLunge.out(c.x, c.y, c.z, e.route, e.arriveX, e.arriveZ)
                     ? e.outTicks + 1 : 0;
             if (e.outTicks < tremor.core.depth.DepthLunge.OUT_FOR * 20) {
                 return;
@@ -1306,7 +1383,7 @@ public final class Depth {
                 in = i;
                 e.lastShelter = Math.max(e.lastShelter, i);
                 if (near) {
-                    e.sheltered[i] += 0.05;
+                    e.m.sheltered[i] += 0.05;
                 }
             }
         }
@@ -1318,7 +1395,7 @@ public final class Depth {
                 at = i;
             }
         }
-        boolean lurking = at > 0 && tremor.core.chase.ChasePace.lurks(tuning, e.sheltered[at]);
+        boolean lurking = at > 0 && tremor.core.chase.ChasePace.lurks(tuning, e.m.sheltered[at]);
         double[] hold = null;
         if (lurking) {
             // Beside the throat's foot, on the side away from the way on.
@@ -1446,12 +1523,12 @@ public final class Depth {
 
     /** The end of a run in play: the screen goes black, then the player is brought back and told {@code said}. */
     private static void finish(Event e, ServerPlayer player, ServerLevel level, String said, String part) {
-        tremor.lair.Lairs.trialOver(player, "OUT".equals(part), e.fromLevel, e.fromPos); // a win ends the pool or lair
+        tremor.lair.Lairs.trialOver(player, "OUT".equals(part), e.m.fromLevel, e.m.fromPos); // a win ends the pool or lair
         tremor.sound.TrialCues.depthEnd(player, "OUT".equals(part), e.inTunnels >= 0, e.lunge >= 0);
         clearBeam(e, level);
         e.phase = Phase.ENDING;
         e.ticks = 0;
-        e.said = said;
+        e.m.said = said;
         status(player, part);
         blackout(player, true, FADE_OUT_TICKS);
     }
@@ -1505,7 +1582,23 @@ public final class Depth {
         if (e.laying.isEmpty()) {
             Tremor.LOGGER.info("depth: the route built in {} more ticks, the slowest {} ms", e.layTicks,
                     String.format(java.util.Locale.ROOT, "%.1f", e.layWorst / 1e6));
+            TrialRuns.built(e.run);
         }
+    }
+
+    /**
+     * Whether the route may be laid now: no other run is building ({@link TrialRuns#build}); else the first frame
+     * holds a little longer, its creature gone, the air still given.
+     */
+    private static boolean layTurn(Event e) {
+        if (TrialRuns.build(e.run)) {
+            return true;
+        }
+        if (!e.waitedTurn) {
+            e.waitedTurn = true;
+            Tremor.LOGGER.info("depth: {} waits for another run's build to lay its route", e.run);
+        }
+        return false;
     }
 
     /** Server time the route's building may take a tick ({@link #lay}), as the belly's ending's forming takes. */
@@ -1792,7 +1885,7 @@ public final class Depth {
      * them when the run ends stays the belly's ({@link #keepThings}).
      */
     private static void things(Event e, ServerLevel level) {
-        java.util.List<tremor.entity.Belly.KeptItem> kept = tremor.entity.Belly.thingsOf(level.getServer(), e.player);
+        java.util.List<tremor.entity.Belly.KeptItem> kept = tremor.entity.Belly.thingsOf(level.getServer(), e.m.player);
         java.util.List<int[]> cells = tremor.core.depth.DepthThings.cells(e.tunnels(),
                 tremor.core.depth.DepthThings.barrels(kept.size()));
         for (int n = 0; n < cells.size(); n++) {
@@ -1811,7 +1904,7 @@ public final class Depth {
                         in[slot] = kept.get(i);
                     }
                 }
-                e.thingsAt.put(pos, in);
+                e.m.thingsAt.put(pos, in);
                 Tremor.LOGGER.info("depth: a barrel of the player's own things at {} {} {}", pos.getX(), pos.getY(), pos.getZ());
             }
         }
@@ -1826,7 +1919,7 @@ public final class Depth {
     private static void keepThings(Event e, ServerLevel level) {
         java.util.List<net.minecraft.world.item.ItemStack> changed = new java.util.ArrayList<>();
         int gone = 0;
-        for (Map.Entry<BlockPos, tremor.entity.Belly.KeptItem[]> at : e.thingsAt.entrySet()) {
+        for (Map.Entry<BlockPos, tremor.entity.Belly.KeptItem[]> at : e.m.thingsAt.entrySet()) {
             net.minecraft.world.Container box = level.getBlockEntity(at.getKey()) instanceof net.minecraft.world.Container c ? c : null;
             for (int slot = 0; slot < at.getValue().length; slot++) {
                 net.minecraft.world.item.ItemStack now = box == null ? net.minecraft.world.item.ItemStack.EMPTY : box.getItem(slot);
@@ -1843,12 +1936,12 @@ public final class Depth {
                 }
             }
         }
-        if (!e.thingsAt.isEmpty()) {
-            tremor.entity.Belly.keepThings(level.getServer(), e.player, changed);
+        if (!e.m.thingsAt.isEmpty()) {
+            tremor.entity.Belly.keepThings(level.getServer(), e.m.player, changed);
             Tremor.LOGGER.info("depth: the things' barrels put away: {} stacks taken out or changed, {} kept anew", gone,
                     changed.stream().filter(st -> !st.isEmpty()).count());
         }
-        e.thingsAt.clear();
+        e.m.thingsAt.clear();
     }
 
     /**
@@ -1907,7 +2000,7 @@ public final class Depth {
             if (e.tunnels().inCaveAir(eye[0], eye[1], eye[2])) {
                 e.out = now;
                 // The shore the way out comes up on is made ready now, out of sight, so the climb out is only a move.
-                tremor.wasteland.BellyEnding.prepare(player, e.fromLevel, e.fromPos);
+                tremor.wasteland.BellyEnding.prepare(player, e.run);
                 Tremor.LOGGER.info("depth: the head out in the cave {} s into the tunnels, the oil's head {}",
                         String.format(java.util.Locale.ROOT, "%.1f", t), e.oil == null ? "not yet out"
                                 : "at cell " + along(e, e.oil.headPosition()) + " of the way");
@@ -1958,8 +2051,8 @@ public final class Depth {
                             " (%.1f behind%s)", e.oilHunt.behind(), e.oilHunt.lurking() ? ", lurking" : "")
                             + e.oilHunt.bars().stream().filter(b -> b.awake()).map(b -> String.format(java.util.Locale.ROOT,
                             "; bar %d front %.1f%s", b.crossing().at(), b.front(), b.lit() ? " lit" : "")).reduce("", String::concat),
-                    (e.uv ? ", ultraviolet" + (e.held ? " on it" : "") : "")
-                            + String.format(java.util.Locale.ROOT, ", charge %.2f", e.charge));
+                    (e.m.uv ? ", ultraviolet" + (e.m.held ? " on it" : "") : "")
+                            + String.format(java.util.Locale.ROOT, ", charge %.2f", e.m.charge));
         }
         if (e.oilHunt == null) {
             e.oilHunt = new tremor.core.depth.DepthOilHunt(e.tunnels(), e.act,
@@ -1982,7 +2075,7 @@ public final class Depth {
             e.searAt = Long.MIN_VALUE;
             if (e.oil != null) {
                 Vec3 head = e.world(e.oil.headPosition());
-                oilLit = e.uv && lit(player, level, head, UV_REACH + UV_EDGE);
+                oilLit = e.m.uv && lit(player, level, head, UV_REACH + UV_EDGE);
                 oilPush = eye.distanceTo(head) < UV_REACH;
             }
             java.util.List<tremor.core.depth.DepthBar> bars = e.oilHunt.bars();
@@ -1996,10 +2089,10 @@ public final class Depth {
                 // Lit if the beam falls on any of it, not only its front.
                 barLit[n] = false;
                 for (long cell : bars.get(n).filled()) {
-                    barLit[n] |= e.uv && lit(player, level, Vec3.atCenterOf(e.cell(cell)), UV_REACH + UV_EDGE);
+                    barLit[n] |= e.m.uv && lit(player, level, Vec3.atCenterOf(e.cell(cell)), UV_REACH + UV_EDGE);
                 }
                 barPush[n] = eye.distanceTo(at) < UV_REACH;
-                if (e.uv && bars.get(n).awake() && (e.barLogged & 1L << n) == 0
+                if (e.m.uv && bars.get(n).awake() && (e.barLogged & 1L << n) == 0
                         && (barLit[n] || e.ticks % 4 == 0)) {
                     logBarSight(e, player, bars.get(n), n, barLit[n]);
                 }
@@ -2011,11 +2104,11 @@ public final class Depth {
             var caught = e.oilHunt.tick(0.05, new tremor.core.depth.DepthOilHunt.Input(target(e, player), c,
                     along < 0 ? -1000 : along, pocket, oilLit, oilPush, barLit, barPush));
             tremor.sound.TrialCues.bars(level, bars, cell -> Vec3.atCenterOf(e.cell(cell))); // one welling out is heard
-            e.held = e.oil != null && e.oil.lit();
-            if (e.held && e.searAt == Long.MIN_VALUE) {
+            e.m.held = e.oil != null && e.oil.lit();
+            if (e.m.held && e.searAt == Long.MIN_VALUE) {
                 e.searAt = BlockPos.containing(e.world(e.oil.headPosition())).asLong();
             }
-            if (e.uv) {
+            if (e.m.uv) {
                 sear(e, player, now);
             }
             oil(e, level);
@@ -2026,7 +2119,7 @@ public final class Depth {
                                 ? "an oil barring a crossing" : "the oil", String.format(java.util.Locale.ROOT, "%.1f", t),
                         along, String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.least()),
                         String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.mean()));
-                e.barred = caught == tremor.core.depth.DepthOilHunt.Caught.BAR;
+                e.m.barred = caught == tremor.core.depth.DepthOilHunt.Caught.BAR;
                 finish(e, player, level, "The oil took you", "CAUGHT");
                 return;
             }
@@ -2597,11 +2690,11 @@ public final class Depth {
         float stairYaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z));
         float yaw = net.minecraft.util.Mth.wrapDegrees(player.getYRot() - stairYaw), pitch = player.getXRot();
         logOut(e, tc, " up the way out");
-        tremor.lair.Lairs.trialOver(player, true, e.fromLevel, e.fromPos);
+        tremor.lair.Lairs.trialOver(player, true, e.m.fromLevel, e.m.fromPos);
         tremor.sound.TrialCues.depthEnd(player, true, e.inTunnels >= 0, e.lunge >= 0);
         status(player, "OUT");
         // Put away as when brought home, but where the player stands: the shore's move is the only one.
-        event = null;
+        events.remove(e.run.id);
         PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
         clearBeam(e, level);
         unbuild(e, level);
@@ -2720,36 +2813,36 @@ public final class Depth {
      * the player's swim and whirs the generator.
      */
     private static void charge(Event e, ServerPlayer player) {
-        boolean was = e.cranking;
-        e.cranking = cranking(player);
-        if (e.cranking != was) {
-            Tremor.LOGGER.info("depth: cranking {}", e.cranking ? "on" : "off");
+        boolean was = e.m.cranking;
+        e.m.cranking = cranking(player);
+        if (e.m.cranking != was) {
+            Tremor.LOGGER.info("depth: cranking {}", e.m.cranking ? "on" : "off");
         }
-        boolean uvWas = e.uv;
-        e.uv = e.uvKey && !e.cranking && e.charge > 0 && lampInHand(player);
-        if (e.cranking) {
-            e.charge = Math.min(1, e.charge + 0.05 / (e.act.crank() * e.act.charge()));
-        } else if (e.uv) {
-            e.charge -= 0.05 / e.act.charge();
-            if (e.charge <= 0) {
-                e.charge = 0;
-                e.uv = false;
+        boolean uvWas = e.m.uv;
+        e.m.uv = e.m.uvKey && !e.m.cranking && e.m.charge > 0 && lampInHand(player);
+        if (e.m.cranking) {
+            e.m.charge = Math.min(1, e.m.charge + 0.05 / (e.act.crank() * e.act.charge()));
+        } else if (e.m.uv) {
+            e.m.charge -= 0.05 / e.act.charge();
+            if (e.m.charge <= 0) {
+                e.m.charge = 0;
+                e.m.uv = false;
                 crankHint(e, player, false);
             }
         }
-        if (e.uv != uvWas) {
-            Tremor.LOGGER.info("depth: the lantern on {}", e.uv ? "ultraviolet" : "light");
+        if (e.m.uv != uvWas) {
+            Tremor.LOGGER.info("depth: the lantern on {}", e.m.uv ? "ultraviolet" : "light");
         }
-        if (!e.uvHinted && hasLamp(player)) {
-            e.uvHinted = true;
+        if (!e.m.uvHinted && hasLamp(player)) {
+            e.m.uvHinted = true;
             player.displayClientMessage(Component.translatable("tremor.depth.uv_hint", Component.keybind("key.attack")), true);
         }
         // The charge on the lamp itself, for its slot's bar and its lens (written in steps, not every tick).
         for (net.minecraft.world.item.ItemStack stack : player.getInventory().items) {
-            if (stack.is(tremor.item.TremorItems.UV_LAMP.get()) && Math.abs(tremor.item.UvLampItem.charge(stack) - e.charge) > 0.015
-                    || stack.is(tremor.item.TremorItems.UV_LAMP.get()) && (e.charge == 0 || e.charge == 1)
-                    && tremor.item.UvLampItem.charge(stack) != (float) e.charge) {
-                tremor.item.UvLampItem.charge(stack, (float) e.charge);
+            if (stack.is(tremor.item.TremorItems.UV_LAMP.get()) && Math.abs(tremor.item.UvLampItem.charge(stack) - e.m.charge) > 0.015
+                    || stack.is(tremor.item.TremorItems.UV_LAMP.get()) && (e.m.charge == 0 || e.m.charge == 1)
+                    && tremor.item.UvLampItem.charge(stack) != (float) e.m.charge) {
+                tremor.item.UvLampItem.charge(stack, (float) e.m.charge);
             }
         }
     }
@@ -2757,8 +2850,8 @@ public final class Depth {
     /** The crank's key, by its real binding, in the game's own manner (as it says which key dismounts): the first
      * time the charge runs out, and again whenever the ultraviolet is wanted with none left ({@code again}). */
     private static void crankHint(Event e, ServerPlayer player, boolean again) {
-        if (!e.crankHinted || again) {
-            e.crankHinted = true;
+        if (!e.m.crankHinted || again) {
+            e.m.crankHinted = true;
             player.displayClientMessage(Component.translatable("tremor.depth.crank_hint", Component.keybind("key.use")), true);
         }
     }
@@ -2790,7 +2883,7 @@ public final class Depth {
         // One plain lamp per player per run: an arrival made again (a totem's restart) while the player still carries
         // the first, or while it floats, floats no second one.
         if (player.getInventory().contains(new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.LAMP.get()))
-                || e.floating.stream().anyMatch(i -> !i.isRemoved() && i.getItem().is(tremor.item.TremorItems.LAMP.get()))) {
+                || e.m.floating.stream().anyMatch(i -> !i.isRemoved() && i.getItem().is(tremor.item.TremorItems.LAMP.get()))) {
             Tremor.LOGGER.info("depth: the player has the plain lamp already, none floated");
             return;
         }
@@ -2824,7 +2917,7 @@ public final class Depth {
         item.setUnlimitedLifetime();
         item.addTag(LAMP_TAG);
         item.addTag(e.runTag);
-        e.floating.add(item);
+        e.m.floating.add(item);
     }
 
     /**
@@ -2832,8 +2925,8 @@ public final class Depth {
      * plain lamp's light where it floats, in the beam's own way (a light block in its water or air).
      */
     private static void floatingLampLights(Event e, ServerLevel level, Map<BlockPos, Integer> wanted) {
-        e.floating.removeIf(item -> item.isRemoved() || item.level() != level);
-        for (var item : e.floating) {
+        e.m.floating.removeIf(item -> item.isRemoved() || item.level() != level);
+        for (var item : e.m.floating) {
             if (item.getItem().is(tremor.item.TremorItems.LAMP.get())) {
                 BlockPos pos = BlockPos.containing(item.position().add(0, 0.2, 0));
                 if (!e.keep.contains(pos)) {
@@ -2848,7 +2941,7 @@ public final class Depth {
      * between added up and a lamp rose four blocks in a minute.
      */
     private static void holdFloating(Event e) {
-        for (var item : e.floating) {
+        for (var item : e.m.floating) {
             Vec3 v = item.getDeltaMovement();
             item.setDeltaMovement(v.x * 0.5, 0, v.z * 0.5);
         }
@@ -2863,7 +2956,7 @@ public final class Depth {
      */
     public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent join) {
         var tags = join.getEntity().getTags();
-        if (!join.getLevel().isClientSide() && tags.contains(LAMP_TAG) && (event == null || !tags.contains(event.runTag))) {
+        if (!join.getLevel().isClientSide() && tags.contains(LAMP_TAG) && events.values().stream().noneMatch(e -> tags.contains(e.runTag))) {
             join.setCanceled(true);
         } else if (!join.getLevel().isClientSide() && join.getLevel().dimension() == KEY
                 && join.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item && item.getOwner() == null) {
@@ -2871,7 +2964,7 @@ public final class Depth {
             // outside a run any lamp left from before lamps were marked: never picked up.
             var stack = item.getItem();
             if (stack.is(Blocks.LANTERN.asItem()) || stack.is(Blocks.BARREL.asItem()) || stack.is(Blocks.GLOW_LICHEN.asItem())
-                    || event == null && (stack.is(tremor.item.TremorItems.LAMP.get()) || stack.is(tremor.item.TremorItems.UV_LAMP.get()))) {
+                    || events.isEmpty() && (stack.is(tremor.item.TremorItems.LAMP.get()) || stack.is(tremor.item.TremorItems.UV_LAMP.get()))) {
                 join.setCanceled(true);
             }
         }
@@ -2893,9 +2986,9 @@ public final class Depth {
     /** A lamp dropped during a run floats where it was let go and can be picked up again. */
     public static void onItemToss(net.neoforged.neoforge.event.entity.item.ItemTossEvent toss) {
         var stack = toss.getEntity().getItem();
-        if (event != null && event.player.equals(toss.getPlayer().getUUID())
-                && (stack.is(tremor.item.TremorItems.LAMP.get()) || stack.is(tremor.item.TremorItems.UV_LAMP.get()))) {
-            floating(event, toss.getEntity());
+        Event e = of(toss.getPlayer().getUUID());
+        if (e != null && (stack.is(tremor.item.TremorItems.LAMP.get()) || stack.is(tremor.item.TremorItems.UV_LAMP.get()))) {
+            floating(e, toss.getEntity());
         }
     }
 
@@ -2910,17 +3003,17 @@ public final class Depth {
      * a button; let go, it is the ordinary beam again.
      */
     public static void onUvKey(net.minecraft.world.entity.player.Player player, boolean held) {
-        if (event != null && event.player.equals(player.getUUID()) && event.playing && event.phase == Phase.INSIDE
-                && player instanceof ServerPlayer sp) {
-            setUvKey(event, sp, held);
+        Event e = of(player.getUUID());
+        if (e != null && e.playing && e.phase == Phase.INSIDE && player instanceof ServerPlayer sp) {
+            setUvKey(e, sp, held);
         }
     }
 
     private static void setUvKey(Event e, ServerPlayer player, boolean held) {
-        if (held && !e.uvKey && e.charge < 0.05 && lampInHand(player)) {
+        if (held && !e.m.uvKey && e.m.charge < 0.05 && lampInHand(player)) {
             crankHint(e, player, true);
         }
-        e.uvKey = held;
+        e.m.uvKey = held;
     }
 
     /** For the autotest's waitfor ({@link tremor.command.ScriptStatus}); logged anyway. */
@@ -2935,8 +3028,9 @@ public final class Depth {
             throws CommandSyntaxException {
         lookFlags = on ? lookFlags | flag : lookFlags & ~flag;
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event != null && event.player.equals(player.getUUID())) {
-            send(event, player);
+        Event ev = of(player.getUUID());
+        if (ev != null) {
+            send(ev, player);
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: " + said), false);
         return 1;
@@ -2958,12 +3052,12 @@ public final class Depth {
     /** {@code /tremor depth uv}: for a film's script, as if the attack key were pressed and held, or let go if held. */
     private static int uvCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
-        if (e == null || !e.playing || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null || !e.playing || e.phase != Phase.INSIDE) {
             ctx.getSource().sendFailure(Component.literal("Not in the Depth's play"));
             return 0;
         }
-        setUvKey(e, player, !e.uvKey);
+        setUvKey(e, player, !e.m.uvKey);
         return 1;
     }
 
@@ -3106,7 +3200,7 @@ public final class Depth {
             }
             BlockState here = level.getBlockState(pos);
             // Rock it came through, or the lantern's light, is water once it has gone.
-            e.under.put(pos, e.airLights.remove(pos) ? Blocks.AIR.defaultBlockState()
+            e.under.put(pos, e.m.airLights.remove(pos) ? Blocks.AIR.defaultBlockState()
                     : here.isAir() || here.is(Blocks.LANTERN) || here.is(Blocks.LIGHT) && !ownLight(here) ? here : Blocks.WATER.defaultBlockState());
             place(level, pos, oil);
             if (!here.isAir() && here.getFluidState().isEmpty() && !here.is(Blocks.LIGHT)) {
@@ -3260,8 +3354,8 @@ public final class Depth {
      */
     private static int wallCommand(CommandContext<CommandSourceStack> ctx, boolean lantern) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
-        if (e == null || e.phase != Phase.INSIDE || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null || e.phase != Phase.INSIDE) {
             ctx.getSource().sendFailure(Component.literal("Not in the Depth's scene"));
             return 0;
         }
@@ -3333,7 +3427,7 @@ public final class Depth {
         // Where the oil comes from: off the wall's left edge, at its middle height, in front of it.
         BlockPos from = w.left().offset(-w.right()[0] * 2, w.height() / 2, -w.right()[1] * 2);
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
-                from.getZ() + 0.5, false, e.uv, false, (float) e.charge, -1, new long[0], pilot, glow,
+                from.getZ() + 0.5, false, e.m.uv, false, (float) e.m.charge, -1, new long[0], pilot, glow,
                 stainPairs(e, player.blockPosition(), 24), fullFill, false, Long.MIN_VALUE,
                 tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), 0f));
     }
@@ -3399,14 +3493,14 @@ public final class Depth {
     private static void sendOil(Event e, ServerPlayer player) {
         long[] body = bodyCells(e).stream().mapToLong(c -> e.cell(c).asLong()).toArray();
         if (e.oil == null) {
-            PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.uv, false,
-                    (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
+            PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.m.uv, false,
+                    (float) e.m.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
                     slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
-        PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.uv,
-                e.held, (float) e.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
+        PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.m.uv,
+                e.m.held, (float) e.m.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
                 slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter));
     }
 
@@ -3452,12 +3546,12 @@ public final class Depth {
 
     private static void clearBeam(Event e, ServerLevel level) {
         // The lamps belong to the Depth: one let go is gone with the light.
-        e.floating.forEach(net.minecraft.world.entity.Entity::discard);
-        e.floating.clear();
-        for (BlockPos pos : e.lights.keySet()) {
+        e.m.floating.forEach(net.minecraft.world.entity.Entity::discard);
+        e.m.floating.clear();
+        for (BlockPos pos : e.m.lights.keySet()) {
             unlight(e, level, pos);
         }
-        e.lights.clear();
+        e.m.lights.clear();
     }
 
     /** One of the lantern's lights put out: water again, or air again where it stood in air. */
@@ -3465,22 +3559,21 @@ public final class Depth {
         BlockState here = level.getBlockState(pos);
         if (ownLight(here)) {
             level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-        } else if (e.airLights.remove(pos) && here.is(Blocks.LIGHT)) {
+        } else if (e.m.airLights.remove(pos) && here.is(Blocks.LIGHT)) {
             level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         }
     }
 
     private static void send(Event e, ServerPlayer player) {
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : TremorDepthPayload.NO_SCENE,
-                visibility, skin | lookFlags | eyeLook << 8, ARRIVE_X, ARRIVE_Y, ARRIVE_Z, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
+                visibility, skin | lookFlags | eyeLook << 8, e.arriveX, ARRIVE_Y, e.arriveZ, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
     }
 
     // ---- the end ----
 
     /** Ends the event and moves its player back where they came from, the screen left as it is. */
     private static void bringBack(ServerPlayer player) {
-        Event e = event;
-        event = null;
+        Event e = remove(player.getUUID());
         PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
         if (e == null) {
             return;
@@ -3490,13 +3583,13 @@ public final class Depth {
             clearBeam(e, level);
             unbuild(e, level);
         }
-        ServerLevel back = player.server.getLevel(e.fromLevel);
+        ServerLevel back = player.server.getLevel(e.m.fromLevel);
         if (back == null) {
             back = player.server.overworld();
         }
         moving = true;
         try {
-            player.teleportTo(back, e.fromPos.x, e.fromPos.y, e.fromPos.z, Set.of(), player.getYRot(), player.getXRot());
+            player.teleportTo(back, e.m.fromPos.x, e.m.fromPos.y, e.m.fromPos.z, Set.of(), player.getYRot(), player.getXRot());
         } finally {
             moving = false;
         }
@@ -3510,8 +3603,7 @@ public final class Depth {
 
     /** Ends the event where the player is, the lantern put out. */
     private static void drop(ServerPlayer player) {
-        Event e = event;
-        event = null;
+        Event e = remove(player.getUUID());
         ServerLevel level = player.server.getLevel(KEY);
         if (e != null && level != null) {
             clearBeam(e, level);
@@ -3533,17 +3625,16 @@ public final class Depth {
     }
 
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent logout) {
-        if (event != null && event.player.equals(logout.getEntity().getUUID())
-                && logout.getEntity() instanceof ServerPlayer player) {
+        if (of(logout.getEntity().getUUID()) != null && logout.getEntity() instanceof ServerPlayer player) {
             bringBack(player);
         }
     }
 
     public static void onLivingDeath(LivingDeathEvent death) {
-        if (event != null && event.player.equals(death.getEntity().getUUID())
-                && death.getEntity() instanceof ServerPlayer player) {
-            if (event.playing) {
-                report(event, player.level().getGameTime(), "died (" + death.getSource().getMsgId() + ")" + passed(event));
+        Event e = of(death.getEntity().getUUID());
+        if (e != null && death.getEntity() instanceof ServerPlayer player) {
+            if (e.playing) {
+                report(e, player.level().getGameTime(), "died (" + death.getSource().getMsgId() + ")" + passed(e));
             }
             drop(player);
         }
@@ -3554,10 +3645,11 @@ public final class Depth {
      * start of the stage they were in on the next tick ({@link #again}). True if {@code player} is the Depth's.
      */
     static boolean saved(ServerPlayer player) {
-        if (event == null || !event.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null) {
             return false;
         }
-        event.saved = true;
+        e.m.saved = true;
         return true;
     }
 
@@ -3575,7 +3667,10 @@ public final class Depth {
         nextSeed = e.seed;
         nextDirect = e.inTunnels >= 0 || e.direct;
         nextPlay = true;
-        event = new Event(player, e.fromLevel, e.fromPos);
+        if (!e.laying.isEmpty()) {
+            TrialRuns.built(e.run);
+        }
+        events.put(e.run.id, new Event(player, e.run));
         blackout(player, true, FADE_IN_TICKS);
     }
 
@@ -3586,8 +3681,8 @@ public final class Depth {
      * {@code player} is the Depth's.
      */
     static boolean taken(ServerPlayer player, String how) {
-        Event e = event;
-        if (e == null || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null) {
             return false;
         }
         ServerLevel level = player.server.getLevel(KEY);
@@ -3602,21 +3697,22 @@ public final class Depth {
     }
 
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent change) {
-        if (!moving && event != null && event.player.equals(change.getEntity().getUUID())
+        if (!moving && of(change.getEntity().getUUID()) != null
                 && change.getFrom() == KEY && change.getEntity() instanceof ServerPlayer player) {
             drop(player);
         }
     }
 
     public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent stopping) {
-        Event e = event;
         ServerLevel level = stopping.getServer().getLevel(KEY);
-        if (e != null && level != null) {
-            // Before the level is saved: no light or shelter left standing in the water.
-            clearBeam(e, level);
-            unbuild(e, level);
+        for (Event e : events.values()) {
+            if (level != null) {
+                // Before the level is saved: no light or shelter left standing in the water.
+                clearBeam(e, level);
+                unbuild(e, level);
+            }
         }
-        event = null;
+        events.clear();
     }
 
     private static void blackout(ServerPlayer player, boolean dark, int fadeTicks) {

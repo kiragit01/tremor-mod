@@ -63,11 +63,12 @@ public final class TrialRules {
 
     /**
      * Whether the trial is taken for {@code player}: it holds one player at a time on the server, from the wasteland
-     * through the Depth to the ending, and a ritual called for another counts as theirs already. Every door asks this
-     * before anything is spent or anyone held.
+     * through the Depth to the ending ({@link TrialRuns}), and a ritual called for another counts as theirs already.
+     * Every door asks this before anything is spent or anyone held.
      */
     public static boolean busy(ServerPlayer player) {
-        return Wasteland.busy() || Depth.busy() || BellyEnding.busy() || tremor.entity.Ritual.callsOther(player);
+        TrialRuns.sweep(player.server);
+        return !TrialRuns.all().isEmpty() || tremor.entity.Ritual.callsOther(player) || !TrialRuns.canTake(player);
     }
 
     /** Whether {@code level} is one of the trial's own places. */

@@ -57,8 +57,10 @@ public final class ArrivalPetals {
             return;
         }
         double dark = tremor.client.ClientBlackout.opacity();
-        if (wasDark && dark <= DARK && Math.hypot(mc.player.getX() - tremor.wasteland.Wasteland.ARRIVE_X,
-                mc.player.getZ() - tremor.wasteland.Wasteland.ARRIVE_Z) < AT_ARRIVAL) {
+        // The run's own arrival (each run of the trial has its region), as the wasteland's event told it.
+        tremor.network.TremorWastelandPayload run = WastelandGround.state();
+        if (wasDark && dark <= DARK && Math.hypot(mc.player.getX() - run.arriveX(),
+                mc.player.getZ() - run.arriveZ()) < AT_ARRIVAL) {
             side = mc.level.random.nextBoolean() ? 1 : -1;
             petals = PetalGust.of(mc.level.random.nextLong(), side);
             time = timeBefore = 0;

@@ -30,6 +30,16 @@ public final class SlotLayout {
         return cell(index).z() * SPACING_CHUNKS;
     }
 
+    /** Chunk x of the middle of slot {@code index} on a spiral of slots {@code spacingChunks} apart (the trial's). */
+    public static int chunkX(int index, int spacingChunks) {
+        return cell(index).x() * spacingChunks;
+    }
+
+    /** Chunk z of the middle of slot {@code index} on a spiral of slots {@code spacingChunks} apart (the trial's). */
+    public static int chunkZ(int index, int spacingChunks) {
+        return cell(index).z() * spacingChunks;
+    }
+
     /** The chunk (x or z) holding the block coordinate {@code center}, such as that of the world border's middle. */
     public static int middleChunk(double center) {
         return (int) Math.floor(center) >> 4;

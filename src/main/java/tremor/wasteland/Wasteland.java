@@ -1,5 +1,9 @@
 package tremor.wasteland;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -30,11 +34,13 @@ import tremor.core.shape.AbyssFunnel;
 import tremor.core.shape.FrontField;
 import tremor.core.shape.FrontTrajectory;
 import tremor.core.shape.PoolEdge;
+import tremor.depth.TrialRuns;
 import tremor.network.TremorBlackoutPayload;
 import tremor.network.TremorWastelandPayload;
 
 /**
- * The wasteland, a prototype of the opening act of 1.5.0, for one player at a time, entered by a debug command and
+ * The wasteland, a prototype of the opening act of 1.5.0, one event per run of the trial ({@link TrialRuns}, each in
+ * its own region, slot 0 at today's places), entered by a debug command and
  * kept only in memory: a silent pink plain under a soft blue sky where the player wanders; then a wave of the
  * creature's hills coming out of the haze behind them, and far ahead of them a lit hole forming, around it a wide
  * shallow pool of black oil spreading, whose inner part gives way under the player, who sinks into the deep black water under it. The screen goes dark and
@@ -49,7 +55,7 @@ public final class Wasteland {
     public static final ResourceKey<Level> KEY =
             ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland"));
 
-    /** Where the player arrives, facing a random way. */
+    /** Where the player arrives, facing a random way (slot 0's; a run's own is shifted by its slot). */
     public static final double ARRIVE_X = 0.5, ARRIVE_Z = 0.5;
     static final int FADE_IN_TICKS = 20;
     /** Dark after the move, for the chunks around to arrive. */
@@ -87,22 +93,49 @@ public final class Wasteland {
 
     enum Phase { ENTERING, CALM, WAVE, SINKING, CAUGHT, OUT }
 
-    /** The one event; null when there is none. */
-    private static Event event;
+    /** The events by their run's id. */
+    private static final Map<Integer, Event> events = new LinkedHashMap<>();
     /** True while this class moves its player across dimensions, so that the move does not end the event. */
     private static boolean moving;
-    /** How the wave's body is drawn ({@code /tremor wasteland look}), for the owner to compare. */
+    /** How the wave's body is drawn ({@code /tremor wasteland look}), for the owner to compare (for every run). */
     private static int look = TremorWastelandPayload.LOOK_CHAOS, chaosTicks = 8;
-    /** Where the last way out formed, to put the plain back there at the next entry; null if none yet. */
-    private static int[] lastHole;
-    /** The last oil that came for someone outside the ring, put back to the plain at the next entry; or null. */
-    private static WastelandScene.Crawl lastCrawl;
+    /** Where the last way out formed in each slot, to put the plain back there at that slot's next entry. */
+    private static final Map<Integer, int[]> lastHole = new java.util.HashMap<>();
+    /** The last oil that came for someone outside the ring in each slot, put back to the plain at its next entry. */
+    private static final Map<Integer, WastelandScene.Crawl> lastCrawl = new java.util.HashMap<>();
 
-    private static final class Event {
+    /**
+     * What belongs to one member of a run, apart from the run's own scene (the wave, the way out, the seed): who they
+     * are and where they go home to, how the screen closes over them, how long they have stood still, a totem's save,
+     * the oil coming for them outside the ring. One per run for now.
+     */
+    private static final class Member {
         final UUID player;
         final ResourceKey<Level> fromLevel;
         final Vec3 fromPos;
         final float fromYaw, fromPitch;
+        /** Whether the screen is going dark as the wave closes over the player. */
+        boolean closing;
+        /** Where the player has stood still since, and for how many ticks. */
+        double stillX, stillZ;
+        int stillTicks;
+        /** A totem of undying answered a killing blow: the stage begins again ({@link #saved}). */
+        boolean saved;
+        /** The oil coming for the player outside the ring once it has closed; null while they keep inside it. */
+        WastelandScene.Crawl crawl;
+
+        Member(UUID player, TrialRuns.Home home) {
+            this.player = player;
+            fromLevel = home.level();
+            fromPos = home.pos();
+            fromYaw = home.yaw();
+            fromPitch = home.pitch();
+        }
+    }
+
+    private static final class Event {
+        final TrialRuns.Run run;
+        final Member m;
         final long seed;
         final double dropAt;
         /** The side the wave comes from (radians) and the way the player faces on arrival (degrees). */
@@ -124,25 +157,13 @@ public final class Wasteland {
         /** For the proof's table: the least and summed gap while the wave was within reach, over how many ticks. */
         double least = Double.MAX_VALUE, sumGap;
         int heeled, reported;
-        /** Whether the screen is going dark as the wave closes over the player. */
-        boolean closing;
         /** Whether the sinking leads on into the Depth ({@code tremor.depth.Depth}) instead of home. */
         boolean toDepth;
-        /** Where the player has stood still since, and for how many ticks. */
-        double stillX, stillZ;
-        int stillTicks;
-        /** A totem of undying answered a killing blow: the stage begins again ({@link #saved}). */
-        boolean saved;
-        /** The oil coming for the player outside the ring once it has closed; null while they keep inside it. */
-        WastelandScene.Crawl crawl;
 
         /** The same stage again, from its start: the same way home, the same wave. */
         Event(Event old) {
-            player = old.player;
-            fromLevel = old.fromLevel;
-            fromPos = old.fromPos;
-            fromYaw = old.fromYaw;
-            fromPitch = old.fromPitch;
+            run = old.run;
+            m = new Member(old.m.player, run.home(old.m.player));
             seed = old.seed;
             dropAt = old.dropAt;
             waveAngle = old.waveAngle;
@@ -150,12 +171,9 @@ public final class Wasteland {
             toDepth = old.toDepth;
         }
 
-        Event(ServerPlayer p, long seed) {
-            player = p.getUUID();
-            fromLevel = p.level().dimension();
-            fromPos = p.position();
-            fromYaw = p.getYRot();
-            fromPitch = p.getXRot();
+        Event(ServerPlayer p, TrialRuns.Run run, long seed) {
+            this.run = run;
+            m = new Member(p.getUUID(), run.home(p.getUUID()));
             this.seed = seed;
             java.util.Random random = new java.util.Random(seed);
             dropAt = DROP_MIN + random.nextDouble() * (DROP_MAX - DROP_MIN);
@@ -217,12 +235,48 @@ public final class Wasteland {
 
     /** Whether (x, z) lies in the oil's outline round the way out of the run now, the way out too; false before it. */
     static boolean inLake(double x, double z) {
-        Event e = event;
-        if (e == null || e.waveStart < 0) {
-            return false;
+        for (Event e : events.values()) {
+            double dx = x - (e.holeX + 0.5), dz = z - (e.holeZ + 0.5);
+            if (e.waveStart >= 0 && Math.hypot(dx, dz) <= PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(e.seed)) + 1) {
+                return true;
+            }
         }
-        double dx = x - (e.holeX + 0.5), dz = z - (e.holeZ + 0.5);
-        return Math.hypot(dx, dz) <= PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(e.seed)) + 1;
+        return false;
+    }
+
+    /** The event of {@code player}, or null. */
+    private static Event of(UUID player) {
+        for (Event e : events.values()) {
+            if (e.m.player.equals(player)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /** Ends the event of {@code player}, returning it (or null). */
+    private static Event remove(UUID player) {
+        Event e = of(player);
+        if (e != null) {
+            events.remove(e.run.id);
+        }
+        return e;
+    }
+
+    /** Whether the wasteland holds {@code run} now. */
+    public static boolean holds(TrialRuns.Run run) {
+        return events.containsKey(run.id);
+    }
+
+    /** The way out of every live run's wasteland, once it forms: no stale repaint may touch it. */
+    static List<int[]> holes() {
+        List<int[]> holes = new ArrayList<>();
+        for (Event e : events.values()) {
+            if (e.waveStart >= 0) {
+                holes.add(new int[]{e.holeX, e.holeZ});
+            }
+        }
+        return holes;
     }
 
     // ---- commands ----
@@ -267,7 +321,7 @@ public final class Wasteland {
         if (level == null) {
             return 0;
         }
-        Event e = event;
+        Event e = of(player.getUUID());
         boolean hole = e != null && e.waveStart >= 0;
         int cx = hole ? e.holeX : player.getBlockX(), cz = hole ? e.holeZ : player.getBlockZ();
         String text = "Wasteland check: " + WastelandScene.check(level, cx, cz, radius, 2);
@@ -278,8 +332,9 @@ public final class Wasteland {
     private static int lookCommand(CommandContext<CommandSourceStack> ctx, int to) throws CommandSyntaxException {
         look = to;
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event != null && event.player.equals(player.getUUID())) {
-            send(event, player);
+        Event e = of(player.getUUID());
+        if (e != null) {
+            send(e, player);
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The wave's look: " + switch (to) {
             case TremorWastelandPayload.LOOK_OIL -> "a crust of ground over oil";
@@ -287,11 +342,6 @@ public final class Wasteland {
             default -> "plain ground";
         }), false);
         return 1;
-    }
-
-    /** Whether the wasteland stage holds a player now. */
-    public static boolean busy() {
-        return event != null;
     }
 
     /**
@@ -315,11 +365,13 @@ public final class Wasteland {
      * {@code tremor.entity.Ritual}, under its own black). False if the wasteland is in use or missing.
      */
     public static boolean enter(ServerPlayer player, Long seed, boolean toDepth) {
-        if (tremor.depth.TrialRules.busy(player) || player.server.getLevel(KEY) == null) {
+        TrialRuns.Run run = tremor.depth.TrialRules.busy(player) ? null : TrialRuns.open(player);
+        if (run == null) {
             return false;
         }
-        event = new Event(player, seed != null ? seed : player.getRandom().nextLong());
-        event.toDepth = toDepth;
+        Event e = new Event(player, run, seed != null ? seed : player.getRandom().nextLong());
+        e.toDepth = toDepth;
+        events.put(run.id, e);
         tremor.lair.Lairs.taken(player, toDepth); // a pool of oil stays where they were taken
         tremor.sound.TrialCues.taken(player); // the ground is heard swallowing them
         blackout(player, true, FADE_IN_TICKS);
@@ -328,7 +380,7 @@ public final class Wasteland {
 
     private static int leaveCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event == null || !event.player.equals(player.getUUID())) {
+        if (of(player.getUUID()) == null) {
             ctx.getSource().sendFailure(Component.literal("Not in the wasteland"));
             return 0;
         }
@@ -343,8 +395,8 @@ public final class Wasteland {
      */
     private static int beyondCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
-        if (e == null || e.waveStart < 0 || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null || e.waveStart < 0) {
             ctx.getSource().sendFailure(Component.literal("No pool yet"));
             return 0;
         }
@@ -366,8 +418,8 @@ public final class Wasteland {
      */
     private static int beachCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
-        if (e == null || e.waveStart < 0 || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null || e.waveStart < 0) {
             ctx.getSource().sendFailure(Component.literal("No pool yet"));
             return 0;
         }
@@ -403,43 +455,60 @@ public final class Wasteland {
         return state.is(TremorBlocks.OIL_BED.get()) || state.is(TremorBlocks.OIL.get());
     }
 
+    /** {@code /tremor wasteland status}: every run's wasteland, the asking player's first, then the runs. */
     private static int statusCommand(CommandContext<CommandSourceStack> ctx) {
-        Event e = event;
-        String text = e == null ? "Wasteland: no event" : String.format(java.util.Locale.ROOT,
-                "Wasteland: %s, tick %d, dropAt %.1f, arrival yaw %.0f, wave from yaw %.0f (look there for it), hole at %s,"
-                        + " lid %d cells, front %.1f at %.2f b/s", e.phase, e.ticks, e.dropAt, e.arriveYaw,
-                Math.toDegrees(Math.atan2(Math.cos(e.waveAngle), -Math.sin(e.waveAngle))),
-                e.waveStart < 0 ? "not yet" : e.holeX + " " + e.holeZ, e.lid.size(), e.trajectory.travelled(),
-                e.trajectory.speed());
-        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        List<Event> all = new ArrayList<>(events.values());
+        ServerPlayer asking = ctx.getSource().getPlayer();
+        all.sort(java.util.Comparator.comparing(e -> asking == null || !e.m.player.equals(asking.getUUID())));
+        StringBuilder text = new StringBuilder(all.isEmpty() ? "Wasteland: no event" : "");
+        for (Event e : all) {
+            text.append(text.isEmpty() ? "" : "\n").append(String.format(java.util.Locale.ROOT,
+                    "Wasteland: %s, tick %d, dropAt %.1f, arrival yaw %.0f, wave from yaw %.0f (look there for it), hole at %s,"
+                            + " lid %d cells, front %.1f at %.2f b/s (%s)", e.phase, e.ticks, e.dropAt, e.arriveYaw,
+                    Math.toDegrees(Math.atan2(Math.cos(e.waveAngle), -Math.sin(e.waveAngle))),
+                    e.waveStart < 0 ? "not yet" : e.holeX + " " + e.holeZ, e.lid.size(), e.trajectory.travelled(),
+                    e.trajectory.speed(), e.run));
+        }
+        text.append("\n").append(TrialRuns.describe());
+        String said = text.toString();
+        ctx.getSource().sendSuccess(() -> Component.literal(said), false);
         return 1;
     }
 
     // ---- the timeline ----
 
     public static void onServerTick(ServerTickEvent.Post tick) {
-        Event e = event;
-        if (e == null) {
+        if (events.isEmpty()) {
             return;
         }
         MinecraftServer server = tick.getServer();
-        ServerPlayer player = server.getPlayerList().getPlayer(e.player);
         ServerLevel level = server.getLevel(KEY);
+        if (level != null) {
+            // Every live run's way out and ending pool is its scene's own, not a stale chunk.
+            List<int[]> spare = holes();
+            spare.addAll(BellyEnding.pools());
+            WastelandScene.repaint(level, spare);
+        }
+        for (Event e : List.copyOf(events.values())) {
+            tick(e, server, level);
+        }
+    }
+
+    private static void tick(Event e, MinecraftServer server, ServerLevel level) {
+        ServerPlayer player = server.getPlayerList().getPlayer(e.m.player);
         if (player == null || level == null) {
-            event = null;
+            events.remove(e.run.id);
             return;
         }
-        if (e.saved) {
+        if (e.m.saved) {
             // Back at the stage's start under the black, as on arrival: the plain put back, the calm, the wave again.
-            event = new Event(e);
+            Event again = new Event(e);
+            events.put(e.run.id, again);
             blackout(player, true, FADE_IN_TICKS);
-            send(event, player);
+            send(again, player);
             return;
         }
         e.ticks++;
-        if (!BellyEnding.busy()) { // the ending's pool is another run's, not a stale chunk
-            WastelandScene.repaint(level, e.holeX, e.holeZ, e.waveStart >= 0);
-        }
         if (e.forming != null && !e.forming.tick(level)) {
             e.forming = null;
         }
@@ -469,17 +538,17 @@ public final class Wasteland {
 
     private static void entering(Event e, ServerPlayer player, ServerLevel level) {
         if (e.ticks == FADE_IN_TICKS) {
-            // An empty plain: whatever formed last time is put back as it was.
-            if (lastHole != null) {
-                WastelandScene.restore(level, lastHole[0], lastHole[1]);
-                lastHole = null;
+            // An empty plain: whatever formed last time in this slot is put back as it was.
+            int[] hole = lastHole.remove(e.run.slot);
+            if (hole != null) {
+                WastelandScene.restore(level, hole[0], hole[1]);
             }
-            if (lastCrawl != null) {
-                lastCrawl.restore(level);
-                lastCrawl = null;
+            WastelandScene.Crawl crawl = lastCrawl.remove(e.run.slot);
+            if (crawl != null) {
+                crawl.restore(level);
             }
-            e.startX = ARRIVE_X;
-            e.startZ = ARRIVE_Z;
+            e.startX = ARRIVE_X + e.run.dx;
+            e.startZ = ARRIVE_Z + e.run.dz;
             moving = true;
             try {
                 player.teleportTo(level, e.startX,
@@ -498,8 +567,10 @@ public final class Wasteland {
 
     private static void running(Event e, ServerPlayer player, ServerLevel level) {
         if (e.phase == Phase.CALM) {
-            if (Math.hypot(player.getX() - e.startX, player.getZ() - e.startZ) >= CALM_WALK || e.ticks >= CALM_TICKS) {
+            if ((Math.hypot(player.getX() - e.startX, player.getZ() - e.startZ) >= CALM_WALK || e.ticks >= CALM_TICKS)
+                    && TrialRuns.build(e.run)) { // the way out's first tick is heavy: never with another run's build
                 startWave(e, player, level);
+                TrialRuns.built(e.run);
             }
             return;
         }
@@ -521,13 +592,13 @@ public final class Wasteland {
         boolean camera = player.isSpectator() || player.isCreative();
         FrontField field = e.field(level.getGameTime(), player);
         double under = camera ? 0 : field.at(player.getX(), player.getY(), player.getZ());
-        if (!e.closing && under >= CLOSING_HEIGHT) {
+        if (!e.m.closing && under >= CLOSING_HEIGHT) {
             // The ground starts to rise under the player: the screen starts going dark now, so that it is nearly
             // black by the time the wall has closed over their head (blocks filling the view, not a cut to black).
-            e.closing = true;
+            e.m.closing = true;
             blackout(player, true, CAUGHT_DARK_TICKS);
-        } else if (e.closing && under < CLOSING_HEIGHT / 3) {
-            e.closing = false;
+        } else if (e.m.closing && under < CLOSING_HEIGHT / 3) {
+            e.m.closing = false;
             blackout(player, false, CAUGHT_DARK_TICKS);
         }
         if (under >= CATCH_HEIGHT) {
@@ -536,18 +607,19 @@ public final class Wasteland {
             return;
         }
         boolean inOil = level.getBlockState(player.blockPosition()).is(TremorBlocks.OIL_BED.get());
-        if (e.crawl == null && e.phase == Phase.WAVE && !camera && !inOil && field.ringClosed()
+        if (e.m.crawl == null && e.phase == Phase.WAVE && !camera && !inOil && field.ringClosed()
                 && !overOil(level, e, player.getX(), player.getZ())) {
             // The ring is the border: whoever is outside it once it has closed (run, flown or pearled off) is taken
             // as the lake takes them, by the oil coming for them along the ground (the owner, 2026-11-17); and so is
             // whoever is not in the oil inside it, on the block or two of beach the wave never reaches.
-            e.crawl = lastCrawl = new WastelandScene.Crawl(player.getX(), player.getZ());
+            e.m.crawl = new WastelandScene.Crawl(player.getX(), player.getZ());
+            lastCrawl.put(e.run.slot, e.m.crawl);
             tremor.sound.TrialCues.stain(level, player.getX(), WastelandScene.TOP + 1, player.getZ(), false);
             tremor.command.ScriptStatus.bar(player, "wasteland: BORDER");
             report(e, level, field.beyondRing(player.getX(), player.getZ()) > 0 ? "outside the ring" : "on the beach");
         }
-        if (e.crawl != null) {
-            e.crawl.tick(level, player.getX(), player.getZ());
+        if (e.m.crawl != null) {
+            e.m.crawl.tick(level, player.getX(), player.getZ());
             if (inOil) {
                 // In its oil (or the lake's, flown back): the bed gives way under them as when they stand in the lake.
                 WastelandScene.sinkUnder(level, e.lid, player.getX(), player.getZ(), e.holeX, e.holeZ);
@@ -555,18 +627,18 @@ public final class Wasteland {
                 return;
             }
         }
-        if (Math.hypot(player.getX() - e.stillX, player.getZ() - e.stillZ) > STILL_RADIUS) {
-            e.stillX = player.getX();
-            e.stillZ = player.getZ();
-            e.stillTicks = 0;
+        if (Math.hypot(player.getX() - e.m.stillX, player.getZ() - e.m.stillZ) > STILL_RADIUS) {
+            e.m.stillX = player.getX();
+            e.m.stillZ = player.getZ();
+            e.m.stillTicks = 0;
         } else {
-            e.stillTicks++;
+            e.m.stillTicks++;
         }
         if (inOil && e.phase == Phase.WAVE && e.heeled >= 0 && e.reported == 0) {
             report(e, level, "reached the oil");
             e.reported = 1;
         }
-        if (inOil && e.stillTicks >= STILL_TICKS) {
+        if (inOil && e.m.stillTicks >= STILL_TICKS) {
             // The oil itself takes one who stands: the deep oil is made under them, and the bed gives way as below.
             WastelandScene.sinkUnder(level, e.lid, player.getX(), player.getZ(), e.holeX, e.holeZ);
             change(e, player, Phase.SINKING);
@@ -600,7 +672,7 @@ public final class Wasteland {
         WastelandScene.restore(level, e.holeX, e.holeZ);
         e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, e.seed);
         e.lid = e.forming.lid;
-        lastHole = new int[]{e.holeX, e.holeZ};
+        lastHole.put(e.run.slot, new int[]{e.holeX, e.holeZ});
         e.waveStart = level.getGameTime();
         e.lastX = player.getX();
         e.lastZ = player.getZ();
@@ -630,13 +702,12 @@ public final class Wasteland {
         }
         if (e.ticks == SINK_DARK_AT) {
             blackout(player, true, SINK_DARK_TICKS);
-        } else if (e.ticks >= SINK_TICKS && e.toDepth && tremor.depth.Depth.free(player.server)) {
-            // On into the Depth while the screen is black, the way home being where the player came from.
-            event = null;
+        } else if (e.ticks >= SINK_TICKS && e.toDepth && tremor.depth.Depth.enterFromDark(player, e.run)) {
+            // On into the Depth while the screen is black, the run handed on, the way home where the player came from.
+            events.remove(e.run.id);
             PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
-            tremor.depth.Depth.enterFromDark(player, e.fromLevel, e.fromPos);
         } else if (e.ticks >= SINK_TICKS) {
-            // Also when the Depth is someone else's now (another player's trial): home, not left in the black here.
+            // Also if the Depth could not take them: home, not left in the black here.
             bringBack(player);
             blackout(player, false, FADE_OUT_TICKS);
         }
@@ -660,26 +731,26 @@ public final class Wasteland {
             case OUT -> TremorWastelandPayload.WAVE; // the client's wave goes on under the black until home
         };
         PacketDistributor.sendToPlayer(player, new TremorWastelandPayload(code, e.waveStart, e.originX, e.originZ,
-                e.dirX, e.dirZ, e.trajectory.travelled(), e.trajectory.speed(), player.level().getGameTime(), e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5, look, chaosTicks));
+                e.dirX, e.dirZ, e.trajectory.travelled(), e.trajectory.speed(), player.level().getGameTime(), e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5, look, chaosTicks,
+                ARRIVE_X + e.run.dx, ARRIVE_Z + e.run.dz));
     }
 
     // ---- the end ----
 
     /** Ends the event and moves its player back where they came from, the screen left as it is. */
     private static void bringBack(ServerPlayer player) {
-        Event e = event;
-        event = null;
+        Event e = remove(player.getUUID());
         PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
         if (e == null) {
             return;
         }
-        ServerLevel back = player.server.getLevel(e.fromLevel);
+        ServerLevel back = player.server.getLevel(e.m.fromLevel);
         if (back == null) {
             back = player.server.overworld();
         }
         moving = true;
         try {
-            player.teleportTo(back, e.fromPos.x, e.fromPos.y, e.fromPos.z, Set.of(), e.fromYaw, e.fromPitch);
+            player.teleportTo(back, e.m.fromPos.x, e.m.fromPos.y, e.m.fromPos.z, Set.of(), e.m.fromYaw, e.m.fromPitch);
         } finally {
             moving = false;
         }
@@ -690,15 +761,13 @@ public final class Wasteland {
     }
 
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent logout) {
-        if (event != null && event.player.equals(logout.getEntity().getUUID())
-                && logout.getEntity() instanceof ServerPlayer player) {
+        if (of(logout.getEntity().getUUID()) != null && logout.getEntity() instanceof ServerPlayer player) {
             bringBack(player);
         }
     }
 
     public static void onLivingDeath(LivingDeathEvent death) {
-        if (event != null && event.player.equals(death.getEntity().getUUID())) {
-            event = null;
+        if (remove(death.getEntity().getUUID()) != null) {
             if (death.getEntity() instanceof ServerPlayer player) {
                 PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
                 blackout(player, false, 0);
@@ -711,10 +780,11 @@ public final class Wasteland {
      * back at the stage's start on the next tick. True if {@code player} is the wasteland's.
      */
     public static boolean saved(ServerPlayer player) {
-        if (event == null || !event.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null) {
             return false;
         }
-        event.saved = true;
+        e.m.saved = true;
         return true;
     }
 
@@ -724,8 +794,8 @@ public final class Wasteland {
      * home. True if {@code player} is the wasteland's.
      */
     public static boolean taken(ServerPlayer player) {
-        Event e = event;
-        if (e == null || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null) {
             return false;
         }
         if (e.phase != Phase.CAUGHT && e.phase != Phase.OUT) {
@@ -736,18 +806,17 @@ public final class Wasteland {
     }
 
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent change) {
-        if (!moving && event != null && event.player.equals(change.getEntity().getUUID())
-                && change.getFrom() == KEY && change.getEntity() instanceof ServerPlayer player) {
-            event = null;
+        if (!moving && change.getFrom() == KEY && change.getEntity() instanceof ServerPlayer player
+                && remove(player.getUUID()) != null) {
             PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
             blackout(player, false, 0);
         }
     }
 
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) {
-        event = null;
-        lastHole = null;
-        lastCrawl = null;
+        events.clear();
+        lastHole.clear();
+        lastCrawl.clear();
         WastelandScene.onServerStopped();
     }
 
