@@ -15,8 +15,13 @@ public final class Summon {
     public static final int HOLD_TICKS = 20;
     /** An answer that has not met its caller in this long (seconds) is given up. */
     public static final double GIVE_UP_SECONDS = 90;
-    /** Within this many blocks of its answer the caller comes on no faster than the frenzy's lead, so it is caught. */
-    public static final double MEET_NEAR = 24;
+    /**
+     * The answer crawls this many times the caller's speed now while it is behind it (the owner: just give it a little
+     * more speed when it catches up with another tremor); the caller never waits.
+     */
+    public static final double RUSH = 4.0 / 3;
+    /** For the last this many blocks before contact it closes at the meeting pace ({@link Mass#meetingSpeed}). */
+    public static final double SLOW_NEAR = 2;
 
     private Summon() {
     }
@@ -63,6 +68,18 @@ public final class Summon {
     /** Whether {@code c} may answer: a free natural tremor, not busy, within {@link #ANSWER_RANGE}. */
     public static boolean mayAnswer(Candidate c) {
         return c.free() && c.natural() && !c.busy() && c.distance() <= ANSWER_RANGE;
+    }
+
+    /**
+     * How fast an answer crawls (blocks a second) {@code distance} from a caller crawling {@code callerSpeed}, which it
+     * flows into at {@code contact}: a third faster than the caller and never slower than its own {@code ownSpeed}, and
+     * for the last {@link #SLOW_NEAR} blocks the caller's speed plus the meeting pace, so the two close gently.
+     */
+    public static double answerSpeed(double callerSpeed, double ownSpeed, double distance, double contact) {
+        if (distance - contact <= SLOW_NEAR) {
+            return callerSpeed + Mass.meetingSpeed(distance, contact);
+        }
+        return Math.max(ownSpeed, callerSpeed * RUSH);
     }
 
     /** The index of the nearest of {@code candidates} that may answer, or -1 if none may (a new one rises). */

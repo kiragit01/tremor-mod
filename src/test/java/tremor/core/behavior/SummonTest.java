@@ -46,6 +46,14 @@ class SummonTest {
     }
 
     @Test
+    void theAnswerIsAThirdFasterThanItsCallerUntilTheLastBlocks() {
+        assertEquals(10, Summon.answerSpeed(7.5, 4.8, 40, 5), 1e-9, "a third faster than a seeking caller");
+        assertEquals(4.8, Summon.answerSpeed(2, 4.8, 40, 5), 1e-9, "never below its own speed");
+        assertEquals(7.5 + Mass.meetingSpeed(6, 5), Summon.answerSpeed(7.5, 4.8, 6, 5), 1e-9, "closing gently");
+        assertTrue(Summon.answerSpeed(7.5, 4.8, 6, 5) < Summon.answerSpeed(7.5, 4.8, 40, 5));
+    }
+
+    @Test
     void theNearestFreeNaturalOneWithinRangeAnswers() {
         List<Summon.Candidate> all = List.of(
                 new Summon.Candidate(30, true, false, false), // a command's

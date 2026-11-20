@@ -26,10 +26,10 @@ import java.util.UUID;
  * row without taking anyone ({@link Summon.Clock}) stands still about a second, with a long low rumble, and one wide
  * slow ring runs out from it over the ground ({@link ResonanceArrows#callRing}). One more tremor answers: the nearest
  * free natural one within {@link Summon#ANSWER_RANGE} ({@link Summon#answerer}), or one risen the usual way some way
- * behind the player it hunts. It heads for the caller, held at HUNTING and kept from giving way to it
- * ({@link #together}); within {@link Summon#MEET_NEAR} the caller comes on no faster than a frenzy's lead, so it is
- * caught; on contact it flows into the caller as the ritual's multitude does ({@link Ritual#pour}), and the caller goes
- * on with its own anger and target, one mass heavier, even if it has calmed meanwhile. It calls again after as long,
+ * behind the player it hunts. It catches the caller up a third faster than it goes ({@link Summon#answerSpeed}), held at HUNTING and kept from
+ * giving way to it ({@link #together}); the caller never slows or waits for it beyond the second of the call. On
+ * contact it flows into the caller on the move as the ritual's multitude does ({@link Ritual#pour}), and the caller
+ * goes on with its own anger and target, one mass heavier, even if it has calmed meanwhile. It calls again after as long,
  * until it is huge. Nothing is saved. Server thread only; ticked by {@link TremorManager}.
  */
 public final class Summons {
@@ -80,6 +80,29 @@ public final class Summons {
             }
         }
         return false;
+    }
+
+    /**
+     * How fast the runtime's tremor crawls answering a call, its own speed being {@code own}
+     * ({@link Summon#answerSpeed}); {@code own} if it answers none.
+     */
+    static double answerSpeed(TremorRuntime runtime, double own) {
+        for (Call call : calls(runtime.level())) {
+            if (call.answerer == runtime && call.caller != runtime && call.pours.isEmpty()) {
+                TremorEntity c = call.caller.entity(), a = runtime.entity();
+                if (c == null || a == null) {
+                    return own;
+                }
+                Vec3 ca = c.crawler().position(), aa = a.crawler().position();
+                return Summon.answerSpeed(c.crawler().speed(), own, Math.hypot(ca.x() - aa.x(), ca.z() - aa.z()),
+                        contact(c, a));
+            }
+        }
+        return own;
+    }
+
+    private static double contact(TremorEntity c, TremorEntity a) {
+        return RitualRules.CONTACT_SIDES * Math.max(c.shape().sigmaSide(), a.shape().sigmaSide());
     }
 
     private static boolean inCall(TremorRuntime runtime) {
@@ -193,10 +216,7 @@ public final class Summons {
         TremorEntity c = call.caller.entity(), a = call.answerer.entity();
         boolean alone = call.answerer == call.caller;
         if (!call.pours.isEmpty()) {
-            Ritual.flow(call.pours, now);
-            if (c != null) {
-                c.speedCap = call.pours.isEmpty() ? Double.POSITIVE_INFINITY : Ritual.smooth(c, false);
-            }
+            Ritual.flow(call.pours, now); // the caller goes on at its own speed meanwhile (the owner: it never waits)
             if (call.pours.isEmpty() && c != null) {
                 Tremor.LOGGER.info("Summon: tremor #{} is now of mass {}", c.instance(), c.mass());
             }
@@ -228,7 +248,7 @@ public final class Summons {
         }
         Vec3 ca = c.crawler().position(), aa = a.crawler().position();
         double distance = Math.hypot(ca.x() - aa.x(), ca.z() - aa.z());
-        double contact = RitualRules.CONTACT_SIDES * Math.max(c.shape().sigmaSide(), a.shape().sigmaSide());
+        double contact = contact(c, a);
         if (distance <= contact) {
             boolean calm = c.stage().ordinal() < Stage.HUNTING.ordinal();
             Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d reaches tremor #%d %.1f s after the "
@@ -238,11 +258,13 @@ public final class Summons {
                             c.stage(), c.anger())));
             call.answerer.holdAnger(call.heldBefore);
             call.pours.add(Ritual.pour(call.answerer, call.caller, now, "Summon"));
-            c.speedCap = Ritual.smooth(c, false);
+            c.speedCap = Double.POSITIVE_INFINITY;
             return false;
         }
-        if (since >= Summon.HOLD_TICKS) {
-            c.speedCap = distance <= Summon.MEET_NEAR ? Frenzy.LEAD_PACE : Double.POSITIVE_INFINITY;
+        if (since % 40 == 0) {
+            Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d is %.1f blocks behind tremor #%d (it at "
+                    + "%.1f b/s, the caller at %.1f b/s)", a.instance(), distance, c.instance(), a.crawler().speed(),
+                    c.crawler().speed()));
         }
         if (since > Summon.GIVE_UP_SECONDS * 20) {
             c.speedCap = Double.POSITIVE_INFINITY;

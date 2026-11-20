@@ -581,6 +581,12 @@ final class TremorMind {
             speed *= TremorConfig.COMMON.frenzySpeedFactor.getAsDouble();
             acceleration *= TremorConfig.COMMON.frenzySpeedFactor.getAsDouble();
         }
+        double answer = Summons.answerSpeed(runtime, speed);
+        if (answer > speed) {
+            // Answering a call it catches its caller up, which never waits for it.
+            acceleration *= answer / Math.max(speed, 1e-6);
+            speed = answer;
+        }
         speed = Math.min(speed, entity.speedCap);
         return new MotionParams(speed, acceleration,
                 base.normalSmoothingSeconds(), amplitude, base.amplitudeSmoothingSeconds());
