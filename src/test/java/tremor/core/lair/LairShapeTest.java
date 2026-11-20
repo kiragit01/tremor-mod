@@ -122,4 +122,31 @@ class LairShapeTest {
         assertEquals(-30, cell[1]);
         assertEquals(12, cell[2]);
     }
+
+    @Test
+    void oneDugIntoTheHeartCavesFarWallIsStillChasedFromItsDoorAndOnlyTheTopOfTheWayIsOut() {
+        for (long seed = 1; seed <= 20; seed++) {
+            LairShape shape = shape(seed);
+            int[] s = shape.sleepers.get(0);
+            assertEquals(LairShape.HEART, shape.chased(s[0] + 0.5, s[1], s[2] + 0.5, 6), "in the heart's cave, seed " + seed);
+            // Three blocks into the rock on the far side of the heart's cave from its door.
+            double[] door = shape.route.get(shape.foot);
+            double dx = shape.heart.x - door[0], dz = shape.heart.z - door[2], d = Math.hypot(dx, dz);
+            int x = shape.heart.x, z = shape.heart.z, y = shape.heart.y + 1;
+            for (double r = 0; r < 40; r += 0.5) {
+                x = (int) Math.floor(shape.heart.x + 0.5 + dx / d * r);
+                z = (int) Math.floor(shape.heart.z + 0.5 + dz / d * r);
+                if (!shape.air(x, y, z) && !shape.air(x, y + 1, z)) {
+                    x = (int) Math.floor(shape.heart.x + 0.5 + dx / d * (r + 3));
+                    z = (int) Math.floor(shape.heart.z + 0.5 + dz / d * (r + 3));
+                    break;
+                }
+            }
+            assertFalse(shape.air(x, y, z), "in the rock, seed " + seed);
+            int at = shape.chased(x + 0.5, y, z + 0.5, 6);
+            assertTrue(at >= shape.foot && at < shape.route.size() - 4, "followed, not out: " + at + ", seed " + seed);
+            double[] top = shape.route.get(shape.route.size() - 1);
+            assertTrue(shape.chased(top[0] + 0.5, top[1], top[2] + 0.5, 6) >= shape.route.size() - 4, "seed " + seed);
+        }
+    }
 }

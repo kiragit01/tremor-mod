@@ -920,8 +920,27 @@ public final class WorldLairs {
             return null;
         }
         double[] mid = middle(lair);
+        // With the heart torn off, anywhere in the lair's reach is in it: a shaft of their own, or out of one.
+        boolean escape = live.phase == Phase.LOOSE || live.phase == Phase.ESCAPE;
         return Math.hypot(player.getX() - mid[0], player.getZ() - mid[1]) <= LEASH
-                || level(lair, live.shape, player.getX(), player.getY(), player.getZ(), 8) != Integer.MIN_VALUE ? player : null;
+                || level(lair, live.shape, player.getX(), player.getY(), player.getZ(), 8) != Integer.MIN_VALUE
+                || escape && reach(lair, live.shape, 16, 48).contains(player.position()) ? player : null;
+    }
+
+    /**
+     * Out under the open sky: nothing over the player's head and the ground round them no higher than a step or two
+     * (not the foot of a shaft open to the sky).
+     */
+    static boolean open(ServerLevel level, ServerPlayer player) {
+        BlockPos eye = BlockPos.containing(player.getEyePosition());
+        if (!level.canSeeSky(eye)) {
+            return false;
+        }
+        int low = Integer.MAX_VALUE;
+        for (int[] d : new int[][]{{8, 0}, {-8, 0}, {0, 8}, {0, -8}}) {
+            low = Math.min(low, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, eye.getX() + d[0], eye.getZ() + d[1]));
+        }
+        return player.getY() >= low - 3;
     }
 
     private static void raid(ServerLevel level, Lair lair, Live live, long now) {
@@ -1405,7 +1424,9 @@ public final class WorldLairs {
                     tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.5F, 0.5F);
         }
         LairShape shape = live.shape;
-        int at = level(lair, shape, player.getX(), player.getY(), player.getZ(), 6);
+        // Off the way (a nook, a shaft of their own) the closing follows them all the same, from the heart cave's door.
+        int way = level(lair, shape, player.getX(), player.getY(), player.getZ(), 6);
+        int at = shape.chased(player.getX() - lair.x, player.getY() - lair.y, player.getZ() - lair.z, 6);
         if (chase(level, lair, live, player, at == LairShape.HEART)) {
             caught(level, lair, live, player, now, "the big one has them in the cave");
             return;
@@ -1432,11 +1453,15 @@ public final class WorldLairs {
             close(level, lair, live, now, CLOSE_CELLS);
         }
         if (at >= 0 && live.front >= at + 0.6) {
-            caught(level, lair, live, player, now, "the lair closed on them");
-        } else if (at >= shape.route.size() - 4 || at == Integer.MIN_VALUE
-                && shape.nearestRoute(player.getX() - lair.x - 0.5, player.getY() - lair.y, player.getZ() - lair.z - 0.5)[1] > 16) {
-            Tremor.LOGGER.info("Lair #{}: {} is out with {}", lair.id, player.getGameProfile().getName(),
-                    holds(player, lair.id) ? "the node" : "nothing");
+            caught(level, lair, live, player, now, way == Integer.MIN_VALUE || way < shape.foot
+                    ? String.format(Locale.ROOT, "the lair closed on them off its way, at %.0f %.0f %.0f", player.getX(),
+                    player.getY(), player.getZ()) : "the lair closed on them");
+        } else if (way >= shape.route.size() - 4 || open(level, player)) {
+            // Out means out: at the mouth, or under the open sky (out of a shaft of their own, faster than the closing).
+            Tremor.LOGGER.info("Lair #{}: {} is out with {} ({})", lair.id, player.getGameProfile().getName(),
+                    holds(player, lair.id) ? "the node" : "nothing", way >= shape.route.size() - 4 ? "at the mouth"
+                            : String.format(Locale.ROOT, "under the sky at %.0f %.0f %.0f", player.getX(), player.getY(),
+                            player.getZ()));
             over(level, lair, live, now, "out", true);
             status(level, "worldlair: OUT");
         }
