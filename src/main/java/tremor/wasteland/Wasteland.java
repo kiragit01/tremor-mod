@@ -159,6 +159,8 @@ public final class Wasteland {
         int heeled, reported;
         /** Whether the sinking leads on into the Depth ({@code tremor.depth.Depth}) instead of home. */
         boolean toDepth;
+        /** The way out's place is chosen but it has not begun forming yet (its chunks loading). */
+        boolean holePending;
 
         /** The same stage again, from its start: the same way home, the same wave. */
         Event(Event old) {
@@ -509,6 +511,9 @@ public final class Wasteland {
             return;
         }
         e.ticks++;
+        if (e.holePending) {
+            formHole(e, level);
+        }
         if (e.forming != null && !e.forming.tick(level)) {
             e.forming = null;
         }
@@ -567,10 +572,8 @@ public final class Wasteland {
 
     private static void running(Event e, ServerPlayer player, ServerLevel level) {
         if (e.phase == Phase.CALM) {
-            if ((Math.hypot(player.getX() - e.startX, player.getZ() - e.startZ) >= CALM_WALK || e.ticks >= CALM_TICKS)
-                    && TrialRuns.build(e.run)) { // the way out's first tick is heavy: never with another run's build
+            if (Math.hypot(player.getX() - e.startX, player.getZ() - e.startZ) >= CALM_WALK || e.ticks >= CALM_TICKS) {
                 startWave(e, player, level);
-                TrialRuns.built(e.run);
             }
             return;
         }
@@ -668,15 +671,49 @@ public final class Wasteland {
         e.originZ = player.getZ() - e.dirZ * WAVE_BEHIND;
         e.holeX = (int) Math.floor(player.getX() + e.dirX * HOLE_AHEAD);
         e.holeZ = (int) Math.floor(player.getZ() + e.dirZ * HOLE_AHEAD);
-        // Whatever an earlier run left there (the level is saved) is put back to the plain first.
-        WastelandScene.restore(level, e.holeX, e.holeZ);
-        e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, e.seed);
-        e.lid = e.forming.lid;
+        // Its chunks are loaded off the tick first (written into at once, they stalled the server a second and more):
+        // the way out begins forming once they are there (formHole), far ahead in the haze.
+        net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(e.holeX >> 4, e.holeZ >> 4);
+        level.getChunkSource().addRegionTicket(HOLE_TICKET, at, HOLE_CHUNKS, at);
+        e.holePending = true;
         lastHole.put(e.run.slot, new int[]{e.holeX, e.holeZ});
         e.waveStart = level.getGameTime();
         e.lastX = player.getX();
         e.lastZ = player.getZ();
         change(e, player, Phase.WAVE);
+    }
+
+    /** Keeps the chunks of a way out loaded while it forms (lapses by itself). */
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> HOLE_TICKET =
+            net.minecraft.server.level.TicketType.create("tremor_wasteland_hole", java.util.Comparator.comparingLong(
+                    net.minecraft.world.level.ChunkPos::toLong), 20 * 60 * 5);
+    private static final int HOLE_CHUNKS = WastelandScene.AREA / 16 + 1;
+
+    /**
+     * The way out begins forming once its chunks are loaded and no other run is building: whatever an earlier run
+     * left there (the level is saved) is put back to the plain first.
+     */
+    private static void formHole(Event e, ServerLevel level) {
+        int cx = e.holeX >> 4, cz = e.holeZ >> 4;
+        for (int x = cx - HOLE_CHUNKS; x <= cx + HOLE_CHUNKS; x++) {
+            for (int z = cz - HOLE_CHUNKS; z <= cz + HOLE_CHUNKS; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) {
+                    return; // next tick
+                }
+            }
+        }
+        if (!TrialRuns.build(e.run)) {
+            return;
+        }
+        long t0 = System.nanoTime();
+        WastelandScene.restore(level, e.holeX, e.holeZ);
+        e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, e.seed);
+        e.lid = e.forming.lid;
+        e.holePending = false;
+        TrialRuns.built(e.run);
+        Tremor.LOGGER.info("wasteland: the way out begun at {} {}, {} s after the wave, in {} ms ({})", e.holeX, e.holeZ,
+                String.format(java.util.Locale.ROOT, "%.2f", (level.getGameTime() - e.waveStart) / 20.0),
+                (System.nanoTime() - t0) / 1_000_000, e.run);
     }
 
     private static void sinking(Event e, ServerPlayer player, ServerLevel level) {

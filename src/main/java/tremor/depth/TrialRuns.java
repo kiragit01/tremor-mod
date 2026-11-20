@@ -65,8 +65,14 @@ public final class TrialRuns {
 
     private static final Map<Integer, Run> RUNS = new LinkedHashMap<>();
     private static int nextId = 1;
-    /** The run whose heavy build goes on now, or 0. */
-    private static int builder;
+    /** The run whose heavy build goes on now, or 0; the run whose build ended last, and when (nanoseconds). */
+    private static int builder, lastBuilder;
+    private static long builtAt;
+    /**
+     * Another run's build starts no sooner than this after one ends: a one-tick build (a wave's way out over chunks not
+     * yet there, 1 to 1.5 s) followed at once by another's would stack into one stall the server cannot catch up.
+     */
+    static final long BUILD_GAP_NANOS = 2_500_000_000L;
 
     private TrialRuns() {
     }
@@ -174,7 +180,7 @@ public final class TrialRuns {
 
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) {
         RUNS.clear();
-        builder = 0;
+        builder = lastBuilder = 0;
     }
 
     /**
@@ -185,7 +191,10 @@ public final class TrialRuns {
         if (builder != 0 && builder != run.id && !RUNS.containsKey(builder)) {
             builder = 0; // its run is over
         }
-        if (builder == 0 || builder == run.id) {
+        if (builder == run.id) {
+            return true;
+        }
+        if (builder == 0 && (lastBuilder == run.id || System.nanoTime() - builtAt >= BUILD_GAP_NANOS)) {
             builder = run.id;
             return true;
         }
@@ -196,6 +205,8 @@ public final class TrialRuns {
     public static void built(Run run) {
         if (builder == run.id) {
             builder = 0;
+            lastBuilder = run.id;
+            builtAt = System.nanoTime();
         }
     }
 

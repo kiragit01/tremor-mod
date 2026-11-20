@@ -8,7 +8,7 @@ cmd tremor status on
 render 10
 cmd gamemode creative
 waitchunks
-waitfor 12000 Bob joined the game
+waitfor 12000 MARK b-joined
 cmd gamerule sendCommandFeedback true
 cmd gamerule doImmediateRespawn true
 cmd gamerule commandModificationBlockLimit 2147483647
@@ -23,10 +23,19 @@ cmd effect give @s minecraft:slow_falling 20 0 true
 cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
 wait 60
 waitchunks
-cmd fill 420 90 420 560 99 560 minecraft:stone
-cmd fill 420 100 420 560 100 560 minecraft:grass_block
-cmd fill 420 101 420 560 140 560 minecraft:air
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+# Once more after the chunks have come (the first server run's field was missing and she fell).
+wait 40
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd execute if block 500 100 500 minecraft:grass_block run say field ready
 cmd kill @e[type=!player,distance=..140]
+wait 40
+waitchunks
 cmd say MARK field
 cmd gamemode survival
 cmd clear @s
@@ -43,6 +52,7 @@ cmd tremor depth quiet off
 cmd tremor depth seed 5
 cmd tremor depth pilot
 cmd tremor depth autopilot jump
+cmd effect give @s minecraft:slow_falling 10 0 true
 cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
 log --- inventory before
 cmd data get entity @s Inventory
@@ -112,6 +122,8 @@ waitfor 6000 MARK b-home-1
 wait 100
 
 log --- round 2: both taken by command; Bob dies in the Depth and quits mid-run, Alice goes on
+# A lost round 1 leaves lairs where they were taken: away, so nobody is taken by one at the start.
+cmd tremor lair clear
 cmd tremor depth seed 5
 cmd tremor depth autopilot jump
 cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18

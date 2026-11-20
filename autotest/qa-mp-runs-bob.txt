@@ -1,11 +1,12 @@
 # Trialmulti, two runs of the trial at once, Bob (see qa-mp-runs-alice.txt). Round 1: taken by command a few seconds
 # after Alice's ritual takes her, the whole trial piloted at the same time as hers, his own diamond and gold ingot, his
-# own caches, his own home 70 blocks from hers. Round 2: taken by command with her, he dies in the Depth (his slot
+# own caches, his own home 63 blocks from hers. Round 2: taken by command with her, he dies in the Depth (his slot
 # freed), is taken again at once (the lowest free slot again), and quits in the wasteland.
 cmd tremor status on
 render 10
 cmd gamemode creative
 waitchunks
+cmd say MARK b-joined
 waitfor 12000 MARK field
 cmd gamemode survival
 cmd clear @s
@@ -20,7 +21,8 @@ cmd item replace entity @s armor.chest with minecraft:iron_chestplate 1
 cmd tremor belly list
 # The pilot is one switch for all (a toggle): Alice turns it on.
 cmd tremor depth autopilot jump
-cmd execute in minecraft:overworld run tp @s 430.5 101 430.5 0 18
+cmd effect give @s minecraft:slow_falling 10 0 true
+cmd execute in minecraft:overworld run tp @s 455.5 101 455.5 0 18
 wait 40
 waitchunks
 log --- inventory before
@@ -89,7 +91,7 @@ cmd say MARK b-home-1
 log --- round 2: taken with Alice, dies in the Depth, back in, quits
 waitfor 6000 MARK a-round2
 cmd tremor depth autopilot jump
-cmd execute in minecraft:overworld run tp @s 430.5 101 430.5 0 18
+cmd execute in minecraft:overworld run tp @s 455.5 101 455.5 0 18
 wait 20
 cmd tremor wasteland enter depth
 waitfor 1200 wasteland: CALM
