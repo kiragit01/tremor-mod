@@ -316,6 +316,10 @@ public final class ProbeTool {
                 tremor.client.wasteland.BellyStainPaint.ride = what.endsWith("on");
                 return "probe: the stain rides the copies " + (what.endsWith("on") ? "on" : "off");
             }
+            case "dry-on", "dry-off" -> {
+                tremor.client.render.DeformationRenderer.dryPools = what.endsWith("on");
+                return "probe: the ground under oil keeps still " + (what.endsWith("on") ? "on" : "off");
+            }
             case "next" -> {
                 turnSelection(1);
                 return "probe: commands go to #" + selected;

@@ -101,6 +101,11 @@ final class Column {
     /** Which of this frame's bumps cover it (while {@link #inBump}), by their place in the frame: bit 0 the first. */
     long bumps;
     double h;
+    /**
+     * The share of its height the column takes, from how near the creature's oil lies on the ground there (set at its
+     * bake, {@link #dry(double)}): under a pool nothing rises, toward it the hill falls away.
+     */
+    float dry = 1;
     /** h at the 8 corners of the voxel, for the warp style. Index: x + 2y + 4z. */
     final double[] corners = new double[8];
     double distanceSq;
@@ -187,6 +192,21 @@ final class Column {
     }
 
     static final float GROW_MIN = 0.002f;
+
+    /** The ground this far (blocks, across) from oil lying on it or more rises whole ({@link #dry}). */
+    static final double DRY_REACH = 3;
+
+    /**
+     * {@link #dry} of a column whose nearest oil lies {@code distance} blocks away across (0: under it; NaN: none
+     * near): oil lies level, so the ground under a pool stays where it is and the hill eases down to it, smoothly.
+     */
+    static float dry(double distance) {
+        if (Double.isNaN(distance)) {
+            return 1;
+        }
+        double t = Math.max(0, Math.min(1, (distance - 0.5) / (DRY_REACH - 0.5)));
+        return (float) (t * t * (3 - 2 * t));
+    }
 
     /**
      * Where along the axis row {@code k} of the seam of a column {@code h} high lies (blocks; {@code k} from 1 up to
