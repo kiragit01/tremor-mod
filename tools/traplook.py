@@ -214,6 +214,55 @@ def thumper_c(state):
     return model(els, ANVIL)
 
 
+# --- thumpers, second round (proto/thumper2): a frame that stands still and a ram shown by a moving display ---------
+
+IRON, PLANKS = "minecraft:block/iron_block", "minecraft:block/dark_oak_planks"
+SPRUCE, SPRUCE_TOP = "minecraft:block/stripped_spruce_log", "minecraft:block/stripped_spruce_log_top"
+SIDES = ("north", "south", "east", "west")
+
+
+def collar():
+    """D's and F's ram: a heavy collar of the anvil's iron round the rod, a copper band under and over it."""
+    return model([box((2, 0, 2), (14, 1, 14), COPPER, SIDES + ("down",)),
+                  box((2, 1, 2), (14, 5, 14), ANVIL, SIDES),
+                  box((2, 5, 2), (14, 6, 14), COPPER, SIDES + ("up",))], ANVIL)
+
+
+def thumper_d():
+    """The instrument: an iron rod, a copper plate on top that carries the geophone; the collar slides on the rod."""
+    return model([box((6, 0, 6), (10, 14, 10), IRON, SIDES),
+                  box((1, 14, 1), (15, 16, 15), CUT)], IRON)
+
+
+def thumper_f():
+    """The mast: D's rod two blocks tall (the model reaches into the block above), a copper cap; uv cropped by hand
+    above 16, where the auto uv would leave the texture."""
+    return model([box((6, 0, 6), (10, 16, 10), IRON, SIDES),
+                  box((6, 16, 6), (10, 30, 10), IRON, SIDES, uv={f: [6, 2, 10, 16] for f in SIDES}),
+                  box((3, 30, 3), (13, 32, 13), CUT, SIDES + ("up", "down"),
+                      uv={f: [3, 0, 13, 2] for f in SIDES})], IRON)
+
+
+def thumper_p():
+    """The log: four dark oak corner posts and a ring of planks over them, a 10 by 10 hole the ram comes out of."""
+    els = [box((x, 0, z), (x + 3, 16, z + 3), LOG) for x, z in ((0, 0), (13, 0), (0, 13), (13, 13))]
+    els += [box((3, 13, 0), (13, 16, 3), PLANKS), box((3, 13, 13), (13, 16, 16), PLANKS),
+            box((0, 13, 3), (3, 16, 13), PLANKS), box((13, 13, 3), (16, 16, 13), PLANKS)]
+    return model(els, OAK)
+
+
+def log_ram():
+    """P's ram: one long log, an iron shoe, a copper band at the top whose face is the log's end grain."""
+    return model([box((3, 0, 3), (13, 4, 13), ANVIL, SIDES + ("down",)),
+                  box((3, 4, 3), (13, 14, 13), SPRUCE, SIDES),
+                  box((3, 14, 3), (13, 16, 13), {"north": COPPER, "south": COPPER, "east": COPPER, "west": COPPER,
+                                                 "up": SPRUCE_TOP})], SPRUCE)
+
+
+THUMPER2 = {"thumper_d": thumper_d, "thumper_d_ram": collar, "thumper_p": thumper_p, "thumper_p_ram": log_ram,
+            "thumper_f": thumper_f}
+
+
 # --- the paper roll --------------------------------------------------------------------------------------------------
 
 def shades(jar, name):
@@ -269,6 +318,9 @@ def main():
         write(f"{ASSETS}/blockstates/{name}.json",
               {"variants": {f"hammer={s}": {"model": f"tremor:block/{name}_{s}"} for s in range(3)}})
         write(f"{ASSETS}/models/item/{name}.json", {"parent": f"tremor:block/{name}_2"})
+    for name, make in THUMPER2.items():  # demo only: no item, no loot
+        write(f"{ASSETS}/models/block/{name}.json", make())
+        write(f"{ASSETS}/blockstates/{name}.json", {"variants": {"": {"model": "tremor:block/" + name}}})
     for n in ("geophone_a", "geophone_b", "geophone_c", "thumper_a", "thumper_b", "thumper_c"):
         write(f"{DATA}/loot_table/blocks/{n}.json", {"type": "minecraft:block", "pools": [{
             "rolls": 1, "entries": [{"type": "minecraft:item", "name": "tremor:" + n}],

@@ -1,0 +1,98 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "particle": "minecraft:block/stripped_spruce_log",
+    "anvil": "minecraft:block/anvil",
+    "stripped_spruce_log": "minecraft:block/stripped_spruce_log",
+    "copper_block": "minecraft:block/copper_block",
+    "stripped_spruce_log_top": "minecraft:block/stripped_spruce_log_top"
+  },
+  "elements": [
+    {
+      "from": [
+        3,
+        0,
+        3
+      ],
+      "to": [
+        13,
+        4,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#anvil"
+        },
+        "south": {
+          "texture": "#anvil"
+        },
+        "east": {
+          "texture": "#anvil"
+        },
+        "west": {
+          "texture": "#anvil"
+        },
+        "down": {
+          "texture": "#anvil",
+          "cullface": "down"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        4,
+        3
+      ],
+      "to": [
+        13,
+        14,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#stripped_spruce_log"
+        },
+        "south": {
+          "texture": "#stripped_spruce_log"
+        },
+        "east": {
+          "texture": "#stripped_spruce_log"
+        },
+        "west": {
+          "texture": "#stripped_spruce_log"
+        }
+      }
+    },
+    {
+      "from": [
+        3,
+        14,
+        3
+      ],
+      "to": [
+        13,
+        16,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#copper_block"
+        },
+        "south": {
+          "texture": "#copper_block"
+        },
+        "east": {
+          "texture": "#copper_block"
+        },
+        "west": {
+          "texture": "#copper_block"
+        },
+        "up": {
+          "texture": "#stripped_spruce_log_top",
+          "cullface": "up"
+        }
+      }
+    }
+  ]
+}
