@@ -133,6 +133,12 @@ public final class BellyEnding {
     static final int CACHE_SEARCH = 14;
     /** Stepping this near the abyss's centre is walking into the light (blocks): over the funnel's rim, as it goes down. */
     static final double LIGHT_REACH = tremor.core.shape.AbyssFunnel.RIM - 1;
+    /**
+     * The shore's border (blocks from the pool's middle), far out on the empty plain past everything of the shore: one
+     * who goes past it (walking off, or on the wings and rockets the caches gave back) is come for by the oil along the
+     * ground as the wasteland's ring comes for one outside it ({@link WastelandScene.Crawl}), and taken by it.
+     */
+    static final double BORDER = TrialSlots.POOL_REACH - 28;
     /** At home: how deep the real oil is in the one column the player rises through (blocks). */
     static final int HOME_DEPTH = 3;
     /**
@@ -258,6 +264,9 @@ public final class BellyEnding {
         /** The places along the shore, the nearest to the player's arrival first (they look that way). */
         final double[] slotAt;
         int nextRise = FIRST_RISE;
+        /** The oil come for the player past the {@link #BORDER}, once they have gone past it; taken by it. */
+        WastelandScene.Crawl crawl;
+        boolean lost;
 
         Event(ServerPlayer p, TrialRuns.Run run) {
             this.run = run;
@@ -566,7 +575,14 @@ public final class BellyEnding {
             case SHORE -> shore(e, player, level);
             case LEAVING -> {
                 tickShore(e, player, level);
+                if (e.lost) {
+                    player.resetFallDistance(); // the oil's blow, not a fall's
+                }
                 if (e.ticks == FADE_TICKS + 2) {
+                    // Taken by the border's oil: the trial's death under the black (home unharmed only with it off).
+                    if (e.lost && tremor.depth.TrialRules.take(player, tremor.depth.TrialRules.OIL)) {
+                        return;
+                    }
                     goHome(e, player, level);
                 }
             }
@@ -875,9 +891,45 @@ public final class BellyEnding {
             status(player, "SHORE"); // a few ticks after the cave's "OUT", so a script waiting for each sees both
         }
         tickShore(e, player, level);
+        if (border(e, player, level)) {
+            return;
+        }
         if (Math.hypot(player.getX() - (e.holeX + 0.5), player.getZ() - (e.holeZ + 0.5)) <= LIGHT_REACH) {
             leave(e, player);
         }
+    }
+
+    /**
+     * Past the {@link #BORDER} the oil comes for the player along the ground from where they crossed it, after them
+     * as fast as they go; once they are in it, or over it off the ground, it has them: the screen goes black and the
+     * trial takes them. Back inside the border it waits where it is. True once it has them.
+     */
+    private static boolean border(Event e, ServerPlayer player, ServerLevel level) {
+        double x = player.getX(), z = player.getZ();
+        if (player.isSpectator() || player.isCreative() || Math.hypot(x - (e.holeX + 0.5), z - (e.holeZ + 0.5)) < BORDER) {
+            return false;
+        }
+        if (e.crawl == null) {
+            e.crawl = new WastelandScene.Crawl(x, z);
+            tremor.sound.TrialCues.stain(level, x, WastelandScene.TOP + 1, z, false);
+            status(player, "BORDER");
+            Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "belly ending: past the shore's border at %.1f %.1f %.1f,"
+                    + " the oil comes for %s (%s)", x, player.getY(), z, player.getGameProfile().getName(), e.run));
+        }
+        e.crawl.tick(level, x, z);
+        boolean inOil = level.getBlockState(player.blockPosition()).is(TremorBlocks.OIL_BED.get());
+        if (!inOil && (player.onGround() || !e.crawl.under(x, z))) {
+            return false;
+        }
+        Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "belly ending: the border's oil has %s %s at %.1f %.1f %.1f,"
+                + " %.0f blocks from the pool (%s)", player.getGameProfile().getName(), inOil ? "in it" : "in the air over it",
+                x, player.getY(), z, Math.hypot(x - (e.holeX + 0.5), z - (e.holeZ + 0.5)), e.run));
+        e.lost = true;
+        e.phase = Phase.LEAVING;
+        e.ticks = 0;
+        blackout(player, true, FADE_TICKS);
+        status(player, "TAKEN");
+        return true;
     }
 
     /** Walking into the light: the screen goes black. */
@@ -1364,6 +1416,9 @@ public final class BellyEnding {
             }
         }
         e.blots.clear();
+        if (e.crawl != null) {
+            e.crawl.restore(level);
+        }
         // What the player took is theirs and off the store already; what still lies in a cache stays the store's.
         ShoreCaches.clear(e.caches, level, player);
         if (player != null) {

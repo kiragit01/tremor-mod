@@ -623,8 +623,13 @@ public final class Wasteland {
         }
         if (e.m.crawl != null) {
             e.m.crawl.tick(level, player.getX(), player.getZ());
-            if (inOil) {
-                // In its oil (or the lake's, flown back): the bed gives way under them as when they stand in the lake.
+            if (inOil || !player.onGround() && e.m.crawl.under(player.getX(), player.getZ())) {
+                // In its oil (or the lake's, flown back), or over it off the ground (wings, rockets, a jump): the bed
+                // gives way under them as when they stand in the lake, and the sinking draws them down into it.
+                Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "wasteland: the border's oil has %s %s at %.1f %.1f"
+                        + " %.1f, %.0f blocks from the run's arrival (%s)", player.getGameProfile().getName(),
+                        inOil ? "in it" : "in the air over it", player.getX(), player.getY(), player.getZ(),
+                        Math.hypot(player.getX() - ARRIVE_X - e.run.dx, player.getZ() - ARRIVE_Z - e.run.dz), e.run));
                 WastelandScene.sinkUnder(level, e.lid, player.getX(), player.getZ(), e.holeX, e.holeZ);
                 change(e, player, Phase.SINKING);
                 return;
@@ -718,6 +723,7 @@ public final class Wasteland {
 
     private static void sinking(Event e, ServerPlayer player, ServerLevel level) {
         e.advance(player, level.getGameTime());
+        player.resetFallDistance(); // drawn down out of the air (the border took a flyer): no fall's blow on landing
         if (e.ticks <= LID_TICKS) {
             // The bottom goes under the player wherever the player is: the oil's bed turns to the oil itself, and
             // the shallow oil becomes the deep oil under it.

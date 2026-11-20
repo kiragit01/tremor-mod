@@ -1064,7 +1064,8 @@ public final class WastelandScene {
 
     /**
      * The oil that comes for whoever is outside the ring once it has closed ({@code Wasteland}): a stain spreading on
-     * the plain from under them and crawling after them along the ground, so it is under a flyer when they come down.
+     * the plain from under them and crawling after them along the ground, faster after one who flies, so it gets under
+     * a flyer and takes them there ({@link Crawl#under}); the ending's shore has the same beyond its own reach.
      * The ground it takes settles into it a few layers a tick, each cell at a pace of its own inside a frayed edge, and
      * lies as the oil's bed at the plain's top, left behind as it crawls on. Once they stand in it the deep oil is made
      * under them and the bed gives way, as in the lake ({@link #sinkUnder}). Every column it touched is put back to the
@@ -1075,22 +1076,38 @@ public final class WastelandScene {
         static final double RADIUS = 4.5, GROW = 0.25;
         /** How far it crawls a tick after the player (blocks): 9 a second, over a sprint-jump's 7. */
         static final double SPEED = 0.45;
-        private double cx, cz, radius;
+        /**
+         * Faster after one who goes faster (wings, rockets): a quarter over their own pace, up to this (blocks a tick,
+         * 50 a second, over an elytra's 33 with rockets); a pearl's one-tick jump moves it no further than this.
+         */
+        static final double RUSH = 2.5;
+        private double cx, cz, radius, lastX, lastZ;
         /** The columns still settling (packed at the plain's top) and their height now in eighths ({@link #column}). */
         private final java.util.Map<Long, Integer> settling = new java.util.HashMap<>();
         private final Set<Long> touched = new HashSet<>();
         private int turned;
 
         Crawl(double x, double z) {
-            cx = x;
-            cz = z;
+            cx = lastX = x;
+            cz = lastZ = z;
+        }
+
+        /**
+         * Whether it is under (px, pz) now, grown whole: one who is not on the ground over it (gliding, jumping,
+         * hanging on rockets) is the oil's as surely as one standing in it, as the wave takes one at any height.
+         */
+        boolean under(double px, double pz) {
+            return radius >= RADIUS && Math.hypot(px - cx, pz - cz) < RADIUS * 0.7;
         }
 
         /** One tick: it crawls toward the player at (px, pz), grows, and the ground it covers settles into it. */
         void tick(ServerLevel level, double px, double pz) {
+            double speed = Math.max(SPEED, Math.min(RUSH, 1.25 * Math.hypot(px - lastX, pz - lastZ)));
+            lastX = px;
+            lastZ = pz;
             double dx = px - cx, dz = pz - cz, d = Math.hypot(dx, dz);
-            cx = d > SPEED ? cx + dx / d * SPEED : px;
-            cz = d > SPEED ? cz + dz / d * SPEED : pz;
+            cx = d > speed ? cx + dx / d * speed : px;
+            cz = d > speed ? cz + dz / d * speed : pz;
             radius = Math.min(RADIUS, radius + GROW);
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             BlockState bed = TremorBlocks.OIL_BED.get().defaultBlockState();
