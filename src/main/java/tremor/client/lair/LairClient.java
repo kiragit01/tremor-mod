@@ -64,6 +64,8 @@ public final class LairClient {
         game.addListener(LairClient::onPlayerTickPre);
         game.addListener(LairClient::onMovementInput);
         game.addListener(LairPaint::onRenderLevelStage);
+        game.addListener(WorldLairClient::onClientTick);
+        game.addListener(LairVeins::onRenderLevelStage);
     }
 
     public static void accept(TremorLairPayload p) {
@@ -79,6 +81,7 @@ public final class LairClient {
                 }
             }
             case TremorLairPayload.GONE -> LAIRS.remove(p.id());
+            case TremorLairPayload.HEART -> WorldLairClient.accept(p);
             case TremorLairPayload.SINK -> {
                 sinking = true;
                 sinkTicks = 0;
@@ -90,6 +93,7 @@ public final class LairClient {
 
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         LAIRS.clear();
+        WorldLairClient.forget();
         sinking = false;
     }
 
