@@ -1,0 +1,104 @@
+# proto/sleeper3, the sleeper's texture in the player's view: first person, the hollow's own fog and light, in two
+# hollows: hugging the wall in front of the sleeping bulge looking along it (rest_hug), pressed against its side
+# while it is shut (shut_side_*), standing inside its span when it wakes (inside_*), walking into it as it swells
+# (walkin_NNNN, every 2 ticks). Run before and after the fix to compare.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sleeper3-view.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.breathSeconds 300
+config hollow.level.graceSeconds 300
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor hollow complication caches off
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication sleepers on
+log --- try a
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow tosleeper 0 4
+wait 30
+screenshot va_rest_4
+cmd tremor hollow atsleeper 0 0.25 0.31
+wait 30
+screenshot va_rest_hug
+cmd tremor hollow atsleeper 0 1.6 0.31
+wait 30
+screenshot va_rest_hug_side
+cmd tremor hollow atsleeper 0 3.5 0.6 wake
+wait 30
+cmd tremor hollow atsleeper 0 1.32 0.5
+wait 3
+screenshot va_shut_side_05
+cmd tremor hollow atsleeper 0 1.32 1.0
+wait 3
+screenshot va_shut_side_10
+cmd tremor hollow atsleeper 0 1.9 0.5
+wait 3
+screenshot va_shut_side_19
+wait 150
+cmd tremor hollow atsleeper 0 0.3 0.6 wake
+wait 6
+screenshot va_inside_06
+wait 20
+screenshot va_inside_26
+wait 150
+cmd tremor hollow tosleeper 0 6
+wait 30
+every 2 va_walkin_
+hold forward 50
+wait 20
+every 0 -
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+log --- try b
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow atsleeper 0 0.25 0.31
+wait 30
+screenshot vb_rest_hug
+cmd tremor hollow atsleeper 0 3.5 0.6 wake
+wait 30
+cmd tremor hollow atsleeper 0 1.32 0.5
+wait 3
+screenshot vb_shut_side_05
+cmd tremor hollow atsleeper 0 1.32 1.0
+wait 3
+screenshot vb_shut_side_10
+wait 150
+cmd tremor hollow atsleeper 0 0.3 0.6 wake
+wait 6
+screenshot vb_inside_06
+wait 20
+screenshot vb_inside_26
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60

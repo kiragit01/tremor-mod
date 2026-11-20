@@ -722,7 +722,7 @@ final class EventLevel {
         }
         closer.tick(hollow, this, schedule.radius(), at, player.getBbHeight(), ticks,
                 begin + (long) (config.budgetMillis.get() * 1e6), config.fillsPerTick.get());
-        sleepers.tick(hollow, player, loud);
+        sleepers.watch(player, hollow.getGameTime());
         if (darkness) {
             hush.tick(loud);
             float dark = (float) hush.level();
@@ -759,10 +759,13 @@ final class EventLevel {
     static final double LOUD = 6;
 
     /** The player made a vibration that reached the ground with {@code loudness} (SPEC 9: the noise speeds the closing). */
-    void noise(double loudness, double base) {
+    void noise(double loudness, double base, tremor.core.math.Vec3 source) {
         if (running()) {
             schedule.noise(loudness);
             loud |= base >= LOUD;
+            if (loudness > 0) { // a sneaking step makes none
+                sleepers.heard(hollow, new Vec3(source.x(), source.y(), source.z()), base >= LOUD);
+            }
         }
     }
 
@@ -828,6 +831,12 @@ final class EventLevel {
         player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, pitch);
         return String.format(Locale.ROOT, "At %s, %.1f blocks before sleeper %d at %s, looking at it", text(stand),
                 Math.sqrt(player.getEyePosition().distanceToSqr(middle)), n, text(at[1]));
+    }
+
+    /** Debug: stands {@code player} by sleeper {@code n} ({@link LevelSleepers#stand}). */
+    String atSleeper(ServerPlayer player, int n, double along, double out, String mode) {
+        String done = sleepers.stand(hollow, player, n, along, out, mode);
+        return done != null ? done : "No sleeper " + n + " in this hollow (" + sleepers.describe(sleepersWanted) + ")";
     }
 
     /** The event ended: the player's client drops the state. */

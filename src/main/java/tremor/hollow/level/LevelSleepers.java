@@ -20,24 +20,27 @@ import tremor.sound.TremorSounds;
  * The sleepers in the walls of a level of the hollow (from the second mark, {@link Complications}): one to three
  * {@link WallSleeper}s set into the side walls of the ways to the hearts, {@value #FROM_START} blocks or more from the
  * start, {@value #FROM_HEART} from a heart, {@value #APART} from each other; the first one where a straight stretch
- * leads up to it, so that it is seen before it is heard. Each listens ({@link #tick}): the player walking within
- * {@value #HEAR} blocks of it, or anything loud the player does there, wakes it; sneaking does not. Server thread.
+ * leads up to it, so that it is seen before it is heard. Each hears the player's sounds within {@value #HEAR} blocks
+ * of it ({@link #heard}): a walking step beyond 4 blocks makes it flinch, nearer (or anything loud) wakes it; a
+ * sneaking step makes no sound ({@link tremor.hollow.SleeperEar}). Server thread.
  */
 final class LevelSleepers {
     static final double FROM_START = 10;
     static final double FROM_HEART = 6;
     static final double APART = 8;
-    /** It hears the player within this far (blocks, from the middle of its bulge to the player's middle). */
-    static final double HEAR = 5;
-    /** Faster than this a step is walking, not standing (blocks a tick, horizontally); sneaking is let off anyway. */
-    private static final double MOVING = 0.03;
+    /** It hears the player's sounds within this far (blocks, from where a sound is made to the middle of its bulge). */
+    static final double HEAR = tremor.hollow.SleeperEar.OUTER;
 
     private final List<WallSleeper> sleepers = new ArrayList<>();
     private final List<String> placed = new ArrayList<>();
     /** The cells of the way leading up to each sleeper set, nearest the sleeper last (for {@link #approach}). */
     private final List<List<BlockPos>> approaches = new ArrayList<>();
-    private Vec3 last;
-    private int woken;
+    private int woken, flinched;
+    /**
+     * Each sleeper: 0 the player away, 1 come into its inner ring, 2 by it, 3 gone on out of its inner ring past it (for
+     * the films' measures).
+     */
+    private final java.util.Map<WallSleeper, Integer> passing = new java.util.HashMap<>();
 
     /** A place in a wall: the way's cell in front of it, the way out of the wall, how wide the way is there. */
     private record Spot(BlockPos cell, Direction out, int reach, int way, int index, boolean straight) {
@@ -135,29 +138,63 @@ final class LevelSleepers {
         return state.isCollisionShapeFullBlock(level, pos) && !state.hasBlockEntity();
     }
 
-    /** One tick with {@code player} inside: a sleeper that hears them ({@code loud}: something loud this tick) wakes. */
-    void tick(ServerLevel hollow, ServerPlayer player, boolean loud) {
-        Vec3 at = player.position();
-        double moved = last == null ? 0 : Math.hypot(at.x - last.x, at.z - last.z);
-        boolean walking = moved > MOVING && moved < 1 // more is a teleport, not a step
-                && !player.isShiftKeyDown();
-        last = at;
-        if (!walking && !loud) {
-            return;
-        }
+    /**
+     * The player made a sound at {@code source} ({@code loud}: a loud act; a sneaking step makes none): each sleeper
+     * within {@value #HEAR} blocks hears it ({@link WallSleeper#hear}): in the outer ring it flinches, in the inner it
+     * wakes.
+     */
+    void heard(ServerLevel hollow, Vec3 source, boolean loud) {
         long now = hollow.getGameTime();
-        Vec3 middle = at.add(0, player.getBbHeight() / 2, 0);
         for (WallSleeper sleeper : sleepers) {
-            if (sleeper.isRemoved() || !sleeper.wakeable(now) || sleeper.middle().distanceTo(middle) > HEAR) {
+            Vec3 m = sleeper.middle();
+            if (sleeper.isRemoved() || m.distanceTo(source) > HEAR) {
                 continue;
             }
-            sleeper.wake(now);
-            woken++;
+            tremor.hollow.SleeperEar.Answer answer = sleeper.hear(now, source, loud);
+            if (answer == tremor.hollow.SleeperEar.Answer.NONE) {
+                continue;
+            }
+            boolean wake = answer == tremor.hollow.SleeperEar.Answer.WAKE;
+            if (wake) {
+                woken++;
+                hollow.playSound(null, m.x, m.y, m.z, TremorSounds.CRAWLER_GRIND.get(), SoundSource.HOSTILE, 1.0f,
+                        0.6f);
+            } else {
+                flinched++;
+            }
+            tremor.Tremor.LOGGER.info("Hollow level: a sleeper at {} heard {} {} blocks away at game time {}: {}",
+                    BlockPos.containing(m).toShortString(), loud ? "a loud act" : "a step",
+                    String.format(Locale.ROOT, "%.2f", m.distanceTo(source)), now, wake ? "woke" : "flinched");
+        }
+    }
+
+    /**
+     * One tick with the player inside: logs, with the game time, when the player comes within 4 blocks of a sleeper's
+     * middle (flat), when they are by it (within 1.5) with how far it is swollen and stands out then, and when they
+     * are 4 blocks on past it, so the films can measure what a sleeper costs and whether a walker woken got by.
+     */
+    void watch(ServerPlayer player, long now) {
+        for (WallSleeper sleeper : sleepers) {
             Vec3 m = sleeper.middle();
-            hollow.playSound(null, m.x, m.y, m.z, TremorSounds.CRAWLER_GRIND.get(), SoundSource.HOSTILE, 1.0f, 0.6f);
-            tremor.Tremor.LOGGER.info("Hollow level: a sleeper at {} woke ({} {} blocks away)",
-                    BlockPos.containing(m).toShortString(), loud ? "a loud act" : "walking",
-                    String.format(Locale.ROOT, "%.1f", m.distanceTo(middle)));
+            double flat = Math.hypot(player.getX() - m.x, player.getZ() - m.z);
+            int stage = passing.getOrDefault(sleeper, 0);
+            String what = null;
+            if (stage == 0 && flat < 4) {
+                what = "comes into the inner ring of";
+            } else if (stage == 1 && flat <= 1.5) {
+                what = "is by";
+            } else if (stage == 2 && flat >= 4) {
+                what = "is 4 blocks past";
+            } else if (stage == 1 && flat >= 4 || stage == 3 && flat > 6) {
+                passing.put(sleeper, 0); // went back the way they came, or far on
+            }
+            if (what != null) {
+                passing.put(sleeper, stage + 1);
+                tremor.Tremor.LOGGER.info("Hollow level: the player {} the sleeper at {} at game time {} (swollen {}, "
+                        + "out {} of the way's {})", what, BlockPos.containing(m).toShortString(), now,
+                        String.format(Locale.ROOT, "%.2f", sleeper.swell(now)),
+                        String.format(Locale.ROOT, "%.2f", sleeper.out(now)), (int) sleeper.reach());
+            }
         }
     }
 
@@ -186,6 +223,51 @@ final class LevelSleepers {
         return new BlockPos[] {cells.get(Math.max(0, cells.size() - 2)), to};
     }
 
+    /**
+     * Debug ({@code /tremor hollow atsleeper}): stands {@code player} {@code along} blocks along the wall from sleeper
+     * {@code n}'s middle (toward the way before it) and {@code out} from its wall, on its floor, looking along the wall
+     * at it (at the wall when {@code along} is 0); {@code mode} "wake": it wakes now, "straight": a straight way of its
+     * width is dug 10 blocks along its wall each way first. Null if there is no such sleeper.
+     */
+    String stand(ServerLevel hollow, ServerPlayer player, int n, double along, double out, String mode) {
+        if (n < 0 || n >= sleepers.size()) {
+            return null;
+        }
+        WallSleeper s = sleepers.get(n);
+        Direction o = s.facing();
+        List<BlockPos> cells = approaches.get(n);
+        BlockPos at = cells.get(cells.size() - 1);
+        BlockPos before = cells.size() > 1 ? cells.get(cells.size() - 2) : at.relative(o.getClockWise());
+        int fx = Integer.signum((before.getX() - at.getX()) * Math.abs(o.getStepZ()));
+        int fz = Integer.signum((before.getZ() - at.getZ()) * Math.abs(o.getStepX()));
+        if (fx == 0 && fz == 0) {
+            fx = o.getClockWise().getStepX();
+            fz = o.getClockWise().getStepZ();
+        }
+        double x = s.getX() + fx * along + o.getStepX() * out, z = s.getZ() + fz * along + o.getStepZ() * out;
+        Vec3 m = s.middle();
+        boolean side = Math.abs(along) > 0.05;
+        double dx = side ? -fx * Math.signum(along) : -o.getStepX(), dz = side ? -fz * Math.signum(along) : -o.getStepZ();
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = side ? (float) Math.toDegrees(Math.atan2(s.getY() + 1.62 - m.y, Math.abs(along))) : 0;
+        if (mode.equals("straight")) {
+            // A straight way of its width, 10 blocks along its wall each way, for the films' walks.
+            for (int a = -10; a <= 10; a++) {
+                for (int w = 0; w < s.reach(); w++) {
+                    BlockPos cell = at.offset(fx * a + o.getStepX() * w, 0, fz * a + o.getStepZ() * w);
+                    hollow.setBlock(cell, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                    hollow.setBlock(cell.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
+        player.teleportTo(hollow, x, s.getY(), z, yaw, pitch);
+        if (mode.equals("wake")) {
+            s.hear(hollow.getGameTime(), s.middle(), true);
+        }
+        return String.format(Locale.ROOT, "%.2f along the wall and %.2f out from sleeper %d (a way %.0f wide)%s",
+                along, out, n, s.reach(), mode.isEmpty() ? "" : ", " + mode);
+    }
+
     /** The middle of sleeper {@code n}'s bulge. */
     Vec3 middle(int n) {
         return sleepers.get(n).middle();
@@ -201,7 +283,7 @@ final class LevelSleepers {
         if (wanted == 0) {
             return "no sleepers";
         }
-        return String.format(Locale.ROOT, "sleepers: %d wanted, %d set%s, woken %d times", wanted, sleepers.size(),
-                placed.isEmpty() ? "" : ": " + String.join("; ", placed), woken);
+        return String.format(Locale.ROOT, "sleepers: %d wanted, %d set%s, flinched %d times, woken %d times",
+                wanted, sleepers.size(), placed.isEmpty() ? "" : ": " + String.join("; ", placed), flinched, woken);
     }
 }

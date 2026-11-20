@@ -1,7 +1,9 @@
 package tremor.client.hollow;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -15,24 +17,31 @@ import tremor.core.math.Vec3;
 import tremor.core.shape.BumpFrame;
 import tremor.core.shape.BumpParams;
 import tremor.hollow.HollowEntities;
+import tremor.hollow.SleeperSwell;
 import tremor.hollow.WallSleeper;
 
 /**
  * What a client draws of the hollow's sleepers in the walls ({@link WallSleeper}): a bump of the wall's own blocks
- * with the wall's normal, handed to the hill renderer as the lair's sleepers are, breathing slowly in and out while it
- * sleeps (a hand's breadth, so it reads as alive from a few blocks), swelling across the way when woken and sinking
- * back with its box ({@link tremor.hollow.SleeperSwell}). Ragged, never a neat dome. Render thread.
+ * with the wall's normal, handed to the hill renderer as the lair's sleepers are, as far out of its wall as its box
+ * ({@link WallSleeper#out}: breathing, flinching, swelling across the way, slack) and never beyond it: only the six
+ * blocks of the wall its box spans are moved, none farther than the box reaches ({@link #cap}). So what is drawn and
+ * what a player bumps into agree, and since the box never grows into a player, nothing of it is ever drawn in a
+ * player's eyes. Asleep it is a soft swell of those blocks (the middle ones out, the side ones less); woken it pushes
+ * out as one. Render thread.
  */
 public final class WallSleepers {
     private static final Vec3 UP = new Vec3(0, 1, 0);
-    /** Asleep it stands out this far (blocks), swinging by this share of it with each breath. */
-    private static final double ASLEEP = 0.34, BREATH = 0.45;
-    /** Swollen it reaches this much past the way's width, into the far wall. */
-    private static final double OVERLAP = 0.3;
-    /** Its outline: up and down the wall, along it; a little torn. */
-    private static final BumpParams SHAPE = new BumpParams(ASLEEP, 0.85, 0.85, 1.05, 0, 1, 0, 0.1, 0.35);
+    /** Its outline: up and down the wall, along it; a little torn. Its height is set each frame. */
+    private static final BumpParams SHAPE = new BumpParams(0.34, 0.85, 0.85, 1.05, 0, 1, 0, 0.1, 0.35);
+    /**
+     * The bump is drawn this many times as high as the box reaches, then cut at the box: asleep the side blocks stay
+     * lower (a swell, not a slab), swollen all six reach the box.
+     */
+    static final double OVER_ASLEEP = 3.5, OVER_SWOLLEN = 6.0;
 
     private static final List<WallSleeper> SEEN = new ArrayList<>();
+    /** This frame's cut of each sleeper's bump, by its instance ({@link #cap}). */
+    private static final Map<Integer, double[]> CAPS = new HashMap<>();
     private static long scanned = Long.MIN_VALUE;
     private static ClientLevel scannedLevel;
 
@@ -45,6 +54,7 @@ public final class WallSleepers {
 
     /** The bumps of this frame: every sleeper near the camera (looked for once a tick). */
     public static List<ClientTremor.RenderState> states(ClientLevel level, float partialTick) {
+        CAPS.clear();
         if (level == null || !level.dimension().equals(tremor.hollow.HollowDimension.KEY)) {
             return List.of();
         }
@@ -67,19 +77,39 @@ public final class WallSleepers {
             if (s.isRemoved()) {
                 continue;
             }
-            double height = height(ticks, s.getId(), s.swell(ticks), s.reach());
+            double out = s.out(ticks);
             net.minecraft.world.phys.Vec3 middle = s.middle();
-            Vec3 out = new Vec3(s.facing().getStepX(), 0, s.facing().getStepZ());
-            states.add(new ClientTremor.RenderState(new BumpFrame(new Vec3(middle.x, middle.y, middle.z), out, UP),
-                    SHAPE.withAmplitude(height), s.reach() + OVERLAP, now, Integer.MIN_VALUE / 4 + s.getId(),
-                    Stage.HUNTING, Double.NaN, null));
+            Vec3 normal = new Vec3(s.facing().getStepX(), 0, s.facing().getStepZ());
+            int instance = Integer.MIN_VALUE / 4 + s.getId();
+            CAPS.put(instance, cap(s.getX(), s.getY(), s.getZ(), s.facing().getStepX(), s.facing().getStepZ(), out));
+            states.add(new ClientTremor.RenderState(new BumpFrame(new Vec3(middle.x, middle.y, middle.z), normal, UP),
+                    shape(out, s.swell(ticks)), s.reach() + SleeperSwell.OVERLAP, now, instance, Stage.HUNTING,
+                    Double.NaN, null));
         }
         return states;
     }
 
-    /** How far it stands out of its wall: its breath while it sleeps, the way's width (and a little) swollen. */
-    static double height(double ticks, int id, double swell, double reach) {
-        double breath = ASLEEP * (1 + BREATH * Math.sin(2 * Math.PI * ticks / WallSleeper.BREATH_TICKS + id * 1.7));
-        return breath + ((reach + OVERLAP) - breath) * swell;
+    /** The bump drawn for a sleeper standing {@code out} blocks out of its wall, swollen {@code swell} (before the cut). */
+    public static BumpParams shape(double out, double swell) {
+        double over = OVER_ASLEEP + (OVER_SWOLLEN - OVER_ASLEEP) * Math.min(1, swell * 3);
+        return SHAPE.withAmplitude(out * over);
+    }
+
+    /**
+     * The cut of the bump of the sleeper whose wall face is at {@code (x, y, z)} (its floor, the middle of its span)
+     * facing {@code (ox, oz)}, standing {@code out} blocks out: a box of the wall's blocks it moves (their middles,
+     * half a block behind the face, within its span along the wall and its height) and how far they may go
+     * ({@code tremor.client.render.HeightField#capAt}). Nothing else of the wall is moved.
+     */
+    public static double[] cap(double x, double y, double z, int ox, int oz, double out) {
+        double along = WallSleeper.HALF_WIDTH - 0.25; // the middles of the three blocks, not the next ones
+        double cx = x - ox * 0.5, cz = z - oz * 0.5;
+        double ax = Math.abs(oz) * along + Math.abs(ox) * 0.25, az = Math.abs(ox) * along + Math.abs(oz) * 0.25;
+        return new double[] {cx - ax, y, cz - az, cx + ax, y + WallSleeper.HEIGHT, cz + az, out};
+    }
+
+    /** This frame's cut of the bump of {@code instance}, or null if it is no sleeper's ({@link #cap}). */
+    public static double[] cap(int instance) {
+        return CAPS.get(instance);
     }
 }

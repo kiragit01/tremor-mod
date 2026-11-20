@@ -1,5 +1,6 @@
 package tremor.hollow;
 
+import com.mojang.brigadier.arguments.DoubleArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -91,7 +92,15 @@ public final class HollowCommands {
                                 .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"), 6))
                                 .then(Commands.argument("blocks", IntegerArgumentType.integer(0, 12))
                                         .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"),
-                                                IntegerArgumentType.getInteger(ctx, "blocks"))))));
+                                                IntegerArgumentType.getInteger(ctx, "blocks"))))))
+                .then(Commands.literal("atsleeper")
+                        .then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
+                                .then(Commands.argument("along", DoubleArgumentType.doubleArg(-12, 12))
+                                        .then(Commands.argument("out", DoubleArgumentType.doubleArg(0, 4))
+                                                .executes(ctx -> atSleeper(ctx, ""))
+                                                .then(Commands.literal("wake").executes(ctx -> atSleeper(ctx, "wake")))
+                                                .then(Commands.literal("straight")
+                                                        .executes(ctx -> atSleeper(ctx, "straight")))))));
     }
 
     /** {@code /tremor hollow caches plain|careful}: caches broken (the default), or pulled out carefully (a mock). */
@@ -122,6 +131,25 @@ public final class HollowCommands {
             return 0;
         }
         String found = HollowLevels.toSleeper(event, player, n, blocks);
+        ctx.getSource().sendSuccess(() -> Component.literal(found), false);
+        return 1;
+    }
+
+    /**
+     * {@code /tremor hollow atsleeper <n> <along> <out> [wake|straight]}: stands {@code along} blocks along the wall from
+     * sleeper {@code n}'s middle (toward the way it is come at from) and {@code out} from its wall, looking along the
+     * wall at it (straight at the wall when {@code along} is 0); {@code wake} wakes it as a loud act would,
+     * {@code straight} digs a straight way of its width 10 blocks along its wall each way first. For the films.
+     */
+    private static int atSleeper(CommandContext<CommandSourceStack> ctx, String mode) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HollowEvent event = HollowManager.event(player);
+        if (event == null) {
+            ctx.getSource().sendFailure(Component.literal("You are not in a hollow"));
+            return 0;
+        }
+        String found = HollowLevels.atSleeper(event, player, IntegerArgumentType.getInteger(ctx, "n"),
+                DoubleArgumentType.getDouble(ctx, "along"), DoubleArgumentType.getDouble(ctx, "out"), mode);
         ctx.getSource().sendSuccess(() -> Component.literal(found), false);
         return 1;
     }

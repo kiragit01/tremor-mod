@@ -1514,12 +1514,13 @@ public final class DeformationRenderer {
         if (ripple != null) {
             scanRing(level, bump, frame, ripple, state.rippleAgeSeconds(), now, tick);
         }
-        if (!pulse) {
+        double[] cap = tremor.client.hollow.WallSleepers.cap(state.instance());
+        if (!pulse && cap == null) { // a sleeper's bump is cut at its box, not cramped
             params = cramped(bump, params, now);
         }
         traps(level, bump, c, radius + HeightField.CLEAR_MOST * (1 + HeightField.CLEAR_RAGGED) + 1, tick);
         return new HeightField(params, frame, state.timeSeconds(), TremorConfig.CLIENT.drawJitter(), ripple,
-                state.rippleAgeSeconds(), ripple != null ? bump.ringFrame : frame, bump.keep);
+                state.rippleAgeSeconds(), ripple != null ? bump.ringFrame : frame, bump.keep, cap);
     }
 
     /** A trap's column broken (its thumper gone) gives its ground back to a hill over this many ticks. */

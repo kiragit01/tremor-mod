@@ -133,7 +133,7 @@ public final class HollowLevels {
         if (player instanceof ServerPlayer source) {
             EventLevel own = LEVELS.get(HollowManager.event(source));
             if (own != null) {
-                own.noise(vibration.loudness() * vibration.footing(), vibration.loudness());
+                own.noise(vibration.loudness() * vibration.footing(), vibration.loudness(), vibration.source());
             }
         } else if (player == null && LURES.contains(vibration.event())) {
             tremor.core.math.Vec3 at = vibration.source();
@@ -166,6 +166,13 @@ public final class HollowLevels {
                 return;
             }
         }
+    }
+
+    /** {@code /tremor hollow atsleeper}: {@link EventLevel#atSleeper}. */
+    public static String atSleeper(HollowEvent event, ServerPlayer player, int n, double along, double out,
+                                   String mode) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.atSleeper(player, n, along, out, mode);
     }
 
     /** {@code /tremor hollow tosleeper}: {@link EventLevel#toSleeper}. */
