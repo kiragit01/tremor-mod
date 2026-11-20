@@ -352,7 +352,7 @@ public final class Wasteland {
             throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!enter(player, seed, toDepth)) {
-            ctx.getSource().sendFailure(Component.literal(player.server.getLevel(KEY) != null ? "The trial is already in use"
+            ctx.getSource().sendFailure(Component.literal(player.server.getLevel(KEY) != null ? "The trial cannot take you now"
                     : "The wasteland dimension is missing"));
             return 0;
         }

@@ -62,13 +62,12 @@ public final class TrialRules {
     }
 
     /**
-     * Whether the trial is taken for {@code player}: it holds one player at a time on the server, from the wasteland
-     * through the Depth to the ending ({@link TrialRuns}), and a ritual called for another counts as theirs already.
-     * Every door asks this before anything is spent or anyone held.
+     * Whether the trial cannot take {@code player} now: each taken player runs a trial of their own
+     * ({@link TrialRuns}), so only one already in it, or with no slot free inside the world border (or no trial's
+     * dimension). Every door asks this before anything is spent or anyone held.
      */
     public static boolean busy(ServerPlayer player) {
-        TrialRuns.sweep(player.server);
-        return !TrialRuns.all().isEmpty() || tremor.entity.Ritual.callsOther(player) || !TrialRuns.canTake(player);
+        return !TrialRuns.canTake(player);
     }
 
     /** Whether {@code level} is one of the trial's own places. */

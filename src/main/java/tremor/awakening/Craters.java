@@ -66,7 +66,7 @@ import java.util.function.Consumer;
  * {@link tremor.Tremor}; server thread only.
  * <p>
  * Where a huge tremor swallowed the player into the hollow, a rift opens instead ({@link #opensRift}, {@link #rift}; a
- * huge one's swallow leads into the trial, {@link AwakeningManager#intoTrial}, so only while the wasteland is in use,
+ * huge one's swallow leads into the trial, {@link AwakeningManager#intoTrial}, so only when the trial has no slot free,
  * and {@code /tremor crater rift}): a long fissure
  * ({@link RiftShape}) dug by the same rules. Before its ground splits, a crack runs along its line from the swallow
  * point to its ends ({@link Job#crack}): the cracks of a block being broken on the top blocks of the line, deepening
