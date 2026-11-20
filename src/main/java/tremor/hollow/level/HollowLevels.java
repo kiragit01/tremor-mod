@@ -198,6 +198,18 @@ public final class HollowLevels {
         return level == null ? "No level" : level.walk(player, steps, false);
     }
 
+    /** {@code /tremor hollow fork again}. */
+    public static String forkAgain(HollowEvent event, ServerPlayer player) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.forkAgain(player);
+    }
+
+    /** {@code /tremor hollow walk fork}: as {@link #walk}, to the next fork on the way to the nearest heart. */
+    public static String walkToFork(HollowEvent event, ServerPlayer player) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.walk(player, EventLevel.NEXT_FORK, false);
+    }
+
     /** {@code /tremor hollow walk cache}: as {@link #walk}, to the nearest cache still holding something. */
     public static String walkToCache(HollowEvent event, ServerPlayer player, int steps) {
         EventLevel level = LEVELS.get(event);

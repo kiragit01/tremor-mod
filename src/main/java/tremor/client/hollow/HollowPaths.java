@@ -52,6 +52,10 @@ public final class HollowPaths {
     /** The walk running on a worker, or null. */
     private static CompletableFuture<Map<BlockPos, PathMap>> walking;
     private static long walkStarted;
+    /** When the hollow became known and when its first maps were walked (System.nanoTime). */
+    private static long knownNanos, readyNanos;
+    /** The waves along the ways come in over this long once the first maps are walked (seconds). */
+    static final double COME_IN_SECONDS = 0.4;
 
     private HollowPaths() {
     }
@@ -62,6 +66,7 @@ public final class HollowPaths {
         TremorHollowStatePayload state = ClientHollow.state();
         List<BlockPos> nodes = state == null ? List.of() : nodes(state);
         if (level != owner || nodes.isEmpty() || !on() || state.event() != event) {
+            knownNanos = System.nanoTime();
             owner = level;
             maps = Map.of();
             reading = null;
@@ -85,6 +90,11 @@ public final class HollowPaths {
             try {
                 Map<BlockPos, PathMap> walked = new HashMap<>(walking.join());
                 walked.keySet().retainAll(nodes);
+                if (maps.isEmpty()) {
+                    readyNanos = System.nanoTime();
+                    tremor.Tremor.LOGGER.info("Hollow paths: first walk done {} ms after the hollow was known",
+                            String.format(Locale.ROOT, "%.0f", (readyNanos - knownNanos) / 1e6));
+                }
                 maps = Map.copyOf(walked);
             } catch (RuntimeException e) {
                 tremor.Tremor.LOGGER.warn("Hollow paths: the walk failed", e);
@@ -169,10 +179,37 @@ public final class HollowPaths {
         return !maps.isEmpty();
     }
 
+    /**
+     * The crest and trough of a ring along the ways (blocks): a narrower crest stands sharper against the still ground
+     * than the open ring's.
+     */
+    static final double WAVELENGTH = 4;
+
     /** A ring of a heart as it runs along the ways when they are walked ({@link #SPEED}, {@link #DURATION}). */
     public static RippleParams ring(RippleParams ring) {
-        return ready() ? new RippleParams(ring.amplitude(), SPEED, ring.wavelength(), ring.waves(), DURATION,
+        return ready() ? new RippleParams(ring.amplitude(), SPEED, WAVELENGTH, ring.waves(), DURATION,
                 ring.fadePower()) : ring;
+    }
+
+    /**
+     * Share of their height the hearts' waves show now, 0..1: with the signs on they run along the ways only, so none
+     * shows until the first maps are walked (half a second or so after arrival), and they come in smoothly then
+     * instead of jumping from straight rings to rings along the ways; with the signs off, all of it (straight rings).
+     */
+    public static double shown() {
+        if (!on()) {
+            return 1;
+        }
+        if (!ready()) {
+            return 0;
+        }
+        double s = Math.min(1, (System.nanoTime() - readyNanos) / 1e9 / COME_IN_SECONDS);
+        return s * s * (3 - 2 * s);
+    }
+
+    /** Seconds since the hollow became known to the client. */
+    static double sinceKnown() {
+        return (System.nanoTime() - knownNanos) / 1e9;
     }
 
     /** The walked map of the heart at {@code node}, or null. */

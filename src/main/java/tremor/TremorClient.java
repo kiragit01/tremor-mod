@@ -80,6 +80,7 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.HollowPulseFloor::onClientTick);
         game.addListener(tremor.client.hollow.HollowPulseFloor::onRenderLevelStage);
         game.addListener(tremor.client.hollow.HollowSink::onClientTick);
+        game.addListener(tremor.client.hollow.HollowSight::onClientTick);
         // After the pulse: the wake of its rings counts a ring passing under the player for the sounds that follow.
         game.addListener(tremor.client.hollow.HollowWake::onClientTick);
         // The black fog of the hollow, at the lowest priority (also when cancelled): over what other mods set.
