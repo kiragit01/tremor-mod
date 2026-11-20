@@ -73,7 +73,7 @@ public final class CachePullClient {
         TremorCachePullPayload p = pull;
         double share = (now + 1 - p.stageStart()) / (double) Seam.STAGE_TICKS;
         double[] head = Seam.head(Seam.rows(p.seed(), p.stage()), p.stage(), share);
-        double[] at = Seam.point(p.pos(), Direction.from3DDataValue(p.face()), head[0], head[1], 0);
+        double[] at = Seam.point(p.pos().getX(), p.pos().getY(), p.pos().getZ(), p.face(), head[0], head[1], 0);
         Vec3 eye = player.getEyePosition();
         double dx = at[0] - eye.x, dy = at[1] - eye.y, dz = at[2] - eye.z;
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
@@ -131,8 +131,10 @@ public final class CachePullClient {
         if (v < 0 || v >= Seam.PIXELS) {
             return;
         }
-        double[][] corners = {Seam.point(pos, face, u, v, 0.004), Seam.point(pos, face, u + 1, v, 0.004),
-                Seam.point(pos, face, u + 1, v + 1, 0.004), Seam.point(pos, face, u, v + 1, 0.004)};
+        int f = face.get3DDataValue();
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        double[][] corners = {Seam.point(x, y, z, f, u, v, 0.004), Seam.point(x, y, z, f, u + 1, v, 0.004),
+                Seam.point(x, y, z, f, u + 1, v + 1, 0.004), Seam.point(x, y, z, f, u, v + 1, 0.004)};
         for (double[] c : corners) {
             out.addVertex(m, (float) (c[0] - cam.x), (float) (c[1] - cam.y), (float) (c[2] - cam.z)).setColor(colour);
         }

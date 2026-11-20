@@ -3,10 +3,9 @@ package tremor.hollow;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import org.junit.jupiter.api.Test;
 
 class SeamTest {
@@ -29,16 +28,18 @@ class SeamTest {
 
     @Test
     void anAimAtAPointOfTheFaceFindsThatPoint() {
-        BlockPos pos = new BlockPos(10, 64, -3);
-        for (Direction face : Direction.values()) {
-            double[] p = Seam.point(pos, face, 5, 9, 0);
-            double[] eye = {p[0] + face.getStepX() * 2 + 0.3, p[1] + face.getStepY() * 2 + 0.2,
-                    p[2] + face.getStepZ() * 2 - 0.1};
+        int[][] normals = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+        for (int face = 0; face < 6; face++) {
+            double[] p = Seam.point(10, 64, -3, face, 5, 9, 0);
+            int[] n = normals[face];
+            double[] eye = {p[0] + n[0] * 2 + 0.3, p[1] + n[1] * 2 + 0.2, p[2] + n[2] * 2 - 0.1};
             double[] look = {p[0] - eye[0], p[1] - eye[1], p[2] - eye[2]};
-            double[] aim = Seam.aim(pos, face, eye, look);
-            assertNotNull(aim, face.toString());
-            assertEquals(5, aim[0], 1e-6, face.toString());
-            assertEquals(9, aim[1], 1e-6, face.toString());
+            double[] aim = Seam.aim(10, 64, -3, face, eye, look);
+            assertNotNull(aim, "face " + face);
+            assertEquals(5, aim[0], 1e-6, "face " + face);
+            assertEquals(9, aim[1], 1e-6, "face " + face);
+            // From behind the face (inside the block) it is not looked at.
+            assertNull(Seam.aim(10, 64, -3, face, eye, new double[] {-look[0], -look[1], -look[2]}));
         }
     }
 }

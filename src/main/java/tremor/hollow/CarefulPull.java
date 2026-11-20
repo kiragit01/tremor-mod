@@ -145,7 +145,8 @@ public final class CarefulPull {
         double[] head = Seam.head(rows, pull.stage, (now - LAG_TICKS - pull.stageStart) / (double) Seam.STAGE_TICKS);
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
-        double[] aim = Seam.aim(pull.pos, pull.face, new double[] {eye.x, eye.y, eye.z},
+        double[] aim = Seam.aim(pull.pos.getX(), pull.pos.getY(), pull.pos.getZ(), pull.face.get3DDataValue(),
+                new double[] {eye.x, eye.y, eye.z},
                 new double[] {look.x, look.y, look.z});
         boolean on = aim != null && Math.hypot(aim[0] - head[0], aim[1] - head[1]) <= Seam.TOLERANCE;
         pull.off = on ? 0 : pull.off + 1;
