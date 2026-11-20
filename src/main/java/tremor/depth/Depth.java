@@ -2471,16 +2471,16 @@ public final class Depth {
         double dawn = Math.min(1, tc / DAWN);
         dawn = dawn * dawn * (3 - 2 * dawn);
         if (level.getGameTime() % 2 == 0) {
-            java.util.Set<Long> cells = new java.util.HashSet<>();
+            int highest = floor + 1;
             for (int[] c : climb) {
-                cells.add(DepthTunnels.key(c[0], c[1], c[2]));
+                highest = Math.max(highest, c[1]);
             }
             for (int[] c : climb) {
-                if (cells.contains(DepthTunnels.key(c[0], c[1] + 1, c[2]))) {
-                    continue; // the top cell of each column of the way out only
-                }
-                // Each step's: its foot's 9, up to 15 on its top step and round its turn.
-                int full = Math.min(15, 9 + Math.max(0, c[1] - 2 - floor));
+                // Every cell of the way out, the steps' own air too (only the top of each column lit it from high
+                // over the steps, which stayed dark): the sky's 15 from a third up, 13 at its foot, which the
+                // client's light map gives the day's cool tone, against the lanterns' and the lamp's warm.
+                double f = (c[1] - floor - 1) / (double) Math.max(1, highest - floor - 1);
+                int full = f >= 1 / 3.0 ? 15 : 13 + (int) Math.round(6 * f);
                 int want = (int) Math.round(full * dawn);
                 BlockPos pos = e.cell(c[0], c[1], c[2]);
                 BlockState here = level.getBlockState(pos);

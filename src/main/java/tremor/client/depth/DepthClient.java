@@ -957,9 +957,10 @@ public final class DepthClient {
             // lamp keeps under it then) takes the wasteland haze's pale cool tone, against the lanterns' warm.
             if (oil.collapse() >= 0 && pixelY == 0 && pixelX >= 13) {
                 float day = (float) Math.max(0, Math.min(1, (level.getGameTime() + partialTicks - oil.collapse()) / 40.0));
-                float w = day * (pixelX == 15 ? 0.85f : pixelX == 14 ? 0.55f : 0.25f);
-                float lum = Math.max(colors.x, Math.max(colors.y, colors.z));
-                colors.lerp(new org.joml.Vector3f(lum * 0.87f, lum * 0.92f, Math.min(1, lum * 0.97f)), w);
+                float w = day * (pixelX == 15 ? 1f : pixelX == 14 ? 0.9f : 0.7f);
+                // Cool, and a little brighter than any lamp's: the sky's light, not another lantern.
+                float lum = Math.max(colors.x, Math.max(colors.y, colors.z)) * (1 + 0.3f * w);
+                colors.lerp(new org.joml.Vector3f(Math.min(1, lum * 0.78f), Math.min(1, lum * 0.9f), Math.min(1, lum * 1.05f)), w);
             }
             if (uvTint < 0.01 || pixelX == 0 || pixelX == 15) {
                 return;
