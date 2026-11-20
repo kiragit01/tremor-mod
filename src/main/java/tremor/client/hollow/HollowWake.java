@@ -110,7 +110,9 @@ public final class HollowWake {
             return;
         }
         if (HollowPaths.ready()) {
-            alongWays(level, player, state);
+            if (HollowPaths.wave()) {
+                alongWays(level, player, state); // no wave, no crest to pass under the player
+            }
             return;
         }
         Vec3 chest = new Vec3(player.getX(), player.getY() + player.getBbHeight() / 2, player.getZ());

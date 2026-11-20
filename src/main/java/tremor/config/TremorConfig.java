@@ -1269,6 +1269,8 @@ public final class TremorConfig {
         public final ModConfigSpec.DoubleValue hollowFogDistance;
         public final ModConfigSpec.BooleanValue hollowSigns;
         public final ModConfigSpec.BooleanValue hollowPulsePaint;
+        public final ModConfigSpec.BooleanValue hollowWave;
+        public final ModConfigSpec.BooleanValue hollowVein;
         public final ModConfigSpec.DoubleValue rustleVolume;
         public final ModConfigSpec.DoubleValue silenceFloor;
         public final ModConfigSpec.DoubleValue heartbeatVolume;
@@ -1364,6 +1366,13 @@ public final class TremorConfig {
             hollowPulsePaint = b.comment("With the signs on, each beat's light is also painted on the floor of the passages",
                             "as red pixels (off: the wave of the ground alone shows the way)")
                     .translation(KEY + "effects.hollowPulsePaint").define("hollowPulsePaint", false);
+            hollowWave = b.comment("With the signs on, each beat also sends a wave of the ground along the passages",
+                            "(the blocks lift and settle as it passes; off: the ground only heaves slowly by itself)")
+                    .translation(KEY + "effects.hollowWave").define("hollowWave", false);
+            hollowVein = b.comment("With the signs on, a vein of the creature lies on the floor of the passages from",
+                            "each heart to where you arrived, with a thinner one to each cache; each beat's light runs",
+                            "along it")
+                    .translation(KEY + "effects.hollowVein").define("hollowVein", true);
             b.pop();
 
             b.comment("Sounds of the entity").translation(KEY + "sound").push("sound");

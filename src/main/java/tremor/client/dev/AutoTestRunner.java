@@ -191,6 +191,8 @@ final class AutoTestRunner {
     private volatile int shotSaved;
     /** {@code lookat lair}: the camera is kept turned along the nearest lair's way, inward (1) or out (-1); 0: not. */
     private int steer;
+    /** {@code pitch}: the camera's pitch held every frame, or NaN. */
+    private volatile float heldPitch = Float.NaN;
     /** The {@code every} step's period in ticks (0: off), and its prefix. */
     private int everyTicks;
     private String everyPrefix;
@@ -516,6 +518,11 @@ final class AutoTestRunner {
     }
 
     private void onFrameStart(RenderFrameEvent.Pre event) {
+        LocalPlayer held = mc.player;
+        if (!Float.isNaN(heldPitch) && held != null) {
+            held.setXRot(heldPitch);
+            held.xRotO = heldPitch;
+        }
         FrameBench b = bench;
         if (b != null && state == State.RUNNING) {
             try {
@@ -880,6 +887,7 @@ final class AutoTestRunner {
                 cameraDistance = step.yaw();
             }
             case LOOK -> look(player, step.yaw(), step.pitch());
+            case PITCH -> heldPitch = step.text().equals("off") ? Float.NaN : step.pitch();
             case LOOKAT -> {
                 String[] xyz = step.text().split(" ");
                 if (step.text().startsWith("lair ")) {

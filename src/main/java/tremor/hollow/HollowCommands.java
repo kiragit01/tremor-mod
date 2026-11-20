@@ -87,6 +87,9 @@ public final class HollowCommands {
                                     return careful(ctx, true);
                                 }))))
                 .then(Commands.literal("cache").then(Commands.literal("here").executes(HollowCommands::cacheHere)))
+                .then(Commands.literal("vein").then(Commands.literal("flow")
+                        .then(Commands.literal("in").executes(ctx -> veinFlow(ctx, false)))
+                        .then(Commands.literal("out").executes(ctx -> veinFlow(ctx, true)))))
                 .then(Commands.literal("tosleeper").executes(ctx -> toSleeper(ctx, 0, 6))
                         .then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
                                 .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"), 6))
@@ -101,6 +104,25 @@ public final class HollowCommands {
                                                 .then(Commands.literal("wake").executes(ctx -> atSleeper(ctx, "wake")))
                                                 .then(Commands.literal("straight")
                                                         .executes(ctx -> atSleeper(ctx, "straight")))))));
+    }
+
+    /** Whether the beat's light runs out of the hearts along their vein (a debug choice; in, toward them, by default). */
+    private static volatile boolean veinOut;
+
+    /**
+     * Whether the light runs out along the vein. Shortcut: a static read by the client of the same game, so the switch
+     * works in single player only (it is for comparing the two in the game), not on a dedicated server.
+     */
+    public static boolean veinFlowsOut() {
+        return veinOut;
+    }
+
+    /** {@code /tremor hollow vein flow in|out}: the beat's light runs toward the hearts along their vein, or out. */
+    private static int veinFlow(CommandContext<CommandSourceStack> ctx, boolean out) {
+        veinOut = out;
+        ctx.getSource().sendSuccess(() -> Component.literal(out ? "The light runs out of the hearts along the vein"
+                : "The light runs toward the hearts along the vein"), false);
+        return 1;
     }
 
     /** {@code /tremor hollow caches plain|careful}: caches broken (the default), or pulled out carefully (a mock). */

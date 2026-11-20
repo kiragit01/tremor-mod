@@ -54,6 +54,13 @@ public final class HollowPaths {
     private static long walkStarted;
     /** When the hollow became known and when its first maps were walked (System.nanoTime). */
     private static long knownNanos, readyNanos;
+    /** Changes whenever the maps do: the vein is traced again then. */
+    private static int version;
+    /** The open cells the maps were walked over, the caches found among them, and where the player arrived. */
+    private static PathMap.Cells walkedCells, pendingCells;
+    private static List<int[]> caches = List.of(), pendingCaches = List.of();
+    private static final List<int[]> readCaches = new java.util.ArrayList<>();
+    private static int[] arrival;
     /** The waves along the ways come in over this long once the first maps are walked (seconds). */
     static final double COME_IN_SECONDS = 0.4;
 
@@ -69,6 +76,8 @@ public final class HollowPaths {
             knownNanos = System.nanoTime();
             owner = level;
             maps = Map.of();
+            walkedCells = null;
+            arrival = null;
             reading = null;
             walking = null;
             event = state == null ? 0 : state.event();
@@ -82,6 +91,7 @@ public final class HollowPaths {
             Map<BlockPos, PathMap> kept = new HashMap<>(maps);
             kept.keySet().retainAll(nodes);
             maps = Map.copyOf(kept);
+            version++;
         }
         if (walking != null) {
             if (!walking.isDone()) {
@@ -92,10 +102,16 @@ public final class HollowPaths {
                 walked.keySet().retainAll(nodes);
                 if (maps.isEmpty()) {
                     readyNanos = System.nanoTime();
+                    // The place the player arrived at: where they are once the hollow's blocks are first read.
+                    arrival = mc.player == null ? null : new int[]{mc.player.getBlockX(), mc.player.getBlockY(),
+                            mc.player.getBlockZ()};
                     tremor.Tremor.LOGGER.info("Hollow paths: first walk done {} ms after the hollow was known",
                             String.format(Locale.ROOT, "%.0f", (readyNanos - knownNanos) / 1e6));
                 }
                 maps = Map.copyOf(walked);
+                walkedCells = pendingCells;
+                caches = pendingCaches;
+                version++;
             } catch (RuntimeException e) {
                 tremor.Tremor.LOGGER.warn("Hollow paths: the walk failed", e);
             }
@@ -128,6 +144,7 @@ public final class HollowPaths {
             readNanos = 0;
             readMost = 0;
             readNodes = List.copyOf(nodes);
+            readCaches.clear();
             walkStarted = System.nanoTime();
         }
         long started = System.nanoTime();
@@ -138,7 +155,11 @@ public final class HollowPaths {
             for (int z = 0; z < sz; z++) {
                 for (int x = 0; x < sx; x++) {
                     pos.set(minX + x, y, minZ + z);
-                    reading[base + z * sx + x] = level.getBlockState(pos).getCollisionShape(level, pos).isEmpty();
+                    net.minecraft.world.level.block.state.BlockState block = level.getBlockState(pos);
+                    reading[base + z * sx + x] = block.getCollisionShape(level, pos).isEmpty();
+                    if (block.is(tremor.block.TremorBlocks.RUBBLE_CACHE.get())) {
+                        readCaches.add(new int[]{minX + x, y, minZ + z});
+                    }
                 }
             }
             readLayer++;
@@ -153,8 +174,11 @@ public final class HollowPaths {
         int x0 = minX, y0 = minY, z0 = minZ, wx = sx, wy = sy, wz = sz;
         List<BlockPos> walkNodes = readNodes;
         reading = null;
+        PathMap.Cells cells = (x, y, z) -> x >= x0 && y >= y0 && z >= z0 && x < x0 + wx && y < y0 + wy
+                && z < z0 + wz && open[((y - y0) * wz + (z - z0)) * wx + (x - x0)];
+        pendingCells = cells;
+        pendingCaches = List.copyOf(readCaches);
         walking = CompletableFuture.supplyAsync(() -> {
-            PathMap.Cells cells = (x, y, z) -> open[((y - y0) * wz + (z - z0)) * wx + (x - x0)];
             Map<BlockPos, PathMap> walked = new HashMap<>();
             for (BlockPos node : walkNodes) {
                 walked.put(node, PathMap.walk(cells, x0, y0, z0, x0 + wx - 1, y0 + wy - 1, z0 + wz - 1,
@@ -172,6 +196,34 @@ public final class HollowPaths {
     /** Whether the signs of the way are on (the client config {@code hollowSigns}). */
     public static boolean on() {
         return TremorConfig.CLIENT.hollowSigns.get();
+    }
+
+    /**
+     * Whether the ground's ring wave runs along the ways (the client config {@code hollowWave}, off by default: the
+     * owner wants to try the hollow without the swelling; the vein is the sign).
+     */
+    public static boolean wave() {
+        return TremorConfig.CLIENT.hollowWave.get();
+    }
+
+    /** Changes whenever the maps do. */
+    static int version() {
+        return version;
+    }
+
+    /** The open cells the maps were walked over (false outside their box), or null. */
+    static PathMap.Cells cells() {
+        return walkedCells;
+    }
+
+    /** The caches among the cells the maps were walked over, block x, y, z each. */
+    static List<int[]> caches() {
+        return caches;
+    }
+
+    /** Where the player arrived (block x, y, z), or null before the first maps. */
+    static int[] arrival() {
+        return arrival;
     }
 
     /** Whether the rings run along the ways now: on, and walked for at least one heart. */
@@ -200,7 +252,7 @@ public final class HollowPaths {
         if (!on()) {
             return 1;
         }
-        if (!ready()) {
+        if (!ready() || !wave()) {
             return 0;
         }
         double s = Math.min(1, (System.nanoTime() - readyNanos) / 1e9 / COME_IN_SECONDS);

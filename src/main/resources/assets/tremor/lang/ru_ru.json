@@ -102,6 +102,8 @@
   "tremor.configuration.effects.hollowFogDistance": "Дальность тумана в изнанке",
   "tremor.configuration.effects.hollowSigns": "Приметы пути в изнанке",
   "tremor.configuration.effects.hollowPulsePaint": "Свет удара, нарисованный на полу",
+  "tremor.configuration.effects.hollowWave": "Волна земли по ходам",
+  "tremor.configuration.effects.hollowVein": "Жила сердец на полу",
   "tremor.configuration.sound": "Звук",
   "tremor.configuration.sound.rustleVolume": "Громкость шороха",
   "tremor.configuration.sound.silenceFloor": "Громкость мира в тишине",
