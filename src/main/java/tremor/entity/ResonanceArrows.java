@@ -178,17 +178,26 @@ public final class ResonanceArrows {
         final int lasts;
         int ticks;
 
-        Pulse(Vec3 center, Vec3 normal) {
-            this.instance = MinorIds.nextPulse();
+        Pulse(Vec3 center, Vec3 normal, boolean call) {
+            this.instance = call ? MinorIds.nextCall() : MinorIds.nextPulse();
             this.center = center;
             this.normal = normal;
-            this.lasts = PULSE_TICKS;
+            this.lasts = call ? (int) Math.ceil(tremor.core.shape.RippleParams.call().duration() * 20) : PULSE_TICKS;
         }
     }
 
     /** A pulse at the voxel {@code center} of the surface struck, its face {@code normal}. */
     static void pulse(ServerLevel level, Vec3 center, Vec3 normal) {
-        Pulse p = new Pulse(center, normal);
+        pulse(level, center, normal, false);
+    }
+
+    /** The wide slow ring of a tremor's call ({@link Summons}) from {@code center}, as a pulse is sent. */
+    static void callRing(ServerLevel level, Vec3 center, Vec3 normal) {
+        pulse(level, center, normal, true);
+    }
+
+    private static void pulse(ServerLevel level, Vec3 center, Vec3 normal, boolean call) {
+        Pulse p = new Pulse(center, normal, call);
         PULSES.computeIfAbsent(level, l -> new java.util.ArrayList<>()).add(p);
         sendPulse(level, p, true);
     }

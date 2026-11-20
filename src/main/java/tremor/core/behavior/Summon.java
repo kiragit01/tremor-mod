@@ -1,0 +1,79 @@
+package tremor.core.behavior;
+
+import java.util.List;
+
+/**
+ * The call (the owner, 2026-11-20: a tremor under long aggression calls more tremors): one that has stayed at HUNTING
+ * or above for {@code summon.afterSeconds} in a row without taking anyone calls, and one more tremor answers, comes and
+ * flows into it ({@code tremor.entity.Summons}). This is the pure part: the clock, when to call, who may answer. All
+ * numbers provisional. Plain Java.
+ */
+public final class Summon {
+    /** A free natural tremor within this many blocks (horizontally) of the caller answers; else a new one rises. */
+    public static final double ANSWER_RANGE = 128;
+    /** The caller stands still this long (ticks) before its ring goes out. */
+    public static final int HOLD_TICKS = 20;
+    /** An answer that has not met its caller in this long (seconds) is given up. */
+    public static final double GIVE_UP_SECONDS = 90;
+    /** Within this many blocks of its answer the caller comes on no faster than the frenzy's lead, so it is caught. */
+    public static final double MEET_NEAR = 24;
+
+    private Summon() {
+    }
+
+    /** How long one tremor has been at HUNTING or above in a row without taking anyone. */
+    public static final class Clock {
+        private double seconds;
+
+        public double seconds() {
+            return seconds;
+        }
+
+        /**
+         * One step of {@code dt} seconds. The clock starts again when the anger is below HUNTING, when it took someone,
+         * or once it is huge (the huge one's own rules apply then). It does not call while its last call is still
+         * being answered ({@code answering}): it waits at the full time and calls as soon as that is over.
+         *
+         * @return true when it calls now (the clock starts again)
+         */
+        public boolean tick(double dt, Stage stage, boolean took, int mass, boolean answering, double afterSeconds) {
+            if (took || stage.ordinal() < Stage.HUNTING.ordinal() || Mass.huge(mass)) {
+                seconds = 0;
+                return false;
+            }
+            seconds = Math.min(seconds + dt, afterSeconds);
+            if (seconds >= afterSeconds && !answering) {
+                seconds = 0;
+                return true;
+            }
+            return false;
+        }
+    }
+
+    /**
+     * A tremor that might answer a call.
+     *
+     * @param distance horizontal blocks to the caller
+     * @param free     there, not leaving, not taken, not joining, not pulled into a trap, nobody's police
+     * @param busy     in a frenzy, its brain off, calling or answering already
+     */
+    public record Candidate(double distance, boolean free, boolean natural, boolean busy) {
+    }
+
+    /** Whether {@code c} may answer: a free natural tremor, not busy, within {@link #ANSWER_RANGE}. */
+    public static boolean mayAnswer(Candidate c) {
+        return c.free() && c.natural() && !c.busy() && c.distance() <= ANSWER_RANGE;
+    }
+
+    /** The index of the nearest of {@code candidates} that may answer, or -1 if none may (a new one rises). */
+    public static int answerer(List<Candidate> candidates) {
+        int best = -1;
+        for (int i = 0; i < candidates.size(); i++) {
+            Candidate c = candidates.get(i);
+            if (mayAnswer(c) && (best < 0 || c.distance() < candidates.get(best).distance())) {
+                best = i;
+            }
+        }
+        return best;
+    }
+}

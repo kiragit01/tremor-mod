@@ -149,6 +149,7 @@ public final class TremorConfig {
         public final Stalactites stalactites;
         public final Listeners listeners;
         public final Echo echo;
+        public final Summon summon;
         public final Marks marks;
         public final Voice voice;
         public final Trial trial;
@@ -505,6 +506,7 @@ public final class TremorConfig {
             stalactites = new Stalactites(b);
             listeners = new Listeners(b);
             echo = new Echo(b);
+            summon = new Summon(b);
             marks = new Marks(b);
             voice = new Voice(b);
             trial = new Trial(b);
@@ -1068,6 +1070,24 @@ public final class TremorConfig {
             rings = b.comment("Rings a tremor sends one after another while they find nobody and it hears nothing,",
                             "drawing in before each")
                     .translation(KEY + "echo.rings").defineInRange("rings", 3, 1, 6);
+            b.pop();
+        }
+    }
+
+    /** The call: a tremor long hunting calls one more ({@code tremor.entity.Summons}). */
+    public static final class Summon {
+        public final ModConfigSpec.BooleanValue enabled;
+        public final ModConfigSpec.DoubleValue afterSeconds;
+
+        Summon(ModConfigSpec.Builder b) {
+            b.comment("The call: a tremor that has hunted (or sought) this long in a row without taking anyone stands,",
+                            "calls with a long low sound and a wide slow ring, and one more tremor comes and flows into",
+                            "it; again after as long, until it is huge")
+                    .translation(KEY + "summon").push("summon");
+            enabled = b.comment("Whether a tremor long hunting calls")
+                    .translation(KEY + "summon.enabled").define("enabled", true);
+            afterSeconds = b.comment("Seconds at HUNTING or above in a row before it calls (and between calls)")
+                    .translation(KEY + "summon.afterSeconds").defineInRange("afterSeconds", 45.0, 5.0, 3600.0);
             b.pop();
         }
     }

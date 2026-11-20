@@ -40,6 +40,15 @@ public record RippleParams(double amplitude, double speed, double wavelength, in
 
     private static final RippleParams PULSE = new RippleParams(0.5, 6, 3, 1, 1.2, 3);
     private static final RippleParams ECHO = new RippleParams(0.5, 6, 3, 1, 5.6, 3);
+    private static final RippleParams CALL = new RippleParams(0.6, 3, 8, 1, 14, 3);
+
+    /**
+     * The ring of a tremor's call ({@code tremor.entity.Summons}): wider and slower than an echo's, one crest some
+     * 0.6 high and 3.5 blocks wide over the threshold, 3 blocks/s, out to some 42 blocks over 14 s.
+     */
+    public static RippleParams call() {
+        return CALL;
+    }
 
     /**
      * The ring a frozen tremor sends (its echo runs with it, the user: far, low enough to be seen as one to jump):

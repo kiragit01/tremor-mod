@@ -22,7 +22,16 @@ public final class MinorIds {
     /** An instance for a resonance arrow's pulse ({@link TremorStatePayload#pulse}). */
     static int nextPulse() {
         int instance = TremorStatePayload.PULSE_BASE - nextPulse;
-        nextPulse = (nextPulse + 1) % (TremorStatePayload.CRAWLER_RANGE / 2);
+        nextPulse = (nextPulse + 1) % (TremorStatePayload.CRAWLER_RANGE / 4);
+        return instance;
+    }
+
+    private static int nextCall;
+
+    /** An instance for the ring of a tremor's call ({@link TremorStatePayload#call}). */
+    static int nextCall() {
+        int instance = TremorStatePayload.CALL_BASE - nextCall;
+        nextCall = (nextCall + 1) % (TremorStatePayload.CRAWLER_RANGE / 4);
         return instance;
     }
 }
