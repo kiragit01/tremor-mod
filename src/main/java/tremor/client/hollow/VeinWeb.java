@@ -12,8 +12,8 @@ import java.util.Set;
  * The creature's web over the ways of the hollow ({@link HollowWeb}): which faces of rock carry it, and its texels on
  * each face's 16-texel grid. It is laid by noise in the world's own coordinates, so a strand runs on unbroken from face
  * to face and round every crease: ragged cords in the creases (where a floor meets a wall, a wall the ceiling, two
- * walls), two sets of thinner strands over the faces crossing each other, thickest where they leave a crease, twigs off
- * the first set; overgrown stretches and nearly bare ones by a slow noise; denser within about 2 {@link #NEAR} blocks of
+ * walls), two sets of thinner strands over the faces crossing each other, thickest where they leave a crease;
+ * overgrown stretches and nearly bare ones by a slow noise; denser within about 2 {@link #NEAR} blocks of
  * way from a heart, in every way round it. Nothing in it follows a way or leads anywhere. And how the light of a beat
  * runs through it ({@link #strength}, {@link #border}, {@link #level}). Plain Java, no game classes.
  */
@@ -22,20 +22,28 @@ final class VeinWeb {
     static final int[] DX = {0, 0, 0, 0, -1, 1}, DY = {-1, 1, 0, 0, 0, 0}, DZ = {0, 0, -1, 1, 0, 0};
     /** Blocks of way over which a heart thickens the web round it ({@link #heart}): felt within about twice this. */
     static final double NEAR = 6;
-    /** Frequencies (a block) of the strands, the cross strands, the twigs, the overgrowth, a cord's swelling, the lag. */
-    private static final double STRANDS = 0.42, CROSS = 0.78, TWIGS = 1.9, GROWTH = 0.11, CORD = 0.55, LAG = 0.3;
-    /** How much the strands' noise changes across a texel, a unit of frequency: half a strand's width in texels. */
+    /**
+     * Frequencies (a block) of the strands, the cross strands, the overgrowth, a cord's wandering over its crease and
+     * its stretches and gaps along it, the lag.
+     */
+    private static final double STRANDS = 0.42, CROSS = 0.78, GROWTH = 0.11, CORD = 0.85, CORD_RUN = 0.32, LAG = 0.3;
+    /** How much the strands' noise changes across a texel, a unit of frequency, about: for a quick no. */
     private static final double SLOPE = 1.7 / 16;
+    /**
+     * The noise's axes, turned off the world's grid: the faces lie on the grid, and on them the unturned noise drew
+     * ruled lines along it.
+     */
+    private static final double[] TURN = turn(0.83, 0.61, 0.47);
     /** How far a strand's light runs ahead of or behind the others' (blocks, either way): nerves, not marquee lights. */
     static final double LAG_MOST = 0.7;
     /** A beat's light at a heart is all of it, and falls over this many blocks of way to {@link #FAR_STRENGTH}... */
-    private static final double FALL = 14, FAR_STRENGTH = 0.38;
+    private static final double FALL = 14, FAR_STRENGTH = 0.45;
     /** ...a beat weaker than this takes the darker shades of the light. */
-    private static final double DIM = 0.55;
+    private static final double DIM = 0.5;
     /** A heart's light dies out over this many blocks of way toward where another heart's region begins. */
-    static final double BORDER = 4;
-    /** The kinds of texel: in a crease's cord, on a strand, on a cross strand, on a twig. */
-    static final int CORD_KIND = 0, STRAND = 1, CROSS_STRAND = 2, TWIG = 3;
+    static final double BORDER = 2.5;
+    /** The kinds of texel: in a crease's cord, on a strand, on a cross strand. */
+    static final int CORD_KIND = 0, STRAND = 1, CROSS_STRAND = 2;
     /** Cords weaving along a crease at most: three where it is overgrown, two more near a heart. */
     private static final int CORDS = 5;
 
@@ -264,16 +272,17 @@ final class VeinWeb {
                 double t = (i + 0.5) / 16;
                 double qx = ox + axis[0] * across + along[0] * t, qy = oy + axis[1] * across + along[1] * t;
                 double qz = oz + axis[2] * across + along[2] * t;
-                double g = Math.min(1, bilerp(g00, g10, g01, g11, e < 2 ? across : t, e < 2 ? t : across) + 1.1 * heart);
+                double g = Math.min(1, bilerp(g00, g10, g01, g11, e < 2 ? across : t, e < 2 ? t : across) + 0.9 * heart);
                 for (int k = 0; k < CORDS; k++) {
-                    if (k < 3 ? g > 0.12 + 0.17 * k : heart > 0.25 + 0.3 * (k - 3)) {
-                        cord[(e * CORDS + k) * 16 + i] = (float) (side * 4.5 * PerlinNoise.noise(qx * CORD + 23.1 * k,
-                                qy * CORD + 5.9 + 7.3 * k, qz * CORD + 14.3));
+                    // In stretches with gaps between (more of them where it is overgrown), never one line all along.
+                    if (k < 3 ? g > 0.12 + 0.17 * k && noise(qx, qy, qz, CORD_RUN, 40 + k) > 0.25 - 0.35 * g
+                            : heart > 0.25 + 0.3 * (k - 3)) {
+                        cord[(e * CORDS + k) * 16 + i] = (float) (side * 7 * noise(qx, qy, qz, CORD, 23 + k));
                     }
                 }
             }
         }
-        double cordWidth = 0.6 + 0.5 * heart;
+        double cordWidth = 0.6 + 0.4 * heart;
         int[] out = new int[64];
         int count = 0;
         for (int v = 0; v < 16; v++) {
@@ -298,27 +307,14 @@ final class VeinWeb {
                         }
                     }
                 }
-                double g = Math.min(1, bilerp(g00, g10, g01, g11, fu, fv) + 1.1 * heart);
+                double g = Math.min(1, bilerp(g00, g10, g01, g11, fu, fv) + 0.9 * heart);
                 double near = edge == 99 ? 0 : Math.exp(-edge / 2.5);
                 if (kind < 0) {
-                    double n1 = PerlinNoise.noise(px * STRANDS + 11.3, py * STRANDS + 4.1, pz * STRANDS + 7.7);
                     // Never quite bare: where the web is thin its strands break up into a texel here and there.
-                    double w1 = (0.62 + 0.9 * near) * (0.3 + 0.7 * ramp(g, 0.15, 0.55)) + 0.7 * heart;
-                    if (Math.abs(n1) < w1 * SLOPE * STRANDS) {
-                        kind = STRAND;
-                    } else if (g > 0.42) {
-                        double n2 = PerlinNoise.noise(px * CROSS + 31.7, py * CROSS + 19.2, pz * CROSS + 2.6);
-                        double w2 = (0.55 + 0.6 * near) * ramp(g, 0.42, 0.8) + 0.45 * heart;
-                        if (Math.abs(n2) < w2 * SLOPE * CROSS) {
-                            kind = CROSS_STRAND;
-                        }
-                    }
-                    if (kind < 0 && g > 0.5 && Math.abs(n1) < 5 * SLOPE * STRANDS
-                            && PerlinNoise.noise(px * 0.7 + 3.1, py * 0.7 + 9.4, pz * 0.7 + 1.9) > 0.12
-                            && Math.abs(PerlinNoise.noise(px * TWIGS + 5.5, py * TWIGS + 2.2, pz * TWIGS + 8.8))
-                            < 0.6 * SLOPE * TWIGS) {
-                        kind = TWIG;
-                    }
+                    double w1 = (0.62 + 0.9 * near) * (0.3 + 0.7 * ramp(g, 0.15, 0.55)) + 0.5 * heart;
+                    double w2 = g > 0.42 ? (0.55 + 0.6 * near) * ramp(g, 0.42, 0.8) + 0.35 * heart : 0;
+                    kind = strand(px, py, pz, a, b, STRANDS, 1, w1) ? STRAND
+                            : w2 > 0 && strand(px, py, pz, a, b, CROSS, 2, w2) ? CROSS_STRAND : -1;
                 }
                 if (kind < 0) {
                     continue;
@@ -326,7 +322,7 @@ final class VeinWeb {
                 double n = PulseShade.hash(tx, ty, tz, 1);
                 double q = n + 0.28 * heart - (kind == CORD_KIND ? 0.12 : 0);
                 int shade = q < 0.12 ? 0 : q < 0.56 ? 1 : q < 0.93 ? 2 : 3;
-                double lag = LAG_MOST * PerlinNoise.noise(px * LAG + 17.0 * kind, py * LAG + 3.3, pz * LAG + 5.1 * kind);
+                double lag = LAG_MOST * noise(px, py, pz, LAG, 60 + kind);
                 if (count == out.length) {
                     out = Arrays.copyOf(out, count * 2);
                 }
@@ -336,9 +332,49 @@ final class VeinWeb {
         return Arrays.copyOf(out, count);
     }
 
+    /**
+     * Whether the point lies within {@code half} texels of a strand: of the line on the face (along {@code a}, {@code b})
+     * where the noise of frequency {@code f} is naught, told by the noise there over how fast it changes across a
+     * texel, so a strand is about as wide where the noise is flat (a knot, not a puddle).
+     */
+    private static boolean strand(double px, double py, double pz, int[] a, int[] b, double f, int salt, double half) {
+        double n = noise(px, py, pz, f, salt);
+        if (Math.abs(n) >= half * 1.8 * SLOPE * f) {
+            return false; // too far off even where the noise changes fastest
+        }
+        double nu = noise(px + a[0] / 16.0, py + a[1] / 16.0, pz + a[2] / 16.0, f, salt) - n;
+        double nv = noise(px + b[0] / 16.0, py + b[1] / 16.0, pz + b[2] / 16.0, f, salt) - n;
+        return Math.abs(n) < half * Math.max(Math.sqrt(nu * nu + nv * nv), 0.08 * SLOPE * f);
+    }
+
+    /** Gradient noise of frequency {@code f} a block at the point, on axes turned off the grid, {@code salt} its own. */
+    private static double noise(double x, double y, double z, double f, int salt) {
+        double[] r = TURN;
+        return PerlinNoise.noise((r[0] * x + r[1] * y + r[2] * z) * f + salt * 31.7,
+                (r[3] * x + r[4] * y + r[5] * z) * f + salt * 17.3, (r[6] * x + r[7] * y + r[8] * z) * f + salt * 9.1);
+    }
+
+    /** The rotation by {@code a} about z, then {@code b} about x, then {@code c} about y, row by row. */
+    private static double[] turn(double a, double b, double c) {
+        double ca = Math.cos(a), sa = Math.sin(a), cb = Math.cos(b), sb = Math.sin(b), cc = Math.cos(c), sc = Math.sin(c);
+        double[] z = {ca, -sa, 0, sa, ca, 0, 0, 0, 1}, x = {1, 0, 0, 0, cb, -sb, 0, sb, cb};
+        double[] y = {cc, 0, sc, 0, 1, 0, -sc, 0, cc};
+        return times(y, times(x, z));
+    }
+
+    private static double[] times(double[] p, double[] q) {
+        double[] r = new double[9];
+        for (int i = 0; i < 3; i++) {
+            for (int j = 0; j < 3; j++) {
+                r[3 * i + j] = p[3 * i] * q[j] + p[3 * i + 1] * q[3 + j] + p[3 * i + 2] * q[6 + j];
+            }
+        }
+        return r;
+    }
+
     /** How overgrown the web is about a point, 0 (bare) to 1, by a slow noise. */
     private static double growth(double x, double y, double z) {
-        return ramp(PerlinNoise.noise(x * GROWTH + 41.2, y * GROWTH + 13.7, z * GROWTH + 27.9), -0.35, 0.45);
+        return ramp(noise(x, y, z, GROWTH, 5), -0.35, 0.45);
     }
 
     private static double bilerp(double g00, double g10, double g01, double g11, double fu, double fv) {

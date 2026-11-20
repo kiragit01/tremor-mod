@@ -1,7 +1,8 @@
 # The creature's web (HollowWeb): it lies over every way of the hollow, the arrival and the dead ends included, denser
 # round a heart; each beat's light runs out of the heart through it by way, so the way shows only in where it comes from.
-# Films (every tick = 20 fps), two hearts: a_ the arrival looking round; f_ before a fork over several beats; d_ a dead
-# end; m_ where the two hearts' regions meet; h_ round a heart; b_ breaking it, then looking on toward the other heart.
+# Films (every tick = 20 fps), two hearts: a_ the arrival looking round; f_ before an underground fork over several beats;
+# d_ a dead end; m_ where the two hearts' regions meet; h_ round a heart (and a still with the ground's copies tinted);
+# b_ breaking it, then looking on toward the other heart.
 # Run: gradlew runClientAutotest -Ptremor_autotest_script=hollowweb.txt -Ptremor_autotest_timeout=1500
 cmd gamerule sendCommandFeedback true
 waitchunks
@@ -30,195 +31,257 @@ config hollow.level.sinkSeconds 120
 hud off
 log --- film a: two hearts, the arrival, looking round
 cmd tremor hollow enter hearts 2
-wait 100
+wait 140
 cmd tremor hollow status
-pitch 40
+pitch 35
 every 1 a_
-look 0 40
+look 0 35
 wait 1
-look 4 40
+look 3 35
 wait 1
-look 8 40
+look 6 35
 wait 1
-look 12 40
+look 9 35
 wait 1
-look 16 40
+look 12 35
 wait 1
-look 20 40
+look 15 35
 wait 1
-look 24 40
+look 18 35
 wait 1
-look 28 40
+look 21 35
 wait 1
-look 32 40
+look 24 35
 wait 1
-look 36 40
+look 27 35
 wait 1
-look 40 40
+look 30 35
 wait 1
-look 44 40
+look 33 35
 wait 1
-look 48 40
+look 36 35
 wait 1
-look 52 40
+look 39 35
 wait 1
-look 56 40
+look 42 35
 wait 1
-look 60 40
+look 45 35
 wait 1
-look 64 40
+look 48 35
 wait 1
-look 68 40
+look 51 35
 wait 1
-look 72 40
+look 54 35
 wait 1
-look 76 40
+look 57 35
 wait 1
-look 80 40
+look 60 35
 wait 1
-look 84 40
+look 63 35
 wait 1
-look 88 40
+look 66 35
 wait 1
-look 92 40
+look 69 35
 wait 1
-look 96 40
+look 72 35
 wait 1
-look 100 40
+look 75 35
 wait 1
-look 104 40
+look 78 35
 wait 1
-look 108 40
+look 81 35
 wait 1
-look 112 40
+look 84 35
 wait 1
-look 116 40
+look 87 35
 wait 1
-look 120 40
+look 90 35
 wait 1
-look 124 40
+look 93 35
 wait 1
-look 128 40
+look 96 35
 wait 1
-look 132 40
+look 99 35
 wait 1
-look 136 40
+look 102 35
 wait 1
-look 140 40
+look 105 35
 wait 1
-look 144 40
+look 108 35
 wait 1
-look 148 40
+look 111 35
 wait 1
-look 152 40
+look 114 35
 wait 1
-look 156 40
+look 117 35
 wait 1
-look 160 40
+look 120 35
 wait 1
-look 164 40
+look 123 35
 wait 1
-look 168 40
+look 126 35
 wait 1
-look 172 40
+look 129 35
 wait 1
-look 176 40
+look 132 35
 wait 1
-look 180 40
+look 135 35
 wait 1
-look 184 40
+look 138 35
 wait 1
-look 188 40
+look 141 35
 wait 1
-look 192 40
+look 144 35
 wait 1
-look 196 40
+look 147 35
 wait 1
-look 200 40
+look 150 35
 wait 1
-look 204 40
+look 153 35
 wait 1
-look 208 40
+look 156 35
 wait 1
-look 212 40
+look 159 35
 wait 1
-look 216 40
+look 162 35
 wait 1
-look 220 40
+look 165 35
 wait 1
-look 224 40
+look 168 35
 wait 1
-look 228 40
+look 171 35
 wait 1
-look 232 40
+look 174 35
 wait 1
-look 236 40
+look 177 35
 wait 1
-look 240 40
+look 180 35
 wait 1
-look 244 40
+look 183 35
 wait 1
-look 248 40
+look 186 35
 wait 1
-look 252 40
+look 189 35
 wait 1
-look 256 40
+look 192 35
 wait 1
-look 260 40
+look 195 35
 wait 1
-look 264 40
+look 198 35
 wait 1
-look 268 40
+look 201 35
 wait 1
-look 272 40
+look 204 35
 wait 1
-look 276 40
+look 207 35
 wait 1
-look 280 40
+look 210 35
 wait 1
-look 284 40
+look 213 35
 wait 1
-look 288 40
+look 216 35
 wait 1
-look 292 40
+look 219 35
 wait 1
-look 296 40
+look 222 35
 wait 1
-look 300 40
+look 225 35
 wait 1
-look 304 40
+look 228 35
 wait 1
-look 308 40
+look 231 35
 wait 1
-look 312 40
+look 234 35
 wait 1
-look 316 40
+look 237 35
 wait 1
-look 320 40
+look 240 35
 wait 1
-look 324 40
+look 243 35
 wait 1
-look 328 40
+look 246 35
 wait 1
-look 332 40
+look 249 35
 wait 1
-look 336 40
+look 252 35
 wait 1
-look 340 40
+look 255 35
 wait 1
-look 344 40
+look 258 35
 wait 1
-look 348 40
+look 261 35
 wait 1
-look 352 40
+look 264 35
 wait 1
-look 356 40
+look 267 35
 wait 1
-look 360 40
+look 270 35
+wait 1
+look 273 35
+wait 1
+look 276 35
+wait 1
+look 279 35
+wait 1
+look 282 35
+wait 1
+look 285 35
+wait 1
+look 288 35
+wait 1
+look 291 35
+wait 1
+look 294 35
+wait 1
+look 297 35
+wait 1
+look 300 35
+wait 1
+look 303 35
+wait 1
+look 306 35
+wait 1
+look 309 35
+wait 1
+look 312 35
+wait 1
+look 315 35
+wait 1
+look 318 35
+wait 1
+look 321 35
+wait 1
+look 324 35
+wait 1
+look 327 35
+wait 1
+look 330 35
+wait 1
+look 333 35
+wait 1
+look 336 35
+wait 1
+look 339 35
+wait 1
+look 342 35
+wait 1
+look 345 35
+wait 1
+look 348 35
+wait 1
+look 351 35
+wait 1
+look 354 35
+wait 1
+look 357 35
+wait 1
+look 360 35
 wait 1
 every 0 -
 screenshot still_arrival
 log --- film f: before the first fork with a dead end, several beats
+cmd tremor hollow walk 20
+wait 3
 cmd tremor hollow fork 3
 wait 3
 pitch 30
@@ -432,6 +495,10 @@ look 360 20
 wait 1
 every 0 -
 screenshot still_heart
+tint on
+wait 2
+screenshot still_heart_tint
+tint off
 pitch off
 cmd tremor hollow walk 1000
 wait 5

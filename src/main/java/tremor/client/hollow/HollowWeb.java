@@ -22,7 +22,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4fStack;
 import tremor.Tremor;
-import tremor.core.shape.HollowField;
+import tremor.client.render.DeformationRenderer;
 import tremor.core.shape.SwallowBlots;
 import tremor.network.TremorHollowStatePayload;
 
@@ -63,8 +63,8 @@ public final class HollowWeb {
     private static final int SECTION = 3;
     /** Faces handed over from the worker in one batch, and batches taken in one tick at most. */
     private static final int BATCH = 256, BATCHES_A_TICK = 8;
-    /** What the eyes can see is walked this far round the player (blocks, along x and z, and along y)... */
-    private static final int SEE_XZ = 20, SEE_Y = 12;
+    /** What the eyes can see is walked this far round the player (blocks, along x and z, and along y), on a worker... */
+    private static final int SEE_XZ = 19, SEE_Y = 10;
     /** ...and a cell is behind rock when its way from the player is longer than this times the line to it, and more. */
     private static final double SEE_RATIO = 1.45, SEE_SLACK = 2.5;
     /** The fronts toward a heart are counted this far ahead (blocks of way). */
@@ -90,8 +90,9 @@ public final class HollowWeb {
     private static final List<BlockPos> hearts = new ArrayList<>();
     private static final List<PathMap> heartMaps = new ArrayList<>();
     private static final List<Double> brokenAt = new ArrayList<>();
-    /** The ways round the player, for what the eyes can see, and the cell it was walked from. */
+    /** The ways round the player, for what the eyes can see, the walk of the next on a worker, and where it was from. */
     private static PathMap seen;
+    private static CompletableFuture<PathMap> seeing;
     private static int seenX, seenY, seenZ, seenVersion;
 
     // A frame's work, kept between frames.
@@ -102,9 +103,13 @@ public final class HollowWeb {
     private static final int[] rows = new int[64], tmp = new int[4 * 256], restRects = new int[256];
     /** The lit rectangles of a frame, and for each lit face: where its rectangles start, how many, its lift. */
     private static final IntArrayList litRects = new IntArrayList(), litSpans = new IntArrayList();
-    private static final List<VeinWeb.Face> litFaces = new ArrayList<>();
+    private static final List<VeinWeb.Face> litFaces = new ArrayList<>(), NEAR = new ArrayList<>();
+    private static final List<DeformationRenderer.Copy> litCopies = new ArrayList<>();
     private static final float[] restUv = new float[8], litUv = new float[8];
-    private static long frameNanos, frameMost, frameCount, facesDrawn, restDrawn, litDrawn, seenNanos;
+    private static long frameNanos, frameMost, cpuMost, frameCount, facesDrawn, restDrawn, litDrawn;
+    private static volatile long seenNanos;
+    private static final java.lang.management.ThreadMXBean THREADS =
+            java.lang.management.ManagementFactory.getThreadMXBean();
 
     private HollowWeb() {
     }
@@ -169,16 +174,23 @@ public final class HollowWeb {
         }
         LocalPlayer player = mc.player;
         int fx = player.getBlockX(), fy = player.getBlockY(), fz = player.getBlockZ();
-        if (cells != null && (seen == null || fx != seenX || fy != seenY || fz != seenZ
+        if (seeing != null && seeing.isDone()) {
+            seen = seeing.join();
+            seeing = null;
+        }
+        if (cells != null && seeing == null && (seen == null || fx != seenX || fy != seenY || fz != seenZ
                 || seenVersion != HollowPaths.version())) {
-            long started = System.nanoTime();
-            seen = PathMap.walk(cells, fx - SEE_XZ, fy - SEE_Y, fz - SEE_XZ, fx + SEE_XZ, fy + SEE_Y, fz + SEE_XZ,
-                    fx, fy, fz);
             seenX = fx;
             seenY = fy;
             seenZ = fz;
             seenVersion = HollowPaths.version();
-            seenNanos = Math.max(seenNanos, System.nanoTime() - started);
+            seeing = CompletableFuture.supplyAsync(() -> {
+                long started = System.nanoTime();
+                PathMap walked = PathMap.walk(cells, fx - SEE_XZ, fy - SEE_Y, fz - SEE_XZ, fx + SEE_XZ, fy + SEE_Y,
+                        fz + SEE_XZ, fx, fy, fz);
+                seenNanos = Math.max(seenNanos, System.nanoTime() - started);
+                return walked;
+            }, Util.backgroundExecutor());
         }
     }
 
@@ -252,6 +264,7 @@ public final class HollowWeb {
             builtCells = null;
         }
         seen = null;
+        seeing = null;
     }
 
     private static void leave(VeinWeb.Face face, double now) {
@@ -276,7 +289,7 @@ public final class HollowWeb {
                 || mc.player == null || faces.isEmpty() && leaving.isEmpty() || !on()) {
             return;
         }
-        long started = System.nanoTime();
+        long started = System.nanoTime(), cpu = THREADS.getCurrentThreadCpuTime();
         TremorHollowStatePayload state = ClientHollow.state();
         int period = state == null ? 0 : state.beatTicks();
         double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -289,7 +302,6 @@ public final class HollowWeb {
         uvs(atlas.getSprite(HollowVein.LIT), litUv);
         Vec3 cam = event.getCamera().getPosition();
         Frustum frustum = event.getFrustum();
-        HollowField field = HollowGround.lastFrame();
         float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
         double restSq = Math.pow(Math.min(fogEnd + 1, REST_MOST), 2);
         double litSq = Math.pow(fogEnd * HollowPulseFloor.LIGHT_REACH * 0.92 + 0.9, 2);
@@ -298,7 +310,7 @@ public final class HollowWeb {
         view.pushMatrix();
         view.set(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
-        MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer buffer = buffers.getBuffer(RenderType.solid());
         litRects.clear();
         litSpans.clear();
@@ -310,7 +322,9 @@ public final class HollowWeb {
         int s0x = (int) Math.floor(cam.x - far) >> SECTION, s1x = (int) Math.floor(cam.x + far) >> SECTION;
         int s0y = (int) Math.floor(cam.y - far) >> SECTION, s1y = (int) Math.floor(cam.y + far) >> SECTION;
         int s0z = (int) Math.floor(cam.z - far) >> SECTION, s1z = (int) Math.floor(cam.z + far) >> SECTION;
-        List<VeinWeb.Face> near = new ArrayList<>();
+        List<VeinWeb.Face> near = NEAR;
+        near.clear();
+        litCopies.clear();
         for (int sx = s0x; sx <= s1x; sx++) {
             for (int sy = s0y; sy <= s1y; sy++) {
                 for (int sz = s0z; sz <= s1z; sz++) {
@@ -348,18 +362,23 @@ public final class HollowWeb {
             int packed = LevelRenderer.getLightColor(mc.level, pos.set(ax, ay, az));
             int light = LightTexture.pack(Math.max(LightTexture.block(packed), HollowVein.LIGHT_FLOOR),
                     LightTexture.sky(packed));
-            double h = field == null ? 0 : field.at(f.bx + 0.5, f.by + 0.5, f.bz + 0.5);
-            float lift = (float) h + LIFT * Math.max(1f, (float) line / LIFT_DISTANCE);
+            // Where the ground heaves, on the copy of its block, moved and grown as the copy is: never under it.
+            DeformationRenderer.Copy copy = DeformationRenderer.copy(f.bx, f.by, f.bz);
+            float lift = LIFT * Math.max(1f, (float) line / LIFT_DISTANCE);
             boolean whole = now - f.born >= HollowVein.FADE_TICKS && Double.isNaN(f.gone);
             if (sq <= restSq) {
                 int count = whole ? f.rects.length : fading(f, now);
-                emit(buffer, whole ? f.rects : restRects, 0, count, f, cam, lift, restUv, light);
+                emit(buffer, whole ? f.rects : restRects, 0, count, f, cam, lift, copy, restUv, light);
                 rest += count;
             }
-            if (sq <= litSq && cells != null && Double.isNaN(f.gone)) {
-                light(f, cells, version, now, tail, out, lift + LIFT, whole);
+            if (sq <= litSq && cells != null && Double.isNaN(f.gone)
+                    && light(f, cells, version, now, tail, out, lift + LIFT, whole)) {
+                litCopies.add(copy);
             }
         }
+        // The copies' own depth bias (DeformationRenderer's polygon offset): on a copy, the lift alone lost to it.
+        RenderSystem.enablePolygonOffset();
+        RenderSystem.polygonOffset(0f, -4f);
         buffers.endBatch(RenderType.solid());
         if (!litFaces.isEmpty()) {
             // The heart's light shows through the black fog further than the ground does.
@@ -369,28 +388,34 @@ public final class HollowWeb {
             int[] all = litRects.elements();
             for (int i = 0; i < litFaces.size(); i++) {
                 emit(buffer, all, litSpans.getInt(3 * i), litSpans.getInt(3 * i + 1), litFaces.get(i), cam,
-                        Float.intBitsToFloat(litSpans.getInt(3 * i + 2)), litUv, LightTexture.FULL_BRIGHT);
+                        Float.intBitsToFloat(litSpans.getInt(3 * i + 2)), litCopies.get(i), litUv,
+                        LightTexture.FULL_BRIGHT);
             }
             buffers.endBatch(RenderType.solid());
             RenderSystem.setShaderFogStart(fogStart);
             RenderSystem.setShaderFogEnd(fogEnd);
         }
+        RenderSystem.polygonOffset(0f, 0f);
+        RenderSystem.disablePolygonOffset();
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
         long spent = System.nanoTime() - started;
         frameNanos += spent;
         frameMost = Math.max(frameMost, spent);
+        cpuMost = Math.max(cpuMost, THREADS.getCurrentThreadCpuTime() - cpu);
         facesDrawn += drawn;
         restDrawn += rest;
         litDrawn += litRects.size();
         if (++frameCount % LOG_FRAMES == 0) {
-            Tremor.LOGGER.info("Hollow web: {} ms a frame on average, {} ms at most, {} faces drawn of {} ({} leaving), "
-                            + "{} rectangles at rest and {} lit a frame, the ways round the player walked in {} ms at "
-                            + "most, flow {}, at {}", ms(frameNanos / LOG_FRAMES), ms(frameMost),
-                    facesDrawn / LOG_FRAMES, faces.size(), leaving.size(), restDrawn / LOG_FRAMES,
-                    litDrawn / LOG_FRAMES, ms(seenNanos), out ? "out" : "in", mc.player.blockPosition().toShortString());
+            Tremor.LOGGER.info("Hollow web: {} ms a frame on average, {} ms at most ({} ms of the render thread's own "
+                            + "time at most), {} faces drawn of {} ({} leaving), {} rectangles at rest and {} lit a "
+                            + "frame, the ways round the player walked in {} ms at most on a worker, flow {}, at {}",
+                    ms(frameNanos / LOG_FRAMES), ms(frameMost), ms(cpuMost), facesDrawn / LOG_FRAMES, faces.size(),
+                    leaving.size(), restDrawn / LOG_FRAMES, litDrawn / LOG_FRAMES, ms(seenNanos), out ? "out" : "in",
+                    mc.player.blockPosition().toShortString());
             frameNanos = 0;
             frameMost = 0;
+            cpuMost = 0;
             facesDrawn = 0;
             restDrawn = 0;
             litDrawn = 0;
@@ -492,10 +517,10 @@ public final class HollowWeb {
 
     /**
      * Lights the face's texels the fronts are passing (each heart's, where its region is: a heart counts against another
-     * if it beat when the other's front set out), into {@link #litRects}.
+     * if it beat when the other's front set out), into {@link #litRects}; whether any is lit.
      */
-    private static void light(VeinWeb.Face f, PathMap.Cells cells, int version, double now, double tail, boolean out,
-                              float lift, boolean whole) {
+    private static boolean light(VeinWeb.Face f, PathMap.Cells cells, int version, double now, double tail, boolean out,
+                                 float lift, boolean whole) {
         if (f.waysVersion != version) {
             f.ways = VeinWeb.ways(cells, heartMaps, f.ax(), f.ay(), f.az());
             f.waysVersion = version;
@@ -546,7 +571,7 @@ public final class HollowWeb {
             }
         }
         if (!any) {
-            return;
+            return false;
         }
         for (int t : f.texels) {
             int at = VeinWeb.v(t) * 16 + VeinWeb.u(t);
@@ -561,22 +586,34 @@ public final class HollowWeb {
         litSpans.add(count);
         litSpans.add(Float.floatToIntBits(lift));
         litRects.addElements(litRects.size(), restRects, 0, count);
+        return true;
     }
 
-    /** Draws {@code count} packed rectangles of {@code rects} from {@code from} on the face, lifted off it. */
+    /**
+     * Draws {@code count} packed rectangles of {@code rects} from {@code from} on the face, lifted off it; on the copy
+     * of its block if the ground lifts it ({@code copy}, null: on the block), moved and grown about its middle as the
+     * copy is.
+     */
     private static void emit(VertexConsumer out, int[] rects, int from, int count, VeinWeb.Face f, Vec3 cam, float lift,
-                             float[] uv, int light) {
+                             DeformationRenderer.Copy copy, float[] uv, int light) {
         int dir = f.dir;
         int[] o = SwallowBlots.ORIGIN[dir], a = SwallowBlots.AXIS_U[dir], b = SwallowBlots.AXIS_V[dir];
         float nx = VeinWeb.DX[dir], ny = VeinWeb.DY[dir], nz = VeinWeb.DZ[dir];
-        float ox = (float) (f.bx - cam.x) + o[0] + nx * lift, oy = (float) (f.by - cam.y) + o[1] + ny * lift;
-        float oz = (float) (f.bz - cam.z) + o[2] + nz * lift;
+        float bx = (float) (f.bx - cam.x), by = (float) (f.by - cam.y), bz = (float) (f.bz - cam.z), grown = 1;
+        if (copy != null) {
+            bx += (float) copy.dx();
+            by += (float) copy.dy();
+            bz += (float) copy.dz();
+            grown = 1 + 2 * copy.grow();
+        }
+        float ox = bx + 0.5f + (o[0] - 0.5f) * grown + nx * lift, oy = by + 0.5f + (o[1] - 0.5f) * grown + ny * lift;
+        float oz = bz + 0.5f + (o[2] - 0.5f) * grown + nz * lift;
         for (int k = from; k < from + count; k++) {
             int r = rects[k];
             int u0 = r & 15, v0 = r >> 4 & 15, u1 = (r >> 8 & 15) + 1, v1 = (r >> 12 & 15) + 1, s = r >> 16 & 3;
             float cu = uv[2 * s], cv = uv[2 * s + 1];
             for (int j = 0; j < 4; j++) {
-                float ca = (j == 1 || j == 2 ? u1 : u0) / 16f, cb = (j >= 2 ? v1 : v0) / 16f;
+                float ca = (j == 1 || j == 2 ? u1 : u0) / 16f * grown, cb = (j >= 2 ? v1 : v0) / 16f * grown;
                 out.addVertex(ox + a[0] * ca + b[0] * cb, oy + a[1] * ca + b[1] * cb, oz + a[2] * ca + b[2] * cb,
                         0xFFFFFFFF, cu, cv, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
             }
