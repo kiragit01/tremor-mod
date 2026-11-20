@@ -577,9 +577,10 @@ public final class Wasteland {
 
     /** One line for the proof's table: how the run went and how near the wave kept while it was within reach. */
     private static void report(Event e, ServerLevel level, String how) {
-        Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "wasteland report: %s; least %.1f mean %.1f blocks"
-                        + " behind; %.1f s after the wave began", how, e.heeled == 0 ? Double.NaN : e.least,
-                e.heeled == 0 ? Double.NaN : e.sumGap / e.heeled, (level.getGameTime() - e.waveStart) / 20.0));
+        String gap = e.heeled == 0 ? "the wave never within reach" // no samples: a teleport, a pearl
+                : String.format(java.util.Locale.ROOT, "least %.1f mean %.1f blocks behind", e.least, e.sumGap / e.heeled);
+        Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "wasteland report: %s; %s; %.1f s after the wave began",
+                how, gap, (level.getGameTime() - e.waveStart) / 20.0));
     }
 
     /**

@@ -76,9 +76,9 @@ log --- the first act
 waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|swallowed
 screenshot d_tunnels
 log --- the tunnels
-waitfor 12000 depth: (OUT|CAUGHT)|drowned|died|swallowed
+# The shore's status comes a tick after the cave's OUT: waiting for OUT first and then for SHORE missed it.
+waitfor 12000 belly: SHORE|depth: CAUGHT|drowned|died|swallowed
 every 4 h3_
-waitfor 900 belly: SHORE
 every 100 s
 screenshot s_arrive
 bench shore 200
