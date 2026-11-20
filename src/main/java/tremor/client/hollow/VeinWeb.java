@@ -17,9 +17,9 @@ import java.util.Set;
  * way from a heart, in every way round it. Nothing in it follows a way or leads anywhere. And how the light of a beat
  * runs through it ({@link #strength}, {@link #border}, {@link #level}). Plain Java, no game classes.
  */
-final class VeinWeb {
+public final class VeinWeb {
     /** The step to each side, by Direction ordinal: down, up, north, south, west, east. */
-    static final int[] DX = {0, 0, 0, 0, -1, 1}, DY = {-1, 1, 0, 0, 0, 0}, DZ = {0, 0, -1, 1, 0, 0};
+    public static final int[] DX = {0, 0, 0, 0, -1, 1}, DY = {-1, 1, 0, 0, 0, 0}, DZ = {0, 0, -1, 1, 0, 0};
     /** Blocks of way over which a heart thickens the web round it ({@link #heart}): felt within about twice this. */
     static final double NEAR = 6;
     /**
@@ -51,14 +51,14 @@ final class VeinWeb {
     }
 
     /** A face of rock the web lies on: where, the texels on it ({@link #texels}) and as rectangles by shade at rest. */
-    static final class Face {
+    public static final class Face {
         final long key;
         final int bx, by, bz, dir;
-        final int[] texels, rects;
+        public final int[] texels, rects;
         /** {@link HollowWeb}'s: game time it came, and went (NaN while it stays): it grows in and fades texel by texel. */
         double born = Double.NaN, gone = Double.NaN;
         /** {@link HollowWeb}'s: its open cell's {@link #ways} as of the maps' version {@link #waysVersion}. */
-        float[] ways;
+        public float[] ways;
         int waysVersion = Integer.MIN_VALUE;
 
         Face(long key, int[] texels) {
@@ -89,7 +89,7 @@ final class VeinWeb {
     }
 
     /** The face of the block at {@code x, y, z} looking along {@code dir}: x and z within 2^23, y within 2^11. */
-    static long key(int x, int y, int z, int dir) {
+    public static long key(int x, int y, int z, int dir) {
         return ((long) x & 0xFFFFFF) << 39 | ((long) z & 0xFFFFFF) << 15 | (long) (y & 0xFFF) << 3 | dir;
     }
 
@@ -111,15 +111,15 @@ final class VeinWeb {
 
     // ---- a texel, packed: u, v (4 bits each), the shade at rest (2), the kind (2), its own number (8), its lag (8) ----
 
-    static int u(int t) {
+    public static int u(int t) {
         return t & 15;
     }
 
-    static int v(int t) {
+    public static int v(int t) {
         return t >> 4 & 15;
     }
 
-    static int shade(int t) {
+    public static int shade(int t) {
         return t >> 8 & 3;
     }
 
@@ -128,12 +128,12 @@ final class VeinWeb {
     }
 
     /** The texel's own number, 0..1. */
-    static float n(int t) {
+    public static float n(int t) {
         return ((t >> 12 & 255) + 0.5f) / 256;
     }
 
     /** Blocks the texel's light runs behind its heart's front (ahead if negative). */
-    static float lag(int t) {
+    public static float lag(int t) {
         return (byte) (t >> 20) / 100f;
     }
 
@@ -218,7 +218,7 @@ final class VeinWeb {
     }
 
     /** The face of {@code key} with its web, as near a heart as its open cell's floor is by way on {@code maps}. */
-    static Face face(PathMap.Cells cells, long key, List<PathMap> maps) {
+    public static Face face(PathMap.Cells cells, long key, List<PathMap> maps) {
         int dir = dir(key), ax = x(key) + DX[dir], ay = y(key) + DY[dir], az = z(key) + DZ[dir];
         int[] f = VeinTrace.floor(cells, ax, ay, az);
         double s = Double.NaN;
@@ -410,7 +410,7 @@ final class VeinWeb {
      * The open cell's way from each heart of {@code maps} (a null map: none) taken at its floor, so the floor, the
      * walls and the ceiling of a passage light together, and how it changes along x and along z: three floats a heart.
      */
-    static float[] ways(PathMap.Cells cells, List<PathMap> maps, int ax, int ay, int az) {
+    public static float[] ways(PathMap.Cells cells, List<PathMap> maps, int ax, int ay, int az) {
         int[] f = VeinTrace.floor(cells, ax, ay, az);
         float[] w = new float[3 * maps.size()];
         for (int h = 0; h < maps.size(); h++) {
@@ -446,7 +446,7 @@ final class VeinWeb {
      * The way from heart {@code h} at texel {@code t} of the face (from its {@link Face#ways}, along the slope at the
      * texel's place in the cell), its own lag added.
      */
-    static double way(Face f, int h, int t) {
+    public static double way(Face f, int h, int t) {
         float[] w = f.ways;
         int[] o = SwallowBlots.ORIGIN[f.dir], a = SwallowBlots.AXIS_U[f.dir], b = SwallowBlots.AXIS_V[f.dir];
         double fu = (u(t) + 0.5) / 16, fv = (v(t) + 0.5) / 16;
@@ -455,7 +455,7 @@ final class VeinWeb {
     }
 
     /** How bright a heart's beat is this far along the way from it (blocks): all of it at the heart, dimmer out. */
-    static double strength(double s) {
+    public static double strength(double s) {
         return FAR_STRENGTH + (1 - FAR_STRENGTH) * Math.exp(-Math.max(0, s) / FALL);
     }
 
@@ -475,7 +475,7 @@ final class VeinWeb {
      * The light level (0 unlit, else 1..6 as {@link PulseShade#shade} gives) of a texel with its own number {@code n}
      * at {@code t} along a band's tail, the band this strong: a weak band lights fewer texels, in darker shades.
      */
-    static int level(double t, double n, double strength) {
+    public static int level(double t, double n, double strength) {
         int level = PulseShade.shade(t, n, strength, false);
         return level > 2 && strength < DIM ? level - 2 : level;
     }

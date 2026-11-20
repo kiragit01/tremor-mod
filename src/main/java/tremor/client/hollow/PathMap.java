@@ -9,9 +9,9 @@ import java.util.Arrays;
  * diamond). A solid cell gets the distance of its nearest open neighbour plus a block, so the floor, the walls and the
  * ceiling of a passage move with the air in it; a cell the walk never reaches has none. Plain Java, no game classes.
  */
-final class PathMap {
+public final class PathMap {
     /** The box as the walk sees it. */
-    interface Cells {
+    public interface Cells {
         /** Whether the cell at {@code x, y, z} (inside the box) is open: air goes through it. */
         boolean open(int x, int y, int z);
     }
@@ -38,7 +38,7 @@ final class PathMap {
      * Walks the box {@code [minX, maxX] x [minY, maxY] x [minZ, maxZ]} from the node at {@code nx, ny, nz} (a solid
      * cell itself: the walk leaves it to every side).
      */
-    static PathMap walk(Cells cells, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int nx, int ny,
+    public static PathMap walk(Cells cells, int minX, int minY, int minZ, int maxX, int maxY, int maxZ, int nx, int ny,
                         int nz) {
         PathMap map = new PathMap(minX, minY, minZ, maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1);
         if (!map.inside(nx, ny, nz)) {
@@ -92,7 +92,7 @@ final class PathMap {
      * Distance in blocks of the cell holding {@code x, y, z} from the node along the open ways; NaN outside the box or
      * where the walk never came.
      */
-    double at(double x, double y, double z) {
+    public double at(double x, double y, double z) {
         int cx = (int) Math.floor(x) - minX, cy = (int) Math.floor(y) - minY, cz = (int) Math.floor(z) - minZ;
         if (cx < 0 || cy < 0 || cz < 0 || cx >= sx || cy >= sy || cz >= sz) {
             return Double.NaN;
