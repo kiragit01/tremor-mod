@@ -23,10 +23,10 @@ config ambush.enabled false
 config spawn.baseChance 0
 config spawn.crowdDistance 0
 hud off
-log --- the variant column, a pool beside it
+log --- the column, a pool beside it
 cmd setblock 300 200 -900 tremor:node
-cmd setblock 300 201 -900 tremor:thumper_a
-cmd setblock 300 202 -900 tremor:geophone_c
+cmd setblock 300 201 -900 tremor:thumper
+cmd setblock 300 202 -900 tremor:geophone
 cmd fill 302 200 -901 304 200 -899 tremor:oil
 cmd tremor trap fill 300 200 -900 6
 wait 40

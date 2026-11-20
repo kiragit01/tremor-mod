@@ -37,6 +37,8 @@ public final class ThumperBlock extends Block {
     static final int STRIKE_TICKS = 40;
     /** The hammer lies this long after a strike, then rises this long. */
     private static final int LIE_TICKS = 6, RISE_TICKS = 10;
+    /** The step ripple's event id that means a blow's ground ring instead ({@code client.awakening.ThumpRing}). */
+    public static final int THUMP_RING = -1;
 
     public ThumperBlock(Properties properties) {
         super(properties);
@@ -71,9 +73,6 @@ public final class ThumperBlock extends Block {
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        if (TrapLook.demoing(level, pos)) {
-            return; // prototype: the looks' demo moves the hammer itself and must not strike
-        }
         int hammer = state.getValue(HAMMER);
         if (hammer == 0) {
             level.setBlock(pos, state.setValue(HAMMER, 1), Block.UPDATE_CLIENTS);

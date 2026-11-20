@@ -11,9 +11,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Prototype (proto/thumper2): the ground's flinch under a blow of the trap looks' demo ({@code tremor.block.TrapLook}):
- * a small ring wave of the ground itself round the column, drawn by the deformation renderer as the step ripples are.
- * The server sends it as a step ripple with the event id {@code TrapLook.THUMP_RING}. While blows keep coming the field
+ * The ground's flinch under a thumper's blow ({@code tremor.block.ThumperBlock}): a small ring wave of the ground
+ * itself round the column, drawn by the deformation renderer as the step ripples are. The server sends it as a step
+ * ripple with the event id {@code ThumperBlock.THUMP_RING}. While blows keep coming the field
  * stays (nothing raised between them), so its region is scanned once and every ring shows from its start. Render
  * thread only.
  */
