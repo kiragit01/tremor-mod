@@ -85,6 +85,22 @@ final class EventLevel {
     private static final double FRONT_WOBBLE = 1.5;
     /** Standing within this distance of where the player stopped is standing still (blocks, SPEC 9). */
     private static final double STILL_DISTANCE = 0.25;
+    /** {@link #walk}'s steps meaning "to the next fork on the way" ({@code /tremor hollow walk fork}). */
+    static final int NEXT_FORK = Integer.MAX_VALUE;
+    /** Where {@code /tremor hollow fork} put the player last (x, y, z, yaw), or null. */
+    private float[] lastFork;
+
+    /** {@code /tremor hollow fork again}: back where the last fork put the player, the same way faced (films). */
+    String forkAgain(ServerPlayer player) {
+        if (lastFork == null) {
+            return "No fork yet";
+        }
+        player.teleportTo(hollow, lastFork[0], lastFork[1], lastFork[2], lastFork[3], 25);
+        return "Back before the fork";
+    }
+
+    /** Fork cells this few steps apart are one fork ({@link #forks}). */
+    private static final int FORK_MERGE = 3;
     /** How deep the ground softens at most: a little over the eye height of a standing player (blocks). */
     private static final double SINK_DEPTH = 1.75;
     /** The state goes to the player this often at least (ticks)... */
@@ -979,9 +995,15 @@ final class EventLevel {
         if (steps < 0) {
             return toFork(player, path, -steps);
         }
+        List<Integer> forks = forks(path);
         String found = String.format(Locale.ROOT, "The node at %s is %d steps on foot from %s (%.1f blocks in a "
-                + "straight line)%s", text(node), length, text(feet), Math.sqrt(feet.distSqr(node)),
-                living.size() > 1 ? ", the nearest of " + living.size() + " hearts left" : "");
+                + "straight line)%s; forks on the way at steps %s", text(node), length, text(feet),
+                Math.sqrt(feet.distSqr(node)), living.size() > 1 ? ", the nearest of " + living.size() + " hearts left"
+                        : "", forks);
+        if (steps == NEXT_FORK) {
+            // Past the fork the player stands at (its cells reach a few steps on).
+            steps = forks.stream().filter(f -> f > FORK_MERGE).findFirst().orElse(length - 1);
+        }
         if (steps <= 0) {
             return found;
         }
@@ -994,6 +1016,36 @@ final class EventLevel {
                 - next.getY() - 0.5, Math.hypot(next.getX() - stand.getX(), next.getZ() - stand.getZ()))) : 10;
         player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, pitch);
         return found + String.format(Locale.ROOT, "; moved %d steps to %s, %d left", to, text(stand), length - to);
+    }
+
+    /**
+     * Where a walk along {@code path} (from the feet, index 0, to the node) meets a fork: the steps at which a dead end
+     * starts beside it or another heart's way leaves it, those within {@value #FORK_MERGE} steps of each other counted
+     * once, as is a stretch where they run side by side (autotests: the time a player who stops at each fork to look needs).
+     */
+    private List<Integer> forks(List<BlockPos> path) {
+        java.util.Set<Long> on = new java.util.HashSet<>();
+        path.forEach(at -> on.add(at.asLong()));
+        List<BlockPos> off = new ArrayList<>();
+        plan.branchStarts().forEach(cell -> off.add(BlockPos.of(cell)));
+        for (List<Long> way : plan.paths()) {
+            way.stream().filter(cell -> !on.contains(cell)).forEach(cell -> off.add(BlockPos.of(cell)));
+        }
+        List<Integer> forks = new ArrayList<>();
+        int last = Integer.MIN_VALUE / 2;
+        for (int i = 1; i < path.size() - 1; i++) {
+            BlockPos at = path.get(i);
+            boolean fork = off.stream().anyMatch(o -> !on.contains(o.asLong()) && Math.abs(o.getX() - at.getX()) <= 1
+                    && Math.abs(o.getY() - at.getY()) <= 1 && Math.abs(o.getZ() - at.getZ()) <= 1);
+            if (fork) {
+                // A stretch beside another way (they run side by side a while) is one fork.
+                if (i - last > FORK_MERGE) {
+                    forks.add(i);
+                }
+                last = i;
+            }
+        }
+        return forks;
     }
 
     /**
@@ -1014,9 +1066,23 @@ final class EventLevel {
                 float yaw = (float) Math.toDegrees(Math.atan2(-(next.getX() - stand.getX()),
                         next.getZ() - stand.getZ()));
                 player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, 25);
+                lastFork = new float[]{stand.getX() + 0.5f, stand.getY(), stand.getZ() + 0.5f, yaw};
                 return String.format(Locale.ROOT, "A fork at %s: the way goes on to %s, a dead end starts at %s; %d"
                         + " steps before it at %s", text(at), text(path.get(i + 1)), text(off), back, text(stand));
             }
+        }
+        // None with a dead end: the first fork under the ground where another heart's way leaves this one.
+        for (int i : forks(path)) {
+            BlockPos at = path.get(i);
+            if (i - back < 0 || at.getY() >= start.getY() - 1) {
+                continue;
+            }
+            BlockPos stand = path.get(i - back);
+            float yaw = (float) Math.toDegrees(Math.atan2(-(at.getX() - stand.getX()), at.getZ() - stand.getZ()));
+            player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, 25);
+            lastFork = new float[]{stand.getX() + 0.5f, stand.getY(), stand.getZ() + 0.5f, yaw};
+            return String.format(Locale.ROOT, "A fork at %s where another way leaves; %d steps before it at %s",
+                    text(at), back, text(stand));
         }
         return "No fork with a dead end on the walk to the node";
     }

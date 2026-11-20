@@ -66,9 +66,11 @@ public final class HollowCommands {
                                 IntegerArgumentType.integer(1, 30))
                                 .executes(ctx -> outOfTunnel(ctx, IntegerArgumentType.getInteger(ctx, "blocks"))))))
                 .then(Commands.literal("fork").executes(ctx -> walk(ctx, -4))
+                        .then(Commands.literal("again").executes(HollowCommands::forkAgain))
                         .then(Commands.argument("back", IntegerArgumentType.integer(1, 30))
                                 .executes(ctx -> walk(ctx, -IntegerArgumentType.getInteger(ctx, "back")))))
                 .then(Commands.literal("walk").executes(ctx -> walk(ctx, 0))
+                        .then(Commands.literal("fork").executes(HollowCommands::walkToFork))
                         .then(Commands.literal("cache").executes(ctx -> walk(ctx, 0, true))
                                 .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
                                         .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps"),
@@ -328,6 +330,32 @@ public final class HollowCommands {
             return 0;
         }
         String found = toCache ? HollowLevels.walkToCache(event, player, steps) : HollowLevels.walk(event, player, steps);
+        ctx.getSource().sendSuccess(() -> Component.literal(found), false);
+        return 1;
+    }
+
+    /** {@code /tremor hollow fork again}: back where the last fork put the player. */
+    private static int forkAgain(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HollowEvent event = HollowManager.event(player);
+        if (event == null || !HollowDimension.is(player.serverLevel())) {
+            ctx.getSource().sendFailure(Component.literal("You are not in a hollow"));
+            return 0;
+        }
+        String found = HollowLevels.forkAgain(event, player);
+        ctx.getSource().sendSuccess(() -> Component.literal(found), false);
+        return 1;
+    }
+
+    /** {@code /tremor hollow walk fork}: to the next fork on the way to the nearest heart (or before it). */
+    private static int walkToFork(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HollowEvent event = HollowManager.event(player);
+        if (event == null || !HollowDimension.is(player.serverLevel())) {
+            ctx.getSource().sendFailure(Component.literal("You are not in a hollow"));
+            return 0;
+        }
+        String found = HollowLevels.walkToFork(event, player);
         ctx.getSource().sendSuccess(() -> Component.literal(found), false);
         return 1;
     }
