@@ -222,7 +222,7 @@ public final class Craters {
     }
 
     /** As {@link #dig}, a rift of {@code shape} instead of a crater: a crack runs along its line before it opens. */
-    static int rift(ServerLevel level, BlockPos top, RiftShape shape, String why, BooleanSupplier wanted,
+    public static int rift(ServerLevel level, BlockPos top, RiftShape shape, String why, BooleanSupplier wanted,
                     Consumer<Crater> done) {
         return start(level, top, why, shape, wanted, done);
     }

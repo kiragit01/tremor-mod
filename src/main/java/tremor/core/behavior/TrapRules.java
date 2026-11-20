@@ -22,6 +22,12 @@ public final class TrapRules {
     /** ...growing this much a place-share over half, to at most this. */
     static final double CRATER_GROWTH = 8;
     static final int CRATER_MOST = 7;
+    /**
+     * A node that went over what it holds bursts into a rift instead of a crater (the owner, 2026-11-15: "an overfull
+     * node bursts into a rift"): this many blocks long for every tremor it held, at least and at most this long.
+     */
+    static final double RIFT_PER_HELD = 2.5;
+    static final int RIFT_LEAST = 12, RIFT_MOST = 60;
     /** The oil round a node holding anything reaches this far (blocks), and this much more by how full it is. */
     static final double POOL_LEAST = 0.8, POOL_GROWTH = 2.7;
     /** Cracks reach this far from the node (blocks), and this much more by how full it is. */
@@ -85,6 +91,14 @@ public final class TrapRules {
     public static int craterRadius(int held, int capacity) {
         double share = held / (double) capacity;
         return share < 0.5 ? 0 : (int) Math.min(CRATER_MOST, Math.round(CRATER_LEAST + CRATER_GROWTH * (share - 0.5)));
+    }
+
+    /**
+     * The length (blocks) of the rift the burst of a node holding {@code held} of {@code capacity} opens through its
+     * place; 0 for none: only one that went over its capacity, a lesser burst leaves its crater ({@link #craterRadius}).
+     */
+    public static int riftLength(int held, int capacity) {
+        return held <= capacity ? 0 : (int) Math.max(RIFT_LEAST, Math.min(RIFT_MOST, Math.round(RIFT_PER_HELD * held)));
     }
 
     /** How far the oil round the node reaches (blocks); 0 while it is empty. */
