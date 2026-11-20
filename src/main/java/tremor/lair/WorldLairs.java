@@ -902,9 +902,20 @@ public final class WorldLairs {
         for (SleeperEntity sleeper : live.sleepers) {
             sleeper.stir(now);
         }
-        Tremor.LOGGER.info("Lair #{}: {} touched its heart; the raid begins ({} s, {} waves)", lair.id,
-                player.getGameProfile().getName(), TremorConfig.COMMON.worldLair.raidSeconds.get(),
-                TremorConfig.COMMON.worldLair.waves.get());
+        // Whatever was put into its air before anyone was near enough for it to know (nothing of its own, no fluid).
+        for (long key : live.shape.air.keySet()) {
+            int[] c = LairShape.cell(key);
+            BlockPos pos = at(lair, c[0], c[1], c[2]);
+            BlockState state = level.getBlockState(pos);
+            if (!state.isAir() && state.getFluidState().isEmpty() && !natural(state) && !live.placed.containsKey(pos)
+                    && !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace()
+                    .equals(Tremor.MODID)) {
+                live.placed.put(pos, now);
+            }
+        }
+        Tremor.LOGGER.info("Lair #{}: {} touched its heart; the raid begins ({} s, {} waves; {} things put in it to eat)",
+                lair.id, player.getGameProfile().getName(), TremorConfig.COMMON.worldLair.raidSeconds.get(),
+                TremorConfig.COMMON.worldLair.waves.get(), live.placed.size());
         status(level, "worldlair: RAID");
     }
 
@@ -1525,7 +1536,7 @@ public final class WorldLairs {
             }
             int[] c = LairShape.cell(live.closeOrder.get(live.closed++)[0]);
             BlockPos pos = at(lair, c[0], c[1], c[2]);
-            if (!level.getBlockState(pos).isAir() || !level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class,
+            if (!fillable(level.getBlockState(pos)) || !level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class,
                     new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
                 continue;
             }
@@ -1542,6 +1553,11 @@ public final class WorldLairs {
             e.getValue().discard();
             return true;
         });
+    }
+
+    /** What the closing fills: air, and water or lava poured in (a flooded part closes all the same). */
+    static boolean fillable(BlockState state) {
+        return state.isAir() || state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock;
     }
 
     /** The mouth's bowl closes with the meadow's own ground down to this far under it (blocks); below, with the oil's. */
@@ -1626,7 +1642,7 @@ public final class WorldLairs {
             }
             if (now >= s.at + 1 + SLIDE_TICKS) {
                 s.shown.discard();
-                if (s.level.getBlockState(s.pos).isAir() && s.level.getEntitiesOfClass(
+                if (fillable(s.level.getBlockState(s.pos)) && s.level.getEntitiesOfClass(
                         net.minecraft.world.entity.player.Player.class, new net.minecraft.world.phys.AABB(s.pos)).isEmpty()) {
                     s.level.setBlock(s.pos, s.state, FLAGS);
                 }
@@ -1939,7 +1955,10 @@ public final class WorldLairs {
     /** The breaker ids of the blocks being eaten, out of the way of the entities' and the socket's. */
     static final int EATER = 0x5B000000;
 
-    /** A player puts a block into a lair's air (its cave or its tunnel): the lair will eat it once its raid is on. */
+    /**
+     * A player puts a block anywhere in a lair's reach under its mouth (its air, or a shaft or nook of their own): the
+     * lair will eat it once its raid is on.
+     */
     private static void onPlaced(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer)) {
             return;
@@ -1952,7 +1971,7 @@ public final class WorldLairs {
         for (Live live : lives.values()) {
             Lair lair = lair(level, live.id);
             if (lair != null && live.phase != Phase.SPENT && live.phase != Phase.CLOSING
-                    && live.shape.air(pos.getX() - lair.x, pos.getY() - lair.y, pos.getZ() - lair.z)) {
+                    && reach(lair, live.shape, 2, 0).contains(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)) {
                 live.placed.put(pos.immutable(), level.getGameTime());
                 return;
             }
