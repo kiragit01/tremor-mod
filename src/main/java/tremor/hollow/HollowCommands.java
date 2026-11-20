@@ -41,7 +41,7 @@ public final class HollowCommands {
     private HollowCommands() {
     }
 
-    /** {@code /tremor hollow <enter|leave|status|tonode|totunnel|fork [back]|walk [steps]>} */
+    /** {@code /tremor hollow <enter|leave|status|tonode|totunnel [end [blocks]|out <blocks>]|fork [back]|walk [steps]>} */
     public static LiteralArgumentBuilder<CommandSourceStack> hollow() {
         return Commands.literal("hollow")
                 .then(Commands.literal("enter").executes(ctx -> enter(ctx, 1))
@@ -55,7 +55,10 @@ public final class HollowCommands {
                         .then(Commands.literal("end").executes(ctx -> toTunnel(ctx, END_BLOCKS))
                                 .then(Commands.argument("blocks", IntegerArgumentType.integer(1, 1000))
                                         .executes(ctx -> toTunnel(ctx, IntegerArgumentType.getInteger(ctx,
-                                                "blocks"))))))
+                                                "blocks")))))
+                        .then(Commands.literal("out").then(Commands.argument("blocks",
+                                IntegerArgumentType.integer(1, 30))
+                                .executes(ctx -> outOfTunnel(ctx, IntegerArgumentType.getInteger(ctx, "blocks"))))))
                 .then(Commands.literal("fork").executes(ctx -> walk(ctx, -4))
                         .then(Commands.argument("back", IntegerArgumentType.integer(1, 30))
                                 .executes(ctx -> walk(ctx, -IntegerArgumentType.getInteger(ctx, "back")))))
@@ -109,6 +112,65 @@ public final class HollowCommands {
         ctx.getSource().sendSuccess(() -> Component.literal("At the escape tunnel " + from.toShortString() + ", "
                 + tunnel.size() + " blocks to the edge"), false);
         return tunnel.size();
+    }
+
+    /**
+     * {@code /tremor hollow totunnel out <blocks>} (autotests of the draught): to a cell that many steps out of the
+     * escape tunnel's mouth on foot, as straight out in front of it as the ways allow, facing the mouth.
+     */
+    private static int outOfTunnel(CommandContext<CommandSourceStack> ctx, int blocks) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HollowEvent event = HollowManager.event(player);
+        java.util.List<net.minecraft.core.BlockPos> tunnel = event == null ? java.util.List.of()
+                : HollowLevels.tunnel(event);
+        if (tunnel.size() < 3 || !HollowDimension.is(player.serverLevel())) {
+            ctx.getSource().sendFailure(Component.literal("No escape tunnel: you are not in a hollow with one"));
+            return 0;
+        }
+        net.minecraft.server.level.ServerLevel level = player.serverLevel();
+        net.minecraft.core.BlockPos mouth = tunnel.get(0), in = tunnel.get(2);
+        double outX = mouth.getX() - in.getX(), outZ = mouth.getZ() - in.getZ();
+        java.util.Set<net.minecraft.core.BlockPos> seen = new java.util.HashSet<>(tunnel);
+        java.util.List<net.minecraft.core.BlockPos> ring = java.util.List.of(mouth);
+        for (int step = 0; step < blocks && !ring.isEmpty(); step++) {
+            java.util.List<net.minecraft.core.BlockPos> next = new java.util.ArrayList<>();
+            for (net.minecraft.core.BlockPos at : ring) {
+                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                    for (int dy = 1; dy >= -1; dy--) {
+                        net.minecraft.core.BlockPos to = at.relative(d).above(dy);
+                        if (standable(level, to) && seen.add(to)) {
+                            next.add(to);
+                        }
+                    }
+                }
+            }
+            if (next.isEmpty()) {
+                break;
+            }
+            ring = next;
+        }
+        net.minecraft.core.BlockPos best = null;
+        double bestCos = -2;
+        for (net.minecraft.core.BlockPos at : ring) {
+            double dx = at.getX() - mouth.getX(), dz = at.getZ() - mouth.getZ();
+            double cos = (dx * outX + dz * outZ) / Math.max(1e-6, Math.hypot(dx, dz) * Math.hypot(outX, outZ));
+            if (cos > bestCos) {
+                bestCos = cos;
+                best = at;
+            }
+        }
+        net.minecraft.core.BlockPos stand = best == null ? mouth : best;
+        float yaw = (float) Math.toDegrees(Math.atan2(-(mouth.getX() - stand.getX()), mouth.getZ() - stand.getZ()));
+        player.teleportTo(level, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, 10);
+        ctx.getSource().sendSuccess(() -> Component.literal("Out of the escape tunnel's mouth " + mouth.toShortString()
+                + " at " + stand.toShortString() + ", facing it"), false);
+        return 1;
+    }
+
+    private static boolean standable(net.minecraft.server.level.ServerLevel level, net.minecraft.core.BlockPos at) {
+        return level.getBlockState(at).getCollisionShape(level, at).isEmpty()
+                && level.getBlockState(at.above()).getCollisionShape(level, at.above()).isEmpty()
+                && level.getBlockState(at.below()).isFaceSturdy(level, at.below(), net.minecraft.core.Direction.UP);
     }
 
     /**

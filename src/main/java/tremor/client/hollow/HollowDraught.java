@@ -6,7 +6,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.particle.ParticleRenderType;
 import net.minecraft.client.particle.TextureSheetParticle;
 import net.minecraft.client.player.LocalPlayer;
-import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.sounds.AbstractTickableSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
@@ -27,8 +26,9 @@ import java.util.List;
  * steadily into it, slow out in the open and quicker as it is drawn in, and on along the first blocks of the tunnel
  * until it is gone in the dark; and from the mouth comes a faint sound of moving air. Only within
  * {@value #REACH} blocks of the mouth: the tunnel is found by a player who looks, it is not shown from afar. The motes
- * are single grey pixels lit by the light where they are (the player's own glow in the dark of the hollow), fading in
- * and out. Off with {@code hollowSigns} off; fewer with the particle setting lower. Main thread only.
+ * are pale specks of two pixels lit only by the light where they are: the world's, and the heart's light when a beat's
+ * band runs along the floor under them ({@link HollowPulseFloor#glow}), so in the dark they show as the beats pass.
+ * They fade in and out. Off with {@code hollowSigns} off; fewer with the particle setting lower. Main thread only.
  */
 public final class HollowDraught {
     /** Blocks from the mouth within which the draught is seen and heard. */
@@ -107,6 +107,8 @@ public final class HollowDraught {
         private final List<BlockPos> path;
         private final double height;
         private final float peak;
+        private final float grey;
+        private double glow;
         private int next;
         private double speed;
         private boolean leaving;
@@ -120,8 +122,9 @@ public final class HollowDraught {
             this.path = path;
             this.height = y - path.get(0).getY();
             lifetime = 400;
-            quadSize = 0.03f + random.nextFloat() * 0.015f;
-            float grey = 0.62f + random.nextFloat() * 0.12f;
+            // Two pixels, pale: a mote of the hollow's dust has only the light that is really there to be seen by.
+            quadSize = 0.055f + random.nextFloat() * 0.012f;
+            grey = 0.82f + random.nextFloat() * 0.1f;
             setColor(grey, grey * 0.96f, grey * 0.9f);
             peak = 0.55f + random.nextFloat() * 0.3f;
             alpha = 0;
@@ -156,6 +159,10 @@ public final class HollowDraught {
                 remove();
             }
             super.tick();
+            // The heart's light caught as a beat's band passes under it: it reddens with it, then pales again.
+            glow = HollowPulseFloor.glow(x, y - height + 0.5, z, level.getGameTime());
+            setColor((float) (grey + (0.86 - grey) * glow), (float) (grey * 0.96 * (1 - 0.75 * glow)),
+                    (float) (grey * 0.9 * (1 - 0.7 * glow)));
             float in = Math.min(1, age / 10f);
             float out = leaving ? Math.max(0, 1 - (age - leftAt) / 12f) : 1;
             alpha = peak * in * out;
@@ -163,10 +170,10 @@ public final class HollowDraught {
 
         @Override
         protected int getLightColor(float partialTick) {
-            // shortcut: block light 4 near the mouth, not only the player's glow; light by the glow when built.
+            // Only light that is there: the world's where it floats, and the heart's when a beat's band runs under it.
             int light = super.getLightColor(partialTick);
-            int block = Math.max(LevelRenderer.getLightColor(level, BlockPos.containing(x, y, z)) & 0xFFFF, 4 << 4);
-            return (light & 0xFFFF0000) | Math.max(light & 0xFFFF, block);
+            int heart = (int) Math.round(15 * glow) << 4;
+            return (light & 0xFFFF0000) | Math.max(light & 0xFFFF, heart);
         }
 
         @Override

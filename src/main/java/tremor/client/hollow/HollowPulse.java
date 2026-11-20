@@ -29,7 +29,7 @@ public final class HollowPulse {
     static final int MEMORY_TICKS = (int) Math.ceil(Math.max(HollowParams.defaults().ring().duration(),
             HollowPaths.DURATION) * SharedConstants.TICKS_PER_SECOND) + 1;
     /** At most this many beats are remembered (the oldest go first). */
-    static final int MAX_BEATS = 32;
+    static final int MAX_BEATS = 128;
     /**
      * Game time one client tick lets pass for the pulse at most, so that a jump of the clock (the server caught up
      * after a stall) beats once instead of in a burst.
