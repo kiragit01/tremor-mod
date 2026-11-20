@@ -1,8 +1,9 @@
 # The creature's web (HollowWeb): it lies over every way of the hollow, the arrival and the dead ends included, denser
 # round a heart; each beat's light runs out of the heart through it by way, so the way shows only in where it comes from.
 # Films (every tick = 20 fps), two hearts: a_ the arrival looking round; f_ before an underground fork over several beats;
-# d_ a dead end; m_ where the two hearts' regions meet; h_ round a heart (and a still with the ground's copies tinted);
-# b_ breaking it, then looking on toward the other heart.
+# d_ a dead end; m_ where the two hearts' regions meet; h_ round a heart; a still at the fork with the ground's copies
+# tinted (the web lies on them);
+# b_ breaking it, then 40 steps on toward the other heart, its fronts coming into the broken one's old region.
 # Run: gradlew runClientAutotest -Ptremor_autotest_script=hollowweb.txt -Ptremor_autotest_timeout=1500
 cmd gamerule sendCommandFeedback true
 waitchunks
@@ -289,6 +290,10 @@ every 1 f_
 wait 140
 every 0 -
 screenshot still_fork
+tint on
+wait 2
+screenshot still_fork_tint
+tint off
 log --- film d: a dead end
 cmd tremor hollow walk deadend 4
 wait 3
@@ -495,10 +500,6 @@ look 360 20
 wait 1
 every 0 -
 screenshot still_heart
-tint on
-wait 2
-screenshot still_heart_tint
-tint off
 pitch off
 cmd tremor hollow walk 1000
 wait 5
@@ -506,10 +507,11 @@ log --- film b: breaking it, its light drains into it; then on toward the other 
 every 1 b_
 hold attack 90
 wait 40
-cmd tremor hollow walk 6
+log --- on toward the other heart, into the broken one's old region: its fronts come in from the next beats
+cmd tremor hollow walk 40
 wait 3
 pitch 25
-wait 160
+wait 240
 every 0 -
 screenshot still_after
 cmd tremor hollow status

@@ -106,10 +106,10 @@ public final class HollowWeb {
     private static final List<VeinWeb.Face> litFaces = new ArrayList<>(), NEAR = new ArrayList<>();
     private static final List<DeformationRenderer.Copy> litCopies = new ArrayList<>();
     private static final float[] restUv = new float[8], litUv = new float[8];
-    private static long frameNanos, frameMost, cpuMost, frameCount, facesDrawn, restDrawn, litDrawn;
+    private static long frameNanos, frameMost, cleanMost, collected, frameCount, facesDrawn, restDrawn, litDrawn;
     private static volatile long seenNanos;
-    private static final java.lang.management.ThreadMXBean THREADS =
-            java.lang.management.ManagementFactory.getThreadMXBean();
+    private static final List<java.lang.management.GarbageCollectorMXBean> COLLECTORS =
+            java.lang.management.ManagementFactory.getGarbageCollectorMXBeans();
 
     private HollowWeb() {
     }
@@ -289,7 +289,7 @@ public final class HollowWeb {
                 || mc.player == null || faces.isEmpty() && leaving.isEmpty() || !on()) {
             return;
         }
-        long started = System.nanoTime(), cpu = THREADS.getCurrentThreadCpuTime();
+        long started = System.nanoTime(), collections = collections();
         TremorHollowStatePayload state = ClientHollow.state();
         int period = state == null ? 0 : state.beatTicks();
         double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -402,25 +402,39 @@ public final class HollowWeb {
         long spent = System.nanoTime() - started;
         frameNanos += spent;
         frameMost = Math.max(frameMost, spent);
-        cpuMost = Math.max(cpuMost, THREADS.getCurrentThreadCpuTime() - cpu);
+        if (collections() == collections) {
+            cleanMost = Math.max(cleanMost, spent);
+        } else {
+            collected++;
+        }
         facesDrawn += drawn;
         restDrawn += rest;
         litDrawn += litRects.size();
         if (++frameCount % LOG_FRAMES == 0) {
-            Tremor.LOGGER.info("Hollow web: {} ms a frame on average, {} ms at most ({} ms of the render thread's own "
-                            + "time at most), {} faces drawn of {} ({} leaving), {} rectangles at rest and {} lit a "
-                            + "frame, the ways round the player walked in {} ms at most on a worker, flow {}, at {}",
-                    ms(frameNanos / LOG_FRAMES), ms(frameMost), ms(cpuMost), facesDrawn / LOG_FRAMES, faces.size(),
-                    leaving.size(), restDrawn / LOG_FRAMES, litDrawn / LOG_FRAMES, ms(seenNanos), out ? "out" : "in",
-                    mc.player.blockPosition().toShortString());
+            Tremor.LOGGER.info("Hollow web: {} ms a frame on average, {} ms at most ({} ms at most in the frames no "
+                            + "collection stopped, {} frames it did), {} faces drawn of {} ({} leaving), {} rectangles "
+                            + "at rest and {} lit a frame, the ways round the player walked in {} ms at most on a "
+                            + "worker, flow {}, at {}", ms(frameNanos / LOG_FRAMES), ms(frameMost), ms(cleanMost),
+                    collected, facesDrawn / LOG_FRAMES, faces.size(), leaving.size(), restDrawn / LOG_FRAMES,
+                    litDrawn / LOG_FRAMES, ms(seenNanos), out ? "out" : "in", mc.player.blockPosition().toShortString());
             frameNanos = 0;
             frameMost = 0;
-            cpuMost = 0;
+            cleanMost = 0;
+            collected = 0;
             facesDrawn = 0;
             restDrawn = 0;
             litDrawn = 0;
             seenNanos = 0;
         }
+    }
+
+    /** Collections so far: a frame in which one ran was stopped by it, not slowed by the web. */
+    private static long collections() {
+        long n = 0;
+        for (java.lang.management.GarbageCollectorMXBean c : COLLECTORS) {
+            n += c.getCollectionCount();
+        }
+        return n;
     }
 
     private static String ms(long nanos) {
