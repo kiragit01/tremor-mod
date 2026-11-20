@@ -36,8 +36,10 @@ import tremor.core.math.SeedMix;
 /**
  * The lair as a structure of the world's generation ({@code tremor:lair}, {@code data/tremor/worldgen}): there from the
  * start in ground nobody has been to, found by {@code /locate structure tremor:lair}. Its one piece carves, chunk by
- * chunk as the world generates, the cells of the lair's {@link LairShape} that fall in the chunk, by the same rules as
- * a lair carved over the ticks ({@link WorldLairs}), from the seed alone and only inside the chunk being generated.
+ * chunk as the world generates, the cells of the lair's {@link LairShape} that fall in the chunk, by the rules of
+ * a lair carved over the ticks ({@link WorldLairs}), from the seed alone and only inside the chunk being generated;
+ * it takes any ground (terracotta, mud, tuff as well as stone) but goes round the pieces of other structures and
+ * anything that holds things.
  * It becomes a live lair of {@link WorldLairData} when a player first comes near ({@link LairGen}).
  */
 public final class LairStructure extends Structure {
@@ -73,19 +75,18 @@ public final class LairStructure extends Structure {
         NoiseColumn column = gen.getBaseColumn(x, z, ctx.heightAccessor(), ctx.randomState());
         BlockState ground = column.getBlock(y - 1);
         if (ground.isAir() || !ground.getFluidState().isEmpty() || !column.getBlock(y).getFluidState().isEmpty()) {
-            return Optional.empty(); // in water, or on nothing
+            return Optional.empty();
         }
         int chambers = config.chambers.get(), sleepers = config.sleepers.get(), sentries = config.sentries.get(),
                 caches = config.caches.get();
+        // A shape that can be walked and lies within the start's reach: the next seed till one does (as WorldLairs.make).
         Plan plan = plan(seed, chambers, sleepers, sentries, caches);
-        for (int t = 0; t < 8 && !plan.passable; t++) {
-            plan = plan(++seed, chambers, sleepers, sentries, caches); // as WorldLairs.make: the next seed
+        for (int t = 0; t < 8 && !fits(plan, x, z, chunk); t++) {
+            plan = plan(++seed, chambers, sleepers, sentries, caches);
         }
         LairShape shape = plan.shape;
-        if (!plan.passable || y + shape.min[1] < ctx.heightAccessor().getMinBuildHeight() + 6
-                || y + LairShape.MOUTH_CLEAR >= ctx.heightAccessor().getMaxBuildHeight()
-                || (x + shape.min[0] - 1 >> 4) < chunk.x - CHUNKS || (x + shape.max[0] + 1 >> 4) > chunk.x + CHUNKS
-                || (z + shape.min[2] - 1 >> 4) < chunk.z - CHUNKS || (z + shape.max[2] + 1 >> 4) > chunk.z + CHUNKS) {
+        if (!fits(plan, x, z, chunk) || y + shape.min[1] < ctx.heightAccessor().getMinBuildHeight() + 6
+                || y + LairShape.MOUTH_CLEAR >= ctx.heightAccessor().getMaxBuildHeight()) {
             return Optional.empty();
         }
         for (LairShape.Chamber c : shape.chambers) {
@@ -116,6 +117,13 @@ public final class LairStructure extends Structure {
         long chosen = seed;
         return Optional.of(new GenerationStub(new BlockPos(x, y, z),
                 builder -> builder.addPiece(new Piece(x, y, z, chosen, sizes, shape))));
+    }
+
+    /** Whether the shape can be walked and all its cells lie within {@link #CHUNKS} of the start's chunk. */
+    private static boolean fits(Plan plan, int x, int z, ChunkPos chunk) {
+        LairShape shape = plan.shape;
+        return plan.passable && (x + shape.min[0] - 1 >> 4) >= chunk.x - CHUNKS && (x + shape.max[0] + 1 >> 4) <= chunk.x + CHUNKS
+                && (z + shape.min[2] - 1 >> 4) >= chunk.z - CHUNKS && (z + shape.max[2] + 1 >> 4) <= chunk.z + CHUNKS;
     }
 
     // ---- the shape, worked out once for all the chunks of a lair ----
@@ -199,11 +207,22 @@ public final class LairStructure extends Structure {
         public void postProcess(WorldGenLevel level, StructureManager structures, ChunkGenerator gen, RandomSource random,
                                 BoundingBox box, ChunkPos chunk, BlockPos pivot) {
             long begun = System.nanoTime();
-            carve(level, box);
+            // The pieces of the other structures here (a mineshaft's corridors, a stronghold's rooms, an ancient city, a
+            // trial chamber): the lair goes round them, whatever they are made of.
+            java.util.List<BoundingBox> others = new java.util.ArrayList<>();
+            for (net.minecraft.world.level.levelgen.structure.StructureStart start
+                    : structures.startsForStructure(chunk, s -> !(s instanceof LairStructure))) {
+                for (StructurePiece piece : start.getPieces()) {
+                    if (piece.getBoundingBox().intersects(box)) {
+                        others.add(piece.getBoundingBox());
+                    }
+                }
+            }
+            carve(level, box, others);
             long took = System.nanoTime() - begun;
             long n = CHUNKS_CARVED.incrementAndGet(), all = NANOS.addAndGet(took);
             WORST.accumulateAndGet(took, Math::max);
-            if (n % 64 == 0) {
+            if (n % 64 == 1) {
                 Tremor.LOGGER.info("Lairs at generation: {} chunks carved, {} ms a chunk, {} ms the longest",
                         n, String.format(java.util.Locale.ROOT, "%.2f", all / 1e6 / n),
                         String.format(java.util.Locale.ROOT, "%.2f", WORST.get() / 1e6));
@@ -211,7 +230,7 @@ public final class LairStructure extends Structure {
         }
 
         /** What of the lair lies in {@code box} (one chunk) is carved: walls, air, then the socket, the heart, the caches. */
-        private void carve(WorldGenLevel level, BoundingBox box) {
+        private void carve(WorldGenLevel level, BoundingBox box, java.util.List<BoundingBox> others) {
             Plan plan = plan();
             LairShape shape = plan.shape;
             LairCells cells = plan.cells;
@@ -220,13 +239,13 @@ public final class LairStructure extends Structure {
             cells.in(box.minX() - x, box.minZ() - z, box.maxX() - x, box.maxZ() - z, i -> {
                 int[] c = LairShape.cell(cells.cells[i]);
                 pos.set(x + c[0], y + c[1], z + c[2]);
-                if (!box.isInside(pos)) {
+                if (!box.isInside(pos) || inside(others, pos)) {
                     return;
                 }
                 BlockState was = level.getBlockState(pos);
                 boolean wet = !was.getFluidState().isEmpty();
-                // Round what is built (a mineshaft's planks and rails, a stronghold's bricks, an ancient city): it stays.
-                if (!carvable(level, pos, was) || !wet && !WorldLairs.natural(was)) {
+                // The ground as generation left it, whatever it is (terracotta, mud, tuff...), but what holds things.
+                if (!carvable(level, pos, was)) {
                     return;
                 }
                 if (i >= cells.walls) {
@@ -250,10 +269,10 @@ public final class LairStructure extends Structure {
             for (int i = 0; i < shape.socket.size(); i++) {
                 int[] s = shape.socket.get(i);
                 // The stalk under the heart is the creature's flesh; of the mound, one block in three.
-                set(level, box, s, i < 2 || Math.floorMod(SeedMix.of(seed, LairShape.key(s[0], s[1], s[2])), 3) == 0
+                set(level, box, others, s, i < 2 || Math.floorMod(SeedMix.of(seed, LairShape.key(s[0], s[1], s[2])), 3) == 0
                         ? flesh : oiled);
             }
-            set(level, box, shape.heartAt, TremorBlocks.LAIR_HEART.get().defaultBlockState());
+            set(level, box, others, shape.heartAt, TremorBlocks.LAIR_HEART.get().defaultBlockState());
             for (int i = 0; i < shape.caches.size(); i++) {
                 int[] c = shape.caches.get(i);
                 if (!shape.air(c[0], c[1], c[2]) || shape.air(c[0], c[1] - 1, c[2])) {
@@ -266,28 +285,38 @@ public final class LairStructure extends Structure {
                         java.util.Random r = new java.util.Random(SeedMix.of(seed ^ 0xCA7E, LairShape.key(bx, c[1], bz)));
                         if ((dx != 0 || dz != 0) && r.nextDouble() < 0.6 && shape.air(bx, c[1], bz)
                                 && !shape.air(bx, c[1] - 1, bz)) {
-                            set(level, box, new int[]{bx, c[1], bz}, rubble(r));
+                            set(level, box, others, new int[]{bx, c[1], bz}, rubble(r));
                             if (r.nextDouble() < 0.3 && shape.air(bx, c[1] + 1, bz)) {
-                                set(level, box, new int[]{bx, c[1] + 1, bz}, rubble(r));
+                                set(level, box, others, new int[]{bx, c[1] + 1, bz}, rubble(r));
                             }
                         }
                     }
                 }
                 // Filled when the lair is adopted (LairGen): its loot is rolled on the server's own thread.
-                set(level, box, c, TremorBlocks.RUBBLE_CACHE.get().defaultBlockState());
+                set(level, box, others, c, TremorBlocks.RUBBLE_CACHE.get().defaultBlockState());
                 java.util.Random r = new java.util.Random(SeedMix.of(seed, 0xCAC1 + i));
                 if (r.nextBoolean()) {
-                    set(level, box, new int[]{c[0], c[1] + 1, c[2]}, rubble(r)); // half buried
+                    set(level, box, others, new int[]{c[0], c[1] + 1, c[2]}, rubble(r)); // half buried
                 }
             }
         }
 
-        private void set(WorldGenLevel level, BoundingBox box, int[] c, BlockState state) {
+        private void set(WorldGenLevel level, BoundingBox box, java.util.List<BoundingBox> others, int[] c,
+                         BlockState state) {
             BlockPos pos = new BlockPos(x + c[0], y + c[1], z + c[2]);
-            if (box.isInside(pos) && carvable(level, pos, level.getBlockState(pos))) {
+            if (box.isInside(pos) && !inside(others, pos) && carvable(level, pos, level.getBlockState(pos))) {
                 level.setBlock(pos, state, Block.UPDATE_CLIENTS);
             }
         }
+    }
+
+    private static boolean inside(java.util.List<BoundingBox> boxes, BlockPos pos) {
+        for (BoundingBox b : boxes) {
+            if (b.isInside(pos)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** As WorldLairs' own: not the unbreakable, nothing holding things, not the mod's blocks (but its oiled stone). */

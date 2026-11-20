@@ -49,6 +49,11 @@ neoForge {
             systemProperty 'tremor.autotest', project.file("autotest/${providers.gradleProperty('tremor_autotest_script').getOrElse('stage0.txt')}").absolutePath
             // A long script (a proof of many runs) may ask for more than the runner's default 900 s.
             systemProperty 'tremor.autotest.timeout', providers.gradleProperty('tremor_autotest_timeout').getOrElse('900')
+            // Optional: another world (-Ptremor_autotest_world), its seed, made anew, with the world's structures.
+            systemProperty 'tremor.autotest.world', providers.gradleProperty('tremor_autotest_world').getOrElse('')
+            systemProperty 'tremor.autotest.seed', providers.gradleProperty('tremor_autotest_seed').getOrElse('')
+            systemProperty 'tremor.autotest.fresh', providers.gradleProperty('tremor_autotest_fresh').getOrElse('false')
+            systemProperty 'tremor.autotest.structures', providers.gradleProperty('tremor_autotest_structures').getOrElse('false')
         }
 
         server {

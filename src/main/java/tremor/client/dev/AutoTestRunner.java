@@ -681,10 +681,10 @@ final class AutoTestRunner {
                 });
             } else {
                 report.line("creating world " + source.getLevelPath(name).toAbsolutePath() + ": creative, peaceful, "
-                        + "commands on, normal preset, seed " + config.seed() + ", no structures, "
+                        + "commands on, normal preset, seed " + config.seed() + (config.structures() ? ", structures, " : ", no structures, ")
                         + "doDaylightCycle/doWeatherCycle/doMobSpawning false");
                 mc.createWorldOpenFlows().createFreshLevel(name, levelSettings(name),
-                        new WorldOptions(config.seed(), false, false), WorldPresets::createNormalWorldDimensions,
+                        new WorldOptions(config.seed(), config.structures(), false), WorldPresets::createNormalWorldDimensions,
                         new TitleScreen());
             }
         } catch (Throwable t) {

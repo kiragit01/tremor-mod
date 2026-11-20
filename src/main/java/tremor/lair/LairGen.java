@@ -62,6 +62,10 @@ public final class LairGen {
     public static void registerGame(IEventBus game) {
         game.addListener(LairGen::onServerTick);
         game.addListener((ServerStoppedEvent event) -> SEEN.clear());
+        game.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) -> event.getDispatcher().register(
+                net.minecraft.commands.Commands.literal("tremor").requires(s -> s.hasPermission(2))
+                        .then(net.minecraft.commands.Commands.literal("lairgen").then(net.minecraft.commands.Commands
+                                .literal("check").executes(ctx -> check(ctx.getSource()))))));
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
@@ -118,6 +122,97 @@ public final class LairGen {
         data.setDirty();
         Tremor.LOGGER.info("World lair #{} of the world's generation adopted at {} {} {} (seed {}, heart at {})", lair.id,
                 lair.x, lair.y, lair.z, lair.seed, WorldLairs.heart(lair).toShortString());
+    }
+
+    /**
+     * {@code /tremor lairgen check}: the nearest lair's shape against the world: how many of its cells of air are
+     * open there, and a plan from above ({@code lairgen-plan-<id>.png} in the game's folder): on the left the shape
+     * alone, on the right what of it is open in the world, both coloured by depth; red where the shape has air and
+     * the world has a block (the socket, the caches and their rubble stand in the air by design).
+     */
+    private static int check(net.minecraft.commands.CommandSourceStack source) {
+        ServerLevel level = source.getLevel();
+        net.minecraft.world.phys.Vec3 at = source.getPosition();
+        Lair lair = WorldLairData.get(level).lairs().stream()
+                .min(java.util.Comparator.comparingDouble(l -> l.distance(at.x, at.z))).orElse(null);
+        if (lair == null) {
+            source.sendFailure(net.minecraft.network.chat.Component.literal("No lair adopted yet"));
+            return 0;
+        }
+        LairShape shape = WorldLairs.shape(lair);
+        int w = shape.max[0] - shape.min[0] + 1, d = shape.max[2] - shape.min[2] + 1, scale = 4;
+        int[][] top = new int[w][d], open = new int[w][d];
+        boolean[][] wrong = new boolean[w][d];
+        int air = 0, opened = 0, unloaded = 0;
+        java.util.Set<Long> laid = new HashSet<>(); // the socket and the caches with their rubble stand in the air by design
+        shape.socket.forEach(s -> laid.add(LairShape.key(s[0], s[1], s[2])));
+        laid.add(LairShape.key(shape.heartAt[0], shape.heartAt[1], shape.heartAt[2]));
+        for (int[] c : shape.caches) {
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dz = -1; dz <= 1; dz++) {
+                    for (int dy = 0; dy <= 1; dy++) {
+                        laid.add(LairShape.key(c[0] + dx, c[1] + dy, c[2] + dz));
+                    }
+                }
+            }
+        }
+        StringBuilder odd = new StringBuilder();
+        int strays = 0;
+        for (long key : shape.air.keySet()) {
+            int[] c = LairShape.cell(key);
+            int i = c[0] - shape.min[0], j = c[2] - shape.min[2], up = c[1] - shape.min[1] + 1;
+            top[i][j] = Math.max(top[i][j], up);
+            BlockPos pos = WorldLairs.at(lair, c[0], c[1], c[2]);
+            air++;
+            if (!level.isLoaded(pos)) {
+                unloaded++;
+            } else if (level.getBlockState(pos).getCollisionShape(level, pos).isEmpty()) {
+                opened++;
+                open[i][j] = Math.max(open[i][j], up);
+            } else {
+                wrong[i][j] = true;
+                if (!laid.contains(key) && strays++ < 8) {
+                    odd.append(' ').append(pos.toShortString()).append(' ').append(
+                            net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
+                }
+            }
+        }
+        int span = shape.max[1] - shape.min[1] + 1;
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage((2 * w + 3) * scale, (d + 2) * scale,
+                java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        g.setColor(new java.awt.Color(24, 24, 24));
+        g.fillRect(0, 0, img.getWidth(), img.getHeight());
+        for (int i = 0; i < w; i++) {
+            for (int j = 0; j < d; j++) {
+                for (int half = 0; half < 2; half++) {
+                    int up = half == 0 ? top[i][j] : open[i][j];
+                    if (half == 1 && wrong[i][j] && open[i][j] == 0) {
+                        g.setColor(new java.awt.Color(220, 30, 30));
+                    } else if (up > 0) {
+                        int v = 60 + 195 * up / span; // the deeper, the darker
+                        g.setColor(new java.awt.Color(v, v, Math.min(255, v + 30)));
+                    } else {
+                        continue;
+                    }
+                    g.fillRect((1 + i + half * (w + 1)) * scale, (1 + j) * scale, scale, scale);
+                }
+            }
+        }
+        g.dispose();
+        java.nio.file.Path file = level.getServer().getServerDirectory().resolve("lairgen-plan-" + lair.id + ".png");
+        try {
+            javax.imageio.ImageIO.write(img, "png", file.toFile());
+        } catch (java.io.IOException e) {
+            Tremor.LOGGER.warn("lairgen check: cannot write {}", file, e);
+        }
+        String text = String.format(java.util.Locale.ROOT,
+                "Lair #%d (seed %d): %d of %d cells of its air open in the world, %d not loaded, %d blocked, %d of them"
+                        + " not the socket nor a cache's%s; plan %s",
+                lair.id, lair.seed, opened, air, unloaded, air - opened - unloaded, strays, odd, file.toAbsolutePath());
+        Tremor.LOGGER.info(text);
+        source.sendSuccess(() -> net.minecraft.network.chat.Component.literal(text), false);
+        return opened;
     }
 
     /** The caches of {@code lair} laid empty at generation, whose chunks are in, are filled (the belly's old loot). */
