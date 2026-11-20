@@ -102,6 +102,8 @@
   "tremor.configuration.effects.hollowFogDistance": "Fog distance in the hollow",
   "tremor.configuration.effects.hollowSigns": "Signs of the way in the hollow",
   "tremor.configuration.effects.hollowPulsePaint": "The beat's light painted on the floor",
+  "tremor.configuration.effects.hollowWave": "The wave of the ground along the passages",
+  "tremor.configuration.effects.hollowVein": "The hearts' vein on the floor",
   "tremor.configuration.sound": "Sound",
   "tremor.configuration.sound.rustleVolume": "Rustle volume",
   "tremor.configuration.sound.silenceFloor": "World volume in the silence",

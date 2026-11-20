@@ -39,6 +39,8 @@ import java.util.stream.Collectors;
  * view &lt;first|back|front&gt; [distance]  camera: first person, third person from behind or from the front (F5), in
  *                              third person this many blocks away (default 4, vanilla's)
  * look &lt;yaw&gt; &lt;pitch&gt;          set the camera rotation, pitch in [-90, 90]
+ * pitch &lt;degrees|off&gt;         from now on hold the camera's pitch every frame, whatever turns it (a teleport's
+ *                              facing: films of a walk with the eyes on the floor); off lets go
  * hold &lt;keys&gt; &lt;ticks&gt;          hold movement keys for that many client ticks (at least 1), then release them; keys
  *                              are forward back left right jump sneak sprint attack drop use joined with '+', e.g.
  *                              forward+sprint (vanilla rules: sprint only works together with forward and not while
@@ -92,7 +94,7 @@ record Script(Path path, List<Step> steps) {
     static final int FPS_UNLIMITED = 260;
 
     enum Kind {
-        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, STILL, WHOLE, VIEW, LOOK, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, QUIT,
+        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, STILL, WHOLE, VIEW, LOOK, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, QUIT,
         PROBE,
         INVALID
     }
@@ -313,6 +315,17 @@ record Script(Path path, List<Step> steps) {
                         throw new IllegalArgumentException("pitch must be within [-90, 90]: " + args[1]);
                     }
                     yield new Step(line, source, Kind.LOOK, "", 0, yaw, pitch, Set.of(), "");
+                }
+                case "pitch" -> {
+                    expectArgs(args, 1, 1, "pitch <degrees|off>");
+                    if (args[0].equalsIgnoreCase("off")) {
+                        yield Step.of(line, source, Kind.PITCH, "off", 0);
+                    }
+                    float pitch = parseFloat(args[0]);
+                    if (pitch < -90 || pitch > 90) {
+                        throw new IllegalArgumentException("pitch must be within [-90, 90]: " + args[0]);
+                    }
+                    yield new Step(line, source, Kind.PITCH, "", 0, 0, pitch, Set.of(), "");
                 }
                 case "lookat" -> {
                     if (args.length == 1 && args[0].equalsIgnoreCase("tremor")) {
