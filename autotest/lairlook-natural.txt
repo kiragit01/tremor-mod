@@ -1,0 +1,138 @@
+# The lair in the world, second version (proto/lairlook), in the world's own ground. First one asked for as it forms by
+# itself, near 250 600 (only where the ground suits: the game log says why it is given up if it does not; its mouth
+# d_nat_*). Then one forced into whatever ground is there near -50 600: its mouth as it is (d_*), a look round it with
+# night vision (n_*: the ground's own rock in its walls, the caves and the water it meets, a cache); then its raid's end
+# by command, the node, and the run out on foot with the lair closing behind (g_*, no torches: dark), the mouth
+# shutting behind the runner (h_*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairlook-natural.txt
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 250.5 150 600.5
+wait 120
+waitchunks
+log --- as one forms by itself
+cmd tremor worldlair make natural
+waitfor 700 worldlair: (FORMED|GIVEN UP)
+cmd tremor worldlair list
+hud off
+cmd tremor worldlair go entrance
+wait 60
+waitchunks
+screenshot d_nat_entrance
+cmd tremor worldlair go mouth
+wait 40
+screenshot d_nat_mouth
+hud on
+cmd tremor worldlair clear
+log --- forced into the ground elsewhere
+cmd execute in minecraft:overworld run tp @s -50.5 150 600.5
+wait 120
+waitchunks
+cmd tremor worldlair make
+waitfor 1800 worldlair: (FORMED|GIVEN UP)
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
+hud off
+cmd tremor worldlair go entrance
+wait 60
+waitchunks
+screenshot d_entrance
+cmd tremor worldlair go mouth
+wait 40
+screenshot d_mouth
+cmd tremor worldlair go way 2000 in
+wait 40
+screenshot d_lip
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 20
+cmd tremor worldlair go entrance
+wait 40
+screenshot n_entrance
+cmd tremor worldlair go mouth
+wait 40
+screenshot n_mouth
+cmd tremor worldlair go way 2000 in
+wait 40
+screenshot n_lip
+cmd tremor worldlair go way 212 in
+wait 40
+screenshot n_descent1
+cmd tremor worldlair go way 194 in
+wait 40
+screenshot n_descent2
+cmd tremor worldlair go way 176 in
+wait 40
+screenshot n_descent3
+cmd tremor worldlair go cave 1
+wait 40
+screenshot n_cave1
+cmd tremor worldlair go cave 2
+wait 40
+screenshot n_cave2
+cmd tremor worldlair go cave 3
+wait 40
+screenshot n_cave3
+cmd tremor worldlair go cave 4
+wait 40
+screenshot n_cave4
+cmd tremor worldlair go cache 1
+wait 40
+screenshot n_cache1
+cmd tremor worldlair go cache 2
+wait 40
+screenshot n_cache2
+cmd tremor worldlair go way 62 in
+wait 40
+screenshot n_passage
+cmd tremor worldlair go way 15 in
+wait 40
+screenshot n_foot
+cmd tremor worldlair go
+wait 40
+screenshot n_heart
+cmd tremor worldlair go sleeper
+wait 40
+screenshot n_sleeper
+cmd effect clear @s
+log --- the raid's end and the way out
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 283
+every 2 f_
+waitfor 900 worldlair: LOOSE
+wait 50
+every 0 f_
+cmd tp @s @e[type=item,limit=1,sort=nearest]
+wait 12
+cmd tremor worldlair go way 18
+every 4 g_
+lookat lair out
+press forward+sprint
+waitfor 1800 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 g_
+cmd tremor worldlair list
+cmd gamemode spectator
+cmd tremor worldlair go entrance
+every 2 h_
+wait 200
+every 0 h_
+cmd tremor worldlair list
