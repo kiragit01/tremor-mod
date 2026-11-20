@@ -763,7 +763,7 @@ final class EventLevel {
 
     /** A cache at {@code pos} broke open; true if it was one of this level's (what it held leaves the belly then). */
     boolean cacheSpilled(BlockPos pos) {
-        return running() && caches.spilled(hollow, pos);
+        return caches.spilled(hollow, pos); // at any time: a late break must not drop what the belly still holds
     }
 
     /** The event ended: the player's client drops the state. */

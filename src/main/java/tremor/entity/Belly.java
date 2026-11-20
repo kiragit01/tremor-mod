@@ -102,7 +102,25 @@ public final class Belly extends SavedData {
      */
     private final List<KeptItem> things = new ArrayList<>();
 
+    /**
+     * Entries a cache of the hollow holds right now ({@link #hold}): still in the store (so a restart, which ends every
+     * hollow, loses nothing), but left out of every other use of it ({@link #forCache}, {@link #itemsOf},
+     * {@link #thingsOf}), so a stack is never handed out twice. In memory only.
+     */
+    private static final java.util.Set<KeptItem> HELD = java.util.Collections.newSetFromMap(
+            new java.util.IdentityHashMap<>());
+
     private Belly() {
+    }
+
+    /** A cache of the hollow holds {@code entries} now ({@link #HELD}). */
+    public static void hold(List<KeptItem> entries) {
+        HELD.addAll(entries);
+    }
+
+    /** The cache that held {@code entries} is gone untouched: they are free in the belly again. */
+    public static void release(List<KeptItem> entries) {
+        entries.forEach(HELD::remove);
     }
 
     /** The server's belly, created empty (and not written until something is kept) if there is none yet. */
@@ -163,7 +181,7 @@ public final class Belly extends SavedData {
     public static List<KeptItem> itemsOf(MinecraftServer server, UUID player) {
         Belly belly = get(server);
         return java.util.stream.Stream.concat(belly.items.stream().filter(i -> i.player == null || i.player.equals(player)),
-                belly.things.stream().filter(i -> player.equals(i.player))).toList();
+                belly.things.stream().filter(i -> player.equals(i.player))).filter(i -> !HELD.contains(i)).toList();
     }
 
     /** Keeps {@code stacks} as what {@code player} carried when the trial killed them (empty ones are skipped). */
@@ -189,17 +207,19 @@ public final class Belly extends SavedData {
         belly.items.stream().filter(i -> player.equals(i.player)).forEach(found::add);
         belly.things.stream().filter(i -> player.equals(i.player)).forEach(found::add);
         belly.items.stream().filter(i -> i.player == null).forEach(found::add);
+        found.removeIf(HELD::contains);
         return found;
     }
 
     /** What the trial took off {@code player} and they have not taken back, oldest first (the store's own entries). */
     public static List<KeptItem> thingsOf(MinecraftServer server, UUID player) {
-        return get(server).things.stream().filter(i -> player.equals(i.player)).toList();
+        return get(server).things.stream().filter(i -> player.equals(i.player) && !HELD.contains(i)).toList();
     }
 
     /** Forgets an entry of the store (a {@link KeptMob} or {@link KeptItem}, the very one), given back. */
     public static void forget(MinecraftServer server, Object entry) {
         Belly belly = get(server);
+        HELD.remove(entry);
         if (belly.mobs.removeIf(m -> m == entry) | belly.items.removeIf(i -> i == entry)
                 | belly.things.removeIf(i -> i == entry)) {
             belly.setDirty();
