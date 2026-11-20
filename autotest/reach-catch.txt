@@ -1,0 +1,903 @@
+# reach: the owner's question, is reach 3 too small (he thought 5). Part 1: basefix-hunt.txt at reach 5, same cases and
+# counts, then reach 3 walk and sprint once each. Part 2: first-person frames every 2 ticks of the catch at reach 3, 5, 8,
+# the player standing and looking (a) ahead, away from it, (b) down at the feet, (c) back toward it; no tint, no night vision.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=reach-catch.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+cmd tp @s 255.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 225 194 -960 285 199 -840 minecraft:stone
+cmd fill 225 200 -960 285 200 -840 minecraft:grass_block
+cmd fill 225 201 -960 285 214 -840 minecraft:air
+cmd tp @s 315.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 286 194 -960 345 199 -840 minecraft:stone
+cmd fill 286 200 -960 345 200 -840 minecraft:grass_block
+cmd fill 286 201 -960 345 214 -840 minecraft:air
+cmd tp @s 375.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 346 194 -960 405 199 -840 minecraft:stone
+cmd fill 346 200 -960 405 200 -840 minecraft:grass_block
+cmd fill 346 201 -960 405 214 -840 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.crowdDistance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+config awakening.buildupSeconds 600
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd clear @s
+hud off
+config awakening.reachDistance 5
+log --- trial 0: stand, lane z -950
+cmd tp @s 240.5 201.0 -950.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -950
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 0 stand start
+hold jump 3
+wait 400
+cmd say QA trial 0 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 1: walk, lane z -935
+cmd tp @s 240.5 201.0 -935.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -935
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 1 walk start
+hold jump 3
+hold forward 400
+cmd say QA trial 1 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 2: sprint, lane z -920
+cmd tp @s 240.5 201.0 -920.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -920
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 2 sprint start
+hold jump 3
+hold forward+sprint 400
+cmd say QA trial 2 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 3: sjump, lane z -905
+cmd tp @s 240.5 201.0 -905.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -905
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 3 sjump start
+hold jump 3
+hold forward+sprint+jump 400
+cmd say QA trial 3 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 4: stand, lane z -950
+cmd tp @s 240.5 201.0 -950.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -950
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 4 stand start
+hold jump 3
+wait 400
+cmd say QA trial 4 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 5: walk, lane z -935
+cmd tp @s 240.5 201.0 -935.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -935
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 5 walk start
+hold jump 3
+hold forward 400
+cmd say QA trial 5 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 6: sprint, lane z -920
+cmd tp @s 240.5 201.0 -920.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -920
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 6 sprint start
+hold jump 3
+hold forward+sprint 400
+cmd say QA trial 6 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 7: sjump, lane z -905
+cmd tp @s 240.5 201.0 -905.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -905
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 7 sjump start
+hold jump 3
+hold forward+sprint+jump 400
+cmd say QA trial 7 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 8: stand, lane z -950
+cmd tp @s 240.5 201.0 -950.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -950
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 8 stand start
+hold jump 3
+wait 400
+cmd say QA trial 8 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 9: walk, lane z -935
+cmd tp @s 240.5 201.0 -935.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -935
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 9 walk start
+hold jump 3
+hold forward 400
+cmd say QA trial 9 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 10: sprint, lane z -920
+cmd tp @s 240.5 201.0 -920.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -920
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 10 sprint start
+hold jump 3
+hold forward+sprint 400
+cmd say QA trial 10 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 11: sjump, lane z -905
+cmd tp @s 240.5 201.0 -905.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -905
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 11 sjump start
+hold jump 3
+hold forward+sprint+jump 400
+cmd say QA trial 11 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 12: sneak6, lane z -890
+cmd tp @s 240.5 201.0 -890.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -890
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 12 sneak6 start
+hold jump 3
+hold forward+sprint 100
+hold sneak 10
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 15
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 35
+cmd tremor info
+cmd say QA trial 12 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 13: sneak6, lane z -875
+cmd tp @s 240.5 201.0 -875.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -875
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 13 sneak6 start
+hold jump 3
+hold forward+sprint 100
+hold sneak 10
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 15
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 35
+cmd tremor info
+cmd say QA trial 13 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 14: sneak8, lane z -860
+cmd tp @s 240.5 201.0 -860.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -860
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 14 sneak8 start
+hold jump 3
+hold forward+sprint 100
+hold sneak 10
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 5
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 5
+cmd tremor info
+cmd say QA trial 14 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 15: circle6, lane z -845
+cmd tp @s 240.5 201.0 -845.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -845
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 15 circle6 start
+hold jump 3
+
+look -90 0
+hold forward 8
+look -75 0
+hold forward 8
+look -60 0
+hold forward 8
+look -45 0
+hold forward 8
+look -30 0
+hold forward 8
+look -15 0
+hold forward 8
+look 0 0
+hold forward 8
+look 15 0
+hold forward 8
+look 30 0
+hold forward 8
+look 45 0
+hold forward 8
+look 60 0
+hold forward 8
+look 75 0
+hold forward 8
+look 90 0
+hold forward 8
+look 105 0
+hold forward 8
+look 120 0
+hold forward 8
+look 135 0
+hold forward 8
+look 150 0
+hold forward 8
+look 165 0
+hold forward 8
+look 180 0
+hold forward 8
+look 195 0
+hold forward 8
+look 210 0
+hold forward 8
+look 225 0
+hold forward 8
+look 240 0
+hold forward 8
+look 255 0
+hold forward 8
+look 270 0
+hold forward 8
+look 285 0
+hold forward 8
+look 300 0
+hold forward 8
+look 315 0
+hold forward 8
+look 330 0
+hold forward 8
+look 345 0
+hold forward 8
+look 360 0
+hold forward 8
+look 375 0
+hold forward 8
+look 390 0
+hold forward 8
+look 405 0
+hold forward 8
+look 420 0
+hold forward 8
+look 435 0
+hold forward 8
+look 450 0
+hold forward 8
+look 465 0
+hold forward 8
+look 480 0
+hold forward 8
+look 495 0
+hold forward 8
+look 510 0
+hold forward 8
+look 525 0
+hold forward 8
+look 540 0
+hold forward 8
+look 555 0
+hold forward 8
+look 570 0
+hold forward 8
+look 585 0
+hold forward 8
+look 600 0
+hold forward 8
+look 615 0
+hold forward 8
+cmd say QA trial 15 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 16: circle6, lane z -890
+cmd tp @s 240.5 201.0 -890.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -890
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 16 circle6 start
+hold jump 3
+
+look -90 0
+hold forward 8
+look -75 0
+hold forward 8
+look -60 0
+hold forward 8
+look -45 0
+hold forward 8
+look -30 0
+hold forward 8
+look -15 0
+hold forward 8
+look 0 0
+hold forward 8
+look 15 0
+hold forward 8
+look 30 0
+hold forward 8
+look 45 0
+hold forward 8
+look 60 0
+hold forward 8
+look 75 0
+hold forward 8
+look 90 0
+hold forward 8
+look 105 0
+hold forward 8
+look 120 0
+hold forward 8
+look 135 0
+hold forward 8
+look 150 0
+hold forward 8
+look 165 0
+hold forward 8
+look 180 0
+hold forward 8
+look 195 0
+hold forward 8
+look 210 0
+hold forward 8
+look 225 0
+hold forward 8
+look 240 0
+hold forward 8
+look 255 0
+hold forward 8
+look 270 0
+hold forward 8
+look 285 0
+hold forward 8
+look 300 0
+hold forward 8
+look 315 0
+hold forward 8
+look 330 0
+hold forward 8
+look 345 0
+hold forward 8
+look 360 0
+hold forward 8
+look 375 0
+hold forward 8
+look 390 0
+hold forward 8
+look 405 0
+hold forward 8
+look 420 0
+hold forward 8
+look 435 0
+hold forward 8
+look 450 0
+hold forward 8
+look 465 0
+hold forward 8
+look 480 0
+hold forward 8
+look 495 0
+hold forward 8
+look 510 0
+hold forward 8
+look 525 0
+hold forward 8
+look 540 0
+hold forward 8
+look 555 0
+hold forward 8
+look 570 0
+hold forward 8
+look 585 0
+hold forward 8
+look 600 0
+hold forward 8
+look 615 0
+hold forward 8
+cmd say QA trial 16 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 17: sneak10far, lane z -860
+cmd tp @s 252.5 201.0 -860.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -860
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 17 sneak10far start
+hold jump 3
+hold forward+sprint 100
+hold sneak 10
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 10
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 20
+cmd tremor info
+cmd say QA trial 17 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 18: sneak10far, lane z -897
+cmd tp @s 252.5 201.0 -897.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -897
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 18 sneak10far start
+hold jump 3
+hold forward+sprint 100
+hold sneak 10
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 20
+cmd tremor info
+hold sneak+left 10
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 40
+cmd tremor info
+hold sneak 20
+cmd tremor info
+cmd say QA trial 18 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+
+config awakening.reachDistance 3
+log --- trial 19: walk3, lane z -935
+cmd tp @s 240.5 201.0 -935.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -935
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 19 walk3 start
+hold jump 3
+hold forward 400
+cmd say QA trial 19 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 20: sprint3, lane z -920
+cmd tp @s 240.5 201.0 -920.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -920
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 20 sprint3 start
+hold jump 3
+hold forward+sprint 400
+cmd say QA trial 20 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+cmd effect clear @s minecraft:night_vision
+config awakening.reachDistance 3
+log --- trial 21: view r3a, lane z -950
+cmd tp @s 240.5 201.0 -950.5 -90 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 228 200 -950
+cmd tremor stage awakening
+wait 10
+look -90 0
+cmd say QA trial 21 r3a start
+hold jump 3
+look -90 0
+every 2 r3a_
+wait 200
+every 0 -
+cmd say QA trial 21 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 22: view r3b, lane z -938
+cmd tp @s 240.5 201.0 -938.5 -90 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 228 200 -938
+cmd tremor stage awakening
+wait 10
+look -90 90
+cmd say QA trial 22 r3b start
+hold jump 3
+look -90 90
+every 2 r3b_
+wait 200
+every 0 -
+cmd say QA trial 22 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 23: view r3c, lane z -926
+cmd tp @s 240.5 201.0 -926.5 -90 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 228 200 -926
+cmd tremor stage awakening
+wait 10
+look 90 15
+cmd say QA trial 23 r3c start
+hold jump 3
+look 90 15
+every 2 r3c_
+wait 200
+every 0 -
+cmd say QA trial 23 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+config awakening.reachDistance 5
+log --- trial 24: view r5a, lane z -914
+cmd tp @s 240.5 201.0 -914.5 -90 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 228 200 -914
+cmd tremor stage awakening
+wait 10
+look -90 0
+cmd say QA trial 24 r5a start
+hold jump 3
+look -90 0
+every 2 r5a_
+wait 200
+every 0 -
+cmd say QA trial 24 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 25: view r5b, lane z -902
+cmd tp @s 240.5 201.0 -902.5 -90 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 228 200 -902
+cmd tremor stage awakening
+wait 10
+look -90 90
+cmd say QA trial 25 r5b start
+hold jump 3
+look -90 90
+every 2 r5b_
+wait 200
+every 0 -
+cmd say QA trial 25 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 26: view r5c, lane z -890
+cmd tp @s 240.5 201.0 -890.5 -90 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 228 200 -890
+cmd tremor stage awakening
+wait 10
+look 90 15
+cmd say QA trial 26 r5c start
+hold jump 3
+look 90 15
+every 2 r5c_
+wait 200
+every 0 -
+cmd say QA trial 26 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+config awakening.reachDistance 8
+log --- trial 27: view r8a, lane z -878
+cmd tp @s 240.5 201.0 -878.5 -90 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 228 200 -878
+cmd tremor stage awakening
+wait 10
+look -90 0
+cmd say QA trial 27 r8a start
+hold jump 3
+look -90 0
+every 2 r8a_
+wait 200
+every 0 -
+cmd say QA trial 27 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 28: view r8b, lane z -866
+cmd tp @s 240.5 201.0 -866.5 -90 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 228 200 -866
+cmd tremor stage awakening
+wait 10
+look -90 90
+cmd say QA trial 28 r8b start
+hold jump 3
+look -90 90
+every 2 r8b_
+wait 200
+every 0 -
+cmd say QA trial 28 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 29: view r8c, lane z -854
+cmd tp @s 240.5 201.0 -854.5 -90 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 228 200 -854
+cmd tremor stage awakening
+wait 10
+look 90 15
+cmd say QA trial 29 r8c start
+hold jump 3
+look 90 15
+every 2 r8c_
+wait 200
+every 0 -
+cmd say QA trial 29 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+quit
