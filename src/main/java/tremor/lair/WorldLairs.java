@@ -127,7 +127,7 @@ public final class WorldLairs {
         // ---- the finale ----
         SleeperEntity big;
         ItemEntity node;
-        long looseAt, escapeAt, overAt;
+        long looseAt, escapeAt, runAt, overAt;
         List<long[]> closeOrder;
         int closed;
         /** How far along the way out the closing has come (points of the shape's route), and whether it is moving. */
@@ -518,6 +518,7 @@ public final class WorldLairs {
      */
     private static void caches(ServerLevel level, Lair lair, LairShape shape, Random random) {
         var table = level.getServer().reloadableRegistries().getLootTable(CACHE_LOOT);
+        int laid = 0, things = 0;
         for (int i = 0; i < shape.caches.size(); i++) {
             int[] c = shape.caches.get(i);
             BlockPos pos = at(lair, c[0], c[1], c[2]);
@@ -547,8 +548,12 @@ public final class WorldLairs {
                                 net.minecraft.world.phys.Vec3.atCenterOf(pos))
                         .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST),
                         SeedMix.of(lair.seed, 0xCAC0 + i)));
+                laid++;
+                things += cache.stacks().size();
             }
         }
+        Tremor.LOGGER.info("World lair #{}: {} of {} caches laid in its pockets, {} stacks in them", lair.id, laid,
+                shape.caches.size(), things);
     }
 
     /** A block of a cache's rubble: mostly gravel, some cobbled deepslate and tuff (as on a crater's bottom). */
@@ -657,6 +662,14 @@ public final class WorldLairs {
                     continue;
                 }
                 if (!near) {
+                    if (live.phase == Phase.LOOSE || live.phase == Phase.ESCAPE) {
+                        // Everyone gone with its heart torn off and the lair not yet closing: it is spent (asleep
+                        // again with no heart to touch, it could never be raided nor closed). It stays open.
+                        lair.spent = true;
+                        lair.cleansedUntil = now + (long) (TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
+                        data.setDirty();
+                        Tremor.LOGGER.info("Lair #{}: nobody near any more after its heart was torn off; spent", lair.id);
+                    }
                     forget(live);
                     lives.remove(lair.id);
                     continue;
@@ -1120,8 +1133,10 @@ public final class WorldLairs {
     static final int RISE_TICKS = 60;
     /**
      * The closing comes on along the way out this fast (its points a tick: 3.8 blocks a second, a run keeps ahead of
-     * it, a walk does not), slower up the descent where the runner climbs; no sooner than CLOSE_GRACE after the node
-     * is taken (ticks), and not before its player is out of the heart's cave, unless they dawdle there CLOSE_WAIT.
+     * it, a walk does not), slower up the descent where the runner climbs; it sets out CLOSE_GRACE (ticks) after its
+     * player is out of the heart's cave with the node, or has dawdled there CLOSE_WAIT. (Counted from the node's
+     * taking, the grace was spent before any runner had crossed the heart's cave, and the closing set out from the
+     * cave's door at their very heels: a stumble there and they were caught.)
      */
     static final double CLOSE_SPEED = 0.19, CLIMB_SPEED = 0.155;
     static final int CLOSE_GRACE = 40, CLOSE_WAIT = 20 * 20;
@@ -1308,8 +1323,11 @@ public final class WorldLairs {
         if (live.phase != Phase.ESCAPE) {
             return;
         }
-        live.running |= at >= shape.foot || now - live.escapeAt >= CLOSE_WAIT;
-        if (live.running && now - live.escapeAt >= CLOSE_GRACE) {
+        if (!live.running && (at >= shape.foot || now - live.escapeAt >= CLOSE_WAIT)) {
+            live.running = true;
+            live.runAt = now;
+        }
+        if (live.running && now - live.runAt >= CLOSE_GRACE) {
             live.front = Math.max(live.front + (live.front >= shape.descent ? CLIMB_SPEED : CLOSE_SPEED), at - CLOSE_GAP);
             close(level, lair, live, now, CLOSE_CELLS);
         }
@@ -1386,7 +1404,8 @@ public final class WorldLairs {
                     new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
                 continue;
             }
-            slide(level, pos, now, c[1] >= -BOWL_HEALS && c[0] * c[0] + c[2] * c[2] < 400, c[1] == -1);
+            slide(level, pos, now, c[1] >= -BOWL_HEALS && c[0] * c[0] + c[2] * c[2] < 400, c[1] == -1,
+                    0.9 - Math.hypot(c[0], c[2]) / 4);
             n++;
         }
         live.sentries.entrySet().removeIf(e -> {
@@ -1406,12 +1425,30 @@ public final class WorldLairs {
     /**
      * One cell of the lair slides shut: the wall beside it swells into it (a display of the block), then is real.
      * {@code heals}: of the mouth's bowl, which closes with the ground's own blocks from its sides (the meadow grown
-     * over again on {@code top}, a ragged black scar of the oil left in it); elsewhere whatever wall is beside it.
+     * over again on {@code top}, a ragged black scar of the oil left in it: each block of the top black by the
+     * chance {@code scarred}, the most in the middle); elsewhere whatever wall is beside it.
      */
-    static void slide(ServerLevel level, BlockPos pos, long now, boolean heals, boolean top) {
+    static void slide(ServerLevel level, BlockPos pos, long now, boolean heals, boolean top, double scarred) {
         net.minecraft.core.Direction from = null;
         BlockState state = TremorBlocks.OILED_STONE.get().defaultBlockState();
-        boolean scar = !heals || level.random.nextInt(4) == 0;
+        boolean scar = !heals || (top ? level.random.nextDouble() < scarred : level.random.nextInt(4) == 0);
+        if (heals && top) {
+            // The top grows over from the rim, whatever closed under it: the nearest of the ground's own blocks
+            // level with it (taking the block beside or under it, the bowl's middle came up one neat black slab).
+            int first = level.random.nextInt(4);
+            for (int reach = 1; reach <= 8 && from == null; reach++) {
+                for (int i = 0; i < 4 && from == null; i++) {
+                    net.minecraft.core.Direction d = net.minecraft.core.Direction.from2DDataValue((first + i) % 4);
+                    BlockPos n = pos.relative(d, reach);
+                    BlockState there = level.getBlockState(n);
+                    if (there.isCollisionShapeFullBlock(level, n) && natural(there) && !there.isAir()
+                            && !there.is(TremorBlocks.OILED_STONE.get())) {
+                        from = d;
+                        state = scar ? state : there.is(Blocks.DIRT) ? Blocks.GRASS_BLOCK.defaultBlockState() : there;
+                    }
+                }
+            }
+        }
         for (int pass = scar ? 1 : 0; pass < 2 && from == null; pass++) {
             for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[]{net.minecraft.core.Direction.NORTH,
                     net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST,
@@ -2030,9 +2067,13 @@ public final class WorldLairs {
                 int[] c = shape.caches.get(Math.min(n, shape.caches.size()) - 1);
                 double[] near = shape.nearestRoute(c[0], c[1], c[2]);
                 double[] p = shape.route.get((int) near[0]);
-                x = lair.x + p[0] + 0.5;
-                y = lair.y + Math.round(p[1]);
-                z = lair.z + p[2] + 0.5;
+                // In its pocket: a couple of blocks from it on the side the way lies, on the pocket's floor.
+                double dx = p[0] - c[0], dz = p[2] - c[2], d = Math.max(1e-3, Math.hypot(dx, dz));
+                int bx = c[0] + (int) Math.round(dx / d * 2.4), bz = c[2] + (int) Math.round(dz / d * 2.4);
+                int floor = shape.floorNear(bx, c[1], bz);
+                x = lair.x + bx + 0.5;
+                y = lair.y + (floor == Integer.MIN_VALUE ? c[1] : floor);
+                z = lair.z + bz + 0.5;
                 lx = lair.x + c[0] + 0.5;
                 ly = lair.y + c[1] + 0.5;
                 lz = lair.z + c[2] + 0.5;

@@ -295,7 +295,7 @@ waitfor 900 worldlair: LOOSE
 wait 50
 every 0 f_
 log --- the node, and out
-cmd tp @s @e[type=item,limit=1,sort=nearest]
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
 wait 12
 cmd tremor worldlair go way 14
 every 2 g_
@@ -409,7 +409,7 @@ every 2 f_
 waitfor 900 worldlair: LOOSE
 wait 50
 every 0 f_
-cmd tp @s @e[type=item,limit=1,sort=nearest]
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
 wait 12
 cmd tremor worldlair go way 18
 every 4 g_
@@ -428,7 +428,96 @@ every 0 h_
 cmd tremor worldlair list
 '''
 
+END = header('''
+The lair in the world, second version (proto/lairlook), its caches and the raid's end, filmed as a player sees it:
+the lair of lairlook-film.txt carved in the meadow's stone (the game log tells how many caches were laid and how
+many stacks they hold); each pocket seen from inside with night vision (c_1 to c_3); torches put down along the way;
+the raid begun by command and its clock run on to the finale, seen from a few blocks off the heart: the sleepers
+come in under the floor, the big one rises where the heart stood, the heart is torn off its stalk (f_*); the node
+taken (every other dropped thing of the world removed first, so that the nearest one is the node), and the run out on foot
+through the caves and up the descent with the lair closing behind, a look back on the way (g_*); the mouth shutting
+behind the runner, seen from over the meadow (h_*). Last, as in lairlook-film.txt, a lair of the old kind with its
+tremor on its stain (z_*), for the lairs' painter.
+Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairlook-end.txt
+''') + PRELUDE + '''log --- its caches, each pocket from inside with night vision
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go cache 1
+wait 40
+screenshot c_1
+cmd tremor worldlair go cache 2
+wait 40
+screenshot c_2
+cmd tremor worldlair go cache 3
+wait 40
+screenshot c_3
+cmd effect clear @s
+''' + torches() + '''cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 60
+log --- the finale
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 281
+every 2 f_
+waitfor 900 worldlair: LOOSE
+wait 56
+every 0 f_
+log --- the node, and out
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 14
+every 2 g_
+lookat lair out
+press forward+sprint
+wait 150
+release
+lookat lair off
+cmd tp @s ~ ~ ~ ~180 12
+wait 18
+lookat lair out
+wait 12
+press forward+sprint
+waitfor 1800 worldlair: (OUT|CAUGHT)
+wait 20
+release
+lookat lair off
+every 0 g_
+cmd tremor worldlair list
+log --- the mouth shutting
+cmd gamemode spectator
+cmd tremor worldlair go entrance
+every 2 h_
+wait 160
+every 0 h_
+cmd tp @s 545.5 110 618.5 180 48
+wait 20
+screenshot h_scar
+cmd tremor worldlair list
+''' + FILM[FILM.index('log --- elsewhere'):]
+
+CACHES = header('''
+The lair in the world, second version (proto/lairlook): its caches. The lair of lairlook-film.txt carved in the
+meadow's stone (the game log tells how many caches were laid and how many stacks they hold); each pocket seen from
+inside with night vision (c_1 to c_3), and what the first cache holds told by the game (data get).
+Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairlook-caches.txt
+''') + PRELUDE + '''cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go cache 1
+wait 40
+screenshot c_1
+cmd tremor worldlair go cache 2
+wait 40
+screenshot c_2
+cmd tremor worldlair go cache 3
+wait 40
+screenshot c_3
+cmd effect clear @s
+'''
+
 if __name__ == '__main__':
     write('lairlook-check.txt', CHECK)
     write('lairlook-film.txt', FILM)
     write('lairlook-natural.txt', NATURAL)
+    write('lairlook-end.txt', END)
+    write('lairlook-caches.txt', CACHES)

@@ -312,7 +312,7 @@ waitfor 900 worldlair: LOOSE
 wait 50
 every 0 f_
 log --- the node, and out
-cmd tp @s @e[type=item,limit=1,sort=nearest]
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
 wait 12
 cmd tremor worldlair go way 14
 every 2 g_
