@@ -44,6 +44,8 @@ public final class TremorClient {
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(DeformationRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.SleuthRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.CachePullClient::onRenderLevelStage); // the careful pull (a mock)
+        game.addListener(tremor.client.hollow.CachePullClient::onClientTick);
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);

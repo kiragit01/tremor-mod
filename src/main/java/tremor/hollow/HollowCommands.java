@@ -68,12 +68,38 @@ public final class HollowCommands {
                         .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
                                 .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps")))))
                 .then(complication())
+                .then(Commands.literal("caches")
+                        .then(Commands.literal("plain").executes(ctx -> careful(ctx, false)))
+                        .then(Commands.literal("careful").executes(ctx -> careful(ctx, true))
+                                .then(Commands.literal("autopilot").executes(ctx -> {
+                                    CarefulPull.autopilot(true); // a test's hand on the aim, for films
+                                    return careful(ctx, true);
+                                }))))
+                .then(Commands.literal("cache").then(Commands.literal("here").executes(HollowCommands::cacheHere)))
                 .then(Commands.literal("tosleeper").executes(ctx -> toSleeper(ctx, 0, 6))
                         .then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
                                 .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"), 6))
                                 .then(Commands.argument("blocks", IntegerArgumentType.integer(0, 12))
                                         .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"),
                                                 IntegerArgumentType.getInteger(ctx, "blocks"))))));
+    }
+
+    /** {@code /tremor hollow caches plain|careful}: caches broken (the default), or pulled out carefully (a mock). */
+    private static int careful(CommandContext<CommandSourceStack> ctx, boolean on) {
+        Complications.careful(on);
+        if (!on) {
+            CarefulPull.autopilot(false);
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(on ? "Caches are pulled out carefully: hold use on one, "
+                + "keep the crosshair on the end of the cut" : "Caches are broken open"), true);
+        return 1;
+    }
+
+    /** {@code /tremor hollow cache here}: a cache with a few test things two blocks ahead, in any world. */
+    private static int cacheHere(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        net.minecraft.core.BlockPos at = CarefulPull.placeTestCache(ctx.getSource().getPlayerOrException());
+        ctx.getSource().sendSuccess(() -> Component.literal("A cache at " + at.toShortString()), false);
+        return 1;
     }
 
     /** {@code /tremor hollow tosleeper [n] [blocks]}: along the way before a sleeper in the wall, facing it. */

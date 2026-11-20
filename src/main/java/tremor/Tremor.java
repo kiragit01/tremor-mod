@@ -211,6 +211,10 @@ public final class Tremor {
         game.addListener(EventPriority.HIGH, PlayerEvent.PlayerLoggedOutEvent.class, HollowRules::onPlayerLoggedOut);
         // No running in the hollow, whatever the client sends.
         game.addListener(SprintLock::onPlayerTick);
+        // The careful pull out of a cache (a mock, easy to remove with its class).
+        game.addListener(tremor.hollow.CarefulPull::onRightClickBlock);
+        game.addListener(tremor.hollow.CarefulPull::onBreakSpeed);
+        game.addListener(tremor.hollow.CarefulPull::onPlayerTick);
         // The Awakening (SPEC 9, stage 4b). Its tick comes after TremorManager's: it sees the stage of this tick.
         game.addListener(AwakeningManager::onLevelTick);
         game.addListener(AwakeningManager::onLevelUnload);

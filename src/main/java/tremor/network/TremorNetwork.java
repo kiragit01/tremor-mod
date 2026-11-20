@@ -60,5 +60,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.ProbeReport.accept(payload));
         registrar.playToServer(TremorHollowDrawnPayload.TYPE, TremorHollowDrawnPayload.STREAM_CODEC,
                 (payload, context) -> tremor.hollow.HollowManager.clientDrawn(context.player()));
+        // The careful pull out of a cache (a mock, easy to remove with tremor.hollow.CarefulPull).
+        registrar.playToClient(TremorCachePullPayload.TYPE, TremorCachePullPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.hollow.CachePullClient.accept(payload));
     }
 }
