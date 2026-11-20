@@ -67,22 +67,24 @@ public final class DrainedBed {
      * cell (the oil, the old shore) is never raised but holds up its neighbours.
      */
     public static void relax(int[] h, boolean[] fixed, int size, int step) {
-        boolean changed = true;
-        for (int pass = 0; changed && pass < 4 * size; pass++) {
-            changed = false;
-            for (int k = 0; k < h.length; k++) {
-                int i = pass % 2 == 0 ? k : h.length - 1 - k; // both ways round, so it settles in a few passes
-                if (fixed[i] || h[i] == Integer.MIN_VALUE) {
-                    continue;
-                }
-                int x = i % size, z = i / size, high = Integer.MIN_VALUE;
-                if (x > 0) high = Math.max(high, h[i - 1]);
-                if (x < size - 1) high = Math.max(high, h[i + 1]);
-                if (z > 0) high = Math.max(high, h[i - size]);
-                if (z < size - 1) high = Math.max(high, h[i + size]);
-                if (high != Integer.MIN_VALUE && high - step > h[i]) {
-                    h[i] = high - step;
-                    changed = true;
+        // The highest first: each cell, once taken, holds up its neighbours to a step under it (one pass, exact).
+        java.util.PriorityQueue<Long> queue = new java.util.PriorityQueue<>(java.util.Comparator.reverseOrder());
+        for (int i = 0; i < h.length; i++) {
+            if (h[i] != Integer.MIN_VALUE) {
+                queue.add((long) h[i] << 32 | i);
+            }
+        }
+        while (!queue.isEmpty()) {
+            long top = queue.poll();
+            int i = (int) top, at = (int) (top >> 32);
+            if (at != h[i]) {
+                continue; // raised since it was queued
+            }
+            int x = i % size;
+            for (int j : new int[]{x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1, i - size, i + size}) {
+                if (j >= 0 && j < h.length && !fixed[j] && h[j] != Integer.MIN_VALUE && at - step > h[j]) {
+                    h[j] = at - step;
+                    queue.add((long) h[j] << 32 | j);
                 }
             }
         }

@@ -617,6 +617,7 @@ public final class WastelandScene {
                 fixed[i] = true;
             }
         }
+        long measured = System.nanoTime();
         DrainedBed.relax(height, fixed, size, DrainedBed.STEP);
         long laidOut = System.nanoTime();
         for (int dx = -AREA; dx <= AREA; dx++) {
@@ -726,8 +727,8 @@ public final class WastelandScene {
         for (BlockPos p : running) {
             level.scheduleTick(p, TremorFluids.OIL.get(), TremorFluids.OIL.get().getTickDelay(level));
         }
-        tremor.Tremor.LOGGER.info("drained bed: laid out in {} ms, placed in {} ms, cracks and pools {} ms",
-                (laidOut - started) / 1_000_000, (placed - laidOut) / 1_000_000, (System.nanoTime() - placed) / 1_000_000);
+        tremor.Tremor.LOGGER.info("drained bed: measured in {} ms, relaxed in {} ms, placed in {} ms, cracks and pools {} ms",
+                (measured - started) / 1_000_000, (laidOut - measured) / 1_000_000, (placed - laidOut) / 1_000_000, (System.nanoTime() - placed) / 1_000_000);
         return new Draining(hx, hz, phase, low);
     }
 
