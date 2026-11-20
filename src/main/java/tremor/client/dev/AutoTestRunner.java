@@ -1105,7 +1105,7 @@ final class AutoTestRunner {
                 && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
                 && !mc.level.getBlockState(hit.getBlockPos()).isAir()
                 && mc.gameMode.continueDestroyBlock(hit.getBlockPos(), hit.getDirection())) {
-            mc.particleEngine.crack(hit.getBlockPos(), hit.getDirection());
+            mc.particleEngine.addBlockHitEffects(hit.getBlockPos(), hit); // as the game's own held attack does
             player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         }
     }
