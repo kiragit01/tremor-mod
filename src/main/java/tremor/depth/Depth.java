@@ -1174,6 +1174,14 @@ public final class Depth {
      * 25). A player hanging there has the first shelter some 16 to 36 blocks under them.
      */
     static final double ROUTE_TOP = SURFACE_Y - 50;
+    /**
+     * The farthest from the run's arrival a route may start (blocks, level). The first frame has no bounds: one who
+     * swims on all through it (77 s, a sprint-swim's 430 blocks; a riptide trident much farther) has the route laid
+     * this far from the arrival toward them: the bounds are the route's ({@link #bounds}, 64 blocks round it), so out
+     * of them the Depth comes up from below for them, and no run's Depth reaches past 500 and a route's 700 from its
+     * arrival.
+     */
+    static final double ROUTE_FROM_ARRIVAL = 500;
 
     /**
      * Lays the route as the first frame ends, from where the player is then (its depth kept within a band round the
@@ -1187,9 +1195,14 @@ public final class Depth {
         // The creature went off along its way (the old first frame's: the world's +x, its flank on the +z side), so
         // the route sets off back the way it came (the old: toward -z).
         double ax = e.up ? -e.wayX : 0, az = e.up ? -e.wayZ : -1;
-        e.routeX = c.x;
+        double off = Math.hypot(c.x - e.arriveX, c.z - e.arriveZ), keep = Math.min(1, ROUTE_FROM_ARRIVAL / Math.max(off, 1e-9));
+        e.routeX = e.arriveX + (c.x - e.arriveX) * keep;
         e.routeY = Math.max(ARRIVE_Y - 25, Math.min(ROUTE_TOP, c.y)); // the depth band is one for every slot
-        e.routeZ = c.z;
+        e.routeZ = e.arriveZ + (c.z - e.arriveZ) * keep;
+        if (keep < 1) {
+            Tremor.LOGGER.info("depth: {} blocks from the arrival at the first frame's end, the route laid {} from it",
+                    String.format(java.util.Locale.ROOT, "%.0f", off), String.format(java.util.Locale.ROOT, "%.0f", ROUTE_FROM_ARRIVAL));
+        }
         e.routeYaw = Math.atan2(ax, -az);
         e.routeLegs = level.getDifficulty().getId();
         e.routeFirst = DepthRoute.firstLeg(e.routeLegs, Math.max(20, visibility - FIRST_SHORT_OF_SIGHT));
@@ -1230,8 +1243,8 @@ public final class Depth {
         sendHunt(e, player);
         Tremor.LOGGER.info("depth: the route laid in {} ms, {} pieces to come in {} chunks", String.format(
                 java.util.Locale.ROOT, "%.1f", (System.nanoTime() - laid) / 1e6), e.laying.size(), chunks.size());
-        Tremor.LOGGER.info("depth: the route laid from {} {} {} toward yaw {}", String.format(java.util.Locale.ROOT, "%.1f", c.x),
-                String.format(java.util.Locale.ROOT, "%.1f", e.routeY), String.format(java.util.Locale.ROOT, "%.1f", c.z),
+        Tremor.LOGGER.info("depth: the route laid from {} {} {} toward yaw {}", String.format(java.util.Locale.ROOT, "%.1f", e.routeX),
+                String.format(java.util.Locale.ROOT, "%.1f", e.routeY), String.format(java.util.Locale.ROOT, "%.1f", e.routeZ),
                 String.format(java.util.Locale.ROOT, "%.0f", Math.toDegrees(e.routeYaw)));
     }
 
