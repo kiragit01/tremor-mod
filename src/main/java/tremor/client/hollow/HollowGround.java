@@ -49,6 +49,7 @@ public final class HollowGround {
     private static Vec3 anchor;
     /** Game time the settling started at; NaN while the hollow is known. */
     private static double releaseStart = Double.NaN;
+    private static HollowField lastField;
 
     private HollowGround() {
     }
@@ -77,6 +78,7 @@ public final class HollowGround {
             lastBeats = beats;
         } else {
             if (last == null) {
+                lastField = null;
                 return null;
             }
             if (Double.isNaN(releaseStart)) {
@@ -97,19 +99,29 @@ public final class HollowGround {
         }
         double closeness = ClientHollow.closeness(state);
         List<AwakeningField.Ring> rings = new ArrayList<>(beats.size());
-        RippleParams ring = HollowShape.nodeRing(params, closeness);
+        RippleParams ring = HollowPaths.ring(HollowShape.nodeRing(params, closeness));
         ring = ring.withAmplitude(ring.amplitude() * release);
         for (HollowPulse.Beat beat : beats) {
-            // Each ring from the heart that beat (where it was, if it is broken since).
+            // Each ring from the heart that beat (where it was, if it is broken since), along the open ways when
+            // they are walked.
             BlockPos at = beat.node();
             Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
+            double distance = HollowPaths.ready()
+                    ? HollowPaths.at(node, position.x(), position.y() + 0.5, position.z()) : node.distance(position);
             double age = (gameTime - beat.time()) / TICKS_PER_SECOND;
-            if (HollowShape.ringNear(ring, age, node.distance(position), params.ringRadius())) {
+            if (HollowShape.ringNear(ring, age, distance, params.ringRadius())) {
                 rings.add(new AwakeningField.Ring(node, age, ring));
             }
         }
-        return new HollowField(params, position, anchor,
-                HollowShape.breathAmplitude(params, closeness) * release, gameTime / TICKS_PER_SECOND, rings);
+        lastField = new HollowField(params, position, anchor,
+                HollowShape.breathAmplitude(params, closeness) * release, gameTime / TICKS_PER_SECOND, rings,
+                HollowPaths.ready() ? HollowPaths::at : null);
+        return lastField;
+    }
+
+    /** The ground handed to the renderer last, or null: the beat's light on the floor moves with it. */
+    static HollowField lastFrame() {
+        return lastField;
     }
 
     /** The ground's params for the reach of the configured fog ({@link HollowFog#reach}). */
@@ -128,5 +140,6 @@ public final class HollowGround {
         lastBeats = List.of();
         anchor = null;
         releaseStart = Double.NaN;
+        lastField = null;
     }
 }

@@ -41,6 +41,19 @@ public final class HollowField implements GroundField {
     /** Squared radius of each ring's tail, -1 while the train still covers the origin: nothing moves within it. */
     private final double[] tailSq;
     private final double maxHeight;
+    /** Distance from the node along the open ways, or null: the rings then run straight out (3D). */
+    private final Path path;
+    /** Radius of each ring's front and tail (blocks), for {@link #path}. */
+    private final double[] front, tail;
+
+    /** How far a point is from the node along the open ways (the mock of the pulse that leads to the node). */
+    public interface Path {
+        /**
+         * Distance in blocks along the ways from the node at {@code origin} (a ring's) to the point; NaN where it is
+         * not known (nothing moves there).
+         */
+        double at(Vec3 origin, double x, double y, double z);
+    }
 
     /**
      * @param player      where the player is this frame
@@ -53,6 +66,16 @@ public final class HollowField implements GroundField {
      */
     public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
                        List<AwakeningField.Ring> rings) {
+        this(params, player, anchor, breath, timeSeconds, rings, null);
+    }
+
+    /**
+     * As above, the rings running along the open ways by {@code path} (null: straight out), as far along them from
+     * the node as they would have run out from it.
+     */
+    public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
+                       List<AwakeningField.Ring> rings, Path path) {
+        this.path = path;
         this.params = Objects.requireNonNull(params, "params");
         this.player = Objects.requireNonNull(player, "player");
         this.anchor = Objects.requireNonNull(anchor, "anchor");
@@ -70,6 +93,8 @@ public final class HollowField implements GroundField {
         ringZ = new double[n];
         frontSq = new double[n];
         tailSq = new double[n];
+        front = new double[n];
+        tail = new double[n];
         double max = breath;
         for (int i = 0; i < n; i++) {
             AwakeningField.Ring ring = this.rings.get(i);
@@ -80,12 +105,16 @@ public final class HollowField implements GroundField {
             if (!Ripple.active(p, ring.ageSeconds())) {
                 frontSq[i] = 0; // no point is closer than 0: the ring adds nothing
                 tailSq[i] = -1;
+                front[i] = -1;
+                tail[i] = 0;
                 continue;
             }
             double front = p.speed() * ring.ageSeconds();
             double tail = front - p.waves() * p.wavelength();
             frontSq[i] = front * front;
             tailSq[i] = tail > 0 ? tail * tail : -1;
+            this.front[i] = front;
+            this.tail[i] = tail;
             max += p.amplitude() * (1 - ring.ageSeconds() / p.duration()) * (1 + params.crestBoost());
         }
         this.maxHeight = max;
@@ -108,7 +137,13 @@ public final class HollowField implements GroundField {
             double share = HollowShape.near(params.ringRadius(), params.ringFade(), distance);
             if (share > 0) {
                 double sum = 0;
-                for (int i = 0, n = ringX.length; i < n; i++) {
+                for (int i = 0, n = path == null ? 0 : ringX.length; i < n; i++) {
+                    double along = path.at(rings.get(i).origin(), x, y, z);
+                    if (along < front[i] && along > tail[i]) { // false for NaN
+                        sum += Ripple.height(rings.get(i).params(), along, rings.get(i).ageSeconds());
+                    }
+                }
+                for (int i = 0, n = path == null ? ringX.length : 0; i < n; i++) {
                     double dx = x - ringX[i], dy = y - ringY[i], dz = z - ringZ[i];
                     double r2 = dx * dx + dy * dy + dz * dz;
                     if (r2 >= frontSq[i] || r2 <= tailSq[i]) {
@@ -194,6 +229,11 @@ public final class HollowField implements GroundField {
 
     public HollowParams params() {
         return params;
+    }
+
+    /** Whether the rings run along the open ways ({@link Path}) rather than straight out. */
+    public boolean alongWays() {
+        return path != null;
     }
 
     /** Where the player is this frame. */

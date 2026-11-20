@@ -24,6 +24,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.awakening.ClientAwakening.acceptRipple(payload));
         registrar.playToClient(TremorHollowStatePayload.TYPE, TremorHollowStatePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.hollow.ClientHollow.accept(payload));
+        registrar.playToClient(TremorHollowDraughtPayload.TYPE, TremorHollowDraughtPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.hollow.HollowDraught.accept(payload));
         registrar.playToClient(TremorMarksPayload.TYPE, TremorMarksPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.MarksCounter.accept(payload));
         registrar.playToClient(TremorWastelandPayload.TYPE, TremorWastelandPayload.STREAM_CODEC,

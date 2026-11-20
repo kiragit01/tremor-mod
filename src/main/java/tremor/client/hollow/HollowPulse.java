@@ -26,10 +26,10 @@ import java.util.List;
  */
 public final class HollowPulse {
     /** Beats are remembered this long (game ticks): as long as the ring of a beat runs ({@link Ripple#active}). */
-    static final int MEMORY_TICKS = (int) Math.ceil(HollowParams.defaults().ring().duration()
-            * SharedConstants.TICKS_PER_SECOND) + 1;
+    static final int MEMORY_TICKS = (int) Math.ceil(Math.max(HollowParams.defaults().ring().duration(),
+            HollowPaths.DURATION) * SharedConstants.TICKS_PER_SECOND) + 1;
     /** At most this many beats are remembered (the oldest go first). */
-    static final int MAX_BEATS = 32;
+    static final int MAX_BEATS = 128;
     /**
      * Game time one client tick lets pass for the pulse at most, so that a jump of the clock (the server caught up
      * after a stall) beats once instead of in a burst.
