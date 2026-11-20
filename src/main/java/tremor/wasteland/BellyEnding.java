@@ -569,6 +569,9 @@ public final class BellyEnding {
     private static void ready(Event e, ServerLevel level) {
         e.phaseOfEdge = PoolEdge.phase(BellyLayout.mix(e.seed, 2));
         e.arriveAngle = new Random(BellyLayout.mix(e.seed, 1)).nextDouble() * 2 * Math.PI;
+        // Square to the world, so the fissure's stair (along x or z) leads straight at the hole: forward out of it is
+        // forward to the light.
+        e.arriveAngle = Math.round(e.arriveAngle / (Math.PI / 2)) * (Math.PI / 2);
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge)
                 + (ShoreCaches.look == ShoreCaches.Look.RUBBLE ? ARRIVE_BEYOND : ARRIVE_BACK);
         int cx = (int) Math.floor(HOLE_X + 0.5 + Math.cos(e.arriveAngle) * r);
@@ -625,7 +628,6 @@ public final class BellyEnding {
             PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, e.cover != 0 ? 30 : 10, e.cover, 1));
             e.phase = Phase.SHORE;
             e.ticks = 0;
-            status(player, "SHORE");
             Tremor.LOGGER.info("belly ending: climbed in from the cave, on the shore, the cover ({}) falling away",
                     e.cover != 0 ? "glare" : "black");
         }
@@ -795,6 +797,9 @@ public final class BellyEnding {
     }
 
     private static void shore(Event e, ServerPlayer player, ServerLevel level) {
+        if (e.pose != null && e.ticks == 5) {
+            status(player, "SHORE"); // a few ticks after the cave's "OUT", so a script waiting for each sees both
+        }
         tickShore(e, player, level);
         if (Math.hypot(player.getX() - (HOLE_X + 0.5), player.getZ() - (HOLE_Z + 0.5)) <= LIGHT_REACH) {
             leave(e, player);
