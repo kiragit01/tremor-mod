@@ -312,7 +312,23 @@ final class DepthPilot {
             }
             case OUT -> {
                 int[] top = way.get(way.size() - 1);
-                steer(p, new double[]{top[0] + 0.5, top[1] + 2.4, top[2] + 0.5}, 6);
+                List<int[]> climb = t.climb();
+                if (modeTicks < 50 || climb.size() < 3) {
+                    // A look back at the pool as the roof starts to go.
+                    steer(p, new double[]{top[0] + 0.5, top[1] + 2.4, top[2] + 0.5}, 6);
+                    keys(o, false, false, false, false);
+                } else {
+                    // Then out by the way out, by the daylight down it: to its foot, and up it step by step.
+                    int[] foot = climb.get(0), first = climb.get(2);
+                    int da = first[0] - foot[0], dk = first[2] - foot[2], floor = foot[1] - 1;
+                    int step = Math.max(0, Math.min(DepthTunnels.CLIMB, (int) Math.floor(c[1] - 0.9 - floor + 0.2)));
+                    double off = Math.hypot(foot[0] + step * da + 0.5 - c[0], foot[2] + step * dk + 0.5 - c[2]);
+                    int next = step == 0 && off > 1.2 ? 0 : Math.min(DepthTunnels.CLIMB, step + 1);
+                    double[] aim = {foot[0] + next * da + 0.5, floor + next + 1.6, foot[2] + next * dk + 0.5};
+                    steer(p, aim, 20);
+                    double to = Math.hypot(aim[0] - c[0], aim[2] - c[2]);
+                    keys(o, true, false, next > 0 && to < 1.6 && p.onGround(), false);
+                }
             }
         }
         o.keyUse.setDown(crank && p.getMainHandItem().is(tremor.item.TremorItems.UV_LAMP.get()) && mc.screen == null);

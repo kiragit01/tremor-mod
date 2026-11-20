@@ -270,6 +270,34 @@ final class ShoreCaches {
         }
     }
 
+    /**
+     * A block the lake swallowed, left stranded on its drained bed at (x, z): of somewhere else (one of
+     * {@link #ELSEWHERE}'s, or of {@code home}, the ground where the player was taken), sunk in it from a third to
+     * two thirds of its height, turned and tipped its own way, so none lies square.
+     */
+    static Display.BlockDisplay strand(ServerLevel level, double x, double z, long seed, List<BlockState> home) {
+        Block[] set = ELSEWHERE[(int) (unit(seed, 1) * ELSEWHERE.length)];
+        BlockState state = !home.isEmpty() && unit(seed, 2) < 0.3 ? home.get((int) (unit(seed, 3) * home.size()))
+                : set[(int) (unit(seed, 4) * set.length)].defaultBlockState();
+        float out = 0.3f + 0.35f * (float) unit(seed, 5);
+        Quaternionf turn = new Quaternionf().rotateY((float) (unit(seed, 6) * Math.PI * 2))
+                .rotateX((float) Math.toRadians(8 + 26 * unit(seed, 7))).rotateZ((float) Math.toRadians(14 * (unit(seed, 8) - 0.5)));
+        // About the block's middle, which stands out - 0.5 over the ground.
+        org.joml.Matrix4f m = new org.joml.Matrix4f().translate(0.5f, out - 0.5f, 0.5f).rotate(turn).translate(-0.5f, -0.5f, -0.5f);
+        Display.BlockDisplay d = EntityType.BLOCK_DISPLAY.create(level);
+        d.moveTo(Math.floor(x), ground(level, x, z), Math.floor(z), 0, 0);
+        d.addTag(BellyEnding.SHADE);
+        retag(d, tag -> {
+            tag.put("block_state", NbtUtils.writeBlockState(state));
+            bright(tag);
+            Transformation whole = new Transformation(m); // decomposed: the codec reads the parts, not the matrix
+            pose(tag, new Transformation(whole.getTranslation(), whole.getLeftRotation(), whole.getScale(),
+                    whole.getRightRotation()), 0);
+        });
+        level.addFreshEntity(d);
+        return d;
+    }
+
     /** A block display's place: its top {@code out} over the ground it stands in, a hair bigger than a block. */
     private static Transformation sunk(float out) {
         return new Transformation(new Vector3f(-0.002f, out - 1.004f, -0.002f), null,
