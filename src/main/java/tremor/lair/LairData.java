@@ -43,10 +43,13 @@ final class LairData extends SavedData {
         /** The stain's radius: evenly from {@code r0} at game time {@code t0} to {@code r1} at {@code t1}. */
         float r0, r1;
         long t0, t1;
-        /** The player in the trial through this pool now, or null; when they were taken. */
-        UUID runner;
+        /**
+         * The players in the trial through this pool now (each in a run of their own), in the order taken; when the
+         * last was taken.
+         */
+        final java.util.Set<UUID> runners = new java.util.LinkedHashSet<>();
         long takenAt;
-        /** That player has won: the pool draws back once they have come home through it. */
+        /** One of them has won (then the only one left in {@link #runners}): the pool draws back once they are home. */
         boolean won;
         /** Drawing back into the ground: gone at {@code t1}. */
         boolean ending;
@@ -145,9 +148,11 @@ final class LairData extends SavedData {
             t.putLong("t0", l.t0);
             t.putFloat("r1", l.r1);
             t.putLong("t1", l.t1);
-            if (l.runner != null) {
-                t.putUUID("runner", l.runner);
+            ListTag runners = new ListTag();
+            for (UUID runner : l.runners) {
+                runners.add(NbtUtils.createUUID(runner));
             }
+            t.put("runners", runners);
             t.putLong("takenAt", l.takenAt);
             t.putBoolean("won", l.won);
             t.putBoolean("ending", l.ending);
@@ -199,7 +204,12 @@ final class LairData extends SavedData {
             l.t0 = t.getLong("t0");
             l.r1 = t.getFloat("r1");
             l.t1 = t.getLong("t1");
-            l.runner = t.hasUUID("runner") ? t.getUUID("runner") : null;
+            for (Tag runner : t.getList("runners", Tag.TAG_INT_ARRAY)) {
+                l.runners.add(NbtUtils.loadUUID(runner));
+            }
+            if (t.hasUUID("runner")) { // saved before a pool could hold several
+                l.runners.add(t.getUUID("runner"));
+            }
             l.takenAt = t.getLong("takenAt");
             l.won = t.getBoolean("won");
             l.ending = t.getBoolean("ending");

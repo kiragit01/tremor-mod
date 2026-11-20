@@ -1,0 +1,116 @@
+# Trialmulti, two runs of the trial at once, Bob (see qa-mp-runs-alice.txt). Round 1: taken by command a few seconds
+# after Alice's ritual takes her, the whole trial piloted at the same time as hers, his own diamond and gold ingot, his
+# own caches, his own home 63 blocks from hers. Round 2: taken by command with her, he dies in the Depth (his slot
+# freed), is taken again at once (the lowest free slot again), and quits in the wasteland.
+cmd tremor status on
+render 10
+cmd gamemode creative
+waitchunks
+cmd say MARK b-joined
+waitfor 12000 MARK field
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd item replace entity @s hotbar.0 with minecraft:diamond 1
+cmd item replace entity @s hotbar.1 with minecraft:iron_sword 1
+cmd item replace entity @s hotbar.2 with minecraft:bread 12
+cmd item replace entity @s hotbar.3 with minecraft:gold_ingot 1
+cmd item replace entity @s inventory.0 with minecraft:oak_log 32
+cmd item replace entity @s armor.chest with minecraft:iron_chestplate 1
+cmd tremor belly list
+# The pilot is one switch for all (a toggle): Alice turns it on.
+cmd tremor depth autopilot jump
+cmd effect give @s minecraft:slow_falling 10 0 true
+cmd execute in minecraft:overworld run tp @s 455.5 101 455.5 0 18
+wait 40
+waitchunks
+log --- inventory before
+cmd data get entity @s Inventory
+hud on
+every 100 s
+cmd say MARK b-ready
+
+log --- round 1: taken a few seconds after Alice
+waitfor 3600 MARK a-taking
+wait 60
+cmd tremor wasteland enter depth
+waitfor 1200 wasteland: CALM
+screenshot b1_calm
+log --- a diamond let go on the plain
+hold drop 2
+wait 100
+cmd tremor wasteland status
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+cmd tremor depth seed 5
+log --- into the Depth
+cmd tremor depth autopilot flawless
+waitfor 600 depth: VOID
+log --- a gold ingot let go in the Depth
+cmd item replace entity @s weapon.mainhand with minecraft:gold_ingot 1
+hold drop 2
+wait 60
+cmd tremor depth status
+log --- the first act
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|swallowed
+screenshot b1_tunnels
+log --- the tunnels
+waitfor 12000 belly: SHORE|depth: CAUGHT|drowned|died|swallowed
+screenshot b1_shore
+cmd tremor belly ending status
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 60
+log --- inventory on the shore, after his caches
+cmd data get entity @s Inventory
+log --- walk into the funnel
+press forward+jump
+waitfor 2400 belly: HOME
+release
+wait 100
+screenshot b1_home
+log --- home, round 1
+cmd data get entity @s Inventory
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor lair list
+cmd say MARK b-home-1
+
+log --- round 2: taken with Alice, dies in the Depth, back in, quits
+waitfor 6000 MARK a-round2
+cmd tremor depth autopilot jump
+cmd execute in minecraft:overworld run tp @s 455.5 101 455.5 0 18
+wait 20
+cmd tremor wasteland enter depth
+waitfor 1200 wasteland: CALM
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+cmd tremor depth seed 5
+cmd tremor depth autopilot flawless
+waitfor 600 depth: VOID
+wait 300
+cmd tremor depth status
+log --- Bob dies in the Depth
+cmd kill @s
+wait 100
+cmd tremor wasteland status
+log --- taken again at once
+cmd tremor wasteland enter depth
+waitfor 1200 wasteland: CALM
+cmd tremor wasteland status
+wait 200
+log --- Bob quits mid-run
+every 0 s
+quit

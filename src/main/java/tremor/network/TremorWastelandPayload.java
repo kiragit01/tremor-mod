@@ -18,10 +18,11 @@ import tremor.Tremor;
  * @param holeX     where the hole is (its centre), for the drawing to know where the scene is
  * @param look      how the wave's body is drawn: {@link #LOOK_PLAIN}, {@link #LOOK_OIL} or {@link #LOOK_CHAOS}
  * @param chaosTicks in the chaos look, about how often each copy changes its block (ticks)
+ * @param arriveX   where the player arrives in the run's region (the petals of arrival are blown there)
  */
 public record TremorWastelandPayload(int phase, long waveStart, double originX, double originZ, double dirX,
                                      double dirZ, double travelled, double speed, long reportTime, long seed, double holeX, double holeY, double holeZ,
-                                     int look, int chaosTicks)
+                                     int look, int chaosTicks, double arriveX, double arriveZ)
         implements CustomPacketPayload {
     /**
      * The wave's body all its own ground, or a crust of ground over the creature's oil, or every copy a random block
@@ -35,7 +36,7 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
     public static final int CAUGHT = 4;
 
     public static final TremorWastelandPayload INACTIVE = new TremorWastelandPayload(NONE, -1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
-            0, 0, LOOK_CHAOS, 8);
+            0, 0, LOOK_CHAOS, 8, 0.5, 0.5);
 
     public static final Type<TremorWastelandPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland"));
@@ -59,13 +60,15 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
         buf.writeDouble(holeZ);
         buf.writeVarInt(look);
         buf.writeVarInt(chaosTicks);
+        buf.writeDouble(arriveX);
+        buf.writeDouble(arriveZ);
     }
 
     private static TremorWastelandPayload read(FriendlyByteBuf buf) {
         return new TremorWastelandPayload(buf.readVarInt(), buf.readLong(), buf.readDouble(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readLong(), buf.readLong(),
                 buf.readDouble(),
-                buf.readDouble(), buf.readDouble(), buf.readVarInt(), buf.readVarInt());
+                buf.readDouble(), buf.readDouble(), buf.readVarInt(), buf.readVarInt(), buf.readDouble(), buf.readDouble());
     }
 
     /** Whether the wave's field is to be built: from the arrival on, before the wave starts too. */

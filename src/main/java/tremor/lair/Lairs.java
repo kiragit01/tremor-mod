@@ -183,7 +183,7 @@ public final class Lairs {
         if (lair == null) {
             lair = make(level, data, player.position(), now, level.random.nextLong());
         }
-        lair.runner = player.getUUID();
+        lair.runners.add(player.getUUID());
         lair.takenAt = now;
         lair.won = false;
         lair.homeTicks = 0;
@@ -211,7 +211,7 @@ public final class Lairs {
         for (ServerLevel level : player.server.getAllLevels()) {
             LairData data = LairData.get(level);
             for (Lair lair : data.lairs()) {
-                if (player.getUUID().equals(lair.runner) && !lair.ending) {
+                if (lair.runners.contains(player.getUUID()) && !lair.ending) {
                     won(data, lair, player);
                     through = true;
                 }
@@ -221,8 +221,8 @@ public final class Lairs {
         if (!through && level != null) {
             LairData data = LairData.get(level);
             Lair lair = at(data, home.x, home.z, level.getGameTime());
-            if (lair != null && lair.runner == null) {
-                lair.runner = player.getUUID();
+            if (lair != null && lair.runners.isEmpty()) {
+                lair.runners.add(player.getUUID());
                 won(data, lair, player);
             }
         }
@@ -236,7 +236,7 @@ public final class Lairs {
      */
     public static double[] shore(ServerLevel level, UUID player) {
         for (Lair lair : LairData.get(level).lairs()) {
-            if (!lair.won || !player.equals(lair.runner) || lair.oil.isEmpty()) {
+            if (!lair.won || !lair.runners.contains(player) || lair.oil.isEmpty()) {
                 continue;
             }
             int over = Integer.MIN_VALUE; // the air over its oil, the highest of its places
@@ -264,6 +264,9 @@ public final class Lairs {
     }
 
     private static void won(LairData data, Lair lair, ServerPlayer player) {
+        // The winner's now: the others taken through it go on in their runs without it (it draws back once the winner
+        // is home); a later win or loss of theirs finds it gone.
+        lair.runners.retainAll(java.util.Set.of(player.getUUID()));
         lair.won = true;
         lair.homeTicks = 0;
         data.setDirty();
@@ -380,7 +383,7 @@ public final class Lairs {
             if (now % 5 == 2) {
                 swallowThings(level, lair);
             }
-            if (lair.runner != null) {
+            if (!lair.runners.isEmpty()) {
                 run(level, data, lair, now);
             }
             if (lair.stage >= 1 && !lair.won && !lair.ending) {
@@ -404,10 +407,13 @@ public final class Lairs {
         sync(level, data);
     }
 
-    /** The run a pool waits for: over as a death once its player is out of the trial; won, it ends once they are home. */
+    /**
+     * The runs a pool waits for: each over as a death once its player is out of the trial, the pool's fate once the
+     * last is; won, it ends once the winner is home.
+     */
     private static void run(ServerLevel level, LairData data, Lair lair, long now) {
-        ServerPlayer player = level.getServer().getPlayerList().getPlayer(lair.runner);
         if (lair.won) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(lair.runners.iterator().next());
             // Home through a lair they come up in its oil (they are brought back to where it took them): it stays
             // open until they are out of it, or the ground would close round them. Anywhere else in its level counts
             // as home: they come home anywhere on its stain, and a lair waiting on a winner who had stepped off it
@@ -420,16 +426,21 @@ public final class Lairs {
             }
             return;
         }
-        boolean inTrial = player != null && (Wasteland.is(player.level()) || Depth.is(player.level()));
-        if (!LairRules.over(player != null, inTrial, now - lair.takenAt)) {
-            return;
+        for (UUID runner : List.copyOf(lair.runners)) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(runner);
+            boolean inTrial = player != null && (Wasteland.is(player.level()) || Depth.is(player.level()));
+            if (LairRules.over(player != null, inTrial, now - lair.takenAt)) {
+                if (player != null) {
+                    CAME_BACK.put(runner, new int[]{lair.id, 0});
+                }
+                lair.runners.remove(runner);
+                lair.version++;
+                data.setDirty();
+            }
         }
-        if (player != null) {
-            CAME_BACK.put(lair.runner, new int[]{lair.id, 0});
+        if (!lair.runners.isEmpty()) {
+            return; // another one taken through it is still in their run
         }
-        lair.runner = null;
-        lair.version++;
-        data.setDirty();
         if (lair.stage >= 1) {
             Tremor.LOGGER.info("Lair #{}: the one who went in through it did not come out", lair.id);
             return; // a lair already: it lives on
@@ -468,7 +479,7 @@ public final class Lairs {
         Lair oldest = null;
         for (ServerLevel level : server.getAllLevels()) {
             for (Lair lair : LairData.get(level).lairs()) {
-                if (lair.stage >= 1 && !lair.ending && lair.runner == null && (oldest == null || lair.born < oldest.born)) {
+                if (lair.stage >= 1 && !lair.ending && lair.runners.isEmpty() && (oldest == null || lair.born < oldest.born)) {
                     oldest = lair;
                     where = level;
                 }
@@ -1218,7 +1229,7 @@ public final class Lairs {
                     continue;
                 }
                 // A ritual called on an old pool takes its player itself; the pool waits (else two takings race).
-                if (in && now >= NOT_BEFORE.getOrDefault(id, 0L) && free(level.getServer())
+                if (in && now >= NOT_BEFORE.getOrDefault(id, 0L)
                         && !tremor.depth.TrialRules.busy(player) && !tremor.entity.Ritual.calls(player)) {
                     if (deep) {
                         take(player, now); // came in under it at once (a dive, a fall)
@@ -1265,21 +1276,6 @@ public final class Lairs {
             // up through the column
         }
         return pos.getY() - 1;
-    }
-
-    /** Whether the trial can take a player now: nobody is in it (it takes one at a time), and its place is there. */
-    private static boolean free(MinecraftServer server) {
-        if (server.getLevel(Wasteland.KEY) == null) {
-            return false;
-        }
-        for (ServerLevel level : server.getAllLevels()) {
-            for (Lair lair : LairData.get(level).lairs()) {
-                if (lair.runner != null) {
-                    return false;
-                }
-            }
-        }
-        return true;
     }
 
     private static void release(ServerPlayer player, long now, int again) {
@@ -1420,7 +1416,7 @@ public final class Lairs {
         if (lair.stage >= 1) {
             scatter(level, lair, now);
         }
-        lair.runner = null;
+        lair.runners.clear();
         lair.won = false;
         lair.ending = true;
         lair.spread(now, 0, LairRules.recedeTicks(lair.radius(now)));
@@ -1584,7 +1580,7 @@ public final class Lairs {
         long now = level.getGameTime();
         int stages = config.stages.get();
         if (lair.stage == 0) {
-            lair.runner = null;
+            lair.runners.clear();
             becomeLair(level, data, lair, now, LairRules.GROW_TICKS);
         } else if (lair.stage < stages) {
             stage(level, data, lair, now, lair.stage + 1, LairRules.GROW_TICKS);
@@ -1632,8 +1628,8 @@ public final class Lairs {
                         lair.ending ? "drawing back" : lair.stage == 0 ? "a pool" : "stage " + lair.stage + " of "
                                 + config.stages.get() + String.format(Locale.ROOT, " (%.0f s into it)",
                                 (now - lair.stageSince) / 20.0), lair.radius(now), lair.r1, lair.craterRadius,
-                        lair.oil.size(), near, lair.runner == null ? "" : lair.won ? ", its player has won"
-                                : ", its player is in the trial"));
+                        lair.oil.size(), near, lair.runners.isEmpty() ? "" : lair.won ? ", its player has won"
+                                : ", " + lair.runners.size() + " of its players in the trial"));
             }
             for (LairData.Cleansed c : data.cleansed()) {
                 text.append(text.isEmpty() ? "" : "\n").append(String.format(Locale.ROOT,

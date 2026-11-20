@@ -171,10 +171,10 @@ public final class WastelandScene {
     }
 
     /**
-     * Puts a few stale chunks back to the plain, but not within reach of the way out forming now ({@code hx, hz}; any
-     * value far off for none), which is the scene's own.
+     * Puts a few stale chunks back to the plain, but not within reach of any of the {@code spared} places {x, z}: the
+     * ways out forming and the ending pools of every live run, which are their scenes' own.
      */
-    static void repaint(ServerLevel level, int hx, int hz, boolean forming) {
+    static void repaint(ServerLevel level, List<int[]> spared) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int n = 0; n < 2 && !stale.isEmpty(); n++) {
             long chunk = stale.poll();
@@ -185,7 +185,7 @@ public final class WastelandScene {
             }
             for (int x = bx; x < bx + 16; x++) {
                 for (int z = bz; z < bz + 16; z++) {
-                    if (forming && Math.hypot(x - hx, z - hz) <= AREA - 0.5) { // inside: put back as the way out began
+                    if (spared(spared, x, z)) { // inside: put back as the way out began
                         continue;
                     }
                     for (int y = SHAFT_FLOOR - 1; y <= HIGH; y++) {
@@ -194,6 +194,15 @@ public final class WastelandScene {
                 }
             }
         }
+    }
+
+    private static boolean spared(List<int[]> spared, int x, int z) {
+        for (int[] at : spared) {
+            if (Math.hypot(x - at[0], z - at[1]) <= AREA + 8) { // the ending's fissure lies within its area
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

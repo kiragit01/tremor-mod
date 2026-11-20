@@ -243,16 +243,6 @@ public final class Ritual {
         return state != null && state.player.equals(player.getUUID());
     }
 
-    /** Whether a ritual runs anywhere for a player other than {@code player}: the trial is promised to them. */
-    public static boolean callsOther(ServerPlayer player) {
-        for (State state : RITUALS.values()) {
-            if (!state.player.equals(player.getUUID())) {
-                return true;
-            }
-        }
-        return false;
-    }
-
     /** Whether {@code entity} is one of a ritual's multitude: it strikes nobody ({@link TremorMind}). */
     static boolean holds(TremorEntity entity) {
         for (State state : RITUALS.values()) {

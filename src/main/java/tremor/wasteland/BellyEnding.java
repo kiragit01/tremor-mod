@@ -4,6 +4,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
@@ -44,6 +45,8 @@ import tremor.item.BellyLureItem;
 import tremor.item.TremorItems;
 import tremor.network.TremorBellyPayload;
 import tremor.network.TremorBellyStainPayload;
+import tremor.depth.TrialRuns;
+import tremor.depth.TrialSlots;
 import tremor.network.TremorBlackoutPayload;
 
 /**
@@ -70,7 +73,7 @@ public final class BellyEnding {
      * The belly's pool lies here, far from the wasteland's own scene. Its outline, the side the player arrives on and
      * where everything lies are drawn from the ending's own seed ({@link Event#seed}), new every time.
      */
-    static final int HOLE_X = -1600, HOLE_Z = 1600;
+    static final int HOLE_X = TrialSlots.POOL_X, HOLE_Z = TrialSlots.POOL_Z;
     /**
      * The player arrives this far beyond the oil's edge (blocks), facing the abyss: ARRIVE_BEYOND with the rubble
      * caches, as it was; with the others ARRIVE_BACK, up the shore, so that the player's own caches lie before them
@@ -179,11 +182,42 @@ public final class BellyEnding {
     private record Blot(int id, double x, double y, double z, long start, int recedeAt, float hold) {
     }
 
-    private static final class Event {
+    /**
+     * What belongs to one member of a run, apart from the run's shore (its pool, mobs, caches): who they are, the home
+     * they go back to and what happens round them there. One per run for now.
+     */
+    private static final class Member {
         final UUID player;
         final ResourceKey<Level> fromLevel;
         final Vec3 fromPos;
         final float fromYaw, fromPitch;
+        // at home
+        OilPatch pool;
+        OilPatch.Cell centre;
+        double target = Double.NaN;
+        boolean up;
+        /** Home through a lair: on the shore of its oil, which is the pool here; no column, no stain of the ending's. */
+        boolean lair;
+        int homeStain = -1;
+        long homeRecede = -1, homeStart;
+        double homeX, homeY, homeZ;
+        int upAt, lastRiseEnd;
+        int nextHome;
+
+        Member(UUID player, TrialRuns.Home home) {
+            this.player = player;
+            fromLevel = home.level();
+            fromPos = home.pos();
+            fromYaw = home.yaw();
+            fromPitch = home.pitch();
+        }
+    }
+
+    private static final class Event {
+        final TrialRuns.Run run;
+        final Member m;
+        /** The run's pool, the middle of its shore (slot 0's at {@link #HOLE_X}, {@link #HOLE_Z}). */
+        final int holeX, holeZ;
         /**
          * This ending's own seed, drawn as the wasteland draws its own (not the world's): the pool's outline, the
          * arrival, the mobs' places and the caches each from their own mix of it ({@link BellyLayout#mix}).
@@ -201,6 +235,8 @@ public final class BellyEnding {
          * they look (along, across, up, yaw from the stair's line, pitch) and the cover's colour, once they climb in.
          */
         boolean prepared;
+        /** Whether it has waited for another run's heavy build (logged once). */
+        boolean waited;
         /** The next row (dx from the hole) of the restoring of the plain, or MAX_VALUE when none is going. */
         int restoreDx = Integer.MAX_VALUE;
         /** The drained lake's tide bands laid (a tick after the drain, when made ready ahead). */
@@ -222,39 +258,27 @@ public final class BellyEnding {
         /** The places along the shore, the nearest to the player's arrival first (they look that way). */
         final double[] slotAt;
         int nextRise = FIRST_RISE;
-        // at home
-        OilPatch pool;
-        OilPatch.Cell centre;
-        double target = Double.NaN;
-        boolean up;
-        /** Home through a lair: on the shore of its oil, which is the pool here; no column, no stain of the ending's. */
-        boolean lair;
-        int homeStain = -1;
-        long homeRecede = -1, homeStart;
-        double homeX, homeY, homeZ;
-        int upAt, lastRiseEnd;
-        int nextHome;
 
-        Event(ServerPlayer p) {
-            this(p, p.level().dimension(), p.position());
-        }
-
-        Event(ServerPlayer p, ResourceKey<Level> from, Vec3 at) {
-            player = p.getUUID();
-            fromLevel = from;
-            fromPos = at;
-            fromYaw = p.getYRot();
-            fromPitch = p.getXRot();
+        Event(ServerPlayer p, TrialRuns.Run run) {
+            this.run = run;
+            m = new Member(p.getUUID(), run.home(p.getUUID()));
+            holeX = HOLE_X + run.dx;
+            holeZ = HOLE_Z + run.dz;
             seed = nextSeed != null ? nextSeed : p.getRandom().nextLong();
             nextSeed = null;
             slotAt = java.util.Arrays.stream(BellyLayout.spread(BellyLayout.mix(seed, 3), SHORE_MAX, SHORE_WIDTH))
                     .boxed().sorted(java.util.Comparator.comparingDouble(Math::abs)).mapToDouble(Double::doubleValue)
                     .toArray();
-            Tremor.LOGGER.info("belly ending: seed {}", seed);
+            Tremor.LOGGER.info("belly ending: seed {}, the pool at {} {} ({})", seed, holeX, holeZ, run);
+        }
+
+        net.minecraft.world.level.ChunkPos shoreChunk() {
+            return new net.minecraft.world.level.ChunkPos(holeX >> 4, holeZ >> 4);
         }
     }
 
-    private static Event event;
+    /** The events by their run's id. */
+    private static final Map<Integer, Event> events = new java.util.LinkedHashMap<>();
     /** The next ending's seed, for a film or a test ({@code /tremor belly ending seed}); null: its own. */
     private static Long nextSeed;
     /** The next stain's id. */
@@ -263,6 +287,30 @@ public final class BellyEnding {
     private static boolean moving;
 
     private BellyEnding() {
+    }
+
+    /** The event of {@code player}, or null. */
+    private static Event of(UUID player) {
+        for (Event e : events.values()) {
+            if (e.m.player.equals(player)) {
+                return e;
+            }
+        }
+        return null;
+    }
+
+    /** Whether the ending holds {@code run} now. */
+    public static boolean holds(TrialRuns.Run run) {
+        return events.containsKey(run.id);
+    }
+
+    /** The pools of every live run's ending, which no stale repaint of the wasteland may touch. */
+    static List<int[]> pools() {
+        List<int[]> pools = new ArrayList<>();
+        for (Event e : events.values()) {
+            pools.add(new int[]{e.holeX, e.holeZ});
+        }
+        return pools;
     }
 
     // ---- commands ----
@@ -302,10 +350,12 @@ public final class BellyEnding {
     /** The caches' look from now on; on the shore they are laid again in it at once, with what they still hold. */
     private static int lookCommand(CommandContext<CommandSourceStack> ctx, ShoreCaches.Look look) {
         ShoreCaches.look = look;
-        Event e = event;
-        ServerPlayer player = e == null ? null : ctx.getSource().getServer().getPlayerList().getPlayer(e.player);
         ServerLevel level = ctx.getSource().getServer().getLevel(Wasteland.KEY);
-        if (e != null && e.phase == Phase.SHORE && player != null && level != null) {
+        for (Event e : events.values()) { // every shore now, the look being one for all
+            ServerPlayer player = ctx.getSource().getServer().getPlayerList().getPlayer(e.m.player);
+            if (e.phase != Phase.SHORE || player == null || level == null) {
+                continue;
+            }
             List<ShoreCaches.Thing> own = new ArrayList<>();
             List<List<ShoreCaches.Thing>> olds = new ArrayList<>();
             for (ShoreCaches.Cache c : e.caches) {
@@ -325,11 +375,15 @@ public final class BellyEnding {
 
     private static int startCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event != null || Wasteland.is(player.level()) || player.server.getLevel(Wasteland.KEY) == null) {
+        TrialRuns.Run run = TrialRuns.of(player);
+        if (run == null && !Wasteland.is(player.level())) {
+            run = TrialRuns.open(player);
+        }
+        if (run == null || events.containsKey(run.id) || player.server.getLevel(Wasteland.KEY) == null) {
             ctx.getSource().sendFailure(Component.literal("The belly's ending cannot start now"));
             return 0;
         }
-        event = new Event(player);
+        events.put(run.id, new Event(player, run));
         blackout(player, true, FADE_TICKS);
         ctx.getSource().sendSuccess(() -> Component.literal("Into the belly"), false);
         return 1;
@@ -338,7 +392,7 @@ public final class BellyEnding {
     /** Takes the {@code index}-th mob about the shore with a lure from the inventory, as a click with it would. */
     private static int takeCommand(CommandContext<CommandSourceStack> ctx, int index) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
+        Event e = of(player.getUUID());
         ItemStack lure = ItemStack.EMPTY;
         for (ItemStack stack : player.getInventory().items) {
             if (stack.is(TremorItems.BELLY_LURE.get())) {
@@ -362,7 +416,7 @@ public final class BellyEnding {
      */
     private static int cacheCommand(CommandContext<CommandSourceStack> ctx, double off) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event e = event;
+        Event e = of(player.getUUID());
         // To stand by: the nearest still shut. To open: the nearest, which does nothing if it is open already.
         ShoreCaches.Cache nearest = e == null || e.phase != Phase.SHORE ? null : e.caches.stream()
                 .filter(c -> off > 0 ? c.state == 0 : c.state < 3).min(java.util.Comparator.comparingDouble(
@@ -374,7 +428,7 @@ public final class BellyEnding {
         ServerLevel level = (ServerLevel) player.level();
         if (off > 0) {
             // Up the shore from it, so the oil and the light are behind it.
-            double dx = nearest.x - (HOLE_X + 0.5), dz = nearest.z - (HOLE_Z + 0.5), d = Math.hypot(dx, dz);
+            double dx = nearest.x - (e.holeX + 0.5), dz = nearest.z - (e.holeZ + 0.5), d = Math.hypot(dx, dz);
             double x = nearest.x + dx / d * off, z = nearest.z + dz / d * off;
             double y = surface(level, (int) Math.floor(x), (int) Math.floor(z));
             float yaw = (float) Math.toDegrees(Math.atan2(-(nearest.x - x), nearest.z - z));
@@ -392,22 +446,31 @@ public final class BellyEnding {
 
     private static int leaveCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (event == null || event.phase != Phase.SHORE) {
+        Event e = of(player.getUUID());
+        if (e == null || e.phase != Phase.SHORE) {
             return 0;
         }
-        leave(event, player);
+        leave(e, player);
         return 1;
     }
 
+    /** {@code /tremor belly ending status}: every run's ending, the asking player's first, then the runs. */
     private static int statusCommand(CommandContext<CommandSourceStack> ctx) {
-        Event e = event;
-        String text = e == null ? "Belly ending: none, the caches' look " + ShoreCaches.look
-                : String.format(java.util.Locale.ROOT, "Belly ending: %s, tick %d, seed %d, %d about, %d waiting,"
-                        + " %d taken, %d caches (%s) holding %d stacks, pool %s", e.phase, e.ticks, e.seed,
-                e.risers.stream().filter(r -> r.state < 3).count(), e.waiting.size(), e.taken.size(), e.caches.size(),
-                ShoreCaches.look, e.caches.stream().mapToInt(ShoreCaches.Cache::left).sum(),
-                e.pool == null ? "none" : e.pool.cells().size() + " cells");
-        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        List<Event> all = new ArrayList<>(events.values());
+        ServerPlayer asking = ctx.getSource().getPlayer();
+        all.sort(java.util.Comparator.comparing(e -> asking == null || !e.m.player.equals(asking.getUUID())));
+        StringBuilder text = new StringBuilder(all.isEmpty() ? "Belly ending: none, the caches' look " + ShoreCaches.look : "");
+        for (Event e : all) {
+            text.append(text.isEmpty() ? "" : "\n").append(String.format(java.util.Locale.ROOT,
+                    "Belly ending: %s, tick %d, seed %d, %d about, %d waiting, %d taken, %d caches (%s) holding %d stacks,"
+                            + " pool %s, at %d %d (%s)", e.phase, e.ticks, e.seed,
+                    e.risers.stream().filter(r -> r.state < 3).count(), e.waiting.size(), e.taken.size(), e.caches.size(),
+                    ShoreCaches.look, e.caches.stream().mapToInt(ShoreCaches.Cache::left).sum(),
+                    e.m.pool == null ? "none" : e.m.pool.cells().size() + " cells", e.holeX, e.holeZ, e.run));
+        }
+        text.append("\n").append(TrialRuns.describe());
+        String said = text.toString();
+        ctx.getSource().sendSuccess(() -> Component.literal(said), false);
         return 1;
     }
 
@@ -423,8 +486,6 @@ public final class BellyEnding {
     private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> SHORE_TICKET =
             net.minecraft.server.level.TicketType.create("tremor_shore", java.util.Comparator.comparingLong(
                     net.minecraft.world.level.ChunkPos::toLong));
-    private static final net.minecraft.world.level.ChunkPos SHORE_CHUNK = new net.minecraft.world.level.ChunkPos(HOLE_X >> 4,
-            HOLE_Z >> 4);
     /** The shore's chunks round the hole: the scene's reach in chunks. */
     private static final int SHORE_CHUNKS = WastelandScene.AREA / 16 + 2;
 
@@ -433,22 +494,23 @@ public final class BellyEnding {
      * and drained, the fissure they will come up in), so that the climb out is only a move ({@link #climbIn}). Their
      * home is where the Depth took them from. Nothing if the ending is in use or there is no wasteland.
      */
-    public static void prepare(ServerPlayer player, ResourceKey<Level> fromLevel, Vec3 fromPos) {
+    public static void prepare(ServerPlayer player, TrialRuns.Run run) {
         ServerLevel level = player.server.getLevel(Wasteland.KEY);
-        if (event != null || level == null) {
+        if (events.containsKey(run.id) || level == null) {
             return;
         }
-        event = new Event(player, fromLevel, fromPos);
-        event.prepared = true;
-        event.ticks = FADE_TICKS - 1;
-        level.getChunkSource().addRegionTicket(SHORE_TICKET, SHORE_CHUNK, SHORE_CHUNKS, SHORE_CHUNK);
+        Event e = new Event(player, run);
+        e.prepared = true;
+        e.ticks = FADE_TICKS - 1;
+        events.put(run.id, e);
+        level.getChunkSource().addRegionTicket(SHORE_TICKET, e.shoreChunk(), SHORE_CHUNKS, e.shoreChunk());
         Tremor.LOGGER.info("belly ending: the shore made ready ahead of the climb out");
     }
 
     /** Whether the shore made ready for this player can take them now. */
     public static boolean readyFor(ServerPlayer player) {
-        Event e = event;
-        return e != null && e.prepared && e.player.equals(player.getUUID()) && e.phase == Phase.ENTERING && e.pose == null;
+        Event e = of(player.getUUID());
+        return e != null && e.prepared && e.phase == Phase.ENTERING && e.pose == null;
     }
 
     /**
@@ -459,7 +521,7 @@ public final class BellyEnding {
      */
     public static void climbIn(ServerPlayer player, double along, double across, double up, float yaw, float pitch,
                                int colour) {
-        Event e = event;
+        Event e = of(player.getUUID());
         if (!readyFor(player)) {
             return;
         }
@@ -470,32 +532,29 @@ public final class BellyEnding {
         }
     }
 
-    /** Whether the ending holds a player now. */
-    public static boolean busy() {
-        return event != null;
-    }
-
-    public static boolean enterFromDark(ServerPlayer player) {
-        if (event != null || player.server.getLevel(Wasteland.KEY) == null) {
+    public static boolean enterFromDark(ServerPlayer player, TrialRuns.Run run) {
+        if (events.containsKey(run.id) || player.server.getLevel(Wasteland.KEY) == null) {
             return false;
         }
-        event = new Event(player);
-        event.ticks = FADE_TICKS - 1;
+        Event e = new Event(player, run);
+        e.ticks = FADE_TICKS - 1;
+        events.put(run.id, e);
         return true;
     }
 
     // ---- the timeline ----
 
     public static void onServerTick(ServerTickEvent.Post tick) {
-        Event e = event;
-        if (e == null) {
-            return;
+        for (Event e : List.copyOf(events.values())) {
+            tick(e, tick.getServer());
         }
-        MinecraftServer server = tick.getServer();
-        ServerPlayer player = server.getPlayerList().getPlayer(e.player);
+    }
+
+    private static void tick(Event e, MinecraftServer server) {
+        ServerPlayer player = server.getPlayerList().getPlayer(e.m.player);
         ServerLevel level = server.getLevel(Wasteland.KEY);
         if (player == null || level == null) {
-            end(server, false);
+            end(e, server, false);
             return;
         }
         e.ticks++;
@@ -516,6 +575,15 @@ public final class BellyEnding {
     }
 
     private static void entering(Event e, ServerPlayer player, ServerLevel level) {
+        if (e.far == null && e.ticks >= FADE_TICKS && !TrialRuns.build(e.run)) {
+            // Another run's heavy build goes on: this shore waits its turn, under the black or the climb's cover.
+            if (!e.waited) {
+                e.waited = true;
+                Tremor.LOGGER.info("belly ending: {} waits for another run's build", e.run);
+            }
+            e.ticks--;
+            return;
+        }
         // Made ready ahead of the climb out, while the player watches the cave's roof fall: a few milliseconds a tick,
         // so the server never stalls there. Under the black (no cave before it) all at once, as ever.
         BUDGET.start(e.prepared ? PREPARE_NANOS : Long.MAX_VALUE / 4);
@@ -524,11 +592,11 @@ public final class BellyEnding {
         }
         if (e.restoreDx != Integer.MAX_VALUE) {
             // Whatever an earlier visit left (the level is saved) is put back to the plain first.
-            e.restoreDx = WastelandScene.restoreRows(level, HOLE_X, HOLE_Z, e.restoreDx, BUDGET);
+            e.restoreDx = WastelandScene.restoreRows(level, e.holeX, e.holeZ, e.restoreDx, BUDGET);
             if (e.restoreDx > WastelandScene.AREA) {
                 e.restoreDx = Integer.MAX_VALUE;
                 long t0 = System.nanoTime();
-                e.forming = new WastelandScene.Forming(level, HOLE_X, HOLE_Z, BellyLayout.mix(e.seed, 2), false);
+                e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2), false);
                 Tremor.LOGGER.info("belly ending: restored in {} server ticks, the forming laid out in {} ms",
                         e.ticks - FADE_TICKS + 1, (System.nanoTime() - t0) / 1_000_000);
             }
@@ -539,7 +607,7 @@ public final class BellyEnding {
                     e.formed = true;
                     // The oil that chased the player through the tunnels was this pool draining down into them.
                     long t0 = System.nanoTime();
-                    e.draining = WastelandScene.drain(level, HOLE_X, HOLE_Z, BellyLayout.mix(e.seed, 2));
+                    e.draining = WastelandScene.drain(level, e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2));
                     Tremor.LOGGER.info("belly ending: the pool formed and drained in {} server ticks (the drain {} ms)",
                             e.ticks - FADE_TICKS, (System.nanoTime() - t0) / 1_000_000);
                     if (!e.prepared) {
@@ -556,11 +624,12 @@ public final class BellyEnding {
             Tremor.LOGGER.info("belly ending: the tide bands laid in {} ms", (System.nanoTime() - t0) / 1_000_000);
         } else if (e.formed && e.far == null) {
             ready(e, level);
+            TrialRuns.built(e.run);
             if (!e.prepared || e.pose != null) {
                 land(e, player, level);
             }
         } else if (e.prepared && e.arrivedAt < 0 && e.pose == null && !tremor.depth.Depth.is(player.level())) {
-            end(player.server, false); // the run ended some other way: no climb out after all
+            end(e, player.server, false); // the run ended some other way: no climb out after all
         } else if (!e.prepared && e.arrivedAt >= 0 && e.ticks == e.arrivedAt + ARRIVE_TICKS) {
             blackout(player, false, FADE_TICKS);
             e.phase = Phase.SHORE;
@@ -579,8 +648,8 @@ public final class BellyEnding {
         e.arriveAngle = Math.round(e.arriveAngle / (Math.PI / 2)) * (Math.PI / 2);
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge)
                 + (ShoreCaches.look == ShoreCaches.Look.RUBBLE ? ARRIVE_BEYOND : ARRIVE_BACK);
-        int cx = (int) Math.floor(HOLE_X + 0.5 + Math.cos(e.arriveAngle) * r);
-        int cz = (int) Math.floor(HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * r);
+        int cx = (int) Math.floor(e.holeX + 0.5 + Math.cos(e.arriveAngle) * r);
+        int cz = (int) Math.floor(e.holeZ + 0.5 + Math.sin(e.arriveAngle) * r);
         // On the upper terrace, out of reach of the last of the oil going down over the lower ones, and the ground
         // before it toward the lake too: out (or in) to it.
         int upper = WastelandScene.TOP - WastelandScene.DRAIN_DROP + 2;
@@ -588,8 +657,8 @@ public final class BellyEnding {
         for (int k = 0; k <= 24 && (WastelandScene.ringTop(level, cx, cz) != upper
                 || WastelandScene.ringTop(level, (int) Math.floor(cx + 0.5 + 2 * ox), (int) Math.floor(cz + 0.5 + 2 * oz)) != upper); k++) {
             double rk = r + (k % 2 == 0 ? k / 2 : -(k + 1) / 2) * 0.8;
-            cx = (int) Math.floor(HOLE_X + 0.5 + Math.cos(e.arriveAngle) * rk);
-            cz = (int) Math.floor(HOLE_Z + 0.5 + Math.sin(e.arriveAngle) * rk);
+            cx = (int) Math.floor(e.holeX + 0.5 + Math.cos(e.arriveAngle) * rk);
+            cz = (int) Math.floor(e.holeZ + 0.5 + Math.sin(e.arriveAngle) * rk);
         }
         // The fissure the cave's way out comes up in, its mouth here.
         e.far = WastelandScene.climbOut(level, cx, cz, e.arriveAngle, BellyLayout.mix(e.seed, 7));
@@ -638,8 +707,8 @@ public final class BellyEnding {
         }
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
-        PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.SHORE, HOLE_X + 0.5,
-                WastelandScene.TOP + 1, HOLE_Z + 0.5, level.getGameTime() - 40));
+        PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.SHORE, e.holeX + 0.5,
+                WastelandScene.TOP + 1, e.holeZ + 0.5, level.getGameTime() - 40));
         e.waiting.addAll(Belly.mobsOf(player.server, player.getUUID()));
         // The biggest first, right in front of the player: a horse or a villager reads where a cat is a speck.
         e.waiting.stream().max(java.util.Comparator.comparingDouble(BellyEnding::bulk)).ifPresent(big -> {
@@ -676,16 +745,16 @@ public final class BellyEnding {
      */
     private static void strand(Event e, ServerLevel level, ServerPlayer player) {
         Random random = new Random(BellyLayout.mix(e.seed, 9));
-        ServerLevel home = player.server.getLevel(e.fromLevel);
+        ServerLevel home = player.server.getLevel(e.m.fromLevel);
         List<net.minecraft.world.level.block.state.BlockState> ground = home == null ? List.of()
-                : ShoreCaches.groundAt(home, BlockPos.containing(e.fromPos));
+                : ShoreCaches.groundAt(home, BlockPos.containing(e.m.fromPos));
         int n = STRANDED + random.nextInt(STRANDED + 1);
         for (int i = 0; i < n; i++) {
             double angle = e.arriveAngle + (i < n * 2 / 3 ? (random.nextDouble() - 0.5) * 1.6 : random.nextDouble() * 2 * Math.PI);
             double inner = WastelandScene.drainedOuter(angle, e.phaseOfEdge);
             double out = PoolEdge.outer(angle, e.phaseOfEdge) - inner;
             double r = inner + 1 + (out - 3) * random.nextDouble();
-            double x = HOLE_X + 0.5 + Math.cos(angle) * r, z = HOLE_Z + 0.5 + Math.sin(angle) * r;
+            double x = e.holeX + 0.5 + Math.cos(angle) * r, z = e.holeZ + 0.5 + Math.sin(angle) * r;
             int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
             long seed = random.nextLong(), second = random.nextLong();
             if (WastelandScene.ringTop(level, bx, bz) == Integer.MIN_VALUE
@@ -708,7 +777,7 @@ public final class BellyEnding {
         var table = level.getServer().reloadableRegistries().getLootTable(OLD_LOOT);
         return table.getRandomItems(new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
-                        new Vec3(HOLE_X + 0.5, WastelandScene.TOP + 1, HOLE_Z + 0.5))
+                        new Vec3(HOLE_X + 0.5, WastelandScene.TOP + 1, HOLE_Z + 0.5)) // slot 0's: only a loot origin
                 .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST), seed);
     }
 
@@ -730,8 +799,8 @@ public final class BellyEnding {
      */
     private static BlockPos edge(Event e, double angle, double beyond) {
         double r = WastelandScene.drainedOuter(angle, e.phaseOfEdge) + beyond;
-        return BlockPos.containing(HOLE_X + 0.5 + Math.cos(angle) * r, WastelandScene.TOP - WastelandScene.DRAIN_DROP,
-                HOLE_Z + 0.5 + Math.sin(angle) * r);
+        return BlockPos.containing(e.holeX + 0.5 + Math.cos(angle) * r, WastelandScene.TOP - WastelandScene.DRAIN_DROP,
+                e.holeZ + 0.5 + Math.sin(angle) * r);
     }
 
     /**
@@ -751,9 +820,9 @@ public final class BellyEnding {
         double[] far = BellyLayout.flanks(e.oldSeed, m, n == 0 ? 0 : CACHE_WIDTH / 2 + OLD_GAP,
                 n == 0 ? CACHE_WIDTH / 2 : OLD_WIDTH);
         double[][] about = BellyLayout.caches(BellyLayout.mix(e.seed, 6), n, m, ARRIVE_BACK);
-        ServerLevel home = player.server.getLevel(e.fromLevel);
+        ServerLevel home = player.server.getLevel(e.m.fromLevel);
         List<net.minecraft.world.level.block.state.BlockState> ground = home == null ? List.of()
-                : ShoreCaches.groundAt(home, BlockPos.containing(e.fromPos));
+                : ShoreCaches.groundAt(home, BlockPos.containing(e.m.fromPos));
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge);
         for (int i = 0; i < n + m; i++) {
             boolean old = i >= n;
@@ -792,8 +861,8 @@ public final class BellyEnding {
             }
             double d = WastelandScene.drainedOuter(angle, e.phaseOfEdge) + beyond;
             ShoreCaches.Cache cache = ShoreCaches.lay(level, player, old, rubble ? column.getX() + 0.5
-                    : HOLE_X + 0.5 + Math.cos(angle) * d, rubble ? column.getZ() + 0.5
-                    : HOLE_Z + 0.5 + Math.sin(angle) * d, seed, held, pos, ground);
+                    : e.holeX + 0.5 + Math.cos(angle) * d, rubble ? column.getZ() + 0.5
+                    : e.holeZ + 0.5 + Math.sin(angle) * d, seed, held, pos, ground);
             e.caches.add(cache);
             Tremor.LOGGER.info("belly ending: {} {} cache at {} {} with {}", old ? "old" : "own", cache.look,
                     String.format(java.util.Locale.ROOT, "%.1f", cache.x), String.format(java.util.Locale.ROOT, "%.1f",
@@ -806,7 +875,7 @@ public final class BellyEnding {
             status(player, "SHORE"); // a few ticks after the cave's "OUT", so a script waiting for each sees both
         }
         tickShore(e, player, level);
-        if (Math.hypot(player.getX() - (HOLE_X + 0.5), player.getZ() - (HOLE_Z + 0.5)) <= LIGHT_REACH) {
+        if (Math.hypot(player.getX() - (e.holeX + 0.5), player.getZ() - (e.holeZ + 0.5)) <= LIGHT_REACH) {
             leave(e, player);
         }
     }
@@ -934,7 +1003,7 @@ public final class BellyEnding {
         mob.addTag(SHADE);
         mob.setPersistenceRequired();
         // Toward the abyss, then a little aside, as if looking about.
-        float yaw = (float) Math.toDegrees(Math.atan2(-(HOLE_X + 0.5 - riser.x), HOLE_Z + 0.5 - riser.z)) + 180
+        float yaw = (float) Math.toDegrees(Math.atan2(-(e.holeX + 0.5 - riser.x), e.holeZ + 0.5 - riser.z)) + 180
                 + (float) (BellyLayout.hash(slot, 13, e.seed) - 0.5) * 120;
         startRise(riser, yaw);
         level.addFreshEntity(mob);
@@ -1015,8 +1084,8 @@ public final class BellyEnding {
      * smoothly with a low sound, and it is marked to come home; the lure spends a use. False if it is not one.
      */
     public static boolean take(ServerPlayer player, Mob mob, ItemStack lure) {
-        Event e = event;
-        if (e == null || e.phase != Phase.SHORE || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null || e.phase != Phase.SHORE) {
             return false;
         }
         for (Riser r : e.risers) {
@@ -1096,41 +1165,41 @@ public final class BellyEnding {
     private static void goHome(Event e, ServerPlayer player, ServerLevel wasteland) {
         PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);
         endShore(e, player, wasteland);
-        ServerLevel home = player.server.getLevel(e.fromLevel);
+        ServerLevel home = player.server.getLevel(e.m.fromLevel);
         if (home == null) {
             home = player.server.overworld();
         }
-        BlockPos under = BlockPos.containing(e.fromPos).below();
-        double x = e.fromPos.x, y = e.fromPos.y, z = e.fromPos.z;
-        float yaw = e.fromYaw;
+        BlockPos under = BlockPos.containing(e.m.fromPos).below();
+        double x = e.m.fromPos.x, y = e.m.fromPos.y, z = e.m.fromPos.z;
+        float yaw = e.m.fromYaw;
         double[] shore = tremor.lair.Lairs.shore(home, player.getUUID());
         if (shore != null) {
             // Taken through a lair, they were brought back to the bottom of its oil: out on its shore instead, under
             // the black, its oil and stain the pool here (the win ends it once they are home, out of its oil).
-            e.lair = e.up = true;
+            e.m.lair = e.m.up = true;
             x = shore[0];
             y = shore[1];
             z = shore[2];
             yaw = (float) shore[3];
-            e.homeY = y;
+            e.m.homeY = y;
         } else {
             // The one column the player rises through is real oil; the rest of what is seen is the stain over the ground.
-            e.pool = new OilPatch(home, under, 0, 0, 1);
-            e.centre = e.pool.at(under.getX(), under.getZ());
-            if (e.centre != null) {
-                int depth = e.pool.deepen(e.centre, HOME_DEPTH);
-                x = e.centre.top.getX() + 0.5;
-                z = e.centre.top.getZ() + 0.5;
-                y = e.centre.top.getY() - depth + 1 + 0.05;
-                e.target = e.centre.top.getY() + 1.04;
-                e.homeY = e.centre.top.getY() + 1;
+            e.m.pool = new OilPatch(home, under, 0, 0, 1);
+            e.m.centre = e.m.pool.at(under.getX(), under.getZ());
+            if (e.m.centre != null) {
+                int depth = e.m.pool.deepen(e.m.centre, HOME_DEPTH);
+                x = e.m.centre.top.getX() + 0.5;
+                z = e.m.centre.top.getZ() + 0.5;
+                y = e.m.centre.top.getY() - depth + 1 + 0.05;
+                e.m.target = e.m.centre.top.getY() + 1.04;
+                e.m.homeY = e.m.centre.top.getY() + 1;
             } else {
-                e.up = true; // no ground to rise out of: standing where they were
-                e.homeY = e.fromPos.y;
+                e.m.up = true; // no ground to rise out of: standing where they were
+                e.m.homeY = e.m.fromPos.y;
             }
         }
-        e.homeX = x;
-        e.homeZ = z;
+        e.m.homeX = x;
+        e.m.homeZ = z;
         moving = true;
         try {
             player.teleportTo(home, x, y, z, Set.of(), yaw, 0);
@@ -1142,8 +1211,8 @@ public final class BellyEnding {
         player.setAirSupply(player.getMaxAirSupply());
         e.phase = Phase.HOME;
         e.ticks = 0;
-        Tremor.LOGGER.info("belly ending: home, {}, {} to come", e.lair ? String.format(java.util.Locale.ROOT,
-                "on the lair's shore at %.1f %.1f %.1f", x, y, z) : e.centre != null ? "a column of oil" : "no column",
+        Tremor.LOGGER.info("belly ending: home, {}, {} to come", e.m.lair ? String.format(java.util.Locale.ROOT,
+                "on the lair's shore at %.1f %.1f %.1f", x, y, z) : e.m.centre != null ? "a column of oil" : "no column",
                 e.taken.size());
         status(player, "HOME");
     }
@@ -1153,29 +1222,29 @@ public final class BellyEnding {
         if (e.ticks == 2) {
             blackout(player, false, FADE_TICKS + 10);
         }
-        if (e.ticks == STAIN_AT && !e.lair) {
-            e.homeStain = nextStain++;
-            e.homeStart = level.getGameTime();
-            stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, -1, 0, 0);
-            tremor.sound.TrialCues.stain(level, e.homeX, e.homeY, e.homeZ, false);
+        if (e.ticks == STAIN_AT && !e.m.lair) {
+            e.m.homeStain = nextStain++;
+            e.m.homeStart = level.getGameTime();
+            stain(player, e.m.homeStain, e.m.homeX, e.m.homeY, e.m.homeZ, e.m.homeStart, -1, 0, 0);
+            tremor.sound.TrialCues.stain(level, e.m.homeX, e.m.homeY, e.m.homeZ, false);
         }
-        if (e.ticks == LIFT_AT && !e.up) {
-            PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.RISE, 0, e.target, 0, 0));
+        if (e.ticks == LIFT_AT && !e.m.up) {
+            PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.RISE, 0, e.m.target, 0, 0));
         }
         // Up once the feet are clear of the column's top block, so the ground can come back under them.
-        boolean clear = e.centre != null && player.getY() >= e.centre.top.getY() + 1 - 0.005;
-        if (!e.up && e.ticks > LIFT_AT && (clear || e.ticks > LIFT_AT + LIFT_TIMEOUT)) {
-            e.up = true;
-            e.upAt = e.ticks;
+        boolean clear = e.m.centre != null && player.getY() >= e.m.centre.top.getY() + 1 - 0.005;
+        if (!e.m.up && e.ticks > LIFT_AT && (clear || e.ticks > LIFT_AT + LIFT_TIMEOUT)) {
+            e.m.up = true;
+            e.m.upAt = e.ticks;
             if (clear) {
-                e.pool.restoreNow(); // the column as it was: only the stain is left round them
+                e.m.pool.restoreNow(); // the column as it was: only the stain is left round them
             }
             PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);
             status(player, "UP");
         }
-        if (e.up && e.nextHome < e.taken.size() && e.ticks >= Math.max(e.upAt, STAIN_AT + 20) + HOME_FIRST
-                + e.nextHome * HOME_EVERY) {
-            surface(e, player, level, e.taken.get(e.nextHome++));
+        if (e.m.up && e.m.nextHome < e.taken.size() && e.ticks >= Math.max(e.m.upAt, STAIN_AT + 20) + HOME_FIRST
+                + e.m.nextHome * HOME_EVERY) {
+            surface(e, player, level, e.taken.get(e.m.nextHome++));
         }
         for (Riser r : e.risers) {
             if (r.state != 0) {
@@ -1186,27 +1255,27 @@ public final class BellyEnding {
             drip(level, r.mob, r.toY, 2);
             if (r.t >= HOME_RISE) {
                 settle(r);
-                e.lastRiseEnd = e.ticks;
+                e.m.lastRiseEnd = e.ticks;
             }
         }
-        boolean allUp = e.up && e.nextHome >= e.taken.size() && e.risers.stream().allMatch(r -> r.state != 0);
-        if (e.lair && allUp && e.ticks >= Math.max(STAIN_AT + 40, e.lastRiseEnd) + HOME_HOLD) {
+        boolean allUp = e.m.up && e.m.nextHome >= e.taken.size() && e.risers.stream().allMatch(r -> r.state != 0);
+        if (e.m.lair && allUp && e.ticks >= Math.max(STAIN_AT + 40, e.m.lastRiseEnd) + HOME_HOLD) {
             Tremor.LOGGER.info("belly ending: done, on the lair's shore");
             status(player, "DONE");
-            event = null;
+            events.remove(e.run.id);
             return;
         }
-        if (allUp && e.homeRecede < 0 && e.homeStain >= 0
-                && e.ticks >= Math.max(Math.max(e.upAt, STAIN_AT + 40), e.lastRiseEnd) + HOME_HOLD) {
-            e.homeRecede = level.getGameTime();
-            stain(player, e.homeStain, e.homeX, e.homeY, e.homeZ, e.homeStart, e.homeRecede, HOME_RECEDE, 0);
-            tremor.sound.TrialCues.stain(level, e.homeX, e.homeY, e.homeZ, true);
+        if (allUp && e.m.homeRecede < 0 && e.m.homeStain >= 0
+                && e.ticks >= Math.max(Math.max(e.m.upAt, STAIN_AT + 40), e.m.lastRiseEnd) + HOME_HOLD) {
+            e.m.homeRecede = level.getGameTime();
+            stain(player, e.m.homeStain, e.m.homeX, e.m.homeY, e.m.homeZ, e.m.homeStart, e.m.homeRecede, HOME_RECEDE, 0);
+            tremor.sound.TrialCues.stain(level, e.m.homeX, e.m.homeY, e.m.homeZ, true);
             status(player, "RECEDE");
         }
-        if (e.homeRecede >= 0 && level.getGameTime() >= e.homeRecede + HOME_RECEDE) {
+        if (e.m.homeRecede >= 0 && level.getGameTime() >= e.m.homeRecede + HOME_RECEDE) {
             Tremor.LOGGER.info("belly ending: done, the ground whole");
             status(player, "DONE");
-            event = null;
+            events.remove(e.run.id);
         }
     }
 
@@ -1228,12 +1297,12 @@ public final class BellyEnding {
         // Where there is room on the stain: in front of where the player faces (seen without turning), away from the
         // player and those already up, on ground. Minecraft's yaw 0 looks along +z, so the look is at yaw + 90 degrees.
         double facing = Math.toRadians(player.getYRot() + 90);
-        double x = e.homeX, z = e.homeZ, top = e.homeY, bestRoom = -1;
+        double x = e.m.homeX, z = e.m.homeZ, top = e.m.homeY, bestRoom = -1;
         for (int k = 0; k < 24; k++) {
             double a = facing + (level.random.nextDouble() - 0.5) * 2 * HOME_SPREAD;
             double d = HOME_RIM_IN + (HOME_RIM_OUT - HOME_RIM_IN) * level.random.nextDouble();
-            double cx = Math.floor(e.homeX + Math.cos(a) * d) + 0.5, cz = Math.floor(e.homeZ + Math.sin(a) * d) + 0.5;
-            double ground = ground(level, (int) Math.floor(cx), (int) Math.floor(e.homeY), (int) Math.floor(cz));
+            double cx = Math.floor(e.m.homeX + Math.cos(a) * d) + 0.5, cz = Math.floor(e.m.homeZ + Math.sin(a) * d) + 0.5;
+            double ground = ground(level, (int) Math.floor(cx), (int) Math.floor(e.m.homeY), (int) Math.floor(cz));
             if (Double.isNaN(ground) || !level.getFluidState(BlockPos.containing(cx, ground, cz)).isEmpty()) {
                 continue; // not up into a lair's oil on its shore
             }
@@ -1304,25 +1373,23 @@ public final class BellyEnding {
     }
 
     /** Ends the ending at once, whatever its phase: everything put back, the player home if still away. */
-    private static void end(MinecraftServer server, boolean bringHome) {
-        Event e = event;
-        event = null;
-        if (e == null) {
+    private static void end(Event e, MinecraftServer server, boolean bringHome) {
+        if (e == null || events.remove(e.run.id) == null) {
             return;
         }
-        ServerPlayer player = server.getPlayerList().getPlayer(e.player);
+        ServerPlayer player = server.getPlayerList().getPlayer(e.m.player);
         ServerLevel wasteland = server.getLevel(Wasteland.KEY);
         if (e.prepared && wasteland != null) {
-            wasteland.getChunkSource().removeRegionTicket(SHORE_TICKET, SHORE_CHUNK, SHORE_CHUNKS, SHORE_CHUNK);
+            wasteland.getChunkSource().removeRegionTicket(SHORE_TICKET, e.shoreChunk(), SHORE_CHUNKS, e.shoreChunk());
         }
         if (e.phase != Phase.HOME && wasteland != null) {
             endShore(e, player, wasteland);
             if (bringHome && player != null && Wasteland.is(player.level())) {
-                ServerLevel home = server.getLevel(e.fromLevel);
+                ServerLevel home = server.getLevel(e.m.fromLevel);
                 moving = true;
                 try {
-                    player.teleportTo(home != null ? home : server.overworld(), e.fromPos.x, e.fromPos.y, e.fromPos.z,
-                            Set.of(), e.fromYaw, e.fromPitch);
+                    player.teleportTo(home != null ? home : server.overworld(), e.m.fromPos.x, e.m.fromPos.y, e.m.fromPos.z,
+                            Set.of(), e.m.fromYaw, e.m.fromPitch);
                 } finally {
                     moving = false;
                 }
@@ -1333,11 +1400,11 @@ public final class BellyEnding {
                     settle(r);
                 }
             }
-            if (e.centre != null) {
-                e.pool.fill(e.centre);
+            if (e.m.centre != null) {
+                e.m.pool.fill(e.m.centre);
             }
-            if (e.pool != null) {
-                e.pool.restoreNow();
+            if (e.m.pool != null) {
+                e.m.pool.restoreNow();
             }
         }
         if (player != null) {
@@ -1346,15 +1413,16 @@ public final class BellyEnding {
     }
 
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent logout) {
-        if (event != null && event.player.equals(logout.getEntity().getUUID())) {
-            end(logout.getEntity().getServer(), true);
+        Event e = of(logout.getEntity().getUUID());
+        if (e != null) {
+            end(e, logout.getEntity().getServer(), true);
         }
     }
 
     public static void onLivingDeath(LivingDeathEvent death) {
-        if (event != null && event.player.equals(death.getEntity().getUUID())
-                && death.getEntity() instanceof ServerPlayer player) {
-            end(player.server, false);
+        Event e = of(death.getEntity().getUUID());
+        if (e != null && death.getEntity() instanceof ServerPlayer player) {
+            end(e, player.server, false);
             blackout(player, false, 0);
         }
     }
@@ -1366,8 +1434,8 @@ public final class BellyEnding {
      * on. True if {@code player} is the ending's.
      */
     public static boolean taken(ServerPlayer player) {
-        Event e = event;
-        if (e == null || !e.player.equals(player.getUUID())) {
+        Event e = of(player.getUUID());
+        if (e == null) {
             return false;
         }
         if (e.phase == Phase.SHORE) {
@@ -1377,15 +1445,17 @@ public final class BellyEnding {
     }
 
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent change) {
-        if (!moving && event != null && event.player.equals(change.getEntity().getUUID())
-                && change.getEntity() instanceof ServerPlayer player) {
-            end(player.server, false);
+        Event e = of(change.getEntity().getUUID());
+        if (!moving && e != null && change.getEntity() instanceof ServerPlayer player) {
+            end(e, player.server, false);
             blackout(player, false, 0);
         }
     }
 
     public static void onServerStopping(ServerStoppingEvent stopping) {
-        end(stopping.getServer(), true);
+        for (Event e : List.copyOf(events.values())) {
+            end(e, stopping.getServer(), true);
+        }
     }
 
     /** A copy of the shore saved by a server stopped mid-ending never comes back. */
@@ -1417,9 +1487,8 @@ public final class BellyEnding {
     }
 
     private static void clicked(net.minecraft.world.entity.player.Player by, BlockPos pos) {
-        Event e = event;
-        if (e != null && e.phase == Phase.SHORE && by instanceof ServerPlayer player && e.player.equals(player.getUUID())
-                && Wasteland.is(player.level())) {
+        Event e = by instanceof ServerPlayer p ? of(p.getUUID()) : null;
+        if (e != null && e.phase == Phase.SHORE && by instanceof ServerPlayer player && Wasteland.is(player.level())) {
             ShoreCaches.click(e.caches, player.serverLevel(), player, pos);
         }
     }

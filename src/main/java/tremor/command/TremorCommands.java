@@ -383,7 +383,7 @@ public final class TremorCommands {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!tremor.entity.Ritual.start(player, focus, shards)) {
             ctx.getSource().sendFailure(Component.literal(tremor.depth.TrialRules.busy(player)
-                    ? "The trial holds another player" : "A ritual runs here already"));
+                    ? "The trial cannot take you now" : "A ritual runs here already"));
             return 0;
         }
         answer(ctx.getSource(), () -> Component.literal("The ground falls still"));
