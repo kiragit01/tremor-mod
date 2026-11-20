@@ -97,8 +97,9 @@ public final class Traps {
             case BREAK -> {
                 Tremor.LOGGER.info("Tremor #{} of mass {} does not fit into the node at {}: the thumper breaks",
                         entity.instance(), entity.mass(), at.toShortString());
+                ItemStack taken = new ItemStack(level.getBlockState(thumper).getBlock()); // a look's variant too
                 level.destroyBlock(thumper, false);
-                Belly.keep(level, new ItemStack(TremorBlocks.THUMPER_ITEM.get()), null); // what it takes is its own
+                Belly.keep(level, taken, null); // what it takes is its own
             }
             case TEAR -> {
                 entity.setMass(entity.mass() - 1);
@@ -373,6 +374,7 @@ public final class Traps {
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("trap")
+                .then(tremor.block.TrapLook.command())
                 .then(Commands.literal("node").executes(ctx -> give(ctx.getSource(), 0))
                         .then(Commands.argument("held", IntegerArgumentType.integer(0, 64))
                                 .executes(ctx -> give(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "held")))))
