@@ -58,8 +58,8 @@ public final class Summons {
     /** The clock of each tremor of the level, by instance. */
     private static final Map<ServerLevel, Map<Integer, Summon.Clock>> CLOCKS = new HashMap<>();
     private static final Map<ServerLevel, List<Call>> CALLS = new HashMap<>();
-    /** The instances whose clocks hold in silence now, for the log. */
-    private static final java.util.Set<Integer> HOLDING = new java.util.HashSet<>();
+    /** The instances of each level whose clocks hold in silence now, for the log. */
+    private static final Map<ServerLevel, java.util.Set<Integer>> HOLDING = new HashMap<>();
 
     private Summons() {
     }
@@ -129,6 +129,7 @@ public final class Summons {
         boolean on = TremorConfig.COMMON.summon.enabled.get();
         double after = TremorConfig.COMMON.summon.afterSeconds.get();
         java.util.Set<Integer> seen = new java.util.HashSet<>();
+        java.util.Set<Integer> holding = HOLDING.computeIfAbsent(level, l -> new java.util.HashSet<>());
         for (TremorRuntime runtime : List.copyOf(TremorManager.runtimes(level))) {
             TremorEntity entity = runtime.entity();
             if (entity == null || !on || entity.leaving() || !entity.aiEnabled() || entity.parent() != 0
@@ -146,16 +147,19 @@ public final class Summons {
             boolean counting = !took && !quiet && entity.stage().ordinal() >= Stage.HUNTING.ordinal()
                     && !tremor.core.behavior.Mass.huge(entity.mass());
             if (quiet && clock.seconds() > 0 && !took && entity.stage().ordinal() >= Stage.HUNTING.ordinal()
-                    && HOLDING.add(entity.instance())) {
+                    && holding.add(entity.instance())) {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d's clock holds at %.1f s (nothing "
                         + "heard for %.0f s)", entity.instance(), clock.seconds(),
                         TremorConfig.COMMON.summon.quietSeconds.get()));
-            } else if (counting && HOLDING.remove(entity.instance())) {
+            } else if (counting && holding.remove(entity.instance())) {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d heard something: its clock runs on "
                         + "from %.1f s", entity.instance(), clock.seconds()));
             }
             if (clock.tick(TremorRuntime.TICK_SECONDS, entity.stage(), took, entity.mass(), waiting, quiet, after)) {
                 call(level, runtime, after, now);
+            } else if ((int) (clock.seconds() / 10) > (int) (before / 10)) {
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d's clock at %.0f s of %.0f",
+                        entity.instance(), clock.seconds(), after));
             } else if (before >= 5 && clock.seconds() == 0) {
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Summon: tremor #%d's clock starts again after %.0f s "
                         + "(%s)", entity.instance(), before, took ? "it took someone" : entity.stage().ordinal()
@@ -163,7 +167,7 @@ public final class Summons {
             }
         }
         clocks.keySet().retainAll(seen);
-        HOLDING.retainAll(seen);
+        holding.retainAll(seen);
     }
 
     /** {@code runtime}'s tremor calls: it stands, rumbles, its ring goes out a moment later; one more answers. */
@@ -357,12 +361,14 @@ public final class Summons {
     static void clear() {
         CLOCKS.clear();
         CALLS.clear();
+        HOLDING.clear();
     }
 
     /** Forgets the calls and clocks of a level (it unloads). */
     static void forget(ServerLevel level) {
         CLOCKS.remove(level);
         CALLS.remove(level);
+        HOLDING.remove(level);
     }
 
     private static List<Call> calls(ServerLevel level) {

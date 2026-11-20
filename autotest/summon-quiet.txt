@@ -1,5 +1,6 @@
-# summon quiet: case b with the quiet hold (summon.quietSeconds 8). The loop for 75 s (past the first call), then the
-# player sprints straight 5 s and sneaks 10 s aside (basefix: 0/3 caught) and stands silent 20 s, jumps once, stands 20 s, then jumps every 4 s for 60 s.
+# summon quiet: the quiet hold (summon.quietSeconds 8). The sprint-jump loop for 75 s (past the first call and merge),
+# then the player is teleported 28 blocks to the side (outward; for the proof, the chase is not fought) onto a patch of
+# wool (a ring's echo finds nobody on wool) and stands silent 40 s, then sprint-jumps the loop again for 60 s.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=summon-quiet.txt -Ptremor_autotest_timeout=900
 cmd gamerule sendCommandFeedback true
 cmd difficulty normal
@@ -250,44 +251,172 @@ wait 15
 look 100 0
 release
 cmd say SUMMON case b silent
+cmd fill ^26 ^-1 ^-2 ^30 ^-1 ^2 minecraft:white_wool
+cmd tp @s ^28 ^ ^
+wait 800
+cmd say SUMMON noise again: the loop
+press forward+sprint+jump
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
 look 0 0
-hold forward+sprint 100
-hold sneak+left 200
-wait 400
-cmd say SUMMON one jump
-hold jump 3
-wait 400
-cmd say SUMMON jumping every 4 s
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
-hold jump 3
-wait 77
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+release
 cmd say SUMMON case b end
 cmd tremor info
 cmd tremor awaken stop
