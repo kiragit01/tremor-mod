@@ -286,7 +286,7 @@ class SurfaceGraphTest {
         assertTrue(graph.isNode(0, 0, 0)); // still ground
         assertEquals(List.of(skin(-1, 0, 0, 1), skin(1, 0, 0, 1)), edges(graph, 0, 0, 0));
         assertFalse(edges(graph, 0, 0, -1).contains(skin(0, 0, 0, 1)));
-        assertTrue(edges(graph, 0, 0, -1).contains(skin(1, 0, 0, 1))); // beside it all stays
+        assertTrue(edges(graph, 0, 0, -1).contains(skin(1, 0, 0, SQRT2))); // beside it all stays
         assertTrue(new VoxelCache(view).barriersSolid().isSolid(0, 1, 0)); // a line of sight meets it
     }
 
