@@ -99,6 +99,11 @@ public final class Gnaw {
     /** Ticks its bump has stood with the prey near and something between. */
     private int still;
     private boolean gnawing;
+    /**
+     * Come to a stand at what stands between it and a prey whose sound it could not get to (the way partial,
+     * {@link TremorRuntime#soundCut}): it stays and settles to gnaw instead of searching about (the QA's B3).
+     */
+    private boolean settling;
     /** {@link #presses}, as of the last tick. */
     private boolean presses;
     /**
@@ -170,7 +175,7 @@ public final class Gnaw {
 
     /** Whether it gnaws now, or goes up to the wall or in for the player: its brain waits, its anger holds. */
     boolean holds() {
-        return gnawing || approaching;
+        return gnawing || approaching || settling;
     }
 
     /**
@@ -214,8 +219,10 @@ public final class Gnaw {
                 approachTo = null;
             }
             still = 0;
+            settling = false;
         } else if (player == null) {
             stop(now, "the prey is gone or out of reach");
+            settling = false;
         }
         approaching = player != null && now < approachUntil && !gnawing && !entity.frenzy();
         if (approaching && now >= nextApproach) {
@@ -228,6 +235,12 @@ public final class Gnaw {
         }
         if (!gnawing) {
             still = entity.crawler().speed() < STILL_SPEED ? still + 1 : 0;
+            if (still == 0) {
+                settling = false;
+            } else if (!settling && !approaching && !entity.frenzy() && runtime.soundCut()) {
+                settling = true; // the brain waits from here: no search leg takes it off the wall
+                runtime.dropTarget(entity);
+            }
             boolean stuck = still >= (entity.frenzy() ? FRENZY_SETTLE_TICKS : SETTLE_TICKS);
             Vec3 at = entity.crawler().position();
             if (Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) > GnawRules.range(entity.frenzy())) {
@@ -246,6 +259,7 @@ public final class Gnaw {
                 return;
             }
             gnawing = true;
+            settling = false;
             approaching = false;
             approachUntil = Long.MIN_VALUE;
             approachTo = null;
@@ -276,7 +290,7 @@ public final class Gnaw {
             d.shown.discard();
         }
         drawn.clear();
-        gnawing = approaching = false;
+        gnawing = approaching = settling = false;
     }
 
     /**

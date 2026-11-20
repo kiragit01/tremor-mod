@@ -141,6 +141,8 @@ public final class TremorRuntime {
     private long diveFrom = SurfaceGraph.NO_NODE, diveTo = SurfaceGraph.NO_NODE;
     /** That route is partial: planning goes on from its end. */
     private boolean pathPartial;
+    /** The last search for a heard sound ended short of it (partial or failed): something stands in the way. */
+    private boolean soundCut;
     /** The target is a wander leg of the brain: each route planned for it is checked ({@link #brainGo}). */
     private boolean wanderRoute;
     private boolean replanRequested;
@@ -714,6 +716,14 @@ public final class TremorRuntime {
                 new Vec3(player.getX(), player.getY(), player.getZ()), player.getBbHeight());
     }
 
+    /**
+     * Whether the way to the last heard sound it went for ended short of it (a partial route or none): at a wall, it
+     * gnaws rather than searching ({@link Gnaw}).
+     */
+    boolean soundCut() {
+        return soundCut;
+    }
+
     /** Forgets the target and any search for it, and stops ({@link #halt}). */
     private void forget(TremorEntity entity) {
         search = null;
@@ -951,6 +961,7 @@ public final class TremorRuntime {
                     entity.instance(), node(done.goal()), done.expanded()));
             if (entity.targetKind() == TremorEntity.TargetKind.SOUND) {
                 pursuit.searchFailed(done.start(), done.goal(), level.getGameTime());
+                soundCut = true;
             }
             giveUp(entity, "no path (" + done.expanded() + " nodes expanded)");
             return;
@@ -982,6 +993,9 @@ public final class TremorRuntime {
         }
         pathActive = true;
         pathPartial = status == PathSearch.Status.PARTIAL;
+        if (entity.targetKind() == TremorEntity.TargetKind.SOUND) {
+            soundCut = pathPartial;
+        }
         if (requester != null) {
             tell(requester, describe(entity, done, path));
         }
