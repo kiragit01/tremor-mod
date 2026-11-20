@@ -11,29 +11,36 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
 /**
- * The lairs in the world of a level ({@link WorldLairs}), kept with it: where each is, its seed (its shape follows
- * from it, {@link tremor.core.lair.LairShape}), and whether its raid is over. A raid itself is not kept: a lair is
- * asleep again after a restart.
+ * The lairs in the world of a level ({@link WorldLairs}), kept with it: where each is, its seed and sizes (its shape
+ * follows from them, {@link tremor.core.lair.LairShape}), and whether its raid is over. A raid itself is not kept: a
+ * lair is asleep again after a restart.
  */
 public final class WorldLairData extends SavedData {
     private static final String NAME = "tremor_world_lairs";
     private static final SavedData.Factory<WorldLairData> FACTORY = new SavedData.Factory<>(WorldLairData::new,
             WorldLairData::load);
 
-    /** One lair: its middle column at {@code x, z}, the floor there at {@code y} (the first air over it). */
+    /**
+     * One lair: its mouth at {@code x, z}, the first air over the ground there at {@code y}; everything else of it lies
+     * where its shape puts it from there.
+     */
     static final class Lair {
         int id;
         int x, y, z;
         long seed;
-        int sleepers;
-        /** How many times the tunnel looked at the surface before it came out (its length, for the same shape again). */
-        int steps;
-        /** Its raid is over: the heart is gone, the tunnel shut. */
+        /** Its sizes, as the config had them when it was made: caves, sleepers round the heart and in each other cave, caches. */
+        int chambers, sleepers, sentries, caches;
+        /** It is carved (a lair whose carving a restart cut short is carved again from the start). */
+        boolean formed;
+        /** Its raid is over: the heart is gone, the way shut. */
         boolean spent;
         /** No tremor rises near it before this game time. */
         long cleansedUntil;
         long since;
+        /** Its shape, worked out once from the above ({@link WorldLairs#shape}). */
+        transient tremor.core.lair.LairShape shape;
 
+        /** How far {@code px, pz} is from its mouth (blocks, across). */
         double distance(double px, double pz) {
             return Math.hypot(px - (x + 0.5), pz - (z + 0.5));
         }
@@ -50,15 +57,19 @@ public final class WorldLairData extends SavedData {
         return lairs;
     }
 
-    Lair add(int x, int y, int z, long seed, int sleepers, int steps, long now) {
+    Lair add(int x, int y, int z, long seed, tremor.core.lair.LairShape shape, int chambers, int sleepers, int sentries,
+             int caches, long now) {
         Lair lair = new Lair();
         lair.id = ++lastId;
         lair.x = x;
         lair.y = y;
         lair.z = z;
         lair.seed = seed;
+        lair.shape = shape;
+        lair.chambers = chambers;
         lair.sleepers = sleepers;
-        lair.steps = steps;
+        lair.sentries = sentries;
+        lair.caches = caches;
         lair.since = now;
         lairs.add(lair);
         setDirty();
@@ -76,8 +87,11 @@ public final class WorldLairData extends SavedData {
             t.putInt("y", l.y);
             t.putInt("z", l.z);
             t.putLong("seed", l.seed);
+            t.putInt("chambers", l.chambers);
             t.putInt("sleepers", l.sleepers);
-            t.putInt("steps", l.steps);
+            t.putInt("sentries", l.sentries);
+            t.putInt("caches", l.caches);
+            t.putBoolean("formed", l.formed);
             t.putBoolean("spent", l.spent);
             t.putLong("cleansedUntil", l.cleansedUntil);
             t.putLong("since", l.since);
@@ -92,14 +106,20 @@ public final class WorldLairData extends SavedData {
         data.lastId = tag.getInt("lastId");
         for (Tag raw : tag.getList("lairs", Tag.TAG_COMPOUND)) {
             CompoundTag t = (CompoundTag) raw;
+            if (!t.contains("chambers")) {
+                continue; // of the first kind (one small cave): its blocks stay, the lair is forgotten
+            }
             Lair l = new Lair();
             l.id = t.getInt("id");
             l.x = t.getInt("x");
             l.y = t.getInt("y");
             l.z = t.getInt("z");
             l.seed = t.getLong("seed");
+            l.chambers = t.getInt("chambers");
             l.sleepers = t.getInt("sleepers");
-            l.steps = t.getInt("steps");
+            l.sentries = t.getInt("sentries");
+            l.caches = t.getInt("caches");
+            l.formed = t.getBoolean("formed");
             l.spent = t.getBoolean("spent");
             l.cleansedUntil = t.getLong("cleansedUntil");
             l.since = t.getLong("since");

@@ -273,14 +273,14 @@ public final class TremorBlocks {
                     .requiresCorrectToolForDrops()
                     .sound(tremor.fluid.OilEffects.BED_SOUND));
 
-    /** A vein of a lair's heart ({@link LairVeinBlock}), lit by the pulse that runs along it on each beat. */
+    /** The creature's flesh in a lair's socket ({@link LairVeinBlock}), flashing with each beat of the heart. */
     public static final DeferredBlock<LairVeinBlock> LAIR_VEIN = BLOCKS.registerBlock("lair_vein", LairVeinBlock::new,
             BlockBehaviour.Properties.of()
                     .mapColor(MapColor.CRIMSON_HYPHAE)
                     .strength(3.0F, 6.0F)
                     .requiresCorrectToolForDrops()
                     .lightLevel(LairVeinBlock::light)
-                    .emissiveRendering((state, level, pos) -> state.getValue(LairVeinBlock.PULSE) == 1)
+                    .emissiveRendering((state, level, pos) -> state.getValue(LairVeinBlock.PULSE) % 2 == 1)
                     .sound(SoundType.SCULK));
 
     /** The heart of a lair in the world ({@link LairHeartBlock}): only touched, never broken. */
@@ -288,8 +288,8 @@ public final class TremorBlocks {
             LairHeartBlock::new, BlockBehaviour.Properties.of()
                     .mapColor(MapColor.COLOR_RED)
                     .strength(-1.0F, BLAST_PROOF)
-                    .lightLevel(state -> 5)
-                    .emissiveRendering((state, level, pos) -> true)
+                    .lightLevel(LairHeartBlock::light)
+                    .noOcclusion()
                     .sound(SoundType.SCULK_CATALYST)
                     .pushReaction(PushReaction.BLOCK)
                     .noLootTable()
