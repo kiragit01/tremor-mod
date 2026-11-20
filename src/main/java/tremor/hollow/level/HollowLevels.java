@@ -133,7 +133,7 @@ public final class HollowLevels {
         if (player instanceof ServerPlayer source) {
             EventLevel own = LEVELS.get(HollowManager.event(source));
             if (own != null) {
-                own.noise(vibration.loudness() * vibration.footing());
+                own.noise(vibration.loudness() * vibration.footing(), vibration.loudness());
             }
         } else if (player == null && LURES.contains(vibration.event())) {
             tremor.core.math.Vec3 at = vibration.source();
@@ -154,6 +154,24 @@ public final class HollowLevels {
                 return;
             }
         }
+    }
+
+    /** A cache broke open at {@code pos} of {@code level}: if it was one of a level's, what it held leaves the belly. */
+    public static void cacheSpilled(ServerLevel level, BlockPos pos) {
+        if (!HollowDimension.is(level)) {
+            return;
+        }
+        for (EventLevel owner : LEVELS.values()) {
+            if (owner.cacheSpilled(pos)) {
+                return;
+            }
+        }
+    }
+
+    /** {@code /tremor hollow tosleeper}: {@link EventLevel#toSleeper}. */
+    public static String toSleeper(HollowEvent event, ServerPlayer player, int n, int blocks) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.toSleeper(player, n, blocks);
     }
 
     /** The escape tunnel of the level of {@code event} at the player's feet ({@link EventLevel#tunnel}). */
@@ -177,7 +195,13 @@ public final class HollowLevels {
      */
     public static String walk(HollowEvent event, ServerPlayer player, int steps) {
         EventLevel level = LEVELS.get(event);
-        return level == null ? "No level" : level.walk(player, steps);
+        return level == null ? "No level" : level.walk(player, steps, false);
+    }
+
+    /** {@code /tremor hollow walk cache}: as {@link #walk}, to the nearest cache still holding something. */
+    public static String walkToCache(HollowEvent event, ServerPlayer player, int steps) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.walk(player, steps, true);
     }
 
     /** The level of {@code event} for {@code /tremor hollow status}, or null if it has none. */

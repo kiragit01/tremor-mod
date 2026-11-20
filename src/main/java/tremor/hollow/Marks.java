@@ -23,6 +23,15 @@ public final class Marks {
     /** This much less time per mark after the first, at least {@value #BREATH_MIN} of it. */
     static final double BREATH_PER = 0.07;
     static final double BREATH_MIN = 0.6;
+    /**
+     * The hollow's complications come one at a time, in this order, so that a player learns them one by one (the
+     * owner, 2026-11-20: the hollow answers the marks with more variety; provisional): side pockets with things out
+     * of the creature's belly from the first mark, sleepers in the walls from the second, the dark answering noise
+     * from the fourth.
+     */
+    public static final int CACHES_FROM = 1;
+    public static final int SLEEPERS_FROM = 2;
+    public static final int DARKNESS_FROM = 4;
     private Marks() {
     }
 

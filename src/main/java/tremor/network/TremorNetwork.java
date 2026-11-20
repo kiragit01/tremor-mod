@@ -4,7 +4,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class TremorNetwork {
-    private static final String PROTOCOL = "39";
+    private static final String PROTOCOL = "40";
 
     private TremorNetwork() {
     }
@@ -16,6 +16,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.ClientTremor.acceptState(payload));
         registrar.playToClient(TremorShapePayload.TYPE, TremorShapePayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.ClientTremor.acceptShape(payload));
+        registrar.playToClient(TremorHollowDarkPayload.TYPE, TremorHollowDarkPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.hollow.HollowHush.accept(payload));
         registrar.playToClient(TremorBlackoutPayload.TYPE, TremorBlackoutPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.ClientBlackout.accept(payload));
         registrar.playToClient(TremorAwakeningPayload.TYPE, TremorAwakeningPayload.STREAM_CODEC,
@@ -60,5 +62,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.ProbeReport.accept(payload));
         registrar.playToServer(TremorHollowDrawnPayload.TYPE, TremorHollowDrawnPayload.STREAM_CODEC,
                 (payload, context) -> tremor.hollow.HollowManager.clientDrawn(context.player()));
+        // The careful pull out of a cache (a mock, easy to remove with tremor.hollow.CarefulPull).
+        registrar.playToClient(TremorCachePullPayload.TYPE, TremorCachePullPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.hollow.CachePullClient.accept(payload));
     }
 }

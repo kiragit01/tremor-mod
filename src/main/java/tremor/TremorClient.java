@@ -31,6 +31,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.ProbeTool::onRegisterKeys);
         modBus.addListener(tremor.client.QuicksandRenderer::onRegisterRenderers);
         modBus.addListener(tremor.client.lair.WorldLairClient::onRegisterRenderers);
+        modBus.addListener(tremor.client.hollow.WallSleepers::onRegisterRenderers);
         tremor.client.ProbeTool.init();
         modBus.addListener(tremor.client.hollow.HollowSky::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.wasteland.WastelandSky::onRegisterDimensionEffects);
@@ -43,6 +44,8 @@ public final class TremorClient {
         IEventBus game = NeoForge.EVENT_BUS;
         game.addListener(DeformationRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.SleuthRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.CachePullClient::onRenderLevelStage); // the careful pull (a mock)
+        game.addListener(tremor.client.hollow.CachePullClient::onClientTick);
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);

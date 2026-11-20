@@ -107,7 +107,7 @@ public final class HollowFog {
     static double far() {
         TremorHollowStatePayload state = ClientHollow.state();
         double closeness = state == null ? 0 : ClientHollow.closeness(state);
-        return FogCurve.far(TremorConfig.CLIENT.hollowFogDistance.get(), closeness);
+        return HollowHush.tighten(FogCurve.far(TremorConfig.CLIENT.hollowFogDistance.get(), closeness));
     }
 
     /** How far around the player the moving ground of the hollow is drawn for the configured fog. */

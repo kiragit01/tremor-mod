@@ -561,6 +561,7 @@
   "block.tremor.lair_vein": "Жила логова",
   "block.tremor.lair_heart": "Сердце логова",
   "entity.tremor.sleeper": "Спящий",
+  "entity.tremor.wall_sleeper": "Спящий в стене",
   "entity.tremor.mini_tremor": "Мелкий тремор",
   "death.attack.tremor.miniBite": "%1$s укушен землёй",
   "death.attack.tremor.miniBite.player": "%1$s укушен землёй, сражаясь с %2$s",

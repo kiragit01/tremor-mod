@@ -561,6 +561,7 @@
   "block.tremor.lair_vein": "Lair Vein",
   "block.tremor.lair_heart": "Lair Heart",
   "entity.tremor.sleeper": "Sleeper",
+  "entity.tremor.wall_sleeper": "Wall Sleeper",
   "entity.tremor.mini_tremor": "Small Tremor",
   "death.attack.tremor.miniBite": "%1$s was bitten by the ground",
   "death.attack.tremor.miniBite.player": "%1$s was bitten by the ground while fighting %2$s",

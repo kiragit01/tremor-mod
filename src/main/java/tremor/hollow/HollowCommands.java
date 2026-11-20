@@ -11,6 +11,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
 import tremor.config.TremorConfig;
+import tremor.hollow.level.Complications;
 import tremor.hollow.level.HollowLevels;
 
 import java.util.List;
@@ -44,10 +45,15 @@ public final class HollowCommands {
     /** {@code /tremor hollow <enter|leave|status|tonode|totunnel [end [blocks]|out <blocks>]|fork [back]|walk [steps]>} */
     public static LiteralArgumentBuilder<CommandSourceStack> hollow() {
         return Commands.literal("hollow")
-                .then(Commands.literal("enter").executes(ctx -> enter(ctx, 1))
+                .then(Commands.literal("enter").executes(ctx -> enter(ctx, 1, false))
                         .then(Commands.literal("hearts").then(Commands.argument("count",
                                 IntegerArgumentType.integer(1, HollowEvent.MAX_HEARTS))
-                                .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"))))))
+                                .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"), false))))
+                        .then(Commands.literal("nightmare").executes(ctx -> enter(ctx, 1, true))
+                                .then(Commands.literal("hearts").then(Commands.argument("count",
+                                        IntegerArgumentType.integer(1, HollowEvent.MAX_HEARTS))
+                                        .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"),
+                                                true))))))
                 .then(Commands.literal("leave").executes(HollowCommands::leave))
                 .then(Commands.literal("status").executes(HollowCommands::status))
                 .then(Commands.literal("tonode").executes(HollowCommands::toNode))
@@ -63,8 +69,83 @@ public final class HollowCommands {
                         .then(Commands.argument("back", IntegerArgumentType.integer(1, 30))
                                 .executes(ctx -> walk(ctx, -IntegerArgumentType.getInteger(ctx, "back")))))
                 .then(Commands.literal("walk").executes(ctx -> walk(ctx, 0))
+                        .then(Commands.literal("cache").executes(ctx -> walk(ctx, 0, true))
+                                .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
+                                        .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps"),
+                                                true))))
                         .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
-                                .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps")))));
+                                .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps")))))
+                .then(complication())
+                .then(Commands.literal("caches")
+                        .then(Commands.literal("plain").executes(ctx -> careful(ctx, false)))
+                        .then(Commands.literal("careful").executes(ctx -> careful(ctx, true))
+                                .then(Commands.literal("autopilot").executes(ctx -> {
+                                    CarefulPull.autopilot(true); // a test's hand on the aim, for films
+                                    return careful(ctx, true);
+                                }))))
+                .then(Commands.literal("cache").then(Commands.literal("here").executes(HollowCommands::cacheHere)))
+                .then(Commands.literal("tosleeper").executes(ctx -> toSleeper(ctx, 0, 6))
+                        .then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
+                                .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"), 6))
+                                .then(Commands.argument("blocks", IntegerArgumentType.integer(0, 12))
+                                        .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"),
+                                                IntegerArgumentType.getInteger(ctx, "blocks"))))));
+    }
+
+    /** {@code /tremor hollow caches plain|careful}: caches broken (the default), or pulled out carefully (a mock). */
+    private static int careful(CommandContext<CommandSourceStack> ctx, boolean on) {
+        Complications.careful(on);
+        if (!on) {
+            CarefulPull.autopilot(false);
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(on ? "Caches are pulled out carefully: hold use on one, "
+                + "keep the crosshair on the end of the cut" : "Caches are broken open"), true);
+        return 1;
+    }
+
+    /** {@code /tremor hollow cache here}: a cache with a few test things two blocks ahead, in any world. */
+    private static int cacheHere(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+        net.minecraft.core.BlockPos at = CarefulPull.placeTestCache(ctx.getSource().getPlayerOrException());
+        ctx.getSource().sendSuccess(() -> Component.literal("A cache at " + at.toShortString()), false);
+        return 1;
+    }
+
+    /** {@code /tremor hollow tosleeper [n] [blocks]}: along the way before a sleeper in the wall, facing it. */
+    private static int toSleeper(CommandContext<CommandSourceStack> ctx, int n, int blocks)
+            throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HollowEvent event = HollowManager.event(player);
+        if (event == null) {
+            ctx.getSource().sendFailure(Component.literal("You are not in a hollow"));
+            return 0;
+        }
+        String found = HollowLevels.toSleeper(event, player, n, blocks);
+        ctx.getSource().sendSuccess(() -> Component.literal(found), false);
+        return 1;
+    }
+
+    /**
+     * {@code /tremor hollow complication <caches|sleepers|darkness> <on|off|marks>}: forces one of the hollow's answers
+     * to the marks on (at least at its own first mark) or off for the next hollows, or back to the marks.
+     */
+    private static LiteralArgumentBuilder<CommandSourceStack> complication() {
+        LiteralArgumentBuilder<CommandSourceStack> root = Commands.literal("complication");
+        for (Complications.Kind kind : Complications.Kind.values()) {
+            LiteralArgumentBuilder<CommandSourceStack> node = Commands.literal(kind.name().toLowerCase(Locale.ROOT));
+            node.then(Commands.literal("on").executes(ctx -> force(ctx, kind, true)));
+            node.then(Commands.literal("off").executes(ctx -> force(ctx, kind, false)));
+            node.then(Commands.literal("marks").executes(ctx -> force(ctx, kind, null)));
+            root.then(node);
+        }
+        return root;
+    }
+
+    private static int force(CommandContext<CommandSourceStack> ctx, Complications.Kind kind, Boolean on) {
+        Complications.force(kind, on);
+        ctx.getSource().sendSuccess(() -> Component.literal("The hollow's " + kind.name().toLowerCase(Locale.ROOT)
+                + ": " + (on == null ? "by the marks" : on ? "forced on" : "forced off") + " for the next hollows"),
+                true);
+        return 1;
     }
 
     /** {@code /tremor restore} */
@@ -72,8 +153,15 @@ public final class HollowCommands {
         return Commands.literal("restore").executes(HollowCommands::restore);
     }
 
-    private static int enter(CommandContext<CommandSourceStack> ctx, int hearts) throws CommandSyntaxException {
+    private static int enter(CommandContext<CommandSourceStack> ctx, int hearts, boolean nightmare)
+            throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
+        // As after a frenzy over shards (Nightmare): a nightmare kills whatever awakening.lethal says.
+        if (nightmare) {
+            Nightmare.mark(player.getUUID());
+        } else {
+            Nightmare.clear(player.getUUID());
+        }
         HollowEvent event;
         try {
             event = HollowManager.enter(player, Origin.of(player), hearts);
@@ -83,8 +171,9 @@ public final class HollowCommands {
         }
         HollowBox box = event.box();
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                "Into the hollow: copying %d x %d x %d blocks into slot %d, %d heart%s", box.sizeX(), box.sizeY(),
-                box.sizeZ(), event.slot(), event.hearts(), event.hearts() == 1 ? "" : "s")), false);
+                "Into the hollow: copying %d x %d x %d blocks into slot %d, %d heart%s%s", box.sizeX(), box.sizeY(),
+                box.sizeZ(), event.slot(), event.hearts(), event.hearts() == 1 ? "" : "s",
+                nightmare ? ", a nightmare" : "")), false);
         return 1;
     }
 
@@ -227,13 +316,18 @@ public final class HollowCommands {
      * {@code steps} steps along the walk ({@link HollowLevels#walk}).
      */
     private static int walk(CommandContext<CommandSourceStack> ctx, int steps) throws CommandSyntaxException {
+        return walk(ctx, steps, false);
+    }
+
+    private static int walk(CommandContext<CommandSourceStack> ctx, int steps, boolean toCache)
+            throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         HollowEvent event = HollowManager.event(player);
         if (event == null || !HollowDimension.is(player.serverLevel())) {
             ctx.getSource().sendFailure(Component.literal("You are not in a hollow"));
             return 0;
         }
-        String found = HollowLevels.walk(event, player, steps);
+        String found = toCache ? HollowLevels.walkToCache(event, player, steps) : HollowLevels.walk(event, player, steps);
         ctx.getSource().sendSuccess(() -> Component.literal(found), false);
         return 1;
     }
