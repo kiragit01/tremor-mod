@@ -23,6 +23,8 @@ final class DepthRoutePilot {
 
     /** The most it turns the view in a tick (degrees), its share of the pace when slow, and air to spare (ticks). */
     private static final double TURN = 16, SLOW = 0.6, SPARE = 50;
+    /** How far ahead of itself on the hole's axis it aims once near the hole (blocks). */
+    private static final double AHEAD = 1.2;
     private static Mode mode = Mode.SWIM;
     /** The shelter it goes to next, ticks in its mode, its air on reaching the pocket and the air it wants. */
     private static int next = 1, modeTicks, breathed, need;
@@ -144,9 +146,10 @@ final class DepthRoutePilot {
                 }
             }
             case HOLE -> {
-                // Toward the point out in front of the hole; once near, it follows the hole's axis a couple of blocks
-                // ahead of itself, so it comes onto the axis and swims in square (the hole is a block wide, and a
-                // touch of its rim ends a sprint-swim).
+                // Toward the point out in front of the hole; once near, it follows the hole's axis a block ahead of
+                // itself, so it comes onto the axis and swims in square (the hole is a block wide, and a touch of its
+                // rim ends a sprint-swim). Two and a half ahead it came on too slowly and met the rim 0.2 off the
+                // axis in 2 of 4 runs; and a tenth over the middle, as the swimming body hangs under the eyes.
                 int[] n = DepthWall.facing(r);
                 int h = r.hole();
                 Vec3 mouth = new Vec3(Math.floor(r.x(h)) + 0.5, Math.floor(r.y(h)) + 0.5, Math.floor(r.z(h)) + 0.5);
@@ -154,7 +157,7 @@ final class DepthRoutePilot {
                 double along = eye.subtract(mouth).dot(axis);
                 Vec3 off = eye.subtract(mouth).subtract(axis.scale(along));
                 boolean close = along > -8 && off.length() < 4;
-                steer(p, close ? mouth.add(axis.scale(along + 2.5)) : holeFront(r));
+                steer(p, close ? mouth.add(axis.scale(along + AHEAD)).add(0, 0.1, 0) : holeFront(r));
                 stuck = close && speed < 1 ? stuck + 1 : stuck > 10 && stuck < 16 ? stuck + 1 : 0;
                 // Caught on the rim (its sprint-swim lost, too tall for the hole): back off a moment and go again.
                 boolean back = stuck > 10 && stuck < 16;
