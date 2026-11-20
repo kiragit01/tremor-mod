@@ -33,6 +33,18 @@ public final class RitualRules {
         return shards < RIFT_SHARDS ? 0 : Math.min(RIFT_MOST, RIFT_LEAST + RIFT_PER_SHARD * (shards - RIFT_SHARDS));
     }
 
+    /**
+     * A frenzy over fewer shards than {@link #CALL_SHARDS} brings as many tremors as shards, at most this many (the
+     * cap: four to seven shards bring three), which flow together on the way into one of their mass (the owner,
+     * 2026-11-20).
+     */
+    public static final int FRENZY_MOST = 3;
+
+    /** How many tremors answer a frenzy over {@code shards}: one for one, at most {@link #FRENZY_MOST}. */
+    public static int frenzyTremors(int shards) {
+        return Math.max(1, Math.min(FRENZY_MOST, shards));
+    }
+
     /** After the call the oil takes hold and the world falls silent for this long (game ticks) before they rise. */
     public static final int HOLD_TICKS = 40;
 

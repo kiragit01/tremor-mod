@@ -14,13 +14,17 @@ import tremor.Tremor;
 import tremor.awakening.AwakeningManager;
 import tremor.config.Difficulty;
 import tremor.config.TremorConfig;
+import tremor.core.behavior.Mass;
+import tremor.core.behavior.RitualRules;
 import tremor.core.behavior.Stage;
 import tremor.core.math.Vec3;
 import tremor.core.graph.SurfaceGraph;
 import tremor.hollow.HollowDimension;
 import tremor.item.TremorItems;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -38,8 +42,12 @@ import java.util.UUID;
  * with a build-up too short to run from ({@link AwakeningManager#frenzy}). A frenzy that has not reached the player
  * in {@code items.frenzySeconds}, or whose player died, left or went into the hollow, dies down: the entity hunts on
  * as usual. The frenzy does not start at once: the ground takes the shard in, waits a moment for more, and only then
- * answers what it was given, with the frenzy for a few shards and with a ritual for a batch ({@link Ritual}). One
- * frenzy per level; not saved (after a restart the entity is itself again). Server thread only;
+ * answers what it was given, with the frenzy for a few shards and with a ritual for a batch ({@link Ritual}). Two or
+ * three shards (four to seven count as three, {@link RitualRules#frenzyTremors}) bring as many tremors, the nearest
+ * (risen as the one is where there are too few), all mad: the others rush at the first, which comes on at
+ * {@link #LEAD_PACE} meanwhile, and they flow together on the way as the ritual's multitude does
+ * ({@link Ritual#pour(TremorRuntime, TremorRuntime, long, String)}); only the one they make, of their mass, takes the
+ * player. One frenzy per level; not saved (after a restart the entity is itself again). Server thread only;
  * registered by {@link Tremor}.
  */
 public final class Frenzy {
@@ -52,8 +60,16 @@ public final class Frenzy {
     /** Ticks between two new routes after a moving target. */
     private static final int RETARGET_TICKS = 10;
 
+    /** The first of a frenzy's few comes on no faster than this (blocks a second) while the others catch it up. */
+    static final double LEAD_PACE = 2.5;
+
     private static final class State {
+        /** The one that takes the player: the first, or the one the others flowed into. */
         TremorRuntime runtime;
+        /** The others still hills of their own, rushing at it, and those flowing into it. */
+        final List<TremorRuntime> others = new ArrayList<>();
+        final List<Ritual.Pour> pours = new ArrayList<>();
+        int shards = 1;
         UUID player;
         long started;
         long lastRoute = -1_000_000;
@@ -85,7 +101,23 @@ public final class Frenzy {
     /** The player the frenzy of {@code entity} is after; null if it is in none. */
     static UUID playerOf(ServerLevel level, TremorEntity entity) {
         State state = FRENZIES.get(level);
-        return state != null && state.runtime.entity() == entity ? state.player : null;
+        if (state == null) {
+            return null;
+        }
+        if (state.runtime.entity() == entity) {
+            return state.player;
+        }
+        for (TremorRuntime other : state.others) {
+            if (other.entity() == entity) {
+                return state.player;
+            }
+        }
+        for (Ritual.Pour pour : state.pours) {
+            if (pour.giver().entity() == entity) {
+                return state.player;
+            }
+        }
+        return null;
     }
 
     /** A player threw a shard on the ground: the frenzy starts (unless one runs in the level already). */
@@ -101,17 +133,20 @@ public final class Frenzy {
         takeAway(level, item, player.getUUID());
     }
 
-    /** The frenzy over a shard {@code player} threw starts (unless one runs in the level already). */
-    static void begin(ServerLevel level, ServerPlayer player) {
+    /**
+     * The frenzy over {@code shards} (fewer than a ritual's batch) {@code player} threw starts, unless one runs in the
+     * level already; also {@code /tremor frenzy [shards]}. Returns whether it started.
+     */
+    public static boolean begin(ServerLevel level, ServerPlayer player, int shards) {
         if (FRENZIES.containsKey(level) || !player.isAlive() || player.isSpectator() || player.level() != level) {
-            return; // one frenzy at a time
+            return false; // one frenzy at a time
         }
         TremorRuntime runtime = TremorManager.nearest(level, player.getX(), player.getY(), player.getZ());
         TremorEntity entity = runtime == null ? null : runtime.entity();
         boolean near = entity != null && TremorManager.horizontal(entity, player.getX(), player.getZ())
                 <= TremorConfig.COMMON.spawn.spacing.get();
         if (near && entity.absorbed()) {
-            return; // an Awakening has this part of the world already
+            return false; // an Awakening has this part of the world already
         }
         if (entity == null || entity.leaving() || !near) {
             // One leaving near is replaced by the risen one; else a new one only below the cap (it counts, and it
@@ -121,17 +156,32 @@ public final class Frenzy {
                 entity = rise(level, player, near);
                 runtime = entity == null ? null : TremorManager.byInstance(level, entity.instance());
             } else if (entity == null || entity.absorbed() || entity.leaving()) {
-                return;
+                return false;
             }
         }
         if (entity == null || runtime == null) {
-            return;
+            return false;
         }
         State state = new State();
         state.runtime = runtime;
+        state.shards = shards;
         state.player = player.getUUID();
         state.started = level.getGameTime();
         FRENZIES.put(level, state);
+        madden(level, runtime);
+        gather(level, player, state, RitualRules.frenzyTremors(shards) - 1);
+        StringBuilder who = new StringBuilder("#" + entity.instance());
+        for (TremorRuntime other : state.others) {
+            who.append(", #").append(other.entity().instance());
+        }
+        Tremor.LOGGER.info("Frenzy: {} shard(s) {} dropped: {} tremor(s) answer ({})", shards,
+                player.getGameProfile().getName(), 1 + state.others.size(), who);
+        return true;
+    }
+
+    /** {@code runtime} goes mad: frenzied, at least HUNTING, with a roar. */
+    private static void madden(ServerLevel level, TremorRuntime runtime) {
+        TremorEntity entity = runtime.entity();
         entity.setFrenzy(true);
         if (entity.stage().ordinal() < Stage.HUNTING.ordinal()) {
             runtime.forceStage(Stage.HUNTING);
@@ -139,8 +189,89 @@ public final class Frenzy {
         Vec3 at = entity.crawler().position();
         level.playSound(null, at.x(), at.y(), at.z(), tremor.sound.TremorSounds.AWAKEN.get(), SoundSource.HOSTILE,
                 (float) TremorConfig.COMMON.transitionVolume.getAsDouble(), 1.3F);
-        Tremor.LOGGER.info("Tremor #{}: a frenzy over the shard {} dropped", entity.instance(),
-                player.getGameProfile().getName());
+    }
+
+    /**
+     * {@code more} tremors besides the first answer as well: the nearest free ones within {@code spawn.spacing}, and
+     * where there are too few, risen as the first one is while the dimension is under its cap (else fewer come).
+     */
+    private static void gather(ServerLevel level, ServerPlayer player, State state, int more) {
+        if (more <= 0) {
+            return;
+        }
+        double spacing = TremorConfig.COMMON.spawn.spacing.get();
+        List<TremorRuntime> near = new ArrayList<>();
+        for (TremorRuntime r : TremorManager.runtimes(level)) {
+            if (r != state.runtime && Joining.free(r)
+                    && TremorManager.horizontal(r.entity(), player.getX(), player.getZ()) <= spacing) {
+                near.add(r);
+            }
+        }
+        near.sort(java.util.Comparator.comparingDouble(r -> TremorManager.horizontal(r.entity(), player.getX(),
+                player.getZ())));
+        for (int i = 0; i < near.size() && state.others.size() < more; i++) {
+            state.others.add(near.get(i));
+        }
+        while (state.others.size() < more && TremorManager.runtimes(level).size()
+                < Difficulty.current().maxTremors(TremorConfig.COMMON.spawn.maxEntities.get())) {
+            TremorEntity risen = rise(level, player, false);
+            TremorRuntime r = risen == null ? null : TremorManager.byInstance(level, risen.instance());
+            if (r == null) {
+                break;
+            }
+            state.others.add(r);
+        }
+        for (TremorRuntime other : state.others) {
+            madden(level, other);
+        }
+    }
+
+    /**
+     * One tick of a frenzy's few on their way: the others rush at the one ahead, the first comes on slowly meanwhile,
+     * and any two that touch flow together (the ritual's contact, {@link RitualRules#pairs}).
+     */
+    private static void gathering(State state, long now) {
+        Ritual.flow(state.pours, now);
+        state.others.removeIf(r -> r.entity() == null || r.entity().absorbed() || r.entity().leaving());
+        TremorEntity lead = state.runtime.entity();
+        if (state.others.isEmpty()) {
+            lead.speedCap = state.pours.isEmpty() ? Double.POSITIVE_INFINITY : Ritual.smooth(lead, false);
+            return;
+        }
+        lead.speedCap = Math.min(LEAD_PACE, Ritual.smooth(lead, false));
+        if (now % Ritual.AIM_TICKS != 0) {
+            return;
+        }
+        List<TremorRuntime> all = new ArrayList<>();
+        all.add(state.runtime);
+        all.addAll(state.others);
+        double[][] xz = new double[all.size()][];
+        double[] reach = new double[all.size()];
+        for (int i = 0; i < all.size(); i++) {
+            TremorEntity e = all.get(i).entity();
+            xz[i] = new double[]{e.crawler().position().x(), e.crawler().position().z()};
+            reach[i] = RitualRules.CONTACT_SIDES * e.shape().sigmaSide();
+        }
+        for (int[] pair : RitualRules.pairs(xz, reach)) {
+            TremorRuntime a = all.get(pair[0]), b = all.get(pair[1]);
+            boolean aKeeps = Mass.firstKeeps(a.entity().mass(), a.entity().instance(), b.entity().mass(),
+                    b.entity().instance());
+            TremorRuntime giver = aKeeps ? b : a, keeper = aKeeps ? a : b;
+            state.pours.add(Ritual.pour(giver, keeper, now, "Frenzy"));
+            if (giver == state.runtime) {
+                state.others.remove(keeper);
+                state.runtime = keeper; // the one it flowed into leads on
+            } else {
+                state.others.remove(giver);
+            }
+        }
+        Vec3 at = state.runtime.entity().crawler().position();
+        for (TremorRuntime other : state.others) {
+            long node = other.snap(BlockPos.containing(at.x(), at.y(), at.z()));
+            if (node != SurfaceGraph.NO_NODE) {
+                other.moveTo(node, null);
+            }
+        }
     }
 
     /**
@@ -209,13 +340,20 @@ public final class Frenzy {
         if (entity.stage().ordinal() < Stage.HUNTING.ordinal()) {
             runtime.forceStage(Stage.HUNTING);
         }
+        gathering(state, now);
+        runtime = state.runtime; // the one the first flowed into, if so
+        entity = runtime.entity();
         Vec3 at = entity.crawler().position();
+        boolean whole = state.others.isEmpty() && state.pours.isEmpty(); // only the one they make takes the player
         double reach = TremorConfig.COMMON.awakening.reachDistance.get()
                 * tremor.core.behavior.Mass.lengthScale(entity.shownMass()); // its hill's reach
-        if (horizontal(at, player.getX(), player.getZ()) <= reach && Math.abs(at.y() - player.getY()) <= 5
+        if (whole && horizontal(at, player.getX(), player.getZ()) <= reach && Math.abs(at.y() - player.getY()) <= 5
                 && runtime.sees(player)) { // walled in, it gnaws first
             entity.setFrenzy(false);
+            entity.speedCap = Double.POSITIVE_INFINITY;
             FRENZIES.remove(level);
+            Tremor.LOGGER.info("Frenzy: tremor #{} of mass {} takes {} ({} shard(s))", entity.instance(),
+                    entity.mass(), player.getGameProfile().getName(), state.shards);
             if (!AwakeningManager.frenzy(player, runtime)) {
                 Tremor.LOGGER.info("Tremor #{}: the frenzy reached {}, but no Awakening could start",
                         entity.instance(), player.getGameProfile().getName());
@@ -325,8 +463,28 @@ public final class Frenzy {
         return state.runtime;
     }
 
+    /**
+     * The frenzy of the level ends ({@code why}): its tremor and the others with it are themselves again; any flowing
+     * into another is gone into it (its mass is the other's already).
+     */
     private static void end(ServerLevel level, TremorEntity entity, String why) {
-        FRENZIES.remove(level);
+        State state = FRENZIES.remove(level);
+        if (state != null) {
+            for (TremorRuntime other : state.others) {
+                if (other.entity() != null) {
+                    other.entity().setFrenzy(false);
+                    other.entity().speedCap = Double.POSITIVE_INFINITY;
+                }
+            }
+            for (Ritual.Pour pour : state.pours) {
+                if (pour.giver().entity() != null) {
+                    TremorManager.despawn(pour.giver());
+                }
+            }
+            if (state.runtime.entity() != null) {
+                state.runtime.entity().speedCap = Double.POSITIVE_INFINITY;
+            }
+        }
         if (entity != null) {
             entity.setFrenzy(false);
             Tremor.LOGGER.info("Tremor #{}: the frenzy ends ({})", entity.instance(), why);

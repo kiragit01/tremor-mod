@@ -74,8 +74,8 @@ public final class Ritual {
 
     enum Phase { HELD, CLOSING, GATHERING, TAKING, TAKEN }
 
-    /** One of the multitude flowing into another on the move, since {@code since}. */
-    private record Pour(TremorRuntime giver, TremorRuntime keeper, long since) {
+    /** One tremor flowing into another on the move, since {@code since} (the ritual's multitude, a frenzy's few). */
+    record Pour(TremorRuntime giver, TremorRuntime keeper, long since) {
     }
 
     private static final class State {
@@ -280,7 +280,7 @@ public final class Ritual {
                 if (gathered >= RitualRules.CALL_SHARDS) {
                     start(thrower, null, gathered);
                 } else {
-                    Frenzy.begin(level, thrower); // too few for a call: the frenzy of a thrown shard
+                    Frenzy.begin(level, thrower, gathered); // too few for a call: the frenzy of a few shards
                 }
             }
         }
@@ -631,7 +631,7 @@ public final class Ritual {
      * whichever is more, and a share less for what its growing adds to its crawling; one flowing into another
      * ({@code pouring}) a good deal less, since its own hill sinks under it as it goes.
      */
-    private static double smooth(TremorEntity entity, boolean pouring) {
+    static double smooth(TremorEntity entity, boolean pouring) {
         tremor.core.shape.BumpParams shape = entity.shape();
         double height = Math.max(entity.crawler().amplitude(), Math.max(shape.amplitude(), Mass.height(
                 entity.params().bumpParams().amplitude(), entity.mass()))
@@ -676,9 +676,20 @@ public final class Ritual {
      * multitude closing in ten has no time to stand.
      */
     private static void pour(State state, TremorRuntime giver, TremorRuntime keeper, long now) {
+        state.members.remove(giver);
+        state.sent.remove(giver);
+        state.pours.add(pour(giver, keeper, now, "Ritual"));
+    }
+
+    /**
+     * {@code giver} starts to flow into {@code keeper} on the move ({@code who}: whose, for the log), as
+     * {@link #pour(State, TremorRuntime, TremorRuntime, long)}; the caller keeps the pour and leads it on
+     * ({@link #flow(List, long)}). Also a frenzy's few ({@link Frenzy}).
+     */
+    static Pour pour(TremorRuntime giver, TremorRuntime keeper, long now, String who) {
         TremorEntity g = giver.entity(), k = keeper.entity();
         int mass = k.mass() + g.mass();
-        Tremor.LOGGER.info("Ritual: tremor #{} flows into tremor #{}: mass {} and {} make {}", g.instance(),
+        Tremor.LOGGER.info("{}: tremor #{} flows into tremor #{}: mass {} and {} make {}", who, g.instance(),
                 k.instance(), g.mass(), k.mass(), mass);
         k.setMass(mass);
         Vec3 joined = k.crawler().position(); // heard from the ground over it: the crawler runs far under the surface
@@ -689,9 +700,7 @@ public final class Ritual {
         // Its height keeps up with its mass: lagging a third of a second behind (a tremor's own smoothing), the hill
         // was still two blocks high when it was narrowed to a spike, and that spike crawling jumped the ground.
         giver.setParam(Param.AMPLITUDE_SMOOTHING, RitualRules.POUR_SMOOTHING);
-        state.members.remove(giver);
-        state.sent.remove(giver);
-        state.pours.add(new Pour(giver, keeper, now));
+        return new Pour(giver, keeper, now);
     }
 
     /**
@@ -700,7 +709,12 @@ public final class Ritual {
      * nothing of it is left to see.
      */
     private static void flow(State state, long now) {
-        for (Iterator<Pour> it = state.pours.iterator(); it.hasNext(); ) {
+        flow(state.pours, now);
+    }
+
+    /** {@link #flow(State, long)} for any pours ({@link #pour(TremorRuntime, TremorRuntime, long, String)}). */
+    static void flow(List<Pour> pours, long now) {
+        for (Iterator<Pour> it = pours.iterator(); it.hasNext(); ) {
             Pour pour = it.next();
             TremorEntity g = pour.giver().entity(), k = pour.keeper().entity();
             long since = now - pour.since();

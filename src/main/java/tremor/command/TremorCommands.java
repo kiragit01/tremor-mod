@@ -184,6 +184,10 @@ public final class TremorCommands {
                         .then(Commands.argument("radius", DoubleArgumentType.doubleArg(1, 1000))
                                 .executes(ctx -> merge(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
                 .then(Commands.literal("split").executes(TremorCommands::split))
+                .then(Commands.literal("frenzy").executes(ctx -> frenzy(ctx, 1))
+                        .then(Commands.argument("shards", IntegerArgumentType.integer(1,
+                                        tremor.core.behavior.RitualRules.CALL_SHARDS - 1))
+                                .executes(ctx -> frenzy(ctx, IntegerArgumentType.getInteger(ctx, "shards")))))
                 .then(Commands.literal("ritual").executes(ctx -> ritual(ctx, null))
                         .then(Commands.literal("shards").then(Commands.argument("count",
                                         IntegerArgumentType.integer(tremor.core.behavior.RitualRules.CALL_SHARDS, 640))
@@ -382,6 +386,17 @@ public final class TremorCommands {
             return 0;
         }
         answer(ctx.getSource(), () -> Component.literal("The ground falls still"));
+        return 1;
+    }
+
+    /** {@code /tremor frenzy [shards]}: the frenzy as if {@code shards} (1 to 7) were thrown and taken. */
+    private static int frenzy(CommandContext<CommandSourceStack> ctx, int shards) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (!tremor.entity.Frenzy.begin(player.serverLevel(), player, shards)) {
+            ctx.getSource().sendFailure(Component.literal("No frenzy: one runs here already, or no tremor can come"));
+            return 0;
+        }
+        answer(ctx.getSource(), () -> Component.literal("A frenzy over " + shards + " shard(s)"));
         return 1;
     }
 
