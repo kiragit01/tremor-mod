@@ -1,0 +1,62 @@
+# Integration QA (proto/qa-int): a trap of look variants (thumper A, geophone C) in ordinary play, a pool of oil
+# two blocks beside the column. Filled to 6 by command, then tremors come one after another and are caught (7, 8),
+# the 9th bursts it into a rift; the hills pass the pool and the column meanwhile (tinted frames).
+# Game log: "pulls tremor #N in", "holds N of 8", "BURST", "a rift".
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-int-trap.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 215.0 -880.5 180 35
+wait 40
+waitchunks
+cmd fill 240 160 -960 360 199 -820 minecraft:stone
+cmd fill 240 200 -960 360 200 -820 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -820 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.crowdDistance 0
+hud off
+log --- the variant column, a pool beside it
+cmd setblock 300 200 -900 tremor:node
+cmd setblock 300 201 -900 tremor:thumper_a
+cmd setblock 300 202 -900 tremor:geophone_c
+cmd fill 302 200 -901 304 200 -899 tremor:oil
+cmd tremor trap fill 300 200 -900 6
+wait 40
+log --- t7: one more from the east
+cmd tremor spawn 312 200 -903 add
+tint on
+every 10 t7_
+wait 500
+every 0 t7_
+cmd tremor list
+log --- t8: one more from the north
+cmd tremor spawn 300 200 -914 add
+every 10 t8_
+wait 500
+every 0 t8_
+cmd tremor list
+log --- t9: one more from the south-east, over the pool
+cmd tremor spawn 308 200 -892 add
+every 10 t9_
+wait 700
+every 0 t9_
+tint off
+cmd tremor list
+cmd tp @s 300.5 250.0 -899.5 0 90
+wait 20
+screenshot t9_above
+cmd tp @s 316.5 203.0 -906.5
+lookat 300.5 196.0 -900.5
+wait 20
+screenshot t9_ground
+cmd data get block 302 200 -900
+cmd tremor despawn all
+quit

@@ -1,0 +1,74 @@
+# Integration QA (proto/qa-int), two players on a dedicated server, second take (tools/neo-mp.sh qa-int-mp2-alice.txt
+# qa-int-mp2-bob.txt), Alice. The field of qa-int-mp-alice.txt is already built at y 100 (x 440..560, z 440..560).
+# o: Alice into a hollow of 2 hearts while Bob stands by 15 blocks off; Bob into one of his own meanwhile (both in
+#    hollows at once); she wins, he loses.
+# g: a huge one carries Alice into the trial; a huge one carries Bob meanwhile (the wasteland is in use); Alice
+#    leaves the trial (a loss: home, a lair). Each waits for the other's chat marks.
+cmd tremor status on
+render 8
+waitchunks
+waitfor 12000 MARK bob-ready
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd forceload add 440 440 560 560
+cmd execute in minecraft:overworld run tp @s 530.5 101 470.5 0 18
+wait 100
+waitchunks
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor marks Alice set 0
+cmd give @s minecraft:bread 4
+hud on
+log --- o: Alice into a hollow of 2 hearts
+cmd say MARK alice-go
+cmd tremor hollow enter hearts 2
+wait 200
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd say MARK alice-in
+waitfor 3000 MARK bob-in
+cmd tremor hollow status
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 30
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 200
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd data get entity @s Inventory
+cmd say MARK alice-out
+waitfor 3000 MARK bob-out
+cmd tremor awaken stop
+cmd tremor despawn all
+wait 100
+log --- g: a huge one carries Alice into the trial
+cmd execute in minecraft:overworld run tp @s 530.5 101 470.5 0 18
+wait 40
+cmd tremor spawn 530 100 455 add
+cmd execute positioned 530 100 455 run tremor mass 4
+cmd execute positioned 530 100 455 run tremor ai off
+wait 20
+cmd tremor carry
+waitfor 1200 wasteland: CALM
+cmd data get entity @s Dimension
+cmd say MARK alice-trial
+waitfor 3000 MARK bob-huge-done
+cmd tremor wasteland leave
+wait 300
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor lair list
+cmd say MARK alice-done
+wait 200
+quit

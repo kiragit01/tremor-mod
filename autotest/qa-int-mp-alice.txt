@@ -1,0 +1,118 @@
+# Integration QA (proto/qa-int), two players on a dedicated server (tools/neo-mp.sh qa-int-mp-alice.txt
+# qa-int-mp-bob.txt), Alice. Server config: ambush off, natural spawns off, awakening not lethal.
+# h: both hunted at once, a tremor each, both jumping: what each gets.
+# o: Alice taken into a hollow of 2 hearts (a merged hunter of mass 2 reaching her) while Bob stands by 8 blocks off;
+#    then Bob goes into a hollow of his own while she is still in hers (both in hollows at once); she wins, he loses.
+# g: a huge one carries Alice into the trial; meanwhile a huge one carries Bob (the wasteland is in use: his hollow,
+#    then he loses: a rift?); Alice leaves the trial (a loss: home, a lair).
+cmd tremor status on
+render 10
+cmd gamemode creative
+waitchunks
+waitfor 12000 Bob joined the game
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd forceload add 440 440 560 560
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 200
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd execute in minecraft:overworld run tp @s 490.5 101 500.5 0 18
+hud on
+cmd say MARK field
+wait 200
+log --- h: both hunted at once
+cmd say MARK hunt
+cmd tremor spawn 490 100 520 add
+cmd tremor spawn 510 100 480 add
+cmd tremor stage hunting
+every 40 h_
+hold jump 10
+wait 30
+hold jump 10
+wait 30
+hold jump 10
+wait 30
+hold jump 10
+wait 200
+cmd tremor info
+cmd tremor hollow status
+wait 600
+cmd tremor hollow status
+wait 1200
+every 0 h_
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd say MARK hunt-done
+waitfor 2400 MARK bob-hunt-done
+cmd tremor awaken stop
+cmd tremor despawn all
+wait 200
+log --- o: Alice taken by a merged hunter, Bob beside, then Bob into a hollow too
+cmd execute in minecraft:overworld run tp @s 490.5 101 500.5 0 18
+cmd say MARK one
+wait 100
+cmd tremor spawn 490 100 512
+cmd execute positioned 490 100 512 run tremor mass 2
+cmd tremor stage hunting
+hold jump 10
+wait 30
+hold jump 10
+waitfor 1200 Hollow|hollow
+wait 200
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd say MARK alice-in
+waitfor 2400 MARK bob-in
+cmd tremor hollow status
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 30
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 200
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Inventory
+cmd say MARK alice-out
+waitfor 3000 MARK bob-out
+cmd tremor awaken stop
+cmd tremor despawn all
+wait 200
+log --- g: a huge one carries Alice into the trial, a huge one carries Bob meanwhile
+cmd execute in minecraft:overworld run tp @s 490.5 101 500.5 0 18
+cmd tremor spawn 490 100 485 add
+cmd execute positioned 490 100 485 run tremor mass 4
+cmd execute positioned 490 100 485 run tremor ai off
+cmd say MARK huge
+wait 40
+cmd tremor carry
+waitfor 1200 wasteland: CALM
+cmd say MARK alice-trial
+cmd data get entity @s Dimension
+waitfor 3000 MARK bob-huge-done
+wait 100
+cmd tremor wasteland leave
+wait 300
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor lair list
+cmd say MARK alice-done
+wait 400
+quit
