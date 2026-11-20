@@ -196,7 +196,7 @@ screenshot 05_victory_last_heart
 wait 150
 screenshot 06_victory_out
 wait 20
-every 0
+every 0 -
 cmd gamerule sendCommandFeedback true
 log --- run 1: the shards
 cmd clear @s tremor:tremor_shard 0
