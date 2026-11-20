@@ -16,6 +16,24 @@ import java.util.Map;
 import java.util.Set;
 
 class RiftShapeTest {
+    @Test
+    void movedAsideItSparesAPool() {
+        for (long seed = 1; seed <= 40; seed++) {
+            for (double yaw : new double[]{0, 37, 90, 211}) {
+                RiftShape shape = new RiftShape(20 + (int) (seed % 5) * 10, yaw, seed);
+                assertTrue(!shape.spares(0, 0, 5.6), "through the place it cuts the pool");
+                int[] shift = shape.sparing(0.3, -0.4, 5.6);
+                String what = "seed " + seed + " yaw " + yaw;
+                assertTrue(shift != null, what);
+                assertTrue(shape.spares(0.3 - shift[0], -0.4 - shift[1], 5.6), what);
+                double along = -shift[0] * Math.sin(Math.toRadians(yaw)) + shift[1] * Math.cos(Math.toRadians(yaw));
+                assertTrue(Math.abs(along) <= 0.75, "sideways, not along: " + what);
+                assertTrue(Math.hypot(shift[0], shift[1]) <= shape.reach() + 6, "within its reach: "
+                        + what);
+            }
+        }
+    }
+
     private static final long[] SEEDS = {0, 1, 42, -7, 123456789L, Long.MIN_VALUE, 99, 2024};
     private static final double[] YAWS = {0, 90, 33.3, -120, 180, 225};
     /** 0 picks one by the seed. */

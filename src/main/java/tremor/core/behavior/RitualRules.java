@@ -20,6 +20,19 @@ public final class RitualRules {
      */
     public static final int ANSWER_TICKS = 30;
 
+    /**
+     * Shards given in a gathering from this many on are more than the ground holds (provisional; the owner,
+     * 2026-11-20: "the more, the worse"): once the huge one has taken the player a rift opens through the place,
+     * {@link #RIFT_LEAST} blocks long and {@link #RIFT_PER_SHARD} more for every shard over, at most {@link #RIFT_MOST}.
+     */
+    public static final int RIFT_SHARDS = 16;
+    static final int RIFT_LEAST = 20, RIFT_PER_SHARD = 3, RIFT_MOST = 60;
+
+    /** The length (blocks) of the rift {@code shards} given in a gathering tear; 0 under {@link #RIFT_SHARDS}. */
+    public static int riftLength(int shards) {
+        return shards < RIFT_SHARDS ? 0 : Math.min(RIFT_MOST, RIFT_LEAST + RIFT_PER_SHARD * (shards - RIFT_SHARDS));
+    }
+
     /** After the call the oil takes hold and the world falls silent for this long (game ticks) before they rise. */
     public static final int HOLD_TICKS = 40;
 
