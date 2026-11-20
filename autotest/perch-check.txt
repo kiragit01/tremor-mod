@@ -1,6 +1,6 @@
 # proto/perch, three of the owner's follow-ups in one run (setups from eat-check.txt and frenzy-build.txt).
 # r: the reach of a seeking hill: a tremor in AWAKENING standing still, armor stands at 3 blocks round its middle (the
-#    new awakening.reachDistance) and one at 8 (the old one); stills from the side and from above.
+#    new awakening.catchDistance) and one at 8 (the old one); stills from the side and from above.
 # a: a seeking tremor comes at a player standing in the open, filmed from beside them (a*, ten frames a second); the
 #    log has "has reached Dev (D blocks away) in AWAKENING".
 # w: a player walled into a cell one block wide, three high (cobblestone walls one thick, a roof six thick: in a

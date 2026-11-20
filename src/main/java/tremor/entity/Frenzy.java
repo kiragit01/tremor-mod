@@ -351,7 +351,7 @@ public final class Frenzy {
         entity = runtime.entity();
         Vec3 at = entity.crawler().position();
         boolean whole = state.others.isEmpty() && state.pours.isEmpty(); // only the one they make takes the player
-        double reach = TremorConfig.COMMON.awakening.reachDistance.get()
+        double reach = TremorConfig.COMMON.awakening.catchDistance.get()
                 * tremor.core.behavior.Mass.lengthScale(entity.shownMass()); // its hill's reach
         if (whole && horizontal(at, player.getX(), player.getZ()) <= reach && Math.abs(at.y() - player.getY()) <= 5
                 && runtime.sees(player)) { // walled in, it gnaws first

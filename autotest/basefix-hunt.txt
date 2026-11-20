@@ -44,7 +44,7 @@ cmd effect give @s minecraft:resistance 99999 4 true
 cmd effect give @s minecraft:saturation 99999 0 true
 cmd clear @s
 hud off
-config awakening.reachDistance 3
+config awakening.catchDistance 3
 log --- trial 0: stand, lane z -950
 cmd tp @s 240.5 201.0 -950.5 -90 0
 cmd gamemode survival

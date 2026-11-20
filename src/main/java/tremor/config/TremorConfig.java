@@ -344,7 +344,7 @@ public final class TremorConfig {
             minWanderDistance = b.comment("A DORMANT entity wanders no closer than this to any player (not a",
                             "spectator); nor does one seeking at the top of its anger (AWAKENING) with no sound to go",
                             "for, to any player it could take (alive, in survival mode), and its way there passes none",
-                            "of them within awakening.reachDistance. ALERT and HUNTING wandering keeps this distance",
+                            "of them within awakening.catchDistance. ALERT and HUNTING wandering keeps this distance",
                             "only with wanderKeepAway. In every stage a wander point counts as seen by the nearest",
                             "player (and is preferred, so that the bump is seen) only this far or farther from the",
                             "eye; a nearer one is not preferred and can only be picked at random among the others.",
@@ -885,7 +885,7 @@ public final class TremorConfig {
      */
     public static final class Awakening {
         public final ModConfigSpec.IntValue seekSeconds;
-        public final ModConfigSpec.DoubleValue reachDistance;
+        public final ModConfigSpec.DoubleValue catchDistance;
         public final ModConfigSpec.DoubleValue searchRadius;
         public final ModConfigSpec.DoubleValue radius;
         public final ModConfigSpec.IntValue buildupSeconds;
@@ -911,14 +911,15 @@ public final class TremorConfig {
                             "it got there, it calms down to HUNTING (halfway between behavior.huntAt and awakenAt) and",
                             "the anger decays again (seconds)")
                     .translation(KEY + "awakening.seekSeconds").defineInRange("seekSeconds", 35, 1, 600);
-            reachDistance = b.comment("The Awakening starts once the bump of the seeking entity is this close to a",
+            // was reachDistance until 2.0: files of 1.4 hold 8 under that key, it is dropped on load and all get 3
+            catchDistance = b.comment("The Awakening starts once the bump of the seeking entity is this close to a",
                             "player in survival mode (blocks, horizontally, and at most 5 blocks above or below the",
                             "feet) with nothing solid between them: its hill touches the player (a merged one's as",
                             "much farther as its hill is wider); the zone is around that player")
-                    .translation(KEY + "awakening.reachDistance").defineInRange("reachDistance", 3.0, 1.0, 32.0);
+                    .translation(KEY + "awakening.catchDistance").defineInRange("catchDistance", 3.0, 1.0, 32.0);
             searchRadius = b.comment("The seeking entity searches only this far around the last sound it heard",
                             "(blocks; behavior.huntSearchRadius applies while hunting). So a player who makes a noise,",
-                            "then gets quietly a little more than searchRadius + reachDistance (7) blocks away from",
+                            "then gets quietly a little more than searchRadius + catchDistance (7) blocks away from",
                             "it before the entity is there, not toward the entity coming for it, and keeps still, is",
                             "not found; with nothing to go for the entity roams away from the players",
                             "(behavior.minWanderDistance)")

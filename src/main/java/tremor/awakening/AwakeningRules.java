@@ -55,7 +55,7 @@ public final class AwakeningRules {
      * How far (blocks) above or below a player's feet the bump may be and still have reached the player
      * ({@link #reaches}): the floor under the feet is half a block below them, the ceiling of a tall cave room (or the
      * top of a pillar the player stands next to) about 5 above; a bump in the ground over a deep tunnel, or at the
-     * foot of a tower, has not reached the player. The comment of {@code awakening.reachDistance} states it.
+     * foot of a tower, has not reached the player. The comment of {@code awakening.catchDistance} states it.
      */
     public static final double REACH_HEIGHT = 5;
 
@@ -91,12 +91,12 @@ public final class AwakeningRules {
 
     /**
      * Whether the bump of an entity seeking in AWAKENING (its centre, {@code bump}) has reached a player standing at
-     * {@code feet} (SPEC 8: "добралась до игрока"): horizontally within {@code reachDistance} ({@code
-     * awakening.reachDistance}; the edge itself counts), like the zone, and at most {@link #REACH_HEIGHT} above or
+     * {@code feet} (SPEC 8: "добралась до игрока"): horizontally within {@code catchDistance} ({@code
+     * awakening.catchDistance}; the edge itself counts), like the zone, and at most {@link #REACH_HEIGHT} above or
      * below the feet.
      */
-    public static boolean reaches(Vec3 bump, Vec3 feet, double reachDistance) {
-        return horizontalDistance(bump, feet) <= reachDistance && Math.abs(bump.y() - feet.y()) <= REACH_HEIGHT;
+    public static boolean reaches(Vec3 bump, Vec3 feet, double catchDistance) {
+        return horizontalDistance(bump, feet) <= catchDistance && Math.abs(bump.y() - feet.y()) <= REACH_HEIGHT;
     }
 
     /**
@@ -107,11 +107,11 @@ public final class AwakeningRules {
      * @param lastHeard the player whose vibration the entity heard last, or null
      * @param bump      the centre of the entity's bump
      */
-    public static UUID chooseTarget(UUID lastHeard, Vec3 bump, List<Candidate> candidates, double reachDistance) {
+    public static UUID chooseTarget(UUID lastHeard, Vec3 bump, List<Candidate> candidates, double catchDistance) {
         Candidate nearest = null;
         double best = Double.POSITIVE_INFINITY;
         for (Candidate candidate : candidates) {
-            if (!candidate.eligible() || !reaches(bump, candidate.feet(), reachDistance)) {
+            if (!candidate.eligible() || !reaches(bump, candidate.feet(), catchDistance)) {
                 continue;
             }
             if (candidate.id().equals(lastHeard)) {

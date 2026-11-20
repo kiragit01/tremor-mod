@@ -283,7 +283,7 @@
   "tremor.configuration.hollow.level.beatFastTicks": "Пульс узла в конце (тики)",
   "tremor.configuration.awakening": "Пробуждение",
   "tremor.configuration.awakening.seekSeconds": "Поиск игрока на пике (с)",
-  "tremor.configuration.awakening.reachDistance": "Расстояние, с которого начинается",
+  "tremor.configuration.awakening.catchDistance": "Расстояние, с которого начинается",
   "tremor.configuration.awakening.searchRadius": "Радиус поиска на пике",
   "tremor.configuration.awakening.radius": "Радиус зоны",
   "tremor.configuration.awakening.buildupSeconds": "Время на побег (с)",

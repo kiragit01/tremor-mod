@@ -1,6 +1,6 @@
 # QA (proto/qa-base), the hunt and the catch: a seeking tremor (AWAKENING, not held: it cools down after 35 s as in
 # play) spawned 12 blocks behind a player on open flat ground; the player jumps once to be heard, then stands, walks,
-# sprints or sprint-jumps straight away (+x) for 20 s. Each trial at awakening.reachDistance 3 (new) and 8 (old), three
+# sprints or sprint-jumps straight away (+x) for 20 s. Each trial at awakening.catchDistance 3 (new) and 8 (old), three
 # times. The log's "has reached" line against the "say QA trial" marker gives the catch and its time.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-hunt.txt -Ptremor_autotest_timeout=1800
 cmd gamerule sendCommandFeedback true
@@ -44,7 +44,7 @@ cmd effect give @s minecraft:resistance 99999 4 true
 cmd effect give @s minecraft:saturation 99999 0 true
 cmd clear @s
 hud off
-config awakening.reachDistance 3
+config awakening.catchDistance 3
 log --- trial 0: reach 3, stand, lane z -950
 cmd tp @s 240.5 201.0 -950.5 -90 0
 cmd gamemode survival
@@ -249,7 +249,7 @@ cmd tremor awaken stop
 cmd tremor despawn all
 cmd gamemode spectator
 wait 30
-config awakening.reachDistance 8
+config awakening.catchDistance 8
 log --- trial 12: reach 8, stand, lane z -890
 cmd tp @s 240.5 201.0 -890.5 -90 0
 cmd gamemode survival

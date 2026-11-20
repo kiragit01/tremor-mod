@@ -134,7 +134,7 @@ final class TremorMind {
     static final int ROOMY_PICKS = 4;
     /**
      * While the entity seeks, the way of a roam leg passes no player who can be taken nearer than
-     * {@code awakening.reachDistance} plus this horizontally ({@link #keepAway}): the bump's route through the node
+     * {@code awakening.catchDistance} plus this horizontally ({@link #keepAway}): the bump's route through the node
      * centres is smoothed, and it is tested at points up to {@value KeepAway#STEP} blocks apart...
      */
     static final double PASS_MARGIN = 2;
@@ -816,7 +816,7 @@ final class TremorMind {
         TremorConfig.Awakening config = TremorConfig.COMMON.awakening;
         Vec3 sound = brain.lastHeard();
         return String.format(Locale.ROOT, "; seeking a player (reach %.0f blocks), calms down in %.0f s; %s",
-                config.reachDistance.get(), Math.ceil(seeking.secondsLeft(config.seekSeconds.get())),
+                config.catchDistance.get(), Math.ceil(seeking.secondsLeft(config.seekSeconds.get())),
                 sound == null ? "no sound heard yet" : String.format(Locale.ROOT, "the sound at (%.2f, %.2f, %.2f)",
                         sound.x(), sound.y(), sound.z()));
     }
@@ -1100,7 +1100,7 @@ final class TremorMind {
      * The players a wander leg keeps away from (SPEC 5.6, 8; {@link KeepAway#of}): while the entity seeks
      * (AWAKENING), every player who can be taken ({@link AwakeningManager#takeable}; one who cannot, in creative mode
      * for one, takes none of that care away from the others), the leg ending {@code minDistance} from each and its way
-     * passing none of them within reach ({@code awakening.reachDistance} plus {@value #PASS_MARGIN} horizontally,
+     * passing none of them within reach ({@code awakening.catchDistance} plus {@value #PASS_MARGIN} horizontally,
      * {@link AwakeningRules#REACH_HEIGHT} plus {@value #PASS_MARGIN_HEIGHT} in height); in another stage (DORMANT,
      * ALERT, HUNTING) every player who is not a spectator, only its end {@code minDistance} away (nobody for 0).
      */
@@ -1114,7 +1114,7 @@ final class TremorMind {
             players.add(new KeepAway.Player(vec(player.position()), AwakeningManager.takeable(player),
                     player.isSpectator()));
         }
-        return KeepAway.of(stage, minDistance, players, TremorConfig.COMMON.awakening.reachDistance.get() + PASS_MARGIN,
+        return KeepAway.of(stage, minDistance, players, TremorConfig.COMMON.awakening.catchDistance.get() + PASS_MARGIN,
                 AwakeningRules.REACH_HEIGHT + PASS_MARGIN_HEIGHT);
     }
 

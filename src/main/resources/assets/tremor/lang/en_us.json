@@ -283,7 +283,7 @@
   "tremor.configuration.hollow.level.beatFastTicks": "Node beat at the end (ticks)",
   "tremor.configuration.awakening": "The Awakening",
   "tremor.configuration.awakening.seekSeconds": "Seeking a player at the peak (s)",
-  "tremor.configuration.awakening.reachDistance": "Reach that starts it",
+  "tremor.configuration.awakening.catchDistance": "Reach that starts it",
   "tremor.configuration.awakening.searchRadius": "Search radius while seeking",
   "tremor.configuration.awakening.radius": "Zone radius",
   "tremor.configuration.awakening.buildupSeconds": "Time to get out (s)",
