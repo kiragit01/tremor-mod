@@ -161,6 +161,7 @@ public final class Lairs {
         game.addListener(Lairs::onRespawn);
         game.addListener(Lairs::onChangedDimension);
         game.addListener(Lairs::onJoin);
+        game.addListener(Lairs::onPlace);
         game.addListener(Lairs::onServerStopped);
     }
 
@@ -375,6 +376,9 @@ public final class Lairs {
                     remove(level, data, lair);
                 }
                 continue;
+            }
+            if (now % 5 == 2) {
+                swallowThings(level, lair);
             }
             if (lair.runner != null) {
                 run(level, data, lair, now);
@@ -855,8 +859,13 @@ public final class Lairs {
             catching = null;
         }
         if (into != null) {
-            // Nobody known put it there (a hand, a piston, a command): it is given back to whoever comes for it.
-            into.forEach(stack -> tremor.entity.Belly.keep(level, stack, null));
+            // Who set it there, or nobody known (a piston, a command): then it is given back to whoever comes for it.
+            Map<Long, java.util.UUID> placed = PLACED.get(level.dimension());
+            java.util.UUID owner = placed == null ? null : placed.remove(pos.asLong());
+            into.forEach(stack -> tremor.entity.Belly.keep(level, stack, owner));
+            ServerPlayer setter = owner == null ? null : level.getServer().getPlayerList().getPlayer(owner);
+            what += owner == null ? ", set by nobody known" : ", set by " + (setter != null
+                    ? setter.getGameProfile().getName() : owner.toString());
         }
         Tremor.LOGGER.info("Lair #{}: {} {} at {} {} {}{}", lair.id, switch (answer) {
             case WELL -> want.is(TremorBlocks.OIL_MASS.get()) ? "crusts over" : "wells back over";
@@ -916,6 +925,46 @@ public final class Lairs {
         pick.enchant(level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
                 .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
         into.addAll(Block.getDrops(state, level, pos, entity, null, pick));
+    }
+
+    /** Who set a block where a lair keeps its places, by level and place: it goes into the belly as theirs. */
+    private static final Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Map<Long, java.util.UUID>>
+            PLACED = new HashMap<>();
+
+    /** A player sets a block on a pool or a lair: remembered, so that what it swallows of it is theirs. */
+    private static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent place) {
+        if (place.getEntity() instanceof ServerPlayer player && place.getLevel() instanceof ServerLevel level) {
+            long at = place.getPos().asLong();
+            for (Lair lair : LairData.get(level).lairs()) {
+                if (lair.want.containsKey(at)) {
+                    PLACED.computeIfAbsent(level.dimension(), k -> new HashMap<>()).put(at, player.getUUID());
+                    return;
+                }
+            }
+        }
+    }
+
+    /**
+     * Things thrown or dropped onto its oil: once one has come to rest in it (or touched it), it sinks and goes into
+     * the belly whole, as its thrower's (the owner's rule: whatever is put into the creature's oil is swallowed whole).
+     */
+    private static void swallowThings(ServerLevel level, Lair lair) {
+        double r = LairRules.black(Math.max(lair.r0, lair.r1)) + 2;
+        for (net.minecraft.world.entity.item.ItemEntity item : level.getEntitiesOfClass(
+                net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(lair.x - r,
+                        lair.y - 8, lair.z - r, lair.x + r, lair.y + 4, lair.z + r))) {
+            if (item.isRemoved() || item.tickCount < 20 || item.isNoGravity() // a shard the ground is taking
+                    || !(item.onGround() || item.isInFluidType())) {
+                continue;
+            }
+            BlockPos at = item.blockPosition();
+            if (pooled(level, lair, at) || pooled(level, lair, at.below())) {
+                tremor.wasteland.Swallowing.intoLair(level, item);
+                Tremor.LOGGER.info("Lair #{}: its oil swallows {} {}", lair.id, item.getItem().getCount(),
+                        item.getItem().getHoverName().getString());
+                status(level, "lair: SWALLOW");
+            }
+        }
     }
 
     /** What drops as the pool closes over a block it swallows is the belly's, never let into the world. */
@@ -1455,6 +1504,7 @@ public final class Lairs {
         SINKING.clear();
         NOT_BEFORE.clear();
         STAINS.clear();
+        PLACED.clear();
     }
 
     private static LairStain stain(Lair lair) {

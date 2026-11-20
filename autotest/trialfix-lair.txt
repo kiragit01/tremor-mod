@@ -1,0 +1,90 @@
+# Trialfix: what is put into a lair's oil is swallowed whole into the belly (things thrown, a block set), and a player
+# the pool took comes home under its oil: how long a swim up takes, and whether the pool takes them again meanwhile.
+cmd tremor status on
+cmd gamemode creative
+render 12
+cmd execute in minecraft:overworld run tp @s 464.5 120 605.5
+wait 100
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty normal
+cmd kill @e[type=!player,distance=..200]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+cmd fill 452 60 593 476 67 617 minecraft:dirt
+cmd fill 452 68 593 476 68 617 minecraft:grass_block
+cmd fill 452 69 593 476 78 617 minecraft:air
+cmd tp @s 464.5 73 598.5 facing 464.5 68.5 605.5
+wait 20
+cmd execute positioned 464 69 605 run tremor lair make 7
+cmd tremor lair grow
+waitfor 400 lair: OIL
+wait 260
+cmd tremor lair list
+cmd tremor belly list
+log --- three apples thrown onto the pool from its edge
+cmd gamemode survival
+cmd tp @s 464.5 69 602.5 facing 464.5 67 605.5
+wait 20
+cmd item replace entity @s weapon.mainhand with minecraft:apple 3
+hold drop 2
+wait 2
+hold drop 2
+wait 2
+hold drop 2
+waitfor 200 lair: SWALLOW
+screenshot l10_apples_going_down
+wait 6
+screenshot l11_apples_going_down
+wait 80
+cmd tremor belly list
+log --- a chest set on the pool
+cmd tp @s 464.5 69 603.5 facing 464.5 67.2 605.5
+wait 10
+cmd item replace entity @s weapon.mainhand with minecraft:chest 1
+hold use 20
+waitfor 300 lair: SWALLOW
+wait 40
+cmd tremor belly list
+log --- into the pool: taken, then home under its oil and the swim up
+cmd tp @s 464.5 69 605.5
+waitfor 600 wasteland: CALM
+wait 60
+cmd tremor wasteland leave
+wait 2
+cmd data get entity @s Pos
+cmd data get entity @s Air
+log --- swim up, held jump
+hold jump 10
+cmd data get entity @s Pos
+cmd data get entity @s Air
+hold jump 10
+cmd data get entity @s Pos
+cmd data get entity @s Air
+hold jump 10
+cmd data get entity @s Pos
+cmd data get entity @s Air
+hold jump 10
+cmd data get entity @s Pos
+cmd data get entity @s Air
+hold jump 10
+cmd data get entity @s Pos
+cmd data get entity @s Air
+hold jump 10
+cmd data get entity @s Pos
+cmd data get entity @s Air
+hold jump+forward 20
+cmd data get entity @s Pos
+cmd data get entity @s Air
+hold forward 30
+cmd data get entity @s Pos
+cmd data get entity @s Air
+screenshot l20_out
+wait 200
+cmd tremor lair list
+cmd data get entity @s Dimension
+quit
