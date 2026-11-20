@@ -1,0 +1,47 @@
+# The trap's looks demo (proto/trapdemo): /tremor trap look demo builds the row (present, A, B, C) on flattened ground,
+# labels each column and animates it by itself: the thumpers strike one after another, the geophones sweep silent,
+# small swing, wide swing and back. Filmed from about 6 blocks (d*), then stopped by command and once more by walking
+# away (the labels must go). No tremor in the world.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=trap-demo.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd time set 6000
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config ambush.enabled false
+cmd gamemode spectator
+cmd tp @s 300.5 212.0 -890.5 180 38
+wait 40
+waitchunks
+cmd fill 280 199 -905 320 199 -880 minecraft:stone
+cmd tp @s 300.5 200.0 -890.5 180 0
+wait 5
+cmd tremor trap look demo
+wait 10
+cmd tp @s 300.5 200.4 -890.0 180 10
+hud off
+wait 10
+screenshot demo_still
+every 3 d
+wait 240
+every 0 -
+hud on
+cmd execute if entity @e[tag=tremor_trap_look]
+cmd tremor trap look stop
+wait 5
+cmd execute if entity @e[tag=tremor_trap_look]
+screenshot stopped
+cmd tremor trap look demo
+wait 20
+cmd tp @s 300.5 200.4 -800.0 180 10
+wait 20
+cmd tp @s 300.5 200.4 -890.0 180 10
+wait 20
+cmd execute if entity @e[tag=tremor_trap_look]
+screenshot walked_away
+quit

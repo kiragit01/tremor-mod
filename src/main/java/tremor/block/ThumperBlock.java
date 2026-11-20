@@ -71,6 +71,9 @@ public final class ThumperBlock extends Block {
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (TrapLook.demoing(level, pos)) {
+            return; // prototype: the looks' demo moves the hammer itself and must not strike
+        }
         int hammer = state.getValue(HAMMER);
         if (hammer == 0) {
             level.setBlock(pos, state.setValue(HAMMER, 1), Block.UPDATE_CLIENTS);

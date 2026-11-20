@@ -56,6 +56,10 @@ public class GeophoneBlock extends Block {
 
     @Override
     protected void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (tremor.block.TrapLook.demoing(level, pos)) {
+            level.scheduleTick(pos, this, INTERVAL); // prototype: the looks' demo sets the power; hear again after
+            return;
+        }
         TremorEntity entity = heard(level, pos);
         int power = entity == null ? 0 : Sensing.power(distance(entity, pos), range());
         if (power != state.getValue(POWER)) {
