@@ -27,12 +27,14 @@ class DepthQuietTest {
         for (long seed = 0; seed < 300; seed++) {
             DepthQuiet.Clock clock = new DepthQuiet.Clock(seed);
             double lastEnd = Double.NEGATIVE_INFINITY;
-            int count = 0;
+            int count = 0, firstFrame = 0;
             for (int tick = 0; tick < 150 * 20; tick++) {
                 double t = tick / 20.0;
                 boolean busy = t >= DepthMotion.END + 30; // it sets off after the player
                 boolean lanterns = t >= DepthMotion.END;
-                int k = clock.tick(t, true, true, busy, lanterns);
+                // The first shelter's lights stand far off before the swimmer for a while, then they have swum near.
+                boolean far = lanterns && t < DepthMotion.END + 16;
+                int k = clock.tick(t, true, true, busy, lanterns, far, true);
                 if (k < 0) {
                     continue;
                 }
@@ -46,9 +48,12 @@ class DepthQuietTest {
                 }
                 assertTrue(t - lastEnd >= DepthQuiet.GAP_MIN, "apart: " + t);
                 assertFalse(k == DepthQuiet.Kind.CALL.ordinal() && t < DepthMotion.END, "the first frame has its own call");
+                assertFalse(k == DepthQuiet.Kind.HIDDEN.ordinal() && !far, "no lights hidden but far ones in view: " + t);
+                firstFrame += t < DepthMotion.END ? 1 : 0;
                 lastEnd = t + DepthQuiet.LASTS[k];
             }
-            assertTrue(count >= 1 && count <= 4, "a run's events: " + count);
+            assertTrue(count >= 2 && count <= 4, "a run's events: " + count);
+            assertEquals(1, firstFrame, "one in the dark before the creature comes, every run");
         }
         int all = 0;
         for (int k = 0; k < seen.length; k++) {
@@ -59,6 +64,23 @@ class DepthQuietTest {
             all += seen[k];
         }
         assertTrue(all > 0, "events come up");
+    }
+
+    @Test
+    void whatNeedsFarLightsOrTheLampWaitsForThem() {
+        for (long seed = 0; seed < 100; seed++) {
+            DepthQuiet.Clock clock = new DepthQuiet.Clock(seed);
+            int count = 0;
+            for (int tick = 0; tick < (DepthMotion.END + 30) * 20; tick++) {
+                double t = tick / 20.0;
+                // No far lights before the swimmer, and no lamp in their hand.
+                int k = clock.tick(t, true, true, false, t >= DepthMotion.END, false, false);
+                assertFalse(k == DepthQuiet.Kind.HIDDEN.ordinal(), "nothing to hide: " + t);
+                assertFalse(k == DepthQuiet.Kind.VISITOR.ordinal(), "no light to come to: " + t);
+                count += k >= 0 ? 1 : 0;
+            }
+            assertTrue(count >= 2, "a run still has its events: " + count);
+        }
     }
 
     @Test

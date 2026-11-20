@@ -14,11 +14,12 @@ import tremor.core.depth.DepthQuiet;
  * {@code /tremor depth film camera <right> <up> <back> | camera off | light <level> | phase <name> | event <name>}: a
  * script's tools for filming the Depth ({@link DepthFilm}), single player only. A phase plays the scene from a little
  * before that part of it, as {@code /tremor depth at} does; an event of the quiet stretches ({@link DepthQuiet}) is
- * played at once, in front of the swimmer, whatever the stretch.
+ * played at once, in front of the swimmer, whatever the stretch; with {@code natural} after its name, as the clock
+ * would play it now (from where the stretch has it come).
  */
 final class DepthFilmCommand {
     private static final String USAGE = "/tremor depth film camera <right> <up> <back> | camera off | light <level>"
-            + " | phase approach|eye|pass|chase | event call|mass|bubbles|falter|debris|eye|silhouette";
+            + " | phase approach|eye|pass|chase | event call|falter|debris|hidden|flee|visitor|current [natural] (and, off: mass|bubbles|eye|silhouette)";
 
     private DepthFilmCommand() {
     }
@@ -27,9 +28,14 @@ final class DepthFilmCommand {
         LiteralArgumentBuilder<CommandSourceStack> event = Commands.literal("event");
         for (DepthQuiet.Kind kind : DepthQuiet.Kind.values()) {
             event.then(Commands.literal(kind.name().toLowerCase(java.util.Locale.ROOT)).executes(ctx -> {
+                DepthQuiet.forcedNatural = false;
                 DepthQuiet.forced = kind.ordinal();
                 return 1;
-            }));
+            }).then(Commands.literal("natural").executes(ctx -> {
+                DepthQuiet.forcedNatural = true;
+                DepthQuiet.forced = kind.ordinal();
+                return 1;
+            })));
         }
         return Commands.literal("film")
                 .then(event)

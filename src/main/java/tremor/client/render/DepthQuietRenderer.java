@@ -52,7 +52,10 @@ import tremor.sound.TrialCue;
  *   <li>far off in the dark a dim eye of hard pixels opening, its pupil finding the swimmer, and closing;</li>
  *   <li>rarely, another creature as huge: the same coarse copy drawn in the water's own colour, so it is never seen,
  *   until a cloud of plankton far behind it flares up in hard pixels and dies over about a second, and for that
- *   instant its outline shows against it, bent as it swims.</li>
+ *   instant its outline shows against it, bent as it swims;</li>
+ *   <li>and the four round the swimmer, which show no far thing ({@link DepthQuietNear}): the first shelter's far
+ *   lights hidden and shown again, small fish fleeing past, one of them come to the lamp, a current streaming the
+ *   snow.</li>
  * </ul>
  * Everything is drawn through the mod's own buffers (under Iris the game's are drawn under the camera's matrix), the
  * far things at {@link #FAR} blocks or less, past the fog and with no fog of their own (the game's untextured quads),
@@ -63,6 +66,8 @@ public final class DepthQuietRenderer {
             BUBBLES = DepthQuiet.Kind.BUBBLES.ordinal(), FALTER = DepthQuiet.Kind.FALTER.ordinal(),
             DEBRIS = DepthQuiet.Kind.DEBRIS.ordinal(), EYE = DepthQuiet.Kind.EYE.ordinal(),
             SILHOUETTE = DepthQuiet.Kind.SILHOUETTE.ordinal();
+    /** From this kind on, the events round the swimmer ({@link DepthQuietNear}). */
+    private static final int NEAR = DepthQuiet.Kind.HIDDEN.ordinal();
     private static final int FULL = 0xF000F0;
     /**
      * How far off the far things are drawn (blocks), at most: inside the floor 110 blocks down and the surface 90 up
@@ -158,6 +163,7 @@ public final class DepthQuietRenderer {
         if (!(t >= 0)) {
             end();
             pieces.clear();
+            DepthQuietNear.clear();
             lastT = Double.NaN;
             return;
         }
@@ -170,35 +176,40 @@ public final class DepthQuietRenderer {
             clock = new DepthQuiet.Clock(s.seed() ^ s.start() ^ Double.doubleToLongBits(t));
             clockFor = s.start();
             end();
+            DepthQuietNear.clear();
         }
         lastT = t;
         TremorHuntPayload h = DepthClient.hunt();
         boolean up = h.opening() == 1, busy = s.chase() >= 0 || h.on() || s.tunnels() >= 0;
-        int due = clock.tick(t, up, s.play(), busy, DepthClient.routeShown()), asked = DepthQuiet.forced;
+        var who = tremor.client.Subject.of(mc);
+        var camera = mc.gameRenderer.getMainCamera();
+        Vec3 eyes = who != null ? who.getEyePosition() : camera.getPosition();
+        Vec3 look = who != null ? who.getViewVector(1) : new Vec3(camera.getLookVector());
+        int due = clock.tick(t, up, s.play(), busy, DepthClient.routeShown(), DepthQuietNear.farLights(eyes, look, t, false),
+                DepthQuietNear.lamp(eyes, look)), asked = DepthQuiet.forced;
         if (asked >= 0) {
             DepthQuiet.forced = -1;
-            begin(mc, asked, t, true);
+            begin(mc, asked, t, !DepthQuiet.forcedNatural, eyes, look);
         } else if (due >= 0 && kind < 0) {
-            begin(mc, due, t, false);
+            begin(mc, due, t, false, eyes, look);
         }
         hush = forced || DepthQuiet.quiet(t, up, s.play(), busy) ? 1 : Math.max(0, hush - 0.05);
         if (kind >= 0) {
-            step(mc, t - began);
+            step(mc, t - began, look);
         }
+        DepthQuietNear.swim(eyes, look, t);
         sink();
     }
 
-    private static void begin(Minecraft mc, int k, double t, boolean asked) {
+    private static void begin(Minecraft mc, int k, double t, boolean asked, Vec3 eyes, Vec3 look) {
         end();
+        if (k >= NEAR && !DepthQuietNear.begin(k, eyes, look, t, asked)) {
+            return;
+        }
         kind = k;
         began = t;
         forced = asked;
         hush = 1;
-        var who = tremor.client.Subject.of(mc);
-        var camera = mc.gameRenderer.getMainCamera();
-        Vec3 eyes = who != null ? who.getEyePosition() : camera.getPosition();
-        Vec3 look = who != null ? who.getViewVector(1)
-                : new Vec3(camera.getLookVector().x(), camera.getLookVector().y(), camera.getLookVector().z());
         double flat = Math.max(1e-6, Math.hypot(look.x, look.z)), fx = look.x / flat, fz = look.z / flat;
         // Near where the swimmer looks, so that it may be seen but is not always: in front when asked for.
         double turn = (random.nextDouble() * 2 - 1) * (asked ? 0.15 : 0.8);
@@ -261,15 +272,17 @@ public final class DepthQuietRenderer {
     }
 
     /** The event's tick, {@code tau} seconds after it began. */
-    private static void step(Minecraft mc, double tau) {
+    private static void step(Minecraft mc, double tau, Vec3 look) {
         if (tau < 0 || tau > DepthQuiet.LASTS[kind]) {
             end();
             return;
         }
         Vec3 ear = mc.gameRenderer.getMainCamera().getPosition();
-        if (kind == MASS) {
+        if (kind >= NEAR) {
+            DepthQuietNear.tick(kind, tau, hush, ear, look);
+        } else if (kind == MASS) {
             double loud = 0.55 * swell(tau, DepthQuiet.LASTS[MASS], 4) * hush;
-            TrialSoundscape.mass(ear.add(dir[0] * 40, dir[1] * 40, dir[2] * 40), loud);
+            TrialSoundscape.mass(ear.add(dir[0] * 40, dir[1] * 40, dir[2] * 40), loud, 0.72);
         } else if (kind == BUBBLES) {
             double strength = swell(tau, DepthQuiet.LASTS[BUBBLES] - 0.6, 1.4) * hush;
             for (int n = 0; n < springs.size(); n++) {
@@ -424,8 +437,8 @@ public final class DepthQuietRenderer {
     // ---- drawing ----
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || kind < 0 && pieces.isEmpty()
-                || !DepthClient.here()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES
+                || kind < 0 && pieces.isEmpty() && !DepthQuietNear.live() || !DepthClient.here()) {
             return;
         }
         float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -449,6 +462,7 @@ public final class DepthQuietRenderer {
         }
         best = null;
         debris(mc, buffers, event.getCamera().getPosition(), partialTick);
+        drew |= DepthQuietNear.draw(mc, buffers, event.getCamera().getPosition(), event.getCamera().getLookVector(), t);
         if (kind >= 0 && drew) {
             long took = System.nanoTime() - start;
             frames++;
