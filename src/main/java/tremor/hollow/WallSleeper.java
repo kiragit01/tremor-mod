@@ -24,8 +24,9 @@ import tremor.sound.TremorSounds;
  * two rings ({@link SleeperEar}): a walking step farther off makes it flinch (a jerk out and back, a dry click of the
  * wall's own block, a puff of its dust, its breath held), a step near or anything loud wakes it, and it swells across
  * the way ({@link SleeperSwell}), shutting it some 4 seconds, then sinks back and lies slack and deaf a while.
- * Sneaking is never heard. Its box is the bulge in every state ({@link #out}): a solid a player bumps into, as a
- * shulker's or a boat's, that never grows into a player ({@link #room}). It stands where it was put, facing out of its
+ * Sneaking is never heard. Its box is the bulge in every state ({@link #out}), solid while it swells (a player bumps
+ * into it as into a shulker's or a boat's); it never grows into a player, and asleep it gives way under the shoulder of
+ * one brushing past ({@link #room}). It stands where it was put, facing out of its
  * wall ({@link #FACING}) over a way {@link #REACH} blocks wide; no body to strike; not saved (the level puts its
  * sleepers).
  */
@@ -120,33 +121,50 @@ public final class WallSleeper extends Entity {
      * ({@link SleeperSwell#out}), never into a player ({@link #room}). Its box and its drawn bulge alike.
      */
     public double out(double now) {
-        return Math.min(SleeperSwell.out(now, getId(), sinceWoke(now), sinceFlinch(now), reach()), room());
+        double[] room = room();
+        double swell = swell(now);
+        // Asleep it gives way softly to one brushing along its wall (no solid there to bump); swelling it does not.
+        return Math.min(SleeperSwell.out(now, getId(), sinceWoke(now), sinceFlinch(now), reach()),
+                Math.min(room[0], room[1] + (reach() + SleeperSwell.OVERLAP) * swell));
     }
+
+    /** Within this far beyond its span along the wall a player brushing past makes the sleeping bulge give way. */
+    private static final double YIELD = 0.8;
 
     /**
      * How far out of its wall it may stand without growing into a player (blocks): one standing in front of it (within
-     * its span along the wall and its height) holds it a hair short of their near side. The server never moves a
-     * player's body, and nothing of it is drawn in a player's eyes. Both sides work it out alike from the players'
-     * boxes, so the client's own collision agrees with what it draws.
+     * its span along the wall and its height) holds it a hair short of their near side (the first number). The server
+     * never moves a player's body, and nothing of it is drawn in a player's eyes. The second number: as the first, and
+     * a player coming along its wall within {@value #YIELD} of its span holds it the less the nearer they come, so
+     * that the sleeping bulge sinks smoothly under the shoulder of one who brushes past it. Both sides work it out
+     * alike from the players' boxes, so the client's own collision agrees with what it draws.
      */
-    private double room() {
+    private double[] room() {
         Direction out = facing();
-        double room = reach() + SleeperSwell.OVERLAP;
+        double hard = reach() + SleeperSwell.OVERLAP, soft = hard;
         for (net.minecraft.world.entity.player.Player p : level().players()) {
             AABB b = p.getBoundingBox();
-            double in = HALF_WIDTH - 0.05; // one stopped against its side does not count
-            boolean across = out.getStepX() != 0 ? b.maxZ > getZ() - in && b.minZ < getZ() + in
-                    : b.maxX > getX() - in && b.minX < getX() + in;
-            if (!across || b.maxY <= getY() || b.minY >= getY() + HEIGHT) {
+            if (b.maxY <= getY() || b.minY >= getY() + HEIGHT) {
                 continue;
             }
             double near = out.getStepX() > 0 ? b.minX - getX() : out.getStepX() < 0 ? getX() - b.maxX
                     : out.getStepZ() > 0 ? b.minZ - getZ() : getZ() - b.maxZ;
-            if (near > -0.3) {
-                room = Math.min(room, Math.max(0, near - SHY));
+            if (near <= -0.3) {
+                continue;
+            }
+            // How far the player's box is beyond its span along the wall (0 within it, by more than a hair).
+            double lo = out.getStepX() != 0 ? b.minZ - getZ() : b.minX - getX();
+            double hi = out.getStepX() != 0 ? b.maxZ - getZ() : b.maxX - getX();
+            double beyond = Math.max(0, Math.max(lo - (HALF_WIDTH - 0.05), -(HALF_WIDTH - 0.05) - hi));
+            double room = Math.max(0, near - SHY);
+            if (beyond <= 0) {
+                hard = Math.min(hard, room);
+            }
+            if (beyond < YIELD) {
+                soft = Math.min(soft, room + beyond / YIELD * SleeperSwell.ASLEEP * 2);
             }
         }
-        return room;
+        return new double[] {hard, soft};
     }
 
     /** The middle of the bulge on the wall's face. */
@@ -234,7 +252,7 @@ public final class WallSleeper extends Entity {
 
     @Override
     public boolean canBeCollidedWith() {
-        return out(level().getGameTime()) > SHY;
+        return swell(level().getGameTime()) > 0.02; // asleep it gives way to one brushing past ({@link #out})
     }
 
     @Override
