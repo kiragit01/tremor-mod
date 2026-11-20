@@ -42,7 +42,11 @@ public final class MiniTremor extends Entity {
     // ---- the lair's, on the server ----
     UUID target;
     int lair, wave;
-    private int stateTicks, rest;
+    private int stateTicks, rest, stuck;
+    private boolean burrowed;
+    /** Walled in this long (ticks), it goes through the rock; there it crawls at this share of its pace. */
+    static final int STUCK_TICKS = 20;
+    static final double BURROW_PACE = 0.8;
 
     public MiniTremor(EntityType<? extends MiniTremor> type, Level level) {
         super(type, level);
@@ -160,9 +164,17 @@ public final class MiniTremor extends Entity {
             rest--;
         }
         double dx = player.getX() - getX(), dz = player.getZ() - getZ(), d = Math.hypot(dx, dz);
-        if (rest == 0 && d <= RaidRules.SURFACE_REACH && Math.abs(player.getY() - getY()) <= RaidRules.SURFACE_HEIGHT) {
+        double dy = player.getY() - getY();
+        BlockPos cell = blockPosition();
+        boolean inRock = !level.getBlockState(cell).getCollisionShape(level, cell).isEmpty();
+        if (rest == 0 && d <= RaidRules.SURFACE_REACH && Math.abs(dy) <= RaidRules.SURFACE_HEIGHT && !inRock) {
             setState(UP);
             level.playSound(null, getX(), getY(), getZ(), TremorSounds.PULL.get(), SoundSource.HOSTILE, 0.8F, 1.3F);
+            return;
+        }
+        // Out of the floor's reach (up a wall, in a nook, walled in): it comes on straight through the rock.
+        if (inRock || stuck >= STUCK_TICKS || Math.abs(dy) > RaidRules.SURFACE_HEIGHT && d <= 2 * RaidRules.SURFACE_REACH) {
+            burrow(level, player);
             return;
         }
         if (d < 0.6) {
@@ -183,7 +195,39 @@ public final class MiniTremor extends Entity {
         if (ny != null) {
             setPos(nx, ny, nz);
             setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+            stuck = 0;
+        } else {
+            stuck++;
         }
+    }
+
+    /**
+     * A step straight through the ground toward the block under {@code player}'s feet; once it comes on a floor within
+     * their reach, it is on that floor (and comes up there as ever).
+     */
+    private void burrow(ServerLevel level, Player player) {
+        double bx = player.getX() - getX(), by = player.getY() - 1 - getY(), bz = player.getZ() - getZ();
+        double bd = Math.sqrt(bx * bx + by * by + bz * bz);
+        if (bd < 0.05) {
+            return;
+        }
+        double step = Math.min(bd, RaidRules.miniSpeed(wave) * BURROW_PACE);
+        double nx = getX() + bx / bd * step, ny = getY() + by / bd * step, nz = getZ() + bz / bd * step;
+        Double floor = floor(level, nx, ny, nz);
+        if (floor != null && Math.abs(player.getY() - floor) <= RaidRules.SURFACE_HEIGHT
+                && Math.hypot(player.getX() - nx, player.getZ() - nz) <= RaidRules.SURFACE_REACH) {
+            ny = floor;
+            stuck = 0;
+            if (!burrowed) {
+                tremor.Tremor.LOGGER.info("Lair #{}: a mini tremor comes through the rock to its player at {} {} {}", lair,
+                        (int) Math.floor(nx), (int) Math.floor(ny), (int) Math.floor(nz));
+            }
+            burrowed = true;
+        } else {
+            burrowed = false;
+        }
+        setPos(nx, ny, nz);
+        setYRot((float) Math.toDegrees(Math.atan2(-bx, bz)));
     }
 
     /** Up out of the ground: it bites once at the height of its rise, then sinks back and rests. */
