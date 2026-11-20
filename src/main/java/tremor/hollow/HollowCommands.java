@@ -97,9 +97,10 @@ public final class HollowCommands {
                         .then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
                                 .then(Commands.argument("along", DoubleArgumentType.doubleArg(-8, 8))
                                         .then(Commands.argument("out", DoubleArgumentType.doubleArg(0, 4))
-                                                .executes(ctx -> atSleeper(ctx, false))
-                                                .then(Commands.literal("wake")
-                                                        .executes(ctx -> atSleeper(ctx, true)))))));
+                                                .executes(ctx -> atSleeper(ctx, ""))
+                                                .then(Commands.literal("wake").executes(ctx -> atSleeper(ctx, "wake")))
+                                                .then(Commands.literal("straight")
+                                                        .executes(ctx -> atSleeper(ctx, "straight")))))));
     }
 
     /** {@code /tremor hollow caches plain|careful}: caches broken (the default), or pulled out carefully (a mock). */
@@ -135,11 +136,12 @@ public final class HollowCommands {
     }
 
     /**
-     * {@code /tremor hollow atsleeper <n> <along> <out> [wake]}: stands {@code along} blocks along the wall from
+     * {@code /tremor hollow atsleeper <n> <along> <out> [wake|straight]}: stands {@code along} blocks along the wall from
      * sleeper {@code n}'s middle (toward the way it is come at from) and {@code out} from its wall, looking along the
-     * wall at it (straight at the wall when {@code along} is 0); {@code wake} wakes it as a step would. For the films.
+     * wall at it (straight at the wall when {@code along} is 0); {@code wake} wakes it as a loud act would,
+     * {@code straight} digs a straight way of its width 10 blocks along its wall each way first. For the films.
      */
-    private static int atSleeper(CommandContext<CommandSourceStack> ctx, boolean wake) throws CommandSyntaxException {
+    private static int atSleeper(CommandContext<CommandSourceStack> ctx, String mode) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         HollowEvent event = HollowManager.event(player);
         if (event == null) {
@@ -147,7 +149,7 @@ public final class HollowCommands {
             return 0;
         }
         String found = HollowLevels.atSleeper(event, player, IntegerArgumentType.getInteger(ctx, "n"),
-                DoubleArgumentType.getDouble(ctx, "along"), DoubleArgumentType.getDouble(ctx, "out"), wake);
+                DoubleArgumentType.getDouble(ctx, "along"), DoubleArgumentType.getDouble(ctx, "out"), mode);
         ctx.getSource().sendSuccess(() -> Component.literal(found), false);
         return 1;
     }

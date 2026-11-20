@@ -36,7 +36,10 @@ final class LevelSleepers {
     /** The cells of the way leading up to each sleeper set, nearest the sleeper last (for {@link #approach}). */
     private final List<List<BlockPos>> approaches = new ArrayList<>();
     private int woken, flinched;
-    /** Each sleeper: 0 the player not yet by it, 1 by it, 2 gone past it (for the films' measures). */
+    /**
+     * Each sleeper: 0 the player away, 1 come into its inner ring, 2 by it, 3 gone on out of its inner ring past it (for
+     * the films' measures).
+     */
     private final java.util.Map<WallSleeper, Integer> passing = new java.util.HashMap<>();
 
     /** A place in a wall: the way's cell in front of it, the way out of the wall, how wide the way is there. */
@@ -166,22 +169,31 @@ final class LevelSleepers {
     }
 
     /**
-     * One tick with the player inside: logs, with the game time, when the player comes by a sleeper (within 1.5
-     * blocks of its middle, flat) and how far it is swollen then, and when they are 4 blocks past it, so the films can
-     * measure what a sleeper costs and whether a walker woken got by.
+     * One tick with the player inside: logs, with the game time, when the player comes within 4 blocks of a sleeper's
+     * middle (flat), when they are by it (within 1.5) with how far it is swollen and stands out then, and when they
+     * are 4 blocks on past it, so the films can measure what a sleeper costs and whether a walker woken got by.
      */
     void watch(ServerPlayer player, long now) {
         for (WallSleeper sleeper : sleepers) {
             Vec3 m = sleeper.middle();
             double flat = Math.hypot(player.getX() - m.x, player.getZ() - m.z);
             int stage = passing.getOrDefault(sleeper, 0);
-            if (stage == 0 && flat <= 1.5 || stage == 1 && flat >= 4) {
+            String what = null;
+            if (stage == 0 && flat < 4) {
+                what = "comes into the inner ring of";
+            } else if (stage == 1 && flat <= 1.5) {
+                what = "is by";
+            } else if (stage == 2 && flat >= 4) {
+                what = "is 4 blocks past";
+            } else if (stage == 1 && flat >= 4 || stage == 3 && flat > 6) {
+                passing.put(sleeper, 0); // went back the way they came, or far on
+            }
+            if (what != null) {
                 passing.put(sleeper, stage + 1);
-                tremor.Tremor.LOGGER.info("Hollow level: the player {} the sleeper at {} at game time {} (swollen "
-                        + "{})", stage == 0 ? "is by" : "is 4 blocks past", BlockPos.containing(m).toShortString(),
-                        now, String.format(Locale.ROOT, "%.2f", sleeper.swell(now)));
-            } else if (stage != 0 && flat > 6) {
-                passing.put(sleeper, 0);
+                tremor.Tremor.LOGGER.info("Hollow level: the player {} the sleeper at {} at game time {} (swollen {}, "
+                        + "out {} of the way's {})", what, BlockPos.containing(m).toShortString(), now,
+                        String.format(Locale.ROOT, "%.2f", sleeper.swell(now)),
+                        String.format(Locale.ROOT, "%.2f", sleeper.out(now)), (int) sleeper.reach());
             }
         }
     }
@@ -214,9 +226,10 @@ final class LevelSleepers {
     /**
      * Debug ({@code /tremor hollow atsleeper}): stands {@code player} {@code along} blocks along the wall from sleeper
      * {@code n}'s middle (toward the way before it) and {@code out} from its wall, on its floor, looking along the wall
-     * at it (at the wall when {@code along} is 0); {@code wake}: it wakes now. Null if there is no such sleeper.
+     * at it (at the wall when {@code along} is 0); {@code mode} "wake": it wakes now, "straight": a straight way of its
+     * width is dug 10 blocks along its wall each way first. Null if there is no such sleeper.
      */
-    String stand(ServerLevel hollow, ServerPlayer player, int n, double along, double out, boolean wake) {
+    String stand(ServerLevel hollow, ServerPlayer player, int n, double along, double out, String mode) {
         if (n < 0 || n >= sleepers.size()) {
             return null;
         }
@@ -237,12 +250,22 @@ final class LevelSleepers {
         double dx = side ? -fx * Math.signum(along) : -o.getStepX(), dz = side ? -fz * Math.signum(along) : -o.getStepZ();
         float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
         float pitch = side ? (float) Math.toDegrees(Math.atan2(s.getY() + 1.62 - m.y, Math.abs(along))) : 0;
+        if (mode.equals("straight")) {
+            // A straight way of its width, 10 blocks along its wall each way, for the films' walks.
+            for (int a = -10; a <= 10; a++) {
+                for (int w = 0; w < s.reach(); w++) {
+                    BlockPos cell = at.offset(fx * a + o.getStepX() * w, 0, fz * a + o.getStepZ() * w);
+                    hollow.setBlock(cell, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                    hollow.setBlock(cell.above(), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
         player.teleportTo(hollow, x, s.getY(), z, yaw, pitch);
-        if (wake) {
+        if (mode.equals("wake")) {
             s.hear(hollow.getGameTime(), s.middle(), true);
         }
         return String.format(Locale.ROOT, "%.2f along the wall and %.2f out from sleeper %d (a way %.0f wide)%s",
-                along, out, n, s.reach(), wake ? ", woken" : "");
+                along, out, n, s.reach(), mode.isEmpty() ? "" : ", " + mode);
     }
 
     /** The middle of sleeper {@code n}'s bulge. */
