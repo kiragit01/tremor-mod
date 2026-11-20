@@ -931,13 +931,26 @@ public final class PerchBuild {
 
     /** A display of {@code state} at the block {@code at}, moved by {@code dx, dy, dz} (also what {@link Gnaw} eats). */
     public static Display.BlockDisplay display(ServerLevel level, BlockState state, BlockPos at, float dx, float dy, float dz) {
+        return join(made(level, state, at, dx, dy, dz));
+    }
+
+    /**
+     * {@link #display}, not yet in the level: what is set on it before {@link #join} goes out with it (set after, it
+     * reaches the clients a tick later, and they draw the display as it was first for that tick).
+     */
+    public static Display.BlockDisplay made(ServerLevel level, BlockState state, BlockPos at, float dx, float dy, float dz) {
         Display.BlockDisplay shown = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
         shown.setPos(at.getX(), at.getY(), at.getZ());
         CompoundTag tag = shown.saveWithoutId(new CompoundTag());
         tag.put("block_state", NbtUtils.writeBlockState(state));
         tag.put("transformation", transformation(dx, dy, dz));
         shown.load(tag);
-        level.addFreshEntity(shown);
+        return shown;
+    }
+
+    /** The display {@link #made} joins its level. */
+    public static Display.BlockDisplay join(Display.BlockDisplay shown) {
+        shown.level().addFreshEntity(shown);
         shown.addTag(Devour.TAG); // after it joined: a display saved mid-way does not come back
         return shown;
     }

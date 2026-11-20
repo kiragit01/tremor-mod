@@ -735,11 +735,12 @@ public final class Lairs {
                 }
             }
             for (int i = 0; i < h; i++) {
-                var shown = tremor.entity.PerchBuild.display(c.level, c.states.get(i), c.cells.get(i), 0, 0, 0);
+                var shown = tremor.entity.PerchBuild.made(c.level, c.states.get(i), c.cells.get(i), 0, 0, 0);
                 shade(shown, c.lair, c.cells.get(i), now + (c.up ? c.ticks : 0));
                 c.shown.add(shown);
             }
             move(c, c.up ? 1 : 0, 0);
+            c.shown.forEach(tremor.entity.PerchBuild::join); // in its first pose and shade, not flashing where it ends
             return false;
         }
         if (c.up) {
