@@ -29,9 +29,6 @@ final class LevelSleepers {
     static final double APART = 8;
     /** It hears the player within this far (blocks, from the middle of its bulge to the player's middle). */
     static final double HEAR = 5;
-    /** The first one has a stretch this straight before it: cells along the way, and how far they reach. */
-    static final int STRAIGHT_CELLS = 7;
-    private static final double STRAIGHT_REACH = 6;
     /** Faster than this a step is walking, not standing (blocks a tick, horizontally); sneaking is let off anyway. */
     private static final double MOVING = 0.03;
 
@@ -124,36 +121,9 @@ final class LevelSleepers {
             while (reach < 3 && open(hollow, cell.relative(out, reach)) && open(hollow, cell.relative(out, reach).above())) {
                 reach++;
             }
-            return new Spot(cell, out, reach, way, i, straight(path, i));
+            return new Spot(cell, out, reach, way, i, Stretch.straight(path, i));
         }
         return null;
-    }
-
-    /**
-     * Whether the {@value #STRAIGHT_CELLS} cells of the way before the {@code i}th lie along a line (a block off it at
-     * most, level within a block) reaching {@value #STRAIGHT_REACH} blocks: one coming along it sees the sleeper.
-     */
-    static boolean straight(List<Long> path, int i) {
-        if (i < STRAIGHT_CELLS) {
-            return false;
-        }
-        long end = path.get(i);
-        long back = path.get(i - STRAIGHT_CELLS);
-        double dx = CellKey.x(end) - CellKey.x(back);
-        double dz = CellKey.z(end) - CellKey.z(back);
-        double length = Math.hypot(dx, dz);
-        if (length < STRAIGHT_REACH) {
-            return false;
-        }
-        for (int k = i - STRAIGHT_CELLS; k <= i; k++) {
-            long c = path.get(k);
-            double off = Math.abs((CellKey.x(c) - CellKey.x(back)) * dz - (CellKey.z(c) - CellKey.z(back)) * dx)
-                    / length;
-            if (off > 1 || Math.abs(CellKey.y(c) - CellKey.y(end)) > 1) {
-                return false;
-            }
-        }
-        return true;
     }
 
     private static boolean open(ServerLevel level, BlockPos pos) {

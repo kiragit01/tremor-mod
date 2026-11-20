@@ -116,8 +116,8 @@ public final class WayPlanner {
      * A side pocket for a cache ({@link Params#caches}): a fork of this many steps ending in a small chamber, so that
      * going in and back costs a runner some 8 to 15 seconds...
      */
-    static final int CACHE_MIN = 16;
-    static final int CACHE_MAX = 24;
+    static final int CACHE_MIN = 20;
+    static final int CACHE_MAX = 28;
     /** ...whose end lies at least this far from the player's start and from every node (blocks, straight line)... */
     static final double CACHE_CLEAR = 8;
     /** ...tried this many times. */
