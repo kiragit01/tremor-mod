@@ -533,7 +533,7 @@ final class TremorMind {
         switch (order.type()) {
             case GO -> {
                 if (ringAt == NO_RING || now >= ringAt) { // drawing in before its ring it stays where it is
-                    runtime.brainGo(entity, order.point(),
+                    runtime.brainGo(entity, order.point(), order.sound() ? brain.lastHeard() : null,
                             order.sound() ? TremorEntity.TargetKind.SOUND : TremorEntity.TargetKind.ROAM,
                             order.perceived(), order.wander());
                 }

@@ -635,8 +635,20 @@ public final class TremorRuntime {
      *                  from the players ({@link TremorMind#wayClear}), or the leg is given up
      */
     void brainGo(TremorEntity entity, Vec3 point, TremorEntity.TargetKind kind, double perceived, boolean wander) {
+        brainGo(entity, point, null, kind, perceived, wander);
+    }
+
+    /**
+     * {@link #brainGo}, going for {@code fallback} instead where {@code point} has no node (a seeking lead over a void
+     * or deep in rock goes for the last heard place, never stops the entity).
+     */
+    void brainGo(TremorEntity entity, Vec3 point, Vec3 fallback, TremorEntity.TargetKind kind, double perceived,
+            boolean wander) {
         long now = level.getGameTime();
         long goal = snapNode(floor(point.x()), floor(point.y()), floor(point.z()));
+        if (goal == SurfaceGraph.NO_NODE && fallback != null) {
+            goal = snapNode(floor(fallback.x()), floor(fallback.y()), floor(fallback.z()));
+        }
         if (goal == SurfaceGraph.NO_NODE) {
             forget(entity);
             return;
