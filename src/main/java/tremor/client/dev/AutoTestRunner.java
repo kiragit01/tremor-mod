@@ -388,6 +388,7 @@ final class AutoTestRunner {
     // ---- events ------------------------------------------------------------------------------------------------
 
     private void onClientTick(ClientTickEvent.Post event) {
+        keepOffTheMouse();
         if (bench != null) {
             bench.onTickEnd(System.nanoTime());
         }
@@ -472,6 +473,7 @@ final class AutoTestRunner {
      * it finds. Releases the keys if another thread has ended the run.
      */
     private void onClientTickPre(ClientTickEvent.Pre event) {
+        keepOffTheMouse();
         if (bench != null) {
             bench.onTickStart(System.nanoTime());
         }
@@ -1336,6 +1338,15 @@ final class AutoTestRunner {
         return "chunks " + mc.level.getChunkSource().getLoadedChunksCount()
                 + ", meshed visible sections " + mc.levelRenderer.countRenderedSections()
                 + ", mesher " + (mc.levelRenderer.hasRenderedAllSections() ? "idle" : "busy");
+    }
+
+    /**
+     * The test client never takes the mouse: the game grabs it only while it believes its window has the focus
+     * (entering a world, a change of dimension), and every grab and every release throws the cursor to the
+     * window's middle, into the hand of whoever is working at the same machine. The script moves the player itself.
+     */
+    private void keepOffTheMouse() {
+        mc.setWindowActive(false);
     }
 
     /** Without a grabbed mouse, someone touching the mouse cannot turn the camera mid-benchmark. */
