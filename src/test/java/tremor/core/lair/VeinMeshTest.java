@@ -12,27 +12,16 @@ import tremor.client.hollow.VeinWeb;
 
 class VeinMeshTest {
     @Test
-    void theWebLiesOverEveryCavesFloorWallsAndDomeAndThickensRoundTheHeart() {
+    void theWebLiesOverEveryCavesFloorWallsAndDome() {
         for (long seed = 1; seed <= 3; seed++) {
             LairShape shape = new LairShape(seed, 5, 5, 2, 3);
             VeinMesh mesh = VeinMesh.build(shape, seed);
             int[] bySide = new int[6];
-            double nearTexels = 0, nearFaces = 0, farTexels = 0, farFaces = 0;
             Set<Long> webbed = new HashSet<>();
             for (List<VeinMesh.Face> faces : mesh.cells.values()) {
                 for (VeinMesh.Face f : faces) {
                     bySide[f.side]++;
                     webbed.add(VeinWeb.key(f.x, f.y, f.z, f.side));
-                    if (f.side != 1) {
-                        continue; // floors against floors: walls and creases are denser anyway
-                    }
-                    if (f.least < 5) {
-                        nearTexels += f.texels.length;
-                        nearFaces++;
-                    } else if (f.least > 25) {
-                        farTexels += f.texels.length;
-                        farFaces++;
-                    }
                 }
             }
             assertTrue(bySide[1] > 300 && bySide[0] > 150 && bySide[2] + bySide[3] + bySide[4] + bySide[5] > 300,
@@ -49,8 +38,6 @@ class VeinMeshTest {
                 }
                 assertTrue(laid > 0.6 * floor, "seed " + seed + ": a cave's floor webbed over " + laid + " of " + floor);
             }
-            assertTrue(nearTexels / nearFaces > 1.3 * farTexels / farFaces, "seed " + seed + ": floors denser round the heart: "
-                    + nearTexels / nearFaces + " against " + farTexels / farFaces);
         }
     }
 

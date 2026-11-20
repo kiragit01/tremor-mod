@@ -96,7 +96,8 @@ public final class VeinMesh {
                 if (shape.air(x, y, z)) {
                     continue;
                 }
-                VeinWeb.Face web = VeinWeb.face(air, VeinWeb.key(x, y, z, k ^ 1), maps);
+                // Half the hollow's thickening round the heart: the heart's whole cave lies within it.
+                VeinWeb.Face web = VeinWeb.face(air, VeinWeb.key(x, y, z, k ^ 1), maps, 0.5);
                 if (web.texels.length == 0) {
                     continue;
                 }

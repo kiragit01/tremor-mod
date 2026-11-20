@@ -219,6 +219,11 @@ public final class VeinWeb {
 
     /** The face of {@code key} with its web, as near a heart as its open cell's floor is by way on {@code maps}. */
     public static Face face(PathMap.Cells cells, long key, List<PathMap> maps) {
+        return face(cells, key, maps, 1);
+    }
+
+    /** As above, a heart thickening it by {@code share} of what it does in the hollow. */
+    public static Face face(PathMap.Cells cells, long key, List<PathMap> maps, double share) {
         int dir = dir(key), ax = x(key) + DX[dir], ay = y(key) + DY[dir], az = z(key) + DZ[dir];
         int[] f = VeinTrace.floor(cells, ax, ay, az);
         double s = Double.NaN;
@@ -228,7 +233,7 @@ public final class VeinWeb {
                 s = d;
             }
         }
-        return new Face(key, texels(cells, x(key), y(key), z(key), dir, heart(s)));
+        return new Face(key, texels(cells, x(key), y(key), z(key), dir, share * heart(s)));
     }
 
     /** 0..1: how near a heart a place this many blocks of way from it is, for the web's thickening. */

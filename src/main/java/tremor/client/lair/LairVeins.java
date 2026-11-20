@@ -62,8 +62,8 @@ public final class LairVeins {
     public static final double SPEED = 8;
     /** A beat's light, its head and its tail, is this long (blocks). */
     private static final float TAIL = 2.4f;
-    /** The beat's light is drawn this far from the camera at most (blocks); the web at rest, this far. */
-    private static final double FAR = 72, REST_FAR = 40;
+    /** The beat's light is drawn this far from the camera at most (blocks); the web at rest this far, its dark texels this far. */
+    private static final double FAR = 72, REST_FAR = 20, RIM_FAR = 12;
     /** How far a texel lies out of its face (blocks), more far off, as the lair's stain. */
     private static final float LIFT = 0.002f, LIFT_DISTANCE = 16;
     /** A face is looked at again (is its block there, is it open, what light falls on it) every this many frames. */
@@ -79,6 +79,7 @@ public final class LairVeins {
     private static final double SEE_RATIO = 1.45, SEE_SLACK = 2.5;
 
     private static int frame;
+    private static long logNanos, logMost, logQuads, logFrames;
     private static final float[] shade = new float[6];
     /** The ways round the player: of which lair, the walk, how far its start is from the player, and the next one. */
     private static WorldLairClient.Known seenIn;
@@ -108,9 +109,10 @@ public final class LairVeins {
         Vec3 cam = event.getCamera().getPosition();
         see(mc.level, cam);
         Frustum frustum = event.getFrustum();
+        // The web drawn as it is under the frame's matrix; the hearts below under their own (as the lair's stain is).
         Matrix4fStack view = RenderSystem.getModelViewStack();
         view.pushMatrix();
-        view.identity();
+        view.set(event.getModelViewMatrix());
         RenderSystem.applyModelViewMatrix();
         // The mod's own buffers, drawn at once while the matrix above stands (as the lair's stain is, and why).
         MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
@@ -140,12 +142,11 @@ public final class LairVeins {
                             continue;
                         }
                         for (VeinMesh.Face face : faces) {
-                            quads += draw(out, m, mc.level, known, face, now, cam, flesh, dim, lit, pos, ways);
+                            quads += draw(out, mc.level, known, face, now, cam, flesh, dim, lit, pos, ways);
                         }
                     }
                 }
             }
-            heart(out, m, mc.level, known, now, cam);
         }
         // The copies' own depth bias (DeformationRenderer's polygon offset): on a copy, the lift alone lost to it.
         RenderSystem.enablePolygonOffset();
@@ -153,9 +154,30 @@ public final class LairVeins {
         buffers.endBatch(RenderType.solid());
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
+        view.identity();
+        RenderSystem.applyModelViewMatrix();
+        out = buffers.getBuffer(RenderType.solid());
+        for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
+            if (known.level == mc.level && known.near(cam.x, cam.y, cam.z, FAR)) {
+                heart(out, m, mc.level, known, now, cam);
+            }
+        }
+        buffers.endBatch(RenderType.solid());
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
-        WorldLairClient.drawn(quads, System.nanoTime() - began);
+        long spent = System.nanoTime() - began;
+        WorldLairClient.drawn(quads, spent);
+        if (quads > 0) {
+            logNanos += spent;
+            logMost = Math.max(logMost, spent);
+            logQuads += quads;
+            if (++logFrames == 300) {
+                Tremor.LOGGER.info("Lair web: {} ms a frame on average, {} ms at most, {} quads a frame",
+                        String.format(java.util.Locale.ROOT, "%.3f", logNanos / 300e6),
+                        String.format(java.util.Locale.ROOT, "%.3f", logMost / 1e6), logQuads / 300);
+                logNanos = logMost = logQuads = logFrames = 0;
+            }
+        }
     }
 
     /**
@@ -223,7 +245,7 @@ public final class LairVeins {
      * it faces away, lies behind rock by {@code ways} (the ways round the player in this lair; null: none walked, all
      * of it behind the ground), or its block is gone.
      */
-    private static int draw(VertexConsumer out, Matrix4f m, ClientLevel level, WorldLairClient.Known known,
+    private static int draw(VertexConsumer out, ClientLevel level, WorldLairClient.Known known,
                             VeinMesh.Face face, double now, Vec3 cam, TextureAtlasSprite flesh, TextureAtlasSprite dim,
                             TextureAtlasSprite lit, BlockPos.MutableBlockPos pos, PathMap ways) {
         int side = face.side, wx = known.x + face.x, wy = known.y + face.y, wz = known.z + face.z;
@@ -257,40 +279,38 @@ public final class LairVeins {
         boolean rest = far <= REST_FAR * REST_FAR;
         // The latest beat whose light has come as far as the face's nearest texel, and how far it has run on since.
         double sinceNear = known.sinceBeat(now - face.least * ticksPerBlock);
-        if (sinceNear * SPEED / 20 > TAIL + (face.most - face.least)) {
-            if (!rest) {
-                return 0;
-            }
-            for (int i = 0; i < face.middle.length; i += 4) {
-                quad(out, m, side, ox, oy, oz, face.middle, i, off, face.light, 1, flesh, copy);
-            }
-            for (int i = 0; i < face.rim.length; i += 4) {
-                quad(out, m, side, ox, oy, oz, face.rim, i, off, face.light, RIM, flesh, copy);
-            }
-            return (face.middle.length + face.rim.length) / 4;
-        }
         int n = 0;
+        if (rest) {
+            for (int i = 0; i < face.middle.length; i += 4) {
+                quad(out, side, ox, oy, oz, face.middle, i, off, face.light, 1, flesh, copy);
+            }
+            n += face.middle.length / 4;
+            if (far <= RIM_FAR * RIM_FAR) { // farther off the dark texels show nothing in the lair's dark
+                for (int i = 0; i < face.rim.length; i += 4) {
+                    quad(out, side, ox, oy, oz, face.rim, i, off, face.light, RIM, flesh, copy);
+                }
+                n += face.rim.length / 4;
+            }
+        }
+        if (sinceNear * SPEED / 20 > TAIL + (face.most - face.least)) {
+            return n; // no beat's light on it
+        }
+        // The texels the light is passing, each over its texel at rest (a little farther off the face).
         int[] one = new int[4];
         for (int i = 0; i < face.texels.length; i++) {
             int t = face.texels[i];
+            // How far behind the light's front this texel is (blocks); past the tail it is at rest again.
+            double behind = known.sinceBeat(now - face.arcs[i] * ticksPerBlock) * SPEED / 20;
+            int glow = VeinWeb.level(behind / TAIL, VeinWeb.n(t), VeinWeb.strength(face.arcs[i]));
+            if (glow == 0) {
+                continue;
+            }
             one[0] = VeinWeb.u(t);
             one[1] = VeinWeb.v(t);
             one[2] = one[0] + 1;
             one[3] = one[1] + 1;
-            // How far behind the light's front this texel is (blocks); past the tail it is at rest again.
-            double behind = known.sinceBeat(now - face.arcs[i] * ticksPerBlock) * SPEED / 20;
-            int glow = VeinWeb.level(behind / TAIL, VeinWeb.n(t), VeinWeb.strength(face.arcs[i]));
-            if (glow >= 5) {
-                quad(out, m, side, ox, oy, oz, one, 0, off, LightTexture.FULL_BRIGHT, 1, lit, copy);
-            } else if (glow >= 3) {
-                quad(out, m, side, ox, oy, oz, one, 0, off, LightTexture.FULL_BRIGHT, 1, dim, copy);
-            } else if (glow > 0) {
-                quad(out, m, side, ox, oy, oz, one, 0, off, LightTexture.FULL_BRIGHT, RIM, flesh, copy);
-            } else if (rest) {
-                quad(out, m, side, ox, oy, oz, one, 0, off, face.light, VeinMesh.bright(t) ? 1 : RIM, flesh, copy);
-            } else {
-                continue;
-            }
+            quad(out, side, ox, oy, oz, one, 0, 2 * off, LightTexture.FULL_BRIGHT, glow > 2 ? 1 : RIM,
+                    glow >= 5 ? lit : glow >= 3 ? dim : flesh, copy);
             n++;
         }
         return n;
@@ -301,7 +321,7 @@ public final class LairVeins {
      * {@code side} of the block at (ox, oy, oz) from the camera, {@code off} off the face, in the texture's own pixels
      * there, its colour times {@code tone}; on the copy of the block if the ground lifts it (null: on the block).
      */
-    private static void quad(VertexConsumer out, Matrix4f m, int side, double ox, double oy, double oz, int[] r, int i,
+    private static void quad(VertexConsumer out, int side, double ox, double oy, double oz, int[] r, int i,
                              float off, int light, float tone, TextureAtlasSprite sprite,
                              tremor.client.render.DeformationRenderer.Copy copy) {
         int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
@@ -319,9 +339,8 @@ public final class LairVeins {
             double x = 0.5 + (o[0] + a[0] * u + b[0] * v - 0.5) * grown + nx * off;
             double y = 0.5 + (o[1] + a[1] * u + b[1] * v - 0.5) * grown + ny * off;
             double z = 0.5 + (o[2] + a[2] * u + b[2] * v - 0.5) * grown + nz * off;
-            out.addVertex(m, (float) (ox + x), (float) (oy + y), (float) (oz + z)).setColor(colour)
-                    .setUv(sprite.getU(u), sprite.getV(v)).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-                    .setNormal(nx, ny, nz);
+            out.addVertex((float) (ox + x), (float) (oy + y), (float) (oz + z), colour, sprite.getU(u), sprite.getV(v),
+                    OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
         }
     }
 
