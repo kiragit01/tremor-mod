@@ -118,8 +118,9 @@ cmd data get entity @s Dimension
 cmd tremor lair list
 cmd tremor wasteland status
 cmd say MARK a-home-1
-waitfor 6000 MARK b-home-1
-wait 100
+# A mark said before the other is listening is lost (the proof run lost both here and went on after the 5 min
+# waits): round 2 starts 30 s after she is home, its mark said twice.
+wait 600
 
 log --- round 2: both taken by command; Bob dies in the Depth and quits mid-run, Alice goes on
 # A lost round 1 leaves lairs where they were taken: away, so nobody is taken by one at the start.
@@ -128,6 +129,8 @@ cmd tremor depth seed 5
 cmd tremor depth autopilot jump
 cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
 wait 40
+cmd say MARK a-round2
+wait 100
 cmd say MARK a-round2
 cmd tremor wasteland enter depth
 waitfor 1200 wasteland: CALM
