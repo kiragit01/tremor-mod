@@ -1369,9 +1369,9 @@ public final class TremorConfig {
             hollowWave = b.comment("With the signs on, each beat also sends a wave of the ground along the passages",
                             "(the blocks lift and settle as it passes; off: the ground only heaves slowly by itself)")
                     .translation(KEY + "effects.hollowWave").define("hollowWave", false);
-            hollowVein = b.comment("With the signs on, a vein of the creature lies on the floor of the passages from",
-                            "each heart to where you arrived, with a thinner one to each cache; each beat's light runs",
-                            "along it")
+            hollowVein = b.comment("With the signs on, the creature's web lies over every passage of the hollow, denser",
+                            "near a heart; each heart's beat runs out through it, so the way shows only in where the",
+                            "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
             b.pop();
 

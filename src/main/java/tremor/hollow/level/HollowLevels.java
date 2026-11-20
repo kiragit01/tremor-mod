@@ -223,6 +223,18 @@ public final class HollowLevels {
         return level == null ? "No level" : level.walk(player, steps, true);
     }
 
+    /** {@code /tremor hollow walk deadend <back>}: {@code back} steps before the end of the nearest dead end. */
+    public static String walkToDeadEnd(HollowEvent event, ServerPlayer player, int back) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.walkToDeadEnd(player, back);
+    }
+
+    /** {@code /tremor hollow walk between <back>}: on the way between two hearts, short of its middle. */
+    public static String walkBetween(HollowEvent event, ServerPlayer player, int back) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.walkBetween(player, back);
+    }
+
     /** The level of {@code event} for {@code /tremor hollow status}, or null if it has none. */
     public static String describe(HollowEvent event) {
         EventLevel level = LEVELS.get(event);

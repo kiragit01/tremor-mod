@@ -36,6 +36,10 @@ import java.util.Locale;
  *   the way to the node is open, the closing has not shut it);</li>
  *   <li>{@code hollow fork [back]}: puts the executing player {@code back} steps (4) before the first fork of that walk
  *   where a dead end leaves it, facing the fork (autotests of the signs of the way);</li>
+ *   <li>{@code hollow walk deadend <back>}: {@code back} steps before the end of the nearest dead end on foot, facing
+ *   its end; {@code hollow walk between <back>}: {@code back} steps short of the middle of the way between two hearts,
+ *   on the first one's side, facing the middle (autotests of the web's light);</li>
+ *   <li>{@code hollow vein flow in|out}, {@code hollow vein style web|trail}: the signs' debug choices (single player);</li>
  *   <li>{@code restore}: ends every event at once, players back to their exits, all slots cleared.</li>
  * </ul>
  */
@@ -72,6 +76,12 @@ public final class HollowCommands {
                                 .executes(ctx -> walk(ctx, -IntegerArgumentType.getInteger(ctx, "back")))))
                 .then(Commands.literal("walk").executes(ctx -> walk(ctx, 0))
                         .then(Commands.literal("fork").executes(HollowCommands::walkToFork))
+                        .then(Commands.literal("deadend").then(Commands.argument("back",
+                                IntegerArgumentType.integer(1, 30)).executes(ctx -> walkTo(ctx, "deadend",
+                                IntegerArgumentType.getInteger(ctx, "back")))))
+                        .then(Commands.literal("between").then(Commands.argument("back",
+                                IntegerArgumentType.integer(0, 30)).executes(ctx -> walkTo(ctx, "between",
+                                IntegerArgumentType.getInteger(ctx, "back")))))
                         .then(Commands.literal("cache").executes(ctx -> walk(ctx, 0, true))
                                 .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
                                         .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps"),
@@ -88,8 +98,11 @@ public final class HollowCommands {
                                 }))))
                 .then(Commands.literal("cache").then(Commands.literal("here").executes(HollowCommands::cacheHere)))
                 .then(Commands.literal("vein").then(Commands.literal("flow")
-                        .then(Commands.literal("in").executes(ctx -> veinFlow(ctx, false)))
-                        .then(Commands.literal("out").executes(ctx -> veinFlow(ctx, true)))))
+                                .then(Commands.literal("in").executes(ctx -> veinFlow(ctx, false)))
+                                .then(Commands.literal("out").executes(ctx -> veinFlow(ctx, true))))
+                        .then(Commands.literal("style")
+                                .then(Commands.literal("web").executes(ctx -> veinStyle(ctx, false)))
+                                .then(Commands.literal("trail").executes(ctx -> veinStyle(ctx, true)))))
                 .then(Commands.literal("tosleeper").executes(ctx -> toSleeper(ctx, 0, 6))
                         .then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
                                 .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"), 6))
@@ -106,22 +119,57 @@ public final class HollowCommands {
                                                         .executes(ctx -> atSleeper(ctx, "straight")))))));
     }
 
-    /** Whether the beat's light runs out of the hearts along their vein (a debug choice; in, toward them, by default). */
-    private static volatile boolean veinOut;
+    /** Whether the beat's light runs toward the hearts (a debug choice; out of them by default). */
+    private static volatile boolean veinIn;
+    /** Whether the old vein is drawn, the plexus along the way to each heart, instead of the web (a debug choice). */
+    private static volatile boolean veinTrail;
 
     /**
-     * Whether the light runs out along the vein. Shortcut: a static read by the client of the same game, so the switch
-     * works in single player only (it is for comparing the two in the game), not on a dedicated server.
+     * Whether the light runs out of the hearts. Shortcut: a static read by the client of the same game, so the switch
+     * works in single player only (it is for comparing in the game), not on a dedicated server.
      */
     public static boolean veinFlowsOut() {
-        return veinOut;
+        return !veinIn;
     }
 
-    /** {@code /tremor hollow vein flow in|out}: the beat's light runs toward the hearts along their vein, or out. */
+    /** Whether the old vein is drawn instead of the web; single player only, as {@link #veinFlowsOut}. */
+    public static boolean veinTrail() {
+        return veinTrail;
+    }
+
+    /** {@code /tremor hollow vein flow in|out}: the beat's light runs toward the hearts, or out of them. */
     private static int veinFlow(CommandContext<CommandSourceStack> ctx, boolean out) {
-        veinOut = out;
-        ctx.getSource().sendSuccess(() -> Component.literal(out ? "The light runs out of the hearts along the vein"
-                : "The light runs toward the hearts along the vein"), false);
+        veinIn = !out;
+        ctx.getSource().sendSuccess(() -> Component.literal(out ? "The light runs out of the hearts"
+                : "The light runs toward the hearts"), false);
+        return 1;
+    }
+
+    /**
+     * {@code /tremor hollow vein style web|trail}: the web over every way, the light running out of the hearts (the
+     * default), or the old vein along the way to each heart with its light running in, as it was.
+     */
+    private static int veinStyle(CommandContext<CommandSourceStack> ctx, boolean trail) {
+        veinTrail = trail;
+        veinIn = trail;
+        ctx.getSource().sendSuccess(() -> Component.literal(trail
+                ? "The old vein along the ways to the hearts, the light running toward them"
+                : "The web over every way, the light running out of the hearts"), false);
+        return 1;
+    }
+
+    /** {@code /tremor hollow walk deadend|between <back>} ({@link HollowLevels#walkToDeadEnd}, {@link HollowLevels#walkBetween}). */
+    private static int walkTo(CommandContext<CommandSourceStack> ctx, String where, int back)
+            throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HollowEvent event = HollowManager.event(player);
+        if (event == null || !HollowDimension.is(player.serverLevel())) {
+            ctx.getSource().sendFailure(Component.literal("You are not in a hollow"));
+            return 0;
+        }
+        String found = where.equals("deadend") ? HollowLevels.walkToDeadEnd(event, player, back)
+                : HollowLevels.walkBetween(event, player, back);
+        ctx.getSource().sendSuccess(() -> Component.literal(found), false);
         return 1;
     }
 

@@ -43,12 +43,12 @@ import java.util.Map;
  * {@code hollowVein} or {@code hollowSigns} off. Main and render thread.
  */
 public final class HollowVein {
-    private static final ResourceLocation DIM = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_dim");
-    private static final ResourceLocation LIT = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_lit");
+    static final ResourceLocation DIM = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_dim");
+    static final ResourceLocation LIT = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_lit");
     /** The four shades of the vein textures, darkest first: a texel (u, v of 16) of each, at the same places in all. */
-    private static final float[][] SHADES = {{15.5f, 1.5f}, {0.5f, 0.5f}, {2.5f, 0.5f}, {15.5f, 2.5f}};
+    static final float[][] SHADES = {{15.5f, 1.5f}, {0.5f, 0.5f}, {2.5f, 0.5f}, {15.5f, 2.5f}};
     /** The lit shade of each of {@link PulseShade}'s six levels. */
-    private static final int[] LIT_SHADE = {0, 1, 1, 2, 2, 3};
+    static final int[] LIT_SHADE = {0, 1, 1, 2, 2, 3};
     /** The vein grows in, and fades out, over this many ticks, texel by texel. */
     static final double FADE_TICKS = 25;
     /** A broken heart's light drains out of its vein over this many ticks. */
@@ -93,9 +93,13 @@ public final class HollowVein {
     private HollowVein() {
     }
 
-    /** Whether the vein is drawn: the signs on and the client config {@code hollowVein} (on by default). */
+    /**
+     * Whether this vein is drawn: the signs on, the client config {@code hollowVein} (on by default), and the old
+     * style chosen with {@code /tremor hollow vein style trail} (the web, {@link HollowWeb}, is the default).
+     */
     static boolean on() {
-        return HollowPaths.on() && tremor.config.TremorConfig.CLIENT.hollowVein.get();
+        return HollowPaths.on() && tremor.config.TremorConfig.CLIENT.hollowVein.get()
+                && tremor.hollow.HollowCommands.veinTrail();
     }
 
     /** Traces the vein again whenever the maps change; marks broken hearts; lets the old vein go. */
@@ -138,8 +142,8 @@ public final class HollowVein {
             }
         }
         long started = System.nanoTime();
-        Map<Long, VeinTrace.Cell> traced = VeinTrace.trace(cells, maps, nodes, at[0], at[1], at[2],
-                HollowPaths.caches());
+        // No twigs to the caches any more: a twig is a trail (the lead, 2026-11-20).
+        Map<Long, VeinTrace.Cell> traced = VeinTrace.trace(cells, maps, nodes, at[0], at[1], at[2], List.of());
         for (Map.Entry<Long, VeinTrace.Cell> e : traced.entrySet()) {
             VeinTrace.Cell old = shown.get(e.getKey()), fresh = e.getValue();
             if (old != null && old.sameShape(fresh)) {
