@@ -39,8 +39,11 @@ import tremor.network.TremorCachePullPayload;
  * of use ends the pull and its progress. Server thread only.
  */
 public final class CarefulPull {
-    /** Use not repeated for this long ends the pull (vanilla repeats a held use every 4 ticks). */
-    private static final int LET_GO_TICKS = 8;
+    /**
+     * Use not repeated on the cache for this long ends the pull (vanilla repeats a held use every 4 ticks, but only
+     * while the crosshair is on the block): longer than a slip takes, so that a look off the block is a slip.
+     */
+    private static final int LET_GO_TICKS = 16;
     /** The aim the server knows lags the client by about this much (ticks). */
     private static final int LAG_TICKS = 2;
 
