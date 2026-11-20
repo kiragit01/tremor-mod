@@ -32,10 +32,6 @@ public final class LevelVoxelView implements VoxelView {
     /** A non-full block still counts as ground if its collision box covers the whole footprint and this much volume. */
     private static final double MIN_SKIN_VOLUME = 0.8;
     private static final Map<BlockState, Boolean> NEARLY_FULL = new ConcurrentHashMap<>();
-    /** A barrier's box stands higher than a player steps and spans at least this much of the cell across the way. */
-    private static final double STEP = 0.6, ACROSS = 0.8;
-    /** Barrier bits of every block state seen so far: 1 across the way along x, 2 along z. */
-    private static final Map<BlockState, Integer> BARRIER = new ConcurrentHashMap<>();
     /** Class of every block state seen so far; depends on tags only, so it is dropped when tags are reloaded. */
     private static final Map<BlockState, ConductivityClass> CONDUCTIVITY = new ConcurrentHashMap<>();
 
@@ -191,41 +187,6 @@ public final class LevelVoxelView implements VoxelView {
     public boolean isProtected(int x, int y, int z) {
         BlockState state = stateAt(x, y, z);
         return state == null || state.hasBlockEntity() || state.is(TremorTags.PROTECTED);
-    }
-
-    @Override
-    public boolean isBarrier(int x, int y, int z, boolean alongX) {
-        BlockState state = y >= level.getMaxBuildHeight() ? null : stateAt(x, y, z);
-        if (state == null || state.isAir() || isSkin(state, cursor)) {
-            return false;
-        }
-        Integer bits = BARRIER.get(state);
-        if (bits == null) {
-            bits = BARRIER.computeIfAbsent(state, LevelVoxelView::barrier);
-        }
-        return (bits & (alongX ? 1 : 2)) != 0;
-    }
-
-    /**
-     * What stops a walker (the QA's B1): a collision box higher than a step that spans the cell across the way (a
-     * closed door spans it one way, an open one the other: along the wall it stands in); never stairs, snow layers,
-     * scaffolding, leaves, nor a block whose shape depends on where it is.
-     */
-    private static int barrier(BlockState state) {
-        if (state.is(BlockTags.STAIRS) || state.is(BlockTags.LEAVES)
-                || state.getBlock() instanceof net.minecraft.world.level.block.SnowLayerBlock
-                || state.is(net.minecraft.world.level.block.Blocks.SCAFFOLDING) || state.getBlock().hasDynamicShape()) {
-            return 0;
-        }
-        VoxelShape shape = state.getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
-        if (shape.isEmpty()) {
-            return 0;
-        }
-        AABB b = shape.bounds();
-        if (b.maxY <= STEP || b.minY >= 1) {
-            return 0;
-        }
-        return (b.maxZ - b.minZ >= ACROSS ? 1 : 0) | (b.maxX - b.minX >= ACROSS ? 2 : 0);
     }
 
     /**

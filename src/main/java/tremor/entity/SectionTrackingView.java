@@ -66,12 +66,6 @@ final class SectionTrackingView implements VoxelView {
     }
 
     @Override
-    public boolean isBarrier(int x, int y, int z, boolean alongX) {
-        mark(x, y, z);
-        return view.isBarrier(x, y, z, alongX);
-    }
-
-    @Override
     public float conductivity(int x, int y, int z) {
         return view.conductivity(x, y, z);
     }

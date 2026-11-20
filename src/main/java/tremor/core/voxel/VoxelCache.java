@@ -63,12 +63,6 @@ public final class VoxelCache implements VoxelView {
     }
 
     @Override
-    public boolean isBarrier(int x, int y, int z, boolean alongX) {
-        Section s = section(x, y, z);
-        return Section.bit(alongX ? s.barrierX : s.barrierZ, index(x, y, z));
-    }
-
-    @Override
     public float conductivity(int x, int y, int z) {
         return source.conductivity(x, y, z);
     }
@@ -120,8 +114,7 @@ public final class VoxelCache implements VoxelView {
         int x0 = sx << SHIFT, y0 = sy << SHIFT, z0 = sz << SHIFT;
         int count = 0;
         for (int w = 0; w < WORDS; w++) {
-            for (long diff = old.solid[w] ^ fresh.solid[w] | old.known[w] ^ fresh.known[w]
-                    | old.barrierX[w] ^ fresh.barrierX[w] | old.barrierZ[w] ^ fresh.barrierZ[w]; diff != 0;
+            for (long diff = old.solid[w] ^ fresh.solid[w] | old.known[w] ^ fresh.known[w]; diff != 0;
                  diff &= diff - 1) {
                 int i = w << 6 | Long.numberOfTrailingZeros(diff);
                 changes.changed(x0 + (i & LOCAL_MASK), y0 + (i >>> 8), z0 + (i >>> 4 & LOCAL_MASK));
@@ -227,13 +220,6 @@ public final class VoxelCache implements VoxelView {
                     int x = x0 + lx, y = y0 + ly, z = z0 + lz;
                     if (source.isSolid(x, y, z)) {
                         s.solid[i >>> 6] |= 1L << i;
-                    } else {
-                        if (source.isBarrier(x, y, z, true)) {
-                            s.barrierX[i >>> 6] |= 1L << i;
-                        }
-                        if (source.isBarrier(x, y, z, false)) {
-                            s.barrierZ[i >>> 6] |= 1L << i;
-                        }
                     }
                     if (source.isKnown(x, y, z)) {
                         s.known[i >>> 6] |= 1L << i;
@@ -332,8 +318,6 @@ public final class VoxelCache implements VoxelView {
         final long stamp;
         /** One bit per voxel, index {@code y << 8 | z << 4 | x} in section-local coordinates. */
         final long[] solid = new long[WORDS], known = new long[WORDS];
-        /** Open voxels with a barrier across the way along x, along z ({@link VoxelView#isBarrier}). */
-        final long[] barrierX = new long[WORDS], barrierZ = new long[WORDS];
 
         Section(int sx, int sy, int sz, int hash, long stamp) {
             this.sx = sx;

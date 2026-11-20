@@ -145,9 +145,7 @@ public final class WorldTerrain {
             long pos = it.nextLong();
             int x = BlockPos.getX(pos), y = BlockPos.getY(pos), z = BlockPos.getZ(pos);
             if (tracked.wasRead(x, y, z) && (cache.isSolid(x, y, z) != live.isSolid(x, y, z)
-                    || cache.isKnown(x, y, z) != live.isKnown(x, y, z)
-                    || cache.isBarrier(x, y, z, true) != live.isBarrier(x, y, z, true)
-                    || cache.isBarrier(x, y, z, false) != live.isBarrier(x, y, z, false))) {
+                    || cache.isKnown(x, y, z) != live.isKnown(x, y, z))) {
                 sections.add(SectionTrackingView.sectionKey(x, y, z));
             }
         }

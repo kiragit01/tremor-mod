@@ -727,7 +727,7 @@ public final class TremorRuntime {
      */
     public boolean sees(net.minecraft.world.entity.player.Player player) {
         Crawler crawler = entity == null ? null : entity.crawler();
-        return crawler != null && tremor.core.behavior.ContactZone.sees(live.barriersSolid(), crawler.position(), crawler.normal(),
+        return crawler != null && tremor.core.behavior.ContactZone.sees(live, crawler.position(), crawler.normal(),
                 new Vec3(player.getX(), player.getY(), player.getZ()), player.getBbHeight());
     }
 
