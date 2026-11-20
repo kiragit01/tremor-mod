@@ -325,6 +325,11 @@ public final class ProbeTool {
                 return "probe: commands go to #" + selected;
             }
             default -> {
+                if (what.startsWith("glimpse-")) { // a still of the debug screen's glimpse n, held 3 s
+                    int n = Integer.parseInt(what.substring("glimpse-".length()));
+                    DebugScramble.force(n, 3000);
+                    return "probe: glimpse " + n;
+                }
                 ProbeScreen.Tab tab = ProbeScreen.Tab.valueOf(what.toUpperCase(Locale.ROOT));
                 ProbeScreen.open(tab);
                 return "probe: menu on " + tab.name().toLowerCase(Locale.ROOT);
