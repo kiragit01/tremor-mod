@@ -186,6 +186,40 @@ final class LevelSleepers {
         return new BlockPos[] {cells.get(Math.max(0, cells.size() - 2)), to};
     }
 
+    /**
+     * Debug ({@code /tremor hollow atsleeper}): stands {@code player} {@code along} blocks along the wall from sleeper
+     * {@code n}'s middle (toward the way before it) and {@code out} from its wall, on its floor, looking along the wall
+     * at it (at the wall when {@code along} is 0); {@code wake}: it wakes now. Null if there is no such sleeper.
+     */
+    String stand(ServerLevel hollow, ServerPlayer player, int n, double along, double out, boolean wake) {
+        if (n < 0 || n >= sleepers.size()) {
+            return null;
+        }
+        WallSleeper s = sleepers.get(n);
+        Direction o = s.facing();
+        List<BlockPos> cells = approaches.get(n);
+        BlockPos at = cells.get(cells.size() - 1);
+        BlockPos before = cells.size() > 1 ? cells.get(cells.size() - 2) : at.relative(o.getClockWise());
+        int fx = Integer.signum((before.getX() - at.getX()) * Math.abs(o.getStepZ()));
+        int fz = Integer.signum((before.getZ() - at.getZ()) * Math.abs(o.getStepX()));
+        if (fx == 0 && fz == 0) {
+            fx = o.getClockWise().getStepX();
+            fz = o.getClockWise().getStepZ();
+        }
+        double x = s.getX() + fx * along + o.getStepX() * out, z = s.getZ() + fz * along + o.getStepZ() * out;
+        Vec3 m = s.middle();
+        boolean side = Math.abs(along) > 0.05;
+        double dx = side ? -fx * Math.signum(along) : -o.getStepX(), dz = side ? -fz * Math.signum(along) : -o.getStepZ();
+        float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+        float pitch = side ? (float) Math.toDegrees(Math.atan2(s.getY() + 1.62 - m.y, Math.abs(along))) : 0;
+        player.teleportTo(hollow, x, s.getY(), z, yaw, pitch);
+        if (wake) {
+            s.wake(hollow.getGameTime());
+        }
+        return String.format(Locale.ROOT, "%.2f along the wall and %.2f out from sleeper %d (a way %.0f wide)%s",
+                along, out, n, s.reach(), wake ? ", woken" : "");
+    }
+
     /** The middle of sleeper {@code n}'s bulge. */
     Vec3 middle(int n) {
         return sleepers.get(n).middle();

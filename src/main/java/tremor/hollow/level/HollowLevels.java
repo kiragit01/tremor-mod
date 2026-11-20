@@ -168,6 +168,13 @@ public final class HollowLevels {
         }
     }
 
+    /** {@code /tremor hollow atsleeper}: {@link EventLevel#atSleeper}. */
+    public static String atSleeper(HollowEvent event, ServerPlayer player, int n, double along, double out,
+                                   boolean wake) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? "No level" : level.atSleeper(player, n, along, out, wake);
+    }
+
     /** {@code /tremor hollow tosleeper}: {@link EventLevel#toSleeper}. */
     public static String toSleeper(HollowEvent event, ServerPlayer player, int n, int blocks) {
         EventLevel level = LEVELS.get(event);

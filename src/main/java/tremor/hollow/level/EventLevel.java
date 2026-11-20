@@ -830,6 +830,12 @@ final class EventLevel {
                 Math.sqrt(player.getEyePosition().distanceToSqr(middle)), n, text(at[1]));
     }
 
+    /** Debug: stands {@code player} by sleeper {@code n} ({@link LevelSleepers#stand}); {@code wake}: it wakes. */
+    String atSleeper(ServerPlayer player, int n, double along, double out, boolean wake) {
+        String done = sleepers.stand(hollow, player, n, along, out, wake);
+        return done != null ? done : "No sleeper " + n + " in this hollow (" + sleepers.describe(sleepersWanted) + ")";
+    }
+
     /** The event ended: the player's client drops the state. */
     void ended() {
         caches.clear(hollow);
