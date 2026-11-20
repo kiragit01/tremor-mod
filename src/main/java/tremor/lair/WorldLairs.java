@@ -907,7 +907,9 @@ public final class WorldLairs {
             int[] c = LairShape.cell(key);
             BlockPos pos = at(lair, c[0], c[1], c[2]);
             BlockState state = level.getBlockState(pos);
-            if (!state.isAir() && state.getFluidState().isEmpty() && !natural(state) && !live.placed.containsKey(pos)
+            boolean pocket = live.shape.caches.stream().anyMatch(k -> Math.abs(k[0] - c[0]) <= 2
+                    && Math.abs(k[1] - c[1]) <= 2 && Math.abs(k[2] - c[2]) <= 2); // its caches' own rubble
+            if (!pocket && !state.isAir() && state.getFluidState().isEmpty() && !natural(state) && !live.placed.containsKey(pos)
                     && !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace()
                     .equals(Tremor.MODID)) {
                 live.placed.put(pos, now);
@@ -1366,27 +1368,33 @@ public final class WorldLairs {
         return n;
     }
 
-    /** The runner of a lair whose heart is torn off: that lair, or null. */
-    private static Lair heldBy(ServerLevel[] where, ServerPlayer player) {
+    /** The lair whose heart is torn off with {@code player} its runner, and its level in {@code where[0]}; or null. */
+    private static Live heldBy(ServerLevel[] where, ServerPlayer player) {
         for (ServerLevel level : player.server.getAllLevels()) {
             for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
-                if ((live.phase == Phase.LOOSE || live.phase == Phase.ESCAPE) && player.getUUID().equals(live.runner)) {
+                if ((live.phase == Phase.LOOSE || live.phase == Phase.ESCAPE) && player.getUUID().equals(live.runner)
+                        && lair(level, live.id) != null) {
                     where[0] = level;
-                    return lair(level, live.id);
+                    return live;
                 }
             }
         }
         return null;
     }
 
-    /** A runner who logs out with the heart torn off: the node stays the creature's (before the player is saved). */
+    /**
+     * A runner who logs out with the heart torn off: the node stays the creature's (this comes before the player is
+     * saved), and the run is over there and then (a server stopping with them is a logout too).
+     */
     private static void onLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             ServerLevel[] level = new ServerLevel[1];
-            Lair lair = heldBy(level, player);
-            if (lair != null) {
+            Live live = heldBy(level, player);
+            if (live != null) {
+                Lair lair = lair(level[0], live.id);
                 Tremor.LOGGER.info("Lair #{}: {} logs out with its heart torn off: {} node(s) go into the belly", lair.id,
                         player.getGameProfile().getName(), swallowNodes(level[0], player, lair.id, false));
+                over(level[0], lair, live, level[0].getGameTime(), "its player logged out", false);
             }
         }
     }
@@ -1400,7 +1408,8 @@ public final class WorldLairs {
             return;
         }
         ServerLevel[] level = new ServerLevel[1];
-        Lair lair = heldBy(level, player);
+        Live live = heldBy(level, player);
+        Lair lair = live == null ? null : lair(level[0], live.id);
         if (lair == null || player.level() != level[0]
                 || !reach(lair, shape(lair), 16, 8).contains(player.getX(), player.getY(), player.getZ())) {
             return;
@@ -2140,6 +2149,7 @@ public final class WorldLairs {
                         .then(Commands.literal("entrance").executes(ctx -> go(ctx, "entrance", 0)))
                         .then(Commands.literal("mouth").executes(ctx -> go(ctx, "mouth", 0)))
                         .then(Commands.literal("sleeper").executes(ctx -> go(ctx, "sleeper", 0)))
+                        .then(Commands.literal("far").executes(ctx -> go(ctx, "far", 0)))
                         .then(Commands.literal("cave").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
                                 .executes(ctx -> go(ctx, "cave", IntegerArgumentType.getInteger(ctx, "n")))))
                         .then(Commands.literal("cache").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
@@ -2263,6 +2273,35 @@ public final class WorldLairs {
                 lx = lair.x + c[0] + 0.5;
                 ly = lair.y + c[1] + 0.5;
                 lz = lair.z + c[2] + 0.5;
+            }
+            case "far" -> {
+                // The study's trick: three blocks into the rock beyond the heart cave's far wall, in a pocket dug there.
+                double[] door = shape.route.get(shape.foot);
+                double dx = shape.heart.x - door[0], dz = shape.heart.z - door[2], d = Math.max(1e-3, Math.hypot(dx, dz));
+                double last = 0;
+                int floor = shape.heart.y;
+                for (double r = 0; r < 60; r += 0.5) {
+                    int cx = (int) Math.floor(shape.heart.x + 0.5 + dx / d * r), cz = (int) Math.floor(shape.heart.z + 0.5 + dz / d * r);
+                    if (!shape.heart.over(cx, cz) || !shape.air(cx, shape.heart.floorAt(cx, cz) + 1, cz)) {
+                        break;
+                    }
+                    last = r;
+                    floor = shape.heart.floorAt(cx, cz);
+                }
+                int bx = 0, bz = 0;
+                for (double r = last + 0.5; r <= last + 4; r += 0.5) {
+                    bx = (int) Math.floor(shape.heart.x + 0.5 + dx / d * r);
+                    bz = (int) Math.floor(shape.heart.z + 0.5 + dz / d * r);
+                    for (int up = 0; up < 2; up++) {
+                        level.setBlock(at(lair, bx, floor + up, bz), Blocks.CAVE_AIR.defaultBlockState(), FLAGS);
+                    }
+                }
+                x = lair.x + bx + 0.5;
+                y = lair.y + floor;
+                z = lair.z + bz + 0.5;
+                lx = mid[0];
+                ly = lair.y + shape.heartAt[1] + 0.5;
+                lz = mid[1];
             }
             case "way", "way in" -> {
                 int i = Math.min(n, shape.route.size() - 1), to = Math.max(0, Math.min(shape.route.size() - 1,

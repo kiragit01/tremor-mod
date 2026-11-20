@@ -237,6 +237,9 @@ public final class MiniTremor extends Entity {
             if (player != null && player.position().add(0, 0.9, 0).distanceTo(position().add(0, 0.5, 0))
                     <= RaidRules.BITE_REACH && !player.isCreative()) {
                 player.hurt(bite(level), RaidRules.bite(level.getDifficulty().getId()));
+                tremor.Tremor.LOGGER.info("Lair #{}: a mini tremor bites {} at {} {} {}", lair,
+                        player.getGameProfile().getName(), (int) Math.floor(player.getX()), (int) Math.floor(player.getY()),
+                        (int) Math.floor(player.getZ()));
                 level.playSound(null, getX(), getY(), getZ(), TremorSounds.STRIKE.get(), SoundSource.HOSTILE, 0.7F,
                         1.5F);
             }
