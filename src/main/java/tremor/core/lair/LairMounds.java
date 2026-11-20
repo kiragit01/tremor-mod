@@ -59,6 +59,23 @@ public final class LairMounds {
         return d >= radius && d <= radius * 1.25 + STRAY && unit(seed, dx, 6, dz) < STRAYS ? 1 : 0;
     }
 
+    /** A heap comes up out of the ground: its columns begin within this many ticks, each rising this long and more. */
+    public static final int RISE_SPREAD = 40, RISE_LEAST = 30, RISE_MORE = 26;
+
+    /**
+     * Ticks after a heap is begun that its column {@code (dx, dz)} begins to rise: a slow swell over the rim, each
+     * column a little out of step with its neighbours, never one even lift.
+     */
+    public static int riseDelay(long seed, int dx, int dz) {
+        return (int) Math.round(RISE_SPREAD * (0.65 * noise(seed ^ 0x5EEDL, dx * 0.3, dz * 0.3)
+                + 0.35 * unit(seed, dx, 8, dz)));
+    }
+
+    /** How many ticks the column {@code (dx, dz)} takes to rise (all of its blocks together, as the ground swells). */
+    public static int riseTicks(long seed, int dx, int dz) {
+        return RISE_LEAST + (int) (RISE_MORE * unit(seed, dx, 9, dz));
+    }
+
     private static double noise(long seed, double x, double z) {
         int x0 = (int) Math.floor(x), z0 = (int) Math.floor(z);
         double u = x - x0, v = z - z0;

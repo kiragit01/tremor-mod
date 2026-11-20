@@ -93,8 +93,14 @@ public final class Lairs {
     static final double RISE_LEAST = 7, SCATTER = 48;
     /** Every half second this many places of a lair's black are looked at for a plant or a leaf to die ({@link #wither}). */
     static final int WITHER_TRIES = 48;
-    /** The earth dug out of a crater is heaped round it this many blocks a tick ({@link #heap}). */
-    static final int HEAP_PER_TICK = 14;
+    /** A heap column that cannot rise for a creature in it tries again this often (ticks), this many times. */
+    static final int HEAP_RETRY_TICKS = 20, HEAP_RETRIES = 12;
+    /**
+     * A heap's display is a hair bigger than its block, so it covers the block laid under it, and stays this many ticks
+     * after: the stain's paint takes a moment to reach a new block, which would flash its own colours meanwhile.
+     */
+    static final float HEAP_SCALE = 1.004F;
+    static final int HEAP_HOLD = 10;
     /**
      * The pool mends what is done to it this often (ticks), answering this many places a turn, at random among them
      * (a crust that lies open is closed at once, or its oil would run).
@@ -120,11 +126,49 @@ public final class Lairs {
     private static final int OUT_TICKS = 20;
     private static final Map<Lair, LairStain> STAINS = new java.util.WeakHashMap<>();
 
-    /** A block of dug earth still to be laid on a heap ({@link #heap}); not saved. */
-    private record Spoil(ServerLevel level, BlockPos pos, BlockState state) {
+    /**
+     * A column of a heap coming up out of the ground ({@link #heap}) or going back into it ({@link #unheap}): displays
+     * of its blocks, all moving together, the real blocks laid under them at the end of a rise (taken at the start of a
+     * sink), so what is drawn and what is there agree with no jump. Not saved.
+     */
+    private static final class Column {
+        final ServerLevel level;
+        final Lair lair;
+        final boolean up;
+        final List<BlockPos> cells;
+        final List<BlockState> states;
+        /** Where it comes from (or goes) against where it stands: toward the crater, down, turned about a level axis. */
+        final float ox, oz, ax, az, angle;
+        final int ticks;
+        long at;
+        int tries, step = -1;
+        final List<net.minecraft.world.entity.Display.BlockDisplay> shown = new ArrayList<>();
+        boolean[] laid;
+
+        Column(ServerLevel level, Lair lair, boolean up, List<BlockPos> cells, List<BlockState> states, long at,
+               int ticks, java.util.Random random) {
+            this.level = level;
+            this.lair = lair;
+            this.up = up;
+            this.cells = cells;
+            this.states = states;
+            this.at = at;
+            this.ticks = ticks;
+            // Each column its own way out of the crater's side, a little askew: never all along one axis.
+            double inX = lair.x - cells.get(0).getX() - 0.5, inZ = lair.z - cells.get(0).getZ() - 0.5;
+            double len = Math.max(0.01, Math.hypot(inX, inZ)), push = 0.2 + 0.35 * random.nextDouble();
+            double turn = (random.nextDouble() - 0.5) * 0.9;
+            this.ox = (float) ((inX * Math.cos(turn) - inZ * Math.sin(turn)) / len * push);
+            this.oz = (float) ((inX * Math.sin(turn) + inZ * Math.cos(turn)) / len * push);
+            this.ax = (float) (-inZ / len);
+            this.az = (float) (inX / len);
+            this.angle = (float) ((0.06 + 0.12 * random.nextDouble()) * (random.nextBoolean() ? 1 : -1));
+        }
     }
 
-    private static final java.util.ArrayDeque<Spoil> SPOIL = new java.util.ArrayDeque<>();
+    private static final List<Column> COLUMNS = new ArrayList<>();
+    /** The heap blocks laid round each lair while the server runs ({@link #unheap} takes those in a crater's way). */
+    private static final Map<Lair, java.util.Set<BlockPos>> HEAPED = new java.util.WeakHashMap<>();
 
     /**
      * A display of a block the pool swallowed, sinking, turned as the block stood ({@link #rest}): it slides at
@@ -358,9 +402,7 @@ public final class Lairs {
     // ---- the tick ----
 
     private static void onServerTick(ServerTickEvent.Post event) {
-        for (int n = 0; n < HEAP_PER_TICK && !SPOIL.isEmpty(); n++) {
-            drop(SPOIL.poll(), n);
-        }
+        COLUMNS.removeIf(Lairs::step);
         sink();
         for (ServerLevel level : event.getServer().getAllLevels()) {
             LairData data = LairData.get(level);
@@ -514,7 +556,14 @@ public final class Lairs {
         int radius = LairRules.craterRadius(lair.stage, stages, config.craterRadius.get());
         if (config.crater.get() && !lair.digging && now >= lair.digAfter && lair.crater < lair.stage
                 && radius > lair.craterRadius) {
-            dig(level, data, lair, radius, LairRules.craterDepth(lair.stage, stages, config.craterDepth.get()), lair.stage);
+            // The heaps in the wider crater's way sink back into the ground first; it caves in once they are down.
+            int sinking = unheap(level, lair, radius, now);
+            if (sinking > 0) {
+                lair.digAfter = now + sinking;
+            } else {
+                dig(level, data, lair, radius, LairRules.craterDepth(lair.stage, stages, config.craterDepth.get()),
+                        lair.stage);
+            }
         }
     }
 
@@ -561,8 +610,9 @@ public final class Lairs {
     /**
      * The earth dug out of the lair's crater is heaped round its rim ({@link LairMounds}: a few uneven lumps with
      * gaps), which is what shows a lair from far off on level ground: real blocks on plain ground only (never into
-     * the crater, onto anything held or kept, or where a creature stands), laid a few a tick from the bottom up, and
-     * left as the land is when the lair ends. A wider crater at the next stage takes the heaps in its way with it.
+     * the crater, onto anything held or kept, or where a creature stands), coming up out of the ground column by column
+     * over some seconds ({@link Column}, {@link LairMounds#riseDelay}), and left as the land is when the lair ends. A
+     * wider crater at the next stage sinks the heaps in its way back into the ground first ({@link #unheap}).
      */
     private static void heap(ServerLevel level, Lair lair, int radius, int stage, double high) {
         if (high <= 0) {
@@ -570,7 +620,9 @@ public final class Lairs {
         }
         int cx = (int) Math.floor(lair.x), cy = (int) Math.floor(lair.y), cz = (int) Math.floor(lair.z);
         int reach = LairMounds.reach(radius);
-        List<Spoil> blocks = new ArrayList<>();
+        long now = level.getGameTime(), seed = tremor.core.math.SeedMix.of(lair.seed, stage);
+        java.util.Random random = new java.util.Random(seed);
+        int count = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int dx = -reach; dx <= reach; dx++) {
             for (int dz = -reach; dz <= reach; dz++) {
@@ -586,19 +638,203 @@ public final class Lairs {
                         || !earth(level.getBlockState(pos))) {
                     continue;
                 }
+                List<BlockPos> cells = new ArrayList<>();
+                List<BlockState> states = new ArrayList<>();
                 for (int up = 1; up <= h; up++) {
                     long mix = (lair.seed ^ pos.set(cx + dx, g + up, cz + dz).asLong()) * 0x9E3779B97F4A7C15L;
-                    blocks.add(new Spoil(level, pos.immutable(),
-                            SPOILS[(int) ((mix >>> 33) % SPOILS.length)].defaultBlockState()));
+                    cells.add(pos.immutable());
+                    states.add(SPOILS[(int) ((mix >>> 33) % SPOILS.length)].defaultBlockState());
+                }
+                COLUMNS.add(new Column(level, lair, true, cells, states, now + LairMounds.riseDelay(seed, dx, dz),
+                        LairMounds.riseTicks(seed, dx, dz), random));
+                count += h;
+            }
+        }
+        Tremor.LOGGER.info("Lair #{}: {} blocks of dug earth come up round its crater, up to {} high", lair.id,
+                count, String.format(Locale.ROOT, "%.1f", high));
+    }
+
+    /**
+     * The heap blocks laid round the lair that a crater of {@code radius} would take (its rim lies up to a quarter
+     * farther out) sink back into the ground, column by column, a little out of step; how many ticks until the last
+     * is down (0: none in its way). Heaps laid before the server last started are not known: the crater takes them.
+     */
+    private static int unheap(ServerLevel level, Lair lair, int radius, long now) {
+        java.util.Set<BlockPos> heaped = HEAPED.get(lair);
+        if (heaped == null || heaped.isEmpty()) {
+            return 0;
+        }
+        double way = radius * 1.25 + 1;
+        Map<Long, List<BlockPos>> byColumn = new HashMap<>();
+        for (java.util.Iterator<BlockPos> it = heaped.iterator(); it.hasNext(); ) {
+            BlockPos p = it.next();
+            if (lair.distance(p.getX() + 0.5, p.getZ() + 0.5) <= way) {
+                it.remove();
+                if (level.isLoaded(p) && java.util.Arrays.asList(SPOILS).contains(level.getBlockState(p).getBlock())) {
+                    byColumn.computeIfAbsent(BlockPos.asLong(p.getX(), 0, p.getZ()), k -> new ArrayList<>()).add(p);
                 }
             }
         }
-        // From the bottom up, the blocks of a layer in no order.
-        java.util.Collections.shuffle(blocks, new java.util.Random(tremor.core.math.SeedMix.of(lair.seed, stage)));
-        blocks.sort(java.util.Comparator.comparingInt(s -> s.pos().getY()));
-        SPOIL.addAll(blocks);
-        Tremor.LOGGER.info("Lair #{}: {} blocks of dug earth are heaped round its crater, up to {} high", lair.id,
-                blocks.size(), String.format(Locale.ROOT, "%.1f", high));
+        java.util.Random random = new java.util.Random(now);
+        int last = 0;
+        for (List<BlockPos> cells : byColumn.values()) {
+            cells.sort(java.util.Comparator.comparingInt(BlockPos::getY));
+            List<BlockState> states = new ArrayList<>();
+            for (BlockPos p : cells) {
+                states.add(level.getBlockState(p));
+            }
+            int dx = cells.get(0).getX(), dz = cells.get(0).getZ();
+            int delay = LairMounds.riseDelay(now, dx, dz) / 2, ticks = LairMounds.riseTicks(now, dx, dz) * 4 / 5;
+            COLUMNS.add(new Column(level, lair, false, cells, states, now + delay, ticks, random));
+            last = Math.max(last, delay + ticks + 3);
+        }
+        return last;
+    }
+
+    /**
+     * One tick of a heap's column; true once it is over. Rising: its displays come up out of the ground below where it
+     * stands, fast and then settling, and its blocks are laid under them where still free and nobody stands (a display
+     * whose block cannot be laid goes back down); sinking: displayed where its blocks stood, the blocks taken, down.
+     */
+    private static boolean step(Column c) {
+        long now = c.level.getGameTime();
+        if (now < c.at) {
+            return false;
+        }
+        c.step++;
+        int h = c.cells.size(), slow = c.ticks * 2 / 5, fast = c.ticks - slow;
+        if (c.step == 0) {
+            if (c.up) {
+                if (!c.level.isLoaded(c.cells.get(0)) || !whole(c.level, c.cells.get(0).below())) {
+                    return true;
+                }
+                for (BlockPos p : c.cells) {
+                    if (!nobody(c.level, p)) {
+                        c.step = -1;
+                        c.at = now + HEAP_RETRY_TICKS;
+                        return c.tries++ >= HEAP_RETRIES;
+                    }
+                }
+                int free = 0;
+                while (free < h && free(c.level, c.cells.get(free))) {
+                    free++;
+                }
+                c.cells.subList(free, h).clear();
+                c.states.subList(free, h).clear();
+                h = free;
+                if (h == 0) {
+                    return true;
+                }
+                BlockPos ground = c.cells.get(0).below();
+                c.level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                        net.minecraft.core.particles.ParticleTypes.BLOCK, c.level.getBlockState(ground)),
+                        ground.getX() + 0.5, ground.getY() + 1.05, ground.getZ() + 0.5, 3 + 2 * h, 0.35, 0.05, 0.35, 0.05);
+                if (c.level.random.nextInt(4) == 0) {
+                    c.level.playSound(null, ground, c.states.get(0).getSoundType().getPlaceSound(), SoundSource.BLOCKS,
+                            0.6F, 0.5F + c.level.random.nextFloat() * 0.25F);
+                }
+            }
+            for (int i = 0; i < h; i++) {
+                var shown = tremor.entity.PerchBuild.display(c.level, c.states.get(i), c.cells.get(i), 0, 0, 0);
+                shade(shown, c.lair, c.cells.get(i), now + (c.up ? c.ticks : 0));
+                c.shown.add(shown);
+            }
+            move(c, c.up ? 1 : 0, 0);
+            return false;
+        }
+        if (c.up) {
+            if (c.step == 1) {
+                // Most of the way fast, the rest settling.
+                move(c, 0.15F, fast);
+            } else if (c.step == 1 + fast) {
+                move(c, 0, slow);
+            } else if (c.step == 1 + c.ticks) {
+                c.laid = new boolean[h];
+                java.util.Set<BlockPos> heaped = HEAPED.computeIfAbsent(c.lair, l -> new java.util.HashSet<>());
+                for (int i = 0; i < h; i++) {
+                    BlockPos p = c.cells.get(i);
+                    if (free(c.level, p) && whole(c.level, p.below()) && nobody(c.level, p)) {
+                        c.level.setBlock(p, c.states.get(i), Block.UPDATE_ALL);
+                        heaped.add(p);
+                        c.laid[i] = true;
+                    } else {
+                        tremor.entity.PerchBuild.move(c.shown.get(i), c.ox, -h, c.oz, c.ax, c.az, c.angle, HEAP_SCALE, 16);
+                    }
+                }
+            } else if (c.step == 1 + c.ticks + HEAP_HOLD) {
+                for (int i = 0; i < h; i++) {
+                    if (c.laid[i]) {
+                        c.shown.get(i).discard(); // the stain has painted the block laid under it by now
+                    }
+                }
+            } else if (c.step >= c.ticks + 18) {
+                c.shown.forEach(net.minecraft.world.entity.Entity::discard);
+                return true;
+            }
+            return false;
+        }
+        if (c.step == 1) {
+            for (BlockPos p : c.cells) {
+                c.level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS); // drawn by its display a tick already
+            }
+            move(c, 0.85F, slow);
+        } else if (c.step == 1 + slow) {
+            move(c, 1, fast);
+        } else if (c.step >= 2 + c.ticks) {
+            c.shown.forEach(net.minecraft.world.entity.Entity::discard);
+            return true;
+        }
+        return false;
+    }
+
+    /** All the column's displays to {@code share} of the way out of the ground (1: under it, 0: where they stand). */
+    private static void move(Column c, float share, int ticks) {
+        int h = c.cells.size();
+        for (var shown : c.shown) {
+            tremor.entity.PerchBuild.move(shown, c.ox * share, -h * share, c.oz * share, c.ax, c.az, c.angle * share,
+                    HEAP_SCALE, ticks);
+        }
+    }
+
+    /**
+     * The display is drawn in the light that makes it about as dark as the stain paints its block at game time
+     * {@code at} ({@link LairRules#dark}, as {@code LairPaint} draws it): the vanilla light curve, at the default
+     * brightness, is inverted for the share of its own look the block keeps.
+     */
+    private static void shade(net.minecraft.world.entity.Display.BlockDisplay shown, Lair lair, BlockPos p, long at) {
+        double radius = lair.radius(at);
+        double dark = LairRules.dark(stain(lair).need(16 * p.getX() + 8, 16 * p.getY() + 15, 16 * p.getZ() + 8),
+                radius, LairRules.soaked(radius), LairRules.black(radius));
+        // Measured on film: the oil drawn over a soaked block leaves it about a third of what its share says.
+        double keep = (1 - dark) * (1 - 0.85 * dark);
+        int light = 15;
+        while (light > 0 && seen(light - 1) >= keep) {
+            light--;
+        }
+        net.minecraft.nbt.CompoundTag tag = shown.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        net.minecraft.nbt.CompoundTag lit = new net.minecraft.nbt.CompoundTag();
+        lit.putInt("block", light);
+        lit.putInt("sky", light);
+        tag.put("brightness", lit);
+        shown.load(tag);
+    }
+
+    /** How bright a block lit at {@code level} is drawn, of full light (vanilla's curve, brightness 50 %). */
+    private static double seen(int level) {
+        double f = level / 15.0, v = f / (4 - 3 * f);
+        return 0.5 * v + 0.5 * (1 - Math.pow(1 - v, 4));
+    }
+
+    /** A place a heap block may come into: loaded, air or a plant, no fluid. */
+    private static boolean free(ServerLevel level, BlockPos pos) {
+        BlockState there = level.getBlockState(pos);
+        return level.isLoaded(pos) && (there.isAir() || there.canBeReplaced() && there.getFluidState().isEmpty());
+    }
+
+    /** No creature in the block at {@code pos} (a heap is never laid on anyone). */
+    private static boolean nobody(ServerLevel level, BlockPos pos) {
+        return level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new net.minecraft.world.phys.AABB(pos)).isEmpty();
     }
 
     /** Ground a heap may lie on: earth, sand, gravel, the world's stone, or another heap's blocks. */
@@ -608,26 +844,6 @@ public final class Lairs {
                 || state.is(net.minecraft.tags.BlockTags.BASE_STONE_NETHER)
                 || state.is(net.minecraft.tags.BlockTags.TERRACOTTA) || state.is(Blocks.GRAVEL)
                 || state.is(Blocks.SNOW_BLOCK) || state.is(Blocks.CLAY) || state.is(Blocks.END_STONE);
-    }
-
-    /** Lays one block of a heap, if its place is still free: on something whole, in air or a plant, nobody in it. */
-    private static void drop(Spoil spoil, int n) {
-        ServerLevel level = spoil.level();
-        BlockPos pos = spoil.pos();
-        BlockState there = level.getBlockState(pos);
-        if (!level.isLoaded(pos) || !(there.isAir() || there.canBeReplaced() && there.getFluidState().isEmpty())
-                || !whole(level, pos.below()) || !level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
-                new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
-            return;
-        }
-        level.setBlock(pos, spoil.state(), Block.UPDATE_ALL);
-        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-                net.minecraft.core.particles.ParticleTypes.BLOCK, spoil.state()), pos.getX() + 0.5, pos.getY() + 0.9,
-                pos.getZ() + 0.5, 5, 0.3, 0.2, 0.3, 0.05);
-        if (n % 5 == 0) {
-            level.playSound(null, pos, spoil.state().getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.7F,
-                    0.6F + level.random.nextFloat() * 0.3F);
-        }
     }
 
     // ---- the oil in the middle ----
@@ -1493,7 +1709,8 @@ public final class Lairs {
     }
 
     private static void onServerStopped(ServerStoppedEvent event) {
-        SPOIL.clear();
+        COLUMNS.clear();
+        HEAPED.clear();
         SWALLOWED.clear();
         CAME_BACK.clear();
         SENT.clear();
