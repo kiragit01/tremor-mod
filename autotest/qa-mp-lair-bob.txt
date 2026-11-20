@@ -1,0 +1,39 @@
+# Server QA, two players by one lair, Bob (see qa-mp-lair-alice.txt).
+cmd tremor status on
+cmd gamemode creative
+render 12
+waitchunks
+waitfor 12000 MARK lair
+cmd tp @s 464.5 73 612.5 facing 464.5 68.5 605.5
+wait 40
+waitchunks
+cmd gamemode survival
+cmd tp @s 464.5 69 608.5 facing 464.5 67 605.5
+wait 40
+log --- Bob throws two iron ingots into the oil
+cmd item replace entity @s weapon.mainhand with minecraft:iron_ingot 2
+hold drop 2
+hold drop 2
+wait 100
+cmd tremor belly list
+cmd say MARK bob-thrown
+waitfor 1200 MARK alice-in
+wait 100
+screenshot b10_alice_sinking
+waitfor 1800 MARK alice-wasteland
+screenshot b11_alice_gone
+log --- Bob walks into the pool while Alice is in the trial
+cmd tp @s 464.5 69 605.5
+wait 600
+screenshot b20_bob_in_pool
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor lair list
+cmd say MARK bob-tried
+cmd tp @s 464.5 73 612.5 facing 464.5 68.5 605.5
+waitfor 1800 MARK alice-back
+cmd tremor belly list
+screenshot b30_after
+cmd say MARK bob-done
+wait 40
+quit
