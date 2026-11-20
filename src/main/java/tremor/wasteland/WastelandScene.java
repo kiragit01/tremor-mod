@@ -563,6 +563,7 @@ public final class WastelandScene {
      * over the lower terraces once the player is there ({@link Draining}).
      */
     static Draining drain(ServerLevel level, int hx, int hz, long seed) {
+        long started = System.nanoTime();
         double phase = PoolEdge.phase(seed);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         BlockState bed = TremorBlocks.OIL_BED.get().defaultBlockState();
@@ -617,6 +618,7 @@ public final class WastelandScene {
             }
         }
         DrainedBed.relax(height, fixed, size, DrainedBed.STEP);
+        long laidOut = System.nanoTime();
         for (int dx = -AREA; dx <= AREA; dx++) {
             for (int dz = -AREA; dz <= AREA; dz++) {
                 int x = hx + dx, z = hz + dz, i = (dz + AREA) * size + dx + AREA;
@@ -635,8 +637,9 @@ public final class WastelandScene {
                 for (int y = TOP; y > floor; y--) {
                     put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
                 }
-                for (int y = lake; y < floor; y++) {
-                    put(level, pos.set(x, y, z), soaked);
+                if (floor > lake) {
+                    // The block under the top, whose side can show a sliver over a lower neighbour; deeper never shows.
+                    put(level, pos.set(x, floor - 1, z), soaked);
                 }
                 int rest = eighths - (floor - lake) * 8;
                 put(level, pos.set(x, floor, z), kind == 0 ? bed : rest >= 8 ? soaked
@@ -664,6 +667,7 @@ public final class WastelandScene {
                 }
             }
         }
+        long placed = System.nanoTime();
         java.util.Random random = new java.util.Random(seed ^ 0x5EEB5L);
         int streaks = DRAIN_STREAKS + random.nextInt(DRAIN_STREAKS + 1);
         for (int s = 0; s < streaks; s++) {
@@ -722,6 +726,8 @@ public final class WastelandScene {
         for (BlockPos p : running) {
             level.scheduleTick(p, TremorFluids.OIL.get(), TremorFluids.OIL.get().getTickDelay(level));
         }
+        tremor.Tremor.LOGGER.info("drained bed: laid out in {} ms, placed in {} ms, cracks and pools {} ms",
+                (laidOut - started) / 1_000_000, (placed - laidOut) / 1_000_000, (System.nanoTime() - placed) / 1_000_000);
         return new Draining(hx, hz, phase, low);
     }
 
