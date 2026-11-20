@@ -1,0 +1,216 @@
+# The clean runs to all the hearts of a hollow of 2 and of 3 (merged tremors), at the default difficulty, for the
+# time they need against the time given: at each heart "walk" tells the steps on foot to the nearest living one
+# from where the player stands (the start, then the heart just broken), "walk 1000" to the cell before it, looking at it, and a held attack break it by
+# hand. A field in the sky and two places of the world's own ground.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=hearts-measure.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.heartBonusSeconds 10
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+log --- measure: 3 hearts, the field
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- heart 1: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+cmd tremor hollow status
+log --- heart 2: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+cmd tremor hollow status
+log --- heart 3: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- out: the shards
+cmd clear @s tremor:tremor_shard 0
+wait 20
+log --- measure: 2 hearts, the field
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- heart 1: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+cmd tremor hollow status
+log --- heart 2: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- out: the shards
+cmd clear @s tremor:tremor_shard 0
+wait 20
+cmd gamemode survival
+cmd spreadplayers 1500 -1500 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+log --- measure: 3 hearts, the world's ground at 1500 -1500
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- heart 1: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+cmd tremor hollow status
+log --- heart 2: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+cmd tremor hollow status
+log --- heart 3: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- out: the shards
+cmd clear @s tremor:tremor_shard 0
+wait 20
+cmd gamemode survival
+cmd spreadplayers -2200 900 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+log --- measure: 3 hearts, the world's ground at -2200 900
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- heart 1: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+cmd tremor hollow status
+log --- heart 2: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+cmd tremor hollow status
+log --- heart 3: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- out: the shards
+cmd clear @s tremor:tremor_shard 0
+wait 20
+cmd gamemode survival
+cmd spreadplayers -2200 900 0 200 false @s
+wait 60
+waitchunks
+cmd kill @e[type=item]
+log --- measure: 2 hearts, the world's ground at -2200 900
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- heart 1: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+cmd tremor hollow status
+log --- heart 2: steps on foot to the nearest from here
+cmd tremor hollow walk
+wait 2
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 25
+cmd clear @s tremor:tremor_shard 0
+wait 160
+log --- out: the shards
+cmd clear @s tremor:tremor_shard 0
+wait 20
+quit

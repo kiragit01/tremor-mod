@@ -917,7 +917,10 @@ final class EventLevel {
         BlockPos stand = path.get(to);
         BlockPos next = path.get(to + 1);
         float yaw = (float) Math.toDegrees(Math.atan2(-(next.getX() - stand.getX()), next.getZ() - stand.getZ()));
-        player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, 10);
+        // At the cell before the node, looking at it (so that it can be broken at once); else a little down the way.
+        float pitch = next.equals(node) ? (float) Math.toDegrees(Math.atan2(stand.getY() + player.getEyeHeight()
+                - next.getY() - 0.5, Math.hypot(next.getX() - stand.getX(), next.getZ() - stand.getZ()))) : 10;
+        player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, pitch);
         return found + String.format(Locale.ROOT, "; moved %d steps to %s, %d left", to, text(stand), length - to);
     }
 
