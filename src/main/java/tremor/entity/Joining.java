@@ -244,7 +244,7 @@ public final class Joining {
     public static boolean free(TremorRuntime runtime) {
         TremorEntity entity = runtime.entity();
         if (entity == null || entity.leaving() || entity.absorbed() || runtime.absorbed() || Traps.pulled(runtime)
-                || entity.parent() != 0) {
+                || entity.parent() != 0 || Summons.answering(runtime)) {
             return false;
         }
         for (Join join : joins(runtime.level())) {

@@ -1478,7 +1478,8 @@ public final class DeformationRenderer {
                 + Math.max(0, state.fullAmplitude() - BumpShape.PLANE) * big(state.fullAmplitude());
         BumpParams params = state.params();
         RippleParams ripple = runningRipple(state.rippleAgeSeconds(),
-                Ripple.visibility(params.amplitude(), state.fullAmplitude()), pulse);
+                Ripple.visibility(params.amplitude(), state.fullAmplitude()), pulse,
+                tremor.network.TremorStatePayload.call(state.instance()));
         if (ripple == null && bump.ring != null) {
             bump.ring = null;
             bump.ringFrame = null;
@@ -1634,10 +1635,10 @@ public final class DeformationRenderer {
      * times {@code visibility} ({@link Ripple#visibility}: it fades with the bump, so none shows around a bump hidden
      * in a dive); null if there is none, it is over, it is flat, or the client config switches it off.
      */
-    private static RippleParams runningRipple(double ageSeconds, double visibility, boolean pulse) {
-        // A resonance arrow's: small; a frozen tremor's: the big ring of its echo (as high as the config says, times
-        // its height over the default ripple's).
-        RippleParams ripple = pulse ? RippleParams.pulse() : RippleParams.echo();
+    private static RippleParams runningRipple(double ageSeconds, double visibility, boolean pulse, boolean call) {
+        // A resonance arrow's: small; a call's: wide and slow; a frozen tremor's: the big ring of its echo (as high as
+        // the config says, times its height over the default ripple's).
+        RippleParams ripple = call ? RippleParams.call() : pulse ? RippleParams.pulse() : RippleParams.echo();
         if (!Ripple.active(ripple, ageSeconds) || !TremorConfig.CLIENT.ripple.get()) {
             return null;
         }

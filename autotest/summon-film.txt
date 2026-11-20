@@ -1,0 +1,90 @@
+# summon film: the call seen from a height (third person 26 blocks back, looking down, hills tinted), then once more
+# in first person. The tremor is held at HUNTING (/tremor hold) and calls after 5 s; the player stands still, so the
+# answer rises 40 blocks behind them and comes past them to the caller, 14 blocks in front.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=summon-film.txt -Ptremor_autotest_timeout=900
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+cmd tp @s 230.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 200 194 -990 259 199 -810 minecraft:stone
+cmd fill 200 200 -990 259 200 -810 minecraft:grass_block
+cmd fill 200 201 -990 259 214 -810 minecraft:air
+cmd tp @s 290.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 260 194 -990 319 199 -810 minecraft:stone
+cmd fill 260 200 -990 319 200 -810 minecraft:grass_block
+cmd fill 260 201 -990 319 214 -810 minecraft:air
+cmd tp @s 350.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 320 194 -990 380 199 -810 minecraft:stone
+cmd fill 320 200 -990 380 200 -810 minecraft:grass_block
+cmd fill 320 201 -990 380 214 -810 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd clear @s
+hud off
+log --- film high
+cmd tremor despawn all
+cmd gamemode spectator
+cmd tp @s 290.5 201.0 -914.5 0 0
+wait 20
+cmd gamemode survival
+view back 26
+look 0 40
+tint on
+config summon.afterSeconds 3600
+wait 20
+cmd tremor spawn 290 200 -900
+wait 10
+cmd tremor stage hunting
+cmd tremor hold on
+wait 40
+every 4 high-
+config summon.afterSeconds 5
+wait 700
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+wait 20
+log --- film first
+cmd tremor despawn all
+cmd gamemode spectator
+cmd tp @s 290.5 201.0 -914.5 0 0
+wait 20
+cmd gamemode survival
+view first
+look 0 15
+tint off
+config summon.afterSeconds 3600
+wait 20
+cmd tremor spawn 290 200 -900
+wait 10
+cmd tremor stage hunting
+cmd tremor hold on
+wait 40
+every 4 first-
+config summon.afterSeconds 5
+wait 700
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+wait 20
+quit

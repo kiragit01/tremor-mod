@@ -219,6 +219,7 @@ public final class TremorManager {
                 RUNTIMES.remove(level.dimension());
             }
             Joining.forget(level); // joins are not saved
+            Summons.forget(level); // nor are calls
             Police.forget(level);
             Sleuths.clear(level); // nor are the sleuths
         }
@@ -232,6 +233,7 @@ public final class TremorManager {
                 runtime.tick();
             }
             Joining.tick(level);
+            Summons.tick(level);
             Police.tick(level);
             Sleuths.tick(level);
             if (level.getGameTime() % CROWD_INTERVAL == 0) {
@@ -266,6 +268,8 @@ public final class TremorManager {
         // Two joining into one, or about to, do not keep apart (Joining).
         for (Crowding.Yield yield : Crowding.yields(entities, TremorConfig.COMMON.spawn.crowdDistance.get(),
                 (a, b) -> Joining.together(byInstance.get(a.instance()), byInstance.get(b.instance()))
+                        // ...nor do a caller and its answer (Summons).
+                        || Summons.together(byInstance.get(a.instance()), byInstance.get(b.instance()))
                         // ...nor do the tremors gathered at one lair.
                         || tremor.lair.Lairs.gathered(runtimes.get(0).level(), a.x(), a.z(), b.x(), b.z()))) {
             byInstance.get(yield.instance()).yieldTo(byInstance.get(yield.to()).entity());
@@ -331,6 +335,7 @@ public final class TremorManager {
         RUNTIMES.values().forEach(runtimes -> runtimes.forEach(TremorRuntime::markDirty));
         RUNTIMES.clear();
         Joining.clear();
+        Summons.clear();
         Police.clear();
         Sleuths.clearAll();
         WorldTerrain.clearAll();

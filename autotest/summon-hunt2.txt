@@ -1,0 +1,219 @@
+# summon: the basefix-hunt chase (a seeker 12 blocks behind on flat ground, the player jumps once, then acts for 20 s,
+# reach 3) for a seeker of mass 2: walk, sprint, sprint-jump, three runs each. No calls meanwhile.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=summon-hunt2.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+cmd tp @s 255.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 225 194 -960 285 199 -840 minecraft:stone
+cmd fill 225 200 -960 285 200 -840 minecraft:grass_block
+cmd fill 225 201 -960 285 214 -840 minecraft:air
+cmd tp @s 315.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 286 194 -960 345 199 -840 minecraft:stone
+cmd fill 286 200 -960 345 200 -840 minecraft:grass_block
+cmd fill 286 201 -960 345 214 -840 minecraft:air
+cmd tp @s 375.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 346 194 -960 405 199 -840 minecraft:stone
+cmd fill 346 200 -960 405 200 -840 minecraft:grass_block
+cmd fill 346 201 -960 405 214 -840 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.crowdDistance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+config awakening.buildupSeconds 600
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd clear @s
+hud off
+config awakening.reachDistance 3
+config summon.enabled false
+log --- trial 0: walk mass 2, lane z -935
+cmd tp @s 240.5 201.0 -935.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -935
+cmd tremor mass 2
+wait 20
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 0 walk start
+hold jump 3
+hold forward 400
+cmd say QA trial 0 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 1: sprint mass 2, lane z -920
+cmd tp @s 240.5 201.0 -920.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -920
+cmd tremor mass 2
+wait 20
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 1 sprint start
+hold jump 3
+hold forward+sprint 400
+cmd say QA trial 1 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 2: sjump mass 2, lane z -905
+cmd tp @s 240.5 201.0 -905.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -905
+cmd tremor mass 2
+wait 20
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 2 sjump start
+hold jump 3
+hold forward+sprint+jump 400
+cmd say QA trial 2 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 3: walk mass 2, lane z -935
+cmd tp @s 240.5 201.0 -935.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -935
+cmd tremor mass 2
+wait 20
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 3 walk start
+hold jump 3
+hold forward 400
+cmd say QA trial 3 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 4: sprint mass 2, lane z -920
+cmd tp @s 240.5 201.0 -920.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -920
+cmd tremor mass 2
+wait 20
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 4 sprint start
+hold jump 3
+hold forward+sprint 400
+cmd say QA trial 4 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 5: sjump mass 2, lane z -905
+cmd tp @s 240.5 201.0 -905.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -905
+cmd tremor mass 2
+wait 20
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 5 sjump start
+hold jump 3
+hold forward+sprint+jump 400
+cmd say QA trial 5 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 6: walk mass 2, lane z -935
+cmd tp @s 240.5 201.0 -935.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -935
+cmd tremor mass 2
+wait 20
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 6 walk start
+hold jump 3
+hold forward 400
+cmd say QA trial 6 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 7: sprint mass 2, lane z -920
+cmd tp @s 240.5 201.0 -920.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -920
+cmd tremor mass 2
+wait 20
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 7 sprint start
+hold jump 3
+hold forward+sprint 400
+cmd say QA trial 7 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+log --- trial 8: sjump mass 2, lane z -905
+cmd tp @s 240.5 201.0 -905.5 -90 0
+cmd gamemode survival
+cmd effect clear @s minecraft:blindness
+wait 20
+cmd tremor spawn 228 200 -905
+cmd tremor mass 2
+wait 20
+cmd tremor stage awakening
+wait 10
+cmd say QA trial 8 sjump start
+hold jump 3
+hold forward+sprint+jump 400
+cmd say QA trial 8 end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 30
+config summon.enabled true
+quit

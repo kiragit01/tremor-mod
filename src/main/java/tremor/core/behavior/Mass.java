@@ -145,10 +145,16 @@ public final class Mass {
     }
 
     /**
-     * How much slower than one of mass 1 a tremor of {@code mass} crawls: one over the fourth root of the mass. One
-     * lighter than 1 (a hill still growing or shrinking) crawls as one of mass 1, never faster.
+     * How much slower than one of mass 1 a tremor of {@code mass} crawls: not at all below {@link #HUGE} (the owner,
+     * 2026-11-20: merged ones must not fall behind for nothing, it should get harder), and one over the fourth root of
+     * the mass from there up, where the huge one's own rules and its police do the catching.
      */
     public static double speedScale(double mass) {
+        return mass < HUGE ? 1 : 1 / Math.sqrt(Math.sqrt(mass));
+    }
+
+    /** The old {@link #speedScale}, one over the fourth root of the mass at every mass: the lair's big one keeps it. */
+    public static double heavyScale(double mass) {
         return 1 / Math.sqrt(Math.sqrt(Math.max(1, mass)));
     }
 
