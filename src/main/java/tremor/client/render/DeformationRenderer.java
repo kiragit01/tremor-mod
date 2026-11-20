@@ -632,6 +632,42 @@ public final class DeformationRenderer {
         return String.format(Locale.ROOT, "%.3f %.3f %.3f", v.x(), v.y(), v.z());
     }
 
+    /**
+     * Where the copy standing for the block at (x, y, z) is drawn this frame: the top copy of its stack, {@code h}
+     * blocks out along {@code axis}, grown by {@code grow} on every side about its middle (as {@link VertexList#emit}).
+     */
+    public record Copy(Direction axis, double h, float grow) {
+        public double dx() {
+            return axis.getStepX() * h;
+        }
+
+        public double dy() {
+            return axis.getStepY() * h;
+        }
+
+        public double dz() {
+            return axis.getStepZ() * h;
+        }
+    }
+
+    /**
+     * The copy the block at (x, y, z) rides in this frame, for paint lying on the ground that must ride with it (the
+     * oil's stains); null if the block shows where it is. Valid from this renderer's {@code AFTER_BLOCK_ENTITIES} on
+     * (its listener runs first there); earlier in the frame it tells the frame before's.
+     */
+    public static Copy copy(int x, int y, int z) {
+        if (!frameReady || frameWarp) {
+            return null; // shortcut: the warp style bends its copies, paint stays on the still ground; rarely used
+        }
+        Column col = columns.get(VoxelPos.pack(x, y, z));
+        if (col == null || col.fill || col.drawnStamp != frameStamp || col.meshes.isEmpty()) {
+            return null;
+        }
+        float bx = (float) (x - camX), by = (float) (y - camY), bz = (float) (z - camZ);
+        return new Copy(col.axis, col.h,
+                col.grow * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz) / GROW_DISTANCE));
+    }
+
     /** Tests only: the copies drawn tinted red, told from the real blocks on shots ({@code tint} of an autotest). */
     public static void tintCopies(boolean on) {
         VertexList.tinted = on;

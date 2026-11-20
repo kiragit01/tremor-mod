@@ -25,6 +25,8 @@ import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import tremor.Tremor;
 import tremor.core.shape.SwallowBlots;
+import tremor.client.render.DeformationRenderer;
+import tremor.core.shape.StainRun;
 import tremor.core.shape.SwallowStain;
 import tremor.network.TremorBellyStainPayload;
 
@@ -54,12 +56,21 @@ public final class BellyStainPaint {
     private static final double PLANT_PULL = 0.01;
     /** A plant's dark copy comes in as the eye rises this far over the top of its block (blocks). */
     private static final double EYE_CLEAR = 0.5;
+    /** Whether a lifted stained top runs off down the sides it bares ({@link StainRun}); a dev switch (probe runoff-off). */
+    public static boolean runOff = true;
+    /** Whether the stain rides the copies that lift its ground; a dev switch (probe ride-off: the old look, for stills). */
+    public static boolean ride = true;
+
+    /** The copy the block at (x, y, z) rides in this frame ({@link DeformationRenderer#copy}), or null. */
+    private static DeformationRenderer.Copy copyOf(int x, int y, int z) {
+        return ride ? DeformationRenderer.copy(x, y, z) : null;
+    }
 
     private record Stain(TremorBellyStainPayload p, ClientLevel level, Long2ObjectOpenHashMap<float[]> faces) {
     }
 
     private static final Map<Integer, Stain> STAINS = new HashMap<>();
-    private static final int[] rows = new int[16], rects = new int[4 * 256];
+    private static final int[] rows = new int[16], rects = new int[4 * 256], topRows = new int[16];
     private static final float[] shade = new float[6];
 
     private BellyStainPaint() {
@@ -78,7 +89,9 @@ public final class BellyStainPaint {
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_CUTOUT_BLOCKS || STAINS.isEmpty() || mc.level == null) {
+        // After the hills' copies are worked out for this frame (DeformationRenderer, registered first): the stain
+        // rides them where they lift its ground (DeformationRenderer#copy).
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || STAINS.isEmpty() || mc.level == null) {
             return;
         }
         double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
@@ -111,9 +124,15 @@ public final class BellyStainPaint {
                 draw(out, buffers, event.getModelViewMatrix(), mc.level, s, seconds, share, cam, sprite);
             }
         }
+        // The copies' own depth bias (DeformationRenderer's polygon offset): on a copy far off, the stain's lift alone
+        // lost to it.
+        RenderSystem.enablePolygonOffset();
+        RenderSystem.polygonOffset(0f, -4f);
         for (RenderType layer : RenderType.chunkBufferLayers()) {
             buffers.endBatch(layer); // each layer has a buffer of its own there: a plant's dark copy may be of any
         }
+        RenderSystem.polygonOffset(0f, 0f);
+        RenderSystem.disablePolygonOffset();
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }
@@ -143,8 +162,17 @@ public final class BellyStainPaint {
                 int covered = face(out, m, level, s, x, y, z, Direction.UP, top - y, 0, 16, seconds, share, cam,
                         sprite, pos, Double.NaN);
                 if (covered > 0) {
+                    DeformationRenderer.Copy copy = copyOf(x, y, z);
+                    if (runOff && copy != null && copy.axis() == Direction.UP && top - y > 1 - 1e-6) {
+                        // The top lifted: the oil runs off it down the sides it bares, a few texels, ragged.
+                        for (Direction d : Direction.Plane.HORIZONTAL) {
+                            if (StainRun.side(topRows, 0, d.ordinal(), x, y, z, copy.h(), rows, 0) > 0) {
+                                emit(out, m, level, x, y, z, d, 1, cam, sprite, pos, copy);
+                            }
+                        }
+                    }
                     for (int up = 1; up <= 2; up++) {
-                        plant(buffers, m, level, pos.set(x, y + up, z), cam, covered / 256.0);
+                        plant(buffers, m, level, pos.set(x, y + up, z), cam, covered / 256.0, copy);
                     }
                     out = buffers.getBuffer(RenderType.solid()); // a plant's layer may have closed the batch
                 }
@@ -217,10 +245,31 @@ public final class BellyStainPaint {
                 }
             }
         }
+        System.arraycopy(rows, 0, topRows, 0, 16); // the ink as it is, for the run-off: emit clears the rows
+        emit(out, m, level, x, y, z, d, height, cam, sprite, pos, copyOf(x, y, z));
+        return inked;
+    }
+
+    /**
+     * Draws {@link #rows} on face {@code d} of voxel (x, y, z) (the top lowered to {@code height}) where the block is
+     * seen: on its copy if the ground lifts it ({@code copy}; null: on the block), moved and grown as the copy is, so
+     * its texels lie on the copy's face as they lay on the block's.
+     */
+    private static void emit(VertexConsumer out, Matrix4f m, ClientLevel level, int x, int y, int z, Direction d,
+                             double height, Vec3 cam, TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos,
+                             DeformationRenderer.Copy copy) {
+        int f = d.ordinal();
+        int[] o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
         int light = LevelRenderer.getLightColor(level, pos.set(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()));
-        float ox = (float) (x - cam.x), oy = (float) (y - cam.y - (d == Direction.UP ? 1 - height : 0)),
-                oz = (float) (z - cam.z);
+        float ox = (float) (x - cam.x), oy = (float) (y - cam.y), oz = (float) (z - cam.z);
         float lift = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
+        float s = 1, drop = d == Direction.UP ? (float) (1 - height) : 0;
+        if (copy != null) {
+            ox += (float) copy.dx();
+            oy += (float) copy.dy();
+            oz += (float) copy.dz();
+            s = 1 + 2 * copy.grow();
+        }
         int g = Math.min(255, Math.round(255 * shade[f]));
         int colour = 0xFF000000 | g << 16 | g << 8 | g;
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
@@ -230,14 +279,15 @@ public final class BellyStainPaint {
             for (int j = 0; j < 4; j++) {
                 // Counter-clockwise seen from outside, as the swallow's paint.
                 float ca = (j == 1 || j == 2 ? u1 : u0) / 16f, cb = (j >= 2 ? r1 : r0) / 16f;
-                float px = o[0] + a[0] * ca + b[0] * cb + nx * lift, py = o[1] + a[1] * ca + b[1] * cb + ny * lift;
-                float pz = o[2] + a[2] * ca + b[2] * cb + nz * lift;
+                // Grown about the block's middle as the copy's mesh is (s = 1 on the still block).
+                float px = 0.5f + (o[0] + a[0] * ca + b[0] * cb - 0.5f) * s + nx * lift;
+                float py = 0.5f + (o[1] + a[1] * ca + b[1] * cb - drop - 0.5f) * s + ny * lift;
+                float pz = 0.5f + (o[2] + a[2] * ca + b[2] * cb - 0.5f) * s + nz * lift;
                 out.addVertex(m, px + ox, py + oy, pz + oz).setColor(colour)
                         .setUv(sprite.getU(ca), sprite.getV(1 - cb)).setOverlay(OverlayTexture.NO_OVERLAY)
                         .setLight(light).setNormal(nx, ny, nz);
             }
         }
-        return inked;
     }
 
     /**
@@ -245,7 +295,7 @@ public final class BellyStainPaint {
      * taken down by the share of the face under it that is black ({@code covered}).
      */
     private static void plant(MultiBufferSource.BufferSource buffers, Matrix4f m, ClientLevel level, BlockPos pos,
-                              Vec3 cam, double covered) {
+                              Vec3 cam, double covered, DeformationRenderer.Copy copy) {
         // An eye down among the plants (rising out of the oil at home) sees vanilla's own plants there as whole flat
         // quads for a moment (the same with no stain at all); a dark copy would turn them into black rectangles, so it
         // comes in only as the eye clears the plant's block, over EYE_CLEAR.
@@ -263,8 +313,13 @@ public final class BellyStainPaint {
         pose.mulPose(m);
         // Drawn after the plants themselves (the stage), a hair toward the camera so the dark copy wins over them.
         double dx = pos.getX() + 0.5 - cam.x, dy = pos.getY() + 0.5 - cam.y, dz = pos.getZ() + 0.5 - cam.z;
+        if (copy != null) { // lifted with the block it stands on, as the copy's own plant is
+            dx += copy.dx();
+            dy += copy.dy();
+            dz += copy.dz();
+        }
         double pull = PLANT_PULL / Math.max(1e-3, Math.sqrt(dx * dx + dy * dy + dz * dz));
-        pose.translate(pos.getX() - cam.x - dx * pull, pos.getY() - cam.y - dy * pull, pos.getZ() - cam.z - dz * pull);
+        pose.translate(dx - 0.5 - dx * pull, dy - 0.5 - dy * pull, dz - 0.5 - dz * pull);
         RenderType type = net.minecraft.client.renderer.ItemBlockRenderTypes.getChunkRenderType(state);
         VertexConsumer dark = new Dimmed(buffers.getBuffer(type), (float) (1 - covered));
         Minecraft.getInstance().getBlockRenderer().renderBatched(state, pos, level, pose, dark, false,
