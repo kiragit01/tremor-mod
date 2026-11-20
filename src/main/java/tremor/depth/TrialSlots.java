@@ -23,8 +23,12 @@ public final class TrialSlots {
      * the wall's hole (170 cells and the cave). About 700 at most; 800 kept.
      */
     public static final int REACH = 800;
-    /** The ending's pool, from the slot's middle (today's), and how far its shore and fissure reach round it. */
-    public static final int POOL_X = -1600, POOL_Z = 1600, POOL_REACH = 120;
+    /**
+     * The ending's pool, from the slot's middle (today's), and how far its shore reaches round it: the shore and its
+     * fissure lie within 90, its border ({@code BellyEnding.BORDER}) 28 short of this, the oil taking whoever goes
+     * past it within a few blocks more.
+     */
+    public static final int POOL_X = -1600, POOL_Z = 1600, POOL_REACH = 220;
     /** The farthest a player sees (32 chunks). */
     public static final int VIEW = 512;
 
