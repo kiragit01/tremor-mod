@@ -508,6 +508,11 @@ public final class Depth {
      * from before that: the move is now, the scene starts once the chunks around have come.
      */
     /** Whether {@link #enterFromDark} would take a player now: the Depth is one scene for the whole server. */
+    /** Whether the Depth holds a player now. */
+    public static boolean busy() {
+        return event != null;
+    }
+
     public static boolean free(net.minecraft.server.MinecraftServer server) {
         return event == null && server.getLevel(KEY) != null;
     }

@@ -470,6 +470,11 @@ public final class BellyEnding {
         }
     }
 
+    /** Whether the ending holds a player now. */
+    public static boolean busy() {
+        return event != null;
+    }
+
     public static boolean enterFromDark(ServerPlayer player) {
         if (event != null || player.server.getLevel(Wasteland.KEY) == null) {
             return false;

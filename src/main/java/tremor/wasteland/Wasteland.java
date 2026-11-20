@@ -289,6 +289,11 @@ public final class Wasteland {
         return 1;
     }
 
+    /** Whether the wasteland stage holds a player now. */
+    public static boolean busy() {
+        return event != null;
+    }
+
     /**
      * @param seed    fixes the side the wave comes from, the facing on arrival and the drop (a film); null: random
      * @param toDepth whether the end of the sinking leads on into the Depth under black instead of home
@@ -297,7 +302,7 @@ public final class Wasteland {
             throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         if (!enter(player, seed, toDepth)) {
-            ctx.getSource().sendFailure(Component.literal(event != null ? "The wasteland is already in use"
+            ctx.getSource().sendFailure(Component.literal(player.server.getLevel(KEY) != null ? "The trial is already in use"
                     : "The wasteland dimension is missing"));
             return 0;
         }
@@ -310,7 +315,7 @@ public final class Wasteland {
      * {@code tremor.entity.Ritual}, under its own black). False if the wasteland is in use or missing.
      */
     public static boolean enter(ServerPlayer player, Long seed, boolean toDepth) {
-        if (event != null || player.server.getLevel(KEY) == null) {
+        if (tremor.depth.TrialRules.busy(player) || player.server.getLevel(KEY) == null) {
             return false;
         }
         event = new Event(player, seed != null ? seed : player.getRandom().nextLong());
@@ -432,7 +437,9 @@ public final class Wasteland {
             return;
         }
         e.ticks++;
-        WastelandScene.repaint(level, e.holeX, e.holeZ, e.waveStart >= 0);
+        if (!BellyEnding.busy()) { // the ending's pool is another run's, not a stale chunk
+            WastelandScene.repaint(level, e.holeX, e.holeZ, e.waveStart >= 0);
+        }
         if (e.forming != null && !e.forming.tick(level)) {
             e.forming = null;
         }

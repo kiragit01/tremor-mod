@@ -202,7 +202,7 @@ public final class Ritual {
     /** {@link #start(ServerPlayer, net.minecraft.world.phys.Vec3)} for {@code shards} given (a rift from 16 on). */
     public static boolean start(ServerPlayer player, net.minecraft.world.phys.Vec3 focus, int shards) {
         ServerLevel level = player.serverLevel();
-        if (RITUALS.containsKey(level) || tremor.TremorSwitch.off(level)) {
+        if (RITUALS.containsKey(level) || tremor.TremorSwitch.off(level) || tremor.depth.TrialRules.busy(player)) {
             return false;
         }
         State state = new State(player, focus, level.getGameTime(), new Random(level.getRandom().nextLong()));
@@ -241,6 +241,16 @@ public final class Ritual {
     public static boolean calls(ServerPlayer player) {
         State state = RITUALS.get(player.serverLevel());
         return state != null && state.player.equals(player.getUUID());
+    }
+
+    /** Whether a ritual runs anywhere for a player other than {@code player}: the trial is promised to them. */
+    public static boolean callsOther(ServerPlayer player) {
+        for (State state : RITUALS.values()) {
+            if (!state.player.equals(player.getUUID())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether {@code entity} is one of a ritual's multitude: it strikes nobody ({@link TremorMind}). */

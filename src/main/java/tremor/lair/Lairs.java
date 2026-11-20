@@ -1170,7 +1170,7 @@ public final class Lairs {
                 }
                 // A ritual called on an old pool takes its player itself; the pool waits (else two takings race).
                 if (in && now >= NOT_BEFORE.getOrDefault(id, 0L) && free(level.getServer())
-                        && !tremor.entity.Ritual.calls(player)) {
+                        && !tremor.depth.TrialRules.busy(player) && !tremor.entity.Ritual.calls(player)) {
                     if (deep) {
                         take(player, now); // came in under it at once (a dive, a fall)
                         continue;
