@@ -60,6 +60,19 @@ public final class HollowVein {
     static final int LIGHT_FLOOR = 2;
     private static final float LIFT = 0.0025f, LIFT_DISTANCE = 16;
     private static final double SIGHT_MARGIN = 1.5;
+    /** Cells whose drawing is worked out in one frame at most (the nearest first). */
+    private static final int NEW_DRAWINGS = 6;
+    /** Texels looked at a frame at most (the nearest cells first). */
+    static final int BUDGET = 40_000;
+    /** Past this far from the eyes (squared blocks) only the first strands of the plexus are drawn. */
+    private static final double THIN_SQ = 8 * 8;
+    private static final int THIN_STRANDS = 2;
+
+    private static double sq(VeinTrace.Cell c, Vec3 cam) {
+        double x = c.x + 0.5 - cam.x, y = c.y + 0.5 - cam.y, z = c.z + 0.5 - cam.z;
+        return x * x + y * y + z * z;
+    }
+
     /** How far ahead the bands toward a heart are counted (blocks of way). */
     private static final double FARTHEST = 150;
 
@@ -74,7 +87,7 @@ public final class HollowVein {
     private static final int[][] rest = new int[4][16], lit = new int[6][16];
     private static final int[] rects = new int[4 * 256];
     private static final IntArrayList litQuads = new IntArrayList();
-    private static long frameNanos, frameMost, frameCount, cellsDrawn;
+    private static long frameNanos, frameMost, frameCount, cellsDrawn, texelsDrawn;
     private static final int LOG_FRAMES = 300;
 
     private HollowVein() {
@@ -225,17 +238,26 @@ public final class HollowVein {
         litQuads.clear();
         int drawn = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        PathMap.Cells blocks = HollowPaths.cells();
         List<VeinTrace.Cell> all = new ArrayList<>(shown.values());
         all.addAll(leaving);
+        // Nearest first: when the frame's texels run out, the far ones go.
+        all.sort(java.util.Comparator.comparingDouble(c -> sq(c, cam)));
+        int texels = 0, made = 0;
         for (VeinTrace.Cell c : all) {
-            double cx = c.x + 0.5 - cam.x, cy = c.y + 0.5 - cam.y, cz = c.z + 0.5 - cam.z;
-            double sq = cx * cx + cy * cy + cz * cz;
+            double sq = sq(c, cam);
+            if (texels > BUDGET || blocks == null && c.drawing == null) {
+                break;
+            }
             if (sq > Math.max(restSq, litSq) || !frustum.isVisible(new AABB(c.x - SIGHT_MARGIN, c.y - 1 - SIGHT_MARGIN,
                     c.z - SIGHT_MARGIN, c.x + 1 + SIGHT_MARGIN, c.y + 1 + SIGHT_MARGIN, c.z + 1 + SIGHT_MARGIN))) {
                 continue;
             }
             if (c.drawing == null) {
-                c.drawing = VeinTrace.draw(c);
+                if (made++ >= NEW_DRAWINGS) {
+                    continue; // worked out in the next frames: never a hitch when much of the vein comes near at once
+                }
+                c.drawing = VeinTrace.draw(c, blocks);
             }
             drawn++;
             int packed = LevelRenderer.getLightColor(mc.level, pos.set(c.x, c.y, c.z));
@@ -258,8 +280,13 @@ public final class HollowVein {
                     if (now - c.born < late || !Double.isNaN(c.gone) && now - c.gone >= late) {
                         continue;
                     }
+                    if (d.strand[i] >= THIN_STRANDS && sq > THIN_SQ) {
+                        continue; // far off only the first strands: the plexus thins with distance
+                    }
+                    texels++;
                     int side = d.side[i];
-                    int level = sq > litSq ? 0 : level(c, side, d.along[i], n, now, tail, out, cellFronts, cellDying);
+                    int level = sq > litSq ? 0 : level(c, side, d.along[i], d.lag[i], n, now, tail, out, cellFronts,
+                            cellDying);
                     if (level > 0) {
                         lit[LIT_SHADE[level - 1]][d.v[i]] |= 1 << d.u[i];
                         anyLit = true;
@@ -318,14 +345,16 @@ public final class HollowVein {
         frameNanos += spent;
         frameMost = Math.max(frameMost, spent);
         cellsDrawn += drawn;
+        texelsDrawn += texels;
         if (++frameCount % LOG_FRAMES == 0) {
             Tremor.LOGGER.info("Hollow vein: {} ms a frame on average, {} ms at most, {} cells drawn of {} ({} "
-                            + "leaving), flow {}, at {}", ms(frameNanos / LOG_FRAMES), ms(frameMost),
-                    cellsDrawn / LOG_FRAMES, shown.size(), leaving.size(), out ? "out" : "in",
+                            + "leaving), {} texels a frame, flow {}, at {}", ms(frameNanos / LOG_FRAMES), ms(frameMost),
+                    cellsDrawn / LOG_FRAMES, shown.size(), leaving.size(), texelsDrawn / LOG_FRAMES, out ? "out" : "in",
                     mc.player.blockPosition().toShortString());
             frameNanos = 0;
             frameMost = 0;
             cellsDrawn = 0;
+            texelsDrawn = 0;
         }
     }
 
@@ -374,8 +403,8 @@ public final class HollowVein {
     }
 
     /** The lit level (0 unlit, else 1..6 as {@link PulseShade} gives) of a texel of the cell's vein now. */
-    private static int level(VeinTrace.Cell c, int side, float along, float n, double now, double tail, boolean out,
-                             double[][] fronts, double[][] dying) {
+    private static int level(VeinTrace.Cell c, int side, float along, float lag, float n, double now, double tail,
+                             boolean out, double[][] fronts, double[][] dying) {
         int mask = c.hearts[side], best = 0;
         for (int h = 0; mask >> h != 0; h++) {
             if ((mask >> h & 1) == 0) {
@@ -385,6 +414,7 @@ public final class HollowVein {
             if (Double.isNaN(s)) {
                 continue;
             }
+            s += lag; // each strand a little out of step with the others
             if (dying[h] != null) {
                 // Broken: the light drains out of the vein into it, the lit stretch shrinking toward it.
                 double front = dying[h][1] * (1 - (now - dying[h][0]) / DRAIN_TICKS);

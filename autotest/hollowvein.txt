@@ -34,10 +34,18 @@ config hollow.level.sinkSeconds 120
 hud off
 log --- film a: one heart, the arrival
 cmd tremor hollow enter
-wait 30
-pitch 50
+wait 100
+pitch 70
 every 1 a_
-wait 120
+wait 30
+look 90 70
+wait 25
+look 180 70
+wait 25
+look 270 70
+wait 25
+look 0 70
+wait 25
 screenshot still_arrival_one
 every 0 -
 cmd tremor hollow walk 0
@@ -47,6 +55,11 @@ wait 3
 pitch 35
 wait 10
 screenshot still_fork_in
+pitch -15
+wait 10
+screenshot still_fork_up
+pitch 35
+wait 5
 log --- film c: the flow out at the same fork
 cmd tremor hollow vein flow out
 every 1 c_
@@ -64,56 +77,13 @@ cmd tremor hollow walk 1
 wait 5
 cmd tremor hollow walk 1
 wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
+log --- looking back up the step
+pitch 30
+look 0 30
+wait 20
+screenshot still_step
+wait 10
+pitch 35
 cmd tremor hollow walk 1
 wait 5
 cmd tremor hollow walk 1
@@ -171,18 +141,29 @@ wait 5
 pitch off
 cmd tremor hollow walk 1000
 wait 5
+log --- the plexus round the heart
+pitch 15
+wait 30
+screenshot still_heart_one
+pitch -35
+wait 30
+screenshot still_heart_up_one
+pitch off
+cmd tremor hollow walk 1000
+wait 5
 log --- breaking the heart
 hold attack 90
-wait 60
+wait 40
 every 0 -
 cmd tremor hollow status
 cmd tremor hollow leave
 wait 100
 log --- film b: three hearts with caches
 cmd tremor hollow complication caches on
+cmd tremor belly fill things
 cmd tremor hollow enter hearts 3
-wait 30
-pitch 55
+wait 100
+pitch 60
 every 1 b_
 wait 60
 look 90 55
@@ -196,65 +177,146 @@ cmd tremor hollow status
 pitch 35
 log --- walking a twig to a cache
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
 cmd tremor hollow walk cache 1
-wait 5
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+cmd tremor hollow walk cache 1
+wait 4
+screenshot still_cache
 log --- to the nearest heart and breaking it
 cmd tremor hollow walk 1
 wait 5
@@ -280,6 +342,16 @@ cmd tremor hollow walk 1
 wait 5
 cmd tremor hollow walk 1
 wait 5
+pitch off
+cmd tremor hollow walk 1000
+wait 5
+log --- the plexus round the heart
+pitch 15
+wait 30
+screenshot still_heart_three
+pitch -35
+wait 30
+screenshot still_heart_up_three
 pitch off
 cmd tremor hollow walk 1000
 wait 5

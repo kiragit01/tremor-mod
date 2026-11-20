@@ -51,16 +51,38 @@ class VeinTraceTest {
             assertFalse(vein.containsKey(VeinTrace.key(20, 2, z)), "no vein down a way with nothing at its end");
         }
         // Drawn: texels on the floor and up the riser, never a straight centre line all along.
-        VeinTrace.Drawing step = VeinTrace.draw(vein.get(VeinTrace.key(15, 1, 0)));
-        assertEquals(2, step.faces.length / 4, "the floor and the riser's face");
-        boolean riser = false;
+        VeinTrace.Drawing step = VeinTrace.draw(vein.get(VeinTrace.key(15, 1, 0)), cells);
+        boolean riser = false, walls = false, ceiling = false;
         for (int i = 0; i < step.count; i++) {
-            riser |= step.face[i] == 1;
+            int[] f = java.util.Arrays.copyOfRange(step.faces, 4 * step.face[i], 4 * step.face[i] + 4);
+            riser |= f[0] == 16 && f[1] == 1 && f[3] == 4; // the west face of the step's block
         }
         assertTrue(riser, "the vein runs up the riser");
+        // Near the heart a plexus over the walls and the ceiling, more strands than far off.
+        VeinTrace.Drawing near = VeinTrace.draw(vein.get(VeinTrace.key(28, 2, 0)), cells);
+        for (int i = 0; i < near.count; i++) {
+            int dir = near.faces[4 * near.face[i] + 3];
+            walls |= dir == 2 || dir == 3;
+            ceiling |= dir == 0;
+        }
+        assertTrue(walls && ceiling, "the strands near the heart lie on the walls and the ceiling too");
+        int strandsNear = 0, strandsFar = 0;
+        for (int i = 0; i < near.count; i++) {
+            strandsNear = Math.max(strandsNear, near.strand[i] + 1);
+        }
+        VeinTrace.Drawing far = VeinTrace.draw(vein.get(VeinTrace.key(1, 1, 0)), cells);
+        for (int i = 0; i < far.count; i++) {
+            strandsFar = Math.max(strandsFar, far.strand[i] + 1);
+        }
+        assertTrue(strandsNear >= 5 && strandsFar <= 2, strandsNear + " strands near, " + strandsFar + " far");
+        VeinTrace.Drawing twig = VeinTrace.draw(vein.get(VeinTrace.key(8, 1, -3)), cells);
+        for (int i = 0; i < twig.count; i++) {
+            assertEquals(1, twig.faces[4 * twig.face[i] + 3], "a twig lies on the floor only");
+            assertEquals(0, twig.strand[i], "a single strand");
+        }
         java.util.Set<Integer> across = new java.util.HashSet<>();
         for (int x = 0; x <= 30; x++) {
-            VeinTrace.Drawing d = VeinTrace.draw(vein.get(VeinTrace.key(x, x >= 16 ? 2 : 1, 0)));
+            VeinTrace.Drawing d = VeinTrace.draw(vein.get(VeinTrace.key(x, x >= 16 ? 2 : 1, 0)), cells);
             for (int i = 0; i < d.count; i++) {
                 if (d.face[i] == 0) {
                     across.add(d.u[i]); // the floor's u runs along z: where across the way the texel lies
@@ -68,5 +90,6 @@ class VeinTraceTest {
             }
         }
         assertTrue(across.size() >= 6, "it wanders across the way: " + across);
+        assertTrue(far.count > 0, "the far end drawn too");
     }
 }

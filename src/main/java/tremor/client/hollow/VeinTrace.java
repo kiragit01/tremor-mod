@@ -33,6 +33,8 @@ final class VeinTrace {
         final int[] dy = new int[4];
         /** The hearts (bits by index in {@link #nodes}) whose trunk crosses each side. */
         int[] hearts = new int[4];
+        /** Whether its floor is a heart (no vein drawn over the heart itself). */
+        boolean overHeart;
         /** Sides ending against a heart or a cache (no floor cell beyond); sides that are a twig's. */
         int stubs, twigs;
         /** Distance along the way to each heart at the middle and at each side, NaN off its trunk. */
@@ -59,7 +61,7 @@ final class VeinTrace {
         /** Whether it is drawn as {@code o} is (so a new trace keeps the cell as it is). */
         boolean sameShape(Cell o) {
             return java.util.Arrays.equals(width, o.width) && java.util.Arrays.equals(dy, o.dy) && stubs == o.stubs
-                    && twigs == o.twigs;
+                    && twigs == o.twigs && overHeart == o.overHeart;
         }
 
         /** Takes the new trace's distances and hearts (the shape the same). */
@@ -80,9 +82,13 @@ final class VeinTrace {
         final int[] faces;
         final int count;
         final int[] face, u, v, side;
-        final float[] along, n;
+        final float[] along, n, lag;
+        final int[] strand;
 
-        Drawing(int[] faces, int count, int[] face, int[] u, int[] v, int[] side, float[] along, float[] n) {
+        Drawing(int[] faces, int count, int[] face, int[] u, int[] v, int[] side, float[] along, float[] n,
+                float[] lag, int[] strand) {
+            this.lag = lag;
+            this.strand = strand;
             this.faces = faces;
             this.count = count;
             this.face = face;
@@ -137,6 +143,26 @@ final class VeinTrace {
                 c.hearts[side] |= 1 << h;
                 c.edge[side][h] = 0;
             }
+            // Over a heart in the floor the walls are webbed with the vein: the cell over it, every rock side.
+            int[] over = {node[0], node[1] + 1, node[2]};
+            if (cells.open(over[0], over[1], over[2])) {
+                boolean at = end[0] == over[0] && end[1] == over[1] && end[2] == over[2];
+                if (at || side(end, over) >= 0) {
+                    Cell oc = cell(vein, over, hearts);
+                    if (!at) {
+                        oc.s[h] = 0.5;
+                        link(vein, end, over, h, false);
+                    }
+                    oc.overHeart = true;
+                    for (int e = 0; e < 4; e++) {
+                        if (!cells.open(over[0] + DX[e], over[1], over[2] + DZ[e])) {
+                            oc.stubs |= 1 << e;
+                            oc.hearts[e] |= 1 << h;
+                            oc.edge[e][h] = 0;
+                        }
+                    }
+                }
+            }
         }
         java.util.Set<Long> trunk = new java.util.HashSet<>(vein.keySet());
         if (!trunk.isEmpty()) {
@@ -153,7 +179,18 @@ final class VeinTrace {
                 if (best < 0) {
                     continue;
                 }
-                List<int[]> path = descend(cells, maps.get(best), cache[0], cache[1], cache[2], trunk);
+                // From the open cell beside the cache nearest the heart, so the twig ends against it, not over it.
+                int[] from = cache;
+                double fromD = Double.MAX_VALUE;
+                for (int side = 0; side < 4; side++) {
+                    int nx = cache[0] + DX[side], nz = cache[2] + DZ[side];
+                    double d = maps.get(best).at(nx + 0.5, cache[1] + 0.5, nz + 0.5);
+                    if (cells.open(nx, cache[1], nz) && d < fromD) {
+                        fromD = d;
+                        from = new int[]{nx, cache[1], nz};
+                    }
+                }
+                List<int[]> path = descend(cells, maps.get(best), from[0], from[1], from[2], trunk);
                 if (path.isEmpty() || !trunk.contains(key(path.get(path.size() - 1)))) {
                     continue; // never met a trunk: no twig
                 }
@@ -166,7 +203,7 @@ final class VeinTrace {
                 int[] start = path.get(0);
                 int side = side(start, cache);
                 Cell c = vein.get(key(start));
-                if (side >= 0 && path.size() > 1 && c.width[side] == 0 && !trunk.contains(key(start))) {
+                if (side >= 0 && !trunk.contains(key(start))) {
                     c.stubs |= 1 << side;
                     c.twigs |= 1 << side;
                 }
@@ -304,102 +341,225 @@ final class VeinTrace {
         return (int) Math.floor(hash(ex, side % 2, ez, 21) * 9) - 4;
     }
 
-    /** How the cell's vein is drawn, texel by texel. */
-    static Drawing draw(Cell c) {
-        int[] faces = new int[4 * 16];
-        int nf = 1;
-        faces[0] = c.x;
-        faces[1] = c.y - 1;
-        faces[2] = c.z;
-        faces[3] = UP;
-        int cap = 512;
-        int[] face = new int[cap], u = new int[cap], v = new int[cap], side = new int[cap];
-        float[] along = new float[cap], n = new float[cap];
-        boolean[] taken = new boolean[256];
-        int count = 0;
-        int x0 = c.x * 16, z0 = c.z * 16;
-        int cx = x0 + 8 + (int) Math.floor(hash(c.x, c.y, c.z, 23) * 7) - 3;
-        int cz = z0 + 8 + (int) Math.floor(hash(c.x, c.y, c.z, 29) * 7) - 3;
+    /** Strands of a trunk across a side this far along the way from its heart (blocks): a plexus near it, one far off. */
+    static int strands(double s) {
+        return s < 4 ? 6 : s < 8 ? 5 : s < 14 ? 4 : s < 22 ? 3 : s < 35 ? 2 : 1;
+    }
+
+    /** A growing list of texels for {@link Drawing}. */
+    private static final class Texels {
+        int count;
+        int[] face = new int[256], u = new int[256], v = new int[256], side = new int[256], strand = new int[256];
+        float[] along = new float[256], n = new float[256], lag = new float[256];
+        int[] faces = new int[64];
+        int nf;
+        final Map<Long, Integer> faceIndex = new HashMap<>();
+        final java.util.Set<Long> taken = new java.util.HashSet<>();
+
+        /** The index of face {@code dir} of the block, added if new. */
+        int face(int bx, int by, int bz, int dir) {
+            return faceIndex.computeIfAbsent(key(bx, by, bz) * 8 + dir, k -> {
+                if (4 * nf + 4 > faces.length) {
+                    faces = java.util.Arrays.copyOf(faces, faces.length * 2);
+                }
+                faces[4 * nf] = bx;
+                faces[4 * nf + 1] = by;
+                faces[4 * nf + 2] = bz;
+                faces[4 * nf + 3] = dir;
+                return nf++;
+            });
+        }
+
+        void add(int f, int fu, int fv, int e, float a, float number, float l, int k) {
+            if (fu < 0 || fu > 15 || fv < 0 || fv > 15 || !taken.add((long) f << 8 | fv << 4 | fu)) {
+                return;
+            }
+            if (count == face.length) {
+                int m = count * 2;
+                face = java.util.Arrays.copyOf(face, m);
+                u = java.util.Arrays.copyOf(u, m);
+                v = java.util.Arrays.copyOf(v, m);
+                side = java.util.Arrays.copyOf(side, m);
+                strand = java.util.Arrays.copyOf(strand, m);
+                along = java.util.Arrays.copyOf(along, m);
+                n = java.util.Arrays.copyOf(n, m);
+                lag = java.util.Arrays.copyOf(lag, m);
+            }
+            face[count] = f;
+            u[count] = fu;
+            v[count] = fv;
+            side[count] = e;
+            strand[count] = k;
+            along[count] = a;
+            n[count] = number;
+            lag[count] = l;
+            count++;
+        }
+    }
+
+    /**
+     * How the cell's vein is drawn, texel by texel: from each side it crosses to the middle of the cell, a strand for
+     * each of {@link #strands} (a twig: one, on the floor), laid round the passage's cross-section (the floor, the
+     * wall on one hand, the ceiling, the wall on the other, those that are rock), each crossing the side at a point of
+     * its own (shared with the cell beyond) and the middle at another, wandering a texel either way between, so the
+     * strands of the cells along a way run on, split and join, and cross from the floor up a wall and over the
+     * ceiling; up the riser where the floor beyond is higher. {@code cells} tells rock from air.
+     */
+    static Drawing draw(Cell c, PathMap.Cells cells) {
+        Texels out = new Texels();
+        out.face(c.x, c.y - 1, c.z, UP); // the floor first
+        int h = 1;
+        while (h < 4 && cells.open(c.x, c.y + h, c.z)) {
+            h++;
+        }
         for (int e = 0; e < 4; e++) {
-            int w = c.width[e];
-            if (w == 0) {
+            if (c.width[e] == 0) {
                 continue;
             }
-            int off = offset(c.x, c.z, e);
-            int px = DX[e] > 0 ? x0 + 15 : DX[e] < 0 ? x0 : x0 + 8 + off;
-            int pz = DZ[e] > 0 ? z0 + 15 : DZ[e] < 0 ? z0 : z0 + 8 + off;
-            int ddx = cx - px, ddz = cz - pz, steps = Math.max(1, Math.max(Math.abs(ddx), Math.abs(ddz)));
-            boolean alongX = Math.abs(ddx) >= Math.abs(ddz);
-            int qx = alongX ? 0 : 1, qz = alongX ? 1 : 0; // across the line
-            for (int k = 0; k <= steps; k++) {
-                int bx = px + Math.round((float) ddx * k / steps), bz = pz + Math.round((float) ddz * k / steps);
-                double r = hash(bx, c.y, bz, 11);
-                int jitter = k > 1 && k < steps - 1 ? (r < 0.2 ? -1 : r > 0.8 ? 1 : 0) : 0;
-                int lo = -(w - 1) / 2, hi = w / 2;
-                double extra = hash(bx, c.y, bz, 13);
-                if (extra < 0.12 && k > 0) {
-                    if (extra < 0.06) {
-                        lo--;
-                    } else {
-                        hi++;
-                    }
-                }
-                for (int o = lo; o <= hi; o++) {
-                    int tx = bx + qx * (jitter + o), tz = bz + qz * (jitter + o);
-                    int i = tx - x0, j = tz - z0;
-                    if (i < 0 || i > 15 || j < 0 || j > 15 || taken[i * 16 + j]) {
-                        continue;
-                    }
-                    taken[i * 16 + j] = true;
-                    // The floor (Direction.UP): u runs along z, v along x.
-                    face[count] = 0;
-                    u[count] = j;
-                    v[count] = i;
-                    side[count] = e;
-                    along[count] = (float) k / steps;
-                    n[count] = (float) hash(tx, c.y, tz, 1);
-                    count++;
+            boolean twig = (c.twigs >> e & 1) != 0;
+            double s = Double.MAX_VALUE;
+            for (int i = 0; i < c.edge[e].length; i++) {
+                if ((c.hearts[e] >> i & 1) != 0) {
+                    s = Math.min(s, c.edge[e][i]);
                 }
             }
-            // Up the riser where the floor beyond is higher (the lower cell draws it), at the side's point.
-            if (c.dy[e] > 0 && (c.stubs >> e & 1) == 0) {
-                int a = (DX[e] != 0 ? pz : px), lo = -(w - 1) / 2, hi = w / 2;
-                for (int k = 0; k < c.dy[e] && nf < 16; k++) {
-                    int bx = c.x + DX[e], by = c.y + k, bz = c.z + DZ[e], f = FACE[(e + 2) % 4];
-                    faces[4 * nf] = bx;
-                    faces[4 * nf + 1] = by;
-                    faces[4 * nf + 2] = bz;
-                    faces[4 * nf + 3] = f;
-                    for (int row = 0; row < 16 && count + w + 2 < cap; row++) {
-                        double r = hash(a, by * 16 + row, e, 17);
-                        int jitter = row > 0 && row < 15 ? (r < 0.15 ? -1 : r > 0.85 ? 1 : 0) : 0;
-                        if (k == 0 && row == 0 || k == c.dy[e] - 1 && row == 15) {
-                            jitter = 0;
-                        }
-                        for (int o = lo; o <= hi; o++) {
-                            int t = a + jitter + o;
-                            // The texel's middle on the face, in blocks.
-                            double wx = DX[e] != 0 ? bx + (DX[e] > 0 ? 0 : 1) : (t + 0.5) / 16;
-                            double wz = DZ[e] != 0 ? bz + (DZ[e] > 0 ? 0 : 1) : (t + 0.5) / 16;
-                            int fu = grid(SwallowBlots.AXIS_U[f], SwallowBlots.ORIGIN[f], bx, by, bz, wx,
-                                    by + (row + 0.5) / 16, wz);
-                            if (fu < 0 || fu > 15) {
-                                continue;
+            int count = twig ? 1 : strands(s) + (Integer.bitCount(c.hearts[e]) > 1 ? 1 : 0);
+            int thick = !twig && s < NEAR ? 2 : 1;
+            boolean alongX = DX[e] != 0;
+            // Across the way: z for a way along x, x for one along z; the high hand toward +z or +x.
+            int hx = alongX ? 0 : 1, hz = alongX ? 1 : 0;
+            boolean high = !twig && !cells.open(c.x + hx, c.y, c.z + hz);
+            boolean low = !twig && !cells.open(c.x - hx, c.y, c.z - hz);
+            boolean top = !twig && h < 4 && !cells.open(c.x, c.y + h, c.z);
+            int wall = 16 * h, perimeter = 16 + (high ? wall : 0) + (top ? 16 : 0) + (low ? wall : 0);
+            int edgeT = DX[e] > 0 ? c.x * 16 + 15 : DX[e] < 0 ? c.x * 16 : DZ[e] > 0 ? c.z * 16 + 15 : c.z * 16;
+            int step = DX[e] + DZ[e] > 0 ? -1 : 1;
+            int base = alongX ? c.z * 16 : c.x * 16;
+            int ex = e == 2 ? c.x - 1 : c.x, ez = e == 3 ? c.z - 1 : c.z;
+            for (int k = 0; k < count; k++) {
+                double q0, q1;
+                if (twig || k == 0) {
+                    // The first strand always on the floor (a twig's only one): the way's own line, up every step.
+                    q0 = 8 + offset(c.x, c.z, e) + 0.5;
+                    q1 = 8 + (int) Math.floor(hash(c.x, c.y, c.z, 23) * 7) - 3 + 0.5;
+                } else if (perimeter == 16) {
+                    // Open ground, the floor alone: the others spread across it.
+                    q0 = 16 * (k + 0.5 + (hash(ex, k, ez, 31 + e % 2) - 0.5) * 0.8) / count;
+                    q1 = 16 * (k + 0.5 + (hash(c.x, c.y * 8 + k, c.z, 37) - 0.5) * 0.9) / count;
+                } else {
+                    // The others spread round the rest of the cross-section, past the floor's middle.
+                    q0 = 8 + (perimeter - 16) * (k - 0.5 + (hash(ex, k, ez, 31 + e % 2) - 0.5) * 0.8) / (count - 1)
+                            + 8;
+                    q1 = 8 + (perimeter - 16) * (k - 0.5 + (hash(c.x, c.y * 8 + k, c.z, 37) - 0.5) * 0.9) / (count - 1)
+                            + 8;
+                }
+                double dq = q1 - q0;
+                if (dq > perimeter / 2.0) {
+                    dq -= perimeter;
+                } else if (dq < -perimeter / 2.0) {
+                    dq += perimeter;
+                }
+                int steps = (int) Math.max(8, Math.ceil(Math.abs(dq)));
+                float lag = (float) ((hash(k, e, c.x * 31 + c.z, 41) - 0.5) * 1.5);
+                for (int i = 0; i <= steps; i++) {
+                    double a = 8.0 * i / steps, q = q0 + dq * i / steps;
+                    int t = edgeT + step * (int) Math.min(8, Math.round(a));
+                    double r = hash(t, (int) Math.floor(q), k, 11);
+                    int jitter = i > 1 && i < steps - 1 ? (r < 0.2 ? -1 : r > 0.8 ? 1 : 0) : 0;
+                    int extra = hash(t, (int) Math.floor(q), k, 13) < 0.1 ? 1 : 0;
+                    for (int o = 0; o < thick + extra; o++) {
+                        int qq = Math.floorMod((int) Math.floor(q) + jitter + o, perimeter);
+                        place(out, cells, c, e, k, alongX, hx, hz, high, top, low, h, base, t, qq, (float) (a / 8),
+                                (float) hash(t, qq, k, 1), lag);
+                    }
+                }
+                // Up the riser where the floor beyond is higher (the lower cell draws it), for a strand on the floor.
+                int qe = Math.floorMod((int) Math.floor(q0), perimeter);
+                if (c.dy[e] > 0 && (c.stubs >> e & 1) == 0 && qe < 16) {
+                    int across = base + qe;
+                    for (int j = 0; j < c.dy[e]; j++) {
+                        int bx = c.x + DX[e], by = c.y + j, bz = c.z + DZ[e], f = FACE[(e + 2) % 4];
+                        int fi = out.face(bx, by, bz, f);
+                        for (int row = 0; row < 16; row++) {
+                            double r = hash(across, by * 16 + row, e, 17);
+                            int jitter = row > 0 && row < 15 ? (r < 0.15 ? -1 : r > 0.85 ? 1 : 0) : 0;
+                            for (int o = 0; o < thick; o++) {
+                                int ta = across + jitter + o;
+                                double wx = alongX ? bx + (DX[e] > 0 ? 0 : 1) : (ta + 0.5) / 16;
+                                double wz = alongX ? (ta + 0.5) / 16 : bz + (DZ[e] > 0 ? 0 : 1);
+                                double wy = by + (row + 0.5) / 16;
+                                out.add(fi, grid(SwallowBlots.AXIS_U[f], SwallowBlots.ORIGIN[f], bx, by, bz, wx, wy,
+                                                wz), grid(SwallowBlots.AXIS_V[f], SwallowBlots.ORIGIN[f], bx, by, bz, wx,
+                                                wy, wz), e, 0, (float) hash(ta, by * 16 + row, e, 1), lag, k);
                             }
-                            face[count] = nf;
-                            u[count] = fu;
-                            v[count] = row;
-                            side[count] = e;
-                            along[count] = 0;
-                            n[count] = (float) hash(t, by * 16 + row, e, 1);
-                            count++;
                         }
                     }
-                    nf++;
                 }
             }
         }
-        return new Drawing(java.util.Arrays.copyOf(faces, 4 * nf), count, face, u, v, side, along, n);
+        return new Drawing(java.util.Arrays.copyOf(out.faces, 4 * out.nf), out.count, out.face, out.u, out.v, out.side,
+                out.along, out.n, out.lag, out.strand);
+    }
+
+    /**
+     * Puts the texel {@code q} round the cross-section (the floor, the high wall, the ceiling, the low wall, those
+     * present) and {@code t} along the way (world texels) on its face, if that face is rock.
+     */
+    private static void place(Texels out, PathMap.Cells cells, Cell c, int e, int k, boolean alongX, int hx, int hz,
+                              boolean high, boolean top, boolean low, int h, int base, int t, int q, float a,
+                              float number, float lag) {
+        int wall = 16 * h;
+        int bx, by, bz, dir;
+        double wc, wy;
+        if (q < 16) {
+            if (c.overHeart) {
+                return; // the floor is the heart
+            }
+            bx = c.x;
+            by = c.y - 1;
+            bz = c.z;
+            dir = UP;
+            wc = (base + q + 0.5) / 16;
+            wy = c.y;
+        } else if (high && q - 16 < wall) {
+            int r = q - 16;
+            bx = c.x + hx;
+            by = c.y + r / 16;
+            bz = c.z + hz;
+            dir = alongX ? 2 : 4; // the face toward the cell: north (of the block at +z) or west (of the one at +x)
+            wc = alongX ? c.z + 1 : c.x + 1;
+            wy = c.y + (r + 0.5) / 16;
+        } else {
+            int rest = q - 16 - (high ? wall : 0);
+            if (top && rest < 16) {
+                bx = c.x;
+                by = c.y + h;
+                bz = c.z;
+                dir = 0;
+                wc = (base + 15 - rest + 0.5) / 16;
+                wy = c.y + h;
+            } else {
+                rest -= top ? 16 : 0;
+                if (!low || rest < 0 || rest >= wall) {
+                    return;
+                }
+                int r = wall - 1 - rest;
+                bx = c.x - hx;
+                by = c.y + r / 16;
+                bz = c.z - hz;
+                dir = alongX ? 3 : 5; // south (of the block at -z) or east (of the one at -x)
+                wc = alongX ? c.z : c.x;
+                wy = c.y + (r + 0.5) / 16;
+            }
+        }
+        if (cells.open(bx, by, bz)) {
+            return; // air there: no face to lie on
+        }
+        double wa = (t + 0.5) / 16;
+        double wx = alongX ? wa : wc, wz = alongX ? wc : wa;
+        int f = out.face(bx, by, bz, dir);
+        out.add(f, grid(SwallowBlots.AXIS_U[dir], SwallowBlots.ORIGIN[dir], bx, by, bz, wx, wy, wz),
+                grid(SwallowBlots.AXIS_V[dir], SwallowBlots.ORIGIN[dir], bx, by, bz, wx, wy, wz), e, a, number, lag, k);
     }
 
     /** The texel along axis {@code a} of a face whose grid starts at {@code b + o}, of the point {@code px, py, pz}. */
