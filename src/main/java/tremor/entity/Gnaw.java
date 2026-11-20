@@ -384,12 +384,11 @@ public final class Gnaw {
         boolean frenzy = entity.frenzy();
         double mass = entity.shownMass();
         tremor.core.VoxelView walls = runtime.liveView().barriersSolid();
-        // A door or a chest in the way: only such things in this bite, through in a few seconds, not the wall too; a
-        // wall's bite takes no chest behind it (it went in seconds, before the wall was open: qa-base's house).
+        // A door or a chest in the way: only such things in this bite, through in a few seconds, not the wall too.
         boolean gate = !runtime.liveView().isSolid(first.getX(), first.getY(), first.getZ());
         List<Long> cells = GnawRules.bite(block, aim(player), GnawRules.biteSize(mass, frenzy, random), frenzy, random,
                 v -> walls.isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v))
-                        && gate != runtime.liveView().isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v))
+                        && (!gate || !runtime.liveView().isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v)))
                         && eatable(pos(v)));
         for (int i = 0; i < cells.size(); i++) {
             BlockPos p = pos(cells.get(i));
