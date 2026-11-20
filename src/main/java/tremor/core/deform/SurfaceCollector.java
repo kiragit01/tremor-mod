@@ -308,12 +308,16 @@ public final class SurfaceCollector {
             }
         }
 
-        /** The flood takes the voxel if it is open, in its sphere and new to it. */
+        /**
+         * The flood takes the voxel if it is open, no barrier (a closed door, a chest: the hill stops at it as the
+         * creature does), in its sphere and new to it.
+         */
         private void spread(int vx, int vy, int vz) {
             double dx = vx + 0.5 - cx, dy = vy + 0.5 - cy, dz = vz + 0.5 - cz;
             int i = index(vx, vy, vz);
             if (i < 0 || dx * dx + dy * dy + dz * dz > flood2 || (reached[i >>> 6] & 1L << i) != 0
-                    || !view.isOpen(vx, vy, vz)) {
+                    || !view.isOpen(vx, vy, vz) || view.isBarrier(vx, vy, vz, true)
+                    || view.isBarrier(vx, vy, vz, false)) {
                 return;
             }
             reached[i >>> 6] |= 1L << i;

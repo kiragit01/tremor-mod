@@ -1,0 +1,676 @@
+# basefix (B3, B2, B1): a hunting tremor (held) comes from the north to a sealed cobblestone house (5x5 inside, walls
+# one thick) with the player inside jumping now and then. w1..w3: qa-base4's part b three times (a barrel in the north
+# wall one block up, roof six thick, no door): it must stay at the wall and gnaw, no search, and leave no listener
+# inside. d: a closed oak door in the north wall (it must stop at the door and gnaw it); o: the same door open (straight
+# in); c: a chest set into the north wall by the player (qa-base3 a). Its place every 2 s; frames every 2 s from behind
+# the player, the copies tinted (w1*, d*, o*, c*); the belly listed after each.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=basefix-wall.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -900.5 180 38
+wait 40
+waitchunks
+cmd fill 240 175 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 230 -840 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.crowdDistance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+config awakening.buildupSeconds 600
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd effect give @s minecraft:invisibility 99999 0 true
+cmd clear @s
+hud off
+log --- w1: cobblestone house walls x 278..284 z -944..-938, roof to y 210
+cmd fill 278 201 -944 284 210 -938 minecraft:cobblestone
+cmd fill 279 201 -943 283 204 -939 minecraft:air
+cmd setblock 281 202 -944 minecraft:barrel[facing=south]{Items:[{Slot:0b,id:"minecraft:diamond",count:5},{Slot:1b,id:"minecraft:bread",count:12}]}
+cmd tp @s 281.5 201.0 -942.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 281 200 -952
+cmd tremor stage hunting
+cmd tremor hold on
+wait 10
+hold jump 30
+view back
+tint on
+every 40 w1
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+every 0 w1
+tint off
+view first
+cmd tremor belly list
+cmd gamemode spectator
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd fill 277 201 -945 285 211 -937 minecraft:air
+cmd fill 277 200 -945 285 200 -937 minecraft:grass_block
+wait 40
+log --- w2: cobblestone house walls x 278..284 z -904..-898, roof to y 210
+cmd fill 278 201 -904 284 210 -898 minecraft:cobblestone
+cmd fill 279 201 -903 283 204 -899 minecraft:air
+cmd setblock 281 202 -904 minecraft:barrel[facing=south]{Items:[{Slot:0b,id:"minecraft:diamond",count:5},{Slot:1b,id:"minecraft:bread",count:12}]}
+cmd tp @s 281.5 201.0 -902.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 281 200 -912
+cmd tremor stage hunting
+cmd tremor hold on
+wait 10
+hold jump 30
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+cmd tremor belly list
+cmd gamemode spectator
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd fill 277 201 -905 285 211 -897 minecraft:air
+cmd fill 277 200 -905 285 200 -897 minecraft:grass_block
+wait 40
+log --- w3: cobblestone house walls x 278..284 z -864..-858, roof to y 210
+cmd fill 278 201 -864 284 210 -858 minecraft:cobblestone
+cmd fill 279 201 -863 283 204 -859 minecraft:air
+cmd setblock 281 202 -864 minecraft:barrel[facing=south]{Items:[{Slot:0b,id:"minecraft:diamond",count:5},{Slot:1b,id:"minecraft:bread",count:12}]}
+cmd tp @s 281.5 201.0 -862.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 281 200 -872
+cmd tremor stage hunting
+cmd tremor hold on
+wait 10
+hold jump 30
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+cmd tremor belly list
+cmd gamemode spectator
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd fill 277 201 -865 285 211 -857 minecraft:air
+cmd fill 277 200 -865 285 200 -857 minecraft:grass_block
+wait 40
+log --- d: cobblestone house walls x 278..284 z -944..-938, roof to y 205
+cmd fill 278 201 -944 284 205 -938 minecraft:cobblestone
+cmd fill 279 201 -943 283 204 -939 minecraft:air
+cmd setblock 281 201 -944 minecraft:oak_door[facing=south,half=lower]
+cmd setblock 281 202 -944 minecraft:oak_door[facing=south,half=upper]
+cmd tp @s 281.5 201.0 -942.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 281 200 -952
+cmd tremor stage hunting
+cmd tremor hold on
+wait 10
+hold jump 30
+view back
+tint on
+every 40 d
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+every 0 d
+tint off
+view first
+cmd tremor belly list
+cmd gamemode spectator
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd fill 277 201 -945 285 211 -937 minecraft:air
+cmd fill 277 200 -945 285 200 -937 minecraft:grass_block
+wait 40
+log --- o: cobblestone house walls x 278..284 z -904..-898, roof to y 205
+cmd fill 278 201 -904 284 205 -898 minecraft:cobblestone
+cmd fill 279 201 -903 283 204 -899 minecraft:air
+cmd setblock 281 201 -904 minecraft:oak_door[facing=south,half=lower,open=true]
+cmd setblock 281 202 -904 minecraft:oak_door[facing=south,half=upper,open=true]
+cmd tp @s 281.5 201.0 -902.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 281 200 -912
+cmd tremor stage hunting
+cmd tremor hold on
+wait 10
+hold jump 30
+view back
+tint on
+every 40 o
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+every 0 o
+tint off
+view first
+cmd tremor belly list
+cmd gamemode spectator
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd fill 277 201 -905 285 211 -897 minecraft:air
+cmd fill 277 200 -905 285 200 -897 minecraft:grass_block
+wait 40
+log --- c: cobblestone house walls x 278..284 z -864..-858, roof to y 205
+cmd fill 278 201 -864 284 205 -858 minecraft:cobblestone
+cmd fill 279 201 -863 283 204 -859 minecraft:air
+cmd setblock 281 201 -864 minecraft:chest[facing=south]{Items:[{Slot:0b,id:"minecraft:diamond",count:3}]}
+cmd tp @s 281.5 201.0 -862.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 281 200 -872
+cmd tremor stage hunting
+cmd tremor hold on
+wait 10
+hold jump 30
+view back
+tint on
+every 40 c
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+hold jump 10
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+every 0 c
+tint off
+view first
+cmd tremor belly list
+cmd gamemode spectator
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd fill 277 201 -865 285 211 -857 minecraft:air
+cmd fill 277 200 -865 285 200 -857 minecraft:grass_block
+wait 40
+quit

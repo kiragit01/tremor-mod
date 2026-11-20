@@ -157,6 +157,8 @@ public final class SurfaceGraph implements Graph {
     private final boolean[] solid = new boolean[LX.length];
     private final boolean[] node = new boolean[LX.length];
     private final int[] openFaces = new int[LX.length];
+    /** Barriers in the open voxels of the local box, across the way along x and along z. */
+    private final boolean[] barrierX = new boolean[LX.length], barrierZ = new boolean[LX.length];
 
     /** A graph with nodes on ground of any width. */
     public SurfaceGraph(VoxelView view, int maxDiveDepth) {
@@ -274,6 +276,9 @@ public final class SurfaceGraph implements Graph {
             }
             if (view.isSolid(bx, by, bz)) {
                 return k >= 2 && isNode(bx, by, bz) ? k : 0;
+            }
+            if (DY[t] == 0 && view.isBarrier(bx, by, bz, DX[t] != 0)) {
+                return 0; // no leap through a closed door
             }
         }
         return 0;
@@ -458,7 +463,10 @@ public final class SurfaceGraph implements Graph {
     private void loadLocal(int x, int y, int z) {
         int bx = x - 2, by = y - 2, bz = z - 2;
         for (int i : READ) {
-            solid[i] = view.isSolid(bx + LX[i], by + LY[i], bz + LZ[i]);
+            int vx = bx + LX[i], vy = by + LY[i], vz = bz + LZ[i];
+            solid[i] = view.isSolid(vx, vy, vz);
+            barrierX[i] = !solid[i] && view.isBarrier(vx, vy, vz, true);
+            barrierZ[i] = !solid[i] && view.isBarrier(vx, vy, vz, false);
         }
         for (int i : INNER) {
             int faces = 0;
@@ -488,6 +496,11 @@ public final class SurfaceGraph implements Graph {
             if (!solid[p + dy * SIDE * SIDE] && !solid[p + dz * SIDE]) {
                 return false;
             }
+        }
+        // A door, a fence, a chest in the way over either end stops it as it stops a walking player (the QA's B1).
+        int up = SIDE * SIDE;
+        if (dx != 0 && (barrierX[p + up] || barrierX[q + up]) || dz != 0 && (barrierZ[p + up] || barrierZ[q + up])) {
+            return false;
         }
         return continuous(p, q);
     }

@@ -38,6 +38,8 @@ final class GnawRules {
      * (a sealed box: its search found no way in nor anywhere near, the third run)...
      */
     static final double SEEK = 16;
+    /** A barrier (a door, a fence, a chest in the way: no wall block) takes this share of a block's time. */
+    static final double BARRIER_SHARE = 0.15;
     /** ...and eats toward a prey at most this far from its bump (blocks, across)... */
     static final double RANGE = 6;
     /** ...and this far above or below it (as far as an Awakening reaches up)... */

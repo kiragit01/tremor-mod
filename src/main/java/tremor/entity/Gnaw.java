@@ -99,6 +99,11 @@ public final class Gnaw {
     /** Ticks its bump has stood with the prey near and something between. */
     private int still;
     private boolean gnawing;
+    /**
+     * Come to a stand at what stands between it and a prey whose sound it could not get to (the way partial,
+     * {@link TremorRuntime#soundCut}): it stays and settles to gnaw instead of searching about (the QA's B3).
+     */
+    private boolean settling;
     /** {@link #presses}, as of the last tick. */
     private boolean presses;
     /**
@@ -170,7 +175,7 @@ public final class Gnaw {
 
     /** Whether it gnaws now, or goes up to the wall or in for the player: its brain waits, its anger holds. */
     boolean holds() {
-        return gnawing || approaching;
+        return gnawing || approaching || settling;
     }
 
     /**
@@ -214,8 +219,10 @@ public final class Gnaw {
                 approachTo = null;
             }
             still = 0;
+            settling = false;
         } else if (player == null) {
             stop(now, "the prey is gone or out of reach");
+            settling = false;
         }
         approaching = player != null && now < approachUntil && !gnawing && !entity.frenzy();
         if (approaching && now >= nextApproach) {
@@ -228,6 +235,12 @@ public final class Gnaw {
         }
         if (!gnawing) {
             still = entity.crawler().speed() < STILL_SPEED ? still + 1 : 0;
+            if (still == 0) {
+                settling = false;
+            } else if (!settling && !approaching && !entity.frenzy() && runtime.soundCut()) {
+                settling = true; // the brain waits from here: no search leg takes it off the wall
+                runtime.dropTarget(entity);
+            }
             boolean stuck = still >= (entity.frenzy() ? FRENZY_SETTLE_TICKS : SETTLE_TICKS);
             Vec3 at = entity.crawler().position();
             if (Math.hypot(player.getX() - at.x(), player.getZ() - at.z()) > GnawRules.range(entity.frenzy())) {
@@ -246,6 +259,7 @@ public final class Gnaw {
                 return;
             }
             gnawing = true;
+            settling = false;
             approaching = false;
             approachUntil = Long.MIN_VALUE;
             approachTo = null;
@@ -276,7 +290,7 @@ public final class Gnaw {
             d.shown.discard();
         }
         drawn.clear();
-        gnawing = approaching = false;
+        gnawing = approaching = settling = false;
     }
 
     /**
@@ -354,7 +368,7 @@ public final class Gnaw {
         Crawler crawler = entity.crawler();
         Vec3 at = crawler.position();
         Vec3 from = at.add(crawler.normal().normalize().scale(0.75)); // as ContactZone's line of sight starts
-        return GnawRules.firstSolid(runtime.liveView(), from, aim(player), VoxelPos.containing(at));
+        return GnawRules.firstSolid(runtime.liveView().barriersSolid(), from, aim(player), VoxelPos.containing(at));
     }
 
     // ---- the gnawing ----
@@ -369,12 +383,19 @@ public final class Gnaw {
         }
         boolean frenzy = entity.frenzy();
         double mass = entity.shownMass();
+        tremor.core.VoxelView walls = runtime.liveView().barriersSolid();
+        // A door or a chest in the way: only such things in this bite, through in a few seconds, not the wall too; a
+        // wall's bite takes no chest behind it (it went in seconds, before the wall was open: qa-base's house).
+        boolean gate = !runtime.liveView().isSolid(first.getX(), first.getY(), first.getZ());
         List<Long> cells = GnawRules.bite(block, aim(player), GnawRules.biteSize(mass, frenzy, random), frenzy, random,
-                v -> runtime.liveView().isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v)) && eatable(pos(v)));
+                v -> walls.isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v))
+                        && gate != runtime.liveView().isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v))
+                        && eatable(pos(v)));
         for (int i = 0; i < cells.size(); i++) {
             BlockPos p = pos(cells.get(i));
             long need = Math.max(1, Math.round(20 * GnawRules.blockSeconds(level.getBlockState(p)
-                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble())));
+                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble())
+                    * (runtime.liveView().isSolid(p.getX(), p.getY(), p.getZ()) ? 1 : GnawRules.BARRIER_SHARE)));
             long from = now + (i == 0 ? 0 : Math.round(random.nextDouble() * GnawRules.LATE * need));
             bite.add(new Bitten(p, BREAKER - entity.instance() * 16 - i, from, from + need));
         }

@@ -90,6 +90,16 @@ public final class Sleuths {
         SplittableRandom random = random(level);
         List<int[]> floors = PoliceRules.scatter(new LevelVoxelView(level), where.x(), where.y(), where.z(), radius,
                 count, Math.min(SPACING, radius), random, PLACE_TRIES);
+        // Never where its tremor cannot get (the floor of a sealed room, as listeners, the QA's B2).
+        tremor.core.graph.SurfaceGraph graph = owner.graph();
+        long home = owner.entity() == null ? tremor.core.graph.SurfaceGraph.NO_NODE
+                : graph.nearestNode(owner.entity().crawler().position(), 2);
+        Map<Long, Boolean> islands = new HashMap<>();
+        floors.removeIf(f -> {
+            long node = graph.nearestNode(new Vec3(f[0] + 0.5, f[1] + 0.5, f[2] + 0.5), 1);
+            return node != tremor.core.graph.SurfaceGraph.NO_NODE
+                    && !tremor.core.graph.Islands.open(graph, node, home, Listeners.ISLAND_LIMIT, islands);
+        });
         long until = level.getGameTime() + LIFETIME_SECONDS * 20L;
         List<Sleuth> all = SLEUTHS.computeIfAbsent(level, key -> new ArrayList<>());
         for (int[] f : floors) {

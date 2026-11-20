@@ -244,6 +244,11 @@ public final class DeformationRenderer {
         public boolean isProtected(int x, int y, int z) {
             return view.isProtected(x, y, z);
         }
+
+        @Override
+        public boolean isBarrier(int x, int y, int z, boolean alongX) {
+            return view.isBarrier(x, y, z, alongX);
+        }
     }
 
     /** Columns (baked or not yet) by packed position, reused across collections, the bump's and the zone's alike. */
