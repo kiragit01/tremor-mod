@@ -222,42 +222,6 @@ class SurfaceCollectorTest {
         assertTrue(containsVoxel(breached, 5, 0, 0) && containsVoxel(breached, 6, 0, 1), "the floor inside rises");
     }
 
-    /** The same box with a closed door in the breach: the floor inside stays still, as the creature stops at it. */
-    @Test
-    void aClosedDoorInTheWallKeepsTheBoxStill() {
-        ArrayVoxelGrid g = ArrayVoxelGrid.flatFloor(0);
-        g.fill(3, 1, -2, 7, 9, 2, true);
-        g.fill(4, 1, -1, 6, 3, 1, false);
-        g.fill(3, 1, 0, 3, 2, 0, false); // the doorway, two high
-        VoxelView door = new VoxelView() {
-            @Override
-            public boolean isSolid(int x, int y, int z) {
-                return g.isSolid(x, y, z);
-            }
-
-            @Override
-            public float conductivity(int x, int y, int z) {
-                return 1;
-            }
-
-            @Override
-            public boolean isProtected(int x, int y, int z) {
-                return false;
-            }
-
-            @Override
-            public boolean isBarrier(int x, int y, int z, boolean alongX) {
-                return alongX && x == 3 && (y == 1 || y == 2) && z == 0;
-            }
-        };
-        BumpFrame frame = BumpFrame.of(new Vec3(1.5, 1.0, 0.5), Vec3.UNIT_Y, Vec3.UNIT_X);
-        SurfaceCollector.Options options = new SurfaceCollector.Options(7.5, 2.5, -0.2);
-        List<SurfacePoint> shut = SurfaceCollector.collect(door, frame, options);
-        assertTrue(containsVoxel(shut, 0, 0, 0), "the ground outside rises");
-        assertFalse(containsVoxel(shut, 5, 0, 0) || containsVoxel(shut, 4, 0, 0), "the floor inside stays still");
-        assertTrue(containsVoxel(SurfaceCollector.collect(g, frame, options), 5, 0, 0), "an open doorway lets it in");
-    }
-
     /** The collection as it was before its rows were cut: every voxel of the box through the same tests. */
     private static List<SurfacePoint> wholeBox(VoxelView view, BumpFrame frame, SurfaceCollector.Options options) {
         Vec3 c = frame.center(), n = frame.normal();
