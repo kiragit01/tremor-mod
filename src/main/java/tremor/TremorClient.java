@@ -39,6 +39,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterParticles);
         modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
         modBus.addListener(tremor.client.OilClient::onRegisterClientExtensions);
+        modBus.addListener(tremor.client.hollow.CachePullClient::onRegisterClientExtensions); // the careful pull
         modBus.addListener(tremor.client.render.LensType::onRegisterNamedRenderTypes);
 
         IEventBus game = NeoForge.EVENT_BUS;

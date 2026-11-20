@@ -100,8 +100,8 @@ public final class HollowCommands {
         if (!on) {
             CarefulPull.autopilot(false);
         }
-        ctx.getSource().sendSuccess(() -> Component.literal(on ? "Caches are pulled out carefully: hold use on one, "
-                + "keep the crosshair on the end of the cut" : "Caches are broken open"), true);
+        ctx.getSource().sendSuccess(() -> Component.literal(on ? "Caches are pulled out carefully (a mock)"
+                : "Caches are broken open"), true);
         return 1;
     }
 

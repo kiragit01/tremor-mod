@@ -11,7 +11,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
@@ -30,20 +29,21 @@ import tremor.network.TremorCachePullPayload;
 /**
  * MOCK, easy to remove (the owner's idea, 2026-11-20: hold and pull something out carefully, "cuts along a seam",
  * while panic presses; to be tried by his hands): with {@code /tremor hollow caches careful} a cache
- * ({@code tremor:rubble_cache}) is not broken but pulled out. The player holds use on it; a seam ({@link Seam})
- * crawls raggedly across the face they hold it by, one for each of four stages, shown on the block by vanilla's
- * breaking cracks; the crosshair must be kept on the end of the cut (the client kicks the aim a little at each beat
- * of the heart, the server never moves the view). Off it more than about a third of a second is a slip: a tearing
- * sound, which is noise as a block broken is (it wakes sleepers, closes the dark, is heard by tremors), and a stage
- * lost. Four stages done: the cache breaks open and the things come out (out of the belly, as when broken). Letting go
- * of use ends the pull and its progress. Server thread only.
+ * ({@code tremor:rubble_cache}) is not broken but pulled out. Its faces are sewn up: four rows of stitches
+ * ({@link Seam}, drawn by the client). The player mines it as any block, holding attack on it, and that is the pull:
+ * the cut crawls along the rows of the face they hold, one row a stage, the next from the edge the last ended at; the
+ * crosshair must be kept on the end of the cut, the knot (the client kicks the aim a little at each beat of the heart,
+ * the server never moves the view). Off it more than about a third of a second is a slip: a tearing sound, which is
+ * noise as a block broken is (it wakes sleepers, closes the dark, is heard by tremors), and a stage lost. Four stages
+ * done: the cache breaks open and the things come out (out of the belly, as when broken). Letting go of attack ends
+ * the pull and its progress. Server thread only.
  */
 public final class CarefulPull {
     /**
-     * Use not repeated on the cache for this long ends the pull (vanilla repeats a held use every 4 ticks, but only
-     * while the crosshair is on the block): longer than a slip takes, so that a look off the block is a slip.
+     * Attack let go of (or the crosshair off the block: the client cannot tell the server which) this long ends the
+     * pull: longer than a slip takes, so that a look off the block is a slip.
      */
-    private static final int LET_GO_TICKS = 16;
+    private static final int LET_GO_TICKS = 14;
     /** The aim the server knows lags the client by about this much (ticks). */
     private static final int LAG_TICKS = 2;
 
@@ -53,15 +53,15 @@ public final class CarefulPull {
         final long seed;
         int stage;
         long stageStart;
-        long lastUse;
+        boolean held = true;
+        long letGo;
         int off;
 
         Pull(BlockPos pos, Direction face, long seed, long now) {
             this.pos = pos;
             this.face = face;
             this.seed = seed;
-            this.stageStart = now;
-            this.lastUse = now;
+            this.stageStart = now + Seam.STAGE_GAP;
         }
     }
 
@@ -80,22 +80,32 @@ public final class CarefulPull {
         return level.getBlockState(pos).is(TremorBlocks.RUBBLE_CACHE.get());
     }
 
-    /** Use held on a cache, in careful mode: the pull starts, or goes on. */
-    public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
+    /** Attack on a cache, in careful mode: the pull starts, or goes on; attack let go of: it is let go. */
+    public static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
         if (!Complications.careful() || !(event.getEntity() instanceof ServerPlayer player)
-                || !(player.level() instanceof ServerLevel level) || !isCache(level, event.getPos())) {
+                || !(player.level() instanceof ServerLevel level)) {
             return;
         }
-        event.setCanceled(true);
-        event.setCancellationResult(InteractionResult.SUCCESS);
         long now = level.getGameTime();
         Pull pull = PULLS.get(player.getUUID());
-        if (pull != null && pull.pos.equals(event.getPos())) {
-            pull.lastUse = now;
+        boolean same = pull != null && pull.pos.equals(event.getPos());
+        if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) {
+            if (same && pull.held) {
+                pull.held = false;
+                pull.letGo = now;
+            }
             return;
         }
-        pull = new Pull(event.getPos().immutable(), event.getFace() == null ? Direction.UP : event.getFace(),
-                level.getRandom().nextLong(), now);
+        if (same) {
+            pull.held = true;
+            return;
+        }
+        if (!isCache(level, event.getPos())) {
+            return;
+        }
+        int face = (event.getFace() == null ? Direction.UP : event.getFace()).get3DDataValue();
+        pull = new Pull(event.getPos().immutable(), Direction.from3DDataValue(face),
+                Seam.seed(event.getPos().asLong(), face), now);
         PULLS.put(player.getUUID(), pull);
         send(player, pull, true);
         Tremor.LOGGER.info("Careful pull: {} begins at {} by its {} face", player.getGameProfile().getName(),
@@ -119,7 +129,7 @@ public final class CarefulPull {
             return;
         }
         long now = level.getGameTime();
-        if (!isCache(level, pull.pos) || now - pull.lastUse > LET_GO_TICKS
+        if (!isCache(level, pull.pos) || (!pull.held && now - pull.letGo > LET_GO_TICKS)
                 || player.distanceToSqr(Vec3.atCenterOf(pull.pos)) > 36) {
             end(player, level, pull, "let go at stage " + pull.stage);
             return;
@@ -132,23 +142,19 @@ public final class CarefulPull {
                 level.destroyBlock(pull.pos, false, player); // it spills what it holds
                 return;
             }
-            pull.stageStart = now;
+            pull.stageStart = now + Seam.STAGE_GAP;
             pull.off = 0;
-            cracks(level, pull);
             send(player, pull, true);
             return;
         }
         if (share < 0) {
             return; // the pause after a slip
         }
-        int[] rows = Seam.rows(pull.seed, pull.stage);
-        double[] head = Seam.head(rows, pull.stage, (now - LAG_TICKS - pull.stageStart) / (double) Seam.STAGE_TICKS);
         Vec3 eye = player.getEyePosition();
         Vec3 look = player.getLookAngle();
-        double[] aim = Seam.aim(pull.pos.getX(), pull.pos.getY(), pull.pos.getZ(), pull.face.get3DDataValue(),
-                new double[] {eye.x, eye.y, eye.z},
-                new double[] {look.x, look.y, look.z});
-        boolean on = aim != null && Math.hypot(aim[0] - head[0], aim[1] - head[1]) <= Seam.TOLERANCE;
+        boolean on = Seam.offKnot(pull.pos.getX(), pull.pos.getY(), pull.pos.getZ(), pull.face.get3DDataValue(),
+                pull.seed, pull.stage, (now - LAG_TICKS - pull.stageStart) / (double) Seam.STAGE_TICKS,
+                new double[] {eye.x, eye.y, eye.z}, new double[] {look.x, look.y, look.z}) <= Seam.TOLERANCE_DEGREES;
         pull.off = on ? 0 : pull.off + 1;
         if (pull.off > Seam.OFF_TICKS) {
             slip(player, level, pull, now);
@@ -164,7 +170,6 @@ public final class CarefulPull {
         level.playSound(null, at.x, at.y, at.z, SoundEvents.SUSPICIOUS_GRAVEL_BREAK, SoundSource.BLOCKS, 1.2f, 0.55f);
         level.playSound(null, at.x, at.y, at.z, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1.0f, 0.5f);
         level.gameEvent(GameEvent.BLOCK_DESTROY, pull.pos, GameEvent.Context.of(player)); // heard as a block broken
-        cracks(level, pull);
         send(player, pull, true);
         Tremor.LOGGER.info("Careful pull: {} slipped at {}, back to stage {}", player.getGameProfile().getName(),
                 pull.pos.toShortString(), pull.stage);
@@ -172,19 +177,9 @@ public final class CarefulPull {
 
     private static void end(ServerPlayer player, ServerLevel level, Pull pull, String why) {
         PULLS.remove(player.getUUID());
-        level.destroyBlockProgress(crackId(pull), pull.pos, -1);
         send(player, pull, false);
         Tremor.LOGGER.info("Careful pull: {} at {}: {}", player.getGameProfile().getName(), pull.pos.toShortString(),
                 why);
-    }
-
-    private static void cracks(ServerLevel level, Pull pull) {
-        level.destroyBlockProgress(crackId(pull), pull.pos, pull.stage == 0 ? -1 : pull.stage * 2 + 1);
-    }
-
-    /** The cracks' own breaker id, apart from any player's mining. */
-    private static int crackId(Pull pull) {
-        return 0x7A000000 ^ pull.pos.hashCode();
     }
 
     private static void send(ServerPlayer player, Pull pull, boolean active) {
