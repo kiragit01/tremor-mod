@@ -1,8 +1,8 @@
 # summon: a tremor long hunting calls one more (Summons). A flat field 180 x 180 at y 200 round 290, -900. The player
 # sprint-jumps in a wide loop (radius ~30, a turn every 27 s) round a tremor spawned 15 blocks off and keeps it hunting
 # without being caught. Case a: 5 minutes of it (the first call after 45 s of hunting, the answer, the merge, again,
-# up to a huge one). Case b: a fresh tremor, the loop for 75 s (past the first call), then the player stands silent
-# for 150 s. Everything is in the game log (Summon: lines).
+# up to a huge one). Case b: a fresh tremor, the loop for 75 s (past the first call), then sneaks 8 s aside (outward) and stands
+# silent for 150 s. Everything is in the game log (Summon: lines).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=summon-timeline.txt -Ptremor_autotest_timeout=1500
 cmd gamerule sendCommandFeedback true
 cmd difficulty normal
@@ -1068,6 +1068,7 @@ wait 15
 look 100 0
 release
 cmd say SUMMON case b silent
+hold sneak+left 160
 wait 3000
 cmd say SUMMON case b end
 cmd tremor info

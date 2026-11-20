@@ -273,7 +273,16 @@ public final class Summons {
             return true;
         }
         if (since % Ritual.AIM_TICKS == 0) {
-            long goal = call.answerer.snap(BlockPos.containing(ca.x(), ca.y(), ca.z()));
+            // Aimed at where the caller is, it braked short of it each time and trailed six blocks behind a seeking
+            // caller (the run): it goes for a point ahead of the caller instead, which it never reaches before contact.
+            Vec3 ahead = c.crawler().forward();
+            double h = Math.hypot(ahead.x(), ahead.z()), lead = c.crawler().speed() > 0.5 && h > 1e-6
+                    ? Math.min(Summon.AIM_AHEAD, distance) / h : 0;
+            long goal = call.answerer.snap(BlockPos.containing(ca.x() + ahead.x() * lead, ca.y(),
+                    ca.z() + ahead.z() * lead));
+            if (goal == SurfaceGraph.NO_NODE) {
+                goal = call.answerer.snap(BlockPos.containing(ca.x(), ca.y(), ca.z()));
+            }
             if (goal != SurfaceGraph.NO_NODE) {
                 call.answerer.moveTo(goal, null);
             }

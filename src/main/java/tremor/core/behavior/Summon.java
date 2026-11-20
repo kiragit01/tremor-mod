@@ -20,6 +20,8 @@ public final class Summon {
      * more speed when it catches up with another tremor); the caller never waits.
      */
     public static final double RUSH = 4.0 / 3;
+    /** The answer goes for a point this many blocks ahead of a moving caller, so it does not brake short of it. */
+    public static final double AIM_AHEAD = 6;
     /** For the last this many blocks before contact it closes at the meeting pace ({@link Mass#meetingSpeed}). */
     public static final double SLOW_NEAR = 2;
 
