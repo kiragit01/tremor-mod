@@ -172,6 +172,24 @@ public final class TremorBlocks {
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
 
+    /** Layers of the drained lake's bed, for its slopes as soft as the plain's relief, in its three tide bands. */
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER_SOAKED = soakedLayer("wasteland_layer_soaked",
+            MapColor.COLOR_BLACK, SoundType.MUD);
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER_SOAKED_WET = soakedLayer(
+            "wasteland_layer_soaked_wet", MapColor.COLOR_BLACK, SoundType.MUD);
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER_SOAKED_DRY = soakedLayer(
+            "wasteland_layer_soaked_dry", MapColor.COLOR_GRAY, SoundType.PACKED_MUD);
+
+    private static DeferredBlock<WastelandLayerBlock> soakedLayer(String name, MapColor color, SoundType sound) {
+        return BLOCKS.registerBlock(name, WastelandLayerBlock::new, BlockBehaviour.Properties.of()
+                .forceSolidOn()
+                .mapColor(color)
+                .strength(50.0F, BLAST_PROOF)
+                .sound(sound)
+                .noLootTable()
+                .isValidSpawn((state, level, pos, type) -> false));
+    }
+
     /**
      * The black oil around the hole of the wasteland ({@link OilBedBlock}): a bed sunk a little into the plain, always
      * holding the oil. Nothing breaks it by hand, it drops nothing, its steps are thick and wet.

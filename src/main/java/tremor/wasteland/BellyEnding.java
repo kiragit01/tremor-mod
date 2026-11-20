@@ -650,12 +650,12 @@ public final class BellyEnding {
                 + (ShoreCaches.look == ShoreCaches.Look.RUBBLE ? ARRIVE_BEYOND : ARRIVE_BACK);
         int cx = (int) Math.floor(e.holeX + 0.5 + Math.cos(e.arriveAngle) * r);
         int cz = (int) Math.floor(e.holeZ + 0.5 + Math.sin(e.arriveAngle) * r);
-        // On the upper terrace, out of reach of the last of the oil going down over the lower ones, and the ground
-        // before it toward the lake too: out (or in) to it.
-        int upper = WastelandScene.TOP - WastelandScene.DRAIN_DROP + 2;
+        // High on the bed (its top block three up from the lake's floor or more: over where the last of the oil stands
+        // at first), and the ground before it toward the lake too: out (or in) to it.
+        int upper = WastelandScene.TOP - WastelandScene.DRAIN_DROP + 3;
         double ox = -Math.cos(e.arriveAngle), oz = -Math.sin(e.arriveAngle);
-        for (int k = 0; k <= 24 && (WastelandScene.ringTop(level, cx, cz) != upper
-                || WastelandScene.ringTop(level, (int) Math.floor(cx + 0.5 + 2 * ox), (int) Math.floor(cz + 0.5 + 2 * oz)) != upper); k++) {
+        for (int k = 0; k <= 24 && (WastelandScene.ringTop(level, cx, cz) < upper
+                || WastelandScene.ringTop(level, (int) Math.floor(cx + 0.5 + 2 * ox), (int) Math.floor(cz + 0.5 + 2 * oz)) < upper); k++) {
             double rk = r + (k % 2 == 0 ? k / 2 : -(k + 1) / 2) * 0.8;
             cx = (int) Math.floor(e.holeX + 0.5 + Math.cos(e.arriveAngle) * rk);
             cz = (int) Math.floor(e.holeZ + 0.5 + Math.sin(e.arriveAngle) * rk);

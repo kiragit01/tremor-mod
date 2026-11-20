@@ -585,15 +585,49 @@ public final class WastelandScene {
                 }
             }
         }
+        // The bed's surface at each cell in eighths over the lake floor block's bottom ({@link DrainedBed#height}),
+        // made as gentle as the plain round it ({@link DrainedBed#relax}): the oil and the old shore hold it.
+        int size = 2 * AREA + 1;
+        int[] height = new int[size * size];
+        double[] tides = new double[height.length];
+        boolean[] fixed = new boolean[height.length];
+        java.util.Arrays.fill(height, Integer.MIN_VALUE);
         for (int dx = -AREA; dx <= AREA; dx++) {
             for (int dz = -AREA; dz <= AREA; dz++) {
-                int x = hx + dx, z = hz + dz;
+                int x = hx + dx, z = hz + dz, i = (dz + AREA) * size + dx + AREA;
                 if (Math.hypot(dx, dz) > AREA || !level.getBlockState(pos.set(x, TOP, z)).is(TremorBlocks.OIL_BED.get())) {
                     continue;
                 }
-                double tide = tide(Math.hypot(dx, dz), Math.atan2(dz, dx), x, z, phase);
+                tides[i] = tide(Math.hypot(dx, dz), Math.atan2(dz, dx), x, z, phase);
+                fixed[i] = tides[i] < 1;
+                height[i] = fixed[i] ? 6 : (int) Math.round(DrainedBed.height(tides[i]));
+            }
+        }
+        for (int i = 0; i < height.length; i++) {
+            int x = i % size, z = i / size;
+            if (height[i] != Integer.MIN_VALUE || x == 0 || z == 0 || x == size - 1 || z == size - 1
+                    || height[i - 1] == Integer.MIN_VALUE && height[i + 1] == Integer.MIN_VALUE
+                    && height[i - size] == Integer.MIN_VALUE && height[i + size] == Integer.MIN_VALUE) {
+                continue;
+            }
+            double shore = surfaceEighths(level, hx + x - AREA, hz + z - AREA); // the old shore beside the bed
+            if (!Double.isNaN(shore)) {
+                height[i] = (int) Math.round(shore) + 8 * DRAIN_DROP;
+                fixed[i] = true;
+            }
+        }
+        DrainedBed.relax(height, fixed, size, DrainedBed.STEP);
+        for (int dx = -AREA; dx <= AREA; dx++) {
+            for (int dz = -AREA; dz <= AREA; dz++) {
+                int x = hx + dx, z = hz + dz, i = (dz + AREA) * size + dx + AREA;
+                if (height[i] == Integer.MIN_VALUE || !level.getBlockState(pos.set(x, TOP, z)).is(TremorBlocks.OIL_BED.get())) {
+                    continue;
+                }
+                double tide = tides[i];
                 int kind = (int) tide;
-                int floor = kind == 0 ? lake : lake + kind - 1;
+                int eighths = Math.min(8 * DRAIN_DROP + 15, height[i]);
+                // The top block: whole ground under a layer of the rest, or a whole block where it comes out even.
+                int floor = kind == 0 ? lake : lake + (eighths - 1) / 8;
                 if (kind <= 2) {
                     // The oil still stands over it for a while ({@link Draining}): how far out across the lower terraces.
                     low.add(new long[]{x, z, Double.doubleToLongBits(kind == 0 ? 0 : (tide - 1) / 2)});
@@ -601,7 +635,12 @@ public final class WastelandScene {
                 for (int y = TOP; y > floor; y--) {
                     put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
                 }
-                put(level, pos.set(x, floor, z), kind == 0 ? bed : soaked);
+                for (int y = lake; y < floor; y++) {
+                    put(level, pos.set(x, y, z), soaked);
+                }
+                int rest = eighths - (floor - lake) * 8;
+                put(level, pos.set(x, floor, z), kind == 0 ? bed : rest >= 8 ? soaked
+                        : TremorBlocks.WASTELAND_LAYER_SOAKED.get().defaultBlockState().setValue(WastelandLayerBlock.LAYERS, rest));
                 if (kind == 0) {
                     if (open(level, x, floor, z, pos)) {
                         running.add(new BlockPos(x, floor, z)); // over the funnel's rim
@@ -646,9 +685,9 @@ public final class WastelandScene {
                 side = Math.max(-2, Math.min(2, side + (random.nextDouble() < 0.4 ? random.nextBoolean() ? 1 : -1 : 0)));
                 int x = (int) Math.floor(hx + 0.5 + Math.cos(angle) * (r + n) - Math.sin(angle) * side * 0.9);
                 int z = (int) Math.floor(hz + 0.5 + Math.sin(angle) * (r + n) + Math.cos(angle) * side * 0.9);
-                int y = soakedTop(level, x, z, pos);
+                int y = oilAt(level, x, z, pos);
                 if (y != Integer.MIN_VALUE && held(level, x, y, z, pos)) {
-                    put(level, pos.set(x, y, z), bed);
+                    layOil(level, x, y, z, pos);
                     running.add(new BlockPos(x, y, z));
                 }
             }
@@ -660,7 +699,7 @@ public final class WastelandScene {
             double inner = drainedOuter(angle, phase), outer = PoolEdge.outer(angle, phase);
             double r = inner + (outer - inner) * (0.36 + 0.5 * random.nextDouble());
             int x0 = (int) Math.floor(hx + 0.5 + Math.cos(angle) * r), z0 = (int) Math.floor(hz + 0.5 + Math.sin(angle) * r);
-            int y0 = soakedTop(level, x0, z0, pos);
+            int y0 = oilAt(level, x0, z0, pos);
             if (y0 == Integer.MIN_VALUE) {
                 continue;
             }
@@ -670,13 +709,13 @@ public final class WastelandScene {
                 int[] from = blot.get(random.nextInt(blot.size()));
                 int side = random.nextInt(4);
                 int x = from[0] + (side == 0 ? 1 : side == 1 ? -1 : 0), z = from[1] + (side == 2 ? 1 : side == 3 ? -1 : 0);
-                if (soakedTop(level, x, z, pos) == y0) {
+                if (oilAt(level, x, z, pos) == y0) {
                     blot.add(new int[]{x, z});
                 }
             }
             for (int[] c : blot) {
-                if (soakedTop(level, c[0], c[1], pos) == y0 && held(level, c[0], y0, c[1], pos)) {
-                    put(level, pos.set(c[0], y0, c[1]), bed);
+                if (oilAt(level, c[0], c[1], pos) == y0 && held(level, c[0], y0, c[1], pos)) {
+                    layOil(level, c[0], y0, c[1], pos);
                 }
             }
         }
@@ -696,6 +735,8 @@ public final class WastelandScene {
         BlockState wet = TremorBlocks.WASTELAND_GROUND_SOAKED_WET.get().defaultBlockState();
         BlockState dry = TremorBlocks.WASTELAND_GROUND_SOAKED_DRY.get().defaultBlockState();
         BlockState[] bands = {wet, wet, soaked, dry};
+        Block[] layers = {TremorBlocks.WASTELAND_LAYER_SOAKED_WET.get(), TremorBlocks.WASTELAND_LAYER_SOAKED_WET.get(),
+                TremorBlocks.WASTELAND_LAYER_SOAKED.get(), TremorBlocks.WASTELAND_LAYER_SOAKED_DRY.get()};
         for (int dx = -AREA; dx <= AREA; dx++) {
             for (int dz = -AREA; dz <= AREA; dz++) {
                 int x = hx + dx, z = hz + dz;
@@ -704,8 +745,9 @@ public final class WastelandScene {
                     continue;
                 }
                 int y = soakedTop(level, x, z, pos);
-                if (y == Integer.MIN_VALUE || !level.getBlockState(pos.set(x, y, z)).is(soaked.getBlock())
-                        || !level.getBlockState(pos.set(x, y + 1, z)).isAir()) {
+                BlockState at = y == Integer.MIN_VALUE ? null : level.getBlockState(pos.set(x, y, z));
+                boolean layer = at != null && at.is(TremorBlocks.WASTELAND_LAYER_SOAKED.get());
+                if (at == null || !at.is(soaked.getBlock()) && !layer || !level.getBlockState(pos.set(x, y + 1, z)).isAir()) {
                     continue;
                 }
                 double tide = tide(r, angle, x, z, phase);
@@ -726,7 +768,15 @@ public final class WastelandScene {
                 if (line) {
                     band = Math.max(1, band - 1);
                 }
-                put(level, pos.set(x, y, z), bands[band]);
+                if (layer) { // the layer and the whole block under it, whose side shows over a lower neighbour
+                    put(level, pos.set(x, y, z), layers[band].defaultBlockState()
+                            .setValue(WastelandLayerBlock.LAYERS, at.getValue(WastelandLayerBlock.LAYERS)));
+                    if (level.getBlockState(pos.set(x, y - 1, z)).is(soaked.getBlock())) {
+                        put(level, pos, bands[band]);
+                    }
+                } else {
+                    put(level, pos.set(x, y, z), bands[band]);
+                }
             }
         }
     }
@@ -754,6 +804,8 @@ public final class WastelandScene {
         /** Packed x, z and how far out across the lower terraces (0..1, its bits), until started. */
         private final List<long[]> cols;
         private int[] xs, zs, floor;
+        /** The bed's layer the oil stands in at each column's floor, put back as it goes under it (null: none). */
+        private BlockState[] layer;
         private double[] dryAt, r, angle;
         /** The ninths of oil written over each column now (0: none). */
         private int[] written;
@@ -776,26 +828,32 @@ public final class WastelandScene {
         void start(ServerLevel level, double ax, double az) {
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             List<double[]> kept = new ArrayList<>();
+            List<BlockState> layers = new ArrayList<>();
             for (long[] c : cols) {
                 int x = (int) c[0], z = (int) c[1];
                 if (Math.hypot(x + 0.5 - ax, z + 0.5 - az) < DRY_ROUND || Math.hypot(x - hx, z - hz) < AbyssFunnel.REACH + 2
                         && open(level, x, lake, z, pos)) {
                     continue; // the player's crack; the funnel's rim, where the oil runs over
                 }
-                // The oil stands on whatever is on top now: the bed, a terrace, a crack's floor, a cache's block.
+                // The oil stands on whatever is on top now: the bed, a terrace, a crack's floor, a cache's block; in
+                // the bed's top layer, which it takes the place of while it stands over it.
                 int top = Integer.MIN_VALUE;
-                for (int y = lake + 2; y >= lake - 4 && top == Integer.MIN_VALUE; y--) {
+                for (int y = lake + DRAIN_DROP; y >= lake - 4 && top == Integer.MIN_VALUE; y--) {
                     if (!level.getBlockState(pos.set(x, y, z)).isAir()) {
                         top = y;
                     }
                 }
+                BlockState on = top == Integer.MIN_VALUE ? null : level.getBlockState(pos.set(x, top, z));
                 if (top == Integer.MIN_VALUE) {
                     continue;
                 }
                 double out = Double.longBitsToDouble(c[2]);
                 // Each terrace dries from its outer edge in: there the oil stands a little lower.
                 double dry = out == 0 ? 0.02 * hash(x, z) : 0.04 + 0.24 * (out * 2 % 1) + 0.08 * hash(z * 3, x * 5);
-                kept.add(new double[]{x, z, top + 1, dry, Math.hypot(x - hx, z - hz), Math.atan2(z - hz, x - hx)});
+                boolean inLayer = on.getBlock() instanceof WastelandLayerBlock;
+                kept.add(new double[]{x, z, inLayer ? top : top + 1, dry, Math.hypot(x - hx, z - hz),
+                        Math.atan2(z - hz, x - hx)});
+                layers.add(inLayer ? on : null);
             }
             int n = kept.size();
             xs = new int[n];
@@ -805,6 +863,7 @@ public final class WastelandScene {
             r = new double[n];
             angle = new double[n];
             written = new int[n];
+            layer = layers.toArray(new BlockState[0]);
             for (int i = 0; i < n; i++) {
                 double[] k = kept.get(i);
                 xs[i] = (int) k[0];
@@ -840,8 +899,15 @@ public final class WastelandScene {
                 }
                 for (int k = 0; k < 4; k++) {
                     int had = Math.max(0, Math.min(10, written[i] - 9 * k)), now = Math.max(0, Math.min(10, ninths - 9 * k));
+                    BlockState under = k == 0 ? layer[i] : null;
+                    if (under != null) {
+                        // Over the layer's top only: under it the layer itself, as it was.
+                        int keep = under.getValue(WastelandLayerBlock.LAYERS) * 9 / 8;
+                        had = had > keep ? had : 0;
+                        now = now > keep ? now : 0;
+                    }
                     if (had != now) {
-                        write(level, pos.set(xs[i], floor[i] + k, zs[i]), now);
+                        write(level, pos.set(xs[i], floor[i] + k, zs[i]), now, under);
                     }
                 }
                 written[i] = ninths;
@@ -864,16 +930,17 @@ public final class WastelandScene {
         /**
          * A block of the oil with {@code ninths} of it (0 none, 1..8 its height in ninths, over 8 a whole block under
          * more): straight into the section, then sent, so no fluid tick is scheduled and nothing round it is told.
-         * Only ever over air or the oil it wrote.
+         * Only ever over air, the oil it wrote or the layer {@code under} (put back for none).
          */
-        private static void write(ServerLevel level, BlockPos pos, int ninths) {
-            BlockState state = ninths <= 0 ? Blocks.AIR.defaultBlockState() : ninths >= 8
+        private static void write(ServerLevel level, BlockPos pos, int ninths, BlockState under) {
+            BlockState none = under != null ? under : Blocks.AIR.defaultBlockState();
+            BlockState state = ninths <= 0 ? none : ninths >= 8
                     ? TremorFluids.OIL.get().getSource(false).createLegacyBlock()
                     : TremorFluids.FLOWING_OIL.get().getFlowing(ninths, false).createLegacyBlock();
             net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkAt(pos);
             net.minecraft.world.level.chunk.LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
             BlockState old = section.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
-            if (old != state && (old.isAir() || old.getBlock() == TremorBlocks.OIL.get())) {
+            if (old != state && (old.isAir() || old == none || old.getBlock() == TremorBlocks.OIL.get())) {
                 section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, state, false);
                 level.getChunkSource().blockChanged(pos);
                 chunk.setUnsaved(true);
@@ -912,7 +979,26 @@ public final class WastelandScene {
     /** Whether a block is the drained ring's ground, in any of its tide bands. */
     static boolean soaked(BlockState state) {
         return state.is(TremorBlocks.WASTELAND_GROUND_SOAKED.get()) || state.is(TremorBlocks.WASTELAND_GROUND_SOAKED_WET.get())
-                || state.is(TremorBlocks.WASTELAND_GROUND_SOAKED_DRY.get());
+                || state.is(TremorBlocks.WASTELAND_GROUND_SOAKED_DRY.get()) || state.is(TremorBlocks.WASTELAND_LAYER_SOAKED.get())
+                || state.is(TremorBlocks.WASTELAND_LAYER_SOAKED_WET.get()) || state.is(TremorBlocks.WASTELAND_LAYER_SOAKED_DRY.get());
+    }
+
+    /**
+     * Where oil left in the ring at column (x, z) lies: on its top whole block, the layer over it taken away, so it
+     * lies a little under the ground round it; MIN_VALUE where the column is not the ring's ground.
+     */
+    private static int oilAt(ServerLevel level, int x, int z, BlockPos.MutableBlockPos pos) {
+        int y = soakedTop(level, x, z, pos);
+        return y != Integer.MIN_VALUE && level.getBlockState(pos.set(x, y, z)).getBlock() instanceof WastelandLayerBlock
+                ? y - 1 : y;
+    }
+
+    /** Lays the oil's bed at (x, y, z) of the ring ({@link #oilAt}), clearing a layer over it. */
+    private static void layOil(ServerLevel level, int x, int y, int z, BlockPos.MutableBlockPos pos) {
+        if (level.getBlockState(pos.set(x, y + 1, z)).getBlock() instanceof WastelandLayerBlock) {
+            put(level, pos, Blocks.AIR.defaultBlockState());
+        }
+        put(level, pos.set(x, y, z), TremorBlocks.OIL_BED.get().defaultBlockState());
     }
 
     /** The y of the top of the drained ring's ground at a column, or MIN_VALUE where it is something else there. */
@@ -952,7 +1038,7 @@ public final class WastelandScene {
         put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
         for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
             BlockState wall = level.getBlockState(pos.set(x, y, z).move(side));
-            if (!wall.isAir() && wall.getFluidState().isEmpty()) {
+            if (!wall.isAir() && wall.getFluidState().isEmpty() && !(wall.getBlock() instanceof WastelandLayerBlock)) {
                 put(level, pos, TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState());
             }
         }
@@ -1021,8 +1107,9 @@ public final class WastelandScene {
             int cx = BlockPos.getX(cell), cy = BlockPos.getY(cell), cz = BlockPos.getZ(cell);
             for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, 1, 0}}) {
                 int wx = cx + d[0], wy = cy + d[1], wz = cz + d[2];
-                if (open.contains(BlockPos.asLong(wx, wy, wz)) || wy >= ground) {
-                    continue; // above the ground the slot is open to the sky
+                if (open.contains(BlockPos.asLong(wx, wy, wz)) || wy >= ground
+                        || level.getBlockState(pos.set(wx, wy, wz)).getBlock() instanceof WastelandLayerBlock) {
+                    continue; // above the ground the slot is open to the sky; the bed's own layers stay as they lie
                 }
                 // The cave's rock below the ground's layers, ragged; the ring's soaked ground above them.
                 BlockState wall = wy <= TOP - GROUND_LAYERS ? hash(wx * 5 + wy, wz * 3 - wy) < 0.6

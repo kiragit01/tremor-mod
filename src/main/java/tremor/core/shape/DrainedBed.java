@@ -41,11 +41,59 @@ public final class DrainedBed {
     }
 
     /**
+     * The bed's surface where each terrace begins, and the old shore's (eighths of a block over the bottom of the
+     * lake's floor block): the oil's edge a block up, the old shore at the plain's top, five blocks up.
+     */
+    public static final int[] LEVELS = {8, 17, 27, 40};
+    /** No two neighbouring columns of the bed differ by more than this many eighths: the plain's own rule. */
+    public static final int STEP = 2;
+
+    /**
+     * The bed's surface at a cell of this {@link #tide} (eighths over the bottom of the lake's floor block): rising
+     * across each terrace, gently over its inner half and a little quicker toward the next, so the terraces are there
+     * to the eye without a step; the tide's fraying gives each cell a height of its own.
+     */
+    public static double height(double tide) {
+        int kind = Math.max(1, Math.min(3, (int) tide));
+        double t = Math.max(0, Math.min(1, tide - kind));
+        double s = Math.max(0, Math.min(1, (t - 0.5) / 0.5));
+        s = s * s * (3 - 2 * s);
+        return LEVELS[kind - 1] + (LEVELS[kind] - LEVELS[kind - 1]) * (0.55 * t + 0.45 * s);
+    }
+
+    /**
+     * Raises the cells of a square grid ({@code size} a side) until none stands more than {@code step} under a
+     * neighbour: the bed's slopes made walkable from the old shore down. {@code MIN_VALUE} is no part of it; a fixed
+     * cell (the oil, the old shore) is never raised but holds up its neighbours.
+     */
+    public static void relax(int[] h, boolean[] fixed, int size, int step) {
+        boolean changed = true;
+        for (int pass = 0; changed && pass < 4 * size; pass++) {
+            changed = false;
+            for (int k = 0; k < h.length; k++) {
+                int i = pass % 2 == 0 ? k : h.length - 1 - k; // both ways round, so it settles in a few passes
+                if (fixed[i] || h[i] == Integer.MIN_VALUE) {
+                    continue;
+                }
+                int x = i % size, z = i / size, high = Integer.MIN_VALUE;
+                if (x > 0) high = Math.max(high, h[i - 1]);
+                if (x < size - 1) high = Math.max(high, h[i + 1]);
+                if (z > 0) high = Math.max(high, h[i - size]);
+                if (z < size - 1) high = Math.max(high, h[i + size]);
+                if (high != Integer.MIN_VALUE && high - step > h[i]) {
+                    h[i] = high - step;
+                    changed = true;
+                }
+            }
+        }
+    }
+
+    /**
      * The last of the oil's level (absolute height) this many ticks after the player came up, the bed at {@code lake}:
      * just under the upper terrace, sinking quick at first and slowing as it settles, to under its bed's top.
      */
     public static double level(int ticks, int lake) {
-        double from = lake + 2.8, to = lake + 0.94;
+        double from = lake + 3.1, to = lake + 0.94;
         double u = Math.max(0, Math.min(1, (ticks - HOLD) / (double) SINK_TICKS));
         return from - (from - to) * (1 - (1 - u) * (1 - u));
     }
