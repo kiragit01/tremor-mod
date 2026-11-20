@@ -29,4 +29,31 @@ class PulseShadeTest {
         assertTrue(PulseShade.shade(0.3, 0.5, 1, false) > 0 && PulseShade.shade(0.3, 0.5, 0.2, false) == 0,
                 "a weak band lights fewer");
     }
+
+    @Test
+    void theOddWorkedOutAheadGivesTheSameShade() {
+        for (int i = 0; i < 2000; i++) {
+            float n = (float) PulseShade.hash(i, -7, 3 * i, 1);
+            for (double t = -0.05; t < 1.05; t += 0.01) {
+                for (double strength : new double[] {0.2, 0.7, 1}) {
+                    assertEquals(PulseShade.shade(t, n, strength, i % 2 == 0, n * 7 % 1 >= 0.5),
+                            PulseShade.shade(t, n, strength, i % 2 == 0), "texel " + i + " at " + t);
+                }
+            }
+        }
+    }
+
+    @Test
+    void theThresholdNeverFallsAlongTheTail() {
+        // HollowPulseFloor stops looking at a face's texels at the first one short of the threshold at the face's
+        // least t: that holds only while the threshold never falls as t grows.
+        for (boolean wall : new boolean[] {false, true}) {
+            double last = PulseShade.threshold(0, wall);
+            for (int i = 1; i <= 100000; i++) {
+                double now = PulseShade.threshold(i / 100000.0, wall);
+                assertTrue(now >= last, "at " + i / 100000.0);
+                last = now;
+            }
+        }
+    }
 }
