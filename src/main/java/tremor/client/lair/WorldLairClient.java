@@ -75,6 +75,9 @@ public final class WorldLairClient {
         /** The game times of its latest beats, oldest first: their pulses are still running out along the veins. */
         private final long[] beats = new long[BEATS];
         private int count;
+        /** Its heart block as last seen ({@link LairVeins}), and the time it was seen torn off (NaN: it was not). */
+        BlockState heart;
+        double tornAt = Double.NaN;
 
         Known(ClientLevel level, TremorLairPayload p) {
             this.level = level;
@@ -340,12 +343,14 @@ public final class WorldLairClient {
     private static ClientTremor.RenderState mini(MiniTremor m, net.minecraft.world.phys.Vec3 at, Vec3 forward,
                                                  float partialTick, double now) {
         double age = m.stateAge() + partialTick;
-        double height = MINI * (1 + 0.12 * Math.sin(now * 5 + m.getId()));
+        // It rises out of its sleeper (up at once too, when its player stands over it).
+        double height = MINI * (1 + 0.12 * Math.sin(now * 5 + m.getId())) * Math.min(1, (m.tickCount + partialTick) / 10.0);
         switch (m.state()) {
             case MiniTremor.UP -> height += MINI_UP * up(age);
-            case MiniTremor.BURST -> height *= Math.max(0, 1 - age / RaidRules.BURST_TICKS);
+            case MiniTremor.BURST -> height = (height + MINI_UP * up(m.struckAt())) * Math.max(0, 1 - age / RaidRules.BURST_TICKS);
             case MiniTremor.SINK -> height *= Math.max(0, 1 - age / MiniTremor.SINK_TICKS);
-            default -> height *= Math.min(1, (m.tickCount + partialTick) / 10.0); // it rises out of its sleeper
+            default -> {
+            }
         }
         if (height < 0.02) {
             return null;
@@ -405,7 +410,10 @@ public final class WorldLairClient {
             if (state != MiniTremor.UP && state != MiniTremor.BURST) {
                 return;
             }
-            float age = mini.stateAge() + partialTick;
+            boolean burst = state == MiniTremor.BURST;
+            // Struck, it goes on from where it was in its rise, its blocks flying apart from there.
+            float fly = burst ? mini.stateAge() + partialTick : 0, was = burst ? mini.struckAt() : 0;
+            float age = burst ? was + fly : mini.stateAge() + partialTick;
             BlockState ground = mini.level().getBlockState(net.minecraft.core.BlockPos.containing(mini.getX(),
                     mini.getY() - 0.5, mini.getZ()));
             BlockState oil = TremorBlocks.OILED_STONE.get().defaultBlockState();
@@ -417,13 +425,14 @@ public final class WorldLairClient {
                         : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState();
             }
             Random random = new Random(mini.getId() * 0x9E3779B97F4A7C15L);
-            boolean burst = state == MiniTremor.BURST;
-            double up = burst ? 1 : up(age), fly = burst ? age : 0;
-            // How far its shell stands open: from the tick it can be struck to the tick it no longer can.
-            double open = burst ? 1 : SleeperEntity.smooth((age - RaidRules.HIT_FROM) / 3.0)
-                    * (1 - SleeperEntity.smooth((age - (RaidRules.HIT_UNTIL - 3)) / 3.0));
+            float risen = burst ? was : age;
+            double up = up(risen);
+            // How far its shell stands open: from the tick it can be struck to the tick it no longer can; burst, all.
+            double open = SleeperEntity.smooth((risen - RaidRules.HIT_FROM) / 3.0)
+                    * (1 - SleeperEntity.smooth((risen - (RaidRules.HIT_UNTIL - 3)) / 3.0));
+            open += (1 - open) * SleeperEntity.smooth(fly / 3.0);
             float gone = burst ? (float) Math.max(0, 1 - fly / RaidRules.BURST_TICKS) : 1;
-            double middle = -0.8 + up * 1.38 + (burst ? 0.1 * fly - 0.014 * fly * fly : 0.03 * Math.sin(age * 0.9));
+            double middle = -0.8 + up * 1.38 + 0.03 * Math.sin(age * 0.9) + (burst ? 0.1 * fly - 0.014 * fly * fly : 0);
             // The flesh in it.
             BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(tremor.block.LairVeinBlock.PULSE,
                     open > 0.6 ? 1 : open > 0.2 ? 2 : 0);
