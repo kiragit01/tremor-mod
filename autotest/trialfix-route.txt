@@ -1,0 +1,17 @@
+# Trialfix: the Depth entered by command and its route laid in play, the first shelters swum by the autopilot: the log
+# says how long laying the route took in its tick and the slowest tick of the rest, built over the ticks after.
+cmd tremor status on
+render 10
+waitchunks
+cmd difficulty normal
+config ambush.enabled false
+config spawn.baseChance 0
+cmd gamemode survival
+cmd tremor depth autopilot flawless
+cmd tremor depth enter
+waitfor 600 depth: VOID
+waitfor 3000 depth: CHASE
+wait 400
+cmd tremor depth leave
+wait 100
+quit

@@ -202,7 +202,7 @@ public final class Ritual {
     /** {@link #start(ServerPlayer, net.minecraft.world.phys.Vec3)} for {@code shards} given (a rift from 16 on). */
     public static boolean start(ServerPlayer player, net.minecraft.world.phys.Vec3 focus, int shards) {
         ServerLevel level = player.serverLevel();
-        if (RITUALS.containsKey(level) || tremor.TremorSwitch.off(level)) {
+        if (RITUALS.containsKey(level) || tremor.TremorSwitch.off(level) || tremor.depth.TrialRules.busy(player)) {
             return false;
         }
         State state = new State(player, focus, level.getGameTime(), new Random(level.getRandom().nextLong()));
@@ -241,6 +241,16 @@ public final class Ritual {
     public static boolean calls(ServerPlayer player) {
         State state = RITUALS.get(player.serverLevel());
         return state != null && state.player.equals(player.getUUID());
+    }
+
+    /** Whether a ritual runs anywhere for a player other than {@code player}: the trial is promised to them. */
+    public static boolean callsOther(ServerPlayer player) {
+        for (State state : RITUALS.values()) {
+            if (!state.player.equals(player.getUUID())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether {@code entity} is one of a ritual's multitude: it strikes nobody ({@link TremorMind}). */
@@ -302,7 +312,7 @@ public final class Ritual {
             return;
         }
         if (!there) {
-            end(level, state, "its player is gone");
+            end(level, state, "its player is gone", true);
             return;
         }
         if (now - state.started > RitualRules.GIVE_UP_TICKS) {
@@ -769,6 +779,11 @@ public final class Ritual {
      * was flowing into another is gone with it; the oil lets go.
      */
     private static void end(ServerLevel level, State state, String why) {
+        end(level, state, why, false);
+    }
+
+    /** {@link #end}; {@code gone}: its player left, the multitude goes down at once instead of wandering on. */
+    private static void end(ServerLevel level, State state, String why, boolean gone) {
         RITUALS.remove(level);
         for (Pour pour : state.pours) {
             if (pour.giver().entity() != null) {
@@ -787,6 +802,10 @@ public final class Ritual {
                 member.forceStage(Stage.DORMANT); // it has what it came for
             }
             member.setAi(true);
+            if (gone) {
+                entity.setLeaving(true); // nobody left to come for: it sinks and is gone, as a leaving one does
+                member.dropTarget(entity);
+            }
         }
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(state.player);
         state.bog.close(player); // the oil lets go and draws back, the ground it softened comes back

@@ -128,6 +128,11 @@ public final class Frenzy {
                 || item.getOwner() != player || tremor.TremorSwitch.off(level)) {
             return; // not thrown by the player: the show item of /give (the test of 1.3.1 started a frenzy)
         }
+        if (tremor.depth.TrialRules.busy(player)) {
+            // The trial holds another: the ground does not take it, the shard lies there as any thrown thing (not now).
+            Tremor.LOGGER.info("Frenzy: the trial is taken; the ground leaves {}'s shard", player.getGameProfile().getName());
+            return;
+        }
         // The ground takes it, whatever comes of the frenzy: nobody gets it back. What it brings (the frenzy, or a
         // ritual for a batch) starts a moment after the ground has taken in the last one given (Ritual).
         takeAway(level, item, player.getUUID());

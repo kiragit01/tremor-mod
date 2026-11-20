@@ -18,11 +18,22 @@ public final class DepthBends {
     /** Blocks over the depth it is at peace with at which the sickness begins, and at which it is whole and hurts. */
     public static final double FROM = 5, FULL = 15;
 
+    /**
+     * Under a shelter (blocks sideways of its pocket, and from its air down): rising into it to breathe is at peace,
+     * the route's own breaths never set the sickness off.
+     */
+    public static final double SHELTER_WIDE = 5, SHELTER_UNDER = 16;
+
     private double peace = Double.NaN, excess;
 
     /** One tick, the swimmer's middle at {@code y}, the route's highest point at {@code top}. */
     public void step(double y, double top) {
-        peace = Double.isNaN(peace) || y < peace ? y : Math.min(y, peace + SAFE_RISE / 20);
+        step(y, top, false);
+    }
+
+    /** {@link #step(double, double)}; {@code sheltered}: in or under a shelter's air ({@link #sheltered}). */
+    public void step(double y, double top, boolean sheltered) {
+        peace = Double.isNaN(peace) || y < peace || sheltered ? y : Math.min(y, peace + SAFE_RISE / 20);
         peace = Math.min(peace, top + SAFE_ABOVE);
         excess = y - peace;
     }
@@ -41,6 +52,18 @@ public final class DepthBends {
     /** How sick: 0 well, 1 whole (it hurts). */
     public double sickness() {
         return Math.max(0, Math.min(1, (excess - FROM) / (FULL - FROM)));
+    }
+
+    /** Whether {@code x, y, z} is in or under the air pocket of one of the route's shelters ({@link #SHELTER_WIDE}). */
+    public static boolean sheltered(DepthRoute route, double x, double y, double z) {
+        for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
+            double px = Math.floor(route.x(i)) + DepthShelter.POCKET_X, py = Math.floor(route.y(i)) + DepthShelter.POCKET_Y,
+                    pz = Math.floor(route.z(i)) + DepthShelter.POCKET_Z;
+            if (y <= py + 1.5 && y >= py - SHELTER_UNDER && Math.hypot(x - px, z - pz) <= SHELTER_WIDE) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** The highest point of a route (its y). */

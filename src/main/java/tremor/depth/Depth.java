@@ -181,7 +181,14 @@ public final class Depth {
         /** In play, past the first frame: the route has begun and the air is real. */
         boolean playing;
         /** Every block this run built in the water (shelters, the wall), to be water again at its end. */
-        final java.util.List<BlockPos> built = new java.util.ArrayList<>();
+        final java.util.Set<BlockPos> built = new java.util.LinkedHashSet<>(); // a set: the tunnels ask it of thousands of cells
+        /**
+         * What is left to build of the route laid in play ({@link #layRoute}), a few milliseconds a tick, nearest first;
+         * the slowest tick of it (ns) and the ticks it took.
+         */
+        final java.util.ArrayDeque<Piece> laying = new java.util.ArrayDeque<>();
+        long layWorst;
+        int layTicks;
         /** Lights this run built that the lantern must never take (the hole's). */
         final java.util.Set<BlockPos> keep = new java.util.HashSet<>();
         /** Each shelter's blocks by its number on the route, outside last. */
@@ -194,6 +201,8 @@ public final class Depth {
         final boolean direct;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
         private DepthTunnels tunnels;
+        /** The tunnels worked out off the server thread from the start (they hang on the seed alone; ~150 ms). */
+        private java.util.concurrent.CompletableFuture<DepthTunnels> tunnelsAhead;
         int[] facing;
         BlockPos mouth;
         /** Game time the player swam into the hole; -1: not yet. */
@@ -270,6 +279,8 @@ public final class Depth {
             this.seed = nextSeed != null ? nextSeed : new java.util.Random().nextLong();
             nextSeed = null;
             this.route = DepthRoute.of(seed, ARRIVE_X, ARRIVE_Y, ARRIVE_Z);
+            long tunnelSeed = seed;
+            this.tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> DepthTunnels.of(tunnelSeed));
             this.routeX = ARRIVE_X;
             this.routeY = ARRIVE_Y;
             this.routeZ = ARRIVE_Z;
@@ -295,7 +306,7 @@ public final class Depth {
 
         DepthTunnels tunnels() {
             if (tunnels == null) {
-                tunnels = DepthTunnels.of(seed);
+                tunnels = tunnelsAhead != null ? tunnelsAhead.join() : DepthTunnels.of(seed);
             }
             return tunnels;
         }
@@ -508,6 +519,11 @@ public final class Depth {
      * from before that: the move is now, the scene starts once the chunks around have come.
      */
     /** Whether {@link #enterFromDark} would take a player now: the Depth is one scene for the whole server. */
+    /** Whether the Depth holds a player now. */
+    public static boolean busy() {
+        return event != null;
+    }
+
     public static boolean free(net.minecraft.server.MinecraftServer server) {
         return event == null && server.getLevel(KEY) != null;
     }
@@ -836,6 +852,9 @@ public final class Depth {
                         layRoute(e, player, level);
                     }
                 }
+                if (!e.laying.isEmpty()) {
+                    lay(e, level);
+                }
                 if (e.play && !e.direct && e.inTunnels < 0 && e.phase == Phase.INSIDE) {
                     bends(e, player, level);
                     bounds(e, player, level);
@@ -1086,6 +1105,7 @@ public final class Depth {
      * out of the fog.
      */
     private static void layRoute(Event e, ServerPlayer player, ServerLevel level) {
+        long laid = System.nanoTime();
         Vec3 c = player.position().add(0, player.getBbHeight() / 2, 0);
         // The creature went off along its way (the old first frame's: the world's +x, its flank on the +z side), so
         // the route sets off back the way it came (the old: toward -z).
@@ -1107,10 +1127,32 @@ public final class Depth {
             e.routeZ -= az * back;
             e.lay(DepthRoute.of(e.seed, e.routeX, e.routeY, e.routeZ, e.routeYaw, e.routeFirst, e.routeLegs));
         }
-        buildShelters(e, level);
-        buildWall(e, level);
-        buildTunnels(e, level);
+        // Mid-scene, so a few milliseconds a tick (it stalled the server 2 to 5 s at once): the first shelter now, whole,
+        // as it is the one coming out of the fog; the rest, each piece whole, beyond sight, in the route's order.
+        buildShelter(e, level, 1);
+        for (int i = 2; i <= DepthRoute.SHELTERS; i++) {
+            int n = i;
+            BlockPos o = BlockPos.containing(e.route.x(i), e.route.y(i), e.route.z(i));
+            java.util.Set<Long> near = new java.util.HashSet<>();
+            for (int dx = -8; dx <= 8; dx += 16) {
+                for (int dz = -8; dz <= 8; dz += 16) {
+                    near.add(net.minecraft.world.level.ChunkPos.asLong((o.getX() + dx) >> 4, (o.getZ() + dz) >> 4));
+                }
+            }
+            e.laying.add(new Piece(near, () -> buildShelter(e, level, n)));
+        }
+        e.laying.addAll(wallPieces(e, level));
+        e.laying.addAll(tunnelPieces(e, level));
+        // Their chunks load meanwhile, off the tick (a piece in a chunk not yet there waited a second and more for it).
+        java.util.Set<Long> chunks = new java.util.HashSet<>();
+        e.laying.forEach(piece -> chunks.addAll(piece.chunks()));
+        for (long chunk : chunks) {
+            net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(chunk);
+            level.getChunkSource().addRegionTicket(ROUTE_TICKET, at, 0, at);
+        }
         sendHunt(e, player);
+        Tremor.LOGGER.info("depth: the route laid in {} ms, {} pieces to come in {} chunks", String.format(
+                java.util.Locale.ROOT, "%.1f", (System.nanoTime() - laid) / 1e6), e.laying.size(), chunks.size());
         Tremor.LOGGER.info("depth: the route laid from {} {} {} toward yaw {}", String.format(java.util.Locale.ROOT, "%.1f", c.x),
                 String.format(java.util.Locale.ROOT, "%.1f", e.routeY), String.format(java.util.Locale.ROOT, "%.1f", c.z),
                 String.format(java.util.Locale.ROOT, "%.0f", Math.toDegrees(e.routeYaw)));
@@ -1122,7 +1164,9 @@ public final class Depth {
      */
     private static void bends(Event e, ServerPlayer player, ServerLevel level) {
         double was = e.bends.sickness();
-        e.bends.step(player.getY() + player.getBbHeight() / 2, tremor.core.depth.DepthBends.top(e.route));
+        double mid = player.getY() + player.getBbHeight() / 2;
+        e.bends.step(mid, tremor.core.depth.DepthBends.top(e.route),
+                tremor.core.depth.DepthBends.sheltered(e.route, player.getX(), mid, player.getZ()));
         if (e.bends.sickness() > 0 && was == 0) {
             Tremor.LOGGER.info("depth: the bends at {} ({} over the route's top)", String.format(java.util.Locale.ROOT,
                     "%.1f", player.getY()), String.format(java.util.Locale.ROOT, "%.1f", player.getY()
@@ -1194,7 +1238,9 @@ public final class Depth {
         }
         if (e.chase < 0 && !e.direct) {
             // It sets off when the player reaches the first shelter, or after a while anyway: nobody waits it out.
-            if (inShelter(e, player, 1) || (now - e.start) / 20.0 - DepthMotion.END > SETS_OFF_ANYWAY) {
+            // Not before the route it hunts along is all there.
+            if (e.laying.isEmpty() && (inShelter(e, player, 1)
+                    || (now - e.start) / 20.0 - DepthMotion.END > SETS_OFF_ANYWAY)) {
                 startHunt(e, player, now, 0);
             }
             return;
@@ -1425,57 +1471,100 @@ public final class Depth {
      */
     private static void buildShelters(Event e, ServerLevel level) {
         for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
-            BlockPos origin = BlockPos.containing(e.route.x(i), e.route.y(i), e.route.z(i));
-            java.util.Random pick = new java.util.Random(tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(e.seed, 0x5DEECE66DL), i));
-            Block[] palette = {SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)]};
-            java.util.List<BlockPos> blocks = new java.util.ArrayList<>();
-            for (int[] c : DepthShelter.cells(e.seed, i, e.route.x(i + 1) - e.route.x(i - 1), e.route.z(i + 1) - e.route.z(i - 1))) {
-                BlockPos pos = origin.offset(c[0], c[1], c[2]);
-                BlockState state = c[3] == DepthShelter.AIR ? Blocks.AIR.defaultBlockState()
-                        // The pocket's light is a lantern hung from its roof: no light without a thing that gives it.
-                        : c[3] == DepthShelter.LIGHT ? Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true)
-                        : palette[c[3]].defaultBlockState();
-                level.setBlock(pos, state, Block.UPDATE_CLIENTS);
-                e.built.add(pos);
-                blocks.add(pos);
-            }
-            // A chain from under the shell straight down into the dark, nearly to the floor: it gives the depth its
-            // scale. Last in the list, so a shelter that is eaten loses it first, from its unseen bottom up.
-            double ax = e.route.x(i + 1) - e.route.x(i - 1), az = e.route.z(i + 1) - e.route.z(i - 1);
-            BlockState link = Blocks.CHAIN.defaultBlockState().setValue(net.minecraft.world.level.block.ChainBlock.WATERLOGGED, true);
-            // The line's fixing: a lantern on a link of chain under the shell. The client draws the lantern (so the
-            // first one reads far off through the fog); its light is a real light block where it hangs.
-            int[] lamp = DepthShelter.chain(e.seed, i, ax, az);
-            BlockPos fix = origin.offset(lamp[0], lamp[1], lamp[2]);
-            level.setBlock(fix, link, Block.UPDATE_CLIENTS);
-            level.setBlock(fix.below(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15)
-                    .setValue(LightBlock.WATERLOGGED, true), Block.UPDATE_CLIENTS);
-            e.built.add(fix);
-            e.built.add(fix.below());
-            blocks.add(fix);
-            blocks.add(fix.below());
-            int[] chain = DepthShelter.rope(e.seed, i, ax, az);
-            for (int y = origin.getY() + chain[1]; y >= CHAIN_BOTTOM; y--) {
-                BlockPos pos = new BlockPos(origin.getX() + chain[0], y, origin.getZ() + chain[2]);
-                level.setBlock(pos, link, Block.UPDATE_CLIENTS);
-                e.built.add(pos);
-                blocks.add(pos);
-            }
-            // The first shelter is the one thing to find in the dark: more lanterns hang under it on chains of
-            // different lengths (drawn by the client as the first one is), their real light falling on the shell.
-            if (i == 1) {
-                for (int[] c : DepthShelter.cluster(e.seed, i, ax, az)) {
-                    for (int n = 0; n <= c[3]; n++) {
-                        BlockPos pos = origin.offset(c[0], c[1] - n, c[2]);
-                        level.setBlock(pos, n < c[3] ? link : Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15)
-                                .setValue(LightBlock.WATERLOGGED, true), Block.UPDATE_CLIENTS);
-                        e.built.add(pos);
-                        blocks.add(pos);
-                    }
+            buildShelter(e, level, i);
+        }
+    }
+
+    /** A piece of the route's building and the chunks it sets blocks in, which must be there before it is built. */
+    record Piece(java.util.Set<Long> chunks, Runnable work) {
+    }
+
+    /** Holds the chunks of the route's pieces while they are built; it lapses by itself after ten minutes. */
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> ROUTE_TICKET =
+            net.minecraft.server.level.TicketType.create("tremor_depth_route", java.util.Comparator.comparingLong(
+                    net.minecraft.world.level.ChunkPos::toLong), 20 * 60 * 10);
+
+    /**
+     * The route's work left over from {@link #layRoute}: as much as {@link #LAY_NANOS} allows this tick, in order, each
+     * piece once its chunks have loaded.
+     */
+    private static void lay(Event e, ServerLevel level) {
+        long t0 = System.nanoTime();
+        e.layTicks++;
+        while (!e.laying.isEmpty() && System.nanoTime() - t0 < LAY_NANOS) {
+            for (long c : e.laying.peek().chunks()) {
+                if (level.getChunkSource().getChunkNow(net.minecraft.world.level.ChunkPos.getX(c),
+                        net.minecraft.world.level.ChunkPos.getZ(c)) == null) {
+                    e.layWorst = Math.max(e.layWorst, System.nanoTime() - t0);
+                    return; // not loaded yet (hasChunk asks only the ticket): next tick
                 }
             }
-            e.shelters.put(i, blocks);
+            e.laying.poll().work().run();
         }
+        e.layWorst = Math.max(e.layWorst, System.nanoTime() - t0);
+        if (e.laying.isEmpty()) {
+            Tremor.LOGGER.info("depth: the route built in {} more ticks, the slowest {} ms", e.layTicks,
+                    String.format(java.util.Locale.ROOT, "%.1f", e.layWorst / 1e6));
+        }
+    }
+
+    /** Server time the route's building may take a tick ({@link #lay}), as the belly's ending's forming takes. */
+    static final long LAY_NANOS = 8_000_000;
+    /** Cells of the wall or the tunnels set in one piece of that work. */
+    static final int LAY_PIECE = 256;
+
+    /** Shelter {@code i}, whole. */
+    private static void buildShelter(Event e, ServerLevel level, int i) {
+        BlockPos origin = BlockPos.containing(e.route.x(i), e.route.y(i), e.route.z(i));
+        java.util.Random pick = new java.util.Random(tremor.core.math.SeedMix.of(tremor.core.math.SeedMix.of(e.seed, 0x5DEECE66DL), i));
+        Block[] palette = {SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)], SHELL[pick.nextInt(SHELL.length)]};
+        java.util.List<BlockPos> blocks = new java.util.ArrayList<>();
+        for (int[] c : DepthShelter.cells(e.seed, i, e.route.x(i + 1) - e.route.x(i - 1), e.route.z(i + 1) - e.route.z(i - 1))) {
+            BlockPos pos = origin.offset(c[0], c[1], c[2]);
+            BlockState state = c[3] == DepthShelter.AIR ? Blocks.AIR.defaultBlockState()
+                    // The pocket's light is a lantern hung from its roof: no light without a thing that gives it.
+                    : c[3] == DepthShelter.LIGHT ? Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true)
+                    : palette[c[3]].defaultBlockState();
+            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+            e.built.add(pos);
+            blocks.add(pos);
+        }
+        // A chain from under the shell straight down into the dark, nearly to the floor: it gives the depth its
+        // scale. Last in the list, so a shelter that is eaten loses it first, from its unseen bottom up.
+        double ax = e.route.x(i + 1) - e.route.x(i - 1), az = e.route.z(i + 1) - e.route.z(i - 1);
+        BlockState link = Blocks.CHAIN.defaultBlockState().setValue(net.minecraft.world.level.block.ChainBlock.WATERLOGGED, true);
+        // The line's fixing: a lantern on a link of chain under the shell. The client draws the lantern (so the
+        // first one reads far off through the fog); its light is a real light block where it hangs.
+        int[] lamp = DepthShelter.chain(e.seed, i, ax, az);
+        BlockPos fix = origin.offset(lamp[0], lamp[1], lamp[2]);
+        level.setBlock(fix, link, Block.UPDATE_CLIENTS);
+        level.setBlock(fix.below(), Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15)
+                .setValue(LightBlock.WATERLOGGED, true), Block.UPDATE_CLIENTS);
+        e.built.add(fix);
+        e.built.add(fix.below());
+        blocks.add(fix);
+        blocks.add(fix.below());
+        int[] chain = DepthShelter.rope(e.seed, i, ax, az);
+        for (int y = origin.getY() + chain[1]; y >= CHAIN_BOTTOM; y--) {
+            BlockPos pos = new BlockPos(origin.getX() + chain[0], y, origin.getZ() + chain[2]);
+            level.setBlock(pos, link, Block.UPDATE_CLIENTS);
+            e.built.add(pos);
+            blocks.add(pos);
+        }
+        // The first shelter is the one thing to find in the dark: more lanterns hang under it on chains of
+        // different lengths (drawn by the client as the first one is), their real light falling on the shell.
+        if (i == 1) {
+            for (int[] c : DepthShelter.cluster(e.seed, i, ax, az)) {
+                for (int n = 0; n <= c[3]; n++) {
+                    BlockPos pos = origin.offset(c[0], c[1] - n, c[2]);
+                    level.setBlock(pos, n < c[3] ? link : Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, 15)
+                            .setValue(LightBlock.WATERLOGGED, true), Block.UPDATE_CLIENTS);
+                    e.built.add(pos);
+                    blocks.add(pos);
+                }
+            }
+        }
+        e.shelters.put(i, blocks);
     }
 
     /** The wall's stones: rough and dark. */
@@ -1485,10 +1574,33 @@ public final class Depth {
      * last leg's way, the hole's mouth at the route's last point.
      */
     private static void buildWall(Event e, ServerLevel level) {
+        wallPieces(e, level).forEach(piece -> piece.work().run());
+    }
+
+    /** {@link #buildWall} as pieces of {@link #LAY_PIECE} cells, in order. */
+    private static java.util.List<Piece> wallPieces(Event e, ServerLevel level) {
+        java.util.List<int[]> cells = DepthWall.cells(e.seed, visibility);
         int[] n = DepthWall.facing(e.route);
         int h = e.route.hole();
         BlockPos mouth = BlockPos.containing(e.route.x(h), e.route.y(h), e.route.z(h));
-        for (int[] c : DepthWall.cells(e.seed, visibility)) {
+        java.util.List<Piece> pieces = new java.util.ArrayList<>();
+        for (int from = 0; from < cells.size(); from += LAY_PIECE) {
+            java.util.List<int[]> part = cells.subList(from, Math.min(cells.size(), from + LAY_PIECE));
+            java.util.Set<Long> chunks = new java.util.HashSet<>();
+            for (int[] c : part) {
+                chunks.add(net.minecraft.world.level.ChunkPos.asLong((mouth.getX() - n[1] * c[0] + n[0] * c[2]) >> 4,
+                        (mouth.getZ() + n[0] * c[0] + n[1] * c[2]) >> 4));
+            }
+            pieces.add(new Piece(chunks, () -> buildWall(e, level, part)));
+        }
+        return pieces;
+    }
+
+    private static void buildWall(Event e, ServerLevel level, java.util.List<int[]> cells) {
+        int[] n = DepthWall.facing(e.route);
+        int h = e.route.hole();
+        BlockPos mouth = BlockPos.containing(e.route.x(h), e.route.y(h), e.route.z(h));
+        for (int[] c : cells) {
             // a across (level, to the left going in), b up, k in.
             BlockPos pos = mouth.offset(-n[1] * c[0] + n[0] * c[2], c[1], n[0] * c[0] + n[1] * c[2]);
             if (pos.getY() > SURFACE_Y - 4) {
@@ -1581,7 +1693,27 @@ public final class Depth {
      * hole's light too, and the block closing the hole is opened).
      */
     private static void buildTunnels(Event e, ServerLevel level) {
-        for (Map.Entry<Long, Integer> c : e.tunnels().cells().entrySet()) {
+        tunnelPieces(e, level).forEach(piece -> piece.work().run());
+    }
+
+    /** {@link #buildTunnels} as pieces: its cells {@link #LAY_PIECE} at a time, then its lights and things. */
+    private static java.util.List<Piece> tunnelPieces(Event e, ServerLevel level) {
+        java.util.List<Map.Entry<Long, Integer>> cells = new java.util.ArrayList<>(e.tunnels().cells().entrySet());
+        java.util.List<Piece> pieces = new java.util.ArrayList<>();
+        for (int from = 0; from < cells.size(); from += LAY_PIECE) {
+            java.util.List<Map.Entry<Long, Integer>> part = cells.subList(from, Math.min(cells.size(), from + LAY_PIECE));
+            java.util.Set<Long> chunks = new java.util.HashSet<>();
+            for (Map.Entry<Long, Integer> c : part) {
+                chunks.add(net.minecraft.world.level.ChunkPos.asLong(e.cell(c.getKey())));
+            }
+            pieces.add(new Piece(chunks, () -> tunnelCells(e, level, part)));
+        }
+        pieces.add(new Piece(java.util.Set.of(), () -> furnishTunnels(e, level)));
+        return pieces;
+    }
+
+    private static void tunnelCells(Event e, ServerLevel level, java.util.List<Map.Entry<Long, Integer>> cells) {
+        for (Map.Entry<Long, Integer> c : cells) {
             BlockPos pos = e.cell(c.getKey());
             if (pos.getY() > SURFACE_Y - 2) {
                 continue; // never out of the water
@@ -1610,6 +1742,9 @@ public final class Depth {
             place(level, pos, want);
             e.built.add(pos);
         }
+    }
+
+    private static void furnishTunnels(Event e, ServerLevel level) {
         // The owner: no light without a source ("this is not a magic mod"): in each pocket and in the cave a
         // lantern, the game's own, hangs from the roof where the old unseen light was.
         BlockState lantern = Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true);
@@ -2336,16 +2471,16 @@ public final class Depth {
         double dawn = Math.min(1, tc / DAWN);
         dawn = dawn * dawn * (3 - 2 * dawn);
         if (level.getGameTime() % 2 == 0) {
-            java.util.Set<Long> cells = new java.util.HashSet<>();
+            int highest = floor + 1;
             for (int[] c : climb) {
-                cells.add(DepthTunnels.key(c[0], c[1], c[2]));
+                highest = Math.max(highest, c[1]);
             }
             for (int[] c : climb) {
-                if (cells.contains(DepthTunnels.key(c[0], c[1] + 1, c[2]))) {
-                    continue; // the top cell of each column of the way out only
-                }
-                // Each step's: its foot's 9, up to 15 on its top step and round its turn.
-                int full = Math.min(15, 9 + Math.max(0, c[1] - 2 - floor));
+                // Every cell of the way out, the steps' own air too (only the top of each column lit it from high
+                // over the steps, which stayed dark): the sky's 15 from a third up, 13 at its foot, which the
+                // client's light map gives the day's cool tone, against the lanterns' and the lamp's warm.
+                double f = (c[1] - floor - 1) / (double) Math.max(1, highest - floor - 1);
+                int full = f >= 1 / 3.0 ? 15 : 13 + (int) Math.round(6 * f);
                 int want = (int) Math.round(full * dawn);
                 BlockPos pos = e.cell(c[0], c[1], c[2]);
                 BlockState here = level.getBlockState(pos);

@@ -61,4 +61,34 @@ class DepthBendsTest {
         // Over the depth the sickness is whole at, so it has hurt a while first.
         assertTrue(DepthLunge.CEILING > DepthBends.SAFE_ABOVE + DepthBends.FULL);
     }
+
+    @Test
+    void risingIntoAShelterToBreatheIsAtPeace() {
+        // Straight up from 15 under shelter 3's pocket into its air at a sprint-swim's pace: no sickness at all.
+        DepthRoute r = DepthRoute.of(7, 0.5, 110, 0.5);
+        double px = Math.floor(r.x(3)) + DepthShelter.POCKET_X, py = Math.floor(r.y(3)) + DepthShelter.POCKET_Y;
+        double pz = Math.floor(r.z(3)) + DepthShelter.POCKET_Z, top = DepthBends.top(r);
+        DepthBends b = new DepthBends();
+        double y = py - 15;
+        b.step(y, top, DepthBends.sheltered(r, px + 1, y, pz));
+        double most = 0;
+        for (int t = 0; t < 15 / 3.92 * 20; t++) {
+            y += 3.92 / 20;
+            b.step(y, top, DepthBends.sheltered(r, px + 1, y, pz));
+            most = Math.max(most, b.sickness());
+        }
+        assertEquals(0, most, 1e-9);
+        // The same rise in open water away from any shelter does sicken.
+        DepthBends open = new DepthBends();
+        open.step(py - 15, top);
+        swimOpen(open, py - 15, top);
+        assertTrue(open.sickness() > 0);
+    }
+
+    private static void swimOpen(DepthBends b, double y, double top) {
+        for (int t = 0; t < 15 / 3.92 * 20; t++) {
+            y += 3.92 / 20;
+            b.step(y, top);
+        }
+    }
 }

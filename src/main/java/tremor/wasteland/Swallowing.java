@@ -120,7 +120,7 @@ public final class Swallowing {
             if (item.tickCount < REST_TICKS || !deep && !item.onGround() && !item.isInFluidType() && item.tickCount < 200) {
                 return false;
             }
-            swallow((ServerLevel) item.level(), item, deep);
+            swallow((ServerLevel) item.level(), item, deep, false);
             return true;
         });
         SHOWN.removeIf(s -> {
@@ -149,12 +149,12 @@ public final class Swallowing {
      * A thing comes to rest: kept in the belly as its player's if a player let it go, and a display of it sinks where
      * it lay, the thing itself gone at once.
      */
-    private static void swallow(ServerLevel level, ItemEntity item, boolean deep) {
+    private static void swallow(ServerLevel level, ItemEntity item, boolean deep, boolean whole) {
         ItemStack stack = item.getItem().copy();
         CompoundTag data = item.getPersistentData();
-        boolean kept = data.hasUUID(Devour.DROPPED_BY);
+        boolean kept = whole || data.hasUUID(Devour.DROPPED_BY);
         if (kept) {
-            Belly.keep(level, stack, data.getUUID(Devour.DROPPED_BY));
+            Belly.keep(level, stack, data.hasUUID(Devour.DROPPED_BY) ? data.getUUID(Devour.DROPPED_BY) : null);
         }
         item.discard();
         // Turned to the eye as a thing lying is mostly seen (its own spin is the client's, not to be matched), so the
@@ -190,6 +190,14 @@ public final class Swallowing {
         Tremor.LOGGER.info("trial: {} {} sinks at {} {} {}{}", stack.getCount(), stack.getHoverName().getString(),
                 (int) Math.floor(item.getX()), (int) Math.floor(item.getY()), (int) Math.floor(item.getZ()),
                 kept ? ", into the belly" : ", eaten");
+    }
+
+    /**
+     * A thing come to rest in a lair's oil ({@code tremor.lair.Lairs}): it sinks as in the trial's oil and is kept in
+     * the belly whole, as its thrower's where known, nobody's else.
+     */
+    public static void intoLair(ServerLevel level, ItemEntity item) {
+        swallow(level, item, false, true);
     }
 
     /**

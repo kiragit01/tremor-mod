@@ -61,6 +61,15 @@ public final class TrialRules {
         return ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, name));
     }
 
+    /**
+     * Whether the trial is taken for {@code player}: it holds one player at a time on the server, from the wasteland
+     * through the Depth to the ending, and a ritual called for another counts as theirs already. Every door asks this
+     * before anything is spent or anyone held.
+     */
+    public static boolean busy(ServerPlayer player) {
+        return Wasteland.busy() || Depth.busy() || BellyEnding.busy() || tremor.entity.Ritual.callsOther(player);
+    }
+
     /** Whether {@code level} is one of the trial's own places. */
     public static boolean in(Level level) {
         return Wasteland.is(level) || Depth.is(level);
