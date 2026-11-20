@@ -30,6 +30,8 @@ import java.util.Locale;
  *   <li>{@code hollow walk [steps]}: walks the copy as it is now from the executing player to the node of their level
  *   (the steps on foot, or how close it gets), and moves the player that many steps along the walk (debug, autotests:
  *   the way to the node is open, the closing has not shut it);</li>
+ *   <li>{@code hollow fork [back]}: puts the executing player {@code back} steps (4) before the first fork of that walk
+ *   where a dead end leaves it, facing the fork (autotests of the signs of the way);</li>
  *   <li>{@code restore}: ends every event at once, players back to their exits, all slots cleared.</li>
  * </ul>
  */
@@ -37,7 +39,7 @@ public final class HollowCommands {
     private HollowCommands() {
     }
 
-    /** {@code /tremor hollow <enter|leave|status|tonode|walk [steps]>} */
+    /** {@code /tremor hollow <enter|leave|status|tonode|totunnel|fork [back]|walk [steps]>} */
     public static LiteralArgumentBuilder<CommandSourceStack> hollow() {
         return Commands.literal("hollow")
                 .then(Commands.literal("enter").executes(HollowCommands::enter))
@@ -49,6 +51,9 @@ public final class HollowCommands {
                                 .then(Commands.argument("blocks", IntegerArgumentType.integer(1, 1000))
                                         .executes(ctx -> toTunnel(ctx, IntegerArgumentType.getInteger(ctx,
                                                 "blocks"))))))
+                .then(Commands.literal("fork").executes(ctx -> walk(ctx, -4))
+                        .then(Commands.argument("back", IntegerArgumentType.integer(1, 30))
+                                .executes(ctx -> walk(ctx, -IntegerArgumentType.getInteger(ctx, "back")))))
                 .then(Commands.literal("walk").executes(ctx -> walk(ctx, 0))
                         .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
                                 .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps")))));

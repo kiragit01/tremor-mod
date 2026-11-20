@@ -1231,6 +1231,7 @@ public final class TremorConfig {
         public final ModConfigSpec.DoubleValue rippleAmplitude;
         public final ModConfigSpec.BooleanValue rippleDust;
         public final ModConfigSpec.DoubleValue hollowFogDistance;
+        public final ModConfigSpec.BooleanValue hollowSigns;
         public final ModConfigSpec.DoubleValue rustleVolume;
         public final ModConfigSpec.DoubleValue silenceFloor;
         public final ModConfigSpec.DoubleValue heartbeatVolume;
@@ -1319,6 +1320,10 @@ public final class TremorConfig {
                             "drawn only about as far as this (at most 20 blocks)")
                     .translation(KEY + "effects.hollowFogDistance")
                     .defineInRange("hollowFogDistance", 5.5, 2.0, 32.0);
+            hollowSigns = b.comment("In the hollow, signs of the ways out for one who pays attention: the beats of the",
+                            "node run along the passages from it (walk against them to reach it), and the dust drifts",
+                            "into the mouth of the escape tunnel on a faint draught")
+                    .translation(KEY + "effects.hollowSigns").define("hollowSigns", true);
             b.pop();
 
             b.comment("Sounds of the entity").translation(KEY + "sound").push("sound");

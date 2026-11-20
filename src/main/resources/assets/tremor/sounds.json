@@ -60,6 +60,12 @@
       "tremor:hum"
     ]
   },
+  "entity.tremor.draught": {
+    "subtitle": "subtitles.tremor.draught",
+    "sounds": [
+      {"name": "minecraft:item/elytra/elytra_loop", "volume": 0.6, "pitch": 0.5, "attenuation_distance": 12}
+    ]
+  },
   "entity.tremor.pull": {
     "subtitle": "subtitles.tremor.pull",
     "sounds": [

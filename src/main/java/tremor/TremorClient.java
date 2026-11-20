@@ -72,6 +72,8 @@ public final class TremorClient {
         game.addListener(tremor.client.awakening.ClientRoot::onPlayerTickPost);
         // The node's pulse and the pull of the ground first: the sounds of the hollow follow them in the same tick.
         game.addListener(tremor.client.hollow.HollowPulse::onClientTick);
+        game.addListener(tremor.client.hollow.HollowPaths::onClientTick);
+        game.addListener(tremor.client.hollow.HollowDraught::onClientTick);
         game.addListener(tremor.client.hollow.HollowSink::onClientTick);
         // After the pulse: the wake of its rings counts a ring passing under the player for the sounds that follow.
         game.addListener(tremor.client.hollow.HollowWake::onClientTick);

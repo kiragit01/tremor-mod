@@ -56,6 +56,8 @@ public final class TremorSounds {
      * again and again while the player sinks.
      */
     public static final DeferredHolder<SoundEvent, SoundEvent> PULL = register("entity.tremor.pull");
+    /** The mock of the draught into the escape tunnel of the hollow: air drawn in, faint, from its mouth. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> DRAUGHT = register("entity.tremor.draught");
     /**
      * A faint, deep thump of the ground under a player in the hollow as the ring of a beat of the node runs under them
      * (SPEC 9 phase 2), unlike the {@link #PULSE} of the node itself.

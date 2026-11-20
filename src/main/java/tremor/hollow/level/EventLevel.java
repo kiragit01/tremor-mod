@@ -178,6 +178,8 @@ final class EventLevel {
             return hollow.getFluidState(at.set(cell)).is(net.minecraft.tags.FluidTags.WATER);
         }
     };
+    /** Cells of the escape tunnel from its mouth told to the client for the draught (the mock of the sign). */
+    private static final int DRAUGHT_CELLS = 10;
     /** The one way out besides the node ({@link EscapeTunnel}); none in a nightmare. */
     private EscapeTunnel tunnel = EscapeTunnel.NONE;
     /** The light at the end of the escape tunnel ({@link CellKey}, the cell at feet height), once written; or none. */
@@ -829,6 +831,9 @@ final class EventLevel {
         for (int at = now.index(node.getX(), node.getY(), node.getZ()); at >= 0; at = walk.parent()[at]) {
             path.add(0, BlockPos.of(key(now, at)));
         }
+        if (steps < 0) {
+            return toFork(player, path, -steps);
+        }
         String found = String.format(Locale.ROOT, "The node at %s is %d steps on foot from %s (%.1f blocks in a "
                 + "straight line)", text(node), length, text(feet), Math.sqrt(feet.distSqr(node)));
         if (steps <= 0) {
@@ -840,6 +845,31 @@ final class EventLevel {
         float yaw = (float) Math.toDegrees(Math.atan2(-(next.getX() - stand.getX()), next.getZ() - stand.getZ()));
         player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, 10);
         return found + String.format(Locale.ROOT, "; moved %d steps to %s, %d left", to, text(stand), length - to);
+    }
+
+    /**
+     * The mock of the signs: puts the player {@code back} steps before the first fork of the walk to the node where a
+     * dead end leaves it, facing the fork (autotests: film the pulse coming out of one branch).
+     */
+    private String toFork(ServerPlayer player, List<BlockPos> path, int back) {
+        for (int i = back + 1; i < path.size() - 2; i++) {
+            BlockPos at = path.get(i);
+            for (long branch : plan.branchStarts()) {
+                BlockPos off = BlockPos.of(branch);
+                if (Math.abs(off.getX() - at.getX()) > 1 || Math.abs(off.getY() - at.getY()) > 1
+                        || Math.abs(off.getZ() - at.getZ()) > 1 || off.getY() >= start.getY() - 1) {
+                    continue; // not here, or a decoy throat on the surface
+                }
+                BlockPos stand = path.get(i - back);
+                BlockPos next = at; // facing the fork itself, not the next step (the ways wind)
+                float yaw = (float) Math.toDegrees(Math.atan2(-(next.getX() - stand.getX()),
+                        next.getZ() - stand.getZ()));
+                player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, 25);
+                return String.format(Locale.ROOT, "A fork at %s: the way goes on to %s, a dead end starts at %s; %d"
+                        + " steps before it at %s", text(at), text(path.get(i + 1)), text(off), back, text(stand));
+            }
+        }
+        return "No fork with a dead end on the walk to the node";
     }
 
     // ---- internals ----
@@ -913,6 +943,11 @@ final class EventLevel {
                 new tremor.core.math.Vec3(centreX, centreY, centreZ), (float) boxRadius, (float) schedule.radius(),
                 shown, beat, sink, breath, exit,
                 TremorConfig.COMMON.marks.enabled.get() ? marks : 0, hollow.getGameTime()));
+        java.util.List<BlockPos> mouth = tunnel();
+        if (!mouth.isEmpty()) {
+            PacketDistributor.sendToPlayer(player, new tremor.network.TremorHollowDraughtPayload(id,
+                    mouth.subList(0, Math.min(DRAUGHT_CELLS, mouth.size()))));
+        }
         sentTick = ticks;
         sentExit = exit;
         sentSink = sink;

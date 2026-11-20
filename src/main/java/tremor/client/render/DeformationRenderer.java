@@ -1654,6 +1654,9 @@ public final class DeformationRenderer {
      * kick up no more than one ripple at its densest ({@link RippleDust#MAX_PER_TICK}) between them.
      */
     private static void spawnRingDust(ClientLevel level, GroundField ground) {
+        if (ground instanceof tremor.core.shape.HollowField hollow && hollow.alongWays()) {
+            return; // its fronts are no spheres: the hollow's wake kicks up the dust along them
+        }
         double share = dustShare(), total = 0;
         for (AwakeningField.Ring ring : ground.rings()) {
             total += Math.min(RippleDust.rate(ring.params(), ring.ageSeconds()), RippleDust.MAX_PER_TICK);

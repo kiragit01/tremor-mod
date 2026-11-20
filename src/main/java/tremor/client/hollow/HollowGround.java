@@ -105,9 +105,11 @@ public final class HollowGround {
         double closeness = ClientHollow.closeness(state);
         List<AwakeningField.Ring> rings = new ArrayList<>(beats.size());
         if (node != null) {
-            RippleParams ring = HollowShape.nodeRing(params, closeness);
+            RippleParams ring = HollowPaths.ring(HollowShape.nodeRing(params, closeness));
             ring = ring.withAmplitude(ring.amplitude() * release);
-            double distance = node.distance(position);
+            // Along the open ways when they are walked (the mock of the pulse that leads to the node).
+            double distance = HollowPaths.ready()
+                    ? HollowPaths.at(node, position.x(), position.y() + 0.5, position.z()) : node.distance(position);
             for (long beat : beats) {
                 double age = (gameTime - beat) / TICKS_PER_SECOND;
                 if (HollowShape.ringNear(ring, age, distance, params.ringRadius())) {
@@ -116,7 +118,8 @@ public final class HollowGround {
             }
         }
         return new HollowField(params, position, anchor,
-                HollowShape.breathAmplitude(params, closeness) * release, gameTime / TICKS_PER_SECOND, rings);
+                HollowShape.breathAmplitude(params, closeness) * release, gameTime / TICKS_PER_SECOND, rings,
+                HollowPaths.ready() ? HollowPaths::at : null);
     }
 
     /** The ground's params for the reach of the configured fog ({@link HollowFog#reach}). */
