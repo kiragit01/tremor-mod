@@ -368,7 +368,7 @@ public final class Gnaw {
         Crawler crawler = entity.crawler();
         Vec3 at = crawler.position();
         Vec3 from = at.add(crawler.normal().normalize().scale(0.75)); // as ContactZone's line of sight starts
-        return GnawRules.firstSolid(runtime.liveView(), from, aim(player), VoxelPos.containing(at));
+        return GnawRules.firstSolid(runtime.liveView().barriersSolid(), from, aim(player), VoxelPos.containing(at));
     }
 
     // ---- the gnawing ----
@@ -383,12 +383,18 @@ public final class Gnaw {
         }
         boolean frenzy = entity.frenzy();
         double mass = entity.shownMass();
+        tremor.core.VoxelView walls = runtime.liveView().barriersSolid();
+        // A door or a chest in the way: only such things in this bite, through in a few seconds, not the wall too.
+        boolean gate = !runtime.liveView().isSolid(first.getX(), first.getY(), first.getZ());
         List<Long> cells = GnawRules.bite(block, aim(player), GnawRules.biteSize(mass, frenzy, random), frenzy, random,
-                v -> runtime.liveView().isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v)) && eatable(pos(v)));
+                v -> walls.isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v))
+                        && (!gate || !runtime.liveView().isSolid(VoxelPos.x(v), VoxelPos.y(v), VoxelPos.z(v)))
+                        && eatable(pos(v)));
         for (int i = 0; i < cells.size(); i++) {
             BlockPos p = pos(cells.get(i));
             long need = Math.max(1, Math.round(20 * GnawRules.blockSeconds(level.getBlockState(p)
-                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble())));
+                    .getDestroySpeed(level, p), mass, frenzy, random.nextDouble())
+                    * (runtime.liveView().isSolid(p.getX(), p.getY(), p.getZ()) ? 1 : GnawRules.BARRIER_SHARE)));
             long from = now + (i == 0 ? 0 : Math.round(random.nextDouble() * GnawRules.LATE * need));
             bite.add(new Bitten(p, BREAKER - entity.instance() * 16 - i, from, from + need));
         }

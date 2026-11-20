@@ -257,6 +257,40 @@ class SurfaceGraphTest {
     }
 
     @Test
+    void aBarrierOverTheFloorCutsTheWayAcrossItOnly() {
+        // A closed door over floor voxel (0, 0, 0), across the way along z (as in a wall along x), seen through a
+        // cache as the runtime sees it.
+        ArrayVoxelGrid floor = ArrayVoxelGrid.flatFloor(0);
+        VoxelView view = new VoxelView() {
+            @Override
+            public boolean isSolid(int x, int y, int z) {
+                return floor.isSolid(x, y, z);
+            }
+
+            @Override
+            public float conductivity(int x, int y, int z) {
+                return 1;
+            }
+
+            @Override
+            public boolean isProtected(int x, int y, int z) {
+                return false;
+            }
+
+            @Override
+            public boolean isBarrier(int x, int y, int z, boolean alongX) {
+                return !alongX && x == 0 && y == 1 && z == 0;
+            }
+        };
+        SurfaceGraph graph = new SurfaceGraph(new VoxelCache(view), 4);
+        assertTrue(graph.isNode(0, 0, 0)); // still ground
+        assertEquals(List.of(skin(-1, 0, 0, 1), skin(1, 0, 0, 1)), edges(graph, 0, 0, 0));
+        assertFalse(edges(graph, 0, 0, -1).contains(skin(0, 0, 0, 1)));
+        assertTrue(edges(graph, 0, 0, -1).contains(skin(1, 0, 0, 1))); // beside it all stays
+        assertTrue(new VoxelCache(view).barriersSolid().isSolid(0, 1, 0)); // a line of sight meets it
+    }
+
+    @Test
     void concaveCornerJoinsFloorToWall() {
         SurfaceGraph graph = new SurfaceGraph(ArrayVoxelGrid.floorWallCorner(0, 0), 4);
         assertFalse(graph.isNode(0, 0, 0), "the voxel in the inner corner is buried");
