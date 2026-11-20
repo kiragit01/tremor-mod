@@ -120,6 +120,24 @@ public final class Brain {
     /** A sound this near the remembered one (blocks) is the same thing moving on: always taken, the weight kept. */
     static final double SAME_PLACE = 5;
 
+    /**
+     * Seeking (AWAKENING), a sound source heard moving is gone for ahead of it: the last {@value #TRAIL} heard sounds
+     * of one source (each within {@value #SAME_PLACE} blocks and {@value #TRAIL_GAP} s of the one before) give its
+     * way, and the entity aims {@value #LEAD_SECONDS} s along it past the last one, at most {@value #MAX_LEAD} blocks
+     * (the owner's T1: at reach 3 it went from step to step, braking at each, and caught nobody who moved). Only what
+     * it heard: places and times, never a single sound; with nothing heard for {@value #LEAD_HOLD} s it aims at the
+     * last heard place again, so silence still ends the chase there.
+     */
+    static final int TRAIL = 4;
+    static final int LEAD_MIN = 3;
+    static final double TRAIL_GAP = 1.0, MIN_SPAN = 0.2;
+    static final double LEAD_SECONDS = 1.5, MAX_LEAD = 6, LEAD_HOLD = 0.75;
+    private final Vec3[] trail = new Vec3[TRAIL];
+    private final double[] trailAt = new double[TRAIL];
+    private int trailSize;
+    /** Seconds of ticks so far, the trail's clock. */
+    private double clock;
+
     private Vec3 pendingPosition;
     private double pendingLoudness;
     private double pendingSalience;
@@ -202,6 +220,7 @@ public final class Brain {
         Objects.requireNonNull(world, "world");
         double step = dt > 0 ? dt : 0;
         secondsSinceHeard += step;
+        clock += step;
         double memory = remembered();
         boolean near = lastHeard != null && pendingPosition != null
                 && pendingPosition.distance(lastHeard) <= SAME_PLACE;
@@ -209,6 +228,16 @@ public final class Brain {
         heardSure = heard && pendingKnown;
         pendingKnown = false;
         if (heard) {
+            if (!near || trailSize > 0 && clock - trailAt[trailSize - 1] > TRAIL_GAP) {
+                trailSize = 0; // another source, or the same after a silence: no way known yet
+            }
+            if (trailSize == TRAIL) {
+                System.arraycopy(trail, 1, trail, 0, TRAIL - 1);
+                System.arraycopy(trailAt, 1, trailAt, 0, TRAIL - 1);
+                trailSize--;
+            }
+            trail[trailSize] = pendingPosition;
+            trailAt[trailSize++] = clock;
             salience = Double.isInfinite(pendingSalience) ? memory
                     : near ? Math.max(memory, pendingSalience) : pendingSalience;
             lastHeard = pendingPosition;
@@ -356,7 +385,7 @@ public final class Brain {
         boolean seeking = stage == Stage.AWAKENING;
         if (heard) {
             mode = Mode.HUNT;
-            return go(lastHeard, "hunt");
+            return go(aim(), "hunt");
         }
         switch (mode) {
             case INVESTIGATE, CREEP, FREEZE -> mode = Mode.HUNT;
@@ -370,8 +399,9 @@ public final class Brain {
             }
         }
         if (mode == Mode.HUNT) {
-            if (!lastHeard.equals(goal)) {
-                return go(lastHeard, "hunt");
+            Vec3 aim = aim();
+            if (!aim.equals(goal)) {
+                return go(aim, "hunt"); // the last heard place, also once the sounds ahead stopped
             }
             if (!idle) {
                 return Decision.stay("hunt");
@@ -424,6 +454,28 @@ public final class Brain {
             startPause();
         }
         return Decision.stay("rest");
+    }
+
+    /**
+     * Where a hunt goes: the last heard place, or while seeking a source heard moving, ahead of it along the line of
+     * its last sounds ({@link #TRAIL}).
+     */
+    Vec3 aim() {
+        if (stage != Stage.AWAKENING || trailSize < LEAD_MIN || secondsSinceHeard > LEAD_HOLD + EPS) {
+            return lastHeard;
+        }
+        Vec3 first = trail[0], last = trail[trailSize - 1];
+        double span = trailAt[trailSize - 1] - trailAt[0];
+        if (span < MIN_SPAN) {
+            return lastHeard;
+        }
+        double lx = (last.x() - first.x()) / span * LEAD_SECONDS, lz = (last.z() - first.z()) / span * LEAD_SECONDS;
+        double length = Math.hypot(lx, lz);
+        if (length > MAX_LEAD) {
+            lx *= MAX_LEAD / length;
+            lz *= MAX_LEAD / length;
+        }
+        return lastHeard.add(lx, 0, lz);
     }
 
     /** Gives up a chase: idle, it rests first; moving, it asks for a wander leg now so the chase route is replaced. */
