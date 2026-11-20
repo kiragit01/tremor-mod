@@ -147,8 +147,12 @@ final class EventLevel {
     private Scree.Result scree;
     private LongSet screeCells = new LongOpenHashSet();
     private double screeMillis;
-    private BlockPos node;
-    private boolean nodeBroken;
+    /** The hearts (nodes) placed, in the order planned (the tremor's mass of them, as many as fitted). */
+    private final List<BlockPos> nodes = new ArrayList<>();
+    /** Which of them are broken, by index. */
+    private boolean[] broken = new boolean[0];
+    /** The time the hearts broken while others were left added ({@code hollow.heartBonusSeconds} each). */
+    private final HeartClock clock = new HeartClock();
     /** The open cells of the way to the node: never filled, never moved into. */
     private LongSet way = new LongOpenHashSet();
     /** The player's way out to the way through the closing ({@link Lifeline}): kept open while it is the player's. */
@@ -223,7 +227,7 @@ final class EventLevel {
     private float sentBreath = 1;
     private float sentExit;
     private int sentBeat;
-    private BlockPos sentNode;
+    private List<BlockPos> sentNode = List.of();
     private long workNanos;
     private long worstNanos;
 
@@ -342,7 +346,7 @@ final class EventLevel {
         maxLength = Math.max(minLength, (int) Math.round(config.nodeMaxDistance.get() * far));
         planner = new WayPlanner(grid, region, start.getX(), start.getY(), start.getZ(), new WayPlanner.Params(
                 minLength, maxLength, config.nodeMinStraight.get(), config.minDeadEnds.get(),
-                Math.max(config.minDeadEnds.get(), config.maxDeadEnds.get())), seed + 1);
+                Math.max(config.minDeadEnds.get(), config.maxDeadEnds.get()), event.hearts()), seed + 1);
         stage = Stage.PLAN;
     }
 
@@ -393,9 +397,9 @@ final class EventLevel {
         long screeFrom = System.nanoTime();
         carve.forEach(grid::carve);
         fill.forEach(grid::fill);
-        grid.carve(plan.node());
+        plan.nodes().forEach(grid::carve);
         List<Long> exits = new ArrayList<>(tunnel.carve());
-        exits.add(plan.node());
+        exits.addAll(plan.nodes());
         Set<Long> keep = new java.util.HashSet<>(plan.network());
         keep.addAll(tunnel.carve());
         keep.add(start.asLong());
@@ -450,13 +454,16 @@ final class EventLevel {
             hollow.setBlock(pos, Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, level), Materials.FLAGS);
             changedChunks.add(ChunkPos.asLong(pos));
         });
-        BlockPos at = BlockPos.of(plan.node());
-        // Only if the planning had nowhere to go at all would it be the player's own cell: then there is no node.
-        if (!at.equals(start) && !at.equals(start.above())) {
-            hollow.setBlock(at, TremorBlocks.HEART_NODE.get().defaultBlockState(), Materials.FLAGS);
-            changedChunks.add(ChunkPos.asLong(at));
-            node = at;
+        for (long cell : plan.nodes()) {
+            BlockPos at = BlockPos.of(cell);
+            // Only if the planning had nowhere to go at all would it be the player's own cell: then there is no node.
+            if (!at.equals(start) && !at.equals(start.above())) {
+                hollow.setBlock(at, TremorBlocks.HEART_NODE.get().defaultBlockState(), Materials.FLAGS);
+                changedChunks.add(ChunkPos.asLong(at));
+                nodes.add(at);
+            }
         }
+        broken = new boolean[nodes.size()];
         for (long chunk : changedChunks) {
             light.add(hollow.getChunkSource().getLightEngine().waitForPendingTasks(ChunkPos.getX(chunk),
                     ChunkPos.getZ(chunk)));
@@ -526,10 +533,10 @@ final class EventLevel {
                 : plan.length() > maxLength ? String.format(Locale.ROOT, "%d steps away along the way, LONG (more "
                 + "than nodeMaxDistance %d)", plan.length(), maxLength)
                 : plan.length() + " steps away along the way";
-        return String.format(Locale.ROOT, "node %s%s, %s, %.1f blocks in a straight line "
+        return String.format(Locale.ROOT, "%s, %s, %.1f blocks in a straight line "
                         + "(%.1f from the nearest place of the start)%s%s; %s; %d dead ends (%d out of the start, %d "
-                        + "decoy throats); way of %d blocks (%d tries)", node == null ? "none" : text(node),
-                nodeBroken ? " (destroyed)" : "", length, plan.straight(), plan.clearance(),
+                        + "decoy throats); way of %d blocks (%d tries)", hearts(), length, plan.straight(),
+                plan.clearance(),
                 plan.covered() ? ", under the ground" : ", NOT under the ground (nowhere deep enough)",
                 plan.stuck() == 0 ? "" : ", STUCK: " + plan.stuck() + " places walked to without a way on to it",
                 throat, plan.branches(), plan.fromStart(), plan.decoys(), way.size(), plan.tries())
@@ -540,6 +547,26 @@ final class EventLevel {
                 + tunnel.carve().size() + " cells closed, light at its end "
                 + tunnel.glow(centreX, centreZ, start.getY(), boxRadius - 1).values().stream().findFirst()
                 .map(String::valueOf).orElse("none"));
+    }
+
+    /** The hearts, for the log and the status: where, how far along their ways, which are broken, any not placed. */
+    private String hearts() {
+        if (nodes.isEmpty()) {
+            return "node none";
+        }
+        StringBuilder text = new StringBuilder(nodes.size() == 1 ? "node " : nodes.size() + " hearts: ");
+        for (int i = 0; i < nodes.size(); i++) {
+            text.append(i == 0 ? "" : ", ").append(text(nodes.get(i)));
+            if (nodes.size() > 1 && i < plan.lengths().size()) {
+                text.append(" (").append(plan.lengths().get(i)).append(" steps)");
+            }
+            text.append(broken[i] ? " (destroyed)" : "");
+        }
+        if (plan.wanted() > nodes.size()) {
+            text.append(String.format(Locale.ROOT, "; %d of %d hearts wanted, NO ROOM for the rest", nodes.size(),
+                    plan.wanted()));
+        }
+        return text.toString();
     }
 
     /**
@@ -621,6 +648,8 @@ final class EventLevel {
         long begin = System.nanoTime();
         TremorConfig.HollowLevel config = TremorConfig.COMMON.hollow.level;
         ticks++;
+        clock.tick();
+        schedule.pace(clock.pace(ticks, baseSeconds()));
         schedule.tick();
         Vec3 at = player.position();
         String out = out(at);
@@ -695,14 +724,29 @@ final class EventLevel {
      * player, it is the victory; by anybody else, it comes back.
      */
     boolean nodeBroken(ServerPlayer player, BlockPos pos) {
-        if (node == null || nodeBroken || !pos.equals(node)) {
+        int i = nodes.indexOf(pos);
+        if (i < 0 || broken[i]) {
             return false;
         }
         if (player.getUUID().equals(event.player()) && stage == Stage.READY && failure == null && !outcomeCalled
                 && event.outcome() == null) {
-            nodeBroken = true;
-            decided(player, "destroyed the node");
-            Outcomes.victory(player);
+            broken[i] = true;
+            tremor.hollow.HollowManager.heartBroken(player, event);
+            int left = living().size();
+            if (left == 0) {
+                // The last one: the victory, as with one heart.
+                decided(player, nodes.size() == 1 ? "destroyed the node" : "destroyed the last of "
+                        + nodes.size() + " hearts");
+                Outcomes.victory(player);
+            } else {
+                double bonus = TremorConfig.COMMON.hollow.heartBonusSeconds.get();
+                clock.grant(bonus);
+                Outcomes.heart(player);
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Hollow level: %s destroyed heart %d of %d at %s after "
+                                + "%.1f s: %.0f s more, %d left", event.playerName(), nodes.size() - left,
+                        nodes.size(), text(pos), ticks / 20.0, bonus, left));
+                sync(player, true);
+            }
         }
         return true;
     }
@@ -721,9 +765,26 @@ final class EventLevel {
         return tunnel.carve().stream().filter(cell -> CellKey.y(cell) == start.getY()).map(BlockPos::of).toList();
     }
 
-    /** Where the node is, or null while there is none (not placed yet, broken, or the level failed). */
-    BlockPos node() {
-        return nodeBroken ? null : node;
+    /** The hearts not broken yet, in the order planned. */
+    List<BlockPos> living() {
+        List<BlockPos> living = new ArrayList<>(nodes.size());
+        for (int i = 0; i < nodes.size(); i++) {
+            if (!broken[i]) {
+                living.add(nodes.get(i));
+            }
+        }
+        return living;
+    }
+
+    /** The living heart nearest {@code from} in a straight line, or null while there is none. */
+    BlockPos node(Vec3 from) {
+        BlockPos nearest = null;
+        for (BlockPos at : living()) {
+            if (nearest == null || at.distToCenterSqr(from) < nearest.distToCenterSqr(from)) {
+                nearest = at;
+            }
+        }
+        return nearest;
     }
 
     /** Whether the cell is on the way to the node or the player's way out to it: not filled, not moved into. */
@@ -737,7 +798,7 @@ final class EventLevel {
     }
 
     boolean isNode(BlockPos pos) {
-        return pos.equals(node);
+        return nodes.contains(pos);
     }
 
     /**
@@ -780,6 +841,13 @@ final class EventLevel {
                 outcomeCalled || event.outcome() != null ? "stopped (outcome)" : running() ? "running" : "waiting",
                 ticks == 0 ? 0 : workNanos / 1e6 / ticks, worstNanos / 1e6, prepareMillis, prepareTicks,
                 millis(Stage.PLAN)));
+        if (nodes.size() > 1) {
+            text.append(String.format(Locale.ROOT, "\n  hearts: %d of %d broken, %d beating in turn (a beat every "
+                            + "%.1f ticks), %.1f s added, the time left %.0f%% (%.1f s), the closing at %.0f%% of its "
+                            + "pace", nodes.size() - living().size(), nodes.size(), living().size(),
+                    schedule.beatTicks() / (double) Math.max(1, living().size()), clock.addedSeconds(),
+                    100 * breath(), breath() * baseSeconds(), 100 * clock.pace()));
+        }
         return text.toString();
     }
 
@@ -791,11 +859,12 @@ final class EventLevel {
      * after. What it found, for the command.
      */
     String walk(ServerPlayer player, int steps) {
-        if (node == null || nodeBroken || stage != Stage.READY || failure != null || snapshotMin == null) {
+        List<BlockPos> living = living();
+        if (living.isEmpty() || stage != Stage.READY || failure != null || snapshotMin == null) {
             return "No node to walk to";
         }
         BlockPos feet = player.blockPosition();
-        if (feet.equals(node)) {
+        if (living.contains(feet)) {
             return "You are at the node";
         }
         if (feet.getX() < snapshotMin.getX() || feet.getY() < snapshotMin.getY() || feet.getZ() < snapshotMin.getZ()
@@ -809,10 +878,19 @@ final class EventLevel {
             // A debug command: all at once.
         }
         VoxelGrid now = read.grid();
-        now.carve(node.asLong());
+        living.forEach(at -> now.carve(at.asLong()));
         WayPlanner.Walk walk = WayPlanner.distances(now, feet.getX(), feet.getY(), feet.getZ(),
                 WALK_LENGTHS * maxLength);
-        int length = walk.distance(node.getX(), node.getY(), node.getZ());
+        // To the nearest living heart on foot, or, if none is reached, to the nearest in a straight line.
+        BlockPos node = node(player.position());
+        int length = -1;
+        for (BlockPos at : living) {
+            int reached = walk.distance(at.getX(), at.getY(), at.getZ());
+            if (reached >= 0 && (length < 0 || reached < length)) {
+                node = at;
+                length = reached;
+            }
+        }
         if (length < 0) {
             BlockPos closest = feet;
             for (int i = 0; i < walk.reached(); i++) {
@@ -830,7 +908,8 @@ final class EventLevel {
             path.add(0, BlockPos.of(key(now, at)));
         }
         String found = String.format(Locale.ROOT, "The node at %s is %d steps on foot from %s (%.1f blocks in a "
-                + "straight line)", text(node), length, text(feet), Math.sqrt(feet.distSqr(node)));
+                + "straight line)%s", text(node), length, text(feet), Math.sqrt(feet.distSqr(node)),
+                living.size() > 1 ? ", the nearest of " + living.size() + " hearts left" : "");
         if (steps <= 0) {
             return found;
         }
@@ -838,7 +917,10 @@ final class EventLevel {
         BlockPos stand = path.get(to);
         BlockPos next = path.get(to + 1);
         float yaw = (float) Math.toDegrees(Math.atan2(-(next.getX() - stand.getX()), next.getZ() - stand.getZ()));
-        player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, 10);
+        // At the cell before the node, looking at it (so that it can be broken at once); else a little down the way.
+        float pitch = next.equals(node) ? (float) Math.toDegrees(Math.atan2(stand.getY() + player.getEyeHeight()
+                - next.getY() - 0.5, Math.hypot(next.getX() - stand.getX(), next.getZ() - stand.getZ()))) : 10;
+        player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, pitch);
         return found + String.format(Locale.ROOT, "; moved %d steps to %s, %d left", to, text(stand), length - to);
     }
 
@@ -877,9 +959,11 @@ final class EventLevel {
 
     /** Puts the node back if it is gone (not broken by the player: something else took it). */
     private void keepNode(ServerPlayer player) {
-        if (node != null && !nodeBroken && !hollow.getBlockState(node).is(TremorBlocks.HEART_NODE)
-                && !player.getBoundingBox().intersects(new AABB(node))) {
-            hollow.setBlock(node, TremorBlocks.HEART_NODE.get().defaultBlockState(), Materials.FLAGS);
+        for (BlockPos node : living()) {
+            if (!hollow.getBlockState(node).is(TremorBlocks.HEART_NODE)
+                    && !player.getBoundingBox().intersects(new AABB(node))) {
+                hollow.setBlock(node, TremorBlocks.HEART_NODE.get().defaultBlockState(), Materials.FLAGS);
+            }
         }
     }
 
@@ -889,29 +973,33 @@ final class EventLevel {
      * player (the defeat). Always 1 with the limit off (0).
      */
     double breath() {
-        double seconds = nightmare ? tremor.hollow.Nightmare.SECONDS
+        return clock.breath(ticks, baseSeconds());
+    }
+
+    /** The time given on arrival (seconds; 0 or less: no limit), before any heart added to it. */
+    private double baseSeconds() {
+        return nightmare ? tremor.hollow.Nightmare.SECONDS
                 : Difficulty.current().hollowSeconds(TremorConfig.COMMON.hollow.level.breathSeconds.get())
                         * tremor.hollow.Marks.breathFactor(marks);
-        return seconds <= 0 ? 1 : Math.max(0, 1 - ticks / (seconds * 20));
     }
 
     /** Sends the state when it is due ({@code force}: now). */
     private void sync(ServerPlayer player, boolean force) {
-        BlockPos shown = nodeBroken ? null : node;
+        List<BlockPos> shown = living();
         float sink = (float) mire.sink();
         int beat = schedule.beatTicks();
         float breath = (float) breath();
         float exit = (float) exit(player);
         long since = ticks - sentTick;
         if (!force && since < SYNC_TICKS && Objects.equals(shown, sentNode) && beat == sentBeat
-                && (since < SINK_SYNC_TICKS || Math.abs(sink - sentSink) < SINK_STEP)
+                && (since < SINK_SYNC_TICKS || Math.abs(sink - sentSink) < SINK_STEP && !clock.ramping())
                 && Math.ceil(breath * 10) == Math.ceil(sentBreath * 10)
                 && Math.abs(exit - sentExit) < EXIT_STEP && (exit == 0) == (sentExit == 0)) {
             return;
         }
         PacketDistributor.sendToPlayer(player, new TremorHollowStatePayload(id, true,
                 new tremor.core.math.Vec3(centreX, centreY, centreZ), (float) boxRadius, (float) schedule.radius(),
-                shown, beat, sink, breath, exit,
+                shown, nodes.size(), beat, sink, breath, exit,
                 TremorConfig.COMMON.marks.enabled.get() ? marks : 0, hollow.getGameTime()));
         sentTick = ticks;
         sentExit = exit;

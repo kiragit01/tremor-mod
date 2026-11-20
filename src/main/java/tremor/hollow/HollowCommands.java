@@ -19,14 +19,16 @@ import java.util.Locale;
 /**
  * The hollow's debug commands under {@code /tremor} (SPEC 14.1), added by {@link tremor.command.TremorCommands}:
  * <ul>
- *   <li>{@code hollow enter}: starts an event for the executing player where the player stands (the copy, then the
- *   move in);</li>
+ *   <li>{@code hollow enter [hearts <1..3>]}: starts an event for the executing player where the player stands (the
+ *   copy, then the move in), with that many hearts (as for a tremor of that mass; one with
+ *   {@code hollow.heartsByMass} off);</li>
  *   <li>{@code hollow leave}: moves the executing player back out (an event still copying just stops);</li>
  *   <li>{@code hollow status}: the events, their phases, what the copying and clearing cost, the blocks their
  *   players placed, the level inside (the node and the network of ways to it: steps along the way, blocks in a straight
  *   line, the dead ends, the throat; the closing, the noise, the sinking, what the preparation cost:
  *   {@link HollowLevels#describe}), and who is in the hollow;</li>
- *   <li>{@code hollow tonode}: moves the executing player next to the node of their level (debug, autotests);</li>
+ *   <li>{@code hollow tonode}: moves the executing player next to the nearest living heart of their level (debug,
+ *   autotests);</li>
  *   <li>{@code hollow walk [steps]}: walks the copy as it is now from the executing player to the node of their level
  *   (the steps on foot, or how close it gets), and moves the player that many steps along the walk (debug, autotests:
  *   the way to the node is open, the closing has not shut it);</li>
@@ -40,7 +42,10 @@ public final class HollowCommands {
     /** {@code /tremor hollow <enter|leave|status|tonode|walk [steps]>} */
     public static LiteralArgumentBuilder<CommandSourceStack> hollow() {
         return Commands.literal("hollow")
-                .then(Commands.literal("enter").executes(HollowCommands::enter))
+                .then(Commands.literal("enter").executes(ctx -> enter(ctx, 1))
+                        .then(Commands.literal("hearts").then(Commands.argument("count",
+                                IntegerArgumentType.integer(1, HollowEvent.MAX_HEARTS))
+                                .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"))))))
                 .then(Commands.literal("leave").executes(HollowCommands::leave))
                 .then(Commands.literal("status").executes(HollowCommands::status))
                 .then(Commands.literal("tonode").executes(HollowCommands::toNode))
@@ -59,19 +64,19 @@ public final class HollowCommands {
         return Commands.literal("restore").executes(HollowCommands::restore);
     }
 
-    private static int enter(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
+    private static int enter(CommandContext<CommandSourceStack> ctx, int hearts) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         HollowEvent event;
         try {
-            event = HollowManager.enter(player);
+            event = HollowManager.enter(player, Origin.of(player), hearts);
         } catch (HollowManager.Refusal refusal) {
             ctx.getSource().sendFailure(Component.literal(refusal.getMessage()));
             return 0;
         }
         HollowBox box = event.box();
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                "Into the hollow: copying %d x %d x %d blocks into slot %d", box.sizeX(), box.sizeY(), box.sizeZ(),
-                event.slot())), false);
+                "Into the hollow: copying %d x %d x %d blocks into slot %d, %d heart%s", box.sizeX(), box.sizeY(),
+                box.sizeZ(), event.slot(), event.hearts(), event.hearts() == 1 ? "" : "s")), false);
         return 1;
     }
 
@@ -108,7 +113,7 @@ public final class HollowCommands {
     private static int toNode(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         HollowEvent event = HollowManager.event(player);
-        net.minecraft.core.BlockPos node = event == null ? null : HollowLevels.node(event);
+        net.minecraft.core.BlockPos node = event == null ? null : HollowLevels.node(event, player.position());
         if (node == null || !HollowDimension.is(player.serverLevel())) {
             ctx.getSource().sendFailure(Component.literal("No node: you are not in a hollow with one"));
             return 0;

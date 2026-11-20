@@ -19,6 +19,10 @@ import tremor.network.TremorHollowStatePayload;
  * flares and the heart beats with every beat of the node. In its last quarter the bar and the words tremble and the
  * throb grows (texture {@code textures/gui/hollow_time.png}). When it is gone, the ground takes the player (the defeat).
  * Drawn once the player in a hollow has used some of the time (with the limit off it stays 1 and nothing is drawn).
+ * The bar follows the time it is sent smoothly ({@value #EASE_TICKS} ticks behind at most), so the time a broken heart
+ * adds fills it over a second rather than in a jump. A hollow of several hearts (merged tremors) shows one pip per
+ * heart right of the frame, cut from the heart node's own texture ({@code textures/gui/hollow_hearts.png}): whole while
+ * it lives, cracking dark over a few frames once it is broken.
  * Render thread only.
  */
 public final class HollowTimeBar {
@@ -53,6 +57,22 @@ public final class HollowTimeBar {
     /** The hollow event the marks were told for, and the time it was first seen. */
     private static int noticeEvent = Integer.MIN_VALUE;
     private static double noticeStart;
+    /** The bar eases toward the time it is sent with this time constant (ticks). */
+    private static final double EASE_TICKS = 4;
+    /** The event the bar is shown for, the time it shows, and the game time of that. */
+    private static int barEvent = Integer.MIN_VALUE;
+    private static double shownLeft;
+    private static double shownTime;
+    /** The pips: texture, size, gap, the frames of a pip cracking (0 whole .. last broken) and ticks per frame. */
+    private static final ResourceLocation PIPS = ResourceLocation.fromNamespaceAndPath(Tremor.MODID,
+            "textures/gui/hollow_hearts.png");
+    private static final int PIP = 9;
+    private static final int PIP_GAP = 2;
+    private static final int PIP_FRAMES = 5;
+    private static final double CRACK_TICKS = 3;
+    /** Hearts known broken, and when the last of them began to crack. */
+    private static int pipBroken;
+    private static double crackStart = Double.NEGATIVE_INFINITY;
 
     private HollowTimeBar() {
     }
@@ -74,12 +94,23 @@ public final class HollowTimeBar {
         }
         double time = (double) mc.level.getGameTime() + delta.getGameTimeDeltaPartialTick(false); // in doubles: see ClientTremor
         marks(graphics, mc, state, time);
-        if (!(state.breath() < 1)) {
+        if (!(state.breath() < 1) && state.nodes().size() == state.hearts()) {
+            // Not before some of the time is used (a heart's time may fill it over the top later: still drawn).
             return;
         }
-        double left = Mth.clamp(state.breath(), 0, 1);
-        // A throb on every beat of the node: sharp at the beat, fading before the next.
-        int beat = Math.max(1, state.beatTicks());
+        double target = Mth.clamp(state.breath(), 0, 1);
+        if (state.event() != barEvent || time < shownTime) {
+            barEvent = state.event();
+            shownLeft = target;
+            pipBroken = state.hearts() - state.nodes().size();
+            crackStart = Double.NEGATIVE_INFINITY;
+        } else {
+            shownLeft += (target - shownLeft) * (1 - Math.exp(-(time - shownTime) / EASE_TICKS));
+        }
+        shownTime = time;
+        double left = shownLeft;
+        // A throb on every beat of a heart: sharp at the beat, fading before the next (several beat in turn).
+        int beat = Math.max(1, state.beatTicks() / Math.max(1, state.nodes().size()));
         double throb = Math.exp(-6 * ((time % beat) / beat));
         double danger = 1 - left;
         int dx = 0;
@@ -109,6 +140,9 @@ public final class HollowTimeBar {
         // The frame of stone and roots over it.
         graphics.blit(TEXTURE, x - FRAME_INSET_X, y - FRAME_INSET_Y, 0, 0, FRAME_WIDTH, FRAME_HEIGHT, TEXTURE_SIZE,
                 TEXTURE_HEIGHT);
+        if (state.hearts() > 1) {
+            pips(graphics, state, x - FRAME_INSET_X + FRAME_WIDTH + PIP_GAP + 1, y + HEIGHT / 2 - PIP / 2, time);
+        }
         // The heart in the middle, beating with the node.
         int hx = graphics.guiWidth() / 2 - HEART / 2 + dx;
         int hy = y + HEIGHT / 2 - HEART / 2;
@@ -124,6 +158,23 @@ public final class HollowTimeBar {
         int red = lerp(120, 230, Math.min(1, glow + 0.3 * danger));
         graphics.drawString(mc.font, label, graphics.guiWidth() / 2 - textWidth / 2 + dx,
                 y - FRAME_INSET_Y - 10 + dy, color(red, 12, 12), true);
+    }
+
+    /**
+     * One pip per heart from {@code x, y}, the broken ones first: whole, or cracked and dark; the one broken last
+     * cracks over a few frames from the moment the client hears of it.
+     */
+    private static void pips(GuiGraphics graphics, TremorHollowStatePayload state, int x, int y, double time) {
+        int broken = Math.max(0, state.hearts() - state.nodes().size());
+        if (broken > pipBroken) {
+            crackStart = time;
+        }
+        pipBroken = broken;
+        for (int i = 0; i < state.hearts(); i++) {
+            int frame = i >= broken ? 0 : i < broken - 1 ? PIP_FRAMES - 1
+                    : (int) Math.min(PIP_FRAMES - 1, 1 + Math.max(0, time - crackStart) / CRACK_TICKS);
+            graphics.blit(PIPS, x + i * (PIP + PIP_GAP), y, frame * PIP, 0, PIP, PIP, 64, 16);
+        }
     }
 
     /**

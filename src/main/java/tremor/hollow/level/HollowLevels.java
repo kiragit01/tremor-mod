@@ -162,10 +162,13 @@ public final class HollowLevels {
         return level == null ? java.util.List.of() : level.tunnel();
     }
 
-    /** The node of the level of {@code event} ({@code /tremor hollow tonode}), or null if there is none. */
-    public static BlockPos node(HollowEvent event) {
+    /**
+     * The living heart of the level of {@code event} nearest {@code from} ({@code /tremor hollow tonode}), or null if
+     * there is none.
+     */
+    public static BlockPos node(HollowEvent event, net.minecraft.world.phys.Vec3 from) {
         EventLevel level = LEVELS.get(event);
-        return level == null ? null : level.node();
+        return level == null ? null : level.node(from);
     }
 
     /**

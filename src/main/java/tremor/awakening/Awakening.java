@@ -701,7 +701,7 @@ final class Awakening {
                 return;
             }
             try {
-                hollowEvent = HollowManager.enter(player);
+                hollowEvent = HollowManager.enter(player, tremor.hollow.Origin.of(player), mass());
             } catch (HollowManager.Refusal refusal) {
                 Tremor.LOGGER.warn("Awakening #{}: {} cannot be swallowed into the hollow: {}", id, targetName,
                         refusal.getMessage());
@@ -784,6 +784,12 @@ final class Awakening {
         return ambush && phase == Phase.SWALLOWING && hollowEvent == null;
     }
 
+    /** The mass of its entity (merged tremors), 1 without one: the hollow it swallows into has as many hearts. */
+    private int mass() {
+        tremor.entity.TremorRuntime runtime = entity == 0 ? null : TremorManager.byInstance(level, entity);
+        return runtime == null || runtime.entity() == null ? 1 : runtime.entity().mass();
+    }
+
     /** The hollow takes the target from where they stepped in, the screen going dark. */
     private void swallow(ServerPlayer player) {
         if (bog) {
@@ -792,7 +798,7 @@ final class Awakening {
         try {
             hollowEvent = HollowManager.enter(player, new tremor.hollow.Origin(level.dimension(),
                     new net.minecraft.world.phys.Vec3(focus.x(), focus.y(), focus.z()), player.getYRot(),
-                    player.getXRot()));
+                    player.getXRot()), mass());
         } catch (HollowManager.Refusal refusal) {
             Tremor.LOGGER.warn("Ambush #{}: {} cannot be swallowed into the hollow: {}", id, targetName,
                     refusal.getMessage());

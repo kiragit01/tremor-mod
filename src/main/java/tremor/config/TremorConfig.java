@@ -722,6 +722,8 @@ public final class TremorConfig {
         public final ModConfigSpec.IntValue settleTicks;
         public final ModConfigSpec.IntValue maxEvents;
         public final ModConfigSpec.IntValue playerLight;
+        public final ModConfigSpec.BooleanValue heartsByMass;
+        public final ModConfigSpec.DoubleValue heartBonusSeconds;
         public final HollowLevel level;
 
         Hollow(ModConfigSpec.Builder b) {
@@ -749,6 +751,11 @@ public final class TremorConfig {
                             "walls next to them without one; 0 for none. Shader packs show a faint light each their own",
                             "way, some far darker than vanilla")
                     .translation(KEY + "hollow.playerLight").defineInRange("playerLight", 3, 0, 15);
+            heartsByMass = b.comment("A hollow has as many hearts as tremors merged into the one that took the player",
+                            "(1 to 3), all to be broken; false: always one")
+                    .translation(KEY + "hollow.heartsByMass").define("heartsByMass", true);
+            heartBonusSeconds = b.comment("Each heart broken while others are left adds this much time (seconds)")
+                    .translation(KEY + "hollow.heartBonusSeconds").defineInRange("heartBonusSeconds", 10.0, 0.0, 600.0);
             level = new HollowLevel(b);
             b.pop();
         }
