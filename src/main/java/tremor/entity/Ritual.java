@@ -312,7 +312,7 @@ public final class Ritual {
             return;
         }
         if (!there) {
-            end(level, state, "its player is gone");
+            end(level, state, "its player is gone", true);
             return;
         }
         if (now - state.started > RitualRules.GIVE_UP_TICKS) {
@@ -779,6 +779,11 @@ public final class Ritual {
      * was flowing into another is gone with it; the oil lets go.
      */
     private static void end(ServerLevel level, State state, String why) {
+        end(level, state, why, false);
+    }
+
+    /** {@link #end}; {@code gone}: its player left, the multitude goes down at once instead of wandering on. */
+    private static void end(ServerLevel level, State state, String why, boolean gone) {
         RITUALS.remove(level);
         for (Pour pour : state.pours) {
             if (pour.giver().entity() != null) {
@@ -797,6 +802,10 @@ public final class Ritual {
                 member.forceStage(Stage.DORMANT); // it has what it came for
             }
             member.setAi(true);
+            if (gone) {
+                entity.setLeaving(true); // nobody left to come for: it sinks and is gone, as a leaving one does
+                member.dropTarget(entity);
+            }
         }
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(state.player);
         state.bog.close(player); // the oil lets go and draws back, the ground it softened comes back
