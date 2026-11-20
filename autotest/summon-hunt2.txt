@@ -42,7 +42,7 @@ cmd effect give @s minecraft:resistance 99999 4 true
 cmd effect give @s minecraft:saturation 99999 0 true
 cmd clear @s
 hud off
-config awakening.reachDistance 3
+config awakening.catchDistance 3
 config summon.enabled false
 log --- trial 0: walk mass 2, lane z -935
 cmd tp @s 240.5 201.0 -935.5 -90 0

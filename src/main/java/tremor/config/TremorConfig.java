@@ -761,7 +761,7 @@ public final class TremorConfig {
                             "(1 to 3), all to be broken; false: always one")
                     .translation(KEY + "hollow.heartsByMass").define("heartsByMass", true);
             heartBonusSeconds = b.comment("Each heart broken while others are left adds this much time (seconds)")
-                    .translation(KEY + "hollow.heartBonusSeconds").defineInRange("heartBonusSeconds", 10.0, 0.0, 600.0);
+                    .translation(KEY + "hollow.heartBonusSeconds").defineInRange("heartBonusSeconds", 20.0, 0.0, 600.0);
             level = new HollowLevel(b);
             b.pop();
         }

@@ -21,8 +21,8 @@ public final class Marks {
     static final double CLOSE_PER = 0.1;
     static final double CLOSE_MAX = 1.8;
     /** This much less time per mark after the first, at least {@value #BREATH_MIN} of it. */
-    static final double BREATH_PER = 0.07;
-    static final double BREATH_MIN = 0.6;
+    static final double BREATH_PER = 0.035;
+    static final double BREATH_MIN = 0.8;
     /**
      * The hollow's complications come one at a time, in this order, so that a player learns them one by one (the
      * owner, 2026-11-20: the hollow answers the marks with more variety; provisional): side pockets with things out
