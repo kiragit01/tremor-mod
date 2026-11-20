@@ -95,7 +95,7 @@ public final class HollowCommands {
                                                 IntegerArgumentType.getInteger(ctx, "blocks"))))))
                 .then(Commands.literal("atsleeper")
                         .then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
-                                .then(Commands.argument("along", DoubleArgumentType.doubleArg(-8, 8))
+                                .then(Commands.argument("along", DoubleArgumentType.doubleArg(-12, 12))
                                         .then(Commands.argument("out", DoubleArgumentType.doubleArg(0, 4))
                                                 .executes(ctx -> atSleeper(ctx, ""))
                                                 .then(Commands.literal("wake").executes(ctx -> atSleeper(ctx, "wake")))
