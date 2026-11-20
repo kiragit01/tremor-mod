@@ -42,10 +42,15 @@ public final class HollowCommands {
     /** {@code /tremor hollow <enter|leave|status|tonode|walk [steps]>} */
     public static LiteralArgumentBuilder<CommandSourceStack> hollow() {
         return Commands.literal("hollow")
-                .then(Commands.literal("enter").executes(ctx -> enter(ctx, 1))
+                .then(Commands.literal("enter").executes(ctx -> enter(ctx, 1, false))
                         .then(Commands.literal("hearts").then(Commands.argument("count",
                                 IntegerArgumentType.integer(1, HollowEvent.MAX_HEARTS))
-                                .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"))))))
+                                .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"), false))))
+                        .then(Commands.literal("nightmare").executes(ctx -> enter(ctx, 1, true))
+                                .then(Commands.literal("hearts").then(Commands.argument("count",
+                                        IntegerArgumentType.integer(1, HollowEvent.MAX_HEARTS))
+                                        .executes(ctx -> enter(ctx, IntegerArgumentType.getInteger(ctx, "count"),
+                                                true))))))
                 .then(Commands.literal("leave").executes(HollowCommands::leave))
                 .then(Commands.literal("status").executes(HollowCommands::status))
                 .then(Commands.literal("tonode").executes(HollowCommands::toNode))
@@ -64,8 +69,15 @@ public final class HollowCommands {
         return Commands.literal("restore").executes(HollowCommands::restore);
     }
 
-    private static int enter(CommandContext<CommandSourceStack> ctx, int hearts) throws CommandSyntaxException {
+    private static int enter(CommandContext<CommandSourceStack> ctx, int hearts, boolean nightmare)
+            throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
+        // As after a frenzy over shards (Nightmare): a nightmare kills whatever awakening.lethal says.
+        if (nightmare) {
+            Nightmare.mark(player.getUUID());
+        } else {
+            Nightmare.clear(player.getUUID());
+        }
         HollowEvent event;
         try {
             event = HollowManager.enter(player, Origin.of(player), hearts);
@@ -75,8 +87,9 @@ public final class HollowCommands {
         }
         HollowBox box = event.box();
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                "Into the hollow: copying %d x %d x %d blocks into slot %d, %d heart%s", box.sizeX(), box.sizeY(),
-                box.sizeZ(), event.slot(), event.hearts(), event.hearts() == 1 ? "" : "s")), false);
+                "Into the hollow: copying %d x %d x %d blocks into slot %d, %d heart%s%s", box.sizeX(), box.sizeY(),
+                box.sizeZ(), event.slot(), event.hearts(), event.hearts() == 1 ? "" : "s",
+                nightmare ? ", a nightmare" : "")), false);
         return 1;
     }
 

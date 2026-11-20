@@ -21,6 +21,13 @@ public final class Nightmare {
     public static final double CLOSE_FACTOR = 4;
     /** The time in the hollow (seconds). */
     public static final double SECONDS = 30;
+    /**
+     * Each heart broken while others are left gives this much more time (seconds; a frenzy over 2 or 3 shards makes a
+     * nightmare of as many hearts): the nightmare's own, in place of {@code hollow.heartBonusSeconds}, so that a clean
+     * run on foot to all of them, the hearts broken by hand, ends with some 10 seconds to spare (measured,
+     * {@code autotest/nightmare-measure.txt}). With the far nodes of a nightmare, 10 seconds a heart could not be won.
+     */
+    public static final double HEART_SECONDS = 30;
     /** The soft ground starts after this long standing still, and pulls the player in over this long (seconds). */
     public static final double STILL_SECONDS = 1.5;
     public static final double SINK_SECONDS = 5;

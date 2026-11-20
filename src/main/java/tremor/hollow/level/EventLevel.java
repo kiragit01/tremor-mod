@@ -739,7 +739,8 @@ final class EventLevel {
                         + nodes.size() + " hearts");
                 Outcomes.victory(player);
             } else {
-                double bonus = TremorConfig.COMMON.hollow.heartBonusSeconds.get();
+                double bonus = nightmare ? tremor.hollow.Nightmare.HEART_SECONDS
+                        : TremorConfig.COMMON.hollow.heartBonusSeconds.get();
                 clock.grant(bonus);
                 Outcomes.heart(player);
                 Tremor.LOGGER.info(String.format(Locale.ROOT, "Hollow level: %s destroyed heart %d of %d at %s after "
