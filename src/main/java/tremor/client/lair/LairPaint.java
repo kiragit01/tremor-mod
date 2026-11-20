@@ -283,7 +283,7 @@ public final class LairPaint {
         if (k.faces.size() > 16000) {
             k.faces.clear(); // the ground has changed many times over (a crater dug): what is still there is asked again
         }
-        double seconds = now / 20, black = LairRules.black(radius), soaked = LairRules.soaked(radius);
+        double seconds = now / 20, black = black(seen, radius), soaked = soaked(seen, radius);
         int span = 2 * k.half + 1;
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         for (int n = 0; n < k.count; n++) {
@@ -342,6 +342,13 @@ public final class LairPaint {
             if (radius <= 0 || dx * dx + dz * dz > (radius + MORE) * (radius + MORE)) {
                 continue;
             }
+            // Only where the stain lies: on the ground it has followed in this column and down the faces under it.
+            // Without this a pool darkened every hill under it however deep (the sleepers of a lair's cave 25 blocks
+            // below a pool left by a test came out black cut-outs, and were taken for unlit).
+            int column = column(k, x, z);
+            if (column >= 0 && k.ground[column] != NONE && (y > k.ground[column] + 2 || y < k.ground[column] - SIDE_DOWN)) {
+                continue;
+            }
             long key = BlockPos.asLong(x, y, z);
             float need = k.needs.get(key);
             if (Float.isNaN(need)) {
@@ -352,10 +359,25 @@ public final class LairPaint {
                 k.needs.put(key, need);
             }
             dark = Math.max(dark, DAMP * Mth.clamp(radius - need, 0, 1)
-                    + (SOAKED - DAMP) * Mth.clamp(LairRules.soaked(radius) - need + 0.5, 0, 1)
-                    + (BLACKEST - SOAKED) * Mth.clamp(LairRules.black(radius) - need + 0.5, 0, 1));
+                    + (SOAKED - DAMP) * Mth.clamp(soaked(seen, radius) - need + 0.5, 0, 1)
+                    + (BLACKEST - SOAKED) * Mth.clamp(black(seen, radius) - need + 0.5, 0, 1));
         }
         return (int) Math.round(255 * (1 - dark));
+    }
+
+    /**
+     * How far the black itself reaches of a stain of {@code radius}: a lair's keeps to its middle
+     * ({@link LairRules#black}); the stain round the mouth of a lair in the world is black nearly to its ragged
+     * edge, a thin soaked and damp fringe round it (it is the mouth's mark on the meadow, not a crater's wet ground).
+     */
+    private static double black(LairClient.Seen seen, double radius) {
+        return (seen.p.flags() & TremorLairPayload.WORLD) != 0 ? Math.max(LairRules.black(radius), radius - 1.2)
+                : LairRules.black(radius);
+    }
+
+    private static double soaked(LairClient.Seen seen, double radius) {
+        return (seen.p.flags() & TremorLairPayload.WORLD) != 0 ? Math.max(LairRules.soaked(radius), radius - 0.5)
+                : LairRules.soaked(radius);
     }
 
     /**

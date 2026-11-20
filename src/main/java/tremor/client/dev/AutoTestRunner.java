@@ -189,6 +189,8 @@ final class AutoTestRunner {
     private String pendingShot;
     private int shotSerial;
     private volatile int shotSaved;
+    /** {@code lookat lair}: the camera is kept turned along the nearest lair's way, inward (1) or out (-1); 0: not. */
+    private int steer;
     /** The {@code every} step's period in ticks (0: off), and its prefix. */
     private int everyTicks;
     private String everyPrefix;
@@ -772,6 +774,34 @@ final class AutoTestRunner {
             return;
         }
         releaseMouse();
+        if (steer != 0 && mc.player != null && mc.level != null) {
+            // A walker's eyes along the lair's way: toward a point a few steps on, turned to it a part of the way a tick.
+            double[] to = steer == 2 ? null : tremor.client.lair.WorldLairClient.ahead(mc.level, mc.player.getX(),
+                    mc.player.getY(), mc.player.getZ(), steer > 0, 4);
+            if (steer == 2) {
+                // The nearest small one of a lair: where a player turns when one comes up beside them.
+                net.minecraft.world.entity.Entity mini = null;
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    if (e instanceof tremor.lair.MiniTremor && (mini == null || e.distanceToSqr(mc.player)
+                            < mini.distanceToSqr(mc.player))) {
+                        mini = e;
+                    }
+                }
+                to = mini == null ? null : new double[]{mini.getX(), mini.getY() + 0.5, mini.getZ()};
+            }
+            if (to != null) {
+                double dx = to[0] - mc.player.getX(), dy = to[1] - mc.player.getEyeY(), dz = to[2] - mc.player.getZ();
+                float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                float pitch = (float) Math.toDegrees(-Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+                float turn = net.minecraft.util.Mth.wrapDegrees(yaw - mc.player.getYRot());
+                look(mc.player, mc.player.getYRot() + net.minecraft.util.Mth.clamp(turn, -14, 14),
+                        mc.player.getXRot() + net.minecraft.util.Mth.clamp((steer == 2 ? pitch : pitch * 0.7f)
+                                - mc.player.getXRot(), -6, 6));
+                if (steer != 2 && mc.player.horizontalCollision && mc.player.onGround()) {
+                    mc.player.jumpFromGround(); // up a step, as a player taps jump (the harness keeps auto-jump off)
+                }
+            }
+        }
         // A frame of the sparse film, unless a screenshot step's own frame is waiting (it is never displaced).
         if (everyTicks > 0 && tick % everyTicks == 0 && pendingShot == null) {
             int n = everyCount.merge(everyPrefix, 1, Integer::sum) - 1;
@@ -850,6 +880,12 @@ final class AutoTestRunner {
             case LOOK -> look(player, step.yaw(), step.pitch());
             case LOOKAT -> {
                 String[] xyz = step.text().split(" ");
+                if (step.text().startsWith("lair ")) {
+                    steer = step.text().endsWith(" in") ? 1 : step.text().endsWith("out") ? -1
+                            : step.text().endsWith("mini") ? 2 : 0;
+                    report.line("lookat " + step.text() + "; " + tremor.client.lair.WorldLairClient.cost());
+                    break;
+                }
                 if (step.text().equals("tremor")) {
                     // A film's camera on a tremor whose way the script cannot know (the ritual's huge one).
                     tremor.client.ClientTremor.RenderState biggest = null;

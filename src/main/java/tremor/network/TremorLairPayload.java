@@ -24,8 +24,10 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
                                 long t1, int stage, float wet, int flags) implements CustomPacketPayload {
     public static final int STATE = 0, GONE = 1, SINK = 2, RELEASE = 3;
     public static final int DIGGING = 1;
-    /** Of a lair in the world: the stain round its tunnel's hole (and what the seismograph points to). */
+    /** Of a lair in the world: the stain round its mouth (and what the seismograph points to). */
     public static final int WORLD = 2;
+    /** A lair in the world itself, for the client that draws its veins and its heart ({@link #heart}). */
+    public static final int HEART = 4;
 
     public static final Type<TremorLairPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "lair"));
@@ -49,6 +51,24 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
             buf -> new TremorLairPayload(buf.readByte(), buf.readVarInt(), buf.readDouble(), buf.readDouble(),
                     buf.readDouble(), buf.readLong(), buf.readFloat(), buf.readLong(), buf.readFloat(), buf.readLong(),
                     buf.readByte(), buf.readFloat(), buf.readByte()));
+
+    /**
+     * A lair in the world (kind {@link #HEART}): its mouth at {@code x, y, z} (the first air over the ground there),
+     * its seed and sizes (its shape follows from them, {@code tremor.core.lair.LairShape}), the heart's stage (-1: it
+     * is gone), the game time of its next beat and the ticks between beats. In the stains' record, so that no packet
+     * is added: {@code r0} carries the sizes, {@code t0} the next beat, {@code r1} the ticks between beats.
+     */
+    public static TremorLairPayload heart(int id, int x, int y, int z, long seed, int chambers, int sleepers,
+                                          int sentries, int caches, int stage, long nextBeat, int period) {
+        return new TremorLairPayload(HEART, id, x, y, z, seed, chambers | sleepers << 4 | sentries << 8 | caches << 12,
+                nextBeat, period, 0, stage, 0, WORLD);
+    }
+
+    /** Of a {@link #HEART}: how many caves, sleepers round the heart, sleepers in each other cave, caches. */
+    public int[] sizes() {
+        int packed = (int) r0;
+        return new int[]{packed & 15, packed >> 4 & 15, packed >> 8 & 15, packed >> 12 & 15};
+    }
 
     /** A word about lair {@code id} that needs nothing else: it is gone, or the player sinks or is let go. */
     public static TremorLairPayload of(int kind, int id) {

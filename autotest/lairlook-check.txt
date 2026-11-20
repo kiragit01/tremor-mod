@@ -1,0 +1,372 @@
+# The lair in the world, second version (proto/lairlook), everything once, to check it: the lair carved in the meadow's
+# stone; a look round it as it is (d_*) and with night vision (n_*: its shape); the way in on foot along it, torches
+# put down beforehand (w_*); the touch, the first wave and small ones struck (e_*); the finale (f_*); the node and the run
+# out with the lair closing behind (g_*); the mouth shutting (h_*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairlook-check.txt
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
+hud off
+log --- a look round, as it is
+cmd tremor worldlair go entrance
+wait 40
+screenshot d_entrance
+cmd tremor worldlair go mouth
+wait 40
+screenshot d_mouth
+cmd tremor worldlair go way 2000 in
+wait 40
+screenshot d_lip
+cmd tremor worldlair go way 212 in
+wait 40
+screenshot d_descent1
+cmd tremor worldlair go way 194 in
+wait 40
+screenshot d_descent2
+cmd tremor worldlair go way 176 in
+wait 40
+screenshot d_descent3
+cmd tremor worldlair go cave 1
+wait 40
+screenshot d_cave1
+cmd tremor worldlair go cave 2
+wait 40
+screenshot d_cave2
+cmd tremor worldlair go cave 3
+wait 40
+screenshot d_cave3
+cmd tremor worldlair go cave 4
+wait 40
+screenshot d_cave4
+cmd tremor worldlair go cache 1
+wait 40
+screenshot d_cache1
+cmd tremor worldlair go cache 2
+wait 40
+screenshot d_cache2
+cmd tremor worldlair go way 62 in
+wait 40
+screenshot d_passage
+cmd tremor worldlair go way 15 in
+wait 40
+screenshot d_foot
+cmd tremor worldlair go
+wait 40
+screenshot d_heart
+cmd tremor worldlair go sleeper
+wait 40
+screenshot d_sleeper
+every 2 dh_
+cmd tremor worldlair go
+wait 140
+every 0 dh_
+log --- the same with night vision
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 20
+cmd tremor worldlair go entrance
+wait 40
+screenshot n_entrance
+cmd tremor worldlair go mouth
+wait 40
+screenshot n_mouth
+cmd tremor worldlair go way 2000 in
+wait 40
+screenshot n_lip
+cmd tremor worldlair go way 212 in
+wait 40
+screenshot n_descent1
+cmd tremor worldlair go way 194 in
+wait 40
+screenshot n_descent2
+cmd tremor worldlair go way 176 in
+wait 40
+screenshot n_descent3
+cmd tremor worldlair go cave 1
+wait 40
+screenshot n_cave1
+cmd tremor worldlair go cave 2
+wait 40
+screenshot n_cave2
+cmd tremor worldlair go cave 3
+wait 40
+screenshot n_cave3
+cmd tremor worldlair go cave 4
+wait 40
+screenshot n_cave4
+cmd tremor worldlair go cache 1
+wait 40
+screenshot n_cache1
+cmd tremor worldlair go cache 2
+wait 40
+screenshot n_cache2
+cmd tremor worldlair go way 62 in
+wait 40
+screenshot n_passage
+cmd tremor worldlair go way 15 in
+wait 40
+screenshot n_foot
+cmd tremor worldlair go
+wait 40
+screenshot n_heart
+cmd tremor worldlair go sleeper
+wait 40
+screenshot n_sleeper
+cmd tremor worldlair go
+wait 10
+cmd tp @s ~ ~7 ~ ~ 55
+wait 30
+screenshot n_heart_high
+cmd effect clear @s
+log --- the heart's cave with a torch put down
+cmd tremor worldlair go
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+wait 30
+screenshot c_heart
+cmd tremor worldlair go sleeper
+wait 30
+screenshot c_sleeper
+cmd tremor worldlair go
+cmd execute at @s run fill ~ ~ ~ ~ ~ ~ minecraft:air replace minecraft:torch
+log --- the way in on foot
+cmd tremor worldlair go way 212
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 196
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 180
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 160
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 140
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 118
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 100
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 80
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 60
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 46
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 36
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 24
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go mouth
+cmd gamemode survival
+wait 10
+cmd gamemode creative
+wait 30
+lookat lair in
+press forward
+every 4 w_
+wait 1500
+every 0 w_
+release
+lookat lair off
+log --- the touch and the first wave
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 40
+hold forward 12
+hold use 3
+wait 5
+cmd tremor worldlair raid
+wait 150
+every 2 e_
+wait 80
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+cmd execute as @s at @s run tp @s ~ ~ ~ facing entity @e[type=tremor:mini_tremor,limit=1,sort=nearest] feet
+hold attack 1
+wait 3
+every 0 e_
+cmd tremor worldlair list
+log --- the finale
+cmd tremor worldlair go sleeper
+cmd tremor worldlair skip 262
+every 2 f_
+waitfor 900 worldlair: LOOSE
+wait 50
+every 0 f_
+log --- the node, and out
+cmd tp @s @e[type=item,limit=1,sort=nearest]
+wait 14
+cmd tremor worldlair go way 10
+every 2 g_
+lookat lair out
+press forward+sprint
+wait 200
+release
+lookat lair off
+cmd tp @s ~ ~ ~ ~180 10
+wait 24
+lookat lair out
+wait 14
+press forward+sprint
+wait 300
+release
+lookat lair off
+cmd tp @s ~ ~ ~ ~180 10
+wait 24
+lookat lair out
+wait 14
+press forward+sprint
+waitfor 1600 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 g_
+cmd tremor worldlair list
+log --- the mouth shutting
+cmd gamemode spectator
+cmd tremor worldlair go entrance
+every 4 h_
+wait 240
+every 0 h_
+cmd tremor worldlair list
