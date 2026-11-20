@@ -1595,9 +1595,9 @@ public final class WorldLairs {
 
     /**
      * One cell of the lair slides shut: the wall beside it swells into it (a display of the block), then is real.
-     * {@code heals}: of the mouth's bowl, which closes with the ground's own blocks from its sides (the meadow grown
-     * over again on {@code top}, a ragged black scar of the oil left in it: each block of the top black by the
-     * chance {@code scarred}, the most in the middle); elsewhere whatever wall is beside it.
+     * {@code heals}: of the mouth's bowl, which closes with the ground's own blocks from its sides (the meadow's dirt
+     * on {@code top}, its grass growing back over it, a ragged black scar of the oil left in it: each block of the top
+     * black by the chance {@code scarred}, the most in the middle); elsewhere whatever wall is beside it.
      */
     static void slide(ServerLevel level, BlockPos pos, long now, boolean heals, boolean top, double scarred) {
         net.minecraft.core.Direction from = null;
@@ -1615,7 +1615,7 @@ public final class WorldLairs {
                     if (there.isCollisionShapeFullBlock(level, n) && natural(there) && !there.isAir()
                             && !there.is(TremorBlocks.OILED_STONE.get())) {
                         from = d;
-                        state = scar ? state : there.is(Blocks.DIRT) ? Blocks.GRASS_BLOCK.defaultBlockState() : there;
+                        state = scar ? state : there.is(Blocks.GRASS_BLOCK) ? Blocks.DIRT.defaultBlockState() : there;
                     }
                 }
             }
@@ -1629,9 +1629,9 @@ public final class WorldLairs {
                 if (there.isCollisionShapeFullBlock(level, n) && !there.hasBlockEntity() && natural(there) && !there.isAir()
                         && (pass == 1 || !there.is(TremorBlocks.OILED_STONE.get()))) {
                     from = d;
-                    // Grass grows only on the top: under it the ground is dirt.
-                    state = there.is(Blocks.GRASS_BLOCK) && !top ? Blocks.DIRT.defaultBlockState()
-                            : there.is(Blocks.DIRT) && top && heals ? Blocks.GRASS_BLOCK.defaultBlockState() : there;
+                    // Dirt, not grass: a display draws grass in the default green, not the place's, and it would change
+                    // colour as the real block comes; the meadow's grass grows back over the dirt by itself.
+                    state = there.is(Blocks.GRASS_BLOCK) ? Blocks.DIRT.defaultBlockState() : there;
                     break;
                 }
             }
@@ -1640,14 +1640,17 @@ public final class WorldLairs {
             level.setBlock(pos, state, FLAGS); // nobody near to see it slide
             return;
         }
-        // Whole inside the wall it comes out of, a little turned (with none, a speck in the cell's middle): nothing of
-        // it shows at once. Each cell its own start and pace: patches of the wall swell in out of step.
+        // Whole inside the wall it comes out of, a little turned: nothing of it shows at once. With no wall beside it
+        // (the cells round it still closing), up out of the cell under it, as the floor swells. Each cell its own start
+        // and pace: patches of the wall swell in out of step.
+        if (from == null) {
+            from = net.minecraft.core.Direction.DOWN;
+        }
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
-        float size = from == null ? 0.05F : 0.7F, out = from == null ? 0 : 0.6F + size / 2;
+        float size = 0.7F, out = 0.6F + size / 2;
         double axis = 2 * Math.PI * unit(SLIDE_SALT + 1, x, y, z);
-        float[] start = {from == null ? 0 : from.getStepX() * out, from == null ? 0 : from.getStepY() * out,
-                from == null ? 0 : from.getStepZ() * out, size, (float) Math.cos(axis), (float) Math.sin(axis),
-                (float) (0.24 * unit(SLIDE_SALT + 2, x, y, z) - 0.12)};
+        float[] start = {from.getStepX() * out, from.getStepY() * out, from.getStepZ() * out, size,
+                (float) Math.cos(axis), (float) Math.sin(axis), (float) (0.24 * unit(SLIDE_SALT + 2, x, y, z) - 0.12)};
         int delay = (int) Math.round(SLIDE_SPREAD * (0.65 * noise(SLIDE_SALT, x * 0.35, y * 0.35, z * 0.35)
                 + 0.35 * unit(SLIDE_SALT, x, y, z)));
         int ticks = SLIDE_LEAST + (int) (SLIDE_MORE * unit(SLIDE_SALT + 3, x, y, z));

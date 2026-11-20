@@ -120,7 +120,7 @@ release
 lookat lair off
 every 0 g_
 log --- the mouth shutting, seen from the meadow
-cmd tp @s 545.5 104 621.5 180 30
+cmd tp @s 545.5 101 621.5 180 25
 every 1 h_
 wait 70
 every 0 h_
