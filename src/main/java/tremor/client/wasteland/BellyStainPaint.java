@@ -270,6 +270,9 @@ public final class BellyStainPaint {
             oz += (float) copy.dz();
             s = 1 + 2 * copy.grow();
         }
+        // Out past the face's edges as far as it lies off the face, so that a top and the run-off under it meet at
+        // the corner: else the copy's own corner showed between them, a bright one-pixel line round a lifted block.
+        float spread = 1 + 2 * lift;
         int g = Math.min(255, Math.round(255 * shade[f]));
         int colour = 0xFF000000 | g << 16 | g << 8 | g;
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
@@ -279,10 +282,11 @@ public final class BellyStainPaint {
             for (int j = 0; j < 4; j++) {
                 // Counter-clockwise seen from outside, as the swallow's paint.
                 float ca = (j == 1 || j == 2 ? u1 : u0) / 16f, cb = (j >= 2 ? r1 : r0) / 16f;
+                float sa = 0.5f + (ca - 0.5f) * spread, sb = 0.5f + (cb - 0.5f) * spread;
                 // Grown about the block's middle as the copy's mesh is (s = 1 on the still block).
-                float px = 0.5f + (o[0] + a[0] * ca + b[0] * cb - 0.5f) * s + nx * lift;
-                float py = 0.5f + (o[1] + a[1] * ca + b[1] * cb - drop - 0.5f) * s + ny * lift;
-                float pz = 0.5f + (o[2] + a[2] * ca + b[2] * cb - 0.5f) * s + nz * lift;
+                float px = 0.5f + (o[0] + a[0] * sa + b[0] * sb - 0.5f) * s + nx * lift;
+                float py = 0.5f + (o[1] + a[1] * sa + b[1] * sb - drop - 0.5f) * s + ny * lift;
+                float pz = 0.5f + (o[2] + a[2] * sa + b[2] * sb - 0.5f) * s + nz * lift;
                 out.addVertex(m, px + ox, py + oy, pz + oz).setColor(colour)
                         .setUv(sprite.getU(ca), sprite.getV(1 - cb)).setOverlay(OverlayTexture.NO_OVERLAY)
                         .setLight(light).setNormal(nx, ny, nz);
