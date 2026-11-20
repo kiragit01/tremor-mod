@@ -109,7 +109,7 @@ public final class HollowGround {
         double closeness = ClientHollow.closeness(state);
         List<AwakeningField.Ring> rings = new ArrayList<>(beats.size());
         RippleParams ring = HollowPaths.ring(HollowShape.nodeRing(params, closeness));
-        ring = ring.withAmplitude(ring.amplitude() * release);
+        ring = ring.withAmplitude(ring.amplitude() * release * HollowPaths.shown());
         for (HollowPulse.Beat beat : beats) {
             // Each ring from the heart that beat (where it was, if it is broken since), along the open ways when
             // they are walked.
@@ -121,11 +121,41 @@ public final class HollowGround {
             if (HollowShape.ringNear(ring, age, distance, params.ringRadius())) {
                 rings.add(new AwakeningField.Ring(node, age, ring));
             }
+            logInSight(beat, ring.speed() * age, distance, state.nodes().size());
         }
         lastField = new HollowField(params, position, anchor,
                 HollowShape.breathAmplitude(params, closeness) * release * (1 - CALM * HollowSight.open()), gameTime / TICKS_PER_SECOND, rings,
                 HollowPaths.ready() ? HollowPaths::at : null, region().ringRadius() + params.follow(), FAR_BOOST);
         return lastField;
+    }
+
+    /** Beats whose wave was logged coming into the player's sight; the hearts living when the logging started. */
+    private static final java.util.Set<Long> logged = new java.util.HashSet<>();
+    private static int loggedLiving;
+    private static double loggedFrom;
+
+    /**
+     * Logs when a wave first comes into the player's sight (its front within the fog's distance along the ways), for
+     * 20 s after arrival and after a heart is broken: the measure of how soon and how often the sign is at the player.
+     */
+    private static void logInSight(HollowPulse.Beat beat, double front, double distance, int living) {
+        if (!HollowPaths.ready()) {
+            return;
+        }
+        double since = HollowPaths.sinceKnown();
+        if (living != loggedLiving || since < loggedFrom) {
+            loggedLiving = living;
+            loggedFrom = since;
+            logged.clear();
+        }
+        if (since - loggedFrom > 20 || front < distance - HollowFog.far() || front > distance + HollowFog.far() || logged.contains(beat.time())) {
+            return;
+        }
+        logged.add(beat.time());
+        tremor.Tremor.LOGGER.info("Hollow wave in sight: {} s after arrival ({} hearts living), from {} along {} "
+                        + "blocks of way, shown {}", String.format(java.util.Locale.ROOT, "%.2f", since), living,
+                beat.node().toShortString(), String.format(java.util.Locale.ROOT, "%.1f", distance),
+                String.format(java.util.Locale.ROOT, "%.2f", HollowPaths.shown()));
     }
 
     /** The ground handed to the renderer last, or null: the beat's light on the floor moves with it. */

@@ -86,6 +86,9 @@ public final class HollowPulse {
             event = state.event();
             lastTime = now;
             clock.start(state.beatTicks() / state.nodes().size());
+            if (beats.isEmpty()) {
+                seed(now, state);
+            }
             return;
         }
         long elapsed = Math.min(now - lastTime, MAX_STEP_TICKS);
@@ -97,6 +100,21 @@ public final class HollowPulse {
             while (beats.size() > MAX_BEATS) {
                 beats.removeFirst();
             }
+        }
+    }
+
+    /**
+     * The hearts have beaten all along: the beats before the player came, back as far as a ring runs, so that the
+     * waves are already spread along every way on arrival (the first one born now would take 10 s and more to come
+     * from a heart 50 blocks of way off). In turn, as they will go on beating.
+     */
+    private static void seed(long now, TremorHollowStatePayload state) {
+        int living = state.nodes().size();
+        double interval = state.beatTicks() / (double) living;
+        int back = (int) Math.min(MAX_BEATS, Math.floor(MEMORY_TICKS / interval));
+        for (int j = back; j >= 1; j--) {
+            long time = now - Math.round(j * interval);
+            beats.addLast(new Beat(time, state.nodes().get(PulseClock.turn(count - j, living))));
         }
     }
 

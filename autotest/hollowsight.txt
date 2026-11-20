@@ -2,9 +2,9 @@
 # from 5.5 to 14 blocks; walking on closes it within half a second. The sign of the way is the wave of the ground
 # itself running along the ways from each heart (HollowGround), drawn as far as the open eyes see.
 # Film 1 (wave_NNNN, 10 frames a second = real time), the painted pulse off: a three-heart hollow on a field in the
-# sky, walking (hops of one step every 5 ticks, about walking pace) blind to an underground fork, standing in it 5 s facing the way on,
+# sky, walking (hops of one step every 5 ticks, about walking pace) blind to an underground fork, standing 3 steps before it 5 s facing it,
 # walking on along the way to the nearest heart, sneaking a stretch (a step every 15 ticks), walking on.
-# Film 2 (paint_NNNN): the same fork, the same framing, the painted pulse on.
+# Film 2 (paint_NNNN): the same fork, the same framing, the painted pulse on (from standing at the fork on).
 # Then (tint_NNNN) the copies of the ground tinted, standing at the fork, for the analysis.
 # Run: gradlew runClientAutotest -Ptremor_autotest_script=hollowsight.txt -Ptremor_autotest_timeout=1500
 cmd gamerule sendCommandFeedback true
@@ -33,13 +33,28 @@ config hollow.level.graceSeconds 300
 config hollow.level.stillSeconds 60
 config hollow.level.sinkSeconds 120
 hud off
+log --- arrival: one heart (the waves in sight logged)
+cmd tremor hollow enter
+wait 400
+cmd tremor hollow leave
+wait 100
+log --- arrival: three hearts, then one broken
+cmd tremor hollow enter hearts 3
+wait 300
+cmd tremor hollow status
+cmd tremor hollow walk 1000
+wait 5
+hold attack 90
+wait 300
+cmd tremor hollow leave
+wait 100
 log --- film: three hearts
 cmd tremor hollow enter hearts 3
 wait 120
 waitchunks
 wait 80
 cmd tremor hollow status
-cmd tremor hollow fork 7
+cmd tremor hollow fork 10
 wait 60
 log --- wave: walking to the fork, blind
 every 2 wave_
@@ -57,6 +72,7 @@ cmd tremor hollow walk 1
 wait 5
 cmd tremor hollow walk 1
 wait 5
+cmd tremor hollow fork 3
 wait 1
 screenshot wave_fork_walking
 log --- standing at the fork
@@ -106,23 +122,9 @@ wait 20
 every 0 -
 config client:effects.hollowPulsePaint true
 cmd tremor hollow fork again
-wait 60
-log --- paint: walking to the fork, blind
+wait 3
+log --- paint: at the fork, the same framing
 every 2 paint_
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
-cmd tremor hollow walk 1
-wait 5
 wait 1
 screenshot paint_fork_walking
 log --- standing at the fork
@@ -174,7 +176,6 @@ config client:effects.hollowPulsePaint false
 log --- analysis: the copies tinted, standing at the same fork
 cmd tremor hollow fork again
 wait 5
-cmd tremor hollow walk 7
 tint on
 wait 40
 every 2 tint_
