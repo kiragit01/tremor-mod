@@ -1,0 +1,261 @@
+# The thumper's second round of looks (proto/thumper2): /tremor trap look demo builds the row (present, D, P, F) on
+# flattened ground and animates it: the rams glide up, hang, drop and strike one after another, the ground answers.
+# Stills of D, P and F with the ram down, mid-lift and at the top, from 3 and 8 blocks, by day and at dusk, taken with
+# the game's ticks frozen and stepped to each moment (s*); then the row filmed from 7 blocks (row*) and each look from
+# 3.5 blocks (d*, p*, f*), every tick; then stopped by command (no label or ram may be left).
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=thumper2.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd time set 6000
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+config ambush.enabled false
+cmd gamemode spectator
+cmd tp @s 300.5 212.0 -890.5 180 38
+wait 40
+waitchunks
+cmd fill 280 194 -910 320 198 -880 minecraft:stone
+cmd fill 280 199 -910 320 199 -880 minecraft:grass_block
+cmd fill 280 200 -910 320 215 -880 minecraft:air
+cmd tp @s 300.5 200.0 -890.5 180 0
+wait 5
+hud off
+log --- stills, day
+cmd time set 6000
+cmd tick freeze
+cmd tp @s 300.5 200.0 -890.5 180 0
+wait 5
+cmd tremor trap look demo
+wait 20
+cmd tick step 40
+wait 46
+cmd tp @s 300.70 199.90 -895.10
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_down_3_day
+cmd tp @s 301.00 201.00 -889.90
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_down_8_day
+cmd tick step 20
+wait 26
+cmd tp @s 305.70 199.90 -895.10
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_down_3_day
+cmd tp @s 306.00 201.00 -889.90
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_down_8_day
+cmd tick step 20
+wait 26
+cmd tp @s 310.70 200.40 -895.10
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_down_3_day
+cmd tp @s 311.00 201.00 -889.90
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_down_8_day
+cmd tick step 1
+wait 7
+cmd tp @s 300.70 199.90 -895.10
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_mid_3_day
+cmd tp @s 301.00 201.00 -889.90
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_mid_8_day
+cmd tick step 15
+wait 21
+cmd tp @s 300.70 199.90 -895.10
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_top_3_day
+cmd tp @s 301.00 201.00 -889.90
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_top_8_day
+cmd tick step 5
+wait 11
+cmd tp @s 305.70 199.90 -895.10
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_mid_3_day
+cmd tp @s 306.00 201.00 -889.90
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_mid_8_day
+cmd tick step 15
+wait 21
+cmd tp @s 305.70 199.90 -895.10
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_top_3_day
+cmd tp @s 306.00 201.00 -889.90
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_top_8_day
+cmd tick step 5
+wait 11
+cmd tp @s 310.70 200.40 -895.10
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_mid_3_day
+cmd tp @s 311.00 201.00 -889.90
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_mid_8_day
+cmd tick step 15
+wait 21
+cmd tp @s 310.70 200.40 -895.10
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_top_3_day
+cmd tp @s 311.00 201.00 -889.90
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_top_8_day
+cmd tick unfreeze
+wait 5
+log --- stills, dusk
+cmd time set 12900
+cmd tick freeze
+cmd tp @s 300.5 200.0 -890.5 180 0
+wait 5
+cmd tremor trap look demo
+wait 20
+cmd tick step 40
+wait 46
+cmd tp @s 300.70 199.90 -895.10
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_down_3_dusk
+cmd tp @s 301.00 201.00 -889.90
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_down_8_dusk
+cmd tick step 20
+wait 26
+cmd tp @s 305.70 199.90 -895.10
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_down_3_dusk
+cmd tp @s 306.00 201.00 -889.90
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_down_8_dusk
+cmd tick step 20
+wait 26
+cmd tp @s 310.70 200.40 -895.10
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_down_3_dusk
+cmd tp @s 311.00 201.00 -889.90
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_down_8_dusk
+cmd tick step 1
+wait 7
+cmd tp @s 300.70 199.90 -895.10
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_mid_3_dusk
+cmd tp @s 301.00 201.00 -889.90
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_mid_8_dusk
+cmd tick step 15
+wait 21
+cmd tp @s 300.70 199.90 -895.10
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_top_3_dusk
+cmd tp @s 301.00 201.00 -889.90
+lookat 298.5 200.7 -897.5
+wait 3
+screenshot s_d_top_8_dusk
+cmd tick step 5
+wait 11
+cmd tp @s 305.70 199.90 -895.10
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_mid_3_dusk
+cmd tp @s 306.00 201.00 -889.90
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_mid_8_dusk
+cmd tick step 15
+wait 21
+cmd tp @s 305.70 199.90 -895.10
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_top_3_dusk
+cmd tp @s 306.00 201.00 -889.90
+lookat 303.5 200.7 -897.5
+wait 3
+screenshot s_p_top_8_dusk
+cmd tick step 5
+wait 11
+cmd tp @s 310.70 200.40 -895.10
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_mid_3_dusk
+cmd tp @s 311.00 201.00 -889.90
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_mid_8_dusk
+cmd tick step 15
+wait 21
+cmd tp @s 310.70 200.40 -895.10
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_top_3_dusk
+cmd tp @s 311.00 201.00 -889.90
+lookat 308.5 201.2 -897.5
+wait 3
+screenshot s_f_top_8_dusk
+cmd tick unfreeze
+wait 5
+log --- films
+cmd time set 6000
+cmd tp @s 300.5 200.0 -890.5 180 0
+wait 5
+cmd tremor trap look demo
+wait 20
+lookat 300.5 200.6 -897.5
+wait 2
+every 1 row
+wait 220
+every 0 -
+cmd tp @s 300.80 199.80 -894.90
+lookat 298.5 200.6 -897.5
+wait 3
+every 1 d
+wait 170
+every 0 -
+cmd tp @s 305.80 199.80 -894.90
+lookat 303.9 200.6 -897.5
+wait 3
+every 1 p
+wait 170
+every 0 -
+cmd tp @s 310.80 200.20 -894.90
+lookat 308.5 201.1 -897.5
+wait 3
+every 1 f
+wait 170
+every 0 -
+hud on
+cmd execute if entity @e[tag=tremor_trap_look]
+cmd tremor trap look stop
+wait 5
+cmd execute if entity @e[tag=tremor_trap_look]
+screenshot stopped
+quit
