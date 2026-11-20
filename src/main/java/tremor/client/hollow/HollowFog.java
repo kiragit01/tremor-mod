@@ -107,7 +107,14 @@ public final class HollowFog {
     static double far() {
         TremorHollowStatePayload state = ClientHollow.state();
         double closeness = state == null ? 0 : ClientHollow.closeness(state);
-        return HollowHush.tighten(FogCurve.far(TremorConfig.CLIENT.hollowFogDistance.get(), closeness));
+        double configured = TremorConfig.CLIENT.hollowFogDistance.get();
+        return HollowHush.tighten(FogCurve.open(FogCurve.far(configured, closeness), configured, HollowSight.open()));
+    }
+
+    /** Where the fog may end at the most, the eyes wide open (blocks): the floor is looked for this far. */
+    static double widest() {
+        double configured = TremorConfig.CLIENT.hollowFogDistance.get();
+        return FogCurve.open(configured, configured, 1);
     }
 
     /** How far around the player the moving ground of the hollow is drawn for the configured fog. */

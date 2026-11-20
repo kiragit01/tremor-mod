@@ -76,13 +76,18 @@ public final class HollowPulseFloor {
     private static final int DOWN = 3, UP = 2;
     /** A floor cell is painted only when its box grown by this much (blocks) is in sight. */
     private static final double SIGHT_MARGIN = 1.5;
+    /**
+     * The heart's light is seen this many times as far through the black fog as the unlit ground is (a light in the
+     * dark shows itself beyond what it lights): the band is drawn under a fog this much thinner.
+     */
+    static final float LIGHT_REACH = 1.3f;
 
     /** Open cells over a floor near the player, packed, with a mask of the horizontal sides walled (bit by 2D index). */
     private static final LongArrayList cells = new LongArrayList();
     private static final IntArrayList walls = new IntArrayList();
     private static ClientLevel owner;
     private static BlockPos scannedAt;
-    private static int scanAge;
+    private static int scanAge, scannedRadius;
 
     private static final int[][] rows = new int[COLOURS.length][16];
     private static final int[] rects = new int[4 * 256];
@@ -123,7 +128,7 @@ public final class HollowPulseFloor {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         LocalPlayer player = mc.player;
-        if (level != owner || player == null || !HollowPaths.ready()) {
+        if (level != owner || player == null || !HollowPaths.ready() || !on()) {
             owner = level;
             cells.clear();
             walls.clear();
@@ -133,14 +138,17 @@ public final class HollowPulseFloor {
             return;
         }
         BlockPos feet = player.blockPosition();
-        if (feet.equals(scannedAt) && ++scanAge < RESCAN_TICKS) {
+        // As far as the light is seen now, or, once the eyes begin to open, as far as it will be seen with them open.
+        double fog = HollowSight.open() > 0.02 ? Math.max(HollowFog.far(), HollowFog.widest()) : HollowFog.far();
+        int r = (int) Math.ceil(fog * LIGHT_REACH) + 1;
+        if (feet.equals(scannedAt) && ++scanAge < RESCAN_TICKS && r <= scannedRadius) {
             return;
         }
         scannedAt = feet;
         scanAge = 0;
+        scannedRadius = r;
         cells.clear();
         walls.clear();
-        int r = (int) Math.ceil(HollowFog.far()) + 1;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int dx = -r; dx <= r; dx++) {
             for (int dz = -r; dz <= r; dz++) {
@@ -215,7 +223,7 @@ public final class HollowPulseFloor {
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || cells.isEmpty()
-                || mc.level == null || mc.player == null || !HollowPaths.on()) {
+                || mc.level == null || mc.player == null || !HollowPaths.on() || !on()) {
             return;
         }
         TremorHollowStatePayload state = ClientHollow.state();
@@ -239,6 +247,12 @@ public final class HollowPulseFloor {
         Vec3 cam = event.getCamera().getPosition();
         Frustum frustum = event.getFrustum();
         HollowField field = HollowGround.lastFrame();
+        // The light shows through the fog further than the ground does; nothing beyond where it shows is painted.
+        float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
+        RenderSystem.setShaderFogStart(fogStart * LIGHT_REACH);
+        RenderSystem.setShaderFogEnd(fogEnd * LIGHT_REACH);
+        // Past nine tenths of the way to its end the fog is all but black (a smoothstep): nothing there is painted.
+        double shown = fogEnd * LIGHT_REACH * 0.92 + 0.9, shownSq = shown * shown;
         Matrix4fStack view = RenderSystem.getModelViewStack();
         // The view's turn done by the shader, not vertex by vertex here.
         view.pushMatrix();
@@ -250,6 +264,10 @@ public final class HollowPulseFloor {
             long cell = cells.getLong(i);
             int x = BlockPos.getX(cell), y = BlockPos.getY(cell), z = BlockPos.getZ(cell);
             int mask = walls.getInt(i);
+            double cx = x + 0.5 - cam.x, cy = y + 0.5 - cam.y, cz = z + 0.5 - cam.z;
+            if (cx * cx + cy * cy + cz * cz > shownSq) {
+                continue; // black: the fog ends before it
+            }
             // Out of sight: the cell holds its floor and the feet of its walls, the ground moves them less than this.
             if (!frustum.isVisible(new AABB(x - SIGHT_MARGIN, y - SIGHT_MARGIN, z - SIGHT_MARGIN, x + 1 + SIGHT_MARGIN,
                     y + 1 + SIGHT_MARGIN, z + 1 + SIGHT_MARGIN)) || !near(bands, tail, x, y, z)) {
@@ -271,6 +289,8 @@ public final class HollowPulseFloor {
             }
         }
         buffers.endBatch(RenderType.solid());
+        RenderSystem.setShaderFogStart(fogStart);
+        RenderSystem.setShaderFogEnd(fogEnd);
         view.popMatrix();
         warm();
         RenderSystem.applyModelViewMatrix();
@@ -291,6 +311,11 @@ public final class HollowPulseFloor {
         }
     }
 
+    /** Whether the light is painted (the client config {@code hollowPulsePaint}, off by default: the owner's choice). */
+    static boolean on() {
+        return tremor.config.TremorConfig.CLIENT.hollowPulsePaint.get();
+    }
+
     private static String ms(long nanos) {
         return String.format(java.util.Locale.ROOT, "%.3f", nanos / 1e6);
     }
@@ -298,7 +323,7 @@ public final class HollowPulseFloor {
     /** The beats whose bands may be within sight of the player now. */
     private static List<Band> bands(TremorHollowStatePayload state, double now, Vec3 player) {
         List<Band> bands = new ArrayList<>();
-        double sight = HollowFog.far() + TAIL_MOST + 2;
+        double sight = HollowFog.far() * LIGHT_REACH + TAIL_MOST + 2;
         for (HollowPulse.Beat beat : HollowPulse.pulses()) {
             double age = (now - beat.time()) / 20.0;
             PathMap map = HollowPaths.map(beat.node());
@@ -498,8 +523,8 @@ public final class HollowPulseFloor {
      */
     static double glow(double x, double y, double z, double now) {
         TremorHollowStatePayload state = ClientHollow.state();
-        if (state == null || state.beatTicks() <= 0) {
-            return 0;
+        if (state == null || state.beatTicks() <= 0 || !on()) {
+            return 0; // no light painted, none for the motes to catch
         }
         double tail = Math.min(TAIL_MOST, TAIL_SHARE * HollowPaths.SPEED * state.beatTicks() / 20.0);
         double most = 0;

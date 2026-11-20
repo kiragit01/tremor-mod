@@ -169,9 +169,15 @@ public final class HollowPaths {
         return !maps.isEmpty();
     }
 
+    /**
+     * The crest and trough of a ring along the ways (blocks): a narrower crest stands sharper against the still ground
+     * than the open ring's.
+     */
+    static final double WAVELENGTH = 4;
+
     /** A ring of a heart as it runs along the ways when they are walked ({@link #SPEED}, {@link #DURATION}). */
     public static RippleParams ring(RippleParams ring) {
-        return ready() ? new RippleParams(ring.amplitude(), SPEED, ring.wavelength(), ring.waves(), DURATION,
+        return ready() ? new RippleParams(ring.amplitude(), SPEED, WAVELENGTH, ring.waves(), DURATION,
                 ring.fadePower()) : ring;
     }
 

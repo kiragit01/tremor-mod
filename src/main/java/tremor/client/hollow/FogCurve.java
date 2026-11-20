@@ -28,7 +28,22 @@ final class FogCurve {
     /** ...nor further: a thin fog set in the config does not make the whole copy move every frame. */
     static final double MAX_REACH = 20;
 
+    /**
+     * With the eyes open ({@link HollowSight}: sneaking or standing still) the fog ends this far (blocks), for the
+     * configured distance; closing in with the hollow as the fog does.
+     */
+    static final double OPEN_FAR = 14;
+
     private FogCurve() {
+    }
+
+    /**
+     * Where the fog that ends at {@code far} ends with the eyes {@code open} (0..1): out by up to
+     * {@code OPEN_FAR / configured} times, never in (a fog configured thinner than that is left as it is).
+     */
+    static double open(double far, double configured, double open) {
+        double most = Math.max(1, OPEN_FAR / configured);
+        return far * (1 + (most - 1) * share(open));
     }
 
     /**

@@ -45,6 +45,10 @@ public final class HollowField implements GroundField {
     private final Path path;
     /** Radius of each ring's front and tail (blocks), for {@link #path}. */
     private final double[] front, tail;
+    /** The region scanned reaches this far round its centre; the rings stand this share higher far out. */
+    private final double scanRadius, farBoost;
+    /** The rings stand {@link #farBoost} higher from this far from the player on, rising from {@link #FAR_FROM}. */
+    public static final double FAR_FROM = 4, FAR_FULL = 10;
 
     /** How far a point is from the node along the open ways (the mock of the pulse that leads to the node). */
     public interface Path {
@@ -75,6 +79,19 @@ public final class HollowField implements GroundField {
      */
     public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
                        List<AwakeningField.Ring> rings, Path path) {
+        this(params, player, anchor, breath, timeSeconds, rings, path, params.ringRadius() + params.follow(), 0);
+    }
+
+    /**
+     * As above, the region scanned reaching {@code scanRadius} round the anchor however far the rings reach this
+     * frame (so that their reach may ease without the region being scanned anew), and the rings standing up to
+     * {@code farBoost} higher far from the player ({@link #FAR_FROM} to {@link #FAR_FULL} blocks: a crest seen far
+     * down a passage stands out, the one passing underfoot stays low).
+     */
+    public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
+                       List<AwakeningField.Ring> rings, Path path, double scanRadius, double farBoost) {
+        this.scanRadius = scanRadius;
+        this.farBoost = farBoost;
         this.path = path;
         this.params = Objects.requireNonNull(params, "params");
         this.player = Objects.requireNonNull(player, "player");
@@ -115,7 +132,7 @@ public final class HollowField implements GroundField {
             tailSq[i] = tail > 0 ? tail * tail : -1;
             this.front[i] = front;
             this.tail[i] = tail;
-            max += p.amplitude() * (1 - ring.ageSeconds() / p.duration()) * (1 + params.crestBoost());
+            max += p.amplitude() * (1 - ring.ageSeconds() / p.duration()) * (1 + params.crestBoost() + farBoost);
         }
         this.maxHeight = max;
     }
@@ -153,7 +170,9 @@ public final class HollowField implements GroundField {
                     sum += Ripple.height(ring.params(), Math.sqrt(r2), ring.ageSeconds());
                 }
                 if (sum != 0) {
-                    h += share * (1 + params.crestBoost() * HollowShape.crestShare(params, distance)) * sum;
+                    double far = farBoost == 0 ? 0
+                            : farBoost * AwakeningShape.smoothstep((distance - FAR_FROM) / (FAR_FULL - FAR_FROM));
+                    h += share * (1 + params.crestBoost() * HollowShape.crestShare(params, distance) + far) * sum;
                 }
             }
         }
@@ -181,7 +200,8 @@ public final class HollowField implements GroundField {
     public double ahead(double x, double y, double z) {
         double distance = distance(x, y, z);
         return params.breathEnd() * HollowShape.near(params.breathRadius(), params.breathFade(), distance)
-                + params.ringEnd() * (1 + params.crestBoost() * HollowShape.crestShare(params, distance))
+                + params.ringEnd() * (1 + params.crestBoost() * HollowShape.crestShare(params, distance)
+                + farBoost * AwakeningShape.smoothstep((distance - FAR_FROM) / (FAR_FULL - FAR_FROM)))
                 * HollowShape.near(params.ringRadius(), params.ringFade(), distance);
     }
 
@@ -191,10 +211,10 @@ public final class HollowField implements GroundField {
         return anchor;
     }
 
-    /** The reach of the rings around the player plus the follow distance. */
+    /** The reach of the rings around the player plus the follow distance, unless given otherwise. */
     @Override
     public double scanRadius() {
-        return params.ringRadius() + params.follow();
+        return scanRadius;
     }
 
     /** {@link HollowParams#scanHeight}. */

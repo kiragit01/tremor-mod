@@ -65,4 +65,15 @@ class FogCurveTest {
         assertEquals(FogCurve.MIN_REACH, FogCurve.reach(Double.NaN));
         assertEquals(12 + FogCurve.REACH_MARGIN, FogCurve.reach(12), 1e-12);
     }
+
+    @Test
+    void stillnessOpensTheEyesSmoothlyAndClosesWithTheHollow() {
+        assertEquals(5.5, FogCurve.open(5.5, 5.5, 0), 1e-12);
+        assertEquals(FogCurve.OPEN_FAR, FogCurve.open(5.5, 5.5, 1), 1e-12);
+        assertEquals((5.5 + FogCurve.OPEN_FAR) / 2, FogCurve.open(5.5, 5.5, 0.5), 1e-12, "eased, no step");
+        double closed = FogCurve.far(5.5, 1);
+        assertEquals(FogCurve.OPEN_FAR * FogCurve.CLOSED_SHARE, FogCurve.open(closed, 5.5, 1), 1e-12);
+        assertEquals(20, FogCurve.open(20, 20, 1), 1e-12, "a thinner configured fog is not pulled in");
+        assertEquals(5.5, FogCurve.open(5.5, 5.5, Double.NaN), 1e-12);
+    }
 }

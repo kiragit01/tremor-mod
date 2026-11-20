@@ -1243,6 +1243,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue rippleDust;
         public final ModConfigSpec.DoubleValue hollowFogDistance;
         public final ModConfigSpec.BooleanValue hollowSigns;
+        public final ModConfigSpec.BooleanValue hollowPulsePaint;
         public final ModConfigSpec.DoubleValue rustleVolume;
         public final ModConfigSpec.DoubleValue silenceFloor;
         public final ModConfigSpec.DoubleValue heartbeatVolume;
@@ -1335,6 +1336,9 @@ public final class TremorConfig {
                             "node run along the passages from it (walk against them to reach it), and the dust drifts",
                             "into the mouth of the escape tunnel on a faint draught")
                     .translation(KEY + "effects.hollowSigns").define("hollowSigns", true);
+            hollowPulsePaint = b.comment("With the signs on, each beat's light is also painted on the floor of the passages",
+                            "as red pixels (off: the wave of the ground alone shows the way)")
+                    .translation(KEY + "effects.hollowPulsePaint").define("hollowPulsePaint", false);
             b.pop();
 
             b.comment("Sounds of the entity").translation(KEY + "sound").push("sound");
