@@ -1,5 +1,5 @@
 # proto/sleeper3, the sleeper in the wall that hears steps: in three hollows, a straight way dug 10 blocks along its wall
-# each way (atsleeper ... straight) so that the walks are the same each time; first person, the hollow's own fog and
+# each way before every walk (atsleeper ... straight; the hollow fills it back in) so that the walks are the same; first person, the hollow's own fog and
 # light, a frame every tick (20 fps = real time):
 # film A (A?_NNNN): from 9 blocks along the wall, walking into the outer ring (it flinches at each step heard), standing
 # a moment, sneaking through the inner ring past it, walking on;
@@ -56,7 +56,7 @@ hold sneak+forward 230
 hold forward 20
 wait 10
 every 0 -
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 100
 log film B: the blunder
 cmd time query gametime
@@ -64,25 +64,25 @@ every 1 Ba_
 hold forward 250
 wait 10
 every 0 -
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 20
 log walk-in a0
 cmd time query gametime
 hold forward 70
 wait 130
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 23
 log walk-in a1
 cmd time query gametime
 hold forward 70
 wait 130
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 26
 log walk-in a2
 cmd time query gametime
 hold forward 70
 wait 130
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 29
 log walk-in a3
 cmd time query gametime
@@ -114,7 +114,7 @@ hold sneak+forward 230
 hold forward 20
 wait 10
 every 0 -
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 100
 log film B: the blunder
 cmd time query gametime
@@ -122,25 +122,25 @@ every 1 Bb_
 hold forward 250
 wait 10
 every 0 -
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 20
 log walk-in b0
 cmd time query gametime
 hold forward 70
 wait 130
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 23
 log walk-in b1
 cmd time query gametime
 hold forward 70
 wait 130
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 26
 log walk-in b2
 cmd time query gametime
 hold forward 70
 wait 130
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 29
 log walk-in b3
 cmd time query gametime
@@ -172,7 +172,7 @@ hold sneak+forward 230
 hold forward 20
 wait 10
 every 0 -
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 100
 log film B: the blunder
 cmd time query gametime
@@ -180,25 +180,25 @@ every 1 Bc_
 hold forward 250
 wait 10
 every 0 -
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 20
 log walk-in c0
 cmd time query gametime
 hold forward 70
 wait 130
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 23
 log walk-in c1
 cmd time query gametime
 hold forward 70
 wait 130
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 26
 log walk-in c2
 cmd time query gametime
 hold forward 70
 wait 130
-cmd tremor hollow atsleeper 0 9 0.5
+cmd tremor hollow atsleeper 0 9 0.5 straight
 wait 29
 log walk-in c3
 cmd time query gametime
