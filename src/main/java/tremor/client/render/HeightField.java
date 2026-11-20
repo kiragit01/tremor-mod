@@ -19,19 +19,26 @@ import tremor.core.shape.RippleParams;
  * @param rippleAge seconds since the ripple started; ignored without a ripple
  * @param ringFrame the bump's frame as the ripple went out: its rings stay centred there while the bump moves on, as
  *                  the server's echo does (the user: jumped the ring, found a second later all the same)
+ * @param cap       a box of ground the field moves and how far at most, null for none ({@link #capAt})
  */
 record HeightField(BumpParams params, BumpFrame frame, double time, boolean jitter, RippleParams ripple,
-                   double rippleAge, BumpFrame ringFrame, double[] keep) {
+                   double rippleAge, BumpFrame ringFrame, double[] keep, double[] cap) {
+    /** No cut ({@link #cap}). */
+    HeightField(BumpParams params, BumpFrame frame, double time, boolean jitter, RippleParams ripple,
+                double rippleAge, BumpFrame ringFrame, double[] keep) {
+        this(params, frame, time, jitter, ripple, rippleAge, ringFrame, keep, null);
+    }
+
     /** A ripple centred on the bump as it is. */
     HeightField(BumpParams params, BumpFrame frame, double time, boolean jitter, RippleParams ripple,
                 double rippleAge) {
-        this(params, frame, time, jitter, ripple, rippleAge, frame, null);
+        this(params, frame, time, jitter, ripple, rippleAge, frame, null, null);
     }
 
     /** No trap's column to keep clear ({@link #keep}). */
     HeightField(BumpParams params, BumpFrame frame, double time, boolean jitter, RippleParams ripple,
                 double rippleAge, BumpFrame ringFrame) {
-        this(params, frame, time, jitter, ripple, rippleAge, ringFrame, null);
+        this(params, frame, time, jitter, ripple, rippleAge, ringFrame, null, null);
     }
 
     /** The ripple alone at {@code (x, y, z)}: for ground only its ring took, beyond the bump's own. */
@@ -41,8 +48,22 @@ record HeightField(BumpParams params, BumpFrame frame, double time, boolean jitt
 
     double at(double x, double y, double z) {
         double h = jitter ? BumpShape.height(params, frame, x, y, z, time) : BumpShape.height(params, frame, x, y, z);
-        return (ripple == null ? h : h + Ripple.height(ripple, ringDistance(ringFrame, x, y, z), rippleAge))
-                * kept(x, y, z);
+        return cut((ripple == null ? h : h + Ripple.height(ripple, ringDistance(ringFrame, x, y, z), rippleAge))
+                * kept(x, y, z), x, y, z);
+    }
+
+    private double cut(double h, double x, double y, double z) {
+        return cap == null ? h : Math.min(h, capAt(cap, x, y, z));
+    }
+
+    /**
+     * The most a field with the cut {@code cap} may move the ground at {@code (x, y, z)}: {@code cap} holds a box
+     * (its least x, y, z, then its most) and a height; within the box that height, outside it nothing. A sleeper in
+     * the hollow's wall ({@code tremor.client.hollow.WallSleepers}) moves only the blocks of the wall its solid box
+     * spans and never farther out than that box reaches, so that nothing is drawn where a player may stand.
+     */
+    static double capAt(double[] cap, double x, double y, double z) {
+        return x >= cap[0] && y >= cap[1] && z >= cap[2] && x <= cap[3] && y <= cap[4] && z <= cap[5] ? cap[6] : 0;
     }
 
     /** The share of its height the field keeps at {@code (x, y, z)} for the traps' columns ({@link #clear}). */
@@ -103,8 +124,8 @@ record HeightField(BumpParams params, BumpFrame frame, double time, boolean jitt
             return at(x, y, z);
         }
         double h = BumpShape.height(params, frame, x, y, z, jitter ? time : Double.NaN, free);
-        return (ripple == null ? h : h + Ripple.height(ripple, ringDistance(ringFrame, x, y, z), rippleAge))
-                * kept(x, y, z);
+        return cut((ripple == null ? h : h + Ripple.height(ripple, ringDistance(ringFrame, x, y, z), rippleAge))
+                * kept(x, y, z), x, y, z);
     }
 
     /** A bump facing up (or down) at least this much has its rings run level ({@link Ripple#RING_LEVEL}). */

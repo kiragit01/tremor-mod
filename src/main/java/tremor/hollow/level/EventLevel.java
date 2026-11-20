@@ -722,7 +722,7 @@ final class EventLevel {
         }
         closer.tick(hollow, this, schedule.radius(), at, player.getBbHeight(), ticks,
                 begin + (long) (config.budgetMillis.get() * 1e6), config.fillsPerTick.get());
-        sleepers.tick(hollow, player, loud);
+        sleepers.watch(player, hollow.getGameTime());
         if (darkness) {
             hush.tick(loud);
             float dark = (float) hush.level();
@@ -759,10 +759,13 @@ final class EventLevel {
     static final double LOUD = 6;
 
     /** The player made a vibration that reached the ground with {@code loudness} (SPEC 9: the noise speeds the closing). */
-    void noise(double loudness, double base) {
+    void noise(double loudness, double base, tremor.core.math.Vec3 source) {
         if (running()) {
             schedule.noise(loudness);
             loud |= base >= LOUD;
+            if (loudness > 0) { // a sneaking step makes none
+                sleepers.heard(hollow, new Vec3(source.x(), source.y(), source.z()), base >= LOUD);
+            }
         }
     }
 
