@@ -1,0 +1,100 @@
+# Integration QA (proto/qa-int): a base with a closed door and a merged hunter, at the defaults of the Awakening.
+# d: a cobblestone house, the door shut, the player inside jumping; a tremor of mass 2 hunting from the north: the
+#    door eaten, the Awakening, the hollow of two hearts, won, home: the house and the floor as they are.
+# l: the same house, door shut again; a tremor hunting, the player keeps still and sneaks (lost: a listener outside),
+#    then jumps again: what comes.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-int-base.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd forceload add 240 -960 360 -840
+cmd tp @s 300.5 212.0 -900.5 180 38
+wait 200
+waitchunks
+cmd fill 240 175 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 230 -840 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.crowdDistance 0
+config awakening.lethal false
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd clear @s
+hud on
+log --- d: house walls x 278..284 z -944..-938, roof to y 205, door shut, mass 2 hunting
+cmd fill 278 201 -944 284 205 -938 minecraft:cobblestone
+cmd fill 279 201 -943 283 204 -939 minecraft:air
+cmd setblock 281 201 -944 minecraft:oak_door[facing=south,half=lower]
+cmd setblock 281 202 -944 minecraft:oak_door[facing=south,half=upper]
+cmd setblock 279 201 -939 minecraft:chest
+cmd item replace block 279 201 -939 container.0 with minecraft:diamond 4
+cmd tp @s 281.5 201.0 -941.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 281 200 -954
+cmd execute positioned 281 200 -954 run tremor mass 2
+cmd tremor stage hunting
+hold jump 30
+every 20 d_
+wait 40
+cmd tremor info
+hold jump 10
+wait 60
+cmd tremor info
+hold jump 10
+wait 60
+cmd tremor info
+wait 200
+waitchunks
+wait 60
+every 0 d_
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 30
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 140
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd data get block 279 201 -939
+cmd execute if block 281 201 -944 minecraft:air
+screenshot d_home
+cmd tremor despawn all
+cmd tremor awaken stop
+wait 100
+log --- l: door shut again, hunting, the player still and sneaking, then jumping
+cmd setblock 281 201 -944 minecraft:oak_door[facing=south,half=lower]
+cmd setblock 281 202 -944 minecraft:oak_door[facing=south,half=upper]
+cmd execute in minecraft:overworld run tp @s 281.5 201.0 -941.5 180 10
+cmd tremor spawn 281 200 -970
+cmd tremor stage hunting
+hold jump 10
+press sneak
+every 40 l_
+wait 600
+cmd tremor info
+cmd tremor list
+release
+hold jump 10
+wait 20
+hold jump 10
+wait 200
+cmd tremor info
+wait 200
+every 0 l_
+cmd data get entity @s Dimension
+cmd tremor info
+quit

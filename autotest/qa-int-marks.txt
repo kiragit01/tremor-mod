@@ -1,0 +1,133 @@
+# Integration QA (proto/qa-int): the marks' complications on top of a hollow of two hearts, by the marks themselves
+# (marks.enabled on, nothing forced), with the painted pulse of hollowsign2 on the floor.
+# m1: marks 1, belly filled: a cache; it is broken and emptied, then both hearts broken (a win). Belly before/after.
+# m2: marks 2: caches + sleepers; the cache left alone, the level lost by the clock. Belly before/after.
+# m4: marks 4: caches, sleepers, darkness; jumps (the dark closes), a cache emptied, a win. Belly before/after.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-int-marks.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled true
+config awakening.lethal false
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+hud on
+cmd tremor hollow complication caches marks
+cmd tremor hollow complication sleepers marks
+cmd tremor hollow complication darkness marks
+log --- m1: marks 1, two hearts, a cache emptied, a win
+cmd tremor marks Dev set 1
+cmd tp @s 300.5 201.0 -899.5 0 10
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly list
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+screenshot m1_start
+cmd tremor hollow walk cache 1000
+wait 6
+screenshot m1_cache
+hold attack 60
+wait 20
+cmd tremor hollow status
+cmd tremor belly list
+cmd data get entity @s Inventory
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 30
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 140
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor belly list
+cmd data get entity @s Inventory
+log --- m2: marks 2, caches and sleepers, the cache left alone, lost by the clock
+cmd tremor marks Dev set 2
+cmd execute in minecraft:overworld run tp @s 300.5 201.0 -899.5 0 10
+cmd tremor awaken stop
+wait 40
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly list
+cmd clear @s
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow tosleeper 0 6
+wait 10
+waitchunks
+screenshot m2_sleeper_6
+hold forward 30
+screenshot m2_sleeper_woken
+wait 20
+cmd tremor hollow status
+wait 1400
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor belly list
+cmd data get entity @s Inventory
+log --- m4: marks 4, caches, sleepers, darkness; jumps; a cache emptied; a win
+cmd tremor marks Dev set 4
+cmd execute in minecraft:overworld run tp @s 300.5 201.0 -899.5 0 10
+cmd tremor awaken stop
+wait 40
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly list
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+screenshot m4_start
+hold jump 10
+wait 10
+hold jump 10
+wait 4
+screenshot m4_dark
+cmd tremor hollow status
+cmd tremor hollow walk cache 1000
+wait 6
+hold attack 60
+wait 20
+screenshot m4_cache_broken
+cmd tremor belly list
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 30
+cmd tremor hollow status
+cmd tremor hollow walk 1000
+wait 6
+hold attack 120
+wait 140
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor belly list
+cmd data get entity @s Inventory
+screenshot m4_out
+quit

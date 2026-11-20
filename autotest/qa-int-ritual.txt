@@ -1,0 +1,172 @@
+# Integration QA (proto/qa-int): rituals of really thrown shards (Q, one by one), no /tremor ritual.
+# a: 8 shards at 500 500: the trial; lost at once (wasteland leave): home, the lair at the pool, no rift.
+# b: 18 shards at 700 500: the trial, then the whole course on the autopilots (wasteland runner, Depth flawless, the
+#    tunnels' pilot, the shore walked into the funnel) to home: the rift there, the place of the ritual whole.
+# Game log: "Ritual: the ground took", "Ritual: N shard(s) given in all", "a rift", "lair".
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-int-ritual.txt -Ptremor_autotest_timeout=3600
+cmd tremor status on
+render 10
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty peaceful
+cmd difficulty normal
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+hud on
+log --- a: 8 shards thrown at 500 500, lost at once
+cmd effect give @s minecraft:slow_falling 20 0 true
+cmd forceload add 440 440 560 560
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 100
+waitchunks
+cmd fill 440 60 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 8
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 35
+wait 20
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+waitfor 600 ritual: STILL
+waitfor 1200 ritual: TAKING
+waitfor 1200 wasteland: CALM
+wait 20
+cmd tremor wasteland leave
+wait 300
+cmd data get entity @s Pos
+cmd tremor lair list
+cmd gamemode spectator
+cmd tp @s 500.5 150.0 500.5 0 90
+wait 20
+screenshot a_above
+cmd tremor despawn all
+cmd tremor lair clear
+log --- b: 18 shards thrown at 700 500, the whole course to home
+cmd forceload add 640 440 760 560
+cmd execute in minecraft:overworld run tp @s 700.5 130 500.5 0 18
+wait 100
+waitchunks
+cmd fill 640 40 440 760 99 560 minecraft:stone
+cmd fill 640 100 440 760 100 560 minecraft:grass_block
+cmd fill 640 101 440 760 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd item replace entity @s hotbar.1 with minecraft:iron_sword 1
+cmd item replace entity @s hotbar.2 with minecraft:bread 12
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard 18
+cmd tremor depth quiet off
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd tremor depth autopilot jump
+cmd execute in minecraft:overworld run tp @s 700.5 101 500.5 0 35
+wait 20
+cmd data get entity @s Inventory
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+wait 6
+hold drop 2
+waitfor 600 ritual: STILL
+waitfor 1200 ritual: TAKING
+waitfor 1200 wasteland: CALM
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+cmd tremor depth autopilot flawless
+waitfor 600 depth: VOID
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|swallowed
+waitfor 12000 belly: SHORE|depth: CAUGHT|drowned|died|swallowed
+cmd tremor belly ending status
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+wait 30
+cmd data get entity @s Inventory
+cmd tremor belly ending take
+wait 200
+cmd tremor belly ending status
+press forward+jump
+waitfor 2400 belly: HOME
+release
+wait 100
+cmd data get entity @s Pos
+cmd data get entity @s Inventory
+cmd tremor lair list
+screenshot b_home
+wait 200
+cmd tremor lair list
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 700.5 165.0 500.5 0 90
+wait 30
+waitchunks
+screenshot b_above
+cmd tp @s 712.5 106.0 512.5
+lookat 700.5 98.0 500.5
+wait 20
+screenshot b_ground
+quit
