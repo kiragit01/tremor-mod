@@ -1,0 +1,105 @@
+# QA (proto/qa-base), the Awakening through to the hollow in survival, started by a seeking tremor reaching the player
+# (not /tremor awaken). W: a win: in the hollow to the node (tonode), broken with a pickaxe, home, a shard counted.
+# L: a loss: in the hollow the player stands still: the mire (oil blot under the feet, l* frames from behind, looking
+# down), the scree and the kept way out in the status, swallowed by the ground; the crater in the real world (lethal
+# off: alive on its bottom), stills from above.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-hollow.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd effect clear @s
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 460.5 210.0 450.5 0 20
+wait 40
+waitchunks
+cmd tp @s 460.5 210.0 400.5 0 20
+wait 20
+waitchunks
+cmd fill 436 170 376 484 195 424 minecraft:stone
+cmd fill 436 196 376 484 199 424 minecraft:dirt
+cmd fill 436 200 376 484 200 424 minecraft:grass_block
+cmd fill 436 201 376 484 213 424 minecraft:air
+cmd tp @s 460.5 210.0 500.5 0 20
+wait 20
+waitchunks
+cmd fill 436 170 476 484 195 524 minecraft:stone
+cmd fill 436 196 476 484 199 524 minecraft:dirt
+cmd fill 436 200 476 484 200 524 minecraft:grass_block
+cmd fill 436 201 476 484 213 524 minecraft:air
+cmd kill @e[type=item]
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.buildupSeconds 3
+config awakening.lethal false
+config client:effects.hollowFogDistance 32
+hud off
+log --- W: a seeking tremor reaches the player at 460 201 400; the hollow; the node broken
+cmd tp @s 460.5 201.0 400.5 0 10
+wait 20
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd give @s minecraft:iron_pickaxe
+cmd tremor spawn 460 200 390
+cmd tremor stage awakening
+wait 10
+hold jump 10
+wait 300
+cmd data get entity @s Dimension
+cmd tremor hollow status
+waitchunks
+screenshot w_arrived
+cmd tremor hollow tonode
+wait 10
+screenshot w_node
+hold attack 40
+wait 200
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd clear @s tremor:tremor_shard 0
+screenshot w_home
+wait 100
+log --- L: a seeking tremor reaches the player at 460 201 500; in the hollow the player stands still
+cmd tremor despawn all
+cmd tp @s 460.5 201.0 500.5 0 10
+wait 20
+waitchunks
+cmd tremor spawn 460 200 490
+cmd tremor stage awakening
+wait 10
+hold jump 10
+wait 300
+cmd data get entity @s Dimension
+cmd tremor hollow status
+waitchunks
+view back
+look 0 50
+every 10 l
+wait 400
+every 0 l
+cmd tremor hollow status
+view first
+wait 1200
+cmd tremor hollow status
+cmd execute if dimension tremor:hollow run tremor hollow outcome defeat
+wait 200
+waitchunks
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd gamemode spectator
+cmd tp @s 460.5 236.0 500.5 0 90
+wait 40
+waitchunks
+screenshot l_crater_above
+cmd tp @s 475.5 205.0 500.5 90 38
+wait 10
+screenshot l_crater_rim
+quit

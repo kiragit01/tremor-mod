@@ -502,6 +502,11 @@ public final class Depth {
      * Into the Depth from a screen already black (the end of the wasteland), the way back being where the player came
      * from before that: the move is now, the scene starts once the chunks around have come.
      */
+    /** Whether {@link #enterFromDark} would take a player now: the Depth is one scene for the whole server. */
+    public static boolean free(net.minecraft.server.MinecraftServer server) {
+        return event == null && server.getLevel(KEY) != null;
+    }
+
     public static void enterFromDark(ServerPlayer player, ResourceKey<Level> fromLevel, Vec3 fromPos) {
         if (event != null || player.server.getLevel(KEY) == null) {
             return;

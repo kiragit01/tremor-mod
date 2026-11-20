@@ -111,4 +111,32 @@ class HeightFieldTest {
             }
         }
     }
+
+    @Test
+    void aTrapsColumnIsNeverLiftedAndTheHillRisesRoundIt() {
+        // The node at 10, 64, -8 (its middle 10.5, -7.5), the thumper and the geophone over it, the hill beside it.
+        double[] keep = {10.5, -7.5, 64, 66, 1};
+        BumpFrame beside = BumpFrame.of(new Vec3(12.5, 64.5, -7.5), Vec3.UNIT_Y, Vec3.UNIT_X);
+        HeightField kept = new HeightField(BUMP, beside, 0, false, RIPPLE, 0.6, beside, keep);
+        HeightField plain = new HeightField(BUMP, beside, 0, false, RIPPLE, 0.6, beside);
+        for (double y = 64.5; y <= 66.5; y++) {
+            assertEquals(0, kept.at(10.5, y, -7.5), 1e-12, "the column's block at " + y);
+            assertEquals(0, kept.ripple(10.5, y, -7.5), 1e-12);
+        }
+        for (int a = 0; a < 16; a++) {
+            double angle = a * Math.PI / 8, before = -1;
+            for (double d = 0.6; d < 16; d += 0.25) {
+                double share = HeightField.clear(keep, BUMP.amplitude(), 10.5 + d * Math.cos(angle), 64.5,
+                        -7.5 + d * Math.sin(angle));
+                assertTrue(share >= before - 1e-12, "falls away toward the column, never a step up");
+                assertTrue(share - before < 0.3 || before < 0, "smoothly, not a wall");
+                before = share;
+            }
+            assertEquals(1, before, 1e-12, "the hill as it was beyond the funnel");
+        }
+        assertTrue(kept.at(11.5, 64.5, -7.5) < 0.25 * plain.at(11.5, 64.5, -7.5), "low next to the column");
+        assertEquals(plain.at(10.5, 80.5, -7.5), kept.at(10.5, 80.5, -7.5), "far over it: not the column's");
+        double[] half = {10.5, -7.5, 64, 66, 0.5};
+        assertEquals(0.5, HeightField.clear(half, BUMP.amplitude(), 10.5, 64.5, -7.5), 1e-12, "eased out half way");
+    }
 }

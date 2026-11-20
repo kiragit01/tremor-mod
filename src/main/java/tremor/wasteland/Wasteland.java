@@ -622,12 +622,13 @@ public final class Wasteland {
         }
         if (e.ticks == SINK_DARK_AT) {
             blackout(player, true, SINK_DARK_TICKS);
-        } else if (e.ticks >= SINK_TICKS && e.toDepth) {
+        } else if (e.ticks >= SINK_TICKS && e.toDepth && tremor.depth.Depth.free(player.server)) {
             // On into the Depth while the screen is black, the way home being where the player came from.
             event = null;
             PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
             tremor.depth.Depth.enterFromDark(player, e.fromLevel, e.fromPos);
         } else if (e.ticks >= SINK_TICKS) {
+            // Also when the Depth is someone else's now (another player's trial): home, not left in the black here.
             bringBack(player);
             blackout(player, false, FADE_OUT_TICKS);
         }

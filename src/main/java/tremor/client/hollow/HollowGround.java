@@ -44,13 +44,12 @@ public final class HollowGround {
 
     /** The hollow as of the last frame it was known, kept to let its ground settle; null if none. */
     private static TremorHollowStatePayload last;
-    private static List<Long> lastBeats = List.of();
-    /** Centre of the node whose rings run (kept once the node is gone); null if there has been none. */
-    private static Vec3 node;
+    private static List<HollowPulse.Beat> lastBeats = List.of();
     /** Centre of the region scanned for the ground; null until the first frame of a hollow. */
     private static Vec3 anchor;
     /** Game time the settling started at; NaN while the hollow is known. */
     private static double releaseStart = Double.NaN;
+    private static HollowField lastField;
 
     private HollowGround() {
     }
@@ -68,22 +67,18 @@ public final class HollowGround {
         TremorHollowStatePayload state = ClientHollow.state();
         HollowParams params = params();
         double release = 1;
-        List<Long> beats;
+        List<HollowPulse.Beat> beats;
         if (state != null) {
             if (last == null || last.event() != state.event()) {
-                node = null;
                 anchor = null;
             }
             last = state;
             releaseStart = Double.NaN;
-            beats = HollowPulse.beats();
+            beats = HollowPulse.pulses();
             lastBeats = beats;
-            BlockPos at = state.node();
-            if (at != null) {
-                node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
-            }
         } else {
             if (last == null) {
+                lastField = null;
                 return null;
             }
             if (Double.isNaN(releaseStart)) {
@@ -104,22 +99,29 @@ public final class HollowGround {
         }
         double closeness = ClientHollow.closeness(state);
         List<AwakeningField.Ring> rings = new ArrayList<>(beats.size());
-        if (node != null) {
-            RippleParams ring = HollowPaths.ring(HollowShape.nodeRing(params, closeness));
-            ring = ring.withAmplitude(ring.amplitude() * release);
-            // Along the open ways when they are walked (the mock of the pulse that leads to the node).
+        RippleParams ring = HollowPaths.ring(HollowShape.nodeRing(params, closeness));
+        ring = ring.withAmplitude(ring.amplitude() * release);
+        for (HollowPulse.Beat beat : beats) {
+            // Each ring from the heart that beat (where it was, if it is broken since), along the open ways when
+            // they are walked.
+            BlockPos at = beat.node();
+            Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
             double distance = HollowPaths.ready()
                     ? HollowPaths.at(node, position.x(), position.y() + 0.5, position.z()) : node.distance(position);
-            for (long beat : beats) {
-                double age = (gameTime - beat) / TICKS_PER_SECOND;
-                if (HollowShape.ringNear(ring, age, distance, params.ringRadius())) {
-                    rings.add(new AwakeningField.Ring(node, age, ring));
-                }
+            double age = (gameTime - beat.time()) / TICKS_PER_SECOND;
+            if (HollowShape.ringNear(ring, age, distance, params.ringRadius())) {
+                rings.add(new AwakeningField.Ring(node, age, ring));
             }
         }
-        return new HollowField(params, position, anchor,
+        lastField = new HollowField(params, position, anchor,
                 HollowShape.breathAmplitude(params, closeness) * release, gameTime / TICKS_PER_SECOND, rings,
                 HollowPaths.ready() ? HollowPaths::at : null);
+        return lastField;
+    }
+
+    /** The ground handed to the renderer last, or null: the beat's light on the floor moves with it. */
+    static HollowField lastFrame() {
+        return lastField;
     }
 
     /** The ground's params for the reach of the configured fog ({@link HollowFog#reach}). */
@@ -136,8 +138,8 @@ public final class HollowGround {
     public static void reset() {
         last = null;
         lastBeats = List.of();
-        node = null;
         anchor = null;
         releaseStart = Double.NaN;
+        lastField = null;
     }
 }

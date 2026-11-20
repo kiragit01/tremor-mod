@@ -1149,6 +1149,9 @@ final class TremorMind {
         if (meter.stage() == Stage.AWAKENING) {
             return "it seeks a player at the top of its anger (AWAKENING)";
         }
+        if (tremor.core.behavior.Mass.huge(entity.mass())) {
+            return "it is huge (mass " + entity.mass() + "): too big to lie in wait";
+        }
         if (!Ambush.mayLurk(Stage.HUNTING, entity.crawler().normal())) {
             return "it is not on a floor (a wall or a ceiling)";
         }
@@ -1230,6 +1233,9 @@ final class TremorMind {
         if (meter.stage() != Stage.ALERT && meter.stage() != Stage.HUNTING) {
             return "only when alert or hunting";
         }
+        if (tremor.core.behavior.Mass.huge(entity.mass())) {
+            return "never: it is huge (mass " + entity.mass() + ")";
+        }
         if (!Ambush.mayLurk(meter.stage(), entity.crawler().normal())) {
             return "not on a wall or a ceiling";
         }
@@ -1292,13 +1298,13 @@ final class TremorMind {
     /**
      * Lies in wait right here as the trap at a pillar's foot ({@link Perch}, the user's idea): the quicksand of an
      * ambush for whoever comes down, for as long as the perch says ({@link Perch#trapOver}), whatever the stage.
-     * Returns its middle, or null where it cannot (ambushes switched off, not on a floor, ground that cannot turn to
-     * mud, lying in wait already).
+     * Returns its middle, or null where it cannot (ambushes switched off, a huge one, not on a floor, ground that cannot
+     * turn to mud, lying in wait already).
      */
     Vec3 setTrap(long now) {
         Crawler crawler = entity.crawler();
         if (!TremorConfig.COMMON.ambush.enabled.get() || lurkAt != null || crawler.diving()
-                || crawler.normal().y() < Ambush.FLOOR_NORMAL_Y
+                || tremor.core.behavior.Mass.huge(entity.mass()) || crawler.normal().y() < Ambush.FLOOR_NORMAL_Y
                 || !tremor.awakening.Quicksand.fits(level, skin(), TremorConfig.COMMON.ambush.triggerRadius.get())) {
             return null;
         }
@@ -1317,7 +1323,7 @@ final class TremorMind {
     private boolean mayLurkNow(long now) {
         Crawler crawler = entity.crawler();
         return TremorConfig.COMMON.ambush.enabled.get() && lurkAt == null && now >= lurkAgain
-                && Ambush.mayLurk(meter.stage(), crawler.normal()) && entity.aiEnabled() && !entity.frenzy()
+                && Ambush.mayLurk(meter.stage(), crawler.normal(), entity.mass()) && entity.aiEnabled() && !entity.frenzy()
                 && !entity.leaving() && !entity.absorbed() && !angerHeld && !crawler.diving()
                 && entity.targetKind() != TremorEntity.TargetKind.MANUAL;
     }

@@ -54,6 +54,7 @@ public final class Tremor {
         tremor.lair.LairEntities.register(modBus);
         tremor.fluid.TremorFluids.register(modBus);
         tremor.item.TremorItems.register(modBus);
+        tremor.block.TrapLook.register(modBus); // prototype: the trap's looks to choose from
         // A dispenser shoots resonance arrows ringing (a modded arrow is not one it knows by itself).
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(() ->
                 net.minecraft.world.level.block.DispenserBlock.registerProjectileBehavior(

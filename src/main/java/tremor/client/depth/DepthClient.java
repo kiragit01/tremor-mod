@@ -69,6 +69,52 @@ public final class DepthClient {
     private static final double SINK_SLOWS = 70, SINK_NEVER = 50;
     /** How strongly the drifting snow is drawn down now (0..1): the creature coming up from below. */
     private static double pull;
+    /**
+     * A current of a quiet stretch ({@link #stream}): the way it carries the snow now (blocks a tick), its speed, two
+     * ways square to it (the stream meanders along them), how thick with snow it comes, and the tick it was told last.
+     */
+    private static double streamX, streamY, streamZ, streamSpeed, streamThick;
+    private static final double[] streamA = new double[3], streamB = new double[3];
+    private static long streamTick = Long.MIN_VALUE;
+    /**
+     * How many more specks a tick a current at its thickest brings; they are let in where they will cross the
+     * swimmer's light: from this near to this far along the way they look, this far to every side of it, and up to
+     * this far up the current from there (blocks).
+     */
+    private static final int STREAM_SNOW = 20;
+    private static final double STREAM_NEAR = 3, STREAM_REACH = 19, STREAM_WIDE = 5.5, STREAM_UP = 12;
+
+    /**
+     * A current through the water round the swimmer, told every tick it runs ({@code
+     * tremor.client.render.DepthQuietRenderer}): the marine snow streams {@code (x, y, z)} blocks a tick, all of it one
+     * way on a slow meander, and the water it brings is {@code thick} with snow of its own (0..1). The snow alone is
+     * carried: nothing ever moves the swimmer.
+     */
+    public static void stream(double x, double y, double z, double thick) {
+        ClientLevel level = Minecraft.getInstance().level;
+        double speed = Math.sqrt(x * x + y * y + z * z);
+        if (level == null || speed < 1e-6) {
+            return;
+        }
+        streamX = x;
+        streamY = y;
+        streamZ = z;
+        streamSpeed = speed;
+        streamThick = thick;
+        streamTick = level.getGameTime();
+        // Square to its way: level across it, and the third.
+        double flat = Math.hypot(x, z);
+        streamA[0] = flat < 1e-6 ? 1 : -z / flat;
+        streamA[1] = 0;
+        streamA[2] = flat < 1e-6 ? 0 : x / flat;
+        streamB[0] = (y * streamA[2] - z * streamA[1]) / speed;
+        streamB[1] = (z * streamA[0] - x * streamA[2]) / speed;
+        streamB[2] = (x * streamA[1] - y * streamA[0]) / speed;
+    }
+
+    private static boolean streaming(ClientLevel level) {
+        return level.getGameTime() - streamTick <= 2;
+    }
     /** Decompression sickness, kept as the server keeps it ({@link tremor.core.depth.DepthBends}), for what it shows. */
     private static final tremor.core.depth.DepthBends BENDS = new tremor.core.depth.DepthBends();
 
@@ -437,7 +483,26 @@ public final class DepthClient {
             if (mc.level.getFluidState(net.minecraft.core.BlockPos.containing(px, py, pz)).isEmpty()) {
                 continue;
             }
-            mc.particleEngine.add(new Snow(mc.level, px, py, pz, random, false));
+            mc.particleEngine.add(new Snow(mc.level, px, py, pz, random, false, false));
+        }
+        // A current brings snow of its own, and it is seen where the swimmer's light is (the snow is all but unseen
+        // out of it): more specks let in where they will cross that light, each a way up the current from there and
+        // coming out of nothing as it goes, so the stream thickens in the light as it gathers speed. They follow the
+        // look: turn the lamp, and the stream is thick there within a second or two.
+        if (streaming(mc.level)) {
+            var who = tremor.client.Subject.of(mc);
+            Vec3 eye = who != null ? who.getEyePosition() : c;
+            Vec3 look = who != null ? who.getViewVector(1) : new Vec3(mc.gameRenderer.getMainCamera().getLookVector());
+            for (int n = (int) (streamThick * STREAM_SNOW + random.nextDouble()); n > 0; n--) {
+                double reach = STREAM_NEAR + (STREAM_REACH - STREAM_NEAR) * random.nextDouble();
+                double up = STREAM_UP * random.nextDouble() / streamSpeed;
+                double px = eye.x + look.x * reach + (random.nextDouble() * 2 - 1) * STREAM_WIDE - streamX * up,
+                        py = eye.y + look.y * reach + (random.nextDouble() * 2 - 1) * STREAM_WIDE - streamY * up,
+                        pz = eye.z + look.z * reach + (random.nextDouble() * 2 - 1) * STREAM_WIDE - streamZ * up;
+                if (!mc.level.getFluidState(net.minecraft.core.BlockPos.containing(px, py, pz)).isEmpty()) {
+                    mc.particleEngine.add(new Snow(mc.level, px, py, pz, random, false, true));
+                }
+            }
         }
         // Thicker round a plain lamp floating lit (as specks gather to a light), so its light stands as a halo of lit
         // specks in the dark and the lamp is found by sight: one every few ticks within a couple of blocks of it.
@@ -453,7 +518,7 @@ public final class DepthClient {
                 } while (x * x + y * y + z * z > 1);
                 Vec3 p = item.position().add(x * HALO, 0.25 + y * HALO, z * HALO);
                 if (!mc.level.getFluidState(net.minecraft.core.BlockPos.containing(p)).isEmpty()) {
-                    mc.particleEngine.add(new Snow(mc.level, p.x, p.y, p.z, random, true));
+                    mc.particleEngine.add(new Snow(mc.level, p.x, p.y, p.z, random, true, false));
                 }
             }
         }
@@ -779,24 +844,33 @@ public final class DepthClient {
         private final float peak, size;
         /** One of a floating lamp's halo: lit up close, so it may come nearer the camera before it fades. */
         private final boolean halo;
+        /** How many ticks it takes to come out of nothing: one a current brings is there sooner, it is on its way. */
+        private final float comes;
+        /** Its own slow drift (blocks a tick), and how lightly a current carries it: no two quite alike. */
+        private double driftX, driftY, driftZ;
+        private final double light;
 
-        Snow(ClientLevel level, double x, double y, double z, RandomSource random, boolean halo) {
+        Snow(ClientLevel level, double x, double y, double z, RandomSource random, boolean halo, boolean brought) {
             super(level, x, y, z);
             this.halo = halo;
+            comes = brought ? 8 : 40;
+            light = 0.72 + 0.56 * random.nextDouble();
             setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager()
                     .getTexture(TextureAtlas.LOCATION_PARTICLES))
                     .getSprite(ResourceLocation.withDefaultNamespace("generic_0")));
-            lifetime = 160 + random.nextInt(200);
-            size = quadSize = 0.025f + random.nextFloat() * 0.04f;
+            lifetime = brought ? 40 + random.nextInt(30) : 160 + random.nextInt(200);
+            // What a current brings is larger and plainer to see (a speck is one pixel of its sprite's eight: the
+            // drifting ones are a pixel on the screen or less, and gone by this fast such are not seen at all).
+            size = quadSize = (brought ? 3.2f : 1) * (0.025f + random.nextFloat() * 0.04f);
             float g = 0.8f + random.nextFloat() * 0.15f;
             setColor(g, g + 0.03f, g + 0.06f);
             // Never opaque: a third of what it was.
-            peak = (halo ? 2.2f : 1) * (0.18f + random.nextFloat() * 0.13f);
+            peak = (halo || brought ? 2.2f : 1) * (0.18f + random.nextFloat() * 0.13f);
             alpha = 0;
             // All one way, as one slow current, each a little off it.
-            xd = CURRENT[0] + (random.nextDouble() - 0.5) * 0.0015;
-            yd = CURRENT[1] + (random.nextDouble() - 0.5) * 0.0015;
-            zd = CURRENT[2] + (random.nextDouble() - 0.5) * 0.0015;
+            xd = driftX = CURRENT[0] + (random.nextDouble() - 0.5) * 0.0015;
+            yd = driftY = CURRENT[1] + (random.nextDouble() - 0.5) * 0.0015;
+            zd = driftZ = CURRENT[2] + (random.nextDouble() - 0.5) * 0.0015;
             friction = 1;
             gravity = 0;
             hasPhysics = false;
@@ -804,15 +878,29 @@ public final class DepthClient {
 
         @Override
         public void tick() {
+            // Drawn down toward what comes up from below.
+            driftY -= 0.006 * pull;
+            xd = driftX;
+            yd = driftY;
+            zd = driftZ;
+            if (streaming(level)) {
+                // Carried by a current, each as lightly as it is, on a meander that neighbours share (it is a wave
+                // of the place, not of the speck): water moving, not specks sliding in step.
+                double time = level.getGameTime();
+                double a = Math.sin(0.45 * (x * streamB[0] + y * streamB[1] + z * streamB[2]) + 0.07 * time),
+                        b = Math.sin(0.33 * (x * streamA[0] + y * streamA[1] + z * streamA[2]) + 0.11 * time + 1.7);
+                double bend = 0.24 * streamSpeed;
+                xd += streamX * light + bend * (streamA[0] * a + streamB[0] * b);
+                yd += streamY * light + bend * (streamA[1] * a + streamB[1] * b);
+                zd += streamZ * light + bend * (streamA[2] * a + streamB[2] * b);
+            }
             super.tick();
             // Faded by its distance from the camera too, which moves: nothing drifts up close.
             Vec3 c = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double d = Math.sqrt(c.distanceToSqr(x, y, z));
             double from = halo ? 1.5 : SNOW_NEAR, full = halo ? 3 : SNOW_FULL;
             double near = Math.max(0, Math.min(1, (d - from) / (full - from)));
-            alpha = (float) (peak * Math.min(1, Math.min(age / 40f, (lifetime - age) / 50f)) * near * near * (3 - 2 * near));
-            // Drawn down toward what comes up from below.
-            yd -= 0.006 * pull;
+            alpha = (float) (peak * Math.min(1, Math.min(age / comes, (lifetime - age) / (comes + 10))) * near * near * (3 - 2 * near));
             // And no large ones near the camera: the nearer, the smaller.
             quadSize = (float) (size * Math.min(1, d / (halo ? 4 : 12)));
         }

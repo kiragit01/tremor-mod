@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import tremor.core.shape.HollowParams;
 import tremor.core.shape.Ripple;
+import net.minecraft.core.BlockPos;
 import tremor.network.TremorHollowStatePayload;
 
 import java.util.ArrayDeque;
@@ -36,8 +37,13 @@ public final class HollowPulse {
     static final int MAX_STEP_TICKS = 20;
 
     private static final PulseClock clock = new PulseClock();
-    /** Game times of the remembered beats, oldest first. */
-    private static final Deque<Long> beats = new ArrayDeque<>();
+
+    /** A beat: when, and the heart it came from (several hearts beat in turn). */
+    public record Beat(long time, BlockPos node) {
+    }
+
+    /** The remembered beats, oldest first. */
+    private static final Deque<Beat> beats = new ArrayDeque<>();
     private static ClientLevel owner;
     /** Whether the pulse runs: the client knows a node. */
     private static boolean running;
@@ -64,11 +70,11 @@ public final class HollowPulse {
             return;
         }
         long now = level.getGameTime();
-        while (!beats.isEmpty() && (now - beats.peekFirst() > MEMORY_TICKS || beats.peekFirst() > now)) {
+        while (!beats.isEmpty() && (now - beats.peekFirst().time() > MEMORY_TICKS || beats.peekFirst().time() > now)) {
             beats.removeFirst();
         }
         TremorHollowStatePayload state = ClientHollow.state();
-        if (state == null || state.node() == null || state.beatTicks() <= 0) {
+        if (state == null || state.nodes().isEmpty() || state.beatTicks() <= 0) {
             running = false;
             return;
         }
@@ -79,13 +85,14 @@ public final class HollowPulse {
             running = true;
             event = state.event();
             lastTime = now;
-            clock.start(state.beatTicks());
+            clock.start(state.beatTicks() / state.nodes().size());
             return;
         }
         long elapsed = Math.min(now - lastTime, MAX_STEP_TICKS);
         lastTime = now;
-        if (clock.advance(elapsed, state.beatTicks()) > 0) {
-            beats.addLast(now);
+        // Each living heart beats once a period, in turn: as many beats to a period as hearts are left.
+        if (clock.advance(elapsed, state.beatTicks() / (double) state.nodes().size()) > 0) {
+            beats.addLast(new Beat(now, state.nodes().get(PulseClock.turn(count, state.nodes().size()))));
             count++;
             while (beats.size() > MAX_BEATS) {
                 beats.removeFirst();
@@ -93,9 +100,19 @@ public final class HollowPulse {
         }
     }
 
-    /** Game times of the node's beats whose rings may still run, oldest first. */
+    /** Game times of the beats whose rings may still run, oldest first. */
     public static List<Long> beats() {
+        return beats.stream().map(Beat::time).toList();
+    }
+
+    /** The beats whose rings may still run, each with the heart it came from, oldest first. */
+    public static List<Beat> pulses() {
         return List.copyOf(beats);
+    }
+
+    /** The heart the last beat came from, or null if none has beaten. */
+    public static BlockPos lastNode() {
+        return beats.isEmpty() ? null : beats.peekLast().node();
     }
 
     /** Beats so far: changes with every beat. */

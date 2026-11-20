@@ -1,0 +1,25 @@
+# QA: opened again after a quit in the middle of a stage (qa-save-*.txt before it): what the saved state does.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-save-resume.txt -Ptremor_autotest_timeout=600
+log --- reopened
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+screenshot r_0000
+cmd tremor status on
+hud on
+cmd tremor wasteland status
+cmd tremor depth status
+cmd tremor belly ending status
+every 40 r_
+wait 600
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor wasteland status
+cmd tremor depth status
+cmd tremor belly ending status
+cmd tremor lair list
+wait 600
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor lair list
+every 0 r_
+quit

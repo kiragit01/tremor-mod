@@ -1,0 +1,87 @@
+# Server QA under lag (tools/lag-proxy.py, 200 ms each way, tools/neo-client.sh with -Dtremor.autotest.watch=true):
+# the hunt, the Awakening's swallow into the hollow and out, the shards' ritual and the trial's black cuts. Every
+# WATCH line is the server turning the camera or moving the player; the log lines tell which part each falls in, and
+# the script's own teleports are marked "tp" just before them.
+cmd tremor status on
+render 10
+cmd gamemode creative
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty normal
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+log tp
+cmd forceload add 440 440 560 560
+wait 200
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+log tp
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+wait 40
+hud on
+log --- hunt
+cmd tremor spawn 500 100 525
+cmd tremor stage hunting
+cmd tremor anger 90
+hold forward+sprint 60
+look 180 10
+hold forward 80
+hold jump 40
+look 90 10
+hold forward+sprint 60
+wait 300
+screenshot l10_hunt
+cmd tremor info
+log --- hunt over
+cmd tremor despawn all
+log tp
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+wait 40
+log --- swallow
+cmd tremor awaken
+cmd tremor awaken swallow
+wait 120
+waitchunks
+cmd tremor hollow status
+screenshot l20_hollow
+log --- hollow victory
+cmd tremor hollow outcome victory
+wait 300
+screenshot l21_out
+log --- swallow over
+cmd tremor despawn all
+cmd tremor depth autopilot run
+log tp
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+wait 40
+log --- ritual
+cmd tremor ritual
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+log --- taking
+waitfor 1200 wasteland: CALM
+log --- wasteland
+screenshot l30_wasteland
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+log --- sinking
+waitfor 600 depth: VOID
+log --- depth
+wait 400
+screenshot l40_depth
+log --- depth leave
+cmd tremor depth leave
+wait 160
+log --- end
+quit

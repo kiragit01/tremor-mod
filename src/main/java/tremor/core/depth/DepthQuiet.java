@@ -7,21 +7,34 @@ import java.util.Random;
  * nothing happens for a long while; it builds dread, but in time it will surely bore, and events in the quiet stretches
  * "must be added". The quiet stretches are where nothing is scripted ({@link #quiet}): the first frame's dark before
  * the creature comes, clear of its far call, and in play the route before the creature sets off after the player. In
- * them, at random and never often ({@link Clock}), one of the {@link Kind}s; the far silhouette is the rarest. The
- * client plays them ({@code tremor.client.render.DepthQuietRenderer}); none of it is the server's.
+ * them, at random and never often ({@link Clock}), one of the {@link Kind}s. The client plays them
+ * ({@code tremor.client.render.DepthQuietRenderer}); none of it is the server's.
+ * <p>
+ * The owner (2026-11-19) threw out the far pictures (the eye, the silhouette, the mass below) and the bubbles: the
+ * events are to be "around the player". So the four added last draw no far thing at all and are made of what the
+ * scene already has: the vast thing is told only by what it does to the lights, the snow and the small life near the
+ * swimmer.
  */
 public final class DepthQuiet {
     /**
      * A distant call; a vast mass passing far below; bubbles rising from below; a route lantern faltering; debris
      * sinking past; a dim eye far off opening and closing; another creature as huge as this one, seen for an instant
-     * against a flare of plankton far behind it.
+     * against a flare of plankton far behind it. Then the four round the player: the first shelter's far lights
+     * hidden one after another and shown again, as by something vast passing in front of them; small pale fish
+     * fleeing past the swimmer, all one way; a current streaming the marine snow hard one way past them; one small
+     * fish alone that comes to the swimmer's lamp, keeps in its light, and is suddenly gone.
      */
-    public enum Kind { CALL, MASS, BUBBLES, FALTER, DEBRIS, EYE, SILHOUETTE }
+    public enum Kind { CALL, MASS, BUBBLES, FALTER, DEBRIS, EYE, SILHOUETTE, HIDDEN, FLEE, CURRENT, VISITOR }
 
-    /** How often each is drawn, by the kinds' order; the far eye, the silhouette, the mass below and the bubbles are off until they are redone (the owner, 2026-11-19: they look very bad), still played by /tremor depth film event. */
-    private static final int[] WEIGHT = {3, 0, 0, 2, 3, 0, 0};
+    /**
+     * How often each is drawn, by the kinds' order; the far eye, the silhouette, the mass below and the bubbles are off
+     * (the owner, 2026-11-19: they look very bad), still played by /tremor depth film event; the debris he is unsure
+     * of, so it comes up least; the current is the faintest of the four round the swimmer, so it comes up less than
+     * the other three.
+     */
+    private static final int[] WEIGHT = {3, 0, 0, 2, 1, 0, 0, 4, 3, 2, 3};
     /** How long each lasts (seconds), by the kinds' order: none begins unless the stretch stays quiet to its end. */
-    public static final double[] LASTS = {6, 14, 6, 3, 12, 5, 5};
+    public static final double[] LASTS = {6, 14, 6, 3, 12, 5, 5, 9.5, 9, 9, 9};
     /** Out of the black this long before anything (seconds). */
     static final double SETTLE = 4;
     /** The first frame's call from the dark at 14 seconds ({@code TrialSoundscape}): nothing from here to there. */
@@ -34,7 +47,7 @@ public final class DepthQuiet {
     /** In play the route comes out of the dark over 3 seconds after the first frame: quiet from this long after it. */
     static final double ROUTE_AFTER = 5;
     /** The first of a stretch this long after it opened, the next this long after the last one ended (at random). */
-    static final double FIRST_MIN = 4, FIRST_MAX = 10, GAP_MIN = 12, GAP_MAX = 28;
+    static final double FIRST_MIN = 2, FIRST_MAX = 6, GAP_MIN = 12, GAP_MAX = 28;
 
     /** The far creatures' coarse copy of the body: cells this many blocks on a side, this many either way across. */
     public static final int CELL = 24, SPAN = 12;
@@ -47,6 +60,11 @@ public final class DepthQuiet {
      * -1: none.
      */
     public static volatile int forced = -1;
+    /**
+     * Whether the kind asked for is played as the clock would play it now ({@code ... event <name> natural}: from
+     * where the stretch has it come, and only while it is quiet), not in front of the swimmer whatever the stretch.
+     */
+    public static volatile boolean forcedNatural;
 
     private DepthQuiet() {
     }
@@ -68,10 +86,14 @@ public final class DepthQuiet {
 
     /**
      * Whether {@code kind} may begin at {@code t}: quiet to its end; a call only after the first frame (it has its own),
-     * a lantern only where the route's are drawn ({@code lanterns}).
+     * a lantern only where the route's are drawn ({@code lanterns}), the lights hidden only while the first shelter's
+     * stand far off before the swimmer's eyes ({@code far}), the visitor only where the swimmer's lamp gives it a
+     * light to come to ({@code lit}).
      */
-    static boolean fits(int kind, double t, boolean up, boolean play, boolean busy, boolean lanterns) {
-        if (kind == Kind.FALTER.ordinal() && !lanterns || kind == Kind.CALL.ordinal() && t < DepthMotion.END) {
+    static boolean fits(int kind, double t, boolean up, boolean play, boolean busy, boolean lanterns, boolean far,
+                        boolean lit) {
+        if (kind == Kind.FALTER.ordinal() && !lanterns || kind == Kind.CALL.ordinal() && t < DepthMotion.END
+                || kind == Kind.HIDDEN.ordinal() && !far || kind == Kind.VISITOR.ordinal() && !lit) {
             return false;
         }
         double end = t + LASTS[kind];
@@ -99,7 +121,7 @@ public final class DepthQuiet {
          * after it opens, the next well after the last has ended; one that fits ({@link #fits}) is drawn by the
          * weights, never the same kind twice running.
          */
-        public int tick(double t, boolean up, boolean play, boolean busy, boolean lanterns) {
+        public int tick(double t, boolean up, boolean play, boolean busy, boolean lanterns, boolean far, boolean lit) {
             if (!quiet(t, up, play, busy)) {
                 open = false;
                 return -1;
@@ -114,7 +136,7 @@ public final class DepthQuiet {
             int[] weight = new int[WEIGHT.length];
             int total = 0;
             for (int k = 0; k < weight.length; k++) {
-                if (k != last && fits(k, t, up, play, busy, lanterns)) {
+                if (k != last && fits(k, t, up, play, busy, lanterns, far, lit)) {
                     weight[k] = WEIGHT[k];
                     total += WEIGHT[k];
                 }

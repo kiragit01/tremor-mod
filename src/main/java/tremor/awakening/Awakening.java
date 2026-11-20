@@ -93,7 +93,9 @@ final class Awakening {
          * Called off: the target died, logged out or left the dimension before getting into the hollow, the hollow
          * refused or failed before the move, {@code /tremor awaken stop}, the server stopped.
          */
-        CANCELLED;
+        CANCELLED,
+        /** A huge tremor swallowed the target into the trial ({@link AwakeningManager#intoTrial}): no hollow. */
+        TRIAL;
 
         String id() {
             return name().toLowerCase(Locale.ROOT).replace('_', ' ');
@@ -169,6 +171,8 @@ final class Awakening {
     private Vec3 focus;
     /** The target's event in the hollow, once swallowed; null before. */
     private HollowEvent hollowEvent;
+    /** A huge one swallowed the target into the trial; ends once the wasteland has moved them ({@link End#TRIAL}). */
+    private boolean trial;
     private final Root root = new Root();
     /** Game time the Darkness given last ends at; {@link #NO_DARKNESS} if none was given or it was taken away. */
     private long darknessEnd = NO_DARKNESS;
@@ -676,6 +680,11 @@ final class Awakening {
             setPhase(Phase.HOLLOW, now, 0);
             return;
         }
+        if (trial && player != null && tremor.wasteland.Wasteland.is(player.level())) {
+            // Moved into the wasteland: the trial has them now, its pool waits where they were taken.
+            AwakeningManager.end(this, End.TRIAL, targetName + " is in the trial");
+            return;
+        }
         String gone = gone(player);
         if (gone != null) {
             // Also while the copy is made (the screen going dark): the copy stops then.
@@ -684,9 +693,15 @@ final class Awakening {
         }
         root.hold(player);
         darken(player);
-        if (hollowEvent == null && clock.over(now)) {
+        if (hollowEvent == null && !trial && clock.over(now)) {
+            if (AwakeningManager.intoTrial(player, TremorManager.byInstance(level, entity))) {
+                // A huge one's swallow: held under the trial's black until it moves them.
+                trial = true;
+                Tremor.LOGGER.info("Awakening #{}: tremor #{} is huge, {} goes into the trial", id, entity, targetName);
+                return;
+            }
             try {
-                hollowEvent = HollowManager.enter(player);
+                hollowEvent = HollowManager.enter(player, tremor.hollow.Origin.of(player), mass());
             } catch (HollowManager.Refusal refusal) {
                 Tremor.LOGGER.warn("Awakening #{}: {} cannot be swallowed into the hollow: {}", id, targetName,
                         refusal.getMessage());
@@ -769,6 +784,12 @@ final class Awakening {
         return ambush && phase == Phase.SWALLOWING && hollowEvent == null;
     }
 
+    /** The mass of its entity (merged tremors), 1 without one: the hollow it swallows into has as many hearts. */
+    private int mass() {
+        tremor.entity.TremorRuntime runtime = entity == 0 ? null : TremorManager.byInstance(level, entity);
+        return runtime == null || runtime.entity() == null ? 1 : runtime.entity().mass();
+    }
+
     /** The hollow takes the target from where they stepped in, the screen going dark. */
     private void swallow(ServerPlayer player) {
         if (bog) {
@@ -777,7 +798,7 @@ final class Awakening {
         try {
             hollowEvent = HollowManager.enter(player, new tremor.hollow.Origin(level.dimension(),
                     new net.minecraft.world.phys.Vec3(focus.x(), focus.y(), focus.z()), player.getYRot(),
-                    player.getXRot()));
+                    player.getXRot()), mass());
         } catch (HollowManager.Refusal refusal) {
             Tremor.LOGGER.warn("Ambush #{}: {} cannot be swallowed into the hollow: {}", id, targetName,
                     refusal.getMessage());

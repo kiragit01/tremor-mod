@@ -219,9 +219,13 @@ public final class Police {
             if (since != null) {
                 if (!Joining.flowingBack(runtime)) {
                     GOING_BACK.remove(runtime); // flowed in, or could not get there: it may try again
-                } else if (e.lastHeard() != null && e.lastHeard().gameTime() > since && Joining.callOff(runtime)) {
+                } else if (e.stage() != Stage.DORMANT && e.lastHeard() != null && e.lastHeard().gameTime() > since
+                        && Joining.callOff(runtime)) {
+                    // still asleep, what it heard did not stir it: called off it was calm again a tick later and
+                    // sent back, called off and sent back every 2 s (qa-base, 22 times in 10 s for three police)
                     GOING_BACK.remove(runtime);
-                    Tremor.LOGGER.info("Police #{} heard something on its way back: it hunts again", e.instance());
+                    Tremor.LOGGER.info("Police #{} heard something ({}) on its way back: it hunts again",
+                            e.instance(), e.lastHeard().event());
                 }
                 continue;
             }

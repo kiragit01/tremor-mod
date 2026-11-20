@@ -69,14 +69,6 @@ public final class HollowWake {
      * block or two after the crest. It rises by itself (the plume adds its own lift, half a block or so).
      */
     private static final double DRIFT = 0.1;
-    /** Chance a tick that a place of the floor on the crest of a ring along the ways kicks up a cloud. */
-    private static final double ALONG_DUST = 0.5;
-    /** Share of the sparks on a crest along the ways that come with a cloud of dust. */
-    private static final double DUST_OF_SPARKS = 0.3;
-    /** A spark runs on at this share of the ring's speed: it falls a little behind its crest as it dies. */
-    private static final double SPARK_PACE = 0.8;
-    /** A place of the floor this near the crest (blocks along the ways) is on it. */
-    private static final double ALONG_BAND = 0.6;
     /** The puff at the feet is spread this far around the player. */
     private static final double PUFF_SPREAD = 0.35;
     /**
@@ -114,38 +106,40 @@ public final class HollowWake {
             return;
         }
         TremorHollowStatePayload state = ClientHollow.state();
-        if (state == null || state.node() == null) {
+        if (state == null || state.nodes().isEmpty()) {
             return;
         }
         if (HollowPaths.ready()) {
             alongWays(level, player, state);
             return;
         }
-        BlockPos at = state.node();
-        Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
         Vec3 chest = new Vec3(player.getX(), player.getY() + player.getBbHeight() / 2, player.getZ());
-        double distance = chest.distance(node);
-        if (distance < 1e-6) {
-            return;
-        }
-        Vec3 way = chest.sub(node).scale(1 / distance);
-        Vec3 across = way.anyPerpendicular();
-        Vec3 up = way.cross(across);
-        // The floor around the player: its height and where the player stands on it as seen from the node.
-        double feet = player.getY(), aboveNode = feet - node.y();
-        double toPlayerX = player.getX() - node.x(), toPlayerZ = player.getZ() - node.z();
-        double toPlayer = Math.sqrt(toPlayerX * toPlayerX + toPlayerZ * toPlayerZ);
-        double facing = Math.atan2(toPlayerZ, toPlayerX);
         RippleParams ring = HollowShape.nodeRing(PARAMS, ClientHollow.closeness(state));
         double sight = HollowFog.far();
         double share = dustShare(mc);
         RandomSource random = level.random;
         long now = level.getGameTime();
-        for (long beat : HollowPulse.beats()) {
+        for (HollowPulse.Beat pulse : HollowPulse.pulses()) {
+            long beat = pulse.time();
             double age = (now - beat) * TICK_SECONDS;
             if (!Ripple.active(ring, age)) {
                 continue;
             }
+            // From the heart that beat (several beat in turn).
+            BlockPos at = pulse.node();
+            Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
+            double distance = chest.distance(node);
+            if (distance < 1e-6) {
+                continue;
+            }
+            Vec3 way = chest.sub(node).scale(1 / distance);
+            Vec3 across = way.anyPerpendicular();
+            Vec3 up = way.cross(across);
+            // The floor around the player: its height and where the player stands on it as seen from the node.
+            double feet = player.getY(), aboveNode = feet - node.y();
+            double toPlayerX = player.getX() - node.x(), toPlayerZ = player.getZ() - node.z();
+            double toPlayer = Math.sqrt(toPlayerX * toPlayerX + toPlayerZ * toPlayerZ);
+            double facing = Math.atan2(toPlayerZ, toPlayerX);
             double strength = strength(ring, age);
             if (beat > passedBeat && WakeCurve.passes(ring, age - TICK_SECONDS, age, distance)) {
                 passedBeat = beat;
@@ -178,76 +172,31 @@ public final class HollowWake {
     }
 
     /**
-     * The wake of rings that run along the open ways ({@link HollowPaths}, the mock of the pulse that leads to the
-     * node): the crest is every place of the ways as far from the node along them as the crest has run, so dust rises
-     * off the floor where it is within sight and drifts on the way the ring runs there (away from the node along the
-     * ways), and the puff at the feet drifts on so as well. Nothing out of the walls or the ceilings.
+     * The wake of rings that run along the open ways ({@link HollowPaths}): each beat's ring runs out along the ways
+     * from the heart that beat, and as its crest passes the player the puff at the feet drifts on the way it runs. The
+     * beat's light on the floor is {@link HollowPulseFloor}'s.
      */
     private static void alongWays(ClientLevel level, LocalPlayer player, TremorHollowStatePayload state) {
-        // shortcut: the beats are one node's (HollowPulse keeps no source per beat); with several hearts each beat
-        // must name its node, and this runs once per beat from that node.
-        BlockPos at = state.node();
-        Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
-        double here = HollowPaths.at(node, player.getX(), player.getY() + 0.5, player.getZ());
-        if (Double.isNaN(here)) {
-            return;
-        }
         RippleParams ring = HollowPaths.ring(HollowShape.nodeRing(PARAMS, ClientHollow.closeness(state)));
-        int sight = (int) Math.ceil(HollowFog.far());
         double share = dustShare(Minecraft.getInstance());
         RandomSource random = level.random;
         long now = level.getGameTime();
-        int px = Mth.floor(player.getX()), py = Mth.floor(player.getY()), pz = Mth.floor(player.getZ());
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (long beat : HollowPulse.beats()) {
+        for (HollowPulse.Beat pulse : HollowPulse.pulses()) {
+            long beat = pulse.time();
             double age = (now - beat) * TICK_SECONDS;
-            if (!Ripple.active(ring, age)) {
+            if (beat <= passedBeat || !Ripple.active(ring, age)) {
                 continue;
             }
-            double strength = strength(ring, age);
-            if (beat > passedBeat && WakeCurve.passes(ring, age - TICK_SECONDS, age, here)) {
+            BlockPos at = pulse.node();
+            Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
+            double here = HollowPaths.at(node, player.getX(), player.getY() + 0.5, player.getZ());
+            if (!Double.isNaN(here) && WakeCurve.passes(ring, age - TICK_SECONDS, age, here)) {
                 passedBeat = beat;
                 passes++;
-                passStrength = strength;
+                passStrength = strength(ring, age);
                 double[] on = onward(node, player.getX(), player.getY() + 0.5, player.getZ());
                 puff(level, player, new Vec3(on[0], 0, on[1]),
-                        WakeCurve.puffCount(strength, share, random.nextDouble()));
-            }
-            double crest = WakeCurve.crest(ring, age);
-            if (Math.abs(crest - here) > sight + 2) {
-                continue;
-            }
-            // A cloud per place of the floor on the crest a tick, now and then: a line of dust across the passage.
-            double chance = ALONG_DUST * strength * share;
-            for (int dx = -sight; dx <= sight; dx++) {
-                for (int dz = -sight; dz <= sight; dz++) {
-                    if (dx * dx + dz * dz > sight * sight) {
-                        continue;
-                    }
-                    for (int y = py + FLOOR_RISE; y >= py - FLOOR_DROP; y--) {
-                        double d = HollowPaths.at(node, px + dx + 0.5, y + 0.5, pz + dz + 0.5);
-                        if (Double.isNaN(d) || Math.abs(d - crest) > ALONG_BAND || random.nextDouble() >= chance) {
-                            continue;
-                        }
-                        pos.set(px + dx, y, pz + dz);
-                        if (!open(level, pos)) {
-                            continue;
-                        }
-                        pos.setY(y - 1);
-                        if (!level.getBlockState(pos).isFaceSturdy(level, pos, Direction.UP)) {
-                            continue;
-                        }
-                        double x = px + dx + random.nextDouble(), z = pz + dz + random.nextDouble();
-                        double[] on = onward(node, x, y + 0.5, z);
-                        if (random.nextDouble() < DUST_OF_SPARKS) {
-                            level.addParticle(ParticleTypes.DUST_PLUME, x, y + CLEARANCE, z, on[0] * DRIFT, 0,
-                                    on[1] * DRIFT);
-                        }
-                        double run = ring.speed() * TICK_SECONDS * SPARK_PACE;
-                        Minecraft.getInstance().particleEngine.add(new Spark(level, x, y + 0.02, z, on[0] * run,
-                                on[1] * run, random));
-                    }
-                }
+                        WakeCurve.puffCount(passStrength, share, random.nextDouble()));
             }
         }
     }
@@ -274,52 +223,6 @@ public final class HollowWake {
     private static boolean open(double x, double y, double z) {
         ClientLevel level = Minecraft.getInstance().level;
         return level != null && open(level, BlockPos.containing(x, y, z));
-    }
-
-    /**
-     * The heart's own light carried by its beat along the floor of the ways (the mock of the pulse that leads to the
-     * node): a single dark-red pixel lying on the floor, at full brightness whatever the light (its light is the
-     * heart's), sliding on the way the ring runs and dying out within half a second. A crest so is a thin line of
-     * them coming out of the one passage that leads back to the heart.
-     */
-    private static final class Spark extends net.minecraft.client.particle.TextureSheetParticle {
-        private final float peak;
-
-        Spark(ClientLevel level, double x, double y, double z, double vx, double vz, RandomSource random) {
-            super(level, x, y, z);
-            setSprite(((net.minecraft.client.renderer.texture.TextureAtlas) Minecraft.getInstance()
-                    .getTextureManager().getTexture(net.minecraft.client.renderer.texture.TextureAtlas
-                            .LOCATION_PARTICLES)).getSprite(net.minecraft.resources.ResourceLocation
-                    .withDefaultNamespace("generic_0")));
-            lifetime = 7 + random.nextInt(5);
-            quadSize = 0.035f + random.nextFloat() * 0.015f;
-            float shade = 0.85f + random.nextFloat() * 0.15f;
-            setColor(0.62f * shade, 0.1f * shade, 0.1f * shade);
-            peak = 0.75f;
-            alpha = 0;
-            xd = vx;
-            yd = 0;
-            zd = vz;
-            friction = 1;
-            gravity = 0;
-            hasPhysics = false;
-        }
-
-        @Override
-        public void tick() {
-            super.tick();
-            alpha = peak * Math.min(1, Math.min(age / 2f, (lifetime - age) / 5f));
-        }
-
-        @Override
-        protected int getLightColor(float partialTick) {
-            return 0xF000F0;
-        }
-
-        @Override
-        public net.minecraft.client.particle.ParticleRenderType getRenderType() {
-            return net.minecraft.client.particle.ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT;
-        }
     }
 
     /** Rings that ran under the local player so far: changes with every one. */

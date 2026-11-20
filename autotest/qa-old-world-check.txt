@@ -1,0 +1,26 @@
+# Old data: Alice opens with the 2.0 jar the world qa-old-world.txt made with 1.4.1 (tools/neo-server.sh on a copy of
+# it). The tremor left alive, her marks, the chest of the mod's things, the hollow's state, the crater and its caches.
+waitchunks
+wait 60
+cmd tremor info
+cmd tremor marks
+cmd data get block 6 200 6
+cmd tremor hollow status
+cmd tremor lair list
+cmd data get entity @s Inventory
+cmd gamemode spectator
+cmd tp @s 0.5 225 -20.5 0 40
+wait 40
+waitchunks
+screenshot n10_crater
+cmd tp @s 6.5 202 3.5 0 50
+wait 20
+screenshot n11_chest
+cmd gamemode survival
+cmd tp @s 40.5 200 40.5
+cmd effect give @s minecraft:slow_falling 30 0 true
+log --- a minute on the ground with the tremor about
+wait 1200
+cmd tremor info
+screenshot n20_after
+quit

@@ -57,7 +57,7 @@ cmd tp @s 1300.5 245 300.5 0 89.9
 wait 20
 screenshot 14_after_above
 
-log --- 1. the protected block is kept, hanging in the air: no pillar of ground under it (a crater's stands on one)
+log --- 1. the protected block is kept, hanging in the air: no pillar of ground under it
 cmd execute if block 1300 200 294 minecraft:reinforced_deepslate
 cmd execute if block 1300 199 294 minecraft:air
 cmd execute if block 1300 190 294 minecraft:air

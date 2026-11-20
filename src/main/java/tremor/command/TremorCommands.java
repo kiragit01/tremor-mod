@@ -2,6 +2,7 @@ package tremor.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.DoubleArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -183,7 +184,14 @@ public final class TremorCommands {
                         .then(Commands.argument("radius", DoubleArgumentType.doubleArg(1, 1000))
                                 .executes(ctx -> merge(ctx, DoubleArgumentType.getDouble(ctx, "radius")))))
                 .then(Commands.literal("split").executes(TremorCommands::split))
+                .then(Commands.literal("frenzy").executes(ctx -> frenzy(ctx, 1))
+                        .then(Commands.argument("shards", IntegerArgumentType.integer(1,
+                                        tremor.core.behavior.RitualRules.CALL_SHARDS - 1))
+                                .executes(ctx -> frenzy(ctx, IntegerArgumentType.getInteger(ctx, "shards")))))
                 .then(Commands.literal("ritual").executes(ctx -> ritual(ctx, null))
+                        .then(Commands.literal("shards").then(Commands.argument("count",
+                                        IntegerArgumentType.integer(tremor.core.behavior.RitualRules.CALL_SHARDS, 640))
+                                .executes(ctx -> ritual(ctx, null, IntegerArgumentType.getInteger(ctx, "count")))))
                         .then(Commands.literal("at").then(Commands.argument("pos",
                                 net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3()).executes(ctx -> ritual(
                                 ctx, net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "pos")))))
@@ -366,12 +374,29 @@ public final class TremorCommands {
      */
     private static int ritual(CommandContext<CommandSourceStack> ctx, net.minecraft.world.phys.Vec3 focus)
             throws CommandSyntaxException {
+        return ritual(ctx, focus, tremor.core.behavior.RitualRules.CALL_SHARDS);
+    }
+
+    /** {@code /tremor ritual [shards <count>]}: the ritual as if {@code shards} were given (a rift from 16 on). */
+    private static int ritual(CommandContext<CommandSourceStack> ctx, net.minecraft.world.phys.Vec3 focus, int shards)
+            throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        if (!tremor.entity.Ritual.start(player, focus)) {
+        if (!tremor.entity.Ritual.start(player, focus, shards)) {
             ctx.getSource().sendFailure(Component.literal("A ritual runs here already"));
             return 0;
         }
         answer(ctx.getSource(), () -> Component.literal("The ground falls still"));
+        return 1;
+    }
+
+    /** {@code /tremor frenzy [shards]}: the frenzy as if {@code shards} (1 to 7) were thrown and taken. */
+    private static int frenzy(CommandContext<CommandSourceStack> ctx, int shards) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        if (!tremor.entity.Frenzy.begin(player.serverLevel(), player, shards)) {
+            ctx.getSource().sendFailure(Component.literal("No frenzy: one runs here already, or no tremor can come"));
+            return 0;
+        }
+        answer(ctx.getSource(), () -> Component.literal("A frenzy over " + shards + " shard(s)"));
         return 1;
     }
 

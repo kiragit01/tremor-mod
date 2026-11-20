@@ -12,6 +12,26 @@ import org.junit.jupiter.api.Test;
 
 class RitualRulesTest {
     @Test
+    void aFewShardsBringAsManyTremorsUpToThree() {
+        assertEquals(1, RitualRules.frenzyTremors(1));
+        assertEquals(2, RitualRules.frenzyTremors(2));
+        assertEquals(3, RitualRules.frenzyTremors(3));
+        for (int shards = 4; shards < RitualRules.CALL_SHARDS; shards++) {
+            assertEquals(3, RitualRules.frenzyTremors(shards), "the cap, " + shards + " shards");
+        }
+    }
+
+    @Test
+    void tooManyShardsTearTheGround() {
+        assertEquals(0, RitualRules.riftLength(RitualRules.CALL_SHARDS), "a batch of 8: it holds");
+        assertEquals(0, RitualRules.riftLength(15));
+        assertEquals(20, RitualRules.riftLength(16));
+        assertEquals(44, RitualRules.riftLength(24), "longer with every shard over 16");
+        assertEquals(60, RitualRules.riftLength(30), "at most");
+        assertEquals(60, RitualRules.riftLength(640));
+    }
+
+    @Test
     void shardsCountOnlyNear() {
         List<RitualRules.Take> takes = List.of(
                 new RitualRules.Take(0, 0, 3),

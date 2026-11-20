@@ -1,0 +1,114 @@
+# QA (proto/qa-base), the trap with ordinary hunting tremors: the column (node flush in the ground, thumper on it,
+# geophone on top) on a flat field; the player stands quietly 9 blocks off in survival; a hunting tremor (not held)
+# is spawned 24 blocks off every minute from a new side, six in all; then the node is filled to 7 and two more come
+# (spills, a burst). Frames every 5 s (t*). Then the recipe: a shard, a crafting table opened (r_table).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-trap.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -890.5 180 38
+wait 40
+waitchunks
+cmd tp @s 300.5 212.0 -920.5 180 38
+wait 40
+waitchunks
+cmd fill 260 180 -945 340 199 -901 minecraft:stone
+cmd fill 260 200 -945 340 200 -901 minecraft:grass_block
+cmd fill 260 201 -945 340 230 -901 minecraft:air
+cmd tp @s 300.5 212.0 -880.5 180 38
+wait 40
+waitchunks
+cmd fill 260 180 -900 340 199 -855 minecraft:stone
+cmd fill 260 200 -900 340 200 -855 minecraft:grass_block
+cmd fill 260 201 -900 340 230 -855 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.crowdDistance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+config awakening.buildupSeconds 600
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd clear @s
+cmd setblock 300 200 -900 tremor:node
+cmd setblock 300 201 -900 tremor:thumper
+cmd setblock 300 202 -900 tremor:geophone
+cmd setblock 300 200 -891 minecraft:cobblestone
+cmd tp @s 300.5 201.0 -890.5 180 25
+cmd gamemode survival
+hud off
+wait 40
+screenshot t_column
+every 100 t
+log --- tremor 0 from 276 200 -900
+cmd tremor spawn 276 200 -900 add
+wait 1200
+cmd execute positioned 300 200 -900 run tremor info
+cmd data get block 300 200 -900
+log --- tremor 1 from 300 200 -924
+cmd tremor spawn 300 200 -924 add
+wait 1200
+cmd execute positioned 300 200 -900 run tremor info
+cmd data get block 300 200 -900
+log --- tremor 2 from 324 200 -900
+cmd tremor spawn 324 200 -900 add
+wait 1200
+cmd execute positioned 300 200 -900 run tremor info
+cmd data get block 300 200 -900
+log --- tremor 3 from 283 200 -917
+cmd tremor spawn 283 200 -917 add
+wait 1200
+cmd execute positioned 300 200 -900 run tremor info
+cmd data get block 300 200 -900
+log --- tremor 4 from 317 200 -917
+cmd tremor spawn 317 200 -917 add
+wait 1200
+cmd execute positioned 300 200 -900 run tremor info
+cmd data get block 300 200 -900
+log --- tremor 5 from 276 200 -912
+cmd tremor spawn 276 200 -912 add
+wait 1200
+cmd execute positioned 300 200 -900 run tremor info
+cmd data get block 300 200 -900
+log --- the node filled to 7, two more come
+cmd tremor trap fill 300 200 -900 7
+wait 100
+screenshot t_full_close
+cmd tremor spawn 276 200 -900 add
+wait 200
+cmd tremor spawn 324 200 -900 add
+wait 1600
+every 0 t
+cmd data get block 300 200 -900
+cmd execute positioned 300 200 -900 run tremor info
+cmd gamemode spectator
+cmd tp @s 300.5 216.0 -878.5 180 32
+wait 20
+screenshot t_after
+log --- the recipe: a shard in hand, a crafting table opened
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -880.5 180 40
+cmd setblock 300 201 -882 minecraft:crafting_table
+cmd give @s tremor:tremor_shard 1
+cmd give @s minecraft:polished_deepslate 6
+cmd give @s minecraft:piston 1
+cmd give @s minecraft:copper_ingot 1
+cmd give @s minecraft:iron_block 1
+wait 40
+cmd execute if entity @s[advancements={tremor:recipes/thumper=true}]
+hud on
+hold use 1
+wait 20
+screenshot r_table
+quit
