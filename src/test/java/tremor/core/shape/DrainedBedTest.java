@@ -36,10 +36,46 @@ class DrainedBedTest {
         for (int t = 0; t <= DrainedBed.HOLD + DrainedBed.SINK_TICKS; t++) {
             double level = DrainedBed.level(t, lake);
             assertTrue(level <= before, "never rises");
-            assertTrue(level < lake + 3, "under the upper terrace, where the player comes up");
+            assertTrue(level < lake + DrainedBed.LEVELS[2] / 8.0, "under the upper terrace, where the player comes up");
             before = level;
         }
         assertTrue(DrainedBed.level(DrainedBed.HOLD, lake) > lake + 2.5, "over the middle terrace");
         assertTrue(before < lake + 1, "gone off the bed at the end");
+    }
+
+    @Test
+    void theBedRisesSoftlyFromTheOilToTheOldShore() {
+        assertEquals(DrainedBed.LEVELS[0], DrainedBed.height(1), 1e-9);
+        assertEquals(DrainedBed.LEVELS[3], DrainedBed.height(3.999), 0.01);
+        double before = 0;
+        for (double t = 1; t < 4; t += 0.01) {
+            double h = DrainedBed.height(t);
+            assertTrue(h >= before, "never falls toward the shore");
+            before = h;
+        }
+        // A ring of a bed between a fixed oil (6) and a fixed old shore (40), its cells set anyhow: after relax no
+        // neighbour stands more than STEP over another, the oil's edge aside.
+        int size = 41;
+        int[] h = new int[size * size];
+        boolean[] fixed = new boolean[h.length];
+        java.util.Random random = new java.util.Random(7);
+        for (int i = 0; i < h.length; i++) {
+            double r = Math.hypot(i % size - 20, i / size - 20);
+            fixed[i] = r < 6 || r > 18;
+            h[i] = r < 6 ? 6 : r > 18 ? 40 : 8 + random.nextInt(20);
+        }
+        DrainedBed.relax(h, fixed, size, DrainedBed.STEP);
+        for (int i = 0; i < h.length; i++) {
+            for (int j : new int[]{i + 1, i + size}) {
+                if (j < h.length && (j != i + 1 || i % size < size - 1) && !fixed[i] && !fixed[j]) {
+                    assertTrue(Math.abs(h[i] - h[j]) <= DrainedBed.STEP, "a step at " + i);
+                }
+            }
+            if (!fixed[i]) {
+                for (int j : new int[]{i - 1, i + 1, i - size, i + size}) {
+                    assertTrue(h[j] - h[i] <= DrainedBed.STEP, "no shore over a cell by more than a step");
+                }
+            }
+        }
     }
 }

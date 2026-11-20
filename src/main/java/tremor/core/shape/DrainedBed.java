@@ -41,11 +41,61 @@ public final class DrainedBed {
     }
 
     /**
+     * The bed's surface where each terrace begins, and the old shore's (eighths of a block over the bottom of the
+     * lake's floor block): the oil's edge a block up, the old shore at the plain's top, five blocks up.
+     */
+    public static final int[] LEVELS = {8, 17, 27, 40};
+    /** No two neighbouring columns of the bed differ by more than this many eighths: the plain's own rule. */
+    public static final int STEP = 2;
+
+    /**
+     * The bed's surface at a cell of this {@link #tide} (eighths over the bottom of the lake's floor block): rising
+     * across each terrace, gently over its inner half and a little quicker toward the next, so the terraces are there
+     * to the eye without a step; the tide's fraying gives each cell a height of its own.
+     */
+    public static double height(double tide) {
+        int kind = Math.max(1, Math.min(3, (int) tide));
+        double t = Math.max(0, Math.min(1, tide - kind));
+        double s = Math.max(0, Math.min(1, (t - 0.5) / 0.5));
+        s = s * s * (3 - 2 * s);
+        return LEVELS[kind - 1] + (LEVELS[kind] - LEVELS[kind - 1]) * (0.55 * t + 0.45 * s);
+    }
+
+    /**
+     * Raises the cells of a square grid ({@code size} a side) until none stands more than {@code step} under a
+     * neighbour: the bed's slopes made walkable from the old shore down. {@code MIN_VALUE} is no part of it; a fixed
+     * cell (the oil, the old shore) is never raised but holds up its neighbours.
+     */
+    public static void relax(int[] h, boolean[] fixed, int size, int step) {
+        // The highest first: each cell, once taken, holds up its neighbours to a step under it (one pass, exact).
+        java.util.PriorityQueue<Long> queue = new java.util.PriorityQueue<>(java.util.Comparator.reverseOrder());
+        for (int i = 0; i < h.length; i++) {
+            if (h[i] != Integer.MIN_VALUE) {
+                queue.add((long) h[i] << 32 | i);
+            }
+        }
+        while (!queue.isEmpty()) {
+            long top = queue.poll();
+            int i = (int) top, at = (int) (top >> 32);
+            if (at != h[i]) {
+                continue; // raised since it was queued
+            }
+            int x = i % size;
+            for (int j : new int[]{x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1, i - size, i + size}) {
+                if (j >= 0 && j < h.length && !fixed[j] && h[j] != Integer.MIN_VALUE && at - step > h[j]) {
+                    h[j] = at - step;
+                    queue.add((long) h[j] << 32 | j);
+                }
+            }
+        }
+    }
+
+    /**
      * The last of the oil's level (absolute height) this many ticks after the player came up, the bed at {@code lake}:
      * just under the upper terrace, sinking quick at first and slowing as it settles, to under its bed's top.
      */
     public static double level(int ticks, int lake) {
-        double from = lake + 2.8, to = lake + 0.94;
+        double from = lake + 3.1, to = lake + 0.94;
         double u = Math.max(0, Math.min(1, (ticks - HOLD) / (double) SINK_TICKS));
         return from - (from - to) * (1 - (1 - u) * (1 - u));
     }
