@@ -629,7 +629,8 @@ public final class WorldLairs {
         for (ServerLevel level : event.getServer().getAllLevels()) {
             WorldLairData data = WorldLairData.get(level);
             long now = level.getGameTime();
-            if (now % 20 == 0 && data.lairs().stream().anyMatch(l -> l.spent && now < l.cleansedUntil)) {
+            if (now % 20 == 0 && (data.lairs().stream().anyMatch(l -> l.spent && now < l.cleansedUntil)
+                    || LIVE.getOrDefault(level.dimension(), Map.of()).values().stream().anyMatch(WorldLairs::raids))) {
                 cleanse(level);
             }
             if (level.dimension() == Level.OVERWORLD && now % 20 == 0) {
@@ -1628,22 +1629,53 @@ public final class WorldLairs {
         });
     }
 
-    /** Natural tremors come into a cleansed place: they sink away, as at a lair a win cleansed. */
+    /**
+     * Natural tremors come into a cleansed place: they sink away, as at a lair a win cleansed. While a lair's raid is
+     * on, every tremor by it goes down under the ground, whatever it was doing (the raid is the strength of them all),
+     * and an Awakening on a player there is called off.
+     */
     private static void cleanse(ServerLevel level) {
         for (tremor.entity.TremorRuntime runtime : tremor.entity.TremorManager.runtimes(level)) {
             tremor.entity.TremorEntity entity = runtime.entity();
-            if (entity == null || entity.leaving() || entity.absorbed() || entity.frenzy() || !entity.aiEnabled()
-                    || !entity.natural()) {
+            if (entity == null || entity.leaving() || entity.absorbed()) {
                 continue;
             }
             tremor.core.math.Vec3 at = entity.crawler().position();
-            if (!mayRise(level, at.x(), at.z())) {
-                entity.setLeaving(true);
-                runtime.stop();
-                Tremor.LOGGER.info("Tremor #{} came into a lair or a place its raid cleansed: it sinks away",
-                        entity.instance());
+            boolean raid = raiding(level, at.x(), at.z());
+            if (!raid && (entity.frenzy() || !entity.aiEnabled() || !entity.natural() || mayRise(level, at.x(), at.z()))) {
+                continue;
+            }
+            entity.setLeaving(true);
+            runtime.stop();
+            Tremor.LOGGER.info(raid ? "Tremor #{} is by a lair whose raid is on: it goes down under the ground"
+                    : "Tremor #{} came into a lair or a place its raid cleansed: it sinks away", entity.instance());
+        }
+        for (ServerPlayer player : level.players()) {
+            if (raiding(level, player.getX(), player.getZ())
+                    && tremor.awakening.AwakeningManager.callOff(player, "a lair's raid is on round them")) {
+                Tremor.LOGGER.info("World lairs: the Awakening on {} is called off, a lair's raid is on round them",
+                        player.getGameProfile().getName());
             }
         }
+    }
+
+    /** From the heart's touch until the way out is over: no other tremor rises or stays within RAID_CALM of the lair. */
+    static boolean raids(Live live) {
+        return live.phase.ordinal() >= Phase.RAID.ordinal() && live.phase.ordinal() <= Phase.ESCAPE.ordinal();
+    }
+
+    /** How far round a raiding lair's box the other tremors yield (blocks across). */
+    static final double RAID_CALM = 48;
+
+    /** Whether {@code x, z} is within {@link #RAID_CALM} of a lair whose raid or way out is on. */
+    public static boolean raiding(ServerLevel level, double x, double z) {
+        for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
+            Lair lair = raids(live) ? lair(level, live.id) : null;
+            if (lair != null && about(lair, live.shape, x, z, RAID_CALM)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // ---- the signs over it ----
@@ -1927,6 +1959,9 @@ public final class WorldLairs {
 
     /** Whether a tremor may rise by itself at {@code x, z}: not at a lair's mouth or heart, nor near one its raid cleansed. */
     public static boolean mayRise(ServerLevel level, double x, double z) {
+        if (raiding(level, x, z)) {
+            return false;
+        }
         long now = level.getGameTime();
         int cleansed = TremorConfig.COMMON.worldLair.cleansedDistance.get();
         for (Lair lair : WorldLairData.get(level).lairs()) {

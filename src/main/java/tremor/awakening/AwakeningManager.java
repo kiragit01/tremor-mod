@@ -668,7 +668,18 @@ public final class AwakeningManager {
         }
         return player.isAlive() && player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
                 && HollowManager.event(player) == null && targetOf(player.getUUID()) == null
-                && !Carry.carried(player.getUUID());
+                && !Carry.carried(player.getUUID())
+                && !tremor.lair.WorldLairs.raiding(player.serverLevel(), player.getX(), player.getZ()); // a lair's raid round them
+    }
+
+    /** The Awakening on {@code player} is called off ({@link #cancel}); whether there was one. */
+    public static boolean callOff(ServerPlayer player, String why) {
+        Awakening awakening = targetOf(player.getUUID());
+        if (awakening == null) {
+            return false;
+        }
+        cancel(awakening, player, why);
+        return true;
     }
 
     /**
@@ -757,7 +768,8 @@ public final class AwakeningManager {
     public static boolean frenzy(ServerPlayer target, TremorRuntime entity) {
         ServerLevel level = target.serverLevel();
         if (!target.isAlive() || target.isSpectator() || HollowManager.event(target) != null
-                || HollowDimension.is(level) || running(level) != null || targetOf(target.getUUID()) != null) {
+                || HollowDimension.is(level) || running(level) != null || targetOf(target.getUUID()) != null
+                || tremor.lair.WorldLairs.raiding(level, target.getX(), target.getZ())) {
             return false;
         }
         tremor.hollow.Nightmare.mark(target.getUUID());
