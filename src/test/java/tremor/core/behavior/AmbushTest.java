@@ -22,6 +22,16 @@ class AmbushTest {
     }
 
     @Test
+    void aHugeOneNeverLiesInWait() {
+        for (int mass = 1; mass < Mass.HUGE; mass++) {
+            assertTrue(Ambush.mayLurk(Stage.HUNTING, Vec3.UNIT_Y, mass), "mass " + mass);
+            assertFalse(Ambush.mayLurk(Stage.DORMANT, Vec3.UNIT_Y, mass), "mass " + mass + " calm");
+        }
+        assertFalse(Ambush.mayLurk(Stage.HUNTING, Vec3.UNIT_Y, Mass.HUGE));
+        assertFalse(Ambush.mayLurk(Stage.ALERT, Vec3.UNIT_Y, 64), "the ritual's huge one");
+    }
+
+    @Test
     void aPlayerComesNearerOrWalksClose() {
         assertTrue(Ambush.coming(BUMP, new Vec3(15, 64, 0), new Vec3(14, 64, 0), 20), "nearer by a block");
         assertFalse(Ambush.coming(BUMP, new Vec3(15, 64, 0), new Vec3(15.2, 64, 0.5), 20), "passing by, far");

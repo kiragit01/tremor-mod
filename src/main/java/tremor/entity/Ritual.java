@@ -74,8 +74,8 @@ public final class Ritual {
 
     enum Phase { HELD, CLOSING, GATHERING, TAKING, TAKEN }
 
-    /** One of the multitude flowing into another on the move, since {@code since}. */
-    private record Pour(TremorRuntime giver, TremorRuntime keeper, long since) {
+    /** One tremor flowing into another on the move, since {@code since} (the ritual's multitude, a frenzy's few). */
+    record Pour(TremorRuntime giver, TremorRuntime keeper, long since) {
     }
 
     private static final class State {
@@ -99,6 +99,10 @@ public final class Ritual {
         long coveredAt = -1;
         /** The oil bog that holds the player from the call to the taking. */
         Bog bog;
+        /** Every shard the ground took for this gathering, those given while it runs too ({@link RitualRules#riftLength}). */
+        int shards;
+        /** The place the player was taken from, as the taking began ({@link #cover}); null before. */
+        BlockPos place;
 
         State(ServerPlayer player, net.minecraft.world.phys.Vec3 focus, long now, Random random) {
             this.player = player.getUUID();
@@ -137,9 +141,12 @@ public final class Ritual {
         takes.add(new RitualRules.Take(shard.getX(), shard.getZ(), count));
         int gathered = RitualRules.gathered(takes, shard.getX(), shard.getZ());
         Tremor.LOGGER.info("Ritual: the ground took {} shard(s), {} given together so far", count, gathered);
-        if (RITUALS.containsKey(level)) {
+        State running = RITUALS.get(level);
+        if (running != null) {
             takes.clear();
-            return; // the ground has its multitude coming already
+            running.shards += count; // the ground has its multitude coming already, and counts what it is given
+            Tremor.LOGGER.info("Ritual: {} shard(s) given in all", running.shards);
+            return;
         }
         answer(level, shard, gathered);
         Waiting before = WAITING.get(level);
@@ -189,11 +196,17 @@ public final class Ritual {
      * aside.
      */
     public static boolean start(ServerPlayer player, net.minecraft.world.phys.Vec3 focus) {
+        return start(player, focus, RitualRules.CALL_SHARDS);
+    }
+
+    /** {@link #start(ServerPlayer, net.minecraft.world.phys.Vec3)} for {@code shards} given (a rift from 16 on). */
+    public static boolean start(ServerPlayer player, net.minecraft.world.phys.Vec3 focus, int shards) {
         ServerLevel level = player.serverLevel();
         if (RITUALS.containsKey(level) || tremor.TremorSwitch.off(level)) {
             return false;
         }
         State state = new State(player, focus, level.getGameTime(), new Random(level.getRandom().nextLong()));
+        state.shards = shards;
         RITUALS.put(level, state);
         // From this moment the player is held, wherever they are: the oil wells up under their feet.
         state.bog = focus == null ? Bog.open(player) : Bog.show(level, focus);
@@ -207,8 +220,9 @@ public final class Ritual {
         }
         PacketDistributor.sendToPlayer(player, new TremorRitualPayload(true));
         tremor.sound.TrialCues.ritualHush(player);
-        Tremor.LOGGER.info("Ritual: called for {} at {} {}; {} tremors will rise", player.getGameProfile().getName(),
-                (int) player.getX(), (int) player.getZ(), state.risers.size());
+        Tremor.LOGGER.info("Ritual: called for {} at {} {} by {} shards; {} tremors will rise",
+                player.getGameProfile().getName(), (int) player.getX(), (int) player.getZ(), shards,
+                state.risers.size());
         tell(player, "ritual: STILL"); // the status words of the first pass, which the older scripts wait for
         return true;
     }
@@ -264,9 +278,9 @@ public final class Ritual {
             ServerPlayer thrower = level.getServer().getPlayerList().getPlayer(waiting.player());
             if (thrower != null && !RITUALS.containsKey(level)) {
                 if (gathered >= RitualRules.CALL_SHARDS) {
-                    start(thrower, null);
+                    start(thrower, null, gathered);
                 } else {
-                    Frenzy.begin(level, thrower); // too few for a call: the frenzy of a thrown shard
+                    Frenzy.begin(level, thrower, gathered); // too few for a call: the frenzy of a few shards
                 }
             }
         }
@@ -523,6 +537,7 @@ public final class Ritual {
     private static void cover(State state, ServerPlayer player, long now, String why) {
         state.phase = Phase.TAKEN;
         state.coveredAt = now;
+        state.place = BlockPos.containing(state.at(player));
         PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, RitualRules.CLOSE_TICKS));
         Tremor.LOGGER.info("Ritual: {} is taken ({}), {} s after the call", player.getGameProfile().getName(), why,
                 String.format(Locale.ROOT, "%.1f", (now - state.started) / 20.0));
@@ -533,12 +548,61 @@ public final class Ritual {
      * enter depth}); the huge one rolls on, calm, and the ritual is over.
      */
     private static void take(ServerLevel level, State state, ServerPlayer player) {
+        net.minecraft.world.phys.Vec3 stood = player == null ? null : player.position(); // the trial's pool goes here
         boolean taken = player != null && player.isAlive() && player.level() == level
                 && tremor.wasteland.Wasteland.enter(player, null, true);
         if (player != null && !taken) {
             PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, RitualRules.CLOSE_TICKS));
         }
+        if (taken) {
+            tear(level, state, stood); // they are gone under the black: nobody falls into it
+        }
         end(level, state, taken ? "the player is taken into the wasteland" : "the player could not be taken");
+    }
+
+    /** The oil pool the trial leaves where the player stood ({@code Lairs.taken}) is spared this far (blocks). */
+    static final double POOL_SPARED = tremor.core.lair.LairRules.POOL_RADIUS + 2;
+
+    /**
+     * Too many shards given ({@link RitualRules#riftLength}): the ground does not hold and a rift opens through the
+     * ritual's place along the line the huge one came (from it to the place, else the way the gathering lay), moved
+     * sideways off that line as little as spares the pool round {@code stood}, so the lair to be keeps whole ground at
+     * the rift's lip.
+     */
+    private static void tear(ServerLevel level, State state, net.minecraft.world.phys.Vec3 stood) {
+        int length = RitualRules.riftLength(state.shards);
+        if (state.place == null) {
+            return;
+        }
+        if (length == 0) {
+            Tremor.LOGGER.info("Ritual: {} shards given, the ground holds", state.shards);
+            return;
+        }
+        double yaw = state.gatherYaw;
+        if (state.huge != null && state.huge.entity() != null) {
+            Vec3 h = state.huge.entity().crawler().position();
+            double dx = h.x() - (state.place.getX() + 0.5), dz = h.z() - (state.place.getZ() + 0.5);
+            if (dx * dx + dz * dz > 1) {
+                yaw = Math.toDegrees(Math.atan2(-dx, dz)); // Minecraft's: 0 faces south, 90 west
+            }
+        }
+        tremor.awakening.RiftShape rift = new tremor.awakening.RiftShape(length, yaw,
+                state.place.asLong() ^ level.getSeed());
+        double px = stood == null ? 0 : stood.x - (state.place.getX() + 0.5);
+        double pz = stood == null ? 0 : stood.z - (state.place.getZ() + 0.5);
+        int[] shift = rift.sparing(px, pz, POOL_SPARED);
+        if (shift == null) {
+            Tremor.LOGGER.info("Ritual: {} shards given, but no rift spares the pool at {}", state.shards,
+                    state.place.toShortString());
+            return;
+        }
+        BlockPos top = state.place.offset(shift[0], 0, shift[1]);
+        Tremor.LOGGER.info("Ritual: {} shards given, more than the ground holds: a rift {} long along yaw {} at {}, "
+                        + "{} blocks aside of the place to spare the pool", state.shards, length,
+                String.format(Locale.ROOT, "%.0f", yaw), top.toShortString(),
+                String.format(Locale.ROOT, "%.1f", Math.hypot(shift[0], shift[1])));
+        tremor.awakening.Craters.rift(level, top, rift, "too many shards", () -> true, crater -> {
+        });
     }
 
     // ---- the multitude ----
@@ -567,7 +631,7 @@ public final class Ritual {
      * whichever is more, and a share less for what its growing adds to its crawling; one flowing into another
      * ({@code pouring}) a good deal less, since its own hill sinks under it as it goes.
      */
-    private static double smooth(TremorEntity entity, boolean pouring) {
+    static double smooth(TremorEntity entity, boolean pouring) {
         tremor.core.shape.BumpParams shape = entity.shape();
         double height = Math.max(entity.crawler().amplitude(), Math.max(shape.amplitude(), Mass.height(
                 entity.params().bumpParams().amplitude(), entity.mass()))
@@ -612,9 +676,20 @@ public final class Ritual {
      * multitude closing in ten has no time to stand.
      */
     private static void pour(State state, TremorRuntime giver, TremorRuntime keeper, long now) {
+        state.members.remove(giver);
+        state.sent.remove(giver);
+        state.pours.add(pour(giver, keeper, now, "Ritual"));
+    }
+
+    /**
+     * {@code giver} starts to flow into {@code keeper} on the move ({@code who}: whose, for the log), as
+     * {@link #pour(State, TremorRuntime, TremorRuntime, long)}; the caller keeps the pour and leads it on
+     * ({@link #flow(List, long)}). Also a frenzy's few ({@link Frenzy}).
+     */
+    static Pour pour(TremorRuntime giver, TremorRuntime keeper, long now, String who) {
         TremorEntity g = giver.entity(), k = keeper.entity();
         int mass = k.mass() + g.mass();
-        Tremor.LOGGER.info("Ritual: tremor #{} flows into tremor #{}: mass {} and {} make {}", g.instance(),
+        Tremor.LOGGER.info("{}: tremor #{} flows into tremor #{}: mass {} and {} make {}", who, g.instance(),
                 k.instance(), g.mass(), k.mass(), mass);
         k.setMass(mass);
         Vec3 joined = k.crawler().position(); // heard from the ground over it: the crawler runs far under the surface
@@ -625,9 +700,7 @@ public final class Ritual {
         // Its height keeps up with its mass: lagging a third of a second behind (a tremor's own smoothing), the hill
         // was still two blocks high when it was narrowed to a spike, and that spike crawling jumped the ground.
         giver.setParam(Param.AMPLITUDE_SMOOTHING, RitualRules.POUR_SMOOTHING);
-        state.members.remove(giver);
-        state.sent.remove(giver);
-        state.pours.add(new Pour(giver, keeper, now));
+        return new Pour(giver, keeper, now);
     }
 
     /**
@@ -636,7 +709,12 @@ public final class Ritual {
      * nothing of it is left to see.
      */
     private static void flow(State state, long now) {
-        for (Iterator<Pour> it = state.pours.iterator(); it.hasNext(); ) {
+        flow(state.pours, now);
+    }
+
+    /** {@link #flow(State, long)} for any pours ({@link #pour(TremorRuntime, TremorRuntime, long, String)}). */
+    static void flow(List<Pour> pours, long now) {
+        for (Iterator<Pour> it = pours.iterator(); it.hasNext(); ) {
             Pour pour = it.next();
             TremorEntity g = pour.giver().entity(), k = pour.keeper().entity();
             long since = now - pour.since();

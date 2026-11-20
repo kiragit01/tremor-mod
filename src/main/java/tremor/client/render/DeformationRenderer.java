@@ -498,6 +498,14 @@ public final class DeformationRenderer {
         int ringTaken;
         final List<Column> ringColumns = new ArrayList<>();
         final it.unimi.dsi.fastutil.longs.LongOpenHashSet ringKeys = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        /**
+         * The traps' columns within its reach ({@link #traps}), by the node's place: {@link HeightField#clear}'s five
+         * numbers each, the last eased; looked for once a tick ({@link #trapsTick}, none yet: {@link Long#MIN_VALUE}),
+         * and laid out for its field ({@link #keep}, null for none).
+         */
+        final Map<Long, double[]> traps = new HashMap<>();
+        long trapsTick = Long.MIN_VALUE;
+        double[] keep;
     }
 
     /**
@@ -1465,8 +1473,71 @@ public final class DeformationRenderer {
         if (!pulse) {
             params = cramped(bump, params, now);
         }
+        traps(level, bump, c, radius + HeightField.CLEAR_MOST * (1 + HeightField.CLEAR_RAGGED) + 1, tick);
         return new HeightField(params, frame, state.timeSeconds(), TremorConfig.CLIENT.drawJitter(), ripple,
-                state.rippleAgeSeconds(), ripple != null ? bump.ringFrame : frame);
+                state.rippleAgeSeconds(), ripple != null ? bump.ringFrame : frame, bump.keep);
+    }
+
+    /** A trap's column broken (its thumper gone) gives its ground back to a hill over this many ticks. */
+    static final double TRAP_FADE_TICKS = 10;
+
+    /**
+     * Looks, once a tick, for the traps' columns within {@code reach} of {@code c} for {@code bump}'s field
+     * ({@link HeightField#clear}): read from the blocks the client has (a node with a thumper on it), as on any client.
+     * One found is kept clear at once; one no longer there (or out of reach) eases out.
+     */
+    private static void traps(ClientLevel level, Bump bump, Vec3 c, double reach, long tick) {
+        if (tick == bump.trapsTick) {
+            return;
+        }
+        double step = bump.trapsTick == Long.MIN_VALUE ? 1
+                : Math.min(1, Math.max(0, tick - bump.trapsTick) / TRAP_FADE_TICKS);
+        bump.trapsTick = tick;
+        it.unimi.dsi.fastutil.longs.LongOpenHashSet seen = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
+        int x0 = (int) Math.floor(c.x() - reach) >> 4, x1 = (int) Math.floor(c.x() + reach) >> 4;
+        int z0 = (int) Math.floor(c.z() - reach) >> 4, z1 = (int) Math.floor(c.z() + reach) >> 4;
+        for (int cx = x0; cx <= x1; cx++) {
+            for (int cz = z0; cz <= z1; cz++) {
+                net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
+                if (chunk == null) {
+                    continue;
+                }
+                for (net.minecraft.world.level.block.entity.BlockEntity entity : chunk.getBlockEntities().values()) {
+                    if (!(entity instanceof tremor.block.NodeBlockEntity)) {
+                        continue;
+                    }
+                    BlockPos node = entity.getBlockPos();
+                    double dx = node.getX() + 0.5 - c.x(), dz = node.getZ() + 0.5 - c.z();
+                    if (dx * dx + dz * dz > reach * reach || Math.abs(node.getY() + 0.5 - c.y()) > reach
+                            || !level.getBlockState(node.above()).is(tremor.block.TremorBlocks.THUMPER.get())) {
+                        continue;
+                    }
+                    int top = node.getY() + (level.getBlockState(node.above(2))
+                            .is(tremor.item.TremorItems.GEOPHONE.get()) ? 2 : 1);
+                    seen.add(node.asLong());
+                    double[] trap = bump.traps.get(node.asLong());
+                    if (trap == null) {
+                        bump.traps.put(node.asLong(), new double[]{node.getX() + 0.5, node.getZ() + 0.5, node.getY(),
+                                top, 1}); // found, kept at once: the blocks are there already
+                    } else {
+                        trap[3] = top;
+                        trap[4] = Math.min(1, trap[4] + step);
+                    }
+                }
+            }
+        }
+        bump.traps.entrySet().removeIf(e -> !seen.contains((long) e.getKey()) && (e.getValue()[4] -= step) <= 0);
+        if (bump.traps.isEmpty()) {
+            bump.keep = null;
+            return;
+        }
+        double[] keep = new double[bump.traps.size() * 5];
+        int i = 0;
+        for (double[] trap : bump.traps.values()) {
+            System.arraycopy(trap, 0, keep, i, 5);
+            i += 5;
+        }
+        bump.keep = keep;
     }
 
     /**

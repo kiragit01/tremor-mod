@@ -233,6 +233,37 @@ public final class RiftShape implements CraterRules.Shape {
         reach = (int) Math.ceil(far);
     }
 
+    /**
+     * How far (blocks, x and z) to move the swallow point sideways off its axis, the least either way, so that nothing
+     * of the rift is dug within {@code radius} of the place {@code (px, pz)} (blocks from the swallow point as it was):
+     * a pool there stays on whole ground at its lip. {@code {0, 0}} if it is spared already; null if no shift within
+     * twice the reach spares it.
+     */
+    public int[] sparing(double px, double pz, double radius) {
+        for (int k = 0; k <= 2 * reach; k++) {
+            for (int side = 1; side >= (k == 0 ? 1 : -1); side -= 2) {
+                int ox = (int) Math.round(side * k * uz), oz = (int) Math.round(-side * k * ux);
+                if (spares(px - ox, pz - oz, radius)) {
+                    return new int[]{ox, oz};
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Whether nothing is dug within {@code radius} of {@code (px, pz)} (blocks from the swallow point). */
+    boolean spares(double px, double pz, double radius) {
+        int r = (int) Math.ceil(radius), cx = (int) Math.floor(px), cz = (int) Math.floor(pz);
+        for (int dx = -r; dx <= r; dx++) {
+            for (int dz = -r; dz <= r; dz++) {
+                if (dx * dx + dz * dz <= radius * radius && depthAt(cx + dx, cz + dz) > 0) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     /** Blocks from end to end. */
     public int length() {
         return length;

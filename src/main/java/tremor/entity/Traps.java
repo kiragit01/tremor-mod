@@ -187,7 +187,7 @@ public final class Traps {
         Tremor.LOGGER.info("The node at {} holds {} of {}: {}", at.toShortString(), held, capacity, outcome);
         node.setHeld(outcome == TrapRules.Catch.SPILL ? held - 1 : held);
         if (outcome == TrapRules.Catch.SPILL) {
-            release(level, at, 1, 0);
+            release(level, at, 1, 0, null);
         } else if (outcome == TrapRules.Catch.BURST) {
             level.destroyBlock(at, false); // its removal bursts it with all it holds (NodeBlock.onRemove)
         }
@@ -195,35 +195,58 @@ public final class Traps {
 
     /**
      * A node holding {@code held} bursts at {@code at} (overfull, broken, or carried by one who died): every tremor in
-     * it comes out at once, and from half full on the ground tears into a ragged crater as wide as it held.
+     * it comes out at once, and from half full on the ground tears into a ragged crater as wide as it held; one that
+     * went over its capacity tears it into a rift through its place instead, as long as it held
+     * ({@link TrapRules#riftLength}), along a way of its own.
      */
     public static void burst(ServerLevel level, BlockPos at, int held) {
-        int radius = TrapRules.craterRadius(held, NodeBlock.capacity());
+        int length = TrapRules.riftLength(held, NodeBlock.capacity());
+        int radius = length > 0 ? 0 : TrapRules.craterRadius(held, NodeBlock.capacity());
+        tremor.awakening.RiftShape rift = length > 0 ? new tremor.awakening.RiftShape(length,
+                level.random.nextDouble() * 360, at.asLong() ^ level.getSeed()) : null;
         Tremor.LOGGER.info("A node bursts at {} in {}: {} tremors come out{}", at.toShortString(),
-                level.dimension().location(), held, radius > 0 ? ", a crater of radius " + radius : "");
+                level.dimension().location(), held, rift != null ? ", a rift " + length + " long"
+                        : radius > 0 ? ", a crater of radius " + radius : "");
         level.playSound(null, at, TremorSounds.CRACK.get(), SoundSource.BLOCKS, 3.0f, 0.7f);
-        if (radius > 0) {
+        if (radius > 0 || rift != null) {
             level.playSound(null, at, TremorSounds.RAGE.get(), SoundSource.HOSTILE, 4.0f, 0.8f);
+        }
+        if (rift != null) {
+            tremor.awakening.Craters.rift(level, at.above(), rift, "an overfull node bursts", () -> true, crater -> {
+            });
+        } else if (radius > 0) {
             tremor.awakening.Craters.dig(level, at.above(), "a node bursts", radius, radius, () -> true, crater -> {
             });
         }
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.NODE.get().defaultBlockState()),
                 at.getX() + 0.5, at.getY() + 1, at.getZ() + 0.5, 40, 1.2, 0.4, 1.2, 0.3);
-        release(level, at, held, radius);
+        release(level, at, held, radius, rift);
     }
+
+    /** Places tried for one let out beside a rift before it rises wherever the last try fell. */
+    static final int OUT_TRIES = 24;
+    /** One let out beside a rift rises where nothing of it is dug this far round (blocks). */
+    static final int OUT_CLEAR = 2;
 
     /**
      * {@code count} tremors come out of the node at {@code at}, each rising out of the ground somewhere round it a few
-     * ticks after the one before, angry, one brood (they do not keep apart).
+     * ticks after the one before, angry, one brood (they do not keep apart). Beside a {@code rift} (null: none), on
+     * ground it leaves whole: not dropped into it as it opens.
      */
-    private static void release(ServerLevel level, BlockPos at, int count, int crater) {
+    private static void release(ServerLevel level, BlockPos at, int count, int crater,
+                                tremor.awakening.RiftShape rift) {
         long now = level.getGameTime();
         int brood = 0;
         for (int i = 0; i < count; i++) {
-            double angle = level.random.nextDouble() * 2 * Math.PI;
-            double distance = OUT_NEAR + crater + OUT_MORE * level.random.nextDouble();
-            BlockPos to = BlockPos.containing(at.getX() + 0.5 + Math.cos(angle) * distance, at.getY() + 1,
-                    at.getZ() + 0.5 + Math.sin(angle) * distance);
+            BlockPos to = null;
+            for (int tries = 0; to == null || rift != null && tries < OUT_TRIES && cut(rift, to, at); tries++) {
+                double angle = level.random.nextDouble() * 2 * Math.PI;
+                // Beside a rift a little farther out, and farther with every try that fell into it.
+                double distance = OUT_NEAR + crater + OUT_MORE * level.random.nextDouble()
+                        + (rift == null ? 0 : 2 + Math.min(tries, 12) * 0.75);
+                to = BlockPos.containing(at.getX() + 0.5 + Math.cos(angle) * distance, at.getY() + 1,
+                        at.getZ() + 0.5 + Math.sin(angle) * distance);
+            }
             TremorEntity entity = TremorManager.spawn(level, to, true, false);
             TremorRuntime runtime = entity == null ? null : TremorManager.byInstance(level, entity.instance());
             if (runtime == null) {
@@ -235,6 +258,19 @@ public final class Traps {
             runtime.forceStage(Stage.HUNTING);
             Tremor.LOGGER.info("Tremor #{} comes out of the node at {}", entity.instance(), at.toShortString());
         }
+    }
+
+    /** Whether {@code rift} opened at the node at {@code at} digs anything within {@link #OUT_CLEAR} of {@code to}. */
+    private static boolean cut(tremor.awakening.RiftShape rift, BlockPos to, BlockPos at) {
+        int dx = to.getX() - at.getX(), dz = to.getZ() - at.getZ();
+        for (int x = -OUT_CLEAR; x <= OUT_CLEAR; x++) {
+            for (int z = -OUT_CLEAR; z <= OUT_CLEAR; z++) {
+                if (rift.depthAt(dx + x, dz + z) > 0) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // ---- events ----
