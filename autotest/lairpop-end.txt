@@ -1,0 +1,74 @@
+# The world lair's finale and its mouth shutting, for pops (proto/lairpop): the lair of lairpop-raid.txt, night vision.
+# The raid begun and run on to the finale, seen from a few blocks off the heart: the big one rises, the heart is torn
+# off, the small ones go (f_*, every tick); the node and the run out (lairpop-raid.txt looks back on the way); the
+# moment the runner is out, seen from the
+# meadow south of the mouth (h_*, every tick): the descent's top and the bowl closing, the top grown over. The hill
+# renderer's pop watch is on throughout (POPS lines).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairpop-end.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+hud off
+log --- the finale, a few blocks off the heart
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go
+wait 40
+pops on
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 281
+every 1 f_
+waitfor 900 worldlair: LOOSE
+wait 36
+every 0 f_
+log --- the node, and out
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 14
+lookat lair out
+press forward+sprint
+waitfor 1800 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+log --- the mouth shutting, seen from the meadow
+cmd tp @s 545.5 104 621.5 180 30
+every 1 h_
+wait 70
+every 0 h_
+pops off
+cmd tremor worldlair list
+cmd execute as @e[type=minecraft:block_display] run say display left
+quit

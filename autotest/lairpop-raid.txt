@@ -1,0 +1,134 @@
+# The world lair's raid and escape as a player sees it, for pops (proto/lairpop): the lair of lairlook-end.txt (seed 21
+# in the meadow's stone), night vision from the touch on so that nothing hides in the dark. The touch with a torch
+# put down by the heart (eaten), the first wave: small ones up, biting, struck (e_*, every tick); the clock run on to
+# the finale with small ones about: the big one rises, the heart is torn off, the small ones go (f_*); the node and
+# the run out, the lair closing behind, two looks back of 2 s (g_* on the way, k_* the looks back, every tick); the
+# mouth shutting, seen from the meadow south of it the moment the runner is out (h_*, every tick). The hill renderer's pop
+# watch is on from the touch to the mouth (POPS lines: a bump's copy come or gone at a height).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairpop-raid.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+hud off
+log --- the touch, a torch by the heart eaten, the first wave
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go
+wait 40
+cmd execute at @s run setblock ^1 ^ ^2 minecraft:torch
+wait 10
+pops on
+every 1 e_
+hold forward 12
+hold use 3
+wait 5
+cmd tremor worldlair raid
+hold back 9
+wait 120
+lookat lair mini
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+lookat lair off
+wait 40
+every 0 e_
+log --- the finale, small ones about, a few blocks off the heart
+cmd tremor worldlair go
+cmd tremor worldlair skip 268
+every 1 f_
+waitfor 900 worldlair: LOOSE
+wait 40
+every 0 f_
+log --- the node, and out
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 14
+every 3 g_
+lookat lair out
+press forward+sprint
+wait 150
+release
+lookat lair off
+every 0 g_
+every 1 k_
+cmd tp @s ~ ~ ~ ~180 12
+wait 40
+every 0 k_
+every 3 g_
+lookat lair out
+wait 6
+press forward+sprint
+wait 640
+release
+lookat lair off
+every 0 g_
+every 1 k_
+cmd tp @s ~ ~ ~ ~180 20
+wait 40
+every 0 k_
+every 3 g_
+lookat lair out
+wait 6
+press forward+sprint
+waitfor 1800 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 g_
+log --- the mouth shutting, seen from the meadow
+cmd tp @s 545.5 104 621.5 180 30
+every 1 h_
+wait 70
+every 0 h_
+pops off
+cmd tremor worldlair list
+cmd gamemode spectator
+cmd tp @s 545.5 110 618.5 180 48
+wait 20
+screenshot h_scar
+cmd execute as @e[type=minecraft:block_display] run say display left
+quit
