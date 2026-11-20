@@ -61,7 +61,7 @@ import tremor.world.TremorTags;
  * into sandstone). The displays carry the tag of devoured mobs: left by a server
  * stopping mid-way, they do not come back.
  */
-final class PerchBuild {
+public final class PerchBuild {
     /** Ticks between two blocks set off, at random. */
     static final int MIN_INTERVAL = 1;
     static final int MAX_INTERVAL = 3;
@@ -930,7 +930,7 @@ final class PerchBuild {
     }
 
     /** A display of {@code state} at the block {@code at}, moved by {@code dx, dy, dz} (also what {@link Gnaw} eats). */
-    static Display.BlockDisplay display(ServerLevel level, BlockState state, BlockPos at, float dx, float dy, float dz) {
+    public static Display.BlockDisplay display(ServerLevel level, BlockState state, BlockPos at, float dx, float dy, float dz) {
         Display.BlockDisplay shown = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
         shown.setPos(at.getX(), at.getY(), at.getZ());
         CompoundTag tag = shown.saveWithoutId(new CompoundTag());
@@ -952,7 +952,7 @@ final class PerchBuild {
      * {@code ax, az} (a unit vector) and scaled to {@code scale}, both about its middle, smoothly over {@code ticks} on
      * the clients (also what {@link Gnaw} eats: it sags, tilts and shrinks into the hill).
      */
-    static void move(Display.BlockDisplay shown, float dx, float dy, float dz, float ax, float az, float angle,
+    public static void move(Display.BlockDisplay shown, float dx, float dy, float dz, float ax, float az, float angle,
                      float scale, int ticks) {
         // Turned about the axis a = (ax, 0, az) by +angle (Rodrigues, as the quaternion below turns it), the middle
         // v = (0.5, 0.5, 0.5) goes to r = v cos + (a x v) sin + a (a.v)(1 - cos); the translation brings the scaled

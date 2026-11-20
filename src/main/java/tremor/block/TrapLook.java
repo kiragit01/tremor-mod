@@ -72,6 +72,12 @@ public final class TrapLook {
             ITEMS.registerSimpleBlockItem(GEOPHONE_A), ITEMS.registerSimpleBlockItem(GEOPHONE_B),
             ITEMS.registerSimpleBlockItem(GEOPHONE_C), ITEMS.registerSimpleBlockItem(THUMPER_A),
             ITEMS.registerSimpleBlockItem(THUMPER_B), ITEMS.registerSimpleBlockItem(THUMPER_C));
+    /**
+     * proto/thumper2, the demo only (no items): the frames of the thumpers D (the instrument), P (the log) and F (the
+     * mast, its model two blocks tall), and the rams shown on them by a moving block display (F's is D's).
+     */
+    public static final DeferredBlock<Block> THUMPER_D = part("thumper_d"), THUMPER_D_RAM = part("thumper_d_ram"),
+            THUMPER_P = part("thumper_p"), THUMPER_P_RAM = part("thumper_p_ram"), THUMPER_F = part("thumper_f");
 
     private TrapLook() {
     }
@@ -114,12 +120,17 @@ public final class TrapLook {
                 .sound(SoundType.HEAVY_CORE));
     }
 
+    private static DeferredBlock<Block> part(String name) {
+        return BLOCKS.registerSimpleBlock(name, BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)
+                .strength(3.5F, 6.0F).noOcclusion().sound(SoundType.HEAVY_CORE));
+    }
+
     /**
      * {@code /tremor trap look}: four trap columns in a row six blocks ahead of the player, four blocks apart, from the
      * left: the present blocks, then A, B and C (the thumper and geophone of one letter). Each a node in the ground
      * under the player's feet level, a thumper on it, a geophone on top; anything there is replaced. {@code look demo}:
-     * the same row a little wider on flattened ground, labelled and animated by hand ({@link #onServerTick}), looks
-     * only; {@code look stop} ends it.
+     * the present column and the thumpers D, P and F of the second round ({@link #buildDemo}) on flattened ground,
+     * labelled and animated by hand ({@link #onServerTick}), looks only; {@code look stop} ends it.
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("look").executes(ctx -> {
@@ -137,15 +148,10 @@ public final class TrapLook {
                 level.setBlock(p, p.getY() < feet.getY() ? Blocks.GRASS_BLOCK.defaultBlockState()
                         : Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
             }
-            level.getEntitiesOfClass(Display.TextDisplay.class, player.getBoundingBox().inflate(REACH),
-                    e -> e.getTags().contains(LABEL_TAG)).forEach(Entity::discard); // any left by a crash
-            BlockPos[] columns = build(player, 5, 7);
-            List<Entity> labels = new ArrayList<>();
-            for (int i = 0; i < columns.length; i++) {
-                labels.add(label(level, columns[i].above(2), LABELS[i]));
-            }
-            demo = new Demo(level, player.getUUID(), columns, labels, level.getGameTime());
-            ctx.getSource().sendSuccess(() -> Component.literal("Trap looks demo, left to right: present, A, B, C."
+            level.getEntitiesOfClass(Display.class, player.getBoundingBox().inflate(REACH),
+                    e -> e.getTags().contains(LABEL_TAG)).forEach(Entity::discard); // labels, rams left by a crash
+            demo = buildDemo(player, 5, 7);
+            ctx.getSource().sendSuccess(() -> Component.literal("Trap looks demo, left to right: present, D, P, F."
                     + " The thumpers strike in turn, the geophones swing silent, small, wide and back; looks only, no"
                     + " tremor hears it. Stops in 10 min, 64 blocks away, or /tremor trap look stop"), true);
             return 1;
@@ -179,16 +185,33 @@ public final class TrapLook {
     }
 
     private static final String LABEL_TAG = "tremor_trap_look";
-    private static final String[] LABELS = {"сейчас\nударник · геофон", "A\nкопёр · ухо к земле",
-            "B\nштамп · сейсмометр", "C\nмолот · слуховая труба"};
+    private static final String[] LABELS = {"сейчас\nударник · геофон", "D\nприбор", "P\nчурбак", "F\nвышка"};
     /** One geophone state each {@code SWEEP_STEP} ticks: silent, the small swing both ways, the wide one, back. */
     private static final int[] SWEEP = {0, 0, 0, 0, 3, 2, 3, 2, 3, 2, 13, 12, 13, 12, 13, 12, 13, 12, 3, 2, 3, 2, 0, 0};
     private static final int SWEEP_STEP = 10, STROKE = 80, LIFE = 20 * 60 * 10, REACH = 64;
-    /** The running demo (one at a time), or null. */
+    /**
+     * The new rams' stroke, in ticks after the blow ({@code since}): settle from 2 px under the rest back to it in
+     * {@code SETTLE}, lie, lift at one speed over {@code LIFT}, hang {@code HANG}, drop in {@code DROP} to 2 px under the
+     * rest at the next blow; a ratchet click every {@code CLICK} ticks of the lift.
+     */
+    private static final int SETTLE = 2, LIFT = 26, HANG = 4, DROP = 2, LIFT_AT = STROKE - DROP - HANG - LIFT,
+            CLICK = 5;
+    /** How far each column's ram lifts (model pixels): the present (none), D, P, F. */
+    private static final int[] TRAVEL = {0, 8, 11, 24};
+    /** Pillars of dust round a blow. */
+    private static final int PILLARS = 20;
+    /** The step ripple's event id that means a demo blow's ring instead ({@code client.awakening.ThumpRing}). */
+    public static final int THUMP_RING = -1;
+    /** The running demo (one at a time), or null; the demo's last tick done (a frozen game repeats no step). */
     private static Demo demo;
+    private static long demoTick = -1;
 
-    /** {@code /tremor trap look demo}: where its columns' thumpers stand, its labels, since when. */
-    private record Demo(ServerLevel level, UUID player, BlockPos[] columns, List<Entity> labels, long start) {
+    /**
+     * {@code /tremor trap look demo}: where its columns' thumpers stand, their geophones, their rams (null for the
+     * present one), its labels, since when.
+     */
+    private record Demo(ServerLevel level, UUID player, BlockPos[] columns, BlockPos[] phones,
+                        Display.BlockDisplay[] rams, List<Entity> labels, long start) {
     }
 
     /** A demo column's block: its own scheduled ticks do nothing (no strike, no hearing) while the demo runs. */
@@ -202,7 +225,39 @@ public final class TrapLook {
                 return true;
             }
         }
-        return false;
+        return List.of(d.phones).contains(pos);
+    }
+
+    /**
+     * The demo's row {@code apart} blocks apart, {@code ahead} before the player, left to right: the present thumper
+     * and geophone, then D (geophone A on its plate), P (on the ground beside it, to the right) and F (on its cap, two
+     * blocks up), each on a node; the rams at rest and a label over each.
+     */
+    private static Demo buildDemo(ServerPlayer player, int apart, int ahead) {
+        ServerLevel level = player.serverLevel();
+        Direction front = player.getDirection(), right = front.getClockWise();
+        BlockPos feet = player.blockPosition();
+        Block[] frames = {TremorBlocks.THUMPER.get(), THUMPER_D.get(), THUMPER_P.get(), THUMPER_F.get()};
+        Block[] rams = {null, THUMPER_D_RAM.get(), THUMPER_P_RAM.get(), THUMPER_D_RAM.get()};
+        Block[] phones = {TremorItems.GEOPHONE.get(), GEOPHONE_A.get(), GEOPHONE_A.get(), GEOPHONE_A.get()};
+        int n = frames.length;
+        BlockPos[] at = new BlockPos[n], phone = new BlockPos[n];
+        Display.BlockDisplay[] shown = new Display.BlockDisplay[n];
+        List<Entity> labels = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            at[i] = feet.relative(front, ahead).relative(right, i * apart - apart * 3 / 2);
+            phone[i] = i == 2 ? at[i].relative(right) : at[i].above(i == 3 ? 2 : 1);
+            level.setBlock(at[i].below(), TremorBlocks.NODE.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(at[i], frames[i].defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(phone[i], phones[i].defaultBlockState(), Block.UPDATE_ALL);
+            if (rams[i] != null) {
+                shown[i] = tremor.entity.PerchBuild.display(level, rams[i].defaultBlockState(), at[i], 0, 0, 0);
+                shown[i].removeTag(tremor.entity.Devour.TAG); // the demo's own: discarded with its labels
+                shown[i].addTag(LABEL_TAG);
+            }
+            labels.add(label(level, phone[i].getY() > at[i].getY() + 1 ? phone[i].above() : at[i].above(2), LABELS[i]));
+        }
+        return new Demo(level, player.getUUID(), at, phone, shown, labels, level.getGameTime());
     }
 
     private static Entity label(ServerLevel level, BlockPos over, String text) {
@@ -246,6 +301,10 @@ public final class TrapLook {
             stopDemo();
             return;
         }
+        if (t == demoTick) {
+            return; // the game's ticks are frozen: this tick's steps were done
+        }
+        demoTick = t;
         int sweep = SWEEP[(int) (t / SWEEP_STEP % SWEEP.length)];
         for (int i = 0; i < d.columns.length; i++) {
             BlockPos at = d.columns[i];
@@ -254,14 +313,59 @@ public final class TrapLook {
             }
             int since = (int) ((t - i * STROKE / 4 + STROKE) % STROKE); // one after another along the row
             set(d.level, at, ThumperBlock.HAMMER, since < 6 ? 0 : since < 16 ? 1 : 2); // ThumperBlock's lie, rise
-            set(d.level, at.above(), GeophoneBlock.POWER, sweep);
-            if (since == 0 && d.level.getBlockState(at).getBlock() instanceof ThumperBlock) {
-                BlockState ground = d.level.getBlockState(at.below());
-                d.level.playSound(null, at, TremorSounds.THUMP.get(), SoundSource.BLOCKS, 1.2f, 0.85f);
-                d.level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), at.getX() + 0.5,
-                        at.getY() + 0.05, at.getZ() + 0.5, 8, 0.45, 0.02, 0.45, 0.12);
+            set(d.level, d.phones[i], GeophoneBlock.POWER, sweep);
+            Display.BlockDisplay ram = d.rams[i];
+            if (ram != null) {
+                // The clients glide the ram to each mark over the ticks given (the display's interpolation).
+                if (since == 0) {
+                    tremor.entity.PerchBuild.move(ram, 0, 0, 0, 1, 0, 0, 1, SETTLE);
+                } else if (since == LIFT_AT) {
+                    tremor.entity.PerchBuild.move(ram, 0, TRAVEL[i] / 16f, 0, 1, 0, 0, 1, LIFT);
+                } else if (since == STROKE - DROP) {
+                    tremor.entity.PerchBuild.move(ram, 0, -2 / 16f, 0, 1, 0, 0, 1, DROP);
+                }
+                if (since >= LIFT_AT && since < LIFT_AT + LIFT && (since - LIFT_AT) % CLICK == 0) {
+                    // The ratchet: a quiet click, low, a little higher each tooth.
+                    d.level.playSound(null, at, net.minecraft.sounds.SoundEvents.COMPARATOR_CLICK,
+                            SoundSource.BLOCKS, 0.25f, 0.5f + 0.4f * (since - LIFT_AT) / LIFT);
+                }
+            }
+            if (since == 0 && (ram != null || d.level.getBlockState(at).getBlock() instanceof ThumperBlock)) {
+                blow(d.level, at);
             }
         }
+    }
+
+    /**
+     * The blow's answer: the thump and the crumbs of the ground under it, a ring of dust pillars round the column each
+     * of its own ground (as the mace's smash raises them), and the ground's own ring wave on the clients near.
+     */
+    private static void blow(ServerLevel level, BlockPos at) {
+        BlockState ground = level.getBlockState(at.below());
+        level.playSound(null, at, TremorSounds.THUMP.get(), SoundSource.BLOCKS, 1.2f, 0.85f);
+        level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), at.getX() + 0.5,
+                at.getY() + 0.05, at.getZ() + 0.5, 8, 0.45, 0.02, 0.45, 0.12);
+        var random = level.getRandom();
+        for (int k = 0; k < PILLARS; k++) {
+            double a = (k + random.nextDouble() * 0.7) * Math.PI * 2 / PILLARS, r = 1.2 + random.nextDouble() * 1.2;
+            double x = at.getX() + 0.5 + Math.cos(a) * r, z = at.getZ() + 0.5 + Math.sin(a) * r;
+            BlockPos top = BlockPos.containing(x, at.getY() + 1, z);
+            for (int dy = 0; dy < 4 && level.getBlockState(top).isAir(); dy++) {
+                top = top.below();
+            }
+            BlockState s = level.getBlockState(top);
+            if (s.isAir() || s.is(TremorBlocks.NODE.get()) || !s.isCollisionShapeFullBlock(level, top)) {
+                continue; // no ground there, or the column's own
+            }
+            for (int m = random.nextInt(2); m >= 0; m--) {
+                // Count 0: the numbers are the speed; the pillar's particle adds its own spread, as the smash's do.
+                level.sendParticles(new BlockParticleOption(ParticleTypes.DUST_PILLAR, s), x, top.getY() + 1.02, z,
+                        0, 0, 0.05, 0, 1);
+            }
+        }
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayersNear(level, null, at.getX() + 0.5, at.getY(),
+                at.getZ() + 0.5, REACH, new tremor.network.TremorStepRipplePayload(THUMP_RING,
+                        new tremor.core.math.Vec3(at.getX() + 0.5, at.getY(), at.getZ() + 0.5), level.getGameTime(), 1));
     }
 
     /** The property set for the eye only: no neighbour is told (no strike started, no signal passed on). */
@@ -272,18 +376,24 @@ public final class TrapLook {
         }
     }
 
-    /** Labels gone, the blocks left at rest; a geophone's own tick, kept waiting, then hears again. */
+    /** Labels and rams gone, the blocks left at rest; a geophone's own tick, kept waiting, then hears again. */
     private static void stopDemo() {
         Demo d = demo;
         demo = null;
+        demoTick = -1;
         if (d == null) {
             return;
         }
         d.labels.forEach(Entity::discard);
-        for (BlockPos at : d.columns) {
-            if (d.level.isLoaded(at)) {
-                set(d.level, at, ThumperBlock.HAMMER, 2);
-                set(d.level, at.above(), GeophoneBlock.POWER, 0);
+        for (Display.BlockDisplay ram : d.rams) {
+            if (ram != null) {
+                ram.discard();
+            }
+        }
+        for (int i = 0; i < d.columns.length; i++) {
+            if (d.level.isLoaded(d.columns[i])) {
+                set(d.level, d.columns[i], ThumperBlock.HAMMER, 2);
+                set(d.level, d.phones[i], GeophoneBlock.POWER, 0);
             }
         }
     }
