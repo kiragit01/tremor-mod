@@ -88,6 +88,18 @@ class RaidRulesTest {
     }
 
     @Test
+    void theWayOutsSmallOnesFollowTheWavesRuleForPlayers() {
+        assertEquals(RaidRules.AMBUSH_MOST, RaidRules.ambushMost(1));
+        assertEquals(RaidRules.AMBUSH_EVERY, RaidRules.ambushEvery(1));
+        for (int players = 2; players <= 6; players++) {
+            assertTrue(RaidRules.ambushMost(players) >= RaidRules.ambushMost(players - 1), "more of them");
+            assertTrue(RaidRules.ambushEvery(players) <= RaidRules.ambushEvery(players - 1), "and sooner");
+        }
+        assertTrue(RaidRules.ambushMost(2) > RaidRules.ambushMost(1));
+        assertEquals(RaidRules.ambushMost(RaidRules.CROWD), RaidRules.ambushMost(9));
+    }
+
+    @Test
     void theHeartBeatsFasterAsTheGripGoes() {
         assertEquals(1, RaidRules.stage(0));
         for (int broken = 1; broken <= 4; broken++) {

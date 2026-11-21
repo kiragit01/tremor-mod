@@ -61,6 +61,17 @@ public final class RaidRules {
     /** Struck, it bursts over this many ticks (its blocks fly apart and shrink), then it is gone. */
     public static final int BURST_TICKS = 8;
 
+    // ---- the way out ----
+    /**
+     * Small ones on the way out (the owner, 2026-11-21): while the closing comes on behind whoever carries the node, a
+     * small one comes up out of the floor of the way AMBUSH_AHEAD points ahead of them (and up to AMBUSH_SPREAD more),
+     * about every AMBUSH_EVERY ticks (and up to AMBUSH_MORE more by chance), no more than AMBUSH_MOST about at once;
+     * none while they are in the heart's cave, none within AMBUSH_CLEAR points of the mouth. More players in it, more
+     * of them and sooner, by the waves' rule ({@link #crowd}).
+     */
+    public static final int AMBUSH_EVERY = 8 * 20, AMBUSH_MORE = 3 * 20, AMBUSH_AHEAD = 10, AMBUSH_SPREAD = 4,
+            AMBUSH_MOST = 2, AMBUSH_CLEAR = 12;
+
     private RaidRules() {
     }
 
@@ -97,6 +108,16 @@ public final class RaidRules {
     /** How many small ones may be about at once with {@code players} in the raid. */
     public static int maxAlive(int players) {
         return (int) Math.round(MAX_ALIVE * crowd(players));
+    }
+
+    /** How many small ones may be about on the way out at once with {@code players} in it. */
+    public static int ambushMost(int players) {
+        return (int) Math.round(AMBUSH_MOST * crowd(players));
+    }
+
+    /** How long after a small one came up on the way out the next may (ticks, before chance) with {@code players} in it. */
+    public static int ambushEvery(int players) {
+        return (int) Math.round(AMBUSH_EVERY / crowd(players));
     }
 
     /** {@link #release(long, int)} of a wave begun with {@code players} in the raid. */

@@ -136,6 +136,8 @@ public final class WorldLairs {
         /** How many players were in the raid as the wave on began ({@link RaidRules#crowd}), and when that wave began. */
         int crowd = 1;
         long crowdAt = Long.MIN_VALUE;
+        /** When the next small one may come up on the way out ahead of its runner ({@link #ambush}). */
+        long ambushAt;
         // ---- the node and the way out ----
         ItemEntity node;
         /** The light block of ours where the node lies, the cave's one light by it now. */
@@ -1063,6 +1065,67 @@ public final class WorldLairs {
     }
 
     /**
+     * The way out is not empty (the owner, 2026-11-21): while the closing comes on behind {@code player}, who carries
+     * the node, now and then a small one comes up out of the floor of the way some points ahead of them (its bump
+     * swells out of the ground there, as the raid's out of their sleepers), goes for whoever is nearest and bites as in
+     * the raid; struck, or got round and left behind, it is buried by the closing once that reaches it. None while
+     * they are still in the heart's cave, none near the mouth; more players, more of them ({@link RaidRules#AMBUSH_EVERY}).
+     */
+    static void ambush(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
+        live.minis.removeIf(MiniTremor::isRemoved);
+        for (MiniTremor mini : live.minis) {
+            // Reached: the closing's front past its point, or its cell of the lair's air shut (not rock it goes through).
+            BlockPos c = mini.blockPosition();
+            int at = level(lair, live.shape, mini.getX(), mini.getY(), mini.getZ(), 4);
+            boolean reached = at != Integer.MIN_VALUE && at != LairShape.HEART && at <= live.front
+                    || live.shape.air(c.getX() - lair.x, c.getY() - lair.y, c.getZ() - lair.z)
+                    && !level.getBlockState(c).getCollisionShape(level, c).isEmpty();
+            if (reached && mini.state() == MiniTremor.UNDER) {
+                mini.sinkAway();
+                Tremor.LOGGER.info("Lair #{}: the closing buries a small one on the way at point {}", lair.id, at);
+            }
+        }
+        hunt(level, lair, live, now);
+        int players = party(level, lair, live).size();
+        LairShape shape = live.shape;
+        int at = shape.chased(player.getX() - lair.x, player.getY() - lair.y, player.getZ() - lair.z, 6);
+        int ahead = at + RaidRules.AMBUSH_AHEAD + level.random.nextInt(RaidRules.AMBUSH_SPREAD + 1);
+        if (now < live.ambushAt || live.minis.size() >= RaidRules.ambushMost(players) || at == LairShape.HEART
+                || at < shape.foot || ahead >= shape.route.size() - RaidRules.AMBUSH_CLEAR || ahead <= live.front) {
+            return;
+        }
+        // Somewhere across the way there, not on its middle line; where that has no floor, on its middle line.
+        double[] p = shape.route.get(ahead), q = shape.route.get(ahead + 1);
+        double dx = q[0] - p[0], dz = q[2] - p[2], d = Math.max(1e-3, Math.hypot(dx, dz));
+        double side = (level.random.nextDouble() * 2 - 1) * 1.5;
+        double x = lair.x + p[0] + 0.5 - dz / d * side, z = lair.z + p[2] + 0.5 + dx / d * side;
+        Double y = MiniTremor.floor(level, x, lair.y + Math.round(p[1]), z);
+        if (y == null) {
+            x = lair.x + p[0] + 0.5;
+            z = lair.z + p[2] + 0.5;
+            y = MiniTremor.floor(level, x, lair.y + Math.round(p[1]), z);
+        }
+        ServerPlayer prey = y == null ? null : nearest(level, lair, live, new net.minecraft.world.phys.Vec3(x, y, z));
+        MiniTremor mini = prey == null || playerWithin(level, x, y, z, 5) ? null : LairEntities.MINI_TREMOR.get().create(level);
+        if (mini == null) {
+            live.ambushAt = now + 10; // no floor there, or someone on it: a little later, further on
+            return;
+        }
+        mini.lair = lair.id;
+        mini.wave = Math.max(1, live.wave);
+        mini.target = prey.getUUID();
+        mini.moveTo(x, y, z);
+        level.addFreshEntity(mini);
+        live.minis.add(mini);
+        level.playSound(null, x, y, z, tremor.sound.TremorSounds.PULL.get(), SoundSource.HOSTILE, 1.0F, 0.75F);
+        live.ambushAt = now + RaidRules.ambushEvery(players) + level.random.nextInt(RaidRules.AMBUSH_MORE + 1);
+        Tremor.LOGGER.info("Lair #{}: a small one comes up out of the way at {} {} {} (point {}), {} points ahead of {}",
+                lair.id, (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), ahead, ahead - at,
+                player.getGameProfile().getName());
+        status(level, "worldlair: AMBUSH");
+    }
+
+    /**
      * Out under the open sky: nothing over the player's head and the ground round them no higher than a step or two
      * (not the foot of a shaft open to the sky).
      */
@@ -1838,6 +1901,7 @@ public final class WorldLairs {
             return;
         }
         sinking(live, now);
+        ambush(level, lair, live, player, now); // small ones come up on the way ahead of them
         LairShape shape = live.shape;
         // Off the way (a nook, a shaft of their own) the closing follows them all the same, from the heart cave's door.
         int way = level(lair, shape, player.getX(), player.getY(), player.getZ(), 6);
