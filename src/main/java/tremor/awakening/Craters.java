@@ -215,16 +215,26 @@ public final class Craters {
         return dig(level, top, why, Math.max(1, config.craterRadius.get()), config.craterDepth.get(), wanted, done);
     }
 
-    /** The same, of a size of its own: a lair's crater ({@code tremor.lair.Lairs}), dug again wider at each stage. */
+    /** The same, of a size of its own (a node bursting, {@code tremor.entity.Traps}). */
     public static int dig(ServerLevel level, BlockPos top, String why, int radius, int depth, BooleanSupplier wanted,
                           Consumer<Crater> done) {
-        return start(level, top, why, new CraterShape(radius, depth, top.asLong() ^ level.getSeed()), wanted, done);
+        return dig(level, top, why, radius, depth, wanted, done, null);
+    }
+
+    /**
+     * The same: a lair's crater ({@code tremor.lair.Lairs}), dug again wider at each stage; {@code carving} (or null)
+     * is told of each block just before it is carved (with what it was), to show it going.
+     */
+    public static int dig(ServerLevel level, BlockPos top, String why, int radius, int depth, BooleanSupplier wanted,
+                          Consumer<Crater> done, java.util.function.BiConsumer<BlockPos, BlockState> carving) {
+        return start(level, top, why, new CraterShape(radius, depth, top.asLong() ^ level.getSeed()), wanted, done,
+                carving);
     }
 
     /** As {@link #dig}, a rift of {@code shape} instead of a crater: a crack runs along its line before it opens. */
     public static int rift(ServerLevel level, BlockPos top, RiftShape shape, String why, BooleanSupplier wanted,
                     Consumer<Crater> done) {
-        return start(level, top, why, shape, wanted, done);
+        return start(level, top, why, shape, wanted, done, null);
     }
 
     /** The rift at {@code top} along {@code yaw}, its length by its seed (as its depth and roughness). */
@@ -258,11 +268,13 @@ public final class Craters {
     }
 
     private static int start(ServerLevel level, BlockPos top, String why, CraterRules.Shape shape,
-                             BooleanSupplier wanted, Consumer<Crater> done) {
+                             BooleanSupplier wanted, Consumer<Crater> done,
+                             java.util.function.BiConsumer<BlockPos, BlockState> carving) {
         if (collectors.isEmpty()) {
             collectors = ManagementFactory.getGarbageCollectorMXBeans();
         }
         Job job = new Job(nextId++, level, top.immutable(), why, shape, wanted, done);
+        job.carving = carving;
         JOBS.add(job);
         Tremor.LOGGER.info("Crater #{} ({}) opens at {} in {}: {}", job.id, why, top.toShortString(),
                 level.dimension().location(), shape);
@@ -378,6 +390,8 @@ public final class Craters {
         final RiftShape rift;
         final BooleanSupplier wanted;
         final Consumer<Crater> done;
+        /** Told of each block just before it is carved, or null (a lair's crater shows its blocks sinking). */
+        java.util.function.BiConsumer<BlockPos, BlockState> carving;
         final long startTick;
         /** The chunks the crater touches, the blocks it looks at and fills in around it included. */
         final RealArea area;
@@ -712,6 +726,9 @@ public final class Craters {
                     }
                 }
                 return;
+            }
+            if (carving != null) {
+                carving.accept(pos, state);
             }
             if (y > top.getY() && state.is(BlockTags.LOGS)) {
                 fell(pos, state);
