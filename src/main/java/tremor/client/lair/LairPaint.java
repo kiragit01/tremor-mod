@@ -54,7 +54,7 @@ import tremor.network.TremorLairPayload;
  * Draws the pools and lairs ({@link LairClient}) as one continuous stain on the world's pixel grid ({@link LairStain}):
  * every texel of the ground's top faces round its middle, and of the side faces down every step, slope and crater wall
  * it reaches, is taken as the stain's radius comes to need it, drawn as runs of texels just off the real faces. Nothing
- * of the world changes for it.
+ * of the world changes for it. Where stains overlap, a face is painted once between them, in the darkest of their tones.
  * <p>
  * A pool is the creature's black, the oil's own texture, to its edge. A lair's black keeps to its middle, about its
  * crater's bottom ({@link LairRules#black}); round that the ground is soaked dark and, farther out, damp: the same
@@ -212,6 +212,14 @@ public final class LairPaint {
     private static final float[] shade = new float[6];
     private static int frame;
     /**
+     * This frame's stains, and whether any two of them overlap; if so, the faces painted so far this frame (each is
+     * painted once between them, {@link #joined}).
+     */
+    private static final List<LairClient.Seen> SHOWN = new ArrayList<>();
+    private static boolean overlap;
+    private static final LongOpenHashSet DRAWN = new LongOpenHashSet();
+    private static final int[][] JOIN = new int[3][16];
+    /**
      * This frame's faces with soaked or damp texels, kept from the first pass (the black, with the solid blocks) for
      * the second (what darkens the ground, over it): the face, its voxel and direction and rows, the top's height.
      */
@@ -250,6 +258,7 @@ public final class LairPaint {
         Matrix4f m = event.getModelViewMatrix();
         later = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        SHOWN.clear();
         for (LairClient.Seen seen : LairClient.LAIRS.values()) {
             double radius = seen.radius(now);
             if (seen.level != mc.level || radius <= 0
@@ -258,9 +267,20 @@ public final class LairPaint {
                 continue;
             }
             // It breathes; a pool just born or all but gone breathes less, so it never jumps into being.
-            radius = Math.max(0, radius + seen.stain.breath(now / 20) * Math.min(1, radius / 2));
-            seen.kept.shown = radius;
-            draw(buffers, m, mc.level, seen, radius, now, cam, look, sprite, pos);
+            seen.kept.shown = Math.max(0, radius + seen.stain.breath(now / 20) * Math.min(1, radius / 2));
+            SHOWN.add(seen);
+        }
+        overlap = false;
+        DRAWN.clear();
+        for (int i = 0; i < SHOWN.size(); i++) {
+            for (int j = i + 1; j < SHOWN.size(); j++) {
+                LairClient.Seen a = SHOWN.get(i), b = SHOWN.get(j);
+                // Each scan reaches its radius and MORE, and 2.5 blocks past that at most.
+                overlap |= Math.hypot(a.p.x() - b.p.x(), a.p.z() - b.p.z()) < a.kept.shown + b.kept.shown + 2 * MORE + 6;
+            }
+        }
+        for (LairClient.Seen seen : SHOWN) {
+            draw(buffers, m, mc.level, seen, seen.kept.shown, now, cam, look, sprite, pos);
         }
         for (RenderType layer : RenderType.chunkBufferLayers()) {
             buffers.endBatch(layer); // each layer has a buffer of its own there: a plant's dark copy may be of any
@@ -307,6 +327,9 @@ public final class LairPaint {
                 continue;
             }
             Face f = face(seen, x, y, z, Direction.UP.ordinal(), radius, soaked, black, seconds);
+            if (overlap) {
+                f = joined(seen, f, x, y, z, Direction.UP, seconds, level, pos);
+            }
             if (f == null || f.n[BLACK] + f.n[SOAK] + f.n[WET] == 0) {
                 continue;
             }
@@ -328,6 +351,9 @@ public final class LairPaint {
                 continue;
             }
             Face f = face(seen, x, y, z, d.ordinal(), radius, soaked, black, seconds);
+            if (overlap) {
+                f = joined(seen, f, x, y, z, d, seconds, level, pos);
+            }
             if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0) {
                 emit(out, m, level, f, BLACK, x, y, z, d, 1, k.sides[6 * n + 4], k.sides[6 * n + 5], ROUND, cam, sprite,
                         pos);
@@ -343,6 +369,9 @@ public final class LairPaint {
                 continue;
             }
             Face f = face(seen, x, y, z, Direction.UP.ordinal(), radius, soaked, black, seconds);
+            if (overlap) {
+                f = joined(seen, f, x, y, z, Direction.UP, seconds, level, pos);
+            }
             if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0) {
                 emit(out, m, level, f, BLACK, x, y, z, Direction.UP, height, 0, 16, ROUND, cam, sprite, pos);
                 keep(f, x, y, z, Direction.UP, height, 0, 16, k.tops[5 * n + 3]);
@@ -513,6 +542,68 @@ public final class LairPaint {
         return face;
     }
 
+    /**
+     * Where stains overlap (a pool left in a lair's stain, a lair by the mouth of one in the world) a face is painted
+     * once between them, by the first to come to it this frame, each of its texels in the darkest tone any of them
+     * lays there: each painting it, their runs lay at one lift and fought for its pixels in stripes (the owner,
+     * 2026-11-21). Null if another has painted it this frame already.
+     */
+    private static Face joined(LairClient.Seen seen, Face f, int x, int y, int z, Direction d, double seconds,
+                               ClientLevel level, BlockPos.MutableBlockPos pos) {
+        long key = face(x, y, z, d);
+        if (!DRAWN.add(key)) {
+            return null;
+        }
+        for (LairClient.Seen other : SHOWN) {
+            if (other == seen || !other.kept.laid.contains(key)) {
+                continue; // only where the other's own scan lays the face too
+            }
+            double r = other.kept.shown;
+            Face o = face(other, x, y, z, d.ordinal(), r, soaked(other, r), black(other, r), seconds);
+            if (o == null || o.n[BLACK] + o.n[SOAK] + o.n[WET] == 0) {
+                continue;
+            }
+            if (f == null || f.n[BLACK] + f.n[SOAK] + f.n[WET] == 0 || o.texels[BLACK] == 256) {
+                f = o; // the other's alone, or all black
+            } else if (f.texels[BLACK] < 256) {
+                f = union(f, o, light(f, level, x, y, z, d, pos));
+            }
+        }
+        return f;
+    }
+
+    /** A face with the texels of both {@code a} and {@code b}, each in the darker of the tones it has in them. */
+    private static Face union(Face a, Face b, int light) {
+        for (int tone = BLACK; tone <= WET; tone++) {
+            Arrays.fill(JOIN[tone], 0);
+            rows(a, tone, JOIN[tone]);
+            rows(b, tone, JOIN[tone]);
+        }
+        for (int row = 0; row < 16; row++) {
+            JOIN[SOAK][row] &= ~JOIN[BLACK][row];
+            JOIN[WET][row] &= ~(JOIN[BLACK][row] | JOIN[SOAK][row]);
+        }
+        Face u = new Face(a.face, a.turn);
+        u.light = light;
+        u.litAt = frame;
+        for (int tone = BLACK; tone <= WET; tone++) {
+            cut(u, tone, JOIN[tone]);
+        }
+        u.cut = true;
+        return u;
+    }
+
+    /** Adds the texels of one tone of {@code face} to {@code rows}. */
+    private static void rows(Face face, int tone, int[] rows) {
+        int[] r = face.rects[tone];
+        for (int n = 0; n < face.n[tone]; n++) {
+            int bits = (1 << r[4 * n + 2]) - (1 << r[4 * n]);
+            for (int v = r[4 * n + 1]; v < r[4 * n + 3]; v++) {
+                rows[v] |= bits;
+            }
+        }
+    }
+
     /** The texels of {@code face} a stain of {@code radius} takes, into {@code rows}: all, none, or texel by texel. */
     private static void fill(LairStain stain, LairStain.Face face, double radius, double seconds, int[] rows) {
         if (face.bare(radius)) {
@@ -546,12 +637,7 @@ public final class LairPaint {
             return;
         }
         int f = d.ordinal();
-        // The light on it is asked for again only every few frames: it was asked for each tone of each face.
-        if (frame - face.litAt >= LIGHT_EVERY) {
-            face.light = LevelRenderer.getLightColor(level, pos.set(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()));
-            face.litAt = frame + face.turn % LIGHT_EVERY;
-        }
-        int light = face.light;
+        int light = light(face, level, x, y, z, d, pos);
         double ox = x - cam.x, oy = y - cam.y - (d == Direction.UP ? 1 - height : 0), oz = z - cam.z;
         float off = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
         int[] r = face.rects[tone];
@@ -567,6 +653,16 @@ public final class LairPaint {
                         sprite);
             }
         }
+    }
+
+    /** The light on face {@code d} of the voxel (x, y, z), asked for again only every few frames, not for each tone. */
+    private static int light(Face face, ClientLevel level, int x, int y, int z, Direction d,
+                             BlockPos.MutableBlockPos pos) {
+        if (frame - face.litAt >= LIGHT_EVERY) {
+            face.light = LevelRenderer.getLightColor(level, pos.set(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()));
+            face.litAt = frame + face.turn % LIGHT_EVERY;
+        }
+        return face.light;
     }
 
     /**
@@ -867,6 +963,14 @@ public final class LairPaint {
         @Override
         public void renderInner(Display.BlockDisplay shown, Display.BlockDisplay.BlockRenderState state, PoseStack pose,
                                 MultiBufferSource buffers, int light, float partialTick) {
+            // Drawn a few depth steps toward the camera (24-bit, the game's near plane: 8 steps at d blocks are
+            // d * d / 104858 blocks), so that over the block it hands over to (a heap's column, a carved block until it
+            // goes) it is the display alone that is seen, at any distance: held 0.002 off that block's faces, it lay
+            // within a hair of the stain's paint on them, and from 16 blocks on the two fought in stripes.
+            Vec3 to = shown.position().add(0.5, 0.5, 0.5)
+                    .subtract(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+            float pull = (float) (-to.length() / 104858);
+            pose.last().pose().translateLocal((float) to.x * pull, (float) to.y * pull, (float) to.z * pull);
             int dim = dim(shown.getBlockX(), shown.getBlockY(), shown.getBlockZ());
             super.renderInner(shown, state, pose, dim == 255 ? buffers
                     : type -> new Dimmed(buffers.getBuffer(type), dim / 255f), light, partialTick);
@@ -991,6 +1095,9 @@ public final class LairPaint {
                     s = h.size / 16f;
             int light = LevelRenderer.getLightColor(level, pos.set(x, by + 1, z));
             double ox = x - cam.x, oy = by - cam.y, oz = z - cam.z;
+            // Never lower than the paint's own lift: just born or all but gone, its top lay on the ground's face and
+            // fought it for the pixels in stripes.
+            high += LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
             // The top (its u runs along z, its v along x), then the sides, each on its own plane inside the block.
             quad(out, m, Direction.UP.ordinal(), ox, oy, oz, w0, u0, w0 + s, u0 + s, from + high - 1, 0, light, 1, sprite);
             float slide = Math.max(0, from + high - 1);
