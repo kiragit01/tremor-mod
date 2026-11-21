@@ -869,8 +869,9 @@ public final class BellyEnding {
                 double s = surface(level, column.getX(), column.getZ());
                 pos = new BlockPos(column.getX(), (int) Math.floor(s - (s % 1 >= 0.3 ? 0 : 0.5)), column.getZ());
             } else {
-                // On dry ground: the oil's edge frays by a block or so.
-                for (int k = 0; k < 4 && level.getBlockState(column).is(TremorBlocks.OIL_BED.get()); k++) {
+                // On dry ground: the oil's edge frays by a block or so; nor over a crack.
+                for (int k = 0; k < 4 && (level.getBlockState(column).is(TremorBlocks.OIL_BED.get())
+                        || Double.isNaN(WastelandScene.surfaceEighths(level, column.getX(), column.getZ()))); k++) {
                     beyond += 0.7;
                     column = edge(e, angle, beyond);
                 }

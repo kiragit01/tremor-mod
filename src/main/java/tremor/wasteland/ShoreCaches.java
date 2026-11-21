@@ -251,8 +251,11 @@ final class ShoreCaches {
         stain(player, c, -1, 0);
         for (int i = 0; i < c.things.size(); i++) {
             Thing t = c.things.get(i);
-            // Round the middle in a ragged spiral, the first in it.
+            // Round the middle in a ragged spiral, the first in it; drawn in toward the middle off a crack or a pit.
             double r = i == 0 ? 0.1 : 0.6 + 0.42 * Math.sqrt(i), a = i * 2.39996 + 6.28 * unit(c.seed, 1);
+            while (r > 0.3 && hole(level, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r)) {
+                r -= 0.25;
+            }
             put(t, level, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r);
             t.state = 0;
         }
@@ -798,10 +801,33 @@ final class ShoreCaches {
                 recedeTicks, c.hold));
     }
 
-    /** Where one stands at (x, z) of the wasteland (the oil's bed counts as its top). */
+    /**
+     * Where one stands at (x, z) of the wasteland (the oil's bed counts as its top); in a crack, a fissure or a pit on
+     * its floor, under any oil running in it: never over it.
+     */
     static double ground(ServerLevel level, double x, double z) {
-        double eighths = WastelandScene.surfaceEighths(level, (int) Math.floor(x), (int) Math.floor(z));
-        return WastelandScene.TOP + (Double.isNaN(eighths) ? 8 : eighths) / 8.0;
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        double eighths = WastelandScene.surfaceEighths(level, bx, bz);
+        if (!Double.isNaN(eighths)) {
+            return WastelandScene.TOP + eighths / 8.0;
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(bx, WastelandScene.TOP + 4, bz);
+        for (; pos.getY() > level.getMinBuildHeight(); pos.move(0, -1, 0)) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(TremorBlocks.OIL_BED.get())) { // it holds a source of the oil: ground all the same
+                return pos.getY() + 13 / 16.0;
+            }
+            if (!state.isAir() && !state.is(Blocks.LIGHT) && state.getFluidState().isEmpty()) {
+                return pos.getY() + (state.getBlock() instanceof tremor.block.WastelandLayerBlock
+                        ? state.getValue(tremor.block.WastelandLayerBlock.LAYERS) / 8.0 : 1);
+            }
+        }
+        return level.getMinBuildHeight();
+    }
+
+    /** Whether nothing lies to stand on at (x, z) as the shore's ground: a crack, a fissure, a pit, oil running. */
+    private static boolean hole(ServerLevel level, double x, double z) {
+        return Double.isNaN(WastelandScene.surfaceEighths(level, (int) Math.floor(x), (int) Math.floor(z)));
     }
 
     /** What stands out of a cache first: a tool or a weapon, then armour, then anything that does not stack. */
