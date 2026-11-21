@@ -178,9 +178,9 @@ public final class TrialRules {
     }
 
     /**
-     * With the real death off: a blow that would kill the trial's player is not dealt, and they are taken home
-     * unharmed instead, as when the creature catches them then. After armour and effects, before the health changes:
-     * the one place every blow passes, {@code /kill} too.
+     * With the real death off: a blow that would kill the trial's player is not dealt, their health is made whole,
+     * and they are taken home unharmed instead, as when the creature catches them then. After armour and effects,
+     * before the health changes: the one place every blow passes, {@code /kill} too.
      */
     public static void onLivingDamage(LivingDamageEvent.Pre hit) {
         if (!TremorConfig.COMMON.trial.realDeath.get() && hit.getEntity() instanceof ServerPlayer player
@@ -188,6 +188,9 @@ public final class TrialRules {
                 && (Wasteland.taken(player) || Depth.taken(player, hit.getSource().getMsgId())
                 || BellyEnding.taken(player))) {
             hit.setNewDamage(0);
+            // Whole, too: the blows before this one were dealt (drowning's, two a second), and a player sent home at a
+            // heart died there of the next small hurt (a fall 11 s after, in trialedge's run).
+            player.setHealth(player.getMaxHealth());
         }
     }
 }
