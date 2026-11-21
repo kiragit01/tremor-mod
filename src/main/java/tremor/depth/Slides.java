@@ -141,7 +141,7 @@ public final class Slides {
     /**
      * A block broken where the creature swallows digging (the Depth's cave and its shaft once out of the tunnels, the
      * shaft on the shore) comes back at once ({@link #refill}): the break is turned into the barrier and the slide,
-     * nothing dropped. A cell coming back keeps its barrier.
+     * nothing dropped. A cell coming back keeps its barrier. A block holding things is left to break as ever.
      */
     public static void onBlockBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent broken) {
         if (!(broken.getLevel() instanceof ServerLevel level) || !(broken.getPlayer() instanceof ServerPlayer player)
@@ -153,7 +153,8 @@ public final class Slides {
             broken.setCanceled(true);
             return;
         }
-        if (Depth.swallows(level, pos) || tremor.wasteland.BellyEnding.swallows(level, pos)) {
+        if (!broken.getState().hasBlockEntity() // a cache or a barrel keeps what is in it: it breaks as ever
+                && (Depth.swallows(level, pos) || tremor.wasteland.BellyEnding.swallows(level, pos))) {
             broken.setCanceled(true);
             refill(level, pos, broken.getState(), player.getEyePosition());
         }
