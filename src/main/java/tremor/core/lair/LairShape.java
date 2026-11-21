@@ -22,7 +22,7 @@ public final class LairShape {
     public static final int MOUTH_CLEAR = 5;
     /** The mouth's bowl is this deep where the descent comes up into it, about, and at most. */
     static final int BOWL = 4, BOWL_MOST = 6;
-    /** Of the cells of {@link #air}: the heart's cave, which never closes. */
+    /** Of the cells of {@link #air}: the heart's cave, which closes by its own order (it squeezes in on its door). */
     public static final int HEART = -1;
 
     /** One cave: a ragged round room, its floor rising toward the rim, the wall bending over into a low dome. */
@@ -368,7 +368,7 @@ public final class LairShape {
             // Never under a block and a half: narrower, the floors of two steps no longer meet and the way breaks.
             double radius = Math.max(1.5, (i >= descent ? 1.65 : 1.85) + 0.3 * Math.sin(i * 0.37 + p1)
                     + 0.2 * Math.sin(i * 0.13 + p2));
-            // The way's own air before its foot is the heart's cave's (its doorway): it does not close.
+            // The way's own air before its foot is the heart's cave's (its doorway): it closes with the cave.
             int level = i < foot ? HEART : i;
             ball(level, p[0], p[1], p[2], radius + 0.25 * random.nextDouble(), i);
             if (i + 2 < route.size()) {
@@ -904,7 +904,7 @@ public final class LairShape {
     /**
      * Where the closing must come to to take someone at {@code (x, y, z)} (feet): {@link #level} on the way or within
      * {@code onWay} of it; else, off the way (in a shaft or a nook of their own), the nearest point of the way, never
-     * short of its {@link #foot} (the heart's cave does not close: the closing follows them from its door).
+     * short of its {@link #foot} (the heart's cave closes by its own order: the closing follows them from its door).
      */
     public int chased(double x, double y, double z, double onWay) {
         int at = level(x, y, z, onWay);

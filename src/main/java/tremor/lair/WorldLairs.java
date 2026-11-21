@@ -138,8 +138,14 @@ public final class WorldLairs {
         /** The light block of ours where the node lies, the cave's one light by it now. */
         BlockPos glow;
         long looseAt, escapeAt, overAt;
+        /** The cells the closing takes, in its order: {cell, the point of the way it closes at (sixteenths), y}. */
         List<long[]> closeOrder;
         int closed;
+        /** Every cell the closing takes and the point of the way it closes at ({@link #closeOrder}). */
+        Map<Long, Double> levels = Map.of();
+        /** The closing's longest tick so far (ns) and the most of its cells sliding or waiting at once. */
+        long worst;
+        int most;
         /** How far along the way out the closing has come (points of the shape's route). */
         double front;
         /** The front as its players were last told of it ({@link #front}; 0: not closing). */
@@ -1415,7 +1421,10 @@ public final class WorldLairs {
     static void escape(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
         live.phase = Phase.ESCAPE;
         live.escapeAt = now;
-        live.closeOrder = closeOrder(lair, live);
+        long begun = System.nanoTime();
+        live.closeOrder = closeOrder(level, lair, live);
+        live.worst = System.nanoTime() - begun; // its flood worked out, at the take
+        live.most = 0;
         live.front = live.shape.foot - tremor.core.lair.Closing.RUN_UP;
         unglow(level, live);
         List<SleeperEntity> all = new ArrayList<>(live.sleepers);
@@ -1763,22 +1772,33 @@ public final class WorldLairs {
         }
         sinking(live, now);
         LairShape shape = live.shape;
-        // Off the way (a nook, a shaft of their own) the closing follows them all the same, from the heart cave's door.
         int way = level(lair, shape, player.getX(), player.getY(), player.getZ(), 6);
-        int at = shape.chased(player.getX() - lair.x, player.getY() - lair.y, player.getZ() - lair.z, 6);
+        // Where the closing takes them: the point the cell they stand in closes at, wherever its flood reaches (the way,
+        // the heart's cave, a pocket, a cave of the world's or a tunnel of their own joined to it). In a place it does
+        // not reach (a shaft dug since), the nearest point of the way, never short of the heart cave's door, as before.
+        int chased = shape.chased(player.getX() - lair.x, player.getY() - lair.y, player.getZ() - lair.z, 6);
+        Double mine = closesAt(lair, live, player);
+        int at = mine != null ? (int) Math.floor(mine) : chased;
         long t = now - live.escapeAt - tremor.core.lair.Closing.SET_OUT;
         if (t >= 0) {
             live.front = tremor.core.lair.Closing.step(live.front, at, t, live.front >= shape.descent ? CLIMB_SPEED
                     : CLOSE_SPEED, (lair.seed & 0xFFFF) / 65536.0 * 2 * Math.PI);
-            close(level, lair, live, now, CLOSE_CELLS);
+            // The heart's cave squeezes in over its run-up: its thousands of cells as fast as the front crosses it.
+            long begun = System.nanoTime();
+            close(level, lair, live, now, live.front < shape.foot ? 3 * CLOSE_CELLS : CLOSE_CELLS);
+            live.worst = Math.max(live.worst, System.nanoTime() - begun);
+            live.most = Math.max(live.most, SLIDES.size() + WAITING.size());
             if (t % 20 == 0) {
-                Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair #%d: the closing %d s on: its front at point %.1f, "
-                        + "%s at %s", lair.id, t / 20, live.front, player.getGameProfile().getName(), at == LairShape.HEART
-                        ? "the heart's cave" : String.format(Locale.ROOT, "point %d, %.1f ahead", at, at - live.front)));
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair #%d: the closing %d s on (its longest tick %.2f ms, "
+                        + "%d sliding or waiting at most): its front at point %.1f, %s at %s", lair.id, t / 20,
+                        live.worst / 1e6, live.most, live.front, player.getGameProfile().getName(), chased == LairShape.HEART
+                        ? String.format(Locale.ROOT, "the heart's cave, %.1f ahead", (mine == null ? shape.foot : mine) - live.front)
+                        : String.format(Locale.ROOT, "point %d, %.1f ahead", at, (mine == null ? at : mine) - live.front)));
             }
         }
-        if (tremor.core.lair.Closing.caught(live.front, at, shape.foot)) {
-            caught(level, lair, live, player, now, at == LairShape.HEART ? "the lair shut its heart's cave on them"
+        if (mine != null ? live.front >= mine + 0.6 : tremor.core.lair.Closing.caught(live.front, at, shape.foot)) {
+            caught(level, lair, live, player, now, chased == LairShape.HEART ? String.format(Locale.ROOT,
+                    "its heart's cave squeezed in on them at %.0f %.0f %.0f", player.getX(), player.getY(), player.getZ())
                     : way == Integer.MIN_VALUE || way < shape.foot ? String.format(Locale.ROOT,
                     "the lair closed on them off its way, at %.0f %.0f %.0f", player.getX(), player.getY(), player.getZ())
                     : "the lair closed on them");
@@ -1794,20 +1814,115 @@ public final class WorldLairs {
     }
 
     /**
-     * The lair's cells outside the heart's cave and under the meadow at its mouth, in the order the closing takes
-     * them: along the way out, each point's lowest first. What the mouth cut out of the air over the ground stays air.
+     * The point of the way the closing takes the cell {@code player} stands in at (their feet's, or the one over it), or
+     * null if its flood does not reach there; they are never shut into a block (a cell waits while someone is in it),
+     * they are taken as the front passes their cell.
      */
-    static List<long[]> closeOrder(Lair lair, Live live) {
-        List<long[]> order = new ArrayList<>();
-        for (Map.Entry<Long, Integer> e : live.shape.air.entrySet()) {
-            int y = LairShape.cell(e.getKey())[1];
-            if (e.getValue() >= 0 && y < 0) {
-                order.add(new long[]{e.getKey(), e.getValue(), y});
+    static Double closesAt(Lair lair, Live live, ServerPlayer player) {
+        int x = (int) Math.floor(player.getX() - lair.x), y = (int) Math.floor(player.getY() + 0.1 - lair.y),
+                z = (int) Math.floor(player.getZ() - lair.z);
+        for (int up = 0; up <= 1; up++) {
+            Double point = live.levels.get(LairShape.key(x, y + up, z));
+            if (point != null) {
+                return point;
             }
         }
+        return null;
+    }
+
+    /**
+     * The cells under the meadow at the lair's mouth in the order the closing takes them (each at a point of the way,
+     * in sixteenths, the lowest first at each): its heart's cave squeezing in on its door
+     * ({@link tremor.core.lair.Closing#squeeze}), the way's own cells at their points, and every open place joined to
+     * them flooded from them a block a point; the points also kept by cell ({@link Live#levels}): a player is taken as
+     * the front passes the cell they stand in. What the mouth cut out of the air over the ground stays air.
+     */
+    static List<long[]> closeOrder(ServerLevel level, Lair lair, Live live) {
+        LairShape shape = live.shape;
+        // Where each cell closes (a point of the way): the heart's cave squeezing in, the way's own cells at their points.
+        Map<Long, Double> squeeze = tremor.core.lair.Closing.squeeze(shape, lair.seed), at = new HashMap<>(squeeze);
+        java.util.PriorityQueue<Flood> flood = new java.util.PriorityQueue<>((a, b) -> Double.compare(a.at, b.at));
+        for (Map.Entry<Long, Double> e : at.entrySet()) {
+            flood.add(new Flood(e.getValue(), e.getKey()));
+        }
+        for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
+            int[] c = LairShape.cell(e.getKey());
+            int i = e.getValue();
+            if (i >= 0 && c[1] < 0 && (near(shape, i, c) || near(shape, i + 1, c))) {
+                at.put(e.getKey(), (double) i);
+                flood.add(new Flood(i, e.getKey()));
+            }
+        }
+        // ...and everything else open that joins them, as it floods out from them a block a point: the lair's pockets
+        // and nooks, its bowl, the world's caves it cut into, what the player dug (the owner, 2026-11-21: it builds up
+        // every place it is in). Within its box and MARGIN round it, under the mouth's level, never out under the sky:
+        // a big cave beyond is plugged off there, as thick as the margin.
+        int x0 = lair.x + shape.min[0] - MARGIN, x1 = lair.x + shape.max[0] + MARGIN, y0 = lair.y + shape.min[1] - MARGIN,
+                z0 = lair.z + shape.min[2] - MARGIN, z1 = lair.z + shape.max[2] + MARGIN;
+        Map<Long, Double> done = new HashMap<>();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        while (!flood.isEmpty()) {
+            Flood head = flood.poll();
+            long key = head.cell;
+            if (done.containsKey(key)) {
+                continue;
+            }
+            done.put(key, head.at);
+            int[] c = LairShape.cell(key);
+            if (!fillable(level.getBlockState(pos.set(lair.x + c[0], lair.y + c[1], lair.z + c[2])))) {
+                continue; // laid already, or blocked: the flood goes on round it
+            }
+            for (int[] d : sides) {
+                int nx = c[0] + d[0], ny = c[1] + d[1], nz = c[2] + d[2];
+                long n = LairShape.key(nx, ny, nz);
+                if (done.containsKey(n) || ny >= 0) {
+                    continue;
+                }
+                pos.set(lair.x + nx, lair.y + ny, lair.z + nz);
+                boolean own = shape.air.containsKey(n);
+                if (own || pos.getX() >= x0 && pos.getX() <= x1 && pos.getY() >= y0 && pos.getZ() >= z0 && pos.getZ() <= z1
+                        && level.isLoaded(pos) && fillable(level.getBlockState(pos)) && !level.canSeeSky(pos)) {
+                    flood.add(new Flood(head.at + 1, n));
+                }
+            }
+        }
+        // A cell of its own the flood did not reach (shut off by something in the way) closes at its own point.
+        for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
+            if (LairShape.cell(e.getKey())[1] < 0 && e.getValue() >= 0) {
+                done.putIfAbsent(e.getKey(), (double) e.getValue());
+            }
+        }
+        live.levels = done;
+        List<long[]> order = new ArrayList<>(done.size());
+        for (Map.Entry<Long, Double> e : done.entrySet()) {
+            order.add(new long[]{e.getKey(), (long) Math.floor(e.getValue() * SUB), LairShape.cell(e.getKey())[1]});
+        }
         order.sort((a, b) -> a[1] != b[1] ? Long.compare(a[1], b[1]) : Long.compare(a[2], b[2]));
+        Tremor.LOGGER.info("Lair #{}: its closing takes {} cells, {} of them not its own (its pockets' and bowl's are its "
+                + "own), {} of its heart's cave", lair.id, order.size(), order.size() - shape.air.keySet().stream()
+                .filter(done::containsKey).count(), squeeze.size());
         return order;
     }
+
+    /** A cell the closing's flood has come to (packed as {@link LairShape#key}), and the point it closes at. */
+    private record Flood(double at, long cell) {
+    }
+
+    /** The flood spreads this far (blocks) round the lair's box into the world's open places joined to it. */
+    static final int MARGIN = 8;
+
+    /** Whether the cell {@code c} lies by point {@code i} of the way, across (within the way's width). */
+    private static boolean near(LairShape shape, int i, int[] c) {
+        if (i >= shape.route.size()) {
+            return false;
+        }
+        double[] p = shape.route.get(i);
+        return (p[0] - c[0]) * (p[0] - c[0]) + (p[2] - c[2]) * (p[2] - c[2]) <= 3.2 * 3.2;
+    }
+
+    /** The close order's points are kept in sixteenths: the heart cave's squeeze lies between whole points. */
+    static final long SUB = 16;
 
     /**
      * The lair closes up to its front: each of its cells before that slides shut, but where someone is; no more than
@@ -1815,9 +1930,9 @@ public final class WorldLairs {
      */
     static void close(ServerLevel level, Lair lair, Live live, long now, int most) {
         int n = 0;
-        while (live.closed < live.closeOrder.size() && live.closeOrder.get(live.closed)[1] < live.front) {
+        while (live.closed < live.closeOrder.size() && live.closeOrder.get(live.closed)[1] < live.front * SUB) {
             if (n >= most) {
-                live.front = live.closeOrder.get(live.closed)[1];
+                live.front = live.closeOrder.get(live.closed)[1] / (double) SUB;
                 break;
             }
             int[] c = LairShape.cell(live.closeOrder.get(live.closed++)[0]);
@@ -2049,7 +2164,7 @@ public final class WorldLairs {
      */
     static void over(ServerLevel level, Lair lair, Live live, long now, String why, boolean shut) {
         if (live.closeOrder == null) {
-            live.closeOrder = closeOrder(lair, live);
+            live.closeOrder = closeOrder(level, lair, live);
             live.front = live.shape.foot;
         }
         if (!shut) {
@@ -2806,7 +2921,8 @@ public final class WorldLairs {
         for (Map.Entry<Long, Integer> e : live.shape.air.entrySet()) {
             int[] c = LairShape.cell(e.getKey());
             BlockPos pos = at(lair, c[0], c[1], c[2]);
-            if (e.getValue() >= 0 && !level.getBlockState(pos).isAir() && carvable(level, pos, level.getBlockState(pos))) {
+            // The heart's cave too: the closing squeezes it in now (its socket and grip are laid again below).
+            if (!level.getBlockState(pos).isAir() && carvable(level, pos, level.getBlockState(pos))) {
                 level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), FLAGS);
             }
         }
