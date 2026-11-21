@@ -80,6 +80,8 @@ public final class LairVeins {
     private static int frame;
     private static long logNanos, logMost, logQuads, logFrames;
     private static final float[] shade = new float[6];
+    private static final List<java.lang.management.GarbageCollectorMXBean> COLLECTORS =
+            java.lang.management.ManagementFactory.getGarbageCollectorMXBeans();
     /** The ways round the player: of which lair, the walk, how far its start is from the player, and the next one. */
     private static WorldLairClient.Known seenIn;
     private static PathMap seen;
@@ -118,7 +120,7 @@ public final class LairVeins {
         Matrix4f m = event.getModelViewMatrix();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        long began = System.nanoTime();
+        long began = System.nanoTime(), collections = collections();
         int quads = 0;
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
             if (known.level != mc.level || !known.near(cam.x, cam.y, cam.z, FAR)) {
@@ -166,7 +168,7 @@ public final class LairVeins {
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
         long spent = System.nanoTime() - began;
-        WorldLairClient.drawn(quads, spent);
+        WorldLairClient.drawn(quads, spent, collections() != collections);
         if (quads > 0) {
             logNanos += spent;
             logMost = Math.max(logMost, spent);
@@ -178,6 +180,15 @@ public final class LairVeins {
                 logNanos = logMost = logQuads = logFrames = 0;
             }
         }
+    }
+
+    /** Garbage collections so far: a frame in which one ran was stopped by it, not slowed by the web. */
+    private static long collections() {
+        long n = 0;
+        for (java.lang.management.GarbageCollectorMXBean c : COLLECTORS) {
+            n += c.getCollectionCount();
+        }
+        return n;
     }
 
     /**

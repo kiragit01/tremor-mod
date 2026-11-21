@@ -1,0 +1,757 @@
+# proto/lairperf: the world lair web's frame cost (LairVeins), the same views before and after its cached geometry, on
+# the lairweb test bed (a command-made lair of seed 21, mouth at 545 101 610). Each view logs the web's own time over its
+# frames (the 'lookat lair' lines: average, longest, longest outside garbage collections, frames over 3 ms) and benches
+# the frames. h: next to the heart, eight ways round; t: turning round there (3 and then 15 degrees a tick); w: walking
+# in from the mouth; r: a raid's first wave by the heart. Then one paused frame drawn the new way and the old way
+# ('whole on': the web as it was drawn before its cache), and the beat running on (b_ frames).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairperf.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd tremor worldlair list
+hud off
+fps 260
+cmd tremor worldlair go
+wait 100
+log --- h: next to the heart, eight ways round
+look 0 20
+wait 20
+lookat lair off
+bench h000 60
+lookat lair off
+look 45 20
+wait 20
+lookat lair off
+bench h045 60
+lookat lair off
+look 90 20
+wait 20
+lookat lair off
+bench h090 60
+lookat lair off
+look 135 20
+wait 20
+lookat lair off
+bench h135 60
+lookat lair off
+look 180 20
+wait 20
+lookat lair off
+bench h180 60
+lookat lair off
+look 225 20
+wait 20
+lookat lair off
+bench h225 60
+lookat lair off
+look 270 20
+wait 20
+lookat lair off
+bench h270 60
+lookat lair off
+look 315 20
+wait 20
+lookat lair off
+bench h315 60
+lookat lair off
+screenshot heart_view
+log --- t: turning round next to the heart, 3 degrees a tick
+look 0 20
+wait 10
+lookat lair off
+look 3 20
+wait 1
+look 6 20
+wait 1
+look 9 20
+wait 1
+look 12 20
+wait 1
+look 15 20
+wait 1
+look 18 20
+wait 1
+look 21 20
+wait 1
+look 24 20
+wait 1
+look 27 20
+wait 1
+look 30 20
+wait 1
+look 33 20
+wait 1
+look 36 20
+wait 1
+look 39 20
+wait 1
+look 42 20
+wait 1
+look 45 20
+wait 1
+look 48 20
+wait 1
+look 51 20
+wait 1
+look 54 20
+wait 1
+look 57 20
+wait 1
+look 60 20
+wait 1
+look 63 20
+wait 1
+look 66 20
+wait 1
+look 69 20
+wait 1
+look 72 20
+wait 1
+look 75 20
+wait 1
+look 78 20
+wait 1
+look 81 20
+wait 1
+look 84 20
+wait 1
+look 87 20
+wait 1
+look 90 20
+wait 1
+look 93 20
+wait 1
+look 96 20
+wait 1
+look 99 20
+wait 1
+look 102 20
+wait 1
+look 105 20
+wait 1
+look 108 20
+wait 1
+look 111 20
+wait 1
+look 114 20
+wait 1
+look 117 20
+wait 1
+look 120 20
+wait 1
+look 123 20
+wait 1
+look 126 20
+wait 1
+look 129 20
+wait 1
+look 132 20
+wait 1
+look 135 20
+wait 1
+look 138 20
+wait 1
+look 141 20
+wait 1
+look 144 20
+wait 1
+look 147 20
+wait 1
+look 150 20
+wait 1
+look 153 20
+wait 1
+look 156 20
+wait 1
+look 159 20
+wait 1
+look 162 20
+wait 1
+look 165 20
+wait 1
+look 168 20
+wait 1
+look 171 20
+wait 1
+look 174 20
+wait 1
+look 177 20
+wait 1
+look 180 20
+wait 1
+look 183 20
+wait 1
+look 186 20
+wait 1
+look 189 20
+wait 1
+look 192 20
+wait 1
+look 195 20
+wait 1
+look 198 20
+wait 1
+look 201 20
+wait 1
+look 204 20
+wait 1
+look 207 20
+wait 1
+look 210 20
+wait 1
+look 213 20
+wait 1
+look 216 20
+wait 1
+look 219 20
+wait 1
+look 222 20
+wait 1
+look 225 20
+wait 1
+look 228 20
+wait 1
+look 231 20
+wait 1
+look 234 20
+wait 1
+look 237 20
+wait 1
+look 240 20
+wait 1
+look 243 20
+wait 1
+look 246 20
+wait 1
+look 249 20
+wait 1
+look 252 20
+wait 1
+look 255 20
+wait 1
+look 258 20
+wait 1
+look 261 20
+wait 1
+look 264 20
+wait 1
+look 267 20
+wait 1
+look 270 20
+wait 1
+look 273 20
+wait 1
+look 276 20
+wait 1
+look 279 20
+wait 1
+look 282 20
+wait 1
+look 285 20
+wait 1
+look 288 20
+wait 1
+look 291 20
+wait 1
+look 294 20
+wait 1
+look 297 20
+wait 1
+look 300 20
+wait 1
+look 303 20
+wait 1
+look 306 20
+wait 1
+look 309 20
+wait 1
+look 312 20
+wait 1
+look 315 20
+wait 1
+look 318 20
+wait 1
+look 321 20
+wait 1
+look 324 20
+wait 1
+look 327 20
+wait 1
+look 330 20
+wait 1
+look 333 20
+wait 1
+look 336 20
+wait 1
+look 339 20
+wait 1
+look 342 20
+wait 1
+look 345 20
+wait 1
+look 348 20
+wait 1
+look 351 20
+wait 1
+look 354 20
+wait 1
+look 357 20
+wait 1
+look 360 20
+wait 1
+lookat lair off
+log --- t: turning round next to the heart, 15 degrees a tick
+look 15 20
+wait 1
+look 30 20
+wait 1
+look 45 20
+wait 1
+look 60 20
+wait 1
+look 75 20
+wait 1
+look 90 20
+wait 1
+look 105 20
+wait 1
+look 120 20
+wait 1
+look 135 20
+wait 1
+look 150 20
+wait 1
+look 165 20
+wait 1
+look 180 20
+wait 1
+look 195 20
+wait 1
+look 210 20
+wait 1
+look 225 20
+wait 1
+look 240 20
+wait 1
+look 255 20
+wait 1
+look 270 20
+wait 1
+look 285 20
+wait 1
+look 300 20
+wait 1
+look 315 20
+wait 1
+look 330 20
+wait 1
+look 345 20
+wait 1
+look 360 20
+wait 1
+look 375 20
+wait 1
+look 390 20
+wait 1
+look 405 20
+wait 1
+look 420 20
+wait 1
+look 435 20
+wait 1
+look 450 20
+wait 1
+look 465 20
+wait 1
+look 480 20
+wait 1
+look 495 20
+wait 1
+look 510 20
+wait 1
+look 525 20
+wait 1
+look 540 20
+wait 1
+look 555 20
+wait 1
+look 570 20
+wait 1
+look 585 20
+wait 1
+look 600 20
+wait 1
+look 615 20
+wait 1
+look 630 20
+wait 1
+look 645 20
+wait 1
+look 660 20
+wait 1
+look 675 20
+wait 1
+look 690 20
+wait 1
+look 705 20
+wait 1
+look 720 20
+wait 1
+lookat lair off
+log --- w: walking in from the mouth
+cmd tremor worldlair go mouth
+cmd gamemode creative
+wait 10
+cmd tp @s ^ ^ ^-9
+wait 30
+lookat lair in
+press forward
+wait 1560
+release
+lookat lair off
+cmd gamemode spectator
+log --- r: a raid's first wave by the heart
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 100
+look 0 20
+wait 10
+lookat lair off
+bench r000 60
+lookat lair off
+look 90 20
+wait 10
+lookat lair off
+bench r090 60
+lookat lair off
+look 180 20
+wait 10
+lookat lair off
+bench r180 60
+lookat lair off
+look 270 20
+wait 10
+lookat lair off
+bench r270 60
+lookat lair off
+log --- r: turning round in the raid, 3 degrees a tick
+look 3 20
+wait 1
+look 6 20
+wait 1
+look 9 20
+wait 1
+look 12 20
+wait 1
+look 15 20
+wait 1
+look 18 20
+wait 1
+look 21 20
+wait 1
+look 24 20
+wait 1
+look 27 20
+wait 1
+look 30 20
+wait 1
+look 33 20
+wait 1
+look 36 20
+wait 1
+look 39 20
+wait 1
+look 42 20
+wait 1
+look 45 20
+wait 1
+look 48 20
+wait 1
+look 51 20
+wait 1
+look 54 20
+wait 1
+look 57 20
+wait 1
+look 60 20
+wait 1
+look 63 20
+wait 1
+look 66 20
+wait 1
+look 69 20
+wait 1
+look 72 20
+wait 1
+look 75 20
+wait 1
+look 78 20
+wait 1
+look 81 20
+wait 1
+look 84 20
+wait 1
+look 87 20
+wait 1
+look 90 20
+wait 1
+look 93 20
+wait 1
+look 96 20
+wait 1
+look 99 20
+wait 1
+look 102 20
+wait 1
+look 105 20
+wait 1
+look 108 20
+wait 1
+look 111 20
+wait 1
+look 114 20
+wait 1
+look 117 20
+wait 1
+look 120 20
+wait 1
+look 123 20
+wait 1
+look 126 20
+wait 1
+look 129 20
+wait 1
+look 132 20
+wait 1
+look 135 20
+wait 1
+look 138 20
+wait 1
+look 141 20
+wait 1
+look 144 20
+wait 1
+look 147 20
+wait 1
+look 150 20
+wait 1
+look 153 20
+wait 1
+look 156 20
+wait 1
+look 159 20
+wait 1
+look 162 20
+wait 1
+look 165 20
+wait 1
+look 168 20
+wait 1
+look 171 20
+wait 1
+look 174 20
+wait 1
+look 177 20
+wait 1
+look 180 20
+wait 1
+look 183 20
+wait 1
+look 186 20
+wait 1
+look 189 20
+wait 1
+look 192 20
+wait 1
+look 195 20
+wait 1
+look 198 20
+wait 1
+look 201 20
+wait 1
+look 204 20
+wait 1
+look 207 20
+wait 1
+look 210 20
+wait 1
+look 213 20
+wait 1
+look 216 20
+wait 1
+look 219 20
+wait 1
+look 222 20
+wait 1
+look 225 20
+wait 1
+look 228 20
+wait 1
+look 231 20
+wait 1
+look 234 20
+wait 1
+look 237 20
+wait 1
+look 240 20
+wait 1
+look 243 20
+wait 1
+look 246 20
+wait 1
+look 249 20
+wait 1
+look 252 20
+wait 1
+look 255 20
+wait 1
+look 258 20
+wait 1
+look 261 20
+wait 1
+look 264 20
+wait 1
+look 267 20
+wait 1
+look 270 20
+wait 1
+look 273 20
+wait 1
+look 276 20
+wait 1
+look 279 20
+wait 1
+look 282 20
+wait 1
+look 285 20
+wait 1
+look 288 20
+wait 1
+look 291 20
+wait 1
+look 294 20
+wait 1
+look 297 20
+wait 1
+look 300 20
+wait 1
+look 303 20
+wait 1
+look 306 20
+wait 1
+look 309 20
+wait 1
+look 312 20
+wait 1
+look 315 20
+wait 1
+look 318 20
+wait 1
+look 321 20
+wait 1
+look 324 20
+wait 1
+look 327 20
+wait 1
+look 330 20
+wait 1
+look 333 20
+wait 1
+look 336 20
+wait 1
+look 339 20
+wait 1
+look 342 20
+wait 1
+look 345 20
+wait 1
+look 348 20
+wait 1
+look 351 20
+wait 1
+look 354 20
+wait 1
+look 357 20
+wait 1
+look 360 20
+wait 1
+lookat lair off
+log --- one paused frame, new way (whole off) and old way (whole on); then the beat running on
+cmd gamemode spectator
+cmd tremor worldlair go
+wait 40
+look 135 20
+wait 40
+still on
+wait 5
+whole off
+wait 2
+screenshot cmp_heart_new
+whole on
+wait 2
+screenshot cmp_heart_old
+whole off
+wait 2
+screenshot cmp_heart_new2
+still off
+look 300 30
+wait 20
+still on
+wait 5
+screenshot cmp_wall_new
+whole on
+wait 2
+screenshot cmp_wall_old
+whole off
+still off
+cmd tremor worldlair go way 200 in
+wait 40
+look 0 30
+wait 20
+still on
+wait 5
+screenshot cmp_descent_new
+whole on
+wait 2
+screenshot cmp_descent_old
+whole off
+still off
+cmd tremor worldlair go
+wait 40
+look 135 20
+wait 20
+every 1 b_
+wait 40
+every 0 -
+quit

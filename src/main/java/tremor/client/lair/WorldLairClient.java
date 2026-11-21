@@ -151,9 +151,12 @@ public final class WorldLairClient {
     /** As many of a heart's latest beats are kept: at its fastest, the pulses of the last half minute. */
     private static final int BEATS = 64;
     static final Map<Integer, Known> KNOWN = new java.util.HashMap<>();
-    /** The veins' last frame: quads drawn and nanoseconds taken (for the autotest's report). */
+    /**
+     * The veins' frames since the autotest last asked: the last frame's quads, the time taken, the longest frame, the
+     * longest and those over 3 ms of the frames no garbage collection stopped, and how many it did stop.
+     */
     private static int drawnQuads;
-    private static long drawnNanos, drawnFrames, drawnTotal;
+    private static long drawnFrames, drawnTotal, drawnMost, drawnClean, drawnOver, drawnCollected;
 
     private static final List<Entity> SEEN = new ArrayList<>();
     private static long scanned = Long.MIN_VALUE;
@@ -213,17 +216,27 @@ public final class WorldLairClient {
         KNOWN.clear();
     }
 
-    static void drawn(int quads, long nanos) {
+    static void drawn(int quads, long nanos, boolean collected) {
         drawnQuads = quads;
-        drawnNanos = nanos;
         drawnFrames++;
         drawnTotal += nanos;
+        drawnMost = Math.max(drawnMost, nanos);
+        if (collected) {
+            drawnCollected++;
+        } else {
+            drawnClean = Math.max(drawnClean, nanos);
+            drawnOver += nanos > 3_000_000 ? 1 : 0;
+        }
     }
 
-    /** For the autotest's report: the veins' quads of the last frame, its time and the mean over all frames (ms). */
+    /** For the autotest's report: the veins' cost over the frames since it last asked (ms), and from now on anew. */
     public static String cost() {
-        return String.format(java.util.Locale.ROOT, "lair veins: %d quads, %.3f ms the last frame, %.3f ms a frame over %d",
-                drawnQuads, drawnNanos / 1e6, drawnFrames == 0 ? 0 : drawnTotal / 1e6 / drawnFrames, drawnFrames);
+        String cost = String.format(java.util.Locale.ROOT, "lair veins: %.3f ms a frame over %d, %.3f ms at most "
+                        + "(%.3f in the frames no collection stopped, %d frames it did), %d frames over 3 ms, %d quads the last",
+                drawnFrames == 0 ? 0 : drawnTotal / 1e6 / drawnFrames, drawnFrames, drawnMost / 1e6, drawnClean / 1e6,
+                drawnCollected, drawnOver, drawnQuads);
+        drawnFrames = drawnTotal = drawnMost = drawnClean = drawnOver = drawnCollected = 0;
+        return cost;
     }
 
     /**
