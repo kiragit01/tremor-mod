@@ -8,7 +8,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -20,7 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * other ({@link #MASS}); the last of them rises at the raid's end as the big one ({@link #LOOK}). No body to touch or
  * strike; not saved (the lair puts its sleepers back).
  */
-public final class SleeperEntity extends Entity {
+public final class SleeperEntity extends Crawler {
     /** How many tremors it is; 0 while it flows into another. */
     static final EntityDataAccessor<Integer> MASS = SynchedEntityData.defineId(SleeperEntity.class,
             EntityDataSerializers.INT);
