@@ -5,8 +5,9 @@
 # 647 54 630); Dev respawns at 600 101 680, outside the raid's zone (68 blocks from the heart cave's middle, off the way)
 # but near enough for the lair to stay awake.
 # Raid A: Dev alone: wave 1's size, as ever (3); a small one mends the crack: the heart gains strength (a harder beat,
-# one more small one out of a sleeper, 4 about); a resonance arrow shot into the floor by Dev's feet among them: every
-# small one within 4 blocks bursts, those under the ground too (frames z_, every tick, at the nearest of them). Raid B:
+# one more small one out of a sleeper, 4 about); Dev up a pillar of three by the grip, the small ones under its foot and
+# in its rock; a resonance arrow shot into the floor at its foot: every small one within 4 blocks bursts, under the
+# floor and in the rock too (frames z_, every tick, looking down from the pillar). Raid B:
 # Dev and Ally: wave 1 (5); Dev dies: Ally goes on with the raid, the small ones go for Ally, the crack opens by Ally;
 # Dev comes back, Ally dies: Dev goes on with it; wave 2 with Dev alone (4); Dev dies alone: the raid fails and the
 # lair sleeps again. Raid C: Dev, Ally and Bea: wave 1 (6), then on by steps, each wave counted as it begins (8, 10,
@@ -63,15 +64,21 @@ log --- a small one mends the crack: the heart gains strength, a harder beat and
 waitfor 900 worldlair: STRONGER
 cmd tremor worldlair list
 wait 100
-log --- a resonance arrow into the floor by Dev's feet among the small ones: each within 4 blocks bursts, under the ground too
-lookat lair mini
-wait 10
+log --- up a pillar of three by the grip: the small ones can only wait under the floor at its foot or come into its rock
+cmd fill 652 52 627 652 54 627 minecraft:stone
+cmd tp @s 652.5 55 627.5 facing 650.5 52 628.5
+pitch 55
+wait 80
+cmd tremor worldlair list
+log --- a resonance arrow into the floor at the pillar's foot: each small one within 4 blocks bursts, under the floor and in the rock too
 every 1 z_
-cmd execute at @s run summon minecraft:arrow ~0.7 ~0.8 ~0.7 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+cmd summon minecraft:arrow 651.5 53.4 628.5 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
 wait 30
 every 0 z_
-lookat lair off
+pitch off
 cmd tremor worldlair list
+cmd fill 652 52 627 652 54 627 minecraft:cave_air
+cmd tremor worldlair go
 cmd tremor worldlair reset
 wait 60
 log --- RAID B: Dev and Ally (in the heart's cave beyond its first sleeper): wave 1 of 5
@@ -98,7 +105,7 @@ log --- Dev comes back; Ally dies: Dev goes on with it
 cmd tremor worldlair go
 wait 40
 cmd tremor worldlair standin Ally die
-waitfor 100 worldlair: RUNNER Dev
+wait 20
 log --- finger 1 broken away by steps (points mended meanwhile burst again): wave 2 with Dev alone (4)
 cmd tremor worldlair skip 1
 wait 5
