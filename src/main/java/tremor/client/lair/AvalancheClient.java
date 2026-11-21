@@ -46,6 +46,8 @@ public final class AvalancheClient {
     static final double DUST = 7, CRUMBS = 0.6;
     /** Dust falls this far either side of the way's line (blocks): across the tunnel. */
     static final double ACROSS = 1.6;
+    /** Crumbs fall within this far ahead of the front (points of the way): the roof breaking up where it closes. */
+    static final double CRUMBS_AHEAD = 3;
 
     /** 0 to 1, evenly ({@link Avalanche#ease}); what it drives takes it through {@link Avalanche#smooth}. */
     private static double swell;
@@ -129,8 +131,7 @@ public final class AvalancheClient {
     /** The layers that have played out are let go; while the closing comes on, each layer's next clip starts in its turn. */
     private static void rumble(Minecraft mc, ClientLevel level, boolean on) {
         LAYERS.removeIf(layer -> layer.isStopped() || !mc.getSoundManager().isActive(layer));
-        if (!on || mc.options.getSoundSourceVolume(SoundSource.MASTER) <= 0
-                || mc.options.getSoundSourceVolume(SoundSource.HOSTILE) <= 0) {
+        if (!on) {
             return; // dying away: no new clip; those sounding go down with the swell
         }
         RandomSource random = level.random;
@@ -166,7 +167,9 @@ public final class AvalancheClient {
         int all = falls + (random.nextDouble() < CRUMBS * s * share ? 1 : 0);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int k = 0; k < all; k++) {
-            double point = Avalanche.dust(known.front, ahead, random.nextDouble());
+            boolean crumb = k >= falls;
+            double point = Avalanche.dust(known.front, crumb ? Math.min(ahead, known.front + CRUMBS_AHEAD) : ahead,
+                    random.nextDouble());
             double[] p = shape.route.get((int) Math.min(shape.route.size() - 1, Math.round(point)));
             int cx = (int) Math.floor(p[0] + 0.5 + (random.nextDouble() * 2 - 1) * ACROSS);
             int cz = (int) Math.floor(p[2] + 0.5 + (random.nextDouble() * 2 - 1) * ACROSS);
@@ -182,7 +185,6 @@ public final class AvalancheClient {
             // On the roof's underside, falling from there.
             double x = pos.getX() + 0.1 + 0.8 * random.nextDouble(), y = pos.getY() - 0.02;
             double z = pos.getZ() + 0.1 + 0.8 * random.nextDouble();
-            boolean crumb = k >= falls;
             Particle particle = mc.particleEngine.createParticle(new BlockParticleOption(crumb ? ParticleTypes.BLOCK
                     : ParticleTypes.FALLING_DUST, ceiling), x, y, z, 0, 0, 0);
             if (particle == null) {
@@ -194,6 +196,10 @@ public final class AvalancheClient {
                 particle.setLifetime(30 + random.nextInt(30));
                 crumbs++;
             } else {
+                // Shaken loose, it is falling already and finer than vanilla's (which hangs a while under the roof,
+                // big flakes bunched there like snow).
+                particle.setParticleSpeed(0, -0.03 - 0.06 * random.nextDouble(), 0);
+                particle.scale(0.75F);
                 dust++;
             }
         }
