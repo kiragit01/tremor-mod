@@ -27,9 +27,9 @@ import tremor.lair.MiniTremor;
  * finger a chain of the creature's flesh in lumps, thick at its foot on the floor (its roots crawling out over it), up
  * its corner of the socket and over onto the heart's shoulder, holding it. On a finger whose crack is open the crack
  * runs down it point to point in small lit texels, the heart's light flowing down through it on each beat; the point to
- * strike is a wide bright gash beating with the heart (each stroke it has taken laid on it as the game's own cracking
- * of a block being mined: {@link #drawCracking}), the ones still to come dim knots along the crack, the burst ones
- * split open dark. The grip has no blocks: how each finger and point looks is told with the heart
+ * strike is a wide bright gash beating with the heart (how far strokes have cracked it laid on it as the game's own
+ * cracking of a block being mined: {@link #drawCracking}), the ones still to come dim knots along the crack, the burst
+ * ones split open dark. The grip has no blocks: how each finger and point looks is told with the heart
  * ({@link WorldLairClient.Known#gripState}), and {@link GripTouch} keeps the player off what is drawn here and strikes
  * its points. A finger broken away dies into the cave's own stone where it stands (the owner's choice: each one broken a
  * mark of the player's way, stone claws beside the living red ones): its light goes out, its lumps turn to stone one
@@ -77,8 +77,6 @@ public final class LairGrip {
     /** The heart sags this far toward each gap (blocks), and this far down for each, over this long (ticks). */
     private static final double SAG = 0.09, SAG_DOWN = 0.035, SAG_TICKS = 20;
 
-    /** The game's cracking stage a point to strike shows for each stroke it has taken (of its ten: a third, two thirds). */
-    private static final int CRACKING = 3;
     /** The lumps of this frame's points to strike that show cracking: where each is, its model and look, and how far. */
     private record Cracked(PoseStack.Pose pose, net.minecraft.client.resources.model.BakedModel model, BlockState state,
                            int stage) {
@@ -244,7 +242,8 @@ public final class LairGrip {
         for (int i = 0; i < n; i++) {
             lit = looks[i] == Grip.LIT ? i : lit;
         }
-        int cracking = whole && lit >= 0 ? CRACKING * Grip.hits(known.gripState, held(known, finger)) : 0;
+        // The game's cracking stage (of its ten) for how far it is cracked: a third 3, half way 4, two thirds 6.
+        int cracking = whole && lit >= 0 ? Grip.cracked(known.gripState, held(known, finger)) * 9 / RaidRules.CRACKED : 0;
         for (int k = 0; k < lumps; k++) {
             double t = k / (double) (lumps - 1);
             double size = Grip.thickness(t) * (0.88 + 0.24 * random.nextDouble()) * (1 + 0.05 * beat);

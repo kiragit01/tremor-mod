@@ -6,10 +6,14 @@
 # from behind: it stops them at its side; the feet's place told), jumped onto from above (they come down on the floor
 # at 52, off its side); the raid begun, a small one mending its first crack struck where it clings (the game log: "a
 # mini tremor is struck and bursts at 648 52 629", and no point struck meanwhile); the crack's lit top point struck
-# three times with a pickaxe, filmed (c_; the log: "cracked 1 of 3", "cracked 2 of 3", "strikes point 1 of 4 of finger
-# 2 open"); finger 2 broken away by command; the player up a pillar (nobody at the grip), a small one feeds its stone
-# claw back (status FED) and its one lit point struck three times down at the grip breaks it away again; the stone claw aimed at (g_aim_claw), struck at twice (nothing comes of it, nothing
-# behind it mined), walked into (v_), jumped onto. Checks say ok-... or FAIL-... in the chat.
+# with a wooden pickaxe twice and a stone one (iron at least, the owner): each glances off, filmed (d_; the log: "it
+# glances off"), with a bare hand ("only a pickaxe bursts it"); then three times with an iron pickaxe, filmed (c_; the
+# log: "cracked 2 of 6", "cracked 4 of 6", "strikes point 1 of 4 of finger 2 open"); the next point twice with a
+# diamond one ("cracked 3 of 6", "strikes point 2 of 4 of finger 2 open", its gash at 648.42 54.52 629.58); finger 2
+# broken away by command; the player up a pillar (nobody at the grip), a small one feeds its stone claw back (status
+# FED) and its one lit point struck down at the grip (netherite: two strokes) breaks it away again; the stone claw
+# aimed at (g_aim_claw), struck at twice (nothing comes of it, nothing behind it mined), walked into (v_), jumped onto.
+# Checks say ok-... or FAIL-... in the chat.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmend-grip.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -115,13 +119,33 @@ lookat 648.93 53.8 629.07
 hold attack 1
 wait 8
 cmd kill @e[type=tremor:mini_tremor]
-log --- its lit top point struck three times with a pickaxe, filmed from the eyes (c_): cracked, cracked further, burst
-cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+log --- its lit top point struck with a wooden pickaxe twice, then a stone one: each glances off (filmed from the eyes, d_)
+cmd item replace entity @s weapon.mainhand with minecraft:wooden_pickaxe
 wait 10
 lookat 648.11 55.23 629.89
 wait 2
 screenshot g_lit_top
 hud off
+every 1 d_
+wait 8
+hold attack 1
+wait 14
+hold attack 1
+wait 14
+cmd item replace entity @s weapon.mainhand with minecraft:stone_pickaxe
+wait 6
+hold attack 1
+wait 20
+every 0 d_
+log --- with a bare hand: nothing
+cmd item replace entity @s weapon.mainhand with minecraft:air
+wait 6
+hold attack 1
+wait 10
+cmd kill @e[type=tremor:mini_tremor]
+log --- struck three times with an iron pickaxe, filmed from the eyes (c_): cracked a third, two thirds, burst
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+wait 10
 every 1 c_
 wait 8
 hold attack 1
@@ -131,15 +155,26 @@ wait 14
 hold attack 1
 wait 20
 every 0 c_
+log --- the next point down struck twice with a diamond pickaxe: cracked half way, burst
+cmd kill @e[type=tremor:mini_tremor]
+cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe
+wait 6
+lookat 648.42 54.52 629.58
+wait 4
+hold attack 1
+wait 14
+hold attack 1
+wait 20
 hud on
 log --- finger 2 broken away by command
-cmd tremor worldlair skip 3
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd tremor worldlair skip 2
 wait 10
 log --- up a pillar (nobody at the grip): a small one feeds the stone claw back
 cmd fill 652 52 627 652 54 627 minecraft:stone
 cmd tp @s 652.5 55 627.5 facing 648.5 53.2 629.5
 waitfor 1200 worldlair: FED
-log --- down at the grip at once (before a small one mends it on): its one lit point (the foot) struck, it breaks away again
+log --- down at the grip at once (before a small one mends it on): its one lit point (the foot) struck (netherite: two strokes), it breaks away again
 cmd tp @s 650.5 52 628.5 facing 648.65 52.45 629.35
 wait 3
 lookat 648.65 52.45 629.35

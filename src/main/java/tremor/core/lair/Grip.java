@@ -91,44 +91,61 @@ public final class Grip {
         return look == MARKED ? 2 : look == LIT ? 6 : 0;
     }
 
-    /** Bits a finger has in {@link #pack}. */
-    private static final int PACKED = 12;
+    /** Bits a finger has in {@link #pack}; so the most fingers a grip is told with (nine: the rest are told whole). */
+    private static final int PACKED = 7;
+    public static final int TOLD = Long.SIZE / PACKED;
 
     /**
-     * The grip as the clients are told of it (the world has no blocks of it): twelve bits a finger, from the first: its
-     * own bit, set once it is broken away; two for the strokes its lit point has taken; one set once its stone claw has
-     * crumbled away ({@code crumbled}: a bit a finger); then two for each of its points from the top, their looks.
+     * The grip as the clients are told of it (the world has no blocks of it, and the heart's word has one long for it):
+     * seven bits a finger from the first, a code of all it shows. 0: broken away, a stone claw; 1: that claw crumbled
+     * away ({@code crumbled}: a bit a finger); standing, 2 + how far its crack has run down and burst from the top (its
+     * points' looks, {@link Crack#look}) times {@link RaidRules#CRACKED}, + how far its lit point is cracked.
      */
     public static long pack(Crack[] cracks, int crumbled) {
         long bits = 0;
-        for (int f = 0; f < Math.min(CORNERS.length, cracks.length); f++) {
-            long one = (cracks[f].gone() ? 1 : 0) | (long) Math.min(3, cracks[f].hits()) << 1 | (long) (crumbled >> f & 1) << 3;
-            for (int i = 0; i < Math.min(4, cracks[f].points); i++) {
-                one |= (long) cracks[f].look(i) << (4 + 2 * i);
-            }
-            bits |= one << (PACKED * f);
+        for (int f = 0; f < Math.min(TOLD, cracks.length); f++) {
+            Crack crack = cracks[f];
+            int shown = crack.open ? Math.min(4, crack.shown) : 0;
+            int run = shown * (shown + 1) / 2 + Math.min(shown, crack.burst);
+            long code = crack.gone ? crumbled >> f & 1 : 2 + run * RaidRules.CRACKED + crack.cracked;
+            bits |= code << (PACKED * f);
         }
         return bits;
     }
 
+    /** Of {@link #pack}: finger {@code f}'s code (one past those told: standing whole). */
+    private static int code(long bits, int f) {
+        return f < TOLD ? (int) (bits >>> (PACKED * f) & (1 << PACKED) - 1) : 2;
+    }
+
     /** Of {@link #pack}: whether finger {@code f} is broken away. */
     public static boolean gone(long bits, int f) {
-        return (bits >>> (PACKED * f) & 1) != 0;
+        return code(bits, f) < 2;
     }
 
     /** Of {@link #pack}: whether the stone claw of finger {@code f} has crumbled away. */
     public static boolean crumbled(long bits, int f) {
-        return (bits >>> (PACKED * f + 3) & 1) != 0;
+        return code(bits, f) == 1;
     }
 
-    /** Of {@link #pack}: the strokes the lit point of finger {@code f} has taken. */
-    public static int hits(long bits, int f) {
-        return (int) (bits >>> (PACKED * f + 1) & 3);
+    /** Of {@link #pack}: how far the lit point of finger {@code f} is cracked (parts of {@link RaidRules#CRACKED}). */
+    public static int cracked(long bits, int f) {
+        int code = code(bits, f);
+        return code < 2 ? 0 : (code - 2) % RaidRules.CRACKED;
     }
 
     /** Of {@link #pack}: how point {@code i} (from the top) of finger {@code f} looks. */
     public static int look(long bits, int f, int i) {
-        return (int) (bits >>> (PACKED * f + 4 + 2 * i) & 3);
+        int code = code(bits, f);
+        if (code < 2) {
+            return BURST;
+        }
+        int run = (code - 2) / RaidRules.CRACKED, shown = 0;
+        while ((shown + 1) * (shown + 2) / 2 <= run) {
+            shown++;
+        }
+        int burst = run - shown * (shown + 1) / 2;
+        return i >= shown ? WHOLE : i < burst ? BURST : i == burst ? LIT : MARKED;
     }
 
     /**
@@ -170,15 +187,15 @@ public final class Grip {
 
     /**
      * A finger's crack as the raid goes: shut, or open down to so many of its points (it runs down a point at a time
-     * as it splits) with so many burst from the top, the next lit, those under it marked. Struck, the lit point cracks
-     * further, and at the {@link RaidRules#HITS}th stroke it bursts and the crack splits on down (its cracking eases back
-     * a stroke at a time while nobody strikes it); mended, it goes back from the bottom up: the marked points go out,
-     * then the burst ones grow back (the lowest lit again, its cracking gone), and last the lit top one: shut.
+     * as it splits) with so many burst from the top, the next lit, those under it marked. Struck with a pickaxe, the lit
+     * point cracks further, and cracked through it bursts and the crack splits on down (its cracking eases back while
+     * nobody strikes it); mended, it goes back from the bottom up: the marked points go out, then the burst ones grow
+     * back (the lowest lit again, its cracking gone), and last the lit top one: shut.
      */
     public static final class Crack {
         public final int points;
         private boolean open, gone, opening;
-        private int burst, shown, hits;
+        private int burst, shown, cracked;
 
         public Crack(int points) {
             this.points = points;
@@ -202,9 +219,9 @@ public final class Grip {
             return shown;
         }
 
-        /** The strokes its lit point has taken (it bursts at {@link RaidRules#HITS}). */
-        public int hits() {
-            return hits;
+        /** How far its lit point is cracked, in parts of {@link RaidRules#CRACKED} (cracked through, it bursts). */
+        public int cracked() {
+            return cracked;
         }
 
         /** Whether its lit point shows: it can be struck. */
@@ -219,7 +236,7 @@ public final class Grip {
                 opening = true;
                 burst = 0;
                 shown = 0;
-                hits = 0;
+                cracked = 0;
             }
         }
 
@@ -235,29 +252,31 @@ public final class Grip {
         }
 
         /**
-         * The lit point is struck: it cracks further, and at the {@link RaidRules#HITS}th stroke it bursts and the crack
-         * splits on down; whether the finger breaks away (its bottom point burst).
+         * The lit point is struck with a pickaxe that bursts it in {@code strokes} ({@link RaidRules#HITS} an iron one,
+         * {@link RaidRules#HITS_HARD} a diamond one): it cracks that much further (strokes of either add up), and cracked
+         * through it bursts and the crack splits on down; whether the finger breaks away (its bottom point burst).
          */
-        public boolean strike() {
+        public boolean strike(int strokes) {
             if (!ready()) {
                 return false;
             }
-            if (++hits < RaidRules.HITS) {
+            cracked += RaidRules.CRACKED / strokes;
+            if (cracked < RaidRules.CRACKED) {
                 return false;
             }
-            hits = 0;
+            cracked = 0;
             burst++;
             gone = burst >= points;
             opening = !gone;
             return gone;
         }
 
-        /** Its lit point's cracking goes back a stroke (nobody struck it a while); whether it had any. */
+        /** Its lit point's cracking goes back an iron stroke's worth (nobody struck it a while); whether it had any. */
         public boolean ease() {
-            if (hits <= 0) {
+            if (cracked <= 0) {
                 return false;
             }
-            hits--;
+            cracked = Math.max(0, cracked - RaidRules.CRACKED / RaidRules.HITS);
             return true;
         }
 
@@ -268,7 +287,7 @@ public final class Grip {
             gone = true;
             burst = points;
             shown = points;
-            hits = 0;
+            cracked = 0;
         }
 
         /** A finger broken away fed back: it stands again but for its last point, the bottom one lit. Whether it was gone. */
@@ -281,7 +300,7 @@ public final class Grip {
             opening = false;
             shown = points;
             burst = points - 1;
-            hits = 0;
+            cracked = 0;
             return true;
         }
 
@@ -300,11 +319,11 @@ public final class Grip {
             } else if (burst > 0) {
                 burst--;
                 shown = burst + 1;
-                hits = 0;
+                cracked = 0;
             } else {
                 open = false;
                 shown = 0;
-                hits = 0;
+                cracked = 0;
             }
             return true;
         }

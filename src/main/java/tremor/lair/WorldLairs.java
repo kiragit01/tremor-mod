@@ -1234,7 +1234,7 @@ public final class WorldLairs {
 
     /**
      * Each opening crack runs a point further down now and then, the cell it reaches splitting with crumbs; a lit point
-     * nobody has struck for {@link RaidRules#EASE_TICKS} eases back a stroke of its cracking.
+     * nobody has struck for {@link RaidRules#EASE_TICKS} eases back an iron stroke's worth of its cracking.
      */
     static void runCracks(ServerLevel level, Lair lair, Live live, long now) {
         if (live.cracks == null || now % CRACK_RUNS != 0) {
@@ -1242,7 +1242,7 @@ public final class WorldLairs {
         }
         for (int f = 0; f < live.cracks.length; f++) {
             Grip.Crack crack = live.cracks[f];
-            if (crack.hits() > 0 && now - live.struckAt[f] >= RaidRules.EASE_TICKS && crack.ease()) {
+            if (crack.cracked() > 0 && now - live.struckAt[f] >= RaidRules.EASE_TICKS && crack.ease()) {
                 live.struckAt[f] = now;
             }
             if (crack.run()) {
@@ -1290,11 +1290,11 @@ public final class WorldLairs {
     }
 
     /**
-     * {@code player} strikes at the grip's cell {@code pos}: the lit point of an open crack cracks further under a
-     * pickaxe (the game's own hit of its flesh and crumbs of it; the clients lay the game's cracking on it) and at the
-     * {@link RaidRules#HITS}th stroke bursts (its crumbs, its wet crunch) and the next lights below it; the bottom one
-     * burst, the finger breaks away. Anything else, or with anything but a pickaxe, does nothing. Whether {@code pos} was
-     * a lit point.
+     * {@code player} strikes at the grip's cell {@code pos}: the lit point of an open crack cracks further under an iron
+     * pickaxe or a better one (the game's own hit of its flesh and crumbs of it; the clients lay the game's cracking on
+     * it) and cracked through ({@link #strokes}) bursts (its crumbs, its wet crunch) and the next lights below it; the
+     * bottom one burst, the finger breaks away. A weaker pickaxe glances off it (a dull knock, a puff of dust, nothing
+     * cracked); anything else, or with anything but a pickaxe, does nothing. Whether {@code pos} was a lit point.
      */
     static boolean strike(ServerLevel level, BlockPos pos, ServerPlayer player) {
         for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
@@ -1305,27 +1305,40 @@ public final class WorldLairs {
                 if (p == null || !at(lair, p[0], p[1], p[2]).equals(pos)) {
                     continue;
                 }
-                if (!player.getMainHandItem().is(net.minecraft.tags.ItemTags.PICKAXES)) {
+                int strokes = strokes(player.getMainHandItem());
+                if (strokes < 0) {
                     Tremor.LOGGER.info("Lair #{}: {} strikes the lit point of finger {} with {}: only a pickaxe bursts it",
                             lair.id, player.getGameProfile().getName(), f + 1,
                             net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()));
                     return true;
                 }
                 int was = crack.burst();
-                boolean gone = crack.strike();
-                live.struckAt[f] = level.getGameTime();
                 int[] h = live.shape.heartAt;
                 double[] at = live.fingers.get(f).side(live.fingers.get(f).pointT(was), new int[]{lair.x + h[0],
                         lair.y + h[1], lair.z + h[2]}, 0);
+                if (strokes == 0) {
+                    // Glances off: a dull knock, a puff of dust off it, not a crack.
+                    level.playSound(null, at[0], at[1], at[2], net.minecraft.sounds.SoundEvents.SHIELD_BLOCK,
+                            SoundSource.HOSTILE, 0.8F, 0.5F + 0.1F * level.random.nextFloat());
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.DUST_PLUME, at[0], at[1], at[2], 5, 0.06,
+                            0.06, 0.06, 0.02);
+                    Tremor.LOGGER.info("Lair #{}: {} strikes point {} of {} of finger {} with {}: it glances off (iron at "
+                                    + "least cracks it)", lair.id, player.getGameProfile().getName(), was + 1, crack.points,
+                            f + 1, net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()));
+                    return true;
+                }
+                boolean gone = crack.strike(strokes);
+                live.struckAt[f] = level.getGameTime();
                 BlockState lit = looks(Grip.LIT);
                 if (crack.burst() == was && !gone) {
                     // Cracked further: struck flesh heard as a block being mined is, its crumbs off where it was hit.
                     level.playSound(null, at[0], at[1], at[2], lit.getSoundType().getHitSound(), SoundSource.HOSTILE,
-                            0.9F, 0.7F + 0.1F * crack.hits());
+                            0.9F, 0.7F + 0.05F * crack.cracked());
                     level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
                             net.minecraft.core.particles.ParticleTypes.BLOCK, lit), at[0], at[1], at[2], 6, 0.08, 0.08, 0.08, 0.05);
                     Tremor.LOGGER.info("Lair #{}: {} strikes point {} of {} of finger {}: cracked {} of {}", lair.id,
-                            player.getGameProfile().getName(), was + 1, crack.points, f + 1, crack.hits(), RaidRules.HITS);
+                            player.getGameProfile().getName(), was + 1, crack.points, f + 1, crack.cracked(),
+                            RaidRules.CRACKED);
                     return true;
                 }
                 // Its own crumbs and its wet break, where it is drawn.
@@ -1350,6 +1363,20 @@ public final class WorldLairs {
             }
         }
         return false;
+    }
+
+    /**
+     * The strokes a lit point takes to burst under {@code held} (the owner, 2026-11-21: iron at least): an iron pickaxe
+     * {@link RaidRules#HITS}, a diamond or netherite one {@link RaidRules#HITS_HARD} (told by the game's own rule of what
+     * each mines rightly: diamond ore wants iron, obsidian diamond, so another mod's pickaxes go by their make too); 0, a
+     * weaker pickaxe (wood, stone, gold): it glances off; -1, no pickaxe.
+     */
+    static int strokes(net.minecraft.world.item.ItemStack held) {
+        if (!held.is(net.minecraft.tags.ItemTags.PICKAXES)) {
+            return -1;
+        }
+        return held.isCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState()) ? RaidRules.HITS_HARD
+                : held.isCorrectToolForDrops(Blocks.DIAMOND_ORE.defaultBlockState()) ? RaidRules.HITS : 0;
     }
 
     /**
@@ -2875,7 +2902,7 @@ public final class WorldLairs {
             level.levelEvent(2001, pos, Block.getId(looks(Grip.LIT)));
             boolean gone = false;
             for (int was = crack.burst(); crack.ready() && crack.burst() == was && !gone; ) {
-                gone = crack.strike(); // its strokes all at once
+                gone = crack.strike(RaidRules.HITS); // its strokes all at once
             }
             if (gone) {
                 show(level, lair[0], live, live.side);
