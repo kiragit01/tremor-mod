@@ -1021,6 +1021,7 @@ public final class WorldLairs {
         // Whatever was put into its air before anyone was near enough for it to know (nothing of its own, no fluid);
         // and what of the world stands in its way (a geode, dripstone, a tree's crown that the chunks generated after its
         // carving grew into it: the owner found its way shut so) is gone, its way open again.
+        int[] dried = dry(level, lair, live.shape);
         java.util.Set<Long> socket = new java.util.HashSet<>();
         live.shape.socket.forEach(k -> socket.add(LairShape.key(k[0], k[1], k[2])));
         int cleared = 0;
@@ -1043,9 +1044,67 @@ public final class WorldLairs {
             }
         }
         Tremor.LOGGER.info("Lair #{}: {} touched its heart; the raid begins ({} fingers of the grip, a wave each; {} things "
-                + "put in it to eat; {} blocks of the world's in its way gone)", lair.id, player.getGameProfile().getName(),
-                live.fingers.size(), live.placed.size(), cleared);
+                + "put in it to eat; {} blocks of the world's in its way gone; {} cells of its air wet with the world's water"
+                + " or lava dried, {} sources of it gone, {} of its walls it poured in by sealed)", lair.id,
+                player.getGameProfile().getName(), live.fingers.size(), live.placed.size(), cleared, dried[0], dried[1],
+                dried[2]);
         status(level, "worldlair: RAID");
+    }
+
+    /** Of the world's water or lava in a lair's air, so many cells at most are followed back to what feeds it. */
+    static final int FEED_MOST = 4096;
+
+    /**
+     * The world's water or lava in a lair's air is gone as its raid begins, and so are the sources that fed it when they
+     * are few (a spring, a pool: the stream they fed dries up as vanilla's does); a lake or a sea is not drained, its
+     * water stopped instead where it pours in, its walls there sealed as a forming seals wet walls ({@link #seal}).
+     * 20261004's lair B: a spring 17 blocks up the hill over its mouth poured down its whole way into its last cave, and
+     * wading up against the stream no runner keeps ahead of the closing. Returns {wet cells of its air, sources gone,
+     * walls sealed}.
+     */
+    private static int[] dry(ServerLevel level, Lair lair, LairShape shape) {
+        java.util.ArrayDeque<BlockPos> open = new java.util.ArrayDeque<>();
+        Set<BlockPos> seen = new HashSet<>();
+        List<BlockPos> wet = new ArrayList<>(), sources = new ArrayList<>(), inlets = new ArrayList<>();
+        for (long key : shape.air.keySet()) {
+            int[] c = LairShape.cell(key);
+            BlockPos pos = at(lair, c[0], c[1], c[2]);
+            if (level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
+                wet.add(pos);
+                seen.add(pos);
+                open.add(pos);
+            }
+        }
+        while (!open.isEmpty() && seen.size() < FEED_MOST) {
+            BlockPos pos = open.poll();
+            boolean inside = shape.air.containsKey(LairShape.key(pos.getX() - lair.x, pos.getY() - lair.y, pos.getZ() - lair.z));
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                BlockPos n = pos.relative(side);
+                if (seen.contains(n) || !level.isLoaded(n)
+                        || !(level.getBlockState(n).getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)) {
+                    continue;
+                }
+                seen.add(n);
+                open.add(n);
+                if (!shape.air.containsKey(LairShape.key(n.getX() - lair.x, n.getY() - lair.y, n.getZ() - lair.z))) {
+                    if (inside) {
+                        inlets.add(n); // a wall cell of its, the water coming in by it
+                    }
+                    if (level.getFluidState(n).isSource()) {
+                        sources.add(n);
+                    }
+                }
+            }
+        }
+        boolean few = open.isEmpty();
+        for (BlockPos pos : few ? sources : inlets) {
+            level.setBlock(pos, few ? Blocks.AIR.defaultBlockState() : TremorBlocks.OILED_STONE.get().defaultBlockState(),
+                    Block.UPDATE_ALL);
+        }
+        for (BlockPos pos : wet) {
+            level.setBlock(pos, (pos.getY() < lair.y ? Blocks.CAVE_AIR : Blocks.AIR).defaultBlockState(), Block.UPDATE_ALL);
+        }
+        return new int[]{wet.size(), few ? sources.size() : 0, few ? 0 : inlets.size()};
     }
 
     /** The raid's player while they are still in it: alive, here, by the heart's cave or anywhere in the lair; else null. */
