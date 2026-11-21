@@ -734,9 +734,10 @@ public final class Lairs {
                             0.6F, 0.5F + c.level.random.nextFloat() * 0.25F);
                 }
             }
+            BlockPos air = c.cells.get(h - 1).above();
             for (int i = 0; i < h; i++) {
                 var shown = tremor.entity.PerchBuild.made(c.level, c.states.get(i), c.cells.get(i), 0, 0, 0);
-                shade(shown, c.lair, c.cells.get(i), now + (c.up ? c.ticks : 0));
+                shade(shown, c.level, air);
                 c.shown.add(shown);
             }
             move(c, c.up ? 1 : 0, 0);
@@ -798,32 +799,16 @@ public final class Lairs {
     }
 
     /**
-     * The display is drawn in the light that makes it about as dark as the stain paints its block at game time
-     * {@code at} ({@link LairRules#dark}, as {@code LairPaint} draws it): the vanilla light curve, at the default
-     * brightness, is inverted for the share of its own look the block keeps.
+     * The display is drawn in the light of the air over its column (its own cell is solid while it sinks, and would
+     * draw it black); the stain's dark is laid on it by the client as on the block it becomes ({@code LairPaint}).
      */
-    private static void shade(net.minecraft.world.entity.Display.BlockDisplay shown, Lair lair, BlockPos p, long at) {
-        double radius = lair.radius(at);
-        double dark = LairRules.dark(stain(lair).need(16 * p.getX() + 8, 16 * p.getY() + 15, 16 * p.getZ() + 8),
-                radius, LairRules.soaked(radius), LairRules.black(radius));
-        // Measured on film: the oil drawn over a soaked block leaves it about a third of what its share says.
-        double keep = (1 - dark) * (1 - 0.85 * dark);
-        int light = 15;
-        while (light > 0 && seen(light - 1) >= keep) {
-            light--;
-        }
+    private static void shade(net.minecraft.world.entity.Display.BlockDisplay shown, ServerLevel level, BlockPos air) {
         net.minecraft.nbt.CompoundTag tag = shown.saveWithoutId(new net.minecraft.nbt.CompoundTag());
         net.minecraft.nbt.CompoundTag lit = new net.minecraft.nbt.CompoundTag();
-        lit.putInt("block", light);
-        lit.putInt("sky", light);
+        lit.putInt("block", level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, air));
+        lit.putInt("sky", level.getBrightness(net.minecraft.world.level.LightLayer.SKY, air));
         tag.put("brightness", lit);
         shown.load(tag);
-    }
-
-    /** How bright a block lit at {@code level} is drawn, of full light (vanilla's curve, brightness 50 %). */
-    private static double seen(int level) {
-        double f = level / 15.0, v = f / (4 - 3 * f);
-        return 0.5 * v + 0.5 * (1 - Math.pow(1 - v, 4));
     }
 
     /** A place a heap block may come into: loaded, air or a plant, no fluid. */
