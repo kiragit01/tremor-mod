@@ -20,21 +20,28 @@ public final class RaidRules {
     /** The heart's stages, as the node's look ({@code TrapRules.STAGES}): 0 asleep, the last with three fingers gone. */
     public static final int STAGES = 4;
     /**
-     * A small one up at the grip mends an open crack a point in this long (ticks); a crack mended shut opens again
-     * this long after the last small one left it (ticks).
+     * A small one mending the grip climbs onto the finger out of its foot over LATCH_TICKS, mends a point over
+     * MEND_TICKS, and drops off back into the floor over DROP_TICKS; a crack mended shut opens again REOPEN_TICKS after
+     * the last small one left it.
      */
-    public static final int MEND_TICKS = 30, REOPEN_TICKS = 4 * 20;
+    public static final int LATCH_TICKS = 10, MEND_TICKS = 30, DROP_TICKS = 10, REOPEN_TICKS = 4 * 20;
     /** While a crack is open, every small one goes to mend it if its player is farther than this from the heart (blocks across) or higher than {@link #SURFACE_HEIGHT} over its cave's floor. */
     public static final double MEND_ALL = 7;
 
     // ---- a mini tremor ----
-    /** It comes up out of the ground for a moment when its player is this near (blocks across) and this near up or down. */
-    public static final double SURFACE_REACH = 2.4, SURFACE_HEIGHT = 2.5;
+    /**
+     * It comes up out of the ground for a moment when its player is this near (blocks across) and this near up or down;
+     * never where a player is: with a whole cell between its own and any cell a player's box takes (the owner: no
+     * blocks rise into or round a player), making for a spot RISE_AT from its player to come up at, and from there its
+     * flesh lunges at them.
+     */
+    public static final double SURFACE_REACH = 3.0, SURFACE_HEIGHT = 2.5, RISE_AT = 2.3;
+    public static final int GAP_CELLS = 2;
     /** Up for this long (ticks): rising over the first RISE_TICKS, sinking over the last SINK_TICKS. */
     public static final int UP_TICKS = 26, RISE_TICKS = 6, SINK_TICKS = 7;
     /** It bites at this tick of its rise, a player this near (blocks); it can be struck from HIT_FROM until HIT_UNTIL. */
     public static final int BITE_AT = 9, HIT_FROM = 3, HIT_UNTIL = UP_TICKS - 4;
-    public static final double BITE_REACH = 2.3;
+    public static final double BITE_REACH = 2.9;
     /** Under the ground again it rests this long and up to as much more by chance before it comes up again (ticks). */
     public static final int REST_TICKS = 30;
     /** It crawls this fast in the ground (blocks a tick), a little faster each wave. */

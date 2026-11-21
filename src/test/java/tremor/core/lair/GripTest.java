@@ -48,6 +48,31 @@ class GripTest {
     }
 
     @Test
+    void eachFingerCurvesUpThroughItsPointsCellsAndOverOntoTheHeart() {
+        for (long seed = 1; seed <= 40; seed++) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            int[] h = shape.heartAt;
+            for (Grip.Finger finger : Grip.fingers(shape, seed)) {
+                double[] foot = finger.at(0, h), tip = finger.at(1, h);
+                int[] low = finger.points().get(finger.points().size() - 1);
+                assertEquals(low[1], foot[1], 1e-9, "its foot on the floor");
+                assertTrue(Math.abs(tip[0] - h[0] - 0.5) < 0.5 && Math.abs(tip[2] - h[2] - 0.5) < 0.5
+                        && tip[1] > h[1] + 0.9, "its tip over the heart: it clasps it, seed " + seed);
+                for (int i = 0; i < finger.points().size(); i++) {
+                    double[] p = finger.at(finger.pointT(i), h);
+                    int[] cell = finger.points().get(i);
+                    assertEquals(cell[0], (int) Math.floor(p[0]), "point " + i + " in its cell, seed " + seed);
+                    assertEquals(cell[1], (int) Math.floor(p[1]), "point " + i + " in its cell, seed " + seed);
+                    assertEquals(cell[2], (int) Math.floor(p[2]), "point " + i + " in its cell, seed " + seed);
+                }
+                double[] side = finger.side(0.5, h, 0), mid = finger.at(0.5, h);
+                int[] out = finger.out();
+                assertTrue((side[0] - mid[0]) * out[0] > 0 && (side[2] - mid[2]) * out[1] > 0, "its outer side: away from the heart");
+            }
+        }
+    }
+
+    @Test
     void aCrackRunsDownBurstsFromTheTopAndIsMendedFromTheBottomUp() {
         Grip.Crack crack = new Grip.Crack(3);
         assertFalse(crack.strike(), "nothing to strike while shut");

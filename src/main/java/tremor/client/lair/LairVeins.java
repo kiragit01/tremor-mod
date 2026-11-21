@@ -159,6 +159,7 @@ public final class LairVeins {
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
             if (known.level == mc.level && known.near(cam.x, cam.y, cam.z, FAR)) {
                 heart(out, m, mc.level, known, now, cam);
+                LairGrip.draw(out, m, mc.level, known, now, cam);
             }
         }
         buffers.endBatch(RenderType.solid());
@@ -443,7 +444,8 @@ public final class LairVeins {
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         PoseStack pose = new PoseStack();
         pose.mulPose(m);
-        pose.translate(pos.getX() + 0.5 - cam.x, pos.getY() - cam.y, pos.getZ() + 0.5 - cam.z);
+        double[] sag = LairGrip.sag(known, now); // toward the gaps the grip's broken fingers left
+        pose.translate(pos.getX() + 0.5 - cam.x + sag[0], pos.getY() - cam.y + sag[1], pos.getZ() + 0.5 - cam.z + sag[2]);
         pose.mulPose(Axis.YP.rotation((known.seed & 255) / 255f * 6.283f)); // each lair's turned its own way
         for (int i = 0; i < HEART.length; i++) {
             float[] lump = HEART[i];
@@ -471,7 +473,7 @@ public final class LairVeins {
     }
 
     /** A block's model as it is, each face shaded as a block's face that way is. */
-    private static void cube(VertexConsumer out, PoseStack.Pose pose, BakedModel model, BlockState state, int light) {
+    static void cube(VertexConsumer out, PoseStack.Pose pose, BakedModel model, BlockState state, int light) {
         RandomSource random = RandomSource.create(42);
         for (int f = 0; f <= 6; f++) {
             Direction d = f < 6 ? Direction.from3DDataValue(f) : null;

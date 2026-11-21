@@ -49,13 +49,41 @@ public final class Grip {
         }
 
         /**
-         * How far its blocks are turned (quarter turns clockwise seen from above) so that they lean in to the heart:
-         * 0 where the heart lies to the north-west of it.
+         * Where along it {@code t} lies (0 its foot on the floor, 1 its tip on the heart), from the heart's own cell
+         * {@code heart} ({@link LairShape#heartAt}): blocks with fractions, in the lair's cells. A curve up its corner of
+         * the socket, beside the heart and over onto its shoulder (higher for a finger of four points): it clasps it.
          */
-        public int turn() {
+        public double[] at(double t, int[] heart) {
             int sx = CORNERS[corner][0], sz = CORNERS[corner][1];
-            return sx > 0 ? sz > 0 ? 0 : 3 : sz > 0 ? 1 : 2;
+            double over = points.size() > 3 ? 1 : 0, u = 1 - t;
+            double[] y = {-2, -0.9, 0.55 + 0.55 * over, 1.0 + 0.3 * over};
+            double[] r = {0.95, 0.95, 0.95, 0.3}; // how far out from the heart's middle, on its diagonal
+            double a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+            double out = a * r[0] + b * r[1] + c * r[2] + d * r[3];
+            return new double[]{heart[0] + 0.5 + sx * out, heart[1] + a * y[0] + b * y[1] + c * y[2] + d * y[3],
+                    heart[2] + 0.5 + sz * out};
         }
+
+        /** Where point {@code i} (from the top) lies along it: the middle of its stretch of the curve. */
+        public double pointT(int i) {
+            return (points.size() - i - 0.5) / points.size();
+        }
+
+        /**
+         * Its outer side at {@code t}, {@code lift} off it: away from the heart (outward up its column, outward and up
+         * over the heart's shoulder), where its crack runs and a small one mending it clings.
+         */
+        public double[] side(double t, int[] heart, double lift) {
+            double[] p = at(t, heart);
+            int sx = CORNERS[corner][0], sz = CORNERS[corner][1];
+            double up = 0.85 * t * t, len = Math.sqrt(1 + up * up), r = thickness(t) / 2 + lift;
+            return new double[]{p[0] + sx / Math.sqrt(2) * r / len, p[1] + up * r / len, p[2] + sz / Math.sqrt(2) * r / len};
+        }
+    }
+
+    /** How thick a finger is at {@code t} along it (blocks): thickest at its foot, thinnest at its tip. */
+    public static double thickness(double t) {
+        return 0.6 + (0.27 - 0.6) * t;
     }
 
     /**

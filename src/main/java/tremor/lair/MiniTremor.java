@@ -38,17 +38,21 @@ public final class MiniTremor extends Crawler {
 
     /** Client: the tick count at which its state last changed, how long the state before had lasted then, and which it was. */
     private int clientSince, lastAge, clientState, lastState;
+    private net.minecraft.world.phys.Vec3 mendBase;
     // ---- the lair's, on the server ----
     UUID target;
     int lair, wave;
     private int stateTicks, rest, stuck;
     private boolean burrowed, away;
     /**
-     * Whether it goes to mend the grip's open crack once there is one; where it comes up to mend it, and the finger's
-     * foot it mends (set by its lair each tick; null: it goes for its player).
+     * Whether it goes to mend the grip's open crack once there is one; the finger's foot it comes up out of to mend it
+     * (set by its lair each tick; null: it goes for its player), where on the finger it clings and what it faces there.
      */
     boolean mender;
-    BlockPos mendAt, mendTo;
+    BlockPos mendAt;
+    net.minecraft.world.phys.Vec3 latch, face;
+    /** Where it came up to mend (the finger's foot), and the latch it climbed to. */
+    private net.minecraft.world.phys.Vec3 mendFrom, mendTo;
     /** Walled in this long (ticks), it goes through the rock; there it crawls at this share of its pace. */
     static final int STUCK_TICKS = 20;
     static final double BURROW_PACE = 0.8;
@@ -72,6 +76,9 @@ public final class MiniTremor extends Crawler {
             clientSince = tickCount;
             lastState = clientState;
             clientState = state();
+            if (state() == MEND) {
+                mendBase = position();
+            }
             if (level().isClientSide && (state() == UP || state() == MEND)) {
                 crumbs(10, 0.18);
             }
@@ -90,6 +97,11 @@ public final class MiniTremor extends Crawler {
     /** Client: how long it had been up when it was struck (its burst goes on from there). */
     public int struckAt() {
         return lastAge;
+    }
+
+    /** Client: where it went up into the grip to mend (its bump in the ground stays there meanwhile). */
+    public net.minecraft.world.phys.Vec3 mendBase() {
+        return mendBase != null ? mendBase : position();
     }
 
     /** Client: whether it was mending when it was struck (else it was up biting). */
@@ -118,7 +130,8 @@ public final class MiniTremor extends Crawler {
     @Override
     public boolean isPickable() {
         int age = stateAge();
-        return (state() == UP && age <= RaidRules.HIT_UNTIL || state() == MEND && age <= RaidRules.MEND_TICKS - 3)
+        return (state() == UP && age <= RaidRules.HIT_UNTIL
+                || state() == MEND && age <= RaidRules.LATCH_TICKS + RaidRules.MEND_TICKS)
                 && age >= RaidRules.HIT_FROM && !isRemoved();
     }
 
@@ -196,8 +209,12 @@ public final class MiniTremor extends Crawler {
         double dy = player.getY() - getY();
         BlockPos cell = blockPosition();
         boolean inRock = !level.getBlockState(cell).getCollisionShape(level, cell).isEmpty();
-        if (rest == 0 && d <= RaidRules.SURFACE_REACH && Math.abs(dy) <= RaidRules.SURFACE_HEIGHT && !inRock) {
+        boolean clear = clearOfPlayers(level);
+        if (rest == 0 && d <= RaidRules.SURFACE_REACH && Math.abs(dy) <= RaidRules.SURFACE_HEIGHT && !inRock && clear) {
+            setYRot((float) Math.toDegrees(Math.atan2(-dx, dz))); // its flesh lunges this way at its bite
             setState(UP);
+            tremor.Tremor.LOGGER.info("Lair #{}: a mini tremor comes up at {} {} {}, {} cells off its player (their box)",
+                    lair, (int) Math.floor(getX()), (int) Math.floor(getY()), (int) Math.floor(getZ()), cellsOff(player));
             level.playSound(null, getX(), getY(), getZ(), TremorSounds.PULL.get(), SoundSource.HOSTILE, 0.8F, 1.3F);
             return;
         }
@@ -206,11 +223,14 @@ public final class MiniTremor extends Crawler {
             burrow(level, player);
             return;
         }
-        if (d < 0.6) {
+        // It makes for a spot beside its player to come up at, never under them; too near a player, it draws off.
+        double aim = d <= RaidRules.SURFACE_REACH && !clear ? RaidRules.SURFACE_REACH - 0.15 : RaidRules.RISE_AT;
+        if (Math.abs(d - aim) < 0.08) {
             return;
         }
-        double step = Math.min(d - 0.5, RaidRules.miniSpeed(wave));
-        double nx = getX() + dx / d * step, nz = getZ() + dz / d * step;
+        double ux = d > 1e-3 ? dx / d : Math.sin(getId()), uz = d > 1e-3 ? dz / d : Math.cos(getId());
+        double step = Math.signum(d - aim) * Math.min(Math.abs(d - aim), RaidRules.miniSpeed(wave));
+        double nx = getX() + ux * step, nz = getZ() + uz * step;
         Double ny = floor(level, nx, getY(), nz);
         if (ny == null) { // a wall in the way: along it, one way or the other
             ny = floor(level, nx, getY(), getZ());
@@ -259,14 +279,19 @@ public final class MiniTremor extends Crawler {
         setYRot((float) Math.toDegrees(Math.atan2(-bx, bz)));
     }
 
-    /** It crawls under the floor to where it mends the grip, and comes up there against the finger. */
+    /**
+     * It crawls under the floor to the foot of the finger it mends and comes up out of the finger there (never where a
+     * player is: the finger's own cell), to climb onto it.
+     */
     private void toMend(ServerLevel level) {
         double tx = mendAt.getX() + 0.5, tz = mendAt.getZ() + 0.5, dx = tx - getX(), dz = tz - getZ(), d = Math.hypot(dx, dz);
         if (d < 0.3) {
-            if (rest == 0) {
+            if (rest == 0 && latch != null) {
                 setPos(tx, mendAt.getY(), tz);
-                if (mendTo != null) {
-                    setYRot((float) Math.toDegrees(Math.atan2(-(mendTo.getX() + 0.5 - tx), mendTo.getZ() + 0.5 - tz)));
+                mendFrom = position();
+                mendTo = latch;
+                if (face != null) {
+                    setYRot((float) Math.toDegrees(Math.atan2(-(face.x - latch.x), face.z - latch.z)));
                 }
                 setState(MEND);
                 level.playSound(null, getX(), getY(), getZ(), TremorSounds.PULL.get(), SoundSource.HOSTILE, 0.9F, 1.1F);
@@ -274,21 +299,73 @@ public final class MiniTremor extends Crawler {
             return;
         }
         double step = Math.min(d, RaidRules.miniSpeed(wave));
-        double nx = getX() + dx / d * step, nz = getZ() + dz / d * step;
-        Double ny = floor(level, nx, getY(), nz);
-        setPos(nx, ny != null ? ny : getY() + (mendAt.getY() - getY()) * 0.2, nz); // under a root or the mound: on through
+        setPos(getX() + dx / d * step, getY() + (mendAt.getY() - getY()) * 0.2, getZ() + dz / d * step); // under it all
         setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
     }
 
-    /** Up against the grip, mending: once it has been long enough, the crack goes back a step; then it goes under. */
+    /**
+     * Mending: it climbs out of the finger's foot onto it, up to the point it mends, clings there while its strands
+     * close the crack (the crack goes back a step at the end), then drops off back down into the foot and goes under.
+     */
     private void mend(ServerLevel level) {
-        if (stateTicks >= RaidRules.MEND_TICKS) {
+        int t = stateTicks, held = RaidRules.LATCH_TICKS + RaidRules.MEND_TICKS;
+        if (mendFrom == null || mendTo == null) {
+            setState(UNDER);
+            return;
+        }
+        if (t <= RaidRules.LATCH_TICKS) {
+            goTo(mendFrom.lerp(mendTo, smooth(t / (double) RaidRules.LATCH_TICKS)));
+        } else if (t == held) {
             if (!away && mendAt != null) {
                 WorldLairs.mended(level, this);
             }
+        } else if (t > held) {
+            goTo(mendTo.lerp(mendFrom, smooth((t - held) / (double) RaidRules.DROP_TICKS)));
+        }
+        if (t >= held + RaidRules.DROP_TICKS) {
+            setPos(mendFrom.x, mendFrom.y, mendFrom.z);
             setState(away ? SINK : UNDER);
             rest = RaidRules.REST_TICKS / 2;
         }
+    }
+
+    private void goTo(net.minecraft.world.phys.Vec3 at) {
+        setPos(at.x, at.y, at.z);
+    }
+
+    private static double smooth(double x) {
+        double t = Math.max(0, Math.min(1, x));
+        return t * t * (3 - 2 * t);
+    }
+
+    /**
+     * Whether it may come up at its own cell: a whole cell between it and every cell a player's box takes, near in
+     * height (the owner: no block of it rises into or round a player).
+     */
+    /** How many cells lie between its own and the nearest cell {@code player}'s box takes, across: 1 beside, 0 in it. */
+    int cellsOff(Player player) {
+        net.minecraft.world.phys.AABB box = player.getBoundingBox();
+        int mx = net.minecraft.util.Mth.floor(getX()), mz = net.minecraft.util.Mth.floor(getZ());
+        int x0 = net.minecraft.util.Mth.floor(box.minX), x1 = net.minecraft.util.Mth.floor(box.maxX);
+        int z0 = net.minecraft.util.Mth.floor(box.minZ), z1 = net.minecraft.util.Mth.floor(box.maxZ);
+        return Math.max(mx < x0 ? x0 - mx : mx > x1 ? mx - x1 : 0, mz < z0 ? z0 - mz : mz > z1 ? mz - z1 : 0);
+    }
+
+    boolean clearOfPlayers(ServerLevel level) {
+        int mx = net.minecraft.util.Mth.floor(getX()), mz = net.minecraft.util.Mth.floor(getZ());
+        for (Player p : level.players()) {
+            if (p.isSpectator() || p.getY() > getY() + 3 || p.getY() + p.getBbHeight() < getY() - 1) {
+                continue;
+            }
+            net.minecraft.world.phys.AABB box = p.getBoundingBox();
+            int x0 = net.minecraft.util.Mth.floor(box.minX), x1 = net.minecraft.util.Mth.floor(box.maxX);
+            int z0 = net.minecraft.util.Mth.floor(box.minZ), z1 = net.minecraft.util.Mth.floor(box.maxZ);
+            int gx = mx < x0 ? x0 - mx : mx > x1 ? mx - x1 : 0, gz = mz < z0 ? z0 - mz : mz > z1 ? mz - z1 : 0;
+            if (Math.max(gx, gz) < RaidRules.GAP_CELLS) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** Up out of the ground: it bites once at the height of its rise, then sinks back and rests. */

@@ -109,53 +109,14 @@ for y, x in ((3, 7), (12, 8), (7, 3), (9, 12)):
     burst[y][x] = 5  # torn flesh round it, a step lighter
 save('lair_grip_burst', burst)
 
-# The models: each part of a finger a knuckled lump or two of flesh, leaning to the north-west (the heart, at turn 0),
-# one lump turned a little as the heart's lumps are; the crack on their sides (where the knot falls on the knuckle).
-import json
-
-MODELS = os.path.join(os.path.dirname(__file__), '..', 'src', 'main', 'resources', 'assets', 'tremor', 'models', 'block')
-STATES = os.path.join(os.path.dirname(__file__), '..', 'src', 'main', 'resources', 'assets', 'tremor', 'blockstates')
-PARTS = {  # kind: [(from, to, turned)]
-    'root': [([1, 0, 1], [15, 5, 14], 0), ([4, 0, 0], [11, 7, 7], 22.5)],
-    'foot': [([2, 0, 2], [15, 6, 15], 0), ([1, 6, 1], [12, 16, 12], 0)],
-    'knuckle': [([1, 0, 1], [11, 16, 11], 0), ([0, 5, 0], [12, 11, 12], 22.5)],
-    'tip': [([1, 0, 1], [11, 10, 11], 0), ([0, 4, 0], [7, 10, 7], -22.5)],
-}
-CRACKS = ['whole', 'marked', 'lit', 'burst']
+# The grip is drawn by the client now (tremor.client.lair.LairGrip): its crack's texels and a point's gash are small
+# cubes of these, so each is nearly one colour with a little noise: the waiting crack lit dimly from within, the point
+# to strike lit hot, a burst one dark raw flesh (also the crumbs of a point bursting).
+def glow(name, ramp, seed):
+    r = random.Random(seed)
+    save(name, [[r.choice(ramp) for _ in range(16)] for _ in range(16)])
 
 
-def model(kind, crack):
-    side = 'tremor:block/lair_grip' if crack == 'whole' or kind == 'root' else 'tremor:block/lair_grip_' + crack
-    elements = []
-    for a, b, turned in PARTS[kind]:
-        e = {'from': a, 'to': b, 'faces': {}}
-        for face in ('north', 'south', 'east', 'west'):
-            e['faces'][face] = {'texture': '#side'}
-        for face in ('up', 'down'):
-            e['faces'][face] = {'texture': '#end'}
-        if turned:
-            e['rotation'] = {'origin': [(a[0] + b[0]) / 2, 8, (a[2] + b[2]) / 2], 'axis': 'y', 'angle': turned}
-        elements.append(e)
-    return {'textures': {'particle': side, 'side': side, 'end': 'tremor:block/lair_grip'}, 'elements': elements}
-
-
-for old in ('lair_grip', 'lair_grip_marked', 'lair_grip_lit', 'lair_grip_burst'):
-    path = os.path.join(MODELS, old + '.json')
-    if os.path.exists(path):
-        os.remove(path)  # the first pass's whole-block models
-variants = {}
-for k, kind in enumerate(['root', 'foot', 'knuckle', 'tip']):
-    for c, crack in enumerate(CRACKS):
-        name = 'lair_grip_' + kind + ('' if kind == 'root' else '_' + crack)
-        if kind != 'root' or crack == 'whole':
-            with open(os.path.join(MODELS, name + '.json'), 'w', newline='\n') as f:
-                json.dump(model(kind, crack), f, indent=2)
-                f.write('\n')
-        for turn in range(4):
-            v = {'model': 'tremor:block/' + name}
-            if turn:
-                v['y'] = 90 * turn
-            variants['crack=%d,kind=%d,turn=%d' % (c, k, turn)] = v
-with open(os.path.join(STATES, 'lair_grip.json'), 'w', newline='\n') as f:
-    json.dump({'variants': variants}, f, indent=2)
-    f.write('\n')
+glow('lair_grip_marked', [6, 7, 7, 7, 8], 11)
+glow('lair_grip_lit', [9, 10, 10, 11, 11, 11], 12)
+glow('lair_grip_burst', [-1, 0, 0, 1, 1, 2], 13)

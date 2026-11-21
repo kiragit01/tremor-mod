@@ -1,244 +1,52 @@
 {
   "variants": {
-    "crack=0,kind=0,turn=0": {
-      "model": "tremor:block/lair_grip_root"
+    "crack=0,kind=0": {
+      "model": "tremor:block/lair_grip_whole"
     },
-    "crack=0,kind=0,turn=1": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 90
+    "crack=0,kind=1": {
+      "model": "tremor:block/lair_grip_whole"
     },
-    "crack=0,kind=0,turn=2": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 180
+    "crack=0,kind=2": {
+      "model": "tremor:block/lair_grip_whole"
     },
-    "crack=0,kind=0,turn=3": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 270
+    "crack=0,kind=3": {
+      "model": "tremor:block/lair_grip_whole"
     },
-    "crack=1,kind=0,turn=0": {
-      "model": "tremor:block/lair_grip_root"
+    "crack=1,kind=0": {
+      "model": "tremor:block/lair_grip_marked"
     },
-    "crack=1,kind=0,turn=1": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 90
+    "crack=1,kind=1": {
+      "model": "tremor:block/lair_grip_marked"
     },
-    "crack=1,kind=0,turn=2": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 180
+    "crack=1,kind=2": {
+      "model": "tremor:block/lair_grip_marked"
     },
-    "crack=1,kind=0,turn=3": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 270
+    "crack=1,kind=3": {
+      "model": "tremor:block/lair_grip_marked"
     },
-    "crack=2,kind=0,turn=0": {
-      "model": "tremor:block/lair_grip_root"
+    "crack=2,kind=0": {
+      "model": "tremor:block/lair_grip_lit"
     },
-    "crack=2,kind=0,turn=1": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 90
+    "crack=2,kind=1": {
+      "model": "tremor:block/lair_grip_lit"
     },
-    "crack=2,kind=0,turn=2": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 180
+    "crack=2,kind=2": {
+      "model": "tremor:block/lair_grip_lit"
     },
-    "crack=2,kind=0,turn=3": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 270
+    "crack=2,kind=3": {
+      "model": "tremor:block/lair_grip_lit"
     },
-    "crack=3,kind=0,turn=0": {
-      "model": "tremor:block/lair_grip_root"
+    "crack=3,kind=0": {
+      "model": "tremor:block/lair_grip_burst"
     },
-    "crack=3,kind=0,turn=1": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 90
+    "crack=3,kind=1": {
+      "model": "tremor:block/lair_grip_burst"
     },
-    "crack=3,kind=0,turn=2": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 180
+    "crack=3,kind=2": {
+      "model": "tremor:block/lair_grip_burst"
     },
-    "crack=3,kind=0,turn=3": {
-      "model": "tremor:block/lair_grip_root",
-      "y": 270
-    },
-    "crack=0,kind=1,turn=0": {
-      "model": "tremor:block/lair_grip_foot_whole"
-    },
-    "crack=0,kind=1,turn=1": {
-      "model": "tremor:block/lair_grip_foot_whole",
-      "y": 90
-    },
-    "crack=0,kind=1,turn=2": {
-      "model": "tremor:block/lair_grip_foot_whole",
-      "y": 180
-    },
-    "crack=0,kind=1,turn=3": {
-      "model": "tremor:block/lair_grip_foot_whole",
-      "y": 270
-    },
-    "crack=1,kind=1,turn=0": {
-      "model": "tremor:block/lair_grip_foot_marked"
-    },
-    "crack=1,kind=1,turn=1": {
-      "model": "tremor:block/lair_grip_foot_marked",
-      "y": 90
-    },
-    "crack=1,kind=1,turn=2": {
-      "model": "tremor:block/lair_grip_foot_marked",
-      "y": 180
-    },
-    "crack=1,kind=1,turn=3": {
-      "model": "tremor:block/lair_grip_foot_marked",
-      "y": 270
-    },
-    "crack=2,kind=1,turn=0": {
-      "model": "tremor:block/lair_grip_foot_lit"
-    },
-    "crack=2,kind=1,turn=1": {
-      "model": "tremor:block/lair_grip_foot_lit",
-      "y": 90
-    },
-    "crack=2,kind=1,turn=2": {
-      "model": "tremor:block/lair_grip_foot_lit",
-      "y": 180
-    },
-    "crack=2,kind=1,turn=3": {
-      "model": "tremor:block/lair_grip_foot_lit",
-      "y": 270
-    },
-    "crack=3,kind=1,turn=0": {
-      "model": "tremor:block/lair_grip_foot_burst"
-    },
-    "crack=3,kind=1,turn=1": {
-      "model": "tremor:block/lair_grip_foot_burst",
-      "y": 90
-    },
-    "crack=3,kind=1,turn=2": {
-      "model": "tremor:block/lair_grip_foot_burst",
-      "y": 180
-    },
-    "crack=3,kind=1,turn=3": {
-      "model": "tremor:block/lair_grip_foot_burst",
-      "y": 270
-    },
-    "crack=0,kind=2,turn=0": {
-      "model": "tremor:block/lair_grip_knuckle_whole"
-    },
-    "crack=0,kind=2,turn=1": {
-      "model": "tremor:block/lair_grip_knuckle_whole",
-      "y": 90
-    },
-    "crack=0,kind=2,turn=2": {
-      "model": "tremor:block/lair_grip_knuckle_whole",
-      "y": 180
-    },
-    "crack=0,kind=2,turn=3": {
-      "model": "tremor:block/lair_grip_knuckle_whole",
-      "y": 270
-    },
-    "crack=1,kind=2,turn=0": {
-      "model": "tremor:block/lair_grip_knuckle_marked"
-    },
-    "crack=1,kind=2,turn=1": {
-      "model": "tremor:block/lair_grip_knuckle_marked",
-      "y": 90
-    },
-    "crack=1,kind=2,turn=2": {
-      "model": "tremor:block/lair_grip_knuckle_marked",
-      "y": 180
-    },
-    "crack=1,kind=2,turn=3": {
-      "model": "tremor:block/lair_grip_knuckle_marked",
-      "y": 270
-    },
-    "crack=2,kind=2,turn=0": {
-      "model": "tremor:block/lair_grip_knuckle_lit"
-    },
-    "crack=2,kind=2,turn=1": {
-      "model": "tremor:block/lair_grip_knuckle_lit",
-      "y": 90
-    },
-    "crack=2,kind=2,turn=2": {
-      "model": "tremor:block/lair_grip_knuckle_lit",
-      "y": 180
-    },
-    "crack=2,kind=2,turn=3": {
-      "model": "tremor:block/lair_grip_knuckle_lit",
-      "y": 270
-    },
-    "crack=3,kind=2,turn=0": {
-      "model": "tremor:block/lair_grip_knuckle_burst"
-    },
-    "crack=3,kind=2,turn=1": {
-      "model": "tremor:block/lair_grip_knuckle_burst",
-      "y": 90
-    },
-    "crack=3,kind=2,turn=2": {
-      "model": "tremor:block/lair_grip_knuckle_burst",
-      "y": 180
-    },
-    "crack=3,kind=2,turn=3": {
-      "model": "tremor:block/lair_grip_knuckle_burst",
-      "y": 270
-    },
-    "crack=0,kind=3,turn=0": {
-      "model": "tremor:block/lair_grip_tip_whole"
-    },
-    "crack=0,kind=3,turn=1": {
-      "model": "tremor:block/lair_grip_tip_whole",
-      "y": 90
-    },
-    "crack=0,kind=3,turn=2": {
-      "model": "tremor:block/lair_grip_tip_whole",
-      "y": 180
-    },
-    "crack=0,kind=3,turn=3": {
-      "model": "tremor:block/lair_grip_tip_whole",
-      "y": 270
-    },
-    "crack=1,kind=3,turn=0": {
-      "model": "tremor:block/lair_grip_tip_marked"
-    },
-    "crack=1,kind=3,turn=1": {
-      "model": "tremor:block/lair_grip_tip_marked",
-      "y": 90
-    },
-    "crack=1,kind=3,turn=2": {
-      "model": "tremor:block/lair_grip_tip_marked",
-      "y": 180
-    },
-    "crack=1,kind=3,turn=3": {
-      "model": "tremor:block/lair_grip_tip_marked",
-      "y": 270
-    },
-    "crack=2,kind=3,turn=0": {
-      "model": "tremor:block/lair_grip_tip_lit"
-    },
-    "crack=2,kind=3,turn=1": {
-      "model": "tremor:block/lair_grip_tip_lit",
-      "y": 90
-    },
-    "crack=2,kind=3,turn=2": {
-      "model": "tremor:block/lair_grip_tip_lit",
-      "y": 180
-    },
-    "crack=2,kind=3,turn=3": {
-      "model": "tremor:block/lair_grip_tip_lit",
-      "y": 270
-    },
-    "crack=3,kind=3,turn=0": {
-      "model": "tremor:block/lair_grip_tip_burst"
-    },
-    "crack=3,kind=3,turn=1": {
-      "model": "tremor:block/lair_grip_tip_burst",
-      "y": 90
-    },
-    "crack=3,kind=3,turn=2": {
-      "model": "tremor:block/lair_grip_tip_burst",
-      "y": 180
-    },
-    "crack=3,kind=3,turn=3": {
-      "model": "tremor:block/lair_grip_tip_burst",
-      "y": 270
+    "crack=3,kind=3": {
+      "model": "tremor:block/lair_grip_burst"
     }
   }
 }
