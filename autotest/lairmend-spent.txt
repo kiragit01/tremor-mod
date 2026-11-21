@@ -5,8 +5,9 @@
 # any ground (the floor under the feet: they go down a block, it drops); stone claw 2 struck with a pickaxe: it crumbles
 # (the game log: "the stone claw of finger 2 crumbles", some stone drops; filmed from the eyes, k_); the floor under
 # stone claw 3's foot dug: it crumbles into the hole (filmed, u_). Then away until its days are over: it is back,
-# asleep, its heart and its grip whole (s_revived), raided again to its end, the node taken and carried out under the
-# sky (won); away again past its days: still spent, its heart gone. Checks say ok-... or FAIL-... in the chat.
+# asleep, its heart and its grip whole, the floor dug while it lay spent filled again (s_revived); raided again to
+# its end, the node taken and carried out under the sky (won); away again past its days: still spent, its heart gone.
+# Checks say ok-... or FAIL-... in the chat.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmend-spent.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -111,6 +112,8 @@ cmd tremor worldlair list
 cmd gamerule sendCommandFeedback false
 cmd execute if block 647 54 630 tremor:lair_heart run say ok-lost-lair-alive-again-heart-back
 cmd execute unless block 647 54 630 tremor:lair_heart run say FAIL-no-heart
+cmd execute unless block 650 51 629 minecraft:air unless block 646 51 629 minecraft:air run say ok-ground-dug-while-spent-back
+cmd execute if block 646 51 629 minecraft:air run say FAIL-hole-under-finger-3-left
 hud off
 cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
 wait 20

@@ -2913,8 +2913,9 @@ public final class WorldLairs {
     }
 
     /**
-     * A spent lair as it was (for tests): its way open again, its socket and heart back, asleep, no longer cleansed;
-     * its sleepers come back once nobody is near.
+     * A spent lair as it was (a lost one come alive again, or the test command): its way open again, its heart cave's
+     * ground whole again, its socket and heart back, asleep, no longer cleansed; its sleepers come back once anyone is
+     * near.
      */
     static void restore(ServerLevel level, Lair lair, Live live) {
         net.minecraft.world.phys.AABB box = reach(lair, live.shape, 2, LairShape.MOUTH_CLEAR + 2);
@@ -2925,11 +2926,19 @@ public final class WorldLairs {
             slide.shown().discard();
             return true;
         });
+        int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
         for (Map.Entry<Long, Integer> e : live.shape.air.entrySet()) {
             int[] c = LairShape.cell(e.getKey());
             BlockPos pos = at(lair, c[0], c[1], c[2]);
             if (e.getValue() >= 0 && !level.getBlockState(pos).isAir() && carvable(level, pos, level.getBlockState(pos))) {
                 level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), FLAGS);
+            }
+            for (int[] d : e.getValue() == LairShape.HEART ? sides : new int[0][]) {
+                // Its heart cave's own ground dug away while it lay spent comes back: no finger stands over a hole.
+                BlockPos ground = pos.offset(d[0], d[1], d[2]);
+                if (live.shape.heartGround(c[0] + d[0], c[1] + d[1], c[2] + d[2]) && level.getBlockState(ground).isAir()) {
+                    level.setBlock(ground, beside(level, ground), FLAGS);
+                }
             }
         }
         socket(level, lair, live.shape, new Random(SeedMix.of(lair.seed, 0xCA7E)));
@@ -2948,6 +2957,17 @@ public final class WorldLairs {
         WorldLairData.get(level).setDirty();
         tell(level, lair, live, level.getGameTime());
         Tremor.LOGGER.info("Lair #{} restored by command", lair.id);
+    }
+
+    /** The ground's own block beside {@code pos} to fill it with (whole, of the lair's ground), else the oiled stone. */
+    static BlockState beside(ServerLevel level, BlockPos pos) {
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            BlockState there = level.getBlockState(pos.relative(d));
+            if (!there.isAir() && natural(there) && there.isCollisionShapeFullBlock(level, pos.relative(d))) {
+                return there;
+            }
+        }
+        return TremorBlocks.OILED_STONE.get().defaultBlockState();
     }
 
     /**
