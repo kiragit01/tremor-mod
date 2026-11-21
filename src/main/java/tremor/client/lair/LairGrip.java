@@ -29,15 +29,24 @@ import tremor.lair.MiniTremor;
  * runs down it point to point in small lit texels, the heart's light flowing down through it on each beat; the point to
  * strike is a wide bright gash beating with the heart, the ones still to come dim knots along the crack, the burst ones
  * split open dark. Its points are the grip's blocks (invisible: what is struck; their states are the looks drawn
- * here). A finger broken away lets go: its tip lifts off the heart and it withers down into the floor; the heart sags
- * toward the gap ({@link #sag}). A small one mending a point latches onto the finger there: strands of it reach into
- * the crack and the crack's texels at that point go out one by one, from the bottom. Render thread.
+ * here). A finger broken away ends one of two ways (the client's switch {@code effects.gripEnding}, to compare): it
+ * recoils (convulses, lets go of the heart, whips back off it and is dragged slowly down into its root, the floor
+ * round the root tearing up and settling over a raw wound that oozes oil) or it withers (its light dies, it dries from
+ * the tip down, cracks along its length and falls apart in pieces that sink into the oil floor); the heart sags toward
+ * the gap ({@link #sag}). A small one mending a point latches onto the finger there: strands of it reach into the crack
+ * and the crack's texels at that point go out one by one, from the bottom. Render thread.
  */
 public final class LairGrip {
     /** Lumps a finger has besides three for each of its points; their size at its foot and at its tip (blocks). */
     private static final int LUMPS = 5;
-    /** A finger broken away lets go over this many ticks: its tip lifts off over the first share, then it sinks. */
-    private static final double LET_GO = 34, LIFT = 0.3;
+    /** A finger broken away recoils for this many ticks (its wound in the floor stays), or withers for this many. */
+    private static final double RECOIL = 70, WITHER = 130;
+    /** Withering, its pieces drop from this many ticks after it broke away (the tip's first, each next one this much later). */
+    private static final double FALL = 62, NEXT_PIECE = 4;
+    /** How fast a withered piece falls (blocks a tick, gained each tick) and sinks into the floor once down (blocks a tick). */
+    private static final double GRAVITY = 0.045, SINK = 0.02;
+    /** What a withered finger dries to: dead coral, as living coral dries. */
+    private static final BlockState DRIED = net.minecraft.world.level.block.Blocks.DEAD_BRAIN_CORAL_BLOCK.defaultBlockState();
     /** Crack texels a point has, their size, and how far either side of the crack's line they wander (blocks). */
     private static final int TEXELS = 7;
     private static final double TEXEL = 0.11, ZIG = 0.07;
@@ -113,50 +122,253 @@ public final class LairGrip {
                 held.seen[f] = true;
                 held.goneAt[f] = Double.NaN;
             } else if (held.seen[f] && Double.isNaN(held.goneAt[f])) {
-                held.goneAt[f] = now; // broken away: it lets go
+                held.goneAt[f] = now; // broken away: it ends
             }
-            double go = Double.isNaN(held.goneAt[f]) ? 0 : (now - held.goneAt[f]) / LET_GO;
-            if (!held.seen[f] || go >= 1) {
+            if (!held.seen[f]) {
                 continue;
             }
-            finger(out, pose, blocks, level, known, finger, world, looks, go, now, cam, cell, menders);
+            double gone = now - held.goneAt[f]; // NaN while it stands
+            boolean wither = tremor.config.TremorConfig.CLIENT.gripEnding.get() == tremor.config.TremorConfig.GripEnding.WITHER;
+            if (gone >= 0 && !wither) {
+                wound(out, pose, blocks, level, known, finger, gone, now, cam, cell);
+            }
+            if (gone >= (wither ? WITHER : RECOIL)) {
+                continue;
+            }
+            finger(out, pose, blocks, level, known, finger, world, looks, gone, wither, now, cam, cell, menders);
         }
     }
 
-    /** One finger: its lumps along its curve, its roots, and its crack. */
+    /**
+     * One finger: its lumps along its curve, its roots, and its crack; broken away {@code gone} ticks ago (NaN: it
+     * stands), recoiling or withering ({@code wither}).
+     */
     private static void finger(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, ClientLevel level,
-                               WorldLairClient.Known known, Grip.Finger finger, int[] heart, int[] looks, double go,
-                               double now, Vec3 cam, BlockPos.MutableBlockPos cell, List<MiniTremor> menders) {
+                               WorldLairClient.Known known, Grip.Finger finger, int[] heart, int[] looks, double gone,
+                               boolean wither, double now, Vec3 cam, BlockPos.MutableBlockPos cell,
+                               List<MiniTremor> menders) {
         int n = finger.points().size(), lumps = LUMPS + 3 * n;
         Random random = new Random(known.seed * 31 + finger.corner());
         BlockState flesh = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
-        double beat = thump(known.sinceBeat(now));
-        double lift = smooth(go / LIFT), sink = smooth((go - LIFT) / (1 - LIFT));
+        boolean whole = Double.isNaN(gone);
+        double beat = whole ? thump(known.sinceBeat(now)) : 0, dim = whole || !wither ? 0 : smooth(gone / 16);
+        double[] foot = finger.at(0, heart);
         for (int k = 0; k < lumps; k++) {
             double t = k / (double) (lumps - 1);
-            double[] p = place(finger, heart, t, lift, sink);
-            double size = Grip.thickness(t) * (0.88 + 0.24 * random.nextDouble()) * (1 + 0.05 * beat)
-                    * (1 - 0.25 * go);
+            double size = Grip.thickness(t) * (0.88 + 0.24 * random.nextDouble()) * (1 + 0.05 * beat);
             int point = Math.min(n - 1, (int) ((1 - t) * n));
             if (looks[point] == Grip.BURST && Math.abs(t - finger.pointT(point)) < 0.5 / n) {
                 size *= 0.82; // split open
             }
             float yaw = random.nextFloat() * 6.283f, tilt = (random.nextFloat() - 0.5f) * 0.7f;
-            lump(out, pose, blocks, flesh, p, size, size, yaw, tilt, light(level, p, cell), cam);
+            if (wither && !whole) {
+                withered(out, pose, blocks, level, finger, heart, foot, k, lumps, size, yaw, tilt, gone, dim, cam, cell);
+                continue;
+            }
+            double[] p = whole ? finger.at(t, heart) : recoil(finger, heart, foot, t, gone);
+            if (p[1] + size / 2 > foot[1]) { // under the floor it is gone
+                lump(out, pose, blocks, flesh, p, size, size, yaw, tilt, light(level, p, cell), cam);
+            }
         }
         for (int[] r : finger.roots()) {
             for (int j = 0; j < 2; j++) {
-                double[] p = {known.x + r[0] + 0.3 + 0.4 * random.nextDouble(), known.y + r[1] + 0.12 - 3.8 * sink,
+                double[] p = {known.x + r[0] + 0.3 + 0.4 * random.nextDouble(), known.y + r[1] + 0.12,
                         known.z + r[2] + 0.3 + 0.4 * random.nextDouble()};
                 double size = 0.55 + 0.2 * random.nextDouble();
-                lump(out, pose, blocks, flesh, p, size, size * 0.4, random.nextFloat() * 6.283f, 0,
-                        light(level, p, cell), cam);
+                float yaw = random.nextFloat() * 6.283f;
+                double dry = 0;
+                if (!whole) {
+                    // Dragged under with the rest of it; or, withered, dried last and sunk into the floor.
+                    p[1] -= wither ? 0.6 * smooth((gone - FALL - 24) / 40) : 0.7 * smooth((gone - 14) / 40);
+                    dry = wither ? smooth((gone - 56) / 6) : 0;
+                }
+                int light = dimmed(light(level, p, cell), dim);
+                double own = 1 - 0.12 * dry, skin = 0.82 + 0.3 * dry;
+                lump(out, pose, blocks, flesh, p, size * own, size * 0.4 * own, yaw, 0, light, cam);
+                if (dry > 0) {
+                    lump(out, pose, blocks, DRIED, p, size * skin, size * 0.4 * skin, yaw + 0.3f, 0, light, cam);
+                }
             }
         }
-        if (go > 0) {
-            return; // let go: no crack any more
+        if (whole) {
+            crack(out, pose, blocks, level, known, finger, heart, looks, now, cam, cell, menders);
+        } else if (wither) {
+            cracks(out, pose, blocks, level, finger, heart, foot, lumps, gone, dim, cam, cell);
         }
-        crack(out, pose, blocks, level, known, finger, heart, looks, now, cam, cell, menders);
+    }
+
+    /**
+     * Where the lump at {@code t} of a finger torn away is {@code a} ticks after: it convulses, its clasp opens off the
+     * heart, it whips back out about its foot (the base first, the tip after it, overshooting and settling), then it
+     * is dragged slowly down into the floor it grew from as if reeled into its root, its lumps sliding down its length
+     * and under.
+     */
+    private static double[] recoil(Grip.Finger finger, int[] heart, double[] foot, double t, double a) {
+        double u = t - 1.25 * smooth((a - 18) / (RECOIL - 22));
+        if (u < 0) {
+            return new double[]{foot[0], foot[1] + u * 2.5, foot[2]}; // down into the floor at its root
+        }
+        double[] p = finger.at(u, heart);
+        int[] o = finger.out();
+        double ox = o[0] / Math.sqrt(2), oz = o[1] / Math.sqrt(2);
+        double shudder = 0.09 * smooth(a / 3) * (1 - smooth((a - 10) / 8));
+        double s1 = Math.sin(a * 2.7 + u * 11), s2 = Math.sin(a * 3.3 + u * 7 + 1.3);
+        p[0] += ox * shudder * s1;
+        p[2] += oz * shudder * s1;
+        p[1] += 0.6 * shudder * s2;
+        double open = smooth((a - 6) / 8) * Math.max(0, u - 0.5) / 0.5; // its clasp opens off the heart
+        p[0] += ox * 0.5 * open;
+        p[2] += oz * 0.5 * open;
+        p[1] += 0.3 * open;
+        double whip = 1.1 * smooth((a - 12 - 3 * u) / 4) + 0.25 * Math.sin(Math.PI * smooth((a - 15 - 3 * u) / 8));
+        double along = (p[0] - foot[0]) * ox + (p[2] - foot[2]) * oz, up = p[1] - foot[1];
+        double c = Math.cos(whip), s = Math.sin(whip), turned = along * c + up * s;
+        p[0] += (turned - along) * ox;
+        p[2] += (turned - along) * oz;
+        p[1] = foot[1] + Math.max(0.1, up * c - along * s);
+        return p;
+    }
+
+    /**
+     * Where a finger tore back into the floor, {@code a} ticks after: the floor round its root torn up and settling
+     * back (its own blocks' copies), then a raw wound in the floor where its foot was, the creature's oil welling out
+     * of it over the floor; the wound stays.
+     */
+    private static void wound(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, ClientLevel level,
+                              WorldLairClient.Known known, Grip.Finger finger, double a, double now, Vec3 cam,
+                              BlockPos.MutableBlockPos cell) {
+        int[] f = finger.points().get(finger.points().size() - 1);
+        List<int[]> torn = new java.util.ArrayList<>(finger.roots());
+        torn.add(0, f);
+        Random random = new Random(known.seed * 41 + finger.corner());
+        for (int i = 0; i < torn.size(); i++) {
+            int[] c = torn.get(i);
+            float tilt = (random.nextBoolean() ? 1 : -1) * (0.7f + 0.4f * random.nextFloat());
+            float yaw = random.nextInt(4) * (float) (Math.PI / 2);
+            double rise = 0.3 * smooth((a - 13 - 1.5 * i) / 4) * (1 - smooth((a - 19 - 1.5 * i) / 22));
+            BlockPos under = new BlockPos(known.x + c[0], known.y + c[1] - 1, known.z + c[2]);
+            BlockState floor = level.getBlockState(under);
+            if (rise > 0.004 && floor.isSolidRender(level, under)) {
+                double[] p = {under.getX() + 0.5, under.getY() + 0.5 + rise, under.getZ() + 0.5};
+                lump(out, pose, blocks, floor, p, 1, 1, yaw, tilt * (float) rise, LevelRenderer.getLightColor(level, under.above()), cam);
+            }
+        }
+        double open = smooth((a - 22) / 40);
+        if (open <= 0) {
+            return;
+        }
+        double[] mid = {known.x + f[0] + 0.5, known.y + f[1], known.z + f[2] + 0.5};
+        int light = light(level, new double[]{mid[0], mid[1] + 0.3, mid[2]}, cell);
+        BlockState raw = TremorBlocks.LAIR_GRIP.get().defaultBlockState().setValue(LairGripBlock.CRACK, Grip.BURST);
+        BlockState oil = TremorBlocks.OIL_MASS.get().defaultBlockState();
+        for (int i = 0; i < 4; i++) { // raw flesh in the hole where its foot was
+            double ang = random.nextDouble() * 6.283, r = 0.08 + 0.14 * random.nextDouble();
+            double[] q = {mid[0] + Math.cos(ang) * r, mid[1] + 0.012 * i, mid[2] + Math.sin(ang) * r};
+            double size = (0.26 + 0.12 * random.nextDouble()) * open;
+            lump(out, pose, blocks, raw, q, size, 0.06 + 0.05 * open, (float) ang, 0, light, cam);
+        }
+        for (int i = 0; i < 6; i++) { // its oil welling out over the floor, slowly swelling and ebbing
+            double ang = random.nextDouble() * 6.283, r = (0.2 + 0.5 * random.nextDouble()) * open;
+            double ooze = 1 + 0.08 * Math.sin(now * 0.09 + i * 1.7);
+            double[] q = {mid[0] + Math.cos(ang) * r, mid[1] + 0.004 + 0.003 * i, mid[2] + Math.sin(ang) * r};
+            double size = (0.22 + 0.22 * random.nextDouble()) * open * ooze;
+            lump(out, pose, blocks, oil, q, size, 0.04, (float) ang, 0, light, cam);
+        }
+    }
+
+    /**
+     * A lump of a finger withering where it stood, {@code a} ticks after it broke away: its light dies ({@code dim});
+     * it dries from the tip toward its foot, a dead skin growing over it a corner at a time; in pieces of three lumps,
+     * the tip's first, it comes apart, drops to the floor tumbling a little and sinks into it.
+     */
+    private static void withered(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, ClientLevel level,
+                                 Grip.Finger finger, int[] heart, double[] foot, int k, int lumps, double size,
+                                 float yaw, float tilt, double a, double dim, Vec3 cam, BlockPos.MutableBlockPos cell) {
+        double t = k / (double) (lumps - 1);
+        double[] p = finger.at(t, heart);
+        int piece = (lumps - 1 - k) / 3;
+        double fall = a - FALL - NEXT_PIECE * piece;
+        if (fall > 0) {
+            int top = lumps - 1 - 3 * piece;
+            double[] c = finger.at(Math.max(0, top - 1) / (double) (lumps - 1), heart);
+            double land = Math.sqrt(2 * Math.max(0, c[1] - foot[1] - 0.25) / GRAVITY), in = Math.min(fall, land);
+            double turn = Math.min(1.1, 0.09 * in) * ((piece & 1) == 0 ? 1 : -1), drift = 0.15 * in / Math.max(1, land);
+            int[] o = finger.out();
+            double ox = o[0] / Math.sqrt(2), oz = o[1] / Math.sqrt(2);
+            double along = (p[0] - c[0]) * ox + (p[2] - c[2]) * oz, up = p[1] - c[1];
+            double cs = Math.cos(turn), sn = Math.sin(turn), turned = along * cs + up * sn;
+            p[0] += (turned - along + drift) * ox;
+            p[2] += (turned - along + drift) * oz;
+            p[1] = c[1] - 0.5 * GRAVITY * in * in + up * cs - along * sn - Math.max(0, fall - land) * SINK;
+        }
+        if (p[1] + size / 2 < foot[1]) {
+            return; // swallowed by the floor
+        }
+        int light = dimmed(light(level, p, cell), dim);
+        double dry = smooth((a - 10 - 46 * (1 - t)) / 6);
+        double own = size * (1 - 0.12 * dry);
+        lump(out, pose, blocks, TremorBlocks.LAIR_GRIP.get().defaultBlockState(), p, own, own, yaw, tilt, light, cam);
+        if (dry > 0) {
+            double skin = size * (0.82 + 0.3 * dry); // turned a little from it: its corners come through first
+            lump(out, pose, blocks, DRIED, p, skin, skin, yaw + 0.3f, tilt, light, cam);
+        }
+    }
+
+    /**
+     * A withering finger's cracks: once dry, dark cracks open round it where its pieces will part, the tip's first;
+     * a piece dropping away takes its crack with it; where a piece sinks, the oil of the floor wells round it and closes.
+     */
+    private static void cracks(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, ClientLevel level,
+                               Grip.Finger finger, int[] heart, double[] foot, int lumps, double a, double dim, Vec3 cam,
+                               BlockPos.MutableBlockPos cell) {
+        BlockState dark = TremorBlocks.LAIR_GRIP.get().defaultBlockState().setValue(LairGripBlock.CRACK, Grip.BURST);
+        BlockState oil = TremorBlocks.OIL_MASS.get().defaultBlockState();
+        int[] o = finger.out();
+        double ox = o[0] / Math.sqrt(2), oz = o[1] / Math.sqrt(2), px = -oz, pz = ox;
+        int pieces = (lumps + 2) / 3;
+        for (int j = 0; j < pieces; j++) {
+            int top = lumps - 1 - 3 * j, low = top - 2;
+            double fall = a - FALL - NEXT_PIECE * j;
+            if (low > 0) {
+                double tj = (low - 0.5) / (lumps - 1);
+                double open = smooth((a - 48 - 2 * j) / 8) * (1 - smooth(fall / 3));
+                if (open > 0) {
+                    double[] q = finger.at(tj, heart);
+                    double r = Grip.thickness(tj) * 0.42;
+                    int light = dimmed(light(level, q, cell), dim);
+                    for (int i = 0; i < 4; i++) {
+                        double ang = i * Math.PI / 2 + 0.4 * j;
+                        double[] e = {q[0] + (ox * Math.cos(ang) + px * Math.sin(ang)) * r, q[1] + 0.03 * (i - 1.5),
+                                q[2] + (oz * Math.cos(ang) + pz * Math.sin(ang)) * r};
+                        lump(out, pose, blocks, dark, e, TEXEL * 1.5 * open, TEXEL * 0.9 * open, (float) ang, 0, light, cam);
+                    }
+                }
+            }
+            if (fall > 0) {
+                double[] c = finger.at(Math.max(0, top - 1) / (double) (lumps - 1), heart);
+                double land = Math.sqrt(2 * Math.max(0, c[1] - foot[1] - 0.25) / GRAVITY);
+                double sunk = Math.max(0, fall - land) * SINK, well = Math.sin(Math.PI * Math.min(1, sunk / 0.9));
+                if (sunk > 0 && well > 0.02) {
+                    double[] m = {c[0] + ox * 0.15, foot[1], c[2] + oz * 0.15};
+                    int light = light(level, new double[]{m[0], m[1] + 0.3, m[2]}, cell);
+                    for (int i = 0; i < 3; i++) {
+                        double ang = i * 2.1 + j;
+                        double[] q = {m[0] + Math.cos(ang) * 0.22, m[1] + 0.004 + 0.003 * i, m[2] + Math.sin(ang) * 0.22};
+                        lump(out, pose, blocks, oil, q, 0.42 * well, 0.04, (float) ang, 0, light, cam);
+                    }
+                }
+            }
+        }
+    }
+
+    /** A packed light {@code light} dimmed by {@code by} (0 to 1: all but a little of it gone at 1). */
+    private static int dimmed(int light, double by) {
+        if (by <= 0) {
+            return light;
+        }
+        double keep = 1 - 0.85 * by;
+        return LightTexture.pack((int) Math.round(LightTexture.block(light) * keep),
+                (int) Math.round(LightTexture.sky(light) * keep));
     }
 
     /**
@@ -263,20 +475,6 @@ public final class LairGrip {
                     from.z + (to[2] - from.z) * f};
             lump(out, pose, blocks, flesh, q, 0.1, 0.1, s, 0, LightTexture.FULL_BRIGHT, cam); // lit from the crack
         }
-    }
-
-    /** Where the finger's lump at {@code t} lies, lifting off the heart ({@code lift}) and sinking into the floor ({@code sink}) as it lets go. */
-    private static double[] place(Grip.Finger finger, int[] heart, double t, double lift, double sink) {
-        double[] p = finger.at(t, heart);
-        if (lift > 0) {
-            double off = lift * Math.max(0, t - 0.55) / 0.45;
-            int[] o = finger.out();
-            p[0] += o[0] * 0.5 * off;
-            p[1] += 0.25 * off;
-            p[2] += o[1] * 0.5 * off;
-        }
-        p[1] -= 3.8 * sink;
-        return p;
     }
 
     /** One lump: a block's model scaled {@code size} across and {@code high} up, turned, its middle at {@code p}. */
