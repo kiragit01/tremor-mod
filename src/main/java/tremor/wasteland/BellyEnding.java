@@ -93,8 +93,6 @@ public final class BellyEnding {
     static final double RISE_OUT = 1.5, RISE_SPAN = 2.5;
     /** The half-out ones hold there this long (ticks) before the rest of them comes up. */
     static final int HALF_HOLD = 30;
-    /** Blocks the lake swallowed, left stranded on its bed: at least this many, at most twice as many. */
-    static final int STRANDED = 7;
     /** Black specks drip off one risen for this long (ticks), thinning out. */
     static final int DRIP_TICKS = 80;
     /** The stretch of shore the mobs come up along, round the player's arrival (blocks of the edge). */
@@ -250,7 +248,6 @@ public final class BellyEnding {
         WastelandScene.FarStair far;
         double[] pose;
         int cover;
-        final List<net.minecraft.world.entity.Display.BlockDisplay> stranded = new ArrayList<>();
         int arrivedAt = -1;
         double phaseOfEdge, arriveAngle;
         final List<Riser> risers = new ArrayList<>();
@@ -739,7 +736,6 @@ public final class BellyEnding {
         }
         layCaches(e, level, player, ShoreCaches.things(Belly.itemsOf(player.server, player.getUUID()),
                 BellyLayout.mix(e.seed, 8)), olds);
-        strand(e, level, player);
         // Last, on the ground as it lies now: the oil standing over the lower terraces, going down as the black lifts.
         if (e.draining != null) {
             e.draining.start(level, f.x() + (WastelandScene.FAR_STEPS - 1) * f.dx(), f.z() + (WastelandScene.FAR_STEPS - 1) * f.dz());
@@ -751,36 +747,6 @@ public final class BellyEnding {
                 player.getInventory().setItem(hand, lure); // in the hand, its bar in sight
             } else if (!player.getInventory().add(lure)) {
                 player.drop(lure, false);
-            }
-        }
-    }
-
-    /**
-     * Blocks the lake swallowed, left stranded on its drained bed between the oil and the old shore, most of them in
-     * sight of the arrival, each half sunk and tipped its own way ({@link ShoreCaches#strand}).
-     */
-    private static void strand(Event e, ServerLevel level, ServerPlayer player) {
-        Random random = new Random(BellyLayout.mix(e.seed, 9));
-        ServerLevel home = player.server.getLevel(e.m.fromLevel);
-        List<net.minecraft.world.level.block.state.BlockState> ground = home == null ? List.of()
-                : ShoreCaches.groundAt(home, BlockPos.containing(e.m.fromPos));
-        int n = STRANDED + random.nextInt(STRANDED + 1);
-        for (int i = 0; i < n; i++) {
-            double angle = e.arriveAngle + (i < n * 2 / 3 ? (random.nextDouble() - 0.5) * 1.6 : random.nextDouble() * 2 * Math.PI);
-            double inner = WastelandScene.drainedOuter(angle, e.phaseOfEdge);
-            double out = PoolEdge.outer(angle, e.phaseOfEdge) - inner;
-            double r = inner + 1 + (out - 3) * random.nextDouble();
-            double x = e.holeX + 0.5 + Math.cos(angle) * r, z = e.holeZ + 0.5 + Math.sin(angle) * r;
-            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
-            long seed = random.nextLong(), second = random.nextLong();
-            if (WastelandScene.ringTop(level, bx, bz) == Integer.MIN_VALUE
-                    || Math.hypot(x - player.getX(), z - player.getZ()) < 3) {
-                continue; // a crack, a pool, the player's own hole
-            }
-            e.stranded.add(ShoreCaches.strand(level, x, z, seed, ground));
-            // Now and then a second beside it, as it came apart.
-            if ((second & 7) < 2 && WastelandScene.ringTop(level, bx + 1, bz) != Integer.MIN_VALUE) {
-                e.stranded.add(ShoreCaches.strand(level, x + 1, z, second, ground));
             }
         }
     }
@@ -1409,8 +1375,6 @@ public final class BellyEnding {
             }
         }
         e.risers.clear();
-        e.stranded.forEach(net.minecraft.world.entity.Entity::discard);
-        e.stranded.clear();
         if (player != null) {
             for (Blot b : e.blots) {
                 stain(player, b.id, b.x, b.y, b.z, b.start, 0, 0, b.hold); // gone under the black
