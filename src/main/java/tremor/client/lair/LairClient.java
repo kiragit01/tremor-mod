@@ -66,6 +66,7 @@ public final class LairClient {
         game.addListener(LairPaint::onRenderLevelStage);
         game.addListener(WorldLairClient::onClientTick);
         game.addListener(LairVeins::onRenderLevelStage);
+        game.addListener(LairKnots::onRenderLevelStage);
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
     }
