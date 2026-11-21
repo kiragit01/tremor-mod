@@ -23,8 +23,9 @@ class LairCellsTest {
             int mouthX = 1000 + (int) (seed % 16), mouthZ = -333;
             Set<Long> seen = new HashSet<>();
             int[] count = {0};
-            for (int cx = (mouthX + shape.min[0] - 1) >> 4; cx <= (mouthX + shape.max[0] + 1) >> 4; cx++) {
-                for (int cz = (mouthZ + shape.min[2] - 1) >> 4; cz <= (mouthZ + shape.max[2] + 1) >> 4; cz++) {
+            // The piece's box round its seal (LairStructure.Piece): every chunk it touches carves its part.
+            for (int cx = (mouthX + shape.min[0] - LairCells.SEAL) >> 4; cx <= (mouthX + shape.max[0] + LairCells.SEAL) >> 4; cx++) {
+                for (int cz = (mouthZ + shape.min[2] - LairCells.SEAL) >> 4; cz <= (mouthZ + shape.max[2] + LairCells.SEAL) >> 4; cz++) {
                     int minX = (cx << 4) - mouthX, minZ = (cz << 4) - mouthZ;
                     boolean[] air = {false};
                     cells.in(minX, minZ, minX + 15, minZ + 15, i -> {

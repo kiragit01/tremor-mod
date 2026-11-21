@@ -1,0 +1,92 @@
+# lairqa: with the real death off a player who drowns in the Depth is sent home: are they alive there 30 s after?
+# proto/trialedge's run 11:34 (trialedge-flight2.txt): taken at the drowning blow that would have killed, home, then
+# 11 s later "Dev fell from a high place": its script's next part had put Dev at 0.5 80 0.5, 17 blocks up. The same
+# here: the wasteland on into the Depth (a flight east on elytra until the border's oil takes them from the air, as
+# there), nobody swims in the Depth, the air runs out once its first frame is over; home, the health told; 9 s on, the
+# same 17 blocks' fall; the health 5 s and 30 s after.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairqa-drown.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd difficulty normal
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor depth autopilot off
+config trial.realDeath false
+wait 40
+log --- before: the health
+cmd data get entity @s Health
+log --- the wasteland, a flight east from the calm, on into the Depth
+cmd tremor wasteland enter 235 depth
+waitfor 300 wasteland: CALM
+waitchunks
+cmd item replace entity @s armor.chest with elytra
+cmd item replace entity @s hotbar.0 with firework_rocket 64
+cmd tp @s ~ ~25 ~ -90 -12
+wait 4
+press jump
+wait 2
+release
+look -90 -12
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+hold use 1
+wait 24
+waitfor 600 depth: VOID
+log --- the Depth: nobody swims, the air runs out after its first frame
+cmd tremor depth at 70
+waitfor 400 depth: ROUTE
+waitfor 1200 depth: CAUGHT
+waitfor 200 swallowed you
+log --- home: the health
+cmd data get entity @s Health
+cmd data get entity @s Pos
+wait 180
+log --- 9 s on: the fall trialedge's script gave (17 blocks)
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+wait 100
+cmd data get entity @s Health
+wait 500
+log --- 30 s after coming home
+cmd data get entity @s Health
+cmd data get entity @s Pos
+quit

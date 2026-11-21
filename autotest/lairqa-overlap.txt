@@ -1,0 +1,93 @@
+# lairqa: a lair forming where things of the world stand that are not whole blocks (the owner, 2026-11-21: a pointed
+# dripstone stood stuck in its floor). On the test bed of lairlook-end.txt (seed 21, mouth 545 101 610) a cave of the
+# world's is cut first across where its passage will run by way point 98 (608 68 568): 19 long, 5 high, its floor and
+# walls set with pointed dripstone up and hanging, moss carpets, cobwebs, glow lichen, a dead bush on sand. Shots of it
+# before the lair forms and after, from the cave's east end and from the passage; the seal round the passage (3 deep)
+# builds the cave up where it meets the lair, nothing of it left stuck in the lair's rock nor floating.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairqa-overlap.txt -Ptremor_autotest_world=lairqa-overlap
+#      -Ptremor_autotest_fresh=true -Ptremor_autotest_timeout=900
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback true
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+log --- the world's cave across where the passage will run, and what stands in it
+cmd fill 600 67 566 618 71 570 minecraft:cave_air
+cmd setblock 602 67 568 minecraft:pointed_dripstone[vertical_direction=up]
+cmd setblock 607 67 567 minecraft:pointed_dripstone[vertical_direction=up]
+cmd setblock 610 67 569 minecraft:pointed_dripstone[vertical_direction=up]
+cmd setblock 605 71 568 minecraft:pointed_dripstone[vertical_direction=down]
+cmd setblock 609 71 567 minecraft:pointed_dripstone[vertical_direction=down]
+cmd fill 611 67 566 614 67 570 minecraft:moss_carpet
+cmd setblock 606 69 566 minecraft:cobweb
+cmd setblock 612 70 570 minecraft:cobweb
+cmd setblock 603 69 566 minecraft:glow_lichen[north=true]
+cmd setblock 608 70 570 minecraft:glow_lichen[south=true]
+cmd setblock 616 66 568 minecraft:sand
+cmd setblock 616 67 568 minecraft:dead_bush
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd gamemode creative
+cmd tp @s 617.5 68.2 568.5 90 10
+wait 100
+waitchunks
+wait 40
+hud off
+screenshot a_cave_before_from_its_east_end
+cmd tp @s 609.5 68.2 572.5 180 20
+wait 20
+screenshot a_cave_before_from_the_south
+hud on
+log --- the lair forms
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+wait 40
+log --- what is at each thing's place now (a say for each, its block named)
+cmd execute if block 602 67 568 minecraft:pointed_dripstone run say 602 67 568 still pointed dripstone
+cmd execute if block 607 67 567 minecraft:pointed_dripstone run say 607 67 567 still pointed dripstone
+cmd execute if block 610 67 569 minecraft:pointed_dripstone run say 610 67 569 still pointed dripstone
+cmd execute if block 605 71 568 minecraft:pointed_dripstone run say 605 71 568 still pointed dripstone
+cmd execute if block 609 71 567 minecraft:pointed_dripstone run say 609 71 567 still pointed dripstone
+cmd execute if block 606 69 566 minecraft:cobweb run say 606 69 566 still cobweb
+cmd execute if block 612 70 570 minecraft:cobweb run say 612 70 570 still cobweb
+cmd execute if block 603 69 566 minecraft:glow_lichen run say 603 69 566 still glow lichen
+cmd execute if block 608 70 570 minecraft:glow_lichen run say 608 70 570 still glow lichen
+cmd execute if block 616 67 568 minecraft:dead_bush run say 616 67 568 still dead bush
+cmd execute if block 611 67 568 minecraft:moss_carpet run say 611 67 568 still moss carpet
+cmd execute if block 614 67 568 minecraft:moss_carpet run say 614 67 568 still moss carpet
+cmd execute if block 607 67 567 minecraft:stone run say 607 67 567 now stone
+cmd execute if block 607 67 567 tremor:oiled_stone run say 607 67 567 now oiled stone
+cmd execute if block 607 67 567 minecraft:cave_air run say 607 67 567 now the lair's air
+cmd execute if block 603 69 566 minecraft:stone run say 603 69 566 now stone
+cmd execute if block 606 69 566 minecraft:stone run say 606 69 566 now stone
+cmd tp @s 617.5 68.2 568.5 90 10
+wait 40
+hud off
+screenshot b_cave_after_from_its_east_end
+cmd tp @s 616.5 68.2 568.5 90 25
+wait 20
+screenshot b_cave_after_from_its_east_end_down
+cmd tremor worldlair go way 98
+wait 30
+screenshot b_passage_after_where_the_cave_crossed
+cmd tremor worldlair go way 98 in
+wait 30
+screenshot b_passage_after_looking_back
+hud on
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+quit

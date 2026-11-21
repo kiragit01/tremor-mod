@@ -22,7 +22,7 @@ public final class LairShape {
     public static final int MOUTH_CLEAR = 5;
     /** The mouth's bowl is this deep where the descent comes up into it, about, and at most. */
     static final int BOWL = 4, BOWL_MOST = 6;
-    /** Of the cells of {@link #air}: the heart's cave, which never closes. */
+    /** Of the cells of {@link #air}: the heart's cave, which closes by its own order (it squeezes in on its door). */
     public static final int HEART = -1;
 
     /** One cave: a ragged round room, its floor rising toward the rim, the wall bending over into a low dome. */
@@ -208,6 +208,7 @@ public final class LairShape {
         this.descent = descent;
         carve(random, seed);
         pockets(random, cacheCount);
+        level();
         sleepers(random, sleeperCount, sentryCount);
         socket(random);
         veins(random);
@@ -367,7 +368,7 @@ public final class LairShape {
             // Never under a block and a half: narrower, the floors of two steps no longer meet and the way breaks.
             double radius = Math.max(1.5, (i >= descent ? 1.65 : 1.85) + 0.3 * Math.sin(i * 0.37 + p1)
                     + 0.2 * Math.sin(i * 0.13 + p2));
-            // The way's own air before its foot is the heart's cave's (its doorway): it does not close.
+            // The way's own air before its foot is the heart's cave's (its doorway): it closes with the cave.
             int level = i < foot ? HEART : i;
             ball(level, p[0], p[1], p[2], radius + 0.25 * random.nextDouble(), i);
             if (i + 2 < route.size()) {
@@ -376,6 +377,49 @@ public final class LairShape {
             }
         }
         bowl(new Random(SeedMix.of(seed, 0xB0)));
+    }
+
+    /**
+     * No floor two or more over the floor beside it, where a runner can walk into it: where two stretches of the way
+     * meet at a bend as it climbs, or a passage meets its cave's floor, each column's floor was its own nearest point's
+     * and the step between came to be two (a runner going out ran into it and was stopped dead). The higher floor is
+     * dug down a block at a time till the step is one, and so on round it; a step up from the low edge of a passage,
+     * two high, gets the room to jump. The bowl's own ragged steps stand (and the stair up its side). A score of cells a lair, none taken away.
+     */
+    /** The bowl's reach about the mouth, across and down. */
+    private static final int MOUTH = BOWL_MOST + 6;
+
+    private void level() {
+        int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (boolean dug = true; dug; ) {
+            dug = false;
+            for (long k : new ArrayList<>(air.keySet())) {
+                int[] c = cell(k);
+                int x = c[0], y = c[1], z = c[2];
+                if (air(x, y - 1, z) || !air(x, y + 1, z) || y >= -BOWL_MOST && x * x + z * z < MOUTH * MOUTH) {
+                    continue; // not a floor with room to stand, or in the mouth's bowl
+                }
+                int run = 2;
+                while (air(x, y + run, z)) {
+                    run++;
+                }
+                for (int[] d : sides) {
+                    int nx = x + d[0], nz = z + d[1], up = 0;
+                    while (up < run && !air(nx, y + up, nz)) {
+                        up++;
+                    }
+                    if (up >= 2 && up < run) {
+                        air.put(key(nx, y + up - 1, nz), air.get(key(nx, y + up, nz)));
+                        dug = true;
+                    } else if (up == 1 && run == 2 && air(nx, y + 2, nz) && !air(x, y + 3, z)) {
+                        // A step up from a floor with no room to jump (the low edge of a passage): room over it.
+                        air.put(key(x, y + 2, z), air.get(k));
+                        dug = true;
+                        break;
+                    }
+                }
+            }
+        }
     }
 
     private boolean deep(double x, double z) {
@@ -875,7 +919,7 @@ public final class LairShape {
     /**
      * Where the closing must come to to take someone at {@code (x, y, z)} (feet): {@link #level} on the way or within
      * {@code onWay} of it; else, off the way (in a shaft or a nook of their own), the nearest point of the way, never
-     * short of its {@link #foot} (the heart's cave does not close: the closing follows them from its door).
+     * short of its {@link #foot} (the heart's cave closes by its own order: the closing follows them from its door).
      */
     public int chased(double x, double y, double z, double onWay) {
         int at = level(x, y, z, onWay);

@@ -87,4 +87,46 @@ class ClosingTest {
         assertTrue(front - before > 4 * first, "it gathers speed");
         assertTrue(Closing.SET_OUT >= 40 && Closing.SET_OUT <= 60, "two or three seconds after the node is taken");
     }
+
+    @Test
+    void theHeartsCaveSqueezesInOnItsDoorAndOneWhoRunsAtOnceIsNeverReached() {
+        for (long seed = 1; seed <= 20; seed++) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            java.util.Map<Long, Double> at = Closing.squeeze(shape, seed);
+            assertTrue(at.size() > 1000, "the whole cave, seed " + seed);
+            double[] door = shape.route.get(shape.foot);
+            double nearDoor = Double.MAX_VALUE, far = Double.MAX_VALUE;
+            for (java.util.Map.Entry<Long, Double> e : at.entrySet()) {
+                int[] c = LairShape.cell(e.getKey());
+                assertTrue(e.getValue() >= shape.foot - Closing.RUN_UP - 1e-9 && e.getValue() <= shape.foot + 1e-9);
+                double d = Math.hypot(c[0] - door[0], c[2] - door[2]);
+                if (d > 2 * shape.heart.radius - 3) {
+                    far = Math.min(far, -e.getValue()); // the farthest cells' latest
+                }
+                if (d < 2.5 && c[1] - shape.heart.floorAt(c[0], c[2]) < 2) {
+                    nearDoor = Math.min(nearDoor, e.getValue()); // the door's floor, its earliest
+                }
+            }
+            assertTrue(nearDoor > -far, "the door last, seed " + seed + ": " + nearDoor + " against " + -far);
+            // A runner from beside the heart straight to the door at a sprint (0.28 a tick), off at once: never in a
+            // cell the front has passed, the front crossing the cave as Closing.step crosses it.
+            double front = shape.foot - Closing.RUN_UP;
+            double x = shape.heart.x + 0.5 + 2.5 * (shape.heart.x - door[0]) / Math.max(1, Math.hypot(shape.heart.x - door[0], shape.heart.z - door[2]));
+            double z = shape.heart.z + 0.5 + 2.5 * (shape.heart.z - door[2]) / Math.max(1, Math.hypot(shape.heart.x - door[0], shape.heart.z - door[2]));
+            for (int tick = 0; tick < Closing.SET_OUT + Closing.CROSS; tick++) {
+                if (tick >= Closing.SET_OUT) {
+                    front = Closing.step(front, LairShape.HEART, tick - Closing.SET_OUT, 0.17, 1);
+                }
+                double dx = door[0] + 0.5 - x, dz = door[2] + 0.5 - z, d = Math.hypot(dx, dz);
+                if (d < 0.5) {
+                    break;
+                }
+                x += dx / d * Math.min(d, 0.28);
+                z += dz / d * Math.min(d, 0.28);
+                int cx = (int) Math.floor(x), cz = (int) Math.floor(z);
+                Double mine = at.get(LairShape.key(cx, shape.floorNear(cx, shape.heart.y + 1, cz), cz));
+                assertTrue(mine == null || front < mine + 0.6, "seed " + seed + ": reached at tick " + tick);
+            }
+        }
+    }
 }

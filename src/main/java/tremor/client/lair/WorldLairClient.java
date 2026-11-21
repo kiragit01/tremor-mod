@@ -259,8 +259,14 @@ public final class WorldLairClient {
         LairShape shape = best.shape();
         double x = px - best.x, y = py - best.y, z = pz - best.z;
         int i = (int) shape.nearestRoute(x - 0.5, y, z - 0.5)[0], last = shape.route.size() - 1;
-        // The farthest of the next few points seen from here through the lair's air: one behind a bend's corner
-        // walks its walker into the wall.
+        java.util.Set<Long> socket = new java.util.HashSet<>();
+        shape.socket.forEach(c -> socket.add(LairShape.key(c[0], c[1], c[2])));
+        // The way's first points stand on the socket: going out, a walker makes for the first one past it.
+        while (!in && i < last && Math.hypot(shape.route.get(i)[0] - shape.heart.x, shape.route.get(i)[2] - shape.heart.z) < 3) {
+            i++;
+        }
+        // The farthest of the next few points it could walk straight to through the lair's air (its whole height
+        // clear, the socket's blocks not): one behind a bend's corner, or over a step, walks its walker into the wall.
         int to = Math.max(0, Math.min(last, i + (in ? -1 : 1)));
         for (int k = 2; k <= ahead; k++) {
             int j = Math.max(0, Math.min(last, i + (in ? -k : k)));
@@ -270,7 +276,10 @@ public final class WorldLairClient {
             for (double t = 0.6; t < d && seen; t += 0.4) {
                 int cx = (int) Math.floor(x + dx * t / d), cz = (int) Math.floor(z + dz * t / d);
                 double cy = y + dy * t / d;
-                seen = shape.air(cx, (int) Math.floor(cy + 0.6), cz) || shape.air(cx, (int) Math.floor(cy + 1.6), cz);
+                for (double up : new double[]{0.6, 1.6}) {
+                    long cell = LairShape.key(cx, (int) Math.floor(cy + up), cz);
+                    seen &= shape.air.containsKey(cell) && !socket.contains(cell);
+                }
             }
             if (!seen) {
                 break;
@@ -278,7 +287,19 @@ public final class WorldLairClient {
             to = j;
         }
         double[] p = shape.route.get(to);
-        return new double[]{best.x + p[0] + 0.5, best.y + p[1] + 1.62, best.z + p[2] + 0.5};
+        double tx = p[0] + 0.5, tz = p[2] + 0.5;
+        if (!in) {
+            // By the socket with that point on its far side: round it, past its side nearer the way.
+            double hx = shape.heart.x + 0.5, hz = shape.heart.z + 0.5, ax = x - hx, az = z - hz, r = Math.hypot(ax, az);
+            double bx = tx - x, bz = tz - z, b2 = bx * bx + bz * bz;
+            double t = b2 < 1e-9 ? 0 : Math.max(0, Math.min(1, -(ax * bx + az * bz) / b2));
+            if (r < 4.5 && Math.hypot(ax + t * bx, az + t * bz) < Math.min(2.2, r - 0.3)) {
+                double a = Math.atan2(az, ax) + (ax * bz - az * bx >= 0 ? 1 : -1) * Math.PI / 2;
+                tx = hx + 3.6 * Math.cos(a);
+                tz = hz + 3.6 * Math.sin(a);
+            }
+        }
+        return new double[]{best.x + tx, best.y + p[1] + 1.62, best.z + tz};
     }
 
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
