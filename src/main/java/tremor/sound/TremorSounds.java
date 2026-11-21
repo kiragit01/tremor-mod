@@ -96,6 +96,14 @@ public final class TremorSounds {
     public static final DeferredHolder<SoundEvent, SoundEvent> ECHO_CHARGE = register("entity.tremor.echo.charge");
     /** Its echo found the player who hears it: a dull knock from below (to them only). */
     public static final DeferredHolder<SoundEvent, SoundEvent> ECHO_FOUND = register("entity.tremor.echo.found");
+    /** A crack opening down a finger of the grip on a lair's heart, and the next point of it lighting. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> GRIP_SPLIT = register("block.tremor.lair_grip.split");
+    /** A point of the grip struck open: the crunch under its wet break. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> GRIP_BURST = register("block.tremor.lair_grip.burst");
+    /** A finger of the grip tearing away and sinking into the floor. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> GRIP_TEAR = register("block.tremor.lair_grip.tear");
+    /** A small one mending the grip: flesh growing shut, wet. */
+    public static final DeferredHolder<SoundEvent, SoundEvent> GRIP_MEND = register("block.tremor.lair_grip.mend");
 
     public static void register(IEventBus modBus) {
         SOUNDS.register(modBus);

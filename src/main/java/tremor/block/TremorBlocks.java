@@ -336,6 +336,22 @@ public final class TremorBlocks {
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
 
+    /**
+     * The grip on a lair's heart ({@link LairGripBlock}): only its lit points burst, struck with a pickaxe; never
+     * broken as a block. The break sound of a point bursting is wet flesh (its crunch is played with it).
+     */
+    public static final DeferredBlock<LairGripBlock> LAIR_GRIP = BLOCKS.registerBlock("lair_grip", LairGripBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .strength(-1.0F, BLAST_PROOF)
+                    .lightLevel(LairGripBlock::light)
+                    .emissiveRendering((state, level, pos) -> LairGripBlock.glows(state))
+                    .noOcclusion()
+                    .sound(SoundType.SCULK)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
     /** What a {@link #QUICKSAND} was. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuicksandBlockEntity>>
             QUICKSAND_ENTITY = BLOCK_ENTITIES.register("quicksand",
