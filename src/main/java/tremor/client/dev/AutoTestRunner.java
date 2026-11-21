@@ -1014,6 +1014,9 @@ final class AutoTestRunner {
                     report.error("script line " + step.line() + ": " + e.getMessage() + " [" + step.source() + "]");
                 }
             }
+            case WAITMINI -> {
+                return false;
+            }
             case WAITFOR -> {
                 // Script.parse has compiled the regex once already, so this cannot fail.
                 waitFor = new WaitFor(Script.waitforPattern(step.text()));
@@ -1065,6 +1068,33 @@ final class AutoTestRunner {
                 if (b.isDone()) {
                     bench = null;
                     writeBench(b.result(), true);
+                    return true;
+                }
+                return false;
+            }
+            case WAITMINI -> {
+                int age = Integer.parseInt(step.text());
+                tremor.lair.MiniTremor near = null;
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    // Up at that tick and within a blow's reach (one a step beyond it was missed).
+                    if (e instanceof tremor.lair.MiniTremor m && mc.player != null && m.state() == tremor.lair.MiniTremor.UP
+                            && m.stateAge() >= age && m.stateAge() <= age + 1 && mc.player.canInteractWithEntity(m, -0.3)
+                            && (near == null || m.distanceTo(mc.player) < near.distanceTo(mc.player))) {
+                        near = m;
+                    }
+                }
+                if (near != null) {
+                    // Eyes on it, so that a blow struck next lands on it (a turning camera missed it).
+                    double dx = near.getX() - mc.player.getX(), dz = near.getZ() - mc.player.getZ();
+                    double dy = near.getY() + 0.5 - mc.player.getEyeY();
+                    look(mc.player, (float) Math.toDegrees(Math.atan2(-dx, dz)),
+                            (float) Math.toDegrees(-Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
+                    report.line("PASS waitmini " + age + " after " + stepTicks + " ticks: a small one up at tick "
+                            + near.stateAge() + " of its rise");
+                    return true;
+                }
+                if (stepTicks >= step.number()) {
+                    report.error("FAIL waitmini " + age + " after " + step.number() + " ticks");
                     return true;
                 }
                 return false;

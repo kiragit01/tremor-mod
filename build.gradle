@@ -54,6 +54,8 @@ neoForge {
             systemProperty 'tremor.autotest.seed', providers.gradleProperty('tremor_autotest_seed').getOrElse('')
             systemProperty 'tremor.autotest.fresh', providers.gradleProperty('tremor_autotest_fresh').getOrElse('false')
             systemProperty 'tremor.autotest.structures', providers.gradleProperty('tremor_autotest_structures').getOrElse('false')
+            // Optional: trace how the lairs' small ones move, frame by frame (tremor.lair.MotionTrace).
+            systemProperty 'tremor.autotest.minitrace', providers.gradleProperty('tremor_autotest_minitrace').getOrElse('false')
         }
 
         server {

@@ -139,7 +139,7 @@ public final class LairGrip {
      */
     static Held grip(WorldLairClient.Known known) {
         if (known.grip == null) {
-            known.grip = new Held(Grip.fingers(known.shape(), known.seed));
+            known.grip = new Held(Grip.fingers(known.shape(), known.seed, known.more)); // its own, and those its failed raids grew
         }
         return known.grip;
     }

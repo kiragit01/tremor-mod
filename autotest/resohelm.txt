@@ -1,0 +1,123 @@
+# proto/resohelm: the resonant helmet (the owner, 2026-11-21/22). A small one's heart is open only while it strikes
+# (ticks 5..13 of its rise, its bite at 9) and all the while it clings to the grip; a full blow then breaks it, any
+# other glances off. Worn, the helmet shows the shell opening on the lit heart at the strike; to anyone else it strikes
+# shut. The lair of seed 275 on the flat world of sleepknot.txt, the raid's first wave by knot 1.
+#   craft_*  the game's crafter makes the helmet (iron helmet, two tremor shards, two amethyst shards); worn_front
+#   hs_ ns_  one strike seen with the helmet (shell open, heart lit) and without it (shut), frame by frame
+#   g_       a full blow at tick 16 of a rise (after its bite): glances off, dust and a knock
+#   (d)      the same by the damage command at tick 17 (a full blow by the player): glances off
+#   (w)      a hasty blow in the moment (its strength reset by a swapped sword): glances off (the game log says)
+#   k_       a full blow in the moment with the helmet: it breaks; n_ the same without the helmet
+# The game log has a line for every blow ("a blow at a small one at tick ..."). Run:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=resohelm.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 700 96 660 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 275
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+hud off
+log --- craft: the game's crafter makes the helmet
+cmd gamemode adventure
+cmd tp @s 600.5 101 600.5 0 25
+cmd setblock 600 101 603 minecraft:crafter[orientation=north_up]{Items:[{Slot:0b,id:"minecraft:iron_helmet",count:1},{Slot:1b,id:"tremor:tremor_shard",count:1},{Slot:2b,id:"tremor:tremor_shard",count:1},{Slot:3b,id:"minecraft:amethyst_shard",count:1},{Slot:4b,id:"minecraft:amethyst_shard",count:1}]}
+wait 10
+screenshot craft_in
+cmd setblock 601 101 603 minecraft:redstone_block
+wait 20
+screenshot craft_out
+cmd tp @s 600.5 101 602.2 0 25
+wait 10
+cmd execute if items entity @s container.* tremor:resonant_helmet
+cmd item replace entity @s armor.head from entity @s hotbar.0
+cmd item replace entity @s hotbar.0 with minecraft:iron_sword
+cmd execute if items entity @s armor.head tremor:resonant_helmet
+view front 2.5
+wait 5
+screenshot worn_front
+view first
+log --- the raid by knot 1, the helmet worn
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tremor worldlair go knot 1
+wait 10
+cmd tremor worldlair raid
+waitfor 400 WAVE 1
+lookat lair mini
+wait 60
+log --- hs: a strike with the helmet; ns: one without
+waitmini 0 400
+every 1 hs_
+wait 26
+every 0 -
+cmd item replace entity @s armor.head with minecraft:air
+wait 30
+waitmini 0 400
+every 1 ns_
+wait 26
+every 0 -
+cmd item replace entity @s armor.head with tremor:resonant_helmet
+wait 20
+lookat lair off
+log --- g: a full blow at tick 16 of a rise, after its bite
+waitmini 16 400
+every 1 g_
+hold attack 1
+wait 12
+every 0 -
+log --- d: the same as a command's full blow by the player at tick 17 (a swing can lose its aim)
+waitmini 17 400
+cmd damage @e[type=tremor:mini_tremor,sort=nearest,limit=1] 6 minecraft:player_attack by @s
+wait 20
+log --- w: a hasty blow in the moment, its strength reset by a swapped sword
+waitmini 3 400
+cmd item replace entity @s hotbar.0 with minecraft:stone_sword
+waitmini 6 12
+hold attack 1
+wait 30
+log --- k: a full blow in the moment with the helmet
+waitmini 6 400
+every 1 k_
+hold attack 1
+wait 16
+every 0 -
+log --- n: a full blow in the moment without the helmet
+cmd item replace entity @s armor.head with minecraft:air
+wait 30
+waitmini 6 400
+every 1 n_
+hold attack 1
+wait 16
+every 0 -
+cmd tremor worldlair reset
+quit
