@@ -131,6 +131,8 @@ public final class WorldLairs {
         /** How far along the way out the closing has come (points of the shape's route), and whether it is moving. */
         double front;
         boolean running;
+        /** The front as its players were last told of it ({@link #front}; 0: not closing). */
+        double told;
         /** Blocks a player put into the lair's air, and when: eaten once the raid is on. */
         final Map<BlockPos, Long> placed = new HashMap<>();
 
@@ -677,7 +679,8 @@ public final class WorldLairs {
                     continue;
                 }
                 tick(level, lair, live, now);
-                if (now % STAIN_EVERY == lair.id % STAIN_EVERY) {
+                // While it closes behind its runner, its front is told every tick (and once more as it stops).
+                if (now % STAIN_EVERY == lair.id % STAIN_EVERY || live.told > 0 || front(live, now) > 0) {
                     tell(level, lair, live, now);
                 }
             }
@@ -809,6 +812,7 @@ public final class WorldLairs {
      * changes its beat): the black stain round its mouth, and the lair itself, by which they draw its veins and heart.
      */
     static void tell(ServerLevel level, Lair lair, Live live, long now) {
+        live.told = front(live, now);
         // Spent, the stain draws back over five seconds from the end of the raid (nothing left of it once that is long past).
         float r0 = lair.spent ? live.overAt > 0 ? STAIN : 0 : STAIN, r1 = lair.spent ? 0 : STAIN;
         long t0 = lair.spent && live.overAt > 0 ? live.overAt : now - 1, t1 = lair.spent && live.overAt > 0
@@ -819,7 +823,7 @@ public final class WorldLairs {
         boolean beats = level.getBlockState(heart(lair)).is(TremorBlocks.LAIR_HEART.get());
         TremorLairPayload heart = TremorLairPayload.heart(id, lair.x, lair.y, lair.z, lair.seed, lair.chambers,
                 lair.sleepers, lair.sentries, lair.caches, beats ? live.stage : -1, live.nextBeat,
-                beats ? TrapRules.beatTicks(live.stage) : 0);
+                beats ? TrapRules.beatTicks(live.stage) : 0, (float) live.told);
         for (ServerPlayer player : level.players()) {
             if (about(lair, live.shape, player.getX(), player.getZ(), STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, stain);
@@ -1664,6 +1668,16 @@ public final class WorldLairs {
         tag.put("brightness", lit);
         shown.load(tag);
         SLIDES.add(new Slide(level, pos, state, shown, now + delay, ticks, start)); // it joins when its turn comes
+    }
+
+    /**
+     * The closing's front while it comes on (behind its runner, or up to the mouth once the raid is over), for the
+     * clients' avalanche (the rumble, the dust, the shake: {@code tremor.client.lair.AvalancheClient}); 0 otherwise.
+     */
+    static double front(Live live, long now) {
+        boolean on = live.phase == Phase.ESCAPE ? live.running && now - live.runAt >= CLOSE_GRACE
+                : live.phase == Phase.CLOSING && live.closeOrder != null && live.closed < live.closeOrder.size();
+        return on ? live.front : 0;
     }
 
     /** What sets the closing cells' own starts, paces and turns apart from the lair's other numbers. */
