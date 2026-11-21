@@ -31,6 +31,8 @@ import java.util.stream.Collectors;
  *                              stack's red, a seam's green, a swelling's yellow, faces turned inside out blue)
  * pops &lt;on|off&gt;               report every frame in which a copy of a bump came or went at a height, or the ground
  *                              jumped (POPS lines); off writes the totals: nothing may pop, it rises and sinks
+ * sounds &lt;on|off&gt;             report every sound the client is asked to play (SOUND lines: its event, where, how far
+ *                              from the camera, its volume and pitch), heard or not: the runs are muted
  * still &lt;on|off&gt;              hold the game still, paused with nothing drawn over it: shots taken meanwhile are of
  *                              one and the same frame, down to the light's flicker
  * whole &lt;on|off&gt;              draw the Depth's creature as it was drawn before its frame-time pass: every face and
@@ -94,7 +96,7 @@ record Script(Path path, List<Step> steps) {
     static final int FPS_UNLIMITED = 260;
 
     enum Kind {
-        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, STILL, WHOLE, VIEW, LOOK, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, QUIT,
+        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, SOUNDS, STILL, WHOLE, VIEW, LOOK, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, QUIT,
         PROBE,
         INVALID
     }
@@ -267,13 +269,14 @@ record Script(Path path, List<Step> steps) {
                     }
                     yield Step.of(line, source, Kind.TINT, value, value.equals("on") ? 1 : 0);
                 }
-                case "pops" -> {
-                    expectArgs(args, 1, 1, "pops <on|off>");
+                case "pops", "sounds" -> {
+                    expectArgs(args, 1, 1, keyword + " <on|off>");
                     String value = args[0].toLowerCase(Locale.ROOT);
                     if (!value.equals("on") && !value.equals("off")) {
-                        throw new IllegalArgumentException("usage: pops <on|off>");
+                        throw new IllegalArgumentException("usage: " + keyword + " <on|off>");
                     }
-                    yield Step.of(line, source, Kind.POPS, value, value.equals("on") ? 1 : 0);
+                    yield Step.of(line, source, keyword.equals("pops") ? Kind.POPS : Kind.SOUNDS, value,
+                            value.equals("on") ? 1 : 0);
                 }
                 case "still", "whole" -> {
                     expectArgs(args, 1, 1, keyword + " <on|off>");
