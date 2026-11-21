@@ -1,0 +1,273 @@
+# packfog: the Depth's water under a shader pack with the mod's own fog laid over it (client:effects.packWaterFog true,
+# as it was before 2026-11-21) and without it (false, the default since: only the pack's own water fog), the same frame
+# both ways. Each pair is taken with the game held still (still on): <name>_off as it plays, then <name>_on with the
+# switch turned on for the shot. Seed 7, visibility 48, normal, creative (nobody drowns), the HUD off. Run it at the
+# owner's render distance, 32 (TREMOR_AUTOTEST_RD=32: a render step changes only what the client draws, not the
+# chunks the server sends), so the rim of the loaded world lies as far off as in his game.
+#   route_a      from where the route begins (as depthreel-route.txt lays it), the first shelter 34 blocks off
+#   route_b..e   24 blocks on toward the first shelter, looking on past it: yaw -195, -165, -135, -105 (the next legs
+#                turn 8 to 30 degrees from the first, so the line and the next shelters' lanterns are in one of them)
+#   edge_1..5    the first frame: the creature coming up out of the dark at the edge of sight (its hide first in sight
+#                at 37.6 s), at 37.5, 39, 41, 43 and 46 s
+#   near_eye     the creature near: its eye open on the swimmer
+#   near_up      from there looking up into the open water (the pack's light from above)
+#   mo_          a second time from 36 s as it plays (switch off), a frame every half second: the far edge in motion
+#   tun_arrive   the second act's start (seed 7): in front of the wall's hole, the view as the run gives it
+#   tun_open     turned round from there: the open water behind
+#   tun_back     in the tunnel at cell 56, back down a straight stretch of 18 cells (night vision from here: the
+#                tunnel is black without a light)
+#   tun_fwd      the same cell, the other way
+# Run with the pack (-Ptremor_shaders=true) and plain: plain, each pair must be one and the same frame.
+# Run: TREMOR_AUTOTEST_RD=32 tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=packfog.txt -Ptremor_autotest_timeout=1500 [-Ptremor_shaders=true]
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+hud off
+cmd tremor status on
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+
+log --- the pack loads its light: the view round the whole sky
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 45 0
+wait 20
+look 135 0
+wait 20
+look 225 0
+wait 20
+look 315 0
+wait 20
+
+log --- the route by the first shelter
+look 180 -2
+wait 100
+cmd tremor depth at 79
+wait 3
+cmd tremor depth breathe 600
+wait 60
+look -150 -14
+wait 40
+still on
+wait 10
+screenshot route_a_off
+config client:effects.packWaterFog true
+wait 10
+screenshot route_a_on
+config client:effects.packWaterFog false
+still off
+cmd tp @s ^ ^ ^24
+wait 20
+look -195 -4
+wait 30
+still on
+wait 10
+screenshot route_b_off
+config client:effects.packWaterFog true
+wait 10
+screenshot route_b_on
+config client:effects.packWaterFog false
+still off
+look -165 -4
+wait 30
+still on
+wait 10
+screenshot route_c_off
+config client:effects.packWaterFog true
+wait 10
+screenshot route_c_on
+config client:effects.packWaterFog false
+still off
+look -135 -4
+wait 30
+still on
+wait 10
+screenshot route_d_off
+config client:effects.packWaterFog true
+wait 10
+screenshot route_d_on
+config client:effects.packWaterFog false
+still off
+look -105 -4
+wait 30
+still on
+wait 10
+screenshot route_e_off
+config client:effects.packWaterFog true
+wait 10
+screenshot route_e_on
+config client:effects.packWaterFog false
+still off
+cmd tremor depth leave
+wait 100
+
+log --- the creature coming up out of the dark, and near
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd tp @s 0.5 110 0.5
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 45 0
+wait 20
+look 135 0
+wait 20
+look 225 0
+wait 20
+look 315 0
+wait 20
+look 120 0
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 150
+still on
+wait 10
+screenshot edge_1_off
+config client:effects.packWaterFog true
+wait 10
+screenshot edge_1_on
+config client:effects.packWaterFog false
+still off
+wait 30
+still on
+wait 10
+screenshot edge_2_off
+config client:effects.packWaterFog true
+wait 10
+screenshot edge_2_on
+config client:effects.packWaterFog false
+still off
+wait 40
+still on
+wait 10
+screenshot edge_3_off
+config client:effects.packWaterFog true
+wait 10
+screenshot edge_3_on
+config client:effects.packWaterFog false
+still off
+wait 40
+still on
+wait 10
+screenshot edge_4_off
+config client:effects.packWaterFog true
+wait 10
+screenshot edge_4_on
+config client:effects.packWaterFog false
+still off
+wait 60
+still on
+wait 10
+screenshot edge_5_off
+config client:effects.packWaterFog true
+wait 10
+screenshot edge_5_on
+config client:effects.packWaterFog false
+still off
+waitfor 600 depth: EYE
+wait 30
+still on
+wait 10
+screenshot near_eye_off
+config client:effects.packWaterFog true
+wait 10
+screenshot near_eye_on
+config client:effects.packWaterFog false
+still off
+look 120 -70
+wait 10
+still on
+wait 10
+screenshot near_up_off
+config client:effects.packWaterFog true
+wait 10
+screenshot near_up_on
+config client:effects.packWaterFog false
+still off
+log --- the same coming up as it plays, our water fog off
+look 120 0
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 120
+every 10 mo_
+wait 240
+every 0 -
+cmd tremor depth leave
+wait 100
+
+log --- the tunnels' water (seed 7)
+cmd tremor depth tunnels 7
+wait 60
+waitchunks 2400
+wait 40
+still on
+wait 10
+screenshot tun_arrive_off
+config client:effects.packWaterFog true
+wait 10
+screenshot tun_arrive_on
+config client:effects.packWaterFog false
+still off
+cmd tp @s ~ ~ ~ ~180 0
+wait 30
+still on
+wait 10
+screenshot tun_open_off
+config client:effects.packWaterFog true
+wait 10
+screenshot tun_open_on
+config client:effects.packWaterFog false
+still off
+cmd tremor depth breathe 120
+cmd effect give @s minecraft:night_vision 600 0 true
+cmd tremor depth way 2
+cmd tremor depth way 56
+look 0 0
+wait 40
+still on
+wait 10
+screenshot tun_back_off
+config client:effects.packWaterFog true
+wait 10
+screenshot tun_back_on
+config client:effects.packWaterFog false
+still off
+look 180 0
+wait 30
+still on
+wait 10
+screenshot tun_fwd_off
+config client:effects.packWaterFog true
+wait 10
+screenshot tun_fwd_on
+config client:effects.packWaterFog false
+still off
+cmd tremor depth leave
+wait 100
+quit
