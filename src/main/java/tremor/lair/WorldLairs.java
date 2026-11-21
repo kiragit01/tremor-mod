@@ -200,6 +200,8 @@ public final class WorldLairs {
     public static void register(IEventBus game) {
         game.addListener(WorldLairs::onServerTick);
         game.addListener(WorldLairs::onServerStopped);
+        game.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload event) -> WAITING.removeIf(
+                w -> w.level == event.getLevel()));
         game.addListener(WorldLairs::onRightClickBlock);
         game.addListener(WorldLairs::onLeftClickBlock);
         game.addListener(WorldLairs::onLoggedOut);
@@ -730,6 +732,7 @@ public final class WorldLairs {
                         Tremor.LOGGER.info("Lair #{}: nobody near any more after its heart was torn off; spent, {} node(s) "
                                 + "lying in it go into the belly", lair.id, sweepNodes(level, lair, shape));
                     }
+                    unwait(level, lair, live); // nobody near to see them slide
                     forget(live);
                     lives.remove(lair.id);
                     continue;
@@ -907,6 +910,7 @@ public final class WorldLairs {
         LIVE.clear();
         NEXT_LOOK.clear();
         SLIDES.clear(); // those still waiting for their turn hold the old level
+        WAITING.clear();
         FORMING.clear(); // what was held loaded for them is not kept; a lair half carved is carved again next time
     }
 
@@ -1292,6 +1296,11 @@ public final class WorldLairs {
      * a whole stretch shut in a blink). The closing's front and its catching do not wait for them.
      */
     static final int SLIDE_SPREAD = 12, SLIDE_LEAST = 10, SLIDE_MORE = 10;
+    /**
+     * No more closing blocks than this slide at once (their displays are entities the clients draw); past it a cell is
+     * simply laid. The heart's cave squeezing in brings the most.
+     */
+    static final int SLIDES_MOST = 320;
     /** Its display stays this long over the block laid under it: a client draws the block once its section is built. */
     static final int SLIDE_HOLD = 6;
     /** A sleeper the closing has reached sinks into the ground over this long, and is gone (ticks). */
@@ -1874,16 +1883,60 @@ public final class WorldLairs {
                 }
             }
         }
-        if (!playerWithin(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, SLIDE_SEEN)) {
-            level.setBlock(pos, state, FLAGS); // nobody near to see it slide
+        if (!playerWithin(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, SLIDE_SEEN)
+                || SLIDES.size() >= SLIDES_MOST) {
+            level.setBlock(pos, state, FLAGS); // nobody near to see it slide, or so many sliding already
             return;
         }
-        // Whole inside the wall it comes out of, a little turned: nothing of it shows at once. With no wall beside it
-        // (the cells round it still closing), up out of the cell under it, as the floor swells. Each cell its own start
-        // and pace: patches of the wall swell in out of step.
-        if (from == null) {
-            from = net.minecraft.core.Direction.DOWN;
+        // It comes out of a whole block beside it, there now (the one it takes after, if that is beside it): out of one
+        // still closing, or open, its start would be seen (the owner, 2026-11-21). With none yet it waits, unseen,
+        // till one of its neighbours is laid ({@link #slides}): the closing grows out of the walls and what has closed.
+        net.minecraft.core.Direction side = solidSide(level, pos, from);
+        if (side == null) {
+            WAITING.add(new Waiting(level, pos.immutable(), state));
+            return;
         }
+        start(level, pos, state, side, now);
+    }
+
+    /** What of {@code lair}'s closing still waits for a block beside it is laid as it is (nobody is near to see it). */
+    private static void unwait(ServerLevel level, Lair lair, Live live) {
+        net.minecraft.world.phys.AABB box = reach(lair, live.shape, 2, 2);
+        WAITING.removeIf(w -> {
+            boolean mine = w.level == level && box.contains(w.pos.getX() + 0.5, w.pos.getY() + 0.5, w.pos.getZ() + 0.5);
+            if (mine && fillable(level.getBlockState(w.pos))) {
+                level.setBlock(w.pos, w.state, FLAGS);
+            }
+            return mine;
+        });
+    }
+
+    /** A closing cell with no whole block beside it yet, and the block it will be: it waits for one. */
+    private record Waiting(ServerLevel level, BlockPos pos, BlockState state) {
+    }
+
+    private static final List<Waiting> WAITING = new ArrayList<>();
+
+    /** A side of {@code pos} with a whole block on it now, {@code first} if that one has; null if none has. */
+    private static net.minecraft.core.Direction solidSide(ServerLevel level, BlockPos pos, net.minecraft.core.Direction first) {
+        if (first != null && level.getBlockState(pos.relative(first)).isCollisionShapeFullBlock(level, pos.relative(first))) {
+            return first;
+        }
+        for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[]{net.minecraft.core.Direction.NORTH,
+                net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST,
+                net.minecraft.core.Direction.DOWN, net.minecraft.core.Direction.UP}) {
+            if (level.getBlockState(pos.relative(d)).isCollisionShapeFullBlock(level, pos.relative(d))) {
+                return d;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * A closing cell's display joins, whole inside the block on its side {@code from}, a little turned: nothing of it
+     * shows at once. Each cell its own start and pace: patches of the wall swell in out of step.
+     */
+    private static void start(ServerLevel level, BlockPos pos, BlockState state, net.minecraft.core.Direction from, long now) {
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         float size = 0.7F, out = 0.6F + size / 2;
         double axis = 2 * Math.PI * unit(SLIDE_SALT + 1, x, y, z);
@@ -1922,6 +1975,16 @@ public final class WorldLairs {
      * goes back into its wall.
      */
     private static void slides() {
+        WAITING.removeIf(w -> {
+            if (!fillable(w.level.getBlockState(w.pos))) {
+                return true; // its place taken meanwhile
+            }
+            net.minecraft.core.Direction side = solidSide(w.level, w.pos, null);
+            if (side != null) {
+                start(w.level, w.pos, w.state, side, w.level.getGameTime());
+            }
+            return side != null;
+        });
         SLIDES.removeIf(s -> {
             if (s.shown.isRemoved()) {
                 return true;
@@ -1992,6 +2055,8 @@ public final class WorldLairs {
         if (!shut) {
             // Whoever the trial took comes back where they were taken: what is still open of the lair stays open.
             live.closeOrder = new ArrayList<>(live.closeOrder.subList(0, live.closed));
+            net.minecraft.world.phys.AABB box = reach(lair, live.shape, 2, 2);
+            WAITING.removeIf(w -> w.level == level && box.contains(w.pos.getX() + 0.5, w.pos.getY() + 0.5, w.pos.getZ() + 0.5));
         }
         live.phase = Phase.CLOSING;
         live.overAt = now;
@@ -2027,6 +2092,7 @@ public final class WorldLairs {
                     level.setBlock(pos, TremorBlocks.LAIR_VEIN.get().defaultBlockState(), Block.UPDATE_CLIENTS); // it has died down
                 }
             }
+            unwait(level, lair, live);
             forget(live);
             Tremor.LOGGER.info("Lair #{}: shut and spent", lair.id);
         }
@@ -2736,6 +2802,7 @@ public final class WorldLairs {
             slide.shown().discard();
             return true;
         });
+        WAITING.clear();
         for (Map.Entry<Long, Integer> e : live.shape.air.entrySet()) {
             int[] c = LairShape.cell(e.getKey());
             BlockPos pos = at(lair, c[0], c[1], c[2]);
@@ -2793,6 +2860,7 @@ public final class WorldLairs {
         if (lives != null) {
             lives.values().forEach(WorldLairs::forget);
         }
+        WAITING.removeIf(w -> w.level == level);
         FORMING.removeIf(f -> {
             if (f.level == level) {
                 letGo(f);
