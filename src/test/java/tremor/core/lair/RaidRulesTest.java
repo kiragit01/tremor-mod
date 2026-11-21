@@ -88,6 +88,17 @@ class RaidRulesTest {
     }
 
     @Test
+    void aMendLetsOneMoreOutAloneAndMoreWithMorePlayers() {
+        assertEquals(1, RaidRules.surge(1));
+        assertEquals(1, RaidRules.surge(0));
+        assertEquals(2, RaidRules.surge(2));
+        for (int players = 2; players <= 6; players++) {
+            assertTrue(RaidRules.surge(players) >= RaidRules.surge(players - 1));
+        }
+        assertEquals(RaidRules.surge(RaidRules.CROWD), RaidRules.surge(9));
+    }
+
+    @Test
     void theWayOutsSmallOnesFollowTheWavesRuleForPlayers() {
         assertEquals(RaidRules.AMBUSH_MOST, RaidRules.ambushMost(1));
         assertEquals(RaidRules.AMBUSH_EVERY, RaidRules.ambushEvery(1));

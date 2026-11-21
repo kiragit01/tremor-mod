@@ -4,7 +4,8 @@
 # as players are, bitten to no harm; only this command makes them). The test bed of lairlook-end.txt (seed 21, heart
 # 647 54 630); Dev respawns at 600 101 680, outside the raid's zone (68 blocks from the heart cave's middle, off the way)
 # but near enough for the lair to stay awake.
-# Raid A: Dev alone: wave 1's size, as ever (3). Raid B: Dev and Ally: wave 1 (5); Dev dies: Ally goes on with the raid,
+# Raid A: Dev alone: wave 1's size, as ever (3); a small one mends the crack: the heart gains strength (a harder beat,
+# one more small one out of a sleeper, 4 about). Raid B: Dev and Ally: wave 1 (5); Dev dies: Ally goes on with the raid,
 # the small ones go for Ally, the crack opens by Ally; Dev comes back, Ally dies: Dev goes on with it; wave 2 with Dev
 # alone (4); Dev dies alone: the raid fails and the lair sleeps again. Raid C: Dev, Ally and Bea: wave 1 (6), then on
 # by steps, each wave counted as it begins (8, 10, 12). The game log says each wave's size and who is in the raid.
@@ -56,6 +57,10 @@ wait 40
 cmd tremor worldlair raid
 waitfor 600 worldlair: CRACK 1
 cmd tremor worldlair list
+log --- a small one mends the crack: the heart gains strength, a harder beat and one more small one out of a sleeper
+waitfor 900 worldlair: STRONGER
+cmd tremor worldlair list
+wait 100
 cmd tremor worldlair reset
 wait 60
 log --- RAID B: Dev and Ally (in the heart's cave beyond its first sleeper): wave 1 of 5

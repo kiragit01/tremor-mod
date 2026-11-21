@@ -1678,6 +1678,7 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{}: a small one feeds finger {} of the grip back: it stands again, one point from broken",
                 lair.id, f + 1);
         status(level, "worldlair: FED " + (f + 1));
+        gains(level, lair, live);
     }
 
     /**
@@ -1708,6 +1709,35 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{}: a small one mends finger {} of the grip: {}", lair.id, f + 1, crack.open()
                 ? "its crack down to point " + crack.shown() + " of " + crack.points + ", " + crack.burst() + " burst"
                 : "its crack swells shut");
+        gains(level, lair, live);
+    }
+
+    /**
+     * A small one has mended a point of the grip back, or fed a finger back: the heart gains strength (the owner,
+     * 2026-11-21). It beats at once, out of turn and harder than the rest (deeper and louder, more of its oil thrown
+     * up), and more small ones come out of its sleepers for it, as a wave's do (one alone, more with more players by
+     * the waves' rule: {@link RaidRules#surge}), no more about than a wave may have. The wave is not undone; the
+     * menders keep their pace.
+     */
+    static void gains(ServerLevel level, Lair lair, Live live) {
+        long now = level.getGameTime();
+        BlockPos heart = heart(lair);
+        live.nextBeat = now; // the raid beats it this tick (its thump, the socket's pulse); the clients beat it with it
+        tell(level, lair, live, now);
+        level.playSound(null, heart, tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE, 3.0F, 0.42F);
+        level.playSound(null, heart, tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.6F, 0.55F);
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                        net.minecraft.core.particles.ParticleTypes.BLOCK, TremorBlocks.OILED_STONE.get().defaultBlockState()),
+                heart.getX() + 0.5, heart.getY() + 0.05, heart.getZ() + 0.5, 18, 1.2, 0.05, 1.2, 0.08);
+        List<ServerPlayer> party = party(level, lair, live);
+        ServerPlayer near = nearest(level, lair, live, net.minecraft.world.phys.Vec3.atCenterOf(heart));
+        int was = live.minis.size();
+        for (int i = 0; near != null && i < RaidRules.surge(party.size()); i++) {
+            release(level, lair, live, near, now);
+        }
+        Tremor.LOGGER.info("Lair #{}: the heart gains strength from it: a harder beat, {} more small one(s) out ({} in "
+                + "the raid)", lair.id, live.minis.size() - was, party.size());
+        status(level, "worldlair: STRONGER");
     }
 
     /** The grip whole again, every finger standing with no crack (a raid begun, or one that failed); its cracks forgotten. */

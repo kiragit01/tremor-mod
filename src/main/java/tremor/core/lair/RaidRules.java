@@ -110,6 +110,15 @@ public final class RaidRules {
         return (int) Math.round(MAX_ALIVE * crowd(players));
     }
 
+    /**
+     * How many more small ones the heart lets out when a small one has mended a point of the grip back or fed a finger
+     * back (the owner, 2026-11-21: its strength comes back), with {@code players} in the raid: one alone, more by the
+     * waves' rule.
+     */
+    public static int surge(int players) {
+        return (int) Math.round(crowd(players));
+    }
+
     /** How many small ones may be about on the way out at once with {@code players} in it. */
     public static int ambushMost(int players) {
         return (int) Math.round(AMBUSH_MOST * crowd(players));
