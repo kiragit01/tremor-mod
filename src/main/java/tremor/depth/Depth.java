@@ -1863,12 +1863,20 @@ public final class Depth {
                 Tremor.LOGGER.info("depth: a lantern hung at {} {} {}", pos.getX(), pos.getY(), pos.getZ());
             }
         }
-        // The lamp in the barrel.
+        // The lamp in the barrel, among a cobweb or two and a few bones in other slots, never the same twice (the owner).
         int[] bc = e.tunnels().barrel();
         if (level.getBlockEntity(e.cell(bc[0], bc[1], bc[2]))
                 instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity barrel) {
             barrel.clearContent();
             barrel.setItem(LAMP_SLOT, new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.UV_LAMP.get()));
+            net.minecraft.util.RandomSource r = level.getRandom();
+            for (int n = 0; n < 6; n++) {
+                int slot = r.nextInt(barrel.getContainerSize()), count = r.nextInt(3); // 0, 1 or 2 in a slot
+                if (slot != LAMP_SLOT && count > 0) {
+                    barrel.setItem(slot, new net.minecraft.world.item.ItemStack(r.nextBoolean()
+                            ? net.minecraft.world.item.Items.COBWEB : net.minecraft.world.item.Items.BONE, count));
+                }
+            }
         }
         things(e, level);
         roomLights(e, level, bc);
