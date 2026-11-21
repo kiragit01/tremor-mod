@@ -78,6 +78,9 @@ public final class WorldLairClient {
         /** Its heart block as last seen ({@link LairVeins}), and the time it was seen torn off (NaN: it was not). */
         BlockState heart;
         double tornAt = Double.NaN;
+        /** Its closing's front as last told (points of the way; 0: not closing) and when ({@link AvalancheClient}). */
+        double front;
+        long toldAt;
 
         Known(ClientLevel level, TremorLairPayload p) {
             this.level = level;
@@ -171,6 +174,8 @@ public final class WorldLairClient {
         known.stage = p.stage();
         known.period = (int) p.r1();
         known.nextBeat = p.t0();
+        known.front = p.wet();
+        known.toldAt = level.getGameTime();
     }
 
     /** A client tick: each heart that is due beats (its clock runs on between the server's words). */

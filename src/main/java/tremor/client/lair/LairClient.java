@@ -66,6 +66,8 @@ public final class LairClient {
         game.addListener(LairPaint::onRenderLevelStage);
         game.addListener(WorldLairClient::onClientTick);
         game.addListener(LairVeins::onRenderLevelStage);
+        game.addListener(AvalancheClient::onClientTick);
+        game.addListener(AvalancheClient::onCameraAngles);
     }
 
     public static void accept(TremorLairPayload p) {
@@ -94,6 +96,7 @@ public final class LairClient {
     private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         LAIRS.clear();
         WorldLairClient.forget();
+        AvalancheClient.forget();
         sinking = false;
     }
 

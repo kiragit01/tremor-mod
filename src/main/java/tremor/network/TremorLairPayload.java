@@ -56,12 +56,13 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
      * A lair in the world (kind {@link #HEART}): its mouth at {@code x, y, z} (the first air over the ground there),
      * its seed and sizes (its shape follows from them, {@code tremor.core.lair.LairShape}), the heart's stage (-1: it
      * is gone), the game time of its next beat and the ticks between beats. In the stains' record, so that no packet
-     * is added: {@code r0} carries the sizes, {@code t0} the next beat, {@code r1} the ticks between beats.
+     * is added: {@code r0} carries the sizes, {@code t0} the next beat, {@code r1} the ticks between beats, {@code wet}
+     * the closing's front while it comes on behind its runner (points of the way; 0: it is not closing).
      */
     public static TremorLairPayload heart(int id, int x, int y, int z, long seed, int chambers, int sleepers,
-                                          int sentries, int caches, int stage, long nextBeat, int period) {
+                                          int sentries, int caches, int stage, long nextBeat, int period, float front) {
         return new TremorLairPayload(HEART, id, x, y, z, seed, chambers | sleepers << 4 | sentries << 8 | caches << 12,
-                nextBeat, period, 0, stage, 0, WORLD);
+                nextBeat, period, 0, stage, front, WORLD);
     }
 
     /** Of a {@link #HEART}: how many caves, sleepers round the heart, sleepers in each other cave, caches. */
