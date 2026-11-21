@@ -985,6 +985,16 @@ public final class DepthClient {
             return null;
         }
 
+        /**
+         * No clouds here; but a shader pack lays its own at the height Iris tells it, and for none it takes 192
+         * (Complementary), inside the Depth's water under its surface at 200. So while a pack draws, they are told as
+         * high over the surface as the overworld's stand over its sea, and float in the sky beyond the surface.
+         */
+        @Override
+        public float getCloudHeight() {
+            return tremor.client.render.ShaderPack.active() ? (float) (Depth.SURFACE_Y + 129) : Float.NaN;
+        }
+
         @Override
         public Vec3 getBrightnessDependentFogColor(Vec3 fogColor, float brightness) {
             return fogColor.multiply(brightness * 0.94F + 0.06F, brightness * 0.94F + 0.06F, brightness * 0.91F + 0.09F);
