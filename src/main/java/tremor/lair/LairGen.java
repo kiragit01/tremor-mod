@@ -180,6 +180,7 @@ public final class LairGen {
             }
         }
         StringBuilder odd = new StringBuilder();
+        java.util.Map<String, Integer> kinds = new java.util.TreeMap<>();
         int strays = 0;
         for (long key : shape.air.keySet()) {
             int[] c = LairShape.cell(key);
@@ -194,9 +195,13 @@ public final class LairGen {
                 open[i][j] = Math.max(open[i][j], up);
             } else {
                 wrong[i][j] = true;
-                if (!laid.contains(key) && strays++ < 8) {
-                    odd.append(' ').append(pos.toShortString()).append(' ').append(
-                            net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
+                if (!laid.contains(key)) {
+                    kinds.merge(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos)
+                            .getBlock()).toString(), 1, Integer::sum);
+                    if (strays++ < 8) {
+                        odd.append(' ').append(pos.toShortString()).append(' ').append(
+                                net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
+                    }
                 }
             }
         }
@@ -231,8 +236,8 @@ public final class LairGen {
         }
         String text = String.format(java.util.Locale.ROOT,
                 "Lair #%d (seed %d): %d of %d cells of its air open in the world, %d not loaded, %d blocked, %d of them"
-                        + " not the socket nor a cache's%s; plan %s",
-                lair.id, lair.seed, opened, air, unloaded, air - opened - unloaded, strays, odd, file.toAbsolutePath());
+                        + " not the socket nor a cache's%s %s; plan %s",
+                lair.id, lair.seed, opened, air, unloaded, air - opened - unloaded, strays, odd, kinds, file.toAbsolutePath());
         Tremor.LOGGER.info(text);
         source.sendSuccess(() -> net.minecraft.network.chat.Component.literal(text), false);
         return opened;

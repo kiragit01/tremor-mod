@@ -1013,21 +1013,33 @@ public final class WorldLairs {
         for (SleeperEntity sleeper : live.sleepers) {
             sleeper.stir(now);
         }
-        // Whatever was put into its air before anyone was near enough for it to know (nothing of its own, no fluid).
+        // Whatever was put into its air before anyone was near enough for it to know (nothing of its own, no fluid);
+        // and what of the world stands in its way (a geode, dripstone, a tree's crown that the chunks generated after its
+        // carving grew into it: the owner found its way shut so) is gone, its way open again.
+        java.util.Set<Long> socket = new java.util.HashSet<>();
+        live.shape.socket.forEach(k -> socket.add(LairShape.key(k[0], k[1], k[2])));
+        int cleared = 0;
         for (long key : live.shape.air.keySet()) {
             int[] c = LairShape.cell(key);
             BlockPos pos = at(lair, c[0], c[1], c[2]);
             BlockState state = level.getBlockState(pos);
             boolean pocket = live.shape.caches.stream().anyMatch(k -> Math.abs(k[0] - c[0]) <= 2
                     && Math.abs(k[1] - c[1]) <= 2 && Math.abs(k[2] - c[2]) <= 2); // its caches' own rubble
-            if (!pocket && !state.isAir() && state.getFluidState().isEmpty() && !natural(state) && !live.placed.containsKey(pos)
-                    && !net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace()
-                    .equals(Tremor.MODID)) {
+            if (pocket || state.isAir() || !state.getFluidState().isEmpty() || live.placed.containsKey(pos)
+                    || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace()
+                    .equals(Tremor.MODID) && !state.is(TremorBlocks.OILED_STONE.get())) {
+                continue;
+            }
+            if (!natural(state)) {
                 live.placed.put(pos, now);
+            } else if (!socket.contains(key) && carvable(level, pos, state)) {
+                level.setBlock(pos, (c[1] < 0 ? Blocks.CAVE_AIR : Blocks.AIR).defaultBlockState(), FLAGS);
+                cleared++;
             }
         }
         Tremor.LOGGER.info("Lair #{}: {} touched its heart; the raid begins ({} fingers of the grip, a wave each; {} things "
-                + "put in it to eat)", lair.id, player.getGameProfile().getName(), live.fingers.size(), live.placed.size());
+                + "put in it to eat; {} blocks of the world's in its way gone)", lair.id, player.getGameProfile().getName(),
+                live.fingers.size(), live.placed.size(), cleared);
         status(level, "worldlair: RAID");
     }
 
