@@ -133,6 +133,9 @@ public final class WorldLairs {
         long waveAt, reopenAt;
         /** The finger broken away last (the node drops out through its gap). */
         int lastGone = -1;
+        /** How many players were in the raid as the wave on began ({@link RaidRules#crowd}), and when that wave began. */
+        int crowd = 1;
+        long crowdAt = Long.MIN_VALUE;
         // ---- the node and the way out ----
         ItemEntity node;
         /** The light block of ours where the node lies, the cave's one light by it now. */
@@ -906,6 +909,7 @@ public final class WorldLairs {
     private static void onServerStopped(ServerStoppedEvent event) {
         LIVE.clear();
         NEXT_LOOK.clear();
+        STAND_INS.clear();
         SLIDES.clear(); // those still waiting for their turn hold the old level
         FORMING.clear(); // what was held loaded for them is not kept; a lair half carved is carved again next time
     }
@@ -972,15 +976,90 @@ public final class WorldLairs {
     /** The raid's player while they are still in it: alive, here, by the heart's cave or anywhere in the lair; else null. */
     static ServerPlayer runner(ServerLevel level, Lair lair, Live live) {
         ServerPlayer player = live.runner == null ? null : level.getServer().getPlayerList().getPlayer(live.runner);
+        return in(level, lair, live, player) ? player : null;
+    }
+
+    /** Whether {@code player} is in the raid of {@code lair}: alive, here, by the heart's cave or anywhere in the lair. */
+    static boolean in(ServerLevel level, Lair lair, Live live, ServerPlayer player) {
         if (player == null || !player.isAlive() || player.level() != level || player.isSpectator()) {
-            return null;
+            return false;
         }
         double[] mid = middle(lair);
         // With the heart torn off, anywhere in the lair's reach is in it: a shaft of their own, or out of one.
         boolean escape = live.phase == Phase.LOOSE || live.phase == Phase.ESCAPE;
         return Math.hypot(player.getX() - mid[0], player.getZ() - mid[1]) <= LEASH
                 || level(lair, live.shape, player.getX(), player.getY(), player.getZ(), 8) != Integer.MIN_VALUE
-                || escape && reach(lair, live.shape, 16, 48).contains(player.position()) ? player : null;
+                || escape && reach(lair, live.shape, 16, 48).contains(player.position());
+    }
+
+    /** The players of {@code level}, stand-ins of a test among them ({@link #STAND_INS}). */
+    static List<ServerPlayer> players(ServerLevel level) {
+        List<ServerPlayer> all = new ArrayList<>(level.players());
+        all.addAll(STAND_INS.values());
+        return all;
+    }
+
+    /** The players in the raid of {@code lair} now ({@link #in}). */
+    static List<ServerPlayer> party(ServerLevel level, Lair lair, Live live) {
+        List<ServerPlayer> all = players(level);
+        all.removeIf(p -> !in(level, lair, live, p));
+        return all;
+    }
+
+    /** The player in the raid of {@code lair} nearest {@code at}; null if nobody is in it. */
+    static ServerPlayer nearest(ServerLevel level, Lair lair, Live live, net.minecraft.world.phys.Vec3 at) {
+        return party(level, lair, live).stream().min(java.util.Comparator.comparingDouble(p -> p.distanceToSqr(at)))
+                .orElse(null);
+    }
+
+    /**
+     * Who goes on with the raid ({@link RaidRules#runner}): its runner while in it, else whoever is left in it nearest
+     * the heart, who takes the runner's part (said); null when nobody is left in it.
+     */
+    static ServerPlayer goesOn(ServerLevel level, Lair lair, Live live) {
+        List<ServerPlayer> all = players(level);
+        boolean[] in = new boolean[all.size()];
+        double[] toHeart = new double[all.size()];
+        int runner = -1;
+        net.minecraft.world.phys.Vec3 heart = net.minecraft.world.phys.Vec3.atCenterOf(heart(lair));
+        for (int i = 0; i < all.size(); i++) {
+            in[i] = in(level, lair, live, all.get(i));
+            toHeart[i] = all.get(i).position().distanceTo(heart);
+            runner = runner < 0 && all.get(i).getUUID().equals(live.runner) ? i : runner;
+        }
+        int i = RaidRules.runner(runner, in, toHeart);
+        if (i >= 0 && i != runner) {
+            ServerPlayer next = all.get(i);
+            live.runner = next.getUUID();
+            Tremor.LOGGER.info("Lair #{}: its player is gone, dead or far; {} goes on with the raid", lair.id,
+                    next.getGameProfile().getName());
+            status(level, "worldlair: RUNNER " + next.getGameProfile().getName());
+        }
+        return i < 0 ? null : all.get(i);
+    }
+
+    /**
+     * A small one whose own player is gone (dead, away, looking on) goes for whoever is left in its lair's raid or way
+     * out, the nearest; null if nobody is (it goes down, as ever).
+     */
+    static ServerPlayer prey(ServerLevel level, MiniTremor mini) {
+        Live live = LIVE.getOrDefault(level.dimension(), Map.of()).get(mini.lair);
+        Lair lair = live == null ? null : lair(level, live.id);
+        return lair == null || live.phase != Phase.RAID && live.phase != Phase.ESCAPE ? null
+                : nearest(level, lair, live, mini.position());
+    }
+
+    /** Each small one goes for whoever of the raid is nearest it, looked at again every second. */
+    static void hunt(ServerLevel level, Lair lair, Live live, long now) {
+        if (now % 20 != 0) {
+            return;
+        }
+        for (MiniTremor mini : live.minis) {
+            ServerPlayer near = nearest(level, lair, live, mini.position());
+            if (near != null) {
+                mini.target = near.getUUID();
+            }
+        }
     }
 
     /**
@@ -1007,7 +1086,7 @@ public final class WorldLairs {
      * goes on by itself while the player waits.
      */
     private static void raid(ServerLevel level, Lair lair, Live live, long now) {
-        ServerPlayer player = runner(level, lair, live);
+        ServerPlayer player = goesOn(level, lair, live); // the runner, or whoever is left in it takes their part
         if (player == null) {
             fail(level, lair, live, now, "its player is gone, dead or far");
             return;
@@ -1024,26 +1103,31 @@ public final class WorldLairs {
             live.nextBeat = now + TrapRules.beatTicks(stage);
         }
         live.minis.removeIf(MiniTremor::isRemoved);
+        hunt(level, lair, live, now);
         if (live.side < 0 && broken(live) == live.cracks.length) {
             loose(level, lair, live, now); // the last one standing was one fed back, broken again between waves
             return;
         }
         if (live.side < 0) {
             long into = now - live.waveAt;
-            if (into == 0) {
-                Tremor.LOGGER.info("Lair #{}: wave {} of {}: {} small ones", lair.id, live.wave, live.fingers.size(),
-                        RaidRules.minis(live.wave));
+            if (into >= 0 && live.crowdAt != live.waveAt) {
+                // Counted as it begins: more players in the raid, more small ones (RaidRules.crowd).
+                live.crowdAt = live.waveAt;
+                live.crowd = party(level, lair, live).size();
+                Tremor.LOGGER.info("Lair #{}: wave {} of {}: {} small ones ({} in the raid)", lair.id, live.wave,
+                        live.fingers.size(), RaidRules.minis(live.wave, live.crowd),
+                        live.crowd == 1 ? "1 player" : live.crowd + " players");
                 status(level, "worldlair: WAVE " + live.wave);
             }
-            if (RaidRules.release(into, live.wave) >= 0) {
+            if (RaidRules.release(into, live.wave, live.crowd) >= 0) {
                 release(level, lair, live, player, now);
             }
-            int f = RaidRules.over(into, live.wave) ? nearestFinger(lair, live, player) : -1;
+            int f = RaidRules.over(into, live.wave, live.crowd) ? nearestFinger(lair, live, player) : -1;
             if (f >= 0) {
                 live.side = f;
                 split(level, lair, live, f);
                 status(level, "worldlair: CRACK " + live.wave);
-            } else if (RaidRules.over(into, live.wave)) {
+            } else if (RaidRules.over(into, live.wave, live.crowd)) {
                 // None standing whole: the wave is on a finger fed back, its crack open already.
                 for (int g = 0; g < live.cracks.length && live.side < 0; g++) {
                     if (live.cracks[g].open() && !live.cracks[g].gone()) {
@@ -1097,12 +1181,13 @@ public final class WorldLairs {
      */
     private static void release(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
         List<SleeperEntity> awake = live.sleepers.stream().filter(s -> !s.isRemoved()).toList();
-        if (awake.isEmpty() || live.minis.size() >= RaidRules.MAX_ALIVE) {
+        if (awake.isEmpty() || live.minis.size() >= RaidRules.maxAlive(live.crowd)) {
             return;
         }
         SleeperEntity from = awake.get(live.round++ % awake.size());
         from.stir(now);
-        MiniTremor mini = mini(level, lair, live, from, player, live.wave);
+        ServerPlayer near = nearest(level, lair, live, from.position()); // it goes for whoever of the raid is nearest
+        MiniTremor mini = mini(level, lair, live, from, near != null ? near : player, live.wave);
         if (mini != null) {
             mini.mender = live.round % 2 == 0;
         }
@@ -2406,7 +2491,10 @@ public final class WorldLairs {
 
     // ---- commands ----
 
-    /** {@code /tremor worldlair make [natural | pos [seed]] | go [...] | raid | skip | reset | list | clear}, for films and tests. */
+    /**
+     * {@code /tremor worldlair make [natural | pos [seed]] | go [...] | raid | skip | reset | standin <name> [die] | standin
+     * clear | list | clear}, for films and tests.
+     */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("worldlair")
                 .then(Commands.literal("make").executes(ctx -> makeNear(ctx, true))
@@ -2434,6 +2522,15 @@ public final class WorldLairs {
                         .then(Commands.argument("steps", IntegerArgumentType.integer(0, 3600))
                                 .executes(ctx -> skip(ctx, IntegerArgumentType.getInteger(ctx, "steps")))))
                 .then(Commands.literal("reset").executes(WorldLairs::reset))
+                .then(Commands.literal("standin")
+                        .then(Commands.literal("clear").executes(ctx -> {
+                            int n = STAND_INS.size();
+                            STAND_INS.clear();
+                            return n;
+                        }))
+                        .then(Commands.argument("name", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .executes(ctx -> standIn(ctx, true))
+                                .then(Commands.literal("die").executes(ctx -> standIn(ctx, false)))))
                 .then(Commands.literal("list").executes(WorldLairs::list))
                 .then(Commands.literal("clear").executes(WorldLairs::clear));
     }
@@ -2709,6 +2806,32 @@ public final class WorldLairs {
         int n = done;
         ctx.getSource().sendSuccess(() -> Component.literal("The raid went on " + n + " steps"), true);
         return n;
+    }
+
+    /**
+     * Stand-ins for more players in a raid, for tests with one client ({@code /tremor worldlair standin}): fake players
+     * standing where they were put, in a raid as players are ({@link #in}), bitten to no harm. Empty in play: only that
+     * command puts any here.
+     */
+    static final Map<String, ServerPlayer> STAND_INS = new HashMap<>();
+
+    /** Stand-in {@code name} alive where the command runs from (anew, if it was dead), or ({@code alive} false) dead there. */
+    private static int standIn(CommandContext<CommandSourceStack> ctx, boolean alive) {
+        String name = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "name");
+        ServerLevel level = ctx.getSource().getLevel();
+        ServerPlayer s = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+                UUID.nameUUIDFromBytes(("tremor-standin:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8)), name));
+        STAND_INS.put(name, s);
+        if (alive) {
+            net.minecraft.world.phys.Vec3 at = ctx.getSource().getPosition();
+            s.moveTo(at.x, at.y, at.z, 0, 0);
+            s.setHealth(s.getMaxHealth());
+        } else {
+            s.setHealth(0);
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Stand-in %s %s at %.1f %.1f %.1f",
+                name, alive ? "stands" : "is dead", s.getX(), s.getY(), s.getZ())), true);
+        return 1;
     }
 
     /** The nearest lair's raid fails at once: asleep again. */

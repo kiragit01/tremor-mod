@@ -17,6 +17,13 @@ public final class RaidRules {
     public static final int WAVE_REST = 5 * 20;
     /** No more small ones are about than this at once: a release while so many are out waits for the next one. */
     public static final int MAX_ALIVE = 7;
+    /**
+     * More players in the raid, more small ones (the owner, 2026-11-21): each player more in it as a wave begins adds
+     * MORE_EACH of one player's wave, counted up to CROWD players; they come out as much the quicker (a wave takes as
+     * long as alone) and as many more may be about at once.
+     */
+    public static final double MORE_EACH = 0.5;
+    public static final int CROWD = 4;
     /** The heart's stages, as the node's look ({@code TrapRules.STAGES}): 0 asleep, the last with three fingers gone. */
     public static final int STAGES = 4;
     /**
@@ -64,16 +71,69 @@ public final class RaidRules {
 
     /** Which of wave {@code k}'s small ones comes out at tick {@code into} of it (from 0), or -1 for none. */
     public static int release(long into, int k) {
-        if (into < 0 || into % RELEASE_GAP != 0) {
-            return -1;
-        }
-        long i = into / RELEASE_GAP;
-        return i < minis(k) ? (int) i : -1;
+        return release(into, k, 1);
     }
 
     /** Whether wave {@code k} is over at tick {@code into} of it, its crack to open: its last small one out, and its rest. */
     public static boolean over(long into, int k) {
-        return into >= (long) (minis(k) - 1) * RELEASE_GAP + WAVE_REST;
+        return over(into, k, 1);
+    }
+
+    /** How much bigger a wave is with {@code players} in the raid: 1 alone, MORE_EACH more for each one more, up to CROWD. */
+    public static double crowd(int players) {
+        return 1 + MORE_EACH * (Math.min(CROWD, Math.max(1, players)) - 1);
+    }
+
+    /** How many small ones wave {@code k} lets out with {@code players} in the raid as it begins. */
+    public static int minis(int k, int players) {
+        return (int) Math.round(minis(k) * crowd(players));
+    }
+
+    /** How often a small one comes out within a wave with {@code players} in the raid (ticks). */
+    public static int releaseGap(int players) {
+        return (int) Math.round(RELEASE_GAP / crowd(players));
+    }
+
+    /** How many small ones may be about at once with {@code players} in the raid. */
+    public static int maxAlive(int players) {
+        return (int) Math.round(MAX_ALIVE * crowd(players));
+    }
+
+    /** {@link #release(long, int)} of a wave begun with {@code players} in the raid. */
+    public static int release(long into, int k, int players) {
+        int gap = releaseGap(players);
+        if (into < 0 || into % gap != 0) {
+            return -1;
+        }
+        long i = into / gap;
+        return i < minis(k, players) ? (int) i : -1;
+    }
+
+    /** {@link #over(long, int)} of a wave begun with {@code players} in the raid. */
+    public static boolean over(long into, int k, int players) {
+        return into >= (long) (minis(k, players) - 1) * releaseGap(players) + WAVE_REST;
+    }
+
+    /**
+     * Who goes on with the raid (the owner, 2026-11-21: one dying among the small ones while others fight on at the
+     * heart undoes nothing): its runner while still in it, else whoever of the others is in it nearest the heart, who
+     * takes the runner's part; -1 when nobody is left in it, and it fails.
+     *
+     * @param runner  the runner's index among them, -1 if not there (gone from the game or the level)
+     * @param in      whether each player is in the raid: alive, not looking on, by the heart's cave or on the way
+     * @param toHeart each one's distance from the heart
+     */
+    public static int runner(int runner, boolean[] in, double[] toHeart) {
+        if (runner >= 0 && in[runner]) {
+            return runner;
+        }
+        int best = -1;
+        for (int i = 0; i < in.length; i++) {
+            if (in[i] && (best < 0 || toHeart[i] < toHeart[best])) {
+                best = i;
+            }
+        }
+        return best;
     }
 
     /** The heart's stage with {@code broken} fingers of the grip gone: it beats faster with each. */

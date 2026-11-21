@@ -190,6 +190,10 @@ public final class MiniTremor extends Crawler {
 
     private Player prey(ServerLevel level) {
         Player player = target == null ? null : level.getPlayerByUUID(target);
+        if (player == null || !player.isAlive() || player.isSpectator()) {
+            player = WorldLairs.prey(level, this); // its player gone: whoever is left in the raid, if anyone
+            target = player != null ? player.getUUID() : target;
+        }
         return player == null || !player.isAlive() || player.isSpectator() || distanceToSqr(player) > 48 * 48
                 ? null : player;
     }
