@@ -963,6 +963,14 @@ public final class LairPaint {
         @Override
         public void renderInner(Display.BlockDisplay shown, Display.BlockDisplay.BlockRenderState state, PoseStack pose,
                                 MultiBufferSource buffers, int light, float partialTick) {
+            // Drawn a few depth steps toward the camera (24-bit, the game's near plane: 8 steps at d blocks are
+            // d * d / 104858 blocks), so that over the block it hands over to (a heap's column, a carved block until it
+            // goes) it is the display alone that is seen, at any distance: held 0.002 off that block's faces, it lay
+            // within a hair of the stain's paint on them, and from 16 blocks on the two fought in stripes.
+            Vec3 to = shown.position().add(0.5, 0.5, 0.5)
+                    .subtract(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
+            float pull = (float) (-to.length() / 104858);
+            pose.last().pose().translateLocal((float) to.x * pull, (float) to.y * pull, (float) to.z * pull);
             int dim = dim(shown.getBlockX(), shown.getBlockY(), shown.getBlockZ());
             super.renderInner(shown, state, pose, dim == 255 ? buffers
                     : type -> new Dimmed(buffers.getBuffer(type), dim / 255f), light, partialTick);
