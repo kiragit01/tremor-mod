@@ -13,12 +13,13 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import tremor.core.lair.Grip;
 
 /**
- * The cells of the grip of the creature's flesh that clasps a world lair's heart on its socket
- * ({@code tremor.lair.WorldLairs}, {@link Grip}): its points and its roots. The block itself is not drawn: the fingers
- * are the client's ({@code tremor.client.lair.LairGrip}), curving up from the floor and over onto the heart, each cell
- * the stretch of a finger in it and the point of its crack there ({@link #CRACK}: waiting, lit from within by the
- * heart's light, the one to strike lit brightest, burst). Not broken as blocks are: struck with a pickaxe, its lit
- * point bursts. It lets the heart's light through as air does.
+ * The looks of the grip of the creature's flesh that clasps a world lair's heart on its socket
+ * ({@code tremor.lair.WorldLairs}, {@link Grip}): its models are what the client draws the fingers with
+ * ({@code tremor.client.lair.LairGrip}: {@link #CRACK} waiting, lit from within by the heart's light, the one to strike
+ * lit brightest, burst). Never placed any more (the owner, 2026-11-21: its invisible blocks were seen, caught the hits
+ * meant for a small one and could be stood on): the grip has no blocks, its clients keep their players off it as off
+ * an entity. One left in an older world (a point or a root of a lair formed before) goes once its lair is near; till
+ * then it is as it was.
  */
 public final class LairGripBlock extends Block {
     public static final MapCodec<LairGripBlock> CODEC = simpleCodec(LairGripBlock::new);
@@ -34,24 +35,9 @@ public final class LairGripBlock extends Block {
         registerDefaultState(stateDefinition.any().setValue(CRACK, Grip.WHOLE).setValue(KIND, Grip.KNUCKLE));
     }
 
-    /** Every cell of {@code finger} as it stands whole: {x, y, z} of the lair's own cells and the state there. */
-    public static void whole(Grip.Finger finger, java.util.function.BiConsumer<int[], BlockState> set) {
-        BlockState grip = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
-        for (int i = 0; i < finger.points().size(); i++) {
-            set.accept(finger.points().get(i), grip.setValue(KIND, finger.kind(i)));
-        }
-        for (int[] root : finger.roots()) {
-            set.accept(root, grip.setValue(KIND, Grip.ROOT));
-        }
-    }
-
     /** Its light: the heart's through the crack, faint where it waits, more at the point to strike. */
     static int light(BlockState state) {
-        return switch (state.getValue(CRACK)) {
-            case Grip.MARKED -> 2;
-            case Grip.LIT -> 6;
-            default -> 0;
-        };
+        return Grip.light(state.getValue(CRACK));
     }
 
     @Override

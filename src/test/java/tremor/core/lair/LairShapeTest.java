@@ -124,6 +124,33 @@ class LairShapeTest {
     }
 
     @Test
+    void theHeartCavesGroundIsItsFloorWallsAndRoofOneBlockDeepUnderEveryFingerAndTheSocket() {
+        for (long seed = 1; seed <= 20; seed++) {
+            LairShape shape = shape(seed);
+            int[] h = shape.heartAt;
+            for (int[] s : shape.socket) {
+                assertTrue(shape.heartAir(s[0], s[1], s[2]) && !shape.heartGround(s[0], s[1], s[2]), "the socket, seed " + seed);
+            }
+            assertTrue(shape.heartGround(h[0], shape.heart.y - 1, h[2]), "the floor under the socket, seed " + seed);
+            assertFalse(shape.heartGround(h[0], shape.heart.y - 2, h[2]), "one block deep, seed " + seed);
+            assertTrue(shape.heartGround(h[0], shape.heart.ceilingAt(h[0], h[2]), h[2]), "the roof, seed " + seed);
+            for (Grip.Finger finger : Grip.fingers(shape, seed)) {
+                for (int[] c : finger.cells()) {
+                    if (c[1] == shape.heart.y) { // its foot and its roots, on the floor
+                        assertTrue(shape.heartGround(c[0], c[1] - 1, c[2]), "the floor under a finger, seed " + seed);
+                    }
+                }
+            }
+            LairShape.Chamber first = shape.chambers.get(0);
+            assertFalse(shape.heartGround(first.x, first.floorAt(first.x, first.z) - 1, first.z), "another cave, seed " + seed);
+            double[] p = shape.route.get(shape.descent);
+            int x = (int) Math.round(p[0]), z = (int) Math.round(p[2]), y = shape.floorNear(x, (int) Math.round(p[1]), z);
+            assertFalse(shape.heartGround(x, y - 1, z), "the descent, seed " + seed);
+            assertFalse(shape.heartAir(x, y, z), "the descent, seed " + seed);
+        }
+    }
+
+    @Test
     void oneDugIntoTheHeartCavesFarWallIsStillChasedFromItsDoorAndOnlyTheTopOfTheWayIsOut() {
         for (long seed = 1; seed <= 20; seed++) {
             LairShape shape = shape(seed);

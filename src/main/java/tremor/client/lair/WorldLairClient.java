@@ -77,6 +77,8 @@ public final class WorldLairClient {
         long takenAt = Long.MIN_VALUE;
         /** Its grip as this client draws it ({@link LairGrip}). */
         LairGrip.Held grip;
+        /** Its grip as last told: each finger broken away or not, and the looks of its points ({@code Grip.pack}). */
+        long gripState;
 
         Known(ClientLevel level, TremorLairPayload p) {
             this.level = level;
@@ -180,6 +182,7 @@ public final class WorldLairClient {
         }
         known.front = p.wet();
         known.toldAt = level.getGameTime();
+        known.gripState = p.grip();
     }
 
     /** A client tick: each heart that is due beats (its clock runs on between the server's words). */
@@ -191,6 +194,7 @@ public final class WorldLairClient {
         KNOWN.values().removeIf(known -> known.level != mc.level);
         long now = mc.level.getGameTime();
         for (Known known : KNOWN.values()) {
+            LairGrip.tick(mc.level, known, now); // a crumbling claw's lumps breaking as they come down
             if (known.period <= 0 || known.stage < 0) {
                 continue;
             }

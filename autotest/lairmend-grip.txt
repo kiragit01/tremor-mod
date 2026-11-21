@@ -1,0 +1,221 @@
+# lairmend (2026-11-21): the grip without blocks, solid on the client the way an entity is (the owner: its invisible
+# blocks showed their outline, caught the hits meant for a small one and could be stood on). The test bed of
+# lairlook-end.txt (seed 21; heart 647 54 630; finger 2 at the corner 648 _ 629: its foot drawn at 648.45 52 629.55,
+# its top point at 648.01 55.15 629.99, the top point's gash at 648.11 55.23 629.89, the foot's at 648.65 52.45
+# 629.35). In survival, the HUD on (an outline would show): the living finger aimed at (g_aim_living), walked into (w_,
+# from behind: it stops them at its side; the feet's place told), jumped onto from above (they come down on the floor
+# at 52, off its side); the raid begun, a small one mending its first crack struck where it clings (the game log: "a
+# mini tremor is struck and bursts at 648 52 629", and no point struck meanwhile); the crack's lit top point struck
+# with a wooden pickaxe twice and a stone one (iron at least, the owner): each glances off, filmed (d_; the log: "it
+# glances off"), with a bare hand ("only a pickaxe bursts it"); then three times with an iron pickaxe, filmed (c_; the
+# log: "cracked 2 of 6", "cracked 4 of 6", "strikes point 1 of 4 of finger 2 open"); the next point twice with a
+# diamond one ("cracked 3 of 6", "strikes point 2 of 4 of finger 2 open", its gash at 648.42 54.52 629.58); finger 2
+# broken away by command; the player up a pillar (nobody at the grip), a small one feeds its stone claw back (status
+# FED) and its one lit point struck down at the grip (netherite: two strokes) breaks it away again; the stone claw
+# aimed at (g_aim_claw), struck at twice (nothing comes of it, nothing behind it mined), walked into (v_), jumped onto.
+# Checks say ok-... or FAIL-... in the chat.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmend-grip.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+config client:effects.gripEnding PETRIFY
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd tremor worldlair go
+wait 40
+hud on
+log --- the living finger 2: no block in its cells
+cmd execute if block 648 52 629 minecraft:cave_air if block 648 53 629 minecraft:cave_air if block 648 54 629 minecraft:cave_air if block 648 55 629 minecraft:cave_air run say ok-no-grip-blocks-living
+cmd execute if block 648 53 629 tremor:lair_grip run say FAIL-a-grip-block
+log --- aimed at: no outline
+cmd tp @s 650.5 52 628.5
+wait 10
+lookat 648.41 53.58 629.59
+wait 10
+screenshot g_aim_living
+log --- walked into from 2 blocks out (seen from behind): stopped at its side
+cmd tp @s 649.86 52 628.14 45 10
+view back 3
+wait 10
+every 2 w_
+hold forward 12
+wait 10
+every 0 w_
+view first
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Pos
+log --- jumped onto from above: comes down on the floor off its side, never stands on it
+cmd tp @s 648.5 57 629.5
+wait 40
+cmd data get entity @s Pos
+cmd gamerule sendCommandFeedback false
+cmd execute if entity @s[y=52,dy=0.01] run say ok-landed-on-the-floor-off-the-finger
+cmd execute unless entity @s[y=52,dy=0.01] run say FAIL-not-on-the-floor
+log --- the raid: a small one mending its first crack struck where it clings
+cmd tp @s 650.5 52 628.5
+cmd tremor worldlair raid
+waitfor 600 worldlair: CRACK 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 30
+lookat 649.0 52.7 629.0
+hold attack 1
+wait 8
+lookat 648.93 53.8 629.07
+hold attack 1
+wait 8
+lookat 649.0 52.7 629.0
+hold attack 1
+wait 8
+lookat 648.93 53.8 629.07
+hold attack 1
+wait 8
+lookat 649.0 52.7 629.0
+hold attack 1
+wait 8
+lookat 648.93 53.8 629.07
+hold attack 1
+wait 8
+lookat 649.0 52.7 629.0
+hold attack 1
+wait 8
+lookat 648.93 53.8 629.07
+hold attack 1
+wait 8
+lookat 649.0 52.7 629.0
+hold attack 1
+wait 8
+lookat 648.93 53.8 629.07
+hold attack 1
+wait 8
+cmd kill @e[type=tremor:mini_tremor]
+log --- its lit top point struck with a wooden pickaxe twice, then a stone one: each glances off (filmed from the eyes, d_)
+cmd item replace entity @s weapon.mainhand with minecraft:wooden_pickaxe
+wait 10
+lookat 648.11 55.23 629.89
+wait 2
+screenshot g_lit_top
+hud off
+every 1 d_
+wait 8
+hold attack 1
+wait 14
+hold attack 1
+wait 14
+cmd item replace entity @s weapon.mainhand with minecraft:stone_pickaxe
+wait 6
+hold attack 1
+wait 20
+every 0 d_
+log --- with a bare hand: nothing
+cmd item replace entity @s weapon.mainhand with minecraft:air
+wait 6
+hold attack 1
+wait 10
+cmd kill @e[type=tremor:mini_tremor]
+log --- struck three times with an iron pickaxe, filmed from the eyes (c_): cracked a third, two thirds, burst
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+wait 10
+every 1 c_
+wait 8
+hold attack 1
+wait 14
+hold attack 1
+wait 14
+hold attack 1
+wait 20
+every 0 c_
+log --- the next point down struck twice with a diamond pickaxe: cracked half way, burst
+cmd kill @e[type=tremor:mini_tremor]
+cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe
+wait 6
+lookat 648.42 54.52 629.58
+wait 4
+hold attack 1
+wait 14
+hold attack 1
+wait 20
+hud on
+log --- finger 2 broken away by command
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd tremor worldlair skip 2
+wait 10
+log --- up a pillar (nobody at the grip): a small one feeds the stone claw back
+cmd fill 652 52 627 652 54 627 minecraft:stone
+cmd tp @s 652.5 55 627.5 facing 648.5 53.2 629.5
+waitfor 1200 worldlair: FED
+log --- down at the grip at once (before a small one mends it on): its one lit point (the foot) struck (netherite: two strokes), it breaks away again
+cmd tp @s 650.5 52 628.5 facing 648.65 52.45 629.35
+wait 3
+lookat 648.65 52.45 629.35
+screenshot g_fed_lit_foot
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+hold attack 1
+wait 30
+cmd kill @e[type=tremor:mini_tremor]
+log --- the stone claw: no block in its cells, aimed at (no outline), struck at twice (nothing comes of it)
+cmd execute if block 648 52 629 minecraft:cave_air if block 648 53 629 minecraft:cave_air if block 648 54 629 minecraft:cave_air if block 648 55 629 minecraft:cave_air run say ok-no-grip-blocks-claw
+cmd tp @s 650.5 52 628.5
+wait 4
+lookat 648.39 53.79 629.61
+wait 10
+screenshot g_aim_claw
+hold attack 1
+wait 10
+hold attack 1
+wait 10
+cmd kill @e[type=tremor:mini_tremor]
+log --- the claw walked into from 2 blocks out (seen from behind): stopped at its side
+cmd tp @s 649.86 52 628.14 45 10
+view back 3
+wait 10
+every 2 v_
+hold forward 12
+wait 10
+every 0 v_
+view first
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Pos
+log --- the claw jumped onto from above: comes down on the floor off its side
+cmd kill @e[type=tremor:mini_tremor]
+cmd tp @s 648.5 57 629.5
+wait 40
+cmd data get entity @s Pos
+cmd gamerule sendCommandFeedback false
+cmd execute if entity @s[y=52,dy=0.01] run say ok-landed-on-the-floor-off-the-claw
+cmd execute unless entity @s[y=52,dy=0.01] run say FAIL-not-on-the-floor
+cmd tremor worldlair list
+log --- done
