@@ -198,7 +198,7 @@ public final class WastelandScene {
 
     private static boolean spared(List<int[]> spared, int x, int z) {
         for (int[] at : spared) {
-            if (Math.hypot(x - at[0], z - at[1]) <= AREA + 8) { // the ending's fissure lies within its area
+            if (Math.hypot(x - at[0], z - at[1]) <= AREA + 8) { // the ending's shaft lies within its area
                 return true;
             }
         }
@@ -559,10 +559,10 @@ public final class WastelandScene {
      * it pours away; pools of it lie left in hollows of the terraces; the terraces' tops lie in tide bands, wet and
      * black by the oil, drying toward the old shore, a broken dark line at the foot of each step; the funnel in the
      * middle stays open, the oil running over its rim. No oil is left under the ring (the basin's there is earth now),
-     * so no crack lets any in. {@link #restore} puts all of it back. Returns the last of the draining, to be played
-     * over the lower terraces once the player is there ({@link Draining}).
+     * so no crack lets any in. {@link #restore} puts all of it back. The bed lies still: nothing of the oil moves on it
+     * once the player is there.
      */
-    static Draining drain(ServerLevel level, int hx, int hz, long seed) {
+    static void drain(ServerLevel level, int hx, int hz, long seed) {
         long started = System.nanoTime();
         double phase = PoolEdge.phase(seed);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -570,7 +570,6 @@ public final class WastelandScene {
         BlockState soaked = TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState();
         int lake = TOP - DRAIN_DROP;
         List<BlockPos> running = new ArrayList<>();
-        List<long[]> low = new ArrayList<>();
         // The funnel's rim goes down with the oil: its upper steps, under the oil before, would stand out of it now.
         int reach = (int) Math.ceil(AbyssFunnel.REACH) + 1;
         for (int dx = -reach; dx <= reach; dx++) {
@@ -631,10 +630,6 @@ public final class WastelandScene {
                 int eighths = Math.min(8 * DRAIN_DROP + 15, height[i]);
                 // The top block: whole ground under a layer of the rest, or a whole block where it comes out even.
                 int floor = kind == 0 ? lake : lake + (eighths - 1) / 8;
-                if (kind <= 2) {
-                    // The oil still stands over it for a while ({@link Draining}): how far out across the lower terraces.
-                    low.add(new long[]{x, z, Double.doubleToLongBits(kind == 0 ? 0 : (tide - 1) / 2)});
-                }
                 for (int y = TOP; y > floor; y--) {
                     put(level, pos.set(x, y, z), Blocks.AIR.defaultBlockState());
                 }
@@ -729,7 +724,6 @@ public final class WastelandScene {
         }
         tremor.Tremor.LOGGER.info("drained bed: measured in {} ms, relaxed in {} ms, placed in {} ms, cracks and pools {} ms",
                 (measured - started) / 1_000_000, (laidOut - measured) / 1_000_000, (placed - laidOut) / 1_000_000, (System.nanoTime() - placed) / 1_000_000);
-        return new Draining(hx, hz, phase, low);
     }
 
     /** The drained lake's tide bands ({@link #drain}): laid a tick after it, to spread the work. */
@@ -785,178 +779,6 @@ public final class WastelandScene {
                     put(level, pos.set(x, y, z), bands[band]);
                 }
             }
-        }
-    }
-
-    /**
-     * The last of the lake's draining, played once the player has come up on the shore: the oil still stands over the
-     * middle and lowest terraces, just under the upper one, and sinks to its bed over {@value #SINK_TICKS} ticks
-     * (quick at first, slowing as it settles), a layer of the oil whose height is the game's own (ninths of a block),
-     * so it goes down step by step. Round the funnel it stands lower and turns: two slow arms of its surface wind round,
-     * so its flow (the oil's own texture) runs round and in. Each terrace dries from its outer edge in, cell by cell,
-     * the oil thinning out rather than vanishing. A heavy draining sound from the hole thins out with it. Written
-     * straight into the chunks' sections and sent to the clients, so the oil never flows by itself (the game's fluid
-     * ticks would run it off the terraces at once); nothing else about the ground changes, and {@link #restore} puts
-     * the plain back over whatever is left.
-     */
-    static final class Draining {
-        /** Ticks the oil holds at its first level (the black lifts in them), then sinks over ({@link DrainedBed#level}). */
-        static final int HOLD = DrainedBed.HOLD, SINK_TICKS = DrainedBed.SINK_TICKS;
-        /** How much lower it stands by the funnel, and how high the arms of its whirl (blocks). */
-        static final double DIP = 0.9, ARMS = 0.17;
-        /** Columns this near the player's arrival are left dry: the crack they come up out of. */
-        static final double DRY_ROUND = 3;
-        private final int hx, hz, lake;
-        private final double phase;
-        /** Packed x, z and how far out across the lower terraces (0..1, its bits), until started. */
-        private final List<long[]> cols;
-        private int[] xs, zs, floor;
-        /** The bed's layer the oil stands in at each column's floor, put back as it goes under it (null: none). */
-        private BlockState[] layer;
-        private double[] dryAt, r, angle;
-        /** The ninths of oil written over each column now (0: none). */
-        private int[] written;
-        private int ticks = -1;
-
-        Draining(int hx, int hz, double phase, List<long[]> cols) {
-            this.hx = hx;
-            this.hz = hz;
-            this.phase = phase;
-            this.lake = TOP - DRAIN_DROP;
-            this.cols = cols;
-        }
-
-        /** Starts it with the player come up at (ax, az): the columns ready, nothing written yet. */
-        /** The tide bands, laid apart from the rest of the drain ({@link #tideBands}). */
-        void bands(ServerLevel level) {
-            tideBands(level, hx, hz, phase);
-        }
-
-        void start(ServerLevel level, double ax, double az) {
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            List<double[]> kept = new ArrayList<>();
-            List<BlockState> layers = new ArrayList<>();
-            for (long[] c : cols) {
-                int x = (int) c[0], z = (int) c[1];
-                if (Math.hypot(x + 0.5 - ax, z + 0.5 - az) < DRY_ROUND || Math.hypot(x - hx, z - hz) < AbyssFunnel.REACH + 2
-                        && open(level, x, lake, z, pos)) {
-                    continue; // the player's crack; the funnel's rim, where the oil runs over
-                }
-                // The oil stands on whatever is on top now: the bed, a terrace, a crack's floor, a cache's block; in
-                // the bed's top layer, which it takes the place of while it stands over it.
-                int top = Integer.MIN_VALUE;
-                for (int y = lake + DRAIN_DROP; y >= lake - 4 && top == Integer.MIN_VALUE; y--) {
-                    if (!level.getBlockState(pos.set(x, y, z)).isAir()) {
-                        top = y;
-                    }
-                }
-                BlockState on = top == Integer.MIN_VALUE ? null : level.getBlockState(pos.set(x, top, z));
-                if (top == Integer.MIN_VALUE) {
-                    continue;
-                }
-                double out = Double.longBitsToDouble(c[2]);
-                // Each terrace dries from its outer edge in: there the oil stands a little lower.
-                double dry = out == 0 ? 0.02 * hash(x, z) : 0.04 + 0.24 * (out * 2 % 1) + 0.08 * hash(z * 3, x * 5);
-                boolean inLayer = on.getBlock() instanceof WastelandLayerBlock;
-                kept.add(new double[]{x, z, inLayer ? top : top + 1, dry, Math.hypot(x - hx, z - hz),
-                        Math.atan2(z - hz, x - hx)});
-                layers.add(inLayer ? on : null);
-            }
-            int n = kept.size();
-            xs = new int[n];
-            zs = new int[n];
-            floor = new int[n];
-            dryAt = new double[n];
-            r = new double[n];
-            angle = new double[n];
-            written = new int[n];
-            layer = layers.toArray(new BlockState[0]);
-            for (int i = 0; i < n; i++) {
-                double[] k = kept.get(i);
-                xs[i] = (int) k[0];
-                zs[i] = (int) k[1];
-                floor[i] = (int) k[2];
-                dryAt[i] = k[3];
-                r[i] = k[4];
-                angle[i] = k[5];
-            }
-            cols.clear();
-            ticks = 0;
-        }
-
-        /** One tick; false once it has all gone down (or was never started). */
-        boolean tick(ServerLevel level) {
-            if (ticks < 0) {
-                return false;
-            }
-            ticks++;
-            double u = Math.max(0, Math.min(1, (ticks - HOLD) / (double) SINK_TICKS));
-            double base = DrainedBed.level(ticks, lake);
-            // The whirl gives out as it settles; it turns once in about twelve seconds.
-            double whirl = 1 - 0.6 * u, turn = ticks * 2 * Math.PI / 240;
-            boolean done = ticks >= HOLD + SINK_TICKS;
-            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            for (int i = 0; i < floor.length; i++) {
-                double near = 1 - smooth((r[i] - AbyssFunnel.RIM - 1) / 13);
-                double s = base - dryAt[i] - DIP * whirl * near
-                        + ARMS * whirl * near * Math.sin(2 * angle[i] - 0.33 * r[i] + turn + phase);
-                int ninths = done ? 0 : Math.max(0, Math.min(36, (int) Math.round((s - floor[i]) * 9)));
-                if (ninths == written[i]) {
-                    continue;
-                }
-                for (int k = 0; k < 4; k++) {
-                    int had = Math.max(0, Math.min(10, written[i] - 9 * k)), now = Math.max(0, Math.min(10, ninths - 9 * k));
-                    BlockState under = k == 0 ? layer[i] : null;
-                    if (under != null) {
-                        // Over the layer's top only: under it the layer itself, as it was.
-                        int keep = under.getValue(WastelandLayerBlock.LAYERS) * 9 / 8;
-                        had = had > keep ? had : 0;
-                        now = now > keep ? now : 0;
-                    }
-                    if (had != now) {
-                        write(level, pos.set(xs[i], floor[i] + k, zs[i]), now, under);
-                    }
-                }
-                written[i] = ninths;
-            }
-            if (!done && ticks % 30 == 0 && ticks >= HOLD - 20) {
-                // Heavy at first, thinning as it settles, from where the oil goes down: the hole.
-                level.playSound(null, hx + 0.5, lake + 1, hz + 0.5,
-                        net.minecraft.sounds.SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_INSIDE,
-                        net.minecraft.sounds.SoundSource.AMBIENT, (float) (6 * (1 - u) + 1), (float) (0.5 + 0.3 * u));
-                level.playSound(null, hx + 0.5, lake + 1, hz + 0.5,
-                        net.minecraft.sounds.SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT,
-                        net.minecraft.sounds.SoundSource.AMBIENT, (float) (5 * (1 - u) + 0.5), 0.5f);
-            }
-            if (done) {
-                ticks = -1;
-            }
-            return !done;
-        }
-
-        /**
-         * A block of the oil with {@code ninths} of it (0 none, 1..8 its height in ninths, over 8 a whole block under
-         * more): straight into the section, then sent, so no fluid tick is scheduled and nothing round it is told.
-         * Only ever over air, the oil it wrote or the layer {@code under} (put back for none).
-         */
-        private static void write(ServerLevel level, BlockPos pos, int ninths, BlockState under) {
-            BlockState none = under != null ? under : Blocks.AIR.defaultBlockState();
-            BlockState state = ninths <= 0 ? none : ninths >= 8
-                    ? TremorFluids.OIL.get().getSource(false).createLegacyBlock()
-                    : TremorFluids.FLOWING_OIL.get().getFlowing(ninths, false).createLegacyBlock();
-            net.minecraft.world.level.chunk.LevelChunk chunk = level.getChunkAt(pos);
-            net.minecraft.world.level.chunk.LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(pos.getY()));
-            BlockState old = section.getBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15);
-            if (old != state && (old.isAir() || old == none || old.getBlock() == TremorBlocks.OIL.get())) {
-                section.setBlockState(pos.getX() & 15, pos.getY() & 15, pos.getZ() & 15, state, false);
-                level.getChunkSource().blockChanged(pos);
-                chunk.setUnsaved(true);
-            }
-        }
-
-        private static double smooth(double t) {
-            t = Math.max(0, Math.min(1, t));
-            return t * t * (3 - 2 * t);
         }
     }
 
@@ -1051,24 +873,25 @@ public final class WastelandScene {
         }
     }
 
-    /** How many steps the fissure the player comes up out of climbs to the drained ring, as the cave's way out does. */
-    static final int FAR_STEPS = 5;
+    /** How many steps the shaft the player comes up in climbs to the ground, and the step they come up on. */
+    static final int FAR_STEPS = 9, FAR_ARRIVE = 3;
 
     /**
-     * The fissure the player comes up out of onto the drained ring, the cave's way out come up under the lake
-     * ({@link #climbOut}): its first step (the middle of its floor, where one stands), the way it climbs (a unit step
-     * along x or z, toward the lake) and the walls of its open slot (for the oil's threads down them).
+     * The shaft the player comes up in on the shore ({@link #climbOut}): the step they come up on (the middle of its
+     * floor, where one stands), the way it climbs (a unit step along x or z, toward the lake), and the box round all of
+     * it, its walls too, where the creature swallows any digging; null where there is no shaft.
      */
-    record FarStair(double x, double y, double z, int dx, int dz, List<BlockPos> walls) {
+    record FarStair(double x, double y, double z, int dx, int dz, net.minecraft.world.level.levelgen.structure.BoundingBox box) {
     }
 
     /**
-     * The fissure the player comes up out of onto the drained ring, its mouth at column (x, z), {@code angle} the way
-     * out from the hole: a stair matching the cave's way out, a cell up and a cell on toward the lake,
-     * {@value #FAR_STEPS} steps from four blocks under the ground to one under it, three cells of headroom and here and
-     * there a cell wider, open to the sky in a ragged slot; behind and below its first step it goes on down under a roof
-     * of the ground and turns aside, out of sight. Its walls and steps are the cave's rock below the ground's layers,
-     * the ring's soaked ground above them. Null where the column is not the ring's ground.
+     * The shaft the player comes up in on the shore, the cave's way out come up under the drained lake: its mouth at
+     * column (x, z) on the ring ({@code angle} the way out from the hole), a stair like the cave's, a cell up and a cell
+     * on toward the lake, three cells high and here and there a cell wider, {@value #FAR_STEPS} steps from under the
+     * ground up to it, where it opens to the sky in a slot; under its first step it goes on down a step and turns
+     * aside, out of sight. Its walls, roof and steps are wholly in the oil ({@link TremorBlocks#OIL_WALL}), the oil
+     * spilling out over the ground round the slot in a ragged fringe. The player comes up on step
+     * {@value #FAR_ARRIVE}, the slot's daylight ahead. Null where the column is not the ring's ground.
      */
     static FarStair climbOut(ServerLevel level, int x, int z, double angle, long seed) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -1083,51 +906,72 @@ public final class WastelandScene {
         int px = -fz, pz = fx;
         java.util.Random random = new java.util.Random(seed ^ 0xC1B0L);
         Set<Long> open = new HashSet<>();
-        for (int i = 1; i <= FAR_STEPS; i++) {
-            int cx = x - (FAR_STEPS - i) * fx, cz = z - (FAR_STEPS - i) * fz, feet = ground - FAR_STEPS - 1 + i;
-            for (int y = feet; y <= HIGH; y++) {
+        for (int back = 0; back < FAR_STEPS; back++) {
+            int cx = x - back * fx, cz = z - back * fz, feet = ground - back;
+            for (int y = feet; y <= feet + 2; y++) {
                 open.add(BlockPos.asLong(cx, y, cz));
             }
-            if (random.nextDouble() < 0.4) { // a cell wider here, to one side or the other, now and then a step higher
-                int side = random.nextBoolean() ? 1 : -1, up = random.nextDouble() < 0.3 ? 1 : 0;
-                for (int y = feet + up; y <= HIGH; y++) {
+            if (random.nextDouble() < 0.4) { // a cell wider here, to one side or the other
+                int side = random.nextBoolean() ? 1 : -1;
+                for (int y = feet; y <= feet + 1; y++) {
                     open.add(BlockPos.asLong(cx + px * side, y, cz + pz * side));
                 }
             }
         }
-        // On down behind it under the ground's roof, turning aside out of sight.
-        int bx = x - FAR_STEPS * fx, bz = z - FAR_STEPS * fz, feet = ground - FAR_STEPS - 1;
-        int turn = random.nextBoolean() ? 1 : -1;
-        int[][] down = {{bx, feet, bz}, {bx - fx, feet - 1, bz - fz}, {bx - fx + px * turn, feet - 2, bz - fz + pz * turn},
-                {bx - fx + 2 * px * turn, feet - 2, bz - fz + 2 * pz * turn}};
-        for (int[] c : down) {
-            for (int y = c[1]; y <= c[1] + 2; y++) {
-                open.add(BlockPos.asLong(c[0], y, c[2]));
+        // Under its first step a step on down, then aside, out of sight.
+        int bx = x - FAR_STEPS * fx, bz = z - FAR_STEPS * fz, feet = ground - FAR_STEPS, turn = random.nextBoolean() ? 1 : -1;
+        for (int n = 0; n <= 2; n++) {
+            for (int y = feet; y <= feet + 2; y++) {
+                open.add(BlockPos.asLong(bx + n * px * turn, y, bz + n * pz * turn));
             }
         }
-        BlockState soaked = TremorBlocks.WASTELAND_GROUND_SOAKED.get().defaultBlockState();
-        List<BlockPos> walls = new ArrayList<>();
+        BlockState oil = TremorBlocks.OIL_WALL.get().defaultBlockState();
+        List<BlockPos> all = new ArrayList<>();
         for (long cell : open) {
-            put(level, pos.set(BlockPos.getX(cell), BlockPos.getY(cell), BlockPos.getZ(cell)), Blocks.AIR.defaultBlockState());
+            BlockPos at = BlockPos.of(cell);
+            put(level, pos.set(at), Blocks.AIR.defaultBlockState());
+            all.add(at);
+            if (!open.contains(BlockPos.asLong(at.getX(), at.getY() + 1, at.getZ()))
+                    && level.getBlockState(pos.set(at.getX(), at.getY() + 1, at.getZ())).getBlock() instanceof WastelandLayerBlock) {
+                put(level, pos, Blocks.AIR.defaultBlockState()); // a layer of the bed left over the slot would hang there
+            }
         }
+        Set<Long> sky = new HashSet<>();
         for (long cell : open) {
             int cx = BlockPos.getX(cell), cy = BlockPos.getY(cell), cz = BlockPos.getZ(cell);
             for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, 1, 0}}) {
-                int wx = cx + d[0], wy = cy + d[1], wz = cz + d[2];
-                if (open.contains(BlockPos.asLong(wx, wy, wz)) || wy >= ground
-                        || level.getBlockState(pos.set(wx, wy, wz)).getBlock() instanceof WastelandLayerBlock) {
-                    continue; // above the ground the slot is open to the sky; the bed's own layers stay as they lie
+                long w = BlockPos.asLong(cx + d[0], cy + d[1], cz + d[2]);
+                BlockState there = level.getBlockState(pos.set(w));
+                if (open.contains(w) || there.getBlock() instanceof WastelandLayerBlock) {
+                    continue; // the bed's own layers stay as they lie
                 }
-                // The cave's rock below the ground's layers, ragged; the ring's soaked ground above them.
-                BlockState wall = wy <= TOP - GROUND_LAYERS ? hash(wx * 5 + wy, wz * 3 - wy) < 0.6
-                        ? Blocks.DEEPSLATE.defaultBlockState() : Blocks.COBBLED_DEEPSLATE.defaultBlockState() : soaked;
-                put(level, pos.set(wx, wy, wz), wall);
-                if (d[1] == 0 && wy >= ground - FAR_STEPS - 1) {
-                    walls.add(new BlockPos(wx, wy, wz));
+                if (there.isAir()) {
+                    sky.add(cell); // open over the ground: the slot
+                    continue;
+                }
+                put(level, pos, oil);
+                all.add(pos.immutable());
+            }
+        }
+        // The oil spilt over the ground round the slot: its top blocks, thinning out over two blocks, ragged.
+        for (long cell : sky) {
+            int cx = BlockPos.getX(cell), cz = BlockPos.getZ(cell);
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    int y = soakedTop(level, cx + dx, cz + dz, pos);
+                    double d = Math.hypot(dx, dz);
+                    if (y != Integer.MIN_VALUE && !open.contains(BlockPos.asLong(cx + dx, y, cz + dz))
+                            && !(level.getBlockState(pos.set(cx + dx, y, cz + dz)).getBlock() instanceof WastelandLayerBlock)
+                            && hash(cx + dx + 7 * y, cz + dz * 3) < 0.75 - d * 0.3) {
+                        put(level, pos, oil);
+                        all.add(pos.immutable());
+                    }
                 }
             }
         }
-        return new FarStair(x - (FAR_STEPS - 1) * fx + 0.5, ground - FAR_STEPS, z - (FAR_STEPS - 1) * fz + 0.5, fx, fz, walls);
+        int ax = x - (FAR_STEPS - 1 - FAR_ARRIVE) * fx, az = z - (FAR_STEPS - 1 - FAR_ARRIVE) * fz;
+        return new FarStair(ax + 0.5, ground - (FAR_STEPS - 1 - FAR_ARRIVE), az + 0.5, fx, fz,
+                net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(all).orElseThrow().inflatedBy(1));
     }
 
     /** How far round a player who stood still in the oil the deep oil is made under the bed (blocks). */

@@ -59,9 +59,10 @@ import tremor.network.TremorBellyStainPayload;
  * <li>{@link Look#MIXED}: the player's own in the oil, the old ones as wrecks: what it took from the player just now
  * the oil still holds, what it ate long ago has half gone into the plain; so the two are told apart at a glance.</li>
  * </ul>
- * Whatever the look, the things are never loose items: each stack lies as an item display (so none merges, splits or
- * despawns) and goes into the pack of the player who walks over it by {@link #pick}, which takes it off the belly's
- * store by exactly what the pack took. What is not taken is still the store's when the shore is put away. Everything
+ * Whatever the look, the things are never loose items: the store's entries of one item lie together, whole or in a few
+ * parts but never piece by piece ({@link #things}), each as an item display (so none merges, splits or despawns), and
+ * go into the pack of the player who walks over them by {@link #pick}, which takes each off the belly's store by
+ * exactly what the pack took. What is not taken is still the store's when the shore is put away. Everything
  * seen is the game's own display entities and the stain the ending already has; nothing here is drawn by the client.
  */
 final class ShoreCaches {
@@ -103,9 +104,11 @@ final class ShoreCaches {
             {Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK},
             {Blocks.MUD_BRICKS, Blocks.PACKED_MUD, Blocks.MANGROVE_PLANKS}};
 
-    /** One stack to give back: the store's entry (null: old loot), what is left of it to take, and how it is shown. */
+    /** One stack to give back: the store's entries it holds and how much of each, what is left to take, how shown. */
     static final class Thing {
-        final Belly.KeptItem kept;
+        /** The store's entries it is made of, and how much of each it still holds ({@link #things}; old loot: none). */
+        final List<Belly.KeptItem> kept;
+        final int[] share;
         final ItemStack left;
         Display.ItemDisplay shown;
         /** 0 standing in the cache or not yet out, 1 under the ground about to rise, 2 rising or lying down, 3 lying. */
@@ -117,15 +120,46 @@ final class ShoreCaches {
         float lift;
         long seed;
 
-        Thing(Belly.KeptItem kept) {
+        Thing(ItemStack left, List<Belly.KeptItem> kept, int[] share) {
             this.kept = kept;
-            this.left = kept.stack().copy();
+            this.share = share;
+            this.left = left;
         }
 
         Thing(ItemStack loot) {
-            this.kept = null;
-            this.left = loot.copy();
+            this(loot.copy(), List.of(), new int[0]);
         }
+    }
+
+    /**
+     * The store's entries as the things laid out: all the entries of one item (and the same data) taken together and
+     * laid in a few parts ({@link BellyLayout#parts}: never piece by piece), each part knowing how much of which entry
+     * it holds ({@link BellyLayout#shares}), so that what is taken of it comes off exactly those.
+     */
+    static List<Thing> things(List<Belly.KeptItem> entries, long seed) {
+        List<Thing> things = new ArrayList<>();
+        boolean[] laid = new boolean[entries.size()];
+        for (int i = 0; i < entries.size(); i++) {
+            if (laid[i]) {
+                continue;
+            }
+            ItemStack first = entries.get(i).stack();
+            List<Belly.KeptItem> pile = new ArrayList<>();
+            for (int j = i; j < entries.size(); j++) {
+                if (!laid[j] && ItemStack.isSameItemSameComponents(entries.get(j).stack(), first)) {
+                    laid[j] = true;
+                    pile.add(entries.get(j));
+                }
+            }
+            int[] counts = pile.stream().mapToInt(k -> k.stack().getCount()).toArray();
+            int[] parts = BellyLayout.parts(java.util.Arrays.stream(counts).sum(), first.getMaxStackSize(),
+                    BellyLayout.mix(seed, i));
+            int[][] shares = BellyLayout.shares(counts, parts);
+            for (int p = 0; p < parts.length; p++) {
+                things.add(new Thing(first.copyWithCount(parts[p]), pile, shares[p]));
+            }
+        }
+        return things;
     }
 
     /** A block of a wreck: its display, how far its top stands out of the ground, when it stirs or sinks next. */
@@ -217,8 +251,11 @@ final class ShoreCaches {
         stain(player, c, -1, 0);
         for (int i = 0; i < c.things.size(); i++) {
             Thing t = c.things.get(i);
-            // Round the middle in a ragged spiral, the first in it.
+            // Round the middle in a ragged spiral, the first in it; drawn in toward the middle off a crack or a pit.
             double r = i == 0 ? 0.1 : 0.6 + 0.42 * Math.sqrt(i), a = i * 2.39996 + 6.28 * unit(c.seed, 1);
+            while (r > 0.3 && hole(level, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r)) {
+                r -= 0.25;
+            }
             put(t, level, c.x + Math.cos(a) * r, c.z + Math.sin(a) * r);
             t.state = 0;
         }
@@ -268,34 +305,6 @@ final class ShoreCaches {
                 t.shown = show(level, t, lying(t));
             }
         }
-    }
-
-    /**
-     * A block the lake swallowed, left stranded on its drained bed at (x, z): of somewhere else (one of
-     * {@link #ELSEWHERE}'s, or of {@code home}, the ground where the player was taken), sunk in it from a third to
-     * two thirds of its height, turned and tipped its own way, so none lies square.
-     */
-    static Display.BlockDisplay strand(ServerLevel level, double x, double z, long seed, List<BlockState> home) {
-        Block[] set = ELSEWHERE[(int) (unit(seed, 1) * ELSEWHERE.length)];
-        BlockState state = !home.isEmpty() && unit(seed, 2) < 0.3 ? home.get((int) (unit(seed, 3) * home.size()))
-                : set[(int) (unit(seed, 4) * set.length)].defaultBlockState();
-        float out = 0.3f + 0.35f * (float) unit(seed, 5);
-        Quaternionf turn = new Quaternionf().rotateY((float) (unit(seed, 6) * Math.PI * 2))
-                .rotateX((float) Math.toRadians(8 + 26 * unit(seed, 7))).rotateZ((float) Math.toRadians(14 * (unit(seed, 8) - 0.5)));
-        // About the block's middle, which stands out - 0.5 over the ground.
-        org.joml.Matrix4f m = new org.joml.Matrix4f().translate(0.5f, out - 0.5f, 0.5f).rotate(turn).translate(-0.5f, -0.5f, -0.5f);
-        Display.BlockDisplay d = EntityType.BLOCK_DISPLAY.create(level);
-        d.moveTo(Math.floor(x), ground(level, x, z), Math.floor(z), 0, 0);
-        d.addTag(BellyEnding.SHADE);
-        retag(d, tag -> {
-            tag.put("block_state", NbtUtils.writeBlockState(state));
-            bright(tag);
-            Transformation whole = new Transformation(m); // decomposed: the codec reads the parts, not the matrix
-            pose(tag, new Transformation(whole.getTranslation(), whole.getLeftRotation(), whole.getScale(),
-                    whole.getRightRotation()), 0);
-        });
-        level.addFreshEntity(d);
-        return d;
     }
 
     /** A block display's place: its top {@code out} over the ground it stands in, a hair bigger than a block. */
@@ -608,8 +617,13 @@ final class ShoreCaches {
         if (took == 0) {
             return false;
         }
-        if (t.kept != null) {
-            Belly.took(level.getServer(), t.kept, took);
+        for (int i = 0, rest = took; rest > 0 && i < t.kept.size(); i++) {
+            int d = Math.min(rest, t.share[i]);
+            if (d > 0) {
+                Belly.took(level.getServer(), t.kept.get(i), d);
+                t.share[i] -= d;
+                rest -= d;
+            }
         }
         player.awardStat(Stats.ITEM_PICKED_UP.get(item), took);
         if (!t.left.isEmpty()) {
@@ -759,10 +773,33 @@ final class ShoreCaches {
                 recedeTicks, c.hold));
     }
 
-    /** Where one stands at (x, z) of the wasteland (the oil's bed counts as its top). */
+    /**
+     * Where one stands at (x, z) of the wasteland (the oil's bed counts as its top); in a crack, a fissure or a pit on
+     * its floor, under any oil running in it: never over it.
+     */
     static double ground(ServerLevel level, double x, double z) {
-        double eighths = WastelandScene.surfaceEighths(level, (int) Math.floor(x), (int) Math.floor(z));
-        return WastelandScene.TOP + (Double.isNaN(eighths) ? 8 : eighths) / 8.0;
+        int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
+        double eighths = WastelandScene.surfaceEighths(level, bx, bz);
+        if (!Double.isNaN(eighths)) {
+            return WastelandScene.TOP + eighths / 8.0;
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos(bx, WastelandScene.TOP + 4, bz);
+        for (; pos.getY() > level.getMinBuildHeight(); pos.move(0, -1, 0)) {
+            BlockState state = level.getBlockState(pos);
+            if (state.is(TremorBlocks.OIL_BED.get())) { // it holds a source of the oil: ground all the same
+                return pos.getY() + 13 / 16.0;
+            }
+            if (!state.isAir() && !state.is(Blocks.LIGHT) && state.getFluidState().isEmpty()) {
+                return pos.getY() + (state.getBlock() instanceof tremor.block.WastelandLayerBlock
+                        ? state.getValue(tremor.block.WastelandLayerBlock.LAYERS) / 8.0 : 1);
+            }
+        }
+        return level.getMinBuildHeight();
+    }
+
+    /** Whether nothing lies to stand on at (x, z) as the shore's ground: a crack, a fissure, a pit, oil running. */
+    private static boolean hole(ServerLevel level, double x, double z) {
+        return Double.isNaN(WastelandScene.surfaceEighths(level, (int) Math.floor(x), (int) Math.floor(z)));
     }
 
     /** What stands out of a cache first: a tool or a weapon, then armour, then anything that does not stack. */

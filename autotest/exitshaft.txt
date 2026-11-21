@@ -1,11 +1,11 @@
-# proto/drain2 (2026-11-20), the black cover (variant A) for comparison: the climb out of the Depth's cave onto the drained lake's shore, as one take. The tunnels
-# on easy (seed 5), moved along by command up the shaft (/tremor depth way 173: the head out in the cave's pool, the
-# shore made ready), a frame every 3 ticks (j) from there: at the foot of the way out (/tremor depth climb), the roof
-# falling and the daylight coming down the fissure, then up it with the game's keys, the cover, the fissure on the
-# shore climbed on, out onto the bed and the lake sinking. Stills: j_cave (the daylight in the fissure), the rest named
-# by the frames. The store filled first (/tremor belly fill), so the bed holds things. The cover by the config:
-# run with belly.junctionGlare true (glare) or false (black): the line "config belly.junctionGlare" below.
-# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=drain2-junction.txt -Ptremor_autotest_timeout=1200
+# exitshaft (2026-11-21): the way out after the Depth's tunnels, one take. The tunnels on easy (seed 5), moved along by
+# command up the shaft (/tremor depth way 173: the head out in the cave's pool, the shore made ready), a frame every 3
+# ticks (x) from there: at the foot of the way out (/tremor depth climb), a look back at the cave closing behind
+# (its own rock swelling in out of its walls), then up the oil shaft with the game's keys, the oil closing over the
+# eyes, the move under it, the shaft on the shore with the daylight above, climbed out onto the drained bed. Stills:
+# x_cave (the cave closing), x_shaft (the oil shaft from its foot), the rest named by the frames.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=exitshaft.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
 render 12
 hud off
 cmd gamerule sendCommandFeedback false
@@ -17,7 +17,6 @@ cmd weather clear
 cmd difficulty easy
 config spawn.baseChance 0
 config ambush.enabled false
-config belly.junctionGlare false
 cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
 waitchunks
 cmd fill 480 96 480 520 99 520 minecraft:stone
@@ -48,17 +47,25 @@ wait 40
 cmd tremor depth way 96
 wait 40
 cmd tremor depth way 173
-every 3 j
 wait 12
 cmd tremor depth climb
-wait 26
-wait 34
-screenshot j_cave
+wait 4
+screenshot x_shaft
+log --- the cave closing behind
+cmd tp @s ~ ~ ~ ~180 12
+every 3 x
+wait 60
+screenshot x_cave
+wait 70
+log --- up the oil shaft
+cmd tp @s ~ ~ ~ ~180 -18
 wait 6
-hold forward+jump 112
-wait 240
-wait 300
-every 0 j
+hold forward+jump 100
+wait 30
+log --- on the shore, up out of its shaft
+hold forward+jump 70
+wait 120
+every 0 x
 release
 log --- done
 cmd tremor belly ending leave

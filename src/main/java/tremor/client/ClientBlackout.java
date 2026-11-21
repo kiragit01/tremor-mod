@@ -37,13 +37,16 @@ import tremor.sound.TremorSounds;
  * <p>
  * The way out over the edge of the hollow ({@link TremorBlackoutPayload#white}) is white instead: the player runs into
  * the light with a rush of air ({@link TremorSounds#ESCAPE}) and comes back into the real world as from a bright day.
+ * The climb out of the Depth's cave is the oil closing over the eyes instead ({@link #oil}).
  */
 public final class ClientBlackout {
     private static final BlackoutFade fade = new BlackoutFade();
     /** The blackout is the white of the way out, not black; set by every fade out, kept by the fade back. */
     private static boolean white;
-    /** The colour of the cover when it is neither black nor the white (a glare: {@link TremorBlackoutPayload#colour}). */
-    private static int glare;
+    /** The oil's colour when the cover is the oil closing over the eyes ({@link TremorBlackoutPayload#colour}); 0: not. */
+    private static int oil;
+    /** The oil's grid: this many rows of cells over the screen's height, square cells. */
+    private static final int OIL_ROWS = 54;
     /**
      * A lift held back while the victor's hill is not drawn yet: its fade (ticks), or -1; and since when. It is let go
      * once the hill shows, or after {@link #HOLD_NANOS} at most.
@@ -63,7 +66,7 @@ public final class ClientBlackout {
                 rush(mc);
             }
             white = payload.white();
-            glare = payload.white() ? 0 : payload.colour();
+            oil = payload.white() ? 0 : payload.colour();
             heldLift = -1;
         } else if (tremor.client.awakening.ClientEmerge.awaitsHill()) {
             heldLift = payload.fadeTicks(); // lifted once the hill shows ({@link #advance})
@@ -164,46 +167,31 @@ public final class ClientBlackout {
     }
 
     /**
-     * The glare: the eyes blinded by daylight. The first half of the way the colour is added over the picture (an
-     * overexposure: the bright sky blows out first and comes back last, the dark walls show through longest), the second
-     * half it covers it, so at whole it is the plain colour. Flat, no shapes.
+     * The oil closing over the eyes ({@link tremor.core.depth.OilEdge}): hard-edged square cells of the screen, from its
+     * edges in as far as the opacity says, in the oil's colour and a shade lighter here and there, a few cells of its
+     * front catching the light; whole, the screen is the oil.
      */
-    private static void glare(GuiGraphics graphics, double o) {
-        graphics.flush();
-        float add = (float) Math.min(1, 2 * o), cover = (float) Math.max(0, 2 * o - 1);
-        float r = (glare >> 16 & 255) / 255f, g = (glare >> 8 & 255) / 255f, b = (glare & 255) / 255f;
-        org.joml.Matrix4f pose = graphics.pose().last().pose();
-        float w = graphics.guiWidth(), h = graphics.guiHeight();
-        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
-        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionColorShader);
-        for (int pass = 0; pass < 2; pass++) {
-            float a = pass == 0 ? add : cover;
-            if (a <= 0) {
-                continue;
+    private static void oil(GuiGraphics graphics, double o) {
+        float cell = graphics.guiHeight() / (float) OIL_ROWS;
+        int cols = (int) Math.ceil(graphics.guiWidth() / cell);
+        double t = net.minecraft.Util.getMillis() / 1000.0;
+        int r = oil >> 16 & 255, g = oil >> 8 & 255, b = oil & 255;
+        int[] tones = {0, 0xFF000000 | oil, 0xFF000000 | Math.min(255, r + 5) << 16 | Math.min(255, g + 5) << 8
+                | Math.min(255, b + 7), 0xFF2B2E3A};
+        for (int x = 0; x < cols; x++) {
+            for (int y = 0; y < OIL_ROWS; y++) {
+                int tone = tremor.core.depth.OilEdge.at(x, y, cols, OIL_ROWS, o, t);
+                if (tone != tremor.core.depth.OilEdge.CLEAR) {
+                    graphics.fill(RenderType.guiOverlay(), Math.round(x * cell), Math.round(y * cell),
+                            Math.round((x + 1) * cell), Math.round((y + 1) * cell), tones[tone]);
+                }
             }
-            if (pass == 0) {
-                com.mojang.blaze3d.systems.RenderSystem.blendFunc(com.mojang.blaze3d.platform.GlStateManager.SourceFactor.SRC_ALPHA,
-                        com.mojang.blaze3d.platform.GlStateManager.DestFactor.ONE);
-            } else {
-                com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-            }
-            com.mojang.blaze3d.vertex.BufferBuilder quad = com.mojang.blaze3d.vertex.Tesselator.getInstance().begin(
-                    com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR);
-            quad.addVertex(pose, 0, 0, 0).setColor(r, g, b, a);
-            quad.addVertex(pose, 0, h, 0).setColor(r, g, b, a);
-            quad.addVertex(pose, w, h, 0).setColor(r, g, b, a);
-            quad.addVertex(pose, w, 0, 0).setColor(r, g, b, a);
-            com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(quad.buildOrThrow());
         }
-        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
-        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
-        com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
     }
 
     private static void draw(GuiGraphics graphics) {
-        if (glare != 0 && fade.opacity() > 0) {
-            glare(graphics, fade.opacity());
+        if (oil != 0 && fade.opacity() > 0) {
+            oil(graphics, fade.opacity());
             return;
         }
         int alpha = (int) Math.round(fade.opacity() * 255);

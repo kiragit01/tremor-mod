@@ -212,6 +212,16 @@ public final class TremorBlocks {
                     .noLootTable());
 
     /**
+     * Rock wholly in the creature's oil, running down it: the walls of the shaft out of the Depth's cave and of the one
+     * it comes up in on the wasteland's shore. Its sides are the oil running (tools/oil_wall_texture.py), its top and
+     * bottom the oil's own; it gives as rock does, drops nothing, and its steps are thick and wet.
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> OIL_WALL = BLOCKS.registerSimpleBlock(
+            "oil_wall", BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(3.0F, 6.0F)
+                    .sound(tremor.fluid.OilEffects.BED_SOUND).noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /**
      * The flesh of the Depth's creature (four kinds) and its scars: never placed in the world, only there to give the
      * renderer models for the creature's skin in its {@code flesh} look ({@code tremor.client.render.DepthRenderer}).
      */

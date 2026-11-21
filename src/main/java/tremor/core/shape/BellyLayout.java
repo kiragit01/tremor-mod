@@ -5,9 +5,10 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Where the belly's ending puts things, as pure math: the ragged blots a patch of oil spreads in ({@link #blots}) and
- * the scattered places along a stretch of shore ({@link #spread}). Never neat: blots of their own sizes landing at their
- * own moments, places jittered and coming up in no order.
+ * Where the belly's ending puts things, as pure math: the ragged blots a patch of oil spreads in ({@link #blots}), the
+ * scattered places along a stretch of shore ({@link #spread}) and the parts a pile of one thing lies in
+ * ({@link #parts}). Never neat: blots of their own sizes landing at their own moments, places jittered and coming up
+ * in no order, parts unequal.
  */
 public final class BellyLayout {
     private BellyLayout() {
@@ -129,6 +130,67 @@ public final class BellyLayout {
             }
         }
         return at;
+    }
+
+    /** A pile of one thing up to this many lies as one, and no part of a bigger one is less (nor of a stack less). */
+    public static final int LEAST = 16;
+
+    /**
+     * How a pile of {@code total} of one thing that stacks to {@code most} lies, as the sizes of its parts: never piece
+     * by piece. Up to {@link #LEAST} (or up to a stack, where that is less) as one; up to a stack whole, or by the seed
+     * in two or three parts of at least {@link #LEAST}; more than a stack in as many parts as it takes, or by the seed
+     * one more, each of at least {@link #LEAST} (or of what the pile holds to a part, where that is less). The parts
+     * are unequal by a jitter, none over a stack, and add up to {@code total}.
+     */
+    public static int[] parts(int total, int most, long seed) {
+        if (total <= 0) {
+            return new int[0];
+        }
+        Random random = new Random(mix(seed, 0)); // neighbouring seeds would start alike
+        most = Math.max(1, most);
+        int least = Math.min(LEAST, most);
+        int n = (total + most - 1) / most;
+        if (n == 1) {
+            int ways = Math.min(3, total / LEAST);
+            n = ways >= 2 && random.nextBoolean() ? 2 + random.nextInt(ways - 1) : 1;
+        } else if (total / (n + 1) >= least && random.nextBoolean()) {
+            n++;
+        }
+        int lo = Math.min(least, total / n);
+        int[] parts = new int[n];
+        for (int i = 0; i < n; i++) {
+            parts[i] = total / n + (i < total % n ? 1 : 0);
+        }
+        for (int i = 0; i + 1 < n; i++) {
+            // Some of one goes over to the next, or back: neither under lo nor over a stack.
+            int give = Math.min(parts[i] - lo, most - parts[i + 1]), take = Math.min(parts[i + 1] - lo, most - parts[i]);
+            int d = random.nextInt(give + take + 1) - give;
+            parts[i] += d;
+            parts[i + 1] -= d;
+        }
+        return parts;
+    }
+
+    /**
+     * What each part of a pile is made of: {@code counts} the sizes of the pile's entries in order, {@code parts} the
+     * sizes of its parts ({@link #parts}, adding up to the same). [part][entry]: how many of that entry the part holds,
+     * the parts filled one after another out of the entries in their order, so that every piece is in one part.
+     */
+    public static int[][] shares(int[] counts, int[] parts) {
+        int[][] share = new int[parts.length][counts.length];
+        int e = 0, left = counts.length > 0 ? counts[0] : 0;
+        for (int p = 0; p < parts.length; p++) {
+            for (int need = parts[p]; need > 0 && e < counts.length; ) {
+                int d = Math.min(need, left);
+                share[p][e] += d;
+                need -= d;
+                left -= d;
+                if (left == 0 && ++e < counts.length) {
+                    left = counts[e];
+                }
+            }
+        }
+        return share;
     }
 
     /**

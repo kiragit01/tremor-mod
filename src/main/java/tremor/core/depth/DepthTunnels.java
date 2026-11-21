@@ -623,7 +623,7 @@ public final class DepthTunnels {
                 }
             }
         }
-        // Four lights high in the cave (lanterns hung from its roof), so the fall of the rock can be seen.
+        // Four lights high in the cave (lanterns hung from its roof), so its closing can be seen.
         caveAirCells.sort((x, y) -> Integer.compare(y[1], x[1]));
         for (int n = 0; n < 4 && n < caveAirCells.size(); n++) {
             int[] c = caveAirCells.get(r.nextInt(Math.max(1, caveAirCells.size() / 3)));
@@ -841,6 +841,39 @@ public final class DepthTunnels {
             }
         }
         return false;
+    }
+
+    /**
+     * The rock wholly in the oil: round the cave's way out, the shaft one climbs out by, every rock cell beside one of
+     * its cells; and round its foot a ragged fringe of the cave's own rock, thinning out over three cells (each cell by
+     * a chance of its own). Packed cells; none when there is no way out.
+     */
+    public Set<Long> oiled() {
+        Set<Long> out = new HashSet<>();
+        for (int[] c : climb) {
+            for (int[] d : NEIGHBOURS) {
+                long n = key(c[0] + d[0], c[1] + d[1], c[2] + d[2]);
+                if (cells.getOrDefault(n, -1) == ROCK) {
+                    out.add(n);
+                }
+            }
+        }
+        for (int i = 0; i < Math.min(3, climb.size()); i++) {
+            int[] c = climb.get(i);
+            for (int da = -3; da <= 3; da++) {
+                for (int db = -3; db <= 3; db++) {
+                    for (int dk = -3; dk <= 3; dk++) {
+                        long n = key(c[0] + da, c[1] + db, c[2] + dk);
+                        double d = Math.sqrt(da * da + db * db + dk * dk);
+                        double chance = 1 - d / 3.2 + 0.3 * ((tremor.core.math.SeedMix.of(n, 0x0115EEDL) >>> 11) * 0x1.0p-53 - 0.5);
+                        if (cells.getOrDefault(n, -1) == ROCK && chance > 0.35) {
+                            out.add(n);
+                        }
+                    }
+                }
+            }
+        }
+        return out;
     }
 
     /**

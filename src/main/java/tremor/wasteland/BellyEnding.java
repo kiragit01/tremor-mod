@@ -83,18 +83,15 @@ public final class BellyEnding {
     /** At most this many mobs about the shore at once; the rest stay under until one is taken. */
     static final int SHORE_MAX = 12;
     /**
-     * The first comes up this many ticks after the black starts lifting (as the last of the lake goes down off the bed
-     * it rises from, {@link WastelandScene.Draining}), then one every RISE_EVERY, each rising RISE_TICKS; the nearest
+     * The first comes up this many ticks after the black starts lifting (about when one who climbed straight up out of
+     * the shaft stands at its mouth looking about), then one every RISE_EVERY, each rising RISE_TICKS; the nearest
      * places first.
      */
-    static final int FIRST_RISE = WastelandScene.Draining.HOLD + WastelandScene.Draining.SINK_TICKS - 30 - 40,
-            RISE_EVERY = 22, RISE_TICKS = 50;
+    static final int FIRST_RISE = 170, RISE_EVERY = 22, RISE_TICKS = 50;
     /** Mobs come up out of the drained bed RISE_OUT..+RISE_SPAN blocks past the oil's edge; every other one stops half out. */
     static final double RISE_OUT = 1.5, RISE_SPAN = 2.5;
     /** The half-out ones hold there this long (ticks) before the rest of them comes up. */
     static final int HALF_HOLD = 30;
-    /** Blocks the lake swallowed, left stranded on its bed: at least this many, at most twice as many. */
-    static final int STRANDED = 7;
     /** Black specks drip off one risen for this long (ticks), thinning out. */
     static final int DRIP_TICKS = 80;
     /** The stretch of shore the mobs come up along, round the player's arrival (blocks of the edge). */
@@ -233,12 +230,10 @@ public final class BellyEnding {
         int ticks;
         WastelandScene.Forming forming;
         boolean formed;
-        /** The last of the lake going down, once the player is on the shore. */
-        WastelandScene.Draining draining;
         /**
          * Made ready while the player is still in the Depth's cave ({@link #prepare}): the shore formed and waiting for
-         * the climb out ({@link #climbIn}); the fissure they come up in, once made; where on its first step and how
-         * they look (along, across, up, yaw from the stair's line, pitch) and the cover's colour, once they climb in.
+         * the climb out ({@link #climbIn}); the shaft they come up in, once made; where on its step and how they look
+         * (along, across, up, yaw from the stair's line, pitch), once they climb in.
          */
         boolean prepared;
         /** Whether it has waited for another run's heavy build (logged once). */
@@ -249,8 +244,6 @@ public final class BellyEnding {
         boolean banded;
         WastelandScene.FarStair far;
         double[] pose;
-        int cover;
-        final List<net.minecraft.world.entity.Display.BlockDisplay> stranded = new ArrayList<>();
         int arrivedAt = -1;
         double phaseOfEdge, arriveAngle;
         final List<Riser> risers = new ArrayList<>();
@@ -306,6 +299,22 @@ public final class BellyEnding {
             }
         }
         return null;
+    }
+
+    /**
+     * Whether a block broken at {@code pos} is swallowed ({@code tremor.depth.Slides#refill}): in the shaft the player
+     * came up in, or its walls, while their ending lasts.
+     */
+    public static boolean swallows(ServerLevel level, BlockPos pos) {
+        if (level.dimension() != Wasteland.KEY) {
+            return false;
+        }
+        for (Event e : events.values()) {
+            if (e.far != null && e.far.box() != null && e.arrivedAt >= 0 && e.far.box().isInside(pos)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** Whether the ending holds {@code run} now. */
@@ -500,7 +509,7 @@ public final class BellyEnding {
 
     /**
      * From the Depth's cave, as the player's head comes out in it: the shore made ready out of sight (its pool formed
-     * and drained, the fissure they will come up in), so that the climb out is only a move ({@link #climbIn}). Their
+     * and drained, the shaft they will come up in), so that the climb out is only a move ({@link #climbIn}). Their
      * home is where the Depth took them from. Nothing if the ending is in use or there is no wasteland.
      */
     public static void prepare(ServerPlayer player, TrialRuns.Run run) {
@@ -523,19 +532,17 @@ public final class BellyEnding {
     }
 
     /**
-     * The climb out of the Depth's cave, under its cover (the glare of the daylight, {@code colour}; or black, 0): the
-     * player onto the shore's fissure at the same place on its first step as on the cave's top step ({@code along},
-     * {@code across}, {@code up} from its middle, the yaw from the stair's line), so one holding forward climbs on; the
-     * cover falls away there. If the shore is not quite ready, the move waits for it under the cover.
+     * The climb out of the Depth's cave, under the oil closed over the eyes: the player into the shore's shaft at the
+     * same place on its step as on the cave's top step ({@code along}, {@code across}, {@code up} from its middle, the
+     * yaw from the stair's line), so one holding forward climbs on; the oil draws back off the eyes there. If the shore
+     * is not quite ready, the move waits for it under the oil.
      */
-    public static void climbIn(ServerPlayer player, double along, double across, double up, float yaw, float pitch,
-                               int colour) {
+    public static void climbIn(ServerPlayer player, double along, double across, double up, float yaw, float pitch) {
         Event e = of(player.getUUID());
         if (!readyFor(player)) {
             return;
         }
         e.pose = new double[]{along, across, up, yaw, pitch};
-        e.cover = colour;
         if (e.far != null) {
             land(e, player, player.server.getLevel(Wasteland.KEY));
         }
@@ -567,9 +574,6 @@ public final class BellyEnding {
             return;
         }
         e.ticks++;
-        if (e.draining != null) {
-            e.draining.tick(level);
-        }
         switch (e.phase) {
             case ENTERING -> entering(e, player, level);
             case SHORE -> shore(e, player, level);
@@ -623,20 +627,18 @@ public final class BellyEnding {
                     e.formed = true;
                     // The oil that chased the player through the tunnels was this pool draining down into them.
                     long t0 = System.nanoTime();
-                    e.draining = WastelandScene.drain(level, e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2));
+                    WastelandScene.drain(level, e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2));
                     Tremor.LOGGER.info("belly ending: the pool formed and drained in {} server ticks (the drain {} ms)",
                             e.ticks - FADE_TICKS, (System.nanoTime() - t0) / 1_000_000);
                     if (!e.prepared) {
-                        e.draining.bands(level);
-                        e.banded = true;
+                        bands(e, level);
                     }
                     break;
                 }
             }
         } else if (e.formed && !e.banded) {
             long t0 = System.nanoTime();
-            e.draining.bands(level);
-            e.banded = true;
+            bands(e, level);
             Tremor.LOGGER.info("belly ending: the tide bands laid in {} ms", (System.nanoTime() - t0) / 1_000_000);
         } else if (e.formed && e.far == null) {
             ready(e, level);
@@ -655,11 +657,17 @@ public final class BellyEnding {
         }
     }
 
+    /** The drained lake's tide bands, laid a tick after the drain to spread the work. */
+    private static void bands(Event e, ServerLevel level) {
+        WastelandScene.tideBands(level, e.holeX, e.holeZ, PoolEdge.phase(BellyLayout.mix(e.seed, 2)));
+        e.banded = true;
+    }
+
     /** The move to the shore under the black: the store's mobs set waiting, the caches laid, the lure given. */
     private static void ready(Event e, ServerLevel level) {
         e.phaseOfEdge = PoolEdge.phase(BellyLayout.mix(e.seed, 2));
         e.arriveAngle = new Random(BellyLayout.mix(e.seed, 1)).nextDouble() * 2 * Math.PI;
-        // Square to the world, so the fissure's stair (along x or z) leads straight at the hole: forward out of it is
+        // Square to the world, so the shaft's stair (along x or z) leads straight at the hole: forward out of it is
         // forward to the light.
         e.arriveAngle = Math.round(e.arriveAngle / (Math.PI / 2)) * (Math.PI / 2);
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge)
@@ -676,18 +684,18 @@ public final class BellyEnding {
             cx = (int) Math.floor(e.holeX + 0.5 + Math.cos(e.arriveAngle) * rk);
             cz = (int) Math.floor(e.holeZ + 0.5 + Math.sin(e.arriveAngle) * rk);
         }
-        // The fissure the cave's way out comes up in, its mouth here.
+        // The shaft the cave's way out comes up in, its mouth here.
         e.far = WastelandScene.climbOut(level, cx, cz, e.arriveAngle, BellyLayout.mix(e.seed, 7));
         if (e.far == null) { // never so on the upper terrace; a stand on the ground all the same
             e.far = new WastelandScene.FarStair(cx + 0.5, surface(level, cx, cz), cz + 0.5,
-                    (int) -Math.signum(Math.round(Math.cos(e.arriveAngle))), (int) -Math.signum(Math.round(Math.sin(e.arriveAngle))), List.of());
+                    (int) -Math.signum(Math.round(Math.cos(e.arriveAngle))), (int) -Math.signum(Math.round(Math.sin(e.arriveAngle))), null);
         }
-        Tremor.LOGGER.info("belly ending: the fissure ready, its first step at {} {} {}", e.far.x(), e.far.y(), e.far.z());
+        Tremor.LOGGER.info("belly ending: the shaft ready, the step one comes up on at {} {} {}", e.far.x(), e.far.y(), e.far.z());
     }
 
     /**
-     * The move onto the shore: into the fissure's first step (where the cave's top step was, when climbed into), the
-     * store's mobs set waiting, the caches laid, the lure given, the last of the lake set going down.
+     * The move onto the shore: into the shaft's step (where the cave's top step was, when climbed into), the store's
+     * mobs set waiting, the caches laid, the lure given.
      */
     private static void land(Event e, ServerPlayer player, ServerLevel level) {
         e.arrivedAt = e.ticks;
@@ -712,14 +720,13 @@ public final class BellyEnding {
             moving = false;
         }
         if (e.pose != null) {
-            // The climb goes on: the cover falls away as the eyes adjust (or the black lifts), on the far side at once.
+            // The climb goes on: the oil draws back off the eyes, on the far side at once.
             player.setDeltaMovement(new Vec3(0, Math.max(0, motion.y), 0));
             player.hurtMarked = true;
-            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, e.cover != 0 ? 30 : 10, e.cover, 1));
+            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, 30, TremorBlackoutPayload.OIL, 1));
             e.phase = Phase.SHORE;
             e.ticks = 0;
-            Tremor.LOGGER.info("belly ending: climbed in from the cave, on the shore, the cover ({}) falling away",
-                    e.cover != 0 ? "glare" : "black");
+            Tremor.LOGGER.info("belly ending: climbed in from the cave, in the shaft on the shore, the oil drawing back");
         }
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
@@ -737,13 +744,8 @@ public final class BellyEnding {
         for (int j = 0; j < tremor.config.TremorConfig.COMMON.bellyOldCaches.get(); j++) {
             olds.add(oldLoot(level, BellyLayout.mix(e.oldSeed, j)).stream().map(ShoreCaches.Thing::new).toList());
         }
-        layCaches(e, level, player, Belly.itemsOf(player.server, player.getUUID()).stream()
-                .map(ShoreCaches.Thing::new).toList(), olds);
-        strand(e, level, player);
-        // Last, on the ground as it lies now: the oil standing over the lower terraces, going down as the black lifts.
-        if (e.draining != null) {
-            e.draining.start(level, f.x() + (WastelandScene.FAR_STEPS - 1) * f.dx(), f.z() + (WastelandScene.FAR_STEPS - 1) * f.dz());
-        }
+        layCaches(e, level, player, ShoreCaches.things(Belly.itemsOf(player.server, player.getUUID()),
+                BellyLayout.mix(e.seed, 8)), olds);
         if (!e.waiting.isEmpty()) {
             ItemStack lure = new ItemStack(TremorItems.BELLY_LURE.get());
             int hand = player.getInventory().selected;
@@ -751,36 +753,6 @@ public final class BellyEnding {
                 player.getInventory().setItem(hand, lure); // in the hand, its bar in sight
             } else if (!player.getInventory().add(lure)) {
                 player.drop(lure, false);
-            }
-        }
-    }
-
-    /**
-     * Blocks the lake swallowed, left stranded on its drained bed between the oil and the old shore, most of them in
-     * sight of the arrival, each half sunk and tipped its own way ({@link ShoreCaches#strand}).
-     */
-    private static void strand(Event e, ServerLevel level, ServerPlayer player) {
-        Random random = new Random(BellyLayout.mix(e.seed, 9));
-        ServerLevel home = player.server.getLevel(e.m.fromLevel);
-        List<net.minecraft.world.level.block.state.BlockState> ground = home == null ? List.of()
-                : ShoreCaches.groundAt(home, BlockPos.containing(e.m.fromPos));
-        int n = STRANDED + random.nextInt(STRANDED + 1);
-        for (int i = 0; i < n; i++) {
-            double angle = e.arriveAngle + (i < n * 2 / 3 ? (random.nextDouble() - 0.5) * 1.6 : random.nextDouble() * 2 * Math.PI);
-            double inner = WastelandScene.drainedOuter(angle, e.phaseOfEdge);
-            double out = PoolEdge.outer(angle, e.phaseOfEdge) - inner;
-            double r = inner + 1 + (out - 3) * random.nextDouble();
-            double x = e.holeX + 0.5 + Math.cos(angle) * r, z = e.holeZ + 0.5 + Math.sin(angle) * r;
-            int bx = (int) Math.floor(x), bz = (int) Math.floor(z);
-            long seed = random.nextLong(), second = random.nextLong();
-            if (WastelandScene.ringTop(level, bx, bz) == Integer.MIN_VALUE
-                    || Math.hypot(x - player.getX(), z - player.getZ()) < 3) {
-                continue; // a crack, a pool, the player's own hole
-            }
-            e.stranded.add(ShoreCaches.strand(level, x, z, seed, ground));
-            // Now and then a second beside it, as it came apart.
-            if ((second & 7) < 2 && WastelandScene.ringTop(level, bx + 1, bz) != Integer.MIN_VALUE) {
-                e.stranded.add(ShoreCaches.strand(level, x + 1, z, second, ground));
             }
         }
     }
@@ -869,8 +841,9 @@ public final class BellyEnding {
                 double s = surface(level, column.getX(), column.getZ());
                 pos = new BlockPos(column.getX(), (int) Math.floor(s - (s % 1 >= 0.3 ? 0 : 0.5)), column.getZ());
             } else {
-                // On dry ground: the oil's edge frays by a block or so.
-                for (int k = 0; k < 4 && level.getBlockState(column).is(TremorBlocks.OIL_BED.get()); k++) {
+                // On dry ground: the oil's edge frays by a block or so; nor over a crack.
+                for (int k = 0; k < 4 && (level.getBlockState(column).is(TremorBlocks.OIL_BED.get())
+                        || Double.isNaN(WastelandScene.surfaceEighths(level, column.getX(), column.getZ()))); k++) {
                     beyond += 0.7;
                     column = edge(e, angle, beyond);
                 }
@@ -953,20 +926,6 @@ public final class BellyEnding {
         }
         if (e.phase == Phase.SHORE) {
             ShoreCaches.tick(e.caches, level, player);
-            // The lake's oil running down the fissure the player came up: thin threads down its walls a while.
-            if (e.far != null && !e.far.walls().isEmpty() && e.ticks < 900 && level.random.nextDouble() < 0.3) {
-                BlockPos w = e.far.walls().get(level.random.nextInt(e.far.walls().size()));
-                for (net.minecraft.core.Direction d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-                    if (level.getBlockState(w.relative(d)).isAir()) { // its face to the slot
-                        double along = (level.random.nextDouble() - 0.5) * 0.8;
-                        level.sendParticles(player, net.minecraft.core.particles.ParticleTypes.SQUID_INK, true,
-                                w.getX() + 0.5 + d.getStepX() * 0.56 + (d.getStepX() == 0 ? along : 0), w.getY() + 0.9,
-                                w.getZ() + 0.5 + d.getStepZ() * 0.56 + (d.getStepZ() == 0 ? along : 0),
-                                0, 0, -1, 0, 0.04 + 0.03 * level.random.nextDouble());
-                        break;
-                    }
-                }
-            }
         }
         if (e.phase == Phase.SHORE && e.ticks >= e.nextRise && !e.waiting.isEmpty()) {
             for (int s = 0; s < SHORE_MAX; s++) {
@@ -1402,14 +1361,15 @@ public final class BellyEnding {
 
     /** The shore put away: copies gone, blots back, caches settled with the store, the lure taken back. */
     private static void endShore(Event e, ServerPlayer player, ServerLevel level) {
+        if (e.far != null && e.far.box() != null) {
+            tremor.depth.Slides.drop(level, e.far.box()::isInside); // a block coming back is laid at once
+        }
         for (Riser r : e.risers) {
             if (r.state != 3) {
                 r.mob.discard();
             }
         }
         e.risers.clear();
-        e.stranded.forEach(net.minecraft.world.entity.Entity::discard);
-        e.stranded.clear();
         if (player != null) {
             for (Blot b : e.blots) {
                 stain(player, b.id, b.x, b.y, b.z, b.start, 0, 0, b.hold); // gone under the black

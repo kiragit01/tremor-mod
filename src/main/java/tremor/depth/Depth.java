@@ -237,6 +237,7 @@ public final class Depth {
         final boolean direct;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
         private DepthTunnels tunnels;
+        private java.util.Set<Long> oiled;
         /** The tunnels worked out off the server thread from the start (they hang on the seed alone; ~150 ms). */
         private java.util.concurrent.CompletableFuture<DepthTunnels> tunnelsAhead;
         int[] facing;
@@ -271,16 +272,22 @@ public final class Depth {
         long seepAt = -1, seepFrom = -1, drainAt = -1;
         int[] seep;
         int seeps;
-        /** The climb out ({@link #junction}): the glare sent last (sixteenths), and the tick the move to the shore is due at. */
-        int glareSent;
+        /** The climb out ({@link #junction}): how far the oil was last told to close over the eyes (sixteenths), and the
+         * tick the move to the shore is due at. */
+        int oilSent;
         long cutAt = -1;
-        /** Roof cells of the cave over the way out's foot that crack and let the lake's oil through in the fall. */
-        final java.util.List<long[]> leaks = new java.util.ArrayList<>();
         /** Which pockets the player has left behind and the oil has reached (bits), for the report. */
         long leftPocket, oilPocket;
-        final java.util.List<net.minecraft.world.entity.item.FallingBlockEntity> falling = new java.util.ArrayList<>();
-        final java.util.List<BlockPos> falls = new java.util.ArrayList<>();
-        final java.util.List<Double> fallAt = new java.util.ArrayList<>();
+        /**
+         * The cave closing behind the player ({@link #startCollapse}): its cells in the order they close and the game
+         * tick each is due at, how many have come due, and those due that are not shut yet (tried every tick).
+         */
+        final java.util.List<BlockPos> closing = new java.util.ArrayList<>();
+        final java.util.List<Long> closingAt = new java.util.ArrayList<>();
+        int closingDue;
+        final java.util.List<BlockPos> due = new java.util.ArrayList<>();
+        /** The box round the cave and its way out with their rock, in cells (least a, b, k, most a, b, k), once wanted. */
+        private int[] caveBox;
         /** The cells its body fills now, and what each held before the oil came. */
         final java.util.Set<BlockPos> body = new java.util.HashSet<>();
         /** Rock the oil's stain is coming to, and the game tick it goes black at (the client dabs it till then). */
@@ -335,6 +342,40 @@ public final class Depth {
                 tunnels = tunnelsAhead != null ? tunnelsAhead.join() : DepthTunnels.of(seed);
             }
             return tunnels;
+        }
+
+        /** Whether the block {@code pos} lies in the cave or its way out, or in their rock ({@link #swallows}). */
+        boolean inCave(BlockPos pos) {
+            if (caveBox == null) {
+                int[] box = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
+                for (Map.Entry<Long, Integer> c : tunnels().cells().entrySet()) {
+                    int kind = c.getValue();
+                    if (kind == DepthTunnels.CAVE_AIR || kind == DepthTunnels.CAVE_LIGHT || kind == DepthTunnels.CAVE_WATER) {
+                        int[] at = {DepthTunnels.a(c.getKey()), DepthTunnels.b(c.getKey()), DepthTunnels.k(c.getKey())};
+                        for (int i = 0; i < 3; i++) {
+                            box[i] = Math.min(box[i], at[i] - DepthTunnels.SHELL - 1);
+                            box[i + 3] = Math.max(box[i + 3], at[i] + DepthTunnels.SHELL + 1);
+                        }
+                    }
+                }
+                caveBox = box;
+            }
+            double[] c = cells(Vec3.atCenterOf(pos));
+            for (int i = 0; i < 3; i++) {
+                int v = (int) Math.floor(c[i]);
+                if (v < caveBox[i] || v > caveBox[i + 3]) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        /** The rock round the way out wholly in the oil ({@link DepthTunnels#oiled}), worked out once. */
+        java.util.Set<Long> oiled() {
+            if (oiled == null) {
+                oiled = tunnels().oiled();
+            }
+            return oiled;
         }
 
         /** The block of the tunnels' cell {@code (a, b, k)}. */
@@ -393,6 +434,23 @@ public final class Depth {
         return e;
     }
 
+    /**
+     * Whether a block broken at {@code pos} is swallowed ({@link Slides#refill}): in a run's cave, its way out or their
+     * rock, once the player's head is out in the cave (the creature closed the tunnels behind them, and closes up
+     * their digging too).
+     */
+    public static boolean swallows(ServerLevel level, BlockPos pos) {
+        if (level.dimension() != KEY) {
+            return false;
+        }
+        for (Event e : events.values()) {
+            if (e.out >= 0 && e.phase == Phase.INSIDE && e.inCave(pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether the Depth holds {@code run} now. */
     public static boolean holds(TrialRuns.Run run) {
         return events.containsKey(run.id);
@@ -436,6 +494,9 @@ public final class Depth {
                 .then(Commands.literal("way").then(Commands.argument("index", IntegerArgumentType.integer(0, 400))
                         .executes(Depth::wayCommand)))
                 .then(Commands.literal("climb").executes(Depth::climbCommand))
+                .then(Commands.literal("refill")
+                        .then(Commands.literal("smooth").executes(ctx -> refillCommand(ctx, Slides.Look.SMOOTH)))
+                        .then(Commands.literal("hunt").executes(ctx -> refillCommand(ctx, Slides.Look.HUNT))))
                 .then(Commands.literal("seep").executes(ctx -> {
                     // A film's: the roof cracks ahead of the player now ({@link #seep}).
                     Event e = of(ctx);
@@ -708,6 +769,17 @@ public final class Depth {
         player.teleportTo(player.serverLevel(), from.x, from.y, from.z, Set.of(), yaw, pitch);
         player.setDeltaMovement(Vec3.ZERO);
         Tremor.LOGGER.info("depth: at the foot of the way out at {}, looking up it at {}", from, to);
+        return 1;
+    }
+
+    /**
+     * {@code /tremor depth refill smooth|hunt}: how a block broken after the tunnels comes back, for the owner to
+     * compare ({@link Slides.Look}).
+     */
+    private static int refillCommand(CommandContext<CommandSourceStack> ctx, Slides.Look look) {
+        Slides.refill = look;
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: a block broken after the tunnels comes back "
+                + (look == Slides.Look.HUNT ? "hunting for its look" : "smoothly")), false);
         return 1;
     }
 
@@ -1011,9 +1083,7 @@ public final class Depth {
         for (int n = 0; n < BEAM_AT.length && (e.m.uv || plain); n++) {
             BlockPos pos = BlockPos.containing(eye.add(look.scale(Math.max(0.3, Math.min(BEAM_AT[n], open)))));
             if (!e.keep.contains(pos)) {
-                // Once the daylight comes down the way out, the lamp keeps under its strongest, which is the day's tone.
-                int beam = e.collapse >= 0 ? Math.min(12, BEAM_LEVEL[n]) : BEAM_LEVEL[n];
-                wanted.merge(pos, e.m.uv ? UV_LEVEL[n] : tremor.core.depth.DepthLampFalter.level(beam, e.falter),
+                wanted.merge(pos, e.m.uv ? UV_LEVEL[n] : tremor.core.depth.DepthLampFalter.level(BEAM_LEVEL[n], e.falter),
                         Math::max);
             }
         }
@@ -1827,8 +1897,8 @@ public final class Depth {
             BlockState here = level.getBlockState(pos);
             int kind = c.getValue();
             BlockState want = switch (kind) {
-                case DepthTunnels.ROCK -> ROCK[(int) Math.floorMod(pos.asLong() * 0x9E3779B97F4A7C15L >>> 33, (long) ROCK.length)]
-                        .defaultBlockState();
+                case DepthTunnels.ROCK -> e.oiled().contains(c.getKey()) ? tremor.block.TremorBlocks.OIL_WALL.get().defaultBlockState()
+                        : ROCK[(int) Math.floorMod(pos.asLong() * 0x9E3779B97F4A7C15L >>> 33, (long) ROCK.length)].defaultBlockState();
                 case DepthTunnels.POCKET_AIR, DepthTunnels.CAVE_AIR, DepthTunnels.ROOM_AIR -> Blocks.AIR.defaultBlockState();
                 case DepthTunnels.BARREL -> Blocks.BARREL.defaultBlockState()
                         .setValue(net.minecraft.world.level.block.BarrelBlock.FACING, net.minecraft.core.Direction.UP);
@@ -2033,8 +2103,8 @@ public final class Depth {
         if (e.out >= 0 && e.leftPool < 0 && !player.isInWater() && player.onGround()) {
             e.leftPool = now;
         }
-        if (e.out >= 0 && e.collapse < 0 && (e.leftPool >= 0 && now - e.leftPool >= FALL_AFTER_POOL * 20
-                || now - e.out >= FALL_AFTER_OUT * 20)) {
+        if (e.out >= 0 && e.collapse < 0 && (e.leftPool >= 0 && now - e.leftPool >= CLOSE_AFTER_POOL * 20
+                || now - e.out >= CLOSE_AFTER_OUT * 20)) {
             startCollapse(e, level, t);
         }
         boolean sealed = e.collapse >= 0 && (now - e.collapse) / 20.0 >= SEAL;
@@ -2361,194 +2431,144 @@ public final class Depth {
     }
 
     /**
-     * The end: the cave's roof falls this long after the player has climbed out of the pool onto the cave's
-     * floor (time to turn and see it), or this long after their head came out, whichever is first; it comes down over
-     * {@link #FALL} seconds, the shaft is sealed at {@link #SEAL}; the fall tears the way out ({@link DepthTunnels#climb})
-     * open to the surface, daylight coming down it over {@link #DAWN} seconds; one leaves only by climbing it
-     * ({@link #junction}). How many pieces fall.
+     * The end: the cave closes behind the player this long after they climbed out of the pool onto its floor (time to
+     * turn and see it), or this long after their head came out, whichever is first. The shaft under the pool is shut
+     * first and sealed at {@link #SEAL} (the oil held under it); then the cave's own rock swells in out of its walls,
+     * roof and floor, from its far side toward the foot of the way out, over some {@link #CLOSE} seconds. One leaves
+     * only by climbing the way out ({@link DepthTunnels#climb}, {@link #junction}).
      */
-    static final double FALL_AFTER_POOL = 1.2, FALL_AFTER_OUT = 4.0, FALL = 4.0, SEAL = 3.0, DAWN = 2.0;
-    /** The glare of the daylight at the top of the way out (the wasteland's haze, its biome's fog colour). */
-    static final int GLARE = 0xDFEAF7;
-    static final int PIECES = 150;
+    static final double CLOSE_AFTER_POOL = 1.2, CLOSE_AFTER_OUT = 4.0, SEAL = 3.0, CLOSE = 7.0;
+    /** How long a block of the closing swells in (ticks): at least, and up to this many more. */
+    static final int CLOSE_LEAST = 10, CLOSE_MORE = 10;
 
     /**
-     * The cave's roof comes down (the owner: blocks must really fall and shower the whole space): {@link #PIECES}
-     * falling blocks of the cave's own rock over {@link #FALL} seconds, from all over the roof, at ragged moments and
-     * from ragged places: first the inner layer of the roof (the outer layer stays, so the cave stays closed), each
-     * block at a time of its own, some in little bursts with a neighbour; then more pieces breaking off from just under
-     * the roof where it has already gone, so that they heap up on the floor and in the pool. The roof over a lantern
-     * stays, so the lanterns hang on and light the fall.
+     * The closing set going (the owner: no fake clutter, the cave filling with real blocks): every cell of the cave
+     * (its air, its pool and the shaft's top under it; never the way out) gets the second it is due to close at: the
+     * shaft's top first, then the pool, then the rest from the far side toward the way out's foot, the cells against the
+     * rock a little before those in the open, each a little out of step with its neighbours.
      */
     private static void startCollapse(Event e, ServerLevel level, double t) {
         e.collapse = level.getGameTime();
-        java.util.List<int[]> way = e.tunnels().way();
+        DepthTunnels tunnels = e.tunnels();
+        java.util.List<int[]> way = tunnels.way();
         int[] top = way.get(way.size() - 1);
-        Map<Long, Integer> cells = e.tunnels().cells();
-        java.util.Random random = new java.util.Random(tremor.core.math.SeedMix.of(e.seed, 0xFA11L));
-        java.util.Set<Long> hung = new java.util.HashSet<>();
-        for (long c : lanterns(e.tunnels())) {
-            hung.add(DepthTunnels.key(DepthTunnels.a(c), DepthTunnels.b(c) + 1, DepthTunnels.k(c)));
-        }
-        java.util.List<Long> roof = new java.util.ArrayList<>(), under = new java.util.ArrayList<>();
-        // The way out stays clear: nothing breaks off over it or falls into it.
         java.util.Set<Long> climb = new java.util.HashSet<>();
-        for (int[] c : e.tunnels().climb()) {
+        for (int[] c : tunnels.climb()) {
             climb.add(DepthTunnels.key(c[0], c[1], c[2]));
         }
-        // Nor round its foot, so no heap can close it or wall the player in there.
-        int[] foot = e.tunnels().climb().isEmpty() ? null : e.tunnels().climb().get(0);
-        for (Map.Entry<Long, Integer> c : cells.entrySet()) {
+        int[] foot = tunnels.climb().isEmpty() ? top : tunnels.climb().get(0);
+        java.util.List<Long> cave = new java.util.ArrayList<>();
+        double far = 1;
+        for (Map.Entry<Long, Integer> c : tunnels.cells().entrySet()) {
+            int kind = c.getValue();
             long k = c.getKey();
+            if ((kind == DepthTunnels.CAVE_AIR || kind == DepthTunnels.CAVE_LIGHT || kind == DepthTunnels.CAVE_WATER)
+                    && !climb.contains(k)) {
+                cave.add(k);
+                far = Math.max(far, Math.hypot(DepthTunnels.a(k) - foot[0], DepthTunnels.k(k) - foot[2]));
+            }
+        }
+        record Due(long cell, double at) {
+        }
+        java.util.List<Due> order = new java.util.ArrayList<>();
+        // The shaft under the pool shut at once below its top cell, which stays the last gap (the oil's eyes look up
+        // through it, OilRenderer) and closes with the water over it after the rest of the pool.
+        order.add(new Due(DepthTunnels.key(top[0], top[1] - 2, top[2]), 0.1));
+        order.add(new Due(DepthTunnels.key(top[0], top[1] - 1, top[2]), 0.4));
+        order.add(new Due(DepthTunnels.key(top[0], top[1], top[2]), 2.5));
+        for (long k : cave) {
             int a = DepthTunnels.a(k), b = DepthTunnels.b(k), kk = DepthTunnels.k(k);
-            if (b < top[1] + 3 || hung.contains(k) || climb.contains(k) || climb.contains(DepthTunnels.key(a, b - 1, kk))
-                    || foot != null && Math.abs(a - foot[0]) <= 1 && Math.abs(kk - foot[2]) <= 1) {
+            double jitter = (tremor.core.math.SeedMix.of(e.seed ^ 0xC105EL, k) >>> 11) * 0x1.0p-53 - 0.5;
+            if (tunnels.kind(a, b, kk) == DepthTunnels.CAVE_WATER) {
+                boolean over = a == top[0] && kk == top[2];
+                order.add(new Due(k, over ? 2.5 + 0.1 * (b - top[1]) : 0.6 + 0.8 * (jitter + 0.5) + 0.3 * (top[1] + 2 - b)));
                 continue;
             }
-            int above = cells.getOrDefault(DepthTunnels.key(a, b + 1, kk), -1);
-            int below = cells.getOrDefault(DepthTunnels.key(a, b - 1, kk), -1);
-            if (c.getValue() == DepthTunnels.ROCK && (below == DepthTunnels.CAVE_AIR || below == DepthTunnels.CAVE_LIGHT)) {
-                roof.add(k);
-            } else if (c.getValue() == DepthTunnels.CAVE_AIR && above == DepthTunnels.ROCK && !hung.contains(DepthTunnels.key(a, b + 1, kk))) {
-                under.add(k);
+            boolean walled = false;
+            for (int[] d : DepthTunnels.NEIGHBOURS) {
+                walled |= tunnels.kind(a + d[0], b + d[1], kk + d[2]) == DepthTunnels.ROCK;
             }
+            double sweep = 1 - Math.hypot(a - foot[0], kk - foot[2]) / far;
+            order.add(new Due(k, 1.0 + (CLOSE - 2.4) * sweep + (walled ? 0 : 0.9) + 0.5 * jitter));
         }
-        java.util.Collections.sort(roof);
-        java.util.Collections.sort(under);
-        java.util.Collections.shuffle(roof, random);
-        java.util.Collections.shuffle(under, random);
-        java.util.List<Long> picks = new java.util.ArrayList<>();
-        java.util.List<Double> times = new java.util.ArrayList<>();
-        for (long k : roof) {
-            picks.add(k);
-            // Ragged: anywhere in the fall, a few sooner (it starts with a crack), now and then right after another.
-            double at = random.nextDouble() < 0.25 && !times.isEmpty() ? times.get(times.size() - 1) + random.nextDouble() * 0.15
-                    : Math.pow(random.nextDouble(), 1.3) * (FALL - 0.5);
-            times.add(Math.min(FALL - 0.1, at + 0.05));
-        }
-        for (int n = 0; picks.size() < PIECES && !under.isEmpty() && n < under.size() * 3; n++) {
-            // From just under the roof, where it has already gone: later on.
-            picks.add(under.get(n % under.size()));
-            times.add(Math.min(FALL - 0.05, 0.8 + random.nextDouble() * (FALL - 0.9)));
-        }
-        int[] head = foot == null ? null : stairTop(e);
-        for (int n = 0; n < picks.size() && n < PIECES; n++) {
-            long k = picks.get(n);
-            double at = times.get(n);
-            if (head != null && Math.abs(DepthTunnels.a(k) - head[0]) + Math.abs(DepthTunnels.k(k) - head[2]) <= 4) {
-                at = 0.05 + 0.6 * random.nextDouble(); // it gives way at the way out first
-            }
-            e.falls.add(e.cell(k));
-            e.fallAt.add(at);
-        }
-        // A few cracks in the cave's roof near the way out's foot, where the lake's oil comes through.
-        if (foot != null) {
-            for (Map.Entry<Long, Integer> c : cells.entrySet()) {
-                long k = c.getKey();
-                int a = DepthTunnels.a(k), b = DepthTunnels.b(k), kk = DepthTunnels.k(k);
-                if (c.getValue() == DepthTunnels.ROCK && Math.abs(a - foot[0]) <= 4 && Math.abs(kk - foot[2]) <= 4
-                        && b > foot[1] && cells.getOrDefault(DepthTunnels.key(a, b - 1, kk), -1) == DepthTunnels.CAVE_AIR
-                        && !climb.contains(DepthTunnels.key(a, b - 1, kk)) && random.nextDouble() < 0.12 && e.leaks.size() < 3) {
-                    e.leaks.add(new long[]{k, (long) (20 + random.nextInt(50))});
-                }
-            }
+        order.sort(java.util.Comparator.comparingDouble(Due::at));
+        for (Due o : order) {
+            e.closing.add(e.cell(o.cell()));
+            e.closingAt.add(e.collapse + Math.round(20 * o.at()));
         }
         Vec3 pool = e.world(new double[]{top[0] + 0.5, top[1] + 2.5, top[2] + 0.5});
-        // Its crack as it begins, and the rumble of the whole fall.
+        // Its crack as it begins, and the rumble of the whole closing.
         tremor.sound.TrialCues.collapse(level, pool);
-        Tremor.LOGGER.info("depth: the roof falls {} s into the tunnels, {} pieces ({} of the roof)", String.format(java.util.Locale.ROOT,
-                "%.1f", t), e.falls.size(), roof.size());
+        Tremor.LOGGER.info("depth: the cave closes {} s into the tunnels, {} cells", String.format(java.util.Locale.ROOT,
+                "%.1f", t), e.closing.size());
     }
 
     /**
-     * The fall: each piece breaks off the roof at its moment (the game's breaking specks and sound, dust of its own
-     * colour) and drops as a falling block; where it lands a splash while there is water to hit and a puff of its dust;
-     * a piece that would come to rest in the player's own cells breaks into specks instead, so they are never buried.
-     * Dust sifts off the roof all the while and the rumble rolls on. At {@link #SEAL} the shaft's top is stone and the
-     * oil held under it; at {@link #OUT} the black, and home: You got out.
+     * The closing, each tick: every cell come due and still open swells shut out of a wall beside it ({@link Slides}:
+     * the cave's own rock, the oil's round the way out's foot), unless the player is in it or right by it, or it lies on
+     * their way to the way out's foot; those wait and close behind them once they have gone, so nobody is ever walled
+     * in or moved. At {@link #SEAL} the shaft is sealed, the oil held under it.
      */
     private static void collapse(Event e, ServerPlayer player, ServerLevel level) {
         double tc = (level.getGameTime() - e.collapse) / 20.0;
-        for (int n = 0; n < e.falls.size(); n++) {
-            BlockPos pos = e.falls.get(n);
-            if (e.fallAt.get(n) < 0 || tc < e.fallAt.get(n)) {
-                continue;
-            }
-            e.fallAt.set(n, -1.0);
-            BlockState was = level.getBlockState(pos);
-            boolean fromAir = was.isAir();
-            if (fromAir) {
-                // A piece breaking off the roof just over this cell: the roof's own stone.
-                BlockState roof = level.getBlockState(pos.above());
-                was = roof.isAir() || !roof.getFluidState().isEmpty() ? Blocks.COBBLED_DEEPSLATE.defaultBlockState() : roof;
-                level.setBlock(pos, was, Block.UPDATE_CLIENTS);
-            } else if (!was.getFluidState().isEmpty()) {
-                continue;
-            }
-            level.levelEvent(2001, fromAir ? pos.above() : pos, Block.getId(was));
-            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, was), pos.getX() + 0.5, pos.getY() + 0.9,
-                    pos.getZ() + 0.5, 8, 0.5, 0.1, 0.5, 0);
-            net.minecraft.world.entity.item.FallingBlockEntity fall =
-                    net.minecraft.world.entity.item.FallingBlockEntity.fall(level, pos, was);
-            fall.disableDrop();
-            e.falling.add(fall);
+        long now = level.getGameTime();
+        while (e.closingDue < e.closing.size() && e.closingAt.get(e.closingDue) <= now) {
+            e.due.add(e.closing.get(e.closingDue++));
         }
-        net.minecraft.world.phys.AABB keep = player.getBoundingBox().inflate(0.35, 0.6, 0.35);
-        for (java.util.Iterator<net.minecraft.world.entity.item.FallingBlockEntity> it = e.falling.iterator(); it.hasNext(); ) {
-            var fall = it.next();
-            BlockState state = fall.getBlockState();
-            if (fall.isAlive() && fall.getBoundingBox().intersects(keep)) {
-                // It would come to rest on the player: it breaks into specks instead.
-                level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-                        net.minecraft.core.particles.ParticleTypes.BLOCK, state), fall.getX(), fall.getY() + 0.5, fall.getZ(),
-                        24, 0.3, 0.3, 0.3, 0.05);
-                fall.discard();
-                it.remove();
-                continue;
+        net.minecraft.world.phys.AABB near = player.getBoundingBox().inflate(0.6, 0.3, 0.6);
+        double[] feet = e.cells(player.position().add(0, 0.1, 0));
+        int[] foot = e.tunnels().climb().isEmpty() ? null : e.tunnels().climb().get(0);
+        boolean onStair = foot == null || e.tunnels().climb().stream().anyMatch(c -> c[0] == (int) Math.floor(feet[0])
+                && c[2] == (int) Math.floor(feet[2]) && c[1] <= feet[1] + 0.5 && c[1] + 3 > feet[1]);
+        e.due.removeIf(pos -> {
+            BlockState here = level.getBlockState(pos);
+            if (!Slides.open(here)) {
+                return true; // shut (or a lantern's, which stays where it hangs)
             }
-            if (!fall.isAlive()) {
-                // Landed: a splash while there is water to hit, and a puff of its own dust.
-                BlockPos at = fall.blockPosition();
-                if (level.getBlockState(at.above()).is(Blocks.WATER) || fall.isInWater()) {
-                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.SPLASH, fall.getX(), at.getY() + 1.3,
-                            fall.getZ(), 30, 0.4, 0.1, 0.4, 0.1);
-                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.BUBBLE, fall.getX(), at.getY() + 0.5,
-                            fall.getZ(), 16, 0.4, 0.4, 0.4, 0.05);
-                    level.playSound(null, at, net.minecraft.sounds.SoundEvents.GENERIC_SPLASH,
-                            net.minecraft.sounds.SoundSource.BLOCKS, 0.5f, 0.7f + level.random.nextFloat() * 0.3f);
-                }
-                level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-                        net.minecraft.core.particles.ParticleTypes.BLOCK, state), fall.getX(), at.getY() + 1, fall.getZ(),
-                        14, 0.4, 0.2, 0.4, 0.02);
-                level.playSound(null, at, net.minecraft.sounds.SoundEvents.DEEPSLATE_BREAK,
-                        net.minecraft.sounds.SoundSource.BLOCKS, 0.8f, 0.6f);
-                it.remove();
+            if (Slides.busy(level, pos) || near.intersects(new net.minecraft.world.phys.AABB(pos))
+                    || !onStair && onTheWay(e, pos, feet, foot)) {
+                return false;
             }
-        }
-        if (tc < FALL + 0.8 && level.getGameTime() % 3 == 0) {
-            // Dust sifting off the cave's roof all the while.
-            Vec3 roof = e.world(e.tunnels().caveAir()).add(0, 2.0, 0);
-            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-                    net.minecraft.core.particles.ParticleTypes.FALLING_DUST, Blocks.COBBLED_DEEPSLATE.defaultBlockState()),
-                    roof.x, roof.y, roof.z, 10, 3.5, 0.4, 3.5, 0);
-        }
-        java.util.List<int[]> way = e.tunnels().way();
-        int[] top = way.get(way.size() - 1);
+            net.minecraft.core.Direction from = wall(level, pos);
+            if (from != null) {
+                e.body.remove(pos);
+                Slides.close(level, pos, level.getBlockState(pos.relative(from)), from,
+                        CLOSE_LEAST + (int) (CLOSE_MORE * ((tremor.core.math.SeedMix.of(e.seed, pos.asLong()) >>> 11) * 0x1.0p-53)));
+            }
+            return false; // kept until it is shut: one pushed back by the player is tried again
+        });
         if (tc >= SEAL && !e.sealed) {
             e.sealed = true;
-            // Sealed: the shaft's top three cells are stone under the heap, the oil held under it.
-            for (int b = top[1] - 2; b <= top[1]; b++) {
-                BlockPos pos = e.cell(top[0], b, top[2]);
-                e.body.remove(pos);
-                place(level, pos, Blocks.COBBLED_DEEPSLATE.defaultBlockState());
-                e.built.add(pos);
-            }
+            Tremor.LOGGER.info("depth: the shaft sealed, {} cells of the cave still to close", e.due.size()
+                    + e.closing.size() - e.closingDue);
         }
-        daylight(e, player, level, tc);
         if (e.phase == Phase.INSIDE) {
             junction(e, player, level, tc);
         }
+    }
+
+    /** Whether the cell {@code pos} lies on the player's way (feet at {@code feet}, in cells) to the way out's foot. */
+    private static boolean onTheWay(Event e, BlockPos pos, double[] feet, int[] foot) {
+        double[] c = e.cells(Vec3.atCenterOf(pos));
+        if (c[1] < feet[1] - 0.5 || c[1] > feet[1] + 2.5) {
+            return false;
+        }
+        double ax = foot[0] + 0.5 - feet[0], az = foot[2] + 0.5 - feet[2], len = ax * ax + az * az;
+        double u = len < 1e-6 ? 0 : Math.max(0, Math.min(1, ((c[0] - feet[0]) * ax + (c[2] - feet[2]) * az) / len));
+        return Math.hypot(c[0] - feet[0] - u * ax, c[2] - feet[2] - u * az) < 1.1;
+    }
+
+    /** A side of {@code pos} with a wall a block can swell out of (in an order of the cell's own), or null. */
+    private static net.minecraft.core.Direction wall(ServerLevel level, BlockPos pos) {
+        net.minecraft.core.Direction[] all = net.minecraft.core.Direction.values();
+        int first = (int) Math.floorMod(tremor.core.math.SeedMix.of(0x5A11DEL, pos.asLong()), (long) all.length);
+        for (int i = 0; i < all.length; i++) {
+            net.minecraft.core.Direction d = all[(first + i) % all.length];
+            if (Slides.solid(level, pos.relative(d))) {
+                return d;
+            }
+        }
+        return null;
     }
 
     /**
@@ -2570,89 +2590,10 @@ public final class Depth {
     }
 
     /**
-     * The daylight down the way out the fall tore open to the surface: light in its cells, strongest at its top and
-     * round its turn, fading down to its foot, growing over {@link #DAWN} seconds (the client gives the strongest of it
-     * the wasteland's pale cool tone, {@code DepthClient}); the wasteland's petals drifting down out of it; the lake's oil
-     * running in thin threads down its walls and out of a few cracks in the cave's roof, and the sound of it draining.
-     */
-    private static void daylight(Event e, ServerPlayer player, ServerLevel level, double tc) {
-        int[] head = stairTop(e);
-        if (head == null) {
-            return;
-        }
-        java.util.List<int[]> climb = e.tunnels().climb();
-        int floor = climb.get(0)[1] - 1;
-        double dawn = Math.min(1, tc / DAWN);
-        dawn = dawn * dawn * (3 - 2 * dawn);
-        if (level.getGameTime() % 2 == 0) {
-            int highest = floor + 1;
-            for (int[] c : climb) {
-                highest = Math.max(highest, c[1]);
-            }
-            for (int[] c : climb) {
-                // Every cell of the way out, the steps' own air too (only the top of each column lit it from high
-                // over the steps, which stayed dark): the sky's 15 from a third up, 13 at its foot, which the
-                // client's light map gives the day's cool tone, against the lanterns' and the lamp's warm.
-                double f = (c[1] - floor - 1) / (double) Math.max(1, highest - floor - 1);
-                int full = f >= 1 / 3.0 ? 15 : 13 + (int) Math.round(6 * f);
-                int want = (int) Math.round(full * dawn);
-                BlockPos pos = e.cell(c[0], c[1], c[2]);
-                BlockState here = level.getBlockState(pos);
-                if (here.isAir() || here.is(Blocks.LIGHT)) {
-                    int had = here.is(Blocks.LIGHT) ? here.getValue(LightBlock.LEVEL) : 0;
-                    if (had != want) {
-                        place(level, pos, want > 0 ? Blocks.LIGHT.defaultBlockState().setValue(LightBlock.LEVEL, want)
-                                : Blocks.AIR.defaultBlockState());
-                    }
-                }
-            }
-        }
-        net.minecraft.util.RandomSource random = level.getRandom();
-        int[] top = climb.get(climb.size() - 1);
-        // Petals, drifting down out of the turn at the top: a few, all the while.
-        if (random.nextDouble() < 0.12 * dawn) {
-            Vec3 at = e.world(new double[]{top[0] + random.nextDouble(), top[1] + 0.6, top[2] + random.nextDouble()});
-            level.sendParticles(net.minecraft.core.particles.ParticleTypes.CHERRY_LEAVES, at.x, at.y, at.z, 1, 0.2, 0.1, 0.2, 0);
-        }
-        // Thin threads of the oil down the walls of the way out's upper steps.
-        if (random.nextDouble() < 0.35 * dawn) {
-            int[] c = climb.get(climb.size() / 2 + random.nextInt(climb.size() - climb.size() / 2));
-            double ox = random.nextBoolean() ? 0.06 : 0.94, oz = random.nextDouble();
-            if (random.nextBoolean()) {
-                double t = ox;
-                ox = oz;
-                oz = t;
-            }
-            Vec3 at = e.world(new double[]{c[0] + ox, c[1] + 0.95, c[2] + oz});
-            level.sendParticles(player, net.minecraft.core.particles.ParticleTypes.SQUID_INK, true, at.x, at.y, at.z, 0,
-                    0, -1, 0, 0.04 + 0.03 * random.nextDouble());
-        }
-        long now = level.getGameTime();
-        for (long[] leak : e.leaks) {
-            long age = now - e.collapse - leak[1];
-            BlockPos roof = e.cell(leak[0]);
-            if (age >= 0 && age <= 12 && age % 3 == 0) {
-                level.destroyBlockProgress(SEEP_BREAKER - 20 - e.leaks.indexOf(leak), roof, 2 + (int) age / 3);
-            }
-            if (age >= 6 && random.nextDouble() < Math.min(0.5, (age - 6) / 30.0)) {
-                level.sendParticles(player, net.minecraft.core.particles.ParticleTypes.SQUID_INK, true, roof.getX() + 0.5
-                        + (random.nextDouble() - 0.5) * 0.3, roof.getY() - 0.03, roof.getZ() + 0.5 + (random.nextDouble() - 0.5) * 0.3,
-                        0, 0, -1, 0, 0.04);
-            }
-        }
-        if (now % 70 == 0 && tc > 0.5) {
-            Vec3 at = e.world(new double[]{top[0] + 0.5, top[1] + 2, top[2] + 0.5});
-            level.playSound(null, at.x, at.y, at.z, net.minecraft.sounds.SoundEvents.BUBBLE_COLUMN_WHIRLPOOL_AMBIENT,
-                    net.minecraft.sounds.SoundSource.AMBIENT, 1.4f, 0.5f + 0.05f * random.nextFloat());
-        }
-    }
-
-    /**
-     * Climbing the way out into the daylight: the eyes are blinded as they come up its last steps (a glare of the
-     * wasteland's haze, rising step by step, whole on its top step; or, with {@code depth.junctionGlare} off, a short
-     * black there), and under it the player is moved onto the shore, into the fissure there at the same place on the
-     * step and the same view along the stair ({@link tremor.wasteland.BellyEnding#climbIn}). Without a shore ready the
-     * old way: the black, and home.
+     * Climbing the way out, its walls wholly in the oil: the oil closes over the eyes as they come up its last steps
+     * (from the screen's edges in, step by step, whole on its top step), and under it the player is moved onto the
+     * shore, into the shaft there at the same place on the step and the same view along the stair
+     * ({@link tremor.wasteland.BellyEnding#climbIn}). Without a shore ready the old way: the black, and home.
      */
     private static void junction(Event e, ServerPlayer player, ServerLevel level, double tc) {
         int[] head = stairTop(e);
@@ -2664,10 +2605,9 @@ public final class Depth {
             }
             return;
         }
-        boolean glare = tremor.config.TremorConfig.COMMON.depthJunctionGlare.get();
         if (e.cutAt >= 0) {
             if (now >= e.cutAt) {
-                cut(e, player, level, head, glare, tc);
+                cut(e, player, level, head, tc);
             }
             return;
         }
@@ -2675,29 +2615,23 @@ public final class Depth {
         boolean on = e.tunnels().climb().stream().anyMatch(c -> c[0] == (int) Math.floor(feet[0])
                 && c[2] == (int) Math.floor(feet[2]) && c[1] <= feet[1] + 0.5 && c[1] + 3 > feet[1]);
         double h = feet[1] - floor;
-        if (glare) {
-            double g = on ? Math.max(0, Math.min(1, (h - (head[5] - 3.5)) / 3.5)) : 0;
-            int q = (int) Math.round(g * 16);
-            if (q != e.glareSent) {
-                e.glareSent = q;
-                PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(q > 0, q > 0 ? 4 : 8, GLARE, q / 16f));
-            }
+        double g = on ? Math.max(0, Math.min(1, (h - (head[5] - 3.5)) / 3.5)) : 0;
+        int q = (int) Math.round(g * 16);
+        if (q != e.oilSent) {
+            e.oilSent = q;
+            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(q > 0, q > 0 ? 4 : 8, TremorBlackoutPayload.OIL,
+                    q / 16f));
         }
         if (on && h >= head[5] - 0.05) {
-            if (glare) {
-                PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, 3, GLARE, 1));
-                e.cutAt = now + 4;
-            } else {
-                PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, 7, 0, 1));
-                e.cutAt = now + 8;
-            }
-            Tremor.LOGGER.info("depth: up the way out {} s into the fall, the cover ({}) starts",
-                    String.format(java.util.Locale.ROOT, "%.1f", tc), glare ? "glare" : "black");
+            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, 3, TremorBlackoutPayload.OIL, 1));
+            e.cutAt = now + 4;
+            Tremor.LOGGER.info("depth: up the way out {} s into the closing, the oil closes over the eyes",
+                    String.format(java.util.Locale.ROOT, "%.1f", tc));
         }
     }
 
     /** The move to the shore, under the cover: the run won and put away where the player stands, then the shore. */
-    private static void cut(Event e, ServerPlayer player, ServerLevel level, int[] head, boolean glare, double tc) {
+    private static void cut(Event e, ServerPlayer player, ServerLevel level, int[] head, double tc) {
         if (!tremor.wasteland.BellyEnding.readyFor(player)) {
             out(e, player, level, tc);
             return;
@@ -2723,7 +2657,7 @@ public final class Depth {
         dropLamp(player);
         player.setAirSupply(player.getMaxAirSupply());
         player.resetFallDistance();
-        tremor.wasteland.BellyEnding.climbIn(player, along, across, rel.y, yaw, pitch, glare ? GLARE : 0);
+        tremor.wasteland.BellyEnding.climbIn(player, along, across, rel.y, yaw, pitch);
     }
 
     /** Out the old way: the black, and home (no shore to come up on). */
@@ -2733,7 +2667,7 @@ public final class Depth {
     }
 
     private static void logOut(Event e, double tc, String how) {
-        Tremor.LOGGER.info("depth: out{} {} s into the fall; the head out in the cave {} s into the tunnels; the pursuer behind least {} mean {}",
+        Tremor.LOGGER.info("depth: out{} {} s into the closing; the head out in the cave {} s into the tunnels; the pursuer behind least {} mean {}",
                 how, String.format(java.util.Locale.ROOT, "%.1f", tc),
                 String.format(java.util.Locale.ROOT, "%.1f", (e.out - e.inTunnels) / 20.0),
                 e.oilHunt == null ? "-" : String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.least()),
@@ -3515,7 +3449,7 @@ public final class Depth {
     /** The barrel's slot the lamp lies in (the middle of its middle row). */
     public static final int LAMP_SLOT = 13;
 
-    /** Water again wherever this run built (and wherever in the tunnels a falling block came to rest). */
+    /** Water again wherever this run built (and wherever in the tunnels the cave's closing laid its blocks). */
     private static void unbuild(Event e, ServerLevel level) {
         keepThings(e, level);
         for (BlockPos pos : e.built) {
@@ -3526,12 +3460,11 @@ public final class Depth {
                 level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             }
         }
+        if (e.out >= 0) {
+            // The cave's closing and any refill under way go first: nothing of them is laid after.
+            Slides.drop(level, pos -> e.inCave(pos));
+        }
         if (e.collapse >= 0) {
-            for (net.minecraft.world.entity.item.FallingBlockEntity fall : level.getEntitiesOfClass(
-                    net.minecraft.world.entity.item.FallingBlockEntity.class,
-                    new net.minecraft.world.phys.AABB(e.mouth).inflate(400))) {
-                fall.discard();
-            }
             for (long c : e.tunnels().cells().keySet()) {
                 BlockPos pos = e.cell(c);
                 if (!level.getBlockState(pos).is(Blocks.WATER)) {
