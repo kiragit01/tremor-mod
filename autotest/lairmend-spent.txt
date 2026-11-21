@@ -1,0 +1,149 @@
+# lairmend (2026-11-21): a world lair after its raid (the owner: nothing immortal in a dead lair; a lost one comes
+# alive again after its cleansed days, a won one stays shut). The test bed of lairlook-end.txt (seed 21; heart 647 54
+# 630; finger 2's foot drawn at 648.45 52 629.55, finger 3's at 646.55 52 629.55), its cleansed days set short (0.005:
+# six seconds). The raid run to its end by command, everyone gone: spent by a loss. Back at once: its heart's cave dug
+# as any ground (the floor under the feet: they go down a block, it drops); stone claw 2 struck with a pickaxe: it
+# crumbles (the game log: "the stone claw of finger 2 crumbles", some stone drops; filmed from the eyes, k_); the
+# floor under stone claw 3's foot taken away (as a dig from the side would): it crumbles into the hole (filmed, u_).
+# Then away until its days are over: it is back, asleep, its heart and its grip whole, the floor dug while it lay
+# spent filled again (s_revived); raided again to its end, the node taken and carried out under the sky (won); away
+# again past its days: still spent, its heart gone. Checks say ok-... or FAIL-... in the chat.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmend-spent.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+config worldLair.cleansedDays 0.005
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+config client:effects.gripEnding PETRIFY
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd tremor worldlair go
+wait 40
+log --- the raid run to its end; everyone gone: spent by a loss
+cmd tp @s 650.5 52 628.5
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 200 worldlair: LOOSE
+wait 60
+cmd gamemode spectator
+cmd tp @s 1200 120 600
+wait 30
+cmd tp @s 650.5 52 628.5
+cmd gamemode survival
+wait 40
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
+log --- its heart's cave dug as any ground: the floor under the feet
+cmd tp @s 650.5 52 629.5 0 90
+wait 10
+cmd kill @e[type=item]
+hold attack 10
+wait 20
+cmd execute if block 650 51 629 minecraft:air run say ok-spent-floor-dug
+cmd execute unless block 650 51 629 minecraft:air run say FAIL-spent-floor-came-back
+cmd execute if entity @e[type=item,distance=..4] run say ok-spent-floor-dropped
+log --- stone claw 2 struck with a pickaxe: it crumbles (filmed from the eyes)
+cmd tp @s 650.5 52 628.5
+wait 10
+cmd kill @e[type=item]
+lookat 648.39 53.79 629.61
+hud off
+every 1 k_
+wait 6
+hold attack 1
+wait 60
+every 0 k_
+hud on
+cmd execute if entity @e[type=item,distance=..5] run say ok-claw-stone-dropped
+log --- the floor under stone claw 3's foot taken away (as a dig from the side would): it crumbles into the hole (filmed)
+cmd tp @s 644.5 52 627.5
+wait 10
+cmd kill @e[type=item]
+lookat 646.5 52.6 629.5
+hud off
+every 1 u_
+wait 6
+cmd setblock 646 51 629 minecraft:air destroy
+wait 60
+every 0 u_
+hud on
+cmd execute if block 646 51 629 minecraft:air run say ok-floor-under-claw-gone
+log --- away until its days are over
+cmd gamemode spectator
+cmd tp @s 1200 120 600
+wait 200
+cmd tp @s 650.5 52 628.5
+cmd gamemode survival
+wait 60
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
+cmd execute if block 647 54 630 tremor:lair_heart run say ok-lost-lair-alive-again-heart-back
+cmd execute unless block 647 54 630 tremor:lair_heart run say FAIL-no-heart
+cmd execute unless block 650 51 629 minecraft:air unless block 646 51 629 minecraft:air run say ok-ground-dug-while-spent-back
+cmd execute if block 646 51 629 minecraft:air run say FAIL-hole-under-finger-3-left
+hud off
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+wait 20
+screenshot s_revived
+hud on
+log --- raided again to its end; the node taken and carried out under the sky: won
+cmd tp @s 650.5 52 628.5
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 200 worldlair: LOOSE
+wait 60
+cmd kill @e[type=item,nbt=!{Item:{id:"tremor:node"}}]
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 6
+cmd tremor worldlair go mouth
+wait 40
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
+log --- away again past its days: still spent
+cmd gamemode spectator
+cmd tp @s 1200 120 600
+wait 200
+cmd tp @s 650.5 52 628.5
+cmd gamemode survival
+wait 60
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld unless block 647 54 630 tremor:lair_heart run say ok-won-lair-stays-shut
+cmd execute in minecraft:overworld if block 647 54 630 tremor:lair_heart run say FAIL-won-lair-came-back
+log --- done

@@ -275,9 +275,6 @@ public final class LairStructure extends Structure {
                             ? flesh : oiled);
                 }
             }
-            for (tremor.core.lair.Grip.Finger finger : tremor.core.lair.Grip.fingers(shape, seed)) {
-                tremor.block.LairGripBlock.whole(finger, (c, state) -> set(level, box, others, c, state));
-            }
             set(level, box, others, shape.heartAt, TremorBlocks.LAIR_HEART.get().defaultBlockState());
             for (int i = 0; i < shape.caches.size(); i++) {
                 int[] c = shape.caches.get(i);

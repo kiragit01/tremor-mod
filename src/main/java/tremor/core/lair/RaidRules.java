@@ -26,6 +26,14 @@ public final class RaidRules {
      */
     public static final int LATCH_TICKS = 10, MEND_TICKS = 30, DROP_TICKS = 10, REOPEN_TICKS = 4 * 20;
     /**
+     * A point of a crack bursts at the HITS-th stroke of an iron pickaxe, the HITS_HARD-th of a diamond or netherite one
+     * (the owner, 2026-11-21: three, each breaking it further; then iron at least, diamond two, so that a fresh player
+     * with a wooden pickaxe cannot take a heart); a weaker pickaxe glances off it. A stroke cracks it CRACKED / its
+     * strokes parts of CRACKED, so strokes of either add up; struck no more for EASE_TICKS, its cracking eases back an
+     * iron stroke's worth.
+     */
+    public static final int HITS = 3, HITS_HARD = 2, CRACKED = 6, EASE_TICKS = 3 * 20;
+    /**
      * Nobody at the grip (every player farther than AWAY blocks across from the heart, or higher than SURFACE_HEIGHT
      * over its cave's floor), a small one feeds a finger broken away back: it clings to the stone claw FEED_TICKS (a
      * mend's step is MEND_TICKS) and the finger stands again at its last stage, one point from broken.
