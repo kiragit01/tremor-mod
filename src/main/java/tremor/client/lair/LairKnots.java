@@ -65,7 +65,7 @@ public final class LairKnots {
             DIM = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_dim"),
             LIT = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_lit");
     /** A knot breathes this slowly (seconds a breath, as the sleeper's swelling did) and swings its lumps by this share. */
-    private static final double BREATH_SECONDS = 3.6, BREATH = 0.16;
+    private static final double BREATH_SECONDS = 3.6, BREATH = 0.22;
     /** Stirred, its middle swells by this share of its height, its body by this, its cords by this. */
     private static final double STIR_CORE = 0.5, STIR_BODY = 0.35, STIR_CORD = 0.15;
     /** A beat come in swells what it reaches by this share. */
@@ -304,13 +304,6 @@ public final class LairKnots {
                 shown.add(new Shown(s, known, knot));
             }
         }
-        // The texels' depth bias, as the web's (on a copy of a block the lift alone lost to it).
-        RenderSystem.enablePolygonOffset();
-        RenderSystem.polygonOffset(0f, -4f);
-        buffers.endBatch(RenderType.solid());
-        RenderSystem.polygonOffset(0f, 0f);
-        RenderSystem.disablePolygonOffset();
-        out = buffers.getBuffer(RenderType.solid());
         BlockRenderDispatcher blocks = mc.getBlockRenderer();
         PoseStack pose = new PoseStack();
         for (Shown k : shown) {
@@ -324,7 +317,13 @@ public final class LairKnots {
                 quads += coming(out, pose, blocks, level, m, placed.known, knot, now, partial, cam, pos);
             }
         }
+        // The texels' depth bias, as the web's (on a copy of a block the lift alone lost to it); the lumps share it, all
+        // in one batch (a hair nearer in depth: nothing to see).
+        RenderSystem.enablePolygonOffset();
+        RenderSystem.polygonOffset(0f, -4f);
         buffers.endBatch(RenderType.solid());
+        RenderSystem.polygonOffset(0f, 0f);
+        RenderSystem.disablePolygonOffset();
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
         long spent = System.nanoTime() - began;

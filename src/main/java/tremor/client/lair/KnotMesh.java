@@ -29,7 +29,7 @@ public final class KnotMesh {
     /** Nothing of a strand is laid this near the middle (a share of the knot's radius): its body lies over it there. */
     private static final double HIDDEN = 0.72;
     /** The knot's middle stands this high off its rock at rest (blocks): low, the dome falling away to its rim. */
-    private static final double HIGH = 0.46;
+    private static final double HIGH = 0.5;
     /** Texels are laid this far apart along a strand (blocks): half a texel, so a strand never breaks on a bend. */
     private static final double STEP = 1 / 32.0;
 
@@ -258,8 +258,8 @@ public final class KnotMesh {
         for (int i = 0; i < count; i++) {
             double share = Math.sqrt((i + 0.3 + 0.4 * random.nextDouble()) / count), r = radius * 0.86 * share;
             double a = spin + i * 2.39996 + (random.nextDouble() - 0.5) * 0.5;
-            double dome = Math.pow(1 - 0.85 * share * share, 0.8);
-            double w = 0.42 + 0.42 * (1 - share) + 0.14 * random.nextDouble();
+            double dome = Math.pow(1 - 0.6 * share * share, 0.7);
+            double w = 0.48 + 0.36 * (1 - share) + 0.14 * random.nextDouble();
             double top = HIGH * dome * (0.85 + 0.25 * random.nextDouble());
             int strand = -1;
             double best = r > 0.42 * radius ? 1.2 : 0;
