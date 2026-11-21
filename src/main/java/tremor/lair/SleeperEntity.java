@@ -1,8 +1,5 @@
 package tremor.lair;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
@@ -10,14 +7,14 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * A tremor asleep under a lair's floor ({@link WorldLairs}): nothing of it shows but a slow swelling of the floor, a
- * bump of the ground's own blocks breathing (drawn by the hill renderer, {@code tremor.client.lair.WorldLairClient}),
- * dust jumping off it now and then. It stirs when it hears someone or lets a small one out; when the node is taken it
- * clenches and sinks back into the ground ({@link #MASS} to nothing). No body to touch or strike; not saved (the lair
- * puts its sleepers back).
+ * A tremor asleep under a lair's floor ({@link WorldLairs}): what shows of it is a knot of the creature's web, a low
+ * swelling of the web's flesh breathing on the floor over it, on a wall beside it or on the roof above
+ * ({@link tremor.core.lair.Knot}), the web's strands running into it from several sides (drawn by the client,
+ * {@code tremor.client.lair.LairKnots}). It hears from where it sleeps. It stirs when it hears someone or lets a small
+ * one out (the knot swells; the small one comes out of it); when the node is taken it clenches and sinks back into the
+ * ground ({@link #MASS} to nothing). No body to touch or strike; not saved (the lair puts its sleepers back).
  */
 public final class SleeperEntity extends Crawler {
     /** How many tremors it is; 0 once it sinks away. */
@@ -30,7 +27,8 @@ public final class SleeperEntity extends Crawler {
     public double shownMass;
 
     // ---- the lair's, on the server ----
-    int lair;
+    /** Its lair, and its place in the lair's list of sleepers (its knot: {@code WorldLairs.Live#knots}). */
+    int lair, index = -1;
     double homeX, homeY, homeZ;
     long stirredAt = -10_000, sunkAt = -1;
 
@@ -81,17 +79,6 @@ public final class SleeperEntity extends Crawler {
             return;
         }
         shownMass += (mass() - shownMass) * (shownMass < 0.01 && mass() > 0 ? 0.03 : 0.035);
-        double stir = stirred(level().getGameTime());
-        if (shownMass > 0.2 && random.nextFloat() < 0.025 + 0.25 * stir) {
-            BlockPos below = BlockPos.containing(getX(), getY() - 0.5, getZ());
-            BlockState ground = level().getBlockState(below);
-            if (!ground.isAir()) {
-                double spread = 1.2 * Math.sqrt(shownMass);
-                level().addParticle(new BlockParticleOption(ParticleTypes.BLOCK, ground),
-                        getX() + (random.nextDouble() - 0.5) * spread, getY() + 0.3 + 0.4 * stir,
-                        getZ() + (random.nextDouble() - 0.5) * spread, 0, 0.12, 0);
-            }
-        }
     }
 
     @Override
