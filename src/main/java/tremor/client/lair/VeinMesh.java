@@ -27,6 +27,8 @@ public final class VeinMesh {
         public final int[] texels;
         /** How far along the ways from the heart each texel lies (blocks), its strand's lag in it. */
         public final float[] arcs;
+        /** How strong a beat's light is at each texel ({@link VeinWeb#strength} of its arc), worked out once. */
+        public final double[] strengths;
         public final float least, most;
         /** The same at rest as few rectangles, {u0, v0, u1, v1} each: the strands' bright texels and their dark ones. */
         public final int[] middle, rim;
@@ -48,9 +50,11 @@ public final class VeinMesh {
             this.side = side;
             texels = web.texels;
             arcs = new float[texels.length];
+            strengths = new double[texels.length];
             float lo = Float.MAX_VALUE, hi = -Float.MAX_VALUE;
             for (int i = 0; i < texels.length; i++) {
                 arcs[i] = (float) VeinWeb.way(web, 0, texels[i]);
+                strengths[i] = VeinWeb.strength(arcs[i]);
                 lo = Math.min(lo, arcs[i]);
                 hi = Math.max(hi, arcs[i]);
             }
