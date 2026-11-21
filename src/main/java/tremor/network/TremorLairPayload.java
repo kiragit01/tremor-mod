@@ -62,9 +62,17 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
      */
     public static TremorLairPayload heart(int id, int x, int y, int z, long seed, int chambers, int sleepers,
                                           int sentries, int caches, int stage, long nextBeat, int period, float front,
-                                          long grip) {
-        return new TremorLairPayload(HEART, id, x, y, z, seed, chambers | sleepers << 4 | sentries << 8 | caches << 12,
-                nextBeat, period, grip, stage, front, WORLD);
+                                          long grip, int more) {
+        return new TremorLairPayload(HEART, id, x, y, z, seed, chambers | sleepers << 4 | sentries << 8 | caches << 12
+                | more << 16, nextBeat, period, grip, stage, front, WORLD);
+    }
+
+    /**
+     * Of a {@link #HEART}: how many fingers its grip has besides its own (a lair whose raids failed:
+     * {@code Grip.fingers(shape, seed, more)}). In {@code r0} over the sizes (a float holds it exactly).
+     */
+    public int more() {
+        return (int) r0 >> 16 & 3;
     }
 
     /** Of a {@link #HEART}: its grip, each finger broken away or not and the looks of its points ({@code Grip.pack}). */

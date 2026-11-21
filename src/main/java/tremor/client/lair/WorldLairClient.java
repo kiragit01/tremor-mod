@@ -79,6 +79,8 @@ public final class WorldLairClient {
         LairGrip.Held grip;
         /** Its grip as last told: each finger broken away or not, and the looks of its points ({@code Grip.pack}). */
         long gripState;
+        /** How many fingers its grip has besides its own, as last told (a lair whose raids failed). */
+        int more;
 
         Known(ClientLevel level, TremorLairPayload p) {
             this.level = level;
@@ -183,6 +185,10 @@ public final class WorldLairClient {
         known.front = p.wet();
         known.toldAt = level.getGameTime();
         known.gripState = p.grip();
+        if (known.more != p.more()) {
+            known.more = p.more(); // its grip grew a finger (its raids failed) or came back as its own: drawn anew
+            known.grip = null;
+        }
     }
 
     /** A client tick: each heart that is due beats (its clock runs on between the server's words). */
@@ -318,6 +324,9 @@ public final class WorldLairClient {
 
     private static ClientTremor.RenderState mini(MiniTremor m, net.minecraft.world.phys.Vec3 at, Vec3 forward,
                                                  float partialTick, double now) {
+        if (tremor.lair.MotionTrace.ON) {
+            tremor.lair.MotionTrace.line("F", m, partialTick, at.x, at.y, at.z, "");
+        }
         double age = m.stateAge() + partialTick;
         double height = MINI * (1 + 0.12 * Math.sin(now * 5 + m.getId()));
         switch (m.state()) {

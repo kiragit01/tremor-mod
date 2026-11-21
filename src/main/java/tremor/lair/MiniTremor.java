@@ -200,7 +200,31 @@ public final class MiniTremor extends Crawler {
         return tickCount - glancedAt;
     }
 
-    /** Struck while up: its blocks fly apart and it is gone. */
+    /** How far a resonance arrow's pulse bursts the small ones (blocks): a strike over an area, through the ground too. */
+    public static final double RESONANCE_REACH = 4;
+
+    /**
+     * A resonance arrow's pulse at {@code at} (the owner, 2026-11-21: an area strike that kills several at once, even
+     * under the ground): every small one within {@link #RESONANCE_REACH} of it bursts, up, mending, waiting under the
+     * floor to rise or going through the rock; whether any did. Sleepers and the tremors it leaves be.
+     */
+    public static boolean resonate(ServerLevel level, net.minecraft.world.phys.Vec3 at) {
+        int n = 0, under = 0;
+        for (MiniTremor mini : level.getEntitiesOfClass(MiniTremor.class,
+                new net.minecraft.world.phys.AABB(at, at).inflate(RESONANCE_REACH),
+                m -> m.position().distanceTo(at) <= RESONANCE_REACH && m.state() != BURST && m.state() != SINK)) {
+            under += mini.state() == UNDER ? 1 : 0;
+            mini.burst();
+            n++;
+        }
+        if (n > 0) {
+            tremor.Tremor.LOGGER.info("A resonance arrow's pulse bursts {} small one(s) within {} blocks, {} of them under "
+                    + "the ground", n, RESONANCE_REACH, under);
+        }
+        return n > 0;
+    }
+
+    /** Struck while its heart is open (or by a resonance arrow's pulse, anywhere): its blocks fly apart and it is gone. */
     private void burst() {
         setState(BURST);
         if (level() instanceof ServerLevel level) {
@@ -243,6 +267,10 @@ public final class MiniTremor extends Crawler {
 
     private Player prey(ServerLevel level) {
         Player player = target == null ? null : level.getPlayerByUUID(target);
+        if (player == null || !player.isAlive() || player.isSpectator()) {
+            player = WorldLairs.prey(level, this); // its player gone: whoever is left in the raid, if anyone
+            target = player != null ? player.getUUID() : target;
+        }
         return player == null || !player.isAlive() || player.isSpectator() || distanceToSqr(player) > 48 * 48
                 ? null : player;
     }
@@ -296,6 +324,11 @@ public final class MiniTremor extends Crawler {
                 ny = floor(level, getX(), getY(), nz);
                 nx = getX();
             }
+        }
+        if (ny != null && clear && !clearAt(level, nx, ny, nz)) {
+            // The step would take it too near a player: it waits where it is, clear (it stepped in, drew off, stepped
+            // in again, a hop a tick, as long as it rested: the owner saw it twitch).
+            return;
         }
         if (ny != null) {
             setPos(nx, ny, nz);
@@ -415,9 +448,14 @@ public final class MiniTremor extends Crawler {
     }
 
     boolean clearOfPlayers(ServerLevel level) {
-        int mx = net.minecraft.util.Mth.floor(getX()), mz = net.minecraft.util.Mth.floor(getZ());
+        return clearAt(level, getX(), getY(), getZ());
+    }
+
+    /** {@link #clearOfPlayers} at {@code x, y, z}. */
+    boolean clearAt(ServerLevel level, double x, double y, double z) {
+        int mx = net.minecraft.util.Mth.floor(x), mz = net.minecraft.util.Mth.floor(z);
         for (Player p : level.players()) {
-            if (p.isSpectator() || p.getY() > getY() + 3 || p.getY() + p.getBbHeight() < getY() - 1) {
+            if (p.isSpectator() || p.getY() > y + 3 || p.getY() + p.getBbHeight() < y - 1) {
                 continue;
             }
             net.minecraft.world.phys.AABB box = p.getBoundingBox();

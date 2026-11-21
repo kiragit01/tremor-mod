@@ -20,8 +20,11 @@ public final class Grip {
     public static final int WHOLE = 0, MARKED = 1, LIT = 2, BURST = 3;
     /** What part of a finger a cell is: a root on the floor, its foot, a knuckle, its tip against the heart. */
     public static final int ROOT = 0, FOOT = 1, KNUCKLE = 2, TIP = 3;
-    /** The corners round the heart a finger stands at {dx, dz}. */
-    static final int[][] CORNERS = {{1, 1}, {1, -1}, {-1, -1}, {-1, 1}};
+    /**
+     * Where round the heart a finger stands {dx, dz}: the four corners (the grip's own), then the four sides (more
+     * fingers there as a lair grows stronger: {@link #fingers(LairShape, long, int)}).
+     */
+    static final int[][] CORNERS = {{1, 1}, {1, -1}, {-1, -1}, {-1, 1}, {1, 0}, {0, -1}, {-1, 0}, {0, 1}};
 
     private Grip() {
     }
@@ -76,8 +79,8 @@ public final class Grip {
         public double[] side(double t, int[] heart, double lift) {
             double[] p = at(t, heart);
             int sx = CORNERS[corner][0], sz = CORNERS[corner][1];
-            double up = 0.85 * t * t, len = Math.sqrt(1 + up * up), r = thickness(t) / 2 + lift;
-            return new double[]{p[0] + sx / Math.sqrt(2) * r / len, p[1] + up * r / len, p[2] + sz / Math.sqrt(2) * r / len};
+            double up = 0.85 * t * t, len = Math.sqrt(1 + up * up), r = thickness(t) / 2 + lift, across = Math.hypot(sx, sz);
+            return new double[]{p[0] + sx / across * r / len, p[1] + up * r / len, p[2] + sz / across * r / len};
         }
     }
 
@@ -154,35 +157,69 @@ public final class Grip {
      * roots wandering out over the floor from its foot, one to three cells; each of its own height and roots.
      */
     public static List<Finger> fingers(LairShape shape, long seed) {
+        return fingers(shape, seed, 0);
+    }
+
+    /**
+     * {@link #fingers(LairShape, long)} and up to {@code more} fingers besides (a lair grown stronger: its raids failed):
+     * at the corner its grip left out, then at the sides of the heart's stalk in an order of its own, wherever a
+     * finger's column stands in the heart cave's air on its floor. The first ones are the grip's own, as ever.
+     */
+    public static List<Finger> fingers(LairShape shape, long seed, int more) {
         Random random = new Random(SeedMix.of(seed, 0x6219));
         int hx = shape.heartAt[0], hz = shape.heartAt[2], floor = shape.heart.y;
-        int skip = random.nextDouble() < 0.5 ? random.nextInt(CORNERS.length) : -1;
+        int skip = random.nextDouble() < 0.5 ? random.nextInt(4) : -1;
         List<Finger> fingers = new ArrayList<>();
-        for (int c = 0; c < CORNERS.length; c++) {
+        for (int c = 0; c < 4; c++) {
             boolean over = random.nextDouble() < 0.4;
             int roots = 1 + random.nextInt(3);
-            if (c == skip) {
-                continue;
+            if (c != skip) {
+                fingers.add(finger(shape, random, c, over, roots));
             }
-            int sx = CORNERS[c][0], sz = CORNERS[c][1], x = hx + sx, z = hz + sz;
-            List<int[]> points = new ArrayList<>();
-            for (int y = floor + (over ? 3 : 2); y >= floor; y--) {
-                points.add(new int[]{x, y, z});
+        }
+        List<Integer> spots = new ArrayList<>(List.of(4, 5, 6, 7));
+        java.util.Collections.shuffle(spots, random);
+        if (skip >= 0) {
+            spots.add(0, skip);
+        }
+        for (int c : spots) {
+            if (more <= 0) {
+                break;
             }
-            List<int[]> spread = new ArrayList<>();
-            for (int i = 0; i < roots; i++) {
-                boolean alongX = random.nextBoolean();
-                int nx = x + (alongX ? sx : 0), nz = z + (alongX ? 0 : sz);
-                if (!shape.air(nx, floor, nz) || shape.air(nx, floor - 1, nz)) {
-                    break; // the floor rises there, or falls away
-                }
-                spread.add(new int[]{nx, floor, nz});
-                x = nx;
-                z = nz;
+            boolean over = random.nextDouble() < 0.4;
+            int roots = 1 + random.nextInt(3), x = hx + CORNERS[c][0], z = hz + CORNERS[c][1];
+            boolean free = !shape.air(x, floor - 1, z);
+            for (int y = floor; y <= floor + (over ? 3 : 2); y++) {
+                free &= shape.air(x, y, z);
             }
-            fingers.add(new Finger(c, points, spread));
+            if (free) {
+                fingers.add(finger(shape, random, c, over, roots));
+                more--;
+            }
         }
         return fingers;
+    }
+
+    /** A finger at {@code CORNERS[c]}, of four points if {@code over}, its roots (up to so many) as {@code random} goes. */
+    private static Finger finger(LairShape shape, Random random, int c, boolean over, int roots) {
+        int hx = shape.heartAt[0], hz = shape.heartAt[2], floor = shape.heart.y;
+        int sx = CORNERS[c][0], sz = CORNERS[c][1], x = hx + sx, z = hz + sz;
+        List<int[]> points = new ArrayList<>();
+        for (int y = floor + (over ? 3 : 2); y >= floor; y--) {
+            points.add(new int[]{x, y, z});
+        }
+        List<int[]> spread = new ArrayList<>();
+        for (int i = 0; i < roots; i++) {
+            boolean alongX = sz == 0 || sx != 0 && random.nextBoolean();
+            int nx = x + (alongX ? sx : 0), nz = z + (alongX ? 0 : sz);
+            if (!shape.air(nx, floor, nz) || shape.air(nx, floor - 1, nz)) {
+                break; // the floor rises there, or falls away
+            }
+            spread.add(new int[]{nx, floor, nz});
+            x = nx;
+            z = nz;
+        }
+        return new Finger(c, points, spread);
     }
 
     /**

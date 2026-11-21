@@ -48,6 +48,44 @@ class GripTest {
     }
 
     @Test
+    void aStrongerLairsGripHasMoreFingersTheFirstOnesItsOwn() {
+        int added = 0;
+        for (long seed = 1; seed <= 40; seed++) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            List<Grip.Finger> own = Grip.fingers(shape, seed), more = Grip.fingers(shape, seed, 2);
+            assertTrue(more.size() >= own.size() && more.size() <= own.size() + 2, "seed " + seed);
+            added += more.size() - own.size();
+            for (int f = 0; f < own.size(); f++) {
+                assertEquals(own.get(f).corner(), more.get(f).corner(), "its own fingers first, seed " + seed);
+                assertEquals(own.get(f).points().size(), more.get(f).points().size());
+                assertEquals(own.get(f).roots().size(), more.get(f).roots().size());
+            }
+            int[] h = shape.heartAt;
+            java.util.Set<Long> cells = new java.util.HashSet<>();
+            for (Grip.Finger finger : more) {
+                int[] foot = finger.points().get(finger.points().size() - 1);
+                assertEquals(shape.heart.y, foot[1], "on the floor, seed " + seed);
+                assertFalse(shape.air(foot[0], foot[1] - 1, foot[2]), "the floor under it, seed " + seed);
+                for (int[] c : finger.cells()) {
+                    assertTrue(shape.air(c[0], c[1], c[2]), "in the heart cave's air, seed " + seed);
+                    assertFalse(c[0] == h[0] && c[2] == h[2], "never on the stalk, seed " + seed);
+                }
+                for (int[] p : finger.points()) {
+                    assertTrue(cells.add(LairShape.key(p[0], p[1], p[2])), "no two fingers in one cell, seed " + seed);
+                }
+                for (int i = 0; i < finger.points().size(); i++) {
+                    double[] p = finger.at(finger.pointT(i), h);
+                    int[] cell = finger.points().get(i);
+                    assertEquals(cell[0], (int) Math.floor(p[0]), "point " + i + " in its cell, seed " + seed);
+                    assertEquals(cell[2], (int) Math.floor(p[2]), "point " + i + " in its cell, seed " + seed);
+                }
+            }
+            assertEquals(own.size(), Grip.fingers(shape, seed, 0).size());
+        }
+        assertTrue(added >= 60, "two more where there is room, nearly always: " + added + " of 80");
+    }
+
+    @Test
     void eachFingerCurvesUpThroughItsPointsCellsAndOverOntoTheHeart() {
         for (long seed = 1; seed <= 40; seed++) {
             LairShape shape = new LairShape(seed, 5, 5, 2, 3);
