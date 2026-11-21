@@ -20,9 +20,10 @@ cmd difficulty normal
 cmd gamemode spectator
 log --- lair A: the nearest to the spawn
 cmd tremor lairgen go
-wait 100
+wait 300
 waitchunks
-wait 40
+wait 100
+cmd tremor worldlair list
 cmd tremor worldlair go entrance
 cmd execute at @s run forceload add ~-144 ~-144 ~-1 ~144
 cmd execute at @s run forceload add ~ ~-144 ~144 ~144
@@ -104,9 +105,10 @@ log --- lair B: the nearest to 2000 2000
 cmd execute in minecraft:overworld run tp @s 2000 200 2000
 wait 20
 cmd tremor lairgen go
-wait 100
+wait 300
 waitchunks
-wait 40
+wait 100
+cmd tremor worldlair list
 cmd tremor worldlair go entrance
 cmd execute at @s run forceload add ~-144 ~-144 ~-1 ~144
 cmd execute at @s run forceload add ~ ~-144 ~144 ~144

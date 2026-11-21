@@ -83,14 +83,18 @@ public final class LairStructure extends Structure {
         // A shape that can be walked and lies within the start's reach, cut by no ravine or big cave of the world's:
         // the next seed till one is (as WorldLairs.make; each seed turns the lair another way).
         Map<Long, NoiseColumn> columns = new java.util.HashMap<>();
+        long begun = System.nanoTime();
         List<double[]> ravines = ravines(ctx, x, z);
         Plan plan = plan(seed, chambers, sleepers, sentries, caches);
-        for (int t = 0; t < 8 && !(fits(plan, x, z, chunk) && whole(ctx, plan, x, y, z, ravines, columns, seed)); t++) {
+        boolean ok = fits(plan, x, z, chunk) && whole(ctx, plan, x, y, z, ravines, columns, seed);
+        for (int t = 0; t < 8 && !ok; t++) {
             plan = plan(++seed, chambers, sleepers, sentries, caches);
+            ok = fits(plan, x, z, chunk) && whole(ctx, plan, x, y, z, ravines, columns, seed);
         }
         LairShape shape = plan.shape;
-        if (!fits(plan, x, z, chunk) || !whole(ctx, plan, x, y, z, ravines, columns, seed)
-                || y + shape.min[1] < ctx.heightAccessor().getMinBuildHeight() + 6
+        Tremor.LOGGER.debug("Lair start at {} {}: {} in {} ms", x, z, ok ? "seed " + seed : "no seed whole",
+                (System.nanoTime() - begun) / 1_000_000);
+        if (!ok || y + shape.min[1] < ctx.heightAccessor().getMinBuildHeight() + 6
                 || y + LairShape.MOUTH_CLEAR >= ctx.heightAccessor().getMaxBuildHeight()) {
             return Optional.empty();
         }
@@ -126,7 +130,7 @@ public final class LairStructure extends Structure {
 
     /**
      * Whether no ravine of the world's (vanilla's canyon carvers, {@link #ravines}) nor a big cave of its noise (seen in
-     * the base columns, a sample of them) cuts the lair's rock at {@code x, y, z}: its seal and walls under the mouth's
+     * the base columns, one in 64) cuts the lair's rock at {@code x, y, z}: its seal and walls under the mouth's
      * level. A small cave across a passage may; it is built up as the lair forms ({@code WorldLairs.seal}).
      */
     private static boolean whole(GenerationContext ctx, Plan plan, int x, int y, int z, List<double[]> ravines,
@@ -144,8 +148,8 @@ public final class LairStructure extends Structure {
             for (int i = 0; i < cells.cells.length; i++) {
                 int[] c = LairShape.cell(cells.cells[i]);
                 double dx = (x + c[0] + 0.5 - r[0]) / r[3], dy = (y + c[1] - 0.5 - r[1]) / r[4], dz = (z + c[2] + 0.5 - r[2]) / r[3];
-                if (c[1] < 0 && dx * dx + dz * dz + dy * dy < 1) {
-                    cut++;
+                if (c[1] < 0 && dx * dx + dz * dz + dy * dy < 1 && ++cut > RAVINE_MOST) {
+                    break;
                 }
             }
         }
@@ -163,8 +167,8 @@ public final class LairStructure extends Structure {
             NoiseColumn column = columns.computeIfAbsent(ChunkPos.asLong(wx, wz), k -> ctx.chunkGenerator().getBaseColumn(wx, wz,
                     ctx.heightAccessor(), ctx.randomState()));
             sampled++;
-            if (column.getBlock(y + c[1]).isAir()) {
-                open++;
+            if (column.getBlock(y + c[1]).isAir() && ++open * CAVE_SAMPLE * CAVE_SAMPLE > WorldLairs.OPEN_MOST) {
+                break; // enough to tell
             }
         }
         if (open * CAVE_SAMPLE * CAVE_SAMPLE > WorldLairs.OPEN_MOST) {
@@ -177,7 +181,7 @@ public final class LairStructure extends Structure {
     }
 
     /** More of a lair's cells than this in a ravine and it is not placed so; one column in this many either way looked at for caves. */
-    static final int RAVINE_MOST = 40, CAVE_SAMPLE = 4;
+    static final int RAVINE_MOST = 40, CAVE_SAMPLE = 8;
     /** Seeds passed over for a ravine or a cave since the game started (told now and then). */
     static final AtomicLong PASSED = new AtomicLong();
 
