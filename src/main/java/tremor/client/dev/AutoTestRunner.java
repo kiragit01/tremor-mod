@@ -206,6 +206,22 @@ final class AutoTestRunner {
     private Field sprintTriggerTime;
     private boolean sprintTriggerResolved;
 
+    /** Whether every sound the client is asked to play is reported ({@code sounds on}). */
+    private boolean sounds;
+
+    /** A sound the client is asked to play: reported while {@code sounds on} (heard or not: the runs are muted). */
+    private void onSound(net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) {
+        net.minecraft.client.resources.sounds.SoundInstance sound = event.getOriginalSound();
+        if (!sounds || sound == null || sound.resolve(Minecraft.getInstance().getSoundManager()) == null) {
+            return; // (resolved first: its volume and pitch are its sound's, unknown until then)
+        }
+        net.minecraft.world.phys.Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        report.line(String.format(Locale.ROOT, "SOUND %s at %.1f %.1f %.1f, %.1f blocks off, volume %.2f, pitch %.2f",
+                sound.getLocation(), sound.getX(), sound.getY(), sound.getZ(),
+                sound.isRelative() ? 0 : cam.distanceTo(new net.minecraft.world.phys.Vec3(sound.getX(), sound.getY(),
+                        sound.getZ())), sound.getVolume(), sound.getPitch()));
+    }
+
     private AutoTestRunner(AutoTest.Config config, Script script, Report report) {
         this.config = config;
         this.script = script;
@@ -238,6 +254,7 @@ final class AutoTestRunner {
         bus.addListener(ScreenEvent.Opening.class, this::onScreenOpening);
         bus.addListener(EventPriority.LOWEST, true, ClientChatReceivedEvent.class, this::onChat);
         bus.addListener(GameShuttingDownEvent.class, this::onGameShuttingDown);
+        bus.addListener(net.neoforged.neoforge.client.event.sound.PlaySoundEvent.class, this::onSound);
         bus.addListener(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent.class,
                 e -> e.setDistance(cameraDistance));
     }
@@ -869,6 +886,10 @@ final class AutoTestRunner {
             case CMD -> player.connection.sendCommand(step.text());
             case TINT -> tremor.client.render.DeformationRenderer.tintCopies(step.number() == 1);
             case PROBE -> report.line(tremor.client.ProbeTool.dev(step.text()));
+            case SOUNDS -> {
+                sounds = step.number() == 1;
+                report.line("sounds: " + (sounds ? "reported" : "no longer reported"));
+            }
             case POPS -> {
                 String totals = tremor.client.render.DeformationRenderer.watchPops(
                         step.number() == 1 ? report::line : null);

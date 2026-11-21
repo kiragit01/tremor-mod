@@ -81,6 +81,10 @@ public final class WorldLairClient {
         /** Its closing's front as last told (points of the way; 0: not closing) and when ({@link AvalancheClient}). */
         double front;
         long toldAt;
+        /** When its node was taken (its closing first told; the lair flinched), as this client saw it; MIN_VALUE: not. */
+        long takenAt = Long.MIN_VALUE;
+        /** Its grip as this client draws it ({@link LairGrip}). */
+        LairGrip.Held grip;
 
         Known(ClientLevel level, TremorLairPayload p) {
             this.level = level;
@@ -174,6 +178,11 @@ public final class WorldLairClient {
         known.stage = p.stage();
         known.period = (int) p.r1();
         known.nextBeat = p.t0();
+        if (known.front <= 0 && p.wet() > 0 && p.stage() < 0) {
+            // The node taken, its heart gone: the wound's pulse flashes out along every strand, the cave flinches.
+            known.beat(level.getGameTime());
+            known.takenAt = level.getGameTime();
+        }
         known.front = p.wet();
         known.toldAt = level.getGameTime();
     }
@@ -313,14 +322,11 @@ public final class WorldLairClient {
         double stir = s.stirred(ticks);
         double height = ASLEEP * root * breath + (STIRRED * root - ASLEEP * root * breath) * stir;
         height *= 1 + PULSED * pulsed(s, ticks); // the pulse come to it down its vein: the heart's beat moves it
-        double risen = s.shownRisen;
-        height += (Mass.height(BumpParams.defaults().amplitude(), Math.max(1, mass)) - height) * risen;
-        height *= 1 - s.shownSunk;
         if (height < 0.02) {
             return null;
         }
         BumpParams shape = Mass.shape(BumpParams.defaults(), Math.max(1, mass))
-                .scaled((SPREAD + (1 - SPREAD) * risen) * Math.min(1, 0.4 + mass))
+                .scaled(SPREAD * Math.min(1, 0.4 + mass))
                 .withAmplitude(height);
         return new ClientTremor.RenderState(new BumpFrame(new Vec3(at.x, at.y, at.z), UP, forward), shape,
                 Math.max(height, STIRRED * root), now, Integer.MIN_VALUE / 2 + s.getId(), Stage.HUNTING, Double.NaN, null);
@@ -352,7 +358,12 @@ public final class WorldLairClient {
         double height = MINI * (1 + 0.12 * Math.sin(now * 5 + m.getId())) * Math.min(1, (m.tickCount + partialTick) / 10.0);
         switch (m.state()) {
             case MiniTremor.UP -> height += MINI_UP * up(age);
-            case MiniTremor.BURST -> height = (height + MINI_UP * up(m.struckAt())) * Math.max(0, 1 - age / RaidRules.BURST_TICKS);
+            case MiniTremor.MEND, MiniTremor.FEED -> {
+                // Gone up into the finger: its bump stays at the foot it went in by, as it was.
+                at = m.mendBase();
+            }
+            case MiniTremor.BURST -> height = (height + (m.struckMending() ? 0 : MINI_UP * up(m.struckAt())))
+                    * Math.max(0, 1 - age / RaidRules.BURST_TICKS);
             case MiniTremor.SINK -> height *= Math.max(0, 1 - age / MiniTremor.SINK_TICKS);
             default -> {
             }
@@ -367,8 +378,13 @@ public final class WorldLairClient {
 
     /** How far up a small one is at {@code age} ticks into its rise, 0..1: up fast, held, down again. */
     static double up(double age) {
+        return up(age, RaidRules.UP_TICKS);
+    }
+
+    /** {@link #up} for a rise of {@code ticks} (a small one up mending the grip stays longer). */
+    static double up(double age, int ticks) {
         return SleeperEntity.smooth(age / RaidRules.RISE_TICKS)
-                * (1 - SleeperEntity.smooth((age - (RaidRules.UP_TICKS - RaidRules.SINK_TICKS)) / RaidRules.SINK_TICKS));
+                * (1 - SleeperEntity.smooth((age - (ticks - RaidRules.SINK_TICKS)) / RaidRules.SINK_TICKS));
     }
 
     /**
@@ -412,10 +428,14 @@ public final class WorldLairClient {
         public void render(MiniTremor mini, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers,
                            int light) {
             int state = mini.state();
-            if (state != MiniTremor.UP && state != MiniTremor.BURST) {
+            if (state != MiniTremor.UP && state != MiniTremor.BURST && state != MiniTremor.MEND && state != MiniTremor.FEED) {
                 return;
             }
             boolean burst = state == MiniTremor.BURST;
+            // Mending, it clings to the finger it climbed out of, smaller, open, facing it, its flesh throbbing.
+            boolean mends = state == MiniTremor.MEND || state == MiniTremor.FEED || burst && mini.struckMending();
+            int held = RaidRules.LATCH_TICKS + (state == MiniTremor.FEED ? RaidRules.FEED_TICKS : RaidRules.MEND_TICKS);
+            int all = held + RaidRules.DROP_TICKS;
             // Struck, it goes on from where it was in its rise, its blocks flying apart from there.
             float fly = burst ? mini.stateAge() + partialTick : 0, was = burst ? mini.struckAt() : 0;
             float age = burst ? was + fly : mini.stateAge() + partialTick;
@@ -431,20 +451,28 @@ public final class WorldLairClient {
             }
             Random random = new Random(mini.getId() * 0x9E3779B97F4A7C15L);
             float risen = burst ? was : age;
-            double up = up(risen);
+            double up = mends ? SleeperEntity.smooth(risen / 5.0) * (1 - SleeperEntity.smooth((risen - held) / RaidRules.DROP_TICKS))
+                    : up(risen);
             // How far its shell stands open: from the tick it can be struck to the tick it no longer can; burst, all.
             double open = SleeperEntity.smooth((risen - RaidRules.HIT_FROM) / 3.0)
-                    * (1 - SleeperEntity.smooth((risen - (RaidRules.HIT_UNTIL - 3)) / 3.0));
+                    * (1 - SleeperEntity.smooth((risen - ((mends ? held : RaidRules.HIT_UNTIL) - 3)) / 3.0));
             open += (1 - open) * SleeperEntity.smooth(fly / 3.0);
             float gone = burst ? (float) Math.max(0, 1 - fly / RaidRules.BURST_TICKS) : 1;
-            double middle = -0.8 + up * 1.38 + 0.03 * Math.sin(age * 0.9) + (burst ? 0.1 * fly - 0.014 * fly * fly : 0);
+            float scale = mends ? 0.95F * (float) Math.max(0.05, up) : 1;
+            double middle = (mends ? 0.3 : -0.8 + up * 1.38) + 0.03 * Math.sin(age * 0.9)
+                    + (burst ? 0.1 * fly - 0.014 * fly * fly : 0);
+            // Its bite: the flesh in it lunges out at its player (it came up a cell off them) and back.
+            double lunge = mends || burst ? 0 : 1.25 * SleeperEntity.smooth((risen - (RaidRules.BITE_AT - 3)) / 3.0)
+                    * (1 - SleeperEntity.smooth((risen - RaidRules.BITE_AT) / 5.0));
+            pose.pushPose();
+            pose.mulPose(Axis.YP.rotationDegrees(-yaw));
             // The flesh in it.
             BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(tremor.block.LairVeinBlock.PULSE,
                     open > 0.6 ? 1 : open > 0.2 ? 2 : 0);
-            float core = 0.5F * gone * (1 + 0.07F * (float) Math.sin(age * 1.4));
+            float core = 0.5F * gone * scale * (1 + (mends ? 0.13F : 0.07F) * (float) Math.sin(age * (mends ? 1.1 : 1.4)));
             if (core > 0.01F) {
                 pose.pushPose();
-                pose.translate(0, middle, 0);
+                pose.translate(0, middle + 0.12 * lunge, lunge + (mends ? 0.12 : 0));
                 pose.mulPose(Axis.YP.rotation(age * 0.07F));
                 pose.mulPose(Axis.XP.rotation(0.5F));
                 pose.scale(core, core, core);
@@ -457,9 +485,9 @@ public final class WorldLairClient {
             for (int i = 0; i < SHELL; i++) {
                 boolean top = i == SHELL - 1;
                 double a = 2 * Math.PI * i / (SHELL - 1) + (random.nextDouble() - 0.5) * 0.7;
-                double away = top ? 0 : (0.3 + 0.1 * random.nextDouble()) * (1 + 0.8 * open + 0.5 * fly);
-                double high = top ? 0.34 + 0.32 * open + 0.12 * fly : (random.nextDouble() - 0.45) * 0.42;
-                float size = (0.4F + 0.2F * random.nextFloat()) * gone, spin = random.nextFloat() * 6.283F,
+                double away = (top ? 0 : (0.3 + 0.1 * random.nextDouble()) * (1 + 0.8 * open + 0.5 * fly)) * scale;
+                double high = (top ? 0.34 + 0.32 * open + 0.12 * fly : (random.nextDouble() - 0.45) * 0.42) * scale;
+                float size = (0.4F + 0.2F * random.nextFloat()) * gone * scale, spin = random.nextFloat() * 6.283F,
                         wobble = random.nextFloat() * 6.283F;
                 BlockState block = random.nextInt(4) == 0 ? oil : ground;
                 if (size <= 0.01F) {
@@ -474,6 +502,7 @@ public final class WorldLairClient {
                 blocks.renderSingleBlock(block, pose, buffers, light, OverlayTexture.NO_OVERLAY);
                 pose.popPose();
             }
+            pose.popPose();
         }
 
         @Override

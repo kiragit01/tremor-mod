@@ -15,30 +15,24 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * A tremor asleep under a lair's floor ({@link WorldLairs}): nothing of it shows but a slow swelling of the floor, a
  * bump of the ground's own blocks breathing (drawn by the hill renderer, {@code tremor.client.lair.WorldLairClient}),
- * dust jumping off it now and then. It stirs when it hears someone or lets a small one out; sleepers flow into each
- * other ({@link #MASS}); the last of them rises at the raid's end as the big one ({@link #LOOK}). No body to touch or
- * strike; not saved (the lair puts its sleepers back).
+ * dust jumping off it now and then. It stirs when it hears someone or lets a small one out; when the node is taken it
+ * clenches and sinks back into the ground ({@link #MASS} to nothing). No body to touch or strike; not saved (the lair
+ * puts its sleepers back).
  */
 public final class SleeperEntity extends Crawler {
-    /** How many tremors it is; 0 while it flows into another. */
+    /** How many tremors it is; 0 once it sinks away. */
     static final EntityDataAccessor<Integer> MASS = SynchedEntityData.defineId(SleeperEntity.class,
             EntityDataSerializers.INT);
     /** The game time it last stirred (low bits). */
     static final EntityDataAccessor<Integer> STIR = SynchedEntityData.defineId(SleeperEntity.class,
             EntityDataSerializers.INT);
-    /** 0 asleep, 1 risen (the big one), 2 sinking away. */
-    static final EntityDataAccessor<Integer> LOOK = SynchedEntityData.defineId(SleeperEntity.class,
-            EntityDataSerializers.INT);
-    public static final int ASLEEP = 0, RISEN = 1, SINKING = 2;
-
-    /** Client: the mass, risen share and sunk share it is drawn at, each easing toward what it is told. */
-    public double shownMass, shownRisen, shownSunk;
+    /** Client: the mass it is drawn at, easing toward what it is told. */
+    public double shownMass;
 
     // ---- the lair's, on the server ----
     int lair;
     double homeX, homeY, homeZ;
-    SleeperEntity keeper;
-    long givingSince = -1, stirredAt = -10_000, sunkAt = -1;
+    long stirredAt = -10_000, sunkAt = -1;
 
     public SleeperEntity(EntityType<? extends SleeperEntity> type, Level level) {
         super(type, level);
@@ -50,7 +44,6 @@ public final class SleeperEntity extends Crawler {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(MASS, 1);
         builder.define(STIR, -10_000);
-        builder.define(LOOK, ASLEEP);
     }
 
     public int mass() {
@@ -59,14 +52,6 @@ public final class SleeperEntity extends Crawler {
 
     void setMass(int mass) {
         entityData.set(MASS, mass);
-    }
-
-    public int look() {
-        return entityData.get(LOOK);
-    }
-
-    void setLook(int look) {
-        entityData.set(LOOK, look);
     }
 
     /** It wakes a moment: it swells up, and dust jumps off it. */
@@ -96,8 +81,6 @@ public final class SleeperEntity extends Crawler {
             return;
         }
         shownMass += (mass() - shownMass) * (shownMass < 0.01 && mass() > 0 ? 0.03 : 0.035);
-        shownRisen += ((look() == RISEN || look() == SINKING ? 1 : 0) - shownRisen) * 0.04;
-        shownSunk += ((look() == SINKING ? 1 : 0) - shownSunk) * 0.04;
         double stir = stirred(level().getGameTime());
         if (shownMass > 0.2 && random.nextFloat() < 0.025 + 0.25 * stir) {
             BlockPos below = BlockPos.containing(getX(), getY() - 0.5, getZ());

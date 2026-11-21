@@ -971,5 +971,29 @@
       "tremor:trial/oil_recoil_k",
       "tremor:trial/oil_recoil_l"
     ]
+    },
+  "block.tremor.lair_grip.split": {
+    "subtitle": "subtitles.tremor.grip_split",
+    "sounds": [
+      {"name": "minecraft:block.sculk.break", "type": "event", "pitch": 0.7}
+    ]
+  },
+  "block.tremor.lair_grip.burst": {
+    "subtitle": "subtitles.tremor.grip_burst",
+    "sounds": [
+      {"name": "minecraft:block.bone_block.break", "type": "event", "pitch": 0.6}
+    ]
+  },
+  "block.tremor.lair_grip.tear": {
+    "subtitle": "subtitles.tremor.grip_tear",
+    "sounds": [
+      {"name": "minecraft:entity.warden.dig", "type": "event", "pitch": 0.8}
+    ]
+  },
+  "block.tremor.lair_grip.mend": {
+    "subtitle": "subtitles.tremor.grip_mend",
+    "sounds": [
+      {"name": "minecraft:block.sculk.spread", "type": "event", "pitch": 0.6}
+    ]
   }
 }

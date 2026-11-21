@@ -7,8 +7,14 @@ package tremor.core.lair;
  * The closing itself (its pace, whom it catches) is {@code tremor.lair.WorldLairs}'. Every number provisional.
  */
 public final class Avalanche {
-    /** The view shakes once the front is this near (blocks), the most with it this near: at the runner's back. */
-    public static final double SHAKE_FROM = 12, SHAKE_FULL = 1.5;
+    /**
+     * The view shakes once the front is this near (blocks), the most with it this near: at the runner's back. Only
+     * when it really closes in (a surge, a slip): a runner holding their lead feels nothing (the owner, 2026-11-21: no
+     * shaking all the way); the rumble and the dust carry it the rest of the time.
+     */
+    public static final double SHAKE_FROM = 7, SHAKE_FULL = 1.5;
+    /** The node taken, the whole place shudders once: this hard at most, and over about this long (s). */
+    public static final double QUAKE = 0.75, QUAKE_SECONDS = 3;
     /** The rumble is heard from this far off the front (blocks), the louder the nearer. */
     public static final double HEARD_FROM = 28;
     /** It all swells in over this long as the closing sets out, and dies away over this long once it stops (s). */
@@ -20,10 +26,8 @@ public final class Avalanche {
     public enum Layer {
         /** The rock's low rumble (a clip of 4.6 s): under it all, two or three at once. */
         RUMBLE(20, 26, 0.5, 0.7, 0.95),
-        /** Rock cracking (3 s): now and then. */
-        CRACK(34, 56, 0.5, 0.65, 0.7),
-        /** A heavy thump of the ground (2 s): uneven, never a beat. */
-        THUMP(14, 30, 0.55, 0.8, 0.8);
+        /** Rock cracking (3 s): now and then. No thump: it is the heart's own beat, and the heart is gone by now. */
+        CRACK(34, 56, 0.5, 0.65, 0.7);
 
         /** Ticks to the next one: at least this and up to this many more by chance. */
         public final int least, more;
@@ -55,6 +59,11 @@ public final class Avalanche {
     /** How hard the view shakes with the front {@code distance} off (blocks): 0 from SHAKE_FROM, 1 at SHAKE_FULL. */
     public static double shake(double distance) {
         return smooth((SHAKE_FROM - distance) / (SHAKE_FROM - SHAKE_FULL));
+    }
+
+    /** How hard the view shakes {@code seconds} after the node is taken: up at once, dying away over a few seconds. */
+    public static double quake(double seconds) {
+        return QUAKE * smooth(seconds / 0.25) * (1 - smooth((seconds - 0.5) / (QUAKE_SECONDS - 0.5)));
     }
 
     /** How loud the rumble is with the front {@code distance} off (blocks): 1 at it, nothing from HEARD_FROM. */

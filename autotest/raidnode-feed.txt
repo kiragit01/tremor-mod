@@ -1,0 +1,77 @@
+# raidnode: a finger broken away fed back (the owner, 2026-11-21: "мини твари могут восстанавливать отросток"). The
+# raid begun, its first crack run down finger 2 and its points burst by command (it dies into stone); the player up a
+# pillar of three blocks by it (nobody at the grip), wave 2's small ones come; one climbs onto the stone claw and feeds
+# it back (the log: "feeds finger 2 of the grip back", the status FED), seen from the pillar (frames f_, every other tick, night
+# vision); then the player down at the grip strikes its one lit point and it breaks away again. Sounds reported.
+# The test bed of lairlook-end.txt (seed 21; heart 647 54 630; finger 2 at 648 _ 629).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-feed.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+hud off
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tremor worldlair go
+config client:effects.gripEnding PETRIFY
+wait 40
+log --- the raid begun; finger 2 cracked and burst by command, by it
+cmd tp @s 651.5 52 626.5 facing 648.4 53.8 629.8
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 1
+wait 30
+cmd tremor worldlair skip 4
+wait 20
+log --- up a pillar by it: nobody at the grip; wave 2 comes, a small one feeds the stone claw back
+cmd fill 652 52 627 652 54 627 minecraft:stone
+cmd tp @s 652.5 55 627.5 facing 648.5 53.2 629.5
+sounds on
+every 2 f_
+waitfor 900 worldlair: FED
+wait 60
+every 0 f_
+sounds off
+log --- down at the grip: its one lit point struck, it breaks away again
+cmd tp @s 651.5 52 626.5 facing 648.4 53 629.6
+wait 10
+lookat 648.375 52.7 629.625
+wait 4
+hold attack 2
+wait 20
+lookat 648.375 52.6 629.5
+wait 4
+hold attack 2
+wait 40
+cmd tremor worldlair list

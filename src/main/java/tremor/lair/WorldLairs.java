@@ -47,12 +47,14 @@ import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
+import tremor.block.LairGripBlock;
 import tremor.block.LairHeartBlock;
 import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
 import tremor.config.TremorConfig;
 import tremor.config.WorldLairConfig;
 import tremor.core.behavior.TrapRules;
+import tremor.core.lair.Grip;
 import tremor.core.lair.LairShape;
 import tremor.core.lair.RaidRules;
 import tremor.core.math.SeedMix;
@@ -66,11 +68,13 @@ import tremor.network.TremorLairPayload;
  * descent, and a string of caves joined by winding passages, the oil thicker on their walls the deeper they lie
  * ({@link TremorBlocks#OILED_STONE}), dark. Tremors sleep under the caves' floors ({@link SleeperEntity}: the floor
  * breathes over each; one that hears a player lets a small one out); in the last cave, the deepest and the largest,
- * its heart on a ragged socket, the one light of the place ({@link LairHeartBlock}), veins running from it through
- * every passage to every sleeper, a pulse running out along them on each beat (drawn by the client,
- * {@code tremor.client.lair.LairVeins}); in a few dead-end pockets off the passages, rubble with what the creature
- * swallowed. Touching the heart starts the raid there; at its end the node comes loose, and the lair closes behind
- * whoever carries it out, from its deepest part outward. Its shape follows from its seed and sizes
+ * its heart on a ragged socket, held there by a grip of the creature's flesh ({@link Grip}, {@link LairGripBlock}),
+ * the one light of the place ({@link LairHeartBlock}), veins running from it through every passage to every sleeper, a
+ * pulse running out along them on each beat (drawn by the client, {@code tremor.client.lair.LairVeins}); in a few
+ * dead-end pockets off the passages, rubble with what the creature swallowed. Touching the heart starts the raid
+ * there: waves of small ones, and after each a crack down a finger of the grip that the player breaks away point by
+ * point with a pickaxe while the small ones mend it; the last finger gone, the node falls out, and once it is taken the
+ * lair closes behind whoever carries it, from its deepest part outward. Its shape follows from its seed and sizes
  * ({@link LairShape}); what is kept is in {@link WorldLairData}; the black stain round its mouth is the lairs' pool
  * painter's ({@link TremorLairPayload}, {@link TremorLairPayload#WORLD}). Server thread only; registered by
  * {@link #register}.
@@ -102,8 +106,8 @@ public final class WorldLairs {
     public static final ResourceKey<DamageType> BITE = ResourceKey.create(Registries.DAMAGE_TYPE,
             ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "mini_bite"));
 
-    /** Asleep; the raid's waves; the finale's gathering; the node loose; the way out; the tunnel shutting; over. */
-    enum Phase { ASLEEP, RAID, FINALE, LOOSE, ESCAPE, CLOSING, SPENT }
+    /** Asleep; the raid's waves and the grip; the node lying loose; the way out; the tunnel shutting; over. */
+    enum Phase { ASLEEP, RAID, LOOSE, ESCAPE, CLOSING, SPENT }
 
     /** A lair while a player is near it: what is not kept. */
     static final class Live {
@@ -120,25 +124,45 @@ public final class WorldLairs {
         int stage;
         // ---- the raid ----
         UUID runner;
-        long start, skip;
-        int round, crack = -2, wave;
-        // ---- the finale ----
-        SleeperEntity big;
+        long start;
+        /**
+         * The sleepers let out of in turn; the wave on (from 1) and when it began or begins; the finger whose crack is
+         * open (-1: none), and when one mended shut opens again.
+         */
+        int round, wave, side = -1;
+        long waveAt, reopenAt;
+        /** The finger broken away last (the node drops out through its gap). */
+        int lastGone = -1;
+        // ---- the node and the way out ----
         ItemEntity node;
-        long looseAt, escapeAt, runAt, overAt;
+        /** The light block of ours where the node lies, the cave's one light by it now. */
+        BlockPos glow;
+        long looseAt, escapeAt, overAt;
         List<long[]> closeOrder;
         int closed;
-        /** How far along the way out the closing has come (points of the shape's route), and whether it is moving. */
+        /** How far along the way out the closing has come (points of the shape's route). */
         double front;
-        boolean running;
         /** The front as its players were last told of it ({@link #front}; 0: not closing). */
         double told;
         /** Blocks a player put into the lair's air, and when: eaten once the raid is on. */
         final Map<BlockPos, Long> placed = new HashMap<>();
+        /** The grip on its heart: its fingers and each one's crack. */
+        List<Grip.Finger> fingers;
+        Grip.Crack[] cracks;
 
         Live(ResourceKey<Level> level, int id) {
             this.level = level;
             this.id = id;
+        }
+
+        /** Its shape, and its grip as it stands when nothing has broken it. */
+        void shape(LairShape shape, long seed) {
+            this.shape = shape;
+            fingers = Grip.fingers(shape, seed);
+            cracks = new Grip.Crack[fingers.size()];
+            for (int f = 0; f < cracks.length; f++) {
+                cracks[f] = new Grip.Crack(fingers.get(f).points().size());
+            }
         }
     }
 
@@ -198,12 +222,18 @@ public final class WorldLairs {
         event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
     }
 
-    /** Struck at, the heart is touched as well (it cannot be broken). */
+    /** Struck at, the heart is touched as well (it cannot be broken); the grip's lit point bursts under a pickaxe. */
     private static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
-        if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START
-                && event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof ServerPlayer player
-                && level.getBlockState(event.getPos()).is(TremorBlocks.LAIR_HEART.get())) {
+        if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START
+                || !(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)) {
+            return;
+        }
+        BlockState state = level.getBlockState(event.getPos());
+        if (state.is(TremorBlocks.LAIR_HEART.get())) {
             touch(level, event.getPos(), player);
+        } else if (state.is(TremorBlocks.LAIR_GRIP.get())) {
+            strike(level, event.getPos(), player);
+            event.setCanceled(true); // never broken as a block (a creative hand would)
         }
     }
 
@@ -502,16 +532,41 @@ public final class WorldLairs {
                 String.format(Locale.ROOT, "%.2f", f.worst / 1e6));
     }
 
-    /** The socket and the heart on it, as they are before a raid. */
+    /** The socket, the grip and the heart on it, as they are before a raid. */
     private static void socket(ServerLevel level, Lair lair, LairShape shape, Random random) {
         BlockState oiled = TremorBlocks.OILED_STONE.get().defaultBlockState();
         BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
+        java.util.function.Predicate<int[]> byFinger = byFinger(shape, lair.seed);
         for (int i = 0; i < shape.socket.size(); i++) {
             int[] s = shape.socket.get(i);
-            // The stalk under the heart is the creature's flesh; of the mound, one block in three.
-            level.setBlock(at(lair, s[0], s[1], s[2]), i < 2 || random.nextInt(3) == 0 ? flesh : oiled, FLAGS);
+            // The stalk under the heart is the creature's flesh; of the mound, one block in three (none by a finger).
+            BlockState block = i < 2 || random.nextInt(3) == 0 ? flesh : oiled;
+            if (i < 2 || !byFinger.test(s)) {
+                level.setBlock(at(lair, s[0], s[1], s[2]), block, FLAGS);
+            }
         }
+        grip(level, lair, shape);
         level.setBlock(heart(lair), TremorBlocks.LAIR_HEART.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    /**
+     * Whether a cell of the socket's mound stands beside a finger of the grip (sharing a face or an edge with one of its
+     * points at its height): there the mound is left out, so that the finger's foot, where its crack ends and a small
+     * one climbs on, is not hidden behind it.
+     */
+    static java.util.function.Predicate<int[]> byFinger(LairShape shape, long seed) {
+        List<int[]> points = new ArrayList<>();
+        for (Grip.Finger finger : Grip.fingers(shape, seed)) {
+            points.addAll(finger.points());
+        }
+        return s -> points.stream().anyMatch(p -> p[1] == s[1] && Math.abs(p[0] - s[0]) <= 1 && Math.abs(p[2] - s[2]) <= 1);
+    }
+
+    /** The grip on the heart whole, every finger of it standing (over what of the socket's mound is there). */
+    static void grip(ServerLevel level, Lair lair, LairShape shape) {
+        for (Grip.Finger finger : Grip.fingers(shape, lair.seed)) {
+            LairGripBlock.whole(finger, (c, state) -> level.setBlock(at(lair, c[0], c[1], c[2]), state, FLAGS));
+        }
     }
 
     /**
@@ -657,7 +712,7 @@ public final class WorldLairs {
                 Live live = lives.get(lair.id);
                 if (near && live == null) {
                     live = new Live(level.dimension(), lair.id);
-                    live.shape = shape;
+                    live.shape(shape, lair.seed);
                     live.phase = lair.spent ? Phase.SPENT : Phase.ASLEEP;
                     lives.put(lair.id, live);
                 }
@@ -671,6 +726,7 @@ public final class WorldLairs {
                         lair.spent = true;
                         lair.cleansedUntil = now + (long) (TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
                         data.setDirty();
+                        unglow(level, live);
                         Tremor.LOGGER.info("Lair #{}: nobody near any more after its heart was torn off; spent, {} node(s) "
                                 + "lying in it go into the belly", lair.id, sweepNodes(level, lair, shape));
                     }
@@ -708,11 +764,10 @@ public final class WorldLairs {
     }
 
     private static void tick(ServerLevel level, Lair lair, Live live, long now) {
+        runCracks(level, lair, live, now);
         switch (live.phase) {
             case ASLEEP -> {
                 sleepers(level, lair, live);
-                creep(level, lair, live, 0, CREEP); // back to their places after a raid that failed
-                merge(level, lair, live, now);
                 live.minis.removeIf(MiniTremor::isRemoved);
                 if (now >= live.nextBeat) {
                     beat(level, lair, live, 0, false);
@@ -723,7 +778,7 @@ public final class WorldLairs {
                     }
                 }
             }
-            case RAID, FINALE -> {
+            case RAID -> {
                 raid(level, lair, live, now);
                 eat(level, lair, live, now);
             }
@@ -846,9 +901,6 @@ public final class WorldLairs {
             mini.discard();
         }
         live.minis.clear();
-        if (live.big != null) {
-            live.big.discard();
-        }
     }
 
     private static void onServerStopped(ServerStoppedEvent event) {
@@ -862,16 +914,8 @@ public final class WorldLairs {
 
     /** The player of a raid farther than this from the middle (blocks), and not in the tunnel, has left it: it fails. */
     static final double LEASH = 40;
-    /** The sleepers creep after a wave this fast, and go in at the finale this fast (blocks a tick). */
-    static final double CREEP = 0.025, GATHER = 0.06;
-    /** One flowing into another is gone this long after it began to (ticks): its bump has sunk into the other's. */
-    static final int GIVE_TICKS = 70;
     /** A sleeper that heard someone stirs and lets one out no sooner again than this (ticks); this many out at most so. */
     static final int STIR_AGAIN = 200, ASLEEP_MINIS = 2;
-    /** The cracks of the socket are told again this often (the game forgets them after a while). */
-    static final int CRACK_EVERY = 40;
-    /** The breaker ids of a socket's cracks: one per socket block, out of the way of the entities'. */
-    static final int BREAKER = 0x5A000000;
 
     /** Someone touched the heart at {@code pos}: if it is a sleeping lair's, its raid begins with {@code player}'s. */
     public static boolean touch(ServerLevel level, BlockPos pos, ServerPlayer player) {
@@ -893,11 +937,13 @@ public final class WorldLairs {
         live.phase = Phase.RAID;
         live.runner = player.getUUID();
         live.start = now;
-        live.skip = 0;
         live.round = 0;
-        live.crack = -2;
+        live.wave = 1;
+        live.waveAt = now + RaidRules.LEAD_TICKS;
+        live.side = -1;
         live.nextBeat = now;
-        live.stage = 1;
+        live.stage = RaidRules.stage(0);
+        regrip(level, lair, live); // whole, whatever an earlier raid left of it
         tell(level, lair, live, now);
         BlockPos heart = heart(lair);
         level.playSound(null, heart, tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE, 3.0F, 0.45F);
@@ -918,15 +964,9 @@ public final class WorldLairs {
                 live.placed.put(pos, now);
             }
         }
-        Tremor.LOGGER.info("Lair #{}: {} touched its heart; the raid begins ({} s, {} waves; {} things put in it to eat)",
-                lair.id, player.getGameProfile().getName(), TremorConfig.COMMON.worldLair.raidSeconds.get(),
-                TremorConfig.COMMON.worldLair.waves.get(), live.placed.size());
+        Tremor.LOGGER.info("Lair #{}: {} touched its heart; the raid begins ({} fingers of the grip, a wave each; {} things "
+                + "put in it to eat)", lair.id, player.getGameProfile().getName(), live.fingers.size(), live.placed.size());
         status(level, "worldlair: RAID");
-    }
-
-    /** Ticks of the raid so far, with what a command skipped. */
-    static long raidTicks(Live live, long now) {
-        return now - live.start + live.skip;
     }
 
     /** The raid's player while they are still in it: alive, here, by the heart's cave or anywhere in the lair; else null. */
@@ -959,17 +999,20 @@ public final class WorldLairs {
         return player.getY() >= low - 3;
     }
 
+    /**
+     * The raid, the waves and the grip in turn: a wave lets its small ones out of the sleepers and ends a while after
+     * its last; then a crack opens down the finger of the grip nearest the player, and stays until the player has
+     * broken that finger away (a small one may mend it meanwhile; mended shut, it opens again once none is at it); then
+     * the next wave; the last finger gone, the node falls out. The heart beats faster with each finger gone. Nothing
+     * goes on by itself while the player waits.
+     */
     private static void raid(ServerLevel level, Lair lair, Live live, long now) {
         ServerPlayer player = runner(level, lair, live);
         if (player == null) {
             fail(level, lair, live, now, "its player is gone, dead or far");
             return;
         }
-        WorldLairConfig config = TremorConfig.COMMON.worldLair;
-        long length = config.raidSeconds.get() * 20L;
-        int waves = config.waves.get();
-        long t = raidTicks(live, now);
-        int stage = RaidRules.stage(t, waves, length);
+        int stage = RaidRules.stage(broken(live));
         heartBeat(level, lair, stage);
         if (stage != live.stage) {
             live.stage = stage;
@@ -980,34 +1023,63 @@ public final class WorldLairs {
             beat(level, lair, live, stage, true);
             live.nextBeat = now + TrapRules.beatTicks(stage);
         }
-        int crack = RaidRules.crack(t, waves, length);
-        if (crack != live.crack || now % CRACK_EVERY == 0) {
-            cracks(level, lair, live, crack);
-            live.crack = crack;
-        }
         live.minis.removeIf(MiniTremor::isRemoved);
-        if (live.phase == Phase.RAID) {
-            int wave = RaidRules.wave(t, waves, length);
-            if (wave != live.wave) {
-                live.wave = wave;
-                Tremor.LOGGER.info("Lair #{}: wave {} of {} at {} s, the sleepers drawn {} of the way in", lair.id,
-                        wave, waves, t / 20, String.format(Locale.ROOT, "%.2f", RaidRules.drawn(t, waves, length)));
-                status(level, "worldlair: WAVE " + wave);
+        if (live.side < 0 && broken(live) == live.cracks.length) {
+            loose(level, lair, live, now); // the last one standing was one fed back, broken again between waves
+            return;
+        }
+        if (live.side < 0) {
+            long into = now - live.waveAt;
+            if (into == 0) {
+                Tremor.LOGGER.info("Lair #{}: wave {} of {}: {} small ones", lair.id, live.wave, live.fingers.size(),
+                        RaidRules.minis(live.wave));
+                status(level, "worldlair: WAVE " + live.wave);
             }
-            if (RaidRules.release(t, waves, length) >= 0) {
-                release(level, lair, live, player, wave, now);
+            if (RaidRules.release(into, live.wave) >= 0) {
+                release(level, lair, live, player, now);
             }
-            if (t >= RaidRules.finaleStart(length)) {
-                live.phase = Phase.FINALE;
-                Tremor.LOGGER.info("Lair #{}: the finale: the sleepers go in to the middle", lair.id);
-                status(level, "worldlair: FINALE");
+            int f = RaidRules.over(into, live.wave) ? nearestFinger(lair, live, player) : -1;
+            if (f >= 0) {
+                live.side = f;
+                split(level, lair, live, f);
+                status(level, "worldlair: CRACK " + live.wave);
+            } else if (RaidRules.over(into, live.wave)) {
+                // None standing whole: the wave is on a finger fed back, its crack open already.
+                for (int g = 0; g < live.cracks.length && live.side < 0; g++) {
+                    if (live.cracks[g].open() && !live.cracks[g].gone()) {
+                        live.side = g;
+                        status(level, "worldlair: CRACK " + live.wave);
+                    }
+                }
+            }
+        } else {
+            Grip.Crack crack = live.cracks[live.side];
+            if (crack.gone()) {
+                live.side = -1;
+                if (broken(live) == live.cracks.length) {
+                    loose(level, lair, live, now);
+                    return;
+                }
+                live.wave++;
+                live.waveAt = now + RaidRules.NEXT_TICKS;
+            } else if (!crack.open() && now >= live.reopenAt) {
+                split(level, lair, live, live.side);
             }
         }
-        creep(level, lair, live, RaidRules.drawn(t, waves, length), live.phase == Phase.FINALE ? GATHER : CREEP);
-        merge(level, lair, live, now);
-        if (live.phase == Phase.FINALE && (gathered(lair, live) || t >= length + 200)) {
-            rise(level, lair, live, now);
+        mending(level, lair, live, now);
+        if (now % 20 == 0 && (live.side >= 0 || now >= live.waveAt)) {
+            // Said again every second (a script waiting for it may have started a moment late).
+            status(level, (live.side >= 0 ? "worldlair: CRACK " : "worldlair: WAVE ") + live.wave);
         }
+    }
+
+    /** How many fingers of the grip are gone. */
+    static int broken(Live live) {
+        int n = 0;
+        for (Grip.Crack crack : live.cracks) {
+            n += crack.gone() ? 1 : 0;
+        }
+        return n;
     }
 
     /** The heart beats as fast as the raid has come: its look follows. */
@@ -1019,34 +1091,28 @@ public final class WorldLairs {
         }
     }
 
-    /** The socket cracked so far ({@code crack}: vanilla's breaking stage, -1 whole). */
-    static void cracks(ServerLevel level, Lair lair, Live live, int crack) {
-        List<int[]> socket = live.shape.socket;
-        for (int i = 0; i < socket.size(); i++) {
-            int[] s = socket.get(i);
-            BlockPos pos = at(lair, s[0], s[1], s[2]);
-            if (!level.getBlockState(pos).isAir() || crack < 0) {
-                level.destroyBlockProgress(BREAKER + lair.id * 64 + i, pos, crack);
-            }
-        }
-    }
-
-    /** One of the sleepers, in turn, stirs and lets a small one out, which goes for the raid's player. */
-    private static void release(ServerLevel level, Lair lair, Live live, ServerPlayer player, int wave, long now) {
-        List<SleeperEntity> awake = live.sleepers.stream().filter(s -> !s.isRemoved() && s.keeper == null).toList();
+    /**
+     * One of the sleepers, in turn, stirs and lets a small one out, which goes for the raid's player (every other one
+     * goes to mend the grip once a crack is open).
+     */
+    private static void release(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
+        List<SleeperEntity> awake = live.sleepers.stream().filter(s -> !s.isRemoved()).toList();
         if (awake.isEmpty() || live.minis.size() >= RaidRules.MAX_ALIVE) {
             return;
         }
         SleeperEntity from = awake.get(live.round++ % awake.size());
         from.stir(now);
-        mini(level, lair, live, from, player, wave);
+        MiniTremor mini = mini(level, lair, live, from, player, live.wave);
+        if (mini != null) {
+            mini.mender = live.round % 2 == 0;
+        }
     }
 
     /** A small one out of {@code from}, going for {@code player}. */
-    static void mini(ServerLevel level, Lair lair, Live live, SleeperEntity from, ServerPlayer player, int wave) {
+    static MiniTremor mini(ServerLevel level, Lair lair, Live live, SleeperEntity from, ServerPlayer player, int wave) {
         MiniTremor mini = LairEntities.MINI_TREMOR.get().create(level);
         if (mini == null) {
-            return;
+            return null;
         }
         mini.lair = lair.id;
         mini.wave = Math.max(1, wave);
@@ -1056,101 +1122,24 @@ public final class WorldLairs {
         live.minis.add(mini);
         level.playSound(null, from.getX(), from.getY(), from.getZ(), tremor.sound.TremorSounds.PULL.get(),
                 SoundSource.HOSTILE, 1.0F, 0.75F);
+        return mini;
     }
 
     /**
-     * The sleepers round the heart crawl under the floor: each toward its place {@code drawn} of the way from its
-     * home to the middle, at {@code speed}; one flowing into another after it.
-     */
-    static void creep(ServerLevel level, Lair lair, Live live, double drawn, double speed) {
-        double[] mid = middle(lair);
-        for (SleeperEntity s : live.sleepers) {
-            if (s.isRemoved()) {
-                continue;
-            }
-            if (s.keeper != null) {
-                move(lair, live, s, s.keeper.getX(), s.keeper.getZ(), GATHER * 1.5);
-            } else if (s != live.big) { // the risen one goes its own way
-                move(lair, live, s, s.homeX + (mid[0] - s.homeX) * drawn, s.homeZ + (mid[1] - s.homeZ) * drawn, speed);
-            }
-        }
-    }
-
-    /** A sleeper a step toward {@code gx, gz}, on the floor of the heart's cave (its height eased: the floor is stepped). */
-    static void move(Lair lair, Live live, SleeperEntity s, double gx, double gz, double speed) {
-        double dx = gx - s.getX(), dz = gz - s.getZ(), d = Math.hypot(dx, dz);
-        double nx = s.getX(), nz = s.getZ();
-        if (d > 0.05) {
-            double step = Math.min(d, speed);
-            nx += dx / d * step;
-            nz += dz / d * step;
-        }
-        int cx = (int) Math.floor(nx) - lair.x, cz = (int) Math.floor(nz) - lair.z;
-        if (!live.shape.heart.over(cx, cz)) {
-            return; // never out of the cave's floor
-        }
-        double y = lair.y + live.shape.heart.floorAt(cx, cz);
-        s.setPos(nx, s.getY() + (y - s.getY()) * 0.2, nz);
-    }
-
-    /** Two sleepers come near enough flow together, the lighter into the heavier; one flowed in is gone after a while. */
-    static void merge(ServerLevel level, Lair lair, Live live, long now) {
-        live.sleepers.removeIf(s -> {
-            if (s.keeper != null && now - s.givingSince >= GIVE_TICKS) {
-                s.discard();
-                return true;
-            }
-            return s.isRemoved();
-        });
-        List<SleeperEntity> free = live.sleepers.stream().filter(s -> s.keeper == null).toList();
-        for (int i = 0; i < free.size(); i++) {
-            for (int j = i + 1; j < free.size(); j++) {
-                SleeperEntity a = free.get(i), b = free.get(j);
-                if (Math.hypot(a.getX() - b.getX(), a.getZ() - b.getZ()) < RaidRules.contact(a.mass(), b.mass())) {
-                    boolean aKeeps = RaidRules.firstKeeps(a.mass(), a.getId(), b.mass(), b.getId());
-                    flow(level, lair, aKeeps ? b : a, aKeeps ? a : b, now);
-                    return; // one joining a tick
-                }
-            }
-        }
-    }
-
-    /** {@code giver} flows into {@code keeper}: the keeper has both masses now, the giver sinks into it. */
-    static void flow(ServerLevel level, Lair lair, SleeperEntity giver, SleeperEntity keeper, long now) {
-        keeper.setMass(keeper.mass() + giver.mass());
-        giver.setMass(0);
-        giver.keeper = keeper;
-        giver.givingSince = now;
-        keeper.stir(now);
-        level.playSound(null, keeper.getX(), keeper.getY(), keeper.getZ(), tremor.sound.TremorSounds.PULL.get(),
-                SoundSource.HOSTILE, 1.4F, 0.55F);
-        level.playSound(null, keeper.getX(), keeper.getY(), keeper.getZ(), tremor.sound.TremorSounds.RUMBLE.get(),
-                SoundSource.HOSTILE, 1.2F, 0.7F);
-        Tremor.LOGGER.info("Lair #{}: two sleepers flow together: mass {}", lair.id, keeper.mass());
-    }
-
-    /** Whether all the sleepers round the heart have flowed into one, in the middle. */
-    static boolean gathered(Lair lair, Live live) {
-        List<SleeperEntity> free = live.sleepers.stream().filter(s -> s.keeper == null && !s.isRemoved()).toList();
-        double[] mid = middle(lair);
-        return free.size() <= 1 && (free.isEmpty()
-                || Math.hypot(free.get(0).getX() - mid[0], free.get(0).getZ() - mid[1]) < 1.5);
-    }
-
-    /**
-     * The raid failed ({@code why}): the small ones go back under, the socket and the heart are as they were, and the
-     * sleepers creep back to their places, asleep (those that flowed together stay one until nobody is near).
+     * The raid failed ({@code why}): the small ones go back under, the grip and the heart are as they were (nobody of
+     * the raid is by to see it grow back), asleep again.
      */
     static void fail(ServerLevel level, Lair lair, Live live, long now, String why) {
         for (MiniTremor mini : live.minis) {
             mini.sinkAway();
         }
         live.minis.clear();
-        cracks(level, lair, live, -1);
+        regrip(level, lair, live);
         heartBeat(level, lair, 0);
         live.phase = Phase.ASLEEP;
         live.runner = null;
         live.wave = 0;
+        live.side = -1;
         live.stage = 0;
         live.nextBeat = now + TrapRules.beatTicks(0);
         tell(level, lair, live, now);
@@ -1164,23 +1153,132 @@ public final class WorldLairs {
         }
     }
 
-    // ---- the finale ----
+    // ---- the grip on the heart ----
 
-    /** The big one goes after the raid's player in the cave this fast (blocks a tick, slower the heavier)... */
-    static final double BIG_SPEED = 0.1;
-    /** ...once it has risen, this long after the node came loose (ticks). */
-    static final int RISE_TICKS = 60;
+    /** A crack runs a point further down its finger this often as it opens (ticks). */
+    static final int CRACK_RUNS = 4;
+    /** A crack opens down finger {@code f} of the grip: it runs down from the top ({@link #runCracks}). */
+    static void split(ServerLevel level, Lair lair, Live live, int f) {
+        live.cracks[f].split();
+        int[] top = live.fingers.get(f).points().get(0);
+        BlockPos pos = at(lair, top[0], top[1], top[2]);
+        level.playSound(null, pos, tremor.sound.TremorSounds.CRACK.get(), SoundSource.HOSTILE, 1.2F, 0.75F);
+        Tremor.LOGGER.info("Lair #{}: a crack opens down finger {} of the grip ({} points)", lair.id, f + 1,
+                live.cracks[f].points);
+    }
+
+    /** Each opening crack runs a point further down now and then, the cell it reaches splitting with crumbs. */
+    static void runCracks(ServerLevel level, Lair lair, Live live, long now) {
+        if (live.cracks == null || now % CRACK_RUNS != 0) {
+            return;
+        }
+        for (int f = 0; f < live.cracks.length; f++) {
+            Grip.Crack crack = live.cracks[f];
+            if (crack.run()) {
+                show(level, lair, live, f);
+                int[] p = live.fingers.get(f).points().get(crack.shown() - 1);
+                BlockPos pos = at(lair, p[0], p[1], p[2]);
+                crumbs(level, pos, level.getBlockState(pos), 5);
+                level.playSound(null, pos, tremor.sound.TremorSounds.GRIP_SPLIT.get(), SoundSource.HOSTILE, 0.8F,
+                        0.9F + 0.2F * level.random.nextFloat());
+            }
+        }
+    }
+
+    /** The cells of finger {@code f} as its crack has them now. */
+    static void show(ServerLevel level, Lair lair, Live live, int f) {
+        List<int[]> points = live.fingers.get(f).points();
+        for (int i = 0; i < points.size(); i++) {
+            int[] p = points.get(i);
+            BlockPos pos = at(lair, p[0], p[1], p[2]);
+            BlockState state = level.getBlockState(pos);
+            int look = live.cracks[f].look(i);
+            if (state.is(TremorBlocks.LAIR_GRIP.get()) && state.getValue(LairGripBlock.CRACK) != look) {
+                level.setBlock(pos, state.setValue(LairGripBlock.CRACK, look), Block.UPDATE_CLIENTS);
+            }
+        }
+    }
+
     /**
-     * The closing comes on along the way out this fast (its points a tick: 3.8 blocks a second, a run keeps ahead of
-     * it, a walk does not), slower up the descent where the runner climbs; it sets out CLOSE_GRACE (ticks) after its
-     * player is out of the heart's cave with the node, or has dawdled there CLOSE_WAIT. (Counted from the node's
-     * taking, the grace was spent before any runner had crossed the heart's cave, and the closing set out from the
-     * cave's door at their very heels: a stumble there and they were caught.)
+     * {@code player} strikes at the grip's block {@code pos}: the lit point of an open crack bursts under a pickaxe
+     * (its crumbs, its wet crunch) and the next lights below it; the bottom one burst, the finger breaks away.
+     * Anything else, or with anything but a pickaxe, does nothing. Whether {@code pos} was a lit point.
      */
-    static final double CLOSE_SPEED = 0.19, CLIMB_SPEED = 0.155;
-    static final int CLOSE_GRACE = 40, CLOSE_WAIT = 20 * 20;
-    /** It is never farther behind its player than this (points of the way): always at their heels. */
-    static final double CLOSE_GAP = 13;
+    static boolean strike(ServerLevel level, BlockPos pos, ServerPlayer player) {
+        for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
+            Lair lair = live.cracks == null ? null : lair(level, live.id);
+            for (int f = 0; lair != null && f < live.cracks.length; f++) {
+                Grip.Crack crack = live.cracks[f];
+                int[] p = crack.ready() ? live.fingers.get(f).points().get(crack.burst()) : null;
+                if (p == null || !at(lair, p[0], p[1], p[2]).equals(pos)) {
+                    continue;
+                }
+                if (!player.getMainHandItem().is(net.minecraft.tags.ItemTags.PICKAXES)) {
+                    Tremor.LOGGER.info("Lair #{}: {} strikes the lit point of finger {} with {}: only a pickaxe bursts it",
+                            lair.id, player.getGameProfile().getName(), f + 1,
+                            net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()));
+                    return true;
+                }
+                BlockState was = level.getBlockState(pos);
+                boolean gone = crack.strike();
+                level.levelEvent(2001, pos, Block.getId(was)); // its own crumbs and its wet break
+                level.playSound(null, pos, tremor.sound.TremorSounds.GRIP_BURST.get(), SoundSource.HOSTILE, 1.0F,
+                        0.9F + 0.2F * level.random.nextFloat());
+                Tremor.LOGGER.info("Lair #{}: {} strikes point {} of {} of finger {} open", lair.id,
+                        player.getGameProfile().getName(), crack.burst(), crack.points, f + 1);
+                if (gone) {
+                    show(level, lair, live, f); // burst, then it tears off: never with its point still lit
+                    tear(level, lair, live, f, level.getGameTime());
+                } else {
+                    show(level, lair, live, f);
+                    int[] next = live.fingers.get(f).points().get(crack.burst());
+                    level.playSound(null, at(lair, next[0], next[1], next[2]),
+                            tremor.sound.TremorSounds.GRIP_SPLIT.get(), SoundSource.HOSTILE, 0.6F, 1.2F);
+                }
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Finger {@code f} breaks away: its cells are emptied (the clients draw it letting go of the heart and its end,
+     * recoiling into its root or withering: {@code LairGrip}), torn flesh and grinding rock heard, crumbs of it where
+     * it stood.
+     */
+    static void tear(ServerLevel level, Lair lair, Live live, int f, long now) {
+        Grip.Finger finger = live.fingers.get(f);
+        live.lastGone = f;
+        for (int[] c : finger.cells()) {
+            BlockPos pos = at(lair, c[0], c[1], c[2]);
+            BlockState state = level.getBlockState(pos);
+            if (state.is(TremorBlocks.LAIR_GRIP.get())) {
+                crumbs(level, pos, state, 4);
+                level.setBlock(pos, Blocks.CAVE_AIR.defaultBlockState(), FLAGS);
+            }
+        }
+        int[] last = finger.points().get(finger.points().size() - 1);
+        BlockPos foot = at(lair, last[0], last[1], last[2]);
+        level.playSound(null, foot, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 1.6F, 0.8F);
+        level.playSound(null, foot, tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.0F, 0.7F);
+        Tremor.LOGGER.info("Lair #{}: finger {} of the grip breaks away from the heart", lair.id, f + 1);
+    }
+
+    /** Crumbs of {@code state} burst off the block at {@code pos}. */
+    static void crumbs(ServerLevel level, BlockPos pos, BlockState state, int n) {
+        level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                        net.minecraft.core.particles.ParticleTypes.BLOCK, state),
+                pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, n, 0.35, 0.35, 0.35, 0.05);
+    }
+
+    // ---- the node and the way out ----
+
+    /**
+     * The closing's full pace along the way out (points a tick: 3.4 blocks a second, a run keeps ahead of it), slower
+     * up the descent where the runner climbs; how it sets out, gathers speed, surges and keeps behind its runner is
+     * {@link tremor.core.lair.Closing}'s.
+     */
+    static final double CLOSE_SPEED = 0.17, CLIMB_SPEED = 0.14;
     /** No more cells than this close in a tick (in a cave the closing slows to what that allows). */
     static final int CLOSE_CELLS = 28;
     /**
@@ -1198,10 +1296,10 @@ public final class WorldLairs {
     static final int SLIDE_HOLD = 6;
     /** A sleeper the closing has reached sinks into the ground over this long, and is gone (ticks). */
     static final int COVERED_TICKS = 110;
-    /** The node left lying this long, the tunnel begins to close all the same (ticks). */
-    static final int LOOSE_WAIT = 30 * 20;
-    /** The big one sinks away over this many ticks once it is all over. */
-    static final int SINK_TICKS = 80;
+    /** The sleepers clench this long after the node is taken (their stir), then sink back into the ground (ticks). */
+    static final int CLENCH_TICKS = 16;
+    /** The node lying lights the cave this much (a light block where it is), flashing brighter as it drops out. */
+    static final int GLOW = 13, FLASH = 15, FLASH_TICKS = 6;
     /** What marks the node a lair let go: the lair's id, in the item's custom data. */
     static final String NODE_TAG = "tremor_lair";
 
@@ -1232,63 +1330,250 @@ public final class WorldLairs {
     private static final List<Slide> SLIDES = new ArrayList<>();
 
     /**
-     * The sleepers are one: it rises, the big one. The small ones go back into it; the socket breaks apart and the
-     * node comes loose, jumping out onto the floor.
+     * The last finger gone, the heart lets go: its clump bursts apart (drawn by the clients), its stalk stays lit (the
+     * wound's own light), and the node drops out of it toward where the last finger stood, onto the floor at the
+     * socket's foot, flashing as it comes and lit where it lies; the small ones go down. Nothing flies off. It lies
+     * there to be taken by hand, and nothing happens until it is.
      */
-    static void rise(ServerLevel level, Lair lair, Live live, long now) {
-        SleeperEntity big = null;
-        for (SleeperEntity s : live.sleepers) {
-            if (!s.isRemoved() && s.keeper == null && (big == null || s.mass() > big.mass())) {
-                big = s;
-            }
-        }
-        if (big == null) {
-            fail(level, lair, live, now, "no sleeper left to rise");
-            return;
-        }
-        for (SleeperEntity s : live.sleepers) {
-            if (s != big && !s.isRemoved() && s.keeper == null) {
-                flow(level, lair, s, big, now); // whatever had not come in yet comes in at once
-            }
-        }
-        big.setLook(SleeperEntity.RISEN);
-        live.big = big;
+    static void loose(ServerLevel level, Lair lair, Live live, long now) {
         for (MiniTremor mini : live.minis) {
             mini.sinkAway();
         }
         live.minis.clear();
-        cracks(level, lair, live, -1);
-        for (int i = 0; i < live.shape.socket.size(); i++) {
-            int[] s = live.shape.socket.get(i);
+        for (int[] s : live.shape.socket.subList(0, 2)) {
             BlockPos pos = at(lair, s[0], s[1], s[2]);
-            if (i < 2 && level.getBlockState(pos).is(TremorBlocks.LAIR_VEIN.get())) {
-                // The stalk the heart is torn off stays, lit: the wound's own light, now that the heart's is gone.
+            if (level.getBlockState(pos).is(TremorBlocks.LAIR_VEIN.get())) {
                 level.setBlock(pos, level.getBlockState(pos).setValue(LairVeinBlock.PULSE, LairVeinBlock.TORN),
                         Block.UPDATE_CLIENTS);
-            } else {
-                crumble(level, pos);
             }
         }
         BlockPos heart = heart(lair);
         crumble(level, heart);
-        ItemEntity node = new ItemEntity(level, heart.getX() + 0.5, heart.getY() + 0.3, heart.getZ() + 0.5, node(lair));
-        ServerPlayer runner = live.runner == null ? null : level.getServer().getPlayerList().getPlayer(live.runner);
-        double tx = runner == null ? 0 : runner.getX() - heart.getX() - 0.5, tz = runner == null ? 0
-                : runner.getZ() - heart.getZ() - 0.5, td = Math.max(1e-3, Math.hypot(tx, tz));
-        node.setDeltaMovement(tx / td * 0.22, 0.34, tz / td * 0.22); // out of the socket, toward its player
-        node.setPickUpDelay(10);
+        int[] out = live.fingers.get(Math.max(0, live.lastGone)).out();
+        ItemEntity node = new ItemEntity(level, heart.getX() + 0.5, heart.getY() + 0.35, heart.getZ() + 0.5, node(lair));
+        node.setDeltaMovement(out[0] * 0.07, 0.12, out[1] * 0.07); // out through the gap the last finger left
+        node.setPickUpDelay(20);
         node.setUnlimitedLifetime();
         level.addFreshEntity(node);
         live.node = node;
-        level.playSound(null, big.getX(), big.getY(), big.getZ(), tremor.sound.TremorSounds.RAGE.get(),
-                SoundSource.HOSTILE, 3.0F, 0.5F);
-        level.playSound(null, heart, tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 2.5F, 0.5F);
+        level.playSound(null, heart, tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE, 2.6F, 0.45F);
+        level.playSound(null, heart, tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.2F, 0.7F);
         live.phase = Phase.LOOSE;
         live.looseAt = now;
+        live.side = -1;
         tell(level, lair, live, now);
-        Tremor.LOGGER.info("Lair #{}: the sleepers are one (mass {}) and it rises; the node comes loose", lair.id,
-                big.mass());
+        Tremor.LOGGER.info("Lair #{}: the last finger is gone; the heart lets go and the node falls out at the socket's "
+                + "foot", lair.id);
         status(level, "worldlair: LOOSE");
+    }
+
+    /** The node lying, the cave's one light by it: a light block of ours where it is, bright as it drops out. */
+    static void glow(ServerLevel level, Live live, long now) {
+        BlockPos at = live.node == null || !live.node.isAlive() ? null : live.node.blockPosition();
+        if (at != null && !at.equals(live.glow)) {
+            unglow(level, live);
+            if (level.getBlockState(at).isAir()) {
+                live.glow = at;
+            }
+        }
+        if (live.glow != null) {
+            int light = at == null ? 0 : now - live.looseAt < FLASH_TICKS ? FLASH : GLOW;
+            BlockState state = light == 0 ? Blocks.CAVE_AIR.defaultBlockState()
+                    : Blocks.LIGHT.defaultBlockState().setValue(net.minecraft.world.level.block.LightBlock.LEVEL, light);
+            if (level.getBlockState(live.glow) != state) {
+                level.setBlock(live.glow, state, Block.UPDATE_CLIENTS);
+            }
+            if (light == 0) {
+                live.glow = null;
+            }
+        }
+    }
+
+    /** The node's light is gone from where it lay (taken, or the lair given up). */
+    static void unglow(ServerLevel level, Live live) {
+        if (live.glow != null && level.getBlockState(live.glow).is(Blocks.LIGHT)) {
+            level.setBlock(live.glow, Blocks.CAVE_AIR.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        live.glow = null;
+    }
+
+    /**
+     * The node is taken: the lair's body flinches at its wound. Its sleepers clench and sink back into the floor and
+     * walls, a pulse flashes out of the socket along every strand and the cave's walls and roof heave once (the
+     * clients, told the front from now on), deep rock is heard; and the closing sets out from the heart's cave a little
+     * later ({@link tremor.core.lair.Closing#SET_OUT}), slow at first.
+     */
+    static void escape(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
+        live.phase = Phase.ESCAPE;
+        live.escapeAt = now;
+        live.closeOrder = closeOrder(lair, live);
+        live.front = live.shape.foot - tremor.core.lair.Closing.RUN_UP;
+        unglow(level, live);
+        List<SleeperEntity> all = new ArrayList<>(live.sleepers);
+        all.addAll(live.sentries.values());
+        for (SleeperEntity s : all) {
+            s.stir(now);
+            s.sunkAt = now + CLENCH_TICKS;
+        }
+        BlockPos heart = heart(lair);
+        level.playSound(null, heart, tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 3.0F, 0.5F);
+        level.playSound(null, heart, tremor.sound.TremorSounds.CRACK.get(), SoundSource.HOSTILE, 2.0F, 0.55F);
+        level.playSound(null, heart, tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE, 2.2F, 0.4F);
+        tell(level, lair, live, now);
+        Tremor.LOGGER.info("Lair #{}: {} takes the node; the lair flinches (its {} sleepers clench and sink), its closing "
+                + "sets out in {} s", lair.id, player.getGameProfile().getName(), all.size(),
+                tremor.core.lair.Closing.SET_OUT / 20.0);
+        status(level, "worldlair: ESCAPE");
+    }
+
+    /** The sleepers clenched at the node's taking sink back into the ground (their bumps go down), and are gone. */
+    static void sinking(Live live, long now) {
+        java.util.function.Predicate<SleeperEntity> sunk = s -> {
+            if (s.sunkAt >= 0 && now >= s.sunkAt && s.mass() > 0) {
+                s.setMass(0);
+            }
+            if (s.sunkAt >= 0 && now - s.sunkAt >= COVERED_TICKS) {
+                s.discard();
+            }
+            return s.isRemoved();
+        };
+        live.sleepers.removeIf(sunk);
+        live.sentries.values().removeIf(sunk);
+    }
+
+    /**
+     * Who of the small ones goes to mend the open crack, and where: up out of the finger's own foot (where no player can
+     * stand), to climb onto it and cling at the point it mends (the lowest the crack has, the lowest burst one when the
+     * waiting ones are gone, the lit top one last): one small one at a time (the owner: never a heap of them on one
+     * crack), of the menders (every other one let out): the one at it, else the one already on its way, else the one
+     * nearest the finger's foot; the others go for the player. While one is at it, a crack it shut stays shut.
+     */
+    static void mending(ServerLevel level, Lair lair, Live live, long now) {
+        int[] h = live.shape.heartAt;
+        int[] heart = {lair.x + h[0], lair.y + h[1], lair.z + h[2]};
+        boolean nobody = nobodyAtGrip(level, lair, live);
+        java.util.Set<MiniTremor> busy = new java.util.HashSet<>();
+        for (int f = 0; f < live.fingers.size(); f++) {
+            Grip.Crack crack = live.cracks[f];
+            boolean feed = crack.gone() && nobody;
+            if (!feed && (crack.gone() || !crack.open())) {
+                continue;
+            }
+            Grip.Finger finger = live.fingers.get(f);
+            int[] low = finger.points().get(crack.points - 1);
+            int k = crack.shown() > crack.burst() + 1 ? crack.shown() - 1 : Math.max(0, crack.burst() - 1);
+            double t = feed ? 0.45 : finger.pointT(k); // feeding, it clings to the stone claw's middle
+            double[] side = finger.side(t, heart, 0.5), on = finger.at(t, heart);
+            BlockPos foot = at(lair, low[0], low[1], low[2]);
+            int side_ = f;
+            MiniTremor one = live.minis.stream().filter(m -> m.mender && m.mendFor == side_ && !busy.contains(m))
+                    .findFirst().orElse(live.minis.stream().filter(m -> m.mender && m.mendFor < 0 && !busy.contains(m))
+                            .min(java.util.Comparator.comparingDouble(m -> m.distanceToSqr(foot.getX() + 0.5, foot.getY(),
+                                    foot.getZ() + 0.5))).orElse(null));
+            if (one == null) {
+                continue;
+            }
+            busy.add(one);
+            one.mendFor = f;
+            one.feeds = feed;
+            one.mendAt = foot;
+            one.latch = new net.minecraft.world.phys.Vec3(side[0], side[1] - 0.3, side[2]);
+            one.face = new net.minecraft.world.phys.Vec3(on[0], on[1], on[2]);
+            if (one.state() == MiniTremor.MEND && f == live.side && !crack.open()) {
+                live.reopenAt = now + RaidRules.REOPEN_TICKS; // while one is at it, a crack it shut stays shut
+            }
+        }
+        for (MiniTremor mini : live.minis) {
+            if (!busy.contains(mini)) {
+                mini.mendFor = -1;
+                mini.feeds = false;
+                mini.mendAt = null;
+                mini.latch = null;
+                mini.face = null;
+            }
+        }
+    }
+
+    /** Whether no player is at the grip: none of them near the heart across, on its cave's floor. */
+    static boolean nobodyAtGrip(ServerLevel level, Lair lair, Live live) {
+        int[] h = live.shape.heartAt;
+        double floor = lair.y + live.shape.heart.y;
+        for (ServerPlayer p : level.players()) {
+            if (!p.isSpectator() && p.isAlive() && Math.hypot(p.getX() - lair.x - h[0] - 0.5, p.getZ() - lair.z - h[2] - 0.5)
+                    <= RaidRules.AWAY && p.getY() - floor <= RaidRules.SURFACE_HEIGHT && p.getY() > floor - 2) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * A small one has fed finger {@code mini.mendFor}, broken away, back (nobody came to the grip meanwhile): it stands
+     * again at its last stage, one point from broken (its points burst but the bottom one, lit), its stone gone back
+     * to flesh on the clients; heard, the flesh knitting low and the heart's thump. Left alone it is mended on.
+     */
+    static void fed(ServerLevel level, MiniTremor mini) {
+        Live live = LIVE.getOrDefault(level.dimension(), Map.of()).get(mini.lair);
+        Lair lair = live == null ? null : lair(level, live.id);
+        int f = mini.mendFor;
+        if (lair == null || live.phase != Phase.RAID || f < 0 || !nobodyAtGrip(level, lair, live)
+                || !live.cracks[f].revive()) {
+            return;
+        }
+        Grip.Finger finger = live.fingers.get(f);
+        LairGripBlock.whole(finger, (c, state) -> level.setBlock(at(lair, c[0], c[1], c[2]), state, FLAGS));
+        show(level, lair, live, f);
+        int[] low = finger.points().get(finger.points().size() - 1);
+        BlockPos foot = at(lair, low[0], low[1], low[2]);
+        level.playSound(null, foot, tremor.sound.TremorSounds.GRIP_MEND.get(), SoundSource.HOSTILE, 1.8F, 0.7F);
+        level.playSound(null, heart(lair), tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE, 1.2F, 0.6F);
+        Tremor.LOGGER.info("Lair #{}: a small one feeds finger {} of the grip back: it stands again, one point from broken",
+                lair.id, f + 1);
+        status(level, "worldlair: FED " + (f + 1));
+    }
+
+    /**
+     * A small one has mended at the grip: the open crack goes back a step, seen and heard: its lowest burst point
+     * swells shut and is the lit one again (the one lit under it goes back to waiting), or, none burst, the whole
+     * crack swells shut from its foot up.
+     */
+    static void mended(ServerLevel level, MiniTremor mini) {
+        Live live = LIVE.getOrDefault(level.dimension(), Map.of()).get(mini.lair);
+        Lair lair = live == null ? null : lair(level, live.id);
+        if (lair == null || live.phase != Phase.RAID || mini.mendFor < 0) {
+            return;
+        }
+        int f = mini.mendFor;
+        Grip.Crack crack = live.cracks[f];
+        if (!crack.mend()) {
+            return;
+        }
+        long now = level.getGameTime();
+        List<int[]> points = live.fingers.get(f).points();
+        show(level, lair, live, f); // the clients have drawn the small one closing it: now it is so
+        if (!crack.open() && f == live.side) {
+            live.reopenAt = now + RaidRules.REOPEN_TICKS;
+        }
+        int[] foot = points.get(points.size() - 1);
+        level.playSound(null, at(lair, foot[0], foot[1], foot[2]), tremor.sound.TremorSounds.GRIP_MEND.get(),
+                SoundSource.HOSTILE, 1.4F, 0.9F + 0.2F * level.random.nextFloat());
+        Tremor.LOGGER.info("Lair #{}: a small one mends finger {} of the grip: {}", lair.id, f + 1, crack.open()
+                ? "its crack down to point " + crack.shown() + " of " + crack.points + ", " + crack.burst() + " burst"
+                : "its crack swells shut");
+    }
+
+    /** The grip whole again, every finger standing with no crack (a raid begun, or one that failed); its cracks forgotten. */
+    static void regrip(ServerLevel level, Lair lair, Live live) {
+        for (Grip.Finger finger : live.fingers) {
+            LairGripBlock.whole(finger, (c, state) -> {
+                BlockPos pos = at(lair, c[0], c[1], c[2]);
+                if (level.getBlockState(pos) != state) {
+                    level.setBlock(pos, state, FLAGS);
+                }
+            });
+        }
+        live.shape(live.shape, lair.seed);
+        live.side = -1;
     }
 
     /** A block breaks apart where it stands, as a block a player breaks (its crumbs and its sound), and is gone. */
@@ -1443,9 +1728,10 @@ public final class WorldLairs {
     }
 
     /**
-     * After the rise: the big one goes for the player in the heart's cave; once they hold the node (or it has lain
-     * long enough) the lair closes behind them, from the foot of the way out on, at their heels all the way through
-     * the caves and up the descent; caught by either, the trial takes them; out at the top, they have it.
+     * The node loose and the way out: lying, it lights the cave where it is and nothing happens until it is taken;
+     * taken, the lair flinches and its closing comes on behind the runner from the heart's cave out ({@link
+     * tremor.core.lair.Closing}: late, slow, then at their heels in surges), at their heels all the way through the
+     * caves and up the descent; caught, the trial takes them; out at the top, they have it.
      */
     private static void finale(ServerLevel level, Lair lair, Live live, long now) {
         ServerPlayer player = runner(level, lair, live);
@@ -1457,80 +1743,45 @@ public final class WorldLairs {
                     false);
             return;
         }
-        if (now % 40 == 0 && live.big != null) {
-            level.playSound(null, live.big.getX(), live.big.getY(), live.big.getZ(),
-                    tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.5F, 0.5F);
+        if (live.phase == Phase.LOOSE) {
+            glow(level, live, now);
+            if (holds(player, lair.id)) {
+                escape(level, lair, live, player, now);
+            } else if (now % 20 == 0) {
+                status(level, "worldlair: LOOSE");
+            }
+            return;
         }
+        sinking(live, now);
         LairShape shape = live.shape;
         // Off the way (a nook, a shaft of their own) the closing follows them all the same, from the heart cave's door.
         int way = level(lair, shape, player.getX(), player.getY(), player.getZ(), 6);
         int at = shape.chased(player.getX() - lair.x, player.getY() - lair.y, player.getZ() - lair.z, 6);
-        if (chase(level, lair, live, player, at == LairShape.HEART)) {
-            caught(level, lair, live, player, now, "the big one has them in the cave");
-            return;
-        }
-        if (live.phase == Phase.LOOSE && (holds(player, lair.id) || now - live.looseAt >= LOOSE_WAIT)) {
-            live.phase = Phase.ESCAPE;
-            live.escapeAt = now;
-            live.closeOrder = closeOrder(lair, live);
-            live.front = shape.foot;
-            live.running = false;
-            Tremor.LOGGER.info("Lair #{}: {} has the node; the lair closes behind them", lair.id,
-                    player.getGameProfile().getName());
-            status(level, "worldlair: ESCAPE");
-        }
-        if (live.phase != Phase.ESCAPE) {
-            return;
-        }
-        if (!live.running && (at >= shape.foot || now - live.escapeAt >= CLOSE_WAIT)) {
-            live.running = true;
-            live.runAt = now;
-        }
-        if (live.running && now - live.runAt >= CLOSE_GRACE) {
-            live.front = Math.max(live.front + (live.front >= shape.descent ? CLIMB_SPEED : CLOSE_SPEED), at - CLOSE_GAP);
+        long t = now - live.escapeAt - tremor.core.lair.Closing.SET_OUT;
+        if (t >= 0) {
+            live.front = tremor.core.lair.Closing.step(live.front, at, t, live.front >= shape.descent ? CLIMB_SPEED
+                    : CLOSE_SPEED, (lair.seed & 0xFFFF) / 65536.0 * 2 * Math.PI);
             close(level, lair, live, now, CLOSE_CELLS);
+            if (t % 20 == 0) {
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair #%d: the closing %d s on: its front at point %.1f, "
+                        + "%s at %s", lair.id, t / 20, live.front, player.getGameProfile().getName(), at == LairShape.HEART
+                        ? "the heart's cave" : String.format(Locale.ROOT, "point %d, %.1f ahead", at, at - live.front)));
+            }
         }
-        if (at >= 0 && live.front >= at + 0.6) {
-            caught(level, lair, live, player, now, way == Integer.MIN_VALUE || way < shape.foot
-                    ? String.format(Locale.ROOT, "the lair closed on them off its way, at %.0f %.0f %.0f", player.getX(),
-                    player.getY(), player.getZ()) : "the lair closed on them");
+        if (tremor.core.lair.Closing.caught(live.front, at, shape.foot)) {
+            caught(level, lair, live, player, now, at == LairShape.HEART ? "the lair shut its heart's cave on them"
+                    : way == Integer.MIN_VALUE || way < shape.foot ? String.format(Locale.ROOT,
+                    "the lair closed on them off its way, at %.0f %.0f %.0f", player.getX(), player.getY(), player.getZ())
+                    : "the lair closed on them");
         } else if (way >= shape.route.size() - 4 || open(level, player)) {
             // Out means out: at the mouth, or under the open sky (out of a shaft of their own, faster than the closing).
-            Tremor.LOGGER.info("Lair #{}: {} is out with {} ({})", lair.id, player.getGameProfile().getName(),
-                    holds(player, lair.id) ? "the node" : "nothing", way >= shape.route.size() - 4 ? "at the mouth"
-                            : String.format(Locale.ROOT, "under the sky at %.0f %.0f %.0f", player.getX(), player.getY(),
-                            player.getZ()));
+            Tremor.LOGGER.info("Lair #{}: {} is out with {} ({}), {} s after taking it", lair.id,
+                    player.getGameProfile().getName(), holds(player, lair.id) ? "the node" : "nothing",
+                    way >= shape.route.size() - 4 ? "at the mouth" : String.format(Locale.ROOT, "under the sky at %.0f %.0f %.0f",
+                            player.getX(), player.getY(), player.getZ()), (now - live.escapeAt) / 20);
             over(level, lair, live, now, "out", true);
             status(level, "worldlair: OUT");
         }
-    }
-
-
-    /**
-     * The big one a step after {@code player}: in the heart's cave ({@code cave}) toward them, and with them out on
-     * the way to its foot; returns whether it has them.
-     */
-    static boolean chase(ServerLevel level, Lair lair, Live live, ServerPlayer player, boolean cave) {
-        SleeperEntity big = live.big;
-        if (big == null || big.isRemoved() || big.look() != SleeperEntity.RISEN) {
-            return false;
-        }
-        double gx, gz;
-        if (cave) {
-            gx = player.getX();
-            gz = player.getZ();
-        } else {
-            double[] foot = live.shape.route.get(live.shape.foot);
-            gx = lair.x + foot[0] + 0.5;
-            gz = lair.z + foot[2] + 0.5;
-        }
-        if (big.level().getGameTime() - live.looseAt < RISE_TICKS) {
-            return false; // still rising
-        }
-        move(lair, live, big, gx, gz, BIG_SPEED * tremor.core.behavior.Mass.heavyScale(big.mass()));
-        double reach = 1.0 + 0.4 * Math.sqrt(big.mass());
-        return cave && Math.hypot(big.getX() - player.getX(), big.getZ() - player.getZ()) <= reach
-                && Math.abs(player.getY() - big.getY()) <= 4;
     }
 
     /**
@@ -1551,8 +1802,7 @@ public final class WorldLairs {
 
     /**
      * The lair closes up to its front: each of its cells before that slides shut, but where someone is; no more than
-     * {@code most} in a tick (the front waits for them: in a cave it comes on slower). The sleepers it reaches sink into
-     * the ground with it.
+     * {@code most} in a tick (the front waits for them: in a cave it comes on slower).
      */
     static void close(ServerLevel level, Lair lair, Live live, long now, int most) {
         int n = 0;
@@ -1571,23 +1821,6 @@ public final class WorldLairs {
                     0.9 - Math.hypot(c[0], c[2]) / 4);
             n++;
         }
-        live.sentries.entrySet().removeIf(e -> {
-            int[] s = live.shape.sleepers.get(e.getKey());
-            Integer zone = live.shape.air.get(LairShape.key(s[0], s[1], s[2]));
-            SleeperEntity sentry = e.getValue();
-            if (zone == null || zone >= live.front) {
-                return false;
-            }
-            if (sentry.sunkAt < 0) {
-                sentry.sunkAt = now;
-                sentry.setMass(0); // its bump sinks away under the closing, not gone at once
-            }
-            if (now - sentry.sunkAt < COVERED_TICKS) {
-                return false;
-            }
-            sentry.discard();
-            return true;
-        });
     }
 
     /** What the closing fills: air, and water or lava poured in (a flooded part closes all the same). */
@@ -1675,9 +1908,9 @@ public final class WorldLairs {
      * clients' avalanche (the rumble, the dust, the shake: {@code tremor.client.lair.AvalancheClient}); 0 otherwise.
      */
     static double front(Live live, long now) {
-        boolean on = live.phase == Phase.ESCAPE ? live.running && now - live.runAt >= CLOSE_GRACE
-                : live.phase == Phase.CLOSING && live.closeOrder != null && live.closed < live.closeOrder.size();
-        return on ? live.front : 0;
+        boolean on = live.phase == Phase.ESCAPE // from the moment the node is taken: the lair flinches, then closes
+                || live.phase == Phase.CLOSING && live.closeOrder != null && live.closed < live.closeOrder.size();
+        return on ? Math.max(0.5, live.front) : 0;
     }
 
     /** What sets the closing cells' own starts, paces and turns apart from the lair's other numbers. */
@@ -1762,6 +1995,7 @@ public final class WorldLairs {
         }
         live.phase = Phase.CLOSING;
         live.overAt = now;
+        unglow(level, live);
         int swept = sweepNodes(level, lair, live.shape); // a node left lying, thrown or dropped was not carried out
         ServerPlayer runner = live.runner == null ? null : level.getServer().getPlayerList().getPlayer(live.runner);
         if (runner != null && shut) {
@@ -1769,9 +2003,6 @@ public final class WorldLairs {
         }
         if (swept > 0) {
             Tremor.LOGGER.info("Lair #{}: {} node(s) not carried out go into the belly", lair.id, swept);
-        }
-        if (live.big != null && !live.big.isRemoved()) {
-            live.big.setLook(SleeperEntity.SINKING);
         }
         for (MiniTremor mini : live.minis) {
             mini.sinkAway();
@@ -1784,15 +2015,11 @@ public final class WorldLairs {
                 TremorConfig.COMMON.worldLair.cleansedDays.get());
     }
 
-    /** After the raid: the lair closes on up to the mouth, faster; the big one is gone once sunk. */
+    /** After the raid: the lair closes on up to the mouth, faster. */
     private static void closing(ServerLevel level, Lair lair, Live live, long now) {
         live.front += 3 * CLOSE_SPEED;
         close(level, lair, live, now, 3 * CLOSE_CELLS);
-        if (live.big != null && now - live.overAt >= SINK_TICKS) {
-            live.big.discard();
-            live.big = null;
-        }
-        if (live.closed >= live.closeOrder.size() && live.big == null) {
+        if (live.closed >= live.closeOrder.size()) {
             live.phase = Phase.SPENT;
             for (int[] stalk : live.shape.socket.subList(0, 2)) {
                 BlockPos pos = at(lair, stalk[0], stalk[1], stalk[2]);
@@ -2125,7 +2352,7 @@ public final class WorldLairs {
             List<SleeperEntity> asleep = new ArrayList<>(live.sleepers);
             asleep.addAll(live.sentries.values());
             for (SleeperEntity s : asleep) {
-                if (s.isRemoved() || s.keeper != null || now - s.stirredAt < STIR_AGAIN
+                if (s.isRemoved() || now - s.stirredAt < STIR_AGAIN
                         || s.distanceToSqr(vibration.source().x(), vibration.source().y(), vibration.source().z()) > 32 * 32) {
                     continue;
                 }
@@ -2202,8 +2429,10 @@ public final class WorldLairs {
                                 .then(Commands.literal("in").executes(ctx -> go(ctx, "way in",
                                         IntegerArgumentType.getInteger(ctx, "point")))))))
                 .then(Commands.literal("raid").executes(WorldLairs::raidCommand))
-                .then(Commands.literal("skip").then(Commands.argument("seconds", IntegerArgumentType.integer(0, 3600))
-                        .executes(ctx -> skip(ctx, IntegerArgumentType.getInteger(ctx, "seconds")))))
+                .then(Commands.literal("crack").executes(WorldLairs::crackCommand))
+                .then(Commands.literal("skip").executes(ctx -> skip(ctx, 1))
+                        .then(Commands.argument("steps", IntegerArgumentType.integer(0, 3600))
+                                .executes(ctx -> skip(ctx, IntegerArgumentType.getInteger(ctx, "steps")))))
                 .then(Commands.literal("reset").executes(WorldLairs::reset))
                 .then(Commands.literal("list").executes(WorldLairs::list))
                 .then(Commands.literal("clear").executes(WorldLairs::clear));
@@ -2406,17 +2635,80 @@ public final class WorldLairs {
         return 1;
     }
 
-    /** The raid's clock of the nearest lair runs on by {@code seconds}. */
-    private static int skip(CommandContext<CommandSourceStack> ctx, int seconds) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    /** A crack opens down the finger of the nearest lair's grip nearest the player that has none. */
+    private static int crackCommand(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Live live = nearestLive(ctx, player, new Lair[1]);
-        if (live == null || live.phase != Phase.RAID && live.phase != Phase.FINALE) {
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        int f = live == null ? -1 : nearestFinger(lair[0], live, player);
+        if (f < 0) {
             return 0;
         }
-        live.skip += seconds * 20L;
-        ctx.getSource().sendSuccess(() -> Component.literal("The raid at " + raidTicks(live,
-                player.serverLevel().getGameTime()) / 20 + " s"), true);
+        split(player.serverLevel(), lair[0], live, f);
         return 1;
+    }
+
+    /** The finger of the grip, of those standing with no crack open, nearest {@code player}; -1 if none. */
+    static int nearestFinger(Lair lair, Live live, ServerPlayer player) {
+        int best = -1;
+        double bestD = Double.MAX_VALUE;
+        for (int f = 0; f < live.fingers.size(); f++) {
+            int[] foot = live.fingers.get(f).points().get(live.fingers.get(f).points().size() - 1);
+            double d = player.distanceToSqr(lair.x + foot[0] + 0.5, lair.y + foot[1], lair.z + foot[2] + 0.5);
+            if (!live.cracks[f].open() && !live.cracks[f].gone() && d < bestD) {
+                best = f;
+                bestD = d;
+            }
+        }
+        return best;
+    }
+
+    /**
+     * The nearest lair's raid goes on by {@code steps}, at once (for films and tests): a wave ends and its crack opens
+     * (all the way down), or the lit point of the open crack bursts (the finger breaking away with its last, the next
+     * wave coming at once, the node falling out after the last finger).
+     */
+    private static int skip(CommandContext<CommandSourceStack> ctx, int steps) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        ServerLevel level = player.serverLevel();
+        int done = 0;
+        for (; live != null && live.phase == Phase.RAID && done < steps; done++) {
+            long now = level.getGameTime();
+            if (live.side < 0 || !live.cracks[live.side].open()) {
+                int f = live.side >= 0 ? live.side : nearestFinger(lair[0], live, player);
+                live.side = f;
+                split(level, lair[0], live, f);
+                while (live.cracks[f].run()) {
+                    show(level, lair[0], live, f);
+                }
+                continue;
+            }
+            Grip.Crack crack = live.cracks[live.side];
+            while (crack.run()) {
+                show(level, lair[0], live, live.side);
+            }
+            int[] p = live.fingers.get(live.side).points().get(crack.burst());
+            BlockPos pos = at(lair[0], p[0], p[1], p[2]);
+            level.levelEvent(2001, pos, Block.getId(level.getBlockState(pos)));
+            if (crack.strike()) {
+                show(level, lair[0], live, live.side);
+                tear(level, lair[0], live, live.side, now);
+                if (broken(live) == live.cracks.length) {
+                    done++;
+                    break; // the raid's next tick lets the node fall out (a script's waitfor hears it)
+                }
+                live.side = -1;
+                live.wave++;
+                live.waveAt = now;
+            } else {
+                show(level, lair[0], live, live.side);
+            }
+        }
+        int n = done;
+        ctx.getSource().sendSuccess(() -> Component.literal("The raid went on " + n + " steps"), true);
+        return n;
     }
 
     /** The nearest lair's raid fails at once: asleep again. */
@@ -2453,7 +2745,10 @@ public final class WorldLairs {
         }
         socket(level, lair, live.shape, new Random(SeedMix.of(lair.seed, 0xCA7E)));
         forget(live);
-        live.big = null;
+        unglow(level, live);
+        live.shape(live.shape, lair.seed);
+        live.side = -1;
+        live.wave = 0;
         live.node = null;
         live.closeOrder = null;
         live.closed = 0;
@@ -2481,8 +2776,7 @@ public final class WorldLairs {
                     !lair.formed ? "being carved" : live != null ? live.phase.name().toLowerCase(Locale.ROOT)
                             : lair.spent ? "spent" : "asleep",
                     live == null ? 0 : live.sleepers.size(), live == null ? 0 : live.sentries.size(),
-                    live == null ? "-" : live.sleepers.stream()
-                            .filter(s -> s.keeper == null).map(s -> String.valueOf(s.mass()))
+                    live == null ? "-" : live.sleepers.stream().map(s -> String.valueOf(s.mass()))
                             .collect(java.util.stream.Collectors.joining(",")),
                     live == null ? 0 : live.minis.size(),
                     lair.spent && level.getGameTime() < lair.cleansedUntil ? String.format(Locale.ROOT,

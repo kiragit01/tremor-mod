@@ -266,11 +266,17 @@ public final class LairStructure extends Structure {
                 }
             });
             BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
+            java.util.function.Predicate<int[]> byFinger = WorldLairs.byFinger(shape, seed);
             for (int i = 0; i < shape.socket.size(); i++) {
                 int[] s = shape.socket.get(i);
-                // The stalk under the heart is the creature's flesh; of the mound, one block in three.
-                set(level, box, others, s, i < 2 || Math.floorMod(SeedMix.of(seed, LairShape.key(s[0], s[1], s[2])), 3) == 0
-                        ? flesh : oiled);
+                // The stalk under the heart is the creature's flesh; of the mound, one block in three (none by a finger).
+                if (i < 2 || !byFinger.test(s)) {
+                    set(level, box, others, s, i < 2 || Math.floorMod(SeedMix.of(seed, LairShape.key(s[0], s[1], s[2])), 3) == 0
+                            ? flesh : oiled);
+                }
+            }
+            for (tremor.core.lair.Grip.Finger finger : tremor.core.lair.Grip.fingers(shape, seed)) {
+                tremor.block.LairGripBlock.whole(finger, (c, state) -> set(level, box, others, c, state));
             }
             set(level, box, others, shape.heartAt, TremorBlocks.LAIR_HEART.get().defaultBlockState());
             for (int i = 0; i < shape.caches.size(); i++) {

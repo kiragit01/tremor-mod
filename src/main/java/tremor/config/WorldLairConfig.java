@@ -18,8 +18,6 @@ public final class WorldLairConfig {
     public final ModConfigSpec.IntValue sleepers;
     public final ModConfigSpec.IntValue sentries;
     public final ModConfigSpec.IntValue caches;
-    public final ModConfigSpec.IntValue raidSeconds;
-    public final ModConfigSpec.IntValue waves;
     public final ModConfigSpec.DoubleValue cleansedDays;
     public final ModConfigSpec.IntValue cleansedDistance;
 
@@ -28,7 +26,8 @@ public final class WorldLairConfig {
                         "(/locate structure tremor:lair finds them): a torn mouth, a long descent, and a string of caves joined by winding passages,",
                         "tremors asleep under their floors; in the last and deepest cave its heart, veins running from it",
                         "to every sleeper. Signs show over it, the seismograph points to its mouth. Touching the heart",
-                        "starts a raid; the one who lives through it takes the node and runs out as the lair closes")
+                        "starts a raid: waves of small ones, and the grip on the heart to break away finger by finger;",
+                        "the one who breaks it takes the node and runs out as the lair closes")
                 .translation(KEY).push("worldLair");
         enabled = b.comment("Whether lairs come in the world by themselves: with the world's generation, and by chance",
                         "if chance is above 0 (the commands make them all the same)")
@@ -51,10 +50,6 @@ public final class WorldLairConfig {
                 .translation(KEY + ".sentries").defineInRange("sentries", 2, 0, 4);
         caches = b.comment("How many dead-end pockets with a cache of what the creature swallowed lie off the passages")
                 .translation(KEY + ".caches").defineInRange("caches", 3, 0, 6);
-        raidSeconds = b.comment("How long the raid lasts from the touch to the node coming loose (seconds)")
-                .translation(KEY + ".raidSeconds").defineInRange("raidSeconds", 300, 60, 1200);
-        waves = b.comment("In how many waves the sleepers let out their small ones during the raid")
-                .translation(KEY + ".waves").defineInRange("waves", 5, 1, 12);
         cleansedDays = b.comment("After the raid no tremor rises near the lair for this long (Minecraft days)")
                 .translation(KEY + ".cleansedDays").defineInRange("cleansedDays", 10.0, 0.0, 365.0);
         cleansedDistance = b.comment("...within this many blocks of it")
