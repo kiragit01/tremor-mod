@@ -133,6 +133,17 @@ public final class LairGrip {
         }
     }
 
+    /**
+     * What this client keeps of {@code known}'s grip, made the first time anything needs it: its fingers, however many,
+     * from the lair's shape and seed (the one place the client works them out; the drawing and {@link GripTouch} go by it).
+     */
+    static Held grip(WorldLairClient.Known known) {
+        if (known.grip == null) {
+            known.grip = new Held(Grip.fingers(known.shape(), known.seed));
+        }
+        return known.grip;
+    }
+
     /** The heart's sag toward the gaps its fingers left {dx, dy, dz} (blocks) at {@code now}. */
     static double[] sag(WorldLairClient.Known known, double now) {
         Held held = known.grip;
@@ -159,10 +170,7 @@ public final class LairGrip {
         if (!level.isLoaded(at) || cam.distanceToSqr(at.getX(), at.getY(), at.getZ()) > 48 * 48) {
             return;
         }
-        if (known.grip == null) {
-            known.grip = new Held(Grip.fingers(known.shape(), known.seed));
-        }
-        Held held = known.grip;
+        Held held = grip(known);
         int[] world = {known.x + heart[0], known.y + heart[1], known.z + heart[2]};
         List<MiniTremor> menders = level.getEntitiesOfClass(MiniTremor.class, new AABB(at).inflate(4),
                 mini -> mini.state() == MiniTremor.MEND);

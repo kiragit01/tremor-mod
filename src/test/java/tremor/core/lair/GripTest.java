@@ -165,6 +165,41 @@ class GripTest {
     }
 
     @Test
+    void aGripOfAnyNumberOfFingersUpToNineIsToldEachOnItsOwn() {
+        assertEquals(9, Grip.TOLD, "seven bits a finger in the heart's one long");
+        Grip.Crack[] cracks = new Grip.Crack[Grip.TOLD + 2];
+        int crumbled = 0;
+        for (int f = 0; f < cracks.length; f++) {
+            cracks[f] = new Grip.Crack(3 + f % 2);
+            cracks[f].split();
+            for (int r = 0; r < f % 5; r++) {
+                cracks[f].run();
+            }
+            if (f % 3 == 1) {
+                cracks[f].strike(RaidRules.HITS_HARD);
+            }
+            if (f % 4 == 3) {
+                cracks[f].lost();
+                crumbled |= f % 8 == 7 ? 1 << f : 0;
+            }
+        }
+        long bits = Grip.pack(cracks, crumbled);
+        for (int f = 0; f < Grip.TOLD; f++) {
+            assertEquals(cracks[f].gone(), Grip.gone(bits, f), "finger " + f);
+            assertEquals((crumbled >> f & 1) != 0, Grip.crumbled(bits, f), "finger " + f);
+            assertEquals(cracks[f].cracked(), Grip.cracked(bits, f), "finger " + f);
+            for (int i = 0; i < cracks[f].points; i++) {
+                assertEquals(cracks[f].look(i), Grip.look(bits, f, i), "finger " + f + " point " + i);
+            }
+        }
+        assertTrue(Grip.gone(bits, 7) && Grip.crumbled(bits, 7) && Grip.gone(bits, 3) && !Grip.crumbled(bits, 3));
+        for (int f = Grip.TOLD; f < cracks.length; f++) {
+            assertFalse(Grip.gone(bits, f), "past the long: told standing whole, never another finger's bits");
+            assertEquals(Grip.WHOLE, Grip.look(bits, f, 0));
+        }
+    }
+
+    @Test
     void aFingerKeptBrokenAwayIsAStoneClawUntilItIsFedBack() {
         Grip.Crack crack = new Grip.Crack(4);
         crack.lost();

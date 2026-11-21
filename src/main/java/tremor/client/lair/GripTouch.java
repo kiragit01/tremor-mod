@@ -67,7 +67,7 @@ public final class GripTouch {
     private static List<double[]> lumps(WorldLairClient.Known known, double solid) {
         int[] h = known.shape().heartAt;
         int[] heart = {known.x + h[0], known.y + h[1], known.z + h[2]};
-        List<Grip.Finger> fingers = known.grip != null ? known.grip.fingers : Grip.fingers(known.shape(), known.seed);
+        List<Grip.Finger> fingers = LairGrip.grip(known).fingers;
         boolean stone = TremorConfig.CLIENT.gripEnding.get() == TremorConfig.GripEnding.PETRIFY;
         List<double[]> out = new ArrayList<>();
         for (int f = 0; f < fingers.size(); f++) {
@@ -179,7 +179,7 @@ public final class GripTouch {
                     finger = (int) l[4];
                 }
             }
-            List<Grip.Finger> fingers = known.grip != null ? known.grip.fingers : Grip.fingers(known.shape(), known.seed);
+            List<Grip.Finger> fingers = LairGrip.grip(known).fingers;
             int[] h = known.shape().heartAt;
             int[] heart = {known.x + h[0], known.y + h[1], known.z + h[2]};
             if (finger >= 0 && (best == null || least < best.distance)) {
