@@ -18,11 +18,14 @@ import java.util.List;
  * thread only.
  */
 public final class ThumpRing implements GroundField {
-    /** 4 px high, out to 3 blocks in 0.6 s, one wide crest and its trough. */
-    private static final RippleParams RING = new RippleParams(4 / 16.0, 5, 2.5, 1, 0.6, 3);
+    /**
+     * One wide crest and its trough, out to 4 blocks in 0.8 s: some 6 px high where it first shows round the column
+     * (the ripple's still middle and its fade take a quarter of the 8), fading to nothing by some 3.5 blocks.
+     */
+    private static final RippleParams RING = new RippleParams(8 / 16.0, 5, 2.5, 1, 0.8, 3);
     /** The field goes this long (ticks) after the last blow; the scan stays round the first blow heard. */
     private static final long KEEP = 200;
-    private static final double RADIUS = 20, REACH = 3.5;
+    private static final double RADIUS = 20, REACH = Ripple.maxRadius(RING);
     private static final List<Vec3> origins = new ArrayList<>();
     private static final List<Long> times = new ArrayList<>();
     private static Vec3 center;
