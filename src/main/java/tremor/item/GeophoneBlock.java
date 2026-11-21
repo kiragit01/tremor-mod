@@ -3,8 +3,6 @@ package tremor.item;
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.core.particles.BlockParticleOption;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockGetter;
@@ -29,9 +27,8 @@ import tremor.entity.TremorRuntime;
  * players. With the entity within {@code items.geophoneRange} blocks it gives a redstone signal, the stronger the
  * nearer ({@link Sensing#power}), and a comparator reads the entity's stage ({@link Sensing#stageSignal}). It is an
  * iron plate with a copper housing and a needle (models from {@code tools/traplook.py}): while it hears something the
- * needle sweeps from side to side, a small swing far off and a wide one near, the pips on its plate light by thirds of
- * the signal (light level 3) and it sheds dust. It checks every {@value #INTERVAL} ticks (a scheduled tick, kept with
- * the chunk).
+ * needle sweeps from side to side, a small swing far off and a wide one near, and the pips on its plate light by thirds
+ * of the signal (light level 3). It checks every {@value #INTERVAL} ticks (a scheduled tick, kept with the chunk).
  */
 public class GeophoneBlock extends Block {
     public static final MapCodec<GeophoneBlock> CODEC = simpleCodec(GeophoneBlock::new);
@@ -106,15 +103,6 @@ public class GeophoneBlock extends Block {
         }
         TremorEntity entity = heard(server, pos);
         return entity == null ? 0 : Sensing.stageSignal(entity.stage());
-    }
-
-    @Override
-    public void animateTick(BlockState state, Level level, BlockPos pos, RandomSource random) {
-        int power = state.getValue(POWER);
-        if (power > 0 && random.nextInt(18 - power) < 2) {
-            level.addParticle(new BlockParticleOption(ParticleTypes.FALLING_DUST, state), pos.getX() + random.nextDouble(),
-                    pos.getY() + 1.02, pos.getZ() + random.nextDouble(), 0, 0, 0);
-        }
     }
 
     /** The level's entity nearest to {@code pos}, if it is within range; null otherwise. */

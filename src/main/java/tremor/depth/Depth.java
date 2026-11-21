@@ -266,8 +266,8 @@ public final class Depth {
         boolean sealed;
         /** Game time the player's head came out in the cave, and they stood on its floor out of the pool; -1: not yet. */
         long out = -1, leftPool = -1, leftRoom = -1;
-        /** The wasteland's oil draining in over the tunnels ({@link #seep}): when the next trickle and the next sound of
-         * the draining come, where the trickle is now (a cell of the way) and since when, and how many there have been. */
+        /** The wasteland's oil draining in over the tunnels ({@link #seep}): when the next crack and the next sound of
+         * the draining come, where the crack is now (a cell of the way) and since when, and how many there have been. */
         long seepAt = -1, seepFrom = -1, drainAt = -1;
         int[] seep;
         int seeps;
@@ -437,7 +437,7 @@ public final class Depth {
                         .executes(Depth::wayCommand)))
                 .then(Commands.literal("climb").executes(Depth::climbCommand))
                 .then(Commands.literal("seep").executes(ctx -> {
-                    // A film's: the roof cracks and trickles ahead of the player now ({@link #seep}).
+                    // A film's: the roof cracks ahead of the player now ({@link #seep}).
                     Event e = of(ctx);
                     if (e == null || e.inTunnels < 0) {
                         ctx.getSource().sendFailure(Component.literal("Not in the tunnels"));
@@ -1863,12 +1863,20 @@ public final class Depth {
                 Tremor.LOGGER.info("depth: a lantern hung at {} {} {}", pos.getX(), pos.getY(), pos.getZ());
             }
         }
-        // The lamp in the barrel.
+        // The lamp in the barrel, among a cobweb or two and a few bones in other slots, never the same twice (the owner).
         int[] bc = e.tunnels().barrel();
         if (level.getBlockEntity(e.cell(bc[0], bc[1], bc[2]))
                 instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity barrel) {
             barrel.clearContent();
             barrel.setItem(LAMP_SLOT, new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.UV_LAMP.get()));
+            net.minecraft.util.RandomSource r = level.getRandom();
+            for (int n = 0; n < 6; n++) {
+                int slot = r.nextInt(barrel.getContainerSize()), count = r.nextInt(3); // 0, 1 or 2 in a slot
+                if (slot != LAMP_SLOT && count > 0) {
+                    barrel.setItem(slot, new net.minecraft.world.item.ItemStack(r.nextBoolean()
+                            ? net.minecraft.world.item.Items.COBWEB : net.minecraft.world.item.Items.BONE, count));
+                }
+            }
         }
         things(e, level);
         roomLights(e, level, bc);
@@ -3076,9 +3084,8 @@ public final class Depth {
 
     /**
      * The wasteland's oil draining down over the tunnels (it is the oil that comes after the player): now and then the
-     * rock of the roof cracks a few cells ahead of them and a thin dark trickle of the oil seeps out of the crack and
-     * sinks through the water for a few seconds; every so often the sound of a great mass of liquid draining away
-     * somewhere above. Ticks from first to last are {@link #SEEP_EVERY} and {@link #DRAIN_EVERY}, each with as much
+     * rock of the roof cracks a few cells ahead of them with a low knock; every so often the sound of a great mass of
+     * liquid draining away somewhere above. Ticks from first to last are {@link #SEEP_EVERY} and {@link #DRAIN_EVERY}, each with as much
      * again by chance.
      */
     static final int SEEP_EVERY = 100, SEEP_TICKS = 60, DRAIN_EVERY = 260;
@@ -3120,19 +3127,7 @@ public final class Depth {
                 level.destroyBlockProgress(SEEP_BREAKER - e.seeps % SEEP_CRACKS, e.cell(c[0], c[1] + 1, c[2]),
                         2 + (int) age / 3);
             }
-            if (age >= 6) {
-                // A thread of ink out of the crack, sinking: thicker as it gets going, thinning out at the end.
-                double share = Math.min(1, (age - 6) / 10.0) * Math.min(1, (SEEP_TICKS - age) / 15.0);
-                // Each puff of ink swells as it sinks: two a tick hung a curtain of black across the tunnel (read as the
-                // oil ahead), one every other tick was hardly seen; this hangs a blot from the roof that thins out.
-                if (random.nextDouble() < 0.15 + 0.6 * share) {
-                    Vec3 at = e.world(new double[]{c[0] + 0.5 + (random.nextDouble() - 0.5) * 0.25, c[1] + 0.97,
-                            c[2] + 0.5 + (random.nextDouble() - 0.5) * 0.25});
-                    level.sendParticles(player, net.minecraft.core.particles.ParticleTypes.SQUID_INK, true, at.x, at.y,
-                            at.z, 0, (random.nextDouble() - 0.5) * 0.15, -1, (random.nextDouble() - 0.5) * 0.15,
-                            0.03 + 0.03 * random.nextDouble());
-                }
-            }
+            // No ink out of it any more (the owner, 2026-11-21: the black specks stood out and covered the screen).
         }
         if (now >= e.drainAt) {
             e.drainAt = now + DRAIN_EVERY + random.nextInt(DRAIN_EVERY);
