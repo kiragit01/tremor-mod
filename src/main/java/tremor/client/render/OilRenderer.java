@@ -8,7 +8,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
@@ -22,7 +21,7 @@ import tremor.network.TremorOilPayload;
  * real oil in the world; over each of its cells a black copy of the {@code oil_mass} block a hair larger, so the water's
  * own face at the oil's edge (blue, see-through) never tints it: it reflects no light at all. Its front flows instead of
  * stepping from block to block: a few copies at fractions of a block along its way, bulging and drawing in a little,
- * glide down the tunnel ahead of the real blocks, with a few black specks before them. Its eyes are two small white
+ * glide down the tunnel ahead of the real blocks. Its eyes are two small white
  * dots at its head, at full brightness whatever the light, a little apart, turned to the player, now and then blinking,
  * not drawn while the head is inside rock.
  * <p>
@@ -43,12 +42,11 @@ public final class OilRenderer {
             cellLeft = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
     private static final double CELL_GROW = 0.35, CELL_DELAY = 0.5;
     private static ClientLevel bakedFor;
-    private static boolean wasInRock;
 
     private OilRenderer() {
     }
 
-    /** The head's way, and specks of black ahead of it (and a burst where it comes out of rock). */
+    /** The head's way (the copies behind the head follow it), and its searing under the ultraviolet. */
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         TremorOilPayload oil = DepthClient.oil();
@@ -74,33 +72,16 @@ public final class OilRenderer {
                 trail.removeFirst();
             }
         }
-        Vec3 way = way();
-        var random = mc.level.random;
         if (oil.held() && !oil.inRock()) {
             sear(mc, oil.searAt() != Long.MIN_VALUE ? Vec3.atCenterOf(BlockPos.of(oil.searAt())) : head, oil.body());
-        }
-        int specks = wasInRock && !oil.inRock() ? 10 : way.lengthSqr() > 0 && random.nextFloat() < 0.6f ? 1 : 0;
-        wasInRock = oil.inRock();
-        for (int n = 0; n < specks; n++) {
-            // Round the edge of its front, never across its middle, where the eyes are (black specks drawn after
-            // them would cut their glow).
-            Vec3 across = way.lengthSqr() > 0 ? way.cross(new Vec3(0, 1, 0)) : new Vec3(1, 0, 0);
-            across = across.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : across.normalize();
-            Vec3 over = across.cross(way).lengthSqr() < 1e-6 ? new Vec3(0, 1, 0) : across.cross(way).normalize();
-            double angle = random.nextDouble() * 2 * Math.PI;
-            Vec3 at = head.add(way.scale(0.45)).add(across.scale(0.42 * Math.cos(angle))).add(over.scale(0.42 * Math.sin(angle)));
-            Vec3 v = way.scale(0.04 + random.nextDouble() * 0.04);
-            mc.level.addParticle(ParticleTypes.SQUID_INK, at.x, at.y, at.z, v.x, v.y, v.z);
         }
     }
 
     /**
      * The oil seared by the ultraviolet: a wet hiss of living slime burning (one sound while it is lit, from the
-     * seared place: {@code tremor.sound.TrialCue#OIL_SEAR}), louder the more of it lies in the beam, and dark wisps
-     * coming off the lit part.
+     * seared place: {@code tremor.sound.TrialCue#OIL_SEAR}), louder the more of it lies in the beam.
      */
     public static void sear(Minecraft mc, Vec3 at, long[] body) {
-        var random = mc.level.random;
         var who = tremor.client.Subject.of(mc); // the swimmer's lamp, not a replay's camera
         Vec3 eye = who.getEyePosition(), look = who.getLookAngle();
         int inBeam = 0;
@@ -111,11 +92,6 @@ public final class OilRenderer {
         }
         float loud = (float) Math.min(1, 0.3 + 0.1 * inBeam);
         tremor.client.sound.TrialSoundscape.sear(at, loud); // one hiss while it is lit, from the seared place
-        for (int n = 0; n < 2; n++) {
-            Vec3 p = at.add((random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8, (random.nextDouble() - 0.5) * 0.8);
-            mc.level.addParticle(ParticleTypes.SQUID_INK, p.x, p.y, p.z, (random.nextDouble() - 0.5) * 0.02,
-                    0.02 + random.nextDouble() * 0.03, (random.nextDouble() - 0.5) * 0.02);
-        }
     }
 
     /** Whether {@code p} lies in the ultraviolet's beam as the client reckons it (its reach and a little more). */

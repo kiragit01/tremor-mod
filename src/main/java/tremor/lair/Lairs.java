@@ -144,6 +144,13 @@ public final class Lairs {
         int tries, step = -1;
         final List<net.minecraft.world.entity.Display.BlockDisplay> shown = new ArrayList<>();
         boolean[] laid;
+        /**
+         * A column of the lair's crater ({@link #cave}): its blocks were carved by the dig and are drawn by displays
+         * from that tick on, which sink a block farther than its height, into the crater's new floor.
+         */
+        boolean carved;
+        /** A crater's column in the stain's black: drawn as the oil's own block, as the paint drew its faces. */
+        boolean oil;
 
         Column(ServerLevel level, Lair lair, boolean up, List<BlockPos> cells, List<BlockState> states, long at,
                int ticks, java.util.Random random) {
@@ -167,6 +174,13 @@ public final class Lairs {
     }
 
     private static final List<Column> COLUMNS = new ArrayList<>();
+    /** The crater's columns being carved, not sinking yet, by their place (x, 0, z); and their displays in all. */
+    private static final Map<Long, Column> CAVING = new HashMap<>();
+    private static int caved;
+    /** At most so many crater blocks are shown sinking at once (a lair dug into a hill: the rest just go). */
+    private static final int CAVED_MOST = 1200;
+    /** A crater's column waits so many ticks after its last block was carved, and a lag of its own, then sinks. */
+    private static final int CAVE_AFTER = 3;
     /** The heap blocks laid round each lair while the server runs ({@link #unheap} takes those in a crater's way). */
     private static final Map<Lair, java.util.Set<BlockPos>> HEAPED = new java.util.WeakHashMap<>();
 
@@ -403,6 +417,10 @@ public final class Lairs {
 
     private static void onServerTick(ServerTickEvent.Post event) {
         COLUMNS.removeIf(Lairs::step);
+        if (COLUMNS.isEmpty()) {
+            CAVING.clear();
+            caved = 0;
+        }
         sink();
         for (ServerLevel level : event.getServer().getAllLevels()) {
             LairData data = LairData.get(level);
@@ -600,7 +618,49 @@ public final class Lairs {
                     lair.version++;
                     data.setDirty();
                     status(level, "lair: DUG " + stage);
-                });
+                }, (pos, state) -> cave(level, lair, pos, state));
+    }
+
+    /**
+     * A block of the lair's crater about to be carved: drawn by a display from this tick, in its column
+     * ({@link Column#carved}), which sinks into the new floor once the whole column is carved, after a lag of its own
+     * ({@link LairMounds#riseDelay}). The dig takes a few ticks; the ground is seen caving in over a second or two,
+     * column by column, out of step (the owner, 2026-11-21: the pit's blocks just vanished).
+     */
+    private static void cave(ServerLevel level, Lair lair, BlockPos pos, BlockState state) {
+        if (caved >= CAVED_MOST || state.isAir() || !state.getFluidState().isEmpty()) {
+            return;
+        }
+        long key = BlockPos.asLong(pos.getX(), 0, pos.getZ()), now = level.getGameTime(), seed = lair.seed + lair.version;
+        int dx = pos.getX() - (int) Math.floor(lair.x), dz = pos.getZ() - (int) Math.floor(lair.z);
+        Column c = CAVING.get(key);
+        boolean top = c == null || c.step >= 0 || c.level != level;
+        if (top) {
+            c = new Column(level, lair, false, new ArrayList<>(List.of(pos.immutable())), new ArrayList<>(List.of(state)),
+                    now, LairMounds.riseTicks(seed, dx, dz) * 4 / 5, new java.util.Random(seed ^ key));
+            c.carved = true;
+            // Where the stain is black, all of the column as the oil's block (the paint drew the walls black too).
+            c.oil = dark(lair, pos, now) > (LairRules.SOAKED + LairRules.BLACKEST) / 2;
+            CAVING.put(key, c);
+            COLUMNS.add(c);
+        } else {
+            c.cells.add(pos.immutable());
+            c.states.add(state);
+        }
+        c.at = now + CAVE_AFTER + LairMounds.riseDelay(seed, dx, dz) / 2;
+        var shown = tremor.entity.PerchBuild.made(level, c.oil ? TremorBlocks.OIL_MASS.get().defaultBlockState() : state,
+                pos, 0, 0, 0);
+        tremor.entity.PerchBuild.move(shown, 0, 0, 0, c.ax, c.az, 0, HEAP_SCALE, 0); // over the block it stands for
+        if (c.oil) {
+            // In the light over the column, as the paint was: the carved cells are dark until the light comes in.
+            BlockPos over = c.cells.get(0).above();
+            bright(shown, level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, over),
+                    level.getBrightness(net.minecraft.world.level.LightLayer.SKY, over));
+        } else {
+            shade(shown, level, c.cells.get(0).above()); // in the light over it; the client lays the stain's dark on it
+        }
+        c.shown.add(tremor.entity.PerchBuild.join(shown));
+        caved++;
     }
 
     /** What the heaps are of: dug earth and stones, block by block at random. */
@@ -734,6 +794,9 @@ public final class Lairs {
                             0.6F, 0.5F + c.level.random.nextFloat() * 0.25F);
                 }
             }
+            if (c.carved) {
+                return false; // drawn since its blocks were carved
+            }
             BlockPos air = c.cells.get(h - 1).above();
             for (int i = 0; i < h; i++) {
                 var shown = tremor.entity.PerchBuild.made(c.level, c.states.get(i), c.cells.get(i), 0, 0, 0);
@@ -776,7 +839,7 @@ public final class Lairs {
             return false;
         }
         if (c.step == 1) {
-            for (BlockPos p : c.cells) {
+            for (BlockPos p : c.carved ? List.<BlockPos>of() : c.cells) {
                 c.level.setBlock(p, Blocks.AIR.defaultBlockState(), FLAGS); // drawn by its display a tick already
             }
             move(c, 0.85F, slow);
@@ -784,6 +847,9 @@ public final class Lairs {
             move(c, 1, fast);
         } else if (c.step >= 2 + c.ticks) {
             c.shown.forEach(net.minecraft.world.entity.Entity::discard);
+            if (c.carved) {
+                caved -= c.shown.size();
+            }
             return true;
         }
         return false;
@@ -791,7 +857,7 @@ public final class Lairs {
 
     /** All the column's displays to {@code share} of the way out of the ground (1: under it, 0: where they stand). */
     private static void move(Column c, float share, int ticks) {
-        int h = c.cells.size();
+        int h = c.carved ? c.cells.size() + 1 : c.cells.size();
         for (var shown : c.shown) {
             tremor.entity.PerchBuild.move(shown, c.ox * share, -h * share, c.oz * share, c.ax, c.az, c.angle * share,
                     HEAP_SCALE, ticks);
@@ -803,12 +869,25 @@ public final class Lairs {
      * draw it black); the stain's dark is laid on it by the client as on the block it becomes ({@code LairPaint}).
      */
     private static void shade(net.minecraft.world.entity.Display.BlockDisplay shown, ServerLevel level, BlockPos air) {
+        bright(shown, level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, air),
+                level.getBrightness(net.minecraft.world.level.LightLayer.SKY, air));
+    }
+
+    /** The display drawn at these block and sky light levels wherever it is. */
+    private static void bright(net.minecraft.world.entity.Display.BlockDisplay shown, int block, int sky) {
         net.minecraft.nbt.CompoundTag tag = shown.saveWithoutId(new net.minecraft.nbt.CompoundTag());
         net.minecraft.nbt.CompoundTag lit = new net.minecraft.nbt.CompoundTag();
-        lit.putInt("block", level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, air));
-        lit.putInt("sky", level.getBrightness(net.minecraft.world.level.LightLayer.SKY, air));
+        lit.putInt("block", block);
+        lit.putInt("sky", sky);
         tag.put("brightness", lit);
         shown.load(tag);
+    }
+
+    /** How dark the stain paints the top of the block at {@code p} at game time {@code at} ({@link LairRules#dark}). */
+    private static double dark(Lair lair, BlockPos p, long at) {
+        double radius = lair.radius(at);
+        return LairRules.dark(stain(lair).need(16 * p.getX() + 8, 16 * p.getY() + 15, 16 * p.getZ() + 8),
+                radius, LairRules.soaked(radius), LairRules.black(radius));
     }
 
     /** A place a heap block may come into: loaded, air or a plant, no fluid. */
@@ -1696,6 +1775,8 @@ public final class Lairs {
 
     private static void onServerStopped(ServerStoppedEvent event) {
         COLUMNS.clear();
+        CAVING.clear();
+        caved = 0;
         HEAPED.clear();
         SWALLOWED.clear();
         CAME_BACK.clear();
