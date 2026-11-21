@@ -1063,8 +1063,8 @@ public final class WorldLairs {
     static final int FEED_MOST = 4096;
 
     /**
-     * The world's water or lava in a lair's air is gone as its raid begins, and so are the sources that fed it when they
-     * are few (a spring, a pool: the stream they fed dries up as vanilla's does); a lake or a sea is not drained, its
+     * The world's water or lava in a lair's air is gone as its raid begins, and so are the sources that fed it and their
+     * stream outside when they are few (a spring, a pool); a lake or a sea is not drained, its
      * water stopped instead where it pours in, its walls there sealed as a forming seals wet walls ({@link #seal}).
      * 20261004's lair B: a spring 17 blocks up the hill over its mouth poured down its whole way into its last cave, and
      * wading up against the stream no runner keeps ahead of the closing. Returns {wet cells of its air, sources gone,
@@ -1105,11 +1105,12 @@ public final class WorldLairs {
             }
         }
         boolean few = open.isEmpty();
-        for (BlockPos pos : few ? sources : inlets) {
-            level.setBlock(pos, few ? Blocks.AIR.defaultBlockState() : TremorBlocks.OILED_STONE.get().defaultBlockState(),
-                    Block.UPDATE_ALL);
+        for (BlockPos pos : few ? List.<BlockPos>of() : inlets) {
+            level.setBlock(pos, TremorBlocks.OILED_STONE.get().defaultBlockState(), Block.UPDATE_ALL);
         }
-        for (BlockPos pos : wet) {
+        // A small body goes whole, its stream outside too: left to recede, a stream of 100 blocks still ran down the way
+        // 45 s on (20261004 B again).
+        for (BlockPos pos : few ? seen : wet) {
             level.setBlock(pos, (pos.getY() < lair.y ? Blocks.CAVE_AIR : Blocks.AIR).defaultBlockState(), Block.UPDATE_ALL);
         }
         return new int[]{wet.size(), few ? sources.size() : 0, few ? 0 : inlets.size()};
