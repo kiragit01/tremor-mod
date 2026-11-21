@@ -86,6 +86,37 @@ public final class Grip {
         return 0.6 + (0.27 - 0.6) * t;
     }
 
+    /** The light of the heart through a point of the crack that looks {@code look}: faint where it waits, more at the one to strike. */
+    public static int light(int look) {
+        return look == MARKED ? 2 : look == LIT ? 6 : 0;
+    }
+
+    /**
+     * The grip as the clients are told of it (the world has no blocks of it): nine bits a finger, from the first: its
+     * own bit, set once it is broken away, then two bits for each of its points from the top, their looks.
+     */
+    public static long pack(Crack[] cracks) {
+        long bits = 0;
+        for (int f = 0; f < Math.min(CORNERS.length, cracks.length); f++) {
+            long one = cracks[f].gone() ? 1 : 0;
+            for (int i = 0; i < Math.min(4, cracks[f].points); i++) {
+                one |= (long) cracks[f].look(i) << (1 + 2 * i);
+            }
+            bits |= one << (9 * f);
+        }
+        return bits;
+    }
+
+    /** Of {@link #pack}: whether finger {@code f} is broken away. */
+    public static boolean gone(long bits, int f) {
+        return (bits >>> (9 * f) & 1) != 0;
+    }
+
+    /** Of {@link #pack}: how point {@code i} (from the top) of finger {@code f} looks. */
+    public static int look(long bits, int f, int i) {
+        return (int) (bits >>> (9 * f + 1 + 2 * i) & 3);
+    }
+
     /**
      * The fingers of the grip of the lair of {@code shape} and {@code seed}: at three or four of the corners round the
      * heart's stalk, each from the floor up past the heart's side (three points) or over its shoulder (four), its
@@ -198,6 +229,15 @@ public final class Grip {
          * burst point grows back and is the lit one (the lit one under it goes out); only the lit top one left, the
          * crack swells shut. Whether anything was mended.
          */
+        /** The finger was broken away already (as its lair was kept). */
+        public void lost() {
+            open = true;
+            opening = false;
+            gone = true;
+            burst = points;
+            shown = points;
+        }
+
         /** A finger broken away fed back: it stands again but for its last point, the bottom one lit. Whether it was gone. */
         public boolean revive() {
             if (!gone) {

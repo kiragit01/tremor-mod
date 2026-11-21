@@ -68,6 +68,10 @@ public final class LairClient {
         game.addListener(LairVeins::onRenderLevelStage);
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
+        game.addListener(GripTouch::onPlayerTickPost);
+        game.addListener(GripTouch::onInteraction);
+        game.addListener(GripTouch::onHighlight);
+        game.addListener(GripTouch::onClientTick);
     }
 
     public static void accept(TremorLairPayload p) {

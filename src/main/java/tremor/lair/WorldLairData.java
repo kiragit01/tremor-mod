@@ -36,6 +36,13 @@ public final class WorldLairData extends SavedData {
         boolean spent;
         /** No tremor rises near it before this game time. */
         long cleansedUntil;
+        /** The fingers of its grip broken away, a bit each by their place in {@code Grip.fingers}: its stone claws. */
+        int gone;
+        /**
+         * Its grip is kept here, not in blocks (a lair kept before has its grip's blocks read once when it is next near:
+         * a finger with none standing was broken away; then they go).
+         */
+        boolean gripRead;
         long since;
         /** Its shape, worked out once from the above ({@link WorldLairs#shape}). */
         transient tremor.core.lair.LairShape shape;
@@ -71,6 +78,7 @@ public final class WorldLairData extends SavedData {
         lair.sentries = sentries;
         lair.caches = caches;
         lair.since = now;
+        lair.gripRead = true;
         lairs.add(lair);
         setDirty();
         return lair;
@@ -95,6 +103,8 @@ public final class WorldLairData extends SavedData {
             t.putBoolean("spent", l.spent);
             t.putLong("cleansedUntil", l.cleansedUntil);
             t.putLong("since", l.since);
+            t.putInt("gone", l.gone);
+            t.putBoolean("gripRead", l.gripRead);
             list.add(t);
         }
         tag.put("lairs", list);
@@ -123,6 +133,8 @@ public final class WorldLairData extends SavedData {
             l.spent = t.getBoolean("spent");
             l.cleansedUntil = t.getLong("cleansedUntil");
             l.since = t.getLong("since");
+            l.gone = t.getInt("gone");
+            l.gripRead = t.getBoolean("gripRead");
             data.lairs.add(l);
         }
         return data;

@@ -28,8 +28,9 @@ import tremor.lair.MiniTremor;
  * its corner of the socket and over onto the heart's shoulder, holding it. On a finger whose crack is open the crack
  * runs down it point to point in small lit texels, the heart's light flowing down through it on each beat; the point to
  * strike is a wide bright gash beating with the heart, the ones still to come dim knots along the crack, the burst ones
- * split open dark. Its points are the grip's blocks (invisible: what is struck; their states are the looks drawn
- * here). A finger broken away dies into the cave's own stone where it stands (the owner's choice: each one broken a
+ * split open dark. The grip has no blocks: how each finger and point looks is told with the heart
+ * ({@link WorldLairClient.Known#gripState}), and {@link GripTouch} keeps the player off what is drawn here and
+ * strikes its points. A finger broken away dies into the cave's own stone where it stands (the owner's choice: each one broken a
  * mark of the player's way, stone claws beside the living red ones): its light goes out, its lumps turn to stone one
  * after another from its foot up, each running through dying looks till it finds the stone, and its tip snaps off the
  * heart and drops; the claw stays. Two spares behind the client's switch {@code effects.gripEnding}: it recoils
@@ -41,7 +42,7 @@ import tremor.lair.MiniTremor;
  */
 public final class LairGrip {
     /** Lumps a finger has besides three for each of its points; their size at its foot and at its tip (blocks). */
-    private static final int LUMPS = 5;
+    static final int LUMPS = 5;
     /** A finger broken away recoils for this many ticks (its wound in the floor stays), or withers for this many. */
     private static final double RECOIL = 70, WITHER = 130;
     /** Withering, its pieces drop from this many ticks after it broke away (the tip's first, each next one this much later). */
@@ -53,7 +54,8 @@ public final class LairGrip {
      * STONE_FROM ticks on, the tip's STONE_SPREAD later), each running through dying looks for HUNT ticks; at SNAP its
      * tip (the lumps past TIP along it, the part on the heart) snaps off and drops.
      */
-    private static final double DIM = 16, STONE_FROM = 6, STONE_SPREAD = 30, HUNT = 16, SNAP = 54, TIP = 0.78;
+    private static final double DIM = 16, STONE_FROM = 6, STONE_SPREAD = 30, HUNT = 16, SNAP = 54;
+    static final double TIP = 0.78;
     /** The looks a petrifying lump runs through on its way to stone (its own dark flesh among them). */
     private static final BlockState[] DYING = {
             TremorBlocks.LAIR_GRIP.get().defaultBlockState().setValue(LairGripBlock.CRACK, Grip.BURST),
@@ -134,16 +136,12 @@ public final class LairGrip {
             Grip.Finger finger = held.fingers.get(f);
             int n = finger.points().size();
             int[] looks = new int[n];
-            boolean standing = false, loaded = true;
+            boolean standing = !Grip.gone(known.gripState, f);
             for (int i = 0; i < n; i++) {
-                int[] p = finger.points().get(i);
-                cell.set(known.x + p[0], known.y + p[1], known.z + p[2]);
-                loaded &= level.isLoaded(cell);
-                BlockState state = level.getBlockState(cell);
-                standing |= state.is(TremorBlocks.LAIR_GRIP.get());
-                looks[i] = state.is(TremorBlocks.LAIR_GRIP.get()) ? state.getValue(LairGripBlock.CRACK) : Grip.BURST;
+                looks[i] = standing ? Grip.look(known.gripState, f, i) : Grip.BURST;
             }
-            if (!loaded) {
+            int[] foot = finger.points().get(n - 1);
+            if (!level.isLoaded(cell.set(known.x + foot[0], known.y + foot[1], known.z + foot[2]))) {
                 continue;
             }
             if (standing) {

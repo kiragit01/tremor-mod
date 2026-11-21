@@ -138,4 +138,48 @@ class GripTest {
         assertTrue(crack.revive());
         assertTrue(crack.strike(), "fed back, one stroke breaks it away again");
     }
+    @Test
+    void theGripIsToldEachFingerWhetherItIsGoneAndTheLooksOfItsPoints() {
+        Grip.Crack[] cracks = {new Grip.Crack(3), new Grip.Crack(4), new Grip.Crack(4), new Grip.Crack(3)};
+        cracks[1].split();
+        while (cracks[1].run()) {
+            continue;
+        }
+        cracks[1].strike(); // the top one burst, the next lit, the two under it waiting
+        cracks[2].lost();
+        long bits = Grip.pack(cracks);
+        for (int f = 0; f < cracks.length; f++) {
+            assertEquals(cracks[f].gone(), Grip.gone(bits, f), "finger " + f);
+            for (int i = 0; i < cracks[f].points; i++) {
+                assertEquals(cracks[f].look(i), Grip.look(bits, f, i), "finger " + f + " point " + i);
+            }
+        }
+        assertEquals(Grip.BURST, Grip.look(bits, 1, 0));
+        assertEquals(Grip.LIT, Grip.look(bits, 1, 1));
+        assertEquals(Grip.MARKED, Grip.look(bits, 1, 3));
+        assertTrue(Grip.gone(bits, 2) && !Grip.gone(bits, 3));
+    }
+
+    @Test
+    void aFingerKeptBrokenAwayIsAStoneClawUntilItIsFedBack() {
+        Grip.Crack crack = new Grip.Crack(4);
+        crack.lost();
+        assertTrue(crack.gone());
+        assertFalse(crack.ready(), "nothing of it to strike");
+        assertFalse(crack.mend(), "nothing of it to mend");
+        for (int i = 0; i < 4; i++) {
+            assertEquals(Grip.BURST, crack.look(i));
+        }
+        assertTrue(crack.revive());
+        assertEquals(Grip.LIT, crack.look(3), "fed back: its last point lit");
+        assertTrue(crack.strike(), "and one stroke breaks it away again");
+    }
+
+    @Test
+    void theHeartsLightThroughTheCrackIsFaintWhereItWaitsAndMoreAtThePointToStrike() {
+        assertEquals(0, Grip.light(Grip.WHOLE));
+        assertEquals(2, Grip.light(Grip.MARKED));
+        assertEquals(6, Grip.light(Grip.LIT));
+        assertEquals(0, Grip.light(Grip.BURST));
+    }
 }
