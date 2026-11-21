@@ -242,10 +242,37 @@ public final class WorldLairs {
         if (state.is(TremorBlocks.LAIR_HEART.get())) {
             touch(level, event.getPos(), player);
         } else if (state.is(TremorBlocks.LAIR_GRIP.get()) || gripCell(level, event.getPos())) {
-            if (player.canInteractWithBlock(event.getPos(), 1.0)) {
-                strike(level, event.getPos(), player);
+            if (player.canInteractWithBlock(event.getPos(), 1.0) && !strike(level, event.getPos(), player)) {
+                crumbleAt(level, event.getPos(), player);
             }
             event.setCanceled(true); // never broken as a block (a creative hand would)
+        }
+    }
+
+    /**
+     * Whether lair {@code lair} is alive: asleep, its raid, its way out or its closing; not spent. (A lair's own Live
+     * says so while a player is near: its closing comes after it is marked spent.)
+     */
+    static boolean alive(ServerLevel level, Lair lair) {
+        Live live = LIVE.getOrDefault(level.dimension(), Map.of()).get(lair.id);
+        return live != null ? live.phase != Phase.SPENT : !lair.spent;
+    }
+
+    /** {@code player} strikes with a pickaxe at a stone claw of a spent lair, at its cell {@code pos}: it crumbles. */
+    static void crumbleAt(ServerLevel level, BlockPos pos, ServerPlayer player) {
+        if (!player.getMainHandItem().is(net.minecraft.tags.ItemTags.PICKAXES)) {
+            return;
+        }
+        for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
+            Lair lair = live.phase == Phase.SPENT ? lair(level, live.id) : null;
+            for (int f = 0; lair != null && f < live.fingers.size(); f++) {
+                for (int[] c : live.fingers.get(f).cells()) {
+                    if (at(lair, c[0], c[1], c[2]).equals(pos)) {
+                        crumble(level, lair, live, f, player.getGameProfile().getName() + " struck it with a pickaxe");
+                        return;
+                    }
+                }
+            }
         }
     }
 
@@ -758,7 +785,7 @@ public final class WorldLairs {
                 // While it closes behind its runner, its front is told every tick (and once more as it stops); its grip
                 // whenever it changes.
                 if (now % STAIN_EVERY == lair.id % STAIN_EVERY || live.told > 0 || front(live, now) > 0
-                        || Grip.pack(live.cracks) != live.gripTold) {
+                        || Grip.pack(live.cracks, lair.crumbled) != live.gripTold) {
                     tell(level, lair, live, now);
                 }
             }
@@ -791,6 +818,9 @@ public final class WorldLairs {
                 show(level, lair, live, f); // an old lair's grip blocks go; the crack's light as it stands
             }
             live.gripSet = true;
+        }
+        if (live.phase == Phase.SPENT && live.gripSet) {
+            undermined(level, lair, live);
         }
         runCracks(level, lair, live, now);
         switch (live.phase) {
@@ -896,7 +926,7 @@ public final class WorldLairs {
      */
     static void tell(ServerLevel level, Lair lair, Live live, long now) {
         live.told = front(live, now);
-        live.gripTold = Grip.pack(live.cracks);
+        live.gripTold = Grip.pack(live.cracks, lair.crumbled);
         // Spent, the stain draws back over five seconds from the end of the raid (nothing left of it once that is long past).
         float r0 = lair.spent ? live.overAt > 0 ? STAIN : 0 : STAIN, r1 = lair.spent ? 0 : STAIN;
         long t0 = lair.spent && live.overAt > 0 ? live.overAt : now - 1, t1 = lair.spent && live.overAt > 0
@@ -1337,6 +1367,50 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{}: finger {} of the grip breaks away from the heart", lair.id, f + 1);
     }
 
+    /**
+     * Stone claw {@code f} of a spent lair crumbles ({@code why}: struck with a pickaxe, or the floor dug from under it):
+     * nothing of a dead lair is past breaking, nor left hanging. The clients draw its lumps falling, into the hole under
+     * it if there is one, and breaking apart as stone does ({@code LairGrip}); some of its stone drops; its own stone's
+     * break heard. Kept with the lair.
+     */
+    static void crumble(ServerLevel level, Lair lair, Live live, int f, String why) {
+        if ((lair.crumbled >> f & 1) != 0 || !live.cracks[f].gone()) {
+            return;
+        }
+        lair.crumbled |= 1 << f;
+        WorldLairData.get(level).setDirty();
+        Grip.Finger finger = live.fingers.get(f);
+        int[] low = finger.points().get(finger.points().size() - 1), mid = finger.points().get(finger.points().size() / 2);
+        BlockPos foot = at(lair, low[0], low[1], low[2]);
+        BlockState under = level.getBlockState(foot.below());
+        BlockState stone = under.isCollisionShapeFullBlock(level, foot.below()) && natural(under) && !under.isAir() ? under
+                : TremorBlocks.OILED_STONE.get().defaultBlockState(); // its look, as the clients drew it
+        level.playSound(null, foot, stone.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1.0F, 0.7F);
+        for (BlockPos at : List.of(foot, at(lair, mid[0], mid[1], mid[2]))) {
+            Block.dropResources(stone, level, at);
+        }
+        Tremor.LOGGER.info("Lair #{}: the stone claw of finger {} crumbles ({})", lair.id, f + 1, why);
+    }
+
+    /** A spent lair's stone claws whose floor is gone from under their foot or a root crumble into the hole. */
+    static void undermined(ServerLevel level, Lair lair, Live live) {
+        for (int f = 0; f < live.fingers.size(); f++) {
+            if ((lair.crumbled >> f & 1) != 0 || !live.cracks[f].gone()) {
+                continue;
+            }
+            Grip.Finger finger = live.fingers.get(f);
+            List<int[]> standing = new ArrayList<>(finger.roots());
+            standing.add(finger.points().get(finger.points().size() - 1));
+            for (int[] c : standing) {
+                BlockPos under = at(lair, c[0], c[1] - 1, c[2]);
+                if (level.isLoaded(under) && level.getBlockState(under).getCollisionShape(level, under).isEmpty()) {
+                    crumble(level, lair, live, f, "the floor under it is gone at " + under.toShortString());
+                    break;
+                }
+            }
+        }
+    }
+
     /** Crumbs of {@code state} burst off the block at {@code pos}. */
     static void crumbs(ServerLevel level, BlockPos pos, BlockState state, int n) {
         level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
@@ -1641,6 +1715,7 @@ public final class WorldLairs {
         live.shape(live.shape, lair.seed);
         live.side = -1;
         lair.gone = 0;
+        lair.crumbled = 0;
         WorldLairData.get(level).setDirty();
         for (int f = 0; f < live.fingers.size(); f++) {
             show(level, lair, live, f);

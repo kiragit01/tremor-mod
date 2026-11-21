@@ -96,13 +96,13 @@ public final class Grip {
 
     /**
      * The grip as the clients are told of it (the world has no blocks of it): twelve bits a finger, from the first: its
-     * own bit, set once it is broken away; two for the strokes its lit point has taken; one more (for what crumbles
-     * away); then two for each of its points from the top, their looks.
+     * own bit, set once it is broken away; two for the strokes its lit point has taken; one set once its stone claw has
+     * crumbled away ({@code crumbled}: a bit a finger); then two for each of its points from the top, their looks.
      */
-    public static long pack(Crack[] cracks) {
+    public static long pack(Crack[] cracks, int crumbled) {
         long bits = 0;
         for (int f = 0; f < Math.min(CORNERS.length, cracks.length); f++) {
-            long one = (cracks[f].gone() ? 1 : 0) | (long) Math.min(3, cracks[f].hits()) << 1;
+            long one = (cracks[f].gone() ? 1 : 0) | (long) Math.min(3, cracks[f].hits()) << 1 | (long) (crumbled >> f & 1) << 3;
             for (int i = 0; i < Math.min(4, cracks[f].points); i++) {
                 one |= (long) cracks[f].look(i) << (4 + 2 * i);
             }
@@ -114,6 +114,11 @@ public final class Grip {
     /** Of {@link #pack}: whether finger {@code f} is broken away. */
     public static boolean gone(long bits, int f) {
         return (bits >>> (PACKED * f) & 1) != 0;
+    }
+
+    /** Of {@link #pack}: whether the stone claw of finger {@code f} has crumbled away. */
+    public static boolean crumbled(long bits, int f) {
+        return (bits >>> (PACKED * f + 3) & 1) != 0;
     }
 
     /** Of {@link #pack}: the strokes the lit point of finger {@code f} has taken. */

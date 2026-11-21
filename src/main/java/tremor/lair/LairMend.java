@@ -15,12 +15,13 @@ import tremor.depth.Slides;
 import tremor.lair.WorldLairData.Lair;
 
 /**
- * The heart's cave of a world lair mends itself (the owner, 2026-11-21: a stone claw hung in the air once the floor
- * under it was dug away): a block a player breaks of its floor, walls or roof (one block deep round its air) or of its
- * socket comes back at once, as at the Depth's way out ({@link Slides#refill}: a barrier holds the cell meanwhile, the
- * block slides back in hunting for its look), and nothing is dropped. Heard as a block broken all the same. Whatever
- * the lair is doing, once it is formed; the passages, the other caves and the mouth break as ever, and so does what a
- * player brought into the cave, anything holding things, and the lair's heart.
+ * The heart's cave of a world lair mends itself while the lair is alive (the owner, 2026-11-21: a stone claw hung in the
+ * air once the floor under it was dug away): a block a player breaks of its floor, walls or roof (one block deep round
+ * its air) or of its socket comes back at once, as at the Depth's way out ({@link Slides#refill}: a barrier holds the
+ * cell meanwhile, the block slides back in hunting for its look), and nothing is dropped. Heard as a block broken all
+ * the same. Asleep, in its raid, on its way out and while it closes; a spent lair is dug as any ground is (its stone
+ * claws crumble instead: {@link WorldLairs#crumble}). The passages, the other caves and the mouth break as ever, and so
+ * does what a player brought into the cave, anything holding things, and the lair's heart.
  */
 final class LairMend {
     private LairMend() {
@@ -48,7 +49,7 @@ final class LairMend {
     /** Before the levels are saved: a block still coming back is laid at once (no barrier is left in a cave). */
     private static void onServerStopping(ServerStoppingEvent stopping) {
         for (ServerLevel level : stopping.getServer().getAllLevels()) {
-            Slides.drop(level, pos -> in(level, pos, true) || in(level, pos, false));
+            Slides.drop(level, pos -> in(level, pos, true, false) || in(level, pos, false, false));
         }
     }
 
@@ -58,14 +59,17 @@ final class LairMend {
      * both give cobbled deepslate), anything else there was brought.
      */
     static boolean swallows(ServerLevel level, BlockPos pos, BlockState state) {
-        return WorldLairs.natural(state) && in(level, pos, true)
-                || (state.is(TremorBlocks.OILED_STONE.get()) || state.is(TremorBlocks.LAIR_VEIN.get())) && in(level, pos, false);
+        return WorldLairs.natural(state) && in(level, pos, true, true) || (state.is(TremorBlocks.OILED_STONE.get())
+                || state.is(TremorBlocks.LAIR_VEIN.get())) && in(level, pos, false, true);
     }
 
-    /** Whether {@code pos} is of the heart's cave of a formed lair: of its ground ({@code ground}), else of its air. */
-    private static boolean in(ServerLevel level, BlockPos pos, boolean ground) {
+    /**
+     * Whether {@code pos} is of the heart's cave of a formed lair ({@code alive}: of one alive, not spent): of its ground
+     * ({@code ground}), else of its air.
+     */
+    private static boolean in(ServerLevel level, BlockPos pos, boolean ground, boolean alive) {
         for (Lair lair : WorldLairData.get(level).lairs()) {
-            if (!lair.formed) {
+            if (!lair.formed || alive && !WorldLairs.alive(level, lair)) {
                 continue;
             }
             LairShape shape = WorldLairs.shape(lair);

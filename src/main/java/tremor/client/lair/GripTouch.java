@@ -61,7 +61,8 @@ public final class GripTouch {
     /**
      * The lumps of the fingers of {@code known} as they stand, each {x, y, z, radius ({@code solid} of the finger's
      * thickness there), finger}: a standing one from its foot to its tip, a stone claw to where its tip snapped off; a
-     * finger that ended in one of the spare ways (recoiled into the floor, or withered away) is not there.
+     * claw crumbled away, or a finger that ended in one of the spare ways (recoiled into the floor, or withered away),
+     * is not there.
      */
     private static List<double[]> lumps(WorldLairClient.Known known, double solid) {
         int[] h = known.shape().heartAt;
@@ -71,7 +72,7 @@ public final class GripTouch {
         List<double[]> out = new ArrayList<>();
         for (int f = 0; f < fingers.size(); f++) {
             boolean gone = Grip.gone(known.gripState, f);
-            if (gone && !stone) {
+            if (gone && (!stone || Grip.crumbled(known.gripState, f))) {
                 continue;
             }
             Grip.Finger finger = fingers.get(f);
@@ -210,7 +211,7 @@ public final class GripTouch {
             }
             boolean stone = TremorConfig.CLIENT.gripEnding.get() == TremorConfig.GripEnding.PETRIFY;
             for (int f = 0; f < fingers.size(); f++) {
-                if (Grip.gone(known.gripState, f) && !stone) {
+                if (Grip.gone(known.gripState, f) && (!stone || Grip.crumbled(known.gripState, f))) {
                     continue;
                 }
                 for (int[] r : fingers.get(f).roots()) {

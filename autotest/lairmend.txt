@@ -3,10 +3,10 @@
 # 52; finger 2's foot at 648 52 629, finger 3's at 646 52 629). In survival with a pickaxe: asleep, the floor under a
 # living finger dug (it comes back: the game log's "slides: ... comes back (hunt)", then the block is there), the
 # floor under the feet dug (nobody falls in: the feet's height told before and after), a torch and a block of stone
-# put into the cave's air and broken (the player's own: they drop, nothing comes back), the floor of a passage dug (it breaks: the feet go
-# down a block); the raid run to its end by command (every finger a stone claw), the floor under a stone claw dug,
-# filmed every tick from the eyes (m_), and the stalk of flesh under where the heart was; then the lair left until it
-# is spent, and the floor under another stone claw dug. Each check says ok-... or FAIL-... in the chat.
+# put into the cave's air and broken (the player's own: they drop, nothing comes back), the floor of a passage dug
+# (it breaks: the feet go down a block); the raid run to its end by command (every finger a stone claw), the floor
+# under a stone claw dug, filmed every tick from the eyes (m_), and the stalk of flesh under where the heart was. (A
+# spent lair is dug as any ground: lairmend-spent.txt.) Each check says ok-... or FAIL-... in the chat.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmend.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -137,23 +137,5 @@ hold attack 10
 wait 40
 cmd execute if block 647 53 630 tremor:lair_vein[pulse=3] run say ok-stalk-back-torn-and-lit
 cmd execute unless block 647 53 630 tremor:lair_vein run say FAIL-stalk-not-back
-log --- the lair left until it is spent, then the floor under stone claw 3 dug
-cmd gamemode spectator
-cmd tp @s 1200 120 600
-wait 60
-cmd tp @s 644.5 52 627.5
-cmd gamemode survival
-wait 20
-cmd gamerule sendCommandFeedback true
-cmd tremor worldlair list
-cmd gamerule sendCommandFeedback false
-lookat 646.3 51.99 629.3
-wait 4
-hold attack 10
-wait 4
-cmd execute if block 646 51 629 minecraft:barrier run say ok-spent-held-by-a-barrier
-wait 40
-cmd execute unless block 646 51 629 minecraft:air run say ok-back-under-claw-spent
-cmd execute if block 646 51 629 minecraft:air run say FAIL-not-back-under-claw-spent
 log --- done
 cmd tremor worldlair list

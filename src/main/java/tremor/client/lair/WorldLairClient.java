@@ -199,6 +199,7 @@ public final class WorldLairClient {
         KNOWN.values().removeIf(known -> known.level != mc.level);
         long now = mc.level.getGameTime();
         for (Known known : KNOWN.values()) {
+            LairGrip.tick(mc.level, known, now); // a crumbling claw's lumps breaking as they come down
             if (known.period <= 0 || known.stage < 0) {
                 continue;
             }

@@ -38,6 +38,8 @@ public final class WorldLairData extends SavedData {
         long cleansedUntil;
         /** The fingers of its grip broken away, a bit each by their place in {@code Grip.fingers}: its stone claws. */
         int gone;
+        /** Of those, the stone claws that have crumbled away in it spent (struck, or the floor dug from under them). */
+        int crumbled;
         /**
          * Its grip is kept here, not in blocks (a lair kept before has its grip's blocks read once when it is next near:
          * a finger with none standing was broken away; then they go).
@@ -104,6 +106,7 @@ public final class WorldLairData extends SavedData {
             t.putLong("cleansedUntil", l.cleansedUntil);
             t.putLong("since", l.since);
             t.putInt("gone", l.gone);
+            t.putInt("crumbled", l.crumbled);
             t.putBoolean("gripRead", l.gripRead);
             list.add(t);
         }
@@ -134,6 +137,7 @@ public final class WorldLairData extends SavedData {
             l.cleansedUntil = t.getLong("cleansedUntil");
             l.since = t.getLong("since");
             l.gone = t.getInt("gone");
+            l.crumbled = t.getInt("crumbled");
             l.gripRead = t.getBoolean("gripRead");
             data.lairs.add(l);
         }

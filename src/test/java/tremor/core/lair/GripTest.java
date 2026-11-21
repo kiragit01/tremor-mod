@@ -139,7 +139,7 @@ class GripTest {
         assertTrue(burst(crack), "fed back, its one lit point burst breaks it away again");
     }
     @Test
-    void theGripIsToldEachFingerWhetherItIsGoneAndTheLooksOfItsPoints() {
+    void theGripIsToldEachFingerWhetherItIsGoneOrCrumbledItsStrokesAndTheLooksOfItsPoints() {
         Grip.Crack[] cracks = {new Grip.Crack(3), new Grip.Crack(4), new Grip.Crack(4), new Grip.Crack(3)};
         cracks[1].split();
         while (cracks[1].run()) {
@@ -148,7 +148,7 @@ class GripTest {
         burst(cracks[1]); // the top one burst, the next lit, the two under it waiting
         cracks[1].strike(); // and struck once
         cracks[2].lost();
-        long bits = Grip.pack(cracks);
+        long bits = Grip.pack(cracks, 1 << 2); // and the stone claw of the third crumbled away
         for (int f = 0; f < cracks.length; f++) {
             assertEquals(cracks[f].gone(), Grip.gone(bits, f), "finger " + f);
             for (int i = 0; i < cracks[f].points; i++) {
@@ -161,6 +161,7 @@ class GripTest {
         assertEquals(1, Grip.hits(bits, 1));
         assertEquals(0, Grip.hits(bits, 0));
         assertTrue(Grip.gone(bits, 2) && !Grip.gone(bits, 3));
+        assertTrue(Grip.crumbled(bits, 2) && !Grip.crumbled(bits, 1) && !Grip.crumbled(bits, 3));
     }
 
     @Test
