@@ -6,7 +6,8 @@
 #   arrive          from over the arrival toward the caches, as the black has lifted
 #   shutN           own cache N from the side, shut (the telling thing standing in its stain)
 #   openN, overN    the same opened (by command, as stepping onto it would), all its things come up: side, above
-# Checks: how many things lie about, any over nothing (air or running oil under where it lies), any block display.
+# Checks: how many things lie about, any over nothing (air or running oil under where it lies), any block display;
+#   over_nothing    the first thing over nothing, if any, from beside it (else the view stays as it was)
 # Counts (the log): each cache's things as laid ("belly ending: own OIL cache at ... with [...]"); then, in survival,
 # every thing of the own caches walked over: the pack holds the store's totals (93 torches, 20 cobblestone,
 # 20 granite, 19 cobbled deepslate, 1 iron pickaxe, 7 bread, 3 diamonds, 16 oak logs, 2 ender pearls, 1 shield,
@@ -96,7 +97,12 @@ cmd execute if entity @e[type=item_display,tag=tremor.belly_shade]
 cmd execute as @e[type=item_display,tag=tremor.belly_shade] at @s if block ~ ~-0.6 ~ minecraft:air run data get entity @s Pos
 cmd execute as @e[type=item_display,tag=tremor.belly_shade] at @s if block ~ ~-0.6 ~ tremor:oil run data get entity @s Pos
 cmd execute if entity @e[type=block_display,tag=tremor.belly_shade]
+cmd execute as @e[type=item_display,tag=tremor.belly_shade] at @s if block ~ ~-0.6 ~ minecraft:air run tag @s add bellyfix_over
+cmd execute as @e[type=item_display,tag=tremor.belly_shade] at @s if block ~ ~-0.6 ~ tremor:oil run tag @s add bellyfix_over
 cmd gamerule sendCommandFeedback false
+cmd execute as @e[tag=bellyfix_over,limit=1] at @s run tp @p ~2.5 ~1.2 ~2.5 facing entity @s
+wait 10
+screenshot over_nothing
 log --- every thing of the own caches walked over
 cmd gamemode survival
 cmd execute in tremor:wasteland run tp @s -1632.7 64 1599.8
