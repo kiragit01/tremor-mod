@@ -15,7 +15,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -30,7 +29,7 @@ import tremor.sound.TremorSounds;
  * sword, an axe, an arrow, a fist): struck, it bursts. Like a shulker or the warden's open moments: one strikes it
  * when it shows. Not saved.
  */
-public final class MiniTremor extends Entity {
+public final class MiniTremor extends Crawler {
     static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(MiniTremor.class,
             EntityDataSerializers.INT);
     public static final int UNDER = 0, UP = 1, BURST = 2, SINK = 3;

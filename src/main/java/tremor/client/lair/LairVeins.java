@@ -267,6 +267,10 @@ public final class LairVeins {
             pos.set(wx + VeinWeb.DX[side], wy + VeinWeb.DY[side], wz + VeinWeb.DZ[side]);
             face.shown = solid && !level.getBlockState(pos).isSolidRender(level, pos);
             face.light = LevelRenderer.getLightColor(level, pos);
+            int cut = face.shown ? cut(level, known, face, pos) : face.cut;
+            if (cut != face.cut) {
+                face.cut(cut);
+            }
         }
         if (!face.shown) {
             return 0;
@@ -280,15 +284,16 @@ public final class LairVeins {
         double sinceNear = known.sinceBeat(now - face.least * ticksPerBlock);
         int n = 0;
         if (rest) {
-            for (int i = 0; i < face.middle.length; i += 4) {
-                quad(out, side, ox, oy, oz, face.middle, i, off, face.light, 1, flesh, copy);
+            int[] middle = face.restMiddle, rim = face.restRim;
+            for (int i = 0; i < middle.length; i += 4) {
+                quad(out, side, ox, oy, oz, middle, i, off, face.light, 1, flesh, copy);
             }
-            n += face.middle.length / 4;
+            n += middle.length / 4;
             if (far <= RIM_FAR * RIM_FAR) { // farther off the dark texels show nothing in the lair's dark
-                for (int i = 0; i < face.rim.length; i += 4) {
-                    quad(out, side, ox, oy, oz, face.rim, i, off, face.light, RIM, flesh, copy);
+                for (int i = 0; i < rim.length; i += 4) {
+                    quad(out, side, ox, oy, oz, rim, i, off, face.light, RIM, flesh, copy);
                 }
-                n += face.rim.length / 4;
+                n += rim.length / 4;
             }
         }
         if (sinceNear * SPEED / 20 > TAIL + (face.most - face.least)) {
@@ -298,6 +303,9 @@ public final class LairVeins {
         int[] one = new int[4];
         for (int i = 0; i < face.texels.length; i++) {
             int t = face.texels[i];
+            if (!face.kept(t)) {
+                continue;
+            }
             // How far behind the light's front this texel is (blocks); past the tail it is at rest again.
             double behind = known.sinceBeat(now - face.arcs[i] * ticksPerBlock) * SPEED / 20;
             int glow = VeinWeb.level(behind / TAIL, VeinWeb.n(t), VeinWeb.strength(face.arcs[i]));
@@ -313,6 +321,49 @@ public final class LairVeins {
             n++;
         }
         return n;
+    }
+
+    /**
+     * Which of a face's edges (bits: the low and the high u, the low and the high v) lead onto no web where the rock
+     * goes on as it really is: the face a strand would carry on onto (round a hollow corner, on over the next block,
+     * or round the block's own edge) has none, the lair meeting a natural cave or a structure there, or a face gone.
+     */
+    private static int cut(ClientLevel level, WorldLairClient.Known known, VeinMesh.Face face,
+                           BlockPos.MutableBlockPos pos) {
+        VeinMesh mesh = known.veins();
+        int s = face.side, nx = VeinWeb.DX[s], ny = VeinWeb.DY[s], nz = VeinWeb.DZ[s], cut = 0;
+        for (int e = 0; e < 4; e++) {
+            int[] axis = e < 2 ? SwallowBlots.AXIS_U[s] : SwallowBlots.AXIS_V[s];
+            int sign = e % 2 == 0 ? -1 : 1, dx = sign * axis[0], dy = sign * axis[1], dz = sign * axis[2];
+            int x = face.x, y = face.y, z = face.z;
+            VeinMesh.Face on;
+            if (solid(level, known, x + nx + dx, y + ny + dy, z + nz + dz, pos)) {
+                on = mesh.at(x + nx + dx, y + ny + dy, z + nz + dz, side(-dx, -dy, -dz));
+            } else if (solid(level, known, x + dx, y + dy, z + dz, pos)) {
+                on = mesh.at(x + dx, y + dy, z + dz, s);
+            } else {
+                on = mesh.at(x, y, z, side(dx, dy, dz));
+            }
+            if (on == null) {
+                cut |= 1 << e;
+            }
+        }
+        return cut;
+    }
+
+    /** Whether the block at (x, y, z) of the lair (from its mouth) is whole rock as it stands now. */
+    private static boolean solid(ClientLevel level, WorldLairClient.Known known, int x, int y, int z,
+                                 BlockPos.MutableBlockPos pos) {
+        return level.getBlockState(pos.set(known.x + x, known.y + y, known.z + z)).isSolidRender(level, pos);
+    }
+
+    /** The side (Direction ordinal) that looks along (dx, dy, dz). */
+    private static int side(int dx, int dy, int dz) {
+        int k = 0;
+        while (VeinWeb.DX[k] != dx || VeinWeb.DY[k] != dy || VeinWeb.DZ[k] != dz) {
+            k++;
+        }
+        return k;
     }
 
     /**

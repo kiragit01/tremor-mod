@@ -66,4 +66,48 @@ class VeinMeshTest {
         // The same lair, the same web.
         assertEquals(mesh.texels, VeinMesh.build(new LairShape(21, 5, 5, 2, 3), 21).texels);
     }
+
+    @Test
+    void aStrandLeadingOntoNoWebThinsOutToNothingAtThatEdge() {
+        LairShape shape = new LairShape(21, 5, 5, 2, 3);
+        VeinMesh mesh = VeinMesh.build(shape, 21);
+        int[] kept = new int[16], had = new int[16];
+        int faces = 0;
+        for (List<VeinMesh.Face> list : mesh.cells.values()) {
+            for (VeinMesh.Face face : list) {
+                assertEquals(face, mesh.at(face.x, face.y, face.z, face.side), "found by its key");
+                face.cut(1); // the low u edge leads onto no web
+                int restTexels = 0;
+                for (int i = 0; i < face.restMiddle.length; i += 4) {
+                    restTexels += (face.restMiddle[i + 2] - face.restMiddle[i]) * (face.restMiddle[i + 3] - face.restMiddle[i + 1]);
+                }
+                int keptTexels = 0;
+                for (int t : face.texels) {
+                    int u = VeinWeb.u(t);
+                    had[u]++;
+                    if (face.kept(t)) {
+                        kept[u]++;
+                        keptTexels += VeinMesh.bright(t) ? 1 : 0;
+                    }
+                }
+                assertEquals(keptTexels, restTexels, "the rest rectangles hold the kept bright texels");
+                face.cut(0);
+                assertTrue(face.restMiddle == face.middle && face.restRim == face.rim, "uncut: as built");
+                faces++;
+            }
+        }
+        assertTrue(faces > 1000);
+        // At the edge almost nothing, then more texel by texel, all of them from TAPER texels in.
+        double[] share = new double[16];
+        for (int u = 0; u < 16; u++) {
+            share[u] = (double) kept[u] / had[u];
+        }
+        assertTrue(share[0] < 0.2, "at the edge: " + share[0]);
+        for (int u = 1; u < VeinMesh.TAPER; u++) {
+            assertTrue(share[u] > share[u - 1], "thinner toward the edge: " + java.util.Arrays.toString(share));
+        }
+        for (int u = VeinMesh.TAPER; u < 16; u++) {
+            assertEquals(1.0, share[u], "untouched past the taper");
+        }
+    }
 }
