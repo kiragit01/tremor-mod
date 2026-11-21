@@ -24,7 +24,6 @@ import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import tremor.block.TremorBlocks;
 import tremor.client.ClientTremor;
 import tremor.config.TremorConfig;
-import tremor.core.behavior.Mass;
 import tremor.core.behavior.Stage;
 import tremor.core.lair.LairShape;
 import tremor.core.lair.RaidRules;
@@ -38,20 +37,13 @@ import tremor.network.TremorLairPayload;
 
 /**
  * What a client draws of the lairs in the world ({@code tremor.lair.WorldLairs}) besides their blocks: the bumps of the
- * sleepers and of the small ones in the ground, handed to the hill renderer as bumps of their own (as the shards'
- * mounds are, {@link tremor.client.ShardMounds}), so they are the ground's own blocks rising; the small ones' clumps
- * when they come up ({@link MiniRenderer}); and the nearest lair's stain for the seismograph. Render thread.
+ * small ones in the ground, handed to the hill renderer as bumps of their own (as the shards' mounds are,
+ * {@link tremor.client.ShardMounds}), so they are the ground's own blocks rising; the small ones' clumps when they come
+ * up ({@link MiniRenderer}); and the nearest lair's stain for the seismograph. The sleepers are knots of the web, drawn
+ * by {@link LairKnots}. Render thread.
  */
 public final class WorldLairClient {
     private static final Vec3 UP = new Vec3(0, 1, 0);
-    /** A sleeper's breath (seconds a breath) and how much of its height it swings by. */
-    private static final double BREATH_SECONDS = 3.6, BREATH = 0.42;
-    /** A sleeper asleep and stirred stands this high per square root of its mass (blocks). */
-    private static final double ASLEEP = 0.5, STIRRED = 1.25;
-    /** A sleeper round the heart swells by this share of its height as the pulse comes to it. */
-    private static final double PULSED = 0.16;
-    /** Asleep it is this much wider than a tremor's hill of its mass. */
-    private static final double SPREAD = 1.3;
     /** A small one's bump in the ground, and how much higher it stands while it is up (blocks). */
     private static final double MINI = 0.42, MINI_UP = 0.5;
     private static final BumpParams MINI_SHAPE = new BumpParams(MINI, 0.75, 1.1, 0.85, 0, 1, 0, 0.06);
@@ -151,9 +143,12 @@ public final class WorldLairClient {
     /** As many of a heart's latest beats are kept: at its fastest, the pulses of the last half minute. */
     private static final int BEATS = 64;
     static final Map<Integer, Known> KNOWN = new java.util.HashMap<>();
-    /** The veins' last frame: quads drawn and nanoseconds taken (for the autotest's report). */
+    /**
+     * The veins' frames since the autotest last asked: the last frame's quads, the time taken, the longest frame, the
+     * longest and those over 3 ms of the frames no garbage collection stopped, and how many it did stop.
+     */
     private static int drawnQuads;
-    private static long drawnNanos, drawnFrames, drawnTotal;
+    private static long drawnFrames, drawnTotal, drawnMost, drawnClean, drawnOver, drawnCollected;
 
     private static final List<Entity> SEEN = new ArrayList<>();
     private static long scanned = Long.MIN_VALUE;
@@ -213,17 +208,27 @@ public final class WorldLairClient {
         KNOWN.clear();
     }
 
-    static void drawn(int quads, long nanos) {
+    static void drawn(int quads, long nanos, boolean collected) {
         drawnQuads = quads;
-        drawnNanos = nanos;
         drawnFrames++;
         drawnTotal += nanos;
+        drawnMost = Math.max(drawnMost, nanos);
+        if (collected) {
+            drawnCollected++;
+        } else {
+            drawnClean = Math.max(drawnClean, nanos);
+            drawnOver += nanos > 3_000_000 ? 1 : 0;
+        }
     }
 
-    /** For the autotest's report: the veins' quads of the last frame, its time and the mean over all frames (ms). */
+    /** For the autotest's report: the veins' cost over the frames since it last asked (ms), and from now on anew. */
     public static String cost() {
-        return String.format(java.util.Locale.ROOT, "lair veins: %d quads, %.3f ms the last frame, %.3f ms a frame over %d",
-                drawnQuads, drawnNanos / 1e6, drawnFrames == 0 ? 0 : drawnTotal / 1e6 / drawnFrames, drawnFrames);
+        String cost = String.format(java.util.Locale.ROOT, "lair veins: %.3f ms a frame over %d, %.3f ms at most "
+                        + "(%.3f in the frames no collection stopped, %d frames it did), %d frames over 3 ms, %d quads the last",
+                drawnFrames == 0 ? 0 : drawnTotal / 1e6 / drawnFrames, drawnFrames, drawnMost / 1e6, drawnClean / 1e6,
+                drawnCollected, drawnOver, drawnQuads);
+        drawnFrames = drawnTotal = drawnMost = drawnClean = drawnOver = drawnCollected = 0;
+        return cost;
     }
 
     /**
@@ -271,7 +276,7 @@ public final class WorldLairClient {
         event.registerEntityRenderer(LairEntities.MINI_TREMOR.get(), MiniRenderer::new);
     }
 
-    /** The bumps of this frame: every sleeper and small one near the camera (looked for once a tick). */
+    /** The bumps of this frame: every small one near the camera (looked for once a tick). */
     public static List<ClientTremor.RenderState> states(ClientLevel level, float partialTick) {
         if (level == null) {
             return List.of();
@@ -283,22 +288,18 @@ public final class WorldLairClient {
             SEEN.clear();
             net.minecraft.world.phys.Vec3 camera = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double across = 2 * TremorConfig.CLIENT.deformationDistance();
-            SEEN.addAll(level.getEntitiesOfClass(Entity.class, AABB.ofSize(camera, across, across, across),
-                    e -> e instanceof SleeperEntity || e instanceof MiniTremor));
+            SEEN.addAll(level.getEntitiesOfClass(MiniTremor.class, AABB.ofSize(camera, across, across, across)));
         }
         if (SEEN.isEmpty()) {
             return List.of();
         }
-        double ticks = tick + partialTick, now = ticks / 20.0;
+        double now = (tick + partialTick) / 20.0;
         List<ClientTremor.RenderState> states = new ArrayList<>(SEEN.size());
         for (Entity e : SEEN) {
             if (e.isRemoved()) {
                 continue;
             }
-            net.minecraft.world.phys.Vec3 at = e.getPosition(partialTick);
-            Vec3 forward = forward(e);
-            ClientTremor.RenderState state = e instanceof SleeperEntity s ? sleeper(s, at, forward, ticks, now)
-                    : mini((MiniTremor) e, at, forward, partialTick, now);
+            ClientTremor.RenderState state = mini((MiniTremor) e, e.getPosition(partialTick), forward(e), partialTick, now);
             if (state != null) {
                 states.add(state);
             }
@@ -311,54 +312,13 @@ public final class WorldLairClient {
         return d > 1e-4 ? new Vec3(dx / d, 0, dz / d) : new Vec3(Math.sin(e.getId()), 0, Math.cos(e.getId()));
     }
 
-    private static ClientTremor.RenderState sleeper(SleeperEntity s, net.minecraft.world.phys.Vec3 at, Vec3 forward,
-                                                    double ticks, double now) {
-        double mass = Math.max(0, s.shownMass);
-        if (mass < 0.02) {
-            return null;
-        }
-        double root = Math.sqrt(mass);
-        double breath = 1 + BREATH * Math.sin(2 * Math.PI * now / BREATH_SECONDS + s.getId() * 1.7);
-        double stir = s.stirred(ticks);
-        double height = ASLEEP * root * breath + (STIRRED * root - ASLEEP * root * breath) * stir;
-        height *= 1 + PULSED * pulsed(s, ticks); // the pulse come to it down its vein: the heart's beat moves it
-        if (height < 0.02) {
-            return null;
-        }
-        BumpParams shape = Mass.shape(BumpParams.defaults(), Math.max(1, mass))
-                .scaled(SPREAD * Math.min(1, 0.4 + mass))
-                .withAmplitude(height);
-        return new ClientTremor.RenderState(new BumpFrame(new Vec3(at.x, at.y, at.z), UP, forward), shape,
-                Math.max(height, STIRRED * root), now, Integer.MIN_VALUE / 2 + s.getId(), Stage.HUNTING, Double.NaN, null);
-    }
-
-    /**
-     * How far the pulse just come to a sleeper round a heart swells it (0..1): up as the pulse the heart sent out
-     * reaches the end of its vein, sinking back over a few ticks. None for the sleepers of the other caves.
-     */
-    private static double pulsed(SleeperEntity s, double ticks) {
-        for (Known known : KNOWN.values()) {
-            if (known.level != s.level()) {
-                continue;
-            }
-            int[] h = known.shape().heartAt;
-            double d = Math.hypot(s.getX() - (known.x + h[0] + 0.5), s.getZ() - (known.z + h[2] + 0.5));
-            if (d < known.shape().heart.radius + 2 && Math.abs(s.getY() - (known.y + h[1])) < 6) {
-                double since = known.sinceBeat(ticks - (1.7 + 1.15 * d) * 20 / LairVeins.SPEED);
-                return since < 1.5 ? since / 1.5 : Math.exp(-(since - 1.5) / 3);
-            }
-        }
-        return 0;
-    }
-
     private static ClientTremor.RenderState mini(MiniTremor m, net.minecraft.world.phys.Vec3 at, Vec3 forward,
                                                  float partialTick, double now) {
         if (tremor.lair.MotionTrace.ON) {
             tremor.lair.MotionTrace.line("F", m, partialTick, at.x, at.y, at.z, "");
         }
         double age = m.stateAge() + partialTick;
-        // It rises out of its sleeper (up at once too, when its player stands over it).
-        double height = MINI * (1 + 0.12 * Math.sin(now * 5 + m.getId())) * Math.min(1, (m.tickCount + partialTick) / 10.0);
+        double height = MINI * (1 + 0.12 * Math.sin(now * 5 + m.getId()));
         switch (m.state()) {
             case MiniTremor.UP -> height += MINI_UP * up(age);
             case MiniTremor.MEND, MiniTremor.FEED -> {
@@ -371,6 +331,8 @@ public final class WorldLairClient {
             default -> {
             }
         }
+        // It rises out of the floor once it is out of its sleeper's knot (in the knot it is the knot's to draw).
+        height *= LairKnots.out(m, partialTick);
         if (height < 0.02) {
             return null;
         }

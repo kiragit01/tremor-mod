@@ -42,7 +42,9 @@ public final class MiniTremor extends Crawler {
     // ---- the lair's, on the server ----
     UUID target;
     int lair, wave;
-    private int stateTicks, rest, stuck;
+    private int stateTicks, stuck;
+    /** It does not come up again (or for the first time, out of a knot off a wall or the roof) before this many ticks. */
+    int rest;
     private boolean burrowed, away;
     /**
      * Whether it goes to mend the grip's open crack once there is one; the finger's foot it comes up out of to mend it

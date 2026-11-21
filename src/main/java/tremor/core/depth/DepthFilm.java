@@ -15,8 +15,9 @@ public final class DepthFilm {
     public static volatile int light;
     /**
      * The creature drawn as it was before its renderer's frame-time pass: every face and every copy of it, those the
-     * camera cannot see too, and the light looked up block by block. For shots that show the picture is the same
-     * either way (the autotest's {@code whole}).
+     * camera cannot see too, and the light looked up block by block; and a world lair's web at rest drawn on the CPU
+     * every frame, as before it was kept on the GPU. For shots that show the picture is the same either way (the
+     * autotest's {@code whole}).
      */
     public static volatile boolean whole;
 
