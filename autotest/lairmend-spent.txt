@@ -130,8 +130,10 @@ cmd kill @e[type=item,nbt=!{Item:{id:"tremor:node"}}]
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
 wait 6
 cmd tremor worldlair go mouth
-waitfor 200 worldlair: OUT
-wait 20
+wait 40
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
 log --- away again past its days: still spent
 cmd gamemode spectator
 cmd tp @s 1200 120 600
