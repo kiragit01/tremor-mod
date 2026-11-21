@@ -5,7 +5,8 @@
 # spectator (nothing is picked up then):
 #   arrive          from over the arrival toward the caches, as the black has lifted
 #   shutN           own cache N from the side, shut (the telling thing standing in its stain)
-#   openN, overN    the same opened (by command, as stepping onto it would), its things come up: from the side, above
+#   openN, overN    the same opened (by command, as stepping onto it would), all its things come up: side, above
+# Checks: how many things lie about, any over nothing (air or running oil under where it lies), any block display.
 # Counts (the log): each cache's things as laid ("belly ending: own OIL cache at ... with [...]"); then, in survival,
 # every thing of the own caches walked over: the pack holds the store's totals (93 torches, 20 cobblestone,
 # 20 granite, 19 cobbled deepslate, 1 iron pickaxe, 7 bread, 3 diamonds, 16 oak logs, 2 ender pearls, 1 shield,
@@ -56,7 +57,7 @@ cmd execute in tremor:wasteland run tp @s -1638.7 63.5 1599.8 -90 30
 wait 10
 screenshot shut1
 cmd tremor belly ending cache
-wait 90
+wait 280
 screenshot open1
 cmd execute in tremor:wasteland run tp @s -1632.7 71 1599.8 -90 90
 wait 10
@@ -65,7 +66,7 @@ cmd execute in tremor:wasteland run tp @s -1636.6 63.5 1592.9 -90 30
 wait 10
 screenshot shut2
 cmd tremor belly ending cache
-wait 90
+wait 280
 screenshot open2
 cmd execute in tremor:wasteland run tp @s -1630.6 71 1592.9 -90 90
 wait 10
@@ -74,7 +75,7 @@ cmd execute in tremor:wasteland run tp @s -1630.2 63.5 1609.1 -90 30
 wait 10
 screenshot shut3
 cmd tremor belly ending cache
-wait 90
+wait 280
 screenshot open3
 cmd execute in tremor:wasteland run tp @s -1624.2 71 1609.1 -90 90
 wait 10
@@ -83,12 +84,19 @@ cmd execute in tremor:wasteland run tp @s -1624.0 63.5 1583.4 0 30
 wait 10
 screenshot shut4
 cmd tremor belly ending cache
-wait 90
+wait 280
 screenshot open4
 cmd execute in tremor:wasteland run tp @s -1624.0 71 1589.4 0 90
 wait 10
 screenshot over4
 cmd tremor belly ending status
+cmd gamerule sendCommandFeedback true
+log --- the things laid out: how many, and any over nothing (air or running oil just under where it lies)
+cmd execute if entity @e[type=item_display,tag=tremor.belly_shade]
+cmd execute as @e[type=item_display,tag=tremor.belly_shade] at @s if block ~ ~-0.6 ~ minecraft:air run data get entity @s Pos
+cmd execute as @e[type=item_display,tag=tremor.belly_shade] at @s if block ~ ~-0.6 ~ tremor:oil run data get entity @s Pos
+cmd execute if entity @e[type=block_display,tag=tremor.belly_shade]
+cmd gamerule sendCommandFeedback false
 log --- every thing of the own caches walked over
 cmd gamemode survival
 cmd execute in tremor:wasteland run tp @s -1632.7 64 1599.8
