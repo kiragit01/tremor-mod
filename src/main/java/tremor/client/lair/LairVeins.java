@@ -64,7 +64,7 @@ public final class LairVeins {
     /** The beat's light is drawn this far from the camera at most (blocks); the web at rest this far, its dark texels this far. */
     private static final double FAR = 72, REST_FAR = 20, RIM_FAR = 12;
     /** How far a texel lies out of its face (blocks), more far off, as the lair's stain. */
-    private static final float LIFT = 0.002f, LIFT_DISTANCE = 16;
+    private static final float LIFT = 0.003f, LIFT_DISTANCE = 16;
     /** A face is looked at again (is its block there, is it open, what light falls on it) every this many frames. */
     private static final int LOOK_EVERY = 20;
     /** A strand's dark texels keep this much of the flesh's colour (its bright ones all of it). */

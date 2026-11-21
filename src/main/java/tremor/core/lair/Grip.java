@@ -198,6 +198,19 @@ public final class Grip {
          * burst point grows back and is the lit one (the lit one under it goes out); only the lit top one left, the
          * crack swells shut. Whether anything was mended.
          */
+        /** A finger broken away fed back: it stands again but for its last point, the bottom one lit. Whether it was gone. */
+        public boolean revive() {
+            if (!gone) {
+                return false;
+            }
+            gone = false;
+            open = true;
+            opening = false;
+            shown = points;
+            burst = points - 1;
+            return true;
+        }
+
         public boolean mend() {
             if (!open || gone) {
                 return false;

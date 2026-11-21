@@ -32,7 +32,7 @@ import tremor.sound.TremorSounds;
 public final class MiniTremor extends Crawler {
     static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(MiniTremor.class,
             EntityDataSerializers.INT);
-    public static final int UNDER = 0, UP = 1, BURST = 2, SINK = 3, MEND = 4;
+    public static final int UNDER = 0, UP = 1, BURST = 2, SINK = 3, MEND = 4, FEED = 5;
     /** It goes back under for good this long after it is called back (ticks). */
     public static final int SINK_TICKS = 20;
 
@@ -49,6 +49,9 @@ public final class MiniTremor extends Crawler {
      * (set by its lair each tick; null: it goes for its player), where on the finger it clings and what it faces there.
      */
     boolean mender;
+    /** The finger it goes to mend or feed (-1: none), and whether it feeds one broken away back. */
+    int mendFor = -1;
+    boolean feeds;
     BlockPos mendAt;
     net.minecraft.world.phys.Vec3 latch, face;
     /** Where it came up to mend (the finger's foot), and the latch it climbed to. */
@@ -76,10 +79,10 @@ public final class MiniTremor extends Crawler {
             clientSince = tickCount;
             lastState = clientState;
             clientState = state();
-            if (state() == MEND) {
+            if (state() == MEND || state() == FEED) {
                 mendBase = position();
             }
-            if (level().isClientSide && (state() == UP || state() == MEND)) {
+            if (level().isClientSide && (state() == UP || state() == MEND || state() == FEED)) {
                 crumbs(10, 0.18);
             }
         }
@@ -106,7 +109,7 @@ public final class MiniTremor extends Crawler {
 
     /** Client: whether it was mending when it was struck (else it was up biting). */
     public boolean struckMending() {
-        return lastState == MEND;
+        return lastState == MEND || lastState == FEED;
     }
 
     private void setState(int state) {
@@ -119,7 +122,7 @@ public final class MiniTremor extends Crawler {
      * its bite first (its clump would vanish at once).
      */
     void sinkAway() {
-        if (state() == UP || state() == MEND) {
+        if (state() == UP || state() == MEND || state() == FEED) {
             away = true;
         } else if (state() != BURST && state() != SINK) {
             setState(SINK);
@@ -131,7 +134,7 @@ public final class MiniTremor extends Crawler {
     public boolean isPickable() {
         int age = stateAge();
         return (state() == UP && age <= RaidRules.HIT_UNTIL
-                || state() == MEND && age <= RaidRules.LATCH_TICKS + RaidRules.MEND_TICKS)
+                || (state() == MEND || state() == FEED) && age <= RaidRules.LATCH_TICKS + held())
                 && age >= RaidRules.HIT_FROM && !isRemoved();
     }
 
@@ -180,7 +183,7 @@ public final class MiniTremor extends Crawler {
                 }
             }
             case UP -> up(level);
-            case MEND -> mend(level);
+            case MEND, FEED -> mend(level);
             default -> under(level);
         }
     }
@@ -293,7 +296,7 @@ public final class MiniTremor extends Crawler {
                 if (face != null) {
                     setYRot((float) Math.toDegrees(Math.atan2(-(face.x - latch.x), face.z - latch.z)));
                 }
-                setState(MEND);
+                setState(feeds ? FEED : MEND);
                 level.playSound(null, getX(), getY(), getZ(), TremorSounds.PULL.get(), SoundSource.HOSTILE, 0.9F, 1.1F);
             }
             return;
@@ -308,7 +311,7 @@ public final class MiniTremor extends Crawler {
      * close the crack (the crack goes back a step at the end), then drops off back down into the foot and goes under.
      */
     private void mend(ServerLevel level) {
-        int t = stateTicks, held = RaidRules.LATCH_TICKS + RaidRules.MEND_TICKS;
+        int t = stateTicks, held = RaidRules.LATCH_TICKS + held();
         if (mendFrom == null || mendTo == null) {
             setState(UNDER);
             return;
@@ -316,7 +319,9 @@ public final class MiniTremor extends Crawler {
         if (t <= RaidRules.LATCH_TICKS) {
             goTo(mendFrom.lerp(mendTo, smooth(t / (double) RaidRules.LATCH_TICKS)));
         } else if (t == held) {
-            if (!away && mendAt != null) {
+            if (!away && mendAt != null && state() == FEED) {
+                WorldLairs.fed(level, this);
+            } else if (!away && mendAt != null) {
                 WorldLairs.mended(level, this);
             }
         } else if (t > held) {
@@ -327,6 +332,11 @@ public final class MiniTremor extends Crawler {
             setState(away ? SINK : UNDER);
             rest = RaidRules.REST_TICKS / 2;
         }
+    }
+
+    /** How long it clings at the grip past its climb: a mend's step, or feeding a finger broken away back. */
+    public int held() {
+        return state() == FEED ? RaidRules.FEED_TICKS : RaidRules.MEND_TICKS;
     }
 
     private void goTo(net.minecraft.world.phys.Vec3 at) {

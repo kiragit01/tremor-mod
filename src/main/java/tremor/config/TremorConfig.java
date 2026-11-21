@@ -1228,6 +1228,8 @@ public final class TremorConfig {
 
     /** How a finger of the grip on a world lair's heart ends once it is broken away (a switch to compare the two). */
     public enum GripEnding implements TranslatableEnum {
+        /** It dies into the cave's own stone where it stands, its tip snapping off the heart; the stone claw stays. */
+        PETRIFY,
         /** It convulses, lets go of the heart, whips back and is dragged slowly into its root; the floor tears and settles over a wound oozing oil. */
         RECOIL,
         /** Its light dies, it dries from the tip down, cracks, and falls apart in pieces that the oil floor swallows. */
@@ -1383,12 +1385,13 @@ public final class TremorConfig {
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
-            gripEnding = b.comment("How a finger of the grip on a world lair's heart ends once it is broken away (to compare",
-                            "the two): recoil: it convulses, lets go of the heart, whips back and is dragged slowly down",
-                            "into its root, the floor round it tearing up and settling over a raw wound that oozes oil;",
-                            "wither: its light dies, it dries from the tip down, cracks along its length and falls apart",
-                            "in pieces that drop and sink into the oil floor")
-                    .translation(KEY + "effects.gripEnding").defineEnum("gripEnding", GripEnding.RECOIL);
+            gripEnding = b.comment("How a finger of the grip on a world lair's heart ends once it is broken away: petrify:",
+                            "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
+                            "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",
+                            "whips back and is dragged slowly down into its root, the floor round it tearing up and",
+                            "settling over a raw wound that oozes oil; wither (a spare): its light dies, it dries from the",
+                            "tip down, cracks along its length and falls apart in pieces that sink into the oil floor")
+                    .translation(KEY + "effects.gripEnding").defineEnum("gripEnding", GripEnding.PETRIFY);
             b.pop();
 
             b.comment("Sounds of the entity").translation(KEY + "sound").push("sound");

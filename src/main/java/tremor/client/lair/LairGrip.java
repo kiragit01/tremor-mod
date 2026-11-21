@@ -29,11 +29,14 @@ import tremor.lair.MiniTremor;
  * runs down it point to point in small lit texels, the heart's light flowing down through it on each beat; the point to
  * strike is a wide bright gash beating with the heart, the ones still to come dim knots along the crack, the burst ones
  * split open dark. Its points are the grip's blocks (invisible: what is struck; their states are the looks drawn
- * here). A finger broken away ends one of two ways (the client's switch {@code effects.gripEnding}, to compare): it
- * recoils (convulses, lets go of the heart, whips back off it and is dragged slowly down into its root, the floor
- * round the root tearing up and settling over a raw wound that oozes oil) or it withers (its light dies, it dries from
- * the tip down, cracks along its length and falls apart in pieces that sink into the oil floor); the heart sags toward
- * the gap ({@link #sag}). A small one mending a point latches onto the finger there: strands of it reach into the crack
+ * here). A finger broken away dies into the cave's own stone where it stands (the owner's choice: each one broken a
+ * mark of the player's way, stone claws beside the living red ones): its light goes out, its lumps turn to stone one
+ * after another from its foot up, each running through dying looks till it finds the stone, and its tip snaps off the
+ * heart and drops; the claw stays. Two spares behind the client's switch {@code effects.gripEnding}: it recoils
+ * (convulses, lets go of the heart, whips back off it and is dragged slowly down into its root, the floor round the
+ * root tearing up and settling over a raw wound that oozes oil) or it withers (its light dies, it dries from the tip
+ * down, cracks along its length and falls apart in pieces that sink into the oil floor). The heart sags toward the
+ * gap ({@link #sag}). A small one mending a point latches onto the finger there: strands of it reach into the crack
  * and the crack's texels at that point go out one by one, from the bottom. Render thread.
  */
 public final class LairGrip {
@@ -45,6 +48,22 @@ public final class LairGrip {
     private static final double FALL = 62, NEXT_PIECE = 4;
     /** How fast a withered piece falls (blocks a tick, gained each tick) and sinks into the floor once down (blocks a tick). */
     private static final double GRAVITY = 0.045, SINK = 0.02;
+    /**
+     * Petrifying: its light goes out over DIM ticks; its lumps turn to stone one after another from its foot (from
+     * STONE_FROM ticks on, the tip's STONE_SPREAD later), each running through dying looks for HUNT ticks; at SNAP its
+     * tip (the lumps past TIP along it, the part on the heart) snaps off and drops.
+     */
+    private static final double DIM = 16, STONE_FROM = 6, STONE_SPREAD = 30, HUNT = 16, SNAP = 54, TIP = 0.78;
+    /** The looks a petrifying lump runs through on its way to stone (its own dark flesh among them). */
+    private static final BlockState[] DYING = {
+            TremorBlocks.LAIR_GRIP.get().defaultBlockState().setValue(LairGripBlock.CRACK, Grip.BURST),
+            net.minecraft.world.level.block.Blocks.TUFF.defaultBlockState(),
+            net.minecraft.world.level.block.Blocks.DEEPSLATE.defaultBlockState(),
+            net.minecraft.world.level.block.Blocks.BLACKSTONE.defaultBlockState(),
+            net.minecraft.world.level.block.Blocks.COBBLED_DEEPSLATE.defaultBlockState(),
+            net.minecraft.world.level.block.Blocks.ANDESITE.defaultBlockState(),
+            TremorBlocks.OILED_STONE.get().defaultBlockState(),
+            net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()};
     /** What a withered finger dries to: dead coral, as living coral dries. */
     private static final BlockState DRIED = net.minecraft.world.level.block.Blocks.DEAD_BRAIN_CORAL_BLOCK.defaultBlockState();
     /** Crack texels a point has, their size, and how far either side of the crack's line they wander (blocks). */
@@ -59,13 +78,17 @@ public final class LairGrip {
     /** What this client keeps of a lair's grip: its fingers, whether each was seen standing, when each let go. */
     static final class Held {
         final List<Grip.Finger> fingers;
-        final boolean[] seen;
-        final double[] goneAt;
+        final boolean[] seen, snapped;
+        /** When each broke away; how far each stone claw is fed back to flesh (0 to 1) and when that was worked out. */
+        final double[] goneAt, revive, reviveAt;
 
         Held(List<Grip.Finger> fingers) {
             this.fingers = fingers;
             seen = new boolean[fingers.size()];
+            snapped = new boolean[fingers.size()];
             goneAt = new double[fingers.size()];
+            revive = new double[fingers.size()];
+            reviveAt = new double[fingers.size()];
             java.util.Arrays.fill(goneAt, Double.NaN);
         }
     }
@@ -111,12 +134,17 @@ public final class LairGrip {
             Grip.Finger finger = held.fingers.get(f);
             int n = finger.points().size();
             int[] looks = new int[n];
-            boolean standing = false;
+            boolean standing = false, loaded = true;
             for (int i = 0; i < n; i++) {
                 int[] p = finger.points().get(i);
-                BlockState state = level.getBlockState(cell.set(known.x + p[0], known.y + p[1], known.z + p[2]));
+                cell.set(known.x + p[0], known.y + p[1], known.z + p[2]);
+                loaded &= level.isLoaded(cell);
+                BlockState state = level.getBlockState(cell);
                 standing |= state.is(TremorBlocks.LAIR_GRIP.get());
                 looks[i] = state.is(TremorBlocks.LAIR_GRIP.get()) ? state.getValue(LairGripBlock.CRACK) : Grip.BURST;
+            }
+            if (!loaded) {
+                continue;
             }
             if (standing) {
                 held.seen[f] = true;
@@ -124,11 +152,24 @@ public final class LairGrip {
             } else if (held.seen[f] && Double.isNaN(held.goneAt[f])) {
                 held.goneAt[f] = now; // broken away: it ends
             }
+            tremor.config.TremorConfig.GripEnding ending = tremor.config.TremorConfig.CLIENT.gripEnding.get();
+            if (ending == tremor.config.TremorConfig.GripEnding.PETRIFY) {
+                if (standing) {
+                    held.snapped[f] = false;
+                    held.revive[f] = 0;
+                    finger(out, pose, blocks, level, known, finger, world, looks, Double.NaN, false, now, cam, cell, menders);
+                } else {
+                    // Broken away: a stone claw for good (one broken before this client came: stone already).
+                    petrified(out, pose, blocks, level, known, held, f, world, held.seen[f] ? now - held.goneAt[f] : 1e6,
+                            now, cam, cell);
+                }
+                continue;
+            }
             if (!held.seen[f]) {
                 continue;
             }
             double gone = now - held.goneAt[f]; // NaN while it stands
-            boolean wither = tremor.config.TremorConfig.CLIENT.gripEnding.get() == tremor.config.TremorConfig.GripEnding.WITHER;
+            boolean wither = ending == tremor.config.TremorConfig.GripEnding.WITHER;
             if (gone >= 0 && !wither) {
                 wound(out, pose, blocks, level, known, finger, gone, now, cam, cell);
             }
@@ -198,6 +239,143 @@ public final class LairGrip {
     }
 
     /**
+     * Finger {@code f} broken away {@code a} ticks ago, dying into the cave's own stone where it stands: its light goes
+     * out; its roots, then its lumps from its foot up, each run through dying looks (quick, then slower) till they find
+     * the stone of the floor it grew from; then its tip, the part on the heart, snaps off with a crack (heard here) and
+     * drops beside the socket, tumbling a little, and lies there. The claw and its tip stay.
+     */
+    private static void petrified(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, ClientLevel level,
+                                  WorldLairClient.Known known, Held held, int f, int[] heart, double a, double now,
+                                  Vec3 cam, BlockPos.MutableBlockPos cell) {
+        Grip.Finger finger = held.fingers.get(f);
+        double r = fed(level, known, held, f, heart, now);
+        int n = finger.points().size(), lumps = LUMPS + 3 * n;
+        Random random = new Random(known.seed * 31 + finger.corner());
+        BlockState flesh = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
+        double[] foot = finger.at(0, heart);
+        int[] low = finger.points().get(n - 1);
+        BlockPos under = new BlockPos(known.x + low[0], known.y + low[1] - 1, known.z + low[2]);
+        BlockState stone = level.getBlockState(under);
+        if (!stone.isSolidRender(level, under) || stone.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
+            stone = TremorBlocks.OILED_STONE.get().defaultBlockState();
+        }
+        double dim = smooth(a / DIM);
+        int[] o = finger.out();
+        double ox = o[0] / Math.sqrt(2), oz = o[1] / Math.sqrt(2);
+        for (int k = 0; k < lumps; k++) {
+            double t = k / (double) (lumps - 1);
+            double size = Grip.thickness(t) * (0.88 + 0.24 * random.nextDouble());
+            int point = Math.min(n - 1, (int) ((1 - t) * n));
+            if (Math.abs(t - finger.pointT(point)) < 0.5 / n) {
+                size *= 0.82; // split open where it was struck
+            }
+            float yaw = random.nextFloat() * 6.283f, tilt = (random.nextFloat() - 0.5f) * 0.7f;
+            double[] p = finger.at(t, heart);
+            if (t > TIP && a > SNAP) {
+                // Its tip snapped off the heart: it drops beside the socket, a little out from it, and lies there.
+                double fall = a - SNAP, top = p[1];
+                p[0] += ox * 0.35 * Math.min(1, fall / 8);
+                p[2] += oz * 0.35 * Math.min(1, fall / 8);
+                double floor = surface(level, p, cell) + size * 0.42;
+                p[1] = Math.max(floor, top - 0.5 * GRAVITY * fall * fall);
+                tilt += (float) (Math.min(1, fall / 10) * 0.9);
+            }
+            BlockState look = r > 0 && t <= TIP ? dying(k, (r - 0.25 - 0.45 * (1 - t)) * RaidRules.FEED_TICKS, stone,
+                    flesh, known.seed) : dying(k, a - STONE_FROM - STONE_SPREAD * t, flesh, stone, known.seed);
+            if (t > TIP && a > SNAP) {
+                p[1] -= 0.8 * smooth(r / 0.5); // fed back: its stone tip on the floor sinks away into it
+                if (r > 0.1) {
+                    // ...and a new one grows back onto the heart where it was.
+                    double[] q = finger.at(t, heart);
+                    double grown = size * smooth((r - 0.1) / 0.45);
+                    lump(out, pose, blocks, flesh, q, grown, grown, yaw, tilt - (float) ((t - TIP) * 0.9),
+                            dimmed(light(level, q, cell), dim * (1 - r)), cam);
+                }
+                if (p[1] + size / 2 < foot[1]) {
+                    continue;
+                }
+            }
+            int light = light(level, p, cell);
+            lump(out, pose, blocks, look, p, size, size, yaw, tilt, look == flesh ? dimmed(light, dim * (1 - r)) : light, cam);
+        }
+        int j = 0;
+        for (int[] root : finger.roots()) {
+            for (int i = 0; i < 2; i++, j++) {
+                double[] p = {known.x + root[0] + 0.3 + 0.4 * random.nextDouble(), known.y + root[1] + 0.12,
+                        known.z + root[2] + 0.3 + 0.4 * random.nextDouble()};
+                double size = 0.55 + 0.2 * random.nextDouble();
+                float yaw = random.nextFloat() * 6.283f;
+                BlockState look = r > 0 ? dying(100 + j, (r - 0.62) * RaidRules.FEED_TICKS - 2 * j, stone, flesh, known.seed)
+                        : dying(100 + j, a - 2 - 2 * j, flesh, stone, known.seed);
+                int light = light(level, p, cell);
+                lump(out, pose, blocks, look, p, size, size * 0.4, yaw, 0, look == flesh ? dimmed(light, dim * (1 - r)) : light,
+                        cam);
+            }
+        }
+        if (a >= SNAP && a < SNAP + 40 && !held.snapped[f]) {
+            held.snapped[f] = true; // heard once, as it snaps (not for one broken before this client came)
+            double[] tip = finger.at(1, heart);
+            level.playLocalSound(tip[0], tip[1], tip[2], tremor.sound.TremorSounds.CRACK.get(),
+                    net.minecraft.sounds.SoundSource.HOSTILE, 1.3F, 0.8F, false);
+        }
+    }
+
+    /**
+     * How far stone claw {@code f} is fed back to flesh, 0 to 1: following the small one clinging to it to feed it while
+     * nobody (this client's player) is at the grip, so that it is all flesh again as the server stands the finger up;
+     * left, or the small one struck off it, it stones over again, a little slower.
+     */
+    private static double fed(ClientLevel level, WorldLairClient.Known known, Held held, int f, int[] heart, double now) {
+        double[] mid = held.fingers.get(f).at(0.45, heart);
+        MiniTremor feeder = null;
+        for (MiniTremor m : level.getEntitiesOfClass(MiniTremor.class, new AABB(mid[0] - 2, mid[1] - 3, mid[2] - 2,
+                mid[0] + 2, mid[1] + 2, mid[2] + 2), m -> m.state() == MiniTremor.FEED)) {
+            feeder = m;
+        }
+        net.minecraft.world.entity.player.Player me = Minecraft.getInstance().player;
+        double floor = known.y + known.shape().heart.y;
+        boolean here = me != null && Math.hypot(me.getX() - heart[0] - 0.5, me.getZ() - heart[2] - 0.5) <= RaidRules.AWAY
+                && me.getY() - floor <= RaidRules.SURFACE_HEIGHT && me.getY() > floor - 2;
+        double target = feeder == null || here ? 0
+                : Math.max(0, Math.min(1, (feeder.stateAge() - RaidRules.LATCH_TICKS) / (double) RaidRules.FEED_TICKS));
+        double r = held.revive[f], dt = held.reviveAt[f] == 0 ? 0 : Math.max(0, now - held.reviveAt[f]);
+        held.reviveAt[f] = now;
+        r = target > r ? Math.min(target, r + dt * 1.5 / RaidRules.FEED_TICKS) : Math.max(target, r - dt / 40);
+        held.revive[f] = r;
+        return r;
+    }
+
+    /**
+     * The look of a petrifying lump {@code into} ticks into its change (before it: its flesh): it runs through dying
+     * looks, a new one every tick at first, then every two, three and more, till at HUNT it finds the stone and keeps it.
+     */
+    private static BlockState dying(int k, double into, BlockState flesh, BlockState stone, long seed) {
+        if (into < 0) {
+            return flesh;
+        }
+        if (into >= HUNT) {
+            return stone;
+        }
+        int step = 0;
+        for (double at = 0; at <= into; at += 1 + at * at / 40) {
+            step++;
+        }
+        return DYING[(int) Math.floorMod(seed * 7 + k * 13L + step * 5L, DYING.length)];
+    }
+
+    /** The top of what lies under {@code p} (a few blocks down at most), for something dropping onto it. */
+    private static double surface(ClientLevel level, double[] p, BlockPos.MutableBlockPos cell) {
+        int x = (int) Math.floor(p[0]), z = (int) Math.floor(p[2]), y = (int) Math.floor(p[1]);
+        for (int d = 0; d < 6; d++, y--) {
+            cell.set(x, y - 1, z);
+            if (!level.getBlockState(cell).getCollisionShape(level, cell).isEmpty()) {
+                return y;
+            }
+        }
+        return y;
+    }
+
+    /**
      * Where the lump at {@code t} of a finger torn away is {@code a} ticks after: it convulses, its clasp opens off the
      * heart, it whips back out about its foot (the base first, the tip after it, overshooting and settling), then it
      * is dragged slowly down into the floor it grew from as if reeled into its root, its lumps sliding down its length
@@ -259,8 +437,8 @@ public final class LairGrip {
         }
         double[] mid = {known.x + f[0] + 0.5, known.y + f[1], known.z + f[2] + 0.5};
         int light = light(level, new double[]{mid[0], mid[1] + 0.3, mid[2]}, cell);
-        BlockState raw = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
-        BlockState fresh = raw.setValue(LairGripBlock.CRACK, Grip.LIT), oil = TremorBlocks.OIL_MASS.get().defaultBlockState();
+        BlockState raw = TremorBlocks.LAIR_GRIP.get().defaultBlockState(), oil = TremorBlocks.OIL_MASS.get().defaultBlockState();
+        BlockState hole = raw.setValue(LairGripBlock.CRACK, Grip.BURST);
         for (int i = 0; i < 6; i++) { // its oil welling out over the floor, slowly swelling and ebbing
             double ang = random.nextDouble() * 6.283, r = (0.25 + 0.5 * random.nextDouble()) * open;
             double ooze = 1 + 0.1 * Math.sin(now * 0.09 + i * 1.7);
@@ -268,12 +446,13 @@ public final class LairGrip {
             double size = (0.24 + 0.24 * random.nextDouble()) * open * ooze;
             lump(out, pose, blocks, oil, q, size, 0.04, (float) ang, 0, light, cam);
         }
-        for (int i = 0; i < 4; i++) { // the raw flesh in the hole where its foot was, torn
-            double ang = random.nextDouble() * 6.283, r = 0.06 + 0.14 * random.nextDouble();
-            double[] q = {mid[0] + Math.cos(ang) * r, mid[1] + 0.03 + 0.012 * i, mid[2] + Math.sin(ang) * r};
-            double size = (0.22 + 0.12 * random.nextDouble()) * open;
-            lump(out, pose, blocks, i < 3 ? raw : fresh, q, size, 0.08 + 0.06 * open, (float) ang, (float) (0.3 * ang % 0.4),
-                    light, cam);
+        // The hole where its foot was, dark, and round it a ragged lip of its torn flesh standing up out of the floor.
+        lump(out, pose, blocks, hole, new double[]{mid[0], mid[1] + 0.012, mid[2]}, 0.42 * open, 0.03, 0.3f, 0, light, cam);
+        for (int i = 0; i < 6; i++) {
+            double ang = i * Math.PI / 3 + 0.5 * random.nextDouble(), r = 0.22 + 0.1 * random.nextDouble();
+            double[] q = {mid[0] + Math.cos(ang) * r, mid[1] + 0.04, mid[2] + Math.sin(ang) * r};
+            double size = (0.16 + 0.1 * random.nextDouble()) * open;
+            lump(out, pose, blocks, raw, q, size, (0.1 + 0.08 * random.nextDouble()) * open, (float) ang, 0.35f, light, cam);
         }
         // Out of its middle the oil wells up again and again, swelling into a bead and spreading flat.
         double well = (now * 0.03 + known.seed % 7) % 1;

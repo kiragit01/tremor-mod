@@ -1024,6 +1024,10 @@ public final class WorldLairs {
             live.nextBeat = now + TrapRules.beatTicks(stage);
         }
         live.minis.removeIf(MiniTremor::isRemoved);
+        if (live.side < 0 && broken(live) == live.cracks.length) {
+            loose(level, lair, live, now); // the last one standing was one fed back, broken again between waves
+            return;
+        }
         if (live.side < 0) {
             long into = now - live.waveAt;
             if (into == 0) {
@@ -1039,6 +1043,14 @@ public final class WorldLairs {
                 live.side = f;
                 split(level, lair, live, f);
                 status(level, "worldlair: CRACK " + live.wave);
+            } else if (RaidRules.over(into, live.wave)) {
+                // None standing whole: the wave is on a finger fed back, its crack open already.
+                for (int g = 0; g < live.cracks.length && live.side < 0; g++) {
+                    if (live.cracks[g].open() && !live.cracks[g].gone()) {
+                        live.side = g;
+                        status(level, "worldlair: CRACK " + live.wave);
+                    }
+                }
             }
         } else {
             Grip.Crack crack = live.cracks[live.side];
@@ -1437,34 +1449,86 @@ public final class WorldLairs {
      * nearest the finger's foot; the others go for the player. While one is at it, a crack it shut stays shut.
      */
     static void mending(ServerLevel level, Lair lair, Live live, long now) {
-        Grip.Crack crack = live.side >= 0 ? live.cracks[live.side] : null;
-        BlockPos foot = null;
-        net.minecraft.world.phys.Vec3 latch = null, face = null;
-        if (crack != null && !crack.gone() && crack.open()) {
-            Grip.Finger finger = live.fingers.get(live.side);
-            int[] f = finger.points().get(crack.points - 1), h = live.shape.heartAt;
-            int[] heart = {lair.x + h[0], lair.y + h[1], lair.z + h[2]};
+        int[] h = live.shape.heartAt;
+        int[] heart = {lair.x + h[0], lair.y + h[1], lair.z + h[2]};
+        boolean nobody = nobodyAtGrip(level, lair, live);
+        java.util.Set<MiniTremor> busy = new java.util.HashSet<>();
+        for (int f = 0; f < live.fingers.size(); f++) {
+            Grip.Crack crack = live.cracks[f];
+            boolean feed = crack.gone() && nobody;
+            if (!feed && (crack.gone() || !crack.open())) {
+                continue;
+            }
+            Grip.Finger finger = live.fingers.get(f);
+            int[] low = finger.points().get(crack.points - 1);
             int k = crack.shown() > crack.burst() + 1 ? crack.shown() - 1 : Math.max(0, crack.burst() - 1);
-            double t = finger.pointT(k);
+            double t = feed ? 0.45 : finger.pointT(k); // feeding, it clings to the stone claw's middle
             double[] side = finger.side(t, heart, 0.5), on = finger.at(t, heart);
-            foot = at(lair, f[0], f[1], f[2]);
-            latch = new net.minecraft.world.phys.Vec3(side[0], side[1] - 0.3, side[2]);
-            face = new net.minecraft.world.phys.Vec3(on[0], on[1], on[2]);
-        }
-        BlockPos to = foot;
-        MiniTremor one = to == null ? null : live.minis.stream().filter(m -> m.mender && m.state() == MiniTremor.MEND)
-                .findFirst().orElse(live.minis.stream().filter(m -> m.mender && m.mendAt != null).findFirst()
-                        .orElse(live.minis.stream().filter(m -> m.mender).min(java.util.Comparator.comparingDouble(
-                                m -> m.distanceToSqr(to.getX() + 0.5, to.getY(), to.getZ() + 0.5))).orElse(null)));
-        for (MiniTremor mini : live.minis) {
-            boolean goes = mini == one;
-            mini.mendAt = goes ? foot : null;
-            mini.latch = goes ? latch : null;
-            mini.face = goes ? face : null;
-            if (mini.state() == MiniTremor.MEND && crack != null && !crack.open()) {
-                live.reopenAt = now + RaidRules.REOPEN_TICKS;
+            BlockPos foot = at(lair, low[0], low[1], low[2]);
+            int side_ = f;
+            MiniTremor one = live.minis.stream().filter(m -> m.mender && m.mendFor == side_ && !busy.contains(m))
+                    .findFirst().orElse(live.minis.stream().filter(m -> m.mender && m.mendFor < 0 && !busy.contains(m))
+                            .min(java.util.Comparator.comparingDouble(m -> m.distanceToSqr(foot.getX() + 0.5, foot.getY(),
+                                    foot.getZ() + 0.5))).orElse(null));
+            if (one == null) {
+                continue;
+            }
+            busy.add(one);
+            one.mendFor = f;
+            one.feeds = feed;
+            one.mendAt = foot;
+            one.latch = new net.minecraft.world.phys.Vec3(side[0], side[1] - 0.3, side[2]);
+            one.face = new net.minecraft.world.phys.Vec3(on[0], on[1], on[2]);
+            if (one.state() == MiniTremor.MEND && f == live.side && !crack.open()) {
+                live.reopenAt = now + RaidRules.REOPEN_TICKS; // while one is at it, a crack it shut stays shut
             }
         }
+        for (MiniTremor mini : live.minis) {
+            if (!busy.contains(mini)) {
+                mini.mendFor = -1;
+                mini.feeds = false;
+                mini.mendAt = null;
+                mini.latch = null;
+                mini.face = null;
+            }
+        }
+    }
+
+    /** Whether no player is at the grip: none of them near the heart across, on its cave's floor. */
+    static boolean nobodyAtGrip(ServerLevel level, Lair lair, Live live) {
+        int[] h = live.shape.heartAt;
+        double floor = lair.y + live.shape.heart.y;
+        for (ServerPlayer p : level.players()) {
+            if (!p.isSpectator() && p.isAlive() && Math.hypot(p.getX() - lair.x - h[0] - 0.5, p.getZ() - lair.z - h[2] - 0.5)
+                    <= RaidRules.AWAY && p.getY() - floor <= RaidRules.SURFACE_HEIGHT && p.getY() > floor - 2) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * A small one has fed finger {@code mini.mendFor}, broken away, back (nobody came to the grip meanwhile): it stands
+     * again at its last stage, one point from broken (its points burst but the bottom one, lit), its stone gone back
+     * to flesh on the clients; heard, the flesh knitting low and the heart's thump. Left alone it is mended on.
+     */
+    static void fed(ServerLevel level, MiniTremor mini) {
+        Live live = LIVE.getOrDefault(level.dimension(), Map.of()).get(mini.lair);
+        Lair lair = live == null ? null : lair(level, live.id);
+        int f = mini.mendFor;
+        if (lair == null || live.phase != Phase.RAID || f < 0 || !nobodyAtGrip(level, lair, live)
+                || !live.cracks[f].revive()) {
+            return;
+        }
+        Grip.Finger finger = live.fingers.get(f);
+        LairGripBlock.whole(finger, (c, state) -> level.setBlock(at(lair, c[0], c[1], c[2]), state, FLAGS));
+        show(level, lair, live, f);
+        int[] low = finger.points().get(finger.points().size() - 1);
+        BlockPos foot = at(lair, low[0], low[1], low[2]);
+        level.playSound(null, foot, tremor.sound.TremorSounds.GRIP_MEND.get(), SoundSource.HOSTILE, 1.8F, 0.7F);
+        level.playSound(null, heart(lair), tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE, 1.2F, 0.6F);
+        Tremor.LOGGER.info("Lair #{}: a small one feeds finger {} of the grip back: it stands again, one point from broken",
+                lair.id, f + 1);
     }
 
     /**
@@ -1475,10 +1539,10 @@ public final class WorldLairs {
     static void mended(ServerLevel level, MiniTremor mini) {
         Live live = LIVE.getOrDefault(level.dimension(), Map.of()).get(mini.lair);
         Lair lair = live == null ? null : lair(level, live.id);
-        if (lair == null || live.phase != Phase.RAID || live.side < 0) {
+        if (lair == null || live.phase != Phase.RAID || mini.mendFor < 0) {
             return;
         }
-        int f = live.side;
+        int f = mini.mendFor;
         Grip.Crack crack = live.cracks[f];
         if (!crack.mend()) {
             return;
@@ -1486,7 +1550,7 @@ public final class WorldLairs {
         long now = level.getGameTime();
         List<int[]> points = live.fingers.get(f).points();
         show(level, lair, live, f); // the clients have drawn the small one closing it: now it is so
-        if (!crack.open()) {
+        if (!crack.open() && f == live.side) {
             live.reopenAt = now + RaidRules.REOPEN_TICKS;
         }
         int[] foot = points.get(points.size() - 1);

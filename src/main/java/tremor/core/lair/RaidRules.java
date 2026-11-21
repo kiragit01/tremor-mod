@@ -25,6 +25,13 @@ public final class RaidRules {
      * the last small one left it.
      */
     public static final int LATCH_TICKS = 10, MEND_TICKS = 30, DROP_TICKS = 10, REOPEN_TICKS = 4 * 20;
+    /**
+     * Nobody at the grip (every player farther than AWAY blocks across from the heart, or higher than SURFACE_HEIGHT
+     * over its cave's floor), a small one feeds a finger broken away back: it clings to the stone claw FEED_TICKS (a
+     * mend's step is MEND_TICKS) and the finger stands again at its last stage, one point from broken.
+     */
+    public static final int FEED_TICKS = 60;
+    public static final double AWAY = 6;
 
     // ---- a mini tremor ----
     /**

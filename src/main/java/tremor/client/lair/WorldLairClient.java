@@ -358,7 +358,7 @@ public final class WorldLairClient {
         double height = MINI * (1 + 0.12 * Math.sin(now * 5 + m.getId())) * Math.min(1, (m.tickCount + partialTick) / 10.0);
         switch (m.state()) {
             case MiniTremor.UP -> height += MINI_UP * up(age);
-            case MiniTremor.MEND -> {
+            case MiniTremor.MEND, MiniTremor.FEED -> {
                 // Gone up into the finger: its bump stays at the foot it went in by, as it was.
                 at = m.mendBase();
             }
@@ -428,13 +428,14 @@ public final class WorldLairClient {
         public void render(MiniTremor mini, float yaw, float partialTick, PoseStack pose, MultiBufferSource buffers,
                            int light) {
             int state = mini.state();
-            if (state != MiniTremor.UP && state != MiniTremor.BURST && state != MiniTremor.MEND) {
+            if (state != MiniTremor.UP && state != MiniTremor.BURST && state != MiniTremor.MEND && state != MiniTremor.FEED) {
                 return;
             }
             boolean burst = state == MiniTremor.BURST;
             // Mending, it clings to the finger it climbed out of, smaller, open, facing it, its flesh throbbing.
-            boolean mends = state == MiniTremor.MEND || burst && mini.struckMending();
-            int held = RaidRules.LATCH_TICKS + RaidRules.MEND_TICKS, all = held + RaidRules.DROP_TICKS;
+            boolean mends = state == MiniTremor.MEND || state == MiniTremor.FEED || burst && mini.struckMending();
+            int held = RaidRules.LATCH_TICKS + (state == MiniTremor.FEED ? RaidRules.FEED_TICKS : RaidRules.MEND_TICKS);
+            int all = held + RaidRules.DROP_TICKS;
             // Struck, it goes on from where it was in its rise, its blocks flying apart from there.
             float fly = burst ? mini.stateAge() + partialTick : 0, was = burst ? mini.struckAt() : 0;
             float age = burst ? was + fly : mini.stateAge() + partialTick;

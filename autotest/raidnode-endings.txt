@@ -1,12 +1,11 @@
-# raidnode: the two endings of a finger of the grip broken away, close up, for the owner to compare (2026-11-21: "те
-# штуки которые держат узел как-то дешево просто в землю уходят"). The client's switch effects.gripEnding: RECOIL (the
-# default: it convulses, lets go of the heart, whips back and is dragged slowly into its root, the floor round the root
-# tearing up and settling over a raw wound that oozes oil) on finger 2, seen from the east (frames e_, every tick), its
-# wound a few seconds on (frames w_); WITHER (its light dies, it dries from the tip down, cracks and falls apart in
-# pieces that sink into the oil floor) on finger 3, seen from where it was struck (frames x_, every tick); RECOIL again on
-# finger 1 seen at its root (frames g_), its wound after (frames v_). Each crack is
-# opened by command on the lair asleep (no waves, no menders) and its points struck with a pickaxe. Night vision. The
-# test bed of lairlook-end.txt (seed 21; heart 647 54 630; fingers at 648 _ 631, 648 _ 629, 646 _ 629).
+# raidnode: how a finger of the grip ends once broken away, close up, for the owner. The default (his choice,
+# 2026-11-21): PETRIFY, it dies into the cave's own stone where it stands, its light going out, its lumps running
+# through dying looks to stone from its foot up, its tip snapping off the heart and dropping; the stone claw stays.
+# Finger 2 seen from the east (frames p_, every tick), finger 3 from where it was struck (frames q_), finger 1 at its
+# root (frames s_), then the three stone claws round the heart (stills a_claws). The spares (client config
+# effects.gripEnding RECOIL or WITHER) are filmed by setting it before a finger breaks. Each crack is opened by command
+# on the lair asleep (no waves, no menders) and its points struck with a pickaxe. Night vision. The test bed of
+# lairlook-end.txt (seed 21; heart 647 54 630; fingers at 648 _ 631, 648 _ 629, 646 _ 629).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-endings.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -46,10 +45,10 @@ cmd effect give @s minecraft:resistance infinite 4 true
 cmd effect give @s minecraft:night_vision infinite 0 true
 cmd attribute @s minecraft:generic.knockback_resistance base set 1
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+config client:effects.gripEnding PETRIFY
 cmd tremor worldlair go
 wait 40
-log --- recoil: finger 2 cracked by command and struck point by point, then seen from beside it as it ends
-config client:effects.gripEnding RECOIL
+log --- finger 2 cracked by command and struck point by point, then seen from the east as it dies into stone
 cmd tp @s 651.5 52 626.5 facing 648.4 53.8 629.8
 wait 10
 cmd tremor worldlair crack
@@ -69,18 +68,11 @@ wait 8
 lookat 648.375 52.7 629.625
 wait 4
 hold attack 2
-cmd tp @s 652.5 52 629.5 facing 648.6 53.3 629.5
-every 1 e_
-wait 80
-every 0 e_
-log --- its wound in the floor, a few seconds on
-cmd tp @s 650.5 52 628 facing 648.5 52 629.5
-lookat 648.5 52.05 629.5
-every 4 w_
-wait 100
-every 0 w_
-log --- wither: finger 3 cracked by command and struck point by point, seen from where it was struck as it ends
-config client:effects.gripEnding WITHER
+cmd tp @s 651.5 52 629.5 facing 648.5 53.6 629.5
+every 1 p_
+wait 90
+every 0 p_
+log --- finger 3, seen close from where it was struck
 cmd tp @s 644.5 52 627.5 facing 646.6 53.8 629.6
 wait 10
 cmd tremor worldlair crack
@@ -100,12 +92,11 @@ wait 8
 lookat 646.35 52.5 629.35
 wait 4
 hold attack 2
-lookat 646.6 53.6 629.6
-every 1 x_
-wait 140
-every 0 x_
-log --- recoil again on finger 1, seen at its root: the floor tearing up round it and settling over its wound
-config client:effects.gripEnding RECOIL
+lookat 646.6 54.0 629.6
+every 1 q_
+wait 90
+every 0 q_
+log --- finger 1, seen at its root
 cmd tp @s 648.5 52 634.5 facing 648.1 53.6 631.4
 wait 10
 cmd tremor worldlair crack
@@ -122,13 +113,15 @@ lookat 648.4 52.7 631.5
 wait 4
 hold attack 2
 cmd tp @s 651.5 52 633.5
-lookat 648.5 52.4 631.5
-every 1 g_
-wait 80
-every 0 g_
-cmd tp @s 650.2 52 633
-lookat 648.5 52.05 631.5
-every 4 v_
-wait 100
-every 0 v_
+lookat 648.4 53.2 631.4
+every 1 s_
+wait 90
+every 0 s_
+log --- the three stone claws round the heart
+cmd tp @s 652.5 52 634.5 facing 647.5 54.2 630.5
+wait 10
+screenshot a_claws
+cmd tp @s 642.5 52 626.5 facing 647.5 54.2 630.5
+wait 10
+screenshot a_claws_far_side
 cmd tremor worldlair list

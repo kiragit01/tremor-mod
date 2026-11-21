@@ -116,7 +116,26 @@ class GripTest {
         crack.run();
         assertTrue(crack.strike(), "the bottom one: it breaks away");
         assertTrue(crack.gone());
-        assertFalse(crack.mend(), "gone is gone");
+        assertFalse(crack.mend(), "gone is not mended");
         assertFalse(crack.strike());
+        // Fed back, it stands one point from broken: the top ones burst, the bottom one lit; struck there, gone again.
+        assertTrue(crack.revive());
+        assertFalse(crack.revive(), "only what is gone comes back");
+        assertEquals(Grip.BURST, crack.look(0));
+        assertEquals(Grip.LIT, crack.look(2));
+        assertTrue(crack.ready());
+        assertTrue(crack.mend(), "left alone it is mended on like any crack, from the bottom up");
+        assertEquals(Grip.LIT, crack.look(1));
+        assertEquals(Grip.WHOLE, crack.look(2));
+        crack.split();
+        while (crack.run()) {
+            assertTrue(crack.open());
+        }
+        while (!crack.strike()) {
+            crack.run();
+        }
+        assertTrue(crack.gone());
+        assertTrue(crack.revive());
+        assertTrue(crack.strike(), "fed back, one stroke breaks it away again");
     }
 }
