@@ -34,12 +34,20 @@ final class LairMend {
 
     private static void onBlockBreak(BlockEvent.BreakEvent broken) {
         if (!(broken.getLevel() instanceof ServerLevel level) || !(broken.getPlayer() instanceof ServerPlayer player)
-                || player.isSpectator() || !swallows(level, broken.getPos(), broken.getState())) {
+                || player.isSpectator()) {
             return;
         }
         BlockPos pos = broken.getPos();
         BlockState state = broken.getState();
+        // A sleeper's knot is the creature's too, wherever it lies (the owner: digging one grows back and wakes it).
+        SleeperEntity knot = WorldLairs.natural(state) ? WorldLairs.knot(level, pos) : null;
+        if (knot == null && !swallows(level, pos, state)) {
+            return;
+        }
         broken.setCanceled(true);
+        if (knot != null) {
+            WorldLairs.dug(level, knot, player); // it wakes before anything else hears the digging
+        }
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, state)); // its sleepers hear it
         // The socket's flesh comes back dark: a beat's flash it was broken in would never go out.
         Slides.refill(level, pos, state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
@@ -49,7 +57,8 @@ final class LairMend {
     /** Before the levels are saved: a block still coming back is laid at once (no barrier is left in a cave). */
     private static void onServerStopping(ServerStoppingEvent stopping) {
         for (ServerLevel level : stopping.getServer().getAllLevels()) {
-            Slides.drop(level, pos -> in(level, pos, true, false) || in(level, pos, false, false));
+            Slides.drop(level, pos -> in(level, pos, true, false) || in(level, pos, false, false)
+                    || WorldLairs.knot(level, pos) != null);
         }
     }
 
