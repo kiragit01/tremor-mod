@@ -67,8 +67,8 @@ public final class WorldLairClient {
         final long seed;
         private final int[] sizes;
         private LairShape shape;
-        private tremor.core.lair.VeinMesh veins;
-        private java.util.concurrent.CompletableFuture<tremor.core.lair.VeinMesh> working;
+        private tremor.client.lair.VeinMesh veins;
+        private java.util.concurrent.CompletableFuture<tremor.client.lair.VeinMesh> working;
         /** The heart's stage (-1: it is gone), the game time of its next beat and the ticks between beats (0: none). */
         int stage, period;
         long nextBeat;
@@ -96,12 +96,12 @@ public final class WorldLairClient {
          * Its veins as texels, or null while they are being worked out: off the render thread (some 50 ms a lair,
          * a frame that long was felt), asked for when the lair is first told of.
          */
-        tremor.core.lair.VeinMesh veins() {
+        tremor.client.lair.VeinMesh veins() {
             if (veins == null) {
                 if (working == null) {
                     working = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
                         long began = System.nanoTime();
-                        tremor.core.lair.VeinMesh mesh = tremor.core.lair.VeinMesh.build(shape(), seed);
+                        tremor.client.lair.VeinMesh mesh = tremor.client.lair.VeinMesh.build(shape(), seed);
                         tremor.Tremor.LOGGER.info("Lair veins: {} texels on {} faces worked out in {} ms", mesh.texels,
                                 mesh.faces, (System.nanoTime() - began) / 1_000_000);
                         return mesh;

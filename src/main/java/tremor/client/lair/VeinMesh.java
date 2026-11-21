@@ -1,4 +1,5 @@
-package tremor.core.lair;
+package tremor.client.lair;
+import tremor.core.lair.LairShape;
 
 import java.util.ArrayList;
 import java.util.HashMap;
