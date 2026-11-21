@@ -304,6 +304,22 @@ public final class BellyEnding {
         return null;
     }
 
+    /**
+     * Whether a block broken at {@code pos} is swallowed ({@code tremor.depth.Slides#refill}): in the shaft the player
+     * came up in, or its walls, while their ending lasts.
+     */
+    public static boolean swallows(ServerLevel level, BlockPos pos) {
+        if (level.dimension() != Wasteland.KEY) {
+            return false;
+        }
+        for (Event e : events.values()) {
+            if (e.far != null && e.far.box() != null && e.arrivedAt >= 0 && e.far.box().isInside(pos)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** Whether the ending holds {@code run} now. */
     public static boolean holds(TrialRuns.Run run) {
         return events.containsKey(run.id);
@@ -1378,6 +1394,9 @@ public final class BellyEnding {
 
     /** The shore put away: copies gone, blots back, caches settled with the store, the lure taken back. */
     private static void endShore(Event e, ServerPlayer player, ServerLevel level) {
+        if (e.far != null && e.far.box() != null) {
+            tremor.depth.Slides.drop(level, e.far.box()::isInside); // a block coming back is laid at once
+        }
         for (Riser r : e.risers) {
             if (r.state != 3) {
                 r.mob.discard();
