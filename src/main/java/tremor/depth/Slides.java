@@ -159,6 +159,11 @@ public final class Slides {
         }
     }
 
+    /** Whether a closing block may go into a cell holding {@code here}: air, water, the oil, or a lamp's light. */
+    public static boolean open(BlockState here) {
+        return here.isAir() || here.is(Blocks.LIGHT) || !here.getFluidState().isEmpty();
+    }
+
     /** Whether the block at {@code pos} is a wall a slide may come out of: whole, solid, nothing kept in it. */
     static boolean solid(ServerLevel level, BlockPos pos) {
         BlockState there = level.getBlockState(pos);
@@ -181,18 +186,18 @@ public final class Slides {
         Display.BlockDisplay shown = PerchBuild.made(level, state, pos, 0, 0, 0);
         PerchBuild.move(shown, f[0], f[1], f[2], f[4], f[5], f[6], f[3], 0);
         CompoundTag tag = shown.saveWithoutId(new CompoundTag()), lit = new CompoundTag();
-        lit.putInt("block", Math.max(level.getBrightness(LightLayer.BLOCK, pos), lightAround(level, pos)));
-        lit.putInt("sky", level.getBrightness(LightLayer.SKY, pos));
+        lit.putInt("block", light(level, pos, LightLayer.BLOCK));
+        lit.putInt("sky", light(level, pos, LightLayer.SKY));
         tag.put("brightness", lit);
         shown.load(tag);
         return PerchBuild.join(shown);
     }
 
-    /** The strongest block light in the cells beside {@code pos} less one (a cell just broken has none of its own yet). */
-    private static int lightAround(ServerLevel level, BlockPos pos) {
-        int most = 0;
+    /** The cell's light, or the strongest beside it less one (a cell just broken has none of its own yet). */
+    private static int light(ServerLevel level, BlockPos pos, LightLayer layer) {
+        int most = level.getBrightness(layer, pos);
         for (Direction d : Direction.values()) {
-            most = Math.max(most, level.getBrightness(LightLayer.BLOCK, pos.relative(d)) - 1);
+            most = Math.max(most, level.getBrightness(layer, pos.relative(d)) - 1);
         }
         return most;
     }
@@ -230,7 +235,7 @@ public final class Slides {
             boolean free = s.level.getEntitiesOfClass(ServerPlayer.class, new AABB(s.pos)).isEmpty();
             if (s.refill && here.is(Blocks.BARRIER)) {
                 s.level.setBlock(s.pos, s.state, FLAGS); // the barrier kept everyone out of it
-            } else if (!s.refill && free && (here.isAir() || !here.getFluidState().isEmpty())) {
+            } else if (!s.refill && free && open(here)) {
                 s.level.setBlock(s.pos, s.state, FLAGS);
             } else if (!s.refill) {
                 PerchBuild.move(s.shown, f[0], f[1], f[2], f[4], f[5], f[6], f[3], HOLD); // somebody stands there

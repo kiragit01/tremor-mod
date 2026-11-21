@@ -931,6 +931,10 @@ public final class WastelandScene {
             BlockPos at = BlockPos.of(cell);
             put(level, pos.set(at), Blocks.AIR.defaultBlockState());
             all.add(at);
+            if (!open.contains(BlockPos.asLong(at.getX(), at.getY() + 1, at.getZ()))
+                    && level.getBlockState(pos.set(at.getX(), at.getY() + 1, at.getZ())).getBlock() instanceof WastelandLayerBlock) {
+                put(level, pos, Blocks.AIR.defaultBlockState()); // a layer of the bed left over the slot would hang there
+            }
         }
         Set<Long> sky = new HashSet<>();
         for (long cell : open) {

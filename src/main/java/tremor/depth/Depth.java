@@ -2468,18 +2468,20 @@ public final class Depth {
                 far = Math.max(far, Math.hypot(DepthTunnels.a(k) - foot[0], DepthTunnels.k(k) - foot[2]));
             }
         }
-        java.util.List<double[]> order = new java.util.ArrayList<>();
+        record Due(long cell, double at) {
+        }
+        java.util.List<Due> order = new java.util.ArrayList<>();
         // The shaft under the pool shut at once below its top cell, which stays the last gap (the oil's eyes look up
         // through it, OilRenderer) and closes with the water over it after the rest of the pool.
-        order.add(new double[]{DepthTunnels.key(top[0], top[1] - 2, top[2]), 0.1});
-        order.add(new double[]{DepthTunnels.key(top[0], top[1] - 1, top[2]), 0.4});
-        order.add(new double[]{DepthTunnels.key(top[0], top[1], top[2]), 2.5});
+        order.add(new Due(DepthTunnels.key(top[0], top[1] - 2, top[2]), 0.1));
+        order.add(new Due(DepthTunnels.key(top[0], top[1] - 1, top[2]), 0.4));
+        order.add(new Due(DepthTunnels.key(top[0], top[1], top[2]), 2.5));
         for (long k : cave) {
             int a = DepthTunnels.a(k), b = DepthTunnels.b(k), kk = DepthTunnels.k(k);
             double jitter = (tremor.core.math.SeedMix.of(e.seed ^ 0xC105EL, k) >>> 11) * 0x1.0p-53 - 0.5;
             if (tunnels.kind(a, b, kk) == DepthTunnels.CAVE_WATER) {
                 boolean over = a == top[0] && kk == top[2];
-                order.add(new double[]{k, over ? 2.5 + 0.1 * (b - top[1]) : 0.6 + 0.8 * (jitter + 0.5) + 0.3 * (top[1] + 2 - b)});
+                order.add(new Due(k, over ? 2.5 + 0.1 * (b - top[1]) : 0.6 + 0.8 * (jitter + 0.5) + 0.3 * (top[1] + 2 - b)));
                 continue;
             }
             boolean walled = false;
@@ -2487,12 +2489,12 @@ public final class Depth {
                 walled |= tunnels.kind(a + d[0], b + d[1], kk + d[2]) == DepthTunnels.ROCK;
             }
             double sweep = 1 - Math.hypot(a - foot[0], kk - foot[2]) / far;
-            order.add(new double[]{k, 1.0 + (CLOSE - 2.4) * sweep + (walled ? 0 : 0.9) + 0.5 * jitter});
+            order.add(new Due(k, 1.0 + (CLOSE - 2.4) * sweep + (walled ? 0 : 0.9) + 0.5 * jitter));
         }
-        order.sort(java.util.Comparator.comparingDouble(o -> o[1]));
-        for (double[] o : order) {
-            e.closing.add(e.cell((long) o[0]));
-            e.closingAt.add(e.collapse + Math.round(20 * o[1]));
+        order.sort(java.util.Comparator.comparingDouble(Due::at));
+        for (Due o : order) {
+            e.closing.add(e.cell(o.cell()));
+            e.closingAt.add(e.collapse + Math.round(20 * o.at()));
         }
         Vec3 pool = e.world(new double[]{top[0] + 0.5, top[1] + 2.5, top[2] + 0.5});
         // Its crack as it begins, and the rumble of the whole closing.
@@ -2520,7 +2522,7 @@ public final class Depth {
                 && c[2] == (int) Math.floor(feet[2]) && c[1] <= feet[1] + 0.5 && c[1] + 3 > feet[1]);
         e.due.removeIf(pos -> {
             BlockState here = level.getBlockState(pos);
-            if (!here.isAir() && here.getFluidState().isEmpty()) {
+            if (!Slides.open(here)) {
                 return true; // shut (or a lantern's, which stays where it hangs)
             }
             if (Slides.busy(level, pos) || near.intersects(new net.minecraft.world.phys.AABB(pos))

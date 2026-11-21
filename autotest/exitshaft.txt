@@ -5,6 +5,7 @@
 # eyes, the move under it, the shaft on the shore with the daylight above, climbed out onto the drained bed. Stills:
 # x_cave (the cave closing), x_shaft (the oil shaft from its foot), the rest named by the frames.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=exitshaft.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
 render 12
 hud off
 cmd gamerule sendCommandFeedback false
