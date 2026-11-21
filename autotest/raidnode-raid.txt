@@ -534,6 +534,8 @@ lookat 648.4 52.7 631.5
 wait 3
 hold attack 2
 wait 6
+log --- what the small ones fed back meanwhile (and mended whole) is finished by command
+cmd tremor worldlair skip 99
 log --- the node falls out at the socket's foot; taken by hand
 lookat 645.8 52.2 628.6
 wait 40
