@@ -49,16 +49,17 @@ wait 200
 sounds off
 cmd tremor worldlair raid
 wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
 cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 50
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
-waitfor 100 worldlair: ESCAPE
+wait 2
 cmd tremor worldlair go
 waitfor 600 worldlair: CAUGHT
 cmd tremor worldlair list
-wait 300
-log --- out of the trial by command: back where they were taken
+wait 40
+log --- out of the trial by command before its wave comes: back where they were taken
 cmd tremor wasteland leave
 cmd tremor depth leave
 wait 100

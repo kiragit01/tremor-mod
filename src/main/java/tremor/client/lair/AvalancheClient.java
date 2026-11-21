@@ -305,7 +305,6 @@ public final class AvalancheClient {
             return switch (kind) {
                 case RUMBLE -> TremorSounds.RUMBLE.get();
                 case CRACK -> TremorSounds.CRACK.get();
-                case THUMP -> TremorSounds.THUMP.get();
             };
         }
 

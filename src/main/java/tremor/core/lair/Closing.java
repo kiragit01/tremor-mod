@@ -3,8 +3,9 @@ package tremor.core.lair;
 /**
  * How the lair in the world closes behind whoever takes its node (the owner, 2026-11-21: its start seen and gradual,
  * then a steady pressure all the way that keeps the runner pushing, surging and easing, never dull, never unfair),
- * plain Java. The node taken, it sets out {@link #SET_OUT} later from a little inside the heart's cave (nothing closes
- * there), its own pace growing from a crawl to the full over {@link #RAMP}; behind a runner on the way it comes up to
+ * plain Java. The node taken, it sets out {@link #SET_OUT} later from a little inside the heart's cave and crosses its
+ * floor (nothing closes there) at an even pace in {@link #CROSS}; at the cave's door its own pace grows from a crawl to
+ * the full over {@link #RAMP}, so the first cells are seen closing slowly; behind a runner on the way it comes up to
  * a gap between {@link #FAR} and {@link #NEAR} points and keeps it, the gap shrinking in surges now and then and
  * easing back, so a runner who keeps going is never reached and one who stops a few seconds is; one still in the
  * heart's cave once it is past the door is shut in. The front is counted in points of the lair's way
@@ -15,8 +16,10 @@ public final class Closing {
     /** It sets out this long after the node is taken (ticks), from this many points short of the heart cave's door. */
     public static final int SET_OUT = 50;
     public static final double RUN_UP = 6;
-    /** Over this long after it sets out (ticks) its own pace grows from LEAST of the way's full pace to all of it. */
-    public static final int RAMP = 120;
+    /** It crosses those points of the heart cave's floor in this long (ticks), at an even pace: at the door it is so long after it set out. */
+    public static final int CROSS = 84;
+    /** Over this long from the door (ticks) its own pace grows from LEAST of the way's full pace to all of it. */
+    public static final int RAMP = 80;
     public static final double LEAST = 0.12;
     /** The gap it keeps behind a runner on the way (points): this far easing, this near at a surge's height. */
     public static final double FAR = 12, NEAR = 6;
@@ -32,7 +35,7 @@ public final class Closing {
     private Closing() {
     }
 
-    /** How far it is surging {@code t} ticks after it set out, 0 easing to 1 at its nearest; each lair its own {@code phase}. */
+    /** How far it is surging {@code t} ticks after it reached the door, 0 easing to 1 at its nearest; each lair its own {@code phase}. */
     public static double surge(double t, double phase) {
         double s = 0.6 * Math.sin(2 * Math.PI * t / SWELL + phase) + 0.4 * Math.sin(2 * Math.PI * t / SWELL2 + 2.3 * phase);
         return smooth(s + 0.2);
@@ -49,6 +52,10 @@ public final class Closing {
      * tick: slower up the descent).
      */
     public static double step(double front, int at, double t, double pace, double phase) {
+        if (t < CROSS) {
+            return front + RUN_UP / CROSS; // over the heart cave's floor: one there is shut in once it is past the door
+        }
+        t -= CROSS;
         double ramp = smooth(t / RAMP);
         double v = pace * (LEAST + (1 - LEAST) * ramp);
         if (at >= 0) {

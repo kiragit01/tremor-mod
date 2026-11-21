@@ -26,10 +26,8 @@ public final class Avalanche {
     public enum Layer {
         /** The rock's low rumble (a clip of 4.6 s): under it all, two or three at once. */
         RUMBLE(20, 26, 0.5, 0.7, 0.95),
-        /** Rock cracking (3 s): now and then. */
-        CRACK(34, 56, 0.5, 0.65, 0.7),
-        /** A heavy thump of the ground (2 s): uneven, never a beat. */
-        THUMP(14, 30, 0.55, 0.8, 0.8);
+        /** Rock cracking (3 s): now and then. No thump: it is the heart's own beat, and the heart is gone by now. */
+        CRACK(34, 56, 0.5, 0.65, 0.7);
 
         /** Ticks to the next one: at least this and up to this many more by chance. */
         public final int least, more;

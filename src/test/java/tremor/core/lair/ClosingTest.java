@@ -10,13 +10,14 @@ class ClosingTest {
     private static final int FOOT = 13, DESCENT = 169, OUT = 228;
 
     /**
-     * A runner 15 blocks inside the heart's cave when the node is taken, setting off {@code wait} ticks later at
-     * {@code speed} points a tick (0.2 up the descent), standing still from {@code stop} for {@code still} ticks;
+     * A runner 5 s from the heart cave's door at a run when the node is taken (round the socket, as in the filmed lair),
+     * setting off {@code wait} ticks later at {@code speed} points a tick (0.2 up the descent), standing still from
+     * {@code stop} for {@code still} ticks;
      * returns {tick caught (-1 if out), the least gap after the closing's pace is full, the longest stretch at a gap of
      * 11 or more (ticks)}.
      */
     private static double[] run(int wait, double speed, int stop, int still, double phase) {
-        double pos = -15, front = FOOT - Closing.RUN_UP, least = Double.MAX_VALUE;
+        double pos = -100 * speed, front = FOOT - Closing.RUN_UP, least = Double.MAX_VALUE;
         int flat = 0, flattest = 0;
         for (int tick = 0; tick < 4000; tick++) {
             boolean moving = tick >= wait && (tick < stop || tick >= stop + still);
@@ -25,7 +26,7 @@ class ClosingTest {
             }
             int at = pos < 0 ? LairShape.HEART : (int) (FOOT + pos);
             if (tick >= Closing.SET_OUT) {
-                front = Closing.step(front, at, tick - Closing.SET_OUT, front >= DESCENT ? 0.155 : 0.19, phase);
+                front = Closing.step(front, at, tick - Closing.SET_OUT, front >= DESCENT ? 0.14 : 0.17, phase);
             }
             if (Closing.caught(front, at, FOOT)) {
                 return new double[]{tick, least, flattest};
@@ -33,7 +34,7 @@ class ClosingTest {
             if (at >= OUT) {
                 return new double[]{-1, least, flattest};
             }
-            if (at >= 0 && tick >= Closing.SET_OUT + Closing.RAMP + 60) {
+            if (at >= 0 && tick >= Closing.SET_OUT + Closing.CROSS + Closing.RAMP + 60) {
                 least = Math.min(least, at - front);
                 flat = at - front >= 11 ? flat + 1 : 0;
                 flattest = Math.max(flattest, flat);
@@ -66,19 +67,24 @@ class ClosingTest {
     }
 
     @Test
-    void itSetsOutLateAndSlowAndGathersSpeed() {
-        double front = FOOT - Closing.RUN_UP, first = 0;
-        for (int t = 0; t < 20; t++) {
-            front = Closing.step(front, LairShape.HEART, t, 0.19, 1);
+    void itSetsOutLateCrossesTheHeartCaveAndStartsSlowAtItsDoor() {
+        double front = FOOT - Closing.RUN_UP;
+        int t = 0;
+        for (; t < Closing.CROSS; t++) {
+            front = Closing.step(front, LairShape.HEART, t, 0.17, 1);
         }
-        first = front - (FOOT - Closing.RUN_UP);
-        assertTrue(first < 0.7, "its first second: a crawl, " + first);
+        assertEquals(FOOT, front, 1e-6, "at the door once it has crossed the heart cave's floor");
+        for (; t < Closing.CROSS + 20; t++) {
+            front = Closing.step(front, LairShape.HEART, t, 0.17, 1);
+        }
+        double first = front - FOOT;
+        assertTrue(first < 0.7, "its first second at the door: a crawl, " + first);
         double before = front;
-        for (int t = 20; t < Closing.RAMP; t++) {
-            front = Closing.step(front, LairShape.HEART, t, 0.19, 1);
+        for (; t < Closing.CROSS + Closing.RAMP; t++) {
+            front = Closing.step(front, LairShape.HEART, t, 0.17, 1);
         }
-        assertTrue(Closing.step(front, LairShape.HEART, Closing.RAMP, 0.19, 1) - front > 0.18, "full pace after the ramp");
-        assertTrue(front - before > 5 * first, "it gathers speed");
+        assertTrue(Closing.step(front, LairShape.HEART, t, 0.17, 1) - front > 0.16, "full pace after the ramp");
+        assertTrue(front - before > 4 * first, "it gathers speed");
         assertTrue(Closing.SET_OUT >= 40 && Closing.SET_OUT <= 60, "two or three seconds after the node is taken");
     }
 }
