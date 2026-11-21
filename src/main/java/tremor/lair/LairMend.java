@@ -1,0 +1,79 @@
+package tremor.lair;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import tremor.block.LairVeinBlock;
+import tremor.block.TremorBlocks;
+import tremor.core.lair.LairShape;
+import tremor.depth.Slides;
+import tremor.lair.WorldLairData.Lair;
+
+/**
+ * The heart's cave of a world lair mends itself (the owner, 2026-11-21: a stone claw hung in the air once the floor
+ * under it was dug away): a block a player breaks of its floor, walls or roof (one block deep round its air) or of its
+ * socket comes back at once, as at the Depth's way out ({@link Slides#refill}: a barrier holds the cell meanwhile, the
+ * block slides back in hunting for its look), and nothing is dropped. Heard as a block broken all the same. Whatever
+ * the lair is doing, once it is formed; the passages, the other caves and the mouth break as ever, and so does what a
+ * player brought into the cave, anything holding things, and the lair's heart.
+ */
+final class LairMend {
+    private LairMend() {
+    }
+
+    static void register(IEventBus game) {
+        game.addListener(LairMend::onBlockBreak);
+        game.addListener(LairMend::onServerStopping);
+    }
+
+    private static void onBlockBreak(BlockEvent.BreakEvent broken) {
+        if (!(broken.getLevel() instanceof ServerLevel level) || !(broken.getPlayer() instanceof ServerPlayer player)
+                || player.isSpectator() || !swallows(level, broken.getPos(), broken.getState())) {
+            return;
+        }
+        BlockPos pos = broken.getPos();
+        BlockState state = broken.getState();
+        broken.setCanceled(true);
+        level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, state)); // its sleepers hear it
+        // The socket's flesh comes back dark: a beat's flash it was broken in would never go out.
+        Slides.refill(level, pos, state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
+                != LairVeinBlock.TORN ? state.setValue(LairVeinBlock.PULSE, 0) : state, player.getEyePosition());
+    }
+
+    /** Before the levels are saved: a block still coming back is laid at once (no barrier is left in a cave). */
+    private static void onServerStopping(ServerStoppingEvent stopping) {
+        for (ServerLevel level : stopping.getServer().getAllLevels()) {
+            Slides.drop(level, pos -> in(level, pos, true) || in(level, pos, false));
+        }
+    }
+
+    /**
+     * Whether a block of {@code state} broken at {@code pos} is a heart's cave's own: of its ground, the ground's own
+     * stuff ({@link WorldLairs#natural}); in its air, only the socket's stone and flesh (neither can be carried off:
+     * both give cobbled deepslate), anything else there was brought.
+     */
+    static boolean swallows(ServerLevel level, BlockPos pos, BlockState state) {
+        return WorldLairs.natural(state) && in(level, pos, true)
+                || (state.is(TremorBlocks.OILED_STONE.get()) || state.is(TremorBlocks.LAIR_VEIN.get())) && in(level, pos, false);
+    }
+
+    /** Whether {@code pos} is of the heart's cave of a formed lair: of its ground ({@code ground}), else of its air. */
+    private static boolean in(ServerLevel level, BlockPos pos, boolean ground) {
+        for (Lair lair : WorldLairData.get(level).lairs()) {
+            if (!lair.formed) {
+                continue;
+            }
+            LairShape shape = WorldLairs.shape(lair);
+            int x = pos.getX() - lair.x, y = pos.getY() - lair.y, z = pos.getZ() - lair.z;
+            if (ground ? shape.heartGround(x, y, z) : shape.heartAir(x, y, z)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

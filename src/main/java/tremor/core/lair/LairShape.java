@@ -795,6 +795,21 @@ public final class LairShape {
         return air.containsKey(key(x, y, z));
     }
 
+    /** Whether the cell is of the heart's cave's air (its doorway's too: {@link #HEART}). */
+    public boolean heartAir(int x, int y, int z) {
+        Integer zone = air.get(key(x, y, z));
+        return zone != null && zone == HEART;
+    }
+
+    /**
+     * Whether the cell is of the heart's cave's own ground: not of the lair's air, beside a cell of the heart's cave's
+     * (its floor, walls and roof one block deep), which the world's side mends ({@code tremor.lair.LairMend}).
+     */
+    public boolean heartGround(int x, int y, int z) {
+        return !air(x, y, z) && (heartAir(x + 1, y, z) || heartAir(x - 1, y, z) || heartAir(x, y + 1, z)
+                || heartAir(x, y - 1, z) || heartAir(x, y, z + 1) || heartAir(x, y, z - 1));
+    }
+
     /**
      * The first air over the floor of column {@code (x, z)} in the run of air that reaches nearest {@code y} (looked
      * for three blocks either way), or {@link Integer#MIN_VALUE} if the lair has no air there.

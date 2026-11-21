@@ -204,6 +204,7 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onLeftClickBlock);
         game.addListener(WorldLairs::onLoggedOut);
         game.addListener(WorldLairs::onDrops);
+        LairMend.register(game);
         // Lowest priority: a placing is the player's once everyone else let it be.
         game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlockEvent.EntityPlaceEvent.class,
                 WorldLairs::onPlaced);
