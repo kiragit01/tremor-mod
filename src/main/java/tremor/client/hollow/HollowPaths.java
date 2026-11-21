@@ -58,6 +58,8 @@ public final class HollowPaths {
     private static int version;
     /** The open cells the maps were walked over, the caches found among them, and where the player arrived. */
     private static PathMap.Cells walkedCells, pendingCells;
+    /** The box of those cells: x, y, z and the sizes along them. */
+    private static int[] walkedBox, pendingBox;
     private static List<int[]> caches = List.of(), pendingCaches = List.of();
     private static final List<int[]> readCaches = new java.util.ArrayList<>();
     private static int[] arrival;
@@ -77,6 +79,7 @@ public final class HollowPaths {
             owner = level;
             maps = Map.of();
             walkedCells = null;
+            walkedBox = null;
             arrival = null;
             reading = null;
             walking = null;
@@ -110,6 +113,7 @@ public final class HollowPaths {
                 }
                 maps = Map.copyOf(walked);
                 walkedCells = pendingCells;
+                walkedBox = pendingBox;
                 caches = pendingCaches;
                 version++;
             } catch (RuntimeException e) {
@@ -177,6 +181,7 @@ public final class HollowPaths {
         PathMap.Cells cells = (x, y, z) -> x >= x0 && y >= y0 && z >= z0 && x < x0 + wx && y < y0 + wy
                 && z < z0 + wz && open[((y - y0) * wz + (z - z0)) * wx + (x - x0)];
         pendingCells = cells;
+        pendingBox = new int[]{x0, y0, z0, wx, wy, wz};
         pendingCaches = List.copyOf(readCaches);
         walking = CompletableFuture.supplyAsync(() -> {
             Map<BlockPos, PathMap> walked = new HashMap<>();
@@ -214,6 +219,11 @@ public final class HollowPaths {
     /** The open cells the maps were walked over (false outside their box), or null. */
     static PathMap.Cells cells() {
         return walkedCells;
+    }
+
+    /** The box of {@link #cells}: x, y, z and the sizes along them; null with them. */
+    static int[] box() {
+        return walkedBox;
     }
 
     /** The caches among the cells the maps were walked over, block x, y, z each. */

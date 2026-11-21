@@ -953,7 +953,76 @@ final class EventLevel {
      * after. What it found, for the command.
      */
     String walk(ServerPlayer player, int steps, boolean toCache) {
-        List<BlockPos> living = toCache ? caches.positions() : living();
+        return walk(player, steps, toCache ? caches.positions() : living(), toCache, false);
+    }
+
+    /**
+     * Debug ({@code /tremor hollow walk deadend}): as {@link #walk}, to the end of the nearest dead end on foot, the
+     * player put {@code back} steps before it, facing it.
+     */
+    String walkToDeadEnd(ServerPlayer player, int back) {
+        return walk(player, back, plan == null ? List.of() : plan.branchEnds().stream().map(BlockPos::of).toList(),
+                true, true);
+    }
+
+    /**
+     * Debug ({@code /tremor hollow walk between}): the walk on foot from the first living heart to the second, and the
+     * player put {@code back} steps short of its middle (where their ways are about equal) on the first one's side,
+     * facing along it toward the second.
+     */
+    String walkBetween(ServerPlayer player, int back) {
+        List<BlockPos> living = living();
+        if (living.size() < 2 || stage != Stage.READY || failure != null || snapshotMin == null) {
+            return "Not two hearts to walk between";
+        }
+        VoxelGrid now = gridNow(living);
+        List<BlockPos> toFirst = path(now, player.blockPosition(), living.get(0));
+        if (toFirst == null || toFirst.size() < 2) {
+            return "No way on foot to the heart at " + text(living.get(0));
+        }
+        List<BlockPos> between = path(now, toFirst.get(toFirst.size() - 2), living.get(1));
+        if (between == null || between.size() < 3) {
+            return "No way on foot between the hearts at " + text(living.get(0)) + " and " + text(living.get(1));
+        }
+        int to = Math.max(0, Math.min(between.size() - 2, between.size() / 2 - back));
+        BlockPos stand = between.get(to), next = between.get(to + 1);
+        float yaw = (float) Math.toDegrees(Math.atan2(-(next.getX() - stand.getX()), next.getZ() - stand.getZ()));
+        player.teleportTo(hollow, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, yaw, 10);
+        return String.format(Locale.ROOT, "Between the hearts at %s and %s, %d steps on foot apart: at %s, %d steps "
+                + "short of the middle", text(living.get(0)), text(living.get(1)), between.size() - 1, text(stand), back);
+    }
+
+    /** The copy as it is now, the box the planning read, read afresh, with {@code carve} open (the hearts walked to). */
+    private VoxelGrid gridNow(List<BlockPos> carve) {
+        GridReader read = new GridReader(hollow, snapshotMin.getX(), snapshotMin.getY(), snapshotMin.getZ(),
+                snapshotMax.getX(), snapshotMax.getY(), snapshotMax.getZ());
+        while (!read.step()) {
+            // A debug command: all at once.
+        }
+        VoxelGrid now = read.grid();
+        carve.forEach(at -> now.carve(at.asLong()));
+        return now;
+    }
+
+    /** The walk on foot over {@code now} from {@code from} to {@code to}, both ends in it; null if it is not reached. */
+    private List<BlockPos> path(VoxelGrid now, BlockPos from, BlockPos to) {
+        WayPlanner.Walk walk = WayPlanner.distances(now, from.getX(), from.getY(), from.getZ(),
+                WALK_LENGTHS * maxLength);
+        if (walk.distance(to.getX(), to.getY(), to.getZ()) < 0) {
+            return null;
+        }
+        List<BlockPos> path = new ArrayList<>();
+        for (int at = now.index(to.getX(), to.getY(), to.getZ()); at >= 0; at = walk.parent()[at]) {
+            path.add(0, BlockPos.of(key(now, at)));
+        }
+        return path;
+    }
+
+    /**
+     * {@link #walk}, to the nearest of {@code living} ({@code anyTarget}: any of them, else the nearest heart by the
+     * line when none is reached); {@code fromEnd}: {@code steps} counted back from the end.
+     */
+    private String walk(ServerPlayer player, int steps, List<BlockPos> living, boolean anyTarget, boolean fromEnd) {
         if (living.isEmpty() || stage != Stage.READY || failure != null || snapshotMin == null) {
             return "No node to walk to";
         }
@@ -966,17 +1035,11 @@ final class EventLevel {
                 || feet.getZ() > snapshotMax.getZ()) {
             return "You stand outside the part of the copy the level was planned in";
         }
-        GridReader read = new GridReader(hollow, snapshotMin.getX(), snapshotMin.getY(), snapshotMin.getZ(),
-                snapshotMax.getX(), snapshotMax.getY(), snapshotMax.getZ());
-        while (!read.step()) {
-            // A debug command: all at once.
-        }
-        VoxelGrid now = read.grid();
-        living.forEach(at -> now.carve(at.asLong()));
+        VoxelGrid now = gridNow(living);
         WayPlanner.Walk walk = WayPlanner.distances(now, feet.getX(), feet.getY(), feet.getZ(),
                 WALK_LENGTHS * maxLength);
         // To the nearest living heart on foot, or, if none is reached, to the nearest in a straight line.
-        BlockPos node = toCache ? living.get(0) : node(player.position());
+        BlockPos node = anyTarget ? living.get(0) : node(player.position());
         int length = -1;
         for (BlockPos at : living) {
             int reached = walk.distance(at.getX(), at.getY(), at.getZ());
@@ -1012,6 +1075,8 @@ final class EventLevel {
         if (steps == NEXT_FORK) {
             // Past the fork the player stands at (its cells reach a few steps on).
             steps = forks.stream().filter(f -> f > FORK_MERGE).findFirst().orElse(length - 1);
+        } else if (fromEnd) {
+            steps = Math.max(1, length - steps);
         }
         if (steps <= 0) {
             return found;

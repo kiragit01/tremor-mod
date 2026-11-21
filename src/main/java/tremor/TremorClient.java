@@ -85,6 +85,8 @@ public final class TremorClient {
         // After the paths: the vein is traced again from the maps they walked.
         game.addListener(tremor.client.hollow.HollowVein::onClientTick);
         game.addListener(tremor.client.hollow.HollowVein::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.HollowWeb::onClientTick);
+        game.addListener(tremor.client.hollow.HollowWeb::onRenderLevelStage);
         game.addListener(tremor.client.hollow.HollowSink::onClientTick);
         game.addListener(tremor.client.hollow.HollowSight::onClientTick);
         // After the pulse: the wake of its rings counts a ring passing under the player for the sounds that follow.

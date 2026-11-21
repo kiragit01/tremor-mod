@@ -322,7 +322,7 @@ final class VeinTrace {
     }
 
     /** The open cell over the floor under the open cell {@code x, y, z} (at most 4 down; else the cell itself). */
-    private static int[] floor(PathMap.Cells cells, int x, int y, int z) {
+    static int[] floor(PathMap.Cells cells, int x, int y, int z) {
         int f = y;
         for (int i = 0; i < 4 && cells.open(x, f - 1, z); i++) {
             f--;
