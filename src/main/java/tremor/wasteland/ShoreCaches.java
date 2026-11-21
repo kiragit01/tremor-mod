@@ -714,7 +714,7 @@ final class ShoreCaches {
         d.addTag(BellyEnding.SHADE);
         retag(d, tag -> {
             tag.put("item", t.left.save(level.registryAccess()));
-            tag.putString("item_display", "fixed");
+            tag.putString("item_display", block(t.left) ? "gui" : "fixed");
             bright(tag);
             pose(tag, pose, 0);
         });
@@ -722,17 +722,22 @@ final class ShoreCaches {
         return d;
     }
 
-    /** Whether the stack is drawn as a small block, not as a flat picture. */
-    private static boolean cube(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem b && b.getBlock().defaultBlockState().isSolidRender(
-                EmptyBlockGetter.INSTANCE, BlockPos.ZERO);
+    /**
+     * Whether the stack is of a block: drawn as the pack draws it, its block seen from a corner, pressed flat
+     * ({@link #scale}), so that lying it is a picture on the ground as every other thing is, never a small block one
+     * walks through.
+     */
+    private static boolean block(ItemStack stack) {
+        return stack.getItem() instanceof BlockItem;
+    }
+
+    /** A thing's size: a block's picture pressed flat (its depth, as the pack draws it, a hair). */
+    private static Vector3f scale(Thing t) {
+        return new Vector3f(SIZE, SIZE, block(t.left) ? SIZE * 0.04f : SIZE);
     }
 
     /** Standing: upright, sunk by {@link #SUNK}, a tool turned head up, everything leaning by its own hash. */
     private static Transformation standing(Thing t) {
-        if (cube(t.left)) {
-            return lying(t, t.lift + 0.02f);
-        }
         Item item = t.left.getItem();
         boolean tool = item instanceof TieredItem || item instanceof TridentItem || item instanceof MaceItem;
         // A tool's picture runs corner to corner: an eighth of a turn stands it on its handle.
@@ -741,7 +746,7 @@ final class ShoreCaches {
         Quaternionf turn = new Quaternionf().rotationY((float) (2 * Math.PI * unit(t.seed, 5))).rotateX(lean)
                 .rotateZ(roll);
         return new Transformation(new Vector3f(0, t.lift + SIZE * (0.5f - SUNK) * (tool ? 1.3f : 1), 0), turn,
-                new Vector3f(SIZE, SIZE, SIZE), null);
+                scale(t), null);
     }
 
     /** Lying: nearly flat, one edge a little in the ground, turned its own way. */
@@ -751,16 +756,10 @@ final class ShoreCaches {
 
     private static Transformation lying(Thing t, float up) {
         float yaw = (float) (2 * Math.PI * unit(t.seed, 6));
-        if (cube(t.left)) {
-            // A small block (half the size of a flat thing's picture), a little sunk and askew.
-            Quaternionf turn = new Quaternionf().rotationY(yaw).rotateX((float) Math.toRadians(16 * (unit(t.seed, 7) - 0.5)));
-            return new Transformation(new Vector3f(0, up + SIZE * 0.25f - 0.05f, 0), turn, new Vector3f(SIZE, SIZE, SIZE),
-                    null);
-        }
         float tilt = (float) Math.toRadians(6 + 12 * unit(t.seed, 7));
         Quaternionf turn = new Quaternionf().rotationY(yaw).rotateX((float) (-Math.PI / 2) + tilt);
         return new Transformation(new Vector3f(0, up + 0.03f + SIZE * 0.25f * (float) Math.sin(tilt), 0), turn,
-                new Vector3f(SIZE, SIZE, SIZE), null);
+                scale(t), null);
     }
 
     /** As it will lie, but under the ground, out of sight: where it rises from. */
