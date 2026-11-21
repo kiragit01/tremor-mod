@@ -57,29 +57,38 @@ class GripTest {
         while (crack.run()) {
             assertEquals(Grip.LIT, crack.look(0));
         }
-        assertTrue(crack.ready());
+        assertEquals(3, crack.shown());
         assertEquals(Grip.MARKED, crack.look(2));
         assertFalse(crack.strike());
         assertEquals(Grip.BURST, crack.look(0));
         assertEquals(Grip.LIT, crack.look(1));
-        assertFalse(crack.strike());
-        assertEquals(Grip.LIT, crack.look(2));
-        assertTrue(crack.mend(), "a small one mends it");
-        assertEquals(1, crack.burst());
-        assertEquals(Grip.LIT, crack.look(1));
-        assertEquals(Grip.MARKED, crack.look(2));
+        // Mended from the bottom up: the marked point goes out first, then the burst one grows back lit, then shut.
         assertTrue(crack.mend());
-        assertTrue(crack.mend(), "none burst: the crack shuts");
+        assertEquals(Grip.WHOLE, crack.look(2));
+        assertEquals(Grip.LIT, crack.look(1));
+        assertTrue(crack.mend());
+        assertEquals(0, crack.burst());
+        assertEquals(Grip.LIT, crack.look(0));
+        assertEquals(Grip.WHOLE, crack.look(1));
+        assertTrue(crack.ready(), "the lit point can still be struck while it is mended");
+        assertFalse(crack.strike());
+        assertEquals(Grip.WHOLE, crack.look(1), "struck, the crack splits on down: not at once");
+        assertTrue(crack.run());
+        assertEquals(Grip.LIT, crack.look(1));
+        assertTrue(crack.mend());
+        assertTrue(crack.mend(), "only the lit top one left: it swells shut");
         assertFalse(crack.open());
         for (int i = 0; i < 3; i++) {
             assertEquals(Grip.WHOLE, crack.look(i));
         }
         crack.split();
         while (crack.run()) {
-            assertTrue(crack.look(0) == Grip.LIT);
+            assertEquals(Grip.LIT, crack.look(0));
         }
         assertFalse(crack.strike());
+        crack.run();
         assertFalse(crack.strike());
+        crack.run();
         assertTrue(crack.strike(), "the bottom one: it breaks away");
         assertTrue(crack.gone());
         assertFalse(crack.mend(), "gone is gone");

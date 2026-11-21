@@ -44,8 +44,8 @@ public final class AvalancheClient {
     static final double SHAKE_SETTLE = 0.15;
     /** So much dust a tick at the full swell, and crumbs (a share of one a tick). */
     static final double DUST = 7, CRUMBS = 0.6;
-    /** Dust falls this far either side of the way's line (blocks): across the tunnel. */
-    static final double ACROSS = 1.6;
+    /** Dust falls this far either side of the way's line (blocks): across the tunnel; in the heart's cave, this far round the player. */
+    static final double ACROSS = 1.6, CAVE_ACROSS = 6;
     /** Crumbs fall within this far ahead of the front (points of the way): the roof breaking up where it closes. */
     static final double CRUMBS_AHEAD = 3;
 
@@ -102,6 +102,9 @@ public final class AvalancheClient {
         swell = Avalanche.ease(swell, closing != null ? 1 : 0, 0.05);
         double s = Avalanche.smooth(swell), distance = eye.distanceTo(new Vec3(frontX, frontY, frontZ));
         aimShake = s * Avalanche.shake(distance);
+        if (closing != null && closing.takenAt != Long.MIN_VALUE) {
+            aimShake = Math.max(aimShake, Avalanche.quake((now - closing.takenAt) / 20.0)); // the place shudders once
+        }
         rumble(mc, level, closing != null);
         if (closing != null) {
             dust(mc, level, closing, s);
@@ -163,6 +166,7 @@ public final class AvalancheClient {
         RandomSource random = level.random;
         int at = shape.chased(mc.player.getX() - known.x, mc.player.getY() - known.y, mc.player.getZ() - known.z, 6);
         double ahead = at == LairShape.HEART ? known.front : at;
+        boolean cave = at == LairShape.HEART; // still by the heart: its own roof sheds dust all round them
         int falls = (int) Math.floor(DUST * s * share + random.nextDouble());
         int all = falls + (random.nextDouble() < CRUMBS * s * share ? 1 : 0);
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -170,9 +174,11 @@ public final class AvalancheClient {
             boolean crumb = k >= falls;
             double point = Avalanche.dust(known.front, crumb ? Math.min(ahead, known.front + CRUMBS_AHEAD) : ahead,
                     random.nextDouble());
-            double[] p = shape.route.get((int) Math.min(shape.route.size() - 1, Math.round(point)));
-            int cx = (int) Math.floor(p[0] + 0.5 + (random.nextDouble() * 2 - 1) * ACROSS);
-            int cz = (int) Math.floor(p[2] + 0.5 + (random.nextDouble() * 2 - 1) * ACROSS);
+            double[] p = cave && !crumb ? new double[]{mc.player.getX() - known.x - 0.5, mc.player.getY() - known.y,
+                    mc.player.getZ() - known.z - 0.5} : shape.route.get((int) Math.min(shape.route.size() - 1, Math.round(point)));
+            double across = cave && !crumb ? CAVE_ACROSS : ACROSS;
+            int cx = (int) Math.floor(p[0] + 0.5 + (random.nextDouble() * 2 - 1) * across);
+            int cz = (int) Math.floor(p[2] + 0.5 + (random.nextDouble() * 2 - 1) * across);
             int roof = shape.roofNear(cx, (int) Math.floor(p[1]), cz);
             if (roof == Integer.MIN_VALUE) {
                 continue;

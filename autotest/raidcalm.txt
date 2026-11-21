@@ -5,6 +5,7 @@
 # dug 3 blocks into the heart cave's far wall (not out: followed and caught). Raid 2: water set in the way, a torch set
 # in it beforehand, a fast stair dug up out of the descent (out under the sky), the closing taking the water. Raid 3:
 # the same stair dug slowly (caught off the way). Raid 4: death in the lair with the node, keepInventory off.
+# Each raid is run on to its node by steps (/tremor worldlair skip 99: the grip cracked and broken away finger by finger).
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidcalm.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -92,7 +93,7 @@ log --- C: the node, and a pocket 3 blocks into the heart cave's far wall
 cmd tremor worldlair go
 cmd execute at @s run fill ~2 ~ ~-1 ~4 ~5 ~1 minecraft:air
 wait 10
-cmd tremor worldlair skip 240
+cmd tremor worldlair skip 99
 waitfor 900 worldlair: LOOSE
 wait 56
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
@@ -121,7 +122,7 @@ cmd tremor worldlair go
 wait 60
 cmd tremor worldlair raid
 wait 20
-cmd tremor worldlair skip 281
+cmd tremor worldlair skip 99
 waitfor 900 worldlair: LOOSE
 wait 56
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
@@ -193,7 +194,7 @@ cmd tremor worldlair go
 wait 60
 cmd tremor worldlair raid
 wait 20
-cmd tremor worldlair skip 281
+cmd tremor worldlair skip 99
 waitfor 900 worldlair: LOOSE
 wait 56
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
@@ -268,7 +269,7 @@ cmd give @s minecraft:apple 5
 cmd give @s minecraft:iron_pickaxe 1
 cmd tremor worldlair raid
 wait 20
-cmd tremor worldlair skip 281
+cmd tremor worldlair skip 99
 waitfor 900 worldlair: LOOSE
 wait 56
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]

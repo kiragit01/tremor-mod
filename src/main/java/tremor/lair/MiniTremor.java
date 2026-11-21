@@ -32,17 +32,23 @@ import tremor.sound.TremorSounds;
 public final class MiniTremor extends Crawler {
     static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(MiniTremor.class,
             EntityDataSerializers.INT);
-    public static final int UNDER = 0, UP = 1, BURST = 2, SINK = 3;
+    public static final int UNDER = 0, UP = 1, BURST = 2, SINK = 3, MEND = 4;
     /** It goes back under for good this long after it is called back (ticks). */
     public static final int SINK_TICKS = 20;
 
-    /** Client: the tick count at which its state last changed, and how long the state before had lasted then. */
-    private int clientSince, lastAge;
+    /** Client: the tick count at which its state last changed, how long the state before had lasted then, and which it was. */
+    private int clientSince, lastAge, clientState, lastState;
     // ---- the lair's, on the server ----
     UUID target;
     int lair, wave;
     private int stateTicks, rest, stuck;
     private boolean burrowed, away;
+    /**
+     * Whether it goes to mend the grip's open crack once there is one; where it comes up to mend it, and the finger's
+     * foot it mends (set by its lair each tick; null: it goes for its player).
+     */
+    boolean mender;
+    BlockPos mendAt, mendTo;
     /** Walled in this long (ticks), it goes through the rock; there it crawls at this share of its pace. */
     static final int STUCK_TICKS = 20;
     static final double BURROW_PACE = 0.8;
@@ -64,7 +70,9 @@ public final class MiniTremor extends Crawler {
         if (STATE.equals(key)) {
             lastAge = tickCount - clientSince;
             clientSince = tickCount;
-            if (level().isClientSide && state() == UP) {
+            lastState = clientState;
+            clientState = state();
+            if (level().isClientSide && (state() == UP || state() == MEND)) {
                 crumbs(10, 0.18);
             }
         }
@@ -84,6 +92,11 @@ public final class MiniTremor extends Crawler {
         return lastAge;
     }
 
+    /** Client: whether it was mending when it was struck (else it was up biting). */
+    public boolean struckMending() {
+        return lastState == MEND;
+    }
+
     private void setState(int state) {
         entityData.set(STATE, state);
         stateTicks = 0;
@@ -94,7 +107,7 @@ public final class MiniTremor extends Crawler {
      * its bite first (its clump would vanish at once).
      */
     void sinkAway() {
-        if (state() == UP) {
+        if (state() == UP || state() == MEND) {
             away = true;
         } else if (state() != BURST && state() != SINK) {
             setState(SINK);
@@ -105,7 +118,8 @@ public final class MiniTremor extends Crawler {
     @Override
     public boolean isPickable() {
         int age = stateAge();
-        return state() == UP && age >= RaidRules.HIT_FROM && age <= RaidRules.HIT_UNTIL && !isRemoved();
+        return (state() == UP && age <= RaidRules.HIT_UNTIL || state() == MEND && age <= RaidRules.MEND_TICKS - 3)
+                && age >= RaidRules.HIT_FROM && !isRemoved();
     }
 
     @Override
@@ -153,6 +167,7 @@ public final class MiniTremor extends Crawler {
                 }
             }
             case UP -> up(level);
+            case MEND -> mend(level);
             default -> under(level);
         }
     }
@@ -172,6 +187,10 @@ public final class MiniTremor extends Crawler {
         }
         if (rest > 0) {
             rest--;
+        }
+        if (mendAt != null) {
+            toMend(level);
+            return;
         }
         double dx = player.getX() - getX(), dz = player.getZ() - getZ(), d = Math.hypot(dx, dz);
         double dy = player.getY() - getY();
@@ -238,6 +257,38 @@ public final class MiniTremor extends Crawler {
         }
         setPos(nx, ny, nz);
         setYRot((float) Math.toDegrees(Math.atan2(-bx, bz)));
+    }
+
+    /** It crawls under the floor to where it mends the grip, and comes up there against the finger. */
+    private void toMend(ServerLevel level) {
+        double tx = mendAt.getX() + 0.5, tz = mendAt.getZ() + 0.5, dx = tx - getX(), dz = tz - getZ(), d = Math.hypot(dx, dz);
+        if (d < 0.3) {
+            if (rest == 0) {
+                setPos(tx, mendAt.getY(), tz);
+                if (mendTo != null) {
+                    setYRot((float) Math.toDegrees(Math.atan2(-(mendTo.getX() + 0.5 - tx), mendTo.getZ() + 0.5 - tz)));
+                }
+                setState(MEND);
+                level.playSound(null, getX(), getY(), getZ(), TremorSounds.PULL.get(), SoundSource.HOSTILE, 0.9F, 1.1F);
+            }
+            return;
+        }
+        double step = Math.min(d, RaidRules.miniSpeed(wave));
+        double nx = getX() + dx / d * step, nz = getZ() + dz / d * step;
+        Double ny = floor(level, nx, getY(), nz);
+        setPos(nx, ny != null ? ny : getY() + (mendAt.getY() - getY()) * 0.2, nz); // under a root or the mound: on through
+        setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
+    }
+
+    /** Up against the grip, mending: once it has been long enough, the crack goes back a step; then it goes under. */
+    private void mend(ServerLevel level) {
+        if (stateTicks >= RaidRules.MEND_TICKS) {
+            if (!away && mendAt != null) {
+                WorldLairs.mended(level, this);
+            }
+            setState(away ? SINK : UNDER);
+            rest = RaidRules.REST_TICKS / 2;
+        }
     }
 
     /** Up out of the ground: it bites once at the height of its rise, then sinks back and rests. */

@@ -588,8 +588,6 @@
   "tremor.configuration.worldLair.sleepers": "Спящих треморов вокруг сердца",
   "tremor.configuration.worldLair.sentries": "Спящих треморов в каждой из остальных пещер",
   "tremor.configuration.worldLair.caches": "Карманов с тайником",
-  "tremor.configuration.worldLair.raidSeconds": "Длина рейда (секунды)",
-  "tremor.configuration.worldLair.waves": "Волн в рейде",
   "tremor.configuration.worldLair.cleansedDays": "После рейда без треморов рядом (дни)",
   "tremor.configuration.worldLair.cleansedDistance": "...в пределах (блоки)"
 }

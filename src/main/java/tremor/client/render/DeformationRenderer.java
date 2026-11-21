@@ -1603,6 +1603,9 @@ public final class DeformationRenderer {
         if (ground == null) {
             ground = tremor.client.awakening.ThumpRing.frame(gameTime); // a thumper's blow
         }
+        if (ground == null) {
+            ground = tremor.client.lair.LairHeave.frame(gameTime); // a lair's heart cave flinching as its node is taken
+        }
         if (ground == null || !nearCamera(ground)) {
             zone.release();
             return null;

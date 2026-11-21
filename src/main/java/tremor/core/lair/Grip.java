@@ -96,13 +96,14 @@ public final class Grip {
     }
 
     /**
-     * A finger's crack as the raid goes: shut, or open with so many of its points burst from the top (the next lit,
-     * those under it marked); it runs down the finger a point at a time as it opens ({@link #run}).
+     * A finger's crack as the raid goes: shut, or open down to so many of its points (it runs down a point at a time
+     * as it splits) with so many burst from the top, the next lit, those under it marked. Struck, the lit point bursts
+     * and the crack splits on down; mended, it goes back from the bottom up: the marked points go out, then the burst
+     * ones grow back (the lowest lit again), and last the lit top one: shut.
      */
     public static final class Crack {
         public final int points;
-        /** Whether it is open; how many of its points have burst (from the top); how far down it has run yet. */
-        private boolean open, gone;
+        private boolean open, gone, opening;
         private int burst, shown;
 
         public Crack(int points) {
@@ -122,54 +123,63 @@ public final class Grip {
             return burst;
         }
 
-        /** How many of its points the crack has run down to yet, from the top. */
+        /** How many of its points the crack has run down to, from the top. */
         public int shown() {
             return shown;
         }
 
-        /** Whether it is open and has run all the way down: its lit point can be struck. */
+        /** Whether its lit point shows: it can be struck. */
         public boolean ready() {
-            return open && !gone && shown >= points;
+            return open && !gone && burst < shown;
         }
 
         /** A crack opens down the finger, from its top: nothing of it burst. */
         public void split() {
             if (!gone) {
                 open = true;
+                opening = true;
                 burst = 0;
                 shown = 0;
             }
         }
 
-        /** It runs a point further down as it opens; whether it did. */
+        /** It runs a point further down while it splits; whether it did. */
         public boolean run() {
-            if (!open || gone || shown >= points) {
+            if (!open || gone || !opening || shown >= points) {
+                opening = false;
                 return false;
             }
             shown++;
+            opening = shown < points;
             return true;
         }
 
-        /** The lit point is struck: it bursts; whether the finger breaks away with it (that was its bottom point). */
+        /** The lit point is struck: it bursts and the crack splits on down; whether the finger breaks away (its bottom point). */
         public boolean strike() {
             if (!ready()) {
                 return false;
             }
             burst++;
             gone = burst >= points;
+            opening = !gone;
             return gone;
         }
 
         /**
-         * A small one mends it a step: the lowest burst point grows shut and is the lit one again (the one lit
-         * under it goes back to waiting), or, none burst, the crack shuts; whether anything was mended.
+         * A small one mends it a step from the bottom up: its lowest marked point goes out; none marked, its lowest
+         * burst point grows back and is the lit one (the lit one under it goes out); only the lit top one left, the
+         * crack swells shut. Whether anything was mended.
          */
         public boolean mend() {
             if (!open || gone) {
                 return false;
             }
-            if (burst > 0) {
+            opening = false;
+            if (shown > burst + 1) {
+                shown--;
+            } else if (burst > 0) {
                 burst--;
+                shown = burst + 1;
             } else {
                 open = false;
                 shown = 0;

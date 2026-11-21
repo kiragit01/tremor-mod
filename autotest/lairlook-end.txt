@@ -1,8 +1,8 @@
 # The lair in the world, second version (proto/lairlook), its caches and the raid's end, filmed as a player sees it:
 # the lair of lairlook-film.txt carved in the meadow's stone (the game log tells how many caches were laid and how
 # many stacks they hold); each pocket seen from inside with night vision (c_1 to c_3); torches put down along the way;
-# the raid begun by command and its clock run on to the finale, seen from a few blocks off the heart: the sleepers
-# come in under the floor, the big one rises where the heart stood, the heart is torn off its stalk (f_*); the node
+# the raid begun by command and run on by steps (/tremor worldlair skip: each finger of the grip cracked and its points
+# burst, the fingers tearing away) to the heart letting go, seen from a few blocks off the heart (f_*); the node
 # taken (every other dropped thing of the world removed first, so that the nearest one is the node), and the run out on foot
 # through the caves and up the descent with the lair closing behind, a look back on the way (g_*); the mouth shutting
 # behind the runner, seen from over the meadow (h_*). Last, as in lairlook-film.txt, a lair of the old kind with its
@@ -83,10 +83,10 @@ cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 4 true
 cmd tremor worldlair go
 wait 60
-log --- the finale
+log --- the grip broken by steps, the node falling out
 cmd tremor worldlair raid
 wait 20
-cmd tremor worldlair skip 281
+cmd tremor worldlair skip 99
 every 2 f_
 waitfor 900 worldlair: LOOSE
 wait 56

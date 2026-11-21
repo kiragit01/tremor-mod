@@ -9,13 +9,26 @@ import org.junit.jupiter.api.Test;
 
 class AvalancheTest {
     @Test
-    void theShakeGrowsFromADozenBlocksToTheRunnersBack() {
+    void theShakeComesOnlyWhenTheFrontReallyClosesIn() {
         assertEquals(0, Avalanche.shake(Avalanche.SHAKE_FROM));
-        assertEquals(0, Avalanche.shake(13)); // a sprint keeps the front 13 points behind: no shake
+        assertEquals(0, Avalanche.shake(Closing.NEAR + 1)); // a runner holding their lead feels nothing
+        assertTrue(Avalanche.shake(Closing.NEAR) < 0.15, "a surge's nearest: a faint tremble");
+        assertTrue(Avalanche.shake(3) > 0.5, "a slip: plainly");
         assertEquals(1, Avalanche.shake(Avalanche.SHAKE_FULL));
         assertEquals(1, Avalanche.shake(0));
         for (double d = 0; d < 20; d += 0.25) {
             assertTrue(Avalanche.shake(d + 0.25) <= Avalanche.shake(d), "nearer, never weaker: " + d);
+        }
+    }
+
+    @Test
+    void theNodeTakenThePlaceShuddersOnceAndCalms() {
+        assertEquals(0, Avalanche.quake(0));
+        assertTrue(Avalanche.quake(0.5) > 0.7 * Avalanche.QUAKE, "at once");
+        assertEquals(0, Avalanche.quake(Avalanche.QUAKE_SECONDS), 1e-9);
+        assertEquals(0, Avalanche.quake(10), 1e-9);
+        for (double t = 0.5; t < 4; t += 0.05) {
+            assertTrue(Avalanche.quake(t + 0.05) <= Avalanche.quake(t) + 1e-9, "dying away evenly: " + t);
         }
     }
 

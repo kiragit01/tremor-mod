@@ -1,0 +1,72 @@
+# raidnode: the heart's cave after a return from the trial: no heart is heard where there is none (the owner,
+# 2026-11-21: "после прохождения тут.. пусто, но есть звук сердца вроде, но его то нет"). The raid run on by command
+# to the node, the node taken, the player stays by the socket until the closing shuts the heart's cave on them; the
+# trial takes them; they leave it by command and are back in the cave; every sound the client is asked to play there
+# for 30 s is reported (SOUND lines), then the same in the cave of a lair never raided for comparison. The test bed of
+# lairlook-end.txt.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-heart.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+hud off
+log --- the raid run on to the node; taken; the player stays by the socket
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 40
+log --- a lair asleep: what is heard in its heart's cave (for comparison)
+sounds on
+wait 200
+sounds off
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+waitfor 100 worldlair: ESCAPE
+cmd tremor worldlair go
+waitfor 600 worldlair: CAUGHT
+cmd tremor worldlair list
+wait 300
+log --- out of the trial by command: back where they were taken
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 100
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor worldlair list
+log --- every sound in the emptied heart's cave for 30 s
+sounds on
+wait 600
+sounds off
+cmd tremor worldlair list
