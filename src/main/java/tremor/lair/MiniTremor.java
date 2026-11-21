@@ -147,7 +147,31 @@ public final class MiniTremor extends Crawler {
         return true;
     }
 
-    /** Struck while up: its blocks fly apart and it is gone. */
+    /** How far a resonance arrow's pulse bursts the small ones (blocks): a strike over an area, through the ground too. */
+    public static final double RESONANCE_REACH = 4;
+
+    /**
+     * A resonance arrow's pulse at {@code at} (the owner, 2026-11-21: an area strike that kills several at once, even
+     * under the ground): every small one within {@link #RESONANCE_REACH} of it bursts, up, mending, waiting under the
+     * floor to rise or going through the rock; whether any did. Sleepers and the tremors it leaves be.
+     */
+    public static boolean resonate(ServerLevel level, net.minecraft.world.phys.Vec3 at) {
+        int n = 0, under = 0;
+        for (MiniTremor mini : level.getEntitiesOfClass(MiniTremor.class,
+                new net.minecraft.world.phys.AABB(at, at).inflate(RESONANCE_REACH),
+                m -> m.position().distanceTo(at) <= RESONANCE_REACH && m.state() != BURST && m.state() != SINK)) {
+            under += mini.state() == UNDER ? 1 : 0;
+            mini.burst();
+            n++;
+        }
+        if (n > 0) {
+            tremor.Tremor.LOGGER.info("A resonance arrow's pulse bursts {} small one(s) within {} blocks, {} of them under "
+                    + "the ground", n, RESONANCE_REACH, under);
+        }
+        return n > 0;
+    }
+
+    /** Struck while up (or by a resonance arrow's pulse, anywhere): its blocks fly apart and it is gone. */
     private void burst() {
         setState(BURST);
         if (level() instanceof ServerLevel level) {

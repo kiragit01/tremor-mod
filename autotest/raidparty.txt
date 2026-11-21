@@ -5,10 +5,12 @@
 # 647 54 630); Dev respawns at 600 101 680, outside the raid's zone (68 blocks from the heart cave's middle, off the way)
 # but near enough for the lair to stay awake.
 # Raid A: Dev alone: wave 1's size, as ever (3); a small one mends the crack: the heart gains strength (a harder beat,
-# one more small one out of a sleeper, 4 about). Raid B: Dev and Ally: wave 1 (5); Dev dies: Ally goes on with the raid,
-# the small ones go for Ally, the crack opens by Ally; Dev comes back, Ally dies: Dev goes on with it; wave 2 with Dev
-# alone (4); Dev dies alone: the raid fails and the lair sleeps again. Raid C: Dev, Ally and Bea: wave 1 (6), then on
-# by steps, each wave counted as it begins (8, 10, 12). The game log says each wave's size and who is in the raid.
+# one more small one out of a sleeper, 4 about); a resonance arrow shot into the floor by Dev's feet among them: every
+# small one within 4 blocks bursts, those under the ground too (frames z_, every tick, at the nearest of them). Raid B:
+# Dev and Ally: wave 1 (5); Dev dies: Ally goes on with the raid, the small ones go for Ally, the crack opens by Ally;
+# Dev comes back, Ally dies: Dev goes on with it; wave 2 with Dev alone (4); Dev dies alone: the raid fails and the
+# lair sleeps again. Raid C: Dev, Ally and Bea: wave 1 (6), then on by steps, each wave counted as it begins (8, 10,
+# 12). The game log says each wave's size and who is in the raid.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidparty.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -61,6 +63,15 @@ log --- a small one mends the crack: the heart gains strength, a harder beat and
 waitfor 900 worldlair: STRONGER
 cmd tremor worldlair list
 wait 100
+log --- a resonance arrow into the floor by Dev's feet among the small ones: each within 4 blocks bursts, under the ground too
+lookat lair mini
+wait 10
+every 1 z_
+cmd execute at @s run summon minecraft:arrow ~0.7 ~0.8 ~0.7 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+wait 30
+every 0 z_
+lookat lair off
+cmd tremor worldlair list
 cmd tremor worldlair reset
 wait 60
 log --- RAID B: Dev and Ally (in the heart's cave beyond its first sleeper): wave 1 of 5
