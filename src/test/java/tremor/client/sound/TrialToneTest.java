@@ -21,6 +21,14 @@ class TrialToneTest {
     }
 
     @Test
+    void theBodysPassingIsAlwaysAtItsLoudestOnceItSwelled() {
+        for (double s = TrialTone.PASS_LOUD_FROM; s < 120; s += 0.05) {
+            assertTrue(TrialTone.passLoud(s) >= 1, "no take at its loudest " + s + " s in");
+        }
+        assertEquals(0, TrialTone.passLoud(1), "the first swells in");
+    }
+
+    @Test
     void theWaveIsHeardByItsNearness() {
         assertEquals(0, TrialTone.waveFar(TrialTone.WAVE_HEARD));
         assertEquals(0, TrialTone.waveFar(400));
