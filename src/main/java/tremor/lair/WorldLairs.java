@@ -146,6 +146,10 @@ public final class WorldLairs {
         /** The closing's longest tick so far (ns) and the most of its cells sliding or waiting at once. */
         long worst;
         int most;
+        /** The node's carrier is out with it, or was taken, while others were still in the lair. */
+        boolean carrierOut, carrierTaken;
+        /** A script's test players in the lair as it closes: each a point of the way where one stands still. */
+        final List<Double> ghosts = new ArrayList<>();
         /** How far along the way out the closing has come (points of the shape's route). */
         double front;
         /** The front as its players were last told of it ({@link #front}; 0: not closing). */
@@ -770,6 +774,7 @@ public final class WorldLairs {
                     near |= about(lair, shape, player.getX(), player.getZ(), ACTIVE);
                 }
                 Live live = lives.get(lair.id);
+                near |= live != null && !live.ghosts.isEmpty(); // a script's test players keep it awake as players do
                 if (near && live == null) {
                     live = new Live(level.dimension(), lair.id);
                     live.shape(shape, lair.seed);
@@ -1489,6 +1494,7 @@ public final class WorldLairs {
         live.closeOrder = closeOrder(level, lair, live);
         live.worst = System.nanoTime() - begun; // its flood worked out, at the take
         live.most = 0;
+        live.carrierOut = live.carrierTaken = false;
         live.front = live.shape.foot - tremor.core.lair.Closing.RUN_UP;
         unglow(level, live);
         List<SleeperEntity> all = new ArrayList<>(live.sleepers);
@@ -1816,6 +1822,10 @@ public final class WorldLairs {
      * caves and up the descent; caught, the trial takes them; out at the top, they have it.
      */
     private static void finale(ServerLevel level, Lair lair, Live live, long now) {
+        if (live.phase == Phase.ESCAPE && (live.carrierOut || live.carrierTaken)) {
+            others(level, lair, live, now, null);
+            return;
+        }
         ServerPlayer player = runner(level, lair, live);
         if (player == null) {
             // Dead or gone (far, another dimension, a spectator) with the node loose or in hand: the creature keeps it.
@@ -1844,8 +1854,10 @@ public final class WorldLairs {
         Double mine = closesAt(lair, live, player);
         int at = mine != null ? (int) Math.floor(mine) : chased;
         long t = now - live.escapeAt - tremor.core.lair.Closing.SET_OUT;
+        // Several in it (the owner, 2026-11-21): its pace follows the one furthest behind, not the node's carrier.
+        int pace = Math.min(at, behind(level, lair, live, player));
         if (t >= 0) {
-            live.front = tremor.core.lair.Closing.step(live.front, at, t, live.front >= shape.descent ? CLIMB_SPEED
+            live.front = tremor.core.lair.Closing.step(live.front, pace, t, live.front >= shape.descent ? CLIMB_SPEED
                     : CLOSE_SPEED, (lair.seed & 0xFFFF) / 65536.0 * 2 * Math.PI);
             // The heart's cave squeezes in over its run-up: its thousands of cells as fast as the front crosses it.
             long begun = System.nanoTime();
@@ -1857,24 +1869,111 @@ public final class WorldLairs {
                         + "%d sliding or waiting at most): its front at point %.1f, %s at %s", lair.id, t / 20,
                         live.worst / 1e6, live.most, live.front, player.getGameProfile().getName(), chased == LairShape.HEART
                         ? String.format(Locale.ROOT, "the heart's cave, %.1f ahead", (mine == null ? shape.foot : mine) - live.front)
-                        : String.format(Locale.ROOT, "point %d, %.1f ahead", at, (mine == null ? at : mine) - live.front)));
+                        : String.format(Locale.ROOT, "point %d, %.1f ahead", at, (mine == null ? at : mine) - live.front))
+                        + (pace < at ? String.format(Locale.ROOT, "; its pace by one behind at point %d", pace) : ""));
             }
         }
+        others(level, lair, live, now, player);
         if (mine != null ? live.front >= mine + 0.6 : tremor.core.lair.Closing.caught(live.front, at, shape.foot)) {
+            if (behind(level, lair, live, player) < Integer.MAX_VALUE) {
+                // Others are still in it: the trial takes the carrier and the node goes back, but it goes on closing,
+                // its task done, slowly, so they can get out on foot (with nothing).
+                live.carrierTaken = true;
+                caught(level, lair, live, player, now, "the lair closed on them, the node's carrier", false);
+                Tremor.LOGGER.info("Lair #{}: the node's carrier is taken with others still in it: it closes on slowly,"
+                        + " {} points a second", lair.id, SLOWED * 20);
+                return;
+            }
             caught(level, lair, live, player, now, chased == LairShape.HEART ? String.format(Locale.ROOT,
                     "its heart's cave squeezed in on them at %.0f %.0f %.0f", player.getX(), player.getY(), player.getZ())
                     : way == Integer.MIN_VALUE || way < shape.foot ? String.format(Locale.ROOT,
                     "the lair closed on them off its way, at %.0f %.0f %.0f", player.getX(), player.getY(), player.getZ())
-                    : "the lair closed on them");
+                    : "the lair closed on them", true);
         } else if (way >= shape.route.size() - 4 || open(level, player)) {
             // Out means out: at the mouth, or under the open sky (out of a shaft of their own, faster than the closing).
             Tremor.LOGGER.info("Lair #{}: {} is out with {} ({}), {} s after taking it", lair.id,
                     player.getGameProfile().getName(), holds(player, lair.id) ? "the node" : "nothing",
                     way >= shape.route.size() - 4 ? "at the mouth" : String.format(Locale.ROOT, "under the sky at %.0f %.0f %.0f",
                             player.getX(), player.getY(), player.getZ()), (now - live.escapeAt) / 20);
-            over(level, lair, live, now, "out", true);
             status(level, "worldlair: OUT");
+            if (behind(level, lair, live, player) < Integer.MAX_VALUE) {
+                // The owner, 2026-11-21: by the last one out of it; the faster closing to the mouth once nobody is in it.
+                live.carrierOut = true;
+                Tremor.LOGGER.info("Lair #{}: the node is out, others still in it: it closes on by them", lair.id);
+                return;
+            }
+            over(level, lair, live, now, "out", true);
         }
+    }
+
+    /** The closing's pace once the node's carrier is taken, its task done (points a tick): a walk outruns it. */
+    static final double SLOWED = 0.04;
+
+    /**
+     * The point of the way of the one furthest behind of the others in the lair (players whose cell the closing takes,
+     * and a script's test players, {@link Live#ghosts}), {@code carrier} apart; MAX_VALUE if there is none.
+     */
+    static int behind(ServerLevel level, Lair lair, Live live, ServerPlayer carrier) {
+        int least = Integer.MAX_VALUE;
+        for (ServerPlayer p : level.players()) {
+            boolean gone = p == carrier || p.isSpectator() || !p.isAlive() || p.getUUID().equals(live.runner)
+                    && (live.carrierTaken || live.carrierOut) || tremor.depth.TrialRuns.of(p) != null;
+            Double at = gone ? null : closesAt(lair, live, p);
+            if (at != null) {
+                least = Math.min(least, (int) Math.floor(at));
+            }
+        }
+        for (double ghost : live.ghosts) {
+            least = Math.min(least, (int) Math.floor(ghost));
+        }
+        return least;
+    }
+
+    /**
+     * The others in the lair while it closes: each taken by the trial as the closing reaches the cell they stand in (with
+     * nothing: no node waits for them after it), a test player as it reaches its point; once the carrier is out or
+     * taken ({@code carrier} null), its front goes on by the one furthest behind (slowly if the carrier was taken),
+     * and when nobody is left in it the run is over: the rest closes to the mouth, the faster way, if the node is out.
+     */
+    private static void others(ServerLevel level, Lair lair, Live live, long now, ServerPlayer carrier) {
+        if (carrier == null) {
+            int pace = behind(level, lair, live, null);
+            if (pace == Integer.MAX_VALUE) {
+                over(level, lair, live, now, live.carrierOut ? "out, and nobody left in it" : "its carrier taken, and"
+                        + " nobody left in it", live.carrierOut);
+                return;
+            }
+            long t = now - live.escapeAt - tremor.core.lair.Closing.SET_OUT;
+            live.front = live.carrierTaken ? live.front + SLOWED : tremor.core.lair.Closing.step(live.front, pace, t,
+                    live.front >= live.shape.descent ? CLIMB_SPEED : CLOSE_SPEED, (lair.seed & 0xFFFF) / 65536.0 * 2 * Math.PI);
+            close(level, lair, live, now, CLOSE_CELLS);
+            if (t % 20 == 0) {
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair #%d: the closing %d s on, its carrier %s: its front at"
+                        + " point %.1f, by the one behind at point %d", lair.id, t / 20, live.carrierOut ? "out" : "taken",
+                        live.front, pace));
+            }
+        }
+        for (ServerPlayer p : List.copyOf(level.players())) {
+            boolean gone = p == carrier || p.isSpectator() || !p.isAlive() || p.getUUID().equals(live.runner)
+                    && (live.carrierTaken || live.carrierOut) || tremor.depth.TrialRuns.of(p) != null; // out, or the trial has them
+            Double at = gone ? null : closesAt(lair, live, p);
+            if (at != null && live.front >= at + 0.6) {
+                TAKING.add(p.getUUID());
+                boolean taken = tremor.wasteland.Wasteland.enter(p, null, true);
+                TAKING.remove(p.getUUID());
+                Tremor.LOGGER.info("Lair #{}: {}, with it but not the node's, is caught (the lair closed on them at point"
+                        + " {}){}", lair.id, p.getGameProfile().getName(), String.format(Locale.ROOT, "%.1f", at),
+                        taken ? "; the trial takes them" : ", but the trial cannot take them now");
+            }
+        }
+        live.ghosts.removeIf(ghost -> {
+            boolean reached = live.front >= ghost + 0.6;
+            if (reached) {
+                Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair #%d: its test player at point %.1f is caught, its front "
+                        + "at %.1f", lair.id, ghost, live.front));
+            }
+            return reached;
+        });
     }
 
     /**
@@ -2202,7 +2301,7 @@ public final class WorldLairs {
      * (the wasteland, on into the Depth), as a lair's pool and the shards' ritual do; a win there still gives them the
      * node. If the trial cannot take them now, they keep it and are let go.
      */
-    static void caught(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now, String why) {
+    static void caught(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now, String why, boolean ends) {
         boolean had = takeNode(player, lair.id);
         TAKING.add(player.getUUID());
         boolean taken = tremor.wasteland.Wasteland.enter(player, null, true);
@@ -2219,7 +2318,9 @@ public final class WorldLairs {
             Tremor.LOGGER.info("Lair #{}: {} is caught ({}), but the trial cannot take them now: let go", lair.id,
                     player.getGameProfile().getName(), why);
         }
-        over(level, lair, live, now, why, false);
+        if (ends) {
+            over(level, lair, live, now, why, false);
+        }
     }
 
     /**
@@ -2239,6 +2340,7 @@ public final class WorldLairs {
         }
         live.phase = Phase.CLOSING;
         live.overAt = now;
+        live.ghosts.clear();
         unglow(level, live);
         int swept = sweepNodes(level, lair, live.shape); // a node left lying, thrown or dropped was not carried out
         ServerPlayer runner = live.runner == null ? null : level.getServer().getPlayerList().getPlayer(live.runner);
@@ -2681,6 +2783,8 @@ public final class WorldLairs {
                 .then(Commands.literal("skip").executes(ctx -> skip(ctx, 1))
                         .then(Commands.argument("steps", IntegerArgumentType.integer(0, 3600))
                                 .executes(ctx -> skip(ctx, IntegerArgumentType.getInteger(ctx, "steps")))))
+                .then(Commands.literal("ghost").then(Commands.argument("point", com.mojang.brigadier.arguments
+                        .DoubleArgumentType.doubleArg(0, 2000)).executes(WorldLairs::ghost)))
                 .then(Commands.literal("reset").executes(WorldLairs::reset))
                 .then(Commands.literal("list").executes(WorldLairs::list))
                 .then(Commands.literal("clear").executes(WorldLairs::clear));
@@ -2957,6 +3061,23 @@ public final class WorldLairs {
         int n = done;
         ctx.getSource().sendSuccess(() -> Component.literal("The raid went on " + n + " steps"), true);
         return n;
+    }
+
+    /**
+     * {@code /tremor worldlair ghost <point>}: a test player stands still at that point of the nearest lair's way while
+     * it closes (for the closing with several players in it); it goes when the closing reaches it or the run is over.
+     */
+    private static int ghost(CommandContext<CommandSourceStack> ctx) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Lair[] lair = new Lair[1];
+        Live live = nearestLive(ctx, player, lair);
+        if (live == null) {
+            return 0;
+        }
+        double point = com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "point");
+        live.ghosts.add(point);
+        ctx.getSource().sendSuccess(() -> Component.literal("A test player at point " + point + " of lair #" + lair[0].id), true);
+        return 1;
     }
 
     /** The nearest lair's raid fails at once: asleep again. */
