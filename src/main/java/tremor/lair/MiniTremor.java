@@ -37,13 +37,13 @@ public final class MiniTremor extends Entity {
     /** It goes back under for good this long after it is called back (ticks). */
     public static final int SINK_TICKS = 20;
 
-    /** Client: the tick count at which its state last changed. */
-    private int clientSince;
+    /** Client: the tick count at which its state last changed, and how long the state before had lasted then. */
+    private int clientSince, lastAge;
     // ---- the lair's, on the server ----
     UUID target;
     int lair, wave;
     private int stateTicks, rest, stuck;
-    private boolean burrowed;
+    private boolean burrowed, away;
     /** Walled in this long (ticks), it goes through the rock; there it crawls at this share of its pace. */
     static final int STUCK_TICKS = 20;
     static final double BURROW_PACE = 0.8;
@@ -63,6 +63,7 @@ public final class MiniTremor extends Entity {
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (STATE.equals(key)) {
+            lastAge = tickCount - clientSince;
             clientSince = tickCount;
             if (level().isClientSide && state() == UP) {
                 crumbs(10, 0.18);
@@ -79,14 +80,24 @@ public final class MiniTremor extends Entity {
         return level().isClientSide ? tickCount - clientSince : stateTicks;
     }
 
+    /** Client: how long it had been up when it was struck (its burst goes on from there). */
+    public int struckAt() {
+        return lastAge;
+    }
+
     private void setState(int state) {
         entityData.set(STATE, state);
         stateTicks = 0;
     }
 
-    /** Called back under the ground for good (the raid is over, or its sleeper rose). */
+    /**
+     * Called back under the ground for good (the raid is over, or its sleeper rose); one that is up goes down out of
+     * its bite first (its clump would vanish at once).
+     */
     void sinkAway() {
-        if (state() != BURST && state() != SINK) {
+        if (state() == UP) {
+            away = true;
+        } else if (state() != BURST && state() != SINK) {
             setState(SINK);
         }
     }
@@ -245,7 +256,7 @@ public final class MiniTremor extends Entity {
             }
         }
         if (stateTicks >= RaidRules.UP_TICKS) {
-            setState(UNDER);
+            setState(away ? SINK : UNDER);
             rest = RaidRules.REST_TICKS + random.nextInt(RaidRules.REST_TICKS + 1);
         }
     }

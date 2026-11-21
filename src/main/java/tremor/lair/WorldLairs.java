@@ -21,7 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.NbtUtils;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
@@ -32,7 +31,6 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Display;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
@@ -852,6 +850,7 @@ public final class WorldLairs {
     private static void onServerStopped(ServerStoppedEvent event) {
         LIVE.clear();
         NEXT_LOOK.clear();
+        SLIDES.clear(); // those still waiting for their turn hold the old level
         FORMING.clear(); // what was held loaded for them is not kept; a lair half carved is carved again next time
     }
 
@@ -1180,10 +1179,21 @@ public final class WorldLairs {
     static final double CLOSE_GAP = 13;
     /** No more cells than this close in a tick (in a cave the closing slows to what that allows). */
     static final int CLOSE_CELLS = 28;
-    /** A closing cell is shown sliding shut only this near a player (blocks); farther off it is simply there. */
-    static final double SLIDE_SEEN = 40;
-    /** A block closing the tunnel slides in out of the wall over this many ticks. */
-    static final int SLIDE_TICKS = 5;
+    /**
+     * A closing cell is shown sliding shut only this near a player (blocks); farther off it is simply there (a display
+     * is drawn no farther: its view range at the default entity distance).
+     */
+    static final double SLIDE_SEEN = 64;
+    /**
+     * A block closing the tunnel begins to slide in out of the wall within SLIDE_SPREAD ticks of its cell's turn, and
+     * slides over SLIDE_LEAST ticks and up to SLIDE_MORE more: each cell its own, patches of the wall out of step (never
+     * a whole stretch shut in a blink). The closing's front and its catching do not wait for them.
+     */
+    static final int SLIDE_SPREAD = 12, SLIDE_LEAST = 10, SLIDE_MORE = 10;
+    /** Its display stays this long over the block laid under it: a client draws the block once its section is built. */
+    static final int SLIDE_HOLD = 6;
+    /** A sleeper the closing has reached sinks into the ground over this long, and is gone (ticks). */
+    static final int COVERED_TICKS = 110;
     /** The node left lying this long, the tunnel begins to close all the same (ticks). */
     static final int LOOSE_WAIT = 30 * 20;
     /** The big one sinks away over this many ticks once it is all over. */
@@ -1207,8 +1217,12 @@ public final class WorldLairs {
     /** Who won the trial they were taken into by a lair: a node waits for them once they are home. */
     private static final Set<UUID> REWARDED = new HashSet<>();
 
-    /** A block sliding in to close the tunnel. */
-    private record Slide(ServerLevel level, BlockPos pos, BlockState state, Display.BlockDisplay shown, long at) {
+    /**
+     * A block sliding in to close the tunnel: its display joins at {@code at} in its place in the wall ({@code start}:
+     * its offset, size, turning axis and angle) and slides in over {@code ticks}.
+     */
+    private record Slide(ServerLevel level, BlockPos pos, BlockState state, Display.BlockDisplay shown, long at,
+                         int ticks, float[] start) {
     }
 
     private static final List<Slide> SLIDES = new ArrayList<>();
@@ -1533,8 +1547,8 @@ public final class WorldLairs {
 
     /**
      * The lair closes up to its front: each of its cells before that slides shut, but where someone is; no more than
-     * {@code most} in a tick (the front waits for them: in a cave it comes on slower). The sleepers it reaches are gone
-     * into the ground with it.
+     * {@code most} in a tick (the front waits for them: in a cave it comes on slower). The sleepers it reaches sink into
+     * the ground with it.
      */
     static void close(ServerLevel level, Lair lair, Live live, long now, int most) {
         int n = 0;
@@ -1556,10 +1570,18 @@ public final class WorldLairs {
         live.sentries.entrySet().removeIf(e -> {
             int[] s = live.shape.sleepers.get(e.getKey());
             Integer zone = live.shape.air.get(LairShape.key(s[0], s[1], s[2]));
+            SleeperEntity sentry = e.getValue();
             if (zone == null || zone >= live.front) {
                 return false;
             }
-            e.getValue().discard();
+            if (sentry.sunkAt < 0) {
+                sentry.sunkAt = now;
+                sentry.setMass(0); // its bump sinks away under the closing, not gone at once
+            }
+            if (now - sentry.sunkAt < COVERED_TICKS) {
+                return false;
+            }
+            sentry.discard();
             return true;
         });
     }
@@ -1574,9 +1596,9 @@ public final class WorldLairs {
 
     /**
      * One cell of the lair slides shut: the wall beside it swells into it (a display of the block), then is real.
-     * {@code heals}: of the mouth's bowl, which closes with the ground's own blocks from its sides (the meadow grown
-     * over again on {@code top}, a ragged black scar of the oil left in it: each block of the top black by the
-     * chance {@code scarred}, the most in the middle); elsewhere whatever wall is beside it.
+     * {@code heals}: of the mouth's bowl, which closes with the ground's own blocks from its sides (the meadow's dirt
+     * on {@code top}, its grass growing back over it, a ragged black scar of the oil left in it: each block of the top
+     * black by the chance {@code scarred}, the most in the middle); elsewhere whatever wall is beside it.
      */
     static void slide(ServerLevel level, BlockPos pos, long now, boolean heals, boolean top, double scarred) {
         net.minecraft.core.Direction from = null;
@@ -1594,7 +1616,7 @@ public final class WorldLairs {
                     if (there.isCollisionShapeFullBlock(level, n) && natural(there) && !there.isAir()
                             && !there.is(TremorBlocks.OILED_STONE.get())) {
                         from = d;
-                        state = scar ? state : there.is(Blocks.DIRT) ? Blocks.GRASS_BLOCK.defaultBlockState() : there;
+                        state = scar ? state : there.is(Blocks.GRASS_BLOCK) ? Blocks.DIRT.defaultBlockState() : there;
                     }
                 }
             }
@@ -1608,9 +1630,9 @@ public final class WorldLairs {
                 if (there.isCollisionShapeFullBlock(level, n) && !there.hasBlockEntity() && natural(there) && !there.isAir()
                         && (pass == 1 || !there.is(TremorBlocks.OILED_STONE.get()))) {
                     from = d;
-                    // Grass grows only on the top: under it the ground is dirt.
-                    state = there.is(Blocks.GRASS_BLOCK) && !top ? Blocks.DIRT.defaultBlockState()
-                            : there.is(Blocks.DIRT) && top && heals ? Blocks.GRASS_BLOCK.defaultBlockState() : there;
+                    // Dirt, not grass: a display draws grass in the default green, not the place's, and it would change
+                    // colour as the real block comes; the meadow's grass grows back over the dirt by itself.
+                    state = there.is(Blocks.GRASS_BLOCK) ? Blocks.DIRT.defaultBlockState() : there;
                     break;
                 }
             }
@@ -1619,64 +1641,71 @@ public final class WorldLairs {
             level.setBlock(pos, state, FLAGS); // nobody near to see it slide
             return;
         }
-        Display.BlockDisplay shown = new Display.BlockDisplay(EntityType.BLOCK_DISPLAY, level);
-        shown.setPos(pos.getX(), pos.getY(), pos.getZ());
-        CompoundTag tag = shown.saveWithoutId(new CompoundTag());
-        tag.put("block_state", NbtUtils.writeBlockState(state));
-        float ox = from == null ? 0 : from.getStepX() * 0.75F, oy = from == null ? -0.75F : from.getStepY() * 0.75F,
-                oz = from == null ? 0 : from.getStepZ() * 0.75F;
-        tag.put("transformation", transformation(0.5F + ox - 0.35F, 0.5F + oy - 0.35F, 0.5F + oz - 0.35F, 0.7F));
-        shown.load(tag);
-        shown.addTag(tremor.entity.Devour.TAG); // saved mid-way, it does not come back
-        level.addFreshEntity(shown);
-        SLIDES.add(new Slide(level, pos, state, shown, now));
-        if (level.random.nextInt(4) == 0) {
-            level.playSound(null, pos, state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.6F);
+        // Whole inside the wall it comes out of, a little turned: nothing of it shows at once. With no wall beside it
+        // (the cells round it still closing), up out of the cell under it, as the floor swells. Each cell its own start
+        // and pace: patches of the wall swell in out of step.
+        if (from == null) {
+            from = net.minecraft.core.Direction.DOWN;
         }
+        int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+        float size = 0.7F, out = 0.6F + size / 2;
+        double axis = 2 * Math.PI * unit(SLIDE_SALT + 1, x, y, z);
+        float[] start = {from.getStepX() * out, from.getStepY() * out, from.getStepZ() * out, size,
+                (float) Math.cos(axis), (float) Math.sin(axis), (float) (0.24 * unit(SLIDE_SALT + 2, x, y, z) - 0.12)};
+        int delay = (int) Math.round(SLIDE_SPREAD * (0.65 * noise(SLIDE_SALT, x * 0.35, y * 0.35, z * 0.35)
+                + 0.35 * unit(SLIDE_SALT, x, y, z)));
+        int ticks = SLIDE_LEAST + (int) (SLIDE_MORE * unit(SLIDE_SALT + 3, x, y, z));
+        Display.BlockDisplay shown = tremor.entity.PerchBuild.made(level, state, pos, 0, 0, 0);
+        tremor.entity.PerchBuild.move(shown, start[0], start[1], start[2], start[4], start[5], start[6], size, 0);
+        // In the cell's light as it is now: once its block is laid under it, the cell's own light is the block's, none.
+        CompoundTag tag = shown.saveWithoutId(new CompoundTag()), lit = new CompoundTag();
+        lit.putInt("block", level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos));
+        lit.putInt("sky", level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos));
+        tag.put("brightness", lit);
+        shown.load(tag);
+        SLIDES.add(new Slide(level, pos, state, shown, now + delay, ticks, start)); // it joins when its turn comes
     }
 
-    /** The closing blocks slide into place (smoothly on the clients) and are real once there. */
+    /** What sets the closing cells' own starts, paces and turns apart from the lair's other numbers. */
+    private static final long SLIDE_SALT = 0x5C1DE0L;
+
+    /**
+     * The closing blocks swell into place out of their walls (smoothly on the clients: most of the way fast, then
+     * settling) and are real once there, their displays kept over them a little; one whose place is taken by then
+     * goes back into its wall.
+     */
     private static void slides() {
         SLIDES.removeIf(s -> {
             if (s.shown.isRemoved()) {
                 return true;
             }
-            long now = s.level.getGameTime();
-            if (now == s.at + 1) {
-                CompoundTag tag = s.shown.saveWithoutId(new CompoundTag());
-                tag.put("transformation", transformation(0, 0, 0, 1));
-                tag.putInt("interpolation_duration", SLIDE_TICKS);
-                tag.putInt("start_interpolation", 0);
-                s.shown.load(tag);
-            }
-            if (now >= s.at + 1 + SLIDE_TICKS) {
-                s.shown.discard();
+            long t = s.level.getGameTime() - s.at;
+            int fast = s.ticks * 3 / 5;
+            float[] f = s.start;
+            if (t == 0) {
+                tremor.entity.PerchBuild.join(s.shown); // (one tagged before it joined was turned away: never seen)
+                if (s.level.random.nextInt(4) == 0) {
+                    s.level.playSound(null, s.pos, s.state.getSoundType().getPlaceSound(), SoundSource.BLOCKS, 0.8F, 0.6F);
+                }
+            } else if (t == 1) {
+                tremor.entity.PerchBuild.move(s.shown, f[0] * 0.15F, f[1] * 0.15F, f[2] * 0.15F, f[4], f[5], f[6] * 0.15F,
+                        f[3] + (1.004F - f[3]) * 0.85F, fast);
+            } else if (t == 1 + fast) {
+                // A little bigger than its block, so the block laid under it does not show through.
+                tremor.entity.PerchBuild.move(s.shown, 0, 0, 0, f[4], f[5], 0, 1.004F, s.ticks - fast);
+            } else if (t == 1 + s.ticks) {
                 if (fillable(s.level.getBlockState(s.pos)) && s.level.getEntitiesOfClass(
                         net.minecraft.world.entity.player.Player.class, new net.minecraft.world.phys.AABB(s.pos)).isEmpty()) {
                     s.level.setBlock(s.pos, s.state, FLAGS);
+                } else {
+                    tremor.entity.PerchBuild.move(s.shown, f[0], f[1], f[2], f[4], f[5], f[6], f[3], SLIDE_HOLD);
                 }
+            } else if (t >= 1 + s.ticks + SLIDE_HOLD) {
+                s.shown.discard();
                 return true;
             }
             return false;
         });
-    }
-
-    /** A display's transformation: its block moved by {@code x, y, z} and scaled by {@code scale}. */
-    private static CompoundTag transformation(float x, float y, float z, float scale) {
-        CompoundTag t = new CompoundTag();
-        t.put("translation", floats(x, y, z));
-        t.put("left_rotation", floats(0, 0, 0, 1));
-        t.put("right_rotation", floats(0, 0, 0, 1));
-        t.put("scale", floats(scale, scale, scale));
-        return t;
-    }
-
-    private static net.minecraft.nbt.ListTag floats(float... values) {
-        net.minecraft.nbt.ListTag list = new net.minecraft.nbt.ListTag();
-        for (float v : values) {
-            list.add(net.minecraft.nbt.FloatTag.valueOf(v));
-        }
-        return list;
     }
 
     /**

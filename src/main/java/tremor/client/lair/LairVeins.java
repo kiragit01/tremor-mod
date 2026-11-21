@@ -249,6 +249,8 @@ public final class LairVeins {
      * The heart's lumps {x, y, z from the foot of its block's middle, size, turn, tilt, ticks after the beat}: its
      * body, a chamber on its shoulder and one low at its side, another at its foot, and stubs of vessels on top.
      */
+    /** The heart torn off bursts apart over this many ticks. */
+    private static final double TEAR_TICKS = 8;
     private static final float[][] HEART = {
             {0, 0.52f, 0, 0.92f, 0.6f, 0.15f, 0},
             {0.36f, 0.88f, 0.12f, 0.58f, 1.9f, -0.3f, 1.5f},
@@ -263,16 +265,28 @@ public final class LairVeins {
      * The heart, where the lair's heart block stands: a clump of the creature's flesh half again as big as a block,
      * a body with chambers grown on it (the node's own veined flesh) and stubs of vessels over it, drawn at full
      * light: it glows of itself (the one light of the cave is the block's). With each beat the body swells and flashes lit and the beat runs on over the other
-     * lumps a tick or two after it (a double beat while it sleeps), as the socket's flesh under it flashes.
+     * lumps a tick or two after it (a double beat while it sleeps), as the socket's flesh under it flashes. Torn off
+     * (its block gone), its lumps fly apart and shrink to nothing over {@link #TEAR_TICKS}.
      */
     private static void heart(VertexConsumer out, Matrix4f m, ClientLevel level, WorldLairClient.Known known, double now,
                               Vec3 cam) {
         int[] at = known.shape().heartAt;
         BlockPos pos = new BlockPos(known.x + at[0], known.y + at[1], known.z + at[2]);
-        BlockState heart = level.getBlockState(pos);
-        if (!heart.is(TremorBlocks.LAIR_HEART.get())) {
+        if (!level.isLoaded(pos)) {
             return;
         }
+        BlockState heart = level.getBlockState(pos);
+        if (heart.is(TremorBlocks.LAIR_HEART.get())) {
+            known.heart = heart;
+            known.tornAt = Double.NaN;
+        } else if (known.heart != null && Double.isNaN(known.tornAt)) {
+            known.tornAt = now; // torn off: it bursts apart, as a small one struck
+        }
+        double torn = Double.isNaN(known.tornAt) ? 0 : (now - known.tornAt) / TEAR_TICKS;
+        if (known.heart == null || torn >= 1) {
+            return;
+        }
+        heart = known.heart;
         double since = known.sinceBeat(now);
         boolean twice = known.period >= 24;
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
@@ -287,9 +301,10 @@ public final class LairVeins {
             // fast it beats); the stubs dull flesh; all of it flashes lit flesh while the beat is on it.
             BlockState flesh = swell > 0.4 ? TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(LairVeinBlock.PULSE, 1)
                     : i < 4 ? heart : TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(LairVeinBlock.PULSE, 2);
-            float size = lump[3] * (1 + 0.13f * (float) swell);
+            float size = lump[3] * (1 + 0.13f * (float) swell) * (float) (1 - torn);
+            double apart = (1 + 0.1 * swell) * (1 + 2.5 * torn); // torn off: its lumps fly apart and shrink to nothing
             pose.pushPose();
-            pose.translate(lump[0] * (1 + 0.1 * swell), lump[1] + 0.03 * swell, lump[2] * (1 + 0.1 * swell));
+            pose.translate(lump[0] * apart, lump[1] + 0.03 * swell + torn * (1.2 - 1.6 * torn), lump[2] * apart);
             pose.mulPose(Axis.YP.rotation(lump[4]));
             pose.mulPose(Axis.XP.rotation(lump[5]));
             pose.scale(size, size, size);
