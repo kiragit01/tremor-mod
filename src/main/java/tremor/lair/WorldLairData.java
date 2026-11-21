@@ -36,6 +36,8 @@ public final class WorldLairData extends SavedData {
         boolean spent;
         /** No tremor rises near it before this game time. */
         long cleansedUntil;
+        /** How many raids on it failed, nobody left at its heart, since its heart was last taken: it grows stronger. */
+        int failed;
         long since;
         /** Its shape, worked out once from the above ({@link WorldLairs#shape}). */
         transient tremor.core.lair.LairShape shape;
@@ -94,6 +96,7 @@ public final class WorldLairData extends SavedData {
             t.putBoolean("formed", l.formed);
             t.putBoolean("spent", l.spent);
             t.putLong("cleansedUntil", l.cleansedUntil);
+            t.putInt("failed", l.failed);
             t.putLong("since", l.since);
             list.add(t);
         }
@@ -122,6 +125,7 @@ public final class WorldLairData extends SavedData {
             l.formed = t.getBoolean("formed");
             l.spent = t.getBoolean("spent");
             l.cleansedUntil = t.getLong("cleansedUntil");
+            l.failed = t.getInt("failed");
             l.since = t.getLong("since");
             data.lairs.add(l);
         }

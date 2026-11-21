@@ -120,7 +120,8 @@ public final class LairGrip {
             return;
         }
         if (known.grip == null) {
-            known.grip = new Held(Grip.fingers(known.shape(), known.seed));
+            // Every finger it may have: those standing are drawn (a lair whose raids failed has more).
+            known.grip = new Held(Grip.fingers(known.shape(), known.seed, tremor.core.lair.RaidRules.MORE_FINGERS));
         }
         Held held = known.grip;
         int[] world = {known.x + heart[0], known.y + heart[1], known.z + heart[2]};

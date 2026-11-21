@@ -88,6 +88,40 @@ class RaidRulesTest {
     }
 
     @Test
+    void eachFailedRaidMakesTheLairsWavesBiggerAndItsGripAFingerMoreUpToACap() {
+        // Never failed: as ever, for any number of players.
+        for (int k = 1; k <= 4; k++) {
+            for (int players = 1; players <= 4; players++) {
+                assertEquals(RaidRules.minis(k, players), RaidRules.minis(k, players, 0));
+                assertEquals(RaidRules.maxAlive(players), RaidRules.maxAlive(players, 0));
+                for (long into = 0; into < 300; into++) {
+                    assertEquals(RaidRules.release(into, k, players), RaidRules.release(into, k, players, 0));
+                    assertEquals(RaidRules.over(into, k, players), RaidRules.over(into, k, players, 0));
+                }
+            }
+        }
+        assertEquals(0, RaidRules.moreFingers(0));
+        // A quarter more a failure: alone, wave 1 of 3 small ones is 4 after one, 5 after two (3.75 and 4.5 rounded).
+        assertEquals(4, RaidRules.minis(1, 1, 1));
+        assertEquals(5, RaidRules.minis(1, 1, 2));
+        assertEquals(6, RaidRules.minis(1, 1, RaidRules.FAILED_MOST));
+        assertEquals(RaidRules.minis(1, 1, RaidRules.FAILED_MOST), RaidRules.minis(1, 1, 99), "counted up to FAILED_MOST");
+        for (int failed = 1; failed <= 6; failed++) {
+            assertTrue(RaidRules.minis(3, 2, failed) >= RaidRules.minis(3, 2, failed - 1), "never fewer");
+            assertTrue(RaidRules.maxAlive(1, failed) >= RaidRules.minis(4, 1, failed) - 1, "room for its waves");
+            assertTrue(RaidRules.moreFingers(failed) >= RaidRules.moreFingers(failed - 1));
+        }
+        assertEquals(1, RaidRules.moreFingers(1));
+        assertEquals(RaidRules.MORE_FINGERS, RaidRules.moreFingers(99), "a finger a failure up to MORE_FINGERS");
+        // Let out as much the quicker: a wave of a lair failed twice ends about when a fresh one's does.
+        long fresh = end(1, 1), failed = 0;
+        for (long into = 0; !RaidRules.over(into, 1, 1, 2); into++) {
+            failed = into + 1;
+        }
+        assertTrue(Math.abs(failed - fresh) <= RaidRules.RELEASE_GAP, "about as long");
+    }
+
+    @Test
     void aMendLetsOneMoreOutAloneAndMoreWithMorePlayers() {
         assertEquals(1, RaidRules.surge(1));
         assertEquals(1, RaidRules.surge(0));

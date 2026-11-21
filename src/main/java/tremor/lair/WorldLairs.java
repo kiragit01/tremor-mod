@@ -160,10 +160,10 @@ public final class WorldLairs {
             this.id = id;
         }
 
-        /** Its shape, and its grip as it stands when nothing has broken it. */
-        void shape(LairShape shape, long seed) {
+        /** Its shape, and its grip as it stands when nothing has broken it ({@code more} fingers besides its own). */
+        void shape(LairShape shape, long seed, int more) {
             this.shape = shape;
-            fingers = Grip.fingers(shape, seed);
+            fingers = Grip.fingers(shape, seed, more);
             cracks = new Grip.Crack[fingers.size()];
             for (int f = 0; f < cracks.length; f++) {
                 cracks[f] = new Grip.Crack(fingers.get(f).points().size());
@@ -717,7 +717,7 @@ public final class WorldLairs {
                 Live live = lives.get(lair.id);
                 if (near && live == null) {
                     live = new Live(level.dimension(), lair.id);
-                    live.shape(shape, lair.seed);
+                    live.shape(shape, lair.seed, RaidRules.moreFingers(lair.failed));
                     live.phase = lair.spent ? Phase.SPENT : Phase.ASLEEP;
                     lives.put(lair.id, live);
                 }
@@ -734,6 +734,8 @@ public final class WorldLairs {
                         unglow(level, live);
                         Tremor.LOGGER.info("Lair #{}: nobody near any more after its heart was torn off; spent, {} node(s) "
                                 + "lying in it go into the belly", lair.id, sweepNodes(level, lair, shape));
+                    } else if (live.phase == Phase.RAID) {
+                        failed(level, lair, "everyone went far from it"); // stronger for its next raid
                     }
                     forget(live);
                     lives.remove(lair.id);
@@ -1151,6 +1153,7 @@ public final class WorldLairs {
     private static void raid(ServerLevel level, Lair lair, Live live, long now) {
         ServerPlayer player = goesOn(level, lair, live); // the runner, or whoever is left in it takes their part
         if (player == null) {
+            failed(level, lair, "nobody is left at its heart"); // before it grows back: with a finger more
             fail(level, lair, live, now, "its player is gone, dead or far");
             return;
         }
@@ -1177,20 +1180,21 @@ public final class WorldLairs {
                 // Counted as it begins: more players in the raid, more small ones (RaidRules.crowd).
                 live.crowdAt = live.waveAt;
                 live.crowd = party(level, lair, live).size();
-                Tremor.LOGGER.info("Lair #{}: wave {} of {}: {} small ones ({} in the raid)", lair.id, live.wave,
-                        live.fingers.size(), RaidRules.minis(live.wave, live.crowd),
-                        live.crowd == 1 ? "1 player" : live.crowd + " players");
+                Tremor.LOGGER.info("Lair #{}: wave {} of {}: {} small ones ({} in the raid{})", lair.id, live.wave,
+                        live.fingers.size(), RaidRules.minis(live.wave, live.crowd, lair.failed),
+                        live.crowd == 1 ? "1 player" : live.crowd + " players",
+                        lair.failed > 0 ? ", the lair failed " + lair.failed + " time(s) before" : "");
                 status(level, "worldlair: WAVE " + live.wave);
             }
-            if (RaidRules.release(into, live.wave, live.crowd) >= 0) {
+            if (RaidRules.release(into, live.wave, live.crowd, lair.failed) >= 0) {
                 release(level, lair, live, player, now);
             }
-            int f = RaidRules.over(into, live.wave, live.crowd) ? nearestFinger(lair, live, player) : -1;
+            int f = RaidRules.over(into, live.wave, live.crowd, lair.failed) ? nearestFinger(lair, live, player) : -1;
             if (f >= 0) {
                 live.side = f;
                 split(level, lair, live, f);
                 status(level, "worldlair: CRACK " + live.wave);
-            } else if (RaidRules.over(into, live.wave, live.crowd)) {
+            } else if (RaidRules.over(into, live.wave, live.crowd, lair.failed)) {
                 // None standing whole: the wave is on a finger fed back, its crack open already.
                 for (int g = 0; g < live.cracks.length && live.side < 0; g++) {
                     if (live.cracks[g].open() && !live.cracks[g].gone()) {
@@ -1244,7 +1248,7 @@ public final class WorldLairs {
      */
     private static void release(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
         List<SleeperEntity> awake = live.sleepers.stream().filter(s -> !s.isRemoved()).toList();
-        if (awake.isEmpty() || live.minis.size() >= RaidRules.maxAlive(live.crowd)) {
+        if (awake.isEmpty() || live.minis.size() >= RaidRules.maxAlive(live.crowd, lair.failed)) {
             return;
         }
         SleeperEntity from = awake.get(live.round++ % awake.size());
@@ -1271,6 +1275,19 @@ public final class WorldLairs {
         level.playSound(null, from.getX(), from.getY(), from.getZ(), tremor.sound.TremorSounds.PULL.get(),
                 SoundSource.HOSTILE, 1.0F, 0.75F);
         return mini;
+    }
+
+    /**
+     * A raid on {@code lair} failed, nobody left at its heart ({@code why}): it grows stronger for its next one (the
+     * owner, 2026-11-21: a death in the raid is no free retry): bigger waves ({@link RaidRules#strength}) and a finger
+     * more on its grip ({@link RaidRules#moreFingers}), kept with it until its heart is taken.
+     */
+    static void failed(ServerLevel level, Lair lair, String why) {
+        lair.failed++;
+        WorldLairData.get(level).setDirty();
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair #%d: a raid on it failed (%s): %d time(s) since its heart was "
+                        + "last taken; its waves now %.2fx, its grip %d finger(s) more", lair.id, why, lair.failed,
+                RaidRules.strength(lair.failed), RaidRules.moreFingers(lair.failed)));
     }
 
     /**
@@ -1509,6 +1526,8 @@ public final class WorldLairs {
         live.phase = Phase.LOOSE;
         live.looseAt = now;
         live.side = -1;
+        lair.failed = 0; // its heart is taken: the strength its failed raids gave it is gone
+        WorldLairData.get(level).setDirty();
         tell(level, lair, live, now);
         Tremor.LOGGER.info("Lair #{}: the last finger is gone; the heart lets go and the node falls out at the socket's "
                 + "foot", lair.id);
@@ -1750,7 +1769,7 @@ public final class WorldLairs {
                 }
             });
         }
-        live.shape(live.shape, lair.seed);
+        live.shape(live.shape, lair.seed, RaidRules.moreFingers(lair.failed));
         live.side = -1;
     }
 
@@ -1881,8 +1900,9 @@ public final class WorldLairs {
     }
 
     /**
-     * A runner who dies in the lair with its heart torn off: all they carried is swallowed whole, into the belly (as
-     * their things), nothing left lying for a run back.
+     * A runner who dies in the lair with its heart torn off, or anyone who dies in it while its raid is on (the owner,
+     * 2026-11-21: a death in the raid is no free retry): all they carried is swallowed whole, into the belly (as their
+     * things), nothing left lying for a run back. With keepInventory nothing is dropped, so nothing is taken.
      */
     private static void onDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getDrops().isEmpty()) {
@@ -1890,6 +1910,11 @@ public final class WorldLairs {
         }
         ServerLevel[] level = new ServerLevel[1];
         Live live = heldBy(level, player);
+        if (live == null) {
+            level[0] = player.serverLevel();
+            live = LIVE.getOrDefault(level[0].dimension(), Map.of()).values().stream().filter(l -> l.phase == Phase.RAID
+                    && lair(level[0], l.id) != null).findFirst().orElse(null);
+        }
         Lair lair = live == null ? null : lair(level[0], live.id);
         if (lair == null || player.level() != level[0]
                 || !reach(lair, shape(lair), 16, 8).contains(player.getX(), player.getY(), player.getZ())) {
@@ -1901,8 +1926,9 @@ public final class WorldLairs {
         }
         tremor.entity.Belly.keepThings(player.server, player.getUUID(), things);
         event.setCanceled(true);
-        Tremor.LOGGER.info("Lair #{}: {} dies in it with its heart torn off: {} stacks go into the belly", lair.id,
-                player.getGameProfile().getName(), things.size());
+        Tremor.LOGGER.info("Lair #{}: {} dies in it {}: {} stacks go into the belly", lair.id,
+                player.getGameProfile().getName(), live.phase == Phase.RAID ? "in its raid" : "with its heart torn off",
+                things.size());
     }
 
     /**
@@ -2963,7 +2989,7 @@ public final class WorldLairs {
         socket(level, lair, live.shape, new Random(SeedMix.of(lair.seed, 0xCA7E)));
         forget(live);
         unglow(level, live);
-        live.shape(live.shape, lair.seed);
+        live.shape(live.shape, lair.seed, RaidRules.moreFingers(lair.failed));
         live.side = -1;
         live.wave = 0;
         live.node = null;
@@ -2988,7 +3014,7 @@ public final class WorldLairs {
         for (Lair lair : lairs) {
             Live live = LIVE.getOrDefault(level.dimension(), Map.of()).get(lair.id);
             ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                    "Lair #%d, mouth at %d %d %d, heart at %s: %s, %d + %d sleepers out (masses %s), %d small ones%s", lair.id,
+                    "Lair #%d, mouth at %d %d %d, heart at %s: %s, %d + %d sleepers out (masses %s), %d small ones%s%s", lair.id,
                     lair.x, lair.y, lair.z, heart(lair).toShortString(),
                     !lair.formed ? "being carved" : live != null ? live.phase.name().toLowerCase(Locale.ROOT)
                             : lair.spent ? "spent" : "asleep",
@@ -2997,8 +3023,10 @@ public final class WorldLairs {
                             .collect(java.util.stream.Collectors.joining(",")),
                     live == null ? 0 : live.minis.size(),
                     lair.spent && level.getGameTime() < lair.cleansedUntil ? String.format(Locale.ROOT,
-                            ", cleansed %.1f days more", (lair.cleansedUntil - level.getGameTime()) / 24000.0) : "")),
-                    false);
+                            ", cleansed %.1f days more", (lair.cleansedUntil - level.getGameTime()) / 24000.0) : "",
+                    lair.failed > 0 ? String.format(Locale.ROOT, ", %d raid(s) on it failed: waves %.2fx, %d finger(s) "
+                            + "more", lair.failed, RaidRules.strength(lair.failed), RaidRules.moreFingers(lair.failed))
+                            : "")), false);
         }
         return lairs.size();
     }

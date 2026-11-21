@@ -11,7 +11,8 @@
 # Dev and Ally: wave 1 (5); Dev dies: Ally goes on with the raid, the small ones go for Ally, the crack opens by Ally;
 # Dev comes back, Ally dies: Dev goes on with it; wave 2 with Dev alone (4); Dev dies alone: the raid fails and the
 # lair sleeps again. Raid C: Dev, Ally and Bea: wave 1 (6), then on by steps, each wave counted as it begins (8, 10,
-# 12). The game log says each wave's size and who is in the raid.
+# 12); since raidparty-fail's change raid B's end counts as a failed raid, so raid C's lair is a quarter stronger and a
+# finger more (8, 10, 13, and a fourth wave). The game log says each wave's size and who is in the raid.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidparty.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks

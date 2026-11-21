@@ -24,6 +24,14 @@ public final class RaidRules {
      */
     public static final double MORE_EACH = 0.5;
     public static final int CROWD = 4;
+    /**
+     * A lair grows stronger with each raid on it that failed, nobody left at its heart (the owner, 2026-11-21: a death in
+     * the raid is no free retry): its waves FAILED_EACH bigger for each, counted up to FAILED_MOST, let out as much the
+     * quicker; and one finger more on its grip for each, up to MORE_FINGERS (a wave a finger). Its heart taken, the
+     * count is gone.
+     */
+    public static final double FAILED_EACH = 0.25;
+    public static final int FAILED_MOST = 4, MORE_FINGERS = 2;
     /** The heart's stages, as the node's look ({@code TrapRules.STAGES}): 0 asleep, the last with three fingers gone. */
     public static final int STAGES = 4;
     /**
@@ -95,19 +103,44 @@ public final class RaidRules {
         return 1 + MORE_EACH * (Math.min(CROWD, Math.max(1, players)) - 1);
     }
 
+    /** How much bigger a lair's waves are after {@code failed} raids on it failed: 1 never, FAILED_EACH more each. */
+    public static double strength(int failed) {
+        return 1 + FAILED_EACH * Math.min(FAILED_MOST, Math.max(0, failed));
+    }
+
+    /** How many fingers more its grip has after {@code failed} raids on it failed. */
+    public static int moreFingers(int failed) {
+        return Math.min(MORE_FINGERS, Math.max(0, failed));
+    }
+
     /** How many small ones wave {@code k} lets out with {@code players} in the raid as it begins. */
     public static int minis(int k, int players) {
-        return (int) Math.round(minis(k) * crowd(players));
+        return minis(k, players, 0);
+    }
+
+    /** {@link #minis(int, int)} of a lair whose raids failed {@code failed} times. */
+    public static int minis(int k, int players, int failed) {
+        return (int) Math.round(minis(k) * crowd(players) * strength(failed));
     }
 
     /** How often a small one comes out within a wave with {@code players} in the raid (ticks). */
     public static int releaseGap(int players) {
-        return (int) Math.round(RELEASE_GAP / crowd(players));
+        return releaseGap(players, 0);
+    }
+
+    /** {@link #releaseGap(int)} of a lair whose raids failed {@code failed} times. */
+    public static int releaseGap(int players, int failed) {
+        return (int) Math.round(RELEASE_GAP / (crowd(players) * strength(failed)));
     }
 
     /** How many small ones may be about at once with {@code players} in the raid. */
     public static int maxAlive(int players) {
-        return (int) Math.round(MAX_ALIVE * crowd(players));
+        return maxAlive(players, 0);
+    }
+
+    /** {@link #maxAlive(int)} of a lair whose raids failed {@code failed} times. */
+    public static int maxAlive(int players, int failed) {
+        return (int) Math.round(MAX_ALIVE * crowd(players) * strength(failed));
     }
 
     /**
@@ -131,17 +164,27 @@ public final class RaidRules {
 
     /** {@link #release(long, int)} of a wave begun with {@code players} in the raid. */
     public static int release(long into, int k, int players) {
-        int gap = releaseGap(players);
+        return release(into, k, players, 0);
+    }
+
+    /** {@link #release(long, int)} of a wave begun with {@code players} in the raid of a lair failed {@code failed} times. */
+    public static int release(long into, int k, int players, int failed) {
+        int gap = releaseGap(players, failed);
         if (into < 0 || into % gap != 0) {
             return -1;
         }
         long i = into / gap;
-        return i < minis(k, players) ? (int) i : -1;
+        return i < minis(k, players, failed) ? (int) i : -1;
     }
 
     /** {@link #over(long, int)} of a wave begun with {@code players} in the raid. */
     public static boolean over(long into, int k, int players) {
-        return into >= (long) (minis(k, players) - 1) * releaseGap(players) + WAVE_REST;
+        return over(into, k, players, 0);
+    }
+
+    /** {@link #over(long, int)} of a wave begun with {@code players} in the raid of a lair failed {@code failed} times. */
+    public static boolean over(long into, int k, int players, int failed) {
+        return into >= (long) (minis(k, players, failed) - 1) * releaseGap(players, failed) + WAVE_REST;
     }
 
     /**
