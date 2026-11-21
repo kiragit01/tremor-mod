@@ -25,8 +25,6 @@ public final class RaidRules {
      * the last small one left it.
      */
     public static final int LATCH_TICKS = 10, MEND_TICKS = 30, DROP_TICKS = 10, REOPEN_TICKS = 4 * 20;
-    /** While a crack is open, every small one goes to mend it if its player is farther than this from the heart (blocks across) or higher than {@link #SURFACE_HEIGHT} over its cave's floor. */
-    public static final double MEND_ALL = 7;
 
     // ---- a mini tremor ----
     /**

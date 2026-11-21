@@ -1,9 +1,10 @@
 # raidnode: the two endings of a finger of the grip broken away, close up, for the owner to compare (2026-11-21: "те
 # штуки которые держат узел как-то дешево просто в землю уходят"). The client's switch effects.gripEnding: RECOIL (the
 # default: it convulses, lets go of the heart, whips back and is dragged slowly into its root, the floor round the root
-# tearing up and settling over a raw wound that oozes oil) on finger 2, seen from beside it (frames e_, every tick), its
+# tearing up and settling over a raw wound that oozes oil) on finger 2, seen from the east (frames e_, every tick), its
 # wound a few seconds on (frames w_); WITHER (its light dies, it dries from the tip down, cracks and falls apart in
-# pieces that sink into the oil floor) on finger 3, seen from where it was struck (frames x_, every tick). Each crack is
+# pieces that sink into the oil floor) on finger 3, seen from where it was struck (frames x_, every tick); RECOIL again on
+# finger 1 seen at its root (frames g_), its wound after (frames v_). Each crack is
 # opened by command on the lair asleep (no waves, no menders) and its points struck with a pickaxe. Night vision. The
 # test bed of lairlook-end.txt (seed 21; heart 647 54 630; fingers at 648 _ 631, 648 _ 629, 646 _ 629).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-endings.txt -Ptremor_autotest_timeout=1500
@@ -68,12 +69,13 @@ wait 8
 lookat 648.375 52.7 629.625
 wait 4
 hold attack 2
-cmd tp @s 652.5 52 633.5 facing 648.6 53.4 629.4
+cmd tp @s 652.5 52 629.5 facing 648.6 53.3 629.5
 every 1 e_
 wait 80
 every 0 e_
 log --- its wound in the floor, a few seconds on
-cmd tp @s 650.5 52 631.5 facing 648.5 52 629.5
+cmd tp @s 650.5 52 628 facing 648.5 52 629.5
+lookat 648.5 52.05 629.5
 every 4 w_
 wait 100
 every 0 w_
@@ -83,24 +85,50 @@ cmd tp @s 644.5 52 627.5 facing 646.6 53.8 629.6
 wait 10
 cmd tremor worldlair crack
 wait 30
-lookat 646.625 55.35 629.625
+lookat 646.35 55.5 629.35
 wait 4
 hold attack 2
 wait 8
-lookat 646.625 54.5 629.625
+lookat 646.35 54.5 629.35
 wait 4
 hold attack 2
 wait 8
-lookat 646.625 53.5 629.625
+lookat 646.35 53.5 629.35
 wait 4
 hold attack 2
 wait 8
-lookat 646.625 52.7 629.625
+lookat 646.35 52.5 629.35
 wait 4
 hold attack 2
 lookat 646.6 53.6 629.6
 every 1 x_
 wait 140
 every 0 x_
+log --- recoil again on finger 1, seen at its root: the floor tearing up round it and settling over its wound
 config client:effects.gripEnding RECOIL
+cmd tp @s 648.5 52 634.5 facing 648.1 53.6 631.4
+wait 10
+cmd tremor worldlair crack
+wait 30
+lookat 648.375 54.35 631.375
+wait 4
+hold attack 2
+wait 8
+lookat 648.375 53.5 631.375
+wait 4
+hold attack 2
+wait 8
+lookat 648.4 52.7 631.5
+wait 4
+hold attack 2
+cmd tp @s 651.5 52 633.5
+lookat 648.5 52.4 631.5
+every 1 g_
+wait 80
+every 0 g_
+cmd tp @s 650.2 52 633
+lookat 648.5 52.05 631.5
+every 4 v_
+wait 100
+every 0 v_
 cmd tremor worldlair list

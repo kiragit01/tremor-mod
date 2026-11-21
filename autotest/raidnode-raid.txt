@@ -366,47 +366,19 @@ hold attack 1
 wait 4
 lookat lair off
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 646.625 55.35 629.625
+lookat 646.35 55.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 54.5 629.625
+lookat 646.35 54.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 53.5 629.625
+lookat 646.35 53.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 52.7 629.625
-wait 2
-hold attack 2
-wait 4
-cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
-lookat lair mini
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-lookat lair off
-cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 646.625 55.35 629.625
-wait 2
-hold attack 2
-wait 4
-lookat 646.625 54.5 629.625
-wait 2
-hold attack 2
-wait 4
-lookat 646.625 53.5 629.625
-wait 2
-hold attack 2
-wait 4
-lookat 646.625 52.7 629.625
+lookat 646.35 52.5 629.35
 wait 2
 hold attack 2
 wait 4
@@ -422,47 +394,19 @@ hold attack 1
 wait 4
 lookat lair off
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 646.625 55.35 629.625
+lookat 646.35 55.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 54.5 629.625
+lookat 646.35 54.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 53.5 629.625
+lookat 646.35 53.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 52.7 629.625
-wait 2
-hold attack 2
-wait 4
-cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
-lookat lair mini
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-hold attack 1
-wait 4
-lookat lair off
-cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 646.625 55.35 629.625
-wait 2
-hold attack 2
-wait 4
-lookat 646.625 54.5 629.625
-wait 2
-hold attack 2
-wait 4
-lookat 646.625 53.5 629.625
-wait 2
-hold attack 2
-wait 4
-lookat 646.625 52.7 629.625
+lookat 646.35 52.5 629.35
 wait 2
 hold attack 2
 wait 4
@@ -478,19 +422,19 @@ hold attack 1
 wait 4
 lookat lair off
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 646.625 55.35 629.625
+lookat 646.35 55.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 54.5 629.625
+lookat 646.35 54.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 53.5 629.625
+lookat 646.35 53.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 52.7 629.625
+lookat 646.35 52.5 629.35
 wait 2
 hold attack 2
 wait 4
@@ -506,19 +450,75 @@ hold attack 1
 wait 4
 lookat lair off
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 646.625 55.35 629.625
+lookat 646.35 55.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 54.5 629.625
+lookat 646.35 54.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 53.5 629.625
+lookat 646.35 53.5 629.35
 wait 2
 hold attack 2
 wait 4
-lookat 646.625 52.7 629.625
+lookat 646.35 52.5 629.35
+wait 2
+hold attack 2
+wait 4
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+lookat lair mini
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+lookat lair off
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+lookat 646.35 55.5 629.35
+wait 2
+hold attack 2
+wait 4
+lookat 646.35 54.5 629.35
+wait 2
+hold attack 2
+wait 4
+lookat 646.35 53.5 629.35
+wait 2
+hold attack 2
+wait 4
+lookat 646.35 52.5 629.35
+wait 2
+hold attack 2
+wait 4
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+lookat lair mini
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+hold attack 1
+wait 4
+lookat lair off
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+lookat 646.35 55.5 629.35
+wait 2
+hold attack 2
+wait 4
+lookat 646.35 54.5 629.35
+wait 2
+hold attack 2
+wait 4
+lookat 646.35 53.5 629.35
+wait 2
+hold attack 2
+wait 4
+lookat 646.35 52.5 629.35
 wait 2
 hold attack 2
 wait 4

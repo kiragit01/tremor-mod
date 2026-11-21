@@ -259,21 +259,27 @@ public final class LairGrip {
         }
         double[] mid = {known.x + f[0] + 0.5, known.y + f[1], known.z + f[2] + 0.5};
         int light = light(level, new double[]{mid[0], mid[1] + 0.3, mid[2]}, cell);
-        BlockState raw = TremorBlocks.LAIR_GRIP.get().defaultBlockState().setValue(LairGripBlock.CRACK, Grip.BURST);
-        BlockState oil = TremorBlocks.OIL_MASS.get().defaultBlockState();
-        for (int i = 0; i < 4; i++) { // raw flesh in the hole where its foot was
-            double ang = random.nextDouble() * 6.283, r = 0.08 + 0.14 * random.nextDouble();
-            double[] q = {mid[0] + Math.cos(ang) * r, mid[1] + 0.012 * i, mid[2] + Math.sin(ang) * r};
-            double size = (0.26 + 0.12 * random.nextDouble()) * open;
-            lump(out, pose, blocks, raw, q, size, 0.06 + 0.05 * open, (float) ang, 0, light, cam);
-        }
+        BlockState raw = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
+        BlockState fresh = raw.setValue(LairGripBlock.CRACK, Grip.LIT), oil = TremorBlocks.OIL_MASS.get().defaultBlockState();
         for (int i = 0; i < 6; i++) { // its oil welling out over the floor, slowly swelling and ebbing
-            double ang = random.nextDouble() * 6.283, r = (0.2 + 0.5 * random.nextDouble()) * open;
-            double ooze = 1 + 0.08 * Math.sin(now * 0.09 + i * 1.7);
+            double ang = random.nextDouble() * 6.283, r = (0.25 + 0.5 * random.nextDouble()) * open;
+            double ooze = 1 + 0.1 * Math.sin(now * 0.09 + i * 1.7);
             double[] q = {mid[0] + Math.cos(ang) * r, mid[1] + 0.004 + 0.003 * i, mid[2] + Math.sin(ang) * r};
-            double size = (0.22 + 0.22 * random.nextDouble()) * open * ooze;
+            double size = (0.24 + 0.24 * random.nextDouble()) * open * ooze;
             lump(out, pose, blocks, oil, q, size, 0.04, (float) ang, 0, light, cam);
         }
+        for (int i = 0; i < 4; i++) { // the raw flesh in the hole where its foot was, torn
+            double ang = random.nextDouble() * 6.283, r = 0.06 + 0.14 * random.nextDouble();
+            double[] q = {mid[0] + Math.cos(ang) * r, mid[1] + 0.03 + 0.012 * i, mid[2] + Math.sin(ang) * r};
+            double size = (0.22 + 0.12 * random.nextDouble()) * open;
+            lump(out, pose, blocks, i < 3 ? raw : fresh, q, size, 0.08 + 0.06 * open, (float) ang, (float) (0.3 * ang % 0.4),
+                    light, cam);
+        }
+        // Out of its middle the oil wells up again and again, swelling into a bead and spreading flat.
+        double well = (now * 0.03 + known.seed % 7) % 1;
+        double bead = 0.12 * open * Math.sin(Math.PI * well);
+        lump(out, pose, blocks, oil, new double[]{mid[0], mid[1] + 0.02 + bead * 0.4, mid[2]},
+                (0.16 + 0.2 * Math.sin(Math.PI * well)) * open, 0.02 + bead, 0.6f, 0, light, cam);
     }
 
     /**

@@ -1054,7 +1054,7 @@ public final class WorldLairs {
                 split(level, lair, live, live.side);
             }
         }
-        mending(level, lair, live, player, now);
+        mending(level, lair, live, now);
         if (now % 20 == 0 && (live.side >= 0 || now >= live.waveAt)) {
             // Said again every second (a script waiting for it may have started a moment late).
             status(level, (live.side >= 0 ? "worldlair: CRACK " : "worldlair: WAVE ") + live.wave);
@@ -1432,11 +1432,11 @@ public final class WorldLairs {
     /**
      * Who of the small ones goes to mend the open crack, and where: up out of the finger's own foot (where no player can
      * stand), to climb onto it and cling at the point it mends (the lowest the crack has, the lowest burst one when the
-     * waiting ones are gone, the lit top one last): one of the menders (every other one let out) while the player is
-     * by the grip, all of them while the player is away from it (across the cave, or up out of its floor's reach); the
-     * others go for the player. While one is at it, a crack it shut stays shut.
+     * waiting ones are gone, the lit top one last): one small one at a time (the owner: never a heap of them on one
+     * crack), of the menders (every other one let out): the one at it, else the one already on its way, else the one
+     * nearest the finger's foot; the others go for the player. While one is at it, a crack it shut stays shut.
      */
-    static void mending(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
+    static void mending(ServerLevel level, Lair lair, Live live, long now) {
         Grip.Crack crack = live.side >= 0 ? live.cracks[live.side] : null;
         BlockPos foot = null;
         net.minecraft.world.phys.Vec3 latch = null, face = null;
@@ -1451,15 +1451,13 @@ public final class WorldLairs {
             latch = new net.minecraft.world.phys.Vec3(side[0], side[1] - 0.3, side[2]);
             face = new net.minecraft.world.phys.Vec3(on[0], on[1], on[2]);
         }
-        int[] h = live.shape.heartAt;
-        double floor = lair.y + live.shape.heart.y;
-        boolean away = Math.hypot(player.getX() - lair.x - h[0] - 0.5, player.getZ() - lair.z - h[2] - 0.5)
-                > RaidRules.MEND_ALL || player.getY() - floor > RaidRules.SURFACE_HEIGHT;
-        // By the grip the player faces one mender at a time (the one already at it first); away, all of them go.
-        MiniTremor one = live.minis.stream().filter(m -> m.mender && m.state() == MiniTremor.MEND).findFirst()
-                .orElse(live.minis.stream().filter(m -> m.mender).findFirst().orElse(null));
+        BlockPos to = foot;
+        MiniTremor one = to == null ? null : live.minis.stream().filter(m -> m.mender && m.state() == MiniTremor.MEND)
+                .findFirst().orElse(live.minis.stream().filter(m -> m.mender && m.mendAt != null).findFirst()
+                        .orElse(live.minis.stream().filter(m -> m.mender).min(java.util.Comparator.comparingDouble(
+                                m -> m.distanceToSqr(to.getX() + 0.5, to.getY(), to.getZ() + 0.5))).orElse(null)));
         for (MiniTremor mini : live.minis) {
-            boolean goes = foot != null && (away || mini == one);
+            boolean goes = mini == one;
             mini.mendAt = goes ? foot : null;
             mini.latch = goes ? latch : null;
             mini.face = goes ? face : null;
