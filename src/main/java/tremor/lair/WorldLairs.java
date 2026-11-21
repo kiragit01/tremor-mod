@@ -1119,9 +1119,9 @@ public final class WorldLairs {
         live.minis.add(mini);
         level.playSound(null, x, y, z, tremor.sound.TremorSounds.PULL.get(), SoundSource.HOSTILE, 1.0F, 0.75F);
         live.ambushAt = now + RaidRules.ambushEvery(players) + level.random.nextInt(RaidRules.AMBUSH_MORE + 1);
-        Tremor.LOGGER.info("Lair #{}: a small one comes up out of the way at {} {} {} (point {}), {} points ahead of {}",
-                lair.id, (int) Math.floor(x), (int) Math.floor(y), (int) Math.floor(z), ahead, ahead - at,
-                player.getGameProfile().getName());
+        Tremor.LOGGER.info("Lair #{}: a small one comes up out of the way at {} {} {} (point {}), {} points ahead of {} ({} "
+                + "in the lair, the next in {} ticks or so)", lair.id, (int) Math.floor(x), (int) Math.floor(y),
+                (int) Math.floor(z), ahead, ahead - at, player.getGameProfile().getName(), players, live.ambushAt - now);
         status(level, "worldlair: AMBUSH");
     }
 
