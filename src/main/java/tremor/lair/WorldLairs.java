@@ -2313,9 +2313,22 @@ public final class WorldLairs {
             others(level, lair, live, now, null);
             return;
         }
-        ServerPlayer player = runner(level, lair, live);
+        // The owner, 2026-11-22: they all run, the main runner is whoever has the node. Loose, anyone in the lair takes it;
+        // taken, whoever holds it now is its carrier; its runner gone, whoever is left in the lair goes on, as in the raid.
+        ServerPlayer had = runner(level, lair, live);
+        if (had == null || !holds(had, lair.id)) {
+            for (ServerPlayer p : party(level, lair, live)) {
+                if (holds(p, lair.id)) {
+                    live.runner = p.getUUID();
+                    Tremor.LOGGER.info("Lair #{}: {} has the node now", lair.id, p.getGameProfile().getName());
+                    break;
+                }
+            }
+        }
+        ServerPlayer player = goesOn(level, lair, live);
         if (player == null) {
-            // Dead or gone (far, another dimension, a spectator) with the node loose or in hand: the creature keeps it.
+            // Dead or gone (far, another dimension, a spectator) with the node loose or in hand, and nobody left in it:
+            // the creature keeps it.
             ServerPlayer gone = live.runner == null ? null : level.getServer().getPlayerList().getPlayer(live.runner);
             int kept = (gone == null ? 0 : swallowNodes(level, gone, lair.id, false)) + sweepNodes(level, lair, live.shape);
             over(level, lair, live, now, "its player is gone, dead or far; " + kept + " node(s) go back into the ground",
