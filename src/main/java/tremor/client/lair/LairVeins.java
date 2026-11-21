@@ -116,13 +116,15 @@ public final class LairVeins {
     private static TextureAtlasSprite builtWith;
     /** A cell is built once the camera is this much farther than {@link #REST_FAR} from it (blocks): before it shows. */
     private static final double BUILD_AHEAD = 12;
+    /** A cell holds this many faces at most (a 16-block cell of more is kept in parts): one is built in a frame. */
+    private static final int PART = 96;
 
     /**
-     * A 16-block cell of a lair's web at rest, kept on the GPU: its faces' rectangles at rest in face order, the strands'
-     * bright texels and then their dark ones, in the lair's own blocks, each face looked at anew as it is built; built
-     * again only once a face of it has changed (its block gone or covered, its light, its edges). Each frame only the
-     * runs of the faces drawn are handed to the GPU, a face on the copy of its block under that copy's matrix; the whole
-     * cell while it waits to be built again is drawn on the CPU as it always was.
+     * A 16-block cell of a lair's web at rest (or a part of one, {@link #PART}), kept on the GPU: its faces' rectangles
+     * at rest in face order, the strands' bright texels and then their dark ones, in the lair's own blocks, each face
+     * looked at anew as it is built; built again only once a face of it has changed (its block gone or covered, its
+     * light, its edges). Each frame only the runs of the faces drawn are handed to the GPU, a face on the copy of its
+     * block under that copy's matrix; the whole cell while it waits to be built again is drawn on the CPU as it always was.
      */
     private static final class Cell {
         final WorldLairClient.Known known;
@@ -497,12 +499,14 @@ public final class LairVeins {
         return changed;
     }
 
-    /** A lair's cells of web, in the order its cells were always drawn in (by x, then y, then z). */
+    /** A lair's cells of web, in the order its faces were always drawn in (by x, then y, then z, the parts in turn). */
     private static Cell[] cells(WorldLairClient.Known known, VeinMesh mesh) {
         List<Cell> cells = new ArrayList<>(mesh.cells.size());
         mesh.cells.forEach((key, faces) -> {
             int[] c = LairShape.cell(key);
-            cells.add(new Cell(known, c[0], c[1], c[2], faces));
+            for (int from = 0; from < faces.size(); from += PART) {
+                cells.add(new Cell(known, c[0], c[1], c[2], faces.subList(from, Math.min(faces.size(), from + PART))));
+            }
         });
         cells.sort(Comparator.<Cell>comparingInt(c -> c.x).thenComparingInt(c -> c.y).thenComparingInt(c -> c.z));
         return cells.toArray(new Cell[0]);
