@@ -163,6 +163,7 @@ public final class LairVeins {
             }
         }
         buffers.endBatch(RenderType.solid());
+        LairGrip.drawCracking(); // over the grip just drawn
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
         long spent = System.nanoTime() - began;

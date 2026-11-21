@@ -27,7 +27,8 @@ import tremor.lair.MiniTremor;
  * finger a chain of the creature's flesh in lumps, thick at its foot on the floor (its roots crawling out over it), up
  * its corner of the socket and over onto the heart's shoulder, holding it. On a finger whose crack is open the crack
  * runs down it point to point in small lit texels, the heart's light flowing down through it on each beat; the point to
- * strike is a wide bright gash beating with the heart, the ones still to come dim knots along the crack, the burst ones
+ * strike is a wide bright gash beating with the heart (each stroke it has taken laid on it as the game's own cracking
+ * of a block being mined: {@link #drawCracking}), the ones still to come dim knots along the crack, the burst ones
  * split open dark. The grip has no blocks: how each finger and point looks is told with the heart
  * ({@link WorldLairClient.Known#gripState}), and {@link GripTouch} keeps the player off what is drawn here and
  * strikes its points. A finger broken away dies into the cave's own stone where it stands (the owner's choice: each one broken a
@@ -74,7 +75,36 @@ public final class LairGrip {
     /** The heart sags this far toward each gap (blocks), and this far down for each, over this long (ticks). */
     private static final double SAG = 0.09, SAG_DOWN = 0.035, SAG_TICKS = 20;
 
+    /** The game's cracking stage a point to strike shows for each stroke it has taken (of its ten: a third, two thirds). */
+    private static final int CRACKING = 3;
+    /** The lumps of this frame's points to strike that show cracking: where each is, its model and look, and how far. */
+    private record Cracked(PoseStack.Pose pose, net.minecraft.client.resources.model.BakedModel model, BlockState state,
+                           int stage) {
+    }
+
+    private static final List<Cracked> CRACKED = new java.util.ArrayList<>();
+
     private LairGrip() {
+    }
+
+    /**
+     * The cracking of the points to strike drawn this frame, laid over their lumps as the game lays it over a block being
+     * mined (its own textures, a decal over each face); once the grip itself is drawn, so that it darkens what is there.
+     */
+    static void drawCracking() {
+        if (CRACKED.isEmpty()) {
+            return;
+        }
+        CRACKED.sort(java.util.Comparator.comparingInt(Cracked::stage));
+        net.minecraft.client.renderer.MultiBufferSource.BufferSource crumbling =
+                Minecraft.getInstance().renderBuffers().crumblingBufferSource();
+        for (Cracked c : CRACKED) {
+            VertexConsumer decal = new com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator(crumbling.getBuffer(
+                    net.minecraft.client.resources.model.ModelBakery.DESTROY_TYPES.get(c.stage)), c.pose, 1.0F);
+            LairVeins.cube(decal, c.pose, c.model, c.state, LightTexture.FULL_BRIGHT);
+        }
+        crumbling.endBatch();
+        CRACKED.clear();
     }
 
     /** What this client keeps of a lair's grip: its fingers, whether each was seen standing, when each let go. */
@@ -192,6 +222,11 @@ public final class LairGrip {
         boolean whole = Double.isNaN(gone);
         double beat = whole ? thump(known.sinceBeat(now)) : 0, dim = whole || !wither ? 0 : smooth(gone / 16);
         double[] foot = finger.at(0, heart);
+        int lit = -1;
+        for (int i = 0; i < n; i++) {
+            lit = looks[i] == Grip.LIT ? i : lit;
+        }
+        int cracking = whole && lit >= 0 ? CRACKING * Grip.hits(known.gripState, held(known, finger)) : 0;
         for (int k = 0; k < lumps; k++) {
             double t = k / (double) (lumps - 1);
             double size = Grip.thickness(t) * (0.88 + 0.24 * random.nextDouble()) * (1 + 0.05 * beat);
@@ -206,7 +241,8 @@ public final class LairGrip {
             }
             double[] p = whole ? finger.at(t, heart) : recoil(finger, heart, foot, t, gone);
             if (p[1] + size / 2 > foot[1]) { // under the floor it is gone
-                lump(out, pose, blocks, flesh, p, size, size, yaw, tilt, light(level, p, cell), cam);
+                lump(out, pose, blocks, flesh, p, size, size, yaw, tilt, light(level, p, cell), cam,
+                        point == lit ? cracking : 0);
             }
         }
         for (int[] r : finger.roots()) {
@@ -230,7 +266,7 @@ public final class LairGrip {
             }
         }
         if (whole) {
-            crack(out, pose, blocks, level, known, finger, heart, looks, now, cam, cell, menders);
+            crack(out, pose, blocks, level, known, finger, heart, looks, cracking, now, cam, cell, menders);
         } else if (wither) {
             cracks(out, pose, blocks, level, finger, heart, foot, lumps, gone, dim, cam, cell);
         }
@@ -561,8 +597,8 @@ public final class LairGrip {
      * loses its texels one by one from the bottom, strands of the small one reaching in.
      */
     private static void crack(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, ClientLevel level,
-                              WorldLairClient.Known known, Grip.Finger finger, int[] heart, int[] looks, double now,
-                              Vec3 cam, BlockPos.MutableBlockPos cell, List<MiniTremor> menders) {
+                              WorldLairClient.Known known, Grip.Finger finger, int[] heart, int[] looks, int cracking,
+                              double now, Vec3 cam, BlockPos.MutableBlockPos cell, List<MiniTremor> menders) {
         int n = finger.points().size();
         // The grip's own looks, each nearly one colour: waiting (lit dimly from within), lit hot, burst (dark).
         BlockState grip = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
@@ -608,7 +644,7 @@ public final class LairGrip {
                 }
             }
             gash(out, pose, blocks, level, known, finger, heart, look, gash, ox, oz, px, pz, 1 - mended, now, cam, cell, lit,
-                    dim, dark);
+                    dim, dark, cracking);
         }
     }
 
@@ -616,14 +652,14 @@ public final class LairGrip {
     private static void gash(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, ClientLevel level,
                              WorldLairClient.Known known, Grip.Finger finger, int[] heart, int look, double[] at,
                              double ox, double oz, double px, double pz, double left, double now, Vec3 cam,
-                             BlockPos.MutableBlockPos cell, BlockState lit, BlockState dim, BlockState dark) {
+                             BlockPos.MutableBlockPos cell, BlockState lit, BlockState dim, BlockState dark, int cracking) {
         if (left <= 0.02) {
             return;
         }
         double beat = thump(known.sinceBeat(now));
         if (look == Grip.LIT) {
             double core = (0.24 + 0.1 * beat) * left;
-            lump(out, pose, blocks, lit, at, core, core * 1.4, 0.4f, 0, LightTexture.FULL_BRIGHT, cam);
+            lump(out, pose, blocks, lit, at, core, core * 1.4, 0.4f, 0, LightTexture.FULL_BRIGHT, cam, cracking);
             for (int r = 0; r < 6; r++) {
                 double a = r * Math.PI / 3 + 0.3, w = (0.17 + 0.07 * beat) * left; // the gash's lips standing open
                 double[] q = {at[0] + px * Math.cos(a) * w, at[1] + Math.sin(a) * w * 1.6, at[2] + pz * Math.cos(a) * w};
@@ -663,14 +699,29 @@ public final class LairGrip {
     /** One lump: a block's model scaled {@code size} across and {@code high} up, turned, its middle at {@code p}. */
     private static void lump(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, BlockState state,
                              double[] p, double size, double high, float yaw, float tilt, int light, Vec3 cam) {
+        lump(out, pose, blocks, state, p, size, high, yaw, tilt, light, cam, 0);
+    }
+
+    /** {@link #lump}, showing the game's cracking stage {@code cracking} over it (0: none). */
+    private static void lump(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, BlockState state,
+                             double[] p, double size, double high, float yaw, float tilt, int light, Vec3 cam, int cracking) {
         pose.pushPose();
         pose.translate(p[0] - cam.x, p[1] - cam.y, p[2] - cam.z);
         pose.mulPose(Axis.YP.rotation(yaw));
         pose.mulPose(Axis.XP.rotation(tilt));
         pose.scale((float) size, (float) high, (float) size);
         pose.translate(-0.5, -0.5, -0.5);
-        LairVeins.cube(out, pose.last(), blocks.getBlockModel(state), state, light);
+        var model = blocks.getBlockModel(state);
+        LairVeins.cube(out, pose.last(), model, state, light);
+        if (cracking > 0) {
+            CRACKED.add(new Cracked(pose.last().copy(), model, state, cracking));
+        }
         pose.popPose();
+    }
+
+    /** Which finger of {@code known}'s grip {@code finger} is (its place in the list the state is told by). */
+    private static int held(WorldLairClient.Known known, Grip.Finger finger) {
+        return known.grip == null ? 0 : known.grip.fingers.indexOf(finger);
     }
 
     private static int light(ClientLevel level, double[] p, BlockPos.MutableBlockPos cell) {

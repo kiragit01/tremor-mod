@@ -91,30 +91,39 @@ public final class Grip {
         return look == MARKED ? 2 : look == LIT ? 6 : 0;
     }
 
+    /** Bits a finger has in {@link #pack}. */
+    private static final int PACKED = 12;
+
     /**
-     * The grip as the clients are told of it (the world has no blocks of it): nine bits a finger, from the first: its
-     * own bit, set once it is broken away, then two bits for each of its points from the top, their looks.
+     * The grip as the clients are told of it (the world has no blocks of it): twelve bits a finger, from the first: its
+     * own bit, set once it is broken away; two for the strokes its lit point has taken; one more (for what crumbles
+     * away); then two for each of its points from the top, their looks.
      */
     public static long pack(Crack[] cracks) {
         long bits = 0;
         for (int f = 0; f < Math.min(CORNERS.length, cracks.length); f++) {
-            long one = cracks[f].gone() ? 1 : 0;
+            long one = (cracks[f].gone() ? 1 : 0) | (long) Math.min(3, cracks[f].hits()) << 1;
             for (int i = 0; i < Math.min(4, cracks[f].points); i++) {
-                one |= (long) cracks[f].look(i) << (1 + 2 * i);
+                one |= (long) cracks[f].look(i) << (4 + 2 * i);
             }
-            bits |= one << (9 * f);
+            bits |= one << (PACKED * f);
         }
         return bits;
     }
 
     /** Of {@link #pack}: whether finger {@code f} is broken away. */
     public static boolean gone(long bits, int f) {
-        return (bits >>> (9 * f) & 1) != 0;
+        return (bits >>> (PACKED * f) & 1) != 0;
+    }
+
+    /** Of {@link #pack}: the strokes the lit point of finger {@code f} has taken. */
+    public static int hits(long bits, int f) {
+        return (int) (bits >>> (PACKED * f + 1) & 3);
     }
 
     /** Of {@link #pack}: how point {@code i} (from the top) of finger {@code f} looks. */
     public static int look(long bits, int f, int i) {
-        return (int) (bits >>> (9 * f + 1 + 2 * i) & 3);
+        return (int) (bits >>> (PACKED * f + 4 + 2 * i) & 3);
     }
 
     /**
@@ -156,14 +165,15 @@ public final class Grip {
 
     /**
      * A finger's crack as the raid goes: shut, or open down to so many of its points (it runs down a point at a time
-     * as it splits) with so many burst from the top, the next lit, those under it marked. Struck, the lit point bursts
-     * and the crack splits on down; mended, it goes back from the bottom up: the marked points go out, then the burst
-     * ones grow back (the lowest lit again), and last the lit top one: shut.
+     * as it splits) with so many burst from the top, the next lit, those under it marked. Struck, the lit point cracks
+     * further, and at the {@link RaidRules#HITS}th stroke it bursts and the crack splits on down (its cracking eases back
+     * a stroke at a time while nobody strikes it); mended, it goes back from the bottom up: the marked points go out,
+     * then the burst ones grow back (the lowest lit again, its cracking gone), and last the lit top one: shut.
      */
     public static final class Crack {
         public final int points;
         private boolean open, gone, opening;
-        private int burst, shown;
+        private int burst, shown, hits;
 
         public Crack(int points) {
             this.points = points;
@@ -187,6 +197,11 @@ public final class Grip {
             return shown;
         }
 
+        /** The strokes its lit point has taken (it bursts at {@link RaidRules#HITS}). */
+        public int hits() {
+            return hits;
+        }
+
         /** Whether its lit point shows: it can be struck. */
         public boolean ready() {
             return open && !gone && burst < shown;
@@ -199,6 +214,7 @@ public final class Grip {
                 opening = true;
                 burst = 0;
                 shown = 0;
+                hits = 0;
             }
         }
 
@@ -213,22 +229,33 @@ public final class Grip {
             return true;
         }
 
-        /** The lit point is struck: it bursts and the crack splits on down; whether the finger breaks away (its bottom point). */
+        /**
+         * The lit point is struck: it cracks further, and at the {@link RaidRules#HITS}th stroke it bursts and the crack
+         * splits on down; whether the finger breaks away (its bottom point burst).
+         */
         public boolean strike() {
             if (!ready()) {
                 return false;
             }
+            if (++hits < RaidRules.HITS) {
+                return false;
+            }
+            hits = 0;
             burst++;
             gone = burst >= points;
             opening = !gone;
             return gone;
         }
 
-        /**
-         * A small one mends it a step from the bottom up: its lowest marked point goes out; none marked, its lowest
-         * burst point grows back and is the lit one (the lit one under it goes out); only the lit top one left, the
-         * crack swells shut. Whether anything was mended.
-         */
+        /** Its lit point's cracking goes back a stroke (nobody struck it a while); whether it had any. */
+        public boolean ease() {
+            if (hits <= 0) {
+                return false;
+            }
+            hits--;
+            return true;
+        }
+
         /** The finger was broken away already (as its lair was kept). */
         public void lost() {
             open = true;
@@ -236,6 +263,7 @@ public final class Grip {
             gone = true;
             burst = points;
             shown = points;
+            hits = 0;
         }
 
         /** A finger broken away fed back: it stands again but for its last point, the bottom one lit. Whether it was gone. */
@@ -248,9 +276,15 @@ public final class Grip {
             opening = false;
             shown = points;
             burst = points - 1;
+            hits = 0;
             return true;
         }
 
+        /**
+         * A small one mends it a step from the bottom up: its lowest marked point goes out; none marked, its lowest
+         * burst point grows back and is the lit one (the lit one under it goes out, its cracking with it); only the lit
+         * top one left, the crack swells shut. Whether anything was mended.
+         */
         public boolean mend() {
             if (!open || gone) {
                 return false;
@@ -261,9 +295,11 @@ public final class Grip {
             } else if (burst > 0) {
                 burst--;
                 shown = burst + 1;
+                hits = 0;
             } else {
                 open = false;
                 shown = 0;
+                hits = 0;
             }
             return true;
         }

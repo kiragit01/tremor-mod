@@ -146,9 +146,10 @@ public final class WorldLairs {
         double told;
         /** Blocks a player put into the lair's air, and when: eaten once the raid is on. */
         final Map<BlockPos, Long> placed = new HashMap<>();
-        /** The grip on its heart: its fingers and each one's crack. */
+        /** The grip on its heart: its fingers and each one's crack, and when each lit point was last struck. */
         List<Grip.Finger> fingers;
         Grip.Crack[] cracks;
+        long[] struckAt;
         /** The grip as its players were last told of it ({@link Grip#pack}); its cells set to it since it came near. */
         long gripTold = -1;
         boolean gripSet;
@@ -163,6 +164,7 @@ public final class WorldLairs {
             this.shape = shape;
             fingers = Grip.fingers(shape, seed);
             cracks = new Grip.Crack[fingers.size()];
+            struckAt = new long[fingers.size()];
             for (int f = 0; f < cracks.length; f++) {
                 cracks[f] = new Grip.Crack(fingers.get(f).points().size());
             }
@@ -1194,13 +1196,19 @@ public final class WorldLairs {
                 live.cracks[f].points);
     }
 
-    /** Each opening crack runs a point further down now and then, the cell it reaches splitting with crumbs. */
+    /**
+     * Each opening crack runs a point further down now and then, the cell it reaches splitting with crumbs; a lit point
+     * nobody has struck for {@link RaidRules#EASE_TICKS} eases back a stroke of its cracking.
+     */
     static void runCracks(ServerLevel level, Lair lair, Live live, long now) {
         if (live.cracks == null || now % CRACK_RUNS != 0) {
             return;
         }
         for (int f = 0; f < live.cracks.length; f++) {
             Grip.Crack crack = live.cracks[f];
+            if (crack.hits() > 0 && now - live.struckAt[f] >= RaidRules.EASE_TICKS && crack.ease()) {
+                live.struckAt[f] = now;
+            }
             if (crack.run()) {
                 show(level, lair, live, f);
                 int i = crack.shown() - 1;
@@ -1246,9 +1254,11 @@ public final class WorldLairs {
     }
 
     /**
-     * {@code player} strikes at the grip's cell {@code pos}: the lit point of an open crack bursts under a pickaxe
-     * (its crumbs, its wet crunch) and the next lights below it; the bottom one burst, the finger breaks away.
-     * Anything else, or with anything but a pickaxe, does nothing. Whether {@code pos} was a lit point.
+     * {@code player} strikes at the grip's cell {@code pos}: the lit point of an open crack cracks further under a
+     * pickaxe (the game's own hit of its flesh and crumbs of it; the clients lay the game's cracking on it) and at the
+     * {@link RaidRules#HITS}th stroke bursts (its crumbs, its wet crunch) and the next lights below it; the bottom one
+     * burst, the finger breaks away. Anything else, or with anything but a pickaxe, does nothing. Whether {@code pos} was
+     * a lit point.
      */
     static boolean strike(ServerLevel level, BlockPos pos, ServerPlayer player) {
         for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
@@ -1265,8 +1275,28 @@ public final class WorldLairs {
                             net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()));
                     return true;
                 }
+                int was = crack.burst();
                 boolean gone = crack.strike();
-                level.levelEvent(2001, pos, Block.getId(looks(Grip.LIT))); // its own crumbs and its wet break
+                live.struckAt[f] = level.getGameTime();
+                int[] h = live.shape.heartAt;
+                double[] at = live.fingers.get(f).side(live.fingers.get(f).pointT(was), new int[]{lair.x + h[0],
+                        lair.y + h[1], lair.z + h[2]}, 0);
+                BlockState lit = looks(Grip.LIT);
+                if (crack.burst() == was && !gone) {
+                    // Cracked further: struck flesh heard as a block being mined is, its crumbs off where it was hit.
+                    level.playSound(null, at[0], at[1], at[2], lit.getSoundType().getHitSound(), SoundSource.HOSTILE,
+                            0.9F, 0.7F + 0.1F * crack.hits());
+                    level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                            net.minecraft.core.particles.ParticleTypes.BLOCK, lit), at[0], at[1], at[2], 6, 0.08, 0.08, 0.08, 0.05);
+                    Tremor.LOGGER.info("Lair #{}: {} strikes point {} of {} of finger {}: cracked {} of {}", lair.id,
+                            player.getGameProfile().getName(), was + 1, crack.points, f + 1, crack.hits(), RaidRules.HITS);
+                    return true;
+                }
+                // Its own crumbs and its wet break, where it is drawn.
+                level.playSound(null, at[0], at[1], at[2], lit.getSoundType().getBreakSound(), SoundSource.HOSTILE, 1.0F,
+                        0.8F);
+                level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+                        net.minecraft.core.particles.ParticleTypes.BLOCK, lit), at[0], at[1], at[2], 18, 0.15, 0.15, 0.15, 0.08);
                 level.playSound(null, pos, tremor.sound.TremorSounds.GRIP_BURST.get(), SoundSource.HOSTILE, 1.0F,
                         0.9F + 0.2F * level.random.nextFloat());
                 Tremor.LOGGER.info("Lair #{}: {} strikes point {} of {} of finger {} open", lair.id,
@@ -2759,7 +2789,11 @@ public final class WorldLairs {
             int[] p = live.fingers.get(live.side).points().get(crack.burst());
             BlockPos pos = at(lair[0], p[0], p[1], p[2]);
             level.levelEvent(2001, pos, Block.getId(looks(Grip.LIT)));
-            if (crack.strike()) {
+            boolean gone = false;
+            for (int was = crack.burst(); crack.ready() && crack.burst() == was && !gone; ) {
+                gone = crack.strike(); // its strokes all at once
+            }
+            if (gone) {
                 show(level, lair[0], live, live.side);
                 tear(level, lair[0], live, live.side, now);
                 if (broken(live) == live.cracks.length) {

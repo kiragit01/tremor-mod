@@ -6,9 +6,9 @@
 # from behind: it stops them at its side; the feet's place told), jumped onto from above (they come down on the floor
 # at 52, off its side); the raid begun, a small one mending its first crack struck where it clings (the game log: "a
 # mini tremor is struck and bursts at 648 52 629", and no point struck meanwhile); the crack's lit top point struck
-# with a pickaxe (the log: "strikes point 1 of 4 of finger 2"); finger 2 broken away by command; the player up a
-# pillar (nobody at the grip), a small one feeds its stone claw back (status FED) and its one lit point struck down at
-# the grip breaks it away again; the stone claw aimed at (g_aim_claw), struck at twice (nothing comes of it, nothing
+# three times with a pickaxe, filmed (c_; the log: "cracked 1 of 3", "cracked 2 of 3", "strikes point 1 of 4 of finger
+# 2 open"); finger 2 broken away by command; the player up a pillar (nobody at the grip), a small one feeds its stone
+# claw back (status FED) and its one lit point struck three times down at the grip breaks it away again; the stone claw aimed at (g_aim_claw), struck at twice (nothing comes of it, nothing
 # behind it mined), walked into (v_), jumped onto. Checks say ok-... or FAIL-... in the chat.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmend-grip.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
@@ -115,14 +115,23 @@ lookat 648.93 53.8 629.07
 hold attack 1
 wait 8
 cmd kill @e[type=tremor:mini_tremor]
-log --- its lit top point struck with a pickaxe
+log --- its lit top point struck three times with a pickaxe, filmed from the eyes (c_): cracked, cracked further, burst
 cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
 wait 10
 lookat 648.11 55.23 629.89
 wait 2
 screenshot g_lit_top
+hud off
+every 1 c_
+wait 8
 hold attack 1
-wait 10
+wait 14
+hold attack 1
+wait 14
+hold attack 1
+wait 20
+every 0 c_
+hud on
 log --- finger 2 broken away by command
 cmd tremor worldlair skip 3
 wait 10
@@ -135,6 +144,10 @@ cmd tp @s 650.5 52 628.5 facing 648.65 52.45 629.35
 wait 3
 lookat 648.65 52.45 629.35
 screenshot g_fed_lit_foot
+hold attack 1
+wait 3
+hold attack 1
+wait 3
 hold attack 1
 wait 30
 cmd kill @e[type=tremor:mini_tremor]

@@ -239,12 +239,13 @@ public final class GripTouch {
     }
 
     /**
-     * Whether what the crosshair rests on of a grip comes before what the game itself found there: a block farther
-     * off, or nothing; never an entity (a small one on it or before it takes the stroke).
+     * Whether what the crosshair rests on of a grip comes before what the game itself found there (a block or an
+     * entity farther off, or nothing): as an entity it hides what is behind it, and a small one on it or before it
+     * takes the stroke.
      */
-    private static boolean first(Minecraft mc, Aim aim, HitResult hit, Vec3 eye) {
+    private static boolean first(Aim aim, HitResult hit, Vec3 eye) {
         return aim != null && (hit == null || hit.getType() == HitResult.Type.MISS
-                || hit.getType() == HitResult.Type.BLOCK && hit.getLocation().distanceTo(eye) > aim.distance);
+                || hit.getLocation().distanceTo(eye) > aim.distance);
     }
 
     /**
@@ -274,7 +275,7 @@ public final class GripTouch {
             return;
         }
         Aim aim = aim(mc, 1.0F);
-        if (!first(mc, aim, mc.hitResult, mc.player.getEyePosition())) {
+        if (!first(aim, mc.hitResult, mc.player.getEyePosition())) {
             return;
         }
         event.setCanceled(true);
@@ -301,7 +302,7 @@ public final class GripTouch {
     static void onHighlight(RenderHighlightEvent.Block event) {
         Minecraft mc = Minecraft.getInstance();
         float partialTick = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        if (mc.player != null && first(mc, aim(mc, partialTick), event.getTarget(), mc.player.getEyePosition(partialTick))) {
+        if (mc.player != null && first(aim(mc, partialTick), event.getTarget(), mc.player.getEyePosition(partialTick))) {
             event.setCanceled(true);
         }
     }
