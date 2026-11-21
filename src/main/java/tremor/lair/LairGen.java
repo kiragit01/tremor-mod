@@ -65,7 +65,30 @@ public final class LairGen {
         game.addListener((net.neoforged.neoforge.event.RegisterCommandsEvent event) -> event.getDispatcher().register(
                 net.minecraft.commands.Commands.literal("tremor").requires(s -> s.hasPermission(2))
                         .then(net.minecraft.commands.Commands.literal("lairgen").then(net.minecraft.commands.Commands
-                                .literal("check").executes(ctx -> check(ctx.getSource()))))));
+                                .literal("check").executes(ctx -> check(ctx.getSource())))
+                                .then(net.minecraft.commands.Commands.literal("go").executes(ctx -> go(ctx.getSource()))))));
+    }
+
+    /**
+     * {@code /tremor lairgen go}: high over the start of the generated lair nearest the player, as {@code /locate} finds
+     * it (a script cannot read the coordinates {@code /locate} gives); it is adopted a second after its chunks are in.
+     */
+    private static int go(net.minecraft.commands.CommandSourceStack source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        ServerLevel level = player.serverLevel();
+        var lair = level.registryAccess().registryOrThrow(Registries.STRUCTURE).getHolder(LAIR).orElse(null);
+        var found = lair == null ? null : level.getChunkSource().getGenerator().findNearestMapStructure(level,
+                net.minecraft.core.HolderSet.direct(lair), player.blockPosition(), 100, false);
+        if (found == null) {
+            source.sendFailure(net.minecraft.network.chat.Component.literal("No lair of the world's generation near"));
+            return 0;
+        }
+        BlockPos at = found.getFirst();
+        player.teleportTo(level, at.getX() + 0.5, 200, at.getZ() + 0.5, Set.of(), player.getYRot(), 60);
+        source.sendSuccess(() -> net.minecraft.network.chat.Component.literal("Over the start of a generated lair at "
+                + at.getX() + " " + at.getZ()), false);
+        return 1;
     }
 
     private static void onServerTick(ServerTickEvent.Post event) {
