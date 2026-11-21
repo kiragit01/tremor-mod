@@ -1087,6 +1087,9 @@ public final class LairPaint {
                     s = h.size / 16f;
             int light = LevelRenderer.getLightColor(level, pos.set(x, by + 1, z));
             double ox = x - cam.x, oy = by - cam.y, oz = z - cam.z;
+            // Never lower than the paint's own lift: just born or all but gone, its top lay on the ground's face and
+            // fought it for the pixels in stripes.
+            high += LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
             // The top (its u runs along z, its v along x), then the sides, each on its own plane inside the block.
             quad(out, m, Direction.UP.ordinal(), ox, oy, oz, w0, u0, w0 + s, u0 + s, from + high - 1, 0, light, 1, sprite);
             float slide = Math.max(0, from + high - 1);
