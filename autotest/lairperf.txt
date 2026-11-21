@@ -428,8 +428,9 @@ wait 1
 lookat lair off
 log --- w: walking in from the mouth
 cmd tremor worldlair go mouth
-cmd gamemode creative
+cmd gamemode survival
 wait 10
+cmd gamemode creative
 cmd tp @s ^ ^ ^-9
 wait 30
 lookat lair in
