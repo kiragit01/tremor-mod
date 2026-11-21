@@ -737,8 +737,8 @@ public final class BellyEnding {
         for (int j = 0; j < tremor.config.TremorConfig.COMMON.bellyOldCaches.get(); j++) {
             olds.add(oldLoot(level, BellyLayout.mix(e.oldSeed, j)).stream().map(ShoreCaches.Thing::new).toList());
         }
-        layCaches(e, level, player, Belly.itemsOf(player.server, player.getUUID()).stream()
-                .map(ShoreCaches.Thing::new).toList(), olds);
+        layCaches(e, level, player, ShoreCaches.things(Belly.itemsOf(player.server, player.getUUID()),
+                BellyLayout.mix(e.seed, 8)), olds);
         strand(e, level, player);
         // Last, on the ground as it lies now: the oil standing over the lower terraces, going down as the black lifts.
         if (e.draining != null) {

@@ -59,9 +59,10 @@ import tremor.network.TremorBellyStainPayload;
  * <li>{@link Look#MIXED}: the player's own in the oil, the old ones as wrecks: what it took from the player just now
  * the oil still holds, what it ate long ago has half gone into the plain; so the two are told apart at a glance.</li>
  * </ul>
- * Whatever the look, the things are never loose items: each stack lies as an item display (so none merges, splits or
- * despawns) and goes into the pack of the player who walks over it by {@link #pick}, which takes it off the belly's
- * store by exactly what the pack took. What is not taken is still the store's when the shore is put away. Everything
+ * Whatever the look, the things are never loose items: the store's entries of one item lie together, whole or in a few
+ * parts but never piece by piece ({@link #things}), each as an item display (so none merges, splits or despawns), and
+ * go into the pack of the player who walks over them by {@link #pick}, which takes each off the belly's store by
+ * exactly what the pack took. What is not taken is still the store's when the shore is put away. Everything
  * seen is the game's own display entities and the stain the ending already has; nothing here is drawn by the client.
  */
 final class ShoreCaches {
@@ -103,9 +104,11 @@ final class ShoreCaches {
             {Blocks.END_STONE, Blocks.END_STONE_BRICKS, Blocks.PURPUR_BLOCK},
             {Blocks.MUD_BRICKS, Blocks.PACKED_MUD, Blocks.MANGROVE_PLANKS}};
 
-    /** One stack to give back: the store's entry (null: old loot), what is left of it to take, and how it is shown. */
+    /** One stack to give back: the store's entries it holds and how much of each, what is left to take, how shown. */
     static final class Thing {
-        final Belly.KeptItem kept;
+        /** The store's entries it is made of, and how much of each it still holds ({@link #things}; old loot: none). */
+        final List<Belly.KeptItem> kept;
+        final int[] share;
         final ItemStack left;
         Display.ItemDisplay shown;
         /** 0 standing in the cache or not yet out, 1 under the ground about to rise, 2 rising or lying down, 3 lying. */
@@ -117,15 +120,46 @@ final class ShoreCaches {
         float lift;
         long seed;
 
-        Thing(Belly.KeptItem kept) {
+        Thing(ItemStack left, List<Belly.KeptItem> kept, int[] share) {
             this.kept = kept;
-            this.left = kept.stack().copy();
+            this.share = share;
+            this.left = left;
         }
 
         Thing(ItemStack loot) {
-            this.kept = null;
-            this.left = loot.copy();
+            this(loot.copy(), List.of(), new int[0]);
         }
+    }
+
+    /**
+     * The store's entries as the things laid out: all the entries of one item (and the same data) taken together and
+     * laid in a few parts ({@link BellyLayout#parts}: never piece by piece), each part knowing how much of which entry
+     * it holds ({@link BellyLayout#shares}), so that what is taken of it comes off exactly those.
+     */
+    static List<Thing> things(List<Belly.KeptItem> entries, long seed) {
+        List<Thing> things = new ArrayList<>();
+        boolean[] laid = new boolean[entries.size()];
+        for (int i = 0; i < entries.size(); i++) {
+            if (laid[i]) {
+                continue;
+            }
+            ItemStack first = entries.get(i).stack();
+            List<Belly.KeptItem> pile = new ArrayList<>();
+            for (int j = i; j < entries.size(); j++) {
+                if (!laid[j] && ItemStack.isSameItemSameComponents(entries.get(j).stack(), first)) {
+                    laid[j] = true;
+                    pile.add(entries.get(j));
+                }
+            }
+            int[] counts = pile.stream().mapToInt(k -> k.stack().getCount()).toArray();
+            int[] parts = BellyLayout.parts(java.util.Arrays.stream(counts).sum(), first.getMaxStackSize(),
+                    BellyLayout.mix(seed, i));
+            int[][] shares = BellyLayout.shares(counts, parts);
+            for (int p = 0; p < parts.length; p++) {
+                things.add(new Thing(first.copyWithCount(parts[p]), pile, shares[p]));
+            }
+        }
+        return things;
     }
 
     /** A block of a wreck: its display, how far its top stands out of the ground, when it stirs or sinks next. */
@@ -608,8 +642,13 @@ final class ShoreCaches {
         if (took == 0) {
             return false;
         }
-        if (t.kept != null) {
-            Belly.took(level.getServer(), t.kept, took);
+        for (int i = 0, rest = took; rest > 0 && i < t.kept.size(); i++) {
+            int d = Math.min(rest, t.share[i]);
+            if (d > 0) {
+                Belly.took(level.getServer(), t.kept.get(i), d);
+                t.share[i] -= d;
+                rest -= d;
+            }
         }
         player.awardStat(Stats.ITEM_PICKED_UP.get(item), took);
         if (!t.left.isEmpty()) {
