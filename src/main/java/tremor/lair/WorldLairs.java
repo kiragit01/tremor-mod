@@ -119,6 +119,8 @@ public final class WorldLairs {
         final List<SleeperEntity> sleepers = new ArrayList<>();
         final Map<Integer, SleeperEntity> sentries = new HashMap<>();
         final List<MiniTremor> minis = new ArrayList<>();
+        /** Where each sleeper lies as a knot of the web, by its place in the shape's list. */
+        tremor.core.lair.Knot[] knots;
         /** When the heart beats next, and how fast (its stage), as the clients are told. */
         long nextBeat;
         int stage;
@@ -158,6 +160,10 @@ public final class WorldLairs {
         /** Its shape, and its grip as it stands when nothing has broken it. */
         void shape(LairShape shape, long seed) {
             this.shape = shape;
+            knots = new tremor.core.lair.Knot[shape.sleepers.size()];
+            for (int i = 0; i < knots.length; i++) {
+                knots[i] = tremor.core.lair.Knot.of(shape, seed, i); // on a floor, a wall or the roof (the owner, 2026-11-21)
+            }
             fingers = Grip.fingers(shape, seed);
             cracks = new Grip.Crack[fingers.size()];
             for (int f = 0; f < cracks.length; f++) {
@@ -805,6 +811,7 @@ public final class WorldLairs {
         boolean round = live.sleepers.isEmpty() && playerWithin(level, mid[0], lair.y + shape.heart.y, mid[1], SLEEPER_NEAR);
         for (int i = 0; i < shape.sleepers.size(); i++) {
             int[] s = shape.sleepers.get(i);
+            // Where it sleeps under the floor, heard from there as ever; its knot may lie on a wall or the roof above.
             double x = lair.x + s[0] + 0.5, y = lair.y + s[1], z = lair.z + s[2] + 0.5;
             if (s[3] == heart ? !round : live.sentries.containsKey(i) || !playerWithin(level, x, y, z, SLEEPER_NEAR)) {
                 continue;
@@ -814,6 +821,7 @@ public final class WorldLairs {
                 return;
             }
             sleeper.lair = lair.id;
+            sleeper.index = i;
             sleeper.homeX = x;
             sleeper.homeY = y;
             sleeper.homeZ = z;
@@ -1108,7 +1116,10 @@ public final class WorldLairs {
         }
     }
 
-    /** A small one out of {@code from}, going for {@code player}. */
+    /**
+     * A small one out of {@code from}, going for {@code player}: on the floor where it comes down out of its knot (the
+     * knot's own place on a floor; under it off a wall or the roof, where it does not come up before it is down).
+     */
     static MiniTremor mini(ServerLevel level, Lair lair, Live live, SleeperEntity from, ServerPlayer player, int wave) {
         MiniTremor mini = LairEntities.MINI_TREMOR.get().create(level);
         if (mini == null) {
@@ -1117,11 +1128,19 @@ public final class WorldLairs {
         mini.lair = lair.id;
         mini.wave = Math.max(1, wave);
         mini.target = player.getUUID();
-        mini.moveTo(from.getX(), from.getY(), from.getZ());
+        tremor.core.lair.Knot knot = from.index >= 0 ? live.knots[from.index] : null;
+        double[] out = {from.getX(), from.getY(), from.getZ()};
+        if (knot == null) {
+            mini.moveTo(from.getX(), from.getY(), from.getZ());
+        } else {
+            mini.moveTo(lair.x + knot.lx, lair.y + knot.ly, lair.z + knot.lz);
+            mini.rest = knot.lands(); // seen pushing out of the knot and dropping meanwhile
+            double[] start = knot.start();
+            out = new double[]{lair.x + start[0], lair.y + start[1], lair.z + start[2]};
+        }
         level.addFreshEntity(mini);
         live.minis.add(mini);
-        level.playSound(null, from.getX(), from.getY(), from.getZ(), tremor.sound.TremorSounds.PULL.get(),
-                SoundSource.HOSTILE, 1.0F, 0.75F);
+        level.playSound(null, out[0], out[1], out[2], tremor.sound.TremorSounds.PULL.get(), SoundSource.HOSTILE, 1.0F, 0.75F);
         return mini;
     }
 
@@ -2376,6 +2395,58 @@ public final class WorldLairs {
         }
     }
 
+    // ---- digging into a sleeper's knot ----
+
+    /**
+     * The sleeper out whose knot lies on {@code pos}: the block of the floor, wall or roof under its middle, those round
+     * it on that face's plane and the layer behind them ({@link tremor.core.lair.Knot#covers}); null if none
+     * ({@code tremor.client.lair.LairKnots} draws the knots).
+     */
+    static SleeperEntity knot(ServerLevel level, BlockPos pos) {
+        Map<Integer, Live> lives = LIVE.get(level.dimension());
+        if (lives == null) {
+            return null;
+        }
+        for (Live live : lives.values()) {
+            List<SleeperEntity> all = new ArrayList<>(live.sleepers);
+            all.addAll(live.sentries.values());
+            Lair lair = lair(level, live.id);
+            for (SleeperEntity s : all) {
+                if (lair != null && !s.isRemoved() && s.mass() > 0 && s.index >= 0 && live.knots[s.index].covers(
+                        pos.getX() - lair.x, pos.getY() - lair.y, pos.getZ() - lair.z)) {
+                    return s;
+                }
+            }
+        }
+        return null;
+    }
+
+    /**
+     * {@code player} dug into {@code sleeper}'s knot (the block comes back, {@code LairMend}): it wakes as when it hears
+     * someone, before anything else hears the digging: it stirs and lets a small one out at them (no sooner again than
+     * {@link #STIR_AGAIN}, no more than {@link #ASLEEP_MINIS} out so, only while the lair sleeps).
+     */
+    static void dug(ServerLevel level, SleeperEntity sleeper, ServerPlayer player) {
+        long now = level.getGameTime();
+        if (player.isCreative() || now - sleeper.stirredAt < STIR_AGAIN) {
+            return;
+        }
+        Map<Integer, Live> lives = LIVE.getOrDefault(level.dimension(), Map.of());
+        Live live = lives.get(sleeper.lair);
+        Lair lair = live == null ? null : lair(level, live.id);
+        if (lair == null || live.phase != Phase.ASLEEP) {
+            return;
+        }
+        sleeper.stir(now);
+        live.minis.removeIf(MiniTremor::isRemoved);
+        if (live.minis.size() < ASLEEP_MINIS) {
+            mini(level, lair, live, sleeper, player, 1);
+        }
+        Tremor.LOGGER.info("Lair #{}: {} digs into a sleeper's knot at {} {} {}: it stirs", lair.id,
+                player.getGameProfile().getName(), (int) Math.floor(sleeper.homeX), (int) Math.round(sleeper.homeY),
+                (int) Math.floor(sleeper.homeZ));
+    }
+
     static Lair lair(ServerLevel level, int id) {
         for (Lair lair : WorldLairData.get(level).lairs()) {
             if (lair.id == id) {
@@ -2424,6 +2495,8 @@ public final class WorldLairs {
                                 .executes(ctx -> go(ctx, "cave", IntegerArgumentType.getInteger(ctx, "n")))))
                         .then(Commands.literal("cache").then(Commands.argument("n", IntegerArgumentType.integer(1, 8))
                                 .executes(ctx -> go(ctx, "cache", IntegerArgumentType.getInteger(ctx, "n")))))
+                        .then(Commands.literal("knot").then(Commands.argument("n", IntegerArgumentType.integer(1, 64))
+                                .executes(ctx -> go(ctx, "knot", IntegerArgumentType.getInteger(ctx, "n")))))
                         .then(Commands.literal("way").then(Commands.argument("point", IntegerArgumentType.integer(0, 2000))
                                 .executes(ctx -> go(ctx, "way", IntegerArgumentType.getInteger(ctx, "point")))
                                 .then(Commands.literal("in").executes(ctx -> go(ctx, "way in",
@@ -2468,7 +2541,8 @@ public final class WorldLairs {
     /**
      * To the nearest lair: by its heart (on the floor a few blocks from it, facing it); over the meadow by its mouth,
      * looking down into it ({@code entrance}), or on the meadow before it ({@code mouth}); low beside the first
-     * sleeper; into cave {@code n} (from the mouth inward), by cache {@code n}, or onto point {@code n} of the way
+     * sleeper; a few blocks off sleeper {@code n}'s knot, facing it; into cave {@code n} (from the mouth inward), by
+     * cache {@code n}, or onto point {@code n} of the way
      * (counted from the heart), facing out along it or, {@code way in}, inward.
      */
     private static int go(CommandContext<CommandSourceStack> ctx, String where, int n) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
@@ -2516,6 +2590,43 @@ public final class WorldLairs {
                 lx = mid[0];
                 ly = lair.y + shape.heart.y + 0.3;
                 lz = mid[1];
+            }
+            case "knot" -> {
+                // On the floor a few blocks off sleeper n's knot (before a wall's, off to one side of the roof's, far
+                // enough to see it and the floor under it), facing it.
+                tremor.core.lair.Knot k = tremor.core.lair.Knot.of(shape, lair.seed, Math.min(n, shape.sleepers.size()) - 1);
+                int below = (int) Math.round(k.ly);
+                double[] spot = null;
+                double[] farness = k.kind == tremor.core.lair.Knot.ROOF ? new double[]{5.5, 5, 6, 4.5, 4, 3.5}
+                        : new double[]{3, 3.5, 2.5, 4, 4.5};
+                for (int pass = 0; pass < 2 && spot == null; pass++) {
+                    for (double far : farness) {
+                        for (int a = 0; a < 16 && spot == null; a++) {
+                            double ax = Math.cos(a * Math.PI / 8), az = Math.sin(a * Math.PI / 8);
+                            if (pass == 0 && k.kind == tremor.core.lair.Knot.WALL
+                                    && ax * tremor.core.lair.Knot.DX[k.side] + az * tremor.core.lair.Knot.DZ[k.side] < 0.5) {
+                                continue; // before a wall's knot first
+                            }
+                            int bx = (int) Math.floor(k.lx + ax * far), bz = (int) Math.floor(k.lz + az * far);
+                            int floor = shape.floorNear(bx, below, bz);
+                            if (floor != Integer.MIN_VALUE && Math.abs(floor - below) <= 2 && shape.air(bx, floor + 1, bz)) {
+                                spot = new double[]{bx + 0.5, floor, bz + 0.5};
+                            }
+                        }
+                        if (spot != null) {
+                            break;
+                        }
+                    }
+                }
+                if (spot == null) {
+                    spot = new double[]{k.lx, k.ly, k.lz};
+                }
+                x = lair.x + spot[0];
+                y = lair.y + spot[1];
+                z = lair.z + spot[2];
+                lx = lair.x + k.mx;
+                ly = lair.y + k.my;
+                lz = lair.z + k.mz;
             }
             case "cave" -> {
                 LairShape.Chamber cave = shape.chambers.get(Math.min(n, shape.chambers.size()) - 1);
