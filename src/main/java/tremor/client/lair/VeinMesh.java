@@ -33,6 +33,13 @@ public final class VeinMesh {
         /** The painter's: the light on it, the frame it was last looked at, whether its block is there and open. */
         public int light, looked = -100000;
         public boolean shown;
+        /**
+         * The painter's too: which of its edges lead onto no web where the rock goes on (bits: the low and the high u,
+         * the low and the high v; the lair meets a natural cave or a structure there, or that face is gone), and its
+         * rectangles at rest with the strands thinned out toward them.
+         */
+        public int cut;
+        public int[] restMiddle, restRim;
 
         Face(int x, int y, int z, int side, VeinWeb.Face web) {
             this.x = x;
@@ -49,13 +56,42 @@ public final class VeinMesh {
             }
             least = lo;
             most = hi;
-            middle = rects(texels, true);
-            rim = rects(texels, false);
+            middle = rects(texels, true, null);
+            rim = rects(texels, false, null);
+            restMiddle = middle;
+            restRim = rim;
+        }
+
+        /** Its strands thinned out toward the edges in {@code cut} (none: as they are). */
+        public void cut(int cut) {
+            this.cut = cut;
+            restMiddle = cut == 0 ? middle : rects(texels, true, this);
+            restRim = cut == 0 ? rim : rects(texels, false, this);
+        }
+
+        /**
+         * Whether texel {@code t} is kept, its edges cut as they are: within {@link #TAPER} texels of a cut edge fewer
+         * the nearer it, the dark ones going first, so a strand thins out to nothing at the edge and never ends square.
+         */
+        public boolean kept(int t) {
+            if (cut == 0) {
+                return true;
+            }
+            int u = VeinWeb.u(t), v = VeinWeb.v(t), d = TAPER;
+            d = (cut & 1) != 0 ? Math.min(d, u) : d;
+            d = (cut & 2) != 0 ? Math.min(d, 15 - u) : d;
+            d = (cut & 4) != 0 ? Math.min(d, v) : d;
+            d = (cut & 8) != 0 ? Math.min(d, 15 - v) : d;
+            return 1 - VeinWeb.n(t) < (d + 0.5) / TAPER; // a texel's own chance, the bright ones the highest
         }
     }
 
-    /** The faces by the 16-block cell of the lair they are in ({@link LairShape#key} of the cell). */
+    /** A strand that leads onto no web thins out over this many texels. */
+    static final int TAPER = 4;
+
+    /** The faces by the 16-block cell of the lair they are in ({@link LairShape#key} of the cell), and by their key. */
     public final Map<Long, List<Face>> cells = new HashMap<>();
+    private final Map<Long, Face> byKey = new HashMap<>();
     public int faces, texels;
 
     private VeinMesh() {
@@ -66,10 +102,15 @@ public final class VeinMesh {
         return VeinWeb.shade(texel) >= 2;
     }
 
-    private static int[] rects(int[] texels, boolean bright) {
+    /** The face of the block at (x, y, z) looking along {@code side} with the web on it, or null (lair's blocks). */
+    public Face at(int x, int y, int z, int side) {
+        return byKey.get(VeinWeb.key(x, y, z, side));
+    }
+
+    private static int[] rects(int[] texels, boolean bright, Face cut) {
         int[] rows = new int[16], out = new int[4 * 256];
         for (int t : texels) {
-            if (bright(t) == bright) {
+            if (bright(t) == bright && (cut == null || cut.kept(t))) {
                 rows[VeinWeb.v(t)] |= 1 << VeinWeb.u(t);
             }
         }
@@ -103,8 +144,9 @@ public final class VeinMesh {
                     continue;
                 }
                 web.ways = VeinWeb.ways(air, maps, c[0], c[1], c[2]);
-                mesh.cells.computeIfAbsent(LairShape.key(x >> 4, y >> 4, z >> 4), key -> new ArrayList<>())
-                        .add(new Face(x, y, z, k ^ 1, web));
+                Face face = new Face(x, y, z, k ^ 1, web);
+                mesh.cells.computeIfAbsent(LairShape.key(x >> 4, y >> 4, z >> 4), key -> new ArrayList<>()).add(face);
+                mesh.byKey.put(VeinWeb.key(x, y, z, k ^ 1), face);
                 mesh.faces++;
                 mesh.texels += web.texels.length;
             }
