@@ -3,7 +3,8 @@
 # frames (the 'lookat lair' lines: average, longest, longest outside garbage collections, frames over 3 ms) and benches
 # the frames. h: next to the heart, eight ways round; t: turning round there (3 and then 15 degrees a tick); w: walking
 # in from the mouth; r: a raid's first wave by the heart. Then one paused frame drawn the new way and the old way
-# ('whole on': the web as it was drawn before its cache), and the beat running on (b_ frames).
+# ('whole on': the web as it was drawn before its cache; tools/same-frames.py compares <name>_cut with <name>_whole),
+# and the beat running on (b_ frames).
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairperf.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -718,22 +719,20 @@ still on
 wait 5
 whole off
 wait 2
-screenshot cmp_heart_new
+screenshot heart_cut
 whole on
 wait 2
-screenshot cmp_heart_old
+screenshot heart_whole
 whole off
-wait 2
-screenshot cmp_heart_new2
 still off
 look 300 30
 wait 20
 still on
 wait 5
-screenshot cmp_wall_new
+screenshot wall_cut
 whole on
 wait 2
-screenshot cmp_wall_old
+screenshot wall_whole
 whole off
 still off
 cmd tremor worldlair go way 200 in
@@ -742,10 +741,10 @@ look 0 30
 wait 20
 still on
 wait 5
-screenshot cmp_descent_new
+screenshot descent_cut
 whole on
 wait 2
-screenshot cmp_descent_old
+screenshot descent_whole
 whole off
 still off
 cmd tremor worldlair go
