@@ -101,7 +101,8 @@ public final class AvalancheClient {
         }
         swell = Avalanche.ease(swell, closing != null ? 1 : 0, 0.05);
         double s = Avalanche.smooth(swell), distance = eye.distanceTo(new Vec3(frontX, frontY, frontZ));
-        aimShake = s * Avalanche.shake(distance);
+        // Crossing the heart cave's floor it closes nothing: no shake from it there, wherever the runner passes it.
+        aimShake = closing != null && closing.front < closing.shape().foot ? 0 : s * Avalanche.shake(distance);
         if (closing != null && closing.takenAt != Long.MIN_VALUE) {
             aimShake = Math.max(aimShake, Avalanche.quake((now - closing.takenAt) / 20.0)); // the place shudders once
         }
@@ -120,10 +121,10 @@ public final class AvalancheClient {
         }
     }
 
-    /** Where the closing's front is: on the way, at a walker's middle height. */
+    /** Where the closing's front is: on the way, at a walker's middle height; heard from the heart cave's door until it is there. */
     static double[] frontAt(WorldLairClient.Known known) {
         List<double[]> route = known.shape().route;
-        double f = Math.min(known.front, route.size() - 1);
+        double f = Math.min(Math.max(known.front, known.shape().foot), route.size() - 1);
         int i = (int) f;
         double[] a = route.get(i), b = route.get(Math.min(route.size() - 1, i + 1));
         double t = f - i;
