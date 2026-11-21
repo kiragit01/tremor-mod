@@ -63,44 +63,85 @@ cmd tp @s 642.5 52 626.5 facing 647.5 54.6 630.5
 wait 6
 screenshot a_grip_north_west
 log --- 2. by finger 2: wave 1, its crack opening, a small one mending it, then its points struck
-cmd tp @s 651.5 52 626.5 facing 648.9 53.6 629.1
+cmd tp @s 651.5 52 626.5 facing 648.8 53.0 629.2
 waitfor 400 worldlair: CRACK 1
 cmd effect give @s minecraft:night_vision infinite 0 true
 every 1 b_
-wait 260
-screenshot a_crack_after_mending
+wait 150
+screenshot a_crack_being_mended
+log --- the mender struck, then the points
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+lookat lair mini
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+hold attack 1
+wait 3
+lookat lair off
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
 lookat 648.375 55.35 629.625
-wait 4
+wait 3
 hold attack 2
-wait 8
+wait 5
 lookat 648.375 54.5 629.625
-wait 4
+wait 3
 hold attack 2
-wait 8
+wait 5
 lookat 648.375 53.5 629.625
-wait 4
+wait 3
 hold attack 2
-wait 8
+wait 5
 lookat 648.375 52.7 629.625
-wait 4
+wait 3
 hold attack 2
-wait 8
+wait 5
 lookat 648.375 55.35 629.625
-wait 4
+wait 3
 hold attack 2
-wait 8
+wait 5
 lookat 648.375 54.5 629.625
-wait 4
+wait 3
 hold attack 2
-wait 8
+wait 5
 lookat 648.375 53.5 629.625
-wait 4
+wait 3
 hold attack 2
-wait 8
+wait 5
 lookat 648.375 52.7 629.625
-wait 4
+wait 3
 hold attack 2
-wait 8
+wait 5
+lookat 648.375 55.35 629.625
+wait 3
+hold attack 2
+wait 5
+lookat 648.375 54.5 629.625
+wait 3
+hold attack 2
+wait 5
+lookat 648.375 53.5 629.625
+wait 3
+hold attack 2
+wait 5
+lookat 648.375 52.7 629.625
+wait 3
+hold attack 2
+wait 5
 lookat 647.8 54.4 630.3
 wait 50
 every 0 b_

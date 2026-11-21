@@ -193,20 +193,23 @@ public final class LairGrip {
             }
             for (int c = 0; c < TEXELS; c++) {
                 double t = lo + (c + 0.5) / TEXELS * (hi - lo);
-                if (c < mended * TEXELS) {
-                    continue; // closed by the small one, from the bottom up
-                }
                 double zig = (random.nextDouble() * 2 - 1) * ZIG;
                 double[] s = finger.side(t, heart, 0.01);
                 double[] q = {s[0] + px * zig, s[1], s[2] + pz * zig};
+                if (c < mended * TEXELS) {
+                    // Closed by the small one, from the bottom up: its edges grown together over it, dark flesh.
+                    lump(out, pose, blocks, TremorBlocks.LAIR_GRIP.get().defaultBlockState(), q, TEXEL * 1.5, TEXEL * 2.2,
+                            (float) random.nextDouble() * 6.283f, 0, light(level, q, cell), cam);
+                    continue;
+                }
                 // The heart's light comes down the crack on each beat: brightest just behind where it has come to.
                 boolean flash = known.sinceBeat(now - (1 - t) * 6) < 3;
                 BlockState texel = look == Grip.BURST ? dark : look == Grip.LIT || flash ? lit : dim;
                 int light = look == Grip.BURST ? light(level, q, cell) : LightTexture.FULL_BRIGHT;
                 double size = TEXEL * (look == Grip.LIT ? 1.25 : 1);
                 lump(out, pose, blocks, texel, q, size, size * 1.6, (float) random.nextDouble() * 6.283f, 0, light, cam);
-                if (mender != null && c % 3 == 0 && c >= mended * TEXELS) {
-                    strand(out, pose, blocks, dim, mender, q, now, light(level, q, cell), cam);
+                if (mender != null) {
+                    strand(out, pose, blocks, dim, mender, q, now, cam); // its strands reach into the crack
                 }
             }
             gash(out, pose, blocks, level, known, finger, heart, look, gash, ox, oz, px, pz, 1 - mended, now, cam, cell, lit,
@@ -250,15 +253,15 @@ public final class LairGrip {
 
     /** A strand of a small one reaching into the crack: a few small lumps of its flesh from its body to the crack. */
     private static void strand(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, BlockState flesh,
-                               MiniTremor mender, double[] to, double now, int light, Vec3 cam) {
+                               MiniTremor mender, double[] to, double now, Vec3 cam) {
         float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         net.minecraft.world.phys.Vec3 from = mender.getPosition(pt).add(0, 0.3, 0);
         double grow = Math.max(0, Math.min(1, (mender.stateAge() + pt - RaidRules.LATCH_TICKS * 0.6) / 6.0));
-        for (int s = 1; s <= 4; s++) {
-            double f = s / 5.0 * grow;
-            double[] q = {from.x + (to[0] - from.x) * f, from.y + (to[1] - from.y) * f + 0.03 * Math.sin(now * 0.7 + s),
+        for (int s = 1; s <= 6; s++) {
+            double f = s / 7.0 * grow;
+            double[] q = {from.x + (to[0] - from.x) * f, from.y + (to[1] - from.y) * f + 0.04 * Math.sin(now * 0.7 + s),
                     from.z + (to[2] - from.z) * f};
-            lump(out, pose, blocks, flesh, q, 0.06, 0.06, s, 0, light, cam);
+            lump(out, pose, blocks, flesh, q, 0.1, 0.1, s, 0, LightTexture.FULL_BRIGHT, cam); // lit from the crack
         }
     }
 

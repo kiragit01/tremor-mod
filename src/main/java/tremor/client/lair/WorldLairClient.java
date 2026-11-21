@@ -457,7 +457,7 @@ public final class WorldLairClient {
                     * (1 - SleeperEntity.smooth((risen - ((mends ? held : RaidRules.HIT_UNTIL) - 3)) / 3.0));
             open += (1 - open) * SleeperEntity.smooth(fly / 3.0);
             float gone = burst ? (float) Math.max(0, 1 - fly / RaidRules.BURST_TICKS) : 1;
-            float scale = mends ? 0.72F * (float) Math.max(0.05, up) : 1;
+            float scale = mends ? 0.95F * (float) Math.max(0.05, up) : 1;
             double middle = (mends ? 0.3 : -0.8 + up * 1.38) + 0.03 * Math.sin(age * 0.9)
                     + (burst ? 0.1 * fly - 0.014 * fly * fly : 0);
             // Its bite: the flesh in it lunges out at its player (it came up a cell off them) and back.

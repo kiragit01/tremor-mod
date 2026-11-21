@@ -536,13 +536,30 @@ public final class WorldLairs {
     private static void socket(ServerLevel level, Lair lair, LairShape shape, Random random) {
         BlockState oiled = TremorBlocks.OILED_STONE.get().defaultBlockState();
         BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
+        java.util.function.Predicate<int[]> byFinger = byFinger(shape, lair.seed);
         for (int i = 0; i < shape.socket.size(); i++) {
             int[] s = shape.socket.get(i);
-            // The stalk under the heart is the creature's flesh; of the mound, one block in three.
-            level.setBlock(at(lair, s[0], s[1], s[2]), i < 2 || random.nextInt(3) == 0 ? flesh : oiled, FLAGS);
+            // The stalk under the heart is the creature's flesh; of the mound, one block in three (none by a finger).
+            BlockState block = i < 2 || random.nextInt(3) == 0 ? flesh : oiled;
+            if (i < 2 || !byFinger.test(s)) {
+                level.setBlock(at(lair, s[0], s[1], s[2]), block, FLAGS);
+            }
         }
         grip(level, lair, shape);
         level.setBlock(heart(lair), TremorBlocks.LAIR_HEART.get().defaultBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    /**
+     * Whether a cell of the socket's mound stands beside a finger of the grip (sharing a face or an edge with one of its
+     * points at its height): there the mound is left out, so that the finger's foot, where its crack ends and a small
+     * one climbs on, is not hidden behind it.
+     */
+    static java.util.function.Predicate<int[]> byFinger(LairShape shape, long seed) {
+        List<int[]> points = new ArrayList<>();
+        for (Grip.Finger finger : Grip.fingers(shape, seed)) {
+            points.addAll(finger.points());
+        }
+        return s -> points.stream().anyMatch(p -> p[1] == s[1] && Math.abs(p[0] - s[0]) <= 1 && Math.abs(p[2] - s[2]) <= 1);
     }
 
     /** The grip on the heart whole, every finger of it standing (over what of the socket's mound is there). */
@@ -1428,7 +1445,7 @@ public final class WorldLairs {
             int[] heart = {lair.x + h[0], lair.y + h[1], lair.z + h[2]};
             int k = crack.shown() > crack.burst() + 1 ? crack.shown() - 1 : Math.max(0, crack.burst() - 1);
             double t = finger.pointT(k);
-            double[] side = finger.side(t, heart, 0.42), on = finger.at(t, heart);
+            double[] side = finger.side(t, heart, 0.5), on = finger.at(t, heart);
             foot = at(lair, f[0], f[1], f[2]);
             latch = new net.minecraft.world.phys.Vec3(side[0], side[1] - 0.3, side[2]);
             face = new net.minecraft.world.phys.Vec3(on[0], on[1], on[2]);
