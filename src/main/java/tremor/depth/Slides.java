@@ -41,7 +41,7 @@ public final class Slides {
     public enum Look { SMOOTH, HUNT }
 
     /** The look of the refill ({@code /tremor depth refill smooth|hunt}). */
-    public static Look refill = Look.SMOOTH;
+    public static Look refill = Look.HUNT; // the owner, 2026-11-21: the hunt looks better
     /** Its display stays this long over the block laid under it. */
     static final int HOLD = 6;
     /** How long a refill slides back in, by its look (ticks). */
