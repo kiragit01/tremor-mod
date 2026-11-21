@@ -1,6 +1,7 @@
 package tremor.lair;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicLong;
@@ -79,13 +80,17 @@ public final class LairStructure extends Structure {
         }
         int chambers = config.chambers.get(), sleepers = config.sleepers.get(), sentries = config.sentries.get(),
                 caches = config.caches.get();
-        // A shape that can be walked and lies within the start's reach: the next seed till one does (as WorldLairs.make).
+        // A shape that can be walked and lies within the start's reach, cut by no ravine or big cave of the world's:
+        // the next seed till one is (as WorldLairs.make; each seed turns the lair another way).
+        Map<Long, NoiseColumn> columns = new java.util.HashMap<>();
+        List<double[]> ravines = ravines(ctx, x, z);
         Plan plan = plan(seed, chambers, sleepers, sentries, caches);
-        for (int t = 0; t < 8 && !fits(plan, x, z, chunk); t++) {
+        for (int t = 0; t < 8 && !(fits(plan, x, z, chunk) && whole(ctx, plan, x, y, z, ravines, columns, seed)); t++) {
             plan = plan(++seed, chambers, sleepers, sentries, caches);
         }
         LairShape shape = plan.shape;
-        if (!fits(plan, x, z, chunk) || y + shape.min[1] < ctx.heightAccessor().getMinBuildHeight() + 6
+        if (!fits(plan, x, z, chunk) || !whole(ctx, plan, x, y, z, ravines, columns, seed)
+                || y + shape.min[1] < ctx.heightAccessor().getMinBuildHeight() + 6
                 || y + LairShape.MOUTH_CLEAR >= ctx.heightAccessor().getMaxBuildHeight()) {
             return Optional.empty();
         }
@@ -117,6 +122,141 @@ public final class LairStructure extends Structure {
         long chosen = seed;
         return Optional.of(new GenerationStub(new BlockPos(x, y, z),
                 builder -> builder.addPiece(new Piece(x, y, z, chosen, sizes, shape))));
+    }
+
+    /**
+     * Whether no ravine of the world's (vanilla's canyon carvers, {@link #ravines}) nor a big cave of its noise (seen in
+     * the base columns, a sample of them) cuts the lair's rock at {@code x, y, z}: its seal and walls under the mouth's
+     * level. A small cave across a passage may; it is built up as the lair forms ({@code WorldLairs.seal}).
+     */
+    private static boolean whole(GenerationContext ctx, Plan plan, int x, int y, int z, List<double[]> ravines,
+                                 Map<Long, NoiseColumn> columns, long seed) {
+        LairCells cells = plan.cells;
+        LairShape shape = plan.shape;
+        int cut = 0, sampled = 0, open = 0;
+        for (double[] r : ravines) {
+            // a step of a ravine: its middle and its reach across and up, against the lair's box first
+            if (r[0] + r[3] < x + shape.min[0] - LairCells.SEAL || r[0] - r[3] > x + shape.max[0] + LairCells.SEAL
+                    || r[2] + r[3] < z + shape.min[2] - LairCells.SEAL || r[2] - r[3] > z + shape.max[2] + LairCells.SEAL
+                    || r[1] + r[4] < y + shape.min[1] - LairCells.SEAL || r[1] - r[4] > y) {
+                continue;
+            }
+            for (int i = 0; i < cells.cells.length; i++) {
+                int[] c = LairShape.cell(cells.cells[i]);
+                double dx = (x + c[0] + 0.5 - r[0]) / r[3], dy = (y + c[1] - 0.5 - r[1]) / r[4], dz = (z + c[2] + 0.5 - r[2]) / r[3];
+                if (c[1] < 0 && dx * dx + dz * dz + dy * dy < 1) {
+                    cut++;
+                }
+            }
+        }
+        if (cut > RAVINE_MOST) {
+            Tremor.LOGGER.info("Lair start at {} {}: seed {} cut by a ravine ({} of its cells), turned another way", x, z, seed, cut);
+            PASSED.incrementAndGet();
+            return false;
+        }
+        for (int i = 0; i < cells.walls; i++) {
+            int[] c = LairShape.cell(cells.cells[i]);
+            if (c[1] >= 0 || Math.floorMod(x + c[0], CAVE_SAMPLE) != 0 || Math.floorMod(z + c[2], CAVE_SAMPLE) != 0) {
+                continue;
+            }
+            int wx = x + c[0], wz = z + c[2];
+            NoiseColumn column = columns.computeIfAbsent(ChunkPos.asLong(wx, wz), k -> ctx.chunkGenerator().getBaseColumn(wx, wz,
+                    ctx.heightAccessor(), ctx.randomState()));
+            sampled++;
+            if (column.getBlock(y + c[1]).isAir()) {
+                open++;
+            }
+        }
+        if (open * CAVE_SAMPLE * CAVE_SAMPLE > WorldLairs.OPEN_MOST) {
+            Tremor.LOGGER.info("Lair start at {} {}: seed {} cut by a big cave (about {} cells open where its rock would"
+                    + " be, of {} looked at), turned another way", x, z, seed, open * CAVE_SAMPLE * CAVE_SAMPLE, sampled);
+            PASSED.incrementAndGet();
+            return false;
+        }
+        return true;
+    }
+
+    /** More of a lair's cells than this in a ravine and it is not placed so; one column in this many either way looked at for caves. */
+    static final int RAVINE_MOST = 40, CAVE_SAMPLE = 4;
+    /** Seeds passed over for a ravine or a cave since the game started (told now and then). */
+    static final AtomicLong PASSED = new AtomicLong();
+
+    /**
+     * The ravines vanilla will carve near a lair whose mouth is at {@code x, z} (its canyon carvers run after a structure
+     * is placed, so the base columns do not show them): for each chunk within their reach, each canyon carver of the
+     * chunk's biome as {@code NoiseBasedChunkGenerator.applyCarvers} seeds it, and if it starts there, its path as
+     * {@code CanyonWorldCarver} walks it: each step it carves {x, y, z, reach across, reach up and down}.
+     */
+    private static List<double[]> ravines(GenerationContext ctx, int x, int z) {
+        List<double[]> steps = new java.util.ArrayList<>();
+        ChunkGenerator gen = ctx.chunkGenerator();
+        net.minecraft.world.level.levelgen.WorldGenerationContext height = new net.minecraft.world.level.levelgen
+                .WorldGenerationContext(gen, ctx.heightAccessor());
+        net.minecraft.world.level.levelgen.WorldgenRandom random = new net.minecraft.world.level.levelgen.WorldgenRandom(
+                new net.minecraft.world.level.levelgen.LegacyRandomSource(0));
+        int reach = CHUNKS + 8; // a lair lies within CHUNKS of its start; a carver reaches 8 chunks from its own
+        for (int cx = (x >> 4) - reach; cx <= (x >> 4) + reach; cx++) {
+            for (int cz = (z >> 4) - reach; cz <= (z >> 4) + reach; cz++) {
+                var biome = ctx.biomeSource().getNoiseBiome(QuartPos.fromBlock(cx << 4), 0, QuartPos.fromBlock(cz << 4),
+                        ctx.randomState().sampler());
+                int l = 0;
+                for (var holder : gen.getBiomeGenerationSettings(biome).getCarvers(
+                        net.minecraft.world.level.levelgen.GenerationStep.Carving.AIR)) {
+                    var carver = holder.value();
+                    random.setLargeFeatureSeed(ctx.seed() + l++, cx, cz);
+                    if (carver.config() instanceof net.minecraft.world.level.levelgen.carver.CanyonCarverConfiguration config
+                            && carver.isStartChunk(random)) {
+                        canyon(steps, config, height, random, carver.worldCarver().getRange(), cx, cz);
+                    }
+                }
+            }
+        }
+        return steps;
+    }
+
+    /** One canyon's path from chunk {@code cx, cz}, as {@code CanyonWorldCarver.carve} and {@code doCarve} walk it. */
+    private static void canyon(List<double[]> steps, net.minecraft.world.level.levelgen.carver.CanyonCarverConfiguration config,
+                               net.minecraft.world.level.levelgen.WorldGenerationContext height, RandomSource random,
+                               int range, int cx, int cz) {
+        int length = (range * 2 - 1) * 16;
+        double x = (cx << 4) + random.nextInt(16);
+        double y = config.y.sample(random, height);
+        double z = (cz << 4) + random.nextInt(16);
+        float yaw = random.nextFloat() * (float) (Math.PI * 2);
+        float pitch = config.verticalRotation.sample(random);
+        double ratio = config.yScale.sample(random);
+        float thickness = config.shape.thickness.sample(random);
+        int count = (int) ((float) length * config.shape.distanceFactor.sample(random));
+        RandomSource r = RandomSource.create(random.nextLong());
+        for (int j = 0; j < height.getGenDepth(); j++) {
+            if (j == 0 || r.nextInt(config.shape.widthSmoothness) == 0) {
+                r.nextFloat(); // its width factors, drawn as it draws them
+                r.nextFloat();
+            }
+        }
+        float f = 0, f1 = 0;
+        for (int i = 0; i < count; i++) {
+            double across = 1.5 + (double) (net.minecraft.util.Mth.sin((float) i * (float) Math.PI / (float) count) * thickness);
+            double up = across * ratio;
+            across *= config.shape.horizontalRadiusFactor.sample(r);
+            float g = 1.0F - net.minecraft.util.Mth.abs(0.5F - (float) i / (float) count) * 2.0F;
+            up = (double) (config.shape.verticalRadiusDefaultFactor + config.shape.verticalRadiusCenterFactor * g) * up
+                    * (double) net.minecraft.util.Mth.randomBetween(r, 0.75F, 1.0F);
+            float f2 = net.minecraft.util.Mth.cos(pitch), f3 = net.minecraft.util.Mth.sin(pitch);
+            x += (double) (net.minecraft.util.Mth.cos(yaw) * f2);
+            y += (double) f3;
+            z += (double) (net.minecraft.util.Mth.sin(yaw) * f2);
+            pitch *= 0.7F;
+            pitch += f1 * 0.05F;
+            yaw += f * 0.05F;
+            f1 *= 0.8F;
+            f *= 0.5F;
+            f1 += (r.nextFloat() - r.nextFloat()) * r.nextFloat() * 2.0F;
+            f += (r.nextFloat() - r.nextFloat()) * r.nextFloat() * 4.0F;
+            if (r.nextInt(4) != 0) {
+                steps.add(new double[]{x, y, z, across, up + 1.5});
+            }
+        }
     }
 
     /** Whether the shape can be walked and all its cells lie within {@link #CHUNKS} of the start's chunk. */
@@ -223,9 +363,9 @@ public final class LairStructure extends Structure {
             long n = CHUNKS_CARVED.incrementAndGet(), all = NANOS.addAndGet(took);
             WORST.accumulateAndGet(took, Math::max);
             if (n % 64 == 1) {
-                Tremor.LOGGER.info("Lairs at generation: {} chunks carved, {} ms a chunk, {} ms the longest",
-                        n, String.format(java.util.Locale.ROOT, "%.2f", all / 1e6 / n),
-                        String.format(java.util.Locale.ROOT, "%.2f", WORST.get() / 1e6));
+                Tremor.LOGGER.info("Lairs at generation: {} chunks carved, {} ms a chunk, {} ms the longest; {} seeds"
+                        + " passed over for a ravine or a cave", n, String.format(java.util.Locale.ROOT, "%.2f", all / 1e6 / n),
+                        String.format(java.util.Locale.ROOT, "%.2f", WORST.get() / 1e6), PASSED.get());
             }
         }
 

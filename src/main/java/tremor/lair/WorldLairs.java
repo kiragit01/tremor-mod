@@ -420,6 +420,12 @@ public final class WorldLairs {
                 return "it would reach out of the world";
             }
             BlockState state = f.level.getBlockState(pos);
+            if (i < f.walls && c[1] < 0 && state.isAir()) {
+                open++; // the world's own cave or ravine where its rock would be
+            }
+            if (i < f.seal) {
+                continue; // the seal is built up whatever was there; only how much of it is open counts
+            }
             if (!state.getFluidState().isEmpty() && !state.hasBlockEntity()) {
                 if (c[1] > -8) {
                     return "water at its mouth";
@@ -430,10 +436,20 @@ public final class WorldLairs {
                         + net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()) + ")";
             }
         }
+        if (open > OPEN_MOST) {
+            return "a ravine or a big cave of the world cuts it (" + open + " cells open where its rock would be)";
+        }
         return wet > f.cells.length / 40 ? "too much water in the ground there" : null;
     }
 
-    /** One cell of a lair is carved: air where its air is; of its walls, what must hold and what the oil has taken. */
+    /**
+     * A lair is not formed where more of its rock than this (its seal and walls under the mouth's level, cells) is the
+     * world's open air: a ravine or a big cave cuts it there (the owner, 2026-11-21); a small cave across a passage is
+     * built up as it forms ({@link #seal}).
+     */
+    static final int OPEN_MOST = 450;
+
+    /** One cell of a lair is carved: air where its air is; of its walls and seal, what must hold and what the oil has taken. */
     private static void carve(Forming f, int i) {
         int[] c = LairShape.cell(f.cells[i]);
         BlockPos pos = at(f.lair, c[0], c[1], c[2]);
