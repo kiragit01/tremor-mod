@@ -80,6 +80,8 @@ public final class TrialSoundscape {
     /** A cue's loop on this client: started when it is first wanted, aimed every tick, left to fade when not. */
     private static final class Loop {
         final TrialCue cue;
+        /** Its name in the cue log: the cue's, or a further take of it ({@link #TAKES}). */
+        final String name;
         TrialSound sound;
         /** Ticks before a loop the engine would not play is tried again; whether it is logged as on. */
         int wait;
@@ -88,7 +90,12 @@ public final class TrialSoundscape {
         boolean dark;
 
         Loop(TrialCue cue) {
+            this(cue, cue.id);
+        }
+
+        Loop(TrialCue cue, String name) {
             this.cue = cue;
+            this.name = name;
         }
 
         /** {@code loudness} 0..1 of the cue's own, {@code at} where it is heard from (null: all round). */
@@ -96,7 +103,7 @@ public final class TrialSoundscape {
             boolean wanted = loudness > 0.004 && (at != null || cue.range == 0);
             if (wanted != on) {
                 on = wanted;
-                TrialSounds.log(wanted ? "loop+" : "loop-", cue.id + "." + TrialSounds.pick(cue));
+                TrialSounds.log(wanted ? "loop+" : "loop-", name + "." + TrialSounds.pick(cue));
             }
             if (wait > 0) {
                 wait--;
@@ -112,6 +119,8 @@ public final class TrialSoundscape {
                 if (!mc.getSoundManager().isActive(sound)) {
                     sound = null; // muted, or no channel free: not tried again every tick
                     wait = 40;
+                } else {
+                    TrialSounds.log("begin", name + "." + sound.variant);
                 }
             }
             if (sound != null) {
@@ -145,8 +154,11 @@ public final class TrialSoundscape {
             SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH), CHASE = new Loop(TrialCue.CHASE_BED),
             PASSING = new Loop(TrialCue.LEVIATHAN_PASS), FALTER = new Loop(TrialCue.LAMP_FALTER),
             HUNT = new Loop(TrialCue.HUNT_BED), RING = new Loop(TrialCue.EAR_RING);
+    /** More takes of the body's passing loop, begun after the first ({@link TrialTone#PASS_TAKES}). */
+    private static final Loop[] TAKES = {new Loop(TrialCue.LEVIATHAN_PASS, "leviathan_pass+1"),
+            new Loop(TrialCue.LEVIATHAN_PASS, "leviathan_pass+2")};
     private static final Loop[] LOOPS = {CALM, WAVE_FAR, WAVE_NEAR, CARPET, LIGHT, DEPTH_BED, TUNNEL_BED, AIR_BED,
-            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING, FALTER, HUNT, RING};
+            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING, TAKES[0], TAKES[1], FALTER, HUNT, RING};
 
     /** Client ticks since the game began; the level the state below is of, and ticks in it. */
     private static int tick, inLevel;
@@ -280,7 +292,7 @@ public final class TrialSoundscape {
         inLevel = 0;
         for (Loop loop : LOOPS) {
             if (loop.on) {
-                TrialSounds.log("loop-", loop.cue.id + "." + TrialSounds.pick(loop.cue) + " (the move)");
+                TrialSounds.log("loop-", loop.name + "." + TrialSounds.pick(loop.cue) + " (the move)");
             }
             loop.sound = null;
             loop.on = false;
@@ -430,11 +442,19 @@ public final class TrialSoundscape {
         // The body going by, for as long as its length passes: from the part of the hide nearest the player, as loud as
         // that is near, swelling in as it sets off and dying away as the tail's end draws off (and with the scene).
         Vec3 nearest = first ? hide(DepthClient.pose(t, 0), who) : null;
-        double passing = nearest == null ? 0 : TrialTone.smooth((t - DepthMotion.LEAVE_AT - PASS_AFTER) / PASS_SWELL)
+        double going = t - DepthMotion.LEAVE_AT - PASS_AFTER;
+        double passing = nearest == null ? 0 : TrialTone.smooth(going / PASS_SWELL)
                 * TrialTone.creature(ear.distanceTo(nearest) * PASS_REACH);
         // A vast mass passing far below in a quiet stretch (never while this body goes by): the same loop, lower.
         boolean mass = passing <= 0 && tick - massTick <= 1;
         PASSING.run(mc, mass ? massLoud : passing, mass ? massPitch : 1, mass ? massAt : passing > 0 ? nearest : null);
+        for (int n = 0; n < TAKES.length; n++) {
+            double take = going >= TrialTone.PASS_TAKES[n] ? passing : 0; // the owner, 2026-11-21: still short
+            TAKES[n].run(mc, take, 1, take > 0 ? nearest : null);
+        }
+        if (passing > 0 && tick % 10 == 0) {
+            TrialSounds.log("pass", String.format(Locale.ROOT, "t %.1f dist %.1f loud %.2f", t, ear.distanceTo(nearest), passing));
+        }
 
         // The chase: its call as it sets off, itself by how near its head is, and the chase's tension all round.
         Vec3 head = new Vec3(hunt.x(), hunt.y(), hunt.z());
@@ -693,7 +713,7 @@ public final class TrialSoundscape {
         boolean any = false;
         for (Loop loop : LOOPS) {
             if (loop.on) {
-                line.append(String.format(Locale.ROOT, " %s %.2f", loop.cue.id, loop.aimed()));
+                line.append(String.format(Locale.ROOT, " %s %.2f", loop.name, loop.aimed()));
                 any = true;
             }
         }

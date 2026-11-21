@@ -16,6 +16,8 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.ItemBlockRenderTypes;
+import net.minecraft.client.renderer.entity.DisplayRenderer;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -27,10 +29,14 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
@@ -164,17 +170,27 @@ public final class LairPaint {
     static final class Kept {
         /** The square of columns it looks at: its middle column, and how far out it goes. */
         int cx, cz, half = -1;
-        /** Per column: the ground block's y (NONE: no ground found), its top's height, the surface of oil over it (NaN: none). */
-        int[] ground = new int[0];
+        /**
+         * The ground the stain lies on, as places followed out from the middle, the nearest first; a column may have
+         * more than one (the bowl's floor and the passage under it). Each place's column, its block's y, its top's
+         * height, the surface of oil over it (NaN: none), which of its top's four edges have a side face under them
+         * (bits: north, south, west, east), and the column's next place (-1: none); each column's first (-1: none).
+         */
+        int[] at = new int[0], ground = new int[0], next = new int[0], head = new int[0];
         float[] top = new float[0], wet = new float[0];
-        /** The columns with ground, the nearest to the middle first. */
-        int[] order = new int[0];
-        int count;
-        /** ...and which of its top's four edges have a side face under them (bits: north, south, west, east). */
         byte[] edges = new byte[0];
+        int count;
+        /** The faces this scan has laid down already (a voxel and its face), so that none is drawn twice. */
+        final LongOpenHashSet laid = new LongOpenHashSet();
         /** The side faces open to the air: x, y, z, face (and {@link #TOPMOST} for a column's top block), first row, end row. */
         int[] sides = new int[0];
         int sideCount;
+        /**
+         * The tops of what stands over a place of the ground with air between that nothing was followed to (rubble on
+         * a crater's floor, a ledge): x, y, z, which of its edges have a side face under them, its height in texels.
+         */
+        int[] tops = new int[0];
+        int topCount;
         final Long2ObjectOpenHashMap<Face> faces = new Long2ObjectOpenHashMap<>();
         final LongOpenHashSet asked = new LongOpenHashSet();
         final ConcurrentLinkedQueue<Ready> ready = new ConcurrentLinkedQueue<>();
@@ -284,7 +300,7 @@ public final class LairPaint {
         int span = 2 * k.half + 1;
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         for (int n = 0; n < k.count; n++) {
-            int i = k.order[n], x = k.cx - k.half + i / span, z = k.cz - k.half + i % span, y = k.ground[i];
+            int i = k.at[n], x = k.cx - k.half + i / span, z = k.cz - k.half + i % span, y = k.ground[n];
             double dx = x + 0.5 - cam.x, dy = y + 1 - cam.y, dz = z + 0.5 - cam.z;
             if (dx * look.x + dy * look.y + dz * look.z < -3) {
                 ask(seen, x, y, z, Direction.UP.ordinal()); // behind the camera: not drawn, but there on turning round
@@ -294,8 +310,8 @@ public final class LairPaint {
             if (f == null || f.n[BLACK] + f.n[SOAK] + f.n[WET] == 0) {
                 continue;
             }
-            emit(out, m, level, f, BLACK, x, y, z, Direction.UP, k.top[i], 0, 16, ROUND, cam, sprite, pos);
-            keep(f, x, y, z, Direction.UP, k.top[i], 0, 16, k.edges[i]);
+            emit(out, m, level, f, BLACK, x, y, z, Direction.UP, k.top[n], 0, 16, ROUND, cam, sprite, pos);
+            keep(f, x, y, z, Direction.UP, k.top[n], 0, 16, k.edges[n]);
             if (dx * dx + dy * dy + dz * dz < PLANT_NEAR * PLANT_NEAR) {
                 for (int up = 1; up <= 2; up++) {
                     if (plant(buffers, m, level, pos.set(x, y + up, z), cam, f.dark())) {
@@ -319,6 +335,19 @@ public final class LairPaint {
                         (k.sides[6 * n + 3] & TOPMOST) != 0 ? V_HIGH : 0);
             }
         }
+        for (int n = 0; n < k.topCount; n++) {
+            int x = k.tops[5 * n], y = k.tops[5 * n + 1], z = k.tops[5 * n + 2];
+            float height = k.tops[5 * n + 4] / 16f;
+            if ((x + 0.5 - cam.x) * look.x + (y + height - cam.y) * look.y + (z + 0.5 - cam.z) * look.z < -3) {
+                ask(seen, x, y, z, Direction.UP.ordinal());
+                continue;
+            }
+            Face f = face(seen, x, y, z, Direction.UP.ordinal(), radius, soaked, black, seconds);
+            if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0) {
+                emit(out, m, level, f, BLACK, x, y, z, Direction.UP, height, 0, 16, ROUND, cam, sprite, pos);
+                keep(f, x, y, z, Direction.UP, height, 0, 16, k.tops[5 * n + 3]);
+            }
+        }
         heaves(out, m, level, seen, now, cam, sprite, pos);
     }
 
@@ -339,11 +368,11 @@ public final class LairPaint {
             if (radius <= 0 || dx * dx + dz * dz > (radius + MORE) * (radius + MORE)) {
                 continue;
             }
-            // Only where the stain lies: on the ground it has followed in this column and down the faces under it.
-            // Without this a pool darkened every hill under it however deep (the sleepers of a lair's cave 25 blocks
-            // below a pool left by a test came out black cut-outs, and were taken for unlit).
-            int column = column(k, x, z);
-            if (column >= 0 && k.ground[column] != NONE && (y > k.ground[column] + 2 || y < k.ground[column] - SIDE_DOWN)) {
+            // Only where the stain lies (as it is painted): over the ground it has followed in this column, as high as
+            // it climbs, and down that ground's own blocks, not in a hollow under them. Without this a pool darkened
+            // every hill under it however deep (the sleepers of a lair's cave 25 blocks below a pool left by a test came
+            // out black cut-outs, and were taken for unlit).
+            if (!lies(seen, x, y, z)) {
                 continue;
             }
             long key = BlockPos.asLong(x, y, z);
@@ -359,6 +388,30 @@ public final class LairPaint {
         }
         return (int) Math.round(255 * (1 - dark));
     }
+
+    /**
+     * Whether the voxel (x, y, z) lies where the stain is painted: over its column's ground up to {@link #UP} (what
+     * stands on the ground or over it), or in the ground's own blocks from there down to {@link #SIDE_DOWN}.
+     */
+    private static boolean lies(LairClient.Seen seen, int x, int y, int z) {
+        Kept k = seen.kept;
+        int column = column(k, x, z);
+        for (int n = column < 0 ? -1 : k.head[column]; n >= 0; n = k.next[n]) {
+            int g = k.ground[n], below = y + 1;
+            if (y > g + UP || y < g - SIDE_DOWN) {
+                continue;
+            }
+            while (below <= g && top(seen.level, x, below, z, LIES_POS) > 0) {
+                below++;
+            }
+            if (below > g) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static final BlockPos.MutableBlockPos LIES_POS = new BlockPos.MutableBlockPos();
 
     /**
      * How far the black itself reaches of a stain of {@code radius}: a lair's keeps to its middle
@@ -563,33 +616,30 @@ public final class LairPaint {
             k.half = half;
             k.cx = Mth.floor(seen.p.x());
             k.cz = Mth.floor(seen.p.z());
-            k.ground = new int[span * span];
-            k.edges = new byte[span * span];
-            k.top = new float[span * span];
-            k.wet = new float[span * span];
-            k.order = new int[span * span];
+            k.head = new int[span * span];
         }
-        Arrays.fill(k.ground, NONE);
+        Arrays.fill(k.head, -1);
         k.count = 0;
         k.sideCount = 0;
+        k.topCount = 0;
+        k.laid.clear();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int from = Mth.floor(seen.p.y()) + 2, middle = half * span + half;
-        for (int y = from; y >= from - CENTRE_DOWN && k.ground[middle] == NONE; y--) {
+        for (int y = from; y >= from - CENTRE_DOWN && k.count == 0; y--) {
             if (top(level, k.cx, y, k.cz, pos) > 0 && top(level, k.cx, y + 1, k.cz, pos) == 0) {
-                k.ground[middle] = y;
+                place(k, middle, y);
             }
         }
-        if (k.ground[middle] == NONE) {
-            return;
-        }
-        k.order[k.count++] = middle;
+        // Out from the middle, each place's neighbours from it: a column the stain reaches at two heights (the bowl's
+        // floor round the mouth, the passage it ran down into under it) is followed at both.
         for (int n = 0; n < k.count; n++) {
-            int i = k.order[n], ix = i / span, iz = i % span, x = k.cx - half + ix, z = k.cz - half + iz, g = k.ground[i];
-            k.top[i] = top(level, x, g, z, pos);
-            k.wet[i] = wet(level, x, g, z, pos);
+            int i = k.at[n], ix = i / span, iz = i % span, x = k.cx - half + ix, z = k.cz - half + iz, g = k.ground[n];
+            k.top[n] = top(level, x, g, z, pos);
+            k.wet[n] = wet(level, x, g, z, pos);
             for (Direction d : Direction.Plane.HORIZONTAL) {
                 int jx = ix + d.getStepX(), jz = iz + d.getStepZ(), j = jx * span + jz;
-                if (jx < 0 || jz < 0 || jx >= span || jz >= span || k.ground[j] != NONE) {
+                // Level with it or a step up there, following would find that very place again.
+                if (jx < 0 || jz < 0 || jx >= span || jz >= span || placed(k, j, g) || placed(k, j, g + 1)) {
                     continue;
                 }
                 double ddx = x + d.getStepX() + 0.5 - seen.p.x(), ddz = z + d.getStepZ() + 0.5 - seen.p.z();
@@ -597,40 +647,130 @@ public final class LairPaint {
                     continue; // the stain does not come this far this way
                 }
                 int found = follow(level, x + d.getStepX(), z + d.getStepZ(), g, pos);
-                if (found != NONE) {
-                    k.ground[j] = found;
-                    k.order[k.count++] = j;
+                if (found != NONE && !placed(k, j, found)) {
+                    place(k, j, found);
                 }
             }
         }
         for (int n = 0; n < k.count; n++) {
-            int i = k.order[n], x = k.cx - half + i / span, z = k.cz - half + i % span, g = k.ground[i];
-            k.edges[i] = 0;
+            int i = k.at[n];
+            k.laid.add(face(k.cx - half + i / span, k.ground[n], k.cz - half + i % span, Direction.UP));
+        }
+        for (int n = 0; n < k.count; n++) {
+            int i = k.at[n], x = k.cx - half + i / span, z = k.cz - half + i % span, g = k.ground[n];
+            k.edges[n] = 0;
             for (Direction d : Direction.Plane.HORIZONTAL) {
-                for (int y = g, down = 0; down < SIDE_DOWN; y--, down++) {
-                    float own = down == 0 ? k.top[i] : top(level, x, y, z, pos);
+                int y = g;
+                for (int down = 0; down < SIDE_DOWN; y--, down++) {
+                    float own = down == 0 ? k.top[n] : top(level, x, y, z, pos);
                     float other = top(level, x + d.getStepX(), y, z + d.getStepZ(), pos);
                     if (own == 0 || other >= own) {
                         break; // nothing of the column here, or its neighbour hides it from here down
                     }
-                    if (6 * k.sideCount + 6 > k.sides.length) {
-                        k.sides = Arrays.copyOf(k.sides, Math.max(600, k.sides.length * 2));
-                    }
-                    int at = 6 * k.sideCount++;
-                    k.sides[at] = x;
-                    k.sides[at + 1] = y;
-                    k.sides[at + 2] = z;
-                    k.sides[at + 3] = d.get3DDataValue() | (down == 0 ? TOPMOST : 0);
-                    k.sides[at + 4] = Math.round(other * 16);
-                    k.sides[at + 5] = Math.round(own * 16);
+                    side(k, x, y, z, d, down == 0, other, own);
                     if (down == 0) {
-                        // The top face's edge over it: its u runs along z, its v along x.
-                        k.edges[i] |= (byte) (d == Direction.NORTH ? U_LOW : d == Direction.SOUTH ? U_HIGH
-                                : d == Direction.WEST ? V_LOW : V_HIGH);
+                        k.edges[n] |= (byte) edge(d);
+                    }
+                }
+                // Under what hid it: the walls of a hollow the stain ran into beside it (a passage under the bowl's
+                // floor, seen through its opening), the faces looking into the air over the neighbour's ground.
+                int jx = i / span + d.getStepX(), jz = i % span + d.getStepZ();
+                for (int o = jx < 0 || jz < 0 || jx >= span || jz >= span ? -1 : k.head[jx * span + jz]; o >= 0;
+                     o = k.next[o]) {
+                    for (int w = Math.min(y - 1, k.ground[o] + UP); w > k.ground[o]; w--) {
+                        float own = top(level, x, w, z, pos), there = top(level, x + d.getStepX(), w, z + d.getStepZ(), pos);
+                        if (own > there) {
+                            side(k, x, w, z, d, top(level, x, w + 1, z, pos) == 0, there, own);
+                        }
                     }
                 }
             }
+            // What stands over the ground here with air between and is followed to from nowhere (rubble on a
+            // crater's floor, a ledge) lies in the stain too: its tops and open sides, as high as the stain climbs a
+            // wall. The ground's block has none of the column's ground right over it.
+            int high = Math.min(g + UP, level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1);
+            for (int y = g + 2; y <= high; y++) {
+                float own = top(level, x, y, z, pos);
+                if (own == 0) {
+                    continue;
+                }
+                boolean open = top(level, x, y + 1, z, pos) == 0;
+                int round = 0;
+                for (Direction d : Direction.Plane.HORIZONTAL) {
+                    float other = top(level, x + d.getStepX(), y, z + d.getStepZ(), pos);
+                    if (other < own) {
+                        side(k, x, y, z, d, open, other, own);
+                        round |= edge(d);
+                    }
+                }
+                if (open && k.laid.add(face(x, y, z, Direction.UP))) {
+                    if (5 * k.topCount + 5 > k.tops.length) {
+                        k.tops = Arrays.copyOf(k.tops, Math.max(200, k.tops.length * 2));
+                    }
+                    int at = 5 * k.topCount++;
+                    k.tops[at] = x;
+                    k.tops[at + 1] = y;
+                    k.tops[at + 2] = z;
+                    k.tops[at + 3] = round;
+                    k.tops[at + 4] = Math.round(own * 16);
+                }
+            }
         }
+    }
+
+    /** Whether column {@code i} has a place of the ground at {@code y}. */
+    private static boolean placed(Kept k, int i, int y) {
+        for (int n = k.head[i]; n >= 0; n = k.next[n]) {
+            if (k.ground[n] == y) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** A place of the ground the stain lies on: the block at {@code y} of column {@code i}. */
+    private static void place(Kept k, int i, int y) {
+        if (k.count == k.at.length) {
+            int more = Math.max(256, 2 * k.count);
+            k.at = Arrays.copyOf(k.at, more);
+            k.ground = Arrays.copyOf(k.ground, more);
+            k.next = Arrays.copyOf(k.next, more);
+            k.top = Arrays.copyOf(k.top, more);
+            k.wet = Arrays.copyOf(k.wet, more);
+            k.edges = Arrays.copyOf(k.edges, more);
+        }
+        int n = k.count++;
+        k.at[n] = i;
+        k.ground[n] = y;
+        k.next[n] = k.head[i];
+        k.head[i] = n;
+    }
+
+    /** The key of face {@code d} of the voxel (x, y, z), as the kept faces are keyed. */
+    private static long face(int x, int y, int z, Direction d) {
+        return BlockPos.asLong(x, y, z) ^ (long) d.ordinal() << 61;
+    }
+
+    /** A side face open to the air, rows {@code other..own} of it ({@code topmost}: its upper edge meets a top face). */
+    private static void side(Kept k, int x, int y, int z, Direction d, boolean topmost, float other, float own) {
+        if (!k.laid.add(face(x, y, z, d))) {
+            return;
+        }
+        if (6 * k.sideCount + 6 > k.sides.length) {
+            k.sides = Arrays.copyOf(k.sides, Math.max(600, k.sides.length * 2));
+        }
+        int at = 6 * k.sideCount++;
+        k.sides[at] = x;
+        k.sides[at + 1] = y;
+        k.sides[at + 2] = z;
+        k.sides[at + 3] = d.get3DDataValue() | (topmost ? TOPMOST : 0);
+        k.sides[at + 4] = Math.round(other * 16);
+        k.sides[at + 5] = Math.round(own * 16);
+    }
+
+    /** The edge of a top face over its side face {@code d}: its u runs along z, its v along x. */
+    private static int edge(Direction d) {
+        return d == Direction.NORTH ? U_LOW : d == Direction.SOUTH ? U_HIGH : d == Direction.WEST ? V_LOW : V_HIGH;
     }
 
     /** The ground block of column (x, z) next to one whose ground block is at {@code g}: a few up, or down; or NONE. */
@@ -710,6 +850,29 @@ public final class LairPaint {
         return true;
     }
 
+    /**
+     * Block displays (a heap's column rising, a closing cell sliding in, a pillar's build) are drawn through the stain
+     * where it lies on their cell, as the ground's copies are ({@link #dim}): as dark as the paint makes their block
+     * once it is laid, so nothing changes shade when the block takes over.
+     */
+    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(EntityType.BLOCK_DISPLAY, Stained::new);
+    }
+
+    private static final class Stained extends DisplayRenderer.BlockDisplayRenderer {
+        Stained(EntityRendererProvider.Context context) {
+            super(context);
+        }
+
+        @Override
+        public void renderInner(Display.BlockDisplay shown, Display.BlockDisplay.BlockRenderState state, PoseStack pose,
+                                MultiBufferSource buffers, int light, float partialTick) {
+            int dim = dim(shown.getBlockX(), shown.getBlockY(), shown.getBlockZ());
+            super.renderInner(shown, state, pose, dim == 255 ? buffers
+                    : type -> new Dimmed(buffers.getBuffer(type), dim / 255f), light, partialTick);
+        }
+    }
+
     /** Passes vertices on with their colour taken down by a factor (a plant going dark with the stain). */
     private record Dimmed(VertexConsumer to, float dim) implements VertexConsumer {
         @Override
@@ -776,11 +939,11 @@ public final class LairPaint {
         // Within one block's top, on the grid.
         tx -= Math.max(0, Math.floorMod(tx, 16) + size - 16);
         tz -= Math.max(0, Math.floorMod(tz, 16) + size - 16);
-        int i = column(k, tx >> 4, tz >> 4);
-        if (i < 0 || k.ground[i] == NONE) {
+        int n = highest(k, column(k, tx >> 4, tz >> 4));
+        if (n < 0) {
             return;
         }
-        int ty = 16 * k.ground[i] + 15;
+        int ty = 16 * k.ground[n] + 15;
         double inside = radius - LairStain.RIM - LairStain.BREATH - 0.4, outside = LairRules.black(radius) + 0.5;
         for (int c = 0; c < 4; c++) {
             double need = seen.stain.need(tx + (c & 1) * (size - 1), ty, tz + (c >> 1) * (size - 1));
@@ -790,6 +953,17 @@ public final class LairPaint {
         }
         k.heaves.add(new Heave(tx, tz, size, HEAVE_HIGH + HEAVE_HIGH_MORE * random.nextDouble() * (0.4 + 0.1 * size),
                 now, HEAVE_LIFE + HEAVE_LIFE_MORE * random.nextDouble()));
+    }
+
+    /** The highest place of the ground in column {@code i} (-1: none, or no column). */
+    private static int highest(Kept k, int i) {
+        int best = -1;
+        for (int n = i < 0 ? -1 : k.head[i]; n >= 0; n = k.next[n]) {
+            if (best < 0 || k.ground[n] > k.ground[best]) {
+                best = n;
+            }
+        }
+        return best;
     }
 
     /** The index of column (x, z) in what is kept of the lair, or -1 if it lies outside. */
@@ -803,9 +977,9 @@ public final class LairPaint {
                                Vec3 cam, TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos) {
         Kept k = seen.kept;
         for (Heave h : k.heaves) {
-            int x = h.tx >> 4, z = h.tz >> 4, i = column(k, x, z);
+            int x = h.tx >> 4, z = h.tz >> 4, i = highest(k, column(k, x, z));
             double age = (now - h.born) / h.life;
-            if (i < 0 || k.ground[i] == NONE || age <= 0 || age >= 1) {
+            if (i < 0 || age <= 0 || age >= 1) {
                 continue;
             }
             // Up over the first part of its time, held a while, down over the rest: nothing of it comes or goes at once.

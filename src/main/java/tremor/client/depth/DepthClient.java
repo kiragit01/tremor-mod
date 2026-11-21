@@ -145,7 +145,7 @@ public final class DepthClient {
 
     /**
      * How sick with decompression the player is now, 0..1 ({@link tremor.core.depth.DepthBends#sickness}): the edges
-     * of the view darken with it ({@code tremor.client.hollow.SinkOverlay}), the ears ring and the heart pounds
+     * of the view darken and redden with it, veins creeping in ({@link BendsOverlay}), the ears ring and the heart pounds
      * ({@code tremor.client.sound.TrialSoundscape}); whole, the server hurts them. Nothing moves the camera.
      */
     public static double bends() {

@@ -102,6 +102,69 @@ class BellyLayoutTest {
     }
 
     @Test
+    void aPileLiesWholeOrInFewPartsNeverPieceByPiece() {
+        Set<Integer> wholeOrSplit = new HashSet<>();
+        for (int most : new int[]{1, 16, 64}) {
+            for (int total = 1; total <= 300; total++) {
+                for (long seed = 0; seed < 20; seed++) {
+                    int[] parts = BellyLayout.parts(total, most, seed);
+                    String what = total + " stacking to " + most + ", seed " + seed + ": " + Arrays.toString(parts);
+                    assertEquals(total, Arrays.stream(parts).sum(), "lost or doubled, " + what);
+                    int fewest = (total + most - 1) / most;
+                    for (int p : parts) {
+                        assertTrue(p >= 1 && p <= most, "a part over a stack, " + what);
+                        // Never piece by piece: at least 16 (a stack, if less) wherever the pile holds that to a part.
+                        assertTrue(p >= Math.min(Math.min(16, most), total / parts.length), "a small part, " + what);
+                    }
+                    if (total <= Math.min(16, most)) {
+                        assertEquals(1, parts.length, "a small pile split, " + what);
+                    } else if (total <= most) {
+                        assertTrue(parts.length <= 3, "too many parts, " + what);
+                        for (int p : parts) {
+                            assertTrue(parts.length == 1 || p >= 16, "a part under 16, " + what);
+                        }
+                        if (total == 64) {
+                            wholeOrSplit.add(parts.length);
+                        }
+                    } else {
+                        assertTrue(parts.length == fewest || parts.length == fewest + 1, "too many parts, " + what);
+                    }
+                }
+            }
+        }
+        assertEquals(Set.of(1, 2, 3), wholeOrSplit, "a stack lies whole or in two or three parts, by the seed");
+        // Four tools of one kind do not stack: four things. Ninety-three torches: two or three parts of at least 16.
+        assertEquals(List.of(1, 1, 1, 1), Arrays.stream(BellyLayout.parts(4, 1, 7)).boxed().toList());
+        int[] torches = BellyLayout.parts(93, 64, 7);
+        assertTrue(torches.length >= 2 && torches.length <= 3 && Arrays.stream(torches).min().getAsInt() >= 16);
+    }
+
+    @Test
+    void everyPieceOfAPileIsInExactlyOnePart() {
+        java.util.Random random = new java.util.Random(5);
+        for (int trial = 0; trial < 500; trial++) {
+            int[] counts = new int[1 + random.nextInt(70)];
+            for (int i = 0; i < counts.length; i++) {
+                counts[i] = random.nextInt(4) == 0 ? 1 + random.nextInt(64) : 1; // mostly single pieces, as a lair keeps them
+            }
+            int total = Arrays.stream(counts).sum();
+            int[] parts = BellyLayout.parts(total, 64, trial);
+            int[][] share = BellyLayout.shares(counts, parts);
+            for (int p = 0; p < parts.length; p++) {
+                assertEquals(parts[p], Arrays.stream(share[p]).sum(), "a part not made up, trial " + trial);
+            }
+            for (int e = 0; e < counts.length; e++) {
+                int in = 0;
+                for (int[] row : share) {
+                    assertTrue(row[e] >= 0);
+                    in += row[e];
+                }
+                assertEquals(counts[e], in, "an entry lost or doubled, trial " + trial);
+            }
+        }
+    }
+
+    @Test
     void mixedSeedsGiveUnrelatedFirstNumbers() {
         // new Random(seed + i).nextDouble() comes out within a few thousandths for neighbouring i; mixed, the first
         // numbers of neighbouring indices, and of neighbouring seeds, fill the whole range.

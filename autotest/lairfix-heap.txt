@@ -1,0 +1,56 @@
+# proto/lairfix item 1: the home lair's heaps drawn through the stain's paint as they hand over to their blocks. A
+# home lair grown to stage 3 on a flat meadow, its heaps rising filmed at eye level from 8 blocks (b_*, every tick),
+# its crater and heaps from above (c_*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairfix-heap.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+cmd gamemode spectator
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+wait 20
+log --- the home lair
+cmd execute in minecraft:overworld run tp @s 800.5 112 600.5
+cmd forceload add 760 560 840 640
+wait 60
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 770 90 570 830 99 630 minecraft:dirt
+cmd fill 770 100 570 830 100 630 minecraft:grass_block
+cmd fill 770 101 570 830 120 630 minecraft:air
+config lair.tremors 0
+config lair.bigMass 0
+cmd tp @s 800.5 101 600.5
+cmd tremor lair make 7
+hud off
+wait 20
+cmd tremor lair grow
+wait 60
+cmd tremor lair grow
+waitfor 1200 lair: DUG 2
+wait 140
+log --- stage 3 at eye level: the heaps rising and handing over to their blocks
+cmd tp @s 804.5 101 616.5 166 8
+wait 60
+every 1 b_
+cmd tremor lair grow
+waitfor 1200 lair: DUG 3
+wait 150
+every 0 b_
+screenshot b_end
+cmd tp @s 800.5 113 613.5 180 50
+wait 40
+screenshot c_crater
+cmd tp @s 806.5 105 607.5 135 35
+wait 40
+screenshot c_crater_near
+quit
