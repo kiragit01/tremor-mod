@@ -307,8 +307,10 @@ public final class LairStructure extends Structure {
         final int chambers, sleepers, sentries, caches;
 
         Piece(int x, int y, int z, long seed, int[] sizes, LairShape shape) {
-            super(LairGen.PIECE.get(), 0, new BoundingBox(x + shape.min[0] - 1, y + shape.min[1] - 1,
-                    z + shape.min[2] - 1, x + shape.max[0] + 1, y + shape.max[1] + 1, z + shape.max[2] + 1));
+            // Round its seal too (LairCells.SEAL deep beyond its air), or the chunks just past its walls never carve it.
+            super(LairGen.PIECE.get(), 0, new BoundingBox(x + shape.min[0] - LairCells.SEAL, y + shape.min[1] - LairCells.SEAL,
+                    z + shape.min[2] - LairCells.SEAL, x + shape.max[0] + LairCells.SEAL, y + shape.max[1] + LairCells.SEAL,
+                    z + shape.max[2] + LairCells.SEAL));
             this.x = x;
             this.y = y;
             this.z = z;
