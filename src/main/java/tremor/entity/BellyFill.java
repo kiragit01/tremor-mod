@@ -22,7 +22,9 @@ import net.minecraft.world.item.Items;
  * {@code /tremor belly fill}: a test set put straight into the store, as if the tremor had eaten it from the player who
  * runs the command: a named cat, a tamed wolf, two villagers of different trades, a named creeper, a saddled horse
  * (tamed), and a few stacks the player dropped. For the ending's films. {@code /tremor belly fill things}: the stacks
- * alone, so that no mob walks into a film of the caches.
+ * alone, so that no mob walks into a film of the caches. {@code /tremor belly fill pieces}: single pieces of nobody's,
+ * as a lair keeps what it eats one block at a time ({@code WorldLairs.eat}): 70 torches, 20 cobblestone, 20 granite,
+ * 19 cobbled deepslate, mixed.
  */
 final class BellyFill {
     private BellyFill() {
@@ -30,7 +32,25 @@ final class BellyFill {
 
     static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("fill").executes(ctx -> fill(ctx, true))
-                .then(Commands.literal("things").executes(ctx -> fill(ctx, false)));
+                .then(Commands.literal("things").executes(ctx -> fill(ctx, false)))
+                .then(Commands.literal("pieces").executes(BellyFill::pieces));
+    }
+
+    private static int pieces(CommandContext<CommandSourceStack> ctx) {
+        ServerLevel level = ctx.getSource().getLevel();
+        net.minecraft.world.item.Item[] kinds = {Items.TORCH, Items.COBBLESTONE, Items.GRANITE, Items.COBBLED_DEEPSLATE};
+        int[] left = {70, 20, 20, 19};
+        int kept = 0;
+        for (int i = 0; kept < 129; i++) {
+            int k = i % kinds.length;
+            if (left[k] > 0) {
+                left[k]--;
+                kept++;
+                Belly.keep(level, new ItemStack(kinds[k]), null);
+            }
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal("Belly filled: 129 single pieces"), false);
+        return 1;
     }
 
     private static int fill(CommandContext<CommandSourceStack> ctx, boolean mobs) throws CommandSyntaxException {
