@@ -191,6 +191,8 @@ final class AutoTestRunner {
     private volatile int shotSaved;
     /** {@code lookat lair}: the camera is kept turned along the nearest lair's way, inward (1) or out (-1); 0: not. */
     private int steer;
+    /** Ticks the lair's walker has been walking into something; over 100: making for the way's next point, so long. */
+    private int pinned;
     /** {@code pitch}: the camera's pitch held every frame, or NaN. */
     private volatile float heldPitch = Float.NaN;
     /** The {@code every} step's period in ticks (0: off), and its prefix. */
@@ -802,8 +804,17 @@ final class AutoTestRunner {
         releaseMouse();
         if (steer != 0 && mc.player != null && mc.level != null) {
             // A walker's eyes along the lair's way: toward a point a few steps on, turned to it a part of the way a tick.
+            // Against something for a while (its jump did not take it over), it makes for the way's very next point
+            // for a little, as a player steps back onto the way.
+            pinned = mc.player.horizontalCollision ? pinned + 1 : pinned > 0 && pinned < 100 ? pinned - 1 : pinned;
+            if (pinned == 8) {
+                pinned = 115;
+            }
             double[] to = steer == 2 ? null : tremor.client.lair.WorldLairClient.ahead(mc.level, mc.player.getX(),
-                    mc.player.getY(), mc.player.getZ(), steer > 0, 4);
+                    mc.player.getY(), mc.player.getZ(), steer > 0, pinned > 100 ? 1 : 4);
+            if (pinned > 100 && --pinned == 100) {
+                pinned = 0;
+            }
             if (steer == 2) {
                 // The nearest small one of a lair: where a player turns when one comes up beside them.
                 net.minecraft.world.entity.Entity mini = null;
