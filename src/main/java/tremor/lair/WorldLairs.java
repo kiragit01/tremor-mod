@@ -2609,7 +2609,8 @@ public final class WorldLairs {
                             }
                             int bx = (int) Math.floor(k.lx + ax * far), bz = (int) Math.floor(k.lz + az * far);
                             int floor = shape.floorNear(bx, below, bz);
-                            if (floor != Integer.MIN_VALUE && Math.abs(floor - below) <= 2 && shape.air(bx, floor + 1, bz)) {
+                            if (floor != Integer.MIN_VALUE && Math.abs(floor - below) <= 2 && shape.air(bx, floor + 1, bz)
+                                    && seen(shape, bx + 0.5, floor + 1.62, bz + 0.5, k.mx, k.my, k.mz)) {
                                 spot = new double[]{bx + 0.5, floor, bz + 0.5};
                             }
                         }
@@ -2715,6 +2716,17 @@ public final class WorldLairs {
         pitch = (float) Math.toDegrees(-Math.atan2(ey, Math.hypot(ex, ez)));
         player.teleportTo(level, x, y, z, yaw, pitch);
         return 1;
+    }
+
+    /** Whether the lair's air lets the eye at {@code (x, y, z)} see the point {@code (tx, ty, tz)} (the lair's blocks). */
+    private static boolean seen(LairShape shape, double x, double y, double z, double tx, double ty, double tz) {
+        double dx = tx - x, dy = ty - y, dz = tz - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        for (double t = 0.3; t < d - 0.6; t += 0.25) {
+            if (!shape.air((int) Math.floor(x + dx * t / d), (int) Math.floor(y + dy * t / d), (int) Math.floor(z + dz * t / d))) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /** The nearest lair of the player's level and what it is now, or a failure told. */
