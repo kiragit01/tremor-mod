@@ -764,6 +764,10 @@ public final class WorldLairs {
                     lives.put(lair.id, live);
                 }
                 if (live == null) {
+                    if (lair.spent && now >= lair.cleansedUntil && now % 20 == lair.id % 20 && !won(level, lair)
+                            && loaded(level, lair)) {
+                        revive(level, lair);
+                    }
                     continue;
                 }
                 if (!near) {
@@ -771,6 +775,8 @@ public final class WorldLairs {
                         // Everyone gone with its heart torn off and the lair not yet closing: it is spent (asleep
                         // again with no heart to touch, it could never be raided nor closed). It stays open.
                         lair.spent = true;
+                        lair.won = false;
+                        lair.wonKnown = true;
                         lair.cleansedUntil = now + (long) (TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
                         data.setDirty();
                         unglow(level, live);
@@ -2180,10 +2186,13 @@ public final class WorldLairs {
             mini.sinkAway();
         }
         lair.spent = true;
+        lair.won = shut; // out with the node: shut for good; else it comes alive again once its days are over
+        lair.wonKnown = true;
         lair.cleansedUntil = now + (long) (TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
         WorldLairData.get(level).setDirty();
         tell(level, lair, live, now);
-        Tremor.LOGGER.info("Lair #{}: the raid is over ({}); cleansed for {} days", lair.id, why,
+        Tremor.LOGGER.info("Lair #{}: the raid is over ({}, {}); cleansed for {} days", lair.id, why,
+                shut ? "won: it stays shut" : "lost: it comes alive again after them",
                 TremorConfig.COMMON.worldLair.cleansedDays.get());
     }
 
@@ -2908,7 +2917,11 @@ public final class WorldLairs {
      * its sleepers come back once nobody is near.
      */
     static void restore(ServerLevel level, Lair lair, Live live) {
+        net.minecraft.world.phys.AABB box = reach(lair, live.shape, 2, LairShape.MOUTH_CLEAR + 2);
         SLIDES.removeIf(slide -> {
+            if (!box.contains(net.minecraft.world.phys.Vec3.atCenterOf(slide.pos()))) {
+                return false; // another lair's closing
+            }
             slide.shown().discard();
             return true;
         });
@@ -2937,6 +2950,59 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{} restored by command", lair.id);
     }
 
+    /**
+     * A lair spent by a loss comes alive again once its cleansed days are over, while nobody is near to see it (the
+     * owner, 2026-11-21): put back as it was ({@link #restore}: its way and caves open again, its socket, heart and grip
+     * back, asleep; its sleepers come back as anyone comes near), and raidable again.
+     */
+    static void revive(ServerLevel level, Lair lair) {
+        Live live = new Live(level.dimension(), lair.id);
+        live.shape(shape(lair), lair.seed);
+        restore(level, lair, live);
+        Tremor.LOGGER.info("Lair #{}: spent by a loss, its cleansed days over, nobody near: it comes alive again", lair.id);
+    }
+
+    /**
+     * Whether a spent lair was won (it stays shut). One spent before it was kept is judged once by its mouth, once its
+     * chunk is in: the closing after a win shut the way out all the way up (a loss leaves it open where the closing never
+     * came; when nobody was near after the heart was torn off, nothing of it closed).
+     */
+    static boolean won(ServerLevel level, Lair lair) {
+        if (!lair.wonKnown) {
+            LairShape shape = shape(lair);
+            for (int i = shape.route.size() - 1; i >= 0; i--) {
+                double[] p = shape.route.get(i);
+                if (Math.round(p[1]) > -2) {
+                    continue;
+                }
+                BlockPos cell = at(lair, (int) Math.round(p[0]), (int) Math.round(p[1]), (int) Math.round(p[2]));
+                if (!level.isLoaded(cell)) {
+                    return true; // judged once its chunk is in; till then it waits
+                }
+                lair.won = !level.getBlockState(cell).isAir();
+                lair.wonKnown = true;
+                WorldLairData.get(level).setDirty();
+                Tremor.LOGGER.info("Lair #{}: spent before its outcome was kept; its mouth {}: taken as {}", lair.id,
+                        lair.won ? "shut" : "open", lair.won ? "won" : "lost");
+                break;
+            }
+        }
+        return lair.won;
+    }
+
+    /** Whether every chunk of the lair is in (a lair is put back only whole, all at once). */
+    static boolean loaded(ServerLevel level, Lair lair) {
+        LairShape shape = shape(lair);
+        for (int cx = (lair.x + shape.min[0] - 2) >> 4; cx <= (lair.x + shape.max[0] + 2) >> 4; cx++) {
+            for (int cz = (lair.z + shape.min[2] - 2) >> 4; cz <= (lair.z + shape.max[2] + 2) >> 4; cz++) {
+                if (!level.hasChunk(cx, cz)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
     private static int list(CommandContext<CommandSourceStack> ctx) {
         ServerLevel level = ctx.getSource().getLevel();
         List<Lair> lairs = WorldLairData.get(level).lairs();
@@ -2954,8 +3020,9 @@ public final class WorldLairs {
                     live == null ? "-" : live.sleepers.stream().map(s -> String.valueOf(s.mass()))
                             .collect(java.util.stream.Collectors.joining(",")),
                     live == null ? 0 : live.minis.size(),
-                    lair.spent && level.getGameTime() < lair.cleansedUntil ? String.format(Locale.ROOT,
-                            ", cleansed %.1f days more", (lair.cleansedUntil - level.getGameTime()) / 24000.0) : "")),
+                    (lair.spent && level.getGameTime() < lair.cleansedUntil ? String.format(Locale.ROOT,
+                            ", cleansed %.1f days more", (lair.cleansedUntil - level.getGameTime()) / 24000.0) : "")
+                            + (lair.spent ? lair.won ? ", won: shut for good" : ", lost: it comes alive again" : ""))),
                     false);
         }
         return lairs.size();

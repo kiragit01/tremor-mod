@@ -34,6 +34,12 @@ public final class WorldLairData extends SavedData {
         boolean formed;
         /** Its raid is over: the heart is gone, the way shut. */
         boolean spent;
+        /**
+         * Spent by a win (its runner out with the node: it stays shut for good) rather than a loss (it comes alive again
+         * once its cleansed days are over); {@code wonKnown}: kept so (a lair spent before it was is judged by its
+         * mouth once it is next in: shut all the way, a win).
+         */
+        boolean won, wonKnown;
         /** No tremor rises near it before this game time. */
         long cleansedUntil;
         /** The fingers of its grip broken away, a bit each by their place in {@code Grip.fingers}: its stone claws. */
@@ -81,6 +87,7 @@ public final class WorldLairData extends SavedData {
         lair.caches = caches;
         lair.since = now;
         lair.gripRead = true;
+        lair.wonKnown = true;
         lairs.add(lair);
         setDirty();
         return lair;
@@ -108,6 +115,9 @@ public final class WorldLairData extends SavedData {
             t.putInt("gone", l.gone);
             t.putInt("crumbled", l.crumbled);
             t.putBoolean("gripRead", l.gripRead);
+            if (l.wonKnown) {
+                t.putBoolean("won", l.won);
+            }
             list.add(t);
         }
         tag.put("lairs", list);
@@ -139,6 +149,8 @@ public final class WorldLairData extends SavedData {
             l.gone = t.getInt("gone");
             l.crumbled = t.getInt("crumbled");
             l.gripRead = t.getBoolean("gripRead");
+            l.won = t.getBoolean("won");
+            l.wonKnown = t.contains("won");
             data.lairs.add(l);
         }
         return data;
