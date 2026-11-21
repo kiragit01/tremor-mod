@@ -34,10 +34,10 @@ import java.util.List;
  * {@code tremor:thumper}, the striking half of the trap ({@link TrapRules}): while it has a redstone signal it strikes
  * the ground every {@value #STRIKE_TICKS} ticks. Each stroke its collar lifts on the rod with a ratchet's clicks, hangs
  * and falls on the block under it ({@link TrapRules#collar}, drawn by the clients from {@link ThumperBlockEntity}); a
- * stroke once begun is finished. Each blow is loud in the tremors' hearing, so it calls them from around, and raises
- * dust pillars round the column and a small ring wave of the ground. Over a {@link NodeBlock} the strike passes into the
- * node through a tremor pressed against it ({@code tremor.entity.Traps}); otherwise it just goes into the ground. One
- * scheduled tick at a time carries the strokes on.
+ * stroke once begun is finished. Each blow is loud in the tremors' hearing, so it calls them from around, and throws
+ * up the ground's chips round the column's foot and a small ring wave of the ground. Over a {@link NodeBlock} the
+ * strike passes into the node through a tremor pressed against it ({@code tremor.entity.Traps}); otherwise it just goes
+ * into the ground. One scheduled tick at a time carries the strokes on.
  */
 public final class ThumperBlock extends Block implements EntityBlock {
     public static final MapCodec<ThumperBlock> CODEC = simpleCodec(ThumperBlock::new);
@@ -47,8 +47,8 @@ public final class ThumperBlock extends Block implements EntityBlock {
     static final int STRIKE_TICKS = 40;
     /** The step ripple's event id that means a blow's ground ring instead ({@code client.awakening.ThumpRing}). */
     public static final int THUMP_RING = -1;
-    /** Pillars of dust round a blow; the players this near (blocks) see its ground ring. */
-    private static final int PILLARS = 20, RING_REACH = 64;
+    /** Spots round the column's foot a blow throws the ground's chips from; players this near (blocks) see its ring. */
+    private static final int CHIPS = 20, RING_REACH = 64;
 
     public ThumperBlock(Properties properties) {
         super(properties);
@@ -112,9 +112,8 @@ public final class ThumperBlock extends Block implements EntityBlock {
     }
 
     /**
-     * The collar hits the block under it: the blow heard, crumbs of that block, a ring of dust pillars round the column
-     * each of its own ground (as the mace's smash raises them), the ground's own ring wave on the clients near, and the
-     * tremors told.
+     * The collar hits the block under it: the blow heard, crumbs of that block, a low puff of the ground's own chips
+     * round the column's foot, the ground's own ring wave on the clients near, and the tremors told.
      */
     private static void strike(ServerLevel level, BlockPos pos, RandomSource random) {
         BlockPos under = pos.below();
@@ -126,8 +125,8 @@ public final class ThumperBlock extends Block implements EntityBlock {
             level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), pos.getX() + 0.5, pos.getY() + 0.05,
                     pos.getZ() + 0.5, 6 + random.nextInt(6), 0.45, 0.02, 0.45, 0.12);
         }
-        for (int k = 0; k < PILLARS; k++) {
-            double a = (k + random.nextDouble() * 0.7) * Math.PI * 2 / PILLARS, r = 1.2 + random.nextDouble() * 1.2;
+        for (int k = 0; k < CHIPS; k++) {
+            double a = (k + random.nextDouble() * 0.7) * Math.PI * 2 / CHIPS, r = 0.5 + random.nextDouble() * 0.25;
             double x = pos.getX() + 0.5 + Math.cos(a) * r, z = pos.getZ() + 0.5 + Math.sin(a) * r;
             BlockPos top = BlockPos.containing(x, pos.getY() + 1, z);
             for (int dy = 0; dy < 4 && level.getBlockState(top).isAir(); dy++) {
@@ -137,11 +136,9 @@ public final class ThumperBlock extends Block implements EntityBlock {
             if (s.isAir() || s.is(TremorBlocks.NODE.get()) || !s.isCollisionShapeFullBlock(level, top)) {
                 continue; // no ground there, or the column's own
             }
-            for (int m = random.nextInt(2); m >= 0; m--) {
-                // Count 0: the numbers are the speed; the pillar's particle adds its own spread, as the smash's do.
-                level.sendParticles(new BlockParticleOption(ParticleTypes.DUST_PILLAR, s), x, top.getY() + 1.02, z,
-                        0, 0, 0.05, 0, 1);
-            }
+            // The game's breaking specks of that ground: each flies its own way, under a block high, and falls back.
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, s), x, top.getY() + 1.02, z,
+                    1 + random.nextInt(2), 0, 0, 0, 0);
         }
         Vec3 foot = new Vec3(pos.getX() + 0.5, pos.getY(), pos.getZ() + 0.5);
         PacketDistributor.sendToPlayersNear(level, null, foot.x(), foot.y(), foot.z(), RING_REACH,

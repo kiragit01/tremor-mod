@@ -128,7 +128,7 @@ public final class ThumpRing implements GroundField {
         return false;
     }
 
-    /** No ripple dust: the blow's own dust pillars are its dust. */
+    /** No ripple dust: the blow's own chips are its dust. */
     @Override
     public List<AwakeningField.Ring> rings() {
         return List.of();
