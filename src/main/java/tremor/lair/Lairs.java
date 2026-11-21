@@ -149,6 +149,8 @@ public final class Lairs {
          * from that tick on, which sink a block farther than its height, into the crater's new floor.
          */
         boolean carved;
+        /** A crater's column in the stain's black: drawn as the oil's own block, as the paint drew its faces. */
+        boolean oil;
 
         Column(ServerLevel level, Lair lair, boolean up, List<BlockPos> cells, List<BlockState> states, long at,
                int ticks, java.util.Random random) {
@@ -637,6 +639,8 @@ public final class Lairs {
             c = new Column(level, lair, false, new ArrayList<>(List.of(pos.immutable())), new ArrayList<>(List.of(state)),
                     now, LairMounds.riseTicks(seed, dx, dz) * 4 / 5, new java.util.Random(seed ^ key));
             c.carved = true;
+            // Where the stain is black, all of the column as the oil's block (the paint drew the walls black too).
+            c.oil = dark(lair, pos, now) > (LairRules.SOAKED + LairRules.BLACKEST) / 2;
             CAVING.put(key, c);
             COLUMNS.add(c);
         } else {
@@ -644,10 +648,11 @@ public final class Lairs {
             c.states.add(state);
         }
         c.at = now + CAVE_AFTER + LairMounds.riseDelay(seed, dx, dz) / 2;
-        var shown = tremor.entity.PerchBuild.made(level, state, pos, 0, 0, 0);
+        var shown = tremor.entity.PerchBuild.made(level, c.oil ? TremorBlocks.OIL_MASS.get().defaultBlockState() : state,
+                pos, 0, 0, 0);
         tremor.entity.PerchBuild.move(shown, 0, 0, 0, c.ax, c.az, 0, HEAP_SCALE, 0); // over the block it stands for
-        if (top) {
-            shade(shown, lair, pos, now); // the stain's paint lies on the column's top
+        if (!c.oil) {
+            shade(shown, lair, c.cells.get(0), now); // as dark as the stain paints the column's top
         }
         c.shown.add(tremor.entity.PerchBuild.join(shown));
         caved++;
@@ -859,9 +864,7 @@ public final class Lairs {
      * brightness, is inverted for the share of its own look the block keeps.
      */
     private static void shade(net.minecraft.world.entity.Display.BlockDisplay shown, Lair lair, BlockPos p, long at) {
-        double radius = lair.radius(at);
-        double dark = LairRules.dark(stain(lair).need(16 * p.getX() + 8, 16 * p.getY() + 15, 16 * p.getZ() + 8),
-                radius, LairRules.soaked(radius), LairRules.black(radius));
+        double dark = dark(lair, p, at);
         // Measured on film: the oil drawn over a soaked block leaves it about a third of what its share says.
         double keep = (1 - dark) * (1 - 0.85 * dark);
         int light = 15;
@@ -874,6 +877,13 @@ public final class Lairs {
         lit.putInt("sky", light);
         tag.put("brightness", lit);
         shown.load(tag);
+    }
+
+    /** How dark the stain paints the top of the block at {@code p} at game time {@code at} ({@link LairRules#dark}). */
+    private static double dark(Lair lair, BlockPos p, long at) {
+        double radius = lair.radius(at);
+        return LairRules.dark(stain(lair).need(16 * p.getX() + 8, 16 * p.getY() + 15, 16 * p.getZ() + 8),
+                radius, LairRules.soaked(radius), LairRules.black(radius));
     }
 
     /** How bright a block lit at {@code level} is drawn, of full light (vanilla's curve, brightness 50 %). */
