@@ -3063,6 +3063,12 @@ public final class WorldLairs {
         });
         WorldLairData data = WorldLairData.get(level);
         int n = data.lairs().size();
+        for (Lair lair : data.lairs()) {
+            // The clients forget it too: one made again in the same place is not drawn twice (its grip is told, not
+            // read off blocks any more).
+            PacketDistributor.sendToPlayersInDimension(level,
+                    TremorLairPayload.of(TremorLairPayload.GONE, -1_000_000 - lair.id));
+        }
         data.lairs().clear();
         data.setDirty();
         ctx.getSource().sendSuccess(() -> Component.literal("Forgot " + n + " lairs"), true);

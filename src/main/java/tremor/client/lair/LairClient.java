@@ -86,7 +86,10 @@ public final class LairClient {
                     LAIRS.put(p.id(), new Seen(p, level));
                 }
             }
-            case TremorLairPayload.GONE -> LAIRS.remove(p.id());
+            case TremorLairPayload.GONE -> {
+                LAIRS.remove(p.id());
+                WorldLairClient.KNOWN.remove(p.id()); // a lair in the world forgotten: its veins, heart and grip go
+            }
             case TremorLairPayload.HEART -> WorldLairClient.accept(p);
             case TremorLairPayload.SINK -> {
                 sinking = true;

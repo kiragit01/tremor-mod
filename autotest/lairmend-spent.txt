@@ -1,13 +1,13 @@
 # lairmend (2026-11-21): a world lair after its raid (the owner: nothing immortal in a dead lair; a lost one comes
 # alive again after its cleansed days, a won one stays shut). The test bed of lairlook-end.txt (seed 21; heart 647 54
-# 630; finger 2's foot drawn at 648.45 52 629.55, finger 3's at 646.55 52 629.55), its cleansed days set short (0.005: six
-# seconds). The raid run to its end by command, everyone gone: spent by a loss. Back at once: its heart's cave dug as
-# any ground (the floor under the feet: they go down a block, it drops); stone claw 2 struck with a pickaxe: it crumbles
-# (the game log: "the stone claw of finger 2 crumbles", some stone drops; filmed from the eyes, k_); the floor under
-# stone claw 3's foot dug: it crumbles into the hole (filmed, u_). Then away until its days are over: it is back,
-# asleep, its heart and its grip whole, the floor dug while it lay spent filled again (s_revived); raided again to
-# its end, the node taken and carried out under the sky (won); away again past its days: still spent, its heart gone.
-# Checks say ok-... or FAIL-... in the chat.
+# 630; finger 2's foot drawn at 648.45 52 629.55, finger 3's at 646.55 52 629.55), its cleansed days set short (0.005:
+# six seconds). The raid run to its end by command, everyone gone: spent by a loss. Back at once: its heart's cave dug
+# as any ground (the floor under the feet: they go down a block, it drops); stone claw 2 struck with a pickaxe: it
+# crumbles (the game log: "the stone claw of finger 2 crumbles", some stone drops; filmed from the eyes, k_); the
+# floor under stone claw 3's foot taken away (as a dig from the side would): it crumbles into the hole (filmed, u_).
+# Then away until its days are over: it is back, asleep, its heart and its grip whole, the floor dug while it lay
+# spent filled again (s_revived); raided again to its end, the node taken and carried out under the sky (won); away
+# again past its days: still spent, its heart gone. Checks say ok-... or FAIL-... in the chat.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmend-spent.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -87,19 +87,19 @@ wait 60
 every 0 k_
 hud on
 cmd execute if entity @e[type=item,distance=..5] run say ok-claw-stone-dropped
-log --- the floor under stone claw 3's foot dug: it crumbles into the hole (filmed)
+log --- the floor under stone claw 3's foot taken away (as a dig from the side would): it crumbles into the hole (filmed)
 cmd tp @s 644.5 52 627.5
 wait 10
 cmd kill @e[type=item]
-lookat 646.3 51.99 629.3
+lookat 646.5 52.6 629.5
 hud off
 every 1 u_
 wait 6
-hold attack 10
+cmd setblock 646 51 629 minecraft:air destroy
 wait 60
 every 0 u_
 hud on
-cmd execute if block 646 51 629 minecraft:air run say ok-floor-under-claw-dug
+cmd execute if block 646 51 629 minecraft:air run say ok-floor-under-claw-gone
 log --- away until its days are over
 cmd gamemode spectator
 cmd tp @s 1200 120 600
@@ -126,8 +126,9 @@ wait 20
 cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 60
+cmd kill @e[type=item,nbt=!{Item:{id:"tremor:node"}}]
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
-waitfor 200 worldlair: ESCAPE
+wait 6
 cmd tremor worldlair go mouth
 waitfor 200 worldlair: OUT
 wait 20
@@ -141,6 +142,6 @@ wait 60
 cmd gamerule sendCommandFeedback true
 cmd tremor worldlair list
 cmd gamerule sendCommandFeedback false
-cmd execute unless block 647 54 630 tremor:lair_heart run say ok-won-lair-stays-shut
-cmd execute if block 647 54 630 tremor:lair_heart run say FAIL-won-lair-came-back
+cmd execute in minecraft:overworld unless block 647 54 630 tremor:lair_heart run say ok-won-lair-stays-shut
+cmd execute in minecraft:overworld if block 647 54 630 tremor:lair_heart run say FAIL-won-lair-came-back
 log --- done

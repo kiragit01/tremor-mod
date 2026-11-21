@@ -115,8 +115,8 @@ wait 20
 cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 80
-log --- the floor under stone claw 2 dug, filmed from the eyes
-cmd tp @s 651.5 52 629.5
+log --- the floor under stone claw 2 dug, filmed from the eyes (from a step farther off: the claw in sight)
+cmd tp @s 652.5 52 630.5
 wait 10
 lookat 648.9 51.99 629.1
 wait 10
