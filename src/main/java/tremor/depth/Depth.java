@@ -272,8 +272,9 @@ public final class Depth {
         long seepAt = -1, seepFrom = -1, drainAt = -1;
         int[] seep;
         int seeps;
-        /** The climb out ({@link #junction}): the glare sent last (sixteenths), and the tick the move to the shore is due at. */
-        int glareSent;
+        /** The climb out ({@link #junction}): how far the oil was last told to close over the eyes (sixteenths), and the
+         * tick the move to the shore is due at. */
+        int oilSent;
         long cutAt = -1;
         /** Which pockets the player has left behind and the oil has reached (bits), for the report. */
         long leftPocket, oilPocket;
@@ -2372,8 +2373,6 @@ public final class Depth {
      * ({@link DepthTunnels#climb}, {@link #junction}). How many pieces fall.
      */
     static final double FALL_AFTER_POOL = 1.2, FALL_AFTER_OUT = 4.0, FALL = 4.0, SEAL = 3.0;
-    /** The glare of the daylight at the top of the way out (the wasteland's haze, its biome's fog colour). */
-    static final int GLARE = 0xDFEAF7;
     static final int PIECES = 150;
 
     /**
@@ -2561,11 +2560,10 @@ public final class Depth {
     }
 
     /**
-     * Climbing the way out into the daylight: the eyes are blinded as they come up its last steps (a glare of the
-     * wasteland's haze, rising step by step, whole on its top step; or, with {@code depth.junctionGlare} off, a short
-     * black there), and under it the player is moved onto the shore, into the fissure there at the same place on the
-     * step and the same view along the stair ({@link tremor.wasteland.BellyEnding#climbIn}). Without a shore ready the
-     * old way: the black, and home.
+     * Climbing the way out, its walls wholly in the oil: the oil closes over the eyes as they come up its last steps
+     * (from the screen's edges in, step by step, whole on its top step), and under it the player is moved onto the
+     * shore, into the shaft there at the same place on the step and the same view along the stair
+     * ({@link tremor.wasteland.BellyEnding#climbIn}). Without a shore ready the old way: the black, and home.
      */
     private static void junction(Event e, ServerPlayer player, ServerLevel level, double tc) {
         int[] head = stairTop(e);
@@ -2577,10 +2575,9 @@ public final class Depth {
             }
             return;
         }
-        boolean glare = tremor.config.TremorConfig.COMMON.depthJunctionGlare.get();
         if (e.cutAt >= 0) {
             if (now >= e.cutAt) {
-                cut(e, player, level, head, glare, tc);
+                cut(e, player, level, head, tc);
             }
             return;
         }
@@ -2588,29 +2585,23 @@ public final class Depth {
         boolean on = e.tunnels().climb().stream().anyMatch(c -> c[0] == (int) Math.floor(feet[0])
                 && c[2] == (int) Math.floor(feet[2]) && c[1] <= feet[1] + 0.5 && c[1] + 3 > feet[1]);
         double h = feet[1] - floor;
-        if (glare) {
-            double g = on ? Math.max(0, Math.min(1, (h - (head[5] - 3.5)) / 3.5)) : 0;
-            int q = (int) Math.round(g * 16);
-            if (q != e.glareSent) {
-                e.glareSent = q;
-                PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(q > 0, q > 0 ? 4 : 8, GLARE, q / 16f));
-            }
+        double g = on ? Math.max(0, Math.min(1, (h - (head[5] - 3.5)) / 3.5)) : 0;
+        int q = (int) Math.round(g * 16);
+        if (q != e.oilSent) {
+            e.oilSent = q;
+            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(q > 0, q > 0 ? 4 : 8, TremorBlackoutPayload.OIL,
+                    q / 16f));
         }
         if (on && h >= head[5] - 0.05) {
-            if (glare) {
-                PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, 3, GLARE, 1));
-                e.cutAt = now + 4;
-            } else {
-                PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, 7, 0, 1));
-                e.cutAt = now + 8;
-            }
-            Tremor.LOGGER.info("depth: up the way out {} s into the fall, the cover ({}) starts",
-                    String.format(java.util.Locale.ROOT, "%.1f", tc), glare ? "glare" : "black");
+            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, 3, TremorBlackoutPayload.OIL, 1));
+            e.cutAt = now + 4;
+            Tremor.LOGGER.info("depth: up the way out {} s into the fall, the oil closes over the eyes",
+                    String.format(java.util.Locale.ROOT, "%.1f", tc));
         }
     }
 
     /** The move to the shore, under the cover: the run won and put away where the player stands, then the shore. */
-    private static void cut(Event e, ServerPlayer player, ServerLevel level, int[] head, boolean glare, double tc) {
+    private static void cut(Event e, ServerPlayer player, ServerLevel level, int[] head, double tc) {
         if (!tremor.wasteland.BellyEnding.readyFor(player)) {
             out(e, player, level, tc);
             return;
@@ -2636,7 +2627,7 @@ public final class Depth {
         dropLamp(player);
         player.setAirSupply(player.getMaxAirSupply());
         player.resetFallDistance();
-        tremor.wasteland.BellyEnding.climbIn(player, along, across, rel.y, yaw, pitch, glare ? GLARE : 0);
+        tremor.wasteland.BellyEnding.climbIn(player, along, across, rel.y, yaw, pitch);
     }
 
     /** Out the old way: the black, and home (no shore to come up on). */

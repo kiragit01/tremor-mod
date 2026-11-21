@@ -237,8 +237,8 @@ public final class BellyEnding {
         WastelandScene.Draining draining;
         /**
          * Made ready while the player is still in the Depth's cave ({@link #prepare}): the shore formed and waiting for
-         * the climb out ({@link #climbIn}); the fissure they come up in, once made; where on its first step and how
-         * they look (along, across, up, yaw from the stair's line, pitch) and the cover's colour, once they climb in.
+         * the climb out ({@link #climbIn}); the shaft they come up in, once made; where on its step and how they look
+         * (along, across, up, yaw from the stair's line, pitch), once they climb in.
          */
         boolean prepared;
         /** Whether it has waited for another run's heavy build (logged once). */
@@ -249,7 +249,6 @@ public final class BellyEnding {
         boolean banded;
         WastelandScene.FarStair far;
         double[] pose;
-        int cover;
         final List<net.minecraft.world.entity.Display.BlockDisplay> stranded = new ArrayList<>();
         int arrivedAt = -1;
         double phaseOfEdge, arriveAngle;
@@ -523,19 +522,17 @@ public final class BellyEnding {
     }
 
     /**
-     * The climb out of the Depth's cave, under its cover (the glare of the daylight, {@code colour}; or black, 0): the
-     * player onto the shore's fissure at the same place on its first step as on the cave's top step ({@code along},
-     * {@code across}, {@code up} from its middle, the yaw from the stair's line), so one holding forward climbs on; the
-     * cover falls away there. If the shore is not quite ready, the move waits for it under the cover.
+     * The climb out of the Depth's cave, under the oil closed over the eyes: the player into the shore's shaft at the
+     * same place on its step as on the cave's top step ({@code along}, {@code across}, {@code up} from its middle, the
+     * yaw from the stair's line), so one holding forward climbs on; the oil draws back off the eyes there. If the shore
+     * is not quite ready, the move waits for it under the oil.
      */
-    public static void climbIn(ServerPlayer player, double along, double across, double up, float yaw, float pitch,
-                               int colour) {
+    public static void climbIn(ServerPlayer player, double along, double across, double up, float yaw, float pitch) {
         Event e = of(player.getUUID());
         if (!readyFor(player)) {
             return;
         }
         e.pose = new double[]{along, across, up, yaw, pitch};
-        e.cover = colour;
         if (e.far != null) {
             land(e, player, player.server.getLevel(Wasteland.KEY));
         }
@@ -712,14 +709,13 @@ public final class BellyEnding {
             moving = false;
         }
         if (e.pose != null) {
-            // The climb goes on: the cover falls away as the eyes adjust (or the black lifts), on the far side at once.
+            // The climb goes on: the oil draws back off the eyes, on the far side at once.
             player.setDeltaMovement(new Vec3(0, Math.max(0, motion.y), 0));
             player.hurtMarked = true;
-            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, e.cover != 0 ? 30 : 10, e.cover, 1));
+            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, 30, TremorBlackoutPayload.OIL, 1));
             e.phase = Phase.SHORE;
             e.ticks = 0;
-            Tremor.LOGGER.info("belly ending: climbed in from the cave, on the shore, the cover ({}) falling away",
-                    e.cover != 0 ? "glare" : "black");
+            Tremor.LOGGER.info("belly ending: climbed in from the cave, in the shaft on the shore, the oil drawing back");
         }
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();

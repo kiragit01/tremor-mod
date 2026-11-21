@@ -65,7 +65,6 @@
   "tremor.configuration.items.shardFortune": "Fortune can give one more shard",
   "tremor.configuration.belly": "The belly's ending",
   "tremor.configuration.belly.oldCaches": "Caches of old loot",
-  "tremor.configuration.belly.junctionGlare": "Glare on climbing out",
   "tremor.hud.hollow_time": "The earth closes in",
   "tremor.configuration.title": "Tremor",
   "tremor.configuration.section.tremor.common.toml": "Common settings",
