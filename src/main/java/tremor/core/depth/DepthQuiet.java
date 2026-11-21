@@ -27,12 +27,12 @@ public final class DepthQuiet {
     public enum Kind { CALL, MASS, BUBBLES, FALTER, DEBRIS, EYE, SILHOUETTE, HIDDEN, FLEE, CURRENT, VISITOR }
 
     /**
-     * How often each is drawn, by the kinds' order; the far eye, the silhouette, the mass below and the bubbles are off
+     * How often each is drawn, by the kinds' order; the far eye, the silhouette, the mass below, the bubbles and the hidden lights are off
      * (the owner, 2026-11-19: they look very bad), still played by /tremor depth film event; the debris he is unsure
      * of, so it comes up least; the current is the faintest of the four round the swimmer, so it comes up less than
      * the other three.
      */
-    private static final int[] WEIGHT = {3, 0, 0, 2, 1, 0, 0, 4, 3, 2, 3};
+    private static final int[] WEIGHT = {3, 0, 0, 2, 1, 0, 0, 0, 3, 2, 3}; // the hidden lights off too (the owner, 2026-11-21)
     /** How long each lasts (seconds), by the kinds' order: none begins unless the stretch stays quiet to its end. */
     public static final double[] LASTS = {6, 14, 6, 3, 12, 5, 5, 9.5, 9, 9, 9};
     /** Out of the black this long before anything (seconds). */
