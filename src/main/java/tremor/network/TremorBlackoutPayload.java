@@ -21,8 +21,8 @@ import tremor.Tremor;
  */
 public record TremorBlackoutPayload(boolean dark, int fadeTicks, int colour, float level) implements CustomPacketPayload {
     public static final int WHITE = 0xFFFFFF;
-    /** The oil's own near-black (oil_still's), for the oil closing over the eyes. */
-    public static final int OIL = 0x07070A;
+    /** The oil's own near-black (oil_still's darkest), for the oil closing over the eyes. */
+    public static final int OIL = 0x040406;
 
     public static final Type<TremorBlackoutPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "blackout"));

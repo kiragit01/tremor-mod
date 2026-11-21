@@ -1,8 +1,9 @@
 # exitshaft (2026-11-21): a block broken after the tunnels comes back at once, in both looks. The tunnels on easy (seed
-# 5), up the shaft by command (/tremor depth way 173), to the foot of the oil shaft (/tremor depth climb). A frame every
-# tick (r) while the first step's riser is dug with a pickaxe, once smooth and once hunting; then the block under the
-# feet (nobody falls in: a barrier holds it while it comes back); then up the shaft and, in the shaft on the shore, a
-# wall dug the same way.
+# 5), up the shaft by command (/tremor depth way 173), to the foot of the oil shaft (/tremor depth climb). Turned to the
+# cave, a frame every tick (r) while a block of its floor is broken (in creative, at once, before the closing comes
+# near), once smooth and once hunting; then, in survival with a pickaxe, the block under the feet (nobody falls in: a
+# barrier holds it while it comes back; the feet's height told before and after); then up the shaft and, in the shaft
+# on the shore, a wall broken with the pickaxe (s), hunting.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=exitshaft-refill.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 render 12
@@ -48,34 +49,41 @@ wait 40
 cmd tremor depth way 173
 wait 12
 cmd tremor depth climb
-wait 10
-log --- smooth: the first step's riser dug
+wait 4
+log --- the cave's floor broken: smooth, then hunting
 cmd tremor depth refill smooth
-cmd tp @s ~ ~ ~ ~ 38
-wait 6
+cmd tp @s ~ ~ ~ ~180 55
+cmd gamemode creative
+wait 4
 every 1 r
-hold attack 28
-wait 40
-log --- hunt: the same riser dug
+hold attack 3
+wait 30
 cmd tremor depth refill hunt
-hold attack 28
-wait 50
-log --- the block under the feet dug
+hold attack 3
+wait 40
+every 0 r
+cmd gamemode survival
+log --- the block under the feet dug with a pickaxe
 cmd tp @s ~ ~ ~ ~ 90
 wait 4
-hold attack 28
-wait 50
-every 0 r
-log --- up the shaft to the shore
-cmd tp @s ~ ~ ~ ~ -18
-hold forward+jump 90
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Pos[1]
+every 1 u
+hold attack 24
+cmd data get entity @s Pos[1]
+wait 30
+cmd data get entity @s Pos[1]
+every 0 u
+cmd gamerule sendCommandFeedback false
+log --- up the shaft to the shore, a wall of the shaft there broken (hunting)
+cmd tp @s ~ ~ ~ ~180 -18
+hold forward+jump 60
 wait 60
-log --- a wall of the shaft on the shore dug
 cmd tp @s ~ ~ ~ ~90 0
 wait 6
 every 1 s
 hold attack 28
-wait 50
+wait 40
 every 0 s
 release
 log --- done

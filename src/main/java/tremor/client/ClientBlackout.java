@@ -176,8 +176,8 @@ public final class ClientBlackout {
         int cols = (int) Math.ceil(graphics.guiWidth() / cell);
         double t = net.minecraft.Util.getMillis() / 1000.0;
         int r = oil >> 16 & 255, g = oil >> 8 & 255, b = oil & 255;
-        int[] tones = {0, 0xFF000000 | oil, 0xFF000000 | Math.min(255, r + 6) << 16 | Math.min(255, g + 6) << 8
-                | Math.min(255, b + 8), 0xFF2B2E3A};
+        int[] tones = {0, 0xFF000000 | oil, 0xFF000000 | Math.min(255, r + 5) << 16 | Math.min(255, g + 5) << 8
+                | Math.min(255, b + 7), 0xFF2B2E3A};
         for (int x = 0; x < cols; x++) {
             for (int y = 0; y < OIL_ROWS; y++) {
                 int tone = tremor.core.depth.OilEdge.at(x, y, cols, OIL_ROWS, o, t);
