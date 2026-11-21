@@ -198,7 +198,7 @@ public final class WastelandScene {
 
     private static boolean spared(List<int[]> spared, int x, int z) {
         for (int[] at : spared) {
-            if (Math.hypot(x - at[0], z - at[1]) <= AREA + 8) { // the ending's fissure lies within its area
+            if (Math.hypot(x - at[0], z - at[1]) <= AREA + 8) { // the ending's shaft lies within its area
                 return true;
             }
         }

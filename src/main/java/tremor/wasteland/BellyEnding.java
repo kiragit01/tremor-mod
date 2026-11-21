@@ -512,7 +512,7 @@ public final class BellyEnding {
 
     /**
      * From the Depth's cave, as the player's head comes out in it: the shore made ready out of sight (its pool formed
-     * and drained, the fissure they will come up in), so that the climb out is only a move ({@link #climbIn}). Their
+     * and drained, the shaft they will come up in), so that the climb out is only a move ({@link #climbIn}). Their
      * home is where the Depth took them from. Nothing if the ending is in use or there is no wasteland.
      */
     public static void prepare(ServerPlayer player, TrialRuns.Run run) {
@@ -670,7 +670,7 @@ public final class BellyEnding {
     private static void ready(Event e, ServerLevel level) {
         e.phaseOfEdge = PoolEdge.phase(BellyLayout.mix(e.seed, 2));
         e.arriveAngle = new Random(BellyLayout.mix(e.seed, 1)).nextDouble() * 2 * Math.PI;
-        // Square to the world, so the fissure's stair (along x or z) leads straight at the hole: forward out of it is
+        // Square to the world, so the shaft's stair (along x or z) leads straight at the hole: forward out of it is
         // forward to the light.
         e.arriveAngle = Math.round(e.arriveAngle / (Math.PI / 2)) * (Math.PI / 2);
         double r = WastelandScene.drainedOuter(e.arriveAngle, e.phaseOfEdge)

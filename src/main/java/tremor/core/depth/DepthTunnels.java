@@ -623,7 +623,7 @@ public final class DepthTunnels {
                 }
             }
         }
-        // Four lights high in the cave (lanterns hung from its roof), so the fall of the rock can be seen.
+        // Four lights high in the cave (lanterns hung from its roof), so its closing can be seen.
         caveAirCells.sort((x, y) -> Integer.compare(y[1], x[1]));
         for (int n = 0; n < 4 && n < caveAirCells.size(); n++) {
             int[] c = caveAirCells.get(r.nextInt(Math.max(1, caveAirCells.size() / 3)));

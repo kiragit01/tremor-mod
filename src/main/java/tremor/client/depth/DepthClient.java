@@ -735,8 +735,8 @@ public final class DepthClient {
 
     /**
      * The view shakes a little, fading out (cosmetic, on the client only, added to wherever the player looks): hard
-     * at the wall's blow as the player goes into the hole, dying away over {@value #BLOW_SHAKE} seconds, and while the
-     * cave's roof falls.
+     * at the wall's blow as the player goes into the hole, dying away over {@value #BLOW_SHAKE} seconds, and as the
+     * cave begins to close.
      */
     public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
         if (tremor.client.Subject.replayCamera(Minecraft.getInstance().player)) {

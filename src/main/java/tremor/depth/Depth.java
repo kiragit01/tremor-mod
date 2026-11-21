@@ -2625,7 +2625,7 @@ public final class Depth {
         if (on && h >= head[5] - 0.05) {
             PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, 3, TremorBlackoutPayload.OIL, 1));
             e.cutAt = now + 4;
-            Tremor.LOGGER.info("depth: up the way out {} s into the fall, the oil closes over the eyes",
+            Tremor.LOGGER.info("depth: up the way out {} s into the closing, the oil closes over the eyes",
                     String.format(java.util.Locale.ROOT, "%.1f", tc));
         }
     }
@@ -2667,7 +2667,7 @@ public final class Depth {
     }
 
     private static void logOut(Event e, double tc, String how) {
-        Tremor.LOGGER.info("depth: out{} {} s into the fall; the head out in the cave {} s into the tunnels; the pursuer behind least {} mean {}",
+        Tremor.LOGGER.info("depth: out{} {} s into the closing; the head out in the cave {} s into the tunnels; the pursuer behind least {} mean {}",
                 how, String.format(java.util.Locale.ROOT, "%.1f", tc),
                 String.format(java.util.Locale.ROOT, "%.1f", (e.out - e.inTunnels) / 20.0),
                 e.oilHunt == null ? "-" : String.format(java.util.Locale.ROOT, "%.1f", e.oilHunt.least()),
