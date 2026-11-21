@@ -30,18 +30,18 @@ import tremor.lair.MiniTremor;
  * strike is a wide bright gash beating with the heart (each stroke it has taken laid on it as the game's own cracking
  * of a block being mined: {@link #drawCracking}), the ones still to come dim knots along the crack, the burst ones
  * split open dark. The grip has no blocks: how each finger and point looks is told with the heart
- * ({@link WorldLairClient.Known#gripState}), and {@link GripTouch} keeps the player off what is drawn here and
- * strikes its points. A finger broken away dies into the cave's own stone where it stands (the owner's choice: each one broken a
+ * ({@link WorldLairClient.Known#gripState}), and {@link GripTouch} keeps the player off what is drawn here and strikes
+ * its points. A finger broken away dies into the cave's own stone where it stands (the owner's choice: each one broken a
  * mark of the player's way, stone claws beside the living red ones): its light goes out, its lumps turn to stone one
  * after another from its foot up, each running through dying looks till it finds the stone, and its tip snaps off the
  * heart and drops; the claw stays, until in a spent lair it crumbles (struck with a pickaxe, or its floor dug away):
  * its lumps fall, into the hole if there is one, and break apart as stone does ({@link #crumbling}). Two spares behind
- * the client's switch {@code effects.gripEnding}: it recoils
- * (convulses, lets go of the heart, whips back off it and is dragged slowly down into its root, the floor round the
- * root tearing up and settling over a raw wound that oozes oil) or it withers (its light dies, it dries from the tip
- * down, cracks along its length and falls apart in pieces that sink into the oil floor). The heart sags toward the
- * gap ({@link #sag}). A small one mending a point latches onto the finger there: strands of it reach into the crack
- * and the crack's texels at that point go out one by one, from the bottom. Render thread.
+ * the client's switch {@code effects.gripEnding}: it recoils (convulses, lets go of the heart, whips back off it and is
+ * dragged slowly down into its root, the floor round the root tearing up and settling over a raw wound that oozes oil)
+ * or it withers (its light dies, it dries from the tip down, cracks along its length and falls apart in pieces that
+ * sink into the oil floor). The heart sags toward the gap ({@link #sag}). A small one mending a point latches onto the
+ * finger there: strands of it reach into the crack and the crack's texels at that point go out one by one, from the
+ * bottom. Render thread.
  */
 public final class LairGrip {
     /** Lumps a finger has besides three for each of its points; their size at its foot and at its tip (blocks). */
