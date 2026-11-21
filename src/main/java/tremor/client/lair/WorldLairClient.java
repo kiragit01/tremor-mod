@@ -353,6 +353,9 @@ public final class WorldLairClient {
 
     private static ClientTremor.RenderState mini(MiniTremor m, net.minecraft.world.phys.Vec3 at, Vec3 forward,
                                                  float partialTick, double now) {
+        if (tremor.lair.MotionTrace.ON) {
+            tremor.lair.MotionTrace.line("F", m, partialTick, at.x, at.y, at.z, "");
+        }
         double age = m.stateAge() + partialTick;
         // It rises out of its sleeper (up at once too, when its player stands over it).
         double height = MINI * (1 + 0.12 * Math.sin(now * 5 + m.getId())) * Math.min(1, (m.tickCount + partialTick) / 10.0);

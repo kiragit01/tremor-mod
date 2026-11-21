@@ -272,6 +272,11 @@ public final class MiniTremor extends Crawler {
                 nx = getX();
             }
         }
+        if (ny != null && clear && !clearAt(level, nx, ny, nz)) {
+            // The step would take it too near a player: it waits where it is, clear (it stepped in, drew off, stepped
+            // in again, a hop a tick, as long as it rested: the owner saw it twitch).
+            return;
+        }
         if (ny != null) {
             setPos(nx, ny, nz);
             setYRot((float) Math.toDegrees(Math.atan2(-dx, dz)));
@@ -390,9 +395,14 @@ public final class MiniTremor extends Crawler {
     }
 
     boolean clearOfPlayers(ServerLevel level) {
-        int mx = net.minecraft.util.Mth.floor(getX()), mz = net.minecraft.util.Mth.floor(getZ());
+        return clearAt(level, getX(), getY(), getZ());
+    }
+
+    /** {@link #clearOfPlayers} at {@code x, y, z}. */
+    boolean clearAt(ServerLevel level, double x, double y, double z) {
+        int mx = net.minecraft.util.Mth.floor(x), mz = net.minecraft.util.Mth.floor(z);
         for (Player p : level.players()) {
-            if (p.isSpectator() || p.getY() > getY() + 3 || p.getY() + p.getBbHeight() < getY() - 1) {
+            if (p.isSpectator() || p.getY() > y + 3 || p.getY() + p.getBbHeight() < y - 1) {
                 continue;
             }
             net.minecraft.world.phys.AABB box = p.getBoundingBox();
