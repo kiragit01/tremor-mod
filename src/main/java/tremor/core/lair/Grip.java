@@ -89,6 +89,68 @@ public final class Grip {
         return 0.6 + (0.27 - 0.6) * t;
     }
 
+    /** The light of the heart through a point of the crack that looks {@code look}: faint where it waits, more at the one to strike. */
+    public static int light(int look) {
+        return look == MARKED ? 2 : look == LIT ? 6 : 0;
+    }
+
+    /** Bits a finger has in {@link #pack}; so the most fingers a grip is told with (nine: the rest are told whole). */
+    private static final int PACKED = 7;
+    public static final int TOLD = Long.SIZE / PACKED;
+
+    /**
+     * The grip as the clients are told of it (the world has no blocks of it, and the heart's word has one long for it):
+     * seven bits a finger from the first, a code of all it shows. 0: broken away, a stone claw; 1: that claw crumbled
+     * away ({@code crumbled}: a bit a finger); standing, 2 + how far its crack has run down and burst from the top (its
+     * points' looks, {@link Crack#look}) times {@link RaidRules#CRACKED}, + how far its lit point is cracked.
+     */
+    public static long pack(Crack[] cracks, int crumbled) {
+        long bits = 0;
+        for (int f = 0; f < Math.min(TOLD, cracks.length); f++) {
+            Crack crack = cracks[f];
+            int shown = crack.open ? Math.min(4, crack.shown) : 0;
+            int run = shown * (shown + 1) / 2 + Math.min(shown, crack.burst);
+            long code = crack.gone ? crumbled >> f & 1 : 2 + run * RaidRules.CRACKED + crack.cracked;
+            bits |= code << (PACKED * f);
+        }
+        return bits;
+    }
+
+    /** Of {@link #pack}: finger {@code f}'s code (one past those told: standing whole). */
+    private static int code(long bits, int f) {
+        return f < TOLD ? (int) (bits >>> (PACKED * f) & (1 << PACKED) - 1) : 2;
+    }
+
+    /** Of {@link #pack}: whether finger {@code f} is broken away. */
+    public static boolean gone(long bits, int f) {
+        return code(bits, f) < 2;
+    }
+
+    /** Of {@link #pack}: whether the stone claw of finger {@code f} has crumbled away. */
+    public static boolean crumbled(long bits, int f) {
+        return code(bits, f) == 1;
+    }
+
+    /** Of {@link #pack}: how far the lit point of finger {@code f} is cracked (parts of {@link RaidRules#CRACKED}). */
+    public static int cracked(long bits, int f) {
+        int code = code(bits, f);
+        return code < 2 ? 0 : (code - 2) % RaidRules.CRACKED;
+    }
+
+    /** Of {@link #pack}: how point {@code i} (from the top) of finger {@code f} looks. */
+    public static int look(long bits, int f, int i) {
+        int code = code(bits, f);
+        if (code < 2) {
+            return BURST;
+        }
+        int run = (code - 2) / RaidRules.CRACKED, shown = 0;
+        while ((shown + 1) * (shown + 2) / 2 <= run) {
+            shown++;
+        }
+        int burst = run - shown * (shown + 1) / 2;
+        return i >= shown ? WHOLE : i < burst ? BURST : i == burst ? LIT : MARKED;
+    }
+
     /**
      * The fingers of the grip of the lair of {@code shape} and {@code seed}: at three or four of the corners round the
      * heart's stalk, each from the floor up past the heart's side (three points) or over its shoulder (four), its
@@ -162,14 +224,15 @@ public final class Grip {
 
     /**
      * A finger's crack as the raid goes: shut, or open down to so many of its points (it runs down a point at a time
-     * as it splits) with so many burst from the top, the next lit, those under it marked. Struck, the lit point bursts
-     * and the crack splits on down; mended, it goes back from the bottom up: the marked points go out, then the burst
-     * ones grow back (the lowest lit again), and last the lit top one: shut.
+     * as it splits) with so many burst from the top, the next lit, those under it marked. Struck with a pickaxe, the lit
+     * point cracks further, and cracked through it bursts and the crack splits on down (its cracking eases back while
+     * nobody strikes it); mended, it goes back from the bottom up: the marked points go out, then the burst ones grow
+     * back (the lowest lit again, its cracking gone), and last the lit top one: shut.
      */
     public static final class Crack {
         public final int points;
         private boolean open, gone, opening;
-        private int burst, shown;
+        private int burst, shown, cracked;
 
         public Crack(int points) {
             this.points = points;
@@ -193,6 +256,11 @@ public final class Grip {
             return shown;
         }
 
+        /** How far its lit point is cracked, in parts of {@link RaidRules#CRACKED} (cracked through, it bursts). */
+        public int cracked() {
+            return cracked;
+        }
+
         /** Whether its lit point shows: it can be struck. */
         public boolean ready() {
             return open && !gone && burst < shown;
@@ -205,6 +273,7 @@ public final class Grip {
                 opening = true;
                 burst = 0;
                 shown = 0;
+                cracked = 0;
             }
         }
 
@@ -219,22 +288,45 @@ public final class Grip {
             return true;
         }
 
-        /** The lit point is struck: it bursts and the crack splits on down; whether the finger breaks away (its bottom point). */
-        public boolean strike() {
+        /**
+         * The lit point is struck with a pickaxe that bursts it in {@code strokes} ({@link RaidRules#HITS} an iron one,
+         * {@link RaidRules#HITS_HARD} a diamond one): it cracks that much further (strokes of either add up), and cracked
+         * through it bursts and the crack splits on down; whether the finger breaks away (its bottom point burst).
+         */
+        public boolean strike(int strokes) {
             if (!ready()) {
                 return false;
             }
+            cracked += RaidRules.CRACKED / strokes;
+            if (cracked < RaidRules.CRACKED) {
+                return false;
+            }
+            cracked = 0;
             burst++;
             gone = burst >= points;
             opening = !gone;
             return gone;
         }
 
-        /**
-         * A small one mends it a step from the bottom up: its lowest marked point goes out; none marked, its lowest
-         * burst point grows back and is the lit one (the lit one under it goes out); only the lit top one left, the
-         * crack swells shut. Whether anything was mended.
-         */
+        /** Its lit point's cracking goes back an iron stroke's worth (nobody struck it a while); whether it had any. */
+        public boolean ease() {
+            if (cracked <= 0) {
+                return false;
+            }
+            cracked = Math.max(0, cracked - RaidRules.CRACKED / RaidRules.HITS);
+            return true;
+        }
+
+        /** The finger was broken away already (as its lair was kept). */
+        public void lost() {
+            open = true;
+            opening = false;
+            gone = true;
+            burst = points;
+            shown = points;
+            cracked = 0;
+        }
+
         /** A finger broken away fed back: it stands again but for its last point, the bottom one lit. Whether it was gone. */
         public boolean revive() {
             if (!gone) {
@@ -245,9 +337,15 @@ public final class Grip {
             opening = false;
             shown = points;
             burst = points - 1;
+            cracked = 0;
             return true;
         }
 
+        /**
+         * A small one mends it a step from the bottom up: its lowest marked point goes out; none marked, its lowest
+         * burst point grows back and is the lit one (the lit one under it goes out, its cracking with it); only the lit
+         * top one left, the crack swells shut. Whether anything was mended.
+         */
         public boolean mend() {
             if (!open || gone) {
                 return false;
@@ -258,9 +356,11 @@ public final class Grip {
             } else if (burst > 0) {
                 burst--;
                 shown = burst + 1;
+                cracked = 0;
             } else {
                 open = false;
                 shown = 0;
+                cracked = 0;
             }
             return true;
         }

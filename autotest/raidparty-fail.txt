@@ -3,8 +3,9 @@
 # Dev with a pickaxe and apples dies in it: all he carried goes into the belly (his inventory empty after, the belly
 # lists them), the raid fails: failed once. Raid 2: the grip a finger more (4), wave 1 a quarter bigger (4 small ones);
 # Dev walks off (to his spawn point outside the raid's zone): failed twice. Raid 3: 5 fingers (a still of the grip, s_),
-# wave 1 of 5 small ones; on by steps to the node: the count is gone (the heart taken). Raid 4 (after a reset by
-# command, which is no failure): 3 fingers and 3 small ones, as a lair never failed.
+# wave 1 of 5 small ones; on by steps to the node, then Dev leaves it (spent by a loss, its stone claws kept, the count
+# too) and comes back: put back alive by command (as a lost lair comes alive again after its days), the count is gone.
+# Raid 4: 3 fingers and 3 small ones, as a lair never failed.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidparty-fail.txt -Ptremor_autotest_timeout=1200
 cmd tremor status on
 waitchunks
@@ -84,9 +85,15 @@ cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 20
 cmd tremor worldlair list
+log --- Dev leaves it with its heart torn off (spent by a loss: its five stone claws stay); back, it is put back alive
+cmd tp @s 470.5 101 470.5
+wait 60
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair list
 cmd tremor worldlair reset
 wait 40
-log --- RAID 4: its heart was taken: a lair never failed again
+log --- RAID 4: alive again after its heart was taken: a lair never failed
 cmd tremor worldlair raid
 waitfor 400 worldlair: CRACK 1
 cmd tremor worldlair list

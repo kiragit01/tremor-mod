@@ -101,6 +101,7 @@
   "tremor.configuration.effects.gripEnding.petrify": "Dies into stone where it stands",
   "tremor.configuration.effects.gripEnding.recoil": "Torn back into its root",
   "tremor.configuration.effects.gripEnding.wither": "Withers and falls apart",
+  "tremor.configuration.effects.packWaterFog": "The mod's own fog in the Depth's water under a shader pack",
   "tremor.configuration.sound": "Sound",
   "tremor.configuration.sound.rustleVolume": "Rustle volume",
   "tremor.configuration.sound.silenceFloor": "World volume in the silence",

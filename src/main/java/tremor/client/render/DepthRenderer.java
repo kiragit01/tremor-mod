@@ -115,7 +115,6 @@ public final class DepthRenderer {
             // nothing of the first act's route is drawn in there (route).
             return;
         }
-        double vis = DepthClient.creatureReach();
         Vec3 cam = event.getCamera().getPosition();
         camX = cam.x;
         camY = cam.y;
@@ -130,6 +129,7 @@ public final class DepthRenderer {
         cu = camera[0];
         cv = camera[1];
         cw = camera[2];
+        double vis = reach(t), fadeFrom = DepthRenderer.fadeFrom;
         Vector3f lookWorld = event.getCamera().getLookVector();
         Vector3f look = new Vector3f((float) dot(lookWorld, pose.f()), (float) dot(lookWorld, pose.up()),
                 (float) dot(lookWorld, pose.side()));
@@ -190,7 +190,8 @@ public final class DepthRenderer {
         funnel(t, seeLook);
         long mark = part("prepare", start);
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
-        VertexConsumer out = turned(buffers.getBuffer(RenderType.solid()));
+        Turned out = turned(buffers.getBuffer(RenderType.solid()));
+        boolean shrinking = false;
         double mawOpen = maw(partialTick);
         // While it shuts over a caught player the hole and the throat keep the widest the maw has been, and only the
         // teeth draw in: a narrowing throat closed its walls on the player inside it, and skin coming back at the
@@ -232,6 +233,16 @@ public final class DepthRenderer {
                     double d = Math.sqrt(d2), ahead = x * look.x() + y * look.y() + z * look.z();
                     if (ahead < d * VIEW_COS - 2) {
                         continue;
+                    }
+                    if (d > fadeFrom) {
+                        // Toward the edge of what is drawn the cell shrinks to nothing (its copies, too, about it), each
+                        // at a pace of its own, so the edge thins out raggedly, never as an even lattice of small cubes.
+                        double in = (vis - d) / Math.max(1e-6, vis - fadeFrom);
+                        out.shrink(x, y, z, smooth(Math.pow(in, Math.pow(2, 2 * DepthLook.unit(i, j, k, 41) - 1))));
+                        shrinking = true;
+                    } else if (shrinking) {
+                        out.shrink(0, 0, 0, 1);
+                        shrinking = false;
                     }
                     // A cell of the smooth hide whose every copy lies out of view is not worked out at all: its block
                     // is moved by its shift and the breath at most, its column reaches its drop, a bend's sink and a
@@ -361,6 +372,7 @@ public final class DepthRenderer {
                 }
             }
         }
+        out.shrink(0, 0, 0, 1);
         mark = part("skin", mark);
         if (eye == 0) {
             lens(out);
@@ -433,6 +445,42 @@ public final class DepthRenderer {
     static double smooth(double x) {
         double t = Math.max(0, Math.min(1, x));
         return t * t * (3 - 2 * t);
+    }
+
+    /** This frame's reach of the creature (blocks), and where its far cells begin to shrink toward it (the tail's too). */
+    static double reach, fadeFrom = Double.POSITIVE_INFINITY;
+    /** Over how far inside the reach a cell grows from nothing (blocks), at most. */
+    private static final double FADE = 16;
+    /** How long the reach takes to be let out again after it was pulled in (seconds of the scene). */
+    private static final double REACH_EASE = 3;
+    /** How far the camera may move in the body's axes in a frame before it counts as a jump (blocks). */
+    private static final double JUMP = 20;
+    private static double reachEase, reachT = Double.NaN, reachU, reachV, reachW;
+
+    /**
+     * How far the creature is drawn this frame. In a shader pack's own fog ({@link DepthClient#packFog}), thinner than
+     * ours, twice the visibility, the cells shrinking to nothing over the last {@link #FADE} blocks of it, so it comes
+     * out of the pack's fog with no edge cut. Pulled in to the visibility before the first frame's way is chosen and
+     * wherever its course jumps (to the route, a cut of a film), all beyond the old sight as the scene has it, and let
+     * out again over {@link #REACH_EASE} seconds, the shrinking edge going out with it: so no jump is seen either. The
+     * shrinking never reaches into the old sight. Without a pack (or with our fog over it) as before.
+     */
+    private static double reach(double t) {
+        double far = DepthClient.creatureReach(), sight = DepthClient.fog();
+        boolean cut = Double.isNaN(reachT) || Math.abs(t - reachT) > 0.5
+                || Math.abs(cu - reachU) + Math.abs(cv - reachV) + Math.abs(cw - reachW) > JUMP;
+        reachEase = cut || t < tremor.core.depth.DepthMotion.WAY_AT ? 0 : Math.min(1, reachEase + (t - reachT) / REACH_EASE);
+        reachT = t;
+        reachU = cu;
+        reachV = cv;
+        reachW = cw;
+        if (!DepthClient.packFog()) {
+            fadeFrom = Double.POSITIVE_INFINITY;
+            return reach = far;
+        }
+        reach = sight + (far - sight) * smooth(reachEase);
+        fadeFrom = Math.max(sight, reach - FADE);
+        return reach;
     }
 
     /**
@@ -722,7 +770,7 @@ public final class DepthRenderer {
     }
 
     /** A consumer that turns what it is given from the body's axes into the world's. */
-    static VertexConsumer turned(VertexConsumer to) {
+    static Turned turned(VertexConsumer to) {
         return new Turned().set(to, pose.f(), pose.up(), pose.side());
     }
 

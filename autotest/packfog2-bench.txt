@@ -1,0 +1,133 @@
+# packfog2-bench: frame times in the Depth under a shader pack at the owner's render distance (TREMOR_AUTOTEST_RD=32),
+# the creature drawn out to twice the visibility in the pack's own fog (client:effects.packWaterFog off, the default:
+# new_) against our fog over the pack with the creature drawn to the visibility as before (on: old_), each pair of
+# benches over one and the same frame (the game held still). void_: no creature in sight, so the pair's difference is
+# our fog's shells alone; then the first frame at 40, 46, 52 (its eye), 60 and 66 s (going by), looking the way it comes.
+# After the benches, a few frames of the wall with the hole as packfog2.txt takes them (wall_).
+# Run alone: mc-client.sh exclusive / release-exclusive round it.
+# Run: TREMOR_AUTOTEST_RD=32 tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=packfog2-bench.txt -Ptremor_autotest_timeout=1500 -Ptremor_shaders=true
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+hud off
+cmd tremor status on
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd tp @s 0.5 110 0.5
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 120 0
+cmd tremor depth at 18
+wait 40
+log --- void: no creature in sight
+still on
+wait 20
+bench new_void 100
+config client:effects.packWaterFog true
+wait 20
+bench old_void 100
+config client:effects.packWaterFog false
+still off
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 200
+log --- 40 s
+still on
+wait 20
+bench new_40 100
+config client:effects.packWaterFog true
+wait 20
+bench old_40 100
+config client:effects.packWaterFog false
+still off
+wait 120
+log --- 46 s
+still on
+wait 20
+bench new_46 100
+config client:effects.packWaterFog true
+wait 20
+bench old_46 100
+config client:effects.packWaterFog false
+still off
+wait 120
+log --- 52 s
+still on
+wait 20
+bench new_52 100
+config client:effects.packWaterFog true
+wait 20
+bench old_52 100
+config client:effects.packWaterFog false
+still off
+wait 160
+log --- 60 s
+still on
+wait 20
+bench new_60 100
+config client:effects.packWaterFog true
+wait 20
+bench old_60 100
+config client:effects.packWaterFog false
+still off
+wait 120
+log --- 66 s
+still on
+wait 20
+bench new_66 100
+config client:effects.packWaterFog true
+wait 20
+bench old_66 100
+config client:effects.packWaterFog false
+still off
+cmd tremor depth leave
+wait 100
+log --- then the wall with the hole as packfog2.txt films it (seed 7, the wall facing -z): its rim, after
+cmd tremor depth tunnels 7
+wait 60
+waitchunks 2400
+wait 40
+look 180 0
+wait 10
+cmd tp @s ^ ^ ^-87
+wait 40
+screenshot wall_090
+cmd tp @s ^ ^ ^20
+wait 30
+screenshot wall_070
+cmd tp @s ^ ^ ^40
+wait 30
+look 140 0
+wait 20
+screenshot wall_030_left
+look 220 0
+wait 20
+screenshot wall_030_right
+look 180 0
+wait 5
+cmd tp @s ^ ^ ^15
+wait 30
+look 230 0
+wait 20
+screenshot wall_015_right
+cmd tremor depth leave
+wait 100
+quit

@@ -400,9 +400,20 @@ public final class DepthClient {
         return film > 0 ? film : state.visibility();
     }
 
-    /** How far off the creature is drawn: as far as one sees, or farther for a film (the client's config). */
+    /**
+     * Whether a shader pack draws the Depth's water with its own fog alone (the client's {@code effects.packWaterFog}
+     * off): thinner than ours (Complementary's is 63 % at the visibility, 98 % at twice it).
+     */
+    public static boolean packFog() {
+        return tremor.client.render.ShaderPack.active() && !tremor.config.TremorConfig.CLIENT.packWaterFog.get();
+    }
+
+    /**
+     * How far off the creature is drawn: as far as one sees, twice that in a pack's own fog (it fades in out of it there,
+     * {@link tremor.client.render.DepthRenderer}), or farther for a film (the client's config).
+     */
     public static double creatureReach() {
-        return Math.max(fog(), tremor.config.TremorConfig.CLIENT.filmCreatureDistance.get());
+        return Math.max(fog() * (packFog() ? 2 : 1), tremor.config.TremorConfig.CLIENT.filmCreatureDistance.get());
     }
 
     /** How far off the route's rope and its lanterns are drawn: a little past sight, or farther for a film. */
@@ -972,6 +983,16 @@ public final class DepthClient {
         @Override
         public float[] getSunriseColor(float timeOfDay, float partialTicks) {
             return null;
+        }
+
+        /**
+         * No clouds here; but a shader pack lays its own at the height Iris tells it, and for none it takes 192
+         * (Complementary), inside the Depth's water under its surface at 200. So while a pack draws, they are told as
+         * high over the surface as the overworld's stand over its sea, and float in the sky beyond the surface.
+         */
+        @Override
+        public float getCloudHeight() {
+            return tremor.client.render.ShaderPack.active() ? (float) (Depth.SURFACE_Y + 129) : Float.NaN;
         }
 
         @Override

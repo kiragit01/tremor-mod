@@ -113,7 +113,7 @@ class GripTest {
     @Test
     void aCrackRunsDownBurstsFromTheTopAndIsMendedFromTheBottomUp() {
         Grip.Crack crack = new Grip.Crack(3);
-        assertFalse(crack.strike(), "nothing to strike while shut");
+        assertFalse(crack.strike(RaidRules.HITS), "nothing to strike while shut");
         crack.split();
         assertEquals(Grip.WHOLE, crack.look(0), "not run down yet");
         assertFalse(crack.ready());
@@ -122,7 +122,7 @@ class GripTest {
         }
         assertEquals(3, crack.shown());
         assertEquals(Grip.MARKED, crack.look(2));
-        assertFalse(crack.strike());
+        assertFalse(burst(crack));
         assertEquals(Grip.BURST, crack.look(0));
         assertEquals(Grip.LIT, crack.look(1));
         // Mended from the bottom up: the marked point goes out first, then the burst one grows back lit, then shut.
@@ -134,7 +134,7 @@ class GripTest {
         assertEquals(Grip.LIT, crack.look(0));
         assertEquals(Grip.WHOLE, crack.look(1));
         assertTrue(crack.ready(), "the lit point can still be struck while it is mended");
-        assertFalse(crack.strike());
+        assertFalse(burst(crack));
         assertEquals(Grip.WHOLE, crack.look(1), "struck, the crack splits on down: not at once");
         assertTrue(crack.run());
         assertEquals(Grip.LIT, crack.look(1));
@@ -148,14 +148,14 @@ class GripTest {
         while (crack.run()) {
             assertEquals(Grip.LIT, crack.look(0));
         }
-        assertFalse(crack.strike());
+        assertFalse(burst(crack));
         crack.run();
-        assertFalse(crack.strike());
+        assertFalse(burst(crack));
         crack.run();
-        assertTrue(crack.strike(), "the bottom one: it breaks away");
+        assertTrue(burst(crack), "the bottom one: it breaks away");
         assertTrue(crack.gone());
         assertFalse(crack.mend(), "gone is not mended");
-        assertFalse(crack.strike());
+        assertFalse(crack.strike(RaidRules.HITS));
         // Fed back, it stands one point from broken: the top ones burst, the bottom one lit; struck there, gone again.
         assertTrue(crack.revive());
         assertFalse(crack.revive(), "only what is gone comes back");
@@ -169,11 +169,191 @@ class GripTest {
         while (crack.run()) {
             assertTrue(crack.open());
         }
-        while (!crack.strike()) {
+        while (!crack.strike(RaidRules.HITS)) {
             crack.run();
         }
         assertTrue(crack.gone());
         assertTrue(crack.revive());
-        assertTrue(crack.strike(), "fed back, one stroke breaks it away again");
+        assertTrue(burst(crack), "fed back, its one lit point burst breaks it away again");
+    }
+    @Test
+    void theGripIsToldEachFingerWhetherItIsGoneOrCrumbledItsStrokesAndTheLooksOfItsPoints() {
+        Grip.Crack[] cracks = {new Grip.Crack(3), new Grip.Crack(4), new Grip.Crack(4), new Grip.Crack(3)};
+        cracks[1].split();
+        while (cracks[1].run()) {
+            continue;
+        }
+        burst(cracks[1]); // the top one burst, the next lit, the two under it waiting
+        cracks[1].strike(RaidRules.HITS); // and struck once
+        cracks[2].lost();
+        long bits = Grip.pack(cracks, 1 << 2); // and the stone claw of the third crumbled away
+        for (int f = 0; f < cracks.length; f++) {
+            assertEquals(cracks[f].gone(), Grip.gone(bits, f), "finger " + f);
+            for (int i = 0; i < cracks[f].points; i++) {
+                assertEquals(cracks[f].look(i), Grip.look(bits, f, i), "finger " + f + " point " + i);
+            }
+        }
+        assertEquals(Grip.BURST, Grip.look(bits, 1, 0));
+        assertEquals(Grip.LIT, Grip.look(bits, 1, 1));
+        assertEquals(Grip.MARKED, Grip.look(bits, 1, 3));
+        assertEquals(2, Grip.cracked(bits, 1), "a third");
+        assertEquals(0, Grip.cracked(bits, 0));
+        assertTrue(Grip.gone(bits, 2) && !Grip.gone(bits, 3));
+        assertTrue(Grip.crumbled(bits, 2) && !Grip.crumbled(bits, 1) && !Grip.crumbled(bits, 3));
+    }
+
+    @Test
+    void aGripOfAnyNumberOfFingersUpToNineIsToldEachOnItsOwn() {
+        assertEquals(9, Grip.TOLD, "seven bits a finger in the heart's one long");
+        Grip.Crack[] cracks = new Grip.Crack[Grip.TOLD + 2];
+        int crumbled = 0;
+        for (int f = 0; f < cracks.length; f++) {
+            cracks[f] = new Grip.Crack(3 + f % 2);
+            cracks[f].split();
+            for (int r = 0; r < f % 5; r++) {
+                cracks[f].run();
+            }
+            if (f % 3 == 1) {
+                cracks[f].strike(RaidRules.HITS_HARD);
+            }
+            if (f % 4 == 3) {
+                cracks[f].lost();
+                crumbled |= f % 8 == 7 ? 1 << f : 0;
+            }
+        }
+        long bits = Grip.pack(cracks, crumbled);
+        for (int f = 0; f < Grip.TOLD; f++) {
+            assertEquals(cracks[f].gone(), Grip.gone(bits, f), "finger " + f);
+            assertEquals((crumbled >> f & 1) != 0, Grip.crumbled(bits, f), "finger " + f);
+            assertEquals(cracks[f].cracked(), Grip.cracked(bits, f), "finger " + f);
+            for (int i = 0; i < cracks[f].points; i++) {
+                assertEquals(cracks[f].look(i), Grip.look(bits, f, i), "finger " + f + " point " + i);
+            }
+        }
+        assertTrue(Grip.gone(bits, 7) && Grip.crumbled(bits, 7) && Grip.gone(bits, 3) && !Grip.crumbled(bits, 3));
+        for (int f = Grip.TOLD; f < cracks.length; f++) {
+            assertFalse(Grip.gone(bits, f), "past the long: told standing whole, never another finger's bits");
+            assertEquals(Grip.WHOLE, Grip.look(bits, f, 0));
+        }
+    }
+
+    @Test
+    void aFingerKeptBrokenAwayIsAStoneClawUntilItIsFedBack() {
+        Grip.Crack crack = new Grip.Crack(4);
+        crack.lost();
+        assertTrue(crack.gone());
+        assertFalse(crack.ready(), "nothing of it to strike");
+        assertFalse(crack.mend(), "nothing of it to mend");
+        for (int i = 0; i < 4; i++) {
+            assertEquals(Grip.BURST, crack.look(i));
+        }
+        assertTrue(crack.revive());
+        assertEquals(Grip.LIT, crack.look(3), "fed back: its last point lit");
+        assertTrue(burst(crack), "and its one lit point burst breaks it away again");
+    }
+
+    @Test
+    void theHeartsLightThroughTheCrackIsFaintWhereItWaitsAndMoreAtThePointToStrike() {
+        assertEquals(0, Grip.light(Grip.WHOLE));
+        assertEquals(2, Grip.light(Grip.MARKED));
+        assertEquals(6, Grip.light(Grip.LIT));
+        assertEquals(0, Grip.light(Grip.BURST));
+    }
+    @Test
+    void aPointTakesThreeStrokesItsCrackingEasesBackAndGoesWithAPointGrownBack() {
+        assertEquals(3, RaidRules.HITS, "the owner's three, of an iron pickaxe");
+        Grip.Crack crack = new Grip.Crack(3);
+        crack.split();
+        while (crack.run()) {
+            continue;
+        }
+        assertFalse(crack.strike(RaidRules.HITS));
+        assertFalse(crack.strike(RaidRules.HITS));
+        assertEquals(4, crack.cracked(), "two thirds");
+        assertEquals(0, crack.burst(), "not burst before the third stroke");
+        assertTrue(crack.ease(), "struck no more a while: it eases back a stroke");
+        assertEquals(2, crack.cracked());
+        crack.strike(RaidRules.HITS);
+        crack.strike(RaidRules.HITS);
+        assertEquals(1, crack.burst());
+        assertEquals(0, crack.cracked(), "burst: the next point lit is whole");
+        crack.strike(RaidRules.HITS);
+        assertTrue(crack.mend(), "the marked bottom point goes out");
+        assertEquals(2, crack.cracked(), "the lit one keeps its cracking");
+        assertTrue(crack.mend(), "the burst one grows back, lit");
+        assertEquals(0, crack.burst());
+        assertEquals(0, crack.cracked(), "the cracking went with the point that went out");
+        assertFalse(crack.ease(), "nothing to ease");
+    }
+
+    @Test
+    void aDiamondPickaxeBurstsAPointInTwoStrokesAndStrokesOfEitherAddUp() {
+        assertEquals(2, RaidRules.HITS_HARD, "two of diamond (the owner)");
+        Grip.Crack crack = new Grip.Crack(4);
+        crack.split();
+        while (crack.run()) {
+            continue;
+        }
+        assertFalse(crack.strike(RaidRules.HITS_HARD));
+        assertEquals(3, crack.cracked(), "half way");
+        assertFalse(crack.strike(RaidRules.HITS_HARD));
+        assertEquals(1, crack.burst(), "burst at the second stroke");
+        crack.strike(RaidRules.HITS);
+        crack.strike(RaidRules.HITS_HARD);
+        assertEquals(1, crack.burst(), "an iron stroke and a diamond one: five sixths, not through");
+        assertEquals(5, crack.cracked());
+        assertTrue(crack.ease());
+        assertTrue(crack.ease());
+        assertTrue(crack.ease());
+        assertEquals(0, crack.cracked(), "eased back an iron stroke at a time, to nothing");
+        crack.strike(RaidRules.HITS_HARD);
+        crack.strike(RaidRules.HITS);
+        crack.strike(RaidRules.HITS);
+        assertEquals(2, crack.burst(), "half and two thirds: through");
+    }
+
+    @Test
+    void everyStateACrackGoesThroughIsToldAsItLooks() {
+        for (int points = 3; points <= 4; points++) {
+            java.util.Random random = new java.util.Random(points);
+            Grip.Crack crack = new Grip.Crack(points);
+            for (int step = 0; step < 20000; step++) {
+                switch (random.nextInt(9)) {
+                    case 0 -> crack.split();
+                    case 1, 2 -> crack.run();
+                    case 3 -> crack.strike(RaidRules.HITS);
+                    case 4 -> crack.strike(RaidRules.HITS_HARD);
+                    case 5 -> crack.mend();
+                    case 6 -> crack.ease();
+                    case 7 -> crack.revive();
+                    default -> {
+                        if (random.nextInt(8) == 0) {
+                            crack.lost();
+                        }
+                    }
+                }
+                boolean crumbled = crack.gone() && random.nextBoolean();
+                long bits = Grip.pack(new Grip.Crack[]{new Grip.Crack(3), crack, new Grip.Crack(4)}, crumbled ? 2 : 0);
+                String at = points + " points, step " + step;
+                assertEquals(crack.gone(), Grip.gone(bits, 1), at);
+                assertEquals(crumbled, Grip.crumbled(bits, 1), at);
+                assertEquals(crack.gone() ? 0 : crack.cracked(), Grip.cracked(bits, 1), at);
+                for (int i = 0; i < points; i++) {
+                    assertEquals(crack.look(i), Grip.look(bits, 1, i), at + ", point " + i);
+                }
+                for (int f = 0; f <= 2; f += 2) {
+                    assertFalse(Grip.gone(bits, f) || Grip.cracked(bits, f) > 0 || Grip.look(bits, f, 0) != Grip.WHOLE, at);
+                }
+            }
+        }
+    }
+
+    /** Strikes the lit point until it bursts ({@link RaidRules#HITS} strokes of iron); whether the finger broke away. */
+    private static boolean burst(Grip.Crack crack) {
+        boolean gone = false;
+        for (int i = 0; i < RaidRules.HITS; i++) {
+            gone = crack.strike(RaidRules.HITS);
+        }
+        return gone;
     }
 }
