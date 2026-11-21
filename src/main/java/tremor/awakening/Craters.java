@@ -1004,9 +1004,12 @@ public final class Craters {
             }
         }
 
-        /** This tick's crumbling, dust, cracks and rumble. */
+        /**
+         * This tick's crumbling, dust, cracks and rumble. A crater whose blocks are shown going ({@link #carving}, a
+         * lair's: they sink into the ground) neither crumbles nor raises dust (the owner, 2026-11-21).
+         */
         private void show(long now) {
-            for (int i = 0; i < shown.size(); i++) {
+            for (int i = 0; carving == null && i < shown.size(); i++) {
                 BlockPos pos = shown.get(i);
                 BlockState state = shownStates.get(i);
                 if (i < CRUMBLES_PER_TICK) {

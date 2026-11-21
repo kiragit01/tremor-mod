@@ -651,7 +651,12 @@ public final class Lairs {
         var shown = tremor.entity.PerchBuild.made(level, c.oil ? TremorBlocks.OIL_MASS.get().defaultBlockState() : state,
                 pos, 0, 0, 0);
         tremor.entity.PerchBuild.move(shown, 0, 0, 0, c.ax, c.az, 0, HEAP_SCALE, 0); // over the block it stands for
-        if (!c.oil) {
+        if (c.oil) {
+            // In the light over the column, as the paint was: the carved cells are dark until the light comes in.
+            BlockPos over = c.cells.get(0).above();
+            bright(shown, level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, over),
+                    level.getBrightness(net.minecraft.world.level.LightLayer.SKY, over));
+        } else {
             shade(shown, lair, c.cells.get(0), now); // as dark as the stain paints the column's top
         }
         c.shown.add(tremor.entity.PerchBuild.join(shown));
@@ -871,10 +876,15 @@ public final class Lairs {
         while (light > 0 && seen(light - 1) >= keep) {
             light--;
         }
+        bright(shown, light, light);
+    }
+
+    /** The display drawn at these block and sky light levels wherever it is. */
+    private static void bright(net.minecraft.world.entity.Display.BlockDisplay shown, int block, int sky) {
         net.minecraft.nbt.CompoundTag tag = shown.saveWithoutId(new net.minecraft.nbt.CompoundTag());
         net.minecraft.nbt.CompoundTag lit = new net.minecraft.nbt.CompoundTag();
-        lit.putInt("block", light);
-        lit.putInt("sky", light);
+        lit.putInt("block", block);
+        lit.putInt("sky", sky);
         tag.put("brightness", lit);
         shown.load(tag);
     }
