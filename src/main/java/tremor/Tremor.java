@@ -176,6 +176,9 @@ public final class Tremor {
         game.addListener(tremor.depth.Depth::onItemToss);
         game.addListener(tremor.depth.Depth::onEntityJoin);
         game.addListener(tremor.depth.Depth::onBlockDrops);
+        game.addListener(tremor.depth.Slides::onBlockBreak);
+        game.addListener(tremor.depth.Slides::onServerTick);
+        game.addListener(tremor.depth.Slides::onServerStopped);
         game.addListener(tremor.depth.Depth::onPlayerLoggedOut);
         game.addListener(tremor.depth.Depth::onLivingDeath);
         game.addListener(tremor.depth.Depth::onChangedDimension);
