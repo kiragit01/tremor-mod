@@ -1529,6 +1529,7 @@ public final class WorldLairs {
         level.playSound(null, heart(lair), tremor.sound.TremorSounds.THUMP.get(), SoundSource.HOSTILE, 1.2F, 0.6F);
         Tremor.LOGGER.info("Lair #{}: a small one feeds finger {} of the grip back: it stands again, one point from broken",
                 lair.id, f + 1);
+        status(level, "worldlair: FED " + (f + 1));
     }
 
     /**
