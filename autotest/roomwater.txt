@@ -1,0 +1,42 @@
+# roomwater (2026-11-21): a normal run of the Depth (in play, the route laid where the first frame ends, built over
+# ticks), the first act by the autopilot with the plain lamp fetched and held, through the hole into the lamp room
+# (the tunnels' pilot: to the barrel, the ultraviolet lamp taken) and on through the tunnels. On easy: its legs are
+# short, so the hole and the lamp room lie in ticking chunks while the route is built (as on normal with a longer
+# simulation distance). Frames: r_ in the lamp room every 4 ticks, s every 5 seconds.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=roomwater.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor depth quiet off
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd tremor depth autopilot flawless
+hud on
+log --- into the Depth, in play
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth at 79
+every 100 s
+log --- the first act
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|swallowed
+log --- the lamp room
+every 4 r_
+wait 240
+every 100 s
+log --- the tunnels
+waitfor 12000 depth: (OUT|CAUGHT)|drowned|died
+every 0 s
+wait 40
+cmd tremor depth leave
+wait 120
+quit
