@@ -29,6 +29,10 @@ public final class VeinWeb {
     private static final double STRANDS = 0.42, CROSS = 0.78, GROWTH = 0.11, CORD = 0.85, CORD_RUN = 0.32, LAG = 0.3;
     /** How much the strands' noise changes across a texel, a unit of frequency, about: for a quick no. */
     private static final double SLOPE = 1.7 / 16;
+    /** No strand where the noise changes slower than this share of {@link #SLOPE}: there its line would close in a ring. */
+    private static final double FLAT = 0.25;
+    /** How far short of a strand a cross strand breaks off (texels). */
+    private static final double GAP = 1.5;
     /**
      * The noise's axes, turned off the world's grid: the faces lie on the grid, and on them the unturned noise drew
      * ruled lines along it.
@@ -318,8 +322,11 @@ public final class VeinWeb {
                     // Never quite bare: where the web is thin its strands break up into a texel here and there.
                     double w1 = (0.62 + 0.9 * near) * (0.3 + 0.7 * ramp(g, 0.15, 0.55)) + 0.5 * heart;
                     double w2 = g > 0.42 ? (0.55 + 0.6 * near) * ramp(g, 0.42, 0.8) + 0.35 * heart : 0;
-                    kind = strand(px, py, pz, a, b, STRANDS, 1, w1) ? STRAND
-                            : w2 > 0 && strand(px, py, pz, a, b, CROSS, 2, w2) ? CROSS_STRAND : -1;
+                    // A cross strand breaks off a texel short of a strand it meets (away from creases): the two sets
+                    // crossing twice closed little rings between them (the owner, 2026-11-22).
+                    kind = strand(px, py, pz, a, b, STRANDS, 1, w1, edge > 2) ? STRAND
+                            : w2 > 0 && strand(px, py, pz, a, b, CROSS, 2, w2, edge > 2)
+                            && (edge <= 2 || !strand(px, py, pz, a, b, STRANDS, 1, w1 + GAP, false)) ? CROSS_STRAND : -1;
                 }
                 if (kind < 0) {
                     continue;
@@ -342,14 +349,22 @@ public final class VeinWeb {
      * where the noise of frequency {@code f} is naught, told by the noise there over how fast it changes across a
      * texel, so a strand is about as wide where the noise is flat (a knot, not a puddle).
      */
-    private static boolean strand(double px, double py, double pz, int[] a, int[] b, double f, int salt, double half) {
+    private static boolean strand(double px, double py, double pz, int[] a, int[] b, double f, int salt, double half,
+                                  boolean open) {
         double n = noise(px, py, pz, f, salt);
         if (Math.abs(n) >= half * 1.8 * SLOPE * f) {
             return false; // too far off even where the noise changes fastest
         }
         double nu = noise(px + a[0] / 16.0, py + a[1] / 16.0, pz + a[2] / 16.0, f, salt) - n;
         double nv = noise(px + b[0] / 16.0, py + b[1] / 16.0, pz + b[2] / 16.0, f, salt) - n;
-        return Math.abs(n) < half * Math.max(Math.sqrt(nu * nu + nv * nv), 0.08 * SLOPE * f);
+        double slope = Math.sqrt(nu * nu + nv * nv);
+        // Where the noise is nearly flat its naught line curls shut round a low peak (the owner, 2026-11-22: the
+        // breathing lines made closed circles): no strand there, so the line breaks off instead of closing. Not by a
+        // crease ({@code open} false), where the strand must run on over it to the next face.
+        if (open && slope < FLAT * SLOPE * f) {
+            return false;
+        }
+        return Math.abs(n) < half * Math.max(slope, 0.08 * SLOPE * f);
     }
 
     /** Gradient noise of frequency {@code f} a block at the point, on axes turned off the grid, {@code salt} its own. */
