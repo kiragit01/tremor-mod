@@ -686,7 +686,7 @@ final class ShoreCaches {
         d.addTag(BellyEnding.SHADE);
         retag(d, tag -> {
             tag.put("item", t.left.save(level.registryAccess()));
-            tag.putString("item_display", block(t.left) ? "gui" : "fixed");
+            tag.putString("item_display", "fixed");
             bright(tag);
             pose(tag, pose, 0);
         });
@@ -695,17 +695,12 @@ final class ShoreCaches {
     }
 
     /**
-     * Whether the stack is of a block: drawn as the pack draws it, its block seen from a corner, pressed flat
-     * ({@link #scale}), so that lying it is a picture on the ground as every other thing is, never a small block one
-     * walks through.
+     * A thing's size. A block's is pressed flat, to a texel thick: it lies as a thin square of its block's face, a
+     * picture on the ground as every other thing is, never a small block one walks through (drawn whole, the pack's
+     * picture of it seen from a corner, it still looked like one).
      */
-    private static boolean block(ItemStack stack) {
-        return stack.getItem() instanceof BlockItem;
-    }
-
-    /** A thing's size: a block's picture pressed flat (its depth, as the pack draws it, a hair). */
     private static Vector3f scale(Thing t) {
-        return new Vector3f(SIZE, SIZE, block(t.left) ? SIZE * 0.04f : SIZE);
+        return new Vector3f(SIZE, SIZE, t.left.getItem() instanceof BlockItem ? SIZE / 8 : SIZE);
     }
 
     /** Standing: upright, sunk by {@link #SUNK}, a tool turned head up, everything leaning by its own hash. */
