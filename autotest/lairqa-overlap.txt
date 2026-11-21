@@ -9,6 +9,7 @@
 cmd tremor status on
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback true
 cmd gamerule doDaylightCycle false
 cmd gamerule doMobSpawning false
 cmd time set noon
@@ -40,8 +41,10 @@ cmd setblock 608 70 570 minecraft:glow_lichen[south=true]
 cmd setblock 616 66 568 minecraft:sand
 cmd setblock 616 67 568 minecraft:dead_bush
 cmd effect give @s minecraft:night_vision infinite 0 true
-wait 40
+cmd gamemode creative
 cmd tp @s 617.5 68.2 568.5 90 10
+wait 100
+waitchunks
 wait 40
 hud off
 screenshot a_cave_before_from_its_east_end
@@ -53,13 +56,31 @@ log --- the lair forms
 cmd tremor worldlair make 545 101 610 21
 waitfor 2400 worldlair: FORMED
 wait 40
+log --- what is at each thing's place now (a say for each, its block named)
+cmd execute if block 602 67 568 minecraft:pointed_dripstone run say 602 67 568 still pointed dripstone
+cmd execute if block 607 67 567 minecraft:pointed_dripstone run say 607 67 567 still pointed dripstone
+cmd execute if block 610 67 569 minecraft:pointed_dripstone run say 610 67 569 still pointed dripstone
+cmd execute if block 605 71 568 minecraft:pointed_dripstone run say 605 71 568 still pointed dripstone
+cmd execute if block 609 71 567 minecraft:pointed_dripstone run say 609 71 567 still pointed dripstone
+cmd execute if block 606 69 566 minecraft:cobweb run say 606 69 566 still cobweb
+cmd execute if block 612 70 570 minecraft:cobweb run say 612 70 570 still cobweb
+cmd execute if block 603 69 566 minecraft:glow_lichen run say 603 69 566 still glow lichen
+cmd execute if block 608 70 570 minecraft:glow_lichen run say 608 70 570 still glow lichen
+cmd execute if block 616 67 568 minecraft:dead_bush run say 616 67 568 still dead bush
+cmd execute if block 611 67 568 minecraft:moss_carpet run say 611 67 568 still moss carpet
+cmd execute if block 614 67 568 minecraft:moss_carpet run say 614 67 568 still moss carpet
+cmd execute if block 607 67 567 minecraft:stone run say 607 67 567 now stone
+cmd execute if block 607 67 567 tremor:oiled_stone run say 607 67 567 now oiled stone
+cmd execute if block 607 67 567 minecraft:cave_air run say 607 67 567 now the lair's air
+cmd execute if block 603 69 566 minecraft:stone run say 603 69 566 now stone
+cmd execute if block 606 69 566 minecraft:stone run say 606 69 566 now stone
 cmd tp @s 617.5 68.2 568.5 90 10
 wait 40
 hud off
 screenshot b_cave_after_from_its_east_end
-cmd tp @s 601.5 68.2 568.5 -90 10
+cmd tp @s 616.5 68.2 568.5 90 25
 wait 20
-screenshot b_cave_after_from_its_west_end
+screenshot b_cave_after_from_its_east_end_down
 cmd tremor worldlair go way 98
 wait 30
 screenshot b_passage_after_where_the_cave_crossed

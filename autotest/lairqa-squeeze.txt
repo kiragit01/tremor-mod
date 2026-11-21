@@ -71,7 +71,7 @@ wait 40
 cmd tremor worldlair reset
 cmd clear @s
 wait 40
-log --- 2. one who stands 4 s by the node, from their own eyes
+log --- 2. one who stands 4 s by the node, from their own eyes (frame times: the cave before, then as it squeezes in)
 cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid
@@ -80,11 +80,13 @@ cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
 cmd tremor worldlair skip 99
 waitfor 300 worldlair: LOOSE
 wait 50
+lookat 641 53.5 628
+bench heart-cave-before 40
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
 wait 2
 lookat 641 53.5 628
 every 2 t_
-wait 80
+bench heart-cave-squeezing-in 80
 lookat lair out
 press forward+sprint
 waitfor 2400 worldlair: (OUT|CAUGHT)
