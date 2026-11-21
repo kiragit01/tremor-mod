@@ -11,6 +11,7 @@ cmd time set 5000
 cmd weather clear
 cmd difficulty peaceful
 cmd difficulty easy
+cmd tremor worldlair clear
 config spawn.baseChance 0
 config ambush.enabled false
 log --- C: the home lair's pit

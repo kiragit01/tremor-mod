@@ -1,0 +1,95 @@
+# proto/stripes: the owner's stripes (2026-11-21) as they came about: lairfix-mouth.txt left its world lair at 600 101
+# 600 in the shared test world, and polish2-film.txt's part C then grew a home lair on the same spot, so two stains
+# lay on the same faces. Here both on purpose: the world lair made as lairfix-mouth.txt makes it, the home lair grown
+# over it as polish2-pit.txt grows it; stage 3 filmed every tick from 8 blocks (g_), stills at 3, 8 and 16 blocks and
+# from his view once all is still (s2_, s3_).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=stripes-two.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set 5000
+cmd weather clear
+cmd difficulty peaceful
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd tremor lair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+log --- the world lair, as lairfix-mouth.txt leaves it
+cmd fill 540 60 540 660 69 660 minecraft:stone
+cmd fill 540 70 540 660 79 660 minecraft:stone
+cmd fill 540 80 540 660 89 660 minecraft:stone
+cmd fill 540 90 540 660 96 660 minecraft:stone
+cmd fill 540 97 540 660 99 660 minecraft:dirt
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+wait 20
+cmd tremor worldlair make 600 101 600 7
+cmd kill @e[type=item]
+wait 60
+log --- the home lair over it, as polish2-pit.txt grows it
+cmd fill 570 90 570 630 99 630 minecraft:dirt
+cmd fill 570 100 570 630 100 630 minecraft:grass_block
+cmd fill 570 101 570 630 120 630 minecraft:air
+config lair.tremors 0
+config lair.bigMass 0
+cmd tp @s 600.5 101 600.5
+cmd tremor lair make 7
+wait 20
+cmd tremor lair grow
+wait 1400
+cmd tp @s 600.5 107 610.5 180 36
+hud off
+wait 20
+cmd tremor lair grow
+waitfor 1200 lair: DUG 2
+wait 300
+log --- stage 2, all still
+screenshot s2_owner
+cmd tp @s 598.5 101.14 607.43 180 36
+wait 10
+screenshot s2_d03
+cmd tp @s 598.5 104.08 611.47 180 36
+wait 10
+screenshot s2_d08
+cmd tp @s 598.5 108.79 617.94 180 36
+wait 10
+screenshot s2_d16
+log --- stage 3 from 8 blocks, every tick
+cmd tp @s 598.5 104.08 611.47 180 36
+wait 10
+every 1 g_
+cmd tremor lair grow
+waitfor 1200 lair: DUG 3
+wait 150
+every 0 g_
+wait 200
+log --- stage 3, all still
+cmd tp @s 600.5 107 610.5 180 36
+wait 10
+screenshot s3_owner
+cmd tp @s 598.5 101.14 607.43 180 36
+wait 10
+screenshot s3_d03
+cmd tp @s 598.5 104.08 611.47 180 36
+wait 10
+screenshot s3_d08
+cmd tp @s 598.5 108.79 617.94 180 36
+wait 10
+screenshot s3_d16
+hud on
+cmd tremor lair clear
+cmd tremor worldlair clear
+quit
