@@ -375,10 +375,10 @@ public final class WorldLairClient {
 
     /**
      * A small one up out of the ground: a clump of the floor's own blocks and the oil's, each its own size and turn,
-     * shut round a lump of the creature's flesh, rising out of the floor in the light that falls there. While it can
-     * be struck the clump stands open, its blocks apart, and the flesh in it shows lit: that is the moment to hit it
-     * (as a shulker's when its shell is up). It shuts and sinks back; struck, its blocks fly apart and shrink to
-     * nothing.
+     * shut round a lump of the creature's flesh, rising out of the floor in the light that falls there. Over its
+     * strike, the moment a blow kills it, the clump stands open, its blocks apart, the flesh in it lit, but only to one
+     * wearing the resonant helmet ({@link ResonantSight}); to anyone else it strikes shut. A blow that glances off
+     * knocks it back. It shuts and sinks back; struck, its blocks fly apart cracking and shrink to nothing.
      */
     static final class MiniRenderer extends EntityRenderer<MiniTremor> {
         private static final int SHELL = 7;
@@ -419,10 +419,15 @@ public final class WorldLairClient {
             float risen = burst ? was : age;
             double up = mends ? SleeperEntity.smooth(risen / 5.0) * (1 - SleeperEntity.smooth((risen - held) / RaidRules.DROP_TICKS))
                     : up(risen);
-            // How far its shell stands open: from the tick it can be struck to the tick it no longer can; burst, all.
-            double open = SleeperEntity.smooth((risen - RaidRules.HIT_FROM) / 3.0)
-                    * (1 - SleeperEntity.smooth((risen - ((mends ? held : RaidRules.HIT_UNTIL) - 3)) / 3.0));
+            // How far its shell stands open: clinging to the grip, from the tick it can be struck to the tick it no longer
+            // can; striking, only to one wearing the resonant helmet, over the moment its heart is open (the owner: to
+            // anyone else it strikes shut; HeartRules); burst, all.
+            double open = mends ? SleeperEntity.smooth((risen - RaidRules.HIT_FROM) / 3.0)
+                    * (1 - SleeperEntity.smooth((risen - (held - 3)) / 3.0))
+                    : tremor.core.lair.HeartRules.drawnOpen(risen) * ResonantSight.sight();
             open += (1 - open) * SleeperEntity.smooth(fly / 3.0);
+            // A blow glanced off its stone: the clump knocked back from its player and settling.
+            float knock = Math.max(0, 1 - (mini.sinceGlance() + partialTick) / 6F);
             float gone = burst ? (float) Math.max(0, 1 - fly / RaidRules.BURST_TICKS) : 1;
             float scale = mends ? 0.95F * (float) Math.max(0.05, up) : 1;
             double middle = (mends ? 0.3 : -0.8 + up * 1.38) + 0.03 * Math.sin(age * 0.9)
@@ -432,6 +437,10 @@ public final class WorldLairClient {
                     * (1 - SleeperEntity.smooth((risen - RaidRules.BITE_AT) / 5.0));
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+            if (knock > 0) {
+                pose.translate(0, 0, -0.1 * knock * Math.cos((mini.sinceGlance() + partialTick) * 1.4));
+                pose.mulPose(Axis.XP.rotation(-0.14F * knock));
+            }
             // The flesh in it.
             BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState().setValue(tremor.block.LairVeinBlock.PULSE,
                     open > 0.6 ? 1 : open > 0.2 ? 2 : 0);
@@ -466,6 +475,9 @@ public final class WorldLairClient {
                 pose.scale(size, size, size);
                 pose.translate(-0.5, -0.5, -0.5);
                 blocks.renderSingleBlock(block, pose, buffers, light, OverlayTexture.NO_OVERLAY);
+                if (burst) { // breaking as the game's blocks break, cracks running through it as it flies apart
+                    ResonantSight.cracks(blocks, block, pose, buffers, Math.min(9, 4 + (int) (fly * 1.5F)));
+                }
                 pose.popPose();
             }
             pose.popPose();

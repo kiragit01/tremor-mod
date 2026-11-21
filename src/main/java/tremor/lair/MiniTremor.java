@@ -19,6 +19,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
+import tremor.core.lair.HeartRules;
 import tremor.core.lair.RaidRules;
 import tremor.sound.TremorSounds;
 
@@ -26,8 +27,9 @@ import tremor.sound.TremorSounds;
  * A small tremor a lair's sleeper lets out ({@link WorldLairs}). In the ground it is only a bump crawling toward its
  * player (drawn by the hill renderer, {@code tremor.client.lair.WorldLairClient}); near them it comes up for a moment
  * as a solid clump of blocks and bites ({@link RaidRules#UP_TICKS}), and only then can it be struck, by anything (a
- * sword, an axe, an arrow, a fist): struck, it bursts. Like a shulker or the warden's open moments: one strikes it
- * when it shows. Not saved.
+ * sword, an axe, an arrow, a fist). Its body is stone: struck at full strength while its heart is open (its strike, or
+ * clinging to the grip; {@link HeartRules}) it bursts, else the blow glances off. The resonant helmet shows the heart.
+ * Not saved.
  */
 public final class MiniTremor extends Crawler {
     static final EntityDataAccessor<Integer> STATE = SynchedEntityData.defineId(MiniTremor.class,
@@ -140,13 +142,62 @@ public final class MiniTremor extends Crawler {
                 && age >= RaidRules.HIT_FROM && !isRemoved();
     }
 
+    /**
+     * Its body is stone (the owner, 2026-11-21): a blow kills it only while its heart is open ({@link #heartOpen}) and
+     * only at full strength ({@link HeartRules}); any other glances off, dust and a knock, no harm (an arrow bounces).
+     */
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide || !isPickable()) {
             return false;
         }
+        boolean full = !(source.getDirectEntity() instanceof Player hand) // an arrow or anything else strikes whole
+                || HeartRules.fullStrength(amount, hand.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE));
+        boolean helmet = source.getEntity() instanceof net.minecraft.world.entity.LivingEntity by
+                && tremor.item.ResonantHelmetItem.worn(by);
+        tremor.Tremor.LOGGER.info("Lair #{}: a blow at a small one at tick {} of its {}, {}, its striker {} the resonant "
+                + "helmet: {}", lair, stateAge(), state() == UP ? "rise" : "clinging", full ? "full strength" : "hasty",
+                helmet ? "in" : "without", heartOpen() && full ? "it breaks" : "it glances off");
+        if (!heartOpen() || !full) {
+            glance();
+            return false;
+        }
         burst();
         return true;
+    }
+
+    /** Whether its heart is open: from its strike's wind-up through its bite, and all the while it clings to the grip. */
+    public boolean heartOpen() {
+        return state() == MEND || state() == FEED || state() == UP && HeartRules.open(stateAge());
+    }
+
+    /** The clients shake its clump: a blow glanced off it. */
+    private static final byte GLANCE = 70;
+    private int glancedAt = -1000;
+
+    private void glance() {
+        if (level() instanceof ServerLevel level) {
+            BlockState ground = ground();
+            level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, ground), getX(), getY() + 0.6, getZ(), 7,
+                    0.25, 0.2, 0.25, 0.05);
+            level.playSound(null, getX(), getY(), getZ(), ground.getSoundType().getHitSound(), SoundSource.HOSTILE, 1.0F,
+                    0.6F);
+            level.broadcastEntityEvent(this, GLANCE);
+        }
+    }
+
+    @Override
+    public void handleEntityEvent(byte id) {
+        if (id == GLANCE) {
+            glancedAt = tickCount;
+        } else {
+            super.handleEntityEvent(id);
+        }
+    }
+
+    /** Client: ticks since a blow last glanced off it. */
+    public int sinceGlance() {
+        return tickCount - glancedAt;
     }
 
     /** Struck while up: its blocks fly apart and it is gone. */
