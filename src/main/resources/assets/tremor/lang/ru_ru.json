@@ -45,6 +45,8 @@
   "tremor.configuration.marks.enabled": "Считать метки",
   "item.tremor.seismograph": "Сейсмограф",
   "item.tremor.resonance_arrow": "Резонансная стрела",
+  "item.tremor.resonant_helmet": "Резонансный шлем",
+  "item.tremor.resonant_helmet.sight": "Показывает, как мелкие твари логова раскрывают сердце для удара",
   "item.tremor.debug_probe": "Отладочный щуп Тремора",
   "block.tremor.geophone": "Геофон",
   "block.tremor.thumper": "Ударник",

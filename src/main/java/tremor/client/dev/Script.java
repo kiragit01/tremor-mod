@@ -65,6 +65,8 @@ import java.util.stream.Collectors;
  *                              the steps that run meanwhile (a sparse film of a long run); every 0 - stops it
  * log &lt;text&gt;                   write a line to the report
  * config &lt;path&gt; &lt;value&gt;        set a value of the mod's config until the run ends, see below
+ * waitmini &lt;age&gt; &lt;maxTicks&gt;   wait until the nearest small one of a lair within a blow's reach is up out of the
+ *                              ground at tick age (or one past) of its rise: a blow's moment; a timeout is a FAIL
  * waitfor &lt;maxTicks&gt; &lt;regex&gt;   wait until a chat line received after this step started matches the regex, at most
  *                              maxTicks client ticks (at least 1); a timeout is a FAIL that counts as an error, and
  *                              the script goes on either way
@@ -96,7 +98,7 @@ record Script(Path path, List<Step> steps) {
     static final int FPS_UNLIMITED = 260;
 
     enum Kind {
-        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, SOUNDS, STILL, WHOLE, VIEW, LOOK, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, QUIT,
+        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, SOUNDS, STILL, WHOLE, VIEW, LOOK, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, WAITMINI, QUIT,
         PROBE,
         INVALID
     }
@@ -414,6 +416,10 @@ record Script(Path path, List<Step> steps) {
                     String regex = rest.substring(args[0].length()).strip();
                     waitforPattern(regex);
                     yield Step.of(line, source, Kind.WAITFOR, regex, maxTicks);
+                }
+                case "waitmini" -> {
+                    expectArgs(args, 2, 2, "waitmini <age> <maxTicks>");
+                    yield Step.of(line, source, Kind.WAITMINI, String.valueOf(parseInt(args[0], 0)), parseInt(args[1], 1));
                 }
                 case "quit" -> {
                     expectArgs(args, 0, 0, "quit");

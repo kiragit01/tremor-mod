@@ -59,6 +59,10 @@ public final class TremorItems {
     /** The Depth's plain hand lamp, given on arrival: the ordinary beam shines while a lamp is in hand. */
     public static final DeferredItem<Item> LAMP = ITEMS.registerSimpleItem("lamp", new Item.Properties().stacksTo(1));
 
+    /** Shows a lair's small ones' hearts ({@link ResonantHelmetItem}). */
+    public static final DeferredItem<ResonantHelmetItem> RESONANT_HELMET = ITEMS.registerItem("resonant_helmet",
+            ResonantHelmetItem::new, new Item.Properties());
+
     private TremorItems() {
     }
 
@@ -76,6 +80,7 @@ public final class TremorItems {
             event.accept(HUSH_CHARM);
         } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
             event.accept(RESONANCE_ARROW);
+            event.accept(RESONANT_HELMET);
         } else if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
             event.accept(GEOPHONE_ITEM);
             event.accept(tremor.block.TremorBlocks.THUMPER_ITEM);

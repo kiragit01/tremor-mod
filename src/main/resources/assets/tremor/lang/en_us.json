@@ -45,6 +45,8 @@
   "tremor.configuration.marks.enabled": "Count marks",
   "item.tremor.seismograph": "Seismograph",
   "item.tremor.resonance_arrow": "Resonance Arrow",
+  "item.tremor.resonant_helmet": "Resonant Helmet",
+  "item.tremor.resonant_helmet.sight": "Shows a lair's small ones opening their hearts to strike",
   "item.tremor.debug_probe": "Tremor Debug Probe",
   "block.tremor.geophone": "Geophone",
   "block.tremor.thumper": "Thumper",
