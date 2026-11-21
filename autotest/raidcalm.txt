@@ -114,6 +114,7 @@ log --- RAID 2: water in the way, a torch set in it beforehand; a fast stair up 
 cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
 wait 20
 cmd tremor worldlair reset
+cmd clear @s
 wait 20
 cmd setblock 608 68 567 minecraft:water
 cmd setblock 600 70 562 minecraft:torch
@@ -260,6 +261,7 @@ log --- RAID 4: death in the lair with the node, keepInventory off
 cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
 wait 20
 cmd tremor worldlair reset
+cmd clear @s
 wait 20
 cmd tremor belly clear
 cmd gamerule keepInventory false

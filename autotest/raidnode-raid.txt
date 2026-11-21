@@ -2,10 +2,11 @@
 # vision until the run out): the touch, wave 1 of small ones (some struck), the crack down finger 1 and its points
 # struck with a pickaxe, wave 2, two points of finger 2 struck, then the player off across the cave so that the small
 # ones mend it (the points going out from the bottom up), back to strike them and finish it; wave 3 and finger 3; the
-# node falling out at the socket's foot, taken by hand; the lair's flinch and the first seconds of its closing seen
-# from by the heart, then the run out with a look back. The test bed of lairlook-end.txt (seed 21; heart 647 54 630,
-# fingers at 648 _ 631, 648 _ 629, 646 _ 629). Sounds reported (SOUND lines). Frames r_ (every 4th tick), m_ (the
-# mending, every other), n_ (the node and the take, every tick), o_ (the run, every other).
+# node falling out at the socket's foot, taken by hand; the lair's flinch, the run out of the heart cave at once, a
+# look back down the way at its door as the closing sets in there, slow at first, then the run out. The test bed of
+# lairlook-end.txt (seed 21; heart 647 54 630, fingers at 648 _ 631, 648 _ 629, 646 _ 629). Sounds reported (SOUND
+# lines). Frames r_ (every 4th tick), m_ (the mending, every other), n_ (the node and the take, every tick), o_ (the
+# run, every other).
 # The player stands firm (no knockback: the small ones' bites hop them off their aim).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-raid.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
@@ -421,29 +422,18 @@ log --- the node falls out at the socket's foot; taken by hand
 lookat 645.8 52.2 628.6
 wait 40
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
-lookat 641 53.5 628
-wait 40
-log --- the lair flinches; the run toward the door, and a look back at the heart cave as the closing sets out
+log --- the lair flinches; the run out of the heart cave at once, then a look back down the way as the closing sets in
 cmd effect give @s minecraft:night_vision infinite 0 true
 every 0 n_
 every 2 o_
 lookat lair out
 press forward+sprint
+wait 130
+release
+lookat lair in
 wait 50
-release
-lookat lair off
-lookat 636 54.2 627
-wait 70
-log --- the run out, a look back on the way
+log --- the run out
 lookat lair out
-press forward+sprint
-wait 200
-release
-lookat lair off
-cmd tp @s ~ ~ ~ ~180 12
-wait 30
-lookat lair out
-wait 6
 press forward+sprint
 waitfor 1800 worldlair: (OUT|CAUGHT)
 wait 20

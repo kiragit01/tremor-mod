@@ -87,6 +87,7 @@ wait 60
 cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
 wait 40
 cmd tremor worldlair reset
+cmd clear @s
 wait 40
 log --- one who stands two seconds first
 cmd tremor worldlair go
@@ -113,9 +114,11 @@ wait 60
 cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
 wait 40
 cmd tremor worldlair reset
+cmd clear @s
 wait 40
 log --- one who stands four seconds first, from their own eyes
 cmd tremor worldlair go
+cmd effect give @s minecraft:night_vision infinite 0 true
 wait 40
 sounds on
 cmd tremor worldlair raid
