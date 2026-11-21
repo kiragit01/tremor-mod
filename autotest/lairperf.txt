@@ -1,11 +1,13 @@
 # proto/lairperf: the world lair web's frame cost (LairVeins), the same views before and after its cached geometry, on
 # the lairweb test bed (a command-made lair of seed 21, mouth at 545 101 610). Each view logs the web's own time over its
 # frames (the 'lookat lair' lines: average, longest, longest outside garbage collections, frames over 3 ms) and benches
-# the frames. h: next to the heart, eight ways round; t: turning round there (3 and then 15 degrees a tick); w: walking
-# in from the mouth; r: a raid's first wave by the heart. Then one paused frame drawn the new way and the old way
-# ('whole on': the web as it was drawn before its cache; tools/same-frames.py compares <name>_cut with <name>_whole),
-# and the beat running on (b_ frames).
+# the frames. w: walking in from the mouth, the first sight of the lair (its cells built on the way); h: next to the
+# heart, eight ways round; t: turning round there (3 and then 15 degrees a tick); r: a raid's first wave by the heart.
+# Then one paused frame drawn the new way and the old way ('whole on': the web as it was drawn before its cache;
+# tools/same-frames.py compares <name>_cut with <name>_whole), and the beat running on (b_ frames). On a fresh world:
+# -Ptremor_autotest_fresh=true (a lair made again where one was keeps the old one known to the client till it relogs).
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairperf.txt -Ptremor_autotest_timeout=1500
+#      -Ptremor_autotest_fresh=true
 cmd tremor status on
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
@@ -40,6 +42,19 @@ cmd kill @e[type=item]
 cmd tremor worldlair list
 hud off
 fps 260
+log --- w: walking in from the mouth, the lair's first sight this session
+cmd tremor worldlair go mouth
+cmd gamemode survival
+wait 10
+cmd gamemode creative
+cmd tp @s ^ ^ ^-9
+wait 30
+lookat lair in
+press forward
+wait 1560
+release
+lookat lair off
+cmd gamemode spectator
 cmd tremor worldlair go
 wait 100
 log --- h: next to the heart, eight ways round
@@ -427,19 +442,6 @@ wait 1
 look 720 20
 wait 1
 lookat lair off
-log --- w: walking in from the mouth
-cmd tremor worldlair go mouth
-cmd gamemode survival
-wait 10
-cmd gamemode creative
-cmd tp @s ^ ^ ^-9
-wait 30
-lookat lair in
-press forward
-wait 1560
-release
-lookat lair off
-cmd gamemode spectator
 log --- r: a raid's first wave by the heart
 cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 4 true
