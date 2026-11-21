@@ -15,6 +15,7 @@ cmd time set noon
 cmd weather clear
 cmd tremor despawn all
 cmd tremor lair clear
+cmd tremor worldlair clear
 cmd gamemode spectator
 cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
 cmd forceload add 560 560 640 640

@@ -24,6 +24,7 @@ waitchunks
 cmd kill @e[type=!player,distance=..80]
 cmd tremor despawn all
 cmd tremor lair clear
+cmd tremor worldlair clear
 cmd tremor belly clear
 cmd effect clear @s
 cmd effect give @s minecraft:instant_health 1 10 true

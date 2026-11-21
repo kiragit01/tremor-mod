@@ -1,0 +1,105 @@
+# proto/stripes: a home lair alone on a flat meadow grown as polish2-pit.txt grows it (stripes-two.txt without the
+# world lair under it): stage 3 filmed every tick from 8 blocks (g_) and stage 4 from 20 (h_), where the heaps' and the
+# pit's displays hand over to their blocks; stills at 3, 8 and 16 blocks, from the owner's view and from 60 blocks once
+# all is still (s2_, s3_, s4_).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=stripes.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set 5000
+cmd weather clear
+cmd difficulty peaceful
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd tremor lair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+log --- the home lair, as polish2-pit.txt grows it
+cmd fill 540 90 540 660 99 660 minecraft:dirt
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+config lair.tremors 0
+config lair.bigMass 0
+cmd tp @s 600.5 101 600.5
+cmd tremor lair make 7
+wait 20
+cmd tremor lair grow
+wait 1400
+cmd tp @s 600.5 107 610.5 180 36
+hud off
+wait 20
+cmd tremor lair grow
+waitfor 1200 lair: DUG 2
+wait 300
+log --- stage 2, all still
+screenshot s2_owner
+cmd tp @s 598.5 101.14 607.43 180 36
+wait 10
+screenshot s2_d03
+cmd tp @s 598.5 104.08 611.47 180 36
+wait 10
+screenshot s2_d08
+cmd tp @s 598.5 108.79 617.94 180 36
+wait 10
+screenshot s2_d16
+log --- stage 3 from 8 blocks, every tick
+cmd tp @s 598.5 104.08 611.47 180 36
+wait 10
+every 1 g_
+cmd tremor lair grow
+waitfor 1200 lair: DUG 3
+wait 150
+every 0 g_
+wait 200
+log --- stage 3, all still
+cmd tp @s 600.5 107 610.5 180 36
+wait 10
+screenshot s3_owner
+cmd tp @s 598.5 101.14 607.43 180 36
+wait 10
+screenshot s3_d03
+cmd tp @s 598.5 104.08 611.47 180 36
+wait 10
+screenshot s3_d08
+cmd tp @s 598.5 108.79 617.94 180 36
+wait 10
+screenshot s3_d16
+cmd tp @s 600.5 134.7 654.5 180 36
+wait 20
+screenshot s3_far60
+cmd tp @s 600.5 101 658.5 180 4
+wait 20
+screenshot s3_low60
+log --- stage 4 from 20 blocks, every tick
+cmd tp @s 600.5 111.14 624.2 180 36
+wait 20
+every 1 h_
+cmd tremor lair grow
+waitfor 1200 lair: DUG 4
+wait 200
+every 0 h_
+wait 200
+log --- stage 4, all still
+screenshot s4_d20
+cmd tp @s 600.5 134.7 654.5 180 36
+wait 20
+screenshot s4_far60
+cmd tp @s 600.5 101 658.5 180 4
+wait 20
+screenshot s4_low60
+hud on
+cmd tremor lair clear
+cmd tremor worldlair clear
+quit
