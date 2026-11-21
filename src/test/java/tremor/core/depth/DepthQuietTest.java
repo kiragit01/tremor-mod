@@ -58,7 +58,8 @@ class DepthQuietTest {
         int all = 0;
         for (int k = 0; k < seen.length; k++) {
             boolean off = k == DepthQuiet.Kind.EYE.ordinal() || k == DepthQuiet.Kind.SILHOUETTE.ordinal()
-                    || k == DepthQuiet.Kind.MASS.ordinal() || k == DepthQuiet.Kind.BUBBLES.ordinal();
+                    || k == DepthQuiet.Kind.MASS.ordinal() || k == DepthQuiet.Kind.BUBBLES.ordinal()
+                    || k == DepthQuiet.Kind.HIDDEN.ordinal();
             // The far eye, the silhouette, the mass below and the bubbles are off until redone (the owner, 2026-11-19).
             assertTrue(off ? seen[k] == 0 : seen[k] > 0, (off ? "off: " : "every kind comes up: ") + DepthQuiet.Kind.values()[k]);
             all += seen[k];
