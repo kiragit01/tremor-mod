@@ -1784,7 +1784,8 @@ public final class Depth {
             }
             // No light in the hole without a thing that gives it: the line's last lantern beside it shows the way.
             BlockState state = c[3] == DepthWall.LIGHT ? Blocks.WATER.defaultBlockState() : WALL[c[3]].defaultBlockState();
-            level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+            // No neighbour told of its shape, as place(): the water beside it set flowing ran into the lamp room's air.
+            level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
             e.built.add(pos);
             if (c[3] == DepthWall.LIGHT) {
                 e.keep.add(pos);
@@ -2036,11 +2037,14 @@ public final class Depth {
     }
 
     /**
-     * Sets a block without telling its neighbours and takes back any flow the game set going there: the tunnels' water,
-     * air and oil stay exactly where they are put (the oil would otherwise run down into the water under it).
+     * Sets a block without telling its neighbours, not even of its shape, and takes back any flow the game set going
+     * there: the tunnels' water, air and oil stay exactly where they are put (the oil would otherwise run down into the
+     * water under it). Told of its shape, the water beside it began to flow: the route is built over ticks, and open water
+     * still standing where a wall was yet to come ran into the air laid beside it and stayed (the owner's block of water in
+     * the lamp room).
      */
     private static void place(ServerLevel level, BlockPos pos, BlockState state) {
-        level.setBlock(pos, state, Block.UPDATE_CLIENTS);
+        level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
         level.getFluidTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(pos));
     }
 
