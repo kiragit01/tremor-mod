@@ -26,13 +26,24 @@ class DepthWallTest {
         }
         assertEquals(DepthWall.LIGHT, at.get("0 0 " + (DepthWall.TUNNEL - 1)));
         assertTrue(at.get("0 0 " + DepthWall.TUNNEL) < DepthWall.LIGHT, "closed at its end");
-        // Everywhere within sight it is at least two blocks thick.
-        for (int a = -58; a <= 58; a++) {
-            for (int b = -58; b <= 58; b++) {
-                if (Math.hypot(a, b) <= 58 && !(a == 0 && b == 0)) {
+        // Everywhere out to twice the sight (where a shader pack's thinner fog hides its rim) at least two blocks thick.
+        for (int a = -106; a <= 106; a++) {
+            for (int b = -106; b <= 106; b++) {
+                if (Math.hypot(a, b) <= 106 && !(a == 0 && b == 0)) {
                     assertTrue(columns.getOrDefault(a + " " + b, 0) >= 2, a + " " + b);
                 }
             }
         }
+    }
+
+    @Test
+    void theRingOutToTwiceTheSightIsLaidAfterTheDiscWithinItSoThatDiscIsAsItAlwaysWas() {
+        boolean ring = false;
+        for (int[] c : DepthWall.cells(5, 48)) {
+            boolean out = Math.hypot(c[0], c[1]) > 58;
+            assertFalse(ring && !out, "a cell within sight after the ring began: " + c[0] + " " + c[1]);
+            ring |= out;
+        }
+        assertTrue(ring);
     }
 }

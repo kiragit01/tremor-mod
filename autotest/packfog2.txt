@@ -1,0 +1,144 @@
+# packfog2: the Depth under a shader pack with its own fog alone (client:effects.packWaterFog off, the default), seed 7,
+# visibility 48, normal, creative, the HUD off. Run it at the owner's render distance (TREMOR_AUTOTEST_RD=32).
+#   cr_          the first frame: the creature coming up out of the far dark, drawn out to twice the visibility and its
+#                far cells growing out of nothing, a frame every 2 ticks from 35.5 to 48.5 s (a film; every fifth frame
+#                a strip)
+#   wall_        the second act's start (seed 7), the wall with the hole coming into view along the way the route's last
+#                leg comes in: from 90, 70, 50, 30, 15 and 3 blocks out looking at the hole, at 30 and 15 also along the
+#                wall to either side (_left, _right) and at 15 up to its top (_up)
+#   sky_         the pack's sky and clouds: the route past the first shelter (yaw -105, as packfog's route_e), looking
+#                up there, and the open water out from the hole (looking away from the wall)
+# Run: TREMOR_AUTOTEST_RD=32 tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=packfog2.txt -Ptremor_autotest_timeout=1500 [-Ptremor_shaders=true]
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+hud off
+cmd tremor status on
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+
+log --- the pack loads its light: the view round the whole sky
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 45 0
+wait 20
+look 135 0
+wait 20
+look 225 0
+wait 20
+look 315 0
+wait 20
+
+log --- the route past the first shelter, its sky
+look 180 -2
+wait 100
+cmd tremor depth at 79
+wait 3
+cmd tremor depth breathe 600
+wait 60
+look -150 -14
+wait 20
+cmd tp @s ^ ^ ^24
+wait 20
+look -105 -4
+wait 40
+screenshot sky_route
+look -105 -70
+wait 40
+screenshot sky_up
+cmd tremor depth leave
+wait 100
+
+log --- the creature coming up out of the far dark
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd tp @s 0.5 110 0.5
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 120 0
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 110
+every 2 cr_
+wait 260
+every 0 -
+cmd tremor depth leave
+wait 100
+
+log --- the wall coming into view (seed 7: the run starts 3 blocks out from the hole, the wall facing -z, the route coming in along +z)
+cmd tremor depth tunnels 7
+wait 60
+waitchunks 2400
+wait 40
+look 180 0
+wait 10
+cmd tp @s ^ ^ ^-87
+wait 40
+screenshot wall_090
+cmd tp @s ^ ^ ^20
+wait 30
+screenshot wall_070
+cmd tp @s ^ ^ ^20
+wait 30
+screenshot wall_050
+cmd tp @s ^ ^ ^20
+wait 30
+screenshot wall_030
+look 140 0
+wait 20
+screenshot wall_030_left
+look 220 0
+wait 20
+screenshot wall_030_right
+look 180 0
+wait 5
+cmd tp @s ^ ^ ^15
+wait 30
+screenshot wall_015
+look 130 0
+wait 20
+screenshot wall_015_left
+look 230 0
+wait 20
+screenshot wall_015_right
+look 180 -40
+wait 20
+screenshot wall_015_up
+look 180 0
+wait 5
+cmd tp @s ^ ^ ^12
+wait 30
+screenshot wall_003
+look 0 0
+wait 30
+screenshot sky_open
+cmd tremor depth leave
+wait 100
+quit

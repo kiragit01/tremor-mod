@@ -77,7 +77,8 @@ final class DepthTailRenderer {
         VertexConsumer solid = buffers.getBuffer(RenderType.solid());
         var player = tremor.client.Subject.of(Minecraft.getInstance());
         Vec3 me = player == null ? null : player.getBoundingBox().getCenter();
-        double far = DepthClient.creatureReach();
+        // As far as the body is drawn this frame, shrinking toward that edge as its cells do.
+        double far = DepthRenderer.reach, from = DepthRenderer.fadeFrom;
         for (long n = DepthTail.first(t, rate); n <= DepthTail.last(t, rate); n++) {
             // Sunk beyond the fog by the end of its life.
             if (!DepthTail.at(n, rate, t, DepthTail.born(n, rate) >= setOff ? chase : scene, vis + 10, block)) {
@@ -97,10 +98,11 @@ final class DepthTailRenderer {
             float ox = (float) (x * block[3] + y * block[4] + z * block[5] - 0.5),
                     oy = (float) (x * block[6] + y * block[7] + z * block[8] - 0.5),
                     oz = (float) (x * block[9] + y * block[10] + z * block[11] - 0.5);
-            turned.set(solid, new double[]{block[3], block[4], block[5]}, new double[]{block[6], block[7], block[8]},
-                    new double[]{block[9], block[10], block[11]});
-            mesh(n).emitLit(turned, ox, oy, oz, 0, light, shade);
             double d = Math.sqrt(d2), ahead = x * look.x() + y * look.y() + z * look.z();
+            turned.set(solid, new double[]{block[3], block[4], block[5]}, new double[]{block[6], block[7], block[8]},
+                    new double[]{block[9], block[10], block[11]}).shrink(ox + 0.5, oy + 0.5, oz + 0.5,
+                    d > from ? DepthRenderer.smooth((far - d) / Math.max(1e-6, far - from)) : 1);
+            mesh(n).emitLit(turned, ox, oy, oz, 0, light, shade);
             double[] b = drawn.body(block[0], block[1], block[2]);
             boolean seen = d < POP_SEEN && d < vis - 1 && ahead >= d * POP_COS && DepthBody.outside(b[0], b[1], b[2]) > 0.9;
             DepthRenderer.note(-1 - (int) Math.floorMod(n, 1 << 20), 0, 0, 0, seen);
