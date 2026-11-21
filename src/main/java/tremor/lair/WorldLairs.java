@@ -1230,8 +1230,9 @@ public final class WorldLairs {
     }
 
     /**
-     * Finger {@code f} breaks away: its cells are emptied (the clients draw it letting go of the heart and withering
-     * down into the floor), torn flesh and grinding rock heard, crumbs of it where it stood.
+     * Finger {@code f} breaks away: its cells are emptied (the clients draw it letting go of the heart and its end,
+     * recoiling into its root or withering: {@code LairGrip}), torn flesh and grinding rock heard, crumbs of it where
+     * it stood.
      */
     static void tear(ServerLevel level, Lair lair, Live live, int f, long now) {
         Grip.Finger finger = live.fingers.get(f);
@@ -1248,7 +1249,7 @@ public final class WorldLairs {
         BlockPos foot = at(lair, last[0], last[1], last[2]);
         level.playSound(null, foot, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 1.6F, 0.8F);
         level.playSound(null, foot, tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.0F, 0.7F);
-        Tremor.LOGGER.info("Lair #{}: finger {} of the grip breaks away and sinks into the floor", lair.id, f + 1);
+        Tremor.LOGGER.info("Lair #{}: finger {} of the grip breaks away from the heart", lair.id, f + 1);
     }
 
     /** Crumbs of {@code state} burst off the block at {@code pos}. */
