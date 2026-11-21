@@ -2,14 +2,12 @@ package tremor.core.shape;
 
 /**
  * The shape of the wasteland's lake drained into the Depth's tunnels ({@code tremor.wasteland.WastelandScene.drain}):
- * where its oil still reaches, the three terraces of the bed it left, and how the last of it goes down once the player
- * is on the shore. Pure numbers, so they can be tested without the game.
+ * where its oil still reaches and the three terraces of the bed it left. Pure numbers, so they can be tested without
+ * the game.
  */
 public final class DrainedBed {
     /** The drained oil reaches this share of its old reach ({@link #outer}). */
     public static final double SHARE = 0.55;
-    /** Ticks the last of the oil holds at its first level (the cover lifts and the player climbs the fissure in them), then sinks over. */
-    public static final int HOLD = 40, SINK_TICKS = 200;
 
     private DrainedBed() {
     }
@@ -88,16 +86,6 @@ public final class DrainedBed {
                 }
             }
         }
-    }
-
-    /**
-     * The last of the oil's level (absolute height) this many ticks after the player came up, the bed at {@code lake}:
-     * just under the upper terrace, sinking quick at first and slowing as it settles, to under its bed's top.
-     */
-    public static double level(int ticks, int lake) {
-        double from = lake + 3.1, to = lake + 0.94;
-        double u = Math.max(0, Math.min(1, (ticks - HOLD) / (double) SINK_TICKS));
-        return from - (from - to) * (1 - (1 - u) * (1 - u));
     }
 
     /** A per-block hash, 0..1 (the wasteland scene's own). */

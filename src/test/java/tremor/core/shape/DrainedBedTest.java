@@ -5,7 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
-/** The drained lake's terraces and the last of its draining ({@link DrainedBed.tide}, {@link WastelandScene.Draining}). */
+/** The drained lake's terraces ({@link DrainedBed#tide}). */
 class DrainedBedTest {
     @Test
     void terracesStepUpFromTheOilToTheOldShore() {
@@ -27,20 +27,6 @@ class DrainedBedTest {
                 assertTrue(middle, "a middle terrace at seed " + seed + " angle " + a);
             }
         }
-    }
-
-    @Test
-    void theOilSinksFromUnderTheUpperTerraceToUnderItsBed() {
-        int lake = 59; // the plain's top, 63, four blocks down
-        double before = Double.MAX_VALUE;
-        for (int t = 0; t <= DrainedBed.HOLD + DrainedBed.SINK_TICKS; t++) {
-            double level = DrainedBed.level(t, lake);
-            assertTrue(level <= before, "never rises");
-            assertTrue(level < lake + DrainedBed.LEVELS[2] / 8.0, "under the upper terrace, where the player comes up");
-            before = level;
-        }
-        assertTrue(DrainedBed.level(DrainedBed.HOLD, lake) > lake + 2.5, "over the middle terrace");
-        assertTrue(before < lake + 1, "gone off the bed at the end");
     }
 
     @Test
