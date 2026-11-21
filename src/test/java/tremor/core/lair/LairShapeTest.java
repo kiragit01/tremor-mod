@@ -149,4 +149,34 @@ class LairShapeTest {
             assertTrue(shape.chased(top[0] + 0.5, top[1], top[2] + 0.5, 6) >= shape.route.size() - 4, "seed " + seed);
         }
     }
+
+    @Test
+    void noFloorByTheWayIsTwoOverTheOneBesideItAndEveryStepUpHasRoomToJump() {
+        int[][] sides = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+        for (long seed = 1; seed <= 40; seed++) {
+            LairShape shape = shape(seed);
+            for (long k : shape.air.keySet()) {
+                int[] c = LairShape.cell(k);
+                int x = c[0], y = c[1], z = c[2];
+                double[] near = shape.nearestRoute(x, y, z);
+                if (shape.air(x, y - 1, z) || !shape.air(x, y + 1, z) || near[1] > 2.5
+                        || y >= -LairShape.BOWL_MOST && x * x + z * z < (LairShape.BOWL_MOST + 6) * (LairShape.BOWL_MOST + 6)) {
+                    continue; // only floors a runner on the way stands on, the bowl apart
+                }
+                int run = 0;
+                while (shape.air(x, y + run, z)) {
+                    run++;
+                }
+                for (int[] d : sides) {
+                    int up = 0;
+                    while (up < run && !shape.air(x + d[0], y + up, z + d[1])) {
+                        up++;
+                    }
+                    assertFalse(up >= 2 && up < run, "seed " + seed + ": a step of " + up + " at " + x + " " + y + " " + z);
+                    assertFalse(up == 1 && run == 2 && shape.air(x + d[0], y + 2, z + d[1]) && !shape.air(x, y + 3, z),
+                            "seed " + seed + ": no room to jump the step at " + x + " " + y + " " + z);
+                }
+            }
+        }
+    }
 }
