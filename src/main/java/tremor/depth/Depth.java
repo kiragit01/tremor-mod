@@ -1779,8 +1779,8 @@ public final class Depth {
         for (int[] c : cells) {
             // a across (level, to the left going in), b up, k in.
             BlockPos pos = mouth.offset(-n[1] * c[0] + n[0] * c[2], c[1], n[0] * c[0] + n[1] * c[2]);
-            if (pos.getY() > SURFACE_Y - 4) {
-                continue; // never out of the water: it stops a few blocks under the surface
+            if (pos.getY() > SURFACE_Y - 4 || pos.getY() < 1) {
+                continue; // never out of the water: it stops a few blocks under the surface (and over the floor)
             }
             // No light in the hole without a thing that gives it: the line's last lantern beside it shows the way.
             BlockState state = c[3] == DepthWall.LIGHT ? Blocks.WATER.defaultBlockState() : WALL[c[3]].defaultBlockState();

@@ -3,6 +3,7 @@
 # new_) against our fog over the pack with the creature drawn to the visibility as before (on: old_), each pair of
 # benches over one and the same frame (the game held still). void_: no creature in sight, so the pair's difference is
 # our fog's shells alone; then the first frame at 40, 46, 52 (its eye), 60 and 66 s (going by), looking the way it comes.
+# After the benches, a few frames of the wall with the hole as packfog2.txt takes them (wall_).
 # Run alone: mc-client.sh exclusive / release-exclusive round it.
 # Run: TREMOR_AUTOTEST_RD=32 tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=packfog2-bench.txt -Ptremor_autotest_timeout=1500 -Ptremor_shaders=true
 cmd gamerule sendCommandFeedback false
@@ -97,6 +98,36 @@ wait 20
 bench old_66 100
 config client:effects.packWaterFog false
 still off
+cmd tremor depth leave
+wait 100
+log --- then the wall with the hole as packfog2.txt films it (seed 7, the wall facing -z): its rim, after
+cmd tremor depth tunnels 7
+wait 60
+waitchunks 2400
+wait 40
+look 180 0
+wait 10
+cmd tp @s ^ ^ ^-87
+wait 40
+screenshot wall_090
+cmd tp @s ^ ^ ^20
+wait 30
+screenshot wall_070
+cmd tp @s ^ ^ ^40
+wait 30
+look 140 0
+wait 20
+screenshot wall_030_left
+look 220 0
+wait 20
+screenshot wall_030_right
+look 180 0
+wait 5
+cmd tp @s ^ ^ ^15
+wait 30
+look 230 0
+wait 20
+screenshot wall_015_right
 cmd tremor depth leave
 wait 100
 quit
