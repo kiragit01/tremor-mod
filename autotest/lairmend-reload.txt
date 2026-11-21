@@ -1,0 +1,60 @@
+# lairmend (2026-11-21): a lair's grip after the game was closed and opened again, on the test bed lair a run before
+# left (lairmend-grip.txt: finger 2 a stone claw, the others standing; or lairmend-old.txt, run on a build that still
+# had the grip's blocks: the same, kept the old way). Nothing is made anew: the lair is looked at as it was kept. An old
+# one has its grip read off its blocks once (the game log: "its grip read off its old blocks"), then no block of its grip
+# is left in any of its cells; the stone claw is drawn as stone (r_grip, from the side the grip is open to) and keeps
+# the player off (walked into from 2 blocks out: the feet's place told).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmend-reload.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+config client:effects.gripEnding PETRIFY
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd tp @s 650.5 52 628.5
+wait 60
+waitchunks
+cmd kill @e[type=tremor:mini_tremor]
+log --- no block of the grip in any of its cells (points and roots of the three fingers)
+cmd execute if block 648 54 631 tremor:lair_grip run say FAIL-grip-block-finger-1
+cmd execute if block 648 53 631 tremor:lair_grip run say FAIL-grip-block-finger-1
+cmd execute if block 648 52 631 tremor:lair_grip run say FAIL-grip-block-finger-1
+cmd execute if block 649 52 631 tremor:lair_grip run say FAIL-grip-block-finger-1
+cmd execute if block 650 52 631 tremor:lair_grip run say FAIL-grip-block-finger-1
+cmd execute if block 648 55 629 tremor:lair_grip run say FAIL-grip-block-finger-2
+cmd execute if block 648 54 629 tremor:lair_grip run say FAIL-grip-block-finger-2
+cmd execute if block 648 53 629 tremor:lair_grip run say FAIL-grip-block-finger-2
+cmd execute if block 648 52 629 tremor:lair_grip run say FAIL-grip-block-finger-2
+cmd execute if block 648 52 628 tremor:lair_grip run say FAIL-grip-block-finger-2
+cmd execute if block 646 55 629 tremor:lair_grip run say FAIL-grip-block-finger-3
+cmd execute if block 646 54 629 tremor:lair_grip run say FAIL-grip-block-finger-3
+cmd execute if block 646 53 629 tremor:lair_grip run say FAIL-grip-block-finger-3
+cmd execute if block 646 52 629 tremor:lair_grip run say FAIL-grip-block-finger-3
+cmd execute if block 645 52 629 tremor:lair_grip run say FAIL-grip-block-finger-3
+cmd execute unless block 648 53 629 tremor:lair_grip unless block 648 53 631 tremor:lair_grip unless block 646 53 629 tremor:lair_grip run say ok-no-grip-blocks
+log --- the grip as it is drawn (finger 2 at the right, a claw)
+hud off
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+wait 20
+screenshot r_grip
+hud on
+log --- the claw of finger 2 walked into from 2 blocks out: stopped at its side
+cmd tp @s 649.86 52 628.14 45 10
+wait 10
+hold forward 12
+wait 10
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Pos
+cmd gamerule sendCommandFeedback false
+log --- done

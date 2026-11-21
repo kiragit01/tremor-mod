@@ -1283,6 +1283,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowWave;
         public final ModConfigSpec.BooleanValue hollowVein;
         public final ModConfigSpec.EnumValue<GripEnding> gripEnding;
+        public final ModConfigSpec.BooleanValue packWaterFog;
         public final ModConfigSpec.DoubleValue rustleVolume;
         public final ModConfigSpec.DoubleValue silenceFloor;
         public final ModConfigSpec.DoubleValue heartbeatVolume;
@@ -1392,6 +1393,11 @@ public final class TremorConfig {
                             "settling over a raw wound that oozes oil; wither (a spare): its light dies, it dries from the",
                             "tip down, cracks along its length and falls apart in pieces that sink into the oil floor")
                     .translation(KEY + "effects.gripEnding").defineEnum("gripEnding", GripEnding.PETRIFY);
+            packWaterFog = b.comment("Under a shader pack, lay the mod's own fog over the Depth's water as well: none close",
+                            "by, all of it toward the edge of sight, so the creature's far side is never seen being drawn",
+                            "in. Off: only the pack's own water fog. The black inside the oil is laid either way; without",
+                            "a shader pack this changes nothing")
+                    .translation(KEY + "effects.packWaterFog").define("packWaterFog", false);
             b.pop();
 
             b.comment("Sounds of the entity").translation(KEY + "sound").push("sound");

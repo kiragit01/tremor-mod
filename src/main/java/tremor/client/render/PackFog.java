@@ -30,6 +30,10 @@ import org.lwjgl.opengl.GL11;
  * blue haze, dulled its eye and covered the pack's light in the near water (the owner); the depth it gives is the
  * scene's main effect, so toward the edge it is as thick as the game's or thicker, and the creature's far edge, where
  * its copies are left out, is never seen.
+ * <p>
+ * The Depth's water is laid only behind the client's switch {@code effects.packWaterFog}, off by default: with
+ * Complementary our fog showed wrong in the water, so the pack's own water fog alone (the owner, 2026-11-21). The
+ * oil's inside is laid either way.
  */
 public final class PackFog {
     /** The Depth's haze under a pack: none over this share of the visibility, all of it from this share on. */
@@ -48,7 +52,8 @@ public final class PackFog {
             // The fog the terrain was drawn with this frame, where it is the mod's own.
             Camera camera = event.getCamera();
             water = tremor.client.depth.DepthClient.underWater(camera);
-            wanted = ShaderPack.active() && (water || tremor.client.OilClient.cameraInOil(camera));
+            wanted = ShaderPack.active() && (water ? tremor.config.TremorConfig.CLIENT.packWaterFog.get()
+                    : tremor.client.OilClient.cameraInOil(camera));
             if (wanted) {
                 start = RenderSystem.getShaderFogStart();
                 end = RenderSystem.getShaderFogEnd();

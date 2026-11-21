@@ -138,6 +138,18 @@ class VeinWebTest {
     }
 
     @Test
+    void aTexelsLightLevelIsTheSameWithItsPairLookedUp() {
+        for (int own = 0; own < 256; own++) {
+            int texel = own << 12 | 5 << 4 | 3 | 0x7F << 20; // a texel's place and lag do not count
+            for (double t = -0.05; t < 1.05; t += 0.0137) {
+                for (double strength = 0.4; strength <= 1; strength += 0.07) {
+                    assertEquals(VeinWeb.level(t, VeinWeb.n(texel), strength), VeinWeb.level(t, texel, strength));
+                }
+            }
+        }
+    }
+
+    @Test
     void theWayAtATexelFollowsTheSlopeAcrossTheCell() {
         PathMap heart = PathMap.walk(WAY, -2, -1, -2, 30, 4, 2, -1, 1, 0); // a heart in the rock at the way's end
         VeinWeb.Face floor = new VeinWeb.Face(VeinWeb.key(10, 0, 0, 1), VeinWeb.texels(WAY, 10, 0, 0, 1, 1));

@@ -103,6 +103,7 @@
   "tremor.configuration.effects.gripEnding.petrify": "Каменеет на месте",
   "tremor.configuration.effects.gripEnding.recoil": "Рвётся назад в свой корень",
   "tremor.configuration.effects.gripEnding.wither": "Засыхает и рассыпается",
+  "tremor.configuration.effects.packWaterFog": "Свой туман мода в воде Глубины под шейдер-паком",
   "tremor.configuration.sound": "Звук",
   "tremor.configuration.sound.rustleVolume": "Громкость шороха",
   "tremor.configuration.sound.silenceFloor": "Громкость мира в тишине",

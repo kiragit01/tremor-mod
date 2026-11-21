@@ -484,4 +484,19 @@ public final class VeinWeb {
         int level = PulseShade.shade(t, n, strength, false);
         return level > 2 && strength < DIM ? level - 2 : level;
     }
+
+    /** As {@link #level(double, double, double)} for {@code texel}'s own number, which of its pair it takes looked up. */
+    public static int level(double t, int texel, double strength) {
+        int level = PulseShade.shade(t, n(texel), strength, false, ODD[texel >> 12 & 255]);
+        return level > 2 && strength < DIM ? level - 2 : level;
+    }
+
+    /** {@link PulseShade#odd} of each of the 256 own numbers a texel can have (costly worked out texel by texel). */
+    private static final boolean[] ODD = new boolean[256];
+
+    static {
+        for (int k = 0; k < 256; k++) {
+            ODD[k] = PulseShade.odd(n(k << 12));
+        }
+    }
 }

@@ -69,6 +69,10 @@ public final class LairClient {
         game.addListener(LairKnots::onRenderLevelStage);
         game.addListener(AvalancheClient::onClientTick);
         game.addListener(AvalancheClient::onCameraAngles);
+        game.addListener(GripTouch::onPlayerTickPost);
+        game.addListener(GripTouch::onInteraction);
+        game.addListener(GripTouch::onHighlight);
+        game.addListener(GripTouch::onClientTick);
     }
 
     public static void accept(TremorLairPayload p) {
@@ -83,7 +87,10 @@ public final class LairClient {
                     LAIRS.put(p.id(), new Seen(p, level));
                 }
             }
-            case TremorLairPayload.GONE -> LAIRS.remove(p.id());
+            case TremorLairPayload.GONE -> {
+                LAIRS.remove(p.id());
+                WorldLairClient.KNOWN.remove(p.id()); // a lair in the world forgotten: its veins, heart and grip go
+            }
             case TremorLairPayload.HEART -> WorldLairClient.accept(p);
             case TremorLairPayload.SINK -> {
                 sinking = true;
