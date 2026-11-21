@@ -1,0 +1,43 @@
+# proto/lairfix item 2: the lair's web where its rock is gone or a structure stands in it. A lair made under a flat
+# meadow (its mouth at 600 101 600, seed 7); in its bowl a hole is cleared in the floor (as a natural cave cutting into
+# it would) and two blocks of mossy cobblestone are set on the floor beside it (a structure standing in it). Stills
+# from over them, with night vision (j_*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairfix-web.txt -Ptremor_autotest_timeout=1500
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd fill 540 60 540 660 69 660 minecraft:stone
+cmd fill 540 70 540 660 79 660 minecraft:stone
+cmd fill 540 80 540 660 89 660 minecraft:stone
+cmd fill 540 90 540 660 96 660 minecraft:stone
+cmd fill 540 97 540 660 99 660 minecraft:dirt
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+wait 20
+cmd tremor worldlair make 600 101 600 7
+cmd kill @e[type=item]
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+wait 100
+log --- a hole in the bowl's floor (its rock gone, as a natural cave cutting into it), mossy cobblestone standing on it
+cmd fill 598 98 603 599 98 603 minecraft:air
+cmd fill 598 99 602 599 99 602 minecraft:mossy_cobblestone
+wait 60
+cmd tp @s 598.5 103.5 607.5 180 53
+wait 40
+screenshot j_south
+cmd tp @s 603.5 103 602.5 90 55
+wait 40
+screenshot j_east
+quit

@@ -52,6 +52,7 @@ public final class SinkOverlay {
     /** Mod bus: the layer goes right above vanilla's camera overlays. */
     public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
         event.registerAbove(VanillaGuiLayers.CAMERA_OVERLAYS, ID, SinkOverlay::render);
+        event.registerAbove(ID, tremor.client.depth.BendsOverlay.ID, tremor.client.depth.BendsOverlay::render);
     }
 
     private static void render(GuiGraphics graphics, DeltaTracker delta) {
@@ -71,7 +72,7 @@ public final class SinkOverlay {
         }
         // The same shade closes in on a swimmer sick with decompression in the Depth, never as far as a hole closing.
         double sink = Math.max(HollowSink.at(delta.getGameTimeDeltaPartialTick(false)),
-                BENDS_SHADE * tremor.client.depth.DepthClient.bends());
+                BENDS_SHADE * tremor.client.depth.BendsOverlay.shown()); // eased: no jump at a shelter
         if (SinkCurve.edge(sink) < INVISIBLE) {
             return;
         }

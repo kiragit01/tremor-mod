@@ -76,6 +76,27 @@ final class TrialTone {
     }
 
     /**
+     * The creature's passing loop ({@code TrialCue.LEVIATHAN_PASS}) is one swell in a file of {@code PASS_FILE}
+     * seconds, within 6 dB of its loudest from {@code PASS_LOUD_FROM} to {@code PASS_LOUD_TO} (measured on all three
+     * variants); looped alone it died away while the long body still went by. More takes of it, each looping, begin
+     * {@code PASS_TAKES} seconds after the first, so one of them is always that loud while the body is near.
+     */
+    static final double PASS_FILE = 14.5, PASS_LOUD_FROM = 3, PASS_LOUD_TO = 8.5;
+    static final double[] PASS_TAKES = {4.7, 9.6};
+
+    /** How many takes of the passing loop are at their loudest {@code s} seconds after the first began. */
+    static int passLoud(double s) {
+        int loud = 0;
+        for (int n = -1; n < PASS_TAKES.length; n++) {
+            double in = s - (n < 0 ? 0 : PASS_TAKES[n]);
+            if (in >= 0 && in % PASS_FILE >= PASS_LOUD_FROM && in % PASS_FILE <= PASS_LOUD_TO) {
+                loud++;
+            }
+        }
+        return loud;
+    }
+
+    /**
      * The Depth's creature hunting, its head {@code distance} blocks off: quiet at the distance it keeps, and
      * swelling steeply as it closes, so the ear can tell the one from the other.
      */
