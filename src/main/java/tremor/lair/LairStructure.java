@@ -243,7 +243,6 @@ public final class LairStructure extends Structure {
                     return;
                 }
                 BlockState was = level.getBlockState(pos);
-                boolean wet = !was.getFluidState().isEmpty();
                 // The ground as generation left it, whatever it is (terracotta, mud, tuff...), but what holds things.
                 if (!carvable(level, pos, was)) {
                     return;
@@ -254,15 +253,10 @@ public final class LairStructure extends Structure {
                     }
                     return;
                 }
-                // As WorldLairs.carve: what would flow or fall in is sealed, a hole under a floor floored, the rest
-                // the ground as it is, black where the oil has soaked it.
-                boolean floor = shape.air(c[0], c[1] + 1, c[2]);
-                boolean open = !wet && was.getCollisionShape(level, pos).isEmpty();
-                if (wet || was.getBlock() instanceof net.minecraft.world.level.block.FallingBlock
-                        || open && floor && c[1] < -3
-                        || !open && !was.is(TremorBlocks.OILED_STONE.get())
-                        && WorldLairs.oiled(shape, seed, c[0], c[1], c[2], cells.zones[i], floor)) {
-                    level.setBlock(pos, oiled, Block.UPDATE_CLIENTS);
+                // As WorldLairs.carve: its seal and walls whole under the mouth's level, the world's caves built up there.
+                BlockState now = WorldLairs.seal(level, pos, was, shape, seed, c, cells.zones[i], i >= cells.seal);
+                if (now != null) {
+                    level.setBlock(pos, now, Block.UPDATE_CLIENTS);
                 }
             });
             BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();

@@ -180,12 +180,13 @@ public final class WorldLairs {
         /** The chunks it reaches, and those of them it holds loaded itself. */
         final List<net.minecraft.world.level.ChunkPos> chunks = new ArrayList<>(), held = new ArrayList<>();
         /**
-         * Its cells once its chunks are in: the walls first, then the air from the heart's cave outward, the mouth
-         * last; and for each wall the part of the lair it stands by (as {@link LairShape#air} names it).
+         * Its cells once its chunks are in: its seal, its walls, then the air from the heart's cave outward, the mouth
+         * last ({@link tremor.core.lair.LairCells}); and for each the part of the lair it stands by (as
+         * {@link LairShape#air} names it).
          */
         long[] cells;
         int[] zones;
-        int walls, at, waited, carved, ticks;
+        int seal, walls, at, waited, carved, ticks;
         long nanos, worst;
 
         Forming(ServerLevel level, Lair lair, boolean force) {
@@ -396,38 +397,23 @@ public final class WorldLairs {
      */
     private static String plan(Forming f) {
         LairShape shape = shape(f.lair);
-        Map<Long, Integer> walls = new HashMap<>();
-        int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
-            int[] c = LairShape.cell(e.getKey());
-            for (int[] s : sides) {
-                long n = LairShape.key(c[0] + s[0], c[1] + s[1], c[2] + s[2]);
-                if (!shape.air.containsKey(n)) {
-                    // By the heart's cave before any other part; else by the deepest it touches.
-                    walls.merge(n, e.getValue(), Math::min);
-                }
-            }
-        }
+        tremor.core.lair.LairCells cells = new tremor.core.lair.LairCells(shape);
+        f.cells = java.util.Arrays.copyOf(cells.cells, cells.cells.length);
+        f.zones = java.util.Arrays.copyOf(cells.zones, cells.zones.length);
+        f.seal = cells.seal;
+        f.walls = cells.walls;
         List<Map.Entry<Long, Integer>> air = new ArrayList<>(shape.air.entrySet());
         air.sort(Map.Entry.comparingByValue());
-        f.cells = new long[walls.size() + air.size()];
-        f.zones = new int[f.cells.length];
-        int i = 0;
-        for (Map.Entry<Long, Integer> e : walls.entrySet()) {
-            f.cells[i] = e.getKey();
-            f.zones[i++] = e.getValue();
-        }
-        f.walls = i;
-        for (Map.Entry<Long, Integer> e : air) {
-            f.cells[i] = e.getKey();
-            f.zones[i++] = e.getValue();
+        for (int i = 0; i < air.size(); i++) {
+            f.cells[f.walls + i] = air.get(i).getKey();
+            f.zones[f.walls + i] = air.get(i).getValue();
         }
         if (f.force) {
             return null;
         }
-        int wet = 0;
+        int wet = 0, open = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (i = 0; i < f.cells.length; i++) {
+        for (int i = 0; i < f.cells.length; i++) {
             int[] c = LairShape.cell(f.cells[i]);
             pos.set(f.lair.x + c[0], f.lair.y + c[1], f.lair.z + c[2]);
             if (f.level.isOutsideBuildHeight(pos) || !f.level.getWorldBorder().isWithinBounds(pos)) {
@@ -462,17 +448,67 @@ public final class WorldLairs {
             }
             return;
         }
-        LairShape shape = shape(f.lair);
-        boolean floor = shape.air(c[0], c[1] + 1, c[2]);
-        boolean wet = !was.getFluidState().isEmpty(), open = !wet && was.getCollisionShape(f.level, pos).isEmpty();
-        // What would flow or fall into the lair is sealed off; a hole under its floor is floored; the rest is
-        // the ground as it was, black where the oil has soaked it.
-        if (wet || was.getBlock() instanceof net.minecraft.world.level.block.FallingBlock || open && floor && c[1] < -3
-                || !open && !was.is(TremorBlocks.OILED_STONE.get())
-                && oiled(shape, f.lair.seed, c[0], c[1], c[2], f.zones[i], floor)) {
-            f.level.setBlock(pos, TremorBlocks.OILED_STONE.get().defaultBlockState(), FLAGS);
+        BlockState now = seal(f.level, pos, was, shape(f.lair), f.lair.seed, c, f.zones[i], i >= f.seal);
+        if (now != null) {
+            f.level.setBlock(pos, now, FLAGS);
             f.carved++;
         }
+    }
+
+    /**
+     * What a cell of a lair's walls ({@code wall}) or of its seal round them becomes as it forms, or null: it stays as
+     * it is. Under the mouth's level its rock is whole and its own (the owner, 2026-11-21): the world's cave or ravine
+     * air there, water or lava, and what of the world is not a whole block (a plant, pointed dripstone, moss, lichen, a
+     * vine, a cobweb: left in its walls they stood stuck in them) is built up with the ground's own block beside it; of
+     * the walls themselves, what would flow or fall in and the floor under its air are sealed with oiled stone, and the
+     * rest is the ground as it was, black where the oil has soaked it. Never what the player made, nor a thing that
+     * holds things (not {@link #natural}). {@code LairStructure} carves by the same rule.
+     */
+    static BlockState seal(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState was, LairShape shape,
+                           long seed, int[] c, int zone, boolean wall) {
+        boolean wet = !was.getFluidState().isEmpty();
+        boolean loose = !wet && !was.isCollisionShapeFullBlock(level, pos); // air, or a thing not a whole block
+        boolean falling = was.getBlock() instanceof net.minecraft.world.level.block.FallingBlock;
+        boolean under = c[1] < 0;
+        BlockState oiled = TremorBlocks.OILED_STONE.get().defaultBlockState();
+        if (!wet && !was.isAir() && !natural(was) && !(loose && plant(was))) {
+            return null;
+        }
+        if (!wall) {
+            return under && (wet || loose) ? ground(level, pos) : null;
+        }
+        boolean floor = shape.air(c[0], c[1] + 1, c[2]);
+        if (wet || falling || under && loose && floor) {
+            return oiled;
+        }
+        boolean soaked = !was.is(TremorBlocks.OILED_STONE.get()) && oiled(shape, seed, c[0], c[1], c[2], zone, floor);
+        if (under && loose) {
+            return soaked ? oiled : ground(level, pos);
+        }
+        return soaked && !loose ? oiled : null;
+    }
+
+    /** A plant of the world's own, not a whole block (a small dripleaf, an azalea, a spore blossom...). */
+    private static boolean plant(BlockState state) {
+        return state.getBlock() instanceof net.minecraft.world.level.block.BushBlock || state.is(Blocks.BIG_DRIPLEAF)
+                || state.is(Blocks.BIG_DRIPLEAF_STEM) || state.is(Blocks.SPORE_BLOSSOM);
+    }
+
+    /**
+     * The ground's own stone or earth beside {@code pos} (dirt for grass; never an ore, nor anything that falls), or the
+     * stone of its depth.
+     */
+    static BlockState ground(net.minecraft.world.level.LevelReader level, BlockPos pos) {
+        for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
+            BlockState there = level.getBlockState(pos.relative(d));
+            if (there.is(BlockTags.BASE_STONE_OVERWORLD)) {
+                return there;
+            }
+            if (there.is(BlockTags.DIRT) && there.isCollisionShapeFullBlock(level, pos.relative(d))) {
+                return Blocks.DIRT.defaultBlockState();
+            }
+        }
+        return (pos.getY() < 0 ? Blocks.DEEPSLATE : Blocks.STONE).defaultBlockState();
     }
 
     /**
@@ -2396,6 +2432,9 @@ public final class WorldLairs {
                         || below.isAir() || !level.getBlockState(top.above()).isAir() && !level.getBlockState(top.above())
                         .is(BlockTags.REPLACEABLE)) {
                     continue;
+                }
+                if (level.getBlockState(top.above(2)).is(level.getBlockState(top.above()).getBlock())) {
+                    level.setBlock(top.above(2), Blocks.AIR.defaultBlockState(), FLAGS); // a tall plant's upper half
                 }
                 level.setBlock(top.above(), Blocks.AIR.defaultBlockState(), FLAGS);
                 level.setBlock(under, state, FLAGS);
