@@ -55,8 +55,8 @@ final class LairMend {
 
     /**
      * Whether a block of {@code state} broken at {@code pos} is a heart's cave's own: of its ground, the ground's own
-     * stuff ({@link WorldLairs#natural}); in its air, only the socket's stone and flesh (neither can be carried off:
-     * both give cobbled deepslate), anything else there was brought.
+     * stuff ({@link WorldLairs#natural}); in its air, only its socket's stone and flesh where the socket stands (neither
+     * can be carried off: both give cobbled deepslate), anything else there was brought (or laid by its closing).
      */
     static boolean swallows(ServerLevel level, BlockPos pos, BlockState state) {
         return WorldLairs.natural(state) && in(level, pos, true, true) || (state.is(TremorBlocks.OILED_STONE.get())
@@ -65,7 +65,7 @@ final class LairMend {
 
     /**
      * Whether {@code pos} is of the heart's cave of a formed lair ({@code alive}: of one alive, not spent): of its ground
-     * ({@code ground}), else of its air.
+     * ({@code ground}), else of its socket.
      */
     private static boolean in(ServerLevel level, BlockPos pos, boolean ground, boolean alive) {
         for (Lair lair : WorldLairData.get(level).lairs()) {
@@ -74,7 +74,8 @@ final class LairMend {
             }
             LairShape shape = WorldLairs.shape(lair);
             int x = pos.getX() - lair.x, y = pos.getY() - lair.y, z = pos.getZ() - lair.z;
-            if (ground ? shape.heartGround(x, y, z) : shape.heartAir(x, y, z)) {
+            if (ground ? shape.heartGround(x, y, z)
+                    : shape.socket.stream().anyMatch(c -> c[0] == x && c[1] == y && c[2] == z)) {
                 return true;
             }
         }
