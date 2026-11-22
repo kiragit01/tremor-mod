@@ -137,6 +137,9 @@ public final class WorldLairs {
         long waveAt, reopenAt;
         /** When a small one may come out next while a crack stands open ({@link RaidRules#TRICKLE_EVERY}). */
         long trickleAt;
+        /** The raid's bar on its players' screens ({@link #bar}), and till when it is kept once the raid is over. */
+        net.minecraft.server.level.ServerBossEvent bar;
+        long barUntil;
         /** The finger broken away last (the node drops out through its gap). */
         int lastGone = -1;
         /** How many players were in the raid as the wave on began ({@link RaidRules#crowd}), and when that wave began. */
@@ -946,6 +949,37 @@ public final class WorldLairs {
             default -> {
             }
         }
+        bar(level, lair, live, now);
+    }
+
+    /** The raid's bar is kept this long after the raid (ticks): the grip gone, it empties and fades on the screens. */
+    static final int BAR_AFTER = 40;
+
+    /**
+     * The raid's bar over the screens of those in it (the owner, 2026-11-22: a progress bar for the lair once touched,
+     * showing well what is mended or fed back): a boss bar each client draws as the grip itself
+     * ({@code tremor.client.lair.LairBar}), its progress the fingers still standing. Kept a moment after the node falls
+     * out, for the grip to empty and fade; gone at once when the raid fails.
+     */
+    private static void bar(ServerLevel level, Lair lair, Live live, long now) {
+        if (live.phase == Phase.RAID && live.cracks != null) {
+            if (live.bar == null) {
+                live.bar = new net.minecraft.server.level.ServerBossEvent(Component.translatable("tremor.lair.bar"),
+                        net.minecraft.world.BossEvent.BossBarColor.RED, net.minecraft.world.BossEvent.BossBarOverlay.PROGRESS);
+            }
+            List<ServerPlayer> in = party(level, lair, live);
+            for (ServerPlayer p : List.copyOf(live.bar.getPlayers())) {
+                if (!in.contains(p)) {
+                    live.bar.removePlayer(p);
+                }
+            }
+            in.forEach(live.bar::addPlayer);
+            live.bar.setProgress(1 - broken(live) / (float) Math.max(1, live.cracks.length));
+            live.barUntil = now + BAR_AFTER;
+        } else if (live.bar != null && (live.phase != Phase.LOOSE && live.phase != Phase.ESCAPE || now >= live.barUntil)) {
+            live.bar.removeAllPlayers();
+            live.bar = null;
+        }
     }
 
     /**
@@ -1049,6 +1083,10 @@ public final class WorldLairs {
 
     /** No player near any more: its sleepers go (nobody sees), what it was doing is dropped. */
     private static void forget(Live live) {
+        if (live.bar != null) {
+            live.bar.removeAllPlayers();
+            live.bar = null;
+        }
         for (SleeperEntity sleeper : live.sleepers) {
             sleeper.discard();
         }
@@ -3734,6 +3772,16 @@ public final class WorldLairs {
             long now = level.getGameTime();
             if (live.side < 0 || !live.cracks[live.side].open()) {
                 int f = live.side >= 0 ? live.side : nearestFinger(lair[0], live, player);
+                if (f < 0) { // none standing whole: one fed back, its crack open already, is struck on
+                    for (int g = 0; g < live.cracks.length && f < 0; g++) {
+                        f = live.cracks[g].open() && !live.cracks[g].gone() ? g : -1;
+                    }
+                    if (f < 0) {
+                        break;
+                    }
+                    live.side = f;
+                    continue;
+                }
                 live.side = f;
                 split(level, lair[0], live, f);
                 while (live.cracks[f].run()) {

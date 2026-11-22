@@ -1,0 +1,261 @@
+package tremor.client.lair;
+
+import java.util.IdentityHashMap;
+import java.util.Map;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
+import tremor.core.lair.Grip;
+import tremor.core.lair.RaidRules;
+
+/**
+ * The raid's bar (the owner, 2026-11-22: a progress bar for the lair once it is touched, that shows it well when
+ * something is mended or fed back; striking, not cheap, in the mod's own look; then: not so even, and mending the
+ * other way, left to right): the server's boss bar of a raid ({@code tremor.lair.WorldLairs#bar}) drawn in its place
+ * as the grip itself, in hard pixels on the bar's own grid and the veins' own colours. A ragged cord of the heart's
+ * flesh, thicker and thinner along it, lighter on top and darker under, its own for each lair; a piece of it for each
+ * finger of the grip, torn notches between. A finger's crack runs through its piece as down the finger, its points
+ * bursting into black from the piece's right end (the tip) on, the one to strike lit by the heart and splitting as it
+ * is struck; so what stands is on the left, as vanilla's bars, and what is mended grows back left to right, lit and
+ * darkening. A finger broken away is dead ash, darker than the flesh (the owner: a broken one's grey was too bright),
+ * crumbled away only the dark; fed back, it grows in from the left behind a lit edge; breaking away, it flashes and
+ * dies down to ash. Every change goes through the palettes pixel by pixel, never one flat colour (the owner: the
+ * flashes were all one tone). With each beat of the heart its light runs out through the flesh from the middle, a
+ * shade lighter and the veins lit, and the cord swells a pixel where it passes. It comes in over half a second as the raid begins
+ * and goes out once the grip is gone. Render thread.
+ */
+public final class LairBar {
+    private static final String KEY = "tremor.lair.bar";
+    /** The bar's box (vanilla's is 182 by 5; the rows past 5 go below vanilla's spacing) and the cord's middle row. */
+    private static final int W = 182, H = 9, MID = 4;
+    /** The veins' own colours (lair_vein, its dim and lit looks), the oil's black, a stone claw's grey: dark to light. */
+    private static final int[] FLESH = {0x1e060a, 0x2c080e, 0x3a0a12, 0x4a0e18},
+            DIM = {0x4a0e18, 0x5c141e, 0x6e1620, 0x8c1e28},
+            LIT = {0x8c1e28, 0xb02834, 0xd64642, 0xe86e5c},
+            OIL = {0x030304, 0x050507, 0x07070a, 0x0a0a0e},
+            ASH = {0x111012, 0x161518, 0x1c1a1e, 0x221f24};
+    private static final int RIM = 0x0b0809;
+    /** A beat's light runs out from the middle this fast (pixels a tick), this long a tail (pixels); it swells the
+     * cord within SWELL pixels behind its front. */
+    private static final double BEAT_SPEED = 9, BEAT_TAIL = 14, SWELL = 6;
+    /** How long a mend, a finger fed back and one breaking away show (ticks); the bar's coming in and going out. */
+    private static final double MEND_TICKS = 14, REVIVE_TICKS = 18, BREAK_TICKS = 10, FADE_IN = 10, FADE_OUT = 30;
+
+    /** What a lair's bar keeps between frames: how each finger stood, and when it last changed and how. */
+    private static final class State {
+        final int more;
+        final int[] points;
+        final double[] health, changedAt, from;
+        final boolean[] gone;
+        double firstAt = Double.NaN, emptyAt = Double.NaN;
+
+        State(int more, int[] points) {
+            this.more = more;
+            this.points = points;
+            int n = points.length;
+            health = new double[n];
+            changedAt = new double[n];
+            from = new double[n];
+            gone = new boolean[n];
+            java.util.Arrays.fill(changedAt, -1e9);
+            java.util.Arrays.fill(health, -1); // not seen yet: no change to show
+        }
+    }
+
+    private static final Map<WorldLairClient.Known, State> STATES = new IdentityHashMap<>();
+
+    private LairBar() {
+    }
+
+    /** A boss bar is drawn: ours is drawn here instead, with its name over it as vanilla's. */
+    static void onBossBar(CustomizeGuiOverlayEvent.BossEventProgress event) {
+        if (!(event.getBossEvent().getName().getContents() instanceof TranslatableContents t) || !KEY.equals(t.getKey())) {
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
+        WorldLairClient.Known known = null;
+        for (WorldLairClient.Known k : WorldLairClient.KNOWN.values()) {
+            if (k.level == mc.level && k.near(mc.player.getX(), mc.player.getY(), mc.player.getZ(), 24)) {
+                known = k;
+                break;
+            }
+        }
+        if (known == null) {
+            return; // not one this client knows: vanilla's bar
+        }
+        event.setCanceled(true);
+        event.setIncrement(event.getIncrement() + H - 5);
+        STATES.keySet().removeIf(k -> k.level != mc.level || !WorldLairClient.KNOWN.containsValue(k));
+        State state = STATES.get(known);
+        if (state == null || state.more != known.more) { // its grip grew a finger, or came back as its own
+            java.util.List<Grip.Finger> fingers = Grip.fingers(known.shape(), known.seed, known.more);
+            int[] points = new int[fingers.size()];
+            for (int f = 0; f < points.length; f++) {
+                points[f] = Math.max(1, fingers.get(f).points().size());
+            }
+            state = new State(known.more, points);
+            STATES.put(known, state);
+        }
+        double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        draw(event.getGuiGraphics(), mc.font, event.getX(), event.getY() - 2, known, state, now,
+                event.getBossEvent().getName());
+    }
+
+    private static void draw(GuiGraphics g, Font font, int x, int y, WorldLairClient.Known known, State s, double now,
+                             Component name) {
+        long bits = known.gripState, seed = known.seed;
+        int n = s.points.length;
+        boolean allGone = true;
+        for (int f = 0; f < n; f++) {
+            boolean gone = Grip.gone(bits, f);
+            double health = health(bits, f, s.points[f]);
+            allGone &= gone;
+            if (s.health[f] >= 0 && (health != s.health[f] || gone != s.gone[f])) {
+                s.from[f] = s.health[f];
+                s.changedAt[f] = now;
+            }
+            s.health[f] = health;
+            s.gone[f] = gone;
+        }
+        if (Double.isNaN(s.firstAt)) {
+            s.firstAt = now;
+        }
+        s.emptyAt = allGone ? Double.isNaN(s.emptyAt) ? now : s.emptyAt : Double.NaN;
+        double alpha = Math.min(1, (now - s.firstAt) / FADE_IN)
+                * (Double.isNaN(s.emptyAt) ? 1 : Math.max(0, 1 - (now - s.emptyAt) / FADE_OUT));
+        if (alpha <= 0.02) {
+            return;
+        }
+        int a = (int) Math.round(255 * alpha) << 24;
+        g.drawString(font, name, x + W / 2 - font.width(name) / 2, y - 9, 0xFFFFFF | a); // clear of the cord's lumps
+        double sinceBeat = known.sinceBeat(now), middle = W / 2.0;
+        // Where each finger's piece starts along the cord (its notch before it).
+        int inner = W - 2;
+        int[] start = new int[n + 1];
+        for (int f = 0; f < n; f++) {
+            start[f + 1] = start[f] + inner / n + (f < inner % n ? 1 : 0);
+        }
+        for (int c = 0; c < W; c++) {
+            // The cord's own ragged thickness here, and a pixel more where a beat's light is passing.
+            double behind = sinceBeat * BEAT_SPEED - Math.abs(c + 0.5 - middle);
+            int swell = behind >= 0 && behind < SWELL ? 1 : 0;
+            int top = MID - 2 - lump(seed, c, 0) - swell, bottom = MID + 2 + lump(seed, c, 1) + swell;
+            for (int v = Math.max(0, top - 1); v <= Math.min(H - 1, bottom + 1); v++) {
+                boolean edge = v < top || v > bottom || c == 0 || c == W - 1;
+                int colour;
+                if (edge) {
+                    colour = RIM;
+                } else {
+                    int u = c - 1, f = 0;
+                    while (f < n - 1 && u >= start[f + 1]) {
+                        f++;
+                    }
+                    // A torn notch between two pieces, wandering a pixel either way row by row.
+                    int notch = f < n - 1 ? start[f + 1] + (int) (mix(seed + 13L * f, v, 0) % 3) - 1 : Integer.MAX_VALUE;
+                    int before = f > 0 ? start[f] + (int) (mix(seed + 13L * (f - 1), v, 0) % 3) - 1 : Integer.MIN_VALUE;
+                    if (u == notch || u == before) {
+                        colour = RIM;
+                    } else {
+                        if (u < before) {
+                            f--; // the notch wandered right: this column is still the piece before's
+                        }
+                        int w = start[f + 1] - start[f];
+                        colour = flesh(f, (u - start[f] + 0.5) / w, u - start[f], w, v, v == top, v == bottom, bits, s,
+                                now, behind, seed);
+                    }
+                }
+                g.fill(x + c, y + v, x + c + 1, y + v + 1, colour | a);
+            }
+        }
+    }
+
+    /** How much of finger {@code f} stands (1 whole, 0 broken away): its points not burst, the lit one's cracking off. */
+    private static double health(long bits, int f, int points) {
+        if (Grip.gone(bits, f)) {
+            return 0;
+        }
+        int burst = 0;
+        for (int i = 0; i < points; i++) {
+            burst += Grip.look(bits, f, i) == Grip.BURST ? 1 : 0;
+        }
+        return Math.max(0, 1 - (burst + Grip.cracked(bits, f) / (double) RaidRules.CRACKED) / points);
+    }
+
+    /**
+     * One pixel of finger {@code f}'s piece: {@code along} its share from the left (the foot; the tip is the right),
+     * {@code u} its column in the piece of {@code w}, {@code v} its row, on the cord's top or bottom row; {@code behind}
+     * how far behind a beat's light front it is (pixels).
+     */
+    private static int flesh(int f, double along, int u, int w, int v, boolean topRow, boolean bottomRow, long bits,
+                             State s, double now, double behind, long seed) {
+        int points = s.points[f];
+        boolean gone = s.gone[f];
+        double since = now - s.changedAt[f];
+        long hash = mix(seed + 31L * f, u, v);
+        int shade = (int) (hash & 3);
+        if (gone) {
+            int colour = Grip.crumbled(bits, f) ? OIL[shade] : ASH[topRow ? 3 : bottomRow ? 0 : shade];
+            if (since < BREAK_TICKS) { // a flash of the heart's light dying down to ash, pixel by pixel
+                int step = (int) (4 * since / BREAK_TICKS);
+                colour = step < 1 ? LIT[shade] : step < 2 ? DIM[shade] : step < 3 ? FLESH[shade] : colour;
+            }
+            return colour;
+        }
+        int i = Math.min(points - 1, (int) ((1 - along) * points)); // its points from the tip at the right
+        int look = Grip.look(bits, f, i);
+        int colour;
+        if (look == Grip.BURST) {
+            colour = (hash >>> 8 & 3) == 0 ? OIL[shade] : FLESH[0]; // burst: torn dark flesh, black through it
+        } else {
+            // Flesh, lighter on top and darker under, a vein wandering through it; the crack where it has run.
+            int vein = MID + (int) Math.round(Math.sin(u * 0.55 + f * 1.7) * 1.4);
+            colour = topRow ? DIM[shade >> 1] : bottomRow ? FLESH[shade >> 1] : v == vein ? DIM[shade] : FLESH[shade];
+            int crackAt = (int) ((1 - (i + 0.5) / points) * w), wander = (int) (mix(seed + 7L * f, i, v) % 3) - 1;
+            if (look != Grip.WHOLE && u == crackAt + wander) {
+                colour = look == Grip.LIT ? LIT[Math.min(3, 1 + shade / 2 + (behind >= 0 && behind < 4 ? 1 : 0))]
+                        : DIM[2 + (shade & 1)];
+            } else if (look == Grip.LIT && Math.abs(u - crackAt - wander) == 1) {
+                // The heart's light round the one to strike; struck half through, the crack splits wider.
+                colour = Grip.cracked(bits, f) * 2 >= RaidRules.CRACKED ? LIT[shade & 1] : DIM[3];
+            }
+            if (behind >= 0 && behind < BEAT_TAIL && look != Grip.LIT) { // a beat's light passing through the flesh
+                double near = 1 - behind / BEAT_TAIL;
+                boolean veinHere = v == vein;
+                colour = near > 0.66 ? veinHere ? LIT[shade & 1] : DIM[shade] : near > 0.33 ? veinHere ? DIM[3] : DIM[shade >> 1]
+                        : FLESH[Math.min(3, shade + 1)];
+            }
+        }
+        if (s.from[f] == 0 && since < REVIVE_TICKS) { // fed back: grown in from the left behind a lit edge
+            double grown = since / REVIVE_TICKS;
+            return along > grown ? ASH[shade] : along > grown - 0.05 ? LIT[shade] : along > grown - 0.12 ? DIM[shade] : colour;
+        }
+        if (s.health[f] > s.from[f] && since < MEND_TICKS && along >= s.from[f] - 0.5 / w && along < s.health[f]) {
+            int step = (int) (4 * since / MEND_TICKS); // what was mended, left to right: lit, darkening back to flesh
+            return step < 1 ? LIT[shade] : step < 2 ? DIM[shade] : step < 3 && (hash >>> 12 & 1) == 0 ? DIM[shade] : colour;
+        }
+        return colour;
+    }
+
+    /** How far the cord bulges at column {@code c} on side {@code side} (0 or 1 pixels): smooth, its own for the lair. */
+    private static int lump(long seed, int c, int side) {
+        int cell = Math.floorDiv(c, 7);
+        double t = (c - cell * 7) / 7.0, e = t * t * (3 - 2 * t);
+        double a = mix(seed + side, cell, 99) % 1000 / 1000.0, b = mix(seed + side, cell + 1, 99) % 1000 / 1000.0;
+        return a + (b - a) * e > 0.55 ? 1 : 0;
+    }
+
+    /** A pixel's own number, the same every frame. */
+    private static long mix(long seed, int u, int v) {
+        long z = seed * 0x9E3779B97F4A7C15L + u * 0xBF58476D1CE4E5B9L + v * 0x94D049BB133111EBL;
+        z = (z ^ (z >>> 30)) * 0xBF58476D1CE4E5B9L;
+        z = (z ^ (z >>> 27)) * 0x94D049BB133111EBL;
+        return (z ^ (z >>> 31)) & Long.MAX_VALUE;
+    }
+}

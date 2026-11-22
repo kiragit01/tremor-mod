@@ -596,5 +596,6 @@
   "tremor.configuration.worldLair.sentries": "Спящих треморов в каждой из остальных пещер",
   "tremor.configuration.worldLair.caches": "Карманов с тайником",
   "tremor.configuration.worldLair.cleansedDays": "После рейда без треморов рядом (дни)",
-  "tremor.configuration.worldLair.cleansedDistance": "...в пределах (блоки)"
+  "tremor.configuration.worldLair.cleansedDistance": "...в пределах (блоки)",
+  "tremor.lair.bar": "Сердце логова"
 }

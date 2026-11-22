@@ -596,5 +596,6 @@
   "tremor.configuration.worldLair.sentries": "Tremors asleep in each other cave",
   "tremor.configuration.worldLair.caches": "Pockets with a cache",
   "tremor.configuration.worldLair.cleansedDays": "After the raid no tremors near it for (days)",
-  "tremor.configuration.worldLair.cleansedDistance": "...within (blocks)"
+  "tremor.configuration.worldLair.cleansedDistance": "...within (blocks)",
+  "tremor.lair.bar": "Lair Heart"
 }

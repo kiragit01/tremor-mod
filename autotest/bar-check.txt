@@ -1,0 +1,74 @@
+# 1122g: the raid's bar (LairBar) on the lairlook test bed (seed 21; heart 647 54 630; finger 2 at 648 _ 629): coming
+# in as the raid begins, whole, a crack open (k_crack), a finger broken away (k_broken), fed back by a small one while
+# the player is up a pillar (frames f_ every other tick: it grows in from both ends), the node out (frames e_: the
+# grip gone, it empties and fades). The hud on, the bar at the top.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=bar-check.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tremor worldlair go
+hud on
+wait 40
+cmd tp @s 651.5 52 626.5 facing 648.4 53.8 629.8
+cmd tremor worldlair raid
+wait 6
+screenshot k_in
+wait 30
+screenshot k_whole
+cmd tremor worldlair skip 1
+wait 30
+screenshot k_crack
+cmd tremor worldlair skip 4
+wait 20
+screenshot k_broken
+cmd fill 652 52 627 652 54 627 minecraft:stone
+cmd tp @s 652.5 55 627.5 facing 648.5 53.2 629.5
+every 2 f_
+waitfor 900 worldlair: FED
+wait 30
+every 0 f_
+screenshot k_fed
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+every 4 e_
+wait 60
+every 0 e_
