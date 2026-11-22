@@ -155,8 +155,6 @@ public final class WorldLairs {
         /** The cells the closing takes, in its order: {cell, the point of the way it closes at (sixteenths), y}. */
         List<long[]> closeOrder;
         int closed;
-        /** The cells of the mouth's bowl the closing came to while someone was down in it: laid once nobody is. */
-        final List<Long> later = new ArrayList<>();
         /** Every cell the closing takes and the point of the way it closes at ({@link #closeOrder}). */
         Map<Long, Double> levels = Map.of();
         /** The closing's longest tick so far (ns) and the most of its cells sliding or waiting at once. */
@@ -2663,7 +2661,6 @@ public final class WorldLairs {
      */
     static void close(ServerLevel level, Lair lair, Live live, long now, int most) {
         int n = 0;
-        boolean down = anyInBowl(level, lair);
         while (live.closed < live.closeOrder.size() && live.closeOrder.get(live.closed)[1] < live.front * SUB) {
             if (n >= most) {
                 live.front = live.closeOrder.get(live.closed)[1] / (double) SUB;
@@ -2672,20 +2669,21 @@ public final class WorldLairs {
             long key = live.closeOrder.get(live.closed++)[0];
             int[] c = LairShape.cell(key);
             BlockPos pos = at(lair, c[0], c[1], c[2]);
-            if (down && bowlCell(c)) {
-                live.later.add(key); // nobody is walled in down in the bowl: it heals once they are up out of it
+            if (bowlCell(c)) {
+                // The mouth's bowl stays open (the owner, 2026-11-22: its ground came back too suddenly, out of
+                // nothing): a cave's mouth the closing has filled below; nobody is walled in there.
                 continue;
             }
             if (!fillable(level.getBlockState(pos)) || !level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class,
                     new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
                 continue;
             }
-            slide(level, pos, now, bowlCell(c) && c[1] >= -BOWL_HEALS, c[1] == -1, 0.9 - Math.hypot(c[0], c[2]) / 4);
+            slide(level, pos, now, false, c[1] == -1, 0.9 - Math.hypot(c[0], c[2]) / 4);
             n++;
         }
     }
 
-    /** Whether the lair's cell {@code c} is of the mouth's bowl (with the top of the tunnel under it: {@link #inBowl}). */
+    /** Whether the lair's cell {@code c} is of the mouth's bowl (the top of the tunnel under it too: {@link #inBowl}), left open. */
     static boolean bowlCell(int[] c) {
         return c[1] >= -BOWL_HEALS - 1 && c[0] * c[0] + c[2] * c[2] < 400;
     }
@@ -2696,28 +2694,6 @@ public final class WorldLairs {
         return !p.isSpectator() && p.getY() < lair.y && p.getY() >= lair.y - BOWL_HEALS - 1 && dx * dx + dz * dz < 400;
     }
 
-    static boolean anyInBowl(ServerLevel level, Lair lair) {
-        for (ServerPlayer p : level.players()) {
-            if (inBowl(lair, p)) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    /** The bowl's cells put off while someone was down in it, laid a few a tick once nobody is ({@code most} at most). */
-    private static void healBowl(ServerLevel level, Lair lair, Live live, long now, int most) {
-        if (live.later.isEmpty() || anyInBowl(level, lair)) {
-            return;
-        }
-        for (int n = 0; n < most && !live.later.isEmpty(); n++) {
-            int[] c = LairShape.cell(live.later.remove(0));
-            BlockPos pos = at(lair, c[0], c[1], c[2]);
-            if (fillable(level.getBlockState(pos))) {
-                slide(level, pos, now, c[1] >= -BOWL_HEALS, c[1] == -1, 0.9 - Math.hypot(c[0], c[2]) / 4);
-            }
-        }
-    }
 
     /** What the closing fills: air, and water or lava poured in (a flooded part closes all the same). */
     static boolean fillable(BlockState state) {
@@ -2944,7 +2920,6 @@ public final class WorldLairs {
         if (!shut) {
             // Whoever the trial took comes back where they were taken: what is still open of the lair stays open.
             live.closeOrder = new ArrayList<>(live.closeOrder.subList(0, live.closed));
-            live.later.clear();
             net.minecraft.world.phys.AABB box = reach(lair, live.shape, 2, 2);
             WAITING.removeIf(w -> w.level == level && box.contains(w.pos.getX() + 0.5, w.pos.getY() + 0.5, w.pos.getZ() + 0.5));
         }
@@ -2978,8 +2953,7 @@ public final class WorldLairs {
     private static void closing(ServerLevel level, Lair lair, Live live, long now) {
         live.front += 3 * CLOSE_SPEED;
         close(level, lair, live, now, 3 * CLOSE_CELLS);
-        healBowl(level, lair, live, now, 3 * CLOSE_CELLS);
-        if (live.closed >= live.closeOrder.size() && live.later.isEmpty()) {
+        if (live.closed >= live.closeOrder.size()) {
             live.phase = Phase.SPENT;
             for (int[] stalk : live.shape.socket.subList(0, 2)) {
                 BlockPos pos = at(lair, stalk[0], stalk[1], stalk[2]);
@@ -3921,7 +3895,6 @@ public final class WorldLairs {
         live.node = null;
         live.closeOrder = null;
         live.closed = 0;
-        live.later.clear();
         live.overAt = 0;
         live.stage = 0;
         live.phase = Phase.ASLEEP;
