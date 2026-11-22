@@ -538,8 +538,10 @@ public final class LairKnots {
             pose.pushPose();
             pose.translate(known.x + at[0] - cam.x, known.y + at[1] - cam.y, known.z + at[2] - cam.z);
             pose.mulPose(ONTO[k.side]);
+            // Its light comes up and goes down with the beat's, step by step of the game's sixteen, not in one jump.
+            int glowing = Math.max(LightTexture.block(light), (int) Math.round(15 * Math.min(1, own / 0.6)));
             lump(out, pose, blocks, state, lump.w, h, lump.l, lump.yaw, lump.tilt + (float) lean,
-                    own > 0.3 ? LightTexture.FULL_BRIGHT : light);
+                    LightTexture.pack(glowing, LightTexture.sky(light)));
             pose.popPose();
             n += 6;
         }
@@ -709,7 +711,9 @@ public final class LairKnots {
     }
 
     /** How far a beat's swelling stands {@code ticks} after it reaches (as the heart's): up at once, sinking back. */
+    /** A beat's light in a knot: it swells in over a quarter of a second and dies down over about half a second. */
     private static double thump(double ticks) {
-        return ticks < 0 ? 0 : ticks < 1.5 ? ticks / 1.5 : Math.exp(-(ticks - 1.5) / 2.6);
+        // Soft both ways, not long (the owner, 2026-11-22: the knots blinked; they should glow as if breathing).
+        return ticks < 0 ? 0 : ticks < 5 ? SleeperEntity.smooth(ticks / 5) : Math.exp(-(ticks - 5) / 7);
     }
 }
