@@ -143,20 +143,21 @@ public final class MiniTremor extends Crawler {
     }
 
     /**
-     * Its body is stone (the owner, 2026-11-21): a blow kills it only while its heart is open ({@link #heartOpen}) and
-     * only at full strength ({@link HeartRules}); any other glances off, dust and a knock, no harm (an arrow bounces).
+     * Its body is stone (the owner, 2026-11-21/22): a blow kills it only while its heart is open ({@link #heartOpen})
+     * and only if it takes enough ({@link HeartRules#KILLING}); any other glances off, dust and a knock, no harm (an
+     * arrow bounces).
      */
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (level().isClientSide || !isPickable()) {
             return false;
         }
-        boolean full = !(source.getDirectEntity() instanceof Player hand) // an arrow or anything else strikes whole
-                || HeartRules.fullStrength(amount, hand.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE));
+        boolean full = HeartRules.kills(amount);
         boolean helmet = source.getEntity() instanceof net.minecraft.world.entity.LivingEntity by
                 && tremor.item.ResonantHelmetItem.worn(by);
-        tremor.Tremor.LOGGER.info("Lair #{}: a blow at a small one at tick {} of its {}, {}, its striker {} the resonant "
-                + "helmet: {}", lair, stateAge(), state() == UP ? "rise" : "clinging", full ? "full strength" : "hasty",
+        tremor.Tremor.LOGGER.info("Lair #{}: a blow of {} at a small one at tick {} of its {}, its striker {} the resonant "
+                + "helmet: {}", lair, String.format(java.util.Locale.ROOT, "%.2f", amount), stateAge(),
+                state() == UP ? "rise" : "clinging",
                 helmet ? "in" : "without", heartOpen() && full ? "it breaks" : "it glances off");
         if (!heartOpen() || !full) {
             glance();

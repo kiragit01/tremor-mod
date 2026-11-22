@@ -452,9 +452,10 @@ public final class WorldLairClient {
             // How far its shell stands open: clinging to the grip, from the tick it can be struck to the tick it no longer
             // can; striking, only to one wearing the resonant helmet, over the moment its heart is open (the owner: to
             // anyone else it strikes shut; HeartRules); burst, all.
+            float sight = ResonantSight.sight();
             double open = mends ? SleeperEntity.smooth((risen - RaidRules.HIT_FROM) / 3.0)
                     * (1 - SleeperEntity.smooth((risen - (held - 3)) / 3.0))
-                    : tremor.core.lair.HeartRules.drawnOpen(risen) * ResonantSight.sight();
+                    : tremor.core.lair.HeartRules.drawnOpen(risen) * sight;
             open += (1 - open) * SleeperEntity.smooth(fly / 3.0);
             // A blow glanced off its stone: the clump knocked back from its player and settling.
             float knock = Math.max(0, 1 - (mini.sinceGlance() + partialTick) / 6F);
@@ -462,8 +463,9 @@ public final class WorldLairClient {
             float scale = mends ? 0.95F * (float) Math.max(0.05, up) : 1;
             double middle = (mends ? 0.3 : -0.8 + up * 1.38) + 0.03 * Math.sin(age * 0.9)
                     + (burst ? 0.1 * fly - 0.014 * fly * fly : 0);
-            // Its bite: the flesh in it lunges out at its player (it came up a cell off them) and back.
-            double lunge = mends || burst ? 0 : 1.25 * SleeperEntity.smooth((risen - (RaidRules.BITE_AT - 3)) / 3.0)
+            // Its bite: the flesh in it lunges out at its player (it came up a cell off them) and back; to one without
+            // the helmet it strikes without a move, a shut clump (the owner, 2026-11-22: the bite just lands).
+            double lunge = mends || burst ? 0 : sight * 1.25 * SleeperEntity.smooth((risen - (RaidRules.BITE_AT - 3)) / 3.0)
                     * (1 - SleeperEntity.smooth((risen - RaidRules.BITE_AT) / 5.0));
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
@@ -506,7 +508,8 @@ public final class WorldLairClient {
                 pose.translate(-0.5, -0.5, -0.5);
                 blocks.renderSingleBlock(block, pose, buffers, light, OverlayTexture.NO_OVERLAY);
                 if (burst) { // breaking as the game's blocks break, cracks running through it as it flies apart
-                    ResonantSight.cracks(blocks, block, pose, buffers, Math.min(9, 4 + (int) (fly * 1.5F)));
+                    ResonantSight.cracks(buffers.getBuffer(net.minecraft.client.renderer.Sheets.cutoutBlockSheet()),
+                            pose.last(), Math.min(9, 4 + (int) (fly * 1.5F)), light);
                 }
                 pose.popPose();
             }
