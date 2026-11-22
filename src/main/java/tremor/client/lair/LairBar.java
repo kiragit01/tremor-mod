@@ -48,11 +48,25 @@ public final class LairBar {
      * this far up the screen as it fades out at the raid's end (the owner, 2026-11-22). */
     private static final double TAPER = 7, RISE = 14;
     /**
-     * Alive (the owner, 2026-11-22: more detail, and not going up in a line): a slow breath runs along the cord every
-     * BREATH ticks, swelling it a pixel on top, then under; going, its middle is drawn up first and the ends follow
-     * LAG later (a share of the going), so the cord bows up, thins and fades, the ends last.
+     * Going (the owner, 2026-11-22: not up in a line), its middle is drawn up first and the ends follow LAG later (a
+     * share of the going), so the cord bows up, thins and fades, the ends last. The whole bar breathes up and down as
+     * the hollow's marks do and drops into place with their spring ({@code tremor.client.NoticeMotion}).
      */
-    private static final double BREATH = 70, LAG = 0.6;
+    private static final double LAG = 0.6;
+    /**
+     * A claw at each end, the cord's tip curling up (the owner: not just thinner, a pixel claw of the grip): its rows
+     * from the top, '#' flesh, '+' its lit point; the right one as drawn, joined at its bottom left to the cord's end,
+     * the left one mirrored.
+     */
+    private static final String[] CLAW = {
+            "....+.",
+            "....##",
+            ".....#",
+            "....##",
+            "..###.",
+            "###...",
+            "##....",
+    };
 
     /** What a lair's bar keeps between frames: how each finger stood, and when it last changed and how. */
     private static final class State {
@@ -143,6 +157,10 @@ public final class LairBar {
         if (alpha <= 0.02 || gone >= 1) {
             return;
         }
+        // The whole bar breathes up and down as the hollow's marks, after dropping into place with their spring.
+        double in = Math.min(1, (now - s.firstAt) / tremor.client.NoticeMotion.IN);
+        g.pose().pushPose();
+        g.pose().translate(0, (float) (tremor.client.NoticeMotion.breath(now) - 3 * (1 - tremor.client.NoticeMotion.backOut(in))), 0);
         double head = going(gone, 0); // the name goes with the cord's middle, the first drawn up
         if (alpha * (1 - head) > 0.05) {
             int a0 = (int) Math.round(255 * alpha * (1 - head)) << 24;
@@ -163,18 +181,17 @@ public final class LairBar {
                 continue;
             }
             int a = (int) Math.round(255 * alpha * (1 - went)) << 24, yc = y - (int) Math.round(RISE * went);
+            double behind = sinceBeat * BEAT_SPEED - Math.abs(c + 0.5 - middle);
             if (c == 0 || c == W - 1) {
-                g.fill(x + c, yc + MID, x + c + 1, yc + MID + 1, RIM | a); // the point it thins to
+                claw(g, x + c, yc, c == 0, a, behind, seed);
                 continue;
             }
-            // The cord's own ragged thickness here, thinning to a point at either end and as it goes; a pixel more
-            // where a beat's light is passing, and where its slow breath is (on top, then under).
-            double behind = sinceBeat * BEAT_SPEED - Math.abs(c + 0.5 - middle);
+            // The cord's own ragged thickness here, thinning toward the claws at either end and as it goes; a pixel
+            // more where a beat's light is passing.
             double taper = Math.min(1, Math.min(c, W - 1 - c) / TAPER) * (1 - 0.6 * went);
             int swell = behind >= 0 && behind < SWELL ? 1 : 0;
-            double breath = Math.sin(now * (2 * Math.PI / BREATH) - c * 0.09);
-            int top = MID - (int) Math.round((2 + lump(seed, c, 0) + swell + (breath > 0.6 ? 1 : 0)) * taper);
-            int bottom = MID + (int) Math.round((2 + lump(seed, c, 1) + swell + (breath < -0.6 ? 1 : 0)) * taper);
+            int top = MID - (int) Math.round((2 + lump(seed, c, 0) + swell) * taper);
+            int bottom = MID + (int) Math.round((2 + lump(seed, c, 1) + swell) * taper);
             for (int v = Math.max(0, top - 1); v <= Math.min(H - 1, bottom + 1); v++) {
                 boolean edge = v < top || v > bottom;
                 int colour;
@@ -202,6 +219,44 @@ public final class LairBar {
                 g.fill(x + c, yc + v, x + c + 1, yc + v + 1, colour | a);
             }
         }
+        g.pose().popPose();
+    }
+
+    /**
+     * A claw at an end of the cord, its bottom joined to the cord's last column at {@code (cx, y)}: the left one
+     * mirrored; lit a shade as a beat's light reaches it.
+     */
+    private static void claw(GuiGraphics g, int cx, int y, boolean left, int a, double behind, long seed) {
+        int rows = CLAW.length, cols = CLAW[0].length();
+        boolean lit = behind >= 0 && behind < BEAT_TAIL;
+        for (int r = 0; r < rows; r++) {
+            for (int k = 0; k < cols; k++) {
+                char ch = CLAW[r].charAt(k);
+                int px = left ? cx - k : cx + k, py = y + MID + 2 - rows + r;
+                if (ch == '.') {
+                    // The rim round it: a dark pixel beside one of its own.
+                    boolean by = false;
+                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int rr = r + d[1], kk = k + d[0];
+                        by |= rr >= 0 && rr < rows && kk >= 0 && kk < cols && CLAW[rr].charAt(kk) != '.';
+                    }
+                    if (by) {
+                        g.fill(px, py, px + 1, py + 1, RIM | a);
+                    }
+                    continue;
+                }
+                int shade = (int) (mix(seed + (left ? 1 : 2), k, r) & 3);
+                int colour = ch == '+' ? LIT[2 + (shade & 1)] : lit ? DIM[shade] : r < 2 ? DIM[shade >> 1] : FLESH[shade];
+                g.fill(px, py, px + 1, py + 1, colour | a);
+            }
+        }
+    }
+
+    /** A pixel's look flicking through the palettes, two ticks a look, as flesh comes back (its own pace by hash). */
+    private static int shuffled(long hash, double now) {
+        long k = mix(hash, (int) Math.floor(now / 2), 1);
+        int[][] looks = {LIT, DIM, FLESH, DIM};
+        return looks[(int) (k & 3)][(int) (k >>> 2 & 3)];
     }
 
     /** How much of finger {@code f} stands (1 whole, 0 broken away): its points not burst, the lit one's cracking off. */
@@ -269,13 +324,15 @@ public final class LairBar {
                         : FLESH[Math.min(3, shade + 1)];
             }
         }
-        if (s.from[f] == 0 && since < REVIVE_TICKS) { // fed back: grown in from the left behind a lit edge
-            double grown = since / REVIVE_TICKS;
-            return along > grown ? ASH[shade] : along > grown - 0.05 ? LIT[shade] : along > grown - 0.12 ? DIM[shade] : colour;
+        // Flesh coming back (the owner: as if its textures were sorted through): each pixel flicks through the looks
+        // and settles at its own moment; fed back, from the left on, out of the ash; mended, the mended part.
+        double jitter = (hash >>> 16) % 1000 / 1000.0;
+        if (s.from[f] == 0 && since < REVIVE_TICKS) {
+            double settle = (along * 0.7 + 0.3 * jitter) * REVIVE_TICKS;
+            return since < settle - 5 ? ASH[shade] : since < settle ? shuffled(hash, now) : colour;
         }
         if (s.health[f] > s.from[f] && since < MEND_TICKS && along >= s.from[f] - 0.5 / w && along < s.health[f]) {
-            int step = (int) (4 * since / MEND_TICKS); // what was mended, left to right: lit, darkening back to flesh
-            return step < 1 ? LIT[shade] : step < 2 ? DIM[shade] : step < 3 && (hash >>> 12 & 1) == 0 ? DIM[shade] : colour;
+            return since < jitter * MEND_TICKS ? shuffled(hash, now) : colour;
         }
         return colour;
     }
