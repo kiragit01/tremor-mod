@@ -204,7 +204,7 @@ public final class Traps {
         int length = TrapRules.riftLength(held, NodeBlock.capacity());
         int radius = length > 0 ? 0 : TrapRules.craterRadius(held, NodeBlock.capacity());
         tremor.awakening.RiftShape rift = length > 0 ? new tremor.awakening.RiftShape(length,
-                level.random.nextDouble() * 360, at.asLong() ^ level.getSeed()) : null;
+                level.random.nextDouble() * 360, at.asLong() ^ level.getSeed(), TrapRules.RIFT_WIDE) : null;
         Tremor.LOGGER.info("A node bursts at {} in {}: {} tremors come out{}", at.toShortString(),
                 level.dimension().location(), held, rift != null ? ", a rift " + length + " long"
                         : radius > 0 ? ", a crater of radius " + radius : "");

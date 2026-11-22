@@ -133,6 +133,8 @@ public final class RiftShape implements CraterRules.Shape {
     /** The axis, and the way across it. */
     private final double ux, uz;
     private final long seed;
+    /** How much wider than {@link #MIN_WIDTH} to {@link #MAX_WIDTH} it is away from its ends (1: as those say). */
+    private final double wide;
     /** Offsets into the (unseeded, 256-periodic) noise, from the seed. */
     private final double wanderAt, zigzagAt, widthAt, shareAt, depthAt, floorAt, rubbleAt, plane;
     /** A wall's offsets, the wall on the side of negative {@code across} first. */
@@ -160,6 +162,12 @@ public final class RiftShape implements CraterRules.Shape {
      * @throws IllegalArgumentException for a length other than 0 and shorter than {@value #SHORTEST}
      */
     public RiftShape(int length, double yaw, long seed) {
+        this(length, yaw, seed, 1);
+    }
+
+    /** {@link #RiftShape(int, double, long)} {@code widen} times as wide away from its ends (its tips as they are). */
+    public RiftShape(int length, double yaw, long seed, double widen) {
+        this.wide = widen;
         if (length != 0 && length < SHORTEST) {
             throw new IllegalArgumentException("length " + length);
         }
@@ -474,7 +482,7 @@ public final class RiftShape implements CraterRules.Shape {
         if (t >= 1) {
             return 0;
         }
-        double width = MIN_WIDTH + (MAX_WIDTH - MIN_WIDTH) * (0.5 + 0.5 * wave(a / WIDTH_SCALE, widthAt));
+        double width = wide * (MIN_WIDTH + (MAX_WIDTH - MIN_WIDTH) * (0.5 + 0.5 * wave(a / WIDTH_SCALE, widthAt)));
         width = Math.max(TIP_WIDTH, width * Math.sqrt(1 - Math.pow(t, TAPER_POWER)));
         double share = 0.5 + SHARE * wave(a / SHARE_SCALE, shareAt);
         return width * (side < 0 ? share : 1 - share);
