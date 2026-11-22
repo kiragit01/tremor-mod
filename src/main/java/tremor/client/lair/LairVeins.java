@@ -78,7 +78,8 @@ public final class LairVeins {
     /** A beat's light, its head and its tail, is this long (blocks). */
     private static final float TAIL = 2.4f;
     /** The beat's light is drawn this far from the camera at most (blocks); the web at rest this far, its dark texels this far. */
-    private static final double FAR = 72, REST_FAR = 20, RIM_FAR = 12;
+    // The owner, 2026-11-23: the web seen farther, the whole lair's place at once (it was 20 at rest, 12 its dark texels).
+    private static final double FAR = 72, REST_FAR = 48, RIM_FAR = 24;
     /**
      * The way out (the owner, 2026-11-22: running out, nobody knows which way): while the lair closes, a pulse runs
      * from whoever carries its node along the web toward the mouth every OUT_EVERY ticks, as far as OUT_AHEAD blocks of

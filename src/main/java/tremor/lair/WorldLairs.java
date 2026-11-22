@@ -845,6 +845,7 @@ public final class WorldLairs {
                     live.phase = lair.spent ? Phase.SPENT : Phase.ASLEEP;
                     kept(level, lair, live);
                     lives.put(lair.id, live);
+                    clearAir(level, lair, live, "someone came near");
                 }
                 if (live == null) {
                     if (lair.spent && now >= lair.cleansedUntil && now % 20 == lair.id % 20 && !won(level, lair)
@@ -1185,6 +1186,22 @@ public final class WorldLairs {
         status(level, "worldlair: RAID");
     }
 
+    /**
+     * The world's water or lava that came into a formed lair's air since it formed (down its open mouth, or from ground
+     * generated after its carving: the owner, 2026-11-23, found a lake of lava in one) goes as it wakes, someone come
+     * near, as it does as its raid begins ({@link #dry}); only where its ground is loaded.
+     */
+    private static void clearAir(ServerLevel level, Lair lair, Live live, String why) {
+        if (!lair.formed || lair.spent) {
+            return;
+        }
+        int[] dried = dry(level, lair, live.shape);
+        if (dried[0] > 0) {
+            Tremor.LOGGER.info("Lair #{}: {} cells of the world's water or lava gone from its air ({}), {} sources of it "
+                    + "gone, {} of its walls it poured in by sealed", lair.id, dried[0], why, dried[1], dried[2]);
+        }
+    }
+
     /** Of the world's water or lava in a lair's air, so many cells at most are followed back to what feeds it. */
     static final int FEED_MOST = 4096;
 
@@ -1203,7 +1220,7 @@ public final class WorldLairs {
         for (long key : shape.air.keySet()) {
             int[] c = LairShape.cell(key);
             BlockPos pos = at(lair, c[0], c[1], c[2]);
-            if (level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
+            if (level.isLoaded(pos) && level.getBlockState(pos).getBlock() instanceof net.minecraft.world.level.block.LiquidBlock) {
                 wet.add(pos);
                 seen.add(pos);
                 open.add(pos);

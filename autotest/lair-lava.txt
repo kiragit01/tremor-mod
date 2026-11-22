@@ -1,0 +1,47 @@
+# 1122q: the world's lava in a sleeping lair's air goes while someone is near (lairlook test bed, seed 21): lava poured
+# into the heart's cave beside the player; within some 10 s it should be gone ("water or lava gone from its air").
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lair-lava.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd gamemode creative
+cmd tremor worldlair go
+wait 40
+cmd execute at @s run fill ~3 ~ ~-2 ~6 ~ ~2 minecraft:lava replace minecraft:cave_air
+cmd execute at @s run tp @s ~ ~ ~ -90 30
+wait 5
+screenshot l_poured
+wait 240
+screenshot l_after

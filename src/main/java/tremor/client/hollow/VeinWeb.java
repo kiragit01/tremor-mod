@@ -228,6 +228,11 @@ public final class VeinWeb {
 
     /** As above, a heart thickening it by {@code share} of what it does in the hollow. */
     public static Face face(PathMap.Cells cells, long key, List<PathMap> maps, double share) {
+        return face(cells, key, maps, share, 0);
+    }
+
+    /** As above, thickened at least as much as {@code least} of a heart's own place does, however far from one. */
+    public static Face face(PathMap.Cells cells, long key, List<PathMap> maps, double share, double least) {
         int dir = dir(key), ax = x(key) + DX[dir], ay = y(key) + DY[dir], az = z(key) + DZ[dir];
         int[] f = VeinTrace.floor(cells, ax, ay, az);
         double s = Double.NaN;
@@ -237,7 +242,7 @@ public final class VeinWeb {
                 s = d;
             }
         }
-        return new Face(key, texels(cells, x(key), y(key), z(key), dir, share * heart(s)));
+        return new Face(key, texels(cells, x(key), y(key), z(key), dir, Math.max(least, share * heart(s))));
     }
 
     /** 0..1: how near a heart a place this many blocks of way from it is, for the web's thickening. */
