@@ -77,33 +77,32 @@ public final class LairGrip {
     /** The heart sags this far toward each gap (blocks), and this far down for each, over this long (ticks). */
     private static final double SAG = 0.09, SAG_DOWN = 0.035, SAG_TICKS = 20;
 
-    /** The lumps of this frame's points to strike that show cracking: where each is, its model and look, and how far. */
-    private record Cracked(PoseStack.Pose pose, net.minecraft.client.resources.model.BakedModel model, BlockState state,
-                           int stage) {
+    /** The lumps of this frame's points to strike that show cracking: where each is (a unit cube's pose), and how far. */
+    private record Cracked(PoseStack.Pose pose, int stage) {
     }
 
     private static final List<Cracked> CRACKED = new java.util.ArrayList<>();
+    private static int shownCracking;
 
     private LairGrip() {
     }
 
     /**
-     * The cracking of the points to strike drawn this frame, laid over their lumps as the game lays it over a block being
-     * mined (its own textures, a decal over each face); once the grip itself is drawn, so that it darkens what is there.
+     * The cracking of the points to strike drawn this frame, laid over their lumps in the game's own cracking textures,
+     * dark: as cut-out texels of the blocks' atlas a hair off each face, not through the game's crumbling buffer, which a
+     * shader pack does not draw at this stage (the owner, playing with Complementary, saw no cracking after a stroke).
      */
     static void drawCracking() {
         if (CRACKED.isEmpty()) {
             return;
         }
-        CRACKED.sort(java.util.Comparator.comparingInt(Cracked::stage));
-        net.minecraft.client.renderer.MultiBufferSource.BufferSource crumbling =
-                Minecraft.getInstance().renderBuffers().crumblingBufferSource();
+        net.minecraft.client.renderer.MultiBufferSource.BufferSource buffers =
+                tremor.client.render.DeformationRenderer.buffers();
+        VertexConsumer out = buffers.getBuffer(net.minecraft.client.renderer.RenderType.cutout());
         for (Cracked c : CRACKED) {
-            VertexConsumer decal = new com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator(crumbling.getBuffer(
-                    net.minecraft.client.resources.model.ModelBakery.DESTROY_TYPES.get(c.stage)), c.pose, 1.0F);
-            LairVeins.cube(decal, c.pose, c.model, c.state, LightTexture.FULL_BRIGHT);
+            ResonantSight.cracks(out, c.pose, c.stage, LightTexture.FULL_BRIGHT);
         }
-        crumbling.endBatch();
+        buffers.endBatch(net.minecraft.client.renderer.RenderType.cutout());
         CRACKED.clear();
     }
 
@@ -252,6 +251,11 @@ public final class LairGrip {
         }
         // The game's cracking stage (of its ten) for how far it is cracked: a third 3, half way 4, two thirds 6.
         int cracking = whole && lit >= 0 ? Grip.cracked(known.gripState, held(known, finger)) * 9 / RaidRules.CRACKED : 0;
+        if (cracking != shownCracking && lit >= 0) { // what this client got of a stroke, told once a change
+            shownCracking = cracking;
+            tremor.Tremor.LOGGER.info("Lair grip: a lit point cracked {} of {}, drawn at the game's cracking stage {}",
+                    Grip.cracked(known.gripState, held(known, finger)), RaidRules.CRACKED, cracking);
+        }
         for (int k = 0; k < lumps; k++) {
             double t = k / (double) (lumps - 1);
             double size = Grip.thickness(t) * (0.88 + 0.24 * random.nextDouble()) * (1 + 0.05 * beat);
@@ -849,7 +853,7 @@ public final class LairGrip {
         var model = blocks.getBlockModel(state);
         LairVeins.cube(out, pose.last(), model, state, light);
         if (cracking > 0) {
-            CRACKED.add(new Cracked(pose.last().copy(), model, state, cracking));
+            CRACKED.add(new Cracked(pose.last().copy(), cracking));
         }
         pose.popPose();
     }

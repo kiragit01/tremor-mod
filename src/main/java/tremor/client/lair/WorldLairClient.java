@@ -508,7 +508,8 @@ public final class WorldLairClient {
                 pose.translate(-0.5, -0.5, -0.5);
                 blocks.renderSingleBlock(block, pose, buffers, light, OverlayTexture.NO_OVERLAY);
                 if (burst) { // breaking as the game's blocks break, cracks running through it as it flies apart
-                    ResonantSight.cracks(blocks, block, pose, buffers, Math.min(9, 4 + (int) (fly * 1.5F)));
+                    ResonantSight.cracks(buffers.getBuffer(net.minecraft.client.renderer.Sheets.cutoutBlockSheet()),
+                            pose.last(), Math.min(9, 4 + (int) (fly * 1.5F)), light);
                 }
                 pose.popPose();
             }

@@ -1,17 +1,13 @@
 package tremor.client.lair;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.SheetedDecalTextureGenerator;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.LightTexture;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.block.BlockRenderDispatcher;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.ModelBakery;
-import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.data.ModelData;
 import tremor.item.ResonantHelmetItem;
 
 /**
@@ -40,11 +36,30 @@ public final class ResonantSight {
         return sight;
     }
 
-    /** The game's own cracks of breaking a block at {@code stage} (0..9), laid over {@code block} drawn at {@code pose}. */
-    static void cracks(BlockRenderDispatcher blocks, BlockState block, PoseStack pose, MultiBufferSource buffers, int stage) {
-        VertexConsumer decal = new SheetedDecalTextureGenerator(buffers.getBuffer(ModelBakery.DESTROY_TYPES.get(stage)),
-                pose.last(), 1.0F);
-        blocks.getModelRenderer().renderModel(pose.last(), decal, block, blocks.getBlockModel(block), 1, 1, 1,
-                LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
+    /** A cube's faces, vanilla's corners for each (the side of each axis), and their way out. */
+    private static final int[][][] FACES = {
+            {{0, 0, 1}, {0, 0, 0}, {1, 0, 0}, {1, 0, 1}}, {{0, 1, 0}, {0, 1, 1}, {1, 1, 1}, {1, 1, 0}},
+            {{1, 1, 0}, {1, 0, 0}, {0, 0, 0}, {0, 1, 0}}, {{0, 1, 1}, {0, 0, 1}, {1, 0, 1}, {1, 1, 1}},
+            {{0, 1, 0}, {0, 0, 0}, {0, 0, 1}, {0, 1, 1}}, {{1, 1, 1}, {1, 0, 1}, {1, 0, 0}, {1, 1, 0}}};
+    private static final int[][] OUT = {{0, -1, 0}, {0, 1, 0}, {0, 0, -1}, {0, 0, 1}, {-1, 0, 0}, {1, 0, 0}};
+
+    /**
+     * The game's own cracks of breaking a block at {@code stage} (0..9), dark, over the unit cube {@code pose} places: as
+     * cut-out texels of the blocks' atlas a hair off each face ({@code out}: a cut-out type on that atlas, a block's or
+     * an entity's), not through the game's crumbling buffer, which a shader pack does not draw at our stages.
+     */
+    static void cracks(VertexConsumer out, PoseStack.Pose pose, int stage, int light) {
+        TextureAtlasSprite sprite = Minecraft.getInstance().getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS)
+                .getSprite(ModelBakery.DESTROY_STAGES.get(stage));
+        float[] us = {sprite.getU0(), sprite.getU0(), sprite.getU1(), sprite.getU1()};
+        float[] vs = {sprite.getV0(), sprite.getV1(), sprite.getV1(), sprite.getV0()};
+        for (int f = 0; f < 6; f++) {
+            for (int k = 0; k < 4; k++) {
+                int[] q = FACES[f][k];
+                out.addVertex(pose, q[0] * 1.04F - 0.02F, q[1] * 1.04F - 0.02F, q[2] * 1.04F - 0.02F)
+                        .setColor(0.4F, 0.3F, 0.3F, 1F).setUv(us[k], vs[k]).setOverlay(OverlayTexture.NO_OVERLAY)
+                        .setLight(light).setNormal(pose, OUT[f][0], OUT[f][1], OUT[f][2]);
+            }
+        }
     }
 }

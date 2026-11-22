@@ -24,15 +24,14 @@ class HeartRulesTest {
     }
 
     @Test
-    void aFullBlowCountsAHastyOneDoesNot() {
-        for (double full : new double[]{1, 2, 6, 10}) { // a fist, a wooden pickaxe, an iron sword, an axe
-            assertTrue(HeartRules.fullStrength(blow(full, 1), full));
-            assertTrue(HeartRules.fullStrength(blow(full, 0.9), full));
-            assertFalse(HeartRules.fullStrength(blow(full, 0.8), full));
-            assertFalse(HeartRules.fullStrength(blow(full, 0.2), full)); // spammed
-            assertTrue(HeartRules.fullStrength(blow(full, 1) * 1.5, full)); // a critical one
-        }
-        assertTrue(HeartRules.fullStrength(0.1, 0)); // no hand to measure: whole
+    void aHeavyBlowKillsALightOneDoesNot() {
+        assertFalse(HeartRules.kills(blow(1, 1))); // a bare hand, never
+        assertTrue(HeartRules.kills(blow(4, 1))); // a wooden sword at full charge
+        assertFalse(HeartRules.kills(blow(4, 0.9)));
+        assertTrue(HeartRules.kills(blow(7, 0.7))); // a diamond sword from some two thirds charged
+        assertFalse(HeartRules.kills(blow(7, 0.5)));
+        assertFalse(HeartRules.kills(blow(9, 0.2))); // an axe spammed
+        assertTrue(HeartRules.kills(blow(9, 0.8)));
     }
 
     @Test
