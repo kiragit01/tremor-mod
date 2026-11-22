@@ -958,8 +958,8 @@ public final class WorldLairs {
     /**
      * The raid's bar over the screens of those in it (the owner, 2026-11-22: a progress bar for the lair once touched,
      * showing well what is mended or fed back): a boss bar each client draws as the grip itself
-     * ({@code tremor.client.lair.LairBar}), its progress the fingers still standing. Kept a moment after the node falls
-     * out, for the grip to empty and fade; gone at once when the raid fails.
+     * ({@code tremor.client.lair.LairBar}), its progress the fingers still standing. Kept a moment after the raid, the
+     * node out or the raid failed, its progress 0, for the clients to fade it out up the screen.
      */
     private static void bar(ServerLevel level, Lair lair, Live live, long now) {
         if (live.phase == Phase.RAID && live.cracks != null) {
@@ -976,9 +976,12 @@ public final class WorldLairs {
             in.forEach(live.bar::addPlayer);
             live.bar.setProgress(1 - broken(live) / (float) Math.max(1, live.cracks.length));
             live.barUntil = now + BAR_AFTER;
-        } else if (live.bar != null && (live.phase != Phase.LOOSE && live.phase != Phase.ESCAPE || now >= live.barUntil)) {
-            live.bar.removeAllPlayers();
-            live.bar = null;
+        } else if (live.bar != null) {
+            live.bar.setProgress(0); // over (the node out, or the raid failed): the clients fade it out up the screen
+            if (now >= live.barUntil) {
+                live.bar.removeAllPlayers();
+                live.bar = null;
+            }
         }
     }
 

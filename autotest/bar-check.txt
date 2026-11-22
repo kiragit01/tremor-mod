@@ -67,8 +67,8 @@ waitfor 900 worldlair: FED
 wait 30
 every 0 f_
 screenshot k_fed
+every 2 e_
 cmd tremor worldlair skip 99
 waitfor 1200 worldlair: LOOSE
-every 4 e_
-wait 60
+wait 40
 every 0 e_

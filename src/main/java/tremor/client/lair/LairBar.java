@@ -44,6 +44,15 @@ public final class LairBar {
     private static final double BEAT_SPEED = 9, BEAT_TAIL = 14, SWELL = 6;
     /** How long a mend, a finger fed back and one breaking away show (ticks); the bar's coming in and going out. */
     private static final double MEND_TICKS = 14, REVIVE_TICKS = 18, BREAK_TICKS = 10, FADE_IN = 10, FADE_OUT = 30;
+    /** The cord thins to a point over this many pixels at each end (the owner: its ends were cut off square), and goes
+     * this far up the screen as it fades out at the raid's end (the owner, 2026-11-22). */
+    private static final double TAPER = 7, RISE = 14;
+    /**
+     * Alive (the owner, 2026-11-22: more detail, and not going up in a line): a slow breath runs along the cord every
+     * BREATH ticks, swelling it a pixel on top, then under; going, its middle is drawn up first and the ends follow
+     * LAG later (a share of the going), so the cord bows up, thins and fades, the ends last.
+     */
+    private static final double BREATH = 70, LAG = 0.6;
 
     /** What a lair's bar keeps between frames: how each finger stood, and when it last changed and how. */
     private static final class State {
@@ -51,7 +60,7 @@ public final class LairBar {
         final int[] points;
         final double[] health, changedAt, from;
         final boolean[] gone;
-        double firstAt = Double.NaN, emptyAt = Double.NaN;
+        double firstAt = Double.NaN, endAt = Double.NaN;
 
         State(int more, int[] points) {
             this.more = more;
@@ -105,11 +114,12 @@ public final class LairBar {
         }
         double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         draw(event.getGuiGraphics(), mc.font, event.getX(), event.getY() - 2, known, state, now,
-                event.getBossEvent().getName());
+                event.getBossEvent().getName(), event.getBossEvent().getProgress() <= 0.001F);
     }
 
+    /** The bar of {@code known} with its name; {@code ending}: the server says the raid is over (its progress at 0). */
     private static void draw(GuiGraphics g, Font font, int x, int y, WorldLairClient.Known known, State s, double now,
-                             Component name) {
+                             Component name, boolean ending) {
         long bits = known.gripState, seed = known.seed;
         int n = s.points.length;
         boolean allGone = true;
@@ -127,14 +137,18 @@ public final class LairBar {
         if (Double.isNaN(s.firstAt)) {
             s.firstAt = now;
         }
-        s.emptyAt = allGone ? Double.isNaN(s.emptyAt) ? now : s.emptyAt : Double.NaN;
-        double alpha = Math.min(1, (now - s.firstAt) / FADE_IN)
-                * (Double.isNaN(s.emptyAt) ? 1 : Math.max(0, 1 - (now - s.emptyAt) / FADE_OUT));
-        if (alpha <= 0.02) {
+        s.endAt = ending || allGone ? Double.isNaN(s.endAt) ? now : s.endAt : Double.NaN;
+        double gone = Double.isNaN(s.endAt) ? 0 : Math.min(1, (now - s.endAt) / FADE_OUT);
+        double alpha = Math.min(1, (now - s.firstAt) / FADE_IN);
+        if (alpha <= 0.02 || gone >= 1) {
             return;
         }
-        int a = (int) Math.round(255 * alpha) << 24;
-        g.drawString(font, name, x + W / 2 - font.width(name) / 2, y - 9, 0xFFFFFF | a); // clear of the cord's lumps
+        double head = going(gone, 0); // the name goes with the cord's middle, the first drawn up
+        if (alpha * (1 - head) > 0.05) {
+            int a0 = (int) Math.round(255 * alpha * (1 - head)) << 24;
+            g.drawString(font, name, x + W / 2 - font.width(name) / 2,
+                    y - 9 - (int) Math.round(RISE * head), 0xFFFFFF | a0); // clear of the cord's lumps
+        }
         double sinceBeat = known.sinceBeat(now), middle = W / 2.0;
         // Where each finger's piece starts along the cord (its notch before it).
         int inner = W - 2;
@@ -143,12 +157,26 @@ public final class LairBar {
             start[f + 1] = start[f] + inner / n + (f < inner % n ? 1 : 0);
         }
         for (int c = 0; c < W; c++) {
-            // The cord's own ragged thickness here, and a pixel more where a beat's light is passing.
+            // Going: this column drawn up and fading as the going reaches it from the middle out.
+            double went = going(gone, Math.abs(c + 0.5 - middle) / middle);
+            if (alpha * (1 - went) <= 0.02) {
+                continue;
+            }
+            int a = (int) Math.round(255 * alpha * (1 - went)) << 24, yc = y - (int) Math.round(RISE * went);
+            if (c == 0 || c == W - 1) {
+                g.fill(x + c, yc + MID, x + c + 1, yc + MID + 1, RIM | a); // the point it thins to
+                continue;
+            }
+            // The cord's own ragged thickness here, thinning to a point at either end and as it goes; a pixel more
+            // where a beat's light is passing, and where its slow breath is (on top, then under).
             double behind = sinceBeat * BEAT_SPEED - Math.abs(c + 0.5 - middle);
+            double taper = Math.min(1, Math.min(c, W - 1 - c) / TAPER) * (1 - 0.6 * went);
             int swell = behind >= 0 && behind < SWELL ? 1 : 0;
-            int top = MID - 2 - lump(seed, c, 0) - swell, bottom = MID + 2 + lump(seed, c, 1) + swell;
+            double breath = Math.sin(now * (2 * Math.PI / BREATH) - c * 0.09);
+            int top = MID - (int) Math.round((2 + lump(seed, c, 0) + swell + (breath > 0.6 ? 1 : 0)) * taper);
+            int bottom = MID + (int) Math.round((2 + lump(seed, c, 1) + swell + (breath < -0.6 ? 1 : 0)) * taper);
             for (int v = Math.max(0, top - 1); v <= Math.min(H - 1, bottom + 1); v++) {
-                boolean edge = v < top || v > bottom || c == 0 || c == W - 1;
+                boolean edge = v < top || v > bottom;
                 int colour;
                 if (edge) {
                     colour = RIM;
@@ -161,17 +189,17 @@ public final class LairBar {
                     int notch = f < n - 1 ? start[f + 1] + (int) (mix(seed + 13L * f, v, 0) % 3) - 1 : Integer.MAX_VALUE;
                     int before = f > 0 ? start[f] + (int) (mix(seed + 13L * (f - 1), v, 0) % 3) - 1 : Integer.MIN_VALUE;
                     if (u == notch || u == before) {
-                        colour = RIM;
+                        colour = mix(seed + 5L * c, v, 3) % 4 == 0 ? FLESH[0] : RIM; // torn: a thread of flesh across
                     } else {
                         if (u < before) {
                             f--; // the notch wandered right: this column is still the piece before's
                         }
                         int w = start[f + 1] - start[f];
-                        colour = flesh(f, (u - start[f] + 0.5) / w, u - start[f], w, v, v == top, v == bottom, bits, s,
-                                now, behind, seed);
+                        colour = flesh(f, (u - start[f] + 0.5) / w, u - start[f], w, c, v, v == top, v == bottom, bits,
+                                s, now, behind, seed);
                     }
                 }
-                g.fill(x + c, y + v, x + c + 1, y + v + 1, colour | a);
+                g.fill(x + c, yc + v, x + c + 1, yc + v + 1, colour | a);
             }
         }
     }
@@ -193,22 +221,26 @@ public final class LairBar {
      * {@code u} its column in the piece of {@code w}, {@code v} its row, on the cord's top or bottom row; {@code behind}
      * how far behind a beat's light front it is (pixels).
      */
-    private static int flesh(int f, double along, int u, int w, int v, boolean topRow, boolean bottomRow, long bits,
-                             State s, double now, double behind, long seed) {
+    private static int flesh(int f, double along, int u, int w, int c, int v, boolean topRow, boolean bottomRow,
+                             long bits, State s, double now, double behind, long seed) {
         int points = s.points[f];
         boolean gone = s.gone[f];
         double since = now - s.changedAt[f];
         long hash = mix(seed + 31L * f, u, v);
         int shade = (int) (hash & 3);
         if (gone) {
-            int colour = Grip.crumbled(bits, f) ? OIL[shade] : ASH[topRow ? 3 : bottomRow ? 0 : shade];
+            int colour = Grip.crumbled(bits, f) ? OIL[shade]
+                    : mix(seed + 3L * f, u / 2, v) % 7 == 0 ? OIL[shade] // the ash cracked through
+                    : (hash >>> 24) % 41 == 0 ? FLESH[1] // an ember of the flesh left in it
+                    : ASH[topRow ? 3 : bottomRow ? 0 : shade];
             if (since < BREAK_TICKS) { // a flash of the heart's light dying down to ash, pixel by pixel
                 int step = (int) (4 * since / BREAK_TICKS);
                 colour = step < 1 ? LIT[shade] : step < 2 ? DIM[shade] : step < 3 ? FLESH[shade] : colour;
             }
             return colour;
         }
-        int i = Math.min(points - 1, (int) ((1 - along) * points)); // its points from the tip at the right
+        double torn = ((int) (mix(seed + 11L * f, v, 5) % 3) - 1) * 0.6 / w; // each point's edge ragged row by row
+        int i = Math.max(0, Math.min(points - 1, (int) ((1 - along - torn) * points))); // its points from the tip, right
         int look = Grip.look(bits, f, i);
         int colour;
         if (look == Grip.BURST) {
@@ -216,7 +248,12 @@ public final class LairBar {
         } else {
             // Flesh, lighter on top and darker under, a vein wandering through it; the crack where it has run.
             int vein = MID + (int) Math.round(Math.sin(u * 0.55 + f * 1.7) * 1.4);
-            colour = topRow ? DIM[shade >> 1] : bottomRow ? FLESH[shade >> 1] : v == vein ? DIM[shade] : FLESH[shade];
+            int vein2 = MID + 1 + (int) Math.round(Math.sin(u * 0.31 + f * 2.3 + 1.1) * 1.6);
+            colour = topRow ? DIM[shade >> 1] : bottomRow ? FLESH[shade >> 1] : v == vein ? DIM[shade]
+                    : v == vein2 ? FLESH[3] : (hash >>> 20) % 23 == 0 ? OIL[shade] : FLESH[shade]; // a fainter vein, pores
+            if (topRow && mix(seed, c - (int) Math.floor(now / 6), 77) % 41 == 0) {
+                colour = LIT[2 + (shade & 1)]; // a wet glint creeping along the top
+            }
             int crackAt = (int) ((1 - (i + 0.5) / points) * w), wander = (int) (mix(seed + 7L * f, i, v) % 3) - 1;
             if (look != Grip.WHOLE && u == crackAt + wander) {
                 colour = look == Grip.LIT ? LIT[Math.min(3, 1 + shade / 2 + (behind >= 0 && behind < 4 ? 1 : 0))]
@@ -241,6 +278,12 @@ public final class LairBar {
             return step < 1 ? LIT[shade] : step < 2 ? DIM[shade] : step < 3 && (hash >>> 12 & 1) == 0 ? DIM[shade] : colour;
         }
         return colour;
+    }
+
+    /** How far the going has come at a column {@code d} of the way from the middle to an end (0..1, eased in and out). */
+    private static double going(double gone, double d) {
+        double t = Math.max(0, Math.min(1, gone * (1 + LAG) - d * LAG));
+        return t * t * t * (t * (6 * t - 15) + 10);
     }
 
     /** How far the cord bulges at column {@code c} on side {@code side} (0 or 1 pixels): smooth, its own for the lair. */
