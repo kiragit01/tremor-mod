@@ -468,16 +468,15 @@ public final class LairKnots {
         double grown = Math.max(0, Math.min(1, s.shownMass)), stir = s.stirred(now);
         double breath = 2 * Math.PI * now / 20 / BREATH_SECONDS + s.getId() * 1.7;
         double shudder = 0.12 * stir * (1 - stir);
-        // Where each strand's light comes in now, and the first of them at the middle.
-        double perBlock = 20 / LairVeins.SPEED, middle = 0;
-        double[] glow = new double[knot.strands.size()];
-        for (int i = 0; i < glow.length; i++) {
-            KnotMesh.Strand strand = knot.strands.get(i);
-            if (!strand.twig && !Double.isNaN(strand.base)) {
-                glow[i] = thump(known.sinceBeat(now - strand.arrives() * perBlock)) * VeinWeb.strength(strand.arrives());
-                middle = Math.max(middle, glow[i]);
+        // The whole knot glows at once, when the beat's light first reaches it along any strand (the owner, 2026-11-22:
+        // lit piece by piece it looked as if its animation lagged).
+        double perBlock = 20 / LairVeins.SPEED, first = Double.NaN;
+        for (KnotMesh.Strand strand : knot.strands) {
+            if (!strand.twig && !Double.isNaN(strand.base) && !(strand.arrives() >= first)) {
+                first = strand.arrives();
             }
         }
+        double middle = Double.isNaN(first) ? 0 : thump(known.sinceBeat(now - first * perBlock)) * VeinWeb.strength(first);
         // Parted where a small one comes out: toward where it goes on a floor, all round one coming up in the middle or
         // pushing out of a wall's or the roof's knot.
         double open = 0, heading = 0;
@@ -504,7 +503,7 @@ public final class LairKnots {
             if (small && (lump.kind == KnotMesh.CORD || lump.w < 0.5)) {
                 continue; // too small to tell so far off
             }
-            double own = lump.kind == KnotMesh.CORE ? middle : lump.strand >= 0 ? glow[lump.strand] : 0.6 * middle;
+            double own = middle;
             double swing = lump.kind == KnotMesh.CORE ? BREATH : lump.kind == KnotMesh.BODY ? 0.7 * BREATH : 0.35 * BREATH;
             double swell = lump.kind == KnotMesh.CORE ? STIR_CORE : lump.kind == KnotMesh.BODY ? STIR_BODY : STIR_CORD;
             double h = lump.h * (1 + swing * Math.sin(breath + lump.phase * 1.3) + swell * stir + THROB * own);
