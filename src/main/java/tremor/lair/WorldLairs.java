@@ -874,7 +874,7 @@ public final class WorldLairs {
                     if (live.stain == null) {
                         live.stain = new tremor.core.lair.LairStain(lair.x + 0.5, lair.z + 0.5, lair.seed); // as its clients draw it
                     }
-                    Lairs.wither(level, lair.x + 0.5, lair.y, lair.z + 0.5, STAIN, live.stain);
+                    Lairs.wither(level, lair.x + 0.5, lair.y, lair.z + 0.5, STAIN + 2, live.stain); // the home lair's rule spares the outer 2 blocks of a growing black; this one does not grow
                 }
                 // While it closes behind its runner, its front is told every tick (and once more as it stops); its grip
                 // whenever it changes.
