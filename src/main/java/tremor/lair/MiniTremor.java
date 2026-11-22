@@ -476,7 +476,7 @@ public final class MiniTremor extends Crawler {
             Player player = prey(level);
             if (player != null && player.position().add(0, 0.9, 0).distanceTo(position().add(0, 0.5, 0))
                     <= RaidRules.BITE_REACH && !player.isCreative()) {
-                player.hurt(bite(level), RaidRules.bite(level.getDifficulty().getId()));
+                player.hurt(bite(level, position()), RaidRules.bite(level.getDifficulty().getId()));
                 tremor.Tremor.LOGGER.info("Lair #{}: a mini tremor bites {} at {} {} {}", lair,
                         player.getGameProfile().getName(), (int) Math.floor(player.getX()), (int) Math.floor(player.getY()),
                         (int) Math.floor(player.getZ()));
@@ -490,9 +490,10 @@ public final class MiniTremor extends Crawler {
         }
     }
 
-    static DamageSource bite(ServerLevel level) {
+    /** A bite from {@code from}: the hurt is told from there (the camera's tilt, the knock), not from nowhere. */
+    static DamageSource bite(ServerLevel level, net.minecraft.world.phys.Vec3 from) {
         return new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
-                .getHolderOrThrow(WorldLairs.BITE));
+                .getHolderOrThrow(WorldLairs.BITE), from);
     }
 
     /** The y of the first air over a floor at {@code x, z} near {@code y}: the same, a step up, or down to four; null if none. */
