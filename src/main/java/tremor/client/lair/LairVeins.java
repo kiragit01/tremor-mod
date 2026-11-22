@@ -79,6 +79,13 @@ public final class LairVeins {
     private static final float TAIL = 2.4f;
     /** The beat's light is drawn this far from the camera at most (blocks); the web at rest this far, its dark texels this far. */
     private static final double FAR = 72, REST_FAR = 20, RIM_FAR = 12;
+    /**
+     * The way out (the owner, 2026-11-22: running out, nobody knows which way): while the lair closes, a pulse runs
+     * from whoever carries its node along the web toward the mouth every OUT_EVERY ticks, as far as OUT_AHEAD blocks of
+     * way; down the ways, so out of a dead end and never into one.
+     */
+    private static final double OUT_AHEAD = 16;
+    private static final int OUT_EVERY = 30;
     /** How far a texel lies out of its face (blocks), more far off, as the lair's stain. */
     private static final float LIFT = 0.003f, LIFT_DISTANCE = 16;
     /** A face is looked at again (is its block there, is it open, what light falls on it) every this many frames. */
@@ -254,6 +261,7 @@ public final class LairVeins {
                 continue; // still being worked out
             }
             PathMap ways = seenIn == known ? seen : null;
+            double outFrom = carrier(mc, known, mesh);
             int cx = (int) Math.floor(cam.x - known.x) >> 4, cy = (int) Math.floor(cam.y - known.y) >> 4,
                     cz = (int) Math.floor(cam.z - known.z) >> 4, reach = (int) Math.ceil(FAR / 16);
             for (Cell cell : CELLS.computeIfAbsent(known, k -> cells(k, mesh))) {
@@ -264,13 +272,13 @@ public final class LairVeins {
                     continue;
                 }
                 double away = cell.far(cam);
-                if (ways == null ? away > 9 : away > (REST_FAR + 1) * (REST_FAR + 1) && known.sinceBeat(now
-                        - cell.least * (20 / SPEED)) * SPEED / 20 > TAIL + (cell.most - cell.least)) {
+                if (ways == null ? away > 9 : away > (REST_FAR + 1) * (REST_FAR + 1) && Double.isNaN(outFrom)
+                        && known.sinceBeat(now - cell.least * (20 / SPEED)) * SPEED / 20 > TAIL + (cell.most - cell.least)) {
                     continue; // none of its faces would be drawn (as draw would find them: all behind rock, or dark)
                 }
                 boolean kept = !whole && cell.built && !cell.stale;
                 for (int i = 0; i < cell.faces.size(); i++) {
-                    quads += draw(out, mc.level, cell, i, kept, now, cam, flesh, dim, lit, pos, ways);
+                    quads += draw(out, mc.level, cell, i, kept, now, cam, flesh, dim, lit, pos, ways, outFrom);
                 }
                 if (!cell.bright.isEmpty() || !cell.dark.isEmpty() || !cell.moved.isEmpty()) {
                     KEPT.add(cell);
@@ -388,11 +396,12 @@ public final class LairVeins {
      * One face's web, face {@code index} of {@code cell}: as its few rectangles while no beat's light is on it (from the
      * cell's buffer if {@code kept}), texel by texel while one passes; nothing if it faces away, lies behind rock by
      * {@code ways} (the ways round the player in this lair; null: none walked, all of it behind the ground), or its block
-     * is gone.
+     * is gone. The way out's pulse ({@link #OUT_EVERY}) runs from {@code outFrom}, its carrier's way to the mouth (NaN:
+     * none).
      */
     private static int draw(VertexConsumer out, ClientLevel level, Cell cell, int index, boolean kept, double now,
                             Vec3 cam, TextureAtlasSprite flesh, TextureAtlasSprite dim, TextureAtlasSprite lit,
-                            BlockPos.MutableBlockPos pos, PathMap ways) {
+                            BlockPos.MutableBlockPos pos, PathMap ways, double outFrom) {
         WorldLairClient.Known known = cell.known;
         VeinMesh.Face face = cell.faces.get(index);
         int side = face.side, wx = known.x + face.x, wy = known.y + face.y, wz = known.z + face.z;
@@ -406,7 +415,11 @@ public final class LairVeins {
         // The latest beat whose light has come as far as the face's nearest texel, and how far it has run on since.
         double sinceNear = known.sinceBeat(now - face.least * ticksPerBlock);
         boolean beat = sinceNear * SPEED / 20 <= TAIL + (face.most - face.least);
-        if (!rest && !beat) {
+        double toFace = outFrom - face.out, since = now - toFace * ticksPerBlock;
+        double outAlong = (since - OUT_EVERY * Math.floor(since / OUT_EVERY)) * SPEED / 20 / TAIL;
+        boolean outBeat = toFace > 0 && toFace <= OUT_AHEAD && outAlong < 1; // false while NaN: no carrier
+        double outStrength = outBeat ? VeinWeb.strength(toFace) : 0;
+        if (!rest && !beat && !outBeat) {
             return 0; // nothing of it would be drawn: not looked at either
         }
         double line = Math.sqrt(far);
@@ -446,7 +459,7 @@ public final class LairVeins {
                 n += rim.length / 4;
             }
         }
-        if (!beat) {
+        if (!beat && !outBeat) {
             return n; // no beat's light on it
         }
         // The texels the light is passing, each over its texel at rest (a little farther off the face), in rectangles
@@ -459,10 +472,15 @@ public final class LairVeins {
             }
             // How far behind the light's front this texel is (blocks); past the tail it is at rest again.
             double behind = known.sinceBeat(now - face.arcs[i] * ticksPerBlock) * SPEED / 20, along = behind / TAIL;
+            double strength = face.strengths[i];
+            if (outBeat && !(along >= 0 && along < 1)) {
+                along = outAlong;
+                strength = outStrength;
+            }
             if (!(along >= 0 && along < 1)) {
                 continue; // not in the light (as level would say, without working out its strength)
             }
-            int glow = VeinWeb.level(along, t, face.strengths[i]);
+            int glow = VeinWeb.level(along, t, strength);
             if (glow > 0) {
                 LIT_ROWS[16 * (glow >= 5 ? 0 : glow >= 3 ? 1 : 2) + VeinWeb.v(t)] |= 1 << VeinWeb.u(t);
                 any = true;
@@ -477,6 +495,27 @@ public final class LairVeins {
             n += count;
         }
         return n;
+    }
+
+    /**
+     * How far whoever carries the node of {@code known} is from its mouth by its ways (blocks) while it closes: the way
+     * out's pulse runs from there. NaN if this client sees no carrier in its air: the node in its own player's pack, or
+     * in another player's hand.
+     */
+    private static double carrier(Minecraft mc, WorldLairClient.Known known, VeinMesh mesh) {
+        if (known.front <= 0 || mesh.mouth == null) {
+            return Double.NaN;
+        }
+        for (net.minecraft.world.entity.player.Player p : mc.level.players()) {
+            boolean has = p == mc.player ? p.getInventory().contains(s -> s.is(TremorBlocks.NODE_ITEM.get()))
+                    : p.getMainHandItem().is(TremorBlocks.NODE_ITEM.get()) || p.getOffhandItem().is(TremorBlocks.NODE_ITEM.get());
+            double d = has ? mesh.mouth.at(p.getX() - known.x, Math.floor(p.getY()) - known.y + 0.5, p.getZ() - known.z)
+                    : Double.NaN;
+            if (!Double.isNaN(d)) {
+                return d;
+            }
+        }
+        return Double.NaN;
     }
 
     /**

@@ -135,6 +135,8 @@ public final class WorldLairs {
          */
         int round, wave, side = -1;
         long waveAt, reopenAt;
+        /** When a small one may come out next while a crack stands open ({@link RaidRules#TRICKLE_EVERY}). */
+        long trickleAt;
         /** The finger broken away last (the node drops out through its gap). */
         int lastGone = -1;
         /** How many players were in the raid as the wave on began ({@link RaidRules#crowd}), and when that wave began. */
@@ -1370,7 +1372,7 @@ public final class WorldLairs {
      * its last; then a crack opens down the finger of the grip nearest the player, and stays until the player has
      * broken that finger away (a small one may mend it meanwhile; mended shut, it opens again once none is at it); then
      * the next wave; the last finger gone, the node falls out. The heart beats faster with each finger gone. Nothing
-     * goes on by itself while the player waits.
+     * goes on by itself while the player waits but a small one now and then while a crack stands open.
      */
     private static void raid(ServerLevel level, Lair lair, Live live, long now) {
         ServerPlayer player = goesOn(level, lair, live); // the runner, or whoever is left in it takes their part
@@ -1397,6 +1399,7 @@ public final class WorldLairs {
             return;
         }
         if (live.side < 0) {
+            live.trickleAt = now + RaidRules.TRICKLE_EVERY; // the first one between waves that long after the crack opens
             long into = now - live.waveAt;
             if (into >= 0 && live.crowdAt != live.waveAt) {
                 // Counted as it begins: more players in the raid, more small ones (RaidRules.crowd).
@@ -1438,6 +1441,16 @@ public final class WorldLairs {
             } else if (!crack.open() && now >= live.reopenAt) {
                 split(level, lair, live, live.side);
             }
+            if (live.side >= 0 && now >= live.trickleAt) {
+                if (live.minis.size() < RaidRules.surge(live.crowd)) {
+                    MiniTremor mini = release(level, lair, live, player, now);
+                    if (mini != null) {
+                        mini.mender = false; // it comes for whoever stands idle
+                        Tremor.LOGGER.info("Lair #{}: a small one comes out between waves", lair.id);
+                    }
+                }
+                live.trickleAt = now + RaidRules.TRICKLE_EVERY + level.random.nextInt(RaidRules.TRICKLE_MORE + 1);
+            }
         }
         mending(level, lair, live, now);
         if (now % 20 == 0 && (live.side >= 0 || now >= live.waveAt)) {
@@ -1468,10 +1481,10 @@ public final class WorldLairs {
      * One of the sleepers, in turn, stirs and lets a small one out, which goes for the raid's player (every other one
      * goes to mend the grip once a crack is open).
      */
-    private static void release(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
+    private static MiniTremor release(ServerLevel level, Lair lair, Live live, ServerPlayer player, long now) {
         List<SleeperEntity> awake = live.sleepers.stream().filter(s -> !s.isRemoved()).toList();
         if (awake.isEmpty() || live.minis.size() >= RaidRules.maxAlive(live.crowd, lair.failed)) {
-            return;
+            return null;
         }
         SleeperEntity from = awake.get(live.round++ % awake.size());
         from.stir(now);
@@ -1480,6 +1493,7 @@ public final class WorldLairs {
         if (mini != null) {
             mini.mender = live.round % 2 == 0;
         }
+        return mini;
     }
 
     /**

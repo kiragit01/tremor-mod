@@ -5,7 +5,8 @@ package tremor.core.lair;
  * own work at the grip on the heart ({@link Grip}; the owner, 2026-11-21). Touched, the heart thumps, and a while
  * later the first wave comes: small ones let out of the sleepers one after another; a while after its last one, a
  * crack opens down a finger of the grip; that finger broken away, the next wave comes, a wave a finger; the last
- * finger gone, the node falls out. Nothing goes on by itself while the player waits but the small ones already out.
+ * finger gone, the node falls out. Nothing goes on by itself while the player waits but the small ones already out,
+ * and one now and then while a crack stands open ({@link #TRICKLE_EVERY}).
  * Ticks are counted from a wave's start. Every number provisional.
  */
 public final class RaidRules {
@@ -15,6 +16,12 @@ public final class RaidRules {
     public static final int RELEASE_GAP = 26;
     /** A wave's crack opens this long after its last small one came out (ticks). */
     public static final int WAVE_REST = 5 * 20;
+    /**
+     * Between waves the sleepers are not wholly quiet (the owner, 2026-11-22: nobody should stand idle at the grip):
+     * while a crack stands open, a small one comes out about every TRICKLE_EVERY ticks (and up to TRICKLE_MORE more by
+     * chance), one at a time ({@link #surge}: one alone, more with more players), and goes for the nearest player.
+     */
+    public static final int TRICKLE_EVERY = 8 * 20, TRICKLE_MORE = 4 * 20;
     /** No more small ones are about than this at once: a release while so many are out waits for the next one. */
     public static final int MAX_ALIVE = 7;
     /**

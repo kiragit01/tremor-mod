@@ -42,6 +42,8 @@ public final class VeinMesh {
          */
         public int cut;
         public int[] restMiddle, restRim;
+        /** How far its air lies from the mouth by the lair's ways (blocks; NaN: no way): the way out runs down it. */
+        public float out = Float.NaN;
 
         Face(int x, int y, int z, int side, VeinWeb.Face web) {
             this.x = x;
@@ -97,6 +99,8 @@ public final class VeinMesh {
     public final Map<Long, List<Face>> cells = new HashMap<>();
     private final Map<Long, Face> byKey = new HashMap<>();
     public int faces, texels;
+    /** The ways from the mouth through the lair's air ({@link Face#out}): where a player stands on the way out. */
+    public PathMap mouth;
 
     private VeinMesh() {
     }
@@ -132,6 +136,14 @@ public final class VeinMesh {
         PathMap heart = PathMap.walk(air, shape.min[0] - 1, shape.min[1] - 1, shape.min[2] - 1, shape.max[0] + 1,
                 shape.max[1] + 1, shape.max[2] + 1, at[0], at[1], at[2]);
         List<PathMap> maps = List.of(heart);
+        for (int i = shape.route.size() - 1; i >= 0 && mesh.mouth == null; i--) { // the way's last point in the air
+            double[] p = shape.route.get(i);
+            int x = (int) Math.round(p[0]), y = (int) Math.round(p[1]), z = (int) Math.round(p[2]);
+            if (shape.air(x, y, z)) {
+                mesh.mouth = PathMap.walk(air, shape.min[0] - 1, shape.min[1] - 1, shape.min[2] - 1, shape.max[0] + 1,
+                        shape.max[1] + 1, shape.max[2] + 1, x, y, z);
+            }
+        }
         for (long cell : shape.air.keySet()) {
             int[] c = LairShape.cell(cell);
             if (Double.isNaN(heart.at(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5))) {
@@ -149,6 +161,7 @@ public final class VeinMesh {
                 }
                 web.ways = VeinWeb.ways(air, maps, c[0], c[1], c[2]);
                 Face face = new Face(x, y, z, k ^ 1, web);
+                face.out = mesh.mouth == null ? Float.NaN : (float) mesh.mouth.at(c[0] + 0.5, c[1] + 0.5, c[2] + 0.5);
                 mesh.cells.computeIfAbsent(LairShape.key(x >> 4, y >> 4, z >> 4), key -> new ArrayList<>()).add(face);
                 mesh.byKey.put(VeinWeb.key(x, y, z, k ^ 1), face);
                 mesh.faces++;
