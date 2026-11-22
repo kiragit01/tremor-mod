@@ -952,8 +952,8 @@ public final class WorldLairs {
         bar(level, lair, live, now);
     }
 
-    /** The raid's bar is kept this long after the raid (ticks): the grip gone, it empties and fades on the screens. */
-    static final int BAR_AFTER = 40;
+    /** The raid's bar is kept this long after the raid (ticks): the last finger dies out on it, then it fades away. */
+    static final int BAR_AFTER = 60;
 
     /**
      * The raid's bar over the screens of those in it (the owner, 2026-11-22: a progress bar for the lair once touched,

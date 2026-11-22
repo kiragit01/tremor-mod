@@ -22,11 +22,12 @@ import tremor.core.lair.RaidRules;
  * bursting into black from the piece's right end (the tip) on, the one to strike lit by the heart and splitting as it
  * is struck; so what stands is on the left, as vanilla's bars, and what is mended grows back left to right, lit and
  * darkening. A finger broken away is dead ash, darker than the flesh (the owner: a broken one's grey was too bright),
- * crumbled away only the dark; fed back, it grows in from the left behind a lit edge; breaking away, it flashes and
- * dies down to ash. Every change goes through the palettes pixel by pixel, never one flat colour (the owner: the
+ * crumbled away only the dark; breaking away, its pixels die out into ash one by one; fed back, it comes out of the
+ * ash from the left, each pixel sorting through the looks before it settles. Never one flat colour (the owner: the
  * flashes were all one tone). With each beat of the heart its light runs out through the flesh from the middle, a
- * shade lighter and the veins lit, and the cord swells a pixel where it passes. It comes in over half a second as the raid begins
- * and goes out once the grip is gone. Render thread.
+ * shade lighter and the veins lit, and the cord swells a pixel where it passes. Each end curls up into a claw. The
+ * whole bar breathes up and down as the hollow's marks, drops into place as the raid begins and, at its end, drifts
+ * up and fades as one. Render thread.
  */
 public final class LairBar {
     private static final String KEY = "tremor.lair.bar";
@@ -43,16 +44,15 @@ public final class LairBar {
      * cord within SWELL pixels behind its front. */
     private static final double BEAT_SPEED = 9, BEAT_TAIL = 14, SWELL = 6;
     /** How long a mend, a finger fed back and one breaking away show (ticks); the bar's coming in and going out. */
-    private static final double MEND_TICKS = 14, REVIVE_TICKS = 18, BREAK_TICKS = 10, FADE_IN = 10, FADE_OUT = 30;
+    private static final double MEND_TICKS = 14, REVIVE_TICKS = 18, BREAK_TICKS = 18, FADE_IN = 10, FADE_OUT = 30;
     /** The cord thins to a point over this many pixels at each end (the owner: its ends were cut off square), and goes
      * this far up the screen as it fades out at the raid's end (the owner, 2026-11-22). */
     private static final double TAPER = 7, RISE = 14;
-    /**
-     * Going (the owner, 2026-11-22: not up in a line), its middle is drawn up first and the ends follow LAG later (a
-     * share of the going), so the cord bows up, thins and fades, the ends last. The whole bar breathes up and down as
-     * the hollow's marks do and drops into place with their spring ({@code tremor.client.NoticeMotion}).
+    /*
+     * Going, the whole bar drifts up and fades as one, eased in and out (the owner, 2026-11-22: not a wave from the
+     * middle out, just smoothly). It breathes up and down as the hollow's marks do and drops into place with their
+     * spring (tremor.client.NoticeMotion).
      */
-    private static final double LAG = 0.6;
     /**
      * A claw at each end, the cord's tip curling up (the owner: not just thinner, a pixel claw of the grip): its rows
      * from the top, '#' flesh, '+' its lit point; the right one as drawn, joined at its bottom left to the cord's end,
@@ -152,7 +152,8 @@ public final class LairBar {
             s.firstAt = now;
         }
         s.endAt = ending || allGone ? Double.isNaN(s.endAt) ? now : s.endAt : Double.NaN;
-        double gone = Double.isNaN(s.endAt) ? 0 : Math.min(1, (now - s.endAt) / FADE_OUT);
+        // It goes once the last finger's pixels have died out (they would go unseen under its fading).
+        double gone = Double.isNaN(s.endAt) ? 0 : Math.max(0, Math.min(1, (now - s.endAt - BREAK_TICKS) / FADE_OUT));
         double alpha = Math.min(1, (now - s.firstAt) / FADE_IN);
         if (alpha <= 0.02 || gone >= 1) {
             return;
@@ -161,11 +162,11 @@ public final class LairBar {
         double in = Math.min(1, (now - s.firstAt) / tremor.client.NoticeMotion.IN);
         g.pose().pushPose();
         g.pose().translate(0, (float) (tremor.client.NoticeMotion.breath(now) - 3 * (1 - tremor.client.NoticeMotion.backOut(in))), 0);
-        double head = going(gone, 0); // the name goes with the cord's middle, the first drawn up
-        if (alpha * (1 - head) > 0.05) {
-            int a0 = (int) Math.round(255 * alpha * (1 - head)) << 24;
+        double went = going(gone);
+        if (alpha * (1 - went) > 0.05) {
+            int a0 = (int) Math.round(255 * alpha * (1 - went)) << 24;
             g.drawString(font, name, x + W / 2 - font.width(name) / 2,
-                    y - 9 - (int) Math.round(RISE * head), 0xFFFFFF | a0); // clear of the cord's lumps
+                    y - 9 - (int) Math.round(RISE * went), 0xFFFFFF | a0); // clear of the cord's lumps
         }
         double sinceBeat = known.sinceBeat(now), middle = W / 2.0;
         // Where each finger's piece starts along the cord (its notch before it).
@@ -174,13 +175,8 @@ public final class LairBar {
         for (int f = 0; f < n; f++) {
             start[f + 1] = start[f] + inner / n + (f < inner % n ? 1 : 0);
         }
+        int a = (int) Math.round(255 * alpha * (1 - went)) << 24, yc = y - (int) Math.round(RISE * went);
         for (int c = 0; c < W; c++) {
-            // Going: this column drawn up and fading as the going reaches it from the middle out.
-            double went = going(gone, Math.abs(c + 0.5 - middle) / middle);
-            if (alpha * (1 - went) <= 0.02) {
-                continue;
-            }
-            int a = (int) Math.round(255 * alpha * (1 - went)) << 24, yc = y - (int) Math.round(RISE * went);
             double behind = sinceBeat * BEAT_SPEED - Math.abs(c + 0.5 - middle);
             if (c == 0 || c == W - 1) {
                 claw(g, x + c, yc, c == 0, a, behind, seed);
@@ -288,9 +284,11 @@ public final class LairBar {
                     : mix(seed + 3L * f, u / 2, v) % 7 == 0 ? OIL[shade] // the ash cracked through
                     : (hash >>> 24) % 41 == 0 ? FLESH[1] // an ember of the flesh left in it
                     : ASH[topRow ? 3 : bottomRow ? 0 : shade];
-            if (since < BREAK_TICKS) { // a flash of the heart's light dying down to ash, pixel by pixel
-                int step = (int) (4 * since / BREAK_TICKS);
-                colour = step < 1 ? LIT[shade] : step < 2 ? DIM[shade] : step < 3 ? FLESH[shade] : colour;
+            if (since < BREAK_TICKS) {
+                // Breaking away, its flesh goes out pixel by pixel (the owner: as the pixels die out, not a flash):
+                // each flicks through the looks a moment and is ash, at its own time.
+                double dies = (hash >>> 16) % 1000 / 1000.0 * (BREAK_TICKS - 4);
+                colour = since < dies ? FLESH[shade] : since < dies + 4 ? shuffled(hash, now) : colour;
             }
             return colour;
         }
@@ -337,9 +335,9 @@ public final class LairBar {
         return colour;
     }
 
-    /** How far the going has come at a column {@code d} of the way from the middle to an end (0..1, eased in and out). */
-    private static double going(double gone, double d) {
-        double t = Math.max(0, Math.min(1, gone * (1 + LAG) - d * LAG));
+    /** How far the bar has gone, {@code gone} of the way (0..1), eased in and out. */
+    private static double going(double gone) {
+        double t = Math.max(0, Math.min(1, gone));
         return t * t * t * (t * (6 * t - 15) + 10);
     }
 
