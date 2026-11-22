@@ -26,9 +26,10 @@ public final class TrapRules {
      * A node that went over what it holds bursts into a rift instead of a crater (the owner, 2026-11-15: "an overfull
      * node bursts into a rift"): this many blocks long for every tremor it held, at least and at most this long.
      */
-    // The owner, 2026-11-22: the rift of a node's burst far bigger (it was 2.5 a tremor, 12 to 60).
-    static final double RIFT_PER_HELD = 6;
-    static final int RIFT_LEAST = 40, RIFT_MOST = 120;
+    // The owner, 2026-11-22: the rift of a node's burst far bigger, 120 (or 90 at least) for a node of 8 bursting at 9:
+    // it was 2.5 a tremor, 12 to 60 (23 at 9).
+    static final double RIFT_PER_HELD = 14;
+    static final int RIFT_LEAST = 90, RIFT_MOST = 120;
     /** The oil round a node holding anything reaches this far (blocks), and this much more by how full it is. */
     static final double POOL_LEAST = 0.8, POOL_GROWTH = 2.7;
     /** Cracks reach this far from the node (blocks), and this much more by how full it is. */
