@@ -87,6 +87,12 @@ class DepthCrossingsTest {
         assertTrue(bar.open());
         assertEquals(DepthBar.BACK, bar.front(), 1e-9);
         assertFalse(bar.touches(j[0] + 0.5, j[1] + 0.5, j[2] + 0.5));
+        // Driven back it keeps its side way's mouth: swimming into it is touching it, passing the junction is not.
+        int[] mouth = c.side().get(0);
+        assertTrue(bar.touches(mouth[0] + 0.5, mouth[1] + 0.5, mouth[2] + 0.5), "its side way's mouth filled");
+        double[] by = {j[0] + 0.5 + 0.2 * (mouth[0] - j[0]), j[1] + 0.5 + 0.2 * (mouth[1] - j[1]),
+                j[2] + 0.5 + 0.2 * (mouth[2] - j[2])};
+        assertFalse(bar.touches(by[0], by[1], by[2]), "passing the junction a little toward it");
         for (int n = 0; n < 70; n++) {
             bar.step(0.05, 2, false, false, 2);
         }
@@ -159,10 +165,10 @@ class DepthCrossingsTest {
     /** How a crossing's side way leaves the junction, seen from the way coming into it: up, down or aside, and
      * whether it turns off behind rock within its first two cells. */
     static String kind(DepthTunnels t, DepthTunnels.Crossing c) {
-        int[] j = t.way().get(c.at()), s0 = c.side().get(0), s1 = c.side().get(1);
+        int[] j = t.way().get(c.at()), s0 = c.side().get(0), s1 = c.side().get(Math.min(1, c.side().size() - 1));
         int[] d = {s0[0] - j[0], s0[1] - j[1], s0[2] - j[2]};
         String k = d[1] > 0 ? "up" : d[1] < 0 ? "down" : "aside";
-        boolean bend = s1[0] - s0[0] != d[0] || s1[1] - s0[1] != d[1] || s1[2] - s0[2] != d[2];
+        boolean bend = c.side().size() > 1 && (s1[0] - s0[0] != d[0] || s1[1] - s0[1] != d[1] || s1[2] - s0[2] != d[2]);
         return k + (bend ? "+bend" : "");
     }
 

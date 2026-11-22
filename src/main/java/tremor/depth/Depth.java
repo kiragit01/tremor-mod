@@ -2151,7 +2151,7 @@ public final class Depth {
         }
         if (e.oilHunt == null) {
             e.oilHunt = new tremor.core.depth.DepthOilHunt(e.tunnels(), e.act,
-                    tremor.core.chase.ChasePace.of(level.getDifficulty().getId()));
+                    tremor.core.depth.DepthAct.pace(level.getDifficulty().getId()));
         }
         if (e.inTunnels == now) {
             roomDark(e, level);

@@ -72,7 +72,7 @@ class DepthTunnelsTest {
             }
             assertTrue(t.forks().length >= 2 && t.forks().length <= 3, "seed " + seed);
             for (List<int[]> dead : t.deadEnds()) {
-                assertTrue(dead.size() >= 6 && dead.size() <= 10);
+                assertEquals(DepthTunnels.NOTCH, dead.size(), "a fork's notch, no dead end to swim into");
                 int[] end = dead.get(dead.size() - 1);
                 int open = 0;
                 for (int[] d : DepthTunnels.NEIGHBOURS) {

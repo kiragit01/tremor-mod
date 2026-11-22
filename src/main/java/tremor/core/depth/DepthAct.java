@@ -16,8 +16,10 @@ package tremor.core.depth;
  *                the room's only: the pursuer sets off the moment the player leaves it ({@link DepthOilHunt#setsOff})
  */
 public record DepthAct(double charge, double crank, double retreat, int barred, double room) {
+    // The owner, 2026-11-22 (players found the tunnels far too hard): normal plays as easy did; hard as it was.
+    // Normal was 4.0, 1.2, 2.2, 2, 10.0 before.
     public static final DepthAct EASY = new DepthAct(5.0, 1.0, 2.6, 1, 11.0);
-    public static final DepthAct NORMAL = new DepthAct(4.0, 1.2, 2.2, 2, 10.0);
+    public static final DepthAct NORMAL = new DepthAct(5.0, 1.0, 2.6, 1, 11.0);
     public static final DepthAct HARD = new DepthAct(3.2, 1.0, 2.0, 3, 6.0);
     /** The tunnels' real sprint-swim, corners and all, blocks a second: the hunted's fastest pace there. */
     public static final double SWIM = 3.3;
@@ -25,5 +27,10 @@ public record DepthAct(double charge, double crank, double retreat, int barred, 
     /** The numbers for one of vanilla's difficulties by its id: 0 peaceful and 1 easy, 2 normal, 3 hard. */
     public static DepthAct of(int difficulty) {
         return difficulty >= 3 ? HARD : difficulty == 2 ? NORMAL : EASY;
+    }
+
+    /** The tunnels' chase by vanilla's difficulty id: on normal as on easy (the owner, 2026-11-22), hard as it was. */
+    public static tremor.core.chase.ChasePace.Tuning pace(int difficulty) {
+        return difficulty >= 3 ? tremor.core.chase.ChasePace.HARD : tremor.core.chase.ChasePace.EASY;
     }
 }

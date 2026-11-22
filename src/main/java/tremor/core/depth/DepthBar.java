@@ -23,8 +23,9 @@ public final class DepthBar {
     /** How fast it wells out, cells a second. */
     public static final double WELL = 2;
     /** Its front lying back in its side way, fully out (the junction filled, the way either side of it clear: lit,
-     * it is out of the way at once), and the furthest the light drives it back. */
-    public static final double REST = -2.5, OUT = 1, BACK = -2;
+     * it is out of the way at once), and the furthest the light drives it back. Its side way it always fills whole, to
+     * its mouth (the owner, 2026-11-22: driven back two cells in, it left them open to swim into, a dead end). */
+    public static final double REST = 0, OUT = 1, BACK = 0;
     /** How many cells long its body is behind its front. */
     public static final double LENGTH = 4;
     /** Whoever comes within this of a cell it fills is caught (blocks, from the cell's middle). */
@@ -35,9 +36,10 @@ public final class DepthBar {
     /**
      * Let go, it wavers this long before it wells out again: time for one who lit it from as far as the beam pushes
      * and swims straight on to be past the junction (the light leaves it as soon as it is back in its side way, out of
-     * sight; 3.5 seconds is the least that lets a brisk swimmer by at every crossing of sixty seeds, this a little more).
+     * sight; 3.5 seconds is the least that lets a brisk swimmer by at every crossing of sixty seeds, this a little more,
+     * and a second more since it no longer draws back two cells in: as long as before till the junction fills again).
      */
-    public static final double WAVER = 3.75;
+    public static final double WAVER = 4.75;
     private final DepthOil.Recoil recoil = new DepthOil.Recoil(WAVER);
     /**
      * Lit from far off, it holds back besides for as long as one who was that many cells short when the light left
@@ -94,12 +96,17 @@ public final class DepthBar {
         }
     }
 
+    /** Whether it fills a cell at {@code at} along its line now: its side way whole, the crossing as far as its front. */
+    private boolean fills(double at) {
+        return at < front && (at < 0 || at > front - LENGTH);
+    }
+
     /** The cells it fills now. */
     public List<Long> filled() {
         List<Long> out = new ArrayList<>();
         for (long[] c : line) {
             double at = Double.longBitsToDouble(c[1]);
-            if (at < front && at > front - LENGTH) {
+            if (fills(at)) {
                 out.add(c[0]);
             }
         }
@@ -132,7 +139,7 @@ public final class DepthBar {
         double bestAt = -1e9;
         for (long[] c : line) {
             double at = Double.longBitsToDouble(c[1]);
-            if (at < front && at > front - LENGTH && at > bestAt) {
+            if (fills(at) && at > bestAt) {
                 bestAt = at;
                 best = c[0];
             }
@@ -141,20 +148,21 @@ public final class DepthBar {
     }
 
     /**
-     * Whether a point (cells, fractional) touches it: only where it fills the crossing itself (the junction or the
-     * way beside it). Back in its side way it does not reach out: in the game a player swimming past the junction a
-     * little off its middle came within reach of the side way's first cell and was caught by an oil already driven
-     * out of the way.
+     * Whether a point (cells, fractional) touches it: within {@link #TOUCH} where it fills the crossing itself (the
+     * junction or the way beside it). Back in its side way it does not reach out (in the game a player swimming past
+     * the junction a little off its middle came within reach of the side way's first cell and was caught by an oil
+     * already driven out of the way); there it takes only whoever is in a cell it fills, swum into it.
      */
     public boolean touches(double a, double b, double k) {
         for (long[] cell : line) {
             double at = Double.longBitsToDouble(cell[1]);
-            if (at <= 0 || !(at < front && at > front - LENGTH)) {
+            if (!fills(at)) {
                 continue;
             }
             long c = cell[0];
             double da = a - DepthTunnels.a(c) - 0.5, db = b - DepthTunnels.b(c) - 0.5, dk = k - DepthTunnels.k(c) - 0.5;
-            if (da * da + db * db + dk * dk < TOUCH * TOUCH) {
+            if (at > 0 ? da * da + db * db + dk * dk < TOUCH * TOUCH
+                    : Math.abs(da) < 0.5 && Math.abs(db) < 0.5 && Math.abs(dk) < 0.5) {
                 return true;
             }
         }

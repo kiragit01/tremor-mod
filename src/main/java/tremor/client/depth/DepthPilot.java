@@ -82,7 +82,7 @@ final class DepthPilot {
         Options o = mc.options;
         int difficulty = mc.level.getDifficulty().getId();
         DepthAct act = DepthAct.of(difficulty);
-        ChasePace.Tuning tuning = ChasePace.of(difficulty);
+        ChasePace.Tuning tuning = DepthAct.pace(difficulty);
         boolean slow = oil.slow();
         double pace = DepthAct.SWIM * (slow ? 0.6 : 1);
         Vec3 headAt = oil.on() ? new Vec3(oil.x(), oil.y(), oil.z()) : null;

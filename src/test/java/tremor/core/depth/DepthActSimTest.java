@@ -236,7 +236,7 @@ class DepthActSimTest {
     static final double LAMP = 2.5;
 
     private static final DepthAct[] ACTS = {DepthAct.EASY, DepthAct.NORMAL, DepthAct.HARD};
-    private static final ChasePace.Tuning[] TUNINGS = {ChasePace.EASY, ChasePace.NORMAL, ChasePace.HARD};
+    private static final ChasePace.Tuning[] TUNINGS = {DepthAct.pace(1), DepthAct.pace(2), DepthAct.pace(3)};
     private static final String[] NAMES = {"easy", "normal", "hard"};
 
     @Test

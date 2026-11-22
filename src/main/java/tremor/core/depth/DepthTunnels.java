@@ -20,7 +20,8 @@ import java.util.Set;
  *     player's head in air, and a faint light; the first some 15 blocks in (the player comes in from the open water
  *     with little air left), then every 30 to 40;</li>
  *     <li>forks, a few blocks before some of the pockets: one branch is the way, from which the pocket's light can just
- *     be made out, the other a dead end of 6 to 10 blocks;</li>
+ *     be made out, the other a notch one cell deep where an oil may lie (the owner, 2026-11-22: no dead end to swim
+ *     far into; it was one of 6 to 10 blocks);</li>
  *     <li>loops, where the way doubles back beside itself (a hairpin) with only one or two blocks of rock between its
  *     legs: the oil creature's short cuts ({@link DepthOil}).</li>
  * </ul>
@@ -32,6 +33,8 @@ import java.util.Set;
  * the first {@value DepthWall#TUNNEL} cells of the way are the hole itself.
  */
 public final class DepthTunnels {
+    /** How deep a fork's notch is beside the way (cells): an oil's den, never a way to take. */
+    public static final int NOTCH = 1;
     /** Kinds of cell. */
     public static final int WATER = 0, ROCK = 1, POCKET_AIR = 2, POCKET_LIGHT = 3, CAVE_AIR = 4, CAVE_WATER = 5,
             CAVE_LIGHT = 6, NICHE = 7, ROOM_AIR = 8, BARREL = 9;
@@ -518,7 +521,8 @@ public final class DepthTunnels {
                 dir = new int[]{dir[1], 0, 0};
             }
             List<int[]> dead = new ArrayList<>();
-            int length = 6 + r.nextInt(5), kinkAt = r.nextBoolean() ? 3 + r.nextInt(3) : -1;
+            r.nextInt(5); // the dead end's old length, drawn still: every seed's tunnels otherwise as they were
+            int length = NOTCH, kinkAt = r.nextBoolean() ? 3 + r.nextInt(3) : -1;
             int[] kink = dir == K ? SIDES[r.nextInt(4)] : (r.nextBoolean() ? K : BACK);
             for (int s = 0; s < length; s++) {
                 int[] d = s == kinkAt ? kink : dir;
@@ -690,6 +694,20 @@ public final class DepthTunnels {
         niches(r, cells, way, loopRanges, forkAt, pocketAt);
         double[] caveMiddle = {top[0] + 0.5 + off[0], top[1] + 4.5, top[2] + 0.5 + off[2]};
         List<int[]> climb = climb(cells, top, off, ca, ck);
+        // Every cell of the way out the cave's air, every step on rock, more of the stair or the cave's floor: else it ran
+        // into another part of the tunnels (a fork's notch let a layout through that a long dead end had kept out).
+        Set<Long> stair = new HashSet<>();
+        for (int[] c : climb) {
+            stair.add(key(c[0], c[1], c[2]));
+        }
+        for (int[] c : climb) {
+            int kind = cells.getOrDefault(key(c[0], c[1], c[2]), -1);
+            int under = cells.getOrDefault(key(c[0], c[1] - 1, c[2]), -1);
+            if (kind != CAVE_AIR && kind != CAVE_LIGHT
+                    || under != ROCK && !stair.contains(key(c[0], c[1] - 1, c[2])) && c[1] - 1 != top[1] + 3) {
+                return null;
+            }
+        }
         return new DepthTunnels(way, deadEnds, pocketAt, forkAt, loopRanges, crossingList, barOrder, cells, room, barrelAt,
                 pocketAir, caveMiddle, climb);
     }
