@@ -73,6 +73,11 @@ public final class TremorEntity {
      */
     private int brood;
     /**
+     * Let out of a trap's node (a burst or a spill, {@link Traps}): a cleansed place does not send it away (the owner,
+     * 2026-11-22: those let out of a node by a lair he had won sank away at once). Saved.
+     */
+    private boolean released;
+    /**
      * The huge tremor that emitted it, as its police ({@link Police}), 0 for none; set back to 0 once that one is gone,
      * and it is an ordinary tremor. Saved.
      */
@@ -233,6 +238,15 @@ public final class TremorEntity {
         this.brood = brood;
     }
 
+    /** {@link #released}. */
+    public boolean released() {
+        return released;
+    }
+
+    public void setReleased(boolean released) {
+        this.released = released;
+    }
+
     /** {@link #parent}: 0 for a tremor that is nobody's police. */
     public int parent() {
         return parent;
@@ -317,6 +331,7 @@ public final class TremorEntity {
         tag.putDouble("despawnQuiet", despawnClock.quietSeconds());
         tag.putInt("mass", mass);
         tag.putInt("brood", brood);
+        tag.putBoolean("released", released);
         tag.putInt("parent", parent);
         return tag;
     }
@@ -346,6 +361,7 @@ public final class TremorEntity {
         entity.setMass(tag.contains("mass", Tag.TAG_INT) ? tag.getInt("mass") : 1);
         entity.easeMass(entity.mass, entity.mass, 0);
         entity.brood = tag.getInt("brood");
+        entity.released = tag.getBoolean("released");
         entity.parent = tag.getInt("parent");
         if (tag.contains("target", Tag.TAG_LONG)) {
             // Stage 1 saves have no kind: their targets came from /tremor goto.

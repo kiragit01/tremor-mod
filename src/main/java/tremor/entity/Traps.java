@@ -255,6 +255,7 @@ public final class Traps {
             }
             brood = brood == 0 ? entity.instance() : brood;
             entity.setBrood(brood);
+            entity.setReleased(true);
             entity.easeMass(0, 1, now + (long) i * OUT_LAG);
             runtime.forceStage(Stage.HUNTING);
             Tremor.LOGGER.info("Tremor #{} comes out of the node at {}", entity.instance(), at.toShortString());

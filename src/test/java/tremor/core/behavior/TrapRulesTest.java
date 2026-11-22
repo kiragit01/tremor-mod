@@ -50,10 +50,10 @@ class TrapRulesTest {
     void onlyAnOverfullOneBurstsIntoARift() {
         assertEquals(0, TrapRules.riftLength(7, 8), "a lesser burst keeps its crater");
         assertEquals(0, TrapRules.riftLength(8, 8), "full, not over");
-        assertEquals(23, TrapRules.riftLength(9, 8), "one over: 2.5 blocks a tremor held");
-        assertEquals(53, TrapRules.riftLength(21, 20), "a bigger node, a longer rift");
-        assertEquals(12, TrapRules.riftLength(3, 2), "never shorter than that");
-        assertEquals(60, TrapRules.riftLength(64, 8), "nor longer");
+        assertEquals(54, TrapRules.riftLength(9, 8), "one over: 6 blocks a tremor held");
+        assertEquals(102, TrapRules.riftLength(17, 16), "a bigger node, a longer rift");
+        assertEquals(40, TrapRules.riftLength(3, 2), "never shorter than that");
+        assertEquals(120, TrapRules.riftLength(64, 8), "nor longer");
     }
 
     @Test

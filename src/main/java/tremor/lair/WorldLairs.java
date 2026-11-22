@@ -2992,7 +2992,8 @@ public final class WorldLairs {
     }
 
     /**
-     * Natural tremors come into a cleansed place: they sink away, as at a lair a win cleansed. While a lair's raid is
+     * Natural tremors come into a cleansed place: they sink away, as at a lair a win cleansed (not those let out of a
+     * trap's node there: the player's own doing). While a lair's raid is
      * on, every tremor by it goes down under the ground, whatever it was doing (the raid is the strength of them all),
      * and an Awakening on a player there is called off.
      */
@@ -3004,7 +3005,8 @@ public final class WorldLairs {
             }
             tremor.core.math.Vec3 at = entity.crawler().position();
             boolean raid = raiding(level, at.x(), at.z()) || inLair(level, at.x(), at.y(), at.z());
-            if (!raid && (entity.frenzy() || !entity.aiEnabled() || !entity.natural() || mayRise(level, at.x(), at.z()))) {
+            if (!raid && (entity.frenzy() || entity.released() || !entity.aiEnabled() || !entity.natural()
+                    || mayRise(level, at.x(), at.z()))) {
                 continue;
             }
             entity.setLeaving(true);
