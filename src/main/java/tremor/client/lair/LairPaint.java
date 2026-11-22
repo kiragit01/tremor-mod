@@ -782,6 +782,11 @@ public final class LairPaint {
                         round |= edge(d);
                     }
                 }
+                if (own == 1 && top(level, x, y - 1, z, pos) == 0) {
+                    // Its underside over the air too (the owner, 2026-11-22: under a ledge the bare block showed, cut off
+                    // square where its painted sides ended).
+                    side(k, x, y, z, Direction.DOWN, false, 0, 1);
+                }
                 if (open && k.laid.add(face(x, y, z, Direction.UP))) {
                     if (5 * k.topCount + 5 > k.tops.length) {
                         k.tops = Arrays.copyOf(k.tops, Math.max(200, k.tops.length * 2));
