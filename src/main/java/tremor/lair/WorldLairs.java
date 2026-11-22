@@ -2928,7 +2928,7 @@ public final class WorldLairs {
                 continue;
             }
             tremor.core.math.Vec3 at = entity.crawler().position();
-            boolean raid = raiding(level, at.x(), at.z());
+            boolean raid = raiding(level, at.x(), at.z()) || inLair(level, at.x(), at.y(), at.z());
             if (!raid && (entity.frenzy() || !entity.aiEnabled() || !entity.natural() || mayRise(level, at.x(), at.z()))) {
                 continue;
             }
@@ -2938,8 +2938,8 @@ public final class WorldLairs {
                     : "Tremor #{} came into a lair or a place its raid cleansed: it sinks away", entity.instance());
         }
         for (ServerPlayer player : level.players()) {
-            if (raiding(level, player.getX(), player.getZ())
-                    && tremor.awakening.AwakeningManager.callOff(player, "a lair's raid is on round them")) {
+            if ((raiding(level, player.getX(), player.getZ()) || inLair(level, player.getX(), player.getY(), player.getZ()))
+                    && tremor.awakening.AwakeningManager.callOff(player, "a lair's raid is on round them, or they are in one")) {
                 Tremor.LOGGER.info("World lairs: the Awakening on {} is called off, a lair's raid is on round them",
                         player.getGameProfile().getName());
             }
@@ -2949,6 +2949,21 @@ public final class WorldLairs {
     /** From the heart's touch until the way out is over: no other tremor rises or stays within RAID_CALM of the lair. */
     static boolean raids(Live live) {
         return live.phase.ordinal() >= Phase.RAID.ordinal() && live.phase.ordinal() <= Phase.ESCAPE.ordinal();
+    }
+
+    /**
+     * Whether {@code x, y, z} is in a lair's ways, within 8 blocks of them, of any lair a player is near: the creatures'
+     * own nest, which no tremor digs into (the owner, 2026-11-22: one caught him in a lair and its crater broke the
+     * floor), raid or not; there the danger is the lair's own sleepers and small ones.
+     */
+    static boolean inLair(ServerLevel level, double x, double y, double z) {
+        for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
+            Lair lair = lair(level, live.id);
+            if (lair != null && lair.formed && level(lair, live.shape, x, y, z, 8) != Integer.MIN_VALUE) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** How far round a raiding lair's box the other tremors yield (blocks across). */
