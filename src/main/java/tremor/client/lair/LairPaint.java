@@ -877,7 +877,9 @@ public final class LairPaint {
      */
     private static float top(ClientLevel level, int x, int y, int z, BlockPos.MutableBlockPos pos) {
         BlockState state = level.getBlockState(pos.set(x, y, z));
-        if (state.isAir() || !state.getFluidState().isEmpty() && !state.is(TremorBlocks.OIL_BED.get())
+        // No oil on the geophone (the owner, 2026-11-22): the stain lies on what it stands on, under it.
+        if (state.isAir() || state.is(tremor.item.TremorItems.GEOPHONE.get())
+                || !state.getFluidState().isEmpty() && !state.is(TremorBlocks.OIL_BED.get())
                 || state.getCollisionShape(level, pos).isEmpty()
                 && !(state.getBlock() instanceof net.minecraft.world.level.block.SnowLayerBlock)) {
             return 0;

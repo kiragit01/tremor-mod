@@ -152,6 +152,8 @@ public final class WorldLairs {
         /** The cells the closing takes, in its order: {cell, the point of the way it closes at (sixteenths), y}. */
         List<long[]> closeOrder;
         int closed;
+        /** The cells of the mouth's bowl the closing came to while someone was down in it: laid once nobody is. */
+        final List<Long> later = new ArrayList<>();
         /** Every cell the closing takes and the point of the way it closes at ({@link #closeOrder}). */
         Map<Long, Double> levels = Map.of();
         /** The closing's longest tick so far (ns) and the most of its cells sliding or waiting at once. */
@@ -2398,7 +2400,8 @@ public final class WorldLairs {
             }
         }
         others(level, lair, live, now, player);
-        if (mine != null ? live.front >= mine + 0.6 : tremor.core.lair.Closing.caught(live.front, at, shape.foot)) {
+        boolean bowl = inBowl(lair, player);
+        if (!bowl && (mine != null ? live.front >= mine + 0.6 : tremor.core.lair.Closing.caught(live.front, at, shape.foot))) {
             if (behind(level, lair, live, player) < Integer.MAX_VALUE) {
                 // Others are still in it: the trial takes the carrier and the node goes back, but it goes on closing,
                 // its task done, slowly, so they can get out on foot (with nothing).
@@ -2413,11 +2416,12 @@ public final class WorldLairs {
                     : way == Integer.MIN_VALUE || way < shape.foot ? String.format(Locale.ROOT,
                     "the lair closed on them off its way, at %.0f %.0f %.0f", player.getX(), player.getY(), player.getZ())
                     : "the lair closed on them", true);
-        } else if (way >= shape.route.size() - 4 || open(level, player)) {
-            // Out means out: at the mouth, or under the open sky (out of a shaft of their own, faster than the closing).
+        } else if (bowl || way >= shape.route.size() - 4 || open(level, player)) {
+            // Out means out: up out of the tunnel into the mouth's bowl (the owner, 2026-11-22: its edge must not take
+            // them, nor the bowl wall them in), at the mouth, or under the open sky (out of a shaft of their own).
             Tremor.LOGGER.info("Lair #{}: {} is out with {} ({}), {} s after taking it", lair.id,
                     player.getGameProfile().getName(), holds(player, lair.id) ? "the node" : "nothing",
-                    way >= shape.route.size() - 4 ? "at the mouth" : String.format(Locale.ROOT, "under the sky at %.0f %.0f %.0f",
+                    bowl ? "in the mouth's bowl" : way >= shape.route.size() - 4 ? "at the mouth" : String.format(Locale.ROOT, "under the sky at %.0f %.0f %.0f",
                             player.getX(), player.getY(), player.getZ()), (now - live.escapeAt) / 20);
             status(level, "worldlair: OUT");
             if (behind(level, lair, live, player) < Integer.MAX_VALUE) {
@@ -2441,7 +2445,7 @@ public final class WorldLairs {
         int least = Integer.MAX_VALUE;
         for (ServerPlayer p : level.players()) {
             boolean gone = p == carrier || p.isSpectator() || !p.isAlive() || p.getUUID().equals(live.runner)
-                    && (live.carrierTaken || live.carrierOut) || tremor.depth.TrialRuns.of(p) != null;
+                    && (live.carrierTaken || live.carrierOut) || tremor.depth.TrialRuns.of(p) != null || inBowl(lair, p);
             Double at = gone ? null : closesAt(lair, live, p);
             if (at != null) {
                 least = Math.min(least, (int) Math.floor(at));
@@ -2479,7 +2483,8 @@ public final class WorldLairs {
         }
         for (ServerPlayer p : List.copyOf(level.players())) {
             boolean gone = p == carrier || p.isSpectator() || !p.isAlive() || p.getUUID().equals(live.runner)
-                    && (live.carrierTaken || live.carrierOut) || tremor.depth.TrialRuns.of(p) != null; // out, or the trial has them
+                    && (live.carrierTaken || live.carrierOut) || tremor.depth.TrialRuns.of(p) != null // out, or the trial has them
+                    || inBowl(lair, p);
             Double at = gone ? null : closesAt(lair, live, p);
             if (at != null && live.front >= at + 0.6) {
                 TAKING.add(p.getUUID());
@@ -2617,20 +2622,59 @@ public final class WorldLairs {
      */
     static void close(ServerLevel level, Lair lair, Live live, long now, int most) {
         int n = 0;
+        boolean down = anyInBowl(level, lair);
         while (live.closed < live.closeOrder.size() && live.closeOrder.get(live.closed)[1] < live.front * SUB) {
             if (n >= most) {
                 live.front = live.closeOrder.get(live.closed)[1] / (double) SUB;
                 break;
             }
-            int[] c = LairShape.cell(live.closeOrder.get(live.closed++)[0]);
+            long key = live.closeOrder.get(live.closed++)[0];
+            int[] c = LairShape.cell(key);
             BlockPos pos = at(lair, c[0], c[1], c[2]);
+            if (down && bowlCell(c)) {
+                live.later.add(key); // nobody is walled in down in the bowl: it heals once they are up out of it
+                continue;
+            }
             if (!fillable(level.getBlockState(pos)) || !level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class,
                     new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
                 continue;
             }
-            slide(level, pos, now, c[1] >= -BOWL_HEALS && c[0] * c[0] + c[2] * c[2] < 400, c[1] == -1,
-                    0.9 - Math.hypot(c[0], c[2]) / 4);
+            slide(level, pos, now, bowlCell(c) && c[1] >= -BOWL_HEALS, c[1] == -1, 0.9 - Math.hypot(c[0], c[2]) / 4);
             n++;
+        }
+    }
+
+    /** Whether the lair's cell {@code c} is of the mouth's bowl (with the top of the tunnel under it: {@link #inBowl}). */
+    static boolean bowlCell(int[] c) {
+        return c[1] >= -BOWL_HEALS - 1 && c[0] * c[0] + c[2] * c[2] < 400;
+    }
+
+    /** Whether {@code p} is down in the mouth's bowl (under the meadow, about the mouth): out of the lair. */
+    static boolean inBowl(Lair lair, ServerPlayer p) {
+        double dx = p.getX() - lair.x, dz = p.getZ() - lair.z;
+        return !p.isSpectator() && p.getY() < lair.y && p.getY() >= lair.y - BOWL_HEALS - 1 && dx * dx + dz * dz < 400;
+    }
+
+    static boolean anyInBowl(ServerLevel level, Lair lair) {
+        for (ServerPlayer p : level.players()) {
+            if (inBowl(lair, p)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The bowl's cells put off while someone was down in it, laid a few a tick once nobody is ({@code most} at most). */
+    private static void healBowl(ServerLevel level, Lair lair, Live live, long now, int most) {
+        if (live.later.isEmpty() || anyInBowl(level, lair)) {
+            return;
+        }
+        for (int n = 0; n < most && !live.later.isEmpty(); n++) {
+            int[] c = LairShape.cell(live.later.remove(0));
+            BlockPos pos = at(lair, c[0], c[1], c[2]);
+            if (fillable(level.getBlockState(pos))) {
+                slide(level, pos, now, c[1] >= -BOWL_HEALS, c[1] == -1, 0.9 - Math.hypot(c[0], c[2]) / 4);
+            }
         }
     }
 
@@ -2859,6 +2903,7 @@ public final class WorldLairs {
         if (!shut) {
             // Whoever the trial took comes back where they were taken: what is still open of the lair stays open.
             live.closeOrder = new ArrayList<>(live.closeOrder.subList(0, live.closed));
+            live.later.clear();
             net.minecraft.world.phys.AABB box = reach(lair, live.shape, 2, 2);
             WAITING.removeIf(w -> w.level == level && box.contains(w.pos.getX() + 0.5, w.pos.getY() + 0.5, w.pos.getZ() + 0.5));
         }
@@ -2892,7 +2937,8 @@ public final class WorldLairs {
     private static void closing(ServerLevel level, Lair lair, Live live, long now) {
         live.front += 3 * CLOSE_SPEED;
         close(level, lair, live, now, 3 * CLOSE_CELLS);
-        if (live.closed >= live.closeOrder.size()) {
+        healBowl(level, lair, live, now, 3 * CLOSE_CELLS);
+        if (live.closed >= live.closeOrder.size() && live.later.isEmpty()) {
             live.phase = Phase.SPENT;
             for (int[] stalk : live.shape.socket.subList(0, 2)) {
                 BlockPos pos = at(lair, stalk[0], stalk[1], stalk[2]);
@@ -3824,6 +3870,7 @@ public final class WorldLairs {
         live.node = null;
         live.closeOrder = null;
         live.closed = 0;
+        live.later.clear();
         live.overAt = 0;
         live.stage = 0;
         live.phase = Phase.ASLEEP;
