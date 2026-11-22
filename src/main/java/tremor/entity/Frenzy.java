@@ -34,7 +34,7 @@ import java.util.UUID;
  * again before the entity came): nobody can pick it up, and where it lands a little mound swallows it ({@link
  * #SWALLOW_TICKS}; the clients draw the mound over the shard the server marks with no gravity,
  * {@code tremor.client.ShardMounds}); it is gone for good. And the entity of that part of the world (the nearest within
- * {@code spawn.spacing}; or one that rises some {@value #SPAWN_DISTANCE} blocks away if there is none and the
+ * {@link TremorManager#REGION}; or one that rises some {@value #SPAWN_DISTANCE} blocks away if there is none and the
  * dimension has fewer than {@code spawn.maxEntities}, else the nearest from however far; none if an Awakening has
  * taken the one near) roars and rushes to the player who dropped it, much faster and taller than when HUNTING
  * ({@code items.frenzySpeedFactor}, {@code frenzyAmplitudeFactor}, {@link TremorEntity#frenzy}), its brain idle,
@@ -150,7 +150,7 @@ public final class Frenzy {
         TremorRuntime runtime = TremorManager.nearest(level, player.getX(), player.getY(), player.getZ());
         TremorEntity entity = runtime == null ? null : runtime.entity();
         boolean near = entity != null && TremorManager.horizontal(entity, player.getX(), player.getZ())
-                <= TremorConfig.COMMON.spawn.spacing.get();
+                <= TremorManager.REGION;
         if (near && entity.absorbed()) {
             return false; // an Awakening has this part of the world already
         }
@@ -198,14 +198,14 @@ public final class Frenzy {
     }
 
     /**
-     * {@code more} tremors besides the first answer as well: the nearest free ones within {@code spawn.spacing}, and
+     * {@code more} tremors besides the first answer as well: the nearest free ones within {@link TremorManager#REGION}, and
      * where there are too few, risen as the first one is while the dimension is under its cap (else fewer come).
      */
     private static void gather(ServerLevel level, ServerPlayer player, State state, int more) {
         if (more <= 0) {
             return;
         }
-        double spacing = TremorConfig.COMMON.spawn.spacing.get();
+        double spacing = TremorManager.REGION;
         List<TremorRuntime> near = new ArrayList<>();
         for (TremorRuntime r : TremorManager.runtimes(level)) {
             if (r != state.runtime && Joining.free(r)

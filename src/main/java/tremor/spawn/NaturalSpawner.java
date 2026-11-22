@@ -194,11 +194,11 @@ public final class NaturalSpawner {
 
     /**
      * Ticks left at {@code x, z} of the natural spawn pause of {@code kind} ({@link SpawnPauses}): after a natural
-     * entity left within {@code spawn.spacing} ({@code spawn.cooldownSeconds}), or after an Awakening ended within it
+     * entity left within {@link TremorManager#REGION} ({@code spawn.cooldownSeconds}), or after an Awakening ended within it
      * (SPEC 9: the entity went deep, a long cooldown; {@code awakening.cooldownSeconds}); 0 if there is none.
      */
     public static long pauseLeft(ServerLevel level, double x, double z, SpawnPauses.Kind kind) {
-        return TremorSavedData.get(level).pauses().left(kind, x, z, TremorConfig.COMMON.spawn.spacing.get(),
+        return TremorSavedData.get(level).pauses().left(kind, x, z, TremorManager.REGION,
                 level.getGameTime(), pauseTicks(kind));
     }
 

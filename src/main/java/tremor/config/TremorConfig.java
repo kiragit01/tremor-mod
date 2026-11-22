@@ -675,21 +675,19 @@ public final class TremorConfig {
                     .translation(KEY + "spawn.verticalRange").defineInRange("verticalRange", 24, 0, 128);
             attempts = b.comment("Candidate points tried per spawn (each costs a column scan and a line of sight)")
                     .translation(KEY + "spawn.attempts").defineInRange("attempts", 48, 1, 1024);
-            cooldownSeconds = b.comment("No natural spawn within spacing of where a naturally spawned entity left, for",
-                            "this long after (seconds)")
+            cooldownSeconds = b.comment("No natural spawn within 500 blocks of where a naturally spawned entity left,",
+                            "for this long after (seconds)")
                     .translation(KEY + "spawn.cooldownSeconds").defineInRange("cooldownSeconds", 600, 0, 86400);
-            spacing = b.comment("A dimension can have several entities, one for each part of the world where players",
-                            "are: none appears by itself within this distance (blocks) of another one, nor of where",
-                            "one has just left or gone deep after an Awakening. A command spawn this near another",
-                            "replaces it")
-                    .translation(KEY + "spawn.spacing").defineInRange("spacing", 500, 0, 100000);
+            spacing = b.comment("None appears by itself within this distance (blocks) of another one, and a command",
+                            "spawn this near another replaces it; 0 = off: several may be about together")
+                    .translation(KEY + "spawn.spacing").defineInRange("spacing", 0, 0, 100000);
             maxEntities = b.comment("At most this many entities appear by themselves in a dimension at once (1: one",
                             "for the whole dimension, as before 1.1.0)")
                     .translation(KEY + "spawn.maxEntities").defineInRange("maxEntities", 4, 1, 64);
             crowdDistance = b.comment("Two entities that come this near each other (blocks, horizontally) do not stay",
                             "so: the calmer one gives way, turning away, calming down and sinking into the ground;",
                             "0 = off")
-                    .translation(KEY + "spawn.crowdDistance").defineInRange("crowdDistance", 100, 0, 10000);
+                    .translation(KEY + "spawn.crowdDistance").defineInRange("crowdDistance", 0, 0, 10000);
             graceSeconds = b.comment("A player's first spawn check comes this long after the player enters the",
                             "dimension: joining, the server starting, changing dimension (seconds)")
                     .translation(KEY + "spawn.graceSeconds").defineInRange("graceSeconds", 60, 0, 3600);

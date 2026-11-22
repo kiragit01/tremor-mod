@@ -59,7 +59,7 @@ import java.util.UUID;
  *   <li><b>The entity</b>: a level may have several (one for each part of the world where players are), and runs one
  *   Awakening at a time; another entity that reaches its player meanwhile seeks on until it calms down. An Awakening
  *   takes its own entity ({@link TremorRuntime#absorb}): the one that reached the target, or for a command's the
- *   nearest within {@code spawn.spacing} of the target, also one that comes there meanwhile (a command's spawn;
+ *   nearest within {@link TremorManager#REGION} of the target, also one that comes there meanwhile (a command's spawn;
  *   natural spawns wait near it, {@link #runsNear}): it is the whole area now, not a bump. Every end makes it go deep
  *   ({@link TremorManager#goDeep}): removed, natural spawns within the spacing paused for
  *   {@code awakening.cooldownSeconds}. Awakenings are not saved: an entity loaded as taken by one goes deep at once
@@ -529,7 +529,7 @@ public final class AwakeningManager {
 
     /**
      * The entity of a running Awakening: its own, or while it has none (a command's with none near, or its own gone)
-     * the nearest within {@code spawn.spacing} of its centre, which it takes from now on; null if there is none.
+     * the nearest within {@link TremorManager#REGION} of its centre, which it takes from now on; null if there is none.
      */
     private static TremorRuntime own(ServerLevel level, Awakening awakening) {
         if (awakening.entity != 0) {
@@ -550,12 +550,12 @@ public final class AwakeningManager {
     }
 
     /**
-     * The entity of the part of the world around {@code x, z}: the nearest within {@code spawn.spacing}
+     * The entity of the part of the world around {@code x, z}: the nearest within {@link TremorManager#REGION}
      * (horizontally) that no Awakening has taken; null if there is none.
      */
     private static TremorRuntime nearest(ServerLevel level, double x, double z) {
         TremorRuntime nearest = null;
-        double best = TremorConfig.COMMON.spawn.spacing.get();
+        double best = TremorManager.REGION;
         for (TremorRuntime runtime : TremorManager.runtimes(level)) {
             TremorEntity entity = runtime.entity();
             if (entity != null && !entity.absorbed()) {

@@ -36,6 +36,12 @@ public final class TremorManager {
     private static final int PISTON_REACH = 13;
     /** Game ticks between two looks for entities too near each other ({@link #crowd}). */
     private static final int CROWD_INTERVAL = 20;
+    /**
+     * The part of the world one entity keeps (blocks, horizontally): the one an Awakening near a player is of, the ones
+     * a frenzy gathers, and how far round where one left its natural spawn pause holds. It was spawn.spacing, which now
+     * only keeps natural spawns apart and is 0 by default (the owner, 2026-11-22: several are about at once now).
+     */
+    public static final double REGION = 500;
 
     private static final Map<ResourceKey<Level>, List<TremorRuntime>> RUNTIMES = new HashMap<>();
 
@@ -106,7 +112,7 @@ public final class TremorManager {
             return null; // the mod is switched off (doTremor)
         }
         TremorRuntime runtime = null;
-        double best = replace ? TremorConfig.COMMON.spawn.spacing.get() : 0;
+        double best = replace ? TremorConfig.COMMON.spawn.spacing.get() : 0; // 0 by default: a command adds one
         for (TremorRuntime near : runtimes(level)) {
             TremorEntity entity = near.entity();
             if (entity != null && !entity.absorbed()) {
