@@ -1447,13 +1447,19 @@ public final class Lairs {
      * top down, so that bare trunks stand on it. Never leaves a player laid.
      */
     private static void wither(ServerLevel level, Lair lair, long now) {
-        double radius = lair.radius(now);
-        LairStain stain = stain(lair);
+        wither(level, lair.x, lair.y, lair.z, lair.radius(now), stain(lair));
+    }
+
+    /**
+     * {@link #wither(ServerLevel, Lair, long)} for a stain of {@code radius} round {@code (x, y, z)}: the home lair's,
+     * and a world lair's round its mouth ({@link WorldLairs}, the owner, 2026-11-22: its plants wither too).
+     */
+    static void wither(ServerLevel level, double cx, double cy, double cz, double radius, LairStain stain) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int n = 0; n < WITHER_TRIES; n++) {
             double angle = level.random.nextDouble() * 2 * Math.PI, d = radius * Math.sqrt(level.random.nextDouble());
-            int x = (int) Math.floor(lair.x + Math.cos(angle) * d), z = (int) Math.floor(lair.z + Math.sin(angle) * d);
-            if (!level.isLoaded(pos.set(x, (int) lair.y, z))) {
+            int x = (int) Math.floor(cx + Math.cos(angle) * d), z = (int) Math.floor(cz + Math.sin(angle) * d);
+            if (!level.isLoaded(pos.set(x, (int) cy, z))) {
                 continue;
             }
             int y = level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE, x, z) - 1;

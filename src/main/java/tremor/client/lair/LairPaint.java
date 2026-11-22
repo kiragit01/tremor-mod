@@ -15,7 +15,6 @@ import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.entity.DisplayRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -31,14 +30,12 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
@@ -82,8 +79,6 @@ public final class LairPaint {
     private static final float SOAKED = LairRules.SOAKED, DAMP = LairRules.DAMP;
     private static final int BLACK = 0, SOAK = 1, WET = 2;
     private static final float[] STRENGTH = {1, SOAKED, DAMP};
-    /** How far a plant's dark copy is drawn toward the camera (blocks), and how near the camera plants are darkened. */
-    private static final double PLANT_PULL = 0.01, PLANT_NEAR = 48;
     /** The stain is looked for this far past its radius (blocks): beyond lie only its rarest spatters. */
     private static final double MORE = 6.5;
     /** The ground is followed up to this many blocks up a step and this many down, and a side face this far down. */
@@ -151,11 +146,6 @@ public final class LairPaint {
                 rects[t] = FULL;
             }
             cut = false;
-        }
-
-        /** How dark the face is over all (0: untouched, 1: all black), for what stands on it. */
-        float dark() {
-            return (texels[BLACK] + SOAKED * texels[SOAK] + DAMP * texels[WET]) / 256;
         }
     }
 
@@ -283,7 +273,7 @@ public final class LairPaint {
             draw(buffers, m, mc.level, seen, seen.kept.shown, now, cam, look, sprite, pos);
         }
         for (RenderType layer : RenderType.chunkBufferLayers()) {
-            buffers.endBatch(layer); // each layer has a buffer of its own there: a plant's dark copy may be of any
+            buffers.endBatch(layer); // each layer has a buffer of its own there
         }
         // What only darkens the ground, over everything solid drawn so far (the hills' copies among it).
         VertexConsumer out = buffers.getBuffer(LairType.DARKENING);
@@ -335,13 +325,6 @@ public final class LairPaint {
             }
             emit(out, m, level, f, BLACK, x, y, z, Direction.UP, k.top[n], 0, 16, ROUND, cam, sprite, pos);
             keep(f, x, y, z, Direction.UP, k.top[n], 0, 16, k.edges[n]);
-            if (dx * dx + dy * dy + dz * dz < PLANT_NEAR * PLANT_NEAR) {
-                for (int up = 1; up <= 2; up++) {
-                    if (plant(buffers, m, level, pos.set(x, y + up, z), cam, f.dark())) {
-                        out = buffers.getBuffer(RenderType.solid()); // the plant's layer may have closed the batch
-                    }
-                }
-            }
         }
         for (int n = 0; n < k.sideCount; n++) {
             int x = k.sides[6 * n], y = k.sides[6 * n + 1], z = k.sides[6 * n + 2];
@@ -919,33 +902,6 @@ public final class LairPaint {
         return y == g ? Float.NaN : y + OIL_TOP;
     }
 
-    // ---- the plants ----
-
-    /**
-     * A plant standing on the stain goes dark with it: drawn again over itself, its colour taken down by how dark the
-     * face under it is ({@code dark}: 1 for all black). False if there is none there.
-     */
-    private static boolean plant(MultiBufferSource.BufferSource buffers, Matrix4f m, ClientLevel level, BlockPos pos,
-                                 Vec3 cam, double dark) {
-        BlockState state = level.getBlockState(pos);
-        if (state.isAir() || state.isSolidRender(level, pos) || !state.getFluidState().isEmpty()
-                || state.getRenderShape() != RenderShape.MODEL || dark <= 0
-                || !state.getCollisionShape(level, pos).isEmpty()) {
-            return false; // not leaves either: a crown a few blocks over the stain stays as it is
-        }
-        PoseStack pose = new PoseStack();
-        pose.mulPose(m);
-        // Drawn after the plants themselves (the stage), a hair toward the camera so the dark copy wins over them.
-        double dx = pos.getX() + 0.5 - cam.x, dy = pos.getY() + 0.5 - cam.y, dz = pos.getZ() + 0.5 - cam.z;
-        double pull = PLANT_PULL / Math.max(1e-3, Math.sqrt(dx * dx + dy * dy + dz * dz));
-        pose.translate(pos.getX() - cam.x - dx * pull, pos.getY() - cam.y - dy * pull, pos.getZ() - cam.z - dz * pull);
-        RenderType type = ItemBlockRenderTypes.getChunkRenderType(state);
-        VertexConsumer darker = new Dimmed(buffers.getBuffer(type), (float) (1 - dark));
-        Minecraft.getInstance().getBlockRenderer().renderBatched(state, pos, level, pose, darker, false,
-                RandomSource.create(state.getSeed(pos)), ModelData.EMPTY, type);
-        return true;
-    }
-
     /**
      * Block displays (a heap's column rising, a closing cell sliding in, a pillar's build) are drawn through the stain
      * where it lies on their cell, as the ground's copies are ({@link #dim}): as dark as the paint makes their block
@@ -977,7 +933,7 @@ public final class LairPaint {
         }
     }
 
-    /** Passes vertices on with their colour taken down by a factor (a plant going dark with the stain). */
+    /** Passes vertices on with their colour taken down by a factor (a display drawn through the stain). */
     private record Dimmed(VertexConsumer to, float dim) implements VertexConsumer {
         @Override
         public VertexConsumer addVertex(float x, float y, float z) {

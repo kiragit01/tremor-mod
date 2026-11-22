@@ -114,6 +114,8 @@ public final class WorldLairs {
         final ResourceKey<Level> level;
         final int id;
         LairShape shape;
+        /** The black round its mouth as its clients draw it, for what withers in it. */
+        tremor.core.lair.LairStain stain;
         Phase phase = Phase.ASLEEP;
         /** The sleepers round the heart (the raid's), and those of the other caves by their place in the shape's list. */
         final List<SleeperEntity> sleepers = new ArrayList<>();
@@ -867,6 +869,13 @@ public final class WorldLairs {
                     continue;
                 }
                 tick(level, lair, live, now);
+                if (now % 10 == 0 && lair.formed && !lair.spent) {
+                    // What grows in the black round its mouth withers, as on the home lair's (the owner, 2026-11-22).
+                    if (live.stain == null) {
+                        live.stain = new tremor.core.lair.LairStain(lair.x + 0.5, lair.z + 0.5, lair.seed); // as its clients draw it
+                    }
+                    Lairs.wither(level, lair.x + 0.5, lair.y, lair.z + 0.5, STAIN, live.stain);
+                }
                 // While it closes behind its runner, its front is told every tick (and once more as it stops); its grip
                 // whenever it changes.
                 if (now % STAIN_EVERY == lair.id % STAIN_EVERY || live.told > 0 || front(live, now) > 0
