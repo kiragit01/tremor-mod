@@ -350,13 +350,16 @@ public final class WorldLairClient {
         }
         double age = m.stateAge() + partialTick;
         double height = MINI * (1 + 0.12 * Math.sin(now * 5 + m.getId()));
+        // Its strike is seen only through the resonant helmet (the owner, 2026-11-22): to anyone else the ground over
+        // it never heaves up for it, its creeping bump stays as it is.
+        float sight = ResonantSight.sight();
         switch (m.state()) {
-            case MiniTremor.UP -> height += MINI_UP * up(age);
+            case MiniTremor.UP -> height += MINI_UP * up(age) * sight;
             case MiniTremor.MEND, MiniTremor.FEED -> {
                 // Gone up into the finger: its bump stays at the foot it went in by, as it was.
                 at = m.mendBase();
             }
-            case MiniTremor.BURST -> height = (height + (m.struckMending() ? 0 : MINI_UP * up(m.struckAt())))
+            case MiniTremor.BURST -> height = (height + (m.struckMending() ? 0 : MINI_UP * up(m.struckAt()) * sight))
                     * Math.max(0, 1 - age / RaidRules.BURST_TICKS);
             case MiniTremor.SINK -> height *= Math.max(0, 1 - age / MiniTremor.SINK_TICKS);
             default -> {
@@ -447,12 +450,14 @@ public final class WorldLairClient {
             }
             Random random = new Random(mini.getId() * 0x9E3779B97F4A7C15L);
             float risen = burst ? was : age;
+            // Striking, it comes up out of the floor only to one wearing the resonant helmet (the owner, 2026-11-22: the
+            // strike must not be seen without it); to anyone else it stays under the floor and its bite just lands.
+            float sight = ResonantSight.sight();
             double up = mends ? SleeperEntity.smooth(risen / 5.0) * (1 - SleeperEntity.smooth((risen - held) / RaidRules.DROP_TICKS))
-                    : up(risen);
+                    : up(risen) * sight;
             // How far its shell stands open: clinging to the grip, from the tick it can be struck to the tick it no longer
             // can; striking, only to one wearing the resonant helmet, over the moment its heart is open (the owner: to
             // anyone else it strikes shut; HeartRules); burst, all.
-            float sight = ResonantSight.sight();
             double open = mends ? SleeperEntity.smooth((risen - RaidRules.HIT_FROM) / 3.0)
                     * (1 - SleeperEntity.smooth((risen - (held - 3)) / 3.0))
                     : tremor.core.lair.HeartRules.drawnOpen(risen) * sight;
