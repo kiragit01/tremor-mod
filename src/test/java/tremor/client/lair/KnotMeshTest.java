@@ -39,7 +39,8 @@ class KnotMeshTest {
                 }
                 assertTrue(texels > 40 && near > 10, "seed " + seed + " sleeper " + i + ": " + texels + " texels, "
                         + near + " by the knot");
-                assertTrue(knot.lumps.size() >= 6, "a body of lumps: " + knot.lumps.size());
+                // Five at least: with the heart's cave grown roomier (2026-11-23) one knot on uneven rock keeps five.
+                assertTrue(knot.lumps.size() >= 5, "a body of lumps: " + knot.lumps.size());
                 for (KnotMesh.Lump l : knot.lumps) {
                     assertTrue(l.top < l.h, "its foot in the rock, nothing standing on air");
                 }

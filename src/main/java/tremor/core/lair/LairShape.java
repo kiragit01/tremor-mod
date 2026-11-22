@@ -229,8 +229,9 @@ public final class LairShape {
         int side = random.nextBoolean() ? 1 : -1;
         for (int i = 0; i < count; i++) {
             boolean last = i == count - 1;
-            int radius = last ? 13 + random.nextInt(3) : 7 + random.nextInt(4);
-            int height = last ? 9 + random.nextInt(3) : 5 + random.nextInt(3);
+            // The heart's cave far roomier (the owner, 2026-11-22): it was 13 to 15 across, 9 to 11 high.
+            int radius = last ? 18 + random.nextInt(3) : 7 + random.nextInt(4);
+            int height = last ? 12 + random.nextInt(3) : 5 + random.nextInt(3);
             Chamber prev = i == 0 ? null : chambers.get(i - 1);
             int px = prev == null ? 0 : prev.x, pz = prev == null ? 0 : prev.z;
             double d = prev == null ? radius + 38 + random.nextInt(6) : prev.radius + radius + 14 + random.nextInt(10);
