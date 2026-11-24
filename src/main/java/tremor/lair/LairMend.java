@@ -23,7 +23,7 @@ import tremor.lair.WorldLairData.Lair;
  * claws crumble instead: {@link WorldLairs#crumble}). The passages, the other caves and the mouth break as ever, and so
  * does what a player brought into the cave, anything holding things, and the lair's heart.
  */
-final class LairMend {
+public final class LairMend {
     private LairMend() {
     }
 
@@ -51,18 +51,34 @@ final class LairMend {
             WorldLairs.dug(level, knot, player); // it wakes before anything else hears the digging
         }
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, state)); // its sleepers hear it
-        // The socket's flesh comes back dark: a beat's flash it was broken in would never go out.
-        Slides.refill(level, pos, state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
-                != LairVeinBlock.TORN ? state.setValue(LairVeinBlock.PULSE, 0) : state, player.getEyePosition());
+        regrow(level, pos, state, player.getEyePosition());
     }
 
     /**
-     * What a player cannot break here, an explosion does not break either (the owner, 2026-11-24: creepers and TNT
-     * blew away what he could not dig, and the nests, the heart and its grip hung in the air): it is left out of the blast.
+     * A block the lair guards, broken out (a pickaxe, an explosion, a stalactite's fall), comes back at once, sliding in
+     * from beside it ({@link Slides#refill}); the socket's flesh dark (a beat's flash it was broken in would never go out).
+     */
+    public static void regrow(ServerLevel level, BlockPos pos, BlockState state, net.minecraft.world.phys.Vec3 from) {
+        Slides.refill(level, pos, state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
+                != LairVeinBlock.TORN ? state.setValue(LairVeinBlock.PULSE, 0) : state, from);
+    }
+
+    /**
+     * What a player cannot break here an explosion breaks as any, but it comes back at once as after a pickaxe (the
+     * owner, 2026-11-24: creepers and TNT blew away what he could not dig and the nests, the heart and its grip hung in
+     * the air; then: let it blow, and the blocks come back by themselves): nothing of it drops.
      */
     private static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate detonate) {
         if (detonate.getLevel() instanceof ServerLevel level) {
-            detonate.getAffectedBlocks().removeIf(pos -> guarded(level, pos, level.getBlockState(pos)));
+            net.minecraft.world.phys.Vec3 from = detonate.getExplosion().center();
+            detonate.getAffectedBlocks().removeIf(pos -> {
+                BlockState state = level.getBlockState(pos);
+                if (!guarded(level, pos, state)) {
+                    return false;
+                }
+                regrow(level, pos, state, from);
+                return true;
+            });
         }
     }
 
@@ -83,7 +99,7 @@ final class LairMend {
     }
 
     /** Whether nothing may break or move the block of {@code state} at {@code pos}: a sleeper's knot, a heart's cave's own. */
-    static boolean guarded(ServerLevel level, BlockPos pos, BlockState state) {
+    public static boolean guarded(ServerLevel level, BlockPos pos, BlockState state) {
         return WorldLairs.natural(state) && WorldLairs.knot(level, pos) != null || swallows(level, pos, state);
     }
 

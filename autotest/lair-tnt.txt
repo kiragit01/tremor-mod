@@ -48,5 +48,7 @@ cmd execute at @s run summon minecraft:tnt ~-3 ~ ~-4 {fuse:32}
 cmd execute at @s run summon minecraft:tnt ~0 ~ ~-6 {fuse:34}
 cmd gamemode spectator
 cmd execute at @s run tp @s ~ ~ ~5 180 25
-wait 80
+wait 40
+screenshot t_blown
+wait 60
 screenshot t_after
