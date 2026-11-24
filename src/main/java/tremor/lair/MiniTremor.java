@@ -474,8 +474,12 @@ public final class MiniTremor extends Crawler {
     private void up(ServerLevel level) {
         if (stateTicks == RaidRules.BITE_AT) {
             Player player = prey(level);
-            if (player != null && player.position().add(0, 0.9, 0).distanceTo(position().add(0, 0.5, 0))
-                    <= RaidRules.BITE_REACH && !player.isCreative()) {
+            // Across within its reach, and up as high as it comes up for (the owner, 2026-11-24: one a block or two
+            // over it, on a step, was never bitten): a straight line from its middle left them out.
+            double dx = player == null ? 0 : player.getX() - getX(), dz = player == null ? 0 : player.getZ() - getZ();
+            double dy = player == null ? 0 : player.getY() - getY();
+            if (player != null && dx * dx + dz * dz <= RaidRules.BITE_REACH * RaidRules.BITE_REACH && dy >= -1.2
+                    && dy <= RaidRules.SURFACE_HEIGHT + 0.2 && !player.isCreative()) {
                 player.hurt(bite(level, position()), RaidRules.bite(level.getDifficulty().getId()));
                 tremor.Tremor.LOGGER.info("Lair #{}: a mini tremor bites {} at {} {} {}", lair,
                         player.getGameProfile().getName(), (int) Math.floor(player.getX()), (int) Math.floor(player.getY()),

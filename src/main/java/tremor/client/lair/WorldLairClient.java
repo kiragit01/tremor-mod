@@ -218,6 +218,17 @@ public final class WorldLairClient {
         KNOWN.clear();
     }
 
+    /** Whether {@code x, y, z} is by a lair this client knows (within {@code reach} of the box its air fills). */
+    public static boolean nearLair(double x, double y, double z, double reach) {
+        ClientLevel level = Minecraft.getInstance().level;
+        for (Known known : KNOWN.values()) {
+            if (known.level == level && known.near(x, y, z, reach)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     static void drawn(int quads, long nanos, boolean collected) {
         drawnQuads = quads;
         drawnFrames++;
@@ -472,6 +483,14 @@ public final class WorldLairClient {
             // the helmet it strikes without a move, a shut clump (the owner, 2026-11-22: the bite just lands).
             double lunge = mends || burst ? 0 : sight * 1.25 * SleeperEntity.smooth((risen - (RaidRules.BITE_AT - 3)) / 3.0)
                     * (1 - SleeperEntity.smooth((risen - RaidRules.BITE_AT) / 5.0));
+            // Up at its player as it is up over it (one on a step: the owner, 2026-11-24), never down at their feet.
+            net.minecraft.client.player.LocalPlayer me = Minecraft.getInstance().player;
+            double rise = 0.1;
+            if (me != null && lunge > 0) {
+                double hx = me.getX() - mini.getX(), hz = me.getZ() - mini.getZ();
+                double dy = me.getY() + 0.9 - (mini.getY() + middle);
+                rise = Math.max(0.1, Math.min(1.5, dy / Math.max(0.8, Math.sqrt(hx * hx + hz * hz))));
+            }
             pose.pushPose();
             pose.mulPose(Axis.YP.rotationDegrees(-yaw));
             if (knock > 0) {
@@ -484,7 +503,7 @@ public final class WorldLairClient {
             float core = 0.5F * gone * scale * (1 + (mends ? 0.13F : 0.07F) * (float) Math.sin(age * (mends ? 1.1 : 1.4)));
             if (core > 0.01F) {
                 pose.pushPose();
-                pose.translate(0, middle + 0.12 * lunge, lunge + (mends ? 0.12 : 0));
+                pose.translate(0, middle + rise * lunge, lunge + (mends ? 0.12 : 0));
                 pose.mulPose(Axis.YP.rotation(age * 0.07F));
                 pose.mulPose(Axis.XP.rotation(0.5F));
                 pose.scale(core, core, core);

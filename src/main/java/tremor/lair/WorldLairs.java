@@ -2605,8 +2605,9 @@ public final class WorldLairs {
         // and nooks, its bowl, the world's caves it cut into, what the player dug (the owner, 2026-11-21: it builds up
         // every place it is in). Within its box and MARGIN round it, under the mouth's level, never out under the sky:
         // a big cave beyond is plugged off there, as thick as the margin.
-        int x0 = lair.x + shape.min[0] - MARGIN, x1 = lair.x + shape.max[0] + MARGIN, y0 = lair.y + shape.min[1] - MARGIN,
-                z0 = lair.z + shape.min[2] - MARGIN, z1 = lair.z + shape.max[2] + MARGIN;
+        int x0 = lair.x + shape.min[0] - MARGIN + 4, x1 = lair.x + shape.max[0] + MARGIN - 4,
+                y0 = lair.y + shape.min[1] - MARGIN + 4, z0 = lair.z + shape.min[2] - MARGIN + 4,
+                z1 = lair.z + shape.max[2] + MARGIN - 4; // MARGIN - 4 plus a column's own 0 to 7: ragged about MARGIN
         Map<Long, Double> done = new HashMap<>();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
@@ -2629,8 +2630,12 @@ public final class WorldLairs {
                 }
                 pos.set(lair.x + nx, lair.y + ny, lair.z + nz);
                 boolean own = shape.air.containsKey(n);
-                if (own || pos.getX() >= x0 && pos.getX() <= x1 && pos.getY() >= y0 && pos.getZ() >= z0 && pos.getZ() <= z1
-                        && level.isLoaded(pos) && fillable(level.getBlockState(pos)) && !level.canSeeSky(pos)) {
+                // The world's own air only, never its water or lava (a lake under the sky was walled flat to its
+                // surface), and plugged off at a ragged reach, not a box's plane (the owner, 2026-11-24).
+                int rag = (int) (LairShape.key(nx, 0, nz) * 0x9E3779B97F4A7C15L >>> 61); // 0..7, a column's own
+                if (own || pos.getX() >= x0 - rag && pos.getX() <= x1 + rag && pos.getY() >= y0 - rag
+                        && pos.getZ() >= z0 - rag && pos.getZ() <= z1 + rag && level.isLoaded(pos)
+                        && level.getBlockState(pos).isAir() && !level.canSeeSky(pos)) {
                     flood.add(new Flood(head.at + 1, n));
                 }
             }
