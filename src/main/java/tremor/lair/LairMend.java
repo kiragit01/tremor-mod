@@ -29,6 +29,8 @@ final class LairMend {
 
     static void register(IEventBus game) {
         game.addListener(LairMend::onBlockBreak);
+        game.addListener(LairMend::onExplosion);
+        game.addListener(LairMend::onPiston);
         game.addListener(LairMend::onServerStopping);
     }
 
@@ -52,6 +54,37 @@ final class LairMend {
         // The socket's flesh comes back dark: a beat's flash it was broken in would never go out.
         Slides.refill(level, pos, state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
                 != LairVeinBlock.TORN ? state.setValue(LairVeinBlock.PULSE, 0) : state, player.getEyePosition());
+    }
+
+    /**
+     * What a player cannot break here, an explosion does not break either (the owner, 2026-11-24: creepers and TNT
+     * blew away what he could not dig, and the nests, the heart and its grip hung in the air): it is left out of the blast.
+     */
+    private static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate detonate) {
+        if (detonate.getLevel() instanceof ServerLevel level) {
+            detonate.getAffectedBlocks().removeIf(pos -> guarded(level, pos, level.getBlockState(pos)));
+        }
+    }
+
+    /** ...nor does a piston push or pull it (or break it in passing): the piston does not move at all. */
+    private static void onPiston(net.neoforged.neoforge.event.level.PistonEvent.Pre pre) {
+        net.minecraft.world.level.block.piston.PistonStructureResolver moves = pre.getStructureHelper();
+        if (!(pre.getLevel() instanceof ServerLevel level) || moves == null || !moves.resolve()) {
+            return;
+        }
+        for (java.util.List<BlockPos> part : java.util.List.of(moves.getToPush(), moves.getToDestroy())) {
+            for (BlockPos pos : part) {
+                if (guarded(level, pos, level.getBlockState(pos))) {
+                    pre.setCanceled(true);
+                    return;
+                }
+            }
+        }
+    }
+
+    /** Whether nothing may break or move the block of {@code state} at {@code pos}: a sleeper's knot, a heart's cave's own. */
+    static boolean guarded(ServerLevel level, BlockPos pos, BlockState state) {
+        return WorldLairs.natural(state) && WorldLairs.knot(level, pos) != null || swallows(level, pos, state);
     }
 
     /** Before the levels are saved: a block still coming back is laid at once (no barrier is left in a cave). */
