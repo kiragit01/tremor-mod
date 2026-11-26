@@ -235,6 +235,8 @@ public final class Depth {
         final Map<Integer, java.util.List<BlockPos>> shelters = new HashMap<>();
         /** Started at the wall's hole ({@code /tremor depth tunnels}): no first frame, no route behind. */
         final boolean direct;
+        /** When the player asked to skip the first frame ({@link #onSkip}), the screen going black meanwhile; 0: not. */
+        long skipAt;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
         private DepthTunnels tunnels;
         private java.util.Set<Long> oiled;
@@ -968,6 +970,13 @@ public final class Depth {
                 }
             }
             case INSIDE -> {
+                if (e.skipAt != 0 && level.getGameTime() - e.skipAt >= SKIP_DARK) {
+                    // Under the black: the first frame at its end, the route laid as after it, the screen back.
+                    e.skipAt = 0;
+                    e.start = level.getGameTime() - Math.round(DepthMotion.END * 20);
+                    send(e, player);
+                    blackout(player, false, SKIP_LIGHT);
+                }
                 double t = (level.getGameTime() - e.start) / 20.0;
                 String part = part(e, t);
                 if (!part.equals(e.part)) {
@@ -2961,6 +2970,31 @@ public final class Depth {
      * the lantern shines ultraviolet for as long as it is held and the lamp has charge, as any item is used by holding
      * a button; let go, it is the ordinary beam again.
      */
+    /**
+     * The first frame skipped (the owner, 2026-11-26: a button held, and the pockets come in at once as the swim off
+     * begins): the screen goes black over {@link #SKIP_DARK} ticks, the scene goes on from its end, where the route
+     * is laid as after it played through, and the screen comes back over {@link #SKIP_LIGHT}. Only in play, in the
+     * first frame, and once.
+     */
+    public static void onSkip(net.minecraft.world.entity.player.Player player) {
+        Event e = of(player.getUUID());
+        if (e == null || e.phase != Phase.INSIDE || !e.play || e.direct || e.skipAt != 0
+                || !(player instanceof ServerPlayer sp)) {
+            return;
+        }
+        long now = sp.level().getGameTime();
+        if ((now - e.start) / 20.0 >= DepthMotion.END - 2) {
+            return; // all but over anyway
+        }
+        e.skipAt = now;
+        blackout(sp, true, SKIP_DARK);
+        Tremor.LOGGER.info("depth: {} skips the first frame at {} s", sp.getGameProfile().getName(),
+                String.format(java.util.Locale.ROOT, "%.1f", (now - e.start) / 20.0));
+    }
+
+    /** The skip's black: coming over this many ticks, and going again over these. */
+    static final int SKIP_DARK = 12, SKIP_LIGHT = 30;
+
     public static void onUvKey(net.minecraft.world.entity.player.Player player, boolean held) {
         Event e = of(player.getUUID());
         if (e != null && e.playing && e.phase == Phase.INSIDE && player instanceof ServerPlayer sp) {

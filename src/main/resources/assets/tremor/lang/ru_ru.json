@@ -1,4 +1,7 @@
 {
+  "tremor.configuration.effects.skipButton": "Кнопка пропуска сцены Глубины",
+  "tremor.skip.button": "Пропустить",
+  "key.tremor.skip": "Пропустить сцену (держать)",
   "tremor.configuration.effects.hints": "Подсказки над хотбаром (один раз за игру)",
   "tremor.hint.hollow": "Найди и разбей сердце, пока земля не сомкнулась",
   "tremor.hint.raid": "Ломай трещины на щупальцах киркой не хуже железной, пока мелкие пытаются их чинить",

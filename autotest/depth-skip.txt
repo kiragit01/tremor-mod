@@ -1,0 +1,30 @@
+# 1126l: the Depth's first frame skipped by holding the skip key (the owner, 2026-11-26: the pockets come in at once
+# as the swim off begins; the button bottom right, shown two seconds as the skip becomes there and fading; flesh
+# round from its top left as held). k_shown at 1 s (the button there), k_faded at 4 s (gone), k_held its look at
+# 60 % (probe skip-60), then the skip asked (probe skip-press): the log must show 'skips the first frame' and the
+# route (depth: ROUTE), k_after the swim off.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-skip.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+hud on
+cmd tremor depth seed 7
+cmd tremor depth enter 48 eaten
+waitfor 200 depth: VOID
+wait 20
+screenshot k_shown
+wait 60
+screenshot k_faded
+probe skip-60
+wait 5
+screenshot k_held
+probe skip-off
+probe skip-press
+waitfor 200 depth: ROUTE
+wait 40
+screenshot k_after
+quit

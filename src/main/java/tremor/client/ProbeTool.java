@@ -325,8 +325,11 @@ public final class ProbeTool {
                 return "probe: commands go to #" + selected;
             }
             default -> {
-                if (what.startsWith("skipmock-")) { // the skip button's four looks for the owner to choose from
-                    return tremor.client.depth.SkipMock.dev(what.substring("skipmock-".length()));
+                if (what.equals("skip-press")) { // the Depth's first frame skipped as if its key were held through
+                    return tremor.client.depth.SkipButton.press();
+                }
+                if (what.startsWith("skip-")) { // the skip button held still at a fill, for stills
+                    return tremor.client.depth.SkipButton.dev(what.substring("skip-".length()));
                 }
                 if (what.startsWith("glimpse-")) { // a still of the debug screen's glimpse n, held 3 s
                     int n = Integer.parseInt(what.substring("glimpse-".length()));

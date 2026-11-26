@@ -1,4 +1,7 @@
 {
+  "tremor.configuration.effects.skipButton": "The Depth scene's skip button",
+  "tremor.skip.button": "Skip",
+  "key.tremor.skip": "Skip the scene (hold)",
   "tremor.configuration.effects.hints": "Hints over the hotbar (once a game)",
   "tremor.hint.hollow": "Find the heart and break it before the earth closes in",
   "tremor.hint.raid": "Break the cracks on the tentacles with an iron pickaxe or better while the small ones try to mend them",

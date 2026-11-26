@@ -1286,6 +1286,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowWave;
         public final ModConfigSpec.BooleanValue hollowVein;
         public final ModConfigSpec.BooleanValue hints;
+        public final ModConfigSpec.BooleanValue skipButton;
         public final ModConfigSpec.EnumValue<GripEnding> gripEnding;
         public final ModConfigSpec.BooleanValue packWaterFog;
         public final ModConfigSpec.DoubleValue rustleVolume;
@@ -1394,6 +1395,9 @@ public final class TremorConfig {
             hints = b.comment("Short hints over the hotbar the first time in a game one meets the hollow, a lair's raid and",
                             "its escape, for a player who has read nothing about the mod")
                     .translation(KEY + "effects.hints").define("hints", false);
+            skipButton = b.comment("Show the button of the key that skips the Depth's first frame (shown two seconds as the",
+                            "skip becomes there, and while the key is held); off, the key still skips")
+                    .translation(KEY + "effects.skipButton").define("skipButton", true);
             hollowVein = b.comment("With the signs on, the creature's web lies over every passage of the hollow, denser",
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")

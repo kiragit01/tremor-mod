@@ -4,7 +4,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class TremorNetwork {
-    private static final String PROTOCOL = "42";
+    private static final String PROTOCOL = "43"; // 43: the Depth's skip key
 
     private TremorNetwork() {
     }
@@ -54,6 +54,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.DebugProbeHud.accept(payload));
         registrar.playToServer(TremorUvPayload.TYPE, TremorUvPayload.STREAM_CODEC,
                 (payload, context) -> tremor.depth.Depth.onUvKey(context.player(), payload.held()));
+        registrar.playToServer(TremorDepthSkipPayload.TYPE, TremorDepthSkipPayload.STREAM_CODEC,
+                (payload, context) -> tremor.depth.Depth.onSkip(context.player()));
         registrar.playToClient(TremorSleuthPayload.TYPE, TremorSleuthPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.render.SleuthRenderer.accept(payload));
         registrar.playToClient(TremorPuddlePayload.TYPE, TremorPuddlePayload.STREAM_CODEC,
