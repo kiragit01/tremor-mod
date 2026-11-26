@@ -3452,8 +3452,8 @@ public final class WorldLairs {
     /**
      * A small one comes up out of the floor of the lair's air {@link #VEIN_NEAR} to {@link #VEIN_FAR} blocks off
      * {@code player}, never by anyone's feet (its bump swells out of the ground there and crawls to them, as a
-     * sleeper's does), and goes for them; none while {@link #ASLEEP_MINIS} are out, nor if no floor is there. Whether
-     * one came.
+     * sleeper's does), and goes for them: where it can crawl straight to them ({@link #crawls}); none while
+     * {@link #ASLEEP_MINIS} are out, nor if no such floor is there. Whether one came.
      */
     private static boolean veinCall(ServerLevel level, Lair lair, Live live, ServerPlayer player) {
         live.minis.removeIf(MiniTremor::isRemoved);
@@ -3476,7 +3476,8 @@ public final class WorldLairs {
             int[] f = floors.remove(level.random.nextInt(floors.size()));
             double x = lair.x + f[0] + 0.5, z = lair.z + f[2] + 0.5;
             Double y = MiniTremor.floor(level, x, lair.y + f[1], z);
-            if (y == null || playerWithin(level, x, y, z, VEIN_NEAR - 1)) {
+            if (y == null || playerWithin(level, x, y, z, VEIN_NEAR - 1)
+                    || !crawls(level, x, y, z, player.getX(), player.getZ())) {
                 continue;
             }
             MiniTremor mini = LairEntities.MINI_TREMOR.get().create(level);
@@ -3498,6 +3499,23 @@ public final class WorldLairs {
             return true;
         }
         return false;
+    }
+
+    /**
+     * Whether a small one crawling straight along the floor from {@code x, y, z} comes to {@code tx, tz}: a floor all
+     * the way, found as it finds one ({@link MiniTremor#floor}). Called up behind a wall, it slid along the wall and
+     * never came (seen in the game).
+     */
+    private static boolean crawls(ServerLevel level, double x, double y, double z, double tx, double tz) {
+        double d = Math.hypot(tx - x, tz - z);
+        for (double s = 0.25; s < d; s += 0.25) {
+            Double floor = MiniTremor.floor(level, x + (tx - x) * s / d, y, z + (tz - z) * s / d);
+            if (floor == null) {
+                return false;
+            }
+            y = floor;
+        }
+        return true;
     }
 
     static Lair lair(ServerLevel level, int id) {

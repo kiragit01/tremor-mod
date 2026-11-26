@@ -1,8 +1,9 @@
 # 1127: a step on the lair's web calls up a small one (the owner, 2026-11-26: «если чел наступил на жилу то она тоже
-# типа призывает мини тварь»). The lairlook test bed (seed 21; mouth 545 101 610, heart 647 54 630), asleep: the player
-# walks sneaking over the webbed floor of a cave (sneaking: the sleepers hear less of it), the web calls one up out of
-# the floor some blocks off (VEIN), its bump crawls after them and it comes up beside them ("a mini tremor comes up" in
-# the log); walking on along the way in for 15 s more, no second one (the web's wait is 20 s; frames v_ every 4 ticks).
+# типа призывает мини тварь»). The lairlook test bed (seed 21; mouth 545 101 610), made with no sentries in its caves so
+# that no sleeper out there hears the walk: asleep, the player walks (jumping over its steps) along the way in from its
+# second cave, the web calls one up out of the floor some blocks off (VEIN) and they stop; its bump crawls to them and
+# it comes up beside them ("a mini tremor comes up" in the log, v_up); walking on 10 s more, no second call (the web's
+# wait is 20 s). Frames v_ every 4 ticks.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vein-step.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -36,6 +37,7 @@ cmd kill @e[type=item]
 config spawn.baseChance 0
 config ambush.enabled false
 config awakening.lethal false
+config worldLair.sentries 0
 wait 20
 cmd tremor worldlair make 545 101 610 21
 waitfor 2400 worldlair: FORMED
@@ -51,12 +53,21 @@ wait 60
 screenshot v_in
 lookat lair in
 every 4 v_
-press forward+sneak
+press forward+jump
 waitfor 600 worldlair: VEIN
 screenshot v_called
-wait 300
-screenshot v_after
+wait 10
+release
+lookat lair mini
+waitmini 6 400
+screenshot v_up
+wait 60
+lookat lair off
+log walking on: no second call before the web's wait
+lookat lair in
+press forward+jump
+wait 200
 release
 lookat lair off
 every 0 -
-wait 100
+wait 40
