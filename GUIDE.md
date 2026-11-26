@@ -106,7 +106,7 @@ You end up in a copy of the place you were taken from, in this creature's own di
 - Somewhere 40–60 steps away, through tunnels dug in this place, is its heart, the node. There are dead ends too.
 - The heart beats. Every beat sends a ring through the ground (you hear a dull thud and see dust), and the more the walls have closed, the faster the beats. Go the way the pulses come from.
 - To break the heart, break the block: a pickaxe is faster, but you can do it by hand.
-- If several creatures had merged into the one that took you, there are as many hearts as creatures, up to three, each at the end of its own way in a different end of the hollow, and you have to break them all. Every heart you break while others are left adds time (the bar fills up a little) and gives you its shard right away. Small hearts next to the bar show how many are left, and the beats come from each of them in turn.
+- If several creatures had merged into the one that took you, there are as many hearts as creatures, up to four, each at the end of its own way in a different end of the hollow, and you have to break them all. Every heart you break while others are left adds time (the bar fills up a little) and gives you its shard right away. Small hearts next to the bar show how many are left, and the beats come from each of them in turn.
 - After 10 seconds the edges start closing in. The more noise you make, the faster. They stop a few blocks from where you arrived, and the way to the node always stays open.
 - Don't stand still. After 3 seconds in one spot the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again.
 - You can dig, but it's very slow there.

@@ -21,7 +21,7 @@ import java.util.Locale;
 /**
  * The hollow's debug commands under {@code /tremor} (SPEC 14.1), added by {@link tremor.command.TremorCommands}:
  * <ul>
- *   <li>{@code hollow enter [hearts <1..3>]}: starts an event for the executing player where the player stands (the
+ *   <li>{@code hollow enter [hearts <1..4>]}: starts an event for the executing player where the player stands (the
  *   copy, then the move in), with that many hearts (as for a tremor of that mass; one with
  *   {@code hollow.heartsByMass} off);</li>
  *   <li>{@code hollow leave}: moves the executing player back out (an event still copying just stops);</li>

@@ -764,7 +764,7 @@ public final class TremorConfig {
                             "way, some far darker than vanilla")
                     .translation(KEY + "hollow.playerLight").defineInRange("playerLight", 3, 0, 15);
             heartsByMass = b.comment("A hollow has as many hearts as tremors merged into the one that took the player",
-                            "(1 to 3), all to be broken; false: always one")
+                            "(1 to 4), all to be broken; false: always one")
                     .translation(KEY + "hollow.heartsByMass").define("heartsByMass", true);
             heartBonusSeconds = b.comment("Each heart broken while others are left adds this much time (seconds)")
                     .translation(KEY + "hollow.heartBonusSeconds").defineInRange("heartBonusSeconds", 20.0, 0.0, 600.0);
