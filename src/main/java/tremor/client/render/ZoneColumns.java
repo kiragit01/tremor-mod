@@ -251,9 +251,10 @@ final class ZoneColumns {
     /**
      * Adds this frame's heights of {@code ground} to the columns of the cells in view, nearest cells first: a column
      * {@code frame} already holds for this {@code stamp} (the bump's) gets the height added, others are set and
-     * appended. {@code now} is the game time of the frame.
+     * appended. {@code now} is the game time of the frame; the camera at {@code camX, camY, camZ}.
      */
-    void evaluate(GroundField ground, Frustum frustum, int stamp, List<Column> frame, double now) {
+    void evaluate(GroundField ground, Frustum frustum, int stamp, List<Column> frame, double now, double camX,
+                  double camY, double camZ) {
         // By the game time passed, never backwards (the server sets the client's clock back) nor more than all of it.
         double step = Double.isNaN(fadeAt) ? 0 : Math.max(0, Math.min(DeformationRenderer.COLUMN_FADE_TICKS,
                 now - fadeAt)) / DeformationRenderer.COLUMN_FADE_TICKS;
@@ -263,6 +264,7 @@ final class ZoneColumns {
         }
         evaluated = 0;
         double margin = ground.maxHeight() + 1; // the copies move up to maxHeight; a plant rides one block out
+        boolean awakening = ground instanceof tremor.core.shape.AwakeningField;
         for (int c = 0, nc = cells.size(); c < nc; c++) {
             Cell cell = cells.get(c);
             if (!frustum.isVisible(cell.bounds(margin))
@@ -274,6 +276,9 @@ final class ZoneColumns {
             for (int i = 0, n = columns.size(); i < n; i++) {
                 Column col = columns.get(i);
                 double h = ground.at(col.cx, col.cy, col.cz);
+                if (awakening) {
+                    h *= nearHead(col.cx - camX, col.cy - camY, col.cz - camZ);
+                }
                 if (!rising.isEmpty()) {
                     double[] share = rising.get(col);
                     h *= share == null ? 1 : share[0];
@@ -289,6 +294,19 @@ final class ZoneColumns {
                 col.inZone = true;
             }
         }
+    }
+
+    /** An Awakening's block within this of the camera (blocks to its middle) quivers only; whole from the far one. */
+    private static final double HEAD_NEAR = 1.0, HEAD_FAR = 2.5, HEAD_LEAST = 0.12;
+
+    /**
+     * The share of its swell an Awakening's block {@code dx, dy, dz} off the camera breathes: the roof and walls right
+     * at the head barely quiver and keep out of the view (the owner, 2026-11-24: in a tunnel a block wide and two high
+     * they breathed into the camera), the whole swell from {@link #HEAD_FAR} out, eased between.
+     */
+    static double nearHead(double dx, double dy, double dz) {
+        double t = Math.max(0, Math.min(1, (Math.sqrt(dx * dx + dy * dy + dz * dz) - HEAD_NEAR) / (HEAD_FAR - HEAD_NEAR)));
+        return HEAD_LEAST + (1 - HEAD_LEAST) * t * t * (3 - 2 * t);
     }
 
     /**

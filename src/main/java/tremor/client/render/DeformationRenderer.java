@@ -981,7 +981,7 @@ public final class DeformationRenderer {
             }
         }
         if (ground != null) {
-            zone.evaluate(ground, event.getFrustum(), frameStamp, frameColumns, now);
+            zone.evaluate(ground, event.getFrustum(), frameStamp, frameColumns, now, camX, camY, camZ);
             if (frameWall) {
                 settleWayOut(level, ground, tick);
             }
