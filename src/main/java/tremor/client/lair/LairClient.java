@@ -109,7 +109,7 @@ public final class LairClient {
         sinking = false;
     }
 
-    /** The lairs of a level left behind are forgotten; those of this one go on heaving. */
+    /** The lairs of a level left behind are forgotten; those of this one are heard breathing. */
     private static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (LAIRS.isEmpty() || mc.level == null || mc.isPaused()) {
@@ -117,7 +117,6 @@ public final class LairClient {
         }
         LAIRS.values().removeIf(seen -> seen.level != mc.level);
         for (Seen seen : LAIRS.values()) {
-            LairPaint.tick(seen, mc.level);
             // Heard breathing as its stain is seen to.
             tremor.client.sound.TrialSoundscape.lair(seen.p, seen.radius(mc.level.getGameTime()),
                     seen.stain.breath(mc.level.getGameTime() / 20.0) / LairStain.BREATH);

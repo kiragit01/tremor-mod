@@ -65,9 +65,8 @@ import tremor.network.TremorLairPayload;
  * a zone is one quad, only those on an edge are cut texel by texel, again as the stain moves. A tremor's hill carries
  * the darkening on its copies, block by block: the deformation renderer asks {@link #dim} for each column it draws
  * (every kind of copy it has, which faces painted over them never covered). Plants standing on it are drawn again over
- * themselves, darkened with it (as the belly's stain does). On the darkened ground the oil heaves: small boxes of it,
- * a few texels across on the same grid, swell up out of the ground and sink back, each at its own place and time.
- * Render thread, but for the needs.
+ * themselves, darkened with it (as the belly's stain does). No small boxes of oil heave out of it any more (the
+ * owner, 2026-11-26: random black cubes nobody can tell, out of place). Render thread, but for the needs.
  */
 public final class LairPaint {
     private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
@@ -106,9 +105,6 @@ public final class LairPaint {
     private static final int U_LOW = 1, U_HIGH = 2, V_LOW = 4, V_HIGH = 8, ROUND = 15;
     /** The height of oil standing in a block (a source's surface). */
     private static final float OIL_TOP = 8 / 9f;
-    /** A heave lives this long (ticks) and more by chance, rises this high (texels) and more. */
-    private static final int HEAVE_LIFE = 50, HEAVE_LIFE_MORE = 70;
-    private static final double HEAVE_HIGH = 1.2, HEAVE_HIGH_MORE = 3.6;
 
     private static final ExecutorService WORKERS = Executors.newFixedThreadPool(2, task -> {
         Thread thread = new Thread(task, "tremor-lair-stain");
@@ -152,10 +148,6 @@ public final class LairPaint {
     private record Ready(long key, LairStain.Face face) {
     }
 
-    /** A small box of oil swelling out of the ground and sinking back: its corner texel, size, height, birth, life. */
-    private record Heave(int tx, int tz, int size, double high, double born, double life) {
-    }
-
     /** What the painter keeps of one lair. */
     static final class Kept {
         /** The square of columns it looks at: its middle column, and how far out it goes. */
@@ -186,7 +178,6 @@ public final class LairPaint {
         final ConcurrentLinkedQueue<Ready> ready = new ConcurrentLinkedQueue<>();
         int scanned = -1000;
         double scannedReach;
-        final List<Heave> heaves = new ArrayList<>();
         /** The radius it was drawn at in the frame before (0: not drawn), and voxels' needs asked by {@link #dim}. */
         double shown;
         final Long2FloatOpenHashMap needs = new Long2FloatOpenHashMap();
@@ -360,7 +351,6 @@ public final class LairPaint {
                 keep(f, x, y, z, Direction.UP, height, 0, 16, k.tops[5 * n + 3]);
             }
         }
-        heaves(out, m, level, seen, now, cam, sprite, pos);
     }
 
     /**
@@ -979,104 +969,10 @@ public final class LairPaint {
         }
     }
 
-    // ---- the heaving ----
-
-    /**
-     * A client tick of a lair's heaving: now and then a new small box of oil starts to swell at a place on its
-     * darkened ground (on the black it would not be seen), more of them the wider the lair is and while it breathes
-     * out; those that have sunk back are forgotten.
-     */
-    static void tick(LairClient.Seen seen, ClientLevel level) {
-        Kept k = seen.kept;
-        double now = level.getGameTime();
-        k.heaves.removeIf(h -> now >= h.born + h.life);
-        double radius = seen.radius(now);
-        if (radius < LairRules.POOL_RADIUS + 1 || k.count == 0 || seen.p.r1() < seen.p.r0() && seen.p.r1() == 0) {
-            return; // none on a pool, on one unseen, or on one drawing back for good
-        }
-        RandomSource random = level.random;
-        int wanted = (int) Math.max(2, Math.min(64, radius * radius * 0.13));
-        double breath = seen.stain.breath(now / 20) / LairStain.BREATH;
-        if (k.heaves.size() >= wanted || random.nextDouble() > 0.4 + 0.25 * breath) {
-            return;
-        }
-        double angle = random.nextDouble() * 2 * Math.PI, d = radius * 0.85 * Math.sqrt(random.nextDouble());
-        int size = 3 + (int) (random.nextDouble() * random.nextDouble() * 6);
-        int tx = Mth.floor((seen.p.x() + Math.cos(angle) * d) * 16), tz = Mth.floor((seen.p.z() + Math.sin(angle) * d) * 16);
-        // Within one block's top, on the grid.
-        tx -= Math.max(0, Math.floorMod(tx, 16) + size - 16);
-        tz -= Math.max(0, Math.floorMod(tz, 16) + size - 16);
-        int n = highest(k, column(k, tx >> 4, tz >> 4));
-        if (n < 0) {
-            return;
-        }
-        int ty = 16 * k.ground[n] + 15;
-        double inside = radius - LairStain.RIM - LairStain.BREATH - 0.4, outside = LairRules.black(radius) + 0.5;
-        for (int c = 0; c < 4; c++) {
-            double need = seen.stain.need(tx + (c & 1) * (size - 1), ty, tz + (c >> 1) * (size - 1));
-            if (need >= inside || need < outside) {
-                return; // not all darkened ground under it
-            }
-        }
-        k.heaves.add(new Heave(tx, tz, size, HEAVE_HIGH + HEAVE_HIGH_MORE * random.nextDouble() * (0.4 + 0.1 * size),
-                now, HEAVE_LIFE + HEAVE_LIFE_MORE * random.nextDouble()));
-    }
-
-    /** The highest place of the ground in column {@code i} (-1: none, or no column). */
-    private static int highest(Kept k, int i) {
-        int best = -1;
-        for (int n = i < 0 ? -1 : k.head[i]; n >= 0; n = k.next[n]) {
-            if (best < 0 || k.ground[n] > k.ground[best]) {
-                best = n;
-            }
-        }
-        return best;
-    }
-
     /** The index of column (x, z) in what is kept of the lair, or -1 if it lies outside. */
     private static int column(Kept k, int x, int z) {
         int ix = x - k.cx + k.half, iz = z - k.cz + k.half, span = 2 * k.half + 1;
         return ix < 0 || iz < 0 || ix >= span || iz >= span ? -1 : ix * span + iz;
     }
 
-    /** The heaves as boxes of the oil standing on the darkened ground: a top and four sides each. */
-    private static void heaves(VertexConsumer out, Matrix4f m, ClientLevel level, LairClient.Seen seen, double now,
-                               Vec3 cam, TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos) {
-        Kept k = seen.kept;
-        for (Heave h : k.heaves) {
-            int x = h.tx >> 4, z = h.tz >> 4, i = highest(k, column(k, x, z));
-            double age = (now - h.born) / h.life;
-            if (i < 0 || age <= 0 || age >= 1) {
-                continue;
-            }
-            // Up over the first part of its time, held a while, down over the rest: nothing of it comes or goes at once.
-            double up = age < 0.45 ? smooth(age / 0.45) : age < 0.6 ? 1 : 1 - smooth((age - 0.6) / 0.4);
-            float high = (float) (h.high * up / 16);
-            double base = !Float.isNaN(k.wet[i]) ? k.wet[i] : k.ground[i] + k.top[i];
-            int by = Mth.floor(base - 1e-4);
-            float from = (float) (base - by), u0 = Math.floorMod(h.tx, 16) / 16f, w0 = Math.floorMod(h.tz, 16) / 16f,
-                    s = h.size / 16f;
-            int light = LevelRenderer.getLightColor(level, pos.set(x, by + 1, z));
-            double ox = x - cam.x, oy = by - cam.y, oz = z - cam.z;
-            // Never lower than the paint's own lift: just born or all but gone, its top lay on the ground's face and
-            // fought it for the pixels in stripes.
-            high += LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
-            // The top (its u runs along z, its v along x), then the sides, each on its own plane inside the block.
-            quad(out, m, Direction.UP.ordinal(), ox, oy, oz, w0, u0, w0 + s, u0 + s, from + high - 1, 0, light, 1, sprite);
-            float slide = Math.max(0, from + high - 1);
-            quad(out, m, Direction.NORTH.ordinal(), ox, oy, oz, 1 - u0 - s, from, 1 - u0, from + high, -w0, slide, light,
-                    1, sprite);
-            quad(out, m, Direction.SOUTH.ordinal(), ox, oy, oz, u0, from, u0 + s, from + high, w0 + s - 1, slide, light,
-                    1, sprite);
-            quad(out, m, Direction.WEST.ordinal(), ox, oy, oz, w0, from, w0 + s, from + high, -u0, slide, light, 1,
-                    sprite);
-            quad(out, m, Direction.EAST.ordinal(), ox, oy, oz, 1 - w0 - s, from, 1 - w0, from + high, u0 + s - 1, slide,
-                    light, 1, sprite);
-        }
-    }
-
-    private static double smooth(double v) {
-        v = Math.max(0, Math.min(1, v));
-        return v * v * (3 - 2 * v);
-    }
 }
