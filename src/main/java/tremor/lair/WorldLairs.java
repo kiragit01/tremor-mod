@@ -2653,14 +2653,10 @@ public final class WorldLairs {
         live.levels = done; // a player is caught as the front passes their cell's point, as before
         // The walls squeeze in on the way (the owner, 2026-11-24/26: «Стены чтобы сжимались а не лавина»): the cells by
         // them close before the front, its middle as it passes, a big hall's deep middle as the avalanche; a wall here
-        // is whatever is not open air (the open air beyond what it takes is none).
+        // is whatever it does not take open (rock, and the edge of what it takes: a big cave's plug, the sky over a shaft).
         Map<Long, Double> closes = new HashMap<>(done);
         long begun = System.nanoTime();
-        java.util.Set<Long> slow = tremor.core.lair.Closing.layers(closes, open, squeeze.keySet(), k -> {
-            int[] c = LairShape.cell(k);
-            pos.set(lair.x + c[0], lair.y + c[1], lair.z + c[2]);
-            return done.containsKey(k) || !level.isLoaded(pos) || !level.getBlockState(pos).isAir();
-        }, lair.seed);
+        java.util.Set<Long> slow = tremor.core.lair.Closing.layers(closes, open, squeeze.keySet(), lair.seed);
         double took = (System.nanoTime() - begun) / 1e6;
         List<long[]> order = new ArrayList<>(done.size());
         int layered = 0;

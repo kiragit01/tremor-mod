@@ -108,11 +108,10 @@ class ClosingTest {
         java.util.Set<Long> open = new java.util.HashSet<>();
         java.util.Map<Long, Double> base = box(80, 4, 4, open), at = new java.util.HashMap<>(base);
         long kept = LairShape.key(40, 3, 0);
-        // Its two ends go on as open air (no wall there): its sides and roof squeeze in, and its floor by the sides.
-        java.util.Set<Long> slow = Closing.layers(at, open, java.util.Set.of(kept), k -> LairShape.cell(k)[0] >= 0
-                && LairShape.cell(k)[0] < 80, 21);
+        java.util.Set<Long> slow = Closing.layers(at, open, java.util.Set.of(kept), 21);
         assertEquals(base.get(kept), at.get(kept), "the heart's cave keeps its own squeeze");
         int edges = 0;
+        open.removeIf(k -> LairShape.cell(k)[0] == 0 || LairShape.cell(k)[0] == 79); // by its two ends' rock
         for (long k : open) {
             int[] c = LairShape.cell(k);
             boolean edge = c[1] == 3 || c[2] == 0 || c[2] == 3;
@@ -128,13 +127,14 @@ class ClosingTest {
         assertTrue(!slow.isEmpty() && slow.size() < edges / 15, "a few push out early: " + slow.size() + " of " + edges);
         for (long k : slow) {
             int[] c = LairShape.cell(k);
-            assertTrue(c[2] == 0 || c[2] == 3 || c[1] == 3, "by a side wall or the roof, never the floor's middle: " + c[0]);
+            assertTrue(c[2] == 0 || c[2] == 3 || c[1] == 3 || c[0] == 0 || c[0] == 79,
+                    "by a side wall or the roof, never the floor's middle: " + c[0]);
         }
         // Three high and three across: the floor's middle and the one over it stay till the front, two high to run on.
         open.clear();
         base = box(40, 3, 3, open);
         at = new java.util.HashMap<>(base);
-        Closing.layers(at, open, java.util.Set.of(), k -> true, 8);
+        Closing.layers(at, open, java.util.Set.of(), 8);
         for (int x = 1; x < 39; x++) {
             for (int y = 0; y < 2; y++) {
                 long k = LairShape.key(x, y, 1);
@@ -148,7 +148,7 @@ class ClosingTest {
     void aBigHallKeepsTheAvalancheInItsMiddleAndSqueezesInFromItsWalls() {
         java.util.Set<Long> open = new java.util.HashSet<>();
         java.util.Map<Long, Double> base = box(30, 20, 16, open), at = new java.util.HashMap<>(base);
-        Closing.layers(at, open, java.util.Set.of(), k -> true, 5);
+        Closing.layers(at, open, java.util.Set.of(), 5);
         for (long k : open) {
             int[] c = LairShape.cell(k);
             int depth = 1 + Math.min(Math.min(Math.min(c[0], 29 - c[0]), 15 - c[1]), Math.min(c[2], 19 - c[2])); // not by the floor
@@ -162,20 +162,11 @@ class ClosingTest {
     }
 
     @Test
-    void nothingMovesWhereThePassageHasNoMiddleNorWhereOpenAirGoesOn() {
+    void nothingMovesWhereThePassageHasNoMiddle() {
         java.util.Set<Long> open = new java.util.HashSet<>();
         java.util.Map<Long, Double> base = box(40, 2, 3, open), at = new java.util.HashMap<>(base);
-        assertTrue(Closing.layers(at, open, java.util.Set.of(), k -> true, 3).isEmpty(), "two across: nothing pushes out");
+        assertTrue(Closing.layers(at, open, java.util.Set.of(), 3).isEmpty(), "two across: nothing pushes out");
         assertEquals(base, at, "two across: every cell is by a wall, all close as the front passes");
-        // A wide passage whose sides and ends go on as open air beyond what it takes: its roof comes down, the floor last.
-        open.clear();
-        base = box(40, 8, 4, open);
-        at = new java.util.HashMap<>(base);
-        Closing.layers(at, open, java.util.Set.of(), k -> LairShape.cell(k)[1] < 0 || LairShape.cell(k)[1] >= 4, 3);
-        for (long k : open) {
-            int[] c = LairShape.cell(k);
-            assertEquals(c[1] == 0, at.get(k).equals(base.get(k)), "from the roof down, the floor as the front passes: " + c[1]);
-        }
     }
 
     @Test
@@ -191,7 +182,7 @@ class ClosingTest {
                 }
             }
             java.util.Map<Long, Double> at = new java.util.HashMap<>(base);
-            java.util.Set<Long> slow = Closing.layers(at, open, java.util.Set.of(), k -> !shape.air.containsKey(k), seed);
+            java.util.Set<Long> slow = Closing.layers(at, open, java.util.Set.of(), seed);
             java.util.Map<Integer, Integer> middles = new java.util.HashMap<>(), moved = new java.util.HashMap<>();
             for (long k : open) {
                 double lead = base.get(k) - at.get(k);

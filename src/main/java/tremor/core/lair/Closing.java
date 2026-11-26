@@ -131,70 +131,88 @@ public final class Closing {
      * runner): the cells by its walls and roof (the floor by the walls) close {@link #LEAD} points before the front
      * reaches their point, those deeper in the passage later, its middle and the middle of its floor as the front
      * passes (where a runner is caught, as before), the edge ragged in patches and specks; so the layers come on from
-     * the walls inward over the few points behind the runner, and the way on stays open till the front. A cell {@link #DEEP} or more from any wall (a big hall, where a squeeze would be huge: his words, there
-     * the avalanche switches on) keeps its point, the front's wall of blocks; the hall's walls squeeze in round it and
-     * the two meet by themselves. Now and then a block of a wall or the roof, or of the floor by a wall (never in the
+     * the walls inward over the few points behind the runner, and the way on stays open till the front. A cell
+     * {@link #DEEP} or more from any wall (a big hall, where a squeeze would be huge: his words, there the avalanche
+     * switches on) keeps its point, the front's wall of blocks; the hall's walls squeeze in round it and the two meet
+     * by themselves. Now and then a block of a wall or the roof, or of the floor by a wall (never in the
      * middle of the passage, his words), pushes out {@link #AHEAD} points sooner still and slowly: a runner too near
      * the front sees blocks begin to come out ahead of them too. None where the passage has no middle (under three
      * blocks across or high), so they never shut anyone in.
      *
      * @param at   every cell the closing takes (keyed as {@link LairShape#key}) and its point, moved earlier here
-     * @param open those of them open now, the ones it layers
+     * @param open those of them open now, the ones it layers; whatever is not open counts as a wall
      * @param keep those that keep their points (the heart's cave squeezing in on its door: {@link #squeeze})
-     * @param wall whether a cell not open is a wall (not the open air beyond what the closing takes)
      * @return the cells that push out early and slowly
      */
     public static java.util.Set<Long> layers(java.util.Map<Long, Double> at, java.util.Set<Long> open,
-            java.util.Set<Long> keep, java.util.function.LongPredicate wall, long seed) {
-        // How deep each open cell lies: 1 by a side wall or the roof, a block more each block in; in that order. Not
-        // from the floor: its middle is the way a runner goes on by, open till the front (his words: never in the
-        // middle of the passage), so a squeeze never shuts in one still ahead of it; the floor by the walls rises.
-        java.util.Map<Long, Integer> depth = new java.util.HashMap<>();
-        java.util.ArrayDeque<Long> next = new java.util.ArrayDeque<>();
+            java.util.Set<Long> keep, long seed) {
+        java.util.Set<Long> slow = new java.util.HashSet<>();
+        if (open.isEmpty()) {
+            return slow;
+        }
+        // On a grid over the cells' box and a cell round it (thousands of cells worked out in the tick the node is taken).
+        int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE,
+                Integer.MIN_VALUE};
         for (long k : open) {
-            if (walled(k, open, wall, 0, 5)) {
-                depth.put(k, 1);
-                next.add(k);
+            int[] c = LairShape.cell(k);
+            for (int i = 0; i < 3; i++) {
+                lo[i] = Math.min(lo[i], c[i]);
+                hi[i] = Math.max(hi[i], c[i]);
             }
         }
-        java.util.List<Long> inward = new java.util.ArrayList<>(open.size());
-        while (!next.isEmpty()) {
-            long k = next.poll();
-            inward.add(k);
-            int[] c = LairShape.cell(k);
-            for (int[] s : SIDES6) {
-                long n = LairShape.key(c[0] + s[0], c[1] + s[1], c[2] + s[2]);
-                if (open.contains(n) && !depth.containsKey(n)) {
-                    depth.put(n, depth.get(k) + 1);
-                    next.add(n);
+        int sy = hi[1] - lo[1] + 3, sz = hi[2] - lo[2] + 3;
+        Grid g = new Grid(lo[0] - 1, lo[1] - 1, lo[2] - 1, sy, sz);
+        byte[] depth = new byte[(hi[0] - lo[0] + 3) * sy * sz]; // 0: not open; -1: open, not reached yet
+        for (long k : open) {
+            depth[g.index(k)] = -1;
+        }
+        // How deep each open cell lies: 1 by a side wall or the roof, a block more each block in, up to a hall's DEEP
+        // (beyond, never reached, a hall's middle); in that order. Not from the floor: its middle is the way a runner
+        // goes on by, open till the front (his words: never in the middle of the passage), so a squeeze never shuts in
+        // one still ahead of it; the floor by the walls rises.
+        int[] sides = {sy * sz, -sy * sz, 1, -1, sz, -sz}; // round it, then up, then down
+        int[] queue = new int[open.size()];
+        int tail = 0;
+        for (long k : open) {
+            int i = g.index(k);
+            for (int s = 0; s < 5 && depth[i] == -1; s++) {
+                if (depth[i + sides[s]] == 0) {
+                    depth[i] = 1;
+                    queue[tail++] = i;
+                }
+            }
+        }
+        for (int head = 0; head < tail; head++) {
+            int i = queue[head];
+            for (int s = 0; s < 6 && depth[i] < DEEP; s++) {
+                if (depth[i + sides[s]] == -1) {
+                    depth[i + sides[s]] = (byte) (depth[i] + 1);
+                    queue[tail++] = i + sides[s];
                 }
             }
         }
         // ...and how deep its passage is there: the deepest cell up from it (the passage's middle, or a hall's), corners
         // and edges too (their sides are no deeper than they are: they look across the diagonals).
-        java.util.Map<Long, Integer> middle = new java.util.HashMap<>(depth);
-        for (int i = inward.size() - 1; i >= 0 && depth.get(inward.get(i)) > 1; i--) {
-            long k = inward.get(i);
-            int d = depth.get(k), m = middle.get(k);
-            int[] c = LairShape.cell(k);
+        byte[] middle = depth.clone();
+        for (int head = tail - 1; head >= 0 && depth[queue[head]] > 1; head--) {
+            int i = queue[head];
             for (int dx = -1; dx <= 1; dx++) {
                 for (int dy = -1; dy <= 1; dy++) {
                     for (int dz = -1; dz <= 1; dz++) {
-                        long n = LairShape.key(c[0] + dx, c[1] + dy, c[2] + dz);
-                        Integer dn = depth.get(n);
-                        if (dn != null && dn < d && middle.get(n) < m) {
-                            middle.put(n, m);
+                        int n = i + dx * sy * sz + dy * sz + dz;
+                        if (depth[n] > 0 && depth[n] < depth[i] && middle[n] < middle[i]) {
+                            middle[n] = middle[i];
                         }
                     }
                 }
             }
         }
-        java.util.Set<Long> slow = new java.util.HashSet<>();
-        for (long k : inward) {
-            Double point = at.get(k);
-            int d = depth.get(k), m = Math.min(middle.get(k), DEEP);
-            if (point == null || keep.contains(k) || d >= m) {
-                continue; // the heart's cave; its passage's middle, or deep in a hall: as the front passes
+        for (int head = 0; head < tail; head++) {
+            int i = queue[head], d = depth[i], m = Math.min(middle[i], DEEP);
+            long k = g.key(i);
+            Double point = d >= m ? null : at.get(k);
+            if (point == null || keep.contains(k)) {
+                continue; // its passage's middle, or deep in a hall: as the front passes; the heart's cave its own
             }
             int[] c = LairShape.cell(k);
             double rag = 0.65 * patch(seed ^ 0x5A0E, c[0] / 3.5, c[1] / 3.5, c[2] / 3.5) + 0.35 * unit(seed ^ 0x5A0E, c[0], c[1], c[2]);
@@ -208,19 +226,16 @@ public final class Closing {
         return slow;
     }
 
-    /** The sides of a cell: the four round it first, then up, then down. */
-    private static final int[][] SIDES6 = {{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, 1, 0}, {0, -1, 0}};
-
-    /** Whether one of the sides {@code from} to before {@code to} ({@link #SIDES6}) of cell {@code k} is a wall. */
-    private static boolean walled(long k, java.util.Set<Long> open, java.util.function.LongPredicate wall, int from, int to) {
-        int[] c = LairShape.cell(k);
-        for (int i = from; i < to; i++) {
-            long n = LairShape.key(c[0] + SIDES6[i][0], c[1] + SIDES6[i][1], c[2] + SIDES6[i][2]);
-            if (!open.contains(n) && wall.test(n)) {
-                return true;
-            }
+    /** A box of cells as a plain array: {@code x0, y0, z0} its least corner, {@code sy, sz} its height and depth. */
+    private record Grid(int x0, int y0, int z0, int sy, int sz) {
+        int index(long key) {
+            int[] c = LairShape.cell(key);
+            return ((c[0] - x0) * sy + c[1] - y0) * sz + c[2] - z0;
         }
-        return false;
+
+        long key(int index) {
+            return LairShape.key(index / (sy * sz) + x0, index / sz % sy + y0, index % sz + z0);
+        }
     }
 
     /** A number 0..1 of the cell's own. */
