@@ -2856,9 +2856,16 @@ public final class WorldLairs {
         lit.putInt("block", level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos));
         lit.putInt("sky", level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos));
         tag.put("brightness", lit);
+        if (tint) {
+            tag.putBoolean("Glowing", true);
+            tag.putInt("glow_color_override", slow ? 0xFF3030 : 0xFFD040);
+        }
         shown.load(tag);
         SLIDES.add(new Slide(level, pos, state, shown, now + delay, ticks, start)); // it joins when its turn comes
     }
+
+    /** For films that look into the closing ({@code /tremor worldlair tint}): its sliding blocks outlined, the slow ones red. */
+    private static boolean tint;
 
     /**
      * The closing's front while it comes on (behind its runner, or up to the mouth once the raid is over), for the
@@ -3455,8 +3462,8 @@ public final class WorldLairs {
     // ---- commands ----
 
     /**
-     * {@code /tremor worldlair make [natural | pos [seed]] | go [...] | raid | skip | reset | standin <name> [die] | standin
-     * clear | list | clear}, for films and tests.
+     * {@code /tremor worldlair make [natural | pos [seed]] | go [...] | raid | skip | reset | tint | standin <name> [die] |
+     * standin clear | list | clear}, for films and tests.
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("worldlair")
@@ -3489,6 +3496,11 @@ public final class WorldLairs {
                 .then(Commands.literal("ghost").then(Commands.argument("point", com.mojang.brigadier.arguments
                         .DoubleArgumentType.doubleArg(0, 2000)).executes(WorldLairs::ghost)))
                 .then(Commands.literal("reset").executes(WorldLairs::reset))
+                .then(Commands.literal("tint").executes(ctx -> {
+                    tint = !tint;
+                    ctx.getSource().sendSuccess(() -> Component.literal("The closing's slides " + (tint ? "outlined" : "plain")), false);
+                    return 1;
+                }))
                 .then(Commands.literal("standin")
                         .then(Commands.literal("clear").executes(ctx -> {
                             int n = STAND_INS.size();

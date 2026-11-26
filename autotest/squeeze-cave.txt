@@ -2,6 +2,8 @@
 # trying to squeeze in from all sides), on the lairlook test bed (seed 21) as squeeze.txt: the node taken, the runner
 # stands at the way's point 53 just out of cave 3 looking back into it (its middle at 613 59 615) as the closing crosses
 # it, till it takes them (e_, every other tick).
+# To see which blocks are which, put `cmd tremor worldlair tint` after the raid's line: the closing's sliding blocks
+# outlined, the layers yellow, the slow ones pushing out ahead red.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=squeeze-cave.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
