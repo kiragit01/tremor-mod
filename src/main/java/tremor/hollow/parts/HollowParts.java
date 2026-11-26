@@ -36,16 +36,18 @@ import java.util.Set;
  * along the wall to a boil a few steps before it; strike the boil three times with the hand and it bursts, the slack
  * runs along the cord and the plug withers open.
  * <ul>
- *   <li>{@code /tremor hollow parts lay <web|flesh>}: lays it ahead of the player (what was laid before goes);</li>
- *   <li>{@code parts family <web|flesh>}: the same parts in the other family, where they lie;</li>
- *   <li>{@code parts go <bud|plug> [back]}: stands the player that many steps of the walk before the part, facing it;</li>
+ *   <li>{@code /tremor hollow parts lay <web|flesh|skin>}: lays it ahead of the player (what was laid before goes);</li>
+ *   <li>{@code parts family <web|flesh|skin>}: the same parts in another family, where they lie;</li>
+ *   <li>{@code parts go <bud|plug> [back]}: stands the player that many steps of the walk before the part, facing it;
+ *   {@code parts view [back]}: that many steps before the boil, facing between it and its plug (both in one frame);</li>
+ *   <li>{@code parts light <on|off>}: lights the way round the parts as lamps would (stills in plain light);</li>
  *   <li>{@code parts strike}, {@code parts burst}: a stroke at the boil, or all of them at once; {@code parts mend}:
  *   everything whole again (a film's next take); {@code parts clear}: all of it gone.</li>
  * </ul>
  * One demo at a time, kept while the server runs. Server thread.
  */
 public final class HollowParts {
-    public static final String[] FAMILIES = {"web", "flesh"};
+    public static final String[] FAMILIES = {"web", "flesh", "skin"};
     /** The plug is laid this many steps of the walk ahead at least, the boil this many before the plug. */
     private static final int AHEAD = 9, BUD_BACK = 4;
     /** A way's section wider or higher than this is no place for a plug (cells): it is a cave. */
@@ -77,6 +79,12 @@ public final class HollowParts {
                             go(ctx.getSource().getPlayerOrException(), name, IntegerArgumentType.getInteger(ctx, "back"))))));
         }
         return Commands.literal("parts").then(lay).then(family).then(go)
+                .then(Commands.literal("view").executes(ctx -> say(ctx, view(ctx.getSource().getPlayerOrException(), 3)))
+                        .then(Commands.argument("back", IntegerArgumentType.integer(0, 30)).executes(ctx -> say(ctx,
+                                view(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "back"))))))
+                .then(Commands.literal("light")
+                        .then(Commands.literal("on").executes(ctx -> say(ctx, light(ctx.getSource().getLevel(), true))))
+                        .then(Commands.literal("off").executes(ctx -> say(ctx, light(ctx.getSource().getLevel(), false)))))
                 .then(Commands.literal("strike").executes(ctx -> say(ctx, strike(1))))
                 .then(Commands.literal("burst").executes(ctx -> say(ctx, strike(PartRules.BURST_HITS))))
                 .then(Commands.literal("mend").executes(ctx -> {
@@ -94,7 +102,51 @@ public final class HollowParts {
         return 1;
     }
 
+    /** Where {@code parts light on} put its lights. */
+    private static final List<BlockPos> LIGHTS = new ArrayList<>();
+
+    /** Lights over the walk from a few steps before the first part to a few past the last, or takes them away. */
+    private static String light(ServerLevel level, boolean on) {
+        for (BlockPos at : LIGHTS) {
+            if (level.getBlockState(at).is(net.minecraft.world.level.block.Blocks.LIGHT)) {
+                level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
+        LIGHTS.clear();
+        if (!on || STEPS.isEmpty()) {
+            return "The lights are off";
+        }
+        int from = STEPS.values().stream().mapToInt(Integer::intValue).min().getAsInt() - 7;
+        int to = STEPS.values().stream().mapToInt(Integer::intValue).max().getAsInt() + 3;
+        for (int i = Math.max(0, from); i <= Math.min(walk.size() - 1, to); i += 2) {
+            BlockPos at = walk.get(i).above(2);
+            if (level.getBlockState(at).isAir()) {
+                level.setBlock(at, net.minecraft.world.level.block.Blocks.LIGHT.defaultBlockState()
+                        .setValue(net.minecraft.world.level.block.LightBlock.LEVEL, 13), 2);
+                LIGHTS.add(at);
+            }
+        }
+        return LIGHTS.size() + " lights over the walk";
+    }
+
+    /** Stands {@code player} {@code back} steps before the boil, facing between it and its plug. */
+    private static String view(ServerPlayer player, int back) {
+        HollowPart bud = PARTS.get("bud"), plug = PARTS.get("plug");
+        if (bud == null || plug == null) {
+            return "Nothing is laid";
+        }
+        BlockPos stand = walk.get(Math.max(0, STEPS.get("bud") - back));
+        Vec3 at = bud.getBoundingBox().getCenter().add(plug.getBoundingBox().getCenter()).scale(0.5);
+        double dx = at.x - stand.getX() - 0.5, dy = at.y - stand.getY() - player.getEyeHeight(), dz = at.z - stand.getZ() - 0.5;
+        player.teleportTo(player.serverLevel(), stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5,
+                (float) Math.toDegrees(Math.atan2(-dx, dz)), (float) Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz))));
+        return "At " + stand.toShortString() + ", the boil and its plug ahead";
+    }
+
     private static void clear() {
+        if (!PARTS.isEmpty() && PARTS.values().iterator().next().level() instanceof ServerLevel level) {
+            light(level, false);
+        }
         PARTS.values().forEach(HollowPart::discard);
         PARTS.clear();
         STEPS.clear();

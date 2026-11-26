@@ -1,0 +1,144 @@
+# proto/hollowparts: the mock of the look of the hollow's parts, part 1 (a plug across the way, its cord along the wall
+# and its boil), the same place in each family (web: painted flat; flesh: raised; skin: the rock's own surface raised).
+# Stills from the player's eye at the hollow's own light and sight, the HUD on (h_<family>_view: the boil and its plug
+# in one frame; _plug: the plug from 4 steps; _bud: the boil close), the same in plain light with the HUD off (p_...),
+# then in each family the boil struck three times, the slack running along the cord and the plug withering open
+# (b_<family>_NNNN, a frame every 2 ticks, the hollow's own light).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollow-parts.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.wallShifts 0
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow parts lay web
+wait 10
+hud on
+log --- the hollow's own light: web
+cmd tremor hollow parts view 3
+wait 45
+screenshot h_web_view
+cmd tremor hollow parts go plug 4
+wait 45
+screenshot h_web_plug
+cmd tremor hollow parts go bud 1
+wait 45
+screenshot h_web_bud
+log --- the hollow's own light: flesh
+cmd tremor hollow parts family flesh
+wait 10
+screenshot h_flesh_bud
+cmd tremor hollow parts go plug 4
+wait 45
+screenshot h_flesh_plug
+cmd tremor hollow parts view 3
+wait 45
+screenshot h_flesh_view
+log --- the hollow's own light: skin
+cmd tremor hollow parts family skin
+wait 10
+screenshot h_skin_view
+cmd tremor hollow parts go plug 4
+wait 45
+screenshot h_skin_plug
+cmd tremor hollow parts go bud 1
+wait 45
+screenshot h_skin_bud
+log --- plain light
+hud off
+cmd tremor hollow parts light on
+config client:effects.hollowFogDistance 32
+wait 20
+screenshot p_skin_bud
+cmd tremor hollow parts go plug 4
+wait 30
+screenshot p_skin_plug
+cmd tremor hollow parts view 3
+wait 30
+screenshot p_skin_view
+cmd tremor hollow parts family flesh
+wait 10
+screenshot p_flesh_view
+cmd tremor hollow parts go plug 4
+wait 30
+screenshot p_flesh_plug
+cmd tremor hollow parts go bud 1
+wait 30
+screenshot p_flesh_bud
+cmd tremor hollow parts family web
+wait 10
+screenshot p_web_bud
+cmd tremor hollow parts go plug 4
+wait 30
+screenshot p_web_plug
+cmd tremor hollow parts view 3
+wait 30
+screenshot p_web_view
+cmd tremor hollow parts light off
+config client:effects.hollowFogDistance 5.5
+hud on
+log --- web: the boil struck three times, the slack along the cord, the plug withering open
+wait 40
+every 2 b_web_
+wait 10
+cmd tremor hollow parts strike
+wait 14
+cmd tremor hollow parts strike
+wait 14
+cmd tremor hollow parts strike
+wait 110
+every 0 -
+cmd tremor hollow parts mend
+cmd tremor hollow parts family flesh
+log --- flesh: the same
+wait 40
+every 2 b_flesh_
+wait 10
+cmd tremor hollow parts strike
+wait 14
+cmd tremor hollow parts strike
+wait 14
+cmd tremor hollow parts strike
+wait 110
+every 0 -
+cmd tremor hollow parts mend
+cmd tremor hollow parts family skin
+log --- skin: the same
+wait 40
+every 2 b_skin_
+wait 10
+cmd tremor hollow parts strike
+wait 14
+cmd tremor hollow parts strike
+wait 14
+cmd tremor hollow parts strike
+wait 110
+every 0 -
+cmd tremor hollow leave
+quit

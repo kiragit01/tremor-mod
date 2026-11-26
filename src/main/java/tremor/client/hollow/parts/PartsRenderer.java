@@ -46,13 +46,18 @@ import tremor.hollow.parts.SurfacePath;
  */
 public final class PartsRenderer {
     private static final String[] TEXTURES = {"lair_vein", "lair_vein_dim", "lair_vein_lit", "lair_grip_lit", "lair_grip_burst"};
-    /** The looks a texel takes: the texture its pixel comes from, how dark, and whether it is lit from within. */
-    static final int RIM = 0, DARK = 1, BODY = 2, BRIGHT = 3, GLOW = 4, LIT = 5, HOT = 6, DEAD = 7, PIT = 8;
-    private static final int[] SPRITE = {0, 0, 1, 1, 1, 2, 3, 4, 4};
-    private static final float[] TONE = {0.62f, 1f, 0.8f, 1.05f, 1f, 1f, 1f, 1f, 0.55f};
-    private static final boolean[] GLOWS = {false, false, false, false, true, true, true, false, false};
+    /**
+     * The looks a texel takes: the texture its pixel comes from (-1: its rock's own), how dark, and whether it is lit
+     * from within. The flesh at rest is the web's own dim red, which the hollow's light shows; the lair's dark flesh
+     * (all but black there) only for the grooves and edges.
+     */
+    static final int RIM = 0, DARK = 1, BODY = 2, BRIGHT = 3, GLOW = 4, LIT = 5, HOT = 6, DEAD = 7, PIT = 8, SKIN = 9,
+            SKIN_LIGHT = 10, SKIN_DEAD = 11;
+    private static final int[] SPRITE = {0, 1, 1, 1, 1, 2, 3, 1, 4, -1, -1, -1};
+    private static final float[] TONE = {1f, 0.55f, 0.82f, 1.12f, 1.25f, 1f, 1f, 0.4f, 0.8f, 0.92f, 1.1f, 0.6f};
+    private static final boolean[] GLOWS = {false, false, false, false, true, true, true, false, false, false, false, false};
     /** A part is lit at least as a block light this bright would light it: a pigment the player's own light picks out. */
-    private static final int LIGHT_FLOOR = 3;
+    private static final int LIGHT_FLOOR = 4;
     /** Paint lies this far off its face (blocks), more far off; what is lit from within shows this much farther in the fog. */
     private static final float LIFT = 0.004f, LIFT_DISTANCE = 16, LIGHT_REACH = 1.3f;
     private static final double FAR = 48;
@@ -134,6 +139,7 @@ public final class PartsRenderer {
             }
             buffers.endBatch(RenderType.solid());
         }
+        outline(buffers, cam);
         RenderSystem.setShaderFogStart(fogStart);
         RenderSystem.setShaderFogEnd(fogEnd);
         RenderSystem.polygonOffset(0f, 0f);
@@ -187,10 +193,10 @@ public final class PartsRenderer {
 
     private static void draw(VertexConsumer out, ClientLevel level, HollowPart part, double now, Vec3 cam, boolean lit) {
         Built built = built(part);
-        boolean flesh = built.family == Looks.FLESH;
+        boolean flesh = built.family != Looks.WEB, skin = built.family == Looks.SKIN;
         for (Tile tile : built.cord) {
             cord(tile, part, flesh, now);
-            emit(out, level, tile, cam, lit, 0);
+            emit(out, level, tile, cam, lit, 0, skin);
         }
         for (Tile tile : built.body) {
             if (part.kind() == HollowPart.BUD) {
@@ -198,8 +204,33 @@ public final class PartsRenderer {
             } else {
                 plug(tile, part, built, flesh, now);
             }
-            emit(out, level, tile, cam, lit, 1);
+            emit(out, level, tile, cam, lit, 1, skin);
         }
+    }
+
+    /**
+     * The box of the boil the crosshair rests on, in the game's own lines of a block looked at: it can be struck.
+     * Drawn once the parts are, under the same matrix.
+     */
+    private static void outline(MultiBufferSource.BufferSource buffers, Vec3 cam) {
+        if (!(Minecraft.getInstance().crosshairPickEntity instanceof HollowPart part) || !part.isPickable()) {
+            return;
+        }
+        AABB box = part.getBoundingBox().move(-cam.x, -cam.y, -cam.z);
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        double[] x = {box.minX, box.maxX}, y = {box.minY, box.maxY}, z = {box.minZ, box.maxZ};
+        for (int axis = 0; axis < 3; axis++) {
+            for (int k = 0; k < 4; k++) {
+                int i = k & 1, j = k >> 1;
+                float ax = (float) (axis == 0 ? x[0] : x[i]), ay = (float) (axis == 1 ? y[0] : axis == 0 ? y[i] : y[j]);
+                float az = (float) (axis == 2 ? z[0] : z[j]);
+                float bx = (float) (axis == 0 ? x[1] : x[i]), by = (float) (axis == 1 ? y[1] : axis == 0 ? y[i] : y[j]);
+                float bz = (float) (axis == 2 ? z[1] : z[j]);
+                lines.addVertex(ax, ay, az).setColor(0, 0, 0, 102).setNormal(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+                lines.addVertex(bx, by, bz).setColor(0, 0, 0, 102).setNormal(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+            }
+        }
+        buffers.endBatch(RenderType.lines());
     }
 
     // ---- how each part stands now ----
@@ -303,10 +334,15 @@ public final class PartsRenderer {
             }
             int role = tile.role[c];
             double h = tile.h[c], edge = tile.arc[c] + (tile.n[c] - 0.5) * 4;
-            int look = role == Tile.RIM ? RIM : role == Tile.BRIGHT ? BODY : DARK;
+            int look = role == Tile.RIM ? RIM : role == Tile.BRIGHT ? BRIGHT : BODY;
             boolean rim = tile.group[c] >= Looks.RIM_GROUP;
             if (flesh && !rim) {
-                h += 0.45 * Math.sin(now / 44 * 2 * Math.PI + tile.group[c] * 2.1);
+                // Its lips swell and sink against each other, and purse: the hole in their middle opens and shuts a little.
+                double purse = Math.sin(now / 38 * 2 * Math.PI + part.getId());
+                if (tile.arc[c] < 2.2 + 1.1 * purse + tile.n[c]) {
+                    continue;
+                }
+                h += 0.45 * Math.sin(now / 44 * 2 * Math.PI + tile.group[c] * 2.1) + 0.6 * purse * Math.max(0, 1 - tile.arc[c] / 7);
             }
             if (open >= 0) {
                 if (rim) {
@@ -334,7 +370,8 @@ public final class PartsRenderer {
      * those of one height and look as few rectangles, and its sides down to the texel beside it where that is lower.
      * {@code order}: what is drawn over what where two lie flat on one face (a hair farther off it).
      */
-    private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, int order) {
+    private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, int order,
+                             boolean skin) {
         int side = tile.side;
         int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
         int nx = SurfacePath.DX[side], ny = SurfacePath.DY[side], nz = SurfacePath.DZ[side];
@@ -345,14 +382,18 @@ public final class PartsRenderer {
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         float grown = 1;
+        TextureAtlasSprite rock = null;
         if (tile.free) {
             pos.set(Math.floor(tile.x + 0.5), Math.floor(tile.y + 0.5), Math.floor(tile.z + 0.5));
+            rock = skin ? rockNear(level, pos) : null;
         } else {
             int bx = (int) tile.x, by = (int) tile.y, bz = (int) tile.z;
-            if (!level.getBlockState(pos.set(bx, by, bz)).isSolidRender(level, pos)
+            net.minecraft.world.level.block.state.BlockState host = level.getBlockState(pos.set(bx, by, bz));
+            if (!host.isSolidRender(level, pos)
                     || level.getBlockState(pos.set(bx + nx, by + ny, bz + nz)).isSolidRender(level, pos)) {
                 return; // its rock is gone, or grown over
             }
+            rock = skin ? Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(host) : null;
             // Where the ground heaves, on the copy of its block, moved and grown as the copy is.
             DeformationRenderer.Copy copy = DeformationRenderer.copy(bx, by, bz);
             if (copy != null) {
@@ -368,6 +409,11 @@ public final class PartsRenderer {
         float lift = (LIFT + 0.0015f * order) * Math.max(1f, (float) far / LIFT_DISTANCE);
         java.util.Arrays.fill(DONE, false);
         for (int c = 0; c < 256; c++) {
+            if (skin && LOOK[c] >= 0) {
+                // Its flesh is its rock's own surface raised: only the grooves, the gash and the light are flesh.
+                LOOK[c] = LOOK[c] == BODY || LOOK[c] == DARK ? SKIN : LOOK[c] == BRIGHT ? SKIN_LIGHT
+                        : LOOK[c] == DEAD ? SKIN_DEAD : LOOK[c];
+            }
             if (LOOK[c] < 0 || GLOWS[LOOK[c]] != lit) {
                 DONE[c] = true;
             }
@@ -387,7 +433,7 @@ public final class PartsRenderer {
             }
             int count = SwallowBlots.rects(ROWS, 0, RECTS);
             float h = level4 / 4f / 16 + lift;
-            TextureAtlasSprite sprite = sprites[SPRITE[look]];
+            TextureAtlasSprite sprite = SPRITE[look] < 0 ? rock : sprites[SPRITE[look]];
             int colour = tone(TONE[look] * shade[side]);
             for (int r = 0; r < count; r++) {
                 int u0 = RECTS[4 * r], v0 = RECTS[4 * r + 1], u1 = RECTS[4 * r + 2], v1 = RECTS[4 * r + 3];
@@ -432,7 +478,7 @@ public final class PartsRenderer {
                 // Its side toward (eu, ev): a strip one texel long from low to top, facing that way.
                 int sx = a[0] * eu + b[0] * ev, sy = a[1] * eu + b[1] * ev, sz = a[2] * eu + b[2] * ev;
                 int facing = SurfacePath.side(sx, sy, sz);
-                TextureAtlasSprite sprite = sprites[SPRITE[look]];
+                TextureAtlasSprite sprite = SPRITE[look] < 0 ? rock : sprites[SPRITE[look]];
                 int colour = tone(TONE[look] * shade[facing] * 0.85f);
                 float tu = sprite.getU((u + 0.5f) / 16), tv = sprite.getV((v + 0.5f) / 16);
                 float hi = top / 16 + lift, lo = low / 16 + (low == 0 && !tile.free ? 0 : lift);
@@ -463,6 +509,22 @@ public final class PartsRenderer {
         }
         out.addVertex((float) (ox + x), (float) (oy + y), (float) (oz + z), colour, tu, tv, OverlayTexture.NO_OVERLAY, light,
                 fx, fy, fz);
+    }
+
+    /** The texture of the rock nearest {@code at} (a free tile's cell): the skin a plug across a way is drawn in. */
+    private static TextureAtlasSprite rockNear(ClientLevel level, BlockPos at) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int reach = 1; reach <= 3; reach++) {
+            for (Direction d : Direction.values()) {
+                net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos.setWithOffset(at,
+                        d.getStepX() * reach, d.getStepY() * reach, d.getStepZ() * reach));
+                if (state.isSolidRender(level, pos)) {
+                    return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(state);
+                }
+            }
+        }
+        return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(
+                net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
     }
 
     private static int tone(float tone) {

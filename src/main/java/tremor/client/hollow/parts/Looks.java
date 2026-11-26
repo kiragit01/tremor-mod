@@ -18,8 +18,8 @@ import tremor.hollow.parts.SurfacePath;
  * Ragged by a seed; the same seed, the same shape. Plain Java.
  */
 public final class Looks {
-    /** The families, as {@code tremor.hollow.parts.Family}'s ordinals. */
-    public static final int WEB = 0, FLESH = 1;
+    /** The families, in the order of {@code tremor.hollow.parts.HollowParts#FAMILIES}; {@link #SKIN} is shaped as {@link #FLESH}. */
+    public static final int WEB = 0, FLESH = 1, SKIN = 2;
     /** A free plug's two skins stand this far either side of its middle (texels). */
     public static final float PLUG_HALF = 3;
     /** The {@link Tile#group} of a plug's rim against the rock, which stays in shreds once the plug is open. */
@@ -84,7 +84,7 @@ public final class Looks {
             float[][] near = nearest.get(e.getKey());
             for (int c = 0; c < 256; c++) {
                 double d = near[0][c], s = near[1][c];
-                double wide = 3.2 + 0.7 * wobble(s * 1.4 + phase) + 1.1 * Math.max(0, 1 - s / 0.6)
+                double wide = 3.8 + 0.7 * wobble(s * 1.4 + phase) + 1.1 * Math.max(0, 1 - s / 0.6)
                         + 0.7 * Math.max(0, 1 - (total - s) / 0.5);
                 if (Math.abs(d) > wide) {
                     continue;
@@ -93,15 +93,15 @@ public final class Looks {
                 double tube = Math.sqrt(Math.max(0, 1 - sq(d / wide))), at = (16 * s + d + phase) / turn;
                 double within = at - Math.floor(at);
                 if (Math.abs(d) > wide - 1) {
-                    tile.set(u, v, family == FLESH ? 1 : 0, Tile.RIM, (float) s, 0);
+                    tile.set(u, v, family != WEB ? 1 : 0, Tile.RIM, (float) s, 0);
                     if (tile.n[c] > 0.6) {
                         tile.h[c] = Float.NaN; // a ragged edge
                     }
                 } else if (within < 0.24) {
-                    tile.set(u, v, family == FLESH ? 1 + Math.round(tube) : 0, Tile.RIM, (float) s, 0);
+                    tile.set(u, v, family != WEB ? 1 + Math.round(tube) : 0, Tile.RIM, (float) s, 0);
                 } else {
                     boolean lit = within < 0.66 && d * near[2][c] > -0.2 * wide;
-                    tile.set(u, v, family == FLESH ? 1 + Math.round(2 * tube) : 0, lit ? Tile.BRIGHT : Tile.BODY, (float) s,
+                    tile.set(u, v, family != WEB ? 1 + Math.round(2 * tube) : 0, lit ? Tile.BRIGHT : Tile.BODY, (float) s,
                             1 + (int) Math.floorMod((long) Math.floor(at), 3L));
                 }
             }
@@ -119,7 +119,7 @@ public final class Looks {
     public static Tile bud(long face, double cu, double cv, int family, long seed) {
         Random random = new Random(seed ^ 0x424F494CL);
         Tile tile = Tile.on(face);
-        double radius = family == FLESH ? 4.7 : 4.3, high = family == FLESH ? 4.2 : 1.7;
+        double radius = family != WEB ? 5.6 : 5.2, high = family != WEB ? 5 : 2;
         double p1 = random.nextDouble() * 6.283, p2 = random.nextDouble() * 6.283;
         int roots = 4 + random.nextInt(2);
         double[] bearing = new double[roots], reach = new double[roots];
@@ -134,9 +134,9 @@ public final class Looks {
             if (r <= edge) {
                 double dome = high * Math.sqrt(Math.max(0, 1 - sq(r / edge)));
                 double jag = Math.round(0.8 * Math.sin(v * 1.9 + p2));
-                byte role = r > edge - 1.15 ? Tile.RIM : Math.abs(du + jag) <= 0.6 && Math.abs(dv) <= 2.2 ? Tile.CORE
-                        : Math.abs(du + jag) <= 1.7 && Math.abs(dv) <= 3.2 ? Tile.HALO : Tile.BODY;
-                tile.set(u, v, (family == FLESH ? 1 : 0) + Math.round(dome), role, (float) r, 0);
+                byte role = r > edge - 1.15 ? Tile.RIM : Math.abs(du + jag) <= 1.1 && Math.abs(dv) <= 3 ? Tile.CORE
+                        : Math.abs(du + jag) <= 2.3 && Math.abs(dv) <= 4.2 ? Tile.HALO : Tile.BODY;
+                tile.set(u, v, (family != WEB ? 1 : 0) + Math.round(dome), role, (float) r, 0);
                 if (role == Tile.BODY && dome > 0.7 * high && tile.n[c] > 0.45) {
                     tile.role[c] = Tile.BRIGHT;
                 }
@@ -146,7 +146,7 @@ public final class Looks {
                 double off = Math.IEEEremainder(th - bearing[j] - 0.25 * Math.sin(r * 0.9 + j), 6.283);
                 double out = r - edge, wide = 2.2 - 1.3 * out / reach[j];
                 if (out < reach[j] && Math.abs(off) * r < wide / 2 + 0.25) {
-                    tile.set(u, v, family == FLESH ? 1 : 0, out > reach[j] - 1.3 ? Tile.RIM : Tile.BODY, (float) r, 1 + j);
+                    tile.set(u, v, family != WEB ? 1 : 0, out > reach[j] - 1.3 ? Tile.RIM : Tile.BODY, (float) r, 1 + j);
                 }
             }
         }
@@ -202,7 +202,7 @@ public final class Looks {
         ci /= count;
         cj /= count;
         int[][] wall = distance(open, w, h, null);
-        if (family == FLESH) {
+        if (family != WEB) {
             lobes(open, wall, w, h, ci, cj, random, high, role, arc, group);
         } else {
             strands(open, wall, w, h, ci + 4 * (random.nextDouble() - 0.5), cj + 5 * (random.nextDouble() - 0.5),
@@ -222,10 +222,10 @@ public final class Looks {
                 double plane = 0.5 + (SurfacePath.DX[side] + SurfacePath.DZ[side]) * PLUG_HALF / 16;
                 double shift = plane - (SurfacePath.DX[side] + SurfacePath.DZ[side] > 0 ? 1 : 0);
                 Tile tile = new Tile(x + (alongX ? shift : 0), y, z + (alongX ? 0 : shift), side, true);
-                tile.floor = family == FLESH ? -PLUG_HALF : 0;
+                tile.floor = family != WEB ? -PLUG_HALF : 0;
                 tile.twoSided = family != FLESH;
                 pair[k] = tile;
-                if (family == FLESH || k == 0) {
+                if (family != WEB || k == 0) {
                     tiles.add(tile);
                 }
             }
@@ -261,12 +261,15 @@ public final class Looks {
         return tiles;
     }
 
-    /** {@link #FLESH}: lobes round a small hole, seams between them, pillowed, a rim where they meet the rock. */
+    /**
+     * {@link #FLESH}: lips of flesh pressed together round the middle, where they stand highest; the seams between
+     * them wide in the middle (a dark star of a hole there) and thin toward the rock, a twisted rim against the rock.
+     */
     private static void lobes(boolean[][] open, int[][] wall, int w, int h, double ci, double cj, Random random,
                               float[][] high, byte[][] role, float[][] arc, byte[][] group) {
-        int lobes = 5 + random.nextInt(3);
+        int lobes = 4 + random.nextInt(3);
         double[] seam = new double[lobes];
-        double base = random.nextDouble() * 6.283, p1 = random.nextDouble() * 6.283;
+        double base = random.nextDouble() * 6.283;
         for (int m = 0; m < lobes; m++) {
             seam[m] = base + 6.283 * (m + 0.5 * (random.nextDouble() - 0.5)) / lobes;
         }
@@ -278,15 +281,13 @@ public final class Looks {
                 }
                 double di = i + 0.5 - ci, dj = j + 0.5 - cj, r = Math.hypot(di, dj), th = Math.atan2(dj, di);
                 arc[i][j] = (float) r;
-                if (r < 1.7 + 0.9 * Math.sin(2 * th + p1)) {
-                    continue; // the hole
-                }
                 boolean gap = false;
                 int lobe = 0;
                 double best = 9;
                 for (int m = 0; m < lobes; m++) {
-                    double off = Math.IEEEremainder(th - seam[m] - 0.2 * Math.sin(r * 0.45 + m * 1.7), 6.283);
-                    if (Math.abs(off) < 1.5 && r * Math.abs(Math.sin(off)) < 0.45 + 0.3 * wobble(r * 0.35 + m * 3) && r > 1.2) {
+                    double off = Math.IEEEremainder(th - seam[m] - 0.22 * Math.sin(r * 0.4 + m * 1.7), 6.283);
+                    double wide = 0.5 + 1.1 * Math.max(0, 1 - r / 9) + 0.25 * wobble(r * 0.35 + m * 3);
+                    if (wall[i][j] > 2 && (r < 0.9 || Math.abs(off) < 1.5 && r * Math.abs(Math.sin(off)) < wide)) {
                         gap = true;
                     }
                     if (off >= 0 && off < best) {
@@ -306,16 +307,15 @@ public final class Looks {
                 if (!flesh[i][j]) {
                     continue;
                 }
+                double r = arc[i][j], lip = Math.max(0, Math.min(1, (9 - r) / 7));
                 int d = toGap[i][j];
-                high[i][j] = 1 + Math.min(3, (d - 1) * 2 / 3);
-                role[i][j] = d <= 1 ? Tile.RIM : Tile.BODY;
+                high[i][j] = Math.max(1, 2 + Math.round(3.5 * lip * lip * (3 - 2 * lip)) - (d <= 1 ? 1 : 0));
+                role[i][j] = d <= 1 ? Tile.RIM : r < 5.5 || Tile.unit(i, j, 7) > 0.8 ? Tile.BRIGHT : Tile.BODY;
                 if (wall[i][j] <= 2) {
-                    // The rim it is drawn tight by: two texels of it against the rock, standing out.
-                    high[i][j] = Math.max(high[i][j], 2);
+                    // The rim it is drawn tight by: two texels of it against the rock, standing out, twisted as the cord.
+                    high[i][j] = 3;
                     role[i][j] = (i + j) / 2 % 3 == 0 ? Tile.RIM : Tile.BRIGHT;
                     group[i][j] = RIM_GROUP;
-                } else if (high[i][j] >= 4 && Tile.unit(i, j, 7) > 0.5) {
-                    role[i][j] = Tile.BRIGHT;
                 }
             }
         }
@@ -332,7 +332,7 @@ public final class Looks {
                 }
             }
         }
-        int count = 7 + random.nextInt(3);
+        int count = 10 + random.nextInt(3);
         double turn = random.nextDouble() * 6.283;
         double[][] ends = new double[count][];
         for (int s = 0; s < count; s++) {
@@ -347,28 +347,28 @@ public final class Looks {
                 }
             }
             ends[s] = new double[]{at[0] + 0.5, at[1] + 0.5};
-            double length = Math.hypot(ends[s][0] - ci, ends[s][1] - cj), sag = 0.1 * length * random.nextDouble();
+            double length = Math.hypot(ends[s][0] - ci, ends[s][1] - cj), sag = 0.12 * length * random.nextDouble();
             for (double t = 0; t <= 1; t += 0.2 / Math.max(1, length)) {
                 double x = ci + (ends[s][0] - ci) * t, y = cj + (ends[s][1] - cj) * t - sag * 4 * t * (1 - t);
-                double wide = 1.1 + 1.5 * sq(1 - t) + 1.2 * sq(sq(t));
+                double wide = 1.7 + 2.2 * sq(1 - t) + 1.6 * sq(sq(t));
                 dab(open, wall, w, h, x, y, wide, high, role, arc, group, s + 1, ci, cj);
             }
         }
-        for (int k = 0; k < count; k++) {
-            // A thread between two strands next to each other, somewhere along them.
-            int a = k, b = (k + 1) % count;
-            double ta = 0.3 + 0.5 * random.nextDouble(), tb = 0.3 + 0.5 * random.nextDouble();
+        for (int k = 0; k < 2 * count; k++) {
+            // A thread between two strands next to each other, nearer the knot and farther out.
+            int a = k % count, b = (k + 1) % count;
+            double from = k < count ? 0.25 : 0.55, ta = from + 0.25 * random.nextDouble(), tb = from + 0.25 * random.nextDouble();
             double ax = ci + (ends[a][0] - ci) * ta, ay = cj + (ends[a][1] - cj) * ta;
             double bx = ci + (ends[b][0] - ci) * tb, by = cj + (ends[b][1] - cj) * tb;
-            if (random.nextDouble() < 0.7) {
+            if (random.nextDouble() < 0.75) {
                 double length = Math.hypot(bx - ax, by - ay);
                 for (double t = 0; t <= 1; t += 0.3 / Math.max(1, length)) {
-                    dab(open, wall, w, h, ax + (bx - ax) * t, ay + (by - ay) * t - 0.08 * length * 4 * t * (1 - t), 0.55, high,
+                    dab(open, wall, w, h, ax + (bx - ax) * t, ay + (by - ay) * t - 0.08 * length * 4 * t * (1 - t), 1.1, high,
                             role, arc, group, count + 1, ci, cj);
                 }
             }
         }
-        double knot = 3.6 + random.nextDouble();
+        double knot = 5 + 1.5 * random.nextDouble();
         for (int i = 0; i < w; i++) {
             for (int j = 0; j < h; j++) {
                 double r = Math.hypot(i + 0.5 - ci, j + 0.5 - cj);

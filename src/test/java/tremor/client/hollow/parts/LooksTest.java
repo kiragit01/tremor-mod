@@ -55,14 +55,14 @@ class LooksTest {
     void aBoilHasAHotGashInItsMiddle() throws IOException {
         for (int family : new int[]{Looks.WEB, Looks.FLESH}) {
             Tile tile = Looks.bud(SurfacePath.face(4, 2, -1, 3), 8, 8, family, 11);
+            draw(List.of(tile), "bud-" + family);
             int core = 0, flesh = 0;
             for (int c = 0; c < 256; c++) {
                 core += tile.has(c) && tile.role[c] == Tile.CORE ? 1 : 0;
                 flesh += tile.has(c) ? 1 : 0;
             }
-            assertTrue(core >= 3 && core <= 8, "texels of the gash: " + core);
-            assertTrue(flesh > 60 && flesh < 150, "texels: " + flesh);
-            draw(List.of(tile), "bud-" + family);
+            assertTrue(core >= 8 && core <= 20, "texels of the gash: " + core);
+            assertTrue(flesh > 90 && flesh < 190, "texels: " + flesh);
         }
     }
 
@@ -71,6 +71,7 @@ class LooksTest {
         int[] cells = {5, 1, 0, 5, 2, 0, 5, 3, 0, 5, 1, 1, 5, 2, 1, 5, 3, 1};
         for (int family : new int[]{Looks.WEB, Looks.FLESH}) {
             List<Tile> tiles = Looks.plug(cells, 5, family, 3);
+            draw(tiles.stream().filter(t -> t.side == 4).toList(), "plug-" + family);
             int front = 0, texels = 0;
             for (Tile tile : tiles) {
                 if (tile.side != 4) {
@@ -84,11 +85,10 @@ class LooksTest {
             assertEquals(6, front);
             double share = texels / (6 * 256.0);
             if (family == Looks.FLESH) {
-                assertTrue(share > 0.75 && share < 0.97, "the lobes fill the way but for their seams and hole: " + share);
+                assertTrue(share > 0.7 && share < 0.97, "the lips fill the way but for their seams: " + share);
             } else {
-                assertTrue(share > 0.12 && share < 0.6, "strands with the dark between them: " + share);
+                assertTrue(share > 0.2 && share < 0.7, "strands with the dark between them: " + share);
             }
-            draw(tiles.stream().filter(t -> t.side == 4).toList(), "plug-" + family);
         }
     }
 
