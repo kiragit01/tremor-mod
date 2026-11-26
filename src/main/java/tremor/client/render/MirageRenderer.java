@@ -71,8 +71,8 @@ public final class MirageRenderer {
     static final double LIFT = 5, LIFT_MORE = 10, LIFT_BEYOND = 4;
     /** How far a jerk throws a piece at most (blocks). */
     static final double JERK = 3;
-    /** A piece baked to more vertices than this is never shown (a whole forest of leaves). */
-    static final int MAX_VERTICES = 60_000;
+    /** A piece baked to more vertices than this is never shown: four at most cost a few milliseconds a frame at worst. */
+    static final int MAX_VERTICES = 30_000;
 
     private static List<Piece> pieces = List.of();
     private static final List<Shown> shown = new ArrayList<>();
@@ -468,7 +468,10 @@ public final class MirageRenderer {
 
         @Override
         public BlockState getBlockState(BlockPos pos) {
-            return piece.at(pos.getX(), pos.getY(), pos.getZ());
+            BlockState state = piece.at(pos.getX(), pos.getY(), pos.getZ());
+            // Leaves hide the faces of leaves behind them, as on the fast setting: a crown is its outside only, which is
+            // all that shows from where the piece is seen (half the vertices of a wood's piece).
+            return state.is(net.minecraft.tags.BlockTags.LEAVES) ? Blocks.STONE.defaultBlockState() : state;
         }
 
         @Override
