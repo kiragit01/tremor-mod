@@ -3456,8 +3456,9 @@ public final class WorldLairs {
      * ({@link tremor.core.lair.LairWeb}), which carries the step to the nearest sleeper (his word to that: «да норм
      * думаю»), is answered as a sound is ({@link #vibration}): the sleeper stirs and lets a small one out at them, no
      * sooner again than {@link #STIR_AGAIN}, no more than {@link #ASLEEP_MINIS} out, only while the lair sleeps.
-     * Sneaking does not help: it is feet, not noise. The web carries one player's step no sooner again than
-     * {@link #VEIN_AGAIN} (a step onto another texel, not standing on one).
+     * Sneaking steps over the web with care and it carries nothing (the owner, 2026-11-27: «на шифте пусть от лозы
+     * спасает.. ты типа перешагиваешь аккуратно»); a knot stood on answers all the same. The web carries one player's
+     * step no sooner again than {@link #VEIN_AGAIN} (a step onto another texel, not standing on one).
      */
     private static void veinStep(ServerLevel level, Lair lair, Live live, long now) {
         if (live.phase != Phase.ASLEEP) {
@@ -3495,6 +3496,7 @@ public final class WorldLairs {
             step[1] = texel;
             BlockPos under = at(lair, fx, fy - 1, fz);
             if (now < step[0] || nearest == null || now - nearest.stirredAt < STIR_AGAIN
+                    || player.isSteppingCarefully() // sneaking steps over the strands with care (the owner, 2026-11-27)
                     || !level.getBlockState(under).isSolidRender(level, under) // no web is drawn on it
                     || !tremor.core.lair.LairWeb.on(tremor.core.lair.LairWeb.under(live.shape, fx, fy, fz), x, z)) {
                 continue;

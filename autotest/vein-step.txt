@@ -54,8 +54,18 @@ wait 60
 screenshot v_in
 lookat lair in
 every 4 v_
-press forward+sneak+jump
-waitfor 900 worldlair: VEIN
+log sneaking over the web: it carries nothing
+press forward+sneak
+wait 500
+release
+log walking: the sleepers near hear the steps (a sound), the web carries a step to one farther off (run 20261127-011058)
+press sneak
+cmd tremor worldlair go cave 2
+wait 20
+release
+lookat lair in
+press forward
+wait 300
 screenshot v_called
 wait 10
 release
@@ -64,9 +74,9 @@ waitmini 6 400
 screenshot v_up
 wait 60
 lookat lair off
-log sneaking on: no second answer before the web's wait
+log walking on: no second answer before the web's wait
 lookat lair in
-press forward+sneak+jump
+press forward+jump
 wait 200
 release
 lookat lair off
@@ -74,6 +84,7 @@ every 0 -
 wait 40
 log set down by the sleepers' knots in turn, sneaking onto each (no sound): one on a floor answers (NEST)
 wait 220
+press sneak
 cmd tremor worldlair go knot 1
 wait 10
 press forward+sneak
@@ -81,6 +92,7 @@ wait 70
 screenshot v_knot1
 release
 wait 10
+press sneak
 cmd tremor worldlair go knot 2
 wait 10
 press forward+sneak
@@ -88,6 +100,7 @@ wait 70
 screenshot v_knot2
 release
 wait 10
+press sneak
 cmd tremor worldlair go knot 3
 wait 10
 press forward+sneak
@@ -95,6 +108,7 @@ wait 70
 screenshot v_knot3
 release
 wait 10
+press sneak
 cmd tremor worldlair go knot 4
 wait 10
 press forward+sneak
@@ -102,6 +116,7 @@ wait 70
 screenshot v_knot4
 release
 wait 10
+press sneak
 cmd tremor worldlair go knot 5
 wait 10
 press forward+sneak
@@ -109,6 +124,7 @@ wait 70
 screenshot v_knot5
 release
 wait 10
+press sneak
 cmd tremor worldlair go knot 6
 wait 10
 press forward+sneak
