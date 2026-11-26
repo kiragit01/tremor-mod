@@ -410,13 +410,12 @@ public final class DepthClient {
 
     /**
      * How far off the creature is drawn: as far as one sees, twice that in a pack's own fog (it fades in out of it there,
-     * {@link tremor.client.render.DepthRenderer}), or farther for a film; never farther than the client's own cap
-     * (render.depthCreatureDistance, the owner, 2026-11-22: down to 64 for weaker computers; 0 = none).
+     * {@link tremor.client.render.DepthRenderer}), or as far as the client's one setting for it says, nearer or farther
+     * (render.depthCreatureDistance; the owner, 2026-11-26: one setting for the creature, any value one likes).
      */
     public static double creatureReach() {
-        double reach = Math.max(fog() * (packFog() ? 2 : 1), tremor.config.TremorConfig.CLIENT.filmCreatureDistance.get());
-        int cap = tremor.config.TremorConfig.CLIENT.depthCreatureDistance.get();
-        return cap > 0 ? Math.min(reach, cap) : reach;
+        int set = tremor.config.TremorConfig.CLIENT.depthCreatureDistance.get();
+        return set > 0 ? set : fog() * (packFog() ? 2 : 1);
     }
 
     /** How far off the route's rope and its lanterns are drawn: a little past sight, or farther for a film. */

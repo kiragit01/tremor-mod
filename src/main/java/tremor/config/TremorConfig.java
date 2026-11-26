@@ -1289,7 +1289,6 @@ public final class TremorConfig {
         public final ModConfigSpec.DoubleValue humVolume;
         public final ModConfigSpec.DoubleValue pullVolume;
         public final ModConfigSpec.EnumValue<Quality> quality;
-        public final ModConfigSpec.IntValue filmCreatureDistance;
         public final ModConfigSpec.IntValue filmFogDistance;
         public final ModConfigSpec.IntValue filmRopeDistance;
 
@@ -1345,8 +1344,9 @@ public final class TremorConfig {
                     .defineInRange("awakeningMaxBlocks", 4000, 0, 40000);
             renderDistance = b.comment("Deformation further than this from the camera (blocks) is not drawn")
                     .translation(KEY + "render.renderDistance").defineInRange("renderDistance", 128, 16, 512);
-            depthCreatureDistance = b.comment("The Depth's creature drawn no farther than this (blocks), for weaker",
-                            "computers; 0 = as far as one sees in its water (twice that in a shader pack's own fog)")
+            depthCreatureDistance = b.comment("How far off the Depth's creature is drawn (blocks): 0 = as far as one",
+                            "sees in its water (twice that in a shader pack's own fog); nearer for weaker computers,",
+                            "farther for a film (far costs frames)")
                     .translation(KEY + "render.depthCreatureDistance")
                     .defineInRange("depthCreatureDistance", 0, 0, 1000);
             jitter = b.comment("Draw the fine tremble of the ground (noise term of the shape)")
@@ -1430,9 +1430,6 @@ public final class TremorConfig {
 
             b.comment("For filming the Depth, a replay's playback too; 0 leaves each as it is in play")
                     .translation(KEY + "film").push("film");
-            filmCreatureDistance = b.comment("How far off the Depth's creature is drawn (blocks); 0 = as far as one",
-                            "sees in its water. Far costs frames")
-                    .translation(KEY + "film.creatureDistance").defineInRange("creatureDistance", 0, 0, 1000);
             filmFogDistance = b.comment("How far one sees in the Depth's water (blocks); 0 = as far as the scene",
                             "itself lets one see. The creature and the rope are drawn at least this far")
                     .translation(KEY + "film.fogDistance").defineInRange("fogDistance", 0, 0, 1000);

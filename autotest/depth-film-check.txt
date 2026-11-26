@@ -18,7 +18,7 @@ cmd tremor depth seed 7
 cmd tremor depth autopilot off
 cmd tremor depth film camera off
 cmd tremor depth film light 10
-config client:film.creatureDistance 600
+config client:render.depthCreatureDistance 600
 config client:film.fogDistance 400
 cmd tremor depth enter 48 eaten
 waitfor 200 depth: VOID
@@ -45,7 +45,7 @@ screenshot film_back_4
 cmd data get entity @s Pos
 cmd tremor depth status
 log --- the distances back at 0, as in play
-config client:film.creatureDistance 0
+config client:render.depthCreatureDistance 0
 config client:film.fogDistance 0
 cmd tremor depth film phase pass
 wait 50
