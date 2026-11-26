@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ChunkTrackingView;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
@@ -18,15 +19,18 @@ import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import tremor.Tremor;
 import tremor.awakening.AwakeningManager;
 import tremor.config.TremorConfig;
+import tremor.core.behavior.SmoothStart;
 import tremor.core.behavior.SpawnRules;
 import tremor.core.behavior.SurfacePicker;
 import tremor.core.graph.SurfaceGraph;
 import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
+import tremor.entity.ResonanceArrows;
 import tremor.entity.TremorEntity;
 import tremor.entity.TremorManager;
 import tremor.entity.TremorRuntime;
 import tremor.entity.TremorSavedData;
+import tremor.sound.TremorSounds;
 import tremor.world.LevelVoxelView;
 
 import java.util.ArrayList;
@@ -58,6 +62,11 @@ import java.util.function.Predicate;
  * A point the player only sees must lie in the player's view distance: the server keeps chunks loaded beyond it,
  * which the client does not draw. The point search runs only after a successful roll; it reads only loaded chunks,
  * through a fresh {@link SurfaceGraph} that is dropped afterwards.
+ * <p>
+ * With {@code spawn.smoothStart} the entity is young in a young world ({@link SmoothStart}): no spawn point lies above
+ * the height it has risen to ({@link #youngCeiling}), a player above it gets a {@link #sign} in place of a roll's
+ * spawn, and one that comes up is {@link TremorEntity#young young}: it does not reach above that height either
+ * ({@link #outOfReach}).
  * <p>
  * Spawns are logged at INFO, failed checks (and why) at DEBUG, a too narrow distance band ({@link #maxDistance}) as a
  * warning.
@@ -157,10 +166,17 @@ public final class NaturalSpawner {
      * {@code /tremor spawn natural}: the spawn point search for the player at once and, if it finds one, a natural
      * entity there. Ignores the chance, the pauses, the game mode, the difficulty, the dimension list, the number of
      * entities and one within {@code spawn.spacing} of the point (it is replaced, as by {@code /tremor spawn}); the
-     * distances, the protection zones and the view distance apply.
+     * distances, the protection zones and the view distance apply, and so does the smooth start: a player above the
+     * height the young entity has risen to gets its {@link #sign} instead.
      */
     public static Outcome spawnNow(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
+        double ceiling = youngCeiling(level);
+        if (player.getY() > ceiling) {
+            return new Outcome(null, String.format(Locale.ROOT, "The tremor is young (day %.1f): it comes up only to "
+                    + "y %.0f yet, so %s gets a sign instead: %s", days(level), ceiling, player.getScoreboardName(),
+                    sign(level, player, ceiling)));
+        }
         Vec3 feet = feet(player);
         LevelChecks checks = LEVELS.get(level.dimension());
         Vec3 previous = checks != null && checks.level() == level
@@ -186,10 +202,11 @@ public final class NaturalSpawner {
         if (entity == null) {
             return new Outcome(null, "Found " + pos.toShortString() + ", but it is no surface node any more");
         }
+        entity.setYoung(Double.isFinite(ceiling));
         return new Outcome(entity, String.format(Locale.ROOT,
-                "Tremor #%d spawned naturally at %s, %.1f blocks away (%s; way from %s); %s; search %.2f ms",
+                "Tremor #%d spawned naturally at %s, %.1f blocks away (%s; way from %s); %s; search %.2f ms%s",
                 entity.instance(), pos.toShortString(), pick.position().distance(feet), seen(pick),
-                search.heading().source().id(), chance, search.millis()));
+                search.heading().source().id(), chance, search.millis(), young(ceiling)));
     }
 
     /**
@@ -232,8 +249,10 @@ public final class NaturalSpawner {
             return "Natural spawn: none (" + skipped + ")";
         }
         SpawnRules.Conditions conditions = conditions(level, player);
-        return String.format(Locale.ROOT, "Natural spawn: chance %.3f every %d s (%s)", chance(conditions),
-                TremorConfig.COMMON.spawn.checkIntervalSeconds.get(), names(conditions));
+        double ceiling = youngCeiling(level);
+        return String.format(Locale.ROOT, "Natural spawn: chance %.3f every %d s (%s)%s%s", chance(conditions),
+                TremorConfig.COMMON.spawn.checkIntervalSeconds.get(), names(conditions), young(ceiling),
+                player.getY() > ceiling ? ", only signs here" : "");
     }
 
     /** One due check of a player at {@code now}; {@code previous} is where it was at the last one (or null). */
@@ -251,6 +270,13 @@ public final class NaturalSpawner {
                     names(conditions)));
             return;
         }
+        double ceiling = youngCeiling(level);
+        if (player.getY() > ceiling) {
+            Tremor.LOGGER.info(String.format(Locale.ROOT, "The young tremor in %s (day %.1f, up to y %.0f) gives %s a "
+                    + "sign: %s", level.dimension().location(), days(level), ceiling, player.getScoreboardName(),
+                    sign(level, player, ceiling)));
+            return;
+        }
         Search search = search(level, player, feet, previous == null ? null : feet.sub(previous));
         SurfacePicker.SpawnPick pick = search.pick();
         if (pick == null) {
@@ -266,11 +292,63 @@ public final class NaturalSpawner {
             debug(level, player, "spawn point " + pos.toShortString() + " is no surface node any more");
             return;
         }
+        entity.setYoung(Double.isFinite(ceiling));
         Tremor.LOGGER.info(String.format(Locale.ROOT,
                 "Tremor #%d spawned naturally in %s at %s, %.1f blocks from %s (%s; way from %s); chance %.3f (%s), "
-                        + "search %.2f ms", entity.instance(), level.dimension().location(), pos.toShortString(),
+                        + "search %.2f ms%s", entity.instance(), level.dimension().location(), pos.toShortString(),
                 pick.position().distance(feet), player.getScoreboardName(), seen(pick),
-                search.heading().source().id(), chance, names(conditions), search.millis()));
+                search.heading().source().id(), chance, names(conditions), search.millis(), young(ceiling)));
+    }
+
+    /**
+     * The smooth start ({@code spawn.smoothStart}, {@link SmoothStart}): the highest y the entity comes up at by itself
+     * in {@code level} now, by the world's day; +infinity while the option is off or the entity is grown.
+     */
+    public static double youngCeiling(Level level) {
+        return TremorConfig.COMMON.spawn.smoothStart.get()
+                ? SmoothStart.ceiling(days(level), level.getMinBuildHeight()) : Double.POSITIVE_INFINITY;
+    }
+
+    /**
+     * Whether height {@code y} is above where {@code entity} reaches: it came up young ({@link TremorEntity#young}) and
+     * the entity has not risen so high yet. It neither hears, strikes nor takes anybody there (the lead: "нападать она
+     * начнёт, когда поднимется").
+     */
+    public static boolean outOfReach(Level level, TremorEntity entity, double y) {
+        return entity.young() && y > youngCeiling(level);
+    }
+
+    /** The world's day with its fraction, as F3 counts days (the Nether and the End share the overworld's time). */
+    private static double days(Level level) {
+        return (double) level.getDayTime() / Level.TICKS_PER_DAY;
+    }
+
+    /** {@code ; young, up to y <ceiling>}, or nothing while the entity is grown. */
+    private static String young(double ceiling) {
+        return Double.isFinite(ceiling) ? String.format(Locale.ROOT, "; young, up to y %.0f", ceiling) : "";
+    }
+
+    /**
+     * A sign of the young entity in place of its coming, for {@code player} above the height {@code ceiling} it has
+     * risen to (the lead: "сначала давать только признаки (гул, дрожь под ногами, звуки снизу)"): a low rumble from
+     * straight below ({@link SmoothStart#signDepth}), heard by whoever is near; and once that height is near
+     * ({@link SmoothStart#trembles}), the ground trembles under the player if they stand on it: the small ring of a
+     * pulse runs out from the block under their feet. Then natural spawns around pause as after one left. Returns
+     * what it was, for the log.
+     */
+    private static String sign(ServerLevel level, ServerPlayer player, double ceiling) {
+        double depth = SmoothStart.signDepth(player.getY(), ceiling);
+        level.playSound(null, player.getX(), player.getY() - depth, player.getZ(), TremorSounds.RUMBLE.get(),
+                SoundSource.HOSTILE, SmoothStart.SIGN_VOLUME, SmoothStart.SIGN_PITCH);
+        boolean trembles = SmoothStart.trembles(player.getY(), ceiling) && player.onGround();
+        if (trembles) {
+            BlockPos under = player.getOnPos();
+            ResonanceArrows.pulse(level, new Vec3(under.getX() + 0.5, under.getY() + 0.5, under.getZ() + 0.5),
+                    Vec3.UNIT_Y);
+        }
+        TremorSavedData.get(level).signGiven(player.getX(), player.getZ(), level.getGameTime());
+        return String.format(Locale.ROOT, "a rumble %.0f blocks below%s", depth,
+                trembles ? ", the ground trembling" : "");
     }
 
     /** Why the player's check does not roll, or null if it does. */
@@ -391,7 +469,8 @@ public final class NaturalSpawner {
         double halfWidth = config.routeHalfWidth.get();
         boolean sky = level.dimensionType().hasSkyLight(); // the Nether, the End: neither applies
         boolean cavesOnly = sky && config.undergroundOnly.get(), darkOnly = sky && config.darkOnly.get();
-        int minY = config.minY.get(), maxY = config.maxY.get();
+        int minY = config.minY.get();
+        double maxY = Math.min(config.maxY.get(), youngCeiling(level)); // young: not above the height it has risen to
         Predicate<Vec3> allowed = p -> p.y() >= minY && p.y() <= maxY && protection.test(p)
                 && tremor.lair.Lairs.mayRise(level, p.x(), p.z()) // not in a place a win cleansed
                 && tremor.lair.WorldLairs.mayRise(level, p.x(), p.z()) // nor in a lair, nor where its raid cleansed

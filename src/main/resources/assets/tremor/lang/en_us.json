@@ -233,6 +233,7 @@
   "tremor.configuration.spawn.checkIntervalSeconds": "Check interval per player (s)",
   "tremor.configuration.spawn.baseChance": "Chance per check",
   "tremor.configuration.spawn.horror": "Horror mode (the creature comes three times as often)",
+  "tremor.configuration.spawn.smoothStart": "Smooth start of the creature's development (at first only near the bottom of the world)",
   "tremor.configuration.spawn.caveMultiplier": "Multiplier: no sky (cave)",
   "tremor.configuration.spawn.darkMultiplier": "Multiplier: dark",
   "tremor.configuration.spawn.deepMultiplier": "Multiplier: below y 0",

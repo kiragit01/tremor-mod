@@ -189,8 +189,11 @@ public final class ResonanceArrows {
         }
     }
 
-    /** A pulse at the voxel {@code center} of the surface struck, its face {@code normal}. */
-    static void pulse(ServerLevel level, Vec3 center, Vec3 normal) {
+    /**
+     * A pulse at the voxel {@code center} of the surface struck, its face {@code normal}; also the ground trembling
+     * under a player at a sign of the young tremor ({@code tremor.spawn.NaturalSpawner}).
+     */
+    public static void pulse(ServerLevel level, Vec3 center, Vec3 normal) {
         pulse(level, center, normal, false);
     }
 

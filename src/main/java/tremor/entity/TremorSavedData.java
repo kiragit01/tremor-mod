@@ -99,7 +99,7 @@ public final class TremorSavedData extends SavedData {
         return lastInstance;
     }
 
-    /** Where natural spawns pause; changes go through {@link #remove} and {@link #awakeningEnded}. */
+    /** Where natural spawns pause; changes go through {@link #remove}, {@link #awakeningEnded} and {@link #signGiven}. */
     public SpawnPauses pauses() {
         return pauses;
     }
@@ -115,6 +115,15 @@ public final class TremorSavedData extends SavedData {
     /** An Awakening at {@code x, z} ended at {@code gameTime}: natural spawns around it pause from now on. */
     public void awakeningEnded(double x, double z, long gameTime) {
         pauses.add(new SpawnPauses.Pause(SpawnPauses.Kind.AWAKENING, x, z, gameTime));
+        setDirty();
+    }
+
+    /**
+     * The young entity gave a sign at {@code x, z} at {@code gameTime} in place of coming (spawn.smoothStart): natural
+     * spawns around it pause as after one left.
+     */
+    public void signGiven(double x, double z, long gameTime) {
+        pauses.add(new SpawnPauses.Pause(SpawnPauses.Kind.LEFT, x, z, gameTime));
         setDirty();
     }
 

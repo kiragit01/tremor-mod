@@ -78,6 +78,11 @@ public final class TremorEntity {
      */
     private boolean released;
     /**
+     * Came up by itself while the entity was young (spawn.smoothStart, {@code tremor.spawn.NaturalSpawner#outOfReach}):
+     * it neither hears, strikes nor takes anybody above the height it has risen to. Saved.
+     */
+    private boolean young;
+    /**
      * The huge tremor that emitted it, as its police ({@link Police}), 0 for none; set back to 0 once that one is gone,
      * and it is an ordinary tremor. Saved.
      */
@@ -247,6 +252,15 @@ public final class TremorEntity {
         this.released = released;
     }
 
+    /** {@link #young}. */
+    public boolean young() {
+        return young;
+    }
+
+    public void setYoung(boolean young) {
+        this.young = young;
+    }
+
     /** {@link #parent}: 0 for a tremor that is nobody's police. */
     public int parent() {
         return parent;
@@ -332,6 +346,7 @@ public final class TremorEntity {
         tag.putInt("mass", mass);
         tag.putInt("brood", brood);
         tag.putBoolean("released", released);
+        tag.putBoolean("young", young);
         tag.putInt("parent", parent);
         return tag;
     }
@@ -362,6 +377,7 @@ public final class TremorEntity {
         entity.easeMass(entity.mass, entity.mass, 0);
         entity.brood = tag.getInt("brood");
         entity.released = tag.getBoolean("released");
+        entity.young = tag.getBoolean("young");
         entity.parent = tag.getInt("parent");
         if (tag.contains("target", Tag.TAG_LONG)) {
             // Stage 1 saves have no kind: their targets came from /tremor goto.
