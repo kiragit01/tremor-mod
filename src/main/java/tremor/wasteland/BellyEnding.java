@@ -133,7 +133,8 @@ public final class BellyEnding {
     /**
      * The shore's border (blocks from the pool's middle), far out on the empty plain past everything of the shore: one
      * who goes past it (walking off, or on the wings and rockets the caches gave back) is come for by the oil along the
-     * ground as the wasteland's ring comes for one outside it ({@link WastelandScene.Crawl}), and taken by it.
+     * ground as the wasteland's ring comes for one outside it ({@link WastelandScene.Crawl}), and taken home by it: the
+     * trial is passed by then (the owner, 2026-11-26: running off the shore killed the player).
      */
     static final double BORDER = TrialSlots.POOL_REACH - 28;
     /** At home: how deep the real oil is in the one column the player rises through (blocks). */
@@ -259,7 +260,7 @@ public final class BellyEnding {
         int nextRise = FIRST_RISE;
         /** The oil come for the player past the {@link #BORDER}, once they have gone past it; taken by it. */
         WastelandScene.Crawl crawl;
-        boolean lost;
+        boolean takenAtBorder;
 
         Event(ServerPlayer p, TrialRuns.Run run) {
             this.run = run;
@@ -579,15 +580,11 @@ public final class BellyEnding {
             case SHORE -> shore(e, player, level);
             case LEAVING -> {
                 tickShore(e, player, level);
-                if (e.lost) {
+                if (e.takenAtBorder) {
                     player.resetFallDistance(); // the oil's blow, not a fall's
                 }
                 if (e.ticks == FADE_TICKS + 2) {
-                    // Taken by the border's oil: the trial's death under the black (home unharmed only with it off).
-                    if (e.lost && tremor.depth.TrialRules.take(player, tremor.depth.TrialRules.OIL)) {
-                        return;
-                    }
-                    goHome(e, player, level);
+                    goHome(e, player, level); // taken by the border's oil too: home unharmed, as by the light
                 }
             }
             case HOME -> home(e, player);
@@ -874,8 +871,8 @@ public final class BellyEnding {
 
     /**
      * Past the {@link #BORDER} the oil comes for the player along the ground from where they crossed it, after them
-     * as fast as they go; once they are in it, or over it off the ground, it has them: the screen goes black and the
-     * trial takes them. Back inside the border it waits where it is. True once it has them.
+     * as fast as they go; once they are in it, or over it off the ground, it has them: the screen goes black and it
+     * takes them home, as the light does. Back inside the border it waits where it is. True once it has them.
      */
     private static boolean border(Event e, ServerPlayer player, ServerLevel level) {
         double x = player.getX(), z = player.getZ();
@@ -897,7 +894,7 @@ public final class BellyEnding {
         Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "belly ending: the border's oil has %s %s at %.1f %.1f %.1f,"
                 + " %.0f blocks from the pool (%s)", player.getGameProfile().getName(), inOil ? "in it" : "in the air over it",
                 x, player.getY(), z, Math.hypot(x - (e.holeX + 0.5), z - (e.holeZ + 0.5)), e.run));
-        e.lost = true;
+        e.takenAtBorder = true;
         e.phase = Phase.LEAVING;
         e.ticks = 0;
         blackout(player, true, FADE_TICKS);
