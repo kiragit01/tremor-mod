@@ -320,6 +320,10 @@ public final class ProbeTool {
                 tremor.client.render.DeformationRenderer.dryPools = what.endsWith("on");
                 return "probe: the ground under oil keeps still " + (what.endsWith("on") ? "on" : "off");
             }
+            case "blots-on", "blots-off" -> { // lairs made from now on: the oil painted in blots, or oiled stone
+                tremor.lair.WorldLairs.blots = what.endsWith("on");
+                return "probe: a lair's oil " + (what.endsWith("on") ? "painted in blots" : "as oiled stone");
+            }
             case "next" -> {
                 turnSelection(1);
                 return "probe: commands go to #" + selected;
