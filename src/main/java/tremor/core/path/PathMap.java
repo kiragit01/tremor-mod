@@ -1,4 +1,4 @@
-package tremor.client.hollow;
+package tremor.core.path;
 
 import java.util.Arrays;
 

@@ -923,6 +923,7 @@ public final class WorldLairs {
             undermined(level, lair, live);
         }
         runCracks(level, lair, live, now);
+        veinStep(level, lair, live, now);
         switch (live.phase) {
             case ASLEEP -> {
                 sleepers(level, lair, live);
@@ -3430,6 +3431,118 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{}: {} digs into a sleeper's knot at {} {} {}: it stirs", lair.id,
                 player.getGameProfile().getName(), (int) Math.floor(sleeper.homeX), (int) Math.round(sleeper.homeY),
                 (int) Math.floor(sleeper.homeZ));
+    }
+
+    // ---- a step on the web ----
+
+    /** The web calls one up for a player no sooner again than this, and up to this much later at random (ticks). */
+    static final int VEIN_AGAIN = 400, VEIN_MORE = 200;
+    /** It comes up out of the floor this far off the player at least and at most (blocks, across). */
+    static final int VEIN_NEAR = 5, VEIN_FAR = 8;
+    /** Each player's last step on a lair's floor (its texel, packed) and when the web may call one up for them again. */
+    private static final Map<UUID, long[]> STEPS = new HashMap<>();
+
+    /**
+     * The web feels a step (the owner, 2026-11-26: «если чел наступил на жилу то она тоже типа призывает мини тварь»):
+     * a player whose feet come down on a texel of a strand on the floor of the lair's air, as its clients draw it
+     * ({@link tremor.core.lair.LairWeb}), calls a small one up out of the floor some blocks off ({@link #veinCall}), a
+     * hazard, not a flood: no sooner again for them than {@link #VEIN_AGAIN}. A step onto another texel, not standing
+     * on one; only while the lair is alive, asleep or in its raid, never once it is won.
+     */
+    private static void veinStep(ServerLevel level, Lair lair, Live live, long now) {
+        if (live.phase != Phase.ASLEEP && live.phase != Phase.RAID) {
+            return;
+        }
+        for (ServerPlayer player : level.players()) {
+            double x = player.getX() - lair.x, y = player.getY() - lair.y, z = player.getZ() - lair.z;
+            int fx = (int) Math.floor(x), fy = (int) Math.floor(y + 0.1), fz = (int) Math.floor(z);
+            if (player.isSpectator() || player.isCreative() || !player.onGround() || !live.shape.air(fx, fy, fz)) {
+                continue;
+            }
+            long[] step = STEPS.computeIfAbsent(player.getUUID(), id -> new long[]{Long.MIN_VALUE, Long.MIN_VALUE});
+            long texel = BlockPos.asLong((int) Math.floor(x * 16), fy, (int) Math.floor(z * 16));
+            if (texel == step[1]) {
+                continue;
+            }
+            step[1] = texel;
+            BlockPos under = at(lair, fx, fy - 1, fz);
+            if (now < step[0] || !level.getBlockState(under).isSolidRender(level, under) // no web is drawn on it
+                    || !tremor.core.lair.LairWeb.on(tremor.core.lair.LairWeb.under(live.shape, fx, fy, fz), x, z)) {
+                continue;
+            }
+            if (veinCall(level, lair, live, player)) {
+                step[0] = now + VEIN_AGAIN + level.random.nextInt(VEIN_MORE + 1);
+            }
+        }
+    }
+
+    /**
+     * A small one comes up out of the floor of the lair's air {@link #VEIN_NEAR} to {@link #VEIN_FAR} blocks off
+     * {@code player}, never by anyone's feet (its bump swells out of the ground there and crawls to them, as a
+     * sleeper's does), and goes for them: where it can crawl straight to them ({@link #crawls}); none while
+     * {@link #ASLEEP_MINIS} are out, nor if no such floor is there. Whether one came.
+     */
+    private static boolean veinCall(ServerLevel level, Lair lair, Live live, ServerPlayer player) {
+        live.minis.removeIf(MiniTremor::isRemoved);
+        if (live.minis.size() >= ASLEEP_MINIS) {
+            return false;
+        }
+        LairShape shape = live.shape;
+        int px = (int) Math.floor(player.getX()) - lair.x, py = (int) Math.floor(player.getY() + 0.1) - lair.y;
+        int pz = (int) Math.floor(player.getZ()) - lair.z;
+        List<int[]> floors = new ArrayList<>();
+        for (int dx = -VEIN_FAR; dx <= VEIN_FAR; dx++) {
+            for (int dz = -VEIN_FAR; dz <= VEIN_FAR; dz++) {
+                int d = dx * dx + dz * dz, y = shape.floorNear(px + dx, py, pz + dz);
+                if (d >= VEIN_NEAR * VEIN_NEAR && d <= VEIN_FAR * VEIN_FAR && y != Integer.MIN_VALUE) {
+                    floors.add(new int[]{px + dx, y, pz + dz});
+                }
+            }
+        }
+        while (!floors.isEmpty()) {
+            int[] f = floors.remove(level.random.nextInt(floors.size()));
+            double x = lair.x + f[0] + 0.5, z = lair.z + f[2] + 0.5;
+            Double y = MiniTremor.floor(level, x, lair.y + f[1], z);
+            if (y == null || playerWithin(level, x, y, z, VEIN_NEAR - 1)
+                    || !crawls(level, x, y, z, player.getX(), player.getZ())) {
+                continue;
+            }
+            MiniTremor mini = LairEntities.MINI_TREMOR.get().create(level);
+            if (mini == null) {
+                return false;
+            }
+            mini.lair = lair.id;
+            mini.wave = Math.max(1, live.wave);
+            mini.target = player.getUUID();
+            mini.moveTo(x, y, z);
+            level.addFreshEntity(mini);
+            live.minis.add(mini);
+            level.playSound(null, x, y, z, tremor.sound.TremorSounds.PULL.get(), SoundSource.HOSTILE, 1.0F, 0.75F);
+            Tremor.LOGGER.info("Lair #{}: {} steps on a vein at {} {} {}; a small one comes up out of the floor at {} {} {}",
+                    lair.id, player.getGameProfile().getName(), (int) Math.floor(player.getX()),
+                    (int) Math.floor(player.getY() + 0.1), (int) Math.floor(player.getZ()), (int) Math.floor(x),
+                    (int) Math.floor(y), (int) Math.floor(z));
+            status(level, "worldlair: VEIN");
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Whether a small one crawling straight along the floor from {@code x, y, z} comes to {@code tx, tz}: a floor all
+     * the way, found as it finds one ({@link MiniTremor#floor}). Called up behind a wall, it slid along the wall and
+     * never came (seen in the game).
+     */
+    private static boolean crawls(ServerLevel level, double x, double y, double z, double tx, double tz) {
+        double d = Math.hypot(tx - x, tz - z);
+        for (double s = 0.25; s < d; s += 0.25) {
+            Double floor = MiniTremor.floor(level, x + (tx - x) * s / d, y, z + (tz - z) * s / d);
+            if (floor == null) {
+                return false;
+            }
+            y = floor;
+        }
+        return true;
     }
 
     static Lair lair(ServerLevel level, int id) {
