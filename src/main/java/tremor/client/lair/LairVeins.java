@@ -109,6 +109,8 @@ public final class LairVeins {
     private static final double SEE_RATIO = 1.45, SEE_SLACK = 2.5;
 
     private static int frame;
+    /** Where the camera looks this frame. */
+    private static org.joml.Vector3f look = new org.joml.Vector3f(0, 0, 1);
     private static long logNanos, logMost, logQuads, logFrames;
     private static final float[] shade = new float[6];
     /** A face's lit texels by look (lit, dim, flesh), as rows of the face's grid, and as rectangles. */
@@ -247,6 +249,12 @@ public final class LairVeins {
         }
         Vec3 cam = event.getCamera().getPosition();
         see(mc.level, cam);
+        // A rare stir of the web (VineStir): its face's cell built again as it changes.
+        Object stirred = VineStir.frame(mc.level.getGameTime());
+        if (stirred != null) {
+            ((Cell) stirred).stale = true;
+        }
+        look = event.getCamera().getLookVector();
         Frustum frustum = event.getFrustum();
         // The web drawn as it is under the frame's matrix; the hearts below under their own (as the lair's stain is).
         Matrix4fStack view = RenderSystem.getModelViewStack();
@@ -293,6 +301,7 @@ public final class LairVeins {
                 }
             }
         }
+        VineStir.begin(mc.level.getGameTime());
         // The copies' own depth bias (DeformationRenderer's polygon offset): on a copy, the lift alone lost to it.
         RenderSystem.enablePolygonOffset();
         RenderSystem.polygonOffset(0f, -4f);
@@ -453,6 +462,9 @@ public final class LairVeins {
         }
         if (!face.shown) {
             return 0;
+        }
+        if (VineStir.looking && rest) {
+            VineStir.offer(face, cell, cx, cy, cz, look.x(), look.y(), look.z());
         }
         // Where the ground breathes, on the copy of its block, moved and grown as the copy is: never under it.
         tremor.client.render.DeformationRenderer.Copy copy = tremor.client.render.DeformationRenderer.copy(wx, wy, wz);

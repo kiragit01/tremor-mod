@@ -52,6 +52,11 @@ public final class VeinMesh {
         public int dried;
         /** How far its air lies from the mouth by the lair's ways (blocks; NaN: no way): the way out runs down it. */
         public float out = Float.NaN;
+        /**
+         * The painter's too, while it stirs ({@link VineStir}): texels laid besides its own (packed as they are), and
+         * which of its own are not drawn meanwhile (their indices).
+         */
+        int[] extra = NONE, hidden = NONE;
 
         Face(int x, int y, int z, int side, VeinWeb.Face web) {
             this.x = x;
@@ -89,8 +94,15 @@ public final class VeinMesh {
             rest();
         }
 
+        /** It stirs: {@code extra} texels laid besides its own, its own {@code hidden} not drawn (none: still again). */
+        void stir(int[] extra, int[] hidden) {
+            this.extra = extra;
+            this.hidden = hidden;
+            rest();
+        }
+
         private void rest() {
-            boolean whole = cut == 0 && dried == 0;
+            boolean whole = cut == 0 && dried == 0 && extra.length == 0 && hidden.length == 0;
             restMiddle = whole ? middle : rects(texels, true, this);
             restRim = whole ? rim : rects(texels, false, this);
         }
@@ -115,6 +127,11 @@ public final class VeinMesh {
 
         /** Whether its texel {@code i} is drawn: not dried away, nor thinned out at a cut edge ({@link #kept}). */
         public boolean shows(int i) {
+            for (int h : hidden) {
+                if (h == i) {
+                    return false;
+                }
+            }
             return !gone(i, dry) && kept(texels[i]);
         }
 
@@ -135,6 +152,7 @@ public final class VeinMesh {
         }
     }
 
+    private static final int[] NONE = {};
     /** A strand that leads onto no web thins out over this many texels. */
     static final int TAPER = 4;
     /** A won lair's web dries away over this many blocks of way behind its drying's front ({@link Face#dry}). */
@@ -167,6 +185,11 @@ public final class VeinMesh {
         for (int i = 0; i < texels.length; i++) {
             int t = texels[i];
             if (bright(t) == bright && (cut == null || cut.shows(i))) {
+                rows[VeinWeb.v(t)] |= 1 << VeinWeb.u(t);
+            }
+        }
+        for (int t : cut == null ? NONE : cut.extra) {
+            if (bright(t) == bright) {
                 rows[VeinWeb.v(t)] |= 1 << VeinWeb.u(t);
             }
         }

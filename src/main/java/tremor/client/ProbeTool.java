@@ -331,6 +331,9 @@ public final class ProbeTool {
                 if (what.startsWith("skip-")) { // the skip button held still at a fill, for stills
                     return tremor.client.depth.SkipButton.dev(what.substring("skip-".length()));
                 }
+                if (what.startsWith("vine-")) { // the web's rare stir, its variants (off until chosen)
+                    return tremor.client.lair.VineStir.dev(what.substring("vine-".length()));
+                }
                 if (what.startsWith("floor-") || what.startsWith("walls-")) { // the lair web's thickness, for stills
                     if (what.startsWith("floor-")) {
                         tremor.core.lair.LairWeb.floor = Integer.parseInt(what.substring("floor-".length()));
