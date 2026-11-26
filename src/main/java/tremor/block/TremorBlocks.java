@@ -361,6 +361,20 @@ public final class TremorBlocks {
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
 
+    /**
+     * MOCK: a cell of a membrane of flesh across a tunnel ({@link MembraneBlock}; {@code tremor.hollow.cut.Membranes}
+     * lays it and takes it away): drawn by the client, never broken as a block.
+     */
+    public static final DeferredBlock<MembraneBlock> MEMBRANE = BLOCKS.registerBlock("membrane", MembraneBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .strength(-1.0F, BLAST_PROOF)
+                    .noOcclusion()
+                    .sound(SoundType.SCULK)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
     /** What a {@link #QUICKSAND} was. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuicksandBlockEntity>>
             QUICKSAND_ENTITY = BLOCK_ENTITIES.register("quicksand",

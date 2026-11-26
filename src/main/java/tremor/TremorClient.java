@@ -54,6 +54,12 @@ public final class TremorClient {
         game.addListener(tremor.client.render.SleuthRenderer::onRenderLevelStage);
         game.addListener(tremor.client.hollow.CachePullClient::onRenderLevelStage); // the careful pull (a mock)
         game.addListener(tremor.client.hollow.CachePullClient::onClientTick);
+        // The membranes of flesh cut open with a blade (a mock).
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onClientTick);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onInteraction);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onHighlight);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onCameraAngles);
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);
