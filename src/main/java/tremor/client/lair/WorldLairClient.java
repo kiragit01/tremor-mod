@@ -81,6 +81,8 @@ public final class WorldLairClient {
         long gripState;
         /** How many fingers its grip has besides its own, as last told (a lair whose raids failed). */
         int more;
+        /** When it was won (game time; MIN_VALUE: it was not): its web dries away from then ({@link LairVeins}). */
+        long wonAt = Long.MIN_VALUE;
 
         Known(ClientLevel level, TremorLairPayload p) {
             this.level = level;
@@ -185,6 +187,7 @@ public final class WorldLairClient {
         known.front = p.wet();
         known.toldAt = level.getGameTime();
         known.gripState = p.grip();
+        known.wonAt = p.won();
         if (known.more != p.more()) {
             known.more = p.more(); // its grip grew a finger (its raids failed) or came back as its own: drawn anew
             known.grip = null;

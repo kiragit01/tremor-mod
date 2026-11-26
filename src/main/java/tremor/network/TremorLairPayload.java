@@ -28,6 +28,8 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
     public static final int WORLD = 2;
     /** A lair in the world itself, for the client that draws its veins and its heart ({@link #heart}). */
     public static final int HEART = 4;
+    /** Of a {@link #HEART}: it was won, {@code t0} the game time it was ({@link #won}). */
+    public static final int WON = 8;
 
     public static final Type<TremorLairPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "lair"));
@@ -56,15 +58,22 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
      * A lair in the world (kind {@link #HEART}): its mouth at {@code x, y, z} (the first air over the ground there),
      * its seed and sizes (its shape follows from them, {@code tremor.core.lair.LairShape}), the heart's stage (-1: it
      * is gone), the game time of its next beat and the ticks between beats. In the stains' record, so that no packet
-     * is added: {@code r0} carries the sizes, {@code t0} the next beat, {@code r1} the ticks between beats, {@code wet}
-     * the closing's front while it comes on behind its runner (points of the way; 0: it is not closing), {@code t1}
-     * its grip ({@link #grip}).
+     * is added: {@code r0} carries the sizes, {@code t0} the next beat (once it is won, with no heart to beat, the game
+     * time it was won, {@code won}: MIN_VALUE if it was not), {@code r1} the ticks between beats, {@code wet} the
+     * closing's front while it comes on behind its runner (points of the way; 0: it is not closing), {@code t1} its
+     * grip ({@link #grip}).
      */
     public static TremorLairPayload heart(int id, int x, int y, int z, long seed, int chambers, int sleepers,
                                           int sentries, int caches, int stage, long nextBeat, int period, float front,
-                                          long grip, int more) {
+                                          long grip, int more, long won) {
+        boolean wasWon = won != Long.MIN_VALUE;
         return new TremorLairPayload(HEART, id, x, y, z, seed, chambers | sleepers << 4 | sentries << 8 | caches << 12
-                | more << 16, nextBeat, period, grip, stage, front, WORLD);
+                | more << 16, wasWon ? won : nextBeat, period, grip, stage, front, wasWon ? WORLD | WON : WORLD);
+    }
+
+    /** Of a {@link #HEART}: the game time it was won (its web dries away from then), or MIN_VALUE: it was not. */
+    public long won() {
+        return (flags & WON) != 0 ? t0 : Long.MIN_VALUE;
     }
 
     /**

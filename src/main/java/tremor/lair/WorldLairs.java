@@ -1074,7 +1074,7 @@ public final class WorldLairs {
         TremorLairPayload heart = TremorLairPayload.heart(id, lair.x, lair.y, lair.z, lair.seed, lair.chambers,
                 lair.sleepers, lair.sentries, lair.caches, beats ? live.stage : -1, live.nextBeat,
                 beats ? TrapRules.beatTicks(live.stage) : 0, (float) live.told, live.gripTold,
-                RaidRules.moreFingers(lair.failed));
+                RaidRules.moreFingers(lair.failed), lair.spent && lair.won ? lair.wonAt : Long.MIN_VALUE);
         for (ServerPlayer player : level.players()) {
             if (about(lair, live.shape, player.getX(), player.getZ(), STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, stain);
@@ -2963,6 +2963,7 @@ public final class WorldLairs {
         lair.spent = true;
         lair.won = shut; // out with the node: shut for good; else it comes alive again once its days are over
         lair.wonKnown = true;
+        lair.wonAt = now; // a won one's web dries away round its mouth from now on (its clients told below)
         lair.cleansedUntil = now + (long) (TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
         WorldLairData.get(level).setDirty();
         tell(level, lair, live, now);

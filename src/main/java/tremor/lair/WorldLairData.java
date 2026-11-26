@@ -42,6 +42,8 @@ public final class WorldLairData extends SavedData {
         boolean won, wonKnown;
         /** No tremor rises near it before this game time. */
         long cleansedUntil;
+        /** When its raid was last over (game time): a won one's web dries away round its mouth from then. */
+        long wonAt;
         /** How many raids on it failed, nobody left at its heart, since its heart was last taken: it grows stronger. */
         int failed;
         /** The fingers of its grip broken away, a bit each by their place in {@code Grip.fingers}: its stone claws. */
@@ -113,6 +115,7 @@ public final class WorldLairData extends SavedData {
             t.putBoolean("formed", l.formed);
             t.putBoolean("spent", l.spent);
             t.putLong("cleansedUntil", l.cleansedUntil);
+            t.putLong("wonAt", l.wonAt);
             t.putInt("failed", l.failed);
             t.putLong("since", l.since);
             t.putInt("gone", l.gone);
@@ -148,6 +151,9 @@ public final class WorldLairData extends SavedData {
             l.formed = t.getBoolean("formed");
             l.spent = t.getBoolean("spent");
             l.cleansedUntil = t.getLong("cleansedUntil");
+            // Kept before it was: as its cleansed days were counted from it.
+            l.wonAt = t.contains("wonAt") ? t.getLong("wonAt") : l.cleansedUntil
+                    - (long) (tremor.config.TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
             l.failed = t.getInt("failed");
             l.since = t.getLong("since");
             l.gone = t.getInt("gone");
