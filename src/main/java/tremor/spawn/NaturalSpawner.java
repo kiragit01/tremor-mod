@@ -394,8 +394,8 @@ public final class NaturalSpawner {
                 pauseTicks(SpawnPauses.Kind.AWAKENING));
         long left = pauseLeft(level, player.getX(), player.getZ(), SpawnPauses.Kind.LEFT);
         if (left > 0) {
-            return String.format(Locale.ROOT, "cooldown after a tremor left within %.0f blocks, %.0f s left",
-                    spacing, (double) left / TICKS_PER_SECOND);
+            return String.format(Locale.ROOT, "cooldown after a tremor left or gave a sign within %.0f blocks, %.0f s "
+                    + "left", spacing, (double) left / TICKS_PER_SECOND);
         }
         long deep = pauseLeft(level, player.getX(), player.getZ(), SpawnPauses.Kind.AWAKENING);
         if (deep > 0) {

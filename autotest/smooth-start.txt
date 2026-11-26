@@ -1,0 +1,98 @@
+# spawn.smoothStart (the owner, 2026-11-25/26: at first it comes up only at the very bottom of the world and rises bit
+# by bit; the lead: first only signs, it attacks once it has risen). Day 0 (the daylight cycle is off in these runs),
+# so it comes up only to y -47: a player on a platform at y 100 gets a sign (a rumble 40 blocks below, no tremble); one
+# on a big step at y -46 a near sign (a rumble 8 below and a pulse's ring from under the feet, copies tinted red); one
+# on the floor at y -50 a young tremor. On the step again it does not hear that player speak; with the option off it
+# does. Then the natural checks every second at chance 1: a sign each time (SOUND lines of entity.tremor.rumble) until
+# the pause after one is long again, then none. On day 7 it is grown: on the platform a spawn point is searched for,
+# no sign.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=smooth-start.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set 1000
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tp @s 1150.5 0 600.5
+wait 40
+waitchunks
+cmd fill 1100 -58 560 1240 -51 640 minecraft:stone
+cmd fill 1100 -50 560 1240 -38 640 minecraft:air
+cmd fill 1100 -37 560 1240 -36 640 minecraft:stone
+cmd fill 1163 -50 593 1177 -47 607 minecraft:stone
+cmd fill 1166 99 596 1174 99 604 minecraft:stone
+cmd effect give @s minecraft:night_vision 99999 0 true
+config spawn.smoothStart true
+sounds on
+log --- far: on a platform at y 100, day 0: a sign, a rumble 40 blocks below, no tremble
+cmd tp @s 1170.5 100 600.5
+cmd gamemode survival
+wait 30
+cmd tremor spawn natural
+wait 10
+log --- near: on the step at y -46: a rumble 8 blocks below and the ground trembling
+cmd tp @s 1170.5 -46 600.5 0 50
+wait 30
+view back 6
+tint on
+hud off
+cmd tremor spawn natural
+wait 2
+screenshot near-sign-02
+wait 4
+screenshot near-sign-06
+wait 4
+screenshot near-sign-10
+wait 6
+screenshot near-sign-16
+wait 10
+hud on
+tint off
+view first
+log --- down on the floor at y -50, spawn points 6-12 blocks off: a young tremor
+config spawn.minDistance 6
+config spawn.maxDistance 12
+cmd tp @s 1150.5 -50 600.5
+wait 30
+cmd tremor spawn natural
+wait 10
+cmd tremor info
+log --- up on the step's edge, above where it has risen to: it does not hear the player speak
+cmd tp @s 1164.5 -46 600.5
+wait 30
+cmd tremor voice 0
+wait 20
+cmd tremor info
+log --- the option off: it hears the same
+config spawn.smoothStart false
+cmd tremor voice 0
+wait 20
+cmd tremor info
+cmd tremor despawn all
+log --- the natural checks every second at chance 1 on the step: a sign each time while no pause follows
+config spawn.smoothStart true
+config spawn.allowPeaceful true
+config spawn.cooldownSeconds 0
+config spawn.graceSeconds 0
+config spawn.baseChance 1.0
+config spawn.checkIntervalSeconds 1
+# Off and on again: the schedule is dropped, so the player is a newcomer with no grace (a grace changed later
+# applies only to newcomers).
+config spawn.enabled false
+wait 5
+config spawn.enabled true
+wait 200
+log --- the pause after a sign 600 s again: no more signs
+config spawn.cooldownSeconds 600
+wait 100
+config spawn.checkIntervalSeconds 30
+log --- day 7, grown: on the platform a spawn point is searched for, no sign
+cmd time set 168000
+cmd tp @s 1170.5 100 600.5
+wait 30
+cmd tremor spawn natural
+wait 10
+cmd tremor despawn all
+cmd time set 1000
+cmd gamemode spectator
+quit
