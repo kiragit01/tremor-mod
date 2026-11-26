@@ -866,9 +866,9 @@ class WayPlannerTest {
         System.out.println("Several nodes: " + short_ + " of " + plans + " places had room for fewer:" + fewer
                 + "%nThe clean runs:".formatted() + tours);
         assertTrue(short_ <= plans / 4, short_ + " of " + plans + " places had room for fewer nodes:" + fewer);
-        // Four hearts, in their wider copy, nearly always all four: 2 of these 24 places short (in the 65-block copy
-        // 13 of 64 such places had room for all four, in this one 61 of 64).
-        assertTrue(shortOfFour <= 3, shortOfFour + " of 24 places had room for fewer than four:" + fewer);
+        // Four hearts, in their wider copy, all four: none of these 24 places short (in the 65-block copy 36 of 64
+        // such places had room for all four, in this one 64 of 64).
+        assertTrue(shortOfFour <= 1, shortOfFour + " of 24 places had room for fewer than four:" + fewer);
     }
 
     @Test

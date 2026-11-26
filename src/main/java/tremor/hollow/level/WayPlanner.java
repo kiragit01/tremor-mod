@@ -140,6 +140,12 @@ public final class WayPlanner {
     private static final double AIM_SPREAD = 0.7;
     /** ...and the node lies at least this share of the even angle round from every other one, or the try pays. */
     private static final double MIN_GAP_SHARE = 0.5;
+    /**
+     * From this way on (the fourth: only a hollow of four hearts has one, the owner, 2026-11-26) a way is aimed into
+     * the widest gap left between the nodes before it, not round from the first: a way before often winds into the
+     * fourth's even place, and in the game the fourth then found no room in three of six hollows.
+     */
+    private static final int GAP_FROM = 3;
     /** Tries of each way after the first: harder to fit among the ones before. */
     private static final int MORE_TRIES = 2 * TRIES;
     /** A way after the first may run next to the others for this many steps where it leaves. */
@@ -501,13 +507,14 @@ public final class WayPlanner {
 
     /**
      * One try of the way to the node (see the class comment); the way to the {@code slot}th node (from 0): after the
-     * first, on the grid with the ways before dug, aimed round from the first.
+     * first, on the grid with the ways before dug, aimed round from the first (from the {@value #GAP_FROM}th slot on,
+     * into the widest gap left).
      */
     private Try tryOfTheWay(int n, int slot) {
         Random r = new Random(LevelNoise.mix(seed + 0x9E3779B97F4A7C15L * (n + 1)));
         VoxelGrid on = slot == 0 ? base : grid;
-        double aim = slot == 0 ? Double.NaN : direction(chosen.node()) + slot * 2 * Math.PI / params.nodes()
-                + (2 * r.nextDouble() - 1) * AIM_JITTER;
+        double aim = slot == 0 ? Double.NaN : (slot < GAP_FROM ? direction(chosen.node()) + slot * 2 * Math.PI
+                / params.nodes() : widestGap()) + (2 * r.nextDouble() - 1) * AIM_JITTER;
         int start = near.order()[0];
         boolean throat = false;
         if (openGround) {
@@ -686,6 +693,21 @@ public final class WayPlanner {
     /** The direction from the player to {@code cell}, horizontally (radians). */
     private double direction(long cell) {
         return Math.atan2(CellKey.z(cell) - z, CellKey.x(cell) - x);
+    }
+
+    /** The middle of the widest gap round the player between the nodes dug so far (radians). */
+    private double widestGap() {
+        double[] at = chosenWays.stream().mapToDouble(dug -> direction(dug.node())).sorted().toArray();
+        double widest = -1;
+        double middle = 0;
+        for (int i = 0; i < at.length; i++) {
+            double gap = (i + 1 < at.length ? at[i + 1] : at[0] + 2 * Math.PI) - at[i];
+            if (gap > widest) {
+                widest = gap;
+                middle = at[i] + gap / 2;
+            }
+        }
+        return middle;
     }
 
     /** How far apart two directions are (radians, 0..pi). */

@@ -22,8 +22,8 @@ public final class HeartClock {
 
     /**
      * A hollow of the most hearts is copied at least this far around (blocks; 81 wide): four ways of 40 to 60 steps,
-     * each in its own end, seldom found room in the 65-block copy (the owner, 2026-11-26: four the most; in the
-     * planner's test places 13 of 64 got all four there, 61 of 64 in this one).
+     * each in its own end, found no room in the 65-block copy in nearly half the places (the owner, 2026-11-26: four
+     * the most; in the planner's test places all four fitted in 36 of 64 there, in 64 of 64 in this one).
      */
     public static final int MOST_HEARTS_RADIUS = 40;
 
