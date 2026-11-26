@@ -86,6 +86,7 @@
   "tremor.configuration.render.maxDeformedBlocks": "Max block copies per frame",
   "tremor.configuration.render.awakeningMaxBlocks": "Max block copies per frame (Awakening)",
   "tremor.configuration.render.renderDistance": "Deformation draw distance",
+  "tremor.configuration.render.depthCreatureDistance": "Depth creature draw distance (0 = as far as visible)",
   "tremor.configuration.render.jitter": "Draw the tremble",
   "tremor.configuration.render.style": "Deformation style",
   "tremor.configuration.render.style.blocks": "Blocks",

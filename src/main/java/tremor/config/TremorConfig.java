@@ -1270,6 +1270,7 @@ public final class TremorConfig {
         public final ModConfigSpec.IntValue maxDeformedBlocks;
         public final ModConfigSpec.IntValue awakeningMaxBlocks;
         public final ModConfigSpec.IntValue renderDistance;
+        public final ModConfigSpec.IntValue depthCreatureDistance;
         public final ModConfigSpec.BooleanValue jitter;
         public final ModConfigSpec.EnumValue<Style> style;
         public final ModConfigSpec.BooleanValue ripple;
@@ -1344,6 +1345,10 @@ public final class TremorConfig {
                     .defineInRange("awakeningMaxBlocks", 4000, 0, 40000);
             renderDistance = b.comment("Deformation further than this from the camera (blocks) is not drawn")
                     .translation(KEY + "render.renderDistance").defineInRange("renderDistance", 128, 16, 512);
+            depthCreatureDistance = b.comment("The Depth's creature drawn no farther than this (blocks), for weaker",
+                            "computers; 0 = as far as one sees in its water (twice that in a shader pack's own fog)")
+                    .translation(KEY + "render.depthCreatureDistance")
+                    .defineInRange("depthCreatureDistance", 0, 0, 1000);
             jitter = b.comment("Draw the fine tremble of the ground (noise term of the shape)")
                     .translation(KEY + "render.jitter").define("jitter", true);
             style = b.comment("blocks: whole block copies pushed out, the gap filled with more copies;",

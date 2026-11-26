@@ -86,6 +86,7 @@
   "tremor.configuration.render.maxDeformedBlocks": "Максимум копий блоков за кадр",
   "tremor.configuration.render.awakeningMaxBlocks": "Максимум копий блоков за кадр (Пробуждение)",
   "tremor.configuration.render.renderDistance": "Дальность отрисовки деформации",
+  "tremor.configuration.render.depthCreatureDistance": "Дальность отрисовки твари Глубины (0 = насколько видно)",
   "tremor.configuration.render.jitter": "Рисовать дрожь",
   "tremor.configuration.render.style": "Стиль деформации",
   "tremor.configuration.render.style.blocks": "Блоки",

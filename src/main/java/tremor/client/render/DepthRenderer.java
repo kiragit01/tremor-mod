@@ -474,6 +474,10 @@ public final class DepthRenderer {
         reachU = cu;
         reachV = cv;
         reachW = cw;
+        if (far < sight) { // the client's cap nearer than one sees: its far cells grow in inside it, never cut off
+            fadeFrom = Math.max(0, far - FADE);
+            return reach = far;
+        }
         if (!DepthClient.packFog()) {
             fadeFrom = Double.POSITIVE_INFINITY;
             return reach = far;
