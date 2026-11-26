@@ -1,0 +1,65 @@
+# The world lair's closing squeezing in a cave of its way (proto/squeeze; the owner, 2026-11-24/26: the lair's cave
+# trying to squeeze in from all sides), on the lairlook test bed (seed 21) as squeeze.txt: the node taken, the runner
+# stands at the way's point 53 just out of cave 3 looking back into it (its middle at 613 59 615) as the closing crosses
+# it, till it takes them (e_, every other tick).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=squeeze-cave.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+hud off
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 40
+log --- the node taken; at the way's point 53 looking back into cave 3 as the closing crosses it
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..24]
+wait 12
+cmd tremor worldlair go way 53 in
+lookat 613.5 60.5 615.5
+wait 160
+every 2 e_
+waitfor 900 worldlair: (OUT|CAUGHT)
+every 0 e_
+cmd tremor worldlair list
+quit

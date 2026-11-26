@@ -88,6 +88,127 @@ class ClosingTest {
         assertTrue(Closing.SET_OUT >= 40 && Closing.SET_OUT <= 60, "two or three seconds after the node is taken");
     }
 
+    /** A box of open cells x from 0 to {@code len}, {@code w} across (z) and {@code h} high (y), rock round it; each at its own x. */
+    private static java.util.Map<Long, Double> box(int len, int w, int h, java.util.Set<Long> open) {
+        java.util.Map<Long, Double> at = new java.util.HashMap<>();
+        for (int x = 0; x < len; x++) {
+            for (int y = 0; y < h; y++) {
+                for (int z = 0; z < w; z++) {
+                    at.put(LairShape.key(x, y, z), (double) x);
+                    open.add(LairShape.key(x, y, z));
+                }
+            }
+        }
+        return at;
+    }
+
+    @Test
+    void theWallsAndRoofSqueezeInBeforeTheFrontTheWayOnOpenTillItPasses() {
+        assertTrue(Closing.LEAD + Closing.JAG < Closing.NEAR - 0.5, "a runner who keeps going is never reached by it");
+        java.util.Set<Long> open = new java.util.HashSet<>();
+        java.util.Map<Long, Double> base = box(80, 4, 4, open), at = new java.util.HashMap<>(base);
+        long kept = LairShape.key(40, 3, 0);
+        // Its two ends go on as open air (no wall there): its sides and roof squeeze in, and its floor by the sides.
+        java.util.Set<Long> slow = Closing.layers(at, open, java.util.Set.of(kept), k -> LairShape.cell(k)[0] >= 0
+                && LairShape.cell(k)[0] < 80, 21);
+        assertEquals(base.get(kept), at.get(kept), "the heart's cave keeps its own squeeze");
+        int edges = 0;
+        for (long k : open) {
+            int[] c = LairShape.cell(k);
+            boolean edge = c[1] == 3 || c[2] == 0 || c[2] == 3;
+            double lead = base.get(k) - at.get(k);
+            if (!edge) {
+                assertEquals(0, lead, 1e-9, "its middle and the middle of its floor as the front passes");
+            } else if (k != kept) {
+                edges++;
+                double least = Closing.LEAD - Closing.JAG + (slow.contains(k) ? Closing.AHEAD : 0);
+                assertTrue(lead >= least - 1e-9 && lead <= least + 2 * Closing.JAG + 1e-9, "by a wall: before the front, " + lead);
+            }
+        }
+        assertTrue(!slow.isEmpty() && slow.size() < edges / 15, "a few push out early: " + slow.size() + " of " + edges);
+        for (long k : slow) {
+            int[] c = LairShape.cell(k);
+            assertTrue(c[2] == 0 || c[2] == 3 || c[1] == 3, "by a side wall or the roof, never the floor's middle: " + c[0]);
+        }
+        // Three high and three across: the floor's middle and the one over it stay till the front, two high to run on.
+        open.clear();
+        base = box(40, 3, 3, open);
+        at = new java.util.HashMap<>(base);
+        Closing.layers(at, open, java.util.Set.of(), k -> true, 8);
+        for (int x = 1; x < 39; x++) {
+            for (int y = 0; y < 2; y++) {
+                long k = LairShape.key(x, y, 1);
+                assertEquals(base.get(k), at.get(k), "the way on, at " + x + " " + y);
+            }
+            assertTrue(at.get(LairShape.key(x, 2, 1)) < base.get(LairShape.key(x, 2, 1)), "its roof comes down first");
+        }
+    }
+
+    @Test
+    void aBigHallKeepsTheAvalancheInItsMiddleAndSqueezesInFromItsWalls() {
+        java.util.Set<Long> open = new java.util.HashSet<>();
+        java.util.Map<Long, Double> base = box(30, 20, 16, open), at = new java.util.HashMap<>(base);
+        Closing.layers(at, open, java.util.Set.of(), k -> true, 5);
+        for (long k : open) {
+            int[] c = LairShape.cell(k);
+            int depth = 1 + Math.min(Math.min(Math.min(c[0], 29 - c[0]), 15 - c[1]), Math.min(c[2], 19 - c[2])); // not by the floor
+            double lead = base.get(k) - at.get(k);
+            if (depth >= Closing.DEEP) {
+                assertEquals(0, lead, 1e-9, "deep in the hall: the avalanche");
+            } else {
+                assertTrue(lead > 0, "its walls and roof squeeze in, " + depth + " deep");
+            }
+        }
+    }
+
+    @Test
+    void nothingMovesWhereThePassageHasNoMiddleNorWhereOpenAirGoesOn() {
+        java.util.Set<Long> open = new java.util.HashSet<>();
+        java.util.Map<Long, Double> base = box(40, 2, 3, open), at = new java.util.HashMap<>(base);
+        assertTrue(Closing.layers(at, open, java.util.Set.of(), k -> true, 3).isEmpty(), "two across: nothing pushes out");
+        assertEquals(base, at, "two across: every cell is by a wall, all close as the front passes");
+        // A wide passage whose sides and ends go on as open air beyond what it takes: its roof comes down, the floor last.
+        open.clear();
+        base = box(40, 8, 4, open);
+        at = new java.util.HashMap<>(base);
+        Closing.layers(at, open, java.util.Set.of(), k -> LairShape.cell(k)[1] < 0 || LairShape.cell(k)[1] >= 4, 3);
+        for (long k : open) {
+            int[] c = LairShape.cell(k);
+            assertEquals(c[1] == 0, at.get(k).equals(base.get(k)), "from the roof down, the floor as the front passes: " + c[1]);
+        }
+    }
+
+    @Test
+    void theLairsOwnWaysSqueezeInAndTheirMiddlesStayOpenTillTheFront() {
+        for (long seed = 1; seed <= 6; seed++) {
+            LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            java.util.Map<Long, Double> base = new java.util.HashMap<>();
+            java.util.Set<Long> open = new java.util.HashSet<>();
+            for (java.util.Map.Entry<Long, Integer> e : shape.air.entrySet()) {
+                if (e.getValue() >= 0 && LairShape.cell(e.getKey())[1] < 0) {
+                    base.put(e.getKey(), (double) e.getValue());
+                    open.add(e.getKey());
+                }
+            }
+            java.util.Map<Long, Double> at = new java.util.HashMap<>(base);
+            java.util.Set<Long> slow = Closing.layers(at, open, java.util.Set.of(), k -> !shape.air.containsKey(k), seed);
+            java.util.Map<Integer, Integer> middles = new java.util.HashMap<>(), moved = new java.util.HashMap<>();
+            for (long k : open) {
+                double lead = base.get(k) - at.get(k);
+                int point = (int) (double) base.get(k);
+                assertTrue(lead >= 0 && lead <= Closing.LEAD + Closing.JAG + (slow.contains(k) ? Closing.AHEAD : 0) + 1e-9);
+                (lead == 0 ? middles : moved).merge(point, 1, Integer::sum);
+            }
+            int squeezed = 0;
+            for (int point : moved.keySet()) {
+                squeezed += middles.containsKey(point) ? 1 : 0;
+            }
+            assertTrue(squeezed > 0.8 * moved.size(), "seed " + seed + ": most points of the way keep a middle open till the front, "
+                    + squeezed + " of " + moved.size());
+            assertTrue(slow.size() > 10 && slow.size() < open.size() / 40, "seed " + seed + ": a few push out early, " + slow.size());
+        }
+    }
+
     @Test
     void theHeartsCaveSqueezesInOnItsDoorAndOneWhoRunsAtOnceIsNeverReached() {
         for (long seed = 1; seed <= 20; seed++) {
