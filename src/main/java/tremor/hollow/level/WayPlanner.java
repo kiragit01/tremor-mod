@@ -540,6 +540,16 @@ public final class WayPlanner {
         int sz = CellKey.z(from);
         Set<Long> path = new HashSet<>();
         addPath(near, start, path);
+        if (slot > 0 && path.stream().anyMatch(fill::contains)) {
+            // The walk there on the copy as it was goes through a place a way before filled (the floor of a corridor
+            // along the roof of the start's tunnel), which would be kept open as the way and be shut: the walk as it
+            // is now instead.
+            Walk now = distances(grid, x, y, z, 2 * NEAR_STEPS);
+            if (now.distance()[start] >= 0) {
+                path.clear();
+                addPath(now, start, path);
+            }
+        }
         double mouth = Math.atan2(sz - z, sx - x);
         double heading = throat ? mouth + (2 * r.nextDouble() - 1) * MOUTH_JITTER
                 : slot > 0 ? aim : r.nextDouble() * 2 * Math.PI;
@@ -599,6 +609,8 @@ public final class WayPlanner {
                 + Math.max(0, length - params.maxLength()));
         if (slot > 0) {
             penalty += apart(trial, node);
+            // A walk out of the start still through a place a way before filled (its start not reached now): no way.
+            penalty += path.stream().anyMatch(fill::contains) ? 2000 : 0;
         }
         return new Try(trial, changes, wayCells, cells, cover, node, length, straight, clearance, covered, throat,
                 mouth, dig.path(), stuck, penalty);
