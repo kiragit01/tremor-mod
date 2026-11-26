@@ -78,8 +78,8 @@ public final class WebTexels {
 
     /**
      * The web's texels on the face of the block at {@code bx, by, bz} looking along {@code dir}, as near a heart as its
-     * open cell's floor is by way on {@code maps}: a heart thickening it by {@code share} of what it does in the hollow,
-     * and at least as much as {@code least} of a heart's own place does, however far from one.
+     * open cell's floor is by way on {@code maps}: a heart thickening it by {@code share} of what it does in the hollow
+     * (never more than by its own place in the hollow), and at least as much as {@code least} of a heart's own place does, however far from one.
      */
     public static int[] texels(PathMap.Cells cells, int bx, int by, int bz, int dir, List<PathMap> maps, double share,
                                double least) {
@@ -91,7 +91,7 @@ public final class WebTexels {
                 s = d;
             }
         }
-        return texels(cells, bx, by, bz, dir, Math.max(least, share * heart(s)));
+        return texels(cells, bx, by, bz, dir, Math.max(least, Math.min(1, share * heart(s))));
     }
 
     /** 0..1: how near a heart a place this many blocks of way from it is, for the web's thickening. */

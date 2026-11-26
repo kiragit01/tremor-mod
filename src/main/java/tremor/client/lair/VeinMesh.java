@@ -202,10 +202,12 @@ public final class VeinMesh {
                 if (shape.air(x, y, z)) {
                     continue;
                 }
-                // Half the hollow's thickening round the heart: the heart's whole cave lies within it.
-                // Never thin anywhere in a lair (the owner, 2026-11-23: its floors bare in places): a quarter of a heart's
-                // thickening everywhere. The server lays the floor under a player's feet by the same (LairWeb).
-                VeinWeb.Face web = VeinWeb.face(air, VeinWeb.key(x, y, z, k ^ 1), maps, LairWeb.SHARE, LairWeb.LEAST);
+                // Half the hollow's thickening round the heart: the heart's whole cave lies within it. Its floors, flat
+                // and open with hardly a crease, thickened more (LairWeb.floor); the server lays the floor under a
+                // player's feet by the same (LairWeb).
+                boolean top = (k ^ 1) == 1;
+                VeinWeb.Face web = VeinWeb.face(air, VeinWeb.key(x, y, z, k ^ 1), maps,
+                        top ? LairWeb.floorShare() : LairWeb.SHARE, top ? LairWeb.floorLeast() : LairWeb.wallLeast);
                 if (web.texels.length == 0) {
                     continue;
                 }

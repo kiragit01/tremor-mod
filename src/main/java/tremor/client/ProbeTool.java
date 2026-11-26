@@ -331,6 +331,16 @@ public final class ProbeTool {
                 if (what.startsWith("skip-")) { // the skip button held still at a fill, for stills
                     return tremor.client.depth.SkipButton.dev(what.substring("skip-".length()));
                 }
+                if (what.startsWith("floor-") || what.startsWith("walls-")) { // the lair web's thickness, for stills
+                    if (what.startsWith("floor-")) {
+                        tremor.core.lair.LairWeb.floor = Integer.parseInt(what.substring("floor-".length()));
+                    } else {
+                        tremor.core.lair.LairWeb.wallLeast = what.equals("walls-today") ? 0.25 : 0;
+                    }
+                    tremor.client.lair.WorldLairClient.layVeinsAgain();
+                    return "probe: lair web floor " + tremor.core.lair.LairWeb.floor + ", walls' least "
+                            + tremor.core.lair.LairWeb.wallLeast;
+                }
                 if (what.startsWith("glimpse-")) { // a still of the debug screen's glimpse n, held 3 s
                     int n = Integer.parseInt(what.substring("glimpse-".length()));
                     DebugScramble.force(n, 3000);

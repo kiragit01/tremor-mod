@@ -584,6 +584,12 @@ public final class LairVeins {
         return cells.toArray(new Cell[0]);
     }
 
+    /** Every lair's cells let go, to be made again from its veins (worked out anew). */
+    static void forgetCells() {
+        CELLS.values().forEach(LairVeins::close);
+        CELLS.clear();
+    }
+
     /** Frees the cells' vertex buffers (they are built again if wanted); true. */
     private static boolean close(Cell[] cells) {
         for (Cell cell : cells) {
