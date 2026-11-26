@@ -10,9 +10,9 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import tremor.Tremor;
 
 /**
- * A mock for the owner to choose the look of the Depth scene's skip button by. His word on the first one (2026-11-26):
- * the key bigger, its edge overgrown by the lair's flesh as the key is held, ragged on its outer side, not a thin
- * straight cord. Three ways of growing at once, bottom right: A round it from its top left, B out of its four corners,
+ * A mock for the owner to choose the look of the Depth scene's skip button by. His words (2026-11-26): its edge
+ * overgrown by the lair's flesh as the key is held, not a thin straight cord; then not that big, ragged on the inside
+ * as well as out, with volume (lit above and left, shadowed below and right). Three ways of growing at once, bottom right: A round it from its top left, B out of its four corners,
  * C up both sides from its bottom to meet at its top. Shown only by the dev switch {@code probe skipmock-on} (or
  * {@code skipmock-<percent>} held at that fill); nothing of it is in play.
  */
@@ -21,11 +21,11 @@ public final class SkipMock {
     static boolean shown;
     static double held = -1;
     private static final String KEY = "Q", WORD = "Пропустить";
-    /** The key cap's side (gui pixels). */
-    private static final int CAP = 20;
+    /** The key cap's side (gui pixels): between the first mock's 13 and the second's 20, too big. */
+    private static final int CAP = 16;
     /** The flesh, darkest to lightest (the lair vein's own tones), and its blackest rim. */
     private static final int[] FLESH = {0xFF2C080E, 0xFF3A0A12, 0xFF4A0E18, 0xFF5E1420};
-    private static final int RIM = 0xFF1A0508, LIT = 0xFF7A1C2A;
+    private static final int RIM = 0xFF1A0508, LIT = 0xFF7A1C2A, SEAM = 0xFF240609;
     /** How long behind its front a stretch of flesh takes to swell to its whole thickness (a share of the fill). */
     private static final double SWELL = 0.18;
 
@@ -60,14 +60,14 @@ public final class SkipMock {
         }
         double fill = held >= 0 ? held : Math.min(1, (mc.level.getGameTime() % 60) / 45.0);
         Font font = mc.font;
-        int right = g.guiWidth() - 8, y = g.guiHeight() - 3 * 34 - 6;
-        for (int way = 0; way < 3; way++, y += 34) {
+        int right = g.guiWidth() - 8, y = g.guiHeight() - 3 * 28 - 6;
+        for (int way = 0; way < 3; way++, y += 28) {
             int x = right - 96;
-            g.drawString(font, String.valueOf((char) ('A' + way)), x - 16, y + 6, 0xFF606060, false);
+            g.drawString(font, String.valueOf((char) ('A' + way)), x - 16, y + 4, 0xFF606060, false);
             flesh(g, x, y, fill, way);
             cap(g, font, x, y);
             flesh(g, x, y, fill, way + 8); // the inner edge laid over the cap's border: overgrown, not around
-            g.drawString(font, WORD, x + CAP + 8, y + 6, 0xFFA0A0A0, true);
+            g.drawString(font, WORD, x + CAP + 8, y + 4, 0xFFA0A0A0, true);
         }
     }
 
@@ -104,16 +104,22 @@ public final class SkipMock {
             int whole = 2 + (int) Math.round(2.4 * noise(i * 0.31 + way * 7.7)) + (hash(i, way, 1) % 7 == 0 ? 1 : 0);
             int thick = (int) Math.ceil(Math.min(1, age) * whole);
             int px = x + p[0], py = y + p[1], ox = p[2], oy = p[3];
+            boolean lit = ox < 0 || oy < 0; // the top and left sides catch the light, the others are in shadow
             if (over) {
-                if (thick >= 2) { // over the cap's own border once it has swollen
-                    g.fill(px, py, px + 1, py + 1, FLESH[hash(i, way, 2) % FLESH.length]);
+                // Over the cap itself, 0 to 2 pixels in, as it swells: its inner edge ragged too, a dark seam at it.
+                int inner = thick < 2 ? 0 : hash(i, way, 5) % 3;
+                for (int k = 0; k < inner + (thick >= 2 ? 1 : 0); k++) {
+                    int qx = px - ox * k, qy = py - oy * k;
+                    int color = k == inner ? SEAM : FLESH[lit ? 2 + hash(i, way, 6) % 2 : hash(i, way, 6) % 2];
+                    g.fill(qx, qy, qx + 1, qy + 1, color);
                 }
                 continue;
             }
             for (int k = 1; k <= thick; k++) {
                 int qx = px + ox * k, qy = py + oy * k;
-                int color = k == thick ? RIM : k == 1 && hash(i, way, 3) % 5 == 0 ? LIT
-                        : FLESH[hash(i + 11 * k, way, 4) % FLESH.length];
+                int tone = hash(i + 11 * k, way, 4) % 2;
+                int color = k == thick ? RIM : lit ? (k == thick - 1 && hash(i, way, 3) % 3 == 0 ? LIT : FLESH[2 + tone])
+                        : FLESH[tone];
                 g.fill(qx, qy, qx + 1, qy + 1, color);
                 if (ox != 0 && oy != 0) { // a corner: fill the two pixels beside the diagonal too, no holes
                     g.fill(qx - ox, qy, qx - ox + 1, qy + 1, color);
