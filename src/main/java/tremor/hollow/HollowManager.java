@@ -178,8 +178,9 @@ public final class HollowManager {
     }
 
     /**
-     * The same, the tremor that took the player of {@code mass} (several merged): its hollow has that many hearts, 3
-     * at most (a huge one's too, when it swallows into the hollow), or one with {@code hollow.heartsByMass} off.
+     * The same, the tremor that took the player of {@code mass} (several merged): its hollow has that many hearts, 4
+     * at most (a huge one's too, when it swallows into the hollow), or one with {@code hollow.heartsByMass} off; one
+     * of four is copied wider ({@link tremor.hollow.level.HeartClock#radius}).
      */
     public static HollowEvent enter(ServerPlayer player, Origin origin, int mass) throws Refusal {
         State s = require(player.server);
@@ -195,7 +196,9 @@ public final class HollowManager {
         }
         BlockPos at = origin.blockPos();
         ServerLevel level = player.serverLevel();
-        HollowBox box = HollowBox.around(at.getX(), at.getY(), at.getZ(), config.radius.get(), config.below.get(),
+        int hearts = tremor.hollow.level.HeartClock.hearts(mass, config.heartsByMass.get());
+        HollowBox box = HollowBox.around(at.getX(), at.getY(), at.getZ(),
+                tremor.hollow.level.HeartClock.radius(config.radius.get(), hearts), config.below.get(),
                 config.above.get(), Math.max(level.getMinBuildHeight(), s.hollow.getMinBuildHeight()),
                 Math.min(level.getMaxBuildHeight(), s.hollow.getMaxBuildHeight()));
         if (box == null) {
@@ -214,7 +217,7 @@ public final class HollowManager {
         HollowEvent event = new HollowEvent(player.getUUID(), player.getGameProfile().getName(), origin, slot, box,
                 dx.applyAsInt(slot), dz.applyAsInt(slot), level.getGameTime(), HollowEvent.Phase.COPYING);
         event.phaseStartTick = s.server.getTickCount();
-        event.setHearts(tremor.hollow.level.HeartClock.hearts(mass, config.heartsByMass.get()));
+        event.setHearts(hearts);
         s.data.add(event);
         // Not in the hollow, so a way back still stored with the player is stale.
         forgetWayBack(player);
@@ -809,8 +812,9 @@ public final class HollowManager {
             }
             HollowBox box = event.hollowBox();
             Vec3 arrival = event.toHollow(event.origin().position());
+            // The copy's own radius: a hollow of four hearts is wider than the config's (HeartClock.radius).
             HollowVault vault = new HollowVault(arrival.x, Math.floor(arrival.y), arrival.z,
-                    TremorConfig.COMMON.hollow.radius.get(), event.player().getMostSignificantBits() ^ event.createdGameTime());
+                    (box.sizeX() - 1) / 2, event.player().getMostSignificantBits() ^ event.createdGameTime());
             if (!work(event, event.copyStats, now, piece -> TerrainCopier.copy(origin, hollow, piece, box,
                     event.offsetX(), event.offsetZ(), vault, event.copyStats))) {
                 return;
