@@ -1,0 +1,116 @@
+# The wasteland's sleeping hills on the way (the owner, 2026-11-26), on normal, seed 3:
+# 1. straight for the oil (autopilot jump): the first hill stands on the way; it wakes as the runner comes near,
+#    shudders, and the runner runs into it. From the eyes: a1_ every 10 ticks from the wave, h1_ every 2 ticks from its
+#    waking.
+# 2. grazing (autopilot graze: passing each hill 3 blocks inside where it wakes, keeping on whatever it does): the
+#    first woken strikes where the runner will be and catches them. Seen from behind and above (the film's camera
+#    7 up, 12 back): g2_ every 2 ticks from the waking.
+# 3. flinching (autopilot flinch: as near, but swerving hard away from the one it wakes): the strike lands where the
+#    runner would have been. Same camera: f3_ every 2 ticks from the waking, then every 10 to the oil.
+# 4. dodging (autopilot dodge: 3 blocks outside where they wake): round them and into the oil, seen from above and
+#    behind (camera 9 up, 14 back): d4_ every 6 ticks.
+# "wasteland: sleeping hill", "wasteland front" and "wasteland report" lines in the game log tell the rest.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wavehills.txt -Ptremor_autotest_timeout=1800
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+# Earlier runs leave a pool or a lair on the meadow (every taking lays one): clear them, or one takes the player first.
+cmd tremor lair clear
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor depth quiet off
+cmd difficulty normal
+log --- 1. seed 3, straight for the oil: the first hill on the way wakes and the runner runs into it
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+every 10 a1_
+waitfor 400 wasteland: HILL
+every 2 h1_
+waitfor 100 wasteland: CAUGHT
+wait 24
+every 0 h1_
+wait 120
+cmd tremor wasteland leave
+wait 60
+log --- 2. seed 3, grazing the hills: the woken one strikes and catches
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot graze
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+view back
+cmd tremor depth film camera 0 7 12
+waitfor 400 wasteland: HILL
+every 2 g2_
+waitfor 100 wasteland: CAUGHT
+wait 24
+every 0 g2_
+cmd tremor depth film camera off
+view first
+wait 120
+cmd tremor wasteland leave
+wait 60
+log --- 3. seed 3, flinching: the woken one strikes where the runner would have been
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot flinch
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+view back
+cmd tremor depth film camera 0 7 12
+waitfor 400 wasteland: HILL
+every 2 f3_
+wait 60
+every 10 f3_
+waitfor 1200 wasteland: (SINKING|CAUGHT)
+wait 20
+every 0 f3_
+cmd tremor depth film camera off
+view first
+wait 160
+cmd tremor wasteland leave
+wait 60
+log --- 4. seed 3, dodging the hills, into the oil
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+view back
+cmd tremor depth film camera 0 9 14
+every 6 d4_
+waitfor 1200 wasteland: (SINKING|CAUGHT)
+wait 30
+every 0 d4_
+cmd tremor depth film camera off
+view first
+wait 160
+cmd tremor wasteland leave
+wait 60
+cmd tremor depth autopilot off
+quit

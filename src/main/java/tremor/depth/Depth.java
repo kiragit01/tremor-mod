@@ -483,7 +483,10 @@ public final class Depth {
                         .then(Commands.literal("walk").executes(ctx -> autopilotCommand(ctx, 4)))
                         .then(Commands.literal("back").executes(ctx -> autopilotCommand(ctx, 5)))
                         .then(Commands.literal("jump").executes(ctx -> autopilotCommand(ctx, 6)))
-                        .then(Commands.literal("naive").executes(ctx -> autopilotCommand(ctx, 7))))
+                        .then(Commands.literal("naive").executes(ctx -> autopilotCommand(ctx, 7)))
+                        .then(Commands.literal("dodge").executes(ctx -> autopilotCommand(ctx, 8)))
+                        .then(Commands.literal("graze").executes(ctx -> autopilotCommand(ctx, 9)))
+                        .then(Commands.literal("flinch").executes(ctx -> autopilotCommand(ctx, 10))))
                 .then(Commands.literal("opening")
                         .then(Commands.literal("up").executes(ctx -> openingCommand(ctx, true)))
                         .then(Commands.literal("old").executes(ctx -> openingCommand(ctx, false))))
@@ -798,7 +801,8 @@ public final class Depth {
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: autopilot "
                 + new String[]{"off", "flawless", "slow", "run (wasteland)", "walk (wasteland)", "back (wasteland)",
-                "jump (wasteland)", "naive"}[mode]), false);
+                "jump (wasteland)", "naive", "dodge (wasteland)", "graze (wasteland)", "flinch (wasteland)"}[mode]),
+                false);
         return 1;
     }
 

@@ -4,8 +4,9 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class TremorNetwork {
-    // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage and ground
-    private static final String PROTOCOL = "45";
+    // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage;
+    // 46: the wasteland's sleeping hills
+    private static final String PROTOCOL = "46";
 
     private TremorNetwork() {
     }

@@ -45,8 +45,19 @@ public final class WastelandGround {
     private static final double CATCH_UP = 1.04;
     /** Where the wave is drawn, eased after the server's reports. */
     private static final FrontTrajectory.Follower follower = new FrontTrajectory.Follower();
+    /** The sleeping hills of the scene, and the scene they were placed for (its seed and hole). */
+    private static tremor.core.shape.WaveHills hills;
+    /** The last frame's hills, for the script's runner ({@link WastelandPilot}); null without them. */
+    private static tremor.core.shape.WaveHills.Frame hillsNow;
+    private static long hillsSeed;
+    private static double hillsX = Double.NaN, hillsZ;
 
     private WastelandGround() {
+    }
+
+    /** The sleeping hills as last drawn (the wave swallowing them told), or null. */
+    static tremor.core.shape.WaveHills.Frame hillsNow() {
+        return state.waving() ? hillsNow : null;
     }
 
     /** The event as the client last heard of it. */
@@ -90,11 +101,30 @@ public final class WastelandGround {
         double travelled = s.waveStart() < 0 ? 0 : follower.at(time / 20.0);
         double holeX = s.waveStart() < 0 ? Double.NaN : s.holeX(), holeZ = s.waveStart() < 0 ? Double.NaN : s.holeZ();
         FrontField field = new FrontField(s.originX(), s.originZ(), s.dirX(), s.dirZ(), travelled, s.seed(), age, holeX,
-                holeZ, s.look() == TremorWastelandPayload.LOOK_CHAOS, anchor, here, radius, true);
+                holeZ, s.look() == TremorWastelandPayload.LOOK_CHAOS, anchor, here, radius, true, hills(s, age));
+        hillsNow = field.hills();
         if (s.waveStart() >= 0) {
             WaveDread.frame(field, p.x, p.z, travelled);
         }
         return field;
+    }
+
+    /**
+     * The sleeping hills this frame ({@link tremor.core.shape.WaveHills}), placed as the server placed them, from where
+     * the player was when the wave came; null before the wave.
+     */
+    private static tremor.core.shape.WaveHills.Frame hills(TremorWastelandPayload s, double age) {
+        if (s.waveStart() < 0 || s.hillWoke().length == 0) {
+            return null;
+        }
+        if (hills == null || hillsSeed != s.seed() || hillsX != s.holeX() || hillsZ != s.holeZ()) {
+            hills = new tremor.core.shape.WaveHills(s.seed(), s.originX() + s.dirX() * Wasteland.WAVE_BEHIND,
+                    s.originZ() + s.dirZ() * Wasteland.WAVE_BEHIND, s.holeX(), s.holeZ());
+            hillsSeed = s.seed();
+            hillsX = s.holeX();
+            hillsZ = s.holeZ();
+        }
+        return hills.frame(age, s.waveStart(), s.hillWoke(), s.hillAims());
     }
 
     /**

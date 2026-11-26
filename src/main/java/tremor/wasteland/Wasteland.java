@@ -34,6 +34,7 @@ import tremor.core.shape.AbyssFunnel;
 import tremor.core.shape.FrontField;
 import tremor.core.shape.FrontTrajectory;
 import tremor.core.shape.PoolEdge;
+import tremor.core.shape.WaveHills;
 import tremor.depth.TrialRuns;
 import tremor.network.TremorBlackoutPayload;
 import tremor.network.TremorWastelandPayload;
@@ -69,7 +70,7 @@ public final class Wasteland {
      * Close enough that a sprint-jumper, keeping ahead of a wave coming at its far pace, has it at their heels by the
      * time they reach the oil ({@link FrontTrajectory}); far enough that it comes out of the haze.
      */
-    static final double WAVE_BEHIND = 200;
+    public static final double WAVE_BEHIND = 200;
     static final double HOLE_AHEAD = 170;
     /** The client hears where the wave is this often (ticks). */
     static final int REPORT_TICKS = 5;
@@ -163,6 +164,13 @@ public final class Wasteland {
         boolean holePending;
         /** Pieces of the player's own world for the mirage ({@link Mirage}), cut as they were taken. */
         final tremor.network.TremorMiragePayload mirage;
+        /** The sleeping hills on the way, placed as the wave comes ({@link WaveHills}); null before it. */
+        WaveHills hills;
+        /** When each hill was woken (game time, -1 while it sleeps), and where it strikes (x then z). */
+        final long[] hillWoke = asleep();
+        final double[] hillAims = new double[2 * WaveHills.COUNT];
+        /** The runner's velocity over the last half second (blocks a second): where a woken hill strikes. */
+        double velX, velZ;
 
         /** The same stage again, from its start: the same way home, the same wave. */
         Event(Event old) {
@@ -187,12 +195,13 @@ public final class Wasteland {
             mirage = Mirage.cut(p.serverLevel(), p.position(), seed); // still where they are taken, its chunks loaded
         }
 
-        /** The wave now, as the player's client draws it around the player. */
+        /** The wave now, its sleeping hills with it, as the player's client draws it around the player. */
         FrontField field(long gameTime, ServerPlayer p) {
             tremor.core.math.Vec3 at = new tremor.core.math.Vec3(p.getX(), WastelandScene.TOP + 1, p.getZ());
-            return new FrontField(originX, originZ, dirX, dirZ, trajectory.travelled(), seed,
-                    (gameTime - waveStart) / 20.0, holeX + 0.5, holeZ + 0.5, false, at, at,
-                    FrontField.MAX_SCAN_RADIUS);
+            double age = (gameTime - waveStart) / 20.0;
+            return new FrontField(originX, originZ, dirX, dirZ, trajectory.travelled(), seed, age, holeX + 0.5,
+                    holeZ + 0.5, false, at, at, FrontField.MAX_SCAN_RADIUS, false,
+                    hills == null ? null : hills.frame(age, waveStart, hillWoke, hillAims));
         }
 
         /** Moves the wave on by a tick after the player, and tells the client every few ticks. */
@@ -201,15 +210,19 @@ public final class Wasteland {
             double ahead = field(gameTime, p).ahead(p.getX(), p.getZ());
             double dx = p.getX() - (holeX + 0.5), dz = p.getZ() - (holeZ + 0.5);
             double toOil = Math.hypot(dx, dz) - PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(seed));
-            // Measured over half a second: the client's moves may reach the server unevenly from tick to tick. Only the
-            // part along the wave's own line counts: running off at an angle must not beat it.
+            // Measured over half a second: the client's moves may reach the server unevenly from tick to tick. The pace
+            // is told the whole speed: a sprint-jumper weaving round the sleeping hills is no slower for it (told only
+            // the part along the wave's line, a weave of four seconds let it count them a plain sprinter, and it
+            // surged); running off at an angle still cannot beat it, as it never eases back (FrontFlankTest).
             if (++speedTicks >= 10) {
                 runSpeed = Math.max(0, (p.getX() - lastX) * dirX + (p.getZ() - lastZ) * dirZ) * 20 / speedTicks;
+                velX = (p.getX() - lastX) * 20 / speedTicks;
+                velZ = (p.getZ() - lastZ) * 20 / speedTicks;
                 lastX = p.getX();
                 lastZ = p.getZ();
                 speedTicks = 0;
             }
-            double speed = runSpeed;
+            double speed = Math.hypot(velX, velZ);
             trajectory.step(0.05, ahead, toOil, speed, FrontTrajectory.tuning(p.level().getDifficulty().getId()));
             if (toOil > 0 && ahead - FrontTrajectory.LEAD < 2 * tremor.core.chase.ChasePace.wanted(
                     FrontTrajectory.tuning(p.level().getDifficulty().getId()), FrontTrajectory.PACE)) {
@@ -232,6 +245,12 @@ public final class Wasteland {
     }
 
     private Wasteland() {
+    }
+
+    private static long[] asleep() {
+        long[] woke = new long[WaveHills.COUNT];
+        java.util.Arrays.fill(woke, -1);
+        return woke;
     }
 
     /** Whether {@code level} is the wasteland (either side). */
@@ -599,6 +618,7 @@ public final class Wasteland {
         // A spectator or a creative player (a camera for a film) is not caught.
         boolean camera = player.isSpectator() || player.isCreative();
         FrontField field = e.field(level.getGameTime(), player);
+        hills(e, player, level, field);
         double under = camera ? 0 : field.at(player.getX(), player.getY(), player.getZ());
         if (!e.m.closing && under >= CLOSING_HEIGHT) {
             // The ground starts to rise under the player: the screen starts going dark now, so that it is nearly
@@ -610,7 +630,8 @@ public final class Wasteland {
             blackout(player, false, CAUGHT_DARK_TICKS);
         }
         if (under >= CATCH_HEIGHT) {
-            report(e, level, "caught");
+            report(e, level, field.hills() != null && field.hills().at(player.getX(), player.getZ()) >= CATCH_HEIGHT
+                    ? "caught by a sleeping hill" : "caught");
             change(e, player, Phase.CAUGHT);
             return;
         }
@@ -664,8 +685,55 @@ public final class Wasteland {
     private static void report(Event e, ServerLevel level, String how) {
         String gap = e.heeled == 0 ? "the wave never within reach" // no samples: a teleport, a pearl
                 : String.format(java.util.Locale.ROOT, "least %.1f mean %.1f blocks behind", e.least, e.sumGap / e.heeled);
-        Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "wasteland report: %s; %s; %.1f s after the wave began",
-                how, gap, (level.getGameTime() - e.waveStart) / 20.0));
+        long woken = java.util.Arrays.stream(e.hillWoke).filter(t -> t >= 0).count();
+        Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "wasteland report: %s; %s; %.1f s after the wave began;"
+                + " %d sleeping hills woken", how, gap, (level.getGameTime() - e.waveStart) / 20.0, woken));
+    }
+
+    /** Ticks a woken hill shudders before it strikes, and the strike's. */
+    private static final int SHUDDER_TICKS = (int) Math.round(WaveHills.SHUDDER * 20),
+            STRIKE_TICKS = (int) Math.round(WaveHills.STRIKE * 20);
+
+    /**
+     * The sleeping hills ({@link WaveHills}): one the player comes too near wakes, shudders, and strikes where they will
+     * be if they keep on; its ground catches as the wave's does (the owner, 2026-11-26: "тебе нужно уклоняться от
+     * холмов перед тобой"). Heard as it wakes (a crack) and as it strikes (its rage), as a trap of the mod springing.
+     */
+    private static void hills(Event e, ServerPlayer player, ServerLevel level, FrontField field) {
+        WaveHills.Frame frame = field.hills();
+        if (frame == null || e.phase != Phase.WAVE || player.isSpectator()) {
+            return;
+        }
+        long now = level.getGameTime();
+        int i = frame.wakes(player.getX(), player.getZ());
+        if (i >= 0) {
+            double[] aim = e.hills.aim(i, player.getX(), player.getZ(), e.velX, e.velZ);
+            e.hillWoke[i] = now;
+            e.hillAims[2 * i] = aim[0];
+            e.hillAims[2 * i + 1] = aim[1];
+            level.playSound(null, frame.x(i), WastelandScene.TOP + 2, frame.z(i),
+                    tremor.sound.TremorSounds.CRACK.get(), net.minecraft.sounds.SoundSource.HOSTILE, 3.0f, 0.7f);
+            Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "wasteland: sleeping hill %d woke at %.1f %.1f, the"
+                            + " runner %.1f blocks off its middle going %.1f blocks a second; it strikes at %.1f %.1f", i,
+                    frame.x(i), frame.z(i), Math.hypot(player.getX() - frame.x(i), player.getZ() - frame.z(i)),
+                    Math.hypot(e.velX, e.velZ), aim[0], aim[1]));
+            tremor.command.ScriptStatus.bar(player, "wasteland: HILL " + i);
+            send(e, player);
+        }
+        for (int k = 0; k < WaveHills.COUNT; k++) {
+            if (e.hillWoke[k] < 0) {
+                continue;
+            }
+            if (now - e.hillWoke[k] == SHUDDER_TICKS) {
+                level.playSound(null, frame.x(k), WastelandScene.TOP + 2, frame.z(k),
+                        tremor.sound.TremorSounds.RAGE.get(), net.minecraft.sounds.SoundSource.HOSTILE, 4.0f, 0.8f);
+            } else if (now - e.hillWoke[k] == SHUDDER_TICKS + STRIKE_TICKS) {
+                Tremor.LOGGER.info(String.format(java.util.Locale.ROOT, "wasteland: sleeping hill %d landed at %.1f %.1f,"
+                                + " the runner %.1f blocks off, the ground under them %.2f high", k, frame.x(k), frame.z(k),
+                        Math.hypot(player.getX() - frame.x(k), player.getZ() - frame.z(k)),
+                        frame.at(player.getX(), player.getZ())));
+            }
+        }
     }
 
     /**
@@ -687,6 +755,9 @@ public final class Wasteland {
         level.getChunkSource().addRegionTicket(HOLE_TICKET, at, HOLE_CHUNKS, at);
         e.holePending = true;
         lastHole.put(e.run.slot, new int[]{e.holeX, e.holeZ});
+        // From where the player is, worked out as the client works it out from what it is told.
+        e.hills = new WaveHills(e.seed, e.originX + e.dirX * WAVE_BEHIND, e.originZ + e.dirZ * WAVE_BEHIND,
+                e.holeX + 0.5, e.holeZ + 0.5);
         e.waveStart = level.getGameTime();
         e.lastX = player.getX();
         e.lastZ = player.getZ();
@@ -780,7 +851,8 @@ public final class Wasteland {
         };
         PacketDistributor.sendToPlayer(player, new TremorWastelandPayload(code, e.waveStart, e.originX, e.originZ,
                 e.dirX, e.dirZ, e.trajectory.travelled(), e.trajectory.speed(), player.level().getGameTime(), e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5, look, chaosTicks,
-                ARRIVE_X + e.run.dx, ARRIVE_Z + e.run.dz));
+                ARRIVE_X + e.run.dx, ARRIVE_Z + e.run.dz, e.hills == null ? new long[0] : e.hillWoke.clone(),
+                e.hills == null ? new double[0] : e.hillAims.clone()));
     }
 
     // ---- the end ----
