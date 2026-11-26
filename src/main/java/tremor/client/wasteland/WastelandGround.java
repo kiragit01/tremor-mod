@@ -57,13 +57,12 @@ public final class WastelandGround {
 
     public static void accept(TremorWastelandPayload payload) {
         boolean same = payload.phase() == state.phase();
-        // Another ground than the one drawn, the event not ending (its end is the way out of this level): the plain
-        // drawn anew in it, under the black of the arrival, the hills' copies of it too.
-        boolean redraw = payload.ground() != state.ground()
-                && (payload.phase() != TremorWastelandPayload.NONE || state.phase() == TremorWastelandPayload.NONE);
+        boolean ground = payload.ground() != state.ground();
         state = payload;
         Minecraft mc = Minecraft.getInstance();
-        if (redraw && mc.level != null && mc.level.dimension() == Wasteland.KEY) {
+        if (ground && mc.level != null && mc.level.dimension() == Wasteland.KEY) {
+            // Another ground than the one drawn: the plain drawn anew in it (under the black of the arrival), the
+            // hills' copies of it too.
             mc.levelRenderer.allChanged();
             tremor.client.render.DeformationRenderer.invalidate();
         }

@@ -898,8 +898,6 @@ public final class Wasteland {
         events.clear();
         lastHole.clear();
         lastCrawl.clear();
-        lastGround.clear();
-        ground = -1;
         WastelandScene.onServerStopped();
     }
 
