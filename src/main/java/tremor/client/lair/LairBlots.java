@@ -252,7 +252,7 @@ public final class LairBlots {
                 if (shape.air(x, y, z)) {
                     continue;
                 }
-                int zone = zone(shape, x, y, z);
+                int zone = LairOil.zone(shape, x, y, z);
                 long key = LairShape.key(x, y, z);
                 if (probed.add(key) && LairOil.oiled(shape, seed, x, y, z, zone, shape.air(x, y + 1, z))) {
                     probes.add(key);
@@ -285,18 +285,6 @@ public final class LairBlots {
         java.util.Collections.shuffle(probes, new java.util.Random(seed));
         mesh.probes = probes.stream().mapToLong(Long::longValue).toArray();
         return mesh;
-    }
-
-    /** The part of the lair a wall cell stands by: the least of its air's round it ({@code LairCells}' rule). */
-    private static int zone(LairShape shape, int x, int y, int z) {
-        int zone = Integer.MAX_VALUE;
-        for (int k = 0; k < 6; k++) {
-            Integer of = shape.air.get(LairShape.key(x + VeinWeb.DX[k], y + VeinWeb.DY[k], z + VeinWeb.DZ[k]));
-            if (of != null) {
-                zone = Math.min(zone, of);
-            }
-        }
-        return zone;
     }
 
     // ---- drawing ----

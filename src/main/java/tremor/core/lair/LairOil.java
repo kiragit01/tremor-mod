@@ -80,7 +80,10 @@ public final class LairOil {
         int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
         boolean floor = side == 1;
         // The zones' noise and how much the oil takes, at the face's corners, edges' middles and middle (eased in
-        // between): the share in the heart's cave goes by where on the face, not by the cell.
+        // between): the share in the heart's cave goes by where on the face, not by the cell. On its edges the share is
+        // that of every face meeting there, not its own: decided by which way a face looks, a ledge's riser came out
+        // black to its very edge and its tread clean, the oil cut off in a dead straight line along it (the owner,
+        // 2026-11-27: "резкие обрывы без грани"); so it runs on over the edge and thins out on the next face.
         double[] edge = new double[9];
         double most = -1, least = 1;
         for (int j = 0; j < 3; j++) {
@@ -88,7 +91,8 @@ public final class LairOil {
                 double px = x + o[0] + (a[0] * 8 * i + b[0] * 8 * j) / 16.0;
                 double py = y + o[1] + (a[1] * 8 * i + b[1] * 8 * j) / 16.0;
                 double pz = z + o[2] + (a[2] * 8 * i + b[2] * 8 * j) / 16.0;
-                double d = level(shape, px, py, pz, zone, floor)
+                double shared = i == 1 && j == 1 ? Double.NaN : shared(shape, px, py, pz);
+                double d = (Double.isNaN(shared) ? level(shape, px, py, pz, zone, floor) : shared)
                         - noise(seed ^ 0x51ED, (px - 0.5) / ZONE_XZ, (py - 0.5) / ZONE_Y, (pz - 0.5) / ZONE_XZ);
                 edge[3 * j + i] = d;
                 most = Math.max(most, d);
@@ -163,6 +167,52 @@ public final class LairOil {
         // Toward the mouth the level sinks under anything the noise reaches: none there at all.
         return 0.5 + (share - 0.5) * 0.8 - 0.6 * (1 - fade);
     }
+
+    /**
+     * The level ({@link #level}) at a point on the edge of faces (blocks, the lair's grid; its coordinates whole or
+     * halves): the mean of the levels of every face of the lair's rock that touches it, whichever way each looks, so
+     * that faces meeting there have the one level there; NaN if none does.
+     */
+    static double shared(LairShape shape, double x, double y, double z) {
+        // The cells touching the point: on a whole coordinate the two either side of it, on a half the one it is in.
+        int x0 = (int) Math.floor(x - 0.25), x1 = (int) Math.floor(x + 0.25), y0 = (int) Math.floor(y - 0.25);
+        int y1 = (int) Math.floor(y + 0.25), z0 = (int) Math.floor(z - 0.25), z1 = (int) Math.floor(z + 0.25);
+        double sum = 0;
+        int n = 0;
+        for (int cx = x0; cx <= x1; cx++) {
+            for (int cy = y0; cy <= y1; cy++) {
+                for (int cz = z0; cz <= z1; cz++) {
+                    // Each pair of them side by side, rock and air: the rock's face toward the air touches the point.
+                    for (int k = 1; k < 6; k += 2) {
+                        int nx = cx + DX[k], ny = cy + DY[k], nz = cz + DZ[k];
+                        if (nx > x1 || ny > y1 || nz > z1) {
+                            continue;
+                        }
+                        boolean here = shape.air(cx, cy, cz), there = shape.air(nx, ny, nz);
+                        if (here != there) {
+                            int rx = here ? nx : cx, ry = here ? ny : cy, rz = here ? nz : cz;
+                            sum += level(shape, x, y, z, zone(shape, rx, ry, rz), !here && k == 1);
+                            n++;
+                        }
+                    }
+                }
+            }
+        }
+        return n == 0 ? Double.NaN : sum / n;
+    }
+
+    /** The part of the lair a wall cell stands by: the least of the zones of its air round it ({@code LairCells}' rule). */
+    public static int zone(LairShape shape, int x, int y, int z) {
+        int zone = Integer.MAX_VALUE;
+        for (int k = 0; k < 6; k++) {
+            Integer of = shape.air.get(LairShape.key(x + DX[k], y + DY[k], z + DZ[k]));
+            zone = of == null ? zone : Math.min(zone, of);
+        }
+        return zone;
+    }
+
+    /** The six ways out of a cell, as a Direction's ordinal: down, up, north, south, west, east. */
+    private static final int[] DX = {0, 0, 0, 0, -1, 1}, DY = {-1, 1, 0, 0, 0, 0}, DZ = {0, 0, -1, 1, 0, 0};
 
     /** The values of a grid {@code n} a side (row by row) eased between at (s, t) of it. */
     private static double between(double[] grid, int n, double s, double t) {
