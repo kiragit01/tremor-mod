@@ -3,7 +3,9 @@
 # that no sleeper out there hears the walk: asleep, the player walks (jumping over its steps) along the way in from its
 # second cave, the web calls one up out of the floor some blocks off (VEIN) and they stop; its bump crawls to them and
 # it comes up beside them ("a mini tremor comes up" in the log, v_up); walking on 10 s more, no second call (the web's
-# wait is 20 s). Frames v_ every 4 ticks.
+# wait is 20 s). Then its raid is run on to the node falling out (LOOSE): well past the web's wait, walking out along
+# its way, no call any more.
+# Frames v_ every 4 ticks, w_ after the win.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vein-step.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -71,3 +73,19 @@ release
 lookat lair off
 every 0 -
 wait 40
+log the lair won: no call any more
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 400
+every 4 w_
+lookat lair out
+press forward+jump
+wait 300
+release
+lookat lair off
+every 0 -
+wait 20
