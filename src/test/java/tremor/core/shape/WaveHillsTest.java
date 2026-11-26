@@ -102,7 +102,7 @@ class WaveHillsTest {
             for (double x = -14; x <= 14; x += 0.5) {
                 for (double z = -14; z <= 14; z += 0.5) {
                     double px = h.x(0) + x, pz = h.z(0) + z, step = Math.abs(a.at(px, pz) - b.at(px, pz));
-                    double most = t >= 10 + WaveHills.SHUDDER && t < 10 + WaveHills.SHUDDER + WaveHills.STRIKE ? 0.45 : 0.25;
+                    double most = t >= 10 + WaveHills.SHUDDER && t < 10 + WaveHills.SHUDDER + WaveHills.STRIKE ? 0.6 : 0.25;
                     assertTrue(step < most, "jump of " + step + " at " + t + " s, " + x + "," + z);
                 }
             }

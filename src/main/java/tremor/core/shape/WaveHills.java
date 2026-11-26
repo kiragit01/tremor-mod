@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import tremor.core.math.Vec3;
+import tremor.core.noise.PerlinNoise;
 
 /**
  * The sleeping hills of the wasteland's run (the owner, 2026-11-26: "спящих но высоких (как при пробуждении или
@@ -25,10 +26,13 @@ public final class WaveHills {
     /** Hills on the way to the oil, and off to the sides. */
     static final int ON_WAY = 3, ASIDE = 3;
     public static final int COUNT = ON_WAY + ASIDE;
-    /** The first hill stands no nearer than this to where the runner was (blocks along the run). */
-    static final double FIRST = 30;
+    /**
+     * The first hill stands no nearer than this to where the runner was (blocks along the run): some five seconds of
+     * a sprint-jump, all of them risen by then.
+     */
+    static final double FIRST = 33;
     /** The last stands this far short of the ground round the pool ({@code FrontField.POOL_REACH}). */
-    static final double SHORT_OF_POOL = 8;
+    static final double SHORT_OF_POOL = 4;
     /** Heights (blocks) and widths (the Gaussian's, blocks): the higher the wider, none like the next. */
     static final double HIGH_MIN = 7, HIGH_MAX = 11, WIDE_MIN = 3.2, WIDE_MAX = 4.4;
     /** How far beyond its catching reach a runner wakes it (blocks): brushing too close. */
@@ -40,7 +44,9 @@ public final class WaveHills {
     /** The strike carries its middle this far at the most (blocks). */
     static final double LUNGE = 8;
     /** Seconds it takes to rise out of the plain, and the most it waits after the wave appears before it begins. */
-    static final double RISE = 4, RISE_DELAY = 2.5;
+    static final double RISE = 3, RISE_DELAY = 1.5;
+    /** Risen this far it can be woken: higher than a player by then, and never stood in unwoken. */
+    static final double WAKES_RISEN = 0.25;
     /** As it shudders it crouches by this share, then rears up by this one; landed, it stands this much taller. */
     static final double CROUCH = 0.12, REAR = 0.15, LANDED = 0.1;
     /** The shudder's tremble (blocks across, share of its height), some six to nine times a second. */
@@ -49,6 +55,12 @@ public final class WaveHills {
     static final double BREATH = 0.05, BREATH_PERIOD = 4.5;
     /** The ground this high under a player catches them ({@code FrontField.CATCH}). */
     static final double CATCH = FrontField.CATCH;
+    /**
+     * Lumps all over each hill: its height goes up or down by as much as this share, over a few blocks
+     * ({@code RAGGED_SIZE}), in its own frame, so it moves with it (the owner's rule: nothing neat; round, they stood
+     * on the plain as clean cones).
+     */
+    static final double RAGGED = 0.35, RAGGED_SIZE = 2.7;
     /** How much slower or faster than the wave's own the copies of a hill change block in the chaos look. */
     static final double CHURN_ASLEEP = 3, CHURN_SHUDDER = 0.25, CHURN_STRIKE = 0.5, CHURN_AWAKE = 0.7;
 
@@ -83,11 +95,11 @@ public final class WaveHills {
                 long h = mix(seed ^ (i * 0x9E3779B97F4A7C15L) ^ (attempt * 0xD1B54A32D192ED03L)), h2 = mix(h + 1);
                 double along, across;
                 if (i < ON_WAY) {
-                    // Some 23 and 17 blocks apart along the way, to either side: room for a lane between each pair.
+                    // Some 21 and 16 blocks apart along the way, to either side: room for a lane between each pair.
                     along = Math.min(to, switch (i) {
                         case 0 -> from + 5 * unit(h);
-                        case 1 -> hills[0].z(startX, startZ, ux, uz) + 23 + 4 * unit(h);
-                        default -> hills[1].z(startX, startZ, ux, uz) + 17 + 5 * unit(h);
+                        case 1 -> hills[0].z(startX, startZ, ux, uz) + 21 + 4 * unit(h);
+                        default -> hills[1].z(startX, startZ, ux, uz) + 16 + 4 * unit(h);
                     });
                     across = switch (i) {
                         case 0 -> 3 * (2 * unit(h >>> 11) - 1); // on the line: a straight run meets it
@@ -95,7 +107,7 @@ public final class WaveHills {
                         default -> (side == 0 ? -1 : 1) * (7 + 8 * unit(h >>> 11));
                     };
                 } else {
-                    along = from - 10 + (to - from + 20) * unit(h);
+                    along = from - 10 + (to - from + 10) * unit(h);
                     across = ((i + side) % 2 == 0 ? 1 : -1) * (26 + 22 * unit(h >>> 11));
                 }
                 double size = unit(h >>> 23);
@@ -303,7 +315,7 @@ public final class WaveHills {
          */
         public int wakes(double px, double pz) {
             for (int i = 0; i < COUNT; i++) {
-                if (state[i] == ASLEEP && rising[i] > 0.6 && cover[i] > 0.5
+                if (state[i] == ASLEEP && rising[i] > WAKES_RISEN && cover[i] > 0.5
                         && Math.hypot(px - mx[i], pz - mz[i]) <= WaveHills.wakeReach(hills[i])) {
                     return i;
                 }
@@ -346,7 +358,8 @@ public final class WaveHills {
                 double q = stretched(i, dx - Math.cos(lobes[o]) * off, dz - Math.sin(lobes[o]) * off) / (lw * lw);
                 h = Math.max(h, lobes[o + 2] * Math.exp(-q));
             }
-            return high[i] * cover[i] * h;
+            double n = PerlinNoise.noise(dx / RAGGED_SIZE + 0.37, dz / RAGGED_SIZE + 0.71, hills[i].phase * 3.1);
+            return high[i] * cover[i] * h * (1 + RAGGED * Math.max(-1, Math.min(1, 2 * n)));
         }
 
         /** The squared distance of an offset from a hill's middle in its widths, along its way and across it. */

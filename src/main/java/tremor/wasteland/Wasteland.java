@@ -206,8 +206,10 @@ public final class Wasteland {
             double ahead = field(gameTime, p).ahead(p.getX(), p.getZ());
             double dx = p.getX() - (holeX + 0.5), dz = p.getZ() - (holeZ + 0.5);
             double toOil = Math.hypot(dx, dz) - PoolEdge.outer(Math.atan2(dz, dx), PoolEdge.phase(seed));
-            // Measured over half a second: the client's moves may reach the server unevenly from tick to tick. Only the
-            // part along the wave's own line counts: running off at an angle must not beat it.
+            // Measured over half a second: the client's moves may reach the server unevenly from tick to tick. The pace
+            // is told the whole speed: a sprint-jumper weaving round the sleeping hills is no slower for it (told only
+            // the part along the wave's line, a weave of four seconds let it count them a plain sprinter, and it
+            // surged); running off at an angle still cannot beat it, as it never eases back (FrontFlankTest).
             if (++speedTicks >= 10) {
                 runSpeed = Math.max(0, (p.getX() - lastX) * dirX + (p.getZ() - lastZ) * dirZ) * 20 / speedTicks;
                 velX = (p.getX() - lastX) * 20 / speedTicks;
@@ -216,7 +218,7 @@ public final class Wasteland {
                 lastZ = p.getZ();
                 speedTicks = 0;
             }
-            double speed = runSpeed;
+            double speed = Math.hypot(velX, velZ);
             trajectory.step(0.05, ahead, toOil, speed, FrontTrajectory.tuning(p.level().getDifficulty().getId()));
             if (toOil > 0 && ahead - FrontTrajectory.LEAD < 2 * tremor.core.chase.ChasePace.wanted(
                     FrontTrajectory.tuning(p.level().getDifficulty().getId()), FrontTrajectory.PACE)) {
