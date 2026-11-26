@@ -225,6 +225,7 @@
   "tremor.configuration.spawn.dimensions": "Измерения",
   "tremor.configuration.spawn.checkIntervalSeconds": "Интервал проверки на игрока (с)",
   "tremor.configuration.spawn.baseChance": "Шанс на проверку",
+  "tremor.configuration.spawn.horror": "Хоррор-режим (тварь приходит втрое чаще)",
   "tremor.configuration.spawn.caveMultiplier": "Множитель: нет неба (пещера)",
   "tremor.configuration.spawn.darkMultiplier": "Множитель: темнота",
   "tremor.configuration.spawn.deepMultiplier": "Множитель: ниже y 0",

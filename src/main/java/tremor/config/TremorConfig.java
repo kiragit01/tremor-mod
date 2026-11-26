@@ -609,6 +609,7 @@ public final class TremorConfig {
         public final ModConfigSpec.ConfigValue<List<? extends String>> dimensions;
         public final ModConfigSpec.IntValue checkIntervalSeconds;
         public final ModConfigSpec.DoubleValue baseChance;
+        public final ModConfigSpec.BooleanValue horror;
         public final ModConfigSpec.DoubleValue caveMultiplier;
         public final ModConfigSpec.DoubleValue darkMultiplier;
         public final ModConfigSpec.DoubleValue deepMultiplier;
@@ -646,6 +647,9 @@ public final class TremorConfig {
                     .defineInRange("checkIntervalSeconds", 30, 1, 3600);
             baseChance = b.comment("Chance that a check spawns the entity, before the multipliers below")
                     .translation(KEY + "spawn.baseChance").defineInRange("baseChance", 0.04, 0.0, 1.0);
+            horror = b.comment("Horror mode, for filming and short play: the entity comes three times as often (the",
+                            "chance three times higher, the pauses after it left or went deep a third as long)")
+                    .translation(KEY + "spawn.horror").define("horror", false);
             caveMultiplier = b.comment("Chance multiplier when the player cannot see the sky (in a cave or under a",
                             "roof; leaves and water are no roof)")
                     .translation(KEY + "spawn.caveMultiplier").defineInRange("caveMultiplier", 2.5, 0.0, 100.0);

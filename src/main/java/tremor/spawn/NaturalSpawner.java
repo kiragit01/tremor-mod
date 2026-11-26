@@ -202,11 +202,21 @@ public final class NaturalSpawner {
                 level.getGameTime(), pauseTicks(kind));
     }
 
-    /** How long a pause of {@code kind} lasts (ticks). */
+    /** How long a pause of {@code kind} lasts (ticks); a third of it in horror mode. */
     private static long pauseTicks(SpawnPauses.Kind kind) {
         return (long) (kind == SpawnPauses.Kind.LEFT ? TremorConfig.COMMON.spawn.cooldownSeconds.get()
-                : TremorConfig.COMMON.awakening.cooldownSeconds.get()) * TICKS_PER_SECOND;
+                : TremorConfig.COMMON.awakening.cooldownSeconds.get()) * TICKS_PER_SECOND / horror();
     }
+
+    /**
+     * How many times as often the entity comes: {@link #HORROR} in horror mode (spawn.horror, the owner, 2026-11-25/26:
+     * a mode for content makers, not for long survival, just the entity coming more often), else 1.
+     */
+    static int horror() {
+        return TremorConfig.COMMON.spawn.horror.get() ? HORROR : 1;
+    }
+
+    static final int HORROR = 3;
 
     /**
      * For the debug probe ({@code tremor.debug.DebugProbe}): whether the natural spawn checks of {@code player} roll
@@ -357,7 +367,7 @@ public final class NaturalSpawner {
 
     private static double chance(SpawnRules.Conditions conditions) {
         TremorConfig.Spawn config = TremorConfig.COMMON.spawn;
-        return SpawnRules.chance(tremor.config.Difficulty.current().spawnChance(config.baseChance.get()), conditions,
+        return SpawnRules.chance(tremor.config.Difficulty.current().spawnChance(config.baseChance.get() * horror()), conditions,
                 new SpawnRules.Multipliers(
                 config.caveMultiplier.get(), config.darkMultiplier.get(), config.deepMultiplier.get(),
                 config.nightMultiplier.get()));
