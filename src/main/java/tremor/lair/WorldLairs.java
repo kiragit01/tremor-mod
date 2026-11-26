@@ -610,23 +610,9 @@ public final class WorldLairs {
      * at the mouth (its stain is the painter's).
      */
     static boolean oiled(LairShape shape, long seed, int x, int y, int z, int zone, boolean floor) {
-        double share;
-        if (zone == LairShape.HEART) {
-            // Read in the heart's light: its floor is the ground's own stuff with the oil in ragged stains on it (all
-            // black, it showed nothing however bright the heart), black only at the mound's foot; the walls darker,
-            // the dome over them black.
-            int over = y - shape.heart.floorAt(x, z);
-            share = floor ? Math.hypot(x - shape.heart.x, z - shape.heart.z) < 2.2 ? 1 : 0.34 : over <= 2 ? 0.62 : 0.92;
-        } else {
-            double deep = 1 - zone / (double) shape.route.size(); // 1 by the heart, 0 at the mouth
-            share = zone >= shape.route.size() - 12 ? 0 : floor ? 0.08 + 0.3 * deep : 0.15 + 0.6 * deep;
-        }
-        if (share <= 0 || share >= 1) {
-            return share >= 1;
-        }
-        // Patches a few blocks across, their edges ragged cell by cell.
-        double n = noise(seed, x / 3.3, y / 2.6, z / 3.3) + (unit(seed, x, y, z) - 0.5) * 0.14;
-        return n < 0.5 + (share - 0.5) * 0.8;
+        // Read in the heart's light: its floor is the ground's own stuff with the oil in ragged stains on it (all black,
+        // it showed nothing however bright the heart). The rule is the core's: the clients paint its zones as blots.
+        return tremor.core.lair.LairOil.oiled(shape, seed, x, y, z, zone, floor);
     }
 
     /** A number 0..1 of its own for the cell {@code x, y, z}. */
