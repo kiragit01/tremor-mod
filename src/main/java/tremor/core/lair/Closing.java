@@ -8,7 +8,8 @@ package tremor.core.lair;
  * a crawl to the full over {@link #RAMP}, so the first cells of the tunnel are seen closing slowly; behind a runner on
  * the way it comes up to a gap between {@link #FAR} and {@link #NEAR} points and keeps it, the gap shrinking in surges
  * now and then and easing back, so a runner who keeps going is never reached and one who stops a few seconds is; one
- * still in the heart's cave is taken as the squeeze reaches them. The front is counted in points of the lair's way
+ * still in the heart's cave is taken as the squeeze reaches them. Everywhere else the walls squeeze in on the way over
+ * the few points before the front ({@link #layers}). The front is counted in points of the lair's way
  * ({@link LairShape#route}, about a block apart); the closing itself is {@code tremor.lair.WorldLairs}'. Every number
  * provisional.
  */
@@ -111,6 +112,130 @@ public final class Closing {
             e.setValue(shape.foot - RUN_UP * e.getValue() / most);
         }
         return at;
+    }
+
+    /**
+     * The layers: a cell by a wall or the roof closes this many points before the front's point for it, give or take
+     * JAG in ragged patches; one deeper in its passage the less, its middle on the front's own point.
+     * LEAD + JAG stays under the gap at a surge's height ({@link #NEAR}): a runner who keeps going is never reached by it.
+     */
+    public static final double LEAD = 3.5, JAG = 1.5;
+    /** A cell this deep or more (blocks from any wall, the one beside it 1) is of a big hall: it closes as the avalanche. */
+    public static final int DEEP = 6;
+    /** This share of the blocks of walls and roofs pushes out this many points sooner still, this many times as slowly. */
+    public static final double AHEAD_SHARE = 1 / 30.0, AHEAD = 5, SLOW = 2.5;
+
+    /**
+     * Everywhere but the heart's cave the closing squeezes in from the walls (the owner, 2026-11-24/26: «Стены чтобы
+     * сжимались а не лавина», the cave trying to squeeze in from all sides and the squeezing catching up with the
+     * runner): the cells by its walls and roof (the floor by the walls) close {@link #LEAD} points before the front
+     * reaches their point, those deeper in the passage later, its middle and the middle of its floor as the front
+     * passes (where a runner is caught, as before), the edge ragged in patches and specks; so the layers come on from
+     * the walls inward over the few points behind the runner, and the way on stays open till the front. A cell
+     * {@link #DEEP} or more from any wall (a big hall, where a squeeze would be huge: his words, there the avalanche
+     * switches on) keeps its point, the front's wall of blocks; the hall's walls squeeze in round it and the two meet
+     * by themselves. Now and then a block of a wall or the roof, or of the floor by a wall (never in the
+     * middle of the passage, his words), pushes out {@link #AHEAD} points sooner still and slowly: a runner too near
+     * the front sees blocks begin to come out ahead of them too. None where the passage has no middle (under three
+     * blocks across or high), so they never shut anyone in.
+     *
+     * @param at   every cell the closing takes (keyed as {@link LairShape#key}) and its point, moved earlier here
+     * @param open those of them open now, the ones it layers; whatever is not open counts as a wall
+     * @param keep those that keep their points (the heart's cave squeezing in on its door: {@link #squeeze})
+     * @return the cells that push out early and slowly
+     */
+    public static java.util.Set<Long> layers(java.util.Map<Long, Double> at, java.util.Set<Long> open,
+            java.util.Set<Long> keep, long seed) {
+        java.util.Set<Long> slow = new java.util.HashSet<>();
+        if (open.isEmpty()) {
+            return slow;
+        }
+        // On a grid over the cells' box and a cell round it (thousands of cells worked out in the tick the node is taken).
+        int[] lo = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MAX_VALUE}, hi = {Integer.MIN_VALUE, Integer.MIN_VALUE,
+                Integer.MIN_VALUE};
+        for (long k : open) {
+            int[] c = LairShape.cell(k);
+            for (int i = 0; i < 3; i++) {
+                lo[i] = Math.min(lo[i], c[i]);
+                hi[i] = Math.max(hi[i], c[i]);
+            }
+        }
+        int sy = hi[1] - lo[1] + 3, sz = hi[2] - lo[2] + 3;
+        Grid g = new Grid(lo[0] - 1, lo[1] - 1, lo[2] - 1, sy, sz);
+        byte[] depth = new byte[(hi[0] - lo[0] + 3) * sy * sz]; // 0: not open; -1: open, not reached yet
+        for (long k : open) {
+            depth[g.index(k)] = -1;
+        }
+        // How deep each open cell lies: 1 by a side wall or the roof, a block more each block in, up to a hall's DEEP
+        // (beyond, never reached, a hall's middle); in that order. Not from the floor: its middle is the way a runner
+        // goes on by, open till the front (his words: never in the middle of the passage), so a squeeze never shuts in
+        // one still ahead of it; the floor by the walls rises.
+        int[] sides = {sy * sz, -sy * sz, 1, -1, sz, -sz}; // round it, then up, then down
+        int[] queue = new int[open.size()];
+        int tail = 0;
+        for (long k : open) {
+            int i = g.index(k);
+            for (int s = 0; s < 5 && depth[i] == -1; s++) {
+                if (depth[i + sides[s]] == 0) {
+                    depth[i] = 1;
+                    queue[tail++] = i;
+                }
+            }
+        }
+        for (int head = 0; head < tail; head++) {
+            int i = queue[head];
+            for (int s = 0; s < 6 && depth[i] < DEEP; s++) {
+                if (depth[i + sides[s]] == -1) {
+                    depth[i + sides[s]] = (byte) (depth[i] + 1);
+                    queue[tail++] = i + sides[s];
+                }
+            }
+        }
+        // ...and how deep its passage is there: the deepest cell up from it (the passage's middle, or a hall's), corners
+        // and edges too (their sides are no deeper than they are: they look across the diagonals).
+        byte[] middle = depth.clone();
+        for (int head = tail - 1; head >= 0 && depth[queue[head]] > 1; head--) {
+            int i = queue[head];
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        int n = i + dx * sy * sz + dy * sz + dz;
+                        if (depth[n] > 0 && depth[n] < depth[i] && middle[n] < middle[i]) {
+                            middle[n] = middle[i];
+                        }
+                    }
+                }
+            }
+        }
+        for (int head = 0; head < tail; head++) {
+            int i = queue[head], d = depth[i], m = Math.min(middle[i], DEEP);
+            long k = g.key(i);
+            Double point = d >= m ? null : at.get(k);
+            if (point == null || keep.contains(k)) {
+                continue; // its passage's middle, or deep in a hall: as the front passes; the heart's cave its own
+            }
+            int[] c = LairShape.cell(k);
+            double rag = 0.65 * patch(seed ^ 0x5A0E, c[0] / 3.5, c[1] / 3.5, c[2] / 3.5) + 0.35 * unit(seed ^ 0x5A0E, c[0], c[1], c[2]);
+            double lead = (m - d) / (m - 1.0) * (LEAD + JAG * (2 * rag - 1));
+            if (d == 1 && unit(seed ^ 0xA4EAD, c[0], c[1], c[2]) < AHEAD_SHARE) {
+                lead += AHEAD; // by a side wall or the roof (the floor only beside a wall)
+                slow.add(k);
+            }
+            at.put(k, point - lead);
+        }
+        return slow;
+    }
+
+    /** A box of cells as a plain array: {@code x0, y0, z0} its least corner, {@code sy, sz} its height and depth. */
+    private record Grid(int x0, int y0, int z0, int sy, int sz) {
+        int index(long key) {
+            int[] c = LairShape.cell(key);
+            return ((c[0] - x0) * sy + c[1] - y0) * sz + c[2] - z0;
+        }
+
+        long key(int index) {
+            return LairShape.key(index / (sy * sz) + x0, index / sz % sy + y0, index % sz + z0);
+        }
     }
 
     /** A number 0..1 of the cell's own. */

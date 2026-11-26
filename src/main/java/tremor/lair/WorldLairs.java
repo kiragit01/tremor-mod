@@ -152,7 +152,7 @@ public final class WorldLairs {
         /** The light block of ours where the node lies, the cave's one light by it now. */
         BlockPos glow;
         long looseAt, escapeAt, overAt;
-        /** The cells the closing takes, in its order: {cell, the point of the way it closes at (sixteenths), y}. */
+        /** The cells the closing takes, in its order: {cell, the point of the way it closes at (sixteenths), y, 1 if it pushes out slowly}. */
         List<long[]> closeOrder;
         int closed;
         /** Every cell the closing takes and the point of the way it closes at ({@link #closeOrder}). */
@@ -2583,7 +2583,9 @@ public final class WorldLairs {
      * in sixteenths, the lowest first at each): its heart's cave squeezing in on its door
      * ({@link tremor.core.lair.Closing#squeeze}), the way's own cells at their points, and every open place joined to
      * them flooded from them a block a point; the points also kept by cell ({@link Live#levels}): a player is taken as
-     * the front passes the cell they stand in. What the mouth cut out of the air over the ground stays air.
+     * the front passes the cell they stand in. Beyond the heart's cave the cells by the walls come before their points,
+     * the walls squeezing in ahead of the front ({@link tremor.core.lair.Closing#layers}). What the mouth cut out of the
+     * air over the ground stays air.
      */
     static List<long[]> closeOrder(ServerLevel level, Lair lair, Live live) {
         LairShape shape = live.shape;
@@ -2609,6 +2611,7 @@ public final class WorldLairs {
                 y0 = lair.y + shape.min[1] - MARGIN + 4, z0 = lair.z + shape.min[2] - MARGIN + 4,
                 z1 = lair.z + shape.max[2] + MARGIN - 4; // MARGIN - 4 plus a column's own 0 to 7: ragged about MARGIN
         Map<Long, Double> done = new HashMap<>();
+        java.util.Set<Long> open = new java.util.HashSet<>();
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
         while (!flood.isEmpty()) {
@@ -2622,6 +2625,7 @@ public final class WorldLairs {
             if (!fillable(level.getBlockState(pos.set(lair.x + c[0], lair.y + c[1], lair.z + c[2])))) {
                 continue; // laid already, or blocked: the flood goes on round it
             }
+            open.add(key);
             for (int[] d : sides) {
                 int nx = c[0] + d[0], ny = c[1] + d[1], nz = c[2] + d[2];
                 long n = LairShape.key(nx, ny, nz);
@@ -2646,15 +2650,27 @@ public final class WorldLairs {
                 done.putIfAbsent(e.getKey(), (double) e.getValue());
             }
         }
-        live.levels = done;
+        live.levels = done; // a player is caught as the front passes their cell's point, as before
+        // The walls squeeze in on the way (the owner, 2026-11-24/26: «Стены чтобы сжимались а не лавина»): the cells by
+        // them close before the front, its middle as it passes, a big hall's deep middle as the avalanche; a wall here
+        // is whatever it does not take open (rock, and the edge of what it takes: a big cave's plug, the sky over a shaft).
+        Map<Long, Double> closes = new HashMap<>(done);
+        long begun = System.nanoTime();
+        java.util.Set<Long> slow = tremor.core.lair.Closing.layers(closes, open, squeeze.keySet(), lair.seed);
+        double took = (System.nanoTime() - begun) / 1e6;
         List<long[]> order = new ArrayList<>(done.size());
-        for (Map.Entry<Long, Double> e : done.entrySet()) {
-            order.add(new long[]{e.getKey(), (long) Math.floor(e.getValue() * SUB), LairShape.cell(e.getKey())[1]});
+        int layered = 0;
+        for (Map.Entry<Long, Double> e : closes.entrySet()) {
+            order.add(new long[]{e.getKey(), (long) Math.floor(e.getValue() * SUB), LairShape.cell(e.getKey())[1],
+                    slow.contains(e.getKey()) ? 1 : 0});
+            layered += e.getValue() < done.get(e.getKey()) ? 1 : 0;
         }
         order.sort((a, b) -> a[1] != b[1] ? Long.compare(a[1], b[1]) : Long.compare(a[2], b[2]));
         Tremor.LOGGER.info("Lair #{}: its closing takes {} cells, {} of them not its own (its pockets' and bowl's are its "
-                + "own), {} of its heart's cave", lair.id, order.size(), order.size() - shape.air.keySet().stream()
-                .filter(done::containsKey).count(), squeeze.size());
+                + "own), {} of its heart's cave; {} squeeze in from the walls ahead of its front, {} of them pushing out "
+                + "early and slowly (the squeeze worked out in {} ms)", lair.id, order.size(), order.size()
+                - shape.air.keySet().stream().filter(done::containsKey).count(), squeeze.size(), layered, slow.size(),
+                String.format(Locale.ROOT, "%.1f", took));
         return order;
     }
 
@@ -2688,8 +2704,8 @@ public final class WorldLairs {
                 live.front = live.closeOrder.get(live.closed)[1] / (double) SUB;
                 break;
             }
-            long key = live.closeOrder.get(live.closed++)[0];
-            int[] c = LairShape.cell(key);
+            long[] next = live.closeOrder.get(live.closed++);
+            int[] c = LairShape.cell(next[0]);
             BlockPos pos = at(lair, c[0], c[1], c[2]);
             if (bowlCell(c)) {
                 // The mouth's bowl stays open (the owner, 2026-11-22: its ground came back too suddenly, out of
@@ -2700,7 +2716,7 @@ public final class WorldLairs {
                     new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
                 continue;
             }
-            slide(level, pos, now, false, c[1] == -1, 0.9 - Math.hypot(c[0], c[2]) / 4);
+            slide(level, pos, now, false, c[1] == -1, 0.9 - Math.hypot(c[0], c[2]) / 4, next[3] != 0);
             n++;
         }
     }
@@ -2729,9 +2745,10 @@ public final class WorldLairs {
      * One cell of the lair slides shut: the wall beside it swells into it (a display of the block), then is real.
      * {@code heals}: of the mouth's bowl, which closes with the ground's own blocks from its sides (the meadow's dirt
      * on {@code top}, its grass growing back over it, a ragged black scar of the oil left in it: each block of the top
-     * black by the chance {@code scarred}, the most in the middle); elsewhere whatever wall is beside it.
+     * black by the chance {@code scarred}, the most in the middle); elsewhere whatever wall is beside it. {@code slow}:
+     * one pushing out ahead of the squeeze, {@link tremor.core.lair.Closing#SLOW} times as slowly.
      */
-    static void slide(ServerLevel level, BlockPos pos, long now, boolean heals, boolean top, double scarred) {
+    static void slide(ServerLevel level, BlockPos pos, long now, boolean heals, boolean top, double scarred, boolean slow) {
         net.minecraft.core.Direction from = null;
         BlockState state = TremorBlocks.OILED_STONE.get().defaultBlockState();
         boolean scar = !heals || (top ? level.random.nextDouble() < scarred : level.random.nextInt(4) == 0);
@@ -2778,10 +2795,10 @@ public final class WorldLairs {
         // till one of its neighbours is laid ({@link #slides}): the closing grows out of the walls and what has closed.
         net.minecraft.core.Direction side = solidSide(level, pos, from);
         if (side == null) {
-            WAITING.add(new Waiting(level, pos.immutable(), state));
+            WAITING.add(new Waiting(level, pos.immutable(), state, slow));
             return;
         }
-        start(level, pos, state, side, now);
+        start(level, pos, state, side, now, slow);
     }
 
     /** What of {@code lair}'s closing still waits for a block beside it is laid as it is (nobody is near to see it). */
@@ -2797,7 +2814,7 @@ public final class WorldLairs {
     }
 
     /** A closing cell with no whole block beside it yet, and the block it will be: it waits for one. */
-    private record Waiting(ServerLevel level, BlockPos pos, BlockState state) {
+    private record Waiting(ServerLevel level, BlockPos pos, BlockState state, boolean slow) {
     }
 
     private static final List<Waiting> WAITING = new ArrayList<>();
@@ -2819,9 +2836,11 @@ public final class WorldLairs {
 
     /**
      * A closing cell's display joins, whole inside the block on its side {@code from}, a little turned: nothing of it
-     * shows at once. Each cell its own start and pace: patches of the wall swell in out of step.
+     * shows at once. Each cell its own start and pace: patches of the wall swell in out of step; a {@code slow} one
+     * pushing out ahead of the squeeze the slower.
      */
-    private static void start(ServerLevel level, BlockPos pos, BlockState state, net.minecraft.core.Direction from, long now) {
+    private static void start(ServerLevel level, BlockPos pos, BlockState state, net.minecraft.core.Direction from, long now,
+                              boolean slow) {
         int x = pos.getX(), y = pos.getY(), z = pos.getZ();
         float size = 0.7F, out = 0.6F + size / 2;
         double axis = 2 * Math.PI * unit(SLIDE_SALT + 1, x, y, z);
@@ -2829,7 +2848,7 @@ public final class WorldLairs {
                 (float) Math.cos(axis), (float) Math.sin(axis), (float) (0.24 * unit(SLIDE_SALT + 2, x, y, z) - 0.12)};
         int delay = (int) Math.round(SLIDE_SPREAD * (0.65 * noise(SLIDE_SALT, x * 0.35, y * 0.35, z * 0.35)
                 + 0.35 * unit(SLIDE_SALT, x, y, z)));
-        int ticks = SLIDE_LEAST + (int) (SLIDE_MORE * unit(SLIDE_SALT + 3, x, y, z));
+        int ticks = (int) ((SLIDE_LEAST + SLIDE_MORE * unit(SLIDE_SALT + 3, x, y, z)) * (slow ? tremor.core.lair.Closing.SLOW : 1));
         Display.BlockDisplay shown = tremor.entity.PerchBuild.made(level, state, pos, 0, 0, 0);
         tremor.entity.PerchBuild.move(shown, start[0], start[1], start[2], start[4], start[5], start[6], size, 0);
         // In the cell's light as it is now: once its block is laid under it, the cell's own light is the block's, none.
@@ -2837,9 +2856,16 @@ public final class WorldLairs {
         lit.putInt("block", level.getBrightness(net.minecraft.world.level.LightLayer.BLOCK, pos));
         lit.putInt("sky", level.getBrightness(net.minecraft.world.level.LightLayer.SKY, pos));
         tag.put("brightness", lit);
+        if (tint) {
+            tag.putBoolean("Glowing", true);
+            tag.putInt("glow_color_override", slow ? 0xFF3030 : 0xFFD040);
+        }
         shown.load(tag);
         SLIDES.add(new Slide(level, pos, state, shown, now + delay, ticks, start)); // it joins when its turn comes
     }
+
+    /** For films that look into the closing ({@code /tremor worldlair tint}): its sliding blocks outlined, the slow ones red. */
+    private static boolean tint;
 
     /**
      * The closing's front while it comes on (behind its runner, or up to the mouth once the raid is over), for the
@@ -2866,7 +2892,7 @@ public final class WorldLairs {
             }
             net.minecraft.core.Direction side = solidSide(w.level, w.pos, null);
             if (side != null) {
-                start(w.level, w.pos, w.state, side, w.level.getGameTime());
+                start(w.level, w.pos, w.state, side, w.level.getGameTime(), w.slow);
             }
             return side != null;
         });
@@ -3437,8 +3463,8 @@ public final class WorldLairs {
     // ---- commands ----
 
     /**
-     * {@code /tremor worldlair make [natural | pos [seed]] | go [...] | raid | skip | reset | standin <name> [die] | standin
-     * clear | list | clear}, for films and tests.
+     * {@code /tremor worldlair make [natural | pos [seed]] | go [...] | raid | skip | reset | tint | standin <name> [die] |
+     * standin clear | list | clear}, for films and tests.
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("worldlair")
@@ -3471,6 +3497,11 @@ public final class WorldLairs {
                 .then(Commands.literal("ghost").then(Commands.argument("point", com.mojang.brigadier.arguments
                         .DoubleArgumentType.doubleArg(0, 2000)).executes(WorldLairs::ghost)))
                 .then(Commands.literal("reset").executes(WorldLairs::reset))
+                .then(Commands.literal("tint").executes(ctx -> {
+                    tint = !tint;
+                    ctx.getSource().sendSuccess(() -> Component.literal("The closing's slides " + (tint ? "outlined" : "plain")), false);
+                    return 1;
+                }))
                 .then(Commands.literal("standin")
                         .then(Commands.literal("clear").executes(ctx -> {
                             int n = STAND_INS.size();
