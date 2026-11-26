@@ -33,6 +33,8 @@ public final class LairBar {
     private static final String KEY = "tremor.lair.bar";
     /** The bar's box (vanilla's is 182 by 5; the rows past 5 go below vanilla's spacing) and the cord's middle row. */
     private static final int W = 182, H = 9, MID = 4;
+    /** Pixels under vanilla's place: at the top of its breath its title touched the screen's edge (the owner, 2026-11-26). */
+    private static final int DOWN = 3;
     /** The veins' own colours (lair_vein, its dim and lit looks), the oil's black, a stone claw's grey: dark to light. */
     private static final int[] FLESH = {0x1e060a, 0x2c080e, 0x3a0a12, 0x4a0e18},
             DIM = {0x4a0e18, 0x5c141e, 0x6e1620, 0x8c1e28},
@@ -114,7 +116,7 @@ public final class LairBar {
             return; // not one this client knows: vanilla's bar
         }
         event.setCanceled(true);
-        event.setIncrement(event.getIncrement() + H - 5);
+        event.setIncrement(event.getIncrement() + H - 5 + DOWN);
         STATES.keySet().removeIf(k -> k.level != mc.level || !WorldLairClient.KNOWN.containsValue(k));
         State state = STATES.get(known);
         if (state == null || state.more != known.more) { // its grip grew a finger, or came back as its own
@@ -127,7 +129,7 @@ public final class LairBar {
             STATES.put(known, state);
         }
         double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
-        draw(event.getGuiGraphics(), mc.font, event.getX(), event.getY() - 2, known, state, now,
+        draw(event.getGuiGraphics(), mc.font, event.getX(), event.getY() - 2 + DOWN, known, state, now,
                 event.getBossEvent().getName(), event.getBossEvent().getProgress() <= 0.001F);
     }
 
