@@ -10,13 +10,13 @@ class HeartClockTest {
     private static final double EPS = 1e-9;
 
     @Test
-    void asManyHeartsAsTremorsMergedThreeAtMost() {
+    void asManyHeartsAsTremorsMergedFourAtMost() {
         assertEquals(1, HeartClock.hearts(1, true));
         assertEquals(2, HeartClock.hearts(2, true));
         assertEquals(3, HeartClock.hearts(3, true));
-        // A huge one (mass 4 and more) swallowing into the hollow (from a bog, an ambush, the wasteland in use).
-        assertEquals(3, HeartClock.hearts(4, true));
-        assertEquals(3, HeartClock.hearts(9, true));
+        assertEquals(4, HeartClock.hearts(4, true));
+        // A huge one swallowing into the hollow (from a bog, an ambush, the wasteland in use): the most.
+        assertEquals(4, HeartClock.hearts(9, true));
         assertEquals(1, HeartClock.hearts(0, true));
         // The switch off: always one.
         assertEquals(1, HeartClock.hearts(3, false));

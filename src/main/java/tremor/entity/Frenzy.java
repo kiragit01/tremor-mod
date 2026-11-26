@@ -42,8 +42,8 @@ import java.util.UUID;
  * with a build-up too short to run from ({@link AwakeningManager#frenzy}). A frenzy that has not reached the player
  * in {@code items.frenzySeconds}, or whose player died, left or went into the hollow, dies down: the entity hunts on
  * as usual. The frenzy does not start at once: the ground takes the shard in, waits a moment for more, and only then
- * answers what it was given, with the frenzy for a few shards and with a ritual for a batch ({@link Ritual}). Two or
- * three shards (four to seven count as three, {@link RitualRules#frenzyTremors}) bring as many tremors, the nearest
+ * answers what it was given, with the frenzy for a few shards and with a ritual for a batch ({@link Ritual}). Two to
+ * four shards (five to seven count as four, {@link RitualRules#frenzyTremors}) bring as many tremors, the nearest
  * (risen as the one is where there are too few), all mad: the others rush at the first, which comes on at
  * {@link #LEAD_PACE} meanwhile, and they flow together on the way as the ritual's multitude does
  * ({@link Ritual#pour(TremorRuntime, TremorRuntime, long, String)}); only the one they make, of their mass, takes the

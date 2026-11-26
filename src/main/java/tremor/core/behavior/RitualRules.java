@@ -38,7 +38,7 @@ public final class RitualRules {
      * cap: four to seven shards bring three), which flow together on the way into one of their mass (the owner,
      * 2026-11-20).
      */
-    public static final int FRENZY_MOST = 3;
+    public static final int FRENZY_MOST = 4; // the owner, 2026-11-26: four hearts at most (it was three)
 
     /** How many tremors answer a frenzy over {@code shards}: one for one, at most {@link #FRENZY_MOST}. */
     public static int frenzyTremors(int shards) {

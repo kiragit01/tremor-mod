@@ -9,8 +9,8 @@ package tremor.hollow.level;
  * and by the end of the clock it has closed exactly as far as with one heart. Plain Java.
  */
 public final class HeartClock {
-    /** Most hearts a hollow has. */
-    public static final int MAX_HEARTS = 3;
+    /** Most hearts a hollow has (the owner, 2026-11-26: four; it was three). */
+    public static final int MAX_HEARTS = 4;
 
     /**
      * Hearts of the hollow of a tremor of {@code mass} (merged ones): as many, 1 to {@value #MAX_HEARTS} (a huge one,
