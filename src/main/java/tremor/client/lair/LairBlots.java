@@ -227,6 +227,8 @@ public final class LairBlots {
     private static final List<Face> RIDING = new ArrayList<>();
     private static final float[] shade = new float[6];
     private static int frame;
+    /** Tests only ({@code probe blots-hide|blots-show}): nothing of the oil drawn, to tell what else a frame shows. */
+    public static boolean hidden;
     private static ByteBufferBuilder building;
     private static TextureAtlasSprite builtWith;
     private static long logNanos, logMost, logQuads, logFrames;
@@ -298,7 +300,7 @@ public final class LairBlots {
         Minecraft mc = Minecraft.getInstance();
         // The lairs this client no longer knows (gone, or of another level) let go.
         LAIRS.entrySet().removeIf(e -> !WorldLairClient.KNOWN.containsValue(e.getKey()) && close(e.getValue()));
-        if (WorldLairClient.KNOWN.isEmpty() || mc.level == null) {
+        if (WorldLairClient.KNOWN.isEmpty() || mc.level == null || hidden) {
             return;
         }
         frame++;

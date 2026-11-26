@@ -80,6 +80,10 @@ screenshot d_cave4
 cmd tremor worldlair go way 150 in
 wait 40
 screenshot d_way150
+cmd tremor worldlair go way 50 in
+lookat 615.8 60.0 616.6
+wait 40
+screenshot d_cubes
 log --- the same without night vision
 cmd effect clear @s
 cmd tremor worldlair go entrance

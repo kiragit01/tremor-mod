@@ -64,6 +64,14 @@ screenshot o_way150
 cmd tremor worldlair go sleeper
 wait 40
 screenshot o_sleeper
+cmd tremor worldlair go way 50 in
+lookat 615.8 60.0 616.6
+wait 40
+screenshot o_cubes
+cmd tremor worldlair go way 226 in
+look 110 25
+wait 20
+screenshot o_stain
 cmd effect clear @s
 cmd tremor worldlair go
 wait 60
@@ -113,6 +121,14 @@ screenshot n_way150
 cmd tremor worldlair go sleeper
 wait 40
 screenshot n_sleeper
+cmd tremor worldlair go way 50 in
+lookat 615.8 60.0 616.6
+wait 40
+screenshot n_cubes
+cmd tremor worldlair go way 226 in
+look 110 25
+wait 20
+screenshot n_stain
 cmd effect clear @s
 cmd tremor worldlair go
 wait 60
