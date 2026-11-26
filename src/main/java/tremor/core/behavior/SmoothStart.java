@@ -35,6 +35,15 @@ public final class SmoothStart {
     /** ...and at this pitch: lower than its own, the rock groaning far down. */
     public static final float SIGN_PITCH = 0.6F;
 
+    /**
+     * One that came up young is reluctant to climb above the height the entity has risen to, but no barrier holds it
+     * (the owner, 2026-11-27: it must not look like a creature behind a barrier that a player teases from just above;
+     * "я думал просто может нежелание лезть выше добавить, но если прям сильно и намеренно бесить то она может и
+     * добраться"): what it hears from above that height reaches it this much as loud. The quiet up there goes
+     * unnoticed, somebody making a lot of noise draws it, and once it comes it strikes and takes as anywhere.
+     */
+    public static final double RELUCTANCE = 1.0 / 3;
+
     private SmoothStart() {
     }
 

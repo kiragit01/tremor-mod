@@ -78,8 +78,8 @@ public final class TremorEntity {
      */
     private boolean released;
     /**
-     * Came up by itself while the entity was young (spawn.smoothStart, {@code tremor.spawn.NaturalSpawner#outOfReach}):
-     * it neither hears, strikes nor takes anybody above the height it has risen to. Saved.
+     * Came up by itself while the entity was young (spawn.smoothStart, {@code tremor.spawn.NaturalSpawner#reluctance}):
+     * reluctant to climb, it hears what is above the height the entity has risen to only faintly. Saved.
      */
     private boolean young;
     /**

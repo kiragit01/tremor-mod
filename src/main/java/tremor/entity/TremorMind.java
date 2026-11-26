@@ -949,7 +949,6 @@ final class TremorMind {
             double reach = ContactZone.reach(amplitude, radius, height);
             if (player.isSpectator() || player.isCreative() || !player.isAlive()
                     || tremor.awakening.AwakeningManager.taken(player) // another one's prey
-                    || tremor.spawn.NaturalSpawner.outOfReach(level, entity, player.getY()) // young: not up there yet
                     || player.distanceToSqr(center.x(), center.y(), center.z()) > reach * reach
                     || strikes.containsKey(player.getUUID())) {
                 continue;

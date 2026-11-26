@@ -583,8 +583,7 @@ public final class AwakeningManager {
         for (ServerPlayer player : level.players()) {
             Vec3 feet = new Vec3(player.getX(), player.getY(), player.getZ());
             if (AwakeningRules.reaches(bump, feet, reach) && runtime.sees(player)) { // walled in, it gnaws first
-                candidates.add(new AwakeningRules.Candidate(player.getUUID(), feet, takeable(player)
-                        && !NaturalSpawner.outOfReach(level, entity, player.getY()))); // young: not up there yet
+                candidates.add(new AwakeningRules.Candidate(player.getUUID(), feet, takeable(player)));
             }
         }
         if (candidates.isEmpty()) {

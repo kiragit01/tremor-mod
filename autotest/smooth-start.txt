@@ -9,6 +9,7 @@
 # Run: gradlew runClientAutotest -Ptremor_autotest_script=smooth-start.txt
 waitchunks
 cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback true
 cmd gamemode spectator
 cmd time set 1000
 cmd tremor despawn all
@@ -57,7 +58,7 @@ wait 30
 cmd tremor spawn natural
 wait 10
 cmd tremor info
-log --- up on the step's edge, above where it has risen to: it does not hear the player speak
+log --- up on the step's edge, above where it has risen to: it hears the player speak a third as loud
 cmd tp @s 1164.5 -46 600.5
 wait 30
 cmd tremor voice 0
