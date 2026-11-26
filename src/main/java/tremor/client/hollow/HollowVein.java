@@ -21,6 +21,7 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4fStack;
 import tremor.Tremor;
+import tremor.core.path.PathMap;
 import tremor.core.shape.HollowField;
 import tremor.core.shape.SwallowBlots;
 import tremor.network.TremorHollowStatePayload;

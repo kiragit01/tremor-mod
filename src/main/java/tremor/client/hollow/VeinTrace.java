@@ -1,5 +1,6 @@
 package tremor.client.hollow;
 
+import tremor.core.path.PathMap;
 import tremor.core.shape.SwallowBlots;
 
 import java.util.ArrayList;

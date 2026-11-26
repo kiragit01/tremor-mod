@@ -1,6 +1,7 @@
 package tremor.client.hollow;
 
 import org.junit.jupiter.api.Test;
+import tremor.core.path.PathMap;
 
 import java.util.List;
 import java.util.Map;

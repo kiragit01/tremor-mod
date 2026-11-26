@@ -6,7 +6,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import tremor.client.hollow.PathMap;
+import tremor.core.path.PathMap;
 import tremor.client.hollow.VeinWeb;
 import tremor.core.shape.SwallowBlots;
 

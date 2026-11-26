@@ -50,7 +50,7 @@ import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
 import tremor.core.lair.LairShape;
 import tremor.core.shape.SwallowBlots;
-import tremor.client.hollow.PathMap;
+import tremor.core.path.PathMap;
 import tremor.client.hollow.VeinWeb;
 
 /**
