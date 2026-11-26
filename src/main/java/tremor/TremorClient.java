@@ -36,6 +36,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.lair.LairPaint::onRegisterRenderers);
         modBus.addListener(tremor.client.hollow.WallSleepers::onRegisterRenderers);
         tremor.client.ProbeTool.init();
+        tremor.client.ItemDescriptions.init();
         modBus.addListener(tremor.client.hollow.HollowSky::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.wasteland.WastelandSky::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterDimensionEffects);
