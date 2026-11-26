@@ -2761,8 +2761,9 @@ public final class WorldLairs {
                     net.minecraft.core.Direction.DOWN, net.minecraft.core.Direction.UP}) {
                 BlockPos n = pos.relative(d);
                 BlockState there = level.getBlockState(n);
+                // Never the oiled stone while the oil is painted (blots): copied off the socket's mound, it came back.
                 if (there.isCollisionShapeFullBlock(level, n) && !there.hasBlockEntity() && natural(there) && !there.isAir()
-                        && (pass == 1 || !there.is(TremorBlocks.OILED_STONE.get()))) {
+                        && (pass == 1 && !blots || !there.is(TremorBlocks.OILED_STONE.get()))) {
                     from = d;
                     // Dirt, not grass: a display draws grass in the default green, not the place's, and it would change
                     // colour as the real block comes; the meadow's grass grows back over the dirt by itself.
@@ -3938,7 +3939,8 @@ public final class WorldLairs {
     static BlockState beside(ServerLevel level, BlockPos pos) {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             BlockState there = level.getBlockState(pos.relative(d));
-            if (!there.isAir() && natural(there) && there.isCollisionShapeFullBlock(level, pos.relative(d))) {
+            if (!there.isAir() && natural(there) && there.isCollisionShapeFullBlock(level, pos.relative(d))
+                    && !(blots && there.is(TremorBlocks.OILED_STONE.get()))) {
                 return there;
             }
         }
