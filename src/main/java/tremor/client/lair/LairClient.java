@@ -118,8 +118,15 @@ public final class LairClient {
         LAIRS.values().removeIf(seen -> seen.level != mc.level);
         for (Seen seen : LAIRS.values()) {
             // Heard breathing as its stain is seen to.
-            tremor.client.sound.TrialSoundscape.lair(seen.p, seen.radius(mc.level.getGameTime()),
-                    seen.stain.breath(mc.level.getGameTime() / 20.0) / LairStain.BREATH);
+            double breath = seen.stain.breath(mc.level.getGameTime() / 20.0) / LairStain.BREATH;
+            tremor.client.sound.TrialSoundscape.lair(seen.p, seen.radius(mc.level.getGameTime()), breath);
+            // The stain of a lair in the world is of no stage (silent above): the lair itself is heard over all its
+            // reach while it lives, its heart in its socket and its stain not drawing back (spent).
+            WorldLairClient.Known known = (seen.p.flags() & TremorLairPayload.WORLD) != 0 && seen.p.r1() > 0
+                    ? WorldLairClient.KNOWN.get(seen.p.id()) : null;
+            if (known != null && known.stage >= 0 && known.level == seen.level) {
+                tremor.client.sound.TrialSoundscape.worldLair(known.box(), known.stage, breath);
+            }
         }
     }
 

@@ -181,7 +181,8 @@ public final class WorldSilence {
         net.minecraft.client.player.LocalPlayer me = Minecraft.getInstance().player;
         // ...and none by a lair either (the owner, 2026-11-24: the game's music off as one comes to a lair).
         boolean ours = here != null && (Tremor.MODID.equals(here.dimension().location().getNamespace())
-                || me != null && tremor.client.lair.WorldLairClient.nearLair(me.getX(), me.getY(), me.getZ(), 24));
+                || me != null && tremor.client.lair.WorldLairClient.nearLair(me.getX(), me.getY(), me.getZ(),
+                TrialTone.WORLD_LAIR_REACH));
         if (ours) {
             // The game's music never plays in the mod's own places, the trial's and the hollow (the owner: it came on
             // in the Depth). Turned off so, the music manager stops the track and drops its pause to nothing.

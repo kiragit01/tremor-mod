@@ -11,6 +11,7 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
@@ -48,7 +49,8 @@ import tremor.wasteland.Wasteland;
  * Everything of a place goes down with the screen as it goes black ({@link ClientBlackout}) and comes back with it, so
  * a move from place to place, made in the dark, cuts nothing.
  * <p>
- * Three things are told from the code that knows them, a line each: {@link #wave}, {@link #sear}, {@link #lair}.
+ * Some things are told from the code that knows them, a line each: {@link #wave}, {@link #mass}, {@link #sear},
+ * {@link #lair}, {@link #worldLair}.
  * Main thread only; registered by {@link #register}.
  */
 public final class TrialSoundscape {
@@ -153,12 +155,16 @@ public final class TrialSoundscape {
             CRANK = new Loop(TrialCue.CRANK), INK = new Loop(TrialCue.INK_CREEP), OIL = new Loop(TrialCue.OIL_NEAR),
             SEAR = new Loop(TrialCue.OIL_SEAR), LAIR = new Loop(TrialCue.LAIR_BREATH), CHASE = new Loop(TrialCue.CHASE_BED),
             PASSING = new Loop(TrialCue.LEVIATHAN_PASS), FALTER = new Loop(TrialCue.LAMP_FALTER),
-            HUNT = new Loop(TrialCue.HUNT_BED), RING = new Loop(TrialCue.EAR_RING);
+            HUNT = new Loop(TrialCue.HUNT_BED), RING = new Loop(TrialCue.EAR_RING),
+            WORLD_LAIR = new Loop(TrialCue.LAIR_BREATH, "lair_breath+world");
     /** More takes of the body's passing loop, begun after the first ({@link TrialTone#PASS_TAKES}). */
     private static final Loop[] TAKES = {new Loop(TrialCue.LEVIATHAN_PASS, "leviathan_pass+1"),
             new Loop(TrialCue.LEVIATHAN_PASS, "leviathan_pass+2")};
     private static final Loop[] LOOPS = {CALM, WAVE_FAR, WAVE_NEAR, CARPET, LIGHT, DEPTH_BED, TUNNEL_BED, AIR_BED,
-            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING, TAKES[0], TAKES[1], FALTER, HUNT, RING};
+            CREATURE, BEAM, CRANK, INK, OIL, SEAR, LAIR, CHASE, PASSING, TAKES[0], TAKES[1], FALTER, HUNT, RING,
+            WORLD_LAIR};
+    /** A lair in the world sinks away no faster than this a tick (its share of the loudness) as it is won or left. */
+    private static final double WORLD_LAIR_SINK = 0.01;
 
     /** Client ticks since the game began; the level the state below is of, and ticks in it. */
     private static int tick, inLevel;
@@ -171,6 +177,10 @@ public final class TrialSoundscape {
     private static Vec3 searAt;
     private static float searLoud;
     private static TremorLairPayload lair;
+    // a lair in the world: where it is heard from, the ear's way out of it, its stage, its breath; how loud it is now
+    private static Vec3 worldLairAt;
+    private static double worldLairOff, worldLairBreath, worldLairLoud;
+    private static int worldLairStage, worldLairTick = -100;
     // the wasteland and the oil
     private static int phase, phaseAge, oilTicks;
     private static boolean inOil, sunk;
@@ -244,6 +254,27 @@ public final class TrialSoundscape {
         }
     }
 
+    /**
+     * A lair in the world this client knows, alive (its heart in its socket, not spent), this tick: the {@code box} its
+     * air fills, its heart's stage (0 asleep, up in its raid) and its stain's breath (-1 drawn in to 1 let out). Heard
+     * from the point of the box nearest the ear: from below on the ground over it, all round inside it. The nearest one
+     * told is the one heard.
+     */
+    public static void worldLair(AABB box, int stage, double breath) {
+        Vec3 ear = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        Vec3 at = new Vec3(Mth.clamp(ear.x, box.minX, box.maxX), Mth.clamp(ear.y, box.minY, box.maxY),
+                Mth.clamp(ear.z, box.minZ, box.maxZ));
+        // Out of it the most of the three ways, as the game's music is off by a lair (WorldLairClient.nearLair).
+        double off = Math.max(Math.abs(ear.x - at.x), Math.max(Math.abs(ear.y - at.y), Math.abs(ear.z - at.z)));
+        if (worldLairTick != tick || off < worldLairOff) {
+            worldLairAt = at;
+            worldLairOff = off;
+            worldLairStage = stage;
+            worldLairBreath = breath;
+            worldLairTick = tick;
+        }
+    }
+
     // ---- the tick
 
     private static void onClientTick(ClientTickEvent.Post event) {
@@ -301,6 +332,7 @@ public final class TrialSoundscape {
         phase = TremorWastelandPayload.NONE;
         inOil = sunk = chasing = oilOn = held = shining = hadPlain = hadUv = plainLit = full = attack = false;
         lairNear = false;
+        worldLairLoud = 0; // nothing of the old place's lair is owed in the new one
         scene = Long.MIN_VALUE;
         lunge = -1;
         gulpIn = heartIn = 0;
@@ -642,6 +674,14 @@ public final class TrialSoundscape {
             }
         }
         LAIR.run(mc, loud, near ? TrialTone.lairPitch(lair.stage(), lairBreath) : 1, near ? new Vec3(lair.x(), lair.y(), lair.z()) : null);
+        // A lair in the world breathes as this one does, quieter, over all its reach: inside it and as far out round
+        // its mouth as the game's music is off by it (the owner, 2026-11-24: "может сделать слегка свои звуки на всей
+        // дистанции логова"). Won, left or forgotten, it sinks away slowly from where it was last heard, not cut.
+        double heard = world && tick - worldLairTick <= 2
+                ? TrialTone.worldLair(worldLairOff, worldLairStage, worldLairBreath) : 0;
+        worldLairLoud = Math.max(heard, worldLairLoud - WORLD_LAIR_SINK);
+        WORLD_LAIR.run(mc, worldLairLoud, TrialTone.lairPitch(worldLairStage, worldLairBreath),
+                worldLairLoud > 0 ? worldLairAt : null);
     }
 
     // ---- the game's own sounds: the oil bed's step, the cry at a taking
