@@ -89,6 +89,7 @@ public final class HollowCommands {
                         .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
                                 .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps")))))
                 .then(complication())
+                .then(tremor.hollow.parts.HollowParts.command()) // a mock of the look of the new events' parts
                 .then(Commands.literal("caches")
                         .then(Commands.literal("plain").executes(ctx -> careful(ctx, false)))
                         .then(Commands.literal("careful").executes(ctx -> careful(ctx, true))

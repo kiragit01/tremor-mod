@@ -1,0 +1,163 @@
+package tremor.client.hollow.parts;
+
+import org.junit.jupiter.api.Test;
+import tremor.hollow.parts.SurfacePath;
+
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.io.IOException;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * The shapes of the hollow's parts ({@link Looks}); each is also written as a picture to {@code build/parts-preview}
+ * (seen from in front, lit from the top left, a texel eight pixels), to look at without the game.
+ */
+class LooksTest {
+    /** A way along x, two wide (z 0, 1) and three high (y 1..3). */
+    private static final SurfacePath.Solid WAY = (x, y, z) -> !(y >= 1 && y <= 3 && z >= 0 && z <= 1 && x >= 0 && x <= 40);
+    private static final int[][] COLOUR = {{0x2C, 0x08, 0x0E}, {0x5C, 0x14, 0x1E}, {0x8C, 0x1E, 0x28}, {0xFF, 0xB4, 0x8C},
+            {0xD6, 0x46, 0x42}};
+
+    private static List<Tile> wallCord(int family) {
+        long from = SurfacePath.face(2, 2, -1, 3), to = SurfacePath.face(9, 2, -1, 3);
+        long[] faces = SurfacePath.find(WAY, from, to, 24);
+        double[] line = SurfacePath.line(faces, SurfacePath.middle(from), SurfacePath.middle(to), 5);
+        return Looks.cord(faces, line, family, 5);
+    }
+
+    @Test
+    void aCordIsThickAndUnbrokenAlongItsLine() throws IOException {
+        for (int family : new int[]{Looks.WEB, Looks.FLESH}) {
+            List<Tile> tiles = wallCord(family);
+            draw(tiles, "cord-" + family);
+            assertEquals(8, tiles.size());
+            for (Tile tile : tiles.subList(1, tiles.size() - 1)) { // it starts and ends in the middle of a face
+                // Every column of texels across the cord's way has some of it, four texels of it at least in most.
+                int thick = 0;
+                for (int u = 0; u < 16; u++) {
+                    int n = 0;
+                    for (int v = 0; v < 16; v++) {
+                        n += tile.has(v * 16 + u) ? 1 : 0;
+                    }
+                    assertTrue(n >= 3, "a column with " + n + " texels of the cord");
+                    thick += n >= 4 ? 1 : 0;
+                }
+                assertTrue(thick >= 12, "thick columns: " + thick);
+            }
+        }
+    }
+
+    @Test
+    void aBoilHasAHotGashInItsMiddle() throws IOException {
+        for (int family : new int[]{Looks.WEB, Looks.FLESH}) {
+            Tile tile = Looks.bud(SurfacePath.face(4, 2, -1, 3), 8, 8, family, 11);
+            int core = 0, flesh = 0;
+            for (int c = 0; c < 256; c++) {
+                core += tile.has(c) && tile.role[c] == Tile.CORE ? 1 : 0;
+                flesh += tile.has(c) ? 1 : 0;
+            }
+            assertTrue(core >= 3 && core <= 8, "texels of the gash: " + core);
+            assertTrue(flesh > 60 && flesh < 150, "texels: " + flesh);
+            draw(List.of(tile), "bud-" + family);
+        }
+    }
+
+    @Test
+    void aPlugShutsItsWayWithTheDarkShowingThroughIt() throws IOException {
+        int[] cells = {5, 1, 0, 5, 2, 0, 5, 3, 0, 5, 1, 1, 5, 2, 1, 5, 3, 1};
+        for (int family : new int[]{Looks.WEB, Looks.FLESH}) {
+            List<Tile> tiles = Looks.plug(cells, 5, family, 3);
+            int front = 0, texels = 0;
+            for (Tile tile : tiles) {
+                if (tile.side != 4) {
+                    continue;
+                }
+                front++;
+                for (int c = 0; c < 256; c++) {
+                    texels += tile.has(c) ? 1 : 0;
+                }
+            }
+            assertEquals(6, front);
+            double share = texels / (6 * 256.0);
+            if (family == Looks.FLESH) {
+                assertTrue(share > 0.75 && share < 0.97, "the lobes fill the way but for their seams and hole: " + share);
+            } else {
+                assertTrue(share > 0.12 && share < 0.6, "strands with the dark between them: " + share);
+            }
+            draw(tiles.stream().filter(t -> t.side == 4).toList(), "plug-" + family);
+        }
+    }
+
+    /** The tiles of one plane, from in front. */
+    private static void draw(List<Tile> tiles, String name) throws IOException {
+        double[] p = new double[3];
+        double x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+        for (Tile tile : tiles) {
+            for (int k = 0; k < 4; k++) {
+                tile.point(k % 2 * 16, k / 2 * 16, 0, p);
+                double across = across(tile, p);
+                x0 = Math.min(x0, across);
+                x1 = Math.max(x1, across);
+                y0 = Math.min(y0, p[1]);
+                y1 = Math.max(y1, p[1]);
+            }
+        }
+        int w = (int) Math.round((x1 - x0) * 16), h = (int) Math.round((y1 - y0) * 16), scale = 8;
+        float[][] high = new float[w][h];
+        int[][] rgb = new int[w][h];
+        for (float[] row : high) {
+            java.util.Arrays.fill(row, Float.NaN);
+        }
+        for (Tile tile : tiles) {
+            for (int c = 0; c < 256; c++) {
+                if (!tile.has(c)) {
+                    continue;
+                }
+                tile.point((c & 15) + 0.5, (c >> 4) + 0.5, 0, p);
+                int i = (int) Math.floor((across(tile, p) - x0) * 16), j = (int) Math.floor((y1 - p[1]) * 16);
+                high[i][j] = tile.h[c];
+                int[] colour = COLOUR[tile.role[c]];
+                double tone = 0.85 + 0.3 * tile.n[c];
+                rgb[i][j] = (int) Math.min(255, colour[0] * tone) << 16 | (int) Math.min(255, colour[1] * tone) << 8
+                        | (int) Math.min(255, colour[2] * tone);
+            }
+        }
+        BufferedImage image = new BufferedImage(w * scale, h * scale, BufferedImage.TYPE_INT_RGB);
+        for (int i = 0; i < w; i++) {
+            for (int j = 0; j < h; j++) {
+                int colour = 0x3A3A3E;
+                if (!Float.isNaN(high[i][j])) {
+                    // Lit from the top left: a step up from the texel above or to the left is light, down is shade.
+                    float left = i > 0 && !Float.isNaN(high[i - 1][j]) ? high[i - 1][j] : 0;
+                    float up = j > 0 && !Float.isNaN(high[i][j - 1]) ? high[i][j - 1] : 0;
+                    double tone = 1 + 0.18 * Math.max(-2, Math.min(2, high[i][j] - left + high[i][j] - up));
+                    int c = rgb[i][j];
+                    colour = (int) Math.min(255, (c >> 16 & 255) * tone) << 16 | (int) Math.min(255, (c >> 8 & 255) * tone) << 8
+                            | (int) Math.min(255, (c & 255) * tone);
+                }
+                for (int a = 0; a < scale; a++) {
+                    for (int b = 0; b < scale; b++) {
+                        image.setRGB(i * scale + a, j * scale + b, colour);
+                    }
+                }
+            }
+        }
+        File out = new File("build/parts-preview/" + name + ".png");
+        out.getParentFile().mkdirs();
+        ImageIO.write(image, "png", out);
+    }
+
+    /** How far along its plane a point lies, left to right as seen from in front. */
+    private static double across(Tile tile, double[] p) {
+        return switch (tile.side) {
+            case 3 -> p[0];
+            case 2 -> -p[0];
+            case 4 -> p[2];
+            default -> -p[2];
+        };
+    }
+}
