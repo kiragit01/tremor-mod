@@ -507,8 +507,8 @@ public final class WayPlanner {
 
     /**
      * One try of the way to the node (see the class comment); the way to the {@code slot}th node (from 0): after the
-     * first, on the grid with the ways before dug, aimed round from the first (from the {@value #GAP_FROM}th slot on,
-     * into the widest gap left).
+     * first, on the grid with the ways before dug, aimed round from the first (from slot {@value #GAP_FROM} on, the
+     * fourth way, into the widest gap left).
      */
     private Try tryOfTheWay(int n, int slot) {
         Random r = new Random(LevelNoise.mix(seed + 0x9E3779B97F4A7C15L * (n + 1)));
