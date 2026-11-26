@@ -103,6 +103,9 @@ public final class Wasteland {
     private static final Map<Integer, int[]> lastHole = new java.util.HashMap<>();
     /** The last oil that came for someone outside the ring in each slot, put back to the plain at its next entry. */
     private static final Map<Integer, WastelandScene.Crawl> lastCrawl = new java.util.HashMap<>();
+    /** Each player's last visit's ground, so that the next one differs; and the ground every visit has, if set (-1: none). */
+    private static final Map<UUID, Integer> lastGround = new java.util.HashMap<>();
+    private static int ground = -1;
 
     /**
      * What belongs to one member of a run, apart from the run's own scene (the wave, the way out, the seed): who they
@@ -163,6 +166,8 @@ public final class Wasteland {
         boolean holePending;
         /** Pieces of the player's own world for the mirage ({@link Mirage}), cut as they were taken. */
         final tremor.network.TremorMiragePayload mirage;
+        /** The visit's ground, its biome ({@link TremorWastelandPayload#GROUND_PETALS} and on), drawn by the client. */
+        int ground;
 
         /** The same stage again, from its start: the same way home, the same wave. */
         Event(Event old) {
@@ -174,6 +179,7 @@ public final class Wasteland {
             arriveYaw = old.arriveYaw;
             toDepth = old.toDepth;
             mirage = old.mirage;
+            ground = old.ground;
         }
 
         Event(ServerPlayer p, TrialRuns.Run run, long seed) {
@@ -184,6 +190,7 @@ public final class Wasteland {
             dropAt = DROP_MIN + random.nextDouble() * (DROP_MAX - DROP_MIN);
             waveAngle = random.nextDouble() * 2 * Math.PI;
             arriveYaw = random.nextFloat() * 360 - 180;
+            ground = random.nextInt(TremorWastelandPayload.GROUNDS);
             mirage = Mirage.cut(p.serverLevel(), p.position(), seed); // still where they are taken, its chunks loaded
         }
 
@@ -301,6 +308,11 @@ public final class Wasteland {
                 .then(Commands.literal("beyond").executes(Wasteland::beyondCommand))
                 .then(Commands.literal("beach").executes(Wasteland::beachCommand))
                 .then(Commands.literal("status").executes(Wasteland::statusCommand))
+                .then(Commands.literal("ground")
+                        .then(Commands.literal("any").executes(ctx -> groundCommand(ctx, -1)))
+                        .then(Commands.literal("petals").executes(ctx -> groundCommand(ctx, TremorWastelandPayload.GROUND_PETALS)))
+                        .then(Commands.literal("ash").executes(ctx -> groundCommand(ctx, TremorWastelandPayload.GROUND_ASH)))
+                        .then(Commands.literal("dried").executes(ctx -> groundCommand(ctx, TremorWastelandPayload.GROUND_DRIED))))
                 .then(Commands.literal("check").executes(ctx -> checkCommand(ctx, 80))
                         .then(Commands.argument("radius", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 200))
                                 .executes(ctx -> checkCommand(ctx, com.mojang.brigadier.arguments.IntegerArgumentType
@@ -332,6 +344,18 @@ public final class Wasteland {
         int cx = hole ? e.holeX : player.getBlockX(), cz = hole ? e.holeZ : player.getBlockZ();
         String text = "Wasteland check: " + WastelandScene.check(level, cx, cz, radius, 2);
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    /** {@code /tremor wasteland ground <any|petals|ash|dried>}: the ground of every visit from now on (any: each its own). */
+    private static int groundCommand(CommandContext<CommandSourceStack> ctx, int to) {
+        ground = to;
+        ctx.getSource().sendSuccess(() -> Component.literal("The wasteland's ground from the next visit on: " + switch (to) {
+            case TremorWastelandPayload.GROUND_PETALS -> "petals";
+            case TremorWastelandPayload.GROUND_ASH -> "ash";
+            case TremorWastelandPayload.GROUND_DRIED -> "the dried bed";
+            default -> "each visit its own";
+        }), false);
         return 1;
     }
 
@@ -377,6 +401,13 @@ public final class Wasteland {
         }
         Event e = new Event(player, run, seed != null ? seed : player.getRandom().nextLong());
         e.toDepth = toDepth;
+        Integer last = lastGround.get(player.getUUID());
+        if (ground >= 0) {
+            e.ground = ground;
+        } else if (seed == null && last != null && last == e.ground) {
+            e.ground = (e.ground + 1) % TremorWastelandPayload.GROUNDS; // a ground other than last time's
+        }
+        lastGround.put(player.getUUID(), e.ground);
         events.put(run.id, e);
         tremor.lair.Lairs.taken(player, toDepth); // a pool of oil stays where they were taken
         tremor.sound.TrialCues.taken(player); // the ground is heard swallowing them
@@ -469,8 +500,8 @@ public final class Wasteland {
         StringBuilder text = new StringBuilder(all.isEmpty() ? "Wasteland: no event" : "");
         for (Event e : all) {
             text.append(text.isEmpty() ? "" : "\n").append(String.format(java.util.Locale.ROOT,
-                    "Wasteland: %s, tick %d, dropAt %.1f, arrival yaw %.0f, wave from yaw %.0f (look there for it), hole at %s,"
-                            + " lid %d cells, front %.1f at %.2f b/s (%s)", e.phase, e.ticks, e.dropAt, e.arriveYaw,
+                    "Wasteland: %s, ground %d, tick %d, dropAt %.1f, arrival yaw %.0f, wave from yaw %.0f (look there for it),"
+                            + " hole at %s, lid %d cells, front %.1f at %.2f b/s (%s)", e.phase, e.ground, e.ticks, e.dropAt, e.arriveYaw,
                     Math.toDegrees(Math.atan2(Math.cos(e.waveAngle), -Math.sin(e.waveAngle))),
                     e.waveStart < 0 ? "not yet" : e.holeX + " " + e.holeZ, e.lid.size(), e.trajectory.travelled(),
                     e.trajectory.speed(), e.run));
@@ -568,6 +599,8 @@ public final class Wasteland {
             }
             player.setDeltaMovement(Vec3.ZERO);
             player.resetFallDistance();
+            // Under the black, before the plain's chunks come: its ground is drawn as this visit's from the first.
+            send(e, player);
             PacketDistributor.sendToPlayer(player, e.mirage);
         } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
             blackout(player, false, FADE_OUT_TICKS);
@@ -780,7 +813,7 @@ public final class Wasteland {
         };
         PacketDistributor.sendToPlayer(player, new TremorWastelandPayload(code, e.waveStart, e.originX, e.originZ,
                 e.dirX, e.dirZ, e.trajectory.travelled(), e.trajectory.speed(), player.level().getGameTime(), e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5, look, chaosTicks,
-                ARRIVE_X + e.run.dx, ARRIVE_Z + e.run.dz));
+                ARRIVE_X + e.run.dx, ARRIVE_Z + e.run.dz, e.ground));
     }
 
     // ---- the end ----

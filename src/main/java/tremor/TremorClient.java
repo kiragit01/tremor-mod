@@ -42,6 +42,7 @@ public final class TremorClient {
         tremor.client.ItemDescriptions.init();
         modBus.addListener(tremor.client.hollow.HollowSky::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.wasteland.WastelandSky::onRegisterDimensionEffects);
+        modBus.addListener(tremor.client.wasteland.WastelandGrounds::onModifyBakingResult);
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterParticles);
         modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
