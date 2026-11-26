@@ -23,6 +23,8 @@ public final class VineStir {
     static final int GAP = 400, GAP_MORE = 400;
     /** A stir happens only on a face this near the camera (blocks), seen at rest. */
     static final double SIGHT = 12;
+    /** The dev's stir now ({@code vine-now}) only this near (blocks), for a close shot. */
+    static final double NOW_SIGHT = 5;
     /** Faces offered in a frame a stir is due in, kept at random as they come, tried in turn. */
     private static final int OFFERS = 16;
     /** The 8 steps on a face's grid, round in order. */
@@ -108,6 +110,9 @@ public final class VineStir {
         double d2 = dx * dx + dy * dy + dz * dz;
         if (d2 > SIGHT * SIGHT || f.cut != 0 || f.dried != 0) {
             return;
+        }
+        if (at && d2 > NOW_SIGHT * NOW_SIGHT) {
+            return; // the dev's stir now: close up
         }
         if (at) { // nearest the middle of the view first, then the rest
             double off = 1 - (dx * lx + dy * ly + dz * lz) / Math.sqrt(d2 + 1e-9);
