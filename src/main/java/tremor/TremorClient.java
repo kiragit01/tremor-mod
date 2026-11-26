@@ -27,6 +27,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.wasteland.ArrivalPetals::onRegisterGuiLayers);
         modBus.addListener(tremor.client.hollow.HollowTimeBar::onRegisterGuiLayers);
         modBus.addListener(tremor.client.MarksCounter::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.depth.SkipMock::onRegisterGuiLayers);
         modBus.addListener(tremor.client.DebugProbeHud::onRegisterGuiLayers);
         modBus.addListener(tremor.client.ProbeTool::onRegisterKeys);
         modBus.addListener(tremor.client.QuicksandRenderer::onRegisterRenderers);
