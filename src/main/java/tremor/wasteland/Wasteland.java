@@ -161,6 +161,8 @@ public final class Wasteland {
         boolean toDepth;
         /** The way out's place is chosen but it has not begun forming yet (its chunks loading). */
         boolean holePending;
+        /** Pieces of the player's own world for the mirage ({@link Mirage}), cut as they were taken. */
+        final tremor.network.TremorMiragePayload mirage;
 
         /** The same stage again, from its start: the same way home, the same wave. */
         Event(Event old) {
@@ -171,6 +173,7 @@ public final class Wasteland {
             waveAngle = old.waveAngle;
             arriveYaw = old.arriveYaw;
             toDepth = old.toDepth;
+            mirage = old.mirage;
         }
 
         Event(ServerPlayer p, TrialRuns.Run run, long seed) {
@@ -181,6 +184,7 @@ public final class Wasteland {
             dropAt = DROP_MIN + random.nextDouble() * (DROP_MAX - DROP_MIN);
             waveAngle = random.nextDouble() * 2 * Math.PI;
             arriveYaw = random.nextFloat() * 360 - 180;
+            mirage = Mirage.cut(p.serverLevel(), p.position(), seed); // still where they are taken, its chunks loaded
         }
 
         /** The wave now, as the player's client draws it around the player. */
@@ -564,6 +568,7 @@ public final class Wasteland {
             }
             player.setDeltaMovement(Vec3.ZERO);
             player.resetFallDistance();
+            PacketDistributor.sendToPlayer(player, e.mirage);
         } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
             blackout(player, false, FADE_OUT_TICKS);
             change(e, player, Phase.CALM);

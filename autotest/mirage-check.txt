@@ -1,0 +1,47 @@
+# The wasteland's mirage (the owner, 2026-11-26): pieces of the player's own world, whole chunks cut round where they
+# are taken, glitching at the sides of the run and beyond the lake once the avalanche begins (upside down, jerking,
+# jumping elsewhere). Taken from the test world's forest (creative: the wave never catches a camera).
+#   m_  the autopilot runs on the way it faces through the calm and then to the light: a shot every second
+#   g_  taken again, standing still once the avalanche has begun: at /tick rate 5 a shot every tick toward the piece
+#       nearest the player, turned to it anew every 40 ticks
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=mirage-check.txt
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 512.5 140 480.5
+waitchunks
+cmd gamemode creative
+wait 100
+cmd tremor wasteland enter 3
+waitfor 400 wasteland: CALM
+cmd tremor depth autopilot run
+every 20 m_
+waitfor 1200 wasteland: WAVE
+waitfor 1400 wasteland: (SINKING|CAUGHT|OUT)
+every 0 m_
+cmd tremor depth autopilot off
+wait 200
+cmd execute in minecraft:overworld run tp @s 512.5 140 480.5
+wait 100
+cmd tremor wasteland enter 3
+waitfor 400 wasteland: CALM
+cmd tremor depth autopilot run
+waitfor 1200 wasteland: WAVE
+cmd tremor depth autopilot off
+release
+wait 90
+lookat mirage
+cmd tick rate 5
+every 1 g_
+wait 40
+lookat mirage
+wait 40
+lookat mirage
+wait 40
+lookat mirage
+wait 40
+every 0 g_
+cmd tick rate 20
+cmd tremor wasteland leave
+wait 60
+quit

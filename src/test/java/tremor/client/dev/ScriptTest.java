@@ -13,6 +13,13 @@ import org.junit.jupiter.api.Test;
 
 class ScriptTest {
     @Test
+    void lookatTakesTheMirage() {
+        Script.Step step = Script.parse(1, "lookat Mirage");
+        assertEquals(Script.Kind.LOOKAT, step.kind());
+        assertEquals("mirage", step.text());
+    }
+
+    @Test
     void fpsAcceptsMultiplesOfTenWithinTheOptionRange() {
         for (int limit : new int[] {10, 60, 140, 250, 260}) {
             Script.Step step = Script.parse(1, "fps " + limit);
