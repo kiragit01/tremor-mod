@@ -87,6 +87,13 @@ public final class LairVeins {
      */
     private static final double OUT_AHEAD = 16;
     private static final int OUT_EVERY = 30;
+    /**
+     * A won lair's web dries away (the owner, 2026-11-26: it stayed round a won lair's mouth for good; let it go bit by
+     * bit): from its farthest strands back toward the heart this many blocks of way a day, strand by strand, so the
+     * mouth's bowl from the strands on the meadow down to where the way goes down in about three days, its throat after
+     * ({@link VeinMesh.Face#dry}; the deep lair, shut and unseen, last, over weeks).
+     */
+    private static final float DRY_PACE = 7;
     /** How far a texel lies out of its face (blocks), more far off, as the lair's stain. */
     private static final float LIFT = 0.003f, LIFT_DISTANCE = 16;
     /** A face is looked at again (is its block there, is it open, what light falls on it) every this many frames. */
@@ -477,7 +484,7 @@ public final class LairVeins {
         boolean any = false;
         for (int i = 0; i < face.texels.length; i++) {
             int t = face.texels[i];
-            if (!face.kept(t)) {
+            if (!face.shows(i)) {
                 continue;
             }
             // How far behind the light's front this texel is (blocks); past the tail it is at rest again.
@@ -529,8 +536,8 @@ public final class LairVeins {
     }
 
     /**
-     * Looks at the face again: is its block there and open, what light falls on it, which of its edges lead onto no web;
-     * whether what is drawn of it changed.
+     * Looks at the face again: is its block there and open, what light falls on it, which of its edges lead onto no web,
+     * how much of it has dried away; whether what is drawn of it changed.
      */
     private static boolean look(ClientLevel level, WorldLairClient.Known known, VeinMesh.Face face,
                                 BlockPos.MutableBlockPos pos) {
@@ -542,11 +549,26 @@ public final class LairVeins {
         face.shown = solid && !level.getBlockState(pos).isSolidRender(level, pos);
         face.light = LevelRenderer.getLightColor(level, pos);
         int cut = face.shown ? cut(level, known, face, pos) : face.cut;
-        boolean changed = face.shown != shown || face.shown && (face.light != light || cut != face.cut);
+        float dry = dry(known, level.getGameTime());
+        boolean dries = face.shown && dry != face.dry && face.dried(dry) != face.dried;
+        boolean changed = face.shown != shown || face.shown && (face.light != light || cut != face.cut || dries);
         if (cut != face.cut) {
             face.cut(cut);
         }
+        if (dries) {
+            face.dry(dry);
+        }
         return changed;
+    }
+
+    /**
+     * How far along the ways from the heart the web of {@code known} has dried back to at game time {@code now}
+     * ({@link #DRY_PACE}; infinite while it is not won).
+     */
+    private static float dry(WorldLairClient.Known known, long now) {
+        VeinMesh mesh = known.veins();
+        return known.wonAt == Long.MIN_VALUE || mesh == null ? Float.POSITIVE_INFINITY
+                : mesh.far - DRY_PACE * Math.max(0, now - known.wonAt) / 24000f;
     }
 
     /** A lair's cells of web, in the order its faces were always drawn in (by x, then y, then z, the parts in turn). */

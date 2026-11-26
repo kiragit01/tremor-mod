@@ -42,6 +42,13 @@ public final class VeinMesh {
          */
         public int cut;
         public int[] restMiddle, restRim;
+        /**
+         * The painter's too, once its lair is won (the owner, 2026-11-26: the web stays round a won lair's mouth for
+         * good): how far along the ways from the heart the web has dried back to (blocks; infinite: not at all), and
+         * how many of its texels that has taken.
+         */
+        public float dry = Float.POSITIVE_INFINITY;
+        public int dried;
         /** How far its air lies from the mouth by the lair's ways (blocks; NaN: no way): the way out runs down it. */
         public float out = Float.NaN;
 
@@ -71,8 +78,43 @@ public final class VeinMesh {
         /** Its strands thinned out toward the edges in {@code cut} (none: as they are). */
         public void cut(int cut) {
             this.cut = cut;
-            restMiddle = cut == 0 ? middle : rects(texels, true, this);
-            restRim = cut == 0 ? rim : rects(texels, false, this);
+            rest();
+        }
+
+        /** Its web dried back to {@code dry} ({@link #dried(float)}). */
+        public void dry(float dry) {
+            this.dry = dry;
+            dried = dried(dry);
+            rest();
+        }
+
+        private void rest() {
+            boolean whole = cut == 0 && dried == 0;
+            restMiddle = whole ? middle : rects(texels, true, this);
+            restRim = whole ? rim : rects(texels, false, this);
+        }
+
+        /** How many of its texels are gone with the web dried back to {@code dry} (as many: the same ones). */
+        public int dried(float dry) {
+            int n = 0;
+            for (int i = 0; i < texels.length; i++) {
+                n += gone(i, dry) ? 1 : 0;
+            }
+            return n;
+        }
+
+        /**
+         * Whether its texel {@code i} has dried away with the web dried back to {@code dry}: within {@link #DRYING}
+         * blocks of way past it fewer the farther, the dark ones first (as at a cut edge), so each strand thins and
+         * breaks up from its far end in, never cut off square.
+         */
+        private boolean gone(int i, float dry) {
+            return VeinWeb.n(texels[i]) <= (arcs[i] - dry) / DRYING; // never while dry is infinite
+        }
+
+        /** Whether its texel {@code i} is drawn: not dried away, nor thinned out at a cut edge ({@link #kept}). */
+        public boolean shows(int i) {
+            return !gone(i, dry) && kept(texels[i]);
         }
 
         /**
@@ -94,11 +136,15 @@ public final class VeinMesh {
 
     /** A strand that leads onto no web thins out over this many texels. */
     static final int TAPER = 4;
+    /** A won lair's web dries away over this many blocks of way behind its drying's front ({@link Face#dry}). */
+    static final float DRYING = 3;
 
     /** The faces by the 16-block cell of the lair they are in ({@link LairShape#key} of the cell), and by their key. */
     public final Map<Long, List<Face>> cells = new HashMap<>();
     private final Map<Long, Face> byKey = new HashMap<>();
     public int faces, texels;
+    /** How far along the ways from the heart its farthest texel lies (blocks): a won lair's web dries back from there. */
+    public float far;
     /** The ways from the mouth through the lair's air ({@link Face#out}): where a player stands on the way out. */
     public PathMap mouth;
 
@@ -117,8 +163,9 @@ public final class VeinMesh {
 
     private static int[] rects(int[] texels, boolean bright, Face cut) {
         int[] rows = new int[16], out = new int[4 * 256];
-        for (int t : texels) {
-            if (bright(t) == bright && (cut == null || cut.kept(t))) {
+        for (int i = 0; i < texels.length; i++) {
+            int t = texels[i];
+            if (bright(t) == bright && (cut == null || cut.shows(i))) {
                 rows[VeinWeb.v(t)] |= 1 << VeinWeb.u(t);
             }
         }
@@ -168,6 +215,7 @@ public final class VeinMesh {
                 mesh.byKey.put(VeinWeb.key(x, y, z, k ^ 1), face);
                 mesh.faces++;
                 mesh.texels += web.texels.length;
+                mesh.far = Math.max(mesh.far, face.most);
             }
         }
         return mesh;

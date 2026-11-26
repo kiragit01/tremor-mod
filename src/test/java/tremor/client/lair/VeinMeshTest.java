@@ -68,6 +68,46 @@ class VeinMeshTest {
     }
 
     @Test
+    void aWonLairsWebDriesAwayFromItsFarEndsInTheDarkTexelsFirst() {
+        LairShape shape = new LairShape(21, 5, 5, 2, 3);
+        VeinMesh mesh = VeinMesh.build(shape, 21);
+        float half = mesh.far / 2;
+        int[] in = new int[2], gone = new int[2];
+        for (List<VeinMesh.Face> list : mesh.cells.values()) {
+            for (VeinMesh.Face face : list) {
+                assertEquals(0, face.dried(mesh.far), "nothing gone the moment it is won");
+                assertEquals(face.texels.length, face.dried(face.least - VeinMesh.DRYING), "all of it once dried past");
+                for (float dry = face.most, was = 0; dry > face.least - VeinMesh.DRYING; dry -= 0.25f) {
+                    assertTrue(face.dried(dry) >= was, "none comes back as it dries on");
+                    was = face.dried(dry);
+                }
+                face.dry(half);
+                int rest = 0, shown = 0;
+                for (int i = 0; i < face.restMiddle.length; i += 4) {
+                    rest += (face.restMiddle[i + 2] - face.restMiddle[i]) * (face.restMiddle[i + 3] - face.restMiddle[i + 1]);
+                }
+                for (int i = 0; i < face.texels.length; i++) {
+                    boolean bright = VeinMesh.bright(face.texels[i]);
+                    shown += face.shows(i) && bright ? 1 : 0;
+                    float x = (face.arcs[i] - half) / VeinMesh.DRYING;
+                    if (x > 0 && x < 1) {
+                        in[bright ? 1 : 0]++;
+                        gone[bright ? 1 : 0] += face.shows(i) ? 0 : 1;
+                    }
+                }
+                assertEquals(shown, rest, "the rest rectangles hold the bright texels still there");
+                // From its far ends in: what lies farther than the drying is bare, what lies nearer whole.
+                assertEquals(face.least > half + VeinMesh.DRYING ? face.texels.length : face.most < half ? 0 : face.dried,
+                        face.dried);
+                face.dry(Float.POSITIVE_INFINITY);
+                assertTrue(face.restMiddle == face.middle && face.restRim == face.rim, "not won: as built");
+            }
+        }
+        double dark = (double) gone[0] / in[0], bright = (double) gone[1] / in[1];
+        assertTrue(dark > 1.5 * bright && bright > 0.05, "the dark texels go first: " + dark + " to " + bright);
+    }
+
+    @Test
     void aStrandLeadingOntoNoWebThinsOutToNothingAtThatEdge() {
         LairShape shape = new LairShape(21, 5, 5, 2, 3);
         VeinMesh mesh = VeinMesh.build(shape, 21);
