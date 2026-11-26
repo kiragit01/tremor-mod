@@ -4,7 +4,7 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class TremorNetwork {
-    private static final String PROTOCOL = "43"; // 43: the Depth's skip key
+    private static final String PROTOCOL = "44"; // 44: the wasteland's sleeping hills
 
     private TremorNetwork() {
     }

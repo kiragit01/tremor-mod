@@ -341,6 +341,8 @@ public final class DeformationRenderer {
     private static final int CRUST_MIN = 1, CRUST_MAX = 4;
     private static final double FLECK = 0.03;
     private static boolean frameOil, frameChaos;
+    /** This frame's wave of the wasteland, or null: its sleeping hills change their blocks at their own pace. */
+    private static tremor.core.shape.FrontField frameFront;
     private static int frameChaosTicks;
     private static long frameTick;
     /**
@@ -926,6 +928,7 @@ public final class DeformationRenderer {
         part = lap("ground", part);
         frameSwallowing = AwakeningGround.swallowing(ground);
         frameWall = ground instanceof tremor.core.shape.FrontField;
+        frameFront = frameWall ? (tremor.core.shape.FrontField) ground : null;
         int look = tremor.client.wasteland.WastelandGround.state().look();
         frameOil = frameWall && look == tremor.network.TremorWastelandPayload.LOOK_OIL;
         frameChaos = frameWall && look == tremor.network.TremorWastelandPayload.LOOK_CHAOS;
@@ -2820,10 +2823,12 @@ public final class DeformationRenderer {
                 if (chaos && layer != RenderType.solid()) {
                     stack = 0; // the pool is all solid: nothing of this column in the other layers
                 }
+                // A sleeping hill's copies change slowly, a shuddering one's frantically (FrontField.churn).
+                double churn = chaos && stack > 0 && frameFront != null ? frameFront.churn(col.cx, col.cz) : 1;
                 for (int k = 0; k < stack; k++) {
                     if (chaos) {
                         double off = col.h - k;
-                        VertexList any = chaosPool.get(chaosPick(col.x, col.z, k));
+                        VertexList any = chaosPool.get(chaosPick(col.x, col.z, k, churn));
                         frameVertices += any.emitCulled(consumer, bx, by + (float) off, bz,
                                 byCamera ? 0 : hiddenOfWall(col, k, off, bx, by + (float) off, bz, true), Column.stackGrow(grow, k));
                         if (byCamera) {
@@ -3186,8 +3191,8 @@ public final class DeformationRenderer {
      * Which block of the chaos pool copy {@code k} (from the top) of a column is now: every copy has its own period,
      * half to one and a half times the chosen one, and its own phase, so they never all change in one tick.
      */
-    private static int chaosPick(int x, int z, int k) {
-        double period = frameChaosTicks * (0.5 + unit(x, z, 1000 + k));
+    private static int chaosPick(int x, int z, int k, double churn) {
+        double period = frameChaosTicks * churn * (0.5 + unit(x, z, 1000 + k));
         long slot = (long) Math.floor((frameTick + period * unit(x, z, 2000 + k)) / period);
         return (int) (unit(x * 31 + (int) slot, z * 17 - (int) (slot >>> 7), 3000 + k) * chaosPool.size());
     }

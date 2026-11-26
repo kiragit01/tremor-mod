@@ -185,6 +185,20 @@ public final class WaveHills {
         return new Frame(age, woke, aimX, aimZ);
     }
 
+    /**
+     * The hills at {@code age} seconds since the wave appeared at game time {@code waveStart}, from what the server
+     * keeps and tells: each one's waking (game time, -1 asleep) and its aim (x then z), as both sides read them.
+     */
+    public Frame frame(double age, long waveStart, long[] wokeAt, double[] aims) {
+        double[] woke = new double[COUNT], ax = new double[COUNT], az = new double[COUNT];
+        for (int i = 0; i < COUNT; i++) {
+            woke[i] = i < wokeAt.length && wokeAt[i] >= 0 ? (wokeAt[i] - waveStart) / 20.0 : Double.NaN;
+            ax[i] = 2 * i + 1 < aims.length ? aims[2 * i] : x(i);
+            az[i] = 2 * i + 1 < aims.length ? aims[2 * i + 1] : z(i);
+        }
+        return frame(age, woke, ax, az);
+    }
+
     /** One frame of the hills: where each stands now, how high and wide, and what it is doing. */
     public final class Frame {
         static final int ASLEEP = 0, SHUDDERING = 1, STRIKING = 2, AWAKE = 3;
@@ -278,6 +292,11 @@ public final class WaveHills {
             return state[i] == ASLEEP;
         }
 
+        /** How near its middle a runner wakes hill {@code i} (blocks). */
+        public double wakeReach(int i) {
+            return WaveHills.this.wakeReach(i);
+        }
+
         /**
          * The sleeping hill a runner at (px, pz) wakes now, or -1: risen, not yet swallowed, and they within its
          * {@link #wakeReach}.
@@ -285,7 +304,7 @@ public final class WaveHills {
         public int wakes(double px, double pz) {
             for (int i = 0; i < COUNT; i++) {
                 if (state[i] == ASLEEP && rising[i] > 0.6 && cover[i] > 0.5
-                        && Math.hypot(px - mx[i], pz - mz[i]) <= wakeReach(hills[i])) {
+                        && Math.hypot(px - mx[i], pz - mz[i]) <= WaveHills.wakeReach(hills[i])) {
                     return i;
                 }
             }
