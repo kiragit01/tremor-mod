@@ -1,0 +1,216 @@
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd fill 296 201 -892 305 206 -880 minecraft:stone
+cmd fill 300 201 -892 301 203 -880 minecraft:air
+cmd give @s minecraft:iron_sword
+cmd tp @s 301.0 201 -888.5 0 0
+wait 20
+waitchunks
+log --- hack
+cmd tremor hollow cut hack 1 11
+look 0 0
+wait 10
+screenshot h_rest
+every 1 h_
+look 8.30 -18.34
+press attack
+wait 2
+release
+wait 10
+look 2.39 -4.85
+press attack
+wait 2
+release
+wait 10
+look -3.58 9.35
+press attack
+wait 2
+release
+wait 10
+look -9.46 21.25
+press attack
+wait 2
+release
+wait 10
+look 0 0
+wait 50
+every 0 -
+screenshot h_torn
+hold forward 40
+screenshot h_through
+cmd tp @s 301.0 201 -888.5 0 0
+wait 5
+log --- vein 21
+cmd tremor hollow cut vein 1 21
+cmd tremor hollow cut points
+wait 30
+screenshot v_rest21
+cmd tp @s 301.0 201 -888.5 0 0
+wait 5
+log --- vein 22
+cmd tremor hollow cut vein 1 22
+cmd tremor hollow cut points
+wait 30
+screenshot v_rest22
+cmd tp @s 301.0 201 -888.5 0 0
+wait 5
+log --- vein 23
+cmd tremor hollow cut vein 1 23
+cmd tremor hollow cut points
+wait 30
+screenshot v_rest23
+cmd tp @s 301.0 201 -888.5 0 0
+wait 5
+log --- vein 24
+cmd tremor hollow cut vein 1 24
+cmd tremor hollow cut points
+wait 30
+screenshot v_rest24
+log --- sweep
+cmd tremor hollow cut sweep 1 31
+wait 10
+every 1 s_
+look 21.60 -0.09
+press attack
+look 20.05 0.17
+look 18.47 0.43
+look 16.87 0.69
+look 15.23 0.96
+look 13.57 1.23
+look 11.89 1.50
+look 10.18 1.78
+look 8.46 2.06
+look 6.72 2.34
+look 4.97 2.62
+look 3.21 2.89
+look 1.44 3.17
+look -0.33 3.44
+look -2.09 3.71
+look -3.86 3.97
+look -5.62 4.23
+look -7.36 4.49
+look -9.10 4.73
+look -10.81 4.97
+look -12.51 5.21
+look -14.19 5.43
+look -15.84 5.65
+look -17.46 5.86
+look -19.06 6.06
+look -20.62 6.26
+look -22.16 6.44
+look -22.62 6.49
+wait 6
+release
+look 0 0
+wait 40
+every 0 -
+screenshot s_torn
+log --- sweep too slow
+cmd tremor hollow cut sweep 1 32
+wait 10
+every 2 w_
+look 21.60 -4.52
+press attack
+look 20.98 -4.44
+look 20.36 -4.35
+look 19.74 -4.27
+look 19.11 -4.18
+look 18.47 -4.10
+look 17.83 -4.01
+look 17.19 -3.92
+look 16.54 -3.83
+look 15.89 -3.74
+look 15.23 -3.64
+look 14.57 -3.55
+look 13.91 -3.45
+look 13.24 -3.36
+look 12.56 -3.26
+look 11.89 -3.16
+look 11.21 -3.07
+look 10.53 -2.97
+look 9.84 -2.86
+look 9.15 -2.76
+look 8.46 -2.66
+look 7.77 -2.56
+look 7.07 -2.45
+look 6.37 -2.35
+look 5.67 -2.24
+look 4.97 -2.14
+look 4.27 -2.03
+look 3.56 -1.93
+look 2.86 -1.82
+look 2.15 -1.71
+look 1.44 -1.60
+look 0.74 -1.49
+look 0.03 -1.38
+look -0.68 -1.28
+look -1.39 -1.17
+look -2.09 -1.06
+look -2.80 -0.95
+look -3.51 -0.84
+look -4.21 -0.73
+look -4.92 -0.62
+look -5.62 -0.51
+look -6.32 -0.40
+look -7.02 -0.29
+look -7.71 -0.19
+look -8.41 -0.08
+look -9.10 0.03
+look -9.79 0.14
+look -10.47 0.24
+look -11.16 0.35
+look -11.83 0.46
+look -12.51 0.56
+look -13.18 0.67
+look -13.85 0.77
+look -14.52 0.87
+look -15.18 0.98
+look -15.84 1.08
+look -16.49 1.18
+look -17.14 1.28
+look -17.78 1.38
+look -18.42 1.48
+look -19.06 1.57
+look -19.69 1.67
+look -20.31 1.76
+look -20.93 1.86
+look -21.55 1.95
+look -22.16 2.04
+look -22.62 2.11
+release
+wait 50
+every 0 -
+log --- a fist
+cmd clear @s
+cmd tremor hollow cut hack 1 12
+wait 10
+every 1 f_
+look -0.00 -0.10
+press attack
+wait 2
+release
+wait 20
+every 0 -
+cmd tremor hollow cut clear
+quit
