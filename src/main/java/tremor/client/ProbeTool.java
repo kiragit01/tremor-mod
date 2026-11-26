@@ -331,6 +331,11 @@ public final class ProbeTool {
                 if (what.startsWith("skip-")) { // the skip button held still at a fill, for stills
                     return tremor.client.depth.SkipButton.dev(what.substring("skip-".length()));
                 }
+                if (what.startsWith("web-edge-")) { // the web's rectangles drawn out past a face's edges, or not
+                    tremor.client.lair.LairVeins.edgeless = what.endsWith("off");
+                    tremor.client.lair.WorldLairClient.layVeinsAgain();
+                    return "probe: the web over the faces' edges " + (what.endsWith("off") ? "off" : "on");
+                }
                 if (what.startsWith("vine-")) { // the web's rare stir, its variants (off until chosen)
                     return tremor.client.lair.VineStir.dev(what.substring("vine-".length()));
                 }

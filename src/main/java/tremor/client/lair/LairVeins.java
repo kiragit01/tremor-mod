@@ -109,6 +109,8 @@ public final class LairVeins {
     private static final double SEE_RATIO = 1.45, SEE_SLACK = 2.5;
 
     private static int frame;
+    /** Tests only ({@code probe web-edge-off}): the rectangles not drawn out past a face's edges, as before. */
+    public static boolean edgeless;
     /** Where the camera looks this frame. */
     private static org.joml.Vector3f look = new org.joml.Vector3f(0, 0, 1);
     private static long logNanos, logMost, logQuads, logFrames;
@@ -816,11 +818,17 @@ public final class LairVeins {
         }
         int g = Math.min(255, Math.round(255 * shade[side] * tone));
         int colour = 0xFF000000 | g << 16 | g << 8 | g;
+        // A rectangle on a face's edge drawn out past it by the lift and a hair: lifted off its face, it would end short
+        // of the next face's round a block's outer edge, and the block's edge showed between them as a dotted line of
+        // bright pixels (round a hollow edge the overhang lies behind the rock). The texture as it is.
+        float over = edgeless ? 0 : off + 0.001f;
         for (int j = 0; j < 4; j++) {
-            float u = (j == 1 || j == 2 ? r[i + 2] : r[i]) / 16f, v = (j >= 2 ? r[i + 3] : r[i + 1]) / 16f;
-            double x = 0.5 + (o[0] + a[0] * u + b[0] * v - 0.5) * grown + nx * off;
-            double y = 0.5 + (o[1] + a[1] * u + b[1] * v - 0.5) * grown + ny * off;
-            double z = 0.5 + (o[2] + a[2] * u + b[2] * v - 0.5) * grown + nz * off;
+            int ru = j == 1 || j == 2 ? r[i + 2] : r[i], rv = j >= 2 ? r[i + 3] : r[i + 1];
+            float u = ru / 16f, v = rv / 16f;
+            float pu = u + (ru == 0 ? -over : ru == 16 ? over : 0), pv = v + (rv == 0 ? -over : rv == 16 ? over : 0);
+            double x = 0.5 + (o[0] + a[0] * pu + b[0] * pv - 0.5) * grown + nx * off;
+            double y = 0.5 + (o[1] + a[1] * pu + b[1] * pv - 0.5) * grown + ny * off;
+            double z = 0.5 + (o[2] + a[2] * pu + b[2] * pv - 0.5) * grown + nz * off;
             out.addVertex((float) (ox + x), (float) (oy + y), (float) (oz + z), colour, sprite.getU(u), sprite.getV(v),
                     OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
         }
