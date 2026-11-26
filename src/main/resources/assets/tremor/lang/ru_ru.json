@@ -102,7 +102,7 @@
   "tremor.configuration.effects.rippleAmplitude": "Высота ряби",
   "tremor.configuration.effects.rippleDust": "Пыль от ряби",
   "tremor.configuration.effects.hollowFogDistance": "Дальность тумана в изнанке",
-  "tremor.configuration.effects.hollowSigns": "Приметы пути в изнанке",
+  "tremor.configuration.effects.hollowSigns": "Приметы пути в изнанке (выкл.: старая изнанка, вся земля движется от ударов)",
   "tremor.configuration.effects.hollowPulsePaint": "Свет удара, нарисованный на полу",
   "tremor.configuration.effects.hollowWave": "Волна земли по ходам",
   "tremor.configuration.effects.hollowVein": "Сплетения существа по ходам",

@@ -102,7 +102,7 @@
   "tremor.configuration.effects.rippleAmplitude": "Ripple height",
   "tremor.configuration.effects.rippleDust": "Ripple dust",
   "tremor.configuration.effects.hollowFogDistance": "Fog distance in the hollow",
-  "tremor.configuration.effects.hollowSigns": "Signs of the way in the hollow",
+  "tremor.configuration.effects.hollowSigns": "Signs of the way in the hollow (off: the old hollow, all the ground moves with each beat)",
   "tremor.configuration.effects.hollowPulsePaint": "The beat's light painted on the floor",
   "tremor.configuration.effects.hollowWave": "The wave of the ground along the passages",
   "tremor.configuration.effects.hollowVein": "The creature's web in the passages",

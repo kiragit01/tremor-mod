@@ -1381,7 +1381,8 @@ public final class TremorConfig {
                     .defineInRange("hollowFogDistance", 5.5, 2.0, 32.0);
             hollowSigns = b.comment("In the hollow, signs of the ways out for one who pays attention: the beats of the",
                             "node run along the passages from it (walk against them to reach it), and the dust drifts",
-                            "into the mouth of the escape tunnel on a faint draught")
+                            "into the mouth of the escape tunnel on a faint draught. Off: the hollow as it was before",
+                            "2.0, every beat's ring moving all the ground round straight out from its heart")
                     .translation(KEY + "effects.hollowSigns").define("hollowSigns", true);
             hollowPulsePaint = b.comment("With the signs on, each beat's light is also painted on the floor of the passages",
                             "as red pixels (off: the wave of the ground alone shows the way)")
