@@ -119,6 +119,18 @@ class TrialToneTest {
     }
 
     @Test
+    void aLairInTheWorldIsHeardSlightlyOverItsReach() {
+        // Whole inside it, gone as far out as the game's music is off by it, never a step between.
+        assertEquals(TrialTone.WORLD_LAIR_SHARE * TrialTone.lair(0, 0, 0, 0), TrialTone.worldLair(0, 0, 0), 1e-12);
+        assertEquals(0, TrialTone.worldLair(TrialTone.WORLD_LAIR_REACH, 0, 0));
+        fallsAway("a lair in the world", d -> TrialTone.worldLair(d, 4, 1), 40, 0.02);
+        // Quieter than the home lair; heard asleep, louder in its raid, never silent drawn in.
+        assertTrue(TrialTone.worldLair(0, 4, 1) < TrialTone.lair(0, 0, 4, 1));
+        assertTrue(TrialTone.worldLair(3, 2, 0) > TrialTone.worldLair(3, 0, 0));
+        assertTrue(TrialTone.worldLair(3, 0, -1) > 0.05);
+    }
+
+    @Test
     void theBodyTellsOfTheAir() {
         assertEquals(TrialTone.HEART_SLOW, TrialTone.heartTicks(TrialTone.HEART_FROM));
         assertEquals(TrialTone.HEART_FAST, TrialTone.heartTicks(0));

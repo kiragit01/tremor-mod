@@ -120,6 +120,12 @@ public final class WorldLairClient {
             return veins;
         }
 
+        /** The box the lair's air fills, in the world. */
+        AABB box() {
+            LairShape s = shape();
+            return new AABB(x + s.min[0], y + s.min[1], z + s.min[2], x + s.max[0] + 1, y + s.max[1] + 1, z + s.max[2] + 1);
+        }
+
         /** Whether {@code px, py, pz} is within {@code reach} blocks of the box the lair's air fills. */
         boolean near(double px, double py, double pz, double reach) {
             LairShape s = shape();

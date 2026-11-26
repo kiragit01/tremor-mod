@@ -33,6 +33,11 @@ final class TrialTone {
     static final int GULP_FAR = 200, GULP_NEAR = 70;
     /** A lair is heard this far beyond its black. */
     static final double LAIR_BEYOND = 40;
+    /**
+     * A lair in the world is heard this far out of the box its air fills, as far as the game's music is off by it
+     * ({@link WorldSilence}), at this share of the home lair's loudness (the owner, 2026-11-24: "слегка").
+     */
+    static final double WORLD_LAIR_REACH = 24, WORLD_LAIR_SHARE = 0.5;
     /** The heart is heard from this share of the air left, beating this slow there and this fast with none (ticks). */
     static final double HEART_FROM = 0.3;
     static final int HEART_SLOW = 22, HEART_FAST = 11;
@@ -138,6 +143,15 @@ final class TrialTone {
         double near = smooth(1 - (distance - radius) / LAIR_BEYOND);
         double grown = Math.min(1, 0.55 + 0.15 * stage);
         return near * grown * (0.7 + 0.3 * Math.max(-1, Math.min(1, breath)));
+    }
+
+    /**
+     * A lair in the world, the listener {@code off} blocks out of the box its air fills (0 inside): whole inside it,
+     * dying away over {@link #WORLD_LAIR_REACH} out of it; as the home lair by its heart's stage (0 asleep, up in its
+     * raid) and breath, at {@link #WORLD_LAIR_SHARE} of it.
+     */
+    static double worldLair(double off, int stage, double breath) {
+        return WORLD_LAIR_SHARE * smooth(1 - off / WORLD_LAIR_REACH) * lair(0, 0, stage, breath);
     }
 
     /** A lair's pitch: lower the further it has grown, a hair up and down with its breath. */
