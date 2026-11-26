@@ -548,13 +548,29 @@ public final class WorldLairs {
     }
 
     /**
+     * The oil as blots painted over the world's own rock, not as oiled stone (the owner, 2026-11-26: the black blocks
+     * looked like a new block, "one keeps wanting to mine it, and it is plain stone", wrong sounds; he liked the dark
+     * zones, so the oil in blots instead): the carving leaves a lair's rock the world's own and seals and the closing
+     * fills with the ground's own rock, the clients paint the oil's zones over it ({@code tremor.client.lair.LairBlots}).
+     * Off ({@code probe blots-off}, a dev switch for his look side by side): oiled stone as before. Lairs made before
+     * keep the stone they have either way. Set on the client's thread in a game of one, read on the server's.
+     */
+    public static volatile boolean blots = true;
+
+    /** The ground's own rock beside {@code pos} to seal or fill it with, or the oiled stone with {@link #blots} off. */
+    static BlockState sealing(net.minecraft.world.level.LevelReader level, BlockPos pos) {
+        return blots ? ground(level, pos) : TremorBlocks.OILED_STONE.get().defaultBlockState();
+    }
+
+    /**
      * What a cell of a lair's walls ({@code wall}) or of its seal round them becomes as it forms, or null: it stays as
      * it is. Under the mouth's level its rock is whole and its own (the owner, 2026-11-21): the world's cave or ravine
      * air there, water or lava, and what of the world is not a whole block (a plant, pointed dripstone, moss, lichen, a
      * vine, a cobweb: left in its walls they stood stuck in them) is built up with the ground's own block beside it; of
      * the walls themselves, what would flow or fall in and the floor under its air are sealed with oiled stone, and the
-     * rest is the ground as it was, black where the oil has soaked it. Never what the player made, nor a thing that
-     * holds things (not {@link #natural}). {@code LairStructure} carves by the same rule.
+     * rest is the ground as it was, black where the oil has soaked it. With {@link #blots} on, no oiled stone: what is
+     * sealed is the ground's own rock, the soaked rock stays as it was, and the clients paint the oil over it. Never what
+     * the player made, nor a thing that holds things (not {@link #natural}). {@code LairStructure} carves by the same rule.
      */
     static BlockState seal(net.minecraft.world.level.LevelReader level, BlockPos pos, BlockState was, LairShape shape,
                            long seed, int[] c, int zone, boolean wall) {
@@ -571,9 +587,10 @@ public final class WorldLairs {
         }
         boolean floor = shape.air(c[0], c[1] + 1, c[2]);
         if (wet || falling || under && loose && floor) {
-            return oiled;
+            return sealing(level, pos);
         }
-        boolean soaked = !was.is(TremorBlocks.OILED_STONE.get()) && oiled(shape, seed, c[0], c[1], c[2], zone, floor);
+        boolean soaked = !blots && !was.is(TremorBlocks.OILED_STONE.get())
+                && oiled(shape, seed, c[0], c[1], c[2], zone, floor);
         if (under && loose) {
             return soaked ? oiled : ground(level, pos);
         }
@@ -610,23 +627,9 @@ public final class WorldLairs {
      * at the mouth (its stain is the painter's).
      */
     static boolean oiled(LairShape shape, long seed, int x, int y, int z, int zone, boolean floor) {
-        double share;
-        if (zone == LairShape.HEART) {
-            // Read in the heart's light: its floor is the ground's own stuff with the oil in ragged stains on it (all
-            // black, it showed nothing however bright the heart), black only at the mound's foot; the walls darker,
-            // the dome over them black.
-            int over = y - shape.heart.floorAt(x, z);
-            share = floor ? Math.hypot(x - shape.heart.x, z - shape.heart.z) < 2.2 ? 1 : 0.34 : over <= 2 ? 0.62 : 0.92;
-        } else {
-            double deep = 1 - zone / (double) shape.route.size(); // 1 by the heart, 0 at the mouth
-            share = zone >= shape.route.size() - 12 ? 0 : floor ? 0.08 + 0.3 * deep : 0.15 + 0.6 * deep;
-        }
-        if (share <= 0 || share >= 1) {
-            return share >= 1;
-        }
-        // Patches a few blocks across, their edges ragged cell by cell.
-        double n = noise(seed, x / 3.3, y / 2.6, z / 3.3) + (unit(seed, x, y, z) - 0.5) * 0.14;
-        return n < 0.5 + (share - 0.5) * 0.8;
+        // Read in the heart's light: its floor is the ground's own stuff with the oil in ragged stains on it (all black,
+        // it showed nothing however bright the heart). The rule is the core's: the clients paint its zones as blots.
+        return tremor.core.lair.LairOil.oiled(shape, seed, x, y, z, zone, floor);
     }
 
     /** A number 0..1 of its own for the cell {@code x, y, z}. */
@@ -1250,7 +1253,7 @@ public final class WorldLairs {
         }
         boolean few = open.isEmpty();
         for (BlockPos pos : few ? List.<BlockPos>of() : inlets) {
-            level.setBlock(pos, TremorBlocks.OILED_STONE.get().defaultBlockState(), Block.UPDATE_ALL);
+            level.setBlock(pos, sealing(level, pos), Block.UPDATE_ALL);
         }
         // A small body goes whole, its stream outside too: left to recede, a stream of 100 blocks still ran down the way
         // 45 s on (20261004 B again).
@@ -2751,7 +2754,7 @@ public final class WorldLairs {
      */
     static void slide(ServerLevel level, BlockPos pos, long now, boolean heals, boolean top, double scarred, boolean slow) {
         net.minecraft.core.Direction from = null;
-        BlockState state = TremorBlocks.OILED_STONE.get().defaultBlockState();
+        BlockState state = sealing(level, pos); // with no whole block beside it, the rock of its depth (or oiled stone)
         boolean scar = !heals || (top ? level.random.nextDouble() < scarred : level.random.nextInt(4) == 0);
         if (heals && top) {
             // The top grows over from the rim, whatever closed under it: the nearest of the ground's own blocks
@@ -2776,8 +2779,9 @@ public final class WorldLairs {
                     net.minecraft.core.Direction.DOWN, net.minecraft.core.Direction.UP}) {
                 BlockPos n = pos.relative(d);
                 BlockState there = level.getBlockState(n);
+                // Never the oiled stone while the oil is painted (blots): copied off the socket's mound, it came back.
                 if (there.isCollisionShapeFullBlock(level, n) && !there.hasBlockEntity() && natural(there) && !there.isAir()
-                        && (pass == 1 || !there.is(TremorBlocks.OILED_STONE.get()))) {
+                        && (pass == 1 && !blots || !there.is(TremorBlocks.OILED_STONE.get()))) {
                     from = d;
                     // Dirt, not grass: a display draws grass in the default green, not the place's, and it would change
                     // colour as the real block comes; the meadow's grass grows back over the dirt by itself.
@@ -3137,7 +3141,9 @@ public final class WorldLairs {
         }
         int seeps = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int i = 0; i < SEEP_TRIES && seeps < SEEPS; i++) {
+        // No seeps while the oil is painted (blots): they were the same oiled stone, and the clients do not know where
+        // in the world's caves they would lie to paint them.
+        for (int i = 0; !blots && i < SEEP_TRIES && seeps < SEEPS; i++) {
             LairShape.Chamber cave = shape.chambers.get(random.nextInt(shape.chambers.size()));
             int box = cave.radius + 24;
             int dx = cave.x + random.nextInt(2 * box + 1) - box, dz = cave.z + random.nextInt(2 * box + 1) - box,
@@ -4042,15 +4048,16 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{} restored by command", lair.id);
     }
 
-    /** The ground's own block beside {@code pos} to fill it with (whole, of the lair's ground), else the oiled stone. */
+    /** The ground's own block beside {@code pos} to fill it with (whole, of the lair's ground), else {@link #sealing}. */
     static BlockState beside(ServerLevel level, BlockPos pos) {
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             BlockState there = level.getBlockState(pos.relative(d));
-            if (!there.isAir() && natural(there) && there.isCollisionShapeFullBlock(level, pos.relative(d))) {
+            if (!there.isAir() && natural(there) && there.isCollisionShapeFullBlock(level, pos.relative(d))
+                    && !(blots && there.is(TremorBlocks.OILED_STONE.get()))) {
                 return there;
             }
         }
-        return TremorBlocks.OILED_STONE.get().defaultBlockState();
+        return sealing(level, pos);
     }
 
     /**

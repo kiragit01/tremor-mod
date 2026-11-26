@@ -95,8 +95,13 @@ public final class LairPaint {
     /** A lair farther than this from the camera (blocks, across, past its radius) is not drawn. */
     private static final double FAR = 224;
     private static final int NONE = Integer.MIN_VALUE;
-    /** A side face of its column's top block: its upper edge meets the top face. */
-    private static final int TOPMOST = 1 << 8;
+    /**
+     * A side face of its column's top block: its upper edge meets the top face. Over it in a side face's word, from
+     * {@link #OUTER} on: which of its edges are outer edges of its block (bits as {@link #ROUND}'s).
+     */
+    private static final int TOPMOST = 1 << 8, OUTER = 9;
+    /** The black is drawn this much (blocks) over the edges of its runs inside a face: far under a pixel. */
+    private static final float HAIR = 0.001f;
     /**
      * Which edges of a run are drawn out past their face's edge by the run's own lift, so that two faces meeting at
      * a corner (each drawn a hair off its block) leave no line of the bare block between them: at the low and the
@@ -331,8 +336,11 @@ public final class LairPaint {
             if (f != null && f.n[BLACK] + f.n[SOAK] + f.n[WET] > 0) {
                 emit(out, m, level, f, BLACK, x, y, z, d, 1, k.sides[6 * n + 4], k.sides[6 * n + 5], ROUND, cam, sprite,
                         pos);
+                // The wet tones drawn out round every outer edge of the block (not only its top's): round the corner
+                // of two side faces and under a ledge, each a hair off its own plane, the bare block's edge showed
+                // between them in a dotted line (the owner, 2026-11-27).
                 keep(f, x, y, z, d, 1, k.sides[6 * n + 4], k.sides[6 * n + 5],
-                        (k.sides[6 * n + 3] & TOPMOST) != 0 ? V_HIGH : 0);
+                        ((k.sides[6 * n + 3] & TOPMOST) != 0 ? V_HIGH : 0) | k.sides[6 * n + 3] >> OUTER & ROUND);
             }
         }
         for (int n = 0; n < k.topCount; n++) {
@@ -614,15 +622,19 @@ public final class LairPaint {
         double ox = x - cam.x, oy = y - cam.y - (d == Direction.UP ? 1 - height : 0), oz = z - cam.z;
         float off = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
         int[] r = face.rects[tone];
+        // The black a hair over its own edges inside the face too: where it meets a run of the wet tones (drawn by
+        // another shader) or another of its own runs ending part way along its side, their edges parted by a hair
+        // and the bare block showed in single pixels along them.
+        float hair = tone == BLACK ? HAIR : 0;
         for (int n = 0; n < face.n[tone]; n++) {
             int r0 = Math.max(v0, r[4 * n + 1]), r1 = Math.min(v1, r[4 * n + 3]);
             if (r1 > r0) {
                 // Past the corner by twice the lift: two runs that only met there, each on its own plane, left
                 // pixels of the bare block's edge between them (a thin bright line along a ledge).
-                quad(out, m, f, ox, oy, oz, r[4 * n] == 0 && (round & U_LOW) != 0 ? -2 * off : r[4 * n] / 16f,
-                        r0 == 0 && (round & V_LOW) != 0 ? -2 * off : r0 / 16f,
-                        r[4 * n + 2] == 16 && (round & U_HIGH) != 0 ? 1 + 2 * off : r[4 * n + 2] / 16f,
-                        r1 == 16 && (round & V_HIGH) != 0 ? 1 + 2 * off : r1 / 16f, off, 0, light, STRENGTH[tone],
+                quad(out, m, f, ox, oy, oz, r[4 * n] == 0 && (round & U_LOW) != 0 ? -2 * off : r[4 * n] / 16f - hair,
+                        r0 == 0 && (round & V_LOW) != 0 ? -2 * off : r0 / 16f - hair,
+                        r[4 * n + 2] == 16 && (round & U_HIGH) != 0 ? 1 + 2 * off : r[4 * n + 2] / 16f + hair,
+                        r1 == 16 && (round & V_HIGH) != 0 ? 1 + 2 * off : r1 / 16f + hair, 0, light, STRENGTH[tone],
                         sprite);
             }
         }
@@ -640,15 +652,15 @@ public final class LairPaint {
 
     /**
      * A rectangle on face {@code f} of the voxel at (ox, oy, oz) from the camera, from (u0, v0) to (u1, v1) along the
-     * face's axes (blocks), {@code off} blocks off the face along its normal; the oil's texture taken where it lies on
-     * the face, {@code slide} down its v (a box's side higher than the block), covering what is under it by
-     * {@code strength} (1: the oil itself, opaque). The voxel's place is kept in doubles down to each vertex: two
-     * runs side by side on neighbouring blocks must come out with the very same edge, or pixels of the bare ground
-     * show between them (a thin dotted line across level ground).
+     * face's axes (blocks), lifted off the face along its normal ({@link #LIFT}, more far off); the oil's texture taken
+     * where it lies on the face, {@code slide} down its v (a box's side higher than the block), covering what is under
+     * it by {@code strength} (1: the oil itself, opaque). The voxel's place is kept in doubles down to each vertex,
+     * and each corner is lifted by its own distance, not by its face's: two runs side by side on neighbouring blocks
+     * must come out with the very same edge, or pixels of the bare ground show between them (a thin dotted line across
+     * level ground; past 16 blocks, faces lifted each by its own distance parted along every edge of the blocks).
      */
     private static void quad(VertexConsumer out, Matrix4f m, int f, double ox, double oy, double oz, float u0, float v0,
-                             float u1, float v1, float off, float slide, int light, float strength,
-                             TextureAtlasSprite sprite) {
+                             float u1, float v1, float slide, int light, float strength, TextureAtlasSprite sprite) {
         int[] o = SwallowBlots.ORIGIN[f], a = SwallowBlots.AXIS_U[f], b = SwallowBlots.AXIS_V[f];
         Direction d = Direction.from3DDataValue(f);
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
@@ -657,12 +669,13 @@ public final class LairPaint {
         for (int j = 0; j < 4; j++) {
             // Counter-clockwise seen from outside, as the belly's stain.
             float ca = j == 1 || j == 2 ? u1 : u0, cb = j >= 2 ? v1 : v0;
+            double px = ox + o[0] + a[0] * ca + b[0] * cb, py = oy + o[1] + a[1] * ca + b[1] * cb;
+            double pz = oz + o[2] + a[2] * ca + b[2] * cb;
+            float off = LIFT * Math.max(1f, (float) Math.sqrt(px * px + py * py + pz * pz) / LIFT_DISTANCE);
             // The texture never off its sprite, however far past the face's edge a run is drawn out, nor on its
             // very edge: there a pixel now and then took the sprite beside it in the atlas, and a run drawn out past
             // a ledge showed a thin bright line of some other texture along it.
-            out.addVertex(m, (float) (ox + o[0] + a[0] * ca + b[0] * cb + nx * off),
-                            (float) (oy + o[1] + a[1] * ca + b[1] * cb + ny * off),
-                            (float) (oz + o[2] + a[2] * ca + b[2] * cb + nz * off)).setColor(colour)
+            out.addVertex(m, (float) (px + nx * off), (float) (py + ny * off), (float) (pz + nz * off)).setColor(colour)
                     .setUv(sprite.getU(Mth.clamp(ca, INSET, 1 - INSET)),
                             sprite.getV(1 - Mth.clamp(cb - slide, INSET, 1 - INSET)))
                     .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);
@@ -736,7 +749,7 @@ public final class LairPaint {
                     if (own == 0 || other >= own) {
                         break; // nothing of the column here, or its neighbour hides it from here down
                     }
-                    side(k, x, y, z, d, down == 0, other, own);
+                    side(k, level, x, y, z, d, down == 0, other, own);
                     if (down == 0) {
                         k.edges[n] |= (byte) edge(d);
                     }
@@ -749,7 +762,7 @@ public final class LairPaint {
                     for (int w = Math.min(y - 1, k.ground[o] + UP); w > k.ground[o]; w--) {
                         float own = top(level, x, w, z, pos), there = top(level, x + d.getStepX(), w, z + d.getStepZ(), pos);
                         if (own > there) {
-                            side(k, x, w, z, d, top(level, x, w + 1, z, pos) == 0, there, own);
+                            side(k, level, x, w, z, d, top(level, x, w + 1, z, pos) == 0, there, own);
                         }
                     }
                 }
@@ -768,14 +781,14 @@ public final class LairPaint {
                 for (Direction d : Direction.Plane.HORIZONTAL) {
                     float other = top(level, x + d.getStepX(), y, z + d.getStepZ(), pos);
                     if (other < own) {
-                        side(k, x, y, z, d, open, other, own);
+                        side(k, level, x, y, z, d, open, other, own);
                         round |= edge(d);
                     }
                 }
                 if (own == 1 && top(level, x, y - 1, z, pos) == 0) {
                     // Its underside over the air too (the owner, 2026-11-22: under a ledge the bare block showed, cut off
                     // square where its painted sides ended).
-                    side(k, x, y, z, Direction.DOWN, false, 0, 1);
+                    side(k, level, x, y, z, Direction.DOWN, false, 0, 1);
                 }
                 if (open && k.laid.add(face(x, y, z, Direction.UP))) {
                     if (5 * k.topCount + 5 > k.tops.length) {
@@ -825,8 +838,12 @@ public final class LairPaint {
         return BlockPos.asLong(x, y, z) ^ (long) d.ordinal() << 61;
     }
 
-    /** A side face open to the air, rows {@code other..own} of it ({@code topmost}: its upper edge meets a top face). */
-    private static void side(Kept k, int x, int y, int z, Direction d, boolean topmost, float other, float own) {
+    /**
+     * A side face open to the air, rows {@code other..own} of it ({@code topmost}: its upper edge meets a top face), with
+     * which of its edges are outer edges of its block ({@link #outer}).
+     */
+    private static void side(Kept k, ClientLevel level, int x, int y, int z, Direction d, boolean topmost, float other,
+                             float own) {
         if (!k.laid.add(face(x, y, z, d))) {
             return;
         }
@@ -837,10 +854,27 @@ public final class LairPaint {
         k.sides[at] = x;
         k.sides[at + 1] = y;
         k.sides[at + 2] = z;
-        k.sides[at + 3] = d.get3DDataValue() | (topmost ? TOPMOST : 0);
+        k.sides[at + 3] = d.get3DDataValue() | (topmost ? TOPMOST : 0) | outer(level, x, y, z, d) << OUTER;
         k.sides[at + 4] = Math.round(other * 16);
         k.sides[at + 5] = Math.round(own * 16);
     }
+
+    /**
+     * Which edges of face {@code d} of the voxel (x, y, z) are outer edges of its block (bits as {@link #ROUND}'s): beyond
+     * the edge the voxel is no whole block of ground, so the block's face that way is open too and the paint on this
+     * face must go on round the edge.
+     */
+    private static int outer(ClientLevel level, int x, int y, int z, Direction d) {
+        int f = d.ordinal(), bits = 0;
+        for (int e = 0; e < 4; e++) {
+            int[] axis = e < 2 ? SwallowBlots.AXIS_U[f] : SwallowBlots.AXIS_V[f];
+            int sign = e % 2 == 0 ? -1 : 1;
+            bits |= top(level, x + sign * axis[0], y + sign * axis[1], z + sign * axis[2], OUTER_POS) < 1 ? 1 << e : 0;
+        }
+        return bits;
+    }
+
+    private static final BlockPos.MutableBlockPos OUTER_POS = new BlockPos.MutableBlockPos();
 
     /** The edge of a top face over its side face {@code d}: its u runs along z, its v along x. */
     private static int edge(Direction d) {
