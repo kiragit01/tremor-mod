@@ -46,6 +46,15 @@ public final class TrapRules {
     public static final int LIFT = 26, HANG = 4, FALL = 2, SETTLE = 2, CLICK = 5;
     /** From a stroke's start to its blow (ticks). */
     public static final int BLOW = LIFT + HANG + FALL;
+    /**
+     * A thumper beating on without a break this long (ticks: 3 minutes) calls a tremor up out of the ground every
+     * {@link #CALL_EVERY} ticks (2 minutes), {@link #CALL_LEAST}..{@link #CALL_MOST} blocks off, as long as the level
+     * holds fewer than it may (the owner, 2026-11-22: so that there is no reason to leave it on for good, a farm).
+     */
+    public static final int CALL_AFTER = 3 * 60 * 20, CALL_EVERY = 2 * 60 * 20;
+    public static final double CALL_LEAST = 28, CALL_MOST = 40;
+    /** Strokes this far apart (ticks) or nearer are one beating on; a longer gap starts it anew. */
+    public static final int CALL_GAP = 60;
     /** How high the collar lifts, and how far under its rest the blow drives it (model pixels). */
     static final double TRAVEL = 8, SINK = 2;
 

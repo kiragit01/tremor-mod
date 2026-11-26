@@ -144,6 +144,32 @@ public final class ThumperBlock extends Block implements EntityBlock {
         PacketDistributor.sendToPlayersNear(level, null, foot.x(), foot.y(), foot.z(), RING_REACH,
                 new TremorStepRipplePayload(THUMP_RING, foot, level.getGameTime(), 1));
         tremor.entity.Traps.struck(level, pos);
+        if (level.getBlockEntity(pos) instanceof ThumperBlockEntity thumper && thumper.calls(level.getGameTime())) {
+            call(level, pos, random);
+        }
+    }
+
+    /**
+     * Beating on for long, it calls a tremor up out of the ground {@link TrapRules#CALL_LEAST} to
+     * {@link TrapRules#CALL_MOST} blocks off, which then hears it as any other does; none past the level's most.
+     */
+    private static void call(ServerLevel level, BlockPos pos, RandomSource random) {
+        if (tremor.entity.TremorManager.runtimes(level).size() >= tremor.config.Difficulty.current()
+                .maxTremors(tremor.config.TremorConfig.COMMON.spawn.maxEntities.get())) {
+            return;
+        }
+        for (int tries = 0; tries < 8; tries++) {
+            double a = random.nextDouble() * Math.PI * 2;
+            double d = TrapRules.CALL_LEAST + random.nextDouble() * (TrapRules.CALL_MOST - TrapRules.CALL_LEAST);
+            BlockPos at = BlockPos.containing(pos.getX() + 0.5 + Math.cos(a) * d, pos.getY(),
+                    pos.getZ() + 0.5 + Math.sin(a) * d);
+            tremor.entity.TremorEntity risen = tremor.entity.TremorManager.spawn(level, at, true, false);
+            if (risen != null) {
+                tremor.Tremor.LOGGER.info("Thumper at {} has beaten on for {} s: it calls tremor #{} up {} blocks off",
+                        pos.toShortString(), TrapRules.CALL_AFTER / 20, risen.instance(), Math.round(d));
+                return;
+            }
+        }
     }
 
     @Override

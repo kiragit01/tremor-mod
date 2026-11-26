@@ -1,0 +1,21 @@
+# 1126e: a thumper beating on for long calls a tremor up out of the ground (the owner, 2026-11-22: so that it is never
+# left on for good): powered for over 3 minutes, the log must show 'it calls tremor #N up'.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=thumper-call.txt -Ptremor_autotest_timeout=1200
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd gamemode creative
+cmd tremor despawn all
+cmd tp @s 500.5 101 500.5 0 0
+wait 40
+waitchunks
+cmd fill 470 90 470 530 99 530 minecraft:stone
+cmd fill 470 100 470 530 100 530 minecraft:grass_block
+cmd fill 470 101 470 530 112 530 minecraft:air
+config spawn.baseChance 0
+cmd setblock 505 101 500 tremor:thumper
+cmd setblock 506 101 500 minecraft:redstone_block
+wait 3900
+screenshot t_after
+quit
