@@ -977,8 +977,9 @@ public final class TremorCommands {
         text.append("\nBehaviour: ").append(runtime.behavior()).append(entity.aiEnabled() ? "" : " (ai off)");
         if (entity.natural()) {
             DespawnClock clock = entity.despawnClock();
-            text.append(String.format(Locale.ROOT, "\nNatural%s; no player near for %.0f of %.0f s, nothing "
-                            + "happening for %.0f of %.0f s", entity.leaving() ? ", leaving" : "", clock.farSeconds(),
+            text.append(String.format(Locale.ROOT, "\nNatural%s%s; no player near for %.0f of %.0f s, nothing "
+                            + "happening for %.0f of %.0f s", entity.young() ? ", young" : "",
+                    entity.leaving() ? ", leaving" : "", clock.farSeconds(),
                     TremorConfig.COMMON.despawnFarSeconds.get(), clock.quietSeconds(),
                     TremorConfig.COMMON.despawnQuietSeconds.get()));
         } else {

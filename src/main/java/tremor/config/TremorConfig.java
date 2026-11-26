@@ -610,6 +610,7 @@ public final class TremorConfig {
         public final ModConfigSpec.IntValue checkIntervalSeconds;
         public final ModConfigSpec.DoubleValue baseChance;
         public final ModConfigSpec.BooleanValue horror;
+        public final ModConfigSpec.BooleanValue smoothStart;
         public final ModConfigSpec.DoubleValue caveMultiplier;
         public final ModConfigSpec.DoubleValue darkMultiplier;
         public final ModConfigSpec.DoubleValue deepMultiplier;
@@ -650,6 +651,13 @@ public final class TremorConfig {
             horror = b.comment("Horror mode, for filming and short play: the entity comes three times as often (the",
                             "chance three times higher, the pauses after it left or went deep a third as long)")
                     .translation(KEY + "spawn.horror").define("horror", false);
+            smoothStart = b.comment("Smooth start of its development: in a young world it appears by itself only near the",
+                            "bottom of the world (on day 0 within 16 blocks of it), and that height rises 16 blocks a",
+                            "day until on day 7 it is grown and appears anywhere. A player above the height it has",
+                            "risen to gets only signs of it: a low rumble from below, and once it is near, the ground",
+                            "trembling underfoot. One that came up for a player down there neither hunts nor strikes",
+                            "anyone above that height. The days are the world's, as F3 shows them")
+                    .translation(KEY + "spawn.smoothStart").define("smoothStart", false);
             caveMultiplier = b.comment("Chance multiplier when the player cannot see the sky (in a cave or under a",
                             "roof; leaves and water are no roof)")
                     .translation(KEY + "spawn.caveMultiplier").defineInRange("caveMultiplier", 2.5, 0.0, 100.0);
