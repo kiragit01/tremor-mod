@@ -101,13 +101,14 @@ public final class SkipMock {
             if (age <= 0) {
                 continue;
             }
-            int whole = 2 + (int) Math.round(2.4 * noise(i * 0.31 + way * 7.7)) + (hash(i, way, 1) % 7 == 0 ? 1 : 0);
+            // One to two pixels out, now and then three (his word: the band came out far too big at two to four).
+            int whole = 1 + (int) Math.round(1.2 * noise(i * 0.31 + way * 7.7)) + (hash(i, way, 1) % 9 == 0 ? 1 : 0);
             int thick = (int) Math.ceil(Math.min(1, age) * whole);
             int px = x + p[0], py = y + p[1], ox = p[2], oy = p[3];
             boolean lit = ox < 0 || oy < 0; // the top and left sides catch the light, the others are in shadow
             if (over) {
-                // Over the cap itself, 0 to 2 pixels in, as it swells: its inner edge ragged too, a dark seam at it.
-                int inner = thick < 2 ? 0 : hash(i, way, 5) % 3;
+                // Over the cap itself, 0 to 1 pixel in, as it swells: its inner edge ragged too, a dark seam at it.
+                int inner = thick < 2 ? 0 : hash(i, way, 5) % 2;
                 for (int k = 0; k < inner + (thick >= 2 ? 1 : 0); k++) {
                     int qx = px - ox * k, qy = py - oy * k;
                     int color = k == inner ? SEAM : FLESH[lit ? 2 + hash(i, way, 6) % 2 : hash(i, way, 6) % 2];
