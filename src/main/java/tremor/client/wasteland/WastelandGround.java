@@ -24,7 +24,8 @@ public final class WastelandGround {
     private static final double PULL_SPEED = 0.25;
     private static final int PULL_EASE_TICKS = 10;
 
-    private static TremorWastelandPayload state = TremorWastelandPayload.INACTIVE;
+    /** Read by the chunks' meshing threads too, for the visit's ground ({@link WastelandGrounds}). */
+    private static volatile TremorWastelandPayload state = TremorWastelandPayload.INACTIVE;
     private static tremor.core.math.Vec3 anchor;
     private static int sinkTicks;
     /**
@@ -56,7 +57,16 @@ public final class WastelandGround {
 
     public static void accept(TremorWastelandPayload payload) {
         boolean same = payload.phase() == state.phase();
+        // Another ground than the one drawn, the event not ending (its end is the way out of this level): the plain
+        // drawn anew in it, under the black of the arrival, the hills' copies of it too.
+        boolean redraw = payload.ground() != state.ground()
+                && (payload.phase() != TremorWastelandPayload.NONE || state.phase() == TremorWastelandPayload.NONE);
         state = payload;
+        Minecraft mc = Minecraft.getInstance();
+        if (redraw && mc.level != null && mc.level.dimension() == Wasteland.KEY) {
+            mc.levelRenderer.allChanged();
+            tremor.client.render.DeformationRenderer.invalidate();
+        }
         follower.report(payload.travelled(), payload.speed(), payload.reportTime() / 20.0);
         if (!same) {
             // Reports of where the wave is come every few ticks in the same phase; only a new phase starts things.

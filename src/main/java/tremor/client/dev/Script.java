@@ -334,15 +334,15 @@ record Script(Path path, List<Step> steps) {
                     yield new Step(line, source, Kind.PITCH, "", 0, 0, pitch, Set.of(), "");
                 }
                 case "lookat" -> {
-                    if (args.length == 1 && args[0].equalsIgnoreCase("tremor")) {
-                        yield Step.of(line, source, Kind.LOOKAT, "tremor", 0);
+                    if (args.length == 1 && (args[0].equalsIgnoreCase("tremor") || args[0].equalsIgnoreCase("mirage"))) {
+                        yield Step.of(line, source, Kind.LOOKAT, args[0].toLowerCase(Locale.ROOT), 0);
                     }
                     if (args.length == 2 && args[0].equalsIgnoreCase("lair") && (args[1].equalsIgnoreCase("in")
                             || args[1].equalsIgnoreCase("out") || args[1].equalsIgnoreCase("off")
                             || args[1].equalsIgnoreCase("mini"))) {
                         yield Step.of(line, source, Kind.LOOKAT, "lair " + args[1].toLowerCase(Locale.ROOT), 0);
                     }
-                    expectArgs(args, 3, 3, "lookat <x> <y> <z> | lookat tremor | lookat lair <in|out|mini|off>");
+                    expectArgs(args, 3, 3, "lookat <x> <y> <z> | lookat tremor | lookat mirage | lookat lair <in|out|mini|off>");
                     for (String a : args) {
                         parseDouble(a);
                     }
