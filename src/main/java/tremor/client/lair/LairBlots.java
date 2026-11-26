@@ -76,6 +76,8 @@ public final class LairBlots {
     private static final float[] STRENGTH = {1, LairRules.SOAKED, LairRules.DAMP};
     /** The oil's texture is taken this far inside its sprite's edges (as the mouth's stain, LairPaint). */
     private static final float INSET = 1 / 256f;
+    /** The black is drawn this much (blocks) over its own edges: far under a pixel (as the mouth's stain's). */
+    private static final float HAIR = 0.001f;
     /** A cell first built where it is seen comes in over this long (ticks). */
     private static final double COME_IN = 20;
     /** A cell is built once the camera is this much farther than {@link #FAR} from it (blocks), one a frame, the nearest first. */
@@ -572,7 +574,7 @@ public final class LairBlots {
                     boolean here = (pass == 0) == (t == 0 && cell.black >= 1) && strength > 0;
                     for (int r = 0; r < face.count[t]; r++, at += 4) {
                         if (here) {
-                            quad(out, face, ox, oy, oz, at, off, strength, builtWith, face.copy);
+                            quad(out, face, ox, oy, oz, at, off, strength, t == 0, builtWith, face.copy);
                             quads++;
                         }
                     }
@@ -624,7 +626,7 @@ public final class LairBlots {
                 nearest.starts[t][i] = quads;
                 int at = 4 * (t == 0 ? 0 : t == 1 ? face.count[0] : face.count[0] + face.count[1]);
                 for (int r = 0; face.shown && r < face.count[t]; r++, at += 4) {
-                    quad(buffer, face, face.x, face.y, face.z, at, LIFT, STRENGTH[t], oil, null);
+                    quad(buffer, face, face.x, face.y, face.z, at, LIFT, STRENGTH[t], t == 0, oil, null);
                     quads++;
                 }
             }
@@ -657,9 +659,11 @@ public final class LairBlots {
      * they lie, covering what is under them by {@code strength}; on the copy of the block if the ground lifts it (null:
      * on the block). Past an outer edge of the block by twice the lift, where the paint goes on round it: two faces each
      * a hair off its own plane left a thin line of the bare block's edge between them (as the mouth's stain, LairPaint).
+     * The {@code black} a hair over its other edges too: where it met the wet tones (drawn by another shader) their
+     * edges parted by a hair, and the bare block showed in single pixels along them (the owner, 2026-11-27).
      */
     private static void quad(VertexConsumer out, Face face, double ox, double oy, double oz, int i, float off,
-                             float strength, TextureAtlasSprite sprite, DeformationRenderer.Copy copy) {
+                             float strength, boolean black, TextureAtlasSprite sprite, DeformationRenderer.Copy copy) {
         int side = face.side, light = face.light;
         int[] r = face.rects, o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
         float nx = VeinWeb.DX[side], ny = VeinWeb.DY[side], nz = VeinWeb.DZ[side], grown = 1;
@@ -671,10 +675,11 @@ public final class LairBlots {
         }
         int g = Math.min(255, Math.round(255 * shade[side]));
         int colour = Math.round(255 * strength) << 24 | g << 16 | g << 8 | g;
-        float u0 = r[i] == 0 && (face.round & 1) != 0 ? -2 * off : r[i] / 16f;
-        float u1 = r[i + 2] == 16 && (face.round & 2) != 0 ? 1 + 2 * off : r[i + 2] / 16f;
-        float v0 = r[i + 1] == 0 && (face.round & 4) != 0 ? -2 * off : r[i + 1] / 16f;
-        float v1 = r[i + 3] == 16 && (face.round & 8) != 0 ? 1 + 2 * off : r[i + 3] / 16f;
+        float hair = black ? HAIR : 0;
+        float u0 = r[i] == 0 && (face.round & 1) != 0 ? -2 * off : r[i] / 16f - hair;
+        float u1 = r[i + 2] == 16 && (face.round & 2) != 0 ? 1 + 2 * off : r[i + 2] / 16f + hair;
+        float v0 = r[i + 1] == 0 && (face.round & 4) != 0 ? -2 * off : r[i + 1] / 16f - hair;
+        float v1 = r[i + 3] == 16 && (face.round & 8) != 0 ? 1 + 2 * off : r[i + 3] / 16f + hair;
         for (int j = 0; j < 4; j++) {
             float u = j == 1 || j == 2 ? u1 : u0, v = j >= 2 ? v1 : v0;
             double x = 0.5 + (o[0] + a[0] * u + b[0] * v - 0.5) * grown + nx * off;
