@@ -129,6 +129,7 @@ public final class LairBar {
             STATES.put(known, state);
         }
         double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        tremor.client.Hints.show(event.getBossEvent().getProgress() <= 0.001F ? "escape" : "raid");
         draw(event.getGuiGraphics(), mc.font, event.getX(), event.getY() - 2 + DOWN, known, state, now,
                 event.getBossEvent().getName(), event.getBossEvent().getProgress() <= 0.001F);
     }

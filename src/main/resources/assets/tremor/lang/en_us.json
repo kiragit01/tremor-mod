@@ -1,4 +1,8 @@
 {
+  "tremor.configuration.effects.hints": "Hints over the hotbar (once a game)",
+  "tremor.hint.hollow": "Find the heart and break it before the earth closes in",
+  "tremor.hint.raid": "Break the cracks on the tentacles with an iron pickaxe or better while the small ones try to mend them",
+  "tremor.hint.escape": "Node in hand, run: the lair closes behind you all the way to the entrance",
   "itemGroup.tremor": "Tremor",
   "tremor.configuration.render.quality": "Quality",
   "tremor.configuration.render.quality.low": "Low",

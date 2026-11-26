@@ -1285,6 +1285,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowPulsePaint;
         public final ModConfigSpec.BooleanValue hollowWave;
         public final ModConfigSpec.BooleanValue hollowVein;
+        public final ModConfigSpec.BooleanValue hints;
         public final ModConfigSpec.EnumValue<GripEnding> gripEnding;
         public final ModConfigSpec.BooleanValue packWaterFog;
         public final ModConfigSpec.DoubleValue rustleVolume;
@@ -1390,6 +1391,9 @@ public final class TremorConfig {
             hollowWave = b.comment("With the signs on, each beat also sends a wave of the ground along the passages",
                             "(the blocks lift and settle as it passes; off: the ground only heaves slowly by itself)")
                     .translation(KEY + "effects.hollowWave").define("hollowWave", false);
+            hints = b.comment("Short hints over the hotbar the first time in a game one meets the hollow, a lair's raid and",
+                            "its escape, for a player who has read nothing about the mod")
+                    .translation(KEY + "effects.hints").define("hints", false);
             hollowVein = b.comment("With the signs on, the creature's web lies over every passage of the hollow, denser",
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")

@@ -1,4 +1,8 @@
 {
+  "tremor.configuration.effects.hints": "Подсказки над хотбаром (один раз за игру)",
+  "tremor.hint.hollow": "Найди и разбей сердце, пока земля не сомкнулась",
+  "tremor.hint.raid": "Ломай трещины на щупальцах киркой не хуже железной, пока мелкие пытаются их чинить",
+  "tremor.hint.escape": "С узлом в руках беги: логово закрывается за тобой до самого входа",
   "itemGroup.tremor": "Тремор",
   "tremor.configuration.render.quality": "Качество",
   "tremor.configuration.render.quality.low": "Низкое",
