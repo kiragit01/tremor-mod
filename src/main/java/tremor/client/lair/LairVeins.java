@@ -367,10 +367,19 @@ public final class LairVeins {
         WorldLairClient.Known known = near;
         LairShape shape = known.shape();
         int lx = px - known.x, ly = py - known.y, lz = pz - known.z;
+        // Under the open sky the lair is seen through its mouth only: the nearest of its air may lie under the ground
+        // there, and walked from that its bowl was all behind rock (the owner, 2026-11-26: from one side of a lair's
+        // bowl its whole web was gone).
+        boolean open = level.canSeeSky(new BlockPos(px, py, pz)) && shape.air(0, 0, 0);
         seeing = CompletableFuture.supplyAsync(() -> {
             int sx = lx, sy = shape.air(lx, ly, lz) ? ly : ly - 1, sz = lz;
             double gap = 0;
-            if (!shape.air(sx, sy, sz)) {
+            if (!shape.air(sx, sy, sz) && open) {
+                sx = 0;
+                sy = 0;
+                sz = 0;
+                gap = Math.sqrt((double) lx * lx + (double) ly * ly + (double) lz * lz);
+            } else if (!shape.air(sx, sy, sz)) {
                 double best = SEE_REACH * SEE_REACH;
                 for (long key : shape.air.keySet()) {
                     int[] c = LairShape.cell(key);
