@@ -1,0 +1,135 @@
+# 1126c (boxes): the same views twice, with the lair's tremor (a_) and after it is gone (b_), to tell whether the
+# small black boxes round the pool are its hill's copies.
+# 1126c: the dark round ball fixed on screen by the creature's oil pools under a shader pack (the owner, 2026-11-22: always
+# where oil puddles are, a lair's after a loss and a generated one, at some spot a round ball shows, maybe only with
+# shaders; it keeps its place on the screen as the camera turns). A home lair's pool on a flat test bed, the camera
+# round it near and far, low and high, in it and looking away (frames p_), the hud off.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_shaders=true -Ptremor_autotest_script=ball-check.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd execute in minecraft:overworld run tp @s 700.5 110 700.5
+wait 60
+waitchunks
+cmd fill 670 90 670 730 99 730 minecraft:stone
+cmd fill 670 100 670 730 100 730 minecraft:grass_block
+cmd fill 670 101 670 730 115 730 minecraft:air
+cmd gamemode creative
+cmd tp @s 700.5 101 700.5 0 0
+wait 10
+cmd tremor lair make 11
+wait 40
+cmd tremor lair grow
+wait 40
+cmd tremor lair grow
+wait 100
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+hud off
+cmd tp @s 700.5 101 700.5 30 20
+wait 40
+screenshot a_in
+cmd tp @s 700.5 101 700.5 200 -5
+wait 20
+screenshot a_in_away
+cmd tp @s 703.3 101 701.7 facing 700.5 100 700.5
+wait 30
+screenshot a_3_0
+cmd tp @s 699.3 101 703.3 facing 700.5 100 700.5
+wait 30
+screenshot a_3_1
+cmd tp @s 697.7 101 699.3 facing 700.5 100 700.5
+wait 30
+screenshot a_3_2
+cmd tp @s 701.7 101 697.7 facing 700.5 100 700.5
+wait 30
+screenshot a_3_3
+cmd tp @s 706.0 101 702.8 facing 700.5 100 700.5
+wait 30
+screenshot a_6_0
+cmd tp @s 698.2 101 706.0 facing 700.5 100 700.5
+wait 30
+screenshot a_6_1
+cmd tp @s 695.0 101 698.2 facing 700.5 100 700.5
+wait 30
+screenshot a_6_2
+cmd tp @s 702.8 101 695.0 facing 700.5 100 700.5
+wait 30
+screenshot a_6_3
+cmd tp @s 709.7 101 704.4 facing 700.5 100 700.5
+wait 30
+screenshot a_10_0
+cmd tp @s 696.6 101 709.7 facing 700.5 100 700.5
+wait 30
+screenshot a_10_1
+cmd tp @s 691.3 101 696.6 facing 700.5 100 700.5
+wait 30
+screenshot a_10_2
+cmd tp @s 704.4 101 691.3 facing 700.5 100 700.5
+wait 30
+screenshot a_10_3
+cmd tp @s 694.5 106 694.5 facing 700.5 100 700.5
+wait 30
+screenshot a_high
+cmd tp @s 697.5 101 697.5 facing 712.5 101 712.5
+wait 30
+screenshot a_edge_across
+cmd tremor despawn all
+wait 100
+cmd tp @s 700.5 101 700.5 30 20
+wait 40
+screenshot b_in
+cmd tp @s 700.5 101 700.5 200 -5
+wait 20
+screenshot b_in_away
+cmd tp @s 703.3 101 701.7 facing 700.5 100 700.5
+wait 30
+screenshot b_3_0
+cmd tp @s 699.3 101 703.3 facing 700.5 100 700.5
+wait 30
+screenshot b_3_1
+cmd tp @s 697.7 101 699.3 facing 700.5 100 700.5
+wait 30
+screenshot b_3_2
+cmd tp @s 701.7 101 697.7 facing 700.5 100 700.5
+wait 30
+screenshot b_3_3
+cmd tp @s 706.0 101 702.8 facing 700.5 100 700.5
+wait 30
+screenshot b_6_0
+cmd tp @s 698.2 101 706.0 facing 700.5 100 700.5
+wait 30
+screenshot b_6_1
+cmd tp @s 695.0 101 698.2 facing 700.5 100 700.5
+wait 30
+screenshot b_6_2
+cmd tp @s 702.8 101 695.0 facing 700.5 100 700.5
+wait 30
+screenshot b_6_3
+cmd tp @s 709.7 101 704.4 facing 700.5 100 700.5
+wait 30
+screenshot b_10_0
+cmd tp @s 696.6 101 709.7 facing 700.5 100 700.5
+wait 30
+screenshot b_10_1
+cmd tp @s 691.3 101 696.6 facing 700.5 100 700.5
+wait 30
+screenshot b_10_2
+cmd tp @s 704.4 101 691.3 facing 700.5 100 700.5
+wait 30
+screenshot b_10_3
+cmd tp @s 694.5 106 694.5 facing 700.5 100 700.5
+wait 30
+screenshot b_high
+cmd tp @s 697.5 101 697.5 facing 712.5 101 712.5
+wait 30
+screenshot b_edge_across
+quit

@@ -24,6 +24,8 @@ import tremor.Tremor;
 public final class TremorItems {
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(Tremor.MODID);
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(Tremor.MODID);
+    private static final DeferredRegister<net.minecraft.world.item.CreativeModeTab> TABS =
+            DeferredRegister.create(net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB, Tremor.MODID);
 
     public static final DeferredItem<Item> SHARD = ITEMS.registerSimpleItem("tremor_shard",
             new Item.Properties().rarity(Rarity.UNCOMMON));
@@ -63,28 +65,42 @@ public final class TremorItems {
     public static final DeferredItem<ResonantHelmetItem> RESONANT_HELMET = ITEMS.registerItem("resonant_helmet",
             ResonantHelmetItem::new, new Item.Properties());
 
+    /**
+     * The mod's own creative tab, all its things in one place, the node too (the owner, 2026-11-26); the debug probe
+     * stays in the operators' tab, as vanilla keeps its debug stick there.
+     */
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.item.CreativeModeTab,
+            net.minecraft.world.item.CreativeModeTab> TAB = TABS.register("tremor", () ->
+            net.minecraft.world.item.CreativeModeTab.builder()
+                    .title(net.minecraft.network.chat.Component.translatable("itemGroup.tremor"))
+                    .icon(() -> new net.minecraft.world.item.ItemStack(SHARD.get()))
+                    .displayItems((parameters, out) -> {
+                        out.accept(SHARD);
+                        out.accept(SEISMOGRAPH);
+                        out.accept(HUSH_CHARM);
+                        out.accept(RESONANT_HELMET);
+                        out.accept(RESONANCE_ARROW);
+                        out.accept(UV_LAMP);
+                        out.accept(LAMP);
+                        out.accept(BELLY_LURE);
+                        out.accept(GEOPHONE_ITEM);
+                        out.accept(tremor.block.TremorBlocks.THUMPER_ITEM);
+                        out.accept(tremor.block.TremorBlocks.NODE_ITEM);
+                    })
+                    .build());
+
     private TremorItems() {
     }
 
     public static void register(IEventBus modBus) {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
+        TABS.register(modBus);
         modBus.addListener(TremorItems::onCreativeTabs);
     }
 
     private static void onCreativeTabs(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
-            event.accept(SHARD);
-        } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(SEISMOGRAPH);
-            event.accept(HUSH_CHARM);
-        } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
-            event.accept(RESONANCE_ARROW);
-            event.accept(RESONANT_HELMET);
-        } else if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
-            event.accept(GEOPHONE_ITEM);
-            event.accept(tremor.block.TremorBlocks.THUMPER_ITEM);
-        } else if (event.getTabKey() == CreativeModeTabs.OP_BLOCKS && event.hasPermissions()) {
+        if (event.getTabKey() == CreativeModeTabs.OP_BLOCKS && event.hasPermissions()) {
             event.accept(DEBUG_PROBE);
         }
     }
