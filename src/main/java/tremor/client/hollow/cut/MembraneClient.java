@@ -35,6 +35,8 @@ import org.joml.Matrix4fStack;
 import tremor.Tremor;
 import tremor.client.hollow.HollowPulse;
 import tremor.client.render.DeformationRenderer;
+import tremor.core.shape.SwallowBlots;
+import tremor.core.shape.WallSmear;
 import tremor.hollow.cut.Membrane;
 import tremor.network.TremorCutPayload;
 import tremor.network.TremorMembranePayload;
@@ -50,7 +52,9 @@ import tremor.network.TremorMembranePayload;
  * shows the flesh's lit colours, at their own full light while it is raw and never dark after, so that a cut is seen
  * in the hollow's dark by its edges; a cut weaving itself shut grows strands of the lighter flesh across its gap before
  * it closes, and leaves a scar that fades. A blow sends a ragged ring of lighter flesh out over the sheet from where it
- * landed.
+ * landed. The rock round it is smeared with the same flesh, all but whole by its rim and thinning out over a block or
+ * two into the bare rock ({@link WallSmear}; the owner: «на стенах рядом было гуще показано что оно встроено в стену а
+ * не отдельный визуал»): flat hard texels just off the faces, in the texture's own pixels.
  * <p>
  * It is no block: this client keeps its player off it until it is torn open, as the lair's grip does
  * ({@code tremor.client.lair.GripTouch}): they cannot walk into it, whatever way they come at it. The crosshair rests on
@@ -82,16 +86,25 @@ public final class MembraneClient {
      */
     private static final int LIP_LIGHT = 7;
     /**
-     * The web's strands, and those growing across a cut that weaves itself shut, are never darker than this either (a
-     * block light level; the hollow's web keeps a floor too, lower, but it lies on grey rock and these on dark flesh).
+     * The web's strands are never darker than this either (a block light level; the hollow's web keeps a floor too,
+     * lower, but it lies on grey rock and these on dark flesh).
      */
     private static final int STRAND_LIGHT = 6;
+    /** The strands growing across a cut that weaves itself shut, the brightest flesh, keep this light at least. */
+    private static final int KNIT_LIGHT = 9;
     /** What is lit at the full is seen this much farther through the fog (the hollow's own share for its web's light). */
     private static final float LIT_REACH = 1.3f;
     /** A beat's light runs along the web's strands this fast (texels a tick) and is this long (texels). */
     private static final float BEAT_RUNS = 2.2f, BEAT_LONG = 6;
     /** It keeps the player this far off its middle plane (blocks), as its cells' old shape did. */
     private static final double SOLID = 1 / 16.0;
+    /**
+     * The rock is smeared within this many blocks of its cells ({@link WallSmear#faces}); the smear lies this far off
+     * the faces (blocks; more far off, as the hollow's web), under the web's strands and over the rock, as the lair's
+     * oil does.
+     */
+    private static final int SMEAR_REACH = 4;
+    private static final float SMEAR_LIFT = 0.0015f, LIFT_DISTANCE = 16;
 
     /** What a texel of the sheet is of at rest. */
     private static final byte PLAIN = 0, BLOTCH = 1, CREASED = 2, RIM = 3, PALE_RIM = 4, STRAND = 7;
@@ -114,6 +127,14 @@ public final class MembraneClient {
         final int[] strandAt;
         final float[] lo, hi, out;
         final int salt;
+        /**
+         * The smear on the rock round it, worked out at its first drawing ({@link #smear}): {@code x, y, z, side} of
+         * each face smeared, and its texels as rectangles of one tone each, {@code tone, u0, v0, u1, v1}; when last
+         * tried, if no rock was found (the chunks round not come yet).
+         */
+        int[] smearFaces;
+        int[][] smearRects;
+        long smearTried = -1000;
 
         Shown(TremorMembranePayload p, ClientLevel level) {
             id = p.id();
@@ -221,6 +242,57 @@ public final class MembraneClient {
                     && cells == p.cells() && born == p.born() && flesh.seed == p.seed() && flesh.look == p.look();
         }
 
+        /** The smear on the rock round it ({@link WallSmear}, on its own cells and seed), once. */
+        void smear() {
+            int[] mine = new int[3 * Long.bitCount(cells)];
+            for (int y = 0, k = 0; y < high; y++) {
+                for (int x = 0; x < wide; x++) {
+                    if (cell(x, y)) {
+                        BlockPos at = alongX ? corner.offset(x, y, 0) : corner.offset(0, y, x);
+                        mine[k++] = at.getX();
+                        mine[k++] = at.getY();
+                        mine[k++] = at.getZ();
+                    }
+                }
+            }
+            BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+            int[] faces = WallSmear.faces((x, y, z) -> level.getBlockState(pos.set(x, y, z)).isSolidRender(level, pos),
+                    mine, SMEAR_REACH);
+            byte[] tone = new byte[256], thick = new byte[256];
+            float[] from = new float[256];
+            int[] rows = new int[16], rects = new int[4 * 256];
+            java.util.List<int[]> kept = new java.util.ArrayList<>();
+            java.util.List<int[]> keptRects = new java.util.ArrayList<>();
+            for (int i = 0; i + 3 < faces.length; i += 4) {
+                // Lobes drawn out along the way through it.
+                if (!WallSmear.face(faces[i], faces[i + 1], faces[i + 2], faces[i + 3], mine, alongX ? 2 : 0,
+                        flesh.seed, tone, thick, from)) {
+                    continue;
+                }
+                int[] out = new int[0];
+                for (byte t = WallSmear.DARK; t <= WallSmear.LIGHT; t++) {
+                    java.util.Arrays.fill(rows, 0);
+                    for (int c = 0; c < 256; c++) {
+                        rows[c >> 4] |= tone[c] == t ? 1 << (c & 15) : 0;
+                    }
+                    int count = SwallowBlots.rects(rows, 0, rects), at = out.length;
+                    out = java.util.Arrays.copyOf(out, at + 5 * count);
+                    for (int r = 0; r < count; r++) {
+                        out[at + 5 * r] = t;
+                        System.arraycopy(rects, 4 * r, out, at + 5 * r + 1, 4);
+                    }
+                }
+                kept.add(new int[] {faces[i], faces[i + 1], faces[i + 2], faces[i + 3]});
+                keptRects.add(out);
+            }
+            smearFaces = new int[4 * kept.size()];
+            smearRects = new int[kept.size()][];
+            for (int i = 0; i < kept.size(); i++) {
+                System.arraycopy(kept.get(i), 0, smearFaces, 4 * i, 4);
+                smearRects[i] = keptRects.get(i);
+            }
+        }
+
         /** Whether cell x along, y up of its section is of it. */
         boolean cell(int x, int y) {
             return x >= 0 && y >= 0 && x < wide && y < high && (cells >>> (x + y * wide) & 1) != 0;
@@ -256,9 +328,12 @@ public final class MembraneClient {
     }
 
     private static final Map<Integer, Shown> SHOWN = new HashMap<>();
-    /** Whether the attack key was down at the end of the last tick, and the tick of the last blow. */
-    private static boolean attackDown;
-    private static int blowTick = -1;
+    /**
+     * The last game time the attack key was up at the end of a tick, and that of the last blow: a click after the key
+     * was up is a new blow, the game's clicks while it stays down are not (its own click comes through
+     * {@code startAttack}, the same event as its held attack).
+     */
+    private static long upAt, blowAt = -1;
 
     private MembraneClient() {
     }
@@ -331,10 +406,12 @@ public final class MembraneClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             SHOWN.clear();
-            attackDown = false;
+            upAt = blowAt = -1;
             return;
         }
-        attackDown = mc.options.keyAttack.isDown();
+        if (!mc.options.keyAttack.isDown()) {
+            upAt = mc.level.getGameTime();
+        }
         SHOWN.values().removeIf(shown -> shown.level != mc.level);
     }
 
@@ -354,8 +431,8 @@ public final class MembraneClient {
         event.setCanceled(true);
         event.setSwingHand(false);
         LocalPlayer player = mc.player;
-        if (event.isAttack() && !attackDown && blowTick != player.tickCount && !player.isSpectator()) {
-            blowTick = player.tickCount;
+        if (event.isAttack() && blowAt < upAt && !player.isSpectator()) {
+            blowAt = mc.level.getGameTime();
             PacketDistributor.sendToServer(new TremorCutPayload(aim.shown.id, aim.u, aim.v));
             player.swing(InteractionHand.MAIN_HAND);
             player.resetAttackStrengthTicker();
@@ -419,6 +496,19 @@ public final class MembraneClient {
         Pen pen = new Pen(buffers.getBuffer(RenderType.solid()), event.getModelViewMatrix(), cam, level,
                 new TextureAtlasSprite[] {atlas.getSprite(FLESH), atlas.getSprite(DARK), atlas.getSprite(CREASE),
                         atlas.getSprite(DIM), atlas.getSprite(RAW), atlas.getSprite(LIT)});
+        // The smear on the rock round each, whether or not the membrane itself is in sight, with the depth bias the
+        // hollow's web takes over the copies of its heaving blocks (their own polygon offset).
+        for (Shown shown : SHOWN.values()) {
+            if (shown.level == level && cam.distanceToSqr(Vec3.atCenterOf(shown.corner)) < FAR * FAR) {
+                pen.smear(shown);
+            }
+        }
+        RenderSystem.enablePolygonOffset();
+        RenderSystem.polygonOffset(0f, -4f);
+        buffers.endBatch(RenderType.solid());
+        RenderSystem.polygonOffset(0f, 0f);
+        RenderSystem.disablePolygonOffset();
+        pen.out = buffers.getBuffer(RenderType.solid());
         for (Shown shown : SHOWN.values()) {
             if (shown.level == level && cam.distanceToSqr(Vec3.atCenterOf(shown.corner)) < FAR * FAR) {
                 pen.draw(shown, time, false);
@@ -469,6 +559,66 @@ public final class MembraneClient {
             this.cam = cam;
             this.level = level;
             this.sprites = sprites;
+        }
+
+        /**
+         * The smear on the rock round {@code shown}: each rectangle of a tone flat on its face, a little off it, in the
+         * texture's own pixels there, at the light of the air before the face and its shade (no light of its own:
+         * lit, it drowned the membrane's lit strands and edges). Where the hollow's walls heave, on the copy of the
+         * block, moved and grown about its middle as the copy is (as the web is drawn): never left inside it (the
+         * owner, 2026-11-27: «когда стены вздуваются, то плоть на них не рендерится»).
+         */
+        void smear(Shown shown) {
+            if (shown.smearFaces == null || shown.smearFaces.length == 0) {
+                long time = level.getGameTime();
+                if (time - shown.smearTried < 40) {
+                    return;
+                }
+                shown.smearTried = time;
+                shown.smear();
+            }
+            int[] faces = shown.smearFaces;
+            for (int i = 0; i < shown.smearRects.length; i++) {
+                int x = faces[4 * i], y = faces[4 * i + 1], z = faces[4 * i + 2], side = faces[4 * i + 3];
+                Direction d = Direction.from3DDataValue(side);
+                int light = LevelRenderer.getLightColor(level, new BlockPos(x, y, z).relative(d));
+                int grey = Math.min(255, Math.round(255 * level.getShade(d, true)));
+                int colour = 0xFF000000 | grey << 16 | grey << 8 | grey;
+                int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
+                double far = Math.sqrt(cam.distanceToSqr(x + 0.5, y + 0.5, z + 0.5));
+                float lift = SMEAR_LIFT * Math.max(1f, (float) far / LIFT_DISTANCE), grown = 1;
+                double mx = x + 0.5, my = y + 0.5, mz = z + 0.5;
+                DeformationRenderer.Copy copy = DeformationRenderer.copy(x, y, z);
+                if (copy != null) {
+                    mx += copy.dx();
+                    my += copy.dy();
+                    mz += copy.dz();
+                    grown = 1 + 2 * copy.grow();
+                }
+                double bx = mx + (o[0] - 0.5) * grown + d.getStepX() * lift;
+                double by = my + (o[1] - 0.5) * grown + d.getStepY() * lift;
+                double bz = mz + (o[2] - 0.5) * grown + d.getStepZ() * lift;
+                int[] rects = shown.smearRects[i];
+                for (int r = 0; r + 4 < rects.length; r += 5) {
+                    int tone = rects[r];
+                    TextureAtlasSprite tex = sprites[tone == WallSmear.DARK ? DARKER : tone == WallSmear.LIGHT ? DIMMER : BASE];
+                    float u0 = rects[r + 1] / 16f, v0 = rects[r + 2] / 16f, u1 = rects[r + 3] / 16f, v1 = rects[r + 4] / 16f;
+                    float su0 = tex.getU(u0), su1 = tex.getU(u1), sv0 = tex.getV(1 - v0), sv1 = tex.getV(1 - v1);
+                    flat(bx, by, bz, a, b, u0 * grown, v0 * grown, su0, sv0, colour, light, d);
+                    flat(bx, by, bz, a, b, u1 * grown, v0 * grown, su1, sv0, colour, light, d);
+                    flat(bx, by, bz, a, b, u1 * grown, v1 * grown, su1, sv1, colour, light, d);
+                    flat(bx, by, bz, a, b, u0 * grown, v1 * grown, su0, sv1, colour, light, d);
+                }
+            }
+        }
+
+        /** A corner of a rectangle of the smear: (u, v) blocks along a face's axes from its corner. */
+        void flat(double bx, double by, double bz, int[] a, int[] b, float u, float v, float su, float sv, int colour,
+                  int light, Direction d) {
+            out.addVertex(m, (float) (bx + a[0] * u + b[0] * v - cam.x), (float) (by + a[1] * u + b[1] * v - cam.y),
+                            (float) (bz + a[2] * u + b[2] * v - cam.z))
+                    .setColor(colour).setUv(su, sv).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                    .setNormal(d.getStepX(), d.getStepY(), d.getStepZ());
         }
 
         /** The slabs of {@code shown} that are lit by their own light at the full ({@code own}), or the others. */
@@ -558,9 +708,9 @@ public final class MembraneClient {
                 // The edge of a gap: the lit colours of the flesh, right at the gap the brightest, at their own full
                 // light while it is raw and never dark after. A strand grown across it: the web's lighter flesh.
                 boolean lip = f.lip[i] > 0.3f && f.knit[i] <= 0;
-                if (f.knit[i] > 0) {
-                    sprite = f.knit[i] < 0.5f ? RAWER : DIMMER;
-                    glow = Math.max(glow, STRAND_LIGHT);
+                if (f.knit[i] > 0) { // bright as it grows, dimming into the scar it leaves
+                    sprite = f.knit[i] < 0.6f ? LIGHTEST : f.knit[i] < 0.85f ? RAWER : DIMMER;
+                    glow = Math.max(glow, f.knit[i] < 0.85f ? KNIT_LIGHT : STRAND_LIGHT);
                 } else if (f.lip[i] > 0.75f) {
                     sprite = f.raw[i] > 0.5f ? LIGHTEST : RAWER;
                     glow = Math.max(glow, Math.max(LIP_LIGHT, Math.round(15 * f.raw[i])));

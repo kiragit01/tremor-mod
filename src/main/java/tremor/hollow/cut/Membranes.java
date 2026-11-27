@@ -280,6 +280,9 @@ public final class Membranes {
         // The flesh gives away from the one who struck it.
         double side = laid.alongX ? at.z - player.getZ() : at.x - player.getX();
         Membrane.Did did = laid.flesh.hit(cut.u(), cut.v(), blade, axe, strength, side >= 0 ? 1 : -1, laid.now());
+        Tremor.LOGGER.info("Membrane {}: a blow at {} {} with {} at {} of its swing: {}", laid.id,
+                String.format(Locale.ROOT, "%.1f", cut.u()), String.format(Locale.ROOT, "%.1f", cut.v()),
+                held.getItem(), String.format(Locale.ROOT, "%.2f", strength), did);
         if (did == Membrane.Did.DENT) {
             sound(laid, at, SoundEvents.SCULK_BLOCK_HIT, 0.9F, blade ? 0.8F : 0.6F);
             if (blade) {

@@ -116,7 +116,8 @@ public final class Membrane {
     private int dentPush;
 
     private final Field field;
-    private final float[] weight, near, kernel, knitSum, knitWeight;
+    /** The pull on each texel as it is, and as it was before any weaving: what the gap was. */
+    private final float[] weight, before, near, kernel, knitSum, knitWeight;
     private final float[] opens;
     /** {@link #remains}, worked out once a texel: 0 not yet, 1 it stays, 2 it goes. */
     private byte[] stays;
@@ -160,6 +161,7 @@ public final class Membrane {
         order = new int[n];
         field = new Field(n);
         weight = new float[n];
+        before = new float[n];
         near = new float[n];
         knitSum = new float[n];
         knitWeight = new float[n];
@@ -568,6 +570,7 @@ public final class Membrane {
     public Field field(float now) {
         int n = cutAt.length, side = 2 * REACH + 1;
         Arrays.fill(weight, 0);
+        Arrays.fill(before, 0);
         Arrays.fill(near, 0);
         Arrays.fill(knitSum, 0);
         Arrays.fill(knitWeight, 0);
@@ -578,7 +581,7 @@ public final class Membrane {
             }
             int u = i % w, v = i / w;
             float age = now - cutAt[i], left = healAt[i] - now;
-            float pull = Math.min(1, age / PART) * Math.min(1, left / KNIT);
+            float parted = Math.min(1, age / PART), pull = parted * Math.min(1, left / KNIT);
             float swell = Math.min(1, age / SWELL) * Math.min(1, left / SWELL);
             float raw = Math.max(0, 1 - age / RAW), knit = Math.max(0, 1 - left / KNIT);
             for (int dv = -REACH; dv <= REACH; dv++) {
@@ -594,6 +597,7 @@ public final class Membrane {
                     }
                     int j = x + y * w;
                     weight[j] += pull * k;
+                    before[j] += parted * k;
                     if (Math.abs(du) <= 1 && Math.abs(dv) <= 1) {
                         near[j] = Math.max(near[j], swell);
                     }
@@ -608,6 +612,17 @@ public final class Membrane {
             }
         }
         boolean torn = torn() && far != null;
+        // Which way the cut runs, by how far its live texels reach each way: strands grow across it.
+        int minU = w, maxU = -1, minV = h, maxV = -1;
+        for (int i = 0; i < n; i++) {
+            if (live(i, now)) {
+                minU = Math.min(minU, i % w);
+                maxU = Math.max(maxU, i % w);
+                minV = Math.min(minV, i / w);
+                maxV = Math.max(maxV, i / w);
+            }
+        }
+        boolean alongU = maxU - minU >= maxV - minV;
         for (int i = 0; i < n; i++) {
             int u = i % w, v = i / w;
             float gape = GAPE + RAGGED * (rnd(u, v, salt + 7) * 2 - 1);
@@ -615,10 +630,13 @@ public final class Membrane {
             opens[i] = !torn || !in[i] || remains(u, v) ? NEVER
                     : tornAt + Math.max(0, far[i] / SPREAD + (rnd(u, v, salt + 9) - 0.5f) * 3);
             boolean gap = live(i, now) || weight[i] >= gape;
-            // A gap weaving itself shut: strands grow across it, here and there first, in runs across the slit.
+            // A gap weaving itself shut: strands grow across what it was as its edges come together, one every
+            // few texels along it, each in its own turn, from the edges of the gap in to its middle.
             float knit = knitWeight[i] > 0 ? knitSum[i] / knitWeight[i] : 0;
-            boolean strand = in[i] && gap && opens[i] > now
-                    && knit > 0.12f + 0.7f * rnd(u, v, salt + 11) * (0.4f + 0.6f * noise((u + v) * 0.45f, 5, salt + 12));
+            int line = alongU ? u : v;
+            boolean strand = in[i] && (live(i, now) || before[i] >= gape) && opens[i] > now
+                    && hash(line, 13, salt) % 4 == 0
+                    && knit > 0.08f + 0.3f * rnd(line, 14, salt) + 0.25f * Math.max(0, Math.min(1, (before[i] - gape) / 3));
             field.knit[i] = strand ? knit : 0;
             field.open[i] = !in[i] || gap && !strand || opens[i] <= now;
             field.lip[i] = Math.max(Math.min(1, near[i]), Math.max(0, Math.min(1, (weight[i] - gape + LIP) / LIP)));
