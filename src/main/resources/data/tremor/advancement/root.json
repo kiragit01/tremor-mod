@@ -1,0 +1,20 @@
+{
+  "display": {
+    "icon": {
+      "id": "tremor:seismograph"
+    },
+    "title": {
+      "translate": "advancements.tremor.root.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.root.description"
+    },
+    "background": "tremor:textures/block/oiled_stone.png",
+    "frame": "task"
+  },
+  "criteria": {
+    "tremor_near": {
+      "trigger": "tremor:tremor_near"
+    }
+  }
+}

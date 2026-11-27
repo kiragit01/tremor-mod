@@ -1,0 +1,20 @@
+{
+  "parent": "tremor:wasteland",
+  "display": {
+    "icon": {
+      "id": "tremor:uv_lamp"
+    },
+    "title": {
+      "translate": "advancements.tremor.depth.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.depth.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "depth": {
+      "trigger": "tremor:depth"
+    }
+  }
+}

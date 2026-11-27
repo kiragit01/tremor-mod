@@ -1,0 +1,29 @@
+{
+  "parent": "tremor:out",
+  "display": {
+    "icon": {
+      "id": "tremor:thumper"
+    },
+    "title": {
+      "translate": "advancements.tremor.trap.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.trap.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "has_thumper": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "tremor:thumper"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
