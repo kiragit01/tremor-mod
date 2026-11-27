@@ -1422,6 +1422,11 @@ public final class BellyEnding {
             if (e.m.pool != null) {
                 e.m.pool.restoreNow();
             }
+            if (player != null && e.m.homeStain >= 0 && e.m.homeRecede < 0) {
+                // Cut short at home (a death there): the stain draws back as at the end, never left on the ground.
+                stain(player, e.m.homeStain, e.m.homeX, e.m.homeY, e.m.homeZ, e.m.homeStart,
+                        player.level().getGameTime(), HOME_RECEDE, 0);
+            }
         }
         if (player != null) {
             PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);
