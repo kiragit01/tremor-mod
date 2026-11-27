@@ -340,7 +340,6 @@ final class VertexList implements VertexConsumer {
         return size;
     }
 
-    /** An ARGB colour with red, green and blue times {@code factor} (clamped), alpha kept. */
     /**
      * {@link #emit(VertexConsumer, float, float, float, float)}, its colour times {@code shade} (0: black, whatever the
      * light: the Depth's oil creature, which reflects none).
@@ -373,6 +372,7 @@ final class VertexList implements VertexConsumer {
         return size;
     }
 
+    /** An ARGB colour with red, green and blue times {@code factor} (clamped), alpha kept. */
     private static int scale(int argb, float factor) {
         int r = Math.min(255, Math.round((argb >> 16 & 0xFF) * factor));
         int g = Math.min(255, Math.round((argb >> 8 & 0xFF) * factor));

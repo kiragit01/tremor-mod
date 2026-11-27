@@ -208,14 +208,14 @@ final class Column {
         return (float) (t * t * (3 - 2 * t));
     }
 
+    /** A copy of a seam is drawn once it stands this far out of the one it slides out of (blocks): as good as flush. */
+    static final double SEAM_MIN = 0.004;
+
     /**
      * Where along the axis row {@code k} of the seam of a column {@code h} high lies (blocks; {@code k} from 1 up to
      * the number of copies in its stack): with the copy of the stack under the top one, the one under that, and so on,
      * the last row at the block itself.
      */
-    /** A copy of a seam is drawn once it stands this far out of the one it slides out of (blocks): as good as flush. */
-    static final double SEAM_MIN = 0.004;
-
     static double seamOff(double h, int k) {
         return Math.max(0, h - k);
     }

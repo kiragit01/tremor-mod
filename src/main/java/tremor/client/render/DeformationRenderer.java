@@ -3062,13 +3062,6 @@ public final class DeformationRenderer {
     }
 
     /**
-     * The faces of copy {@code k} of the stack of {@code col} (at {@code off} along its axis) that cannot show, as
-     * {@link Direction} ordinal bits (the user: draw no phantom hidden by other phantoms); none unless its block is a
-     * whole opaque one: its bottom (on the copy under it, or in the block itself), its top but for the highest copy
-     * (under the copy over it), and a side where the column beside it is drawn this frame along the same axis, of a
-     * whole opaque block too, and as high: the block and the stack there cover from its foot to {@code h + 1}.
-     */
-    /**
      * Works out, for every column of the wall about to be drawn, how many of its copies can be seen
      * ({@link Column#wallStack}), before the budget is applied, so that only those count against it.
      */
@@ -3367,6 +3360,13 @@ public final class DeformationRenderer {
         return (h >>> 11) * 0x1.0p-53;
     }
 
+    /**
+     * The faces of copy {@code k} of the stack of {@code col} (at {@code off} along its axis) that cannot show, as
+     * {@link Direction} ordinal bits (the user: draw no phantom hidden by other phantoms); none unless its block is a
+     * whole opaque one: its bottom (on the copy under it, or in the block itself), its top but for the highest copy
+     * (under the copy over it), and a side where the column beside it is drawn this frame along the same axis, of a
+     * whole opaque block too, and as high: the block and the stack there cover from its foot to {@code h + 1}.
+     */
     private static int hidden(Column col, int k, double off) {
         if (!col.cube) {
             return 0;
