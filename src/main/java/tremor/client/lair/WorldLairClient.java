@@ -160,6 +160,8 @@ public final class WorldLairClient {
 
     /** As many of a heart's latest beats are kept: at its fastest, the pulses of the last half minute. */
     private static final int BEATS = 64;
+    /** A lair this far from the player (blocks, from the box its air fills) is let go ({@link #onClientTick}). */
+    static final double FORGET = 320;
     static final Map<Integer, Known> KNOWN = new java.util.HashMap<>();
     /**
      * The veins' frames since the autotest last asked: the last frame's quads, the time taken, the longest frame, the
@@ -212,7 +214,11 @@ public final class WorldLairClient {
         if (KNOWN.isEmpty() || mc.level == null || mc.isPaused()) {
             return;
         }
-        KNOWN.values().removeIf(known -> known.level != mc.level);
+        // Those of another level let go, and those gone far from (the server tells a lair again within STAIN_TRACK, 192
+        // blocks of it): every one this client had seen in a session kept its shape, web, oil and their buffers on the
+        // GPU, some tens of MB a lair. Nothing of a lair is drawn or heard so far off.
+        KNOWN.values().removeIf(known -> known.level != mc.level || mc.player != null
+                && !known.near(mc.player.getX(), mc.player.getY(), mc.player.getZ(), FORGET));
         long now = mc.level.getGameTime();
         for (Known known : KNOWN.values()) {
             LairGrip.tick(mc.level, known, now); // a crumbling claw's lumps breaking as they come down
