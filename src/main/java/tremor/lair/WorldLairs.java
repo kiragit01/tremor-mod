@@ -157,6 +157,15 @@ public final class WorldLairs {
         int closed;
         /** Every cell the closing takes and the point of the way it closes at ({@link #closeOrder}). */
         Map<Long, Double> levels = Map.of();
+        /**
+         * The close order being worked out, none of it in one tick (once all of it in the node's take, 60 ms on the test
+         * bed): its flood's starts, from its shape alone, on a worker since the raid began; the flood through the
+         * world's blocks, a part a tick from the take; its order, on a worker. All of it is wanted only once the
+         * closing sets out, {@link tremor.core.lair.Closing#SET_OUT} after the take ({@link #order}).
+         */
+        java.util.concurrent.CompletableFuture<Starts> starts;
+        Flooding flooding;
+        java.util.concurrent.CompletableFuture<List<long[]>> ordering;
         /** The closing's longest tick so far (ns) and the most of its cells sliding or waiting at once. */
         long worst;
         int most;
@@ -1191,6 +1200,10 @@ public final class WorldLairs {
         live.side = -1;
         live.nextBeat = now;
         live.stage = RaidRules.stage(0);
+        LairShape shape = live.shape;
+        long seed = lair.seed;
+        live.starts = java.util.concurrent.CompletableFuture.supplyAsync(() -> Starts.of(shape, seed),
+                net.minecraft.Util.backgroundExecutor()); // where its closing's flood starts, ready long before the take
         regrip(level, lair, live); // whole, whatever an earlier raid left of it
         tell(level, lair, live, now);
         BlockPos heart = heart(lair);
@@ -2055,8 +2068,9 @@ public final class WorldLairs {
         live.phase = Phase.ESCAPE;
         live.escapeAt = now;
         long begun = System.nanoTime();
-        live.closeOrder = closeOrder(level, lair, live);
-        live.worst = System.nanoTime() - begun; // its flood worked out, at the take
+        flood(lair, live); // its order worked out over the next ticks, before it sets out (finale)
+        floodOn(level, lair, live);
+        live.worst = System.nanoTime() - begun; // its flood's first part, at the take
         live.most = 0;
         java.util.Arrays.fill(live.laid, 0);
         live.carrierOut = live.carrierTaken = false;
@@ -2454,6 +2468,11 @@ public final class WorldLairs {
      * caves and up the descent; caught, the trial takes them; out at the top, they have it.
      */
     private static void finale(ServerLevel level, Lair lair, Live live, long now) {
+        if (live.phase == Phase.ESCAPE && live.flooding != null) {
+            long begun = System.nanoTime();
+            floodOn(level, lair, live); // nobody is caught meanwhile: the front stands still till it sets out
+            live.worst = Math.max(live.worst, System.nanoTime() - begun);
+        }
         if (live.phase == Phase.ESCAPE && (live.carrierOut || live.carrierTaken)) {
             others(level, lair, live, now, null);
             return;
@@ -2652,78 +2671,71 @@ public final class WorldLairs {
      * them flooded from them a block a point; the points also kept by cell ({@link Live#levels}): a player is taken as
      * the front passes the cell they stand in. Beyond the heart's cave the cells by the walls come before their points,
      * the walls squeezing in ahead of the front ({@link tremor.core.lair.Closing#layers}). What the mouth cut out of the
-     * air over the ground stays air.
+     * air over the ground stays air. Worked out over the ticks from the node's take ({@link Live#flooding}); whatever
+     * of it is not through yet is done now.
      */
-    static List<long[]> closeOrder(ServerLevel level, Lair lair, Live live) {
+    static List<long[]> order(ServerLevel level, Lair lair, Live live) {
+        if (live.closeOrder == null && live.flooding == null && live.ordering == null) {
+            flood(lair, live);
+        }
+        Flooding flooding = live.flooding;
+        if (flooding != null) {
+            flooding.run(level, lair, live.shape, Long.MAX_VALUE);
+            flooded(lair, live, flooding);
+        }
+        if (live.ordering != null) {
+            live.closeOrder = live.ordering.join();
+            live.ordering = null;
+        }
+        return live.closeOrder;
+    }
+
+    /** The closing's flood begins from its starts (worked out since the raid began, or now). */
+    private static void flood(Lair lair, Live live) {
+        Starts starts = live.starts != null ? live.starts.join() : Starts.of(live.shape, lair.seed);
+        live.starts = null; // its queue is the flood's now
+        live.flooding = new Flooding(lair, live.shape, starts);
+    }
+
+    /** The flood goes on a part a tick ({@link #FLOOD_NANOS}) till it is through; then its order is worked out on a worker. */
+    private static void floodOn(ServerLevel level, Lair lair, Live live) {
+        Flooding flooding = live.flooding;
+        if (flooding != null && flooding.run(level, lair, live.shape, FLOOD_NANOS)) {
+            flooded(lair, live, flooding);
+        }
+    }
+
+    /** The closing's flood is given so long a tick (ns): through in some ten ticks, well before the closing sets out. */
+    static final long FLOOD_NANOS = 2_000_000;
+
+    /**
+     * The flood is through: the points kept by cell (a cell of its own it did not reach, shut off by something in the
+     * way, at its own point), and the order worked out from them on a worker, its shape alone.
+     */
+    private static void flooded(Lair lair, Live live, Flooding flooding) {
         LairShape shape = live.shape;
-        // Where each cell closes (a point of the way): the heart's cave squeezing in, the way's own cells at their points.
-        Map<Long, Double> squeeze = tremor.core.lair.Closing.squeeze(shape, lair.seed), at = new HashMap<>(squeeze);
-        java.util.PriorityQueue<Flood> flood = new java.util.PriorityQueue<>((a, b) -> Double.compare(a.at, b.at));
-        for (Map.Entry<Long, Double> e : at.entrySet()) {
-            flood.add(new Flood(e.getValue(), e.getKey()));
-        }
-        for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
-            int[] c = LairShape.cell(e.getKey());
-            int i = e.getValue();
-            if (i >= 0 && c[1] < 0 && (near(shape, i, c) || near(shape, i + 1, c))) {
-                at.put(e.getKey(), (double) i);
-                flood.add(new Flood(i, e.getKey()));
-            }
-        }
-        // ...and everything else open that joins them, as it floods out from them a block a point: the lair's pockets
-        // and nooks, its bowl, the world's caves it cut into, what the player dug (the owner, 2026-11-21: it builds up
-        // every place it is in). Within its box and MARGIN round it, under the mouth's level, never out under the sky:
-        // a big cave beyond is plugged off there, as thick as the margin.
-        int x0 = lair.x + shape.min[0] - MARGIN + 4, x1 = lair.x + shape.max[0] + MARGIN - 4,
-                y0 = lair.y + shape.min[1] - MARGIN + 4, z0 = lair.z + shape.min[2] - MARGIN + 4,
-                z1 = lair.z + shape.max[2] + MARGIN - 4; // MARGIN - 4 plus a column's own 0 to 7: ragged about MARGIN
-        Map<Long, Double> done = new HashMap<>();
-        java.util.Set<Long> open = new java.util.HashSet<>();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        while (!flood.isEmpty()) {
-            Flood head = flood.poll();
-            long key = head.cell;
-            if (done.containsKey(key)) {
-                continue;
-            }
-            done.put(key, head.at);
-            int[] c = LairShape.cell(key);
-            if (!fillable(level.getBlockState(pos.set(lair.x + c[0], lair.y + c[1], lair.z + c[2])))) {
-                continue; // laid already, or blocked: the flood goes on round it
-            }
-            open.add(key);
-            for (int[] d : sides) {
-                int nx = c[0] + d[0], ny = c[1] + d[1], nz = c[2] + d[2];
-                long n = LairShape.key(nx, ny, nz);
-                if (done.containsKey(n) || ny >= 0) {
-                    continue;
-                }
-                pos.set(lair.x + nx, lair.y + ny, lair.z + nz);
-                boolean own = shape.air.containsKey(n);
-                // The world's own air only, never its water or lava (a lake under the sky was walled flat to its
-                // surface), and plugged off at a ragged reach, not a box's plane (the owner, 2026-11-24).
-                int rag = (int) (LairShape.key(nx, 0, nz) * 0x9E3779B97F4A7C15L >>> 61); // 0..7, a column's own
-                if (own || pos.getX() >= x0 - rag && pos.getX() <= x1 + rag && pos.getY() >= y0 - rag
-                        && pos.getZ() >= z0 - rag && pos.getZ() <= z1 + rag && level.isLoaded(pos)
-                        && level.getBlockState(pos).isAir() && !level.canSeeSky(pos)) {
-                    flood.add(new Flood(head.at + 1, n));
-                }
-            }
-        }
-        // A cell of its own the flood did not reach (shut off by something in the way) closes at its own point.
         for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
             if (LairShape.cell(e.getKey())[1] < 0 && e.getValue() >= 0) {
-                done.putIfAbsent(e.getKey(), (double) e.getValue());
+                flooding.done.putIfAbsent(e.getKey(), (double) e.getValue());
             }
         }
-        live.levels = done; // a player is caught as the front passes their cell's point, as before
-        // The walls squeeze in on the way (the owner, 2026-11-24/26: «Стены чтобы сжимались а не лавина»): the cells by
-        // them close before the front, its middle as it passes, a big hall's deep middle as the avalanche; a wall here
-        // is whatever it does not take open (rock, and the edge of what it takes: a big cave's plug, the sky over a shaft).
-        Map<Long, Double> closes = new HashMap<>(done);
+        live.levels = flooding.done; // a player is caught as the front passes their cell's point, as before
+        live.flooding = null;
+        live.ordering = java.util.concurrent.CompletableFuture.supplyAsync(() -> order(lair, shape, flooding),
+                net.minecraft.Util.backgroundExecutor());
+    }
+
+    /**
+     * The order of the cells the flood came to (no blocks read: off the server's thread). The walls squeeze in on the
+     * way (the owner, 2026-11-24/26: «Стены чтобы сжимались а не лавина»): the cells by them close before the front,
+     * its middle as it passes, a big hall's deep middle as the avalanche; a wall here is whatever it does not take open
+     * (rock, and the edge of what it takes: a big cave's plug, the sky over a shaft).
+     */
+    private static List<long[]> order(Lair lair, LairShape shape, Flooding flooding) {
+        Map<Long, Double> done = flooding.done, closes = new HashMap<>(done);
         long begun = System.nanoTime();
-        java.util.Set<Long> slow = tremor.core.lair.Closing.layers(closes, open, squeeze.keySet(), lair.seed);
+        java.util.Set<Long> slow = tremor.core.lair.Closing.layers(closes, flooding.open, flooding.squeeze.keySet(),
+                lair.seed);
         double took = (System.nanoTime() - begun) / 1e6;
         List<long[]> order = new ArrayList<>(done.size());
         int layered = 0;
@@ -2736,9 +2748,97 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{}: its closing takes {} cells, {} of them not its own (its pockets' and bowl's are its "
                 + "own), {} of its heart's cave; {} squeeze in from the walls ahead of its front, {} of them pushing out "
                 + "early and slowly (the squeeze worked out in {} ms)", lair.id, order.size(), order.size()
-                - shape.air.keySet().stream().filter(done::containsKey).count(), squeeze.size(), layered, slow.size(),
-                String.format(Locale.ROOT, "%.1f", took));
+                - shape.air.keySet().stream().filter(done::containsKey).count(), flooding.squeeze.size(), layered,
+                slow.size(), String.format(Locale.ROOT, "%.1f", took));
         return order;
+    }
+
+    /**
+     * Where the closing's flood starts, from the lair's shape alone: where each cell closes (a point of the way), the
+     * heart's cave squeezing in ({@code squeeze}), the way's own cells at their points; in its queue.
+     */
+    record Starts(Map<Long, Double> squeeze, java.util.PriorityQueue<Flood> flood) {
+        static Starts of(LairShape shape, long seed) {
+            Map<Long, Double> squeeze = tremor.core.lair.Closing.squeeze(shape, seed), at = new HashMap<>(squeeze);
+            java.util.PriorityQueue<Flood> flood = new java.util.PriorityQueue<>((a, b) -> Double.compare(a.at, b.at));
+            for (Map.Entry<Long, Double> e : at.entrySet()) {
+                flood.add(new Flood(e.getValue(), e.getKey()));
+            }
+            for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
+                int[] c = LairShape.cell(e.getKey());
+                int i = e.getValue();
+                if (i >= 0 && c[1] < 0 && (near(shape, i, c) || near(shape, i + 1, c))) {
+                    flood.add(new Flood(i, e.getKey()));
+                }
+            }
+            return new Starts(squeeze, flood);
+        }
+    }
+
+    /**
+     * The closing's flood from its starts through everything else open that joins them, a block a point: the lair's
+     * pockets and nooks, its bowl, the world's caves it cut into, what the player dug (the owner, 2026-11-21: it builds
+     * up every place it is in). Within its box and MARGIN round it, under the mouth's level, never out under the sky: a
+     * big cave beyond is plugged off there, as thick as the margin. Each cell's point as it comes to it, the open ones
+     * kept apart (the layers squeeze those in).
+     */
+    static final class Flooding {
+        final Map<Long, Double> squeeze, done = new HashMap<>();
+        final java.util.Set<Long> open = new java.util.HashSet<>();
+        final java.util.PriorityQueue<Flood> flood;
+        final int x0, x1, y0, z0, z1;
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        Flooding(Lair lair, LairShape shape, Starts starts) {
+            squeeze = starts.squeeze();
+            flood = starts.flood();
+            x0 = lair.x + shape.min[0] - MARGIN + 4;
+            x1 = lair.x + shape.max[0] + MARGIN - 4;
+            y0 = lair.y + shape.min[1] - MARGIN + 4;
+            z0 = lair.z + shape.min[2] - MARGIN + 4;
+            z1 = lair.z + shape.max[2] + MARGIN - 4; // MARGIN - 4 plus a column's own 0 to 7: ragged about MARGIN
+        }
+
+        /** Floods on for about {@code nanos} at most; whether it is through. */
+        boolean run(ServerLevel level, Lair lair, LairShape shape, long nanos) {
+            long began = System.nanoTime();
+            for (int n = 1; !flood.isEmpty(); n++) {
+                if ((n & 63) == 0 && System.nanoTime() - began > nanos) {
+                    return false;
+                }
+                Flood head = flood.poll();
+                long key = head.cell;
+                if (done.containsKey(key)) {
+                    continue;
+                }
+                done.put(key, head.at);
+                int[] c = LairShape.cell(key);
+                if (!fillable(level.getBlockState(pos.set(lair.x + c[0], lair.y + c[1], lair.z + c[2])))) {
+                    continue; // laid already, or blocked: the flood goes on round it
+                }
+                open.add(key);
+                for (int[] d : SIDES) {
+                    int nx = c[0] + d[0], ny = c[1] + d[1], nz = c[2] + d[2];
+                    long next = LairShape.key(nx, ny, nz);
+                    if (done.containsKey(next) || ny >= 0) {
+                        continue;
+                    }
+                    pos.set(lair.x + nx, lair.y + ny, lair.z + nz);
+                    boolean own = shape.air.containsKey(next);
+                    // The world's own air only, never its water or lava (a lake under the sky was walled flat to its
+                    // surface), and plugged off at a ragged reach, not a box's plane (the owner, 2026-11-24).
+                    int rag = (int) (LairShape.key(nx, 0, nz) * 0x9E3779B97F4A7C15L >>> 61); // 0..7, a column's own
+                    if (own || pos.getX() >= x0 - rag && pos.getX() <= x1 + rag && pos.getY() >= y0 - rag
+                            && pos.getZ() >= z0 - rag && pos.getZ() <= z1 + rag && level.isLoaded(pos)
+                            && level.getBlockState(pos).isAir() && !level.canSeeSky(pos)) {
+                        flood.add(new Flood(head.at + 1, next));
+                    }
+                }
+            }
+            return true;
+        }
+
+        private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     }
 
     /** A cell the closing's flood has come to (packed as {@link LairShape#key}), and the point it closes at. */
@@ -2765,6 +2865,7 @@ public final class WorldLairs {
      * {@code most} in a tick (the front waits for them: in a cave it comes on slower).
      */
     static void close(ServerLevel level, Lair lair, Live live, long now, int most) {
+        order(level, lair, live); // through by now, as a rule
         int n = 0;
         while (live.closed < live.closeOrder.size() && live.closeOrder.get(live.closed)[1] < live.front * SUB) {
             if (n >= most) {
@@ -3051,8 +3152,9 @@ public final class WorldLairs {
      * the place is spent and cleansed of tremors for a long while.
      */
     static void over(ServerLevel level, Lair lair, Live live, long now, String why, boolean shut) {
-        if (live.closeOrder == null) {
-            live.closeOrder = closeOrder(level, lair, live);
+        boolean taken = live.closeOrder != null || live.flooding != null || live.ordering != null;
+        order(level, lair, live); // the rest of it now, if the node was taken a moment ago; all of it, if never
+        if (!taken) {
             live.front = live.shape.foot;
         }
         if (!shut) {
@@ -4141,6 +4243,9 @@ public final class WorldLairs {
         live.wave = 0;
         live.node = null;
         live.closeOrder = null;
+        live.starts = null;
+        live.flooding = null;
+        live.ordering = null; // one still being worked out is let be
         live.closed = 0;
         live.overAt = 0;
         live.stage = 0;
