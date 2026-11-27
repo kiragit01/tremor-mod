@@ -1,0 +1,177 @@
+# 1127: the hollow's entry sometimes waits the whole 30 s for the client's word that the hollow is drawn (fleshcut's
+# run 20261127-102418, one entry of five). Twelve entries in a row as the films went in (survival, a few teleports in
+# the real world just before); ClientHollow warns 5 s in what is still missing. Read the log for "not drawn" and for
+# "NO word from the client" against "has the hollow drawn on the client".
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=hollow-entry-stress.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd effect clear @s
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+cmd tremor hollow complication caches off
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication sleepers off
+log --- entry 1
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 17
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 25
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 2
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 24
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 3
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 31
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 4
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 10
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 25
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 5
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 17
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 6
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 24
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 7
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 31
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 25
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 8
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 10
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 9
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 17
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 10
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 24
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 25
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 11
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 31
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- entry 12
+cmd tp @s 301.0 201.0 -888.5 0 10
+wait 10
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor belly clear
+cmd clear @s
+cmd tremor hollow enter
+wait 260
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 220
+log --- done
+quit
