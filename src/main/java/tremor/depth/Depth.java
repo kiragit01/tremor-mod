@@ -239,7 +239,6 @@ public final class Depth {
         long skipAt;
         /** The tunnels behind the hole (made when first wanted), the way into the hole, and the hole's mouth. */
         private DepthTunnels tunnels;
-        private java.util.Set<Long> oiled;
         /** The tunnels worked out off the server thread from the start (they hang on the seed alone; ~150 ms). */
         private java.util.concurrent.CompletableFuture<DepthTunnels> tunnelsAhead;
         int[] facing;
@@ -371,14 +370,6 @@ public final class Depth {
                 }
             }
             return true;
-        }
-
-        /** The rock round the way out wholly in the oil ({@link DepthTunnels#oiled}), worked out once. */
-        java.util.Set<Long> oiled() {
-            if (oiled == null) {
-                oiled = tunnels().oiled();
-            }
-            return oiled;
         }
 
         /** The block of the tunnels' cell {@code (a, b, k)}. */
@@ -1827,6 +1818,11 @@ public final class Depth {
 
     /** The dark stones of the tunnels' rock: the wall's own. */
     private static final Block[] ROCK = WALL;
+
+    /** The tunnels' rock at {@code pos}, one of its stones by the place; also the rock of the shaft on the shore it comes up in. */
+    public static BlockState rock(BlockPos pos) {
+        return ROCK[(int) Math.floorMod(pos.asLong() * 0x9E3779B97F4A7C15L >>> 33, (long) ROCK.length)].defaultBlockState();
+    }
     /**
      * Where the lanterns hang: each light cell of the tunnels ({@link DepthTunnels#POCKET_LIGHT}, {@code CAVE_LIGHT})
      * moved up through the air to just under the roof; in a pocket never over its neck, where the head comes up to
@@ -1912,8 +1908,7 @@ public final class Depth {
             BlockState here = level.getBlockState(pos);
             int kind = c.getValue();
             BlockState want = switch (kind) {
-                case DepthTunnels.ROCK -> e.oiled().contains(c.getKey()) ? tremor.block.TremorBlocks.OIL_WALL.get().defaultBlockState()
-                        : ROCK[(int) Math.floorMod(pos.asLong() * 0x9E3779B97F4A7C15L >>> 33, (long) ROCK.length)].defaultBlockState();
+                case DepthTunnels.ROCK -> rock(pos); // round the way out too: the client paints the oil on it (shaft)
                 case DepthTunnels.POCKET_AIR, DepthTunnels.CAVE_AIR, DepthTunnels.ROOM_AIR -> Blocks.AIR.defaultBlockState();
                 case DepthTunnels.BARREL -> Blocks.BARREL.defaultBlockState()
                         .setValue(net.minecraft.world.level.block.BarrelBlock.FACING, net.minecraft.core.Direction.UP);
@@ -2110,6 +2105,7 @@ public final class Depth {
                 e.out = now;
                 // The shore the way out comes up on is made ready now, out of sight, so the climb out is only a move.
                 tremor.wasteland.BellyEnding.prepare(player, e.run);
+                shaft(e, player);
                 Tremor.LOGGER.info("depth: the head out in the cave {} s into the tunnels, the oil's head {}",
                         String.format(java.util.Locale.ROOT, "%.1f", t), e.oil == null ? "not yet out"
                                 : "at cell " + along(e, e.oil.headPosition()) + " of the way");
@@ -2523,7 +2519,7 @@ public final class Depth {
 
     /**
      * The closing, each tick: every cell come due and still open swells shut out of a wall beside it ({@link Slides}:
-     * the cave's own rock, the oil's round the way out's foot), unless the player is in it or right by it, or it lies on
+     * the cave's own rock), unless the player is in it or right by it, or it lies on
      * their way to the way out's foot; those wait and close behind them once they have gone, so nobody is ever walled
      * in or moved. At {@link #SEAL} the shaft is sealed, the oil held under it.
      */
@@ -2658,6 +2654,16 @@ public final class Depth {
         // How far the client's oil has come (its fade's pace), so the move waits until it is whole.
         double pace = 1.0 / tremor.core.depth.OilEdge.CLOSE_TICKS;
         e.oilLevel += Math.max(-pace, Math.min(pace, aim - e.oilLevel));
+    }
+
+    /**
+     * The way out's cells to its player's client, which paints the oil on its rock as the world lairs' blots are
+     * ({@code tremor.client.lair.ShaftBlots}; the owner, 2026-11-27: plain steps in our oil's blots and puddles, not a
+     * block of running oil).
+     */
+    private static void shaft(Event e, ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player, new tremor.network.TremorShaftPayload(e.tunnels().climb().stream()
+                .mapToLong(c -> e.cell(c[0], c[1], c[2]).asLong()).toArray(), e.seed));
     }
 
     /** The move to the shore, under the cover: the run won and put away where the player stands, then the shore. */

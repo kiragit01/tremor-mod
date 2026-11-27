@@ -878,10 +878,12 @@ public final class WastelandScene {
 
     /**
      * The shaft the player comes up in on the shore ({@link #climbOut}): the step they come up on (the middle of its
-     * floor, where one stands), the way it climbs (a unit step along x or z, toward the lake), and the box round all of
-     * it, its walls too, where the creature swallows any digging; null where there is no shaft.
+     * floor, where one stands), the way it climbs (a unit step along x or z, toward the lake), the box round all of
+     * it, its walls too, where the creature swallows any digging (null where there is no shaft), and its open cells
+     * ({@code BlockPos.asLong}), whose rock the client paints the oil on.
      */
-    record FarStair(double x, double y, double z, int dx, int dz, net.minecraft.world.level.levelgen.structure.BoundingBox box) {
+    record FarStair(double x, double y, double z, int dx, int dz, net.minecraft.world.level.levelgen.structure.BoundingBox box,
+                    long[] open) {
     }
 
     /**
@@ -889,8 +891,9 @@ public final class WastelandScene {
      * column (x, z) on the ring ({@code angle} the way out from the hole), a stair like the cave's, a cell up and a cell
      * on toward the lake, three cells high and here and there a cell wider, {@value #FAR_STEPS} steps from under the
      * ground up to it, where it opens to the sky in a slot; under its first step it goes on down a step and turns
-     * aside, out of sight. Its walls, roof and steps are wholly in the oil ({@link TremorBlocks#OIL_WALL}), the oil
-     * spilling out over the ground round the slot in a ragged fringe. The player comes up on step
+     * aside, out of sight. Its walls, roof and steps are the cave's rock ({@link tremor.depth.Depth#rock}), the oil
+     * painted on them by the client as on the cave's way out, and out over the ground round the slot (the owner,
+     * 2026-11-27: plain steps in our oil's blots and puddles, not a block of running oil). The player comes up on step
      * {@value #FAR_ARRIVE}, the slot's daylight ahead. Null where the column is not the ring's ground.
      */
     static FarStair climbOut(ServerLevel level, int x, int z, double angle, long seed) {
@@ -925,7 +928,6 @@ public final class WastelandScene {
                 open.add(BlockPos.asLong(bx + n * px * turn, y, bz + n * pz * turn));
             }
         }
-        BlockState oil = TremorBlocks.OIL_WALL.get().defaultBlockState();
         List<BlockPos> all = new ArrayList<>();
         for (long cell : open) {
             BlockPos at = BlockPos.of(cell);
@@ -936,42 +938,22 @@ public final class WastelandScene {
                 put(level, pos, Blocks.AIR.defaultBlockState()); // a layer of the bed left over the slot would hang there
             }
         }
-        Set<Long> sky = new HashSet<>();
         for (long cell : open) {
             int cx = BlockPos.getX(cell), cy = BlockPos.getY(cell), cz = BlockPos.getZ(cell);
             for (int[] d : new int[][]{{1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}, {0, 1, 0}}) {
                 long w = BlockPos.asLong(cx + d[0], cy + d[1], cz + d[2]);
                 BlockState there = level.getBlockState(pos.set(w));
-                if (open.contains(w) || there.getBlock() instanceof WastelandLayerBlock) {
-                    continue; // the bed's own layers stay as they lie
+                if (open.contains(w) || there.getBlock() instanceof WastelandLayerBlock || soaked(there) || there.isAir()) {
+                    continue; // the bed's own soaked top stays as it lies, round the slot too; open over it: the slot
                 }
-                if (there.isAir()) {
-                    sky.add(cell); // open over the ground: the slot
-                    continue;
-                }
-                put(level, pos, oil);
+                put(level, pos, tremor.depth.Depth.rock(pos));
                 all.add(pos.immutable());
-            }
-        }
-        // The oil spilt over the ground round the slot: its top blocks, thinning out over two blocks, ragged.
-        for (long cell : sky) {
-            int cx = BlockPos.getX(cell), cz = BlockPos.getZ(cell);
-            for (int dx = -2; dx <= 2; dx++) {
-                for (int dz = -2; dz <= 2; dz++) {
-                    int y = soakedTop(level, cx + dx, cz + dz, pos);
-                    double d = Math.hypot(dx, dz);
-                    if (y != Integer.MIN_VALUE && !open.contains(BlockPos.asLong(cx + dx, y, cz + dz))
-                            && !(level.getBlockState(pos.set(cx + dx, y, cz + dz)).getBlock() instanceof WastelandLayerBlock)
-                            && hash(cx + dx + 7 * y, cz + dz * 3) < 0.75 - d * 0.3) {
-                        put(level, pos, oil);
-                        all.add(pos.immutable());
-                    }
-                }
             }
         }
         int ax = x - (FAR_STEPS - 1 - FAR_ARRIVE) * fx, az = z - (FAR_STEPS - 1 - FAR_ARRIVE) * fz;
         return new FarStair(ax + 0.5, ground - (FAR_STEPS - 1 - FAR_ARRIVE), az + 0.5, fx, fz,
-                net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(all).orElseThrow().inflatedBy(1));
+                net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(all).orElseThrow().inflatedBy(1),
+                open.stream().mapToLong(Long::longValue).toArray());
     }
 
     /** How far round a player who stood still in the oil the deep oil is made under the bed (blocks). */

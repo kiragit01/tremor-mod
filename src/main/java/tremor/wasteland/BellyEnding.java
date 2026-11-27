@@ -685,7 +685,8 @@ public final class BellyEnding {
         e.far = WastelandScene.climbOut(level, cx, cz, e.arriveAngle, BellyLayout.mix(e.seed, 7));
         if (e.far == null) { // never so on the upper terrace; a stand on the ground all the same
             e.far = new WastelandScene.FarStair(cx + 0.5, surface(level, cx, cz), cz + 0.5,
-                    (int) -Math.signum(Math.round(Math.cos(e.arriveAngle))), (int) -Math.signum(Math.round(Math.sin(e.arriveAngle))), null);
+                    (int) -Math.signum(Math.round(Math.cos(e.arriveAngle))), (int) -Math.signum(Math.round(Math.sin(e.arriveAngle))), null,
+                    new long[0]);
         }
         Tremor.LOGGER.info("belly ending: the shaft ready, the step one comes up on at {} {} {}", e.far.x(), e.far.y(), e.far.z());
     }
@@ -716,6 +717,8 @@ public final class BellyEnding {
         } finally {
             moving = false;
         }
+        // The shaft's rock to be painted with the oil, as the cave's way out was.
+        PacketDistributor.sendToPlayer(player, new tremor.network.TremorShaftPayload(f.open(), BellyLayout.mix(e.seed, 7)));
         if (e.pose != null) {
             // The climb goes on: the oil draws back off the eyes, on the far side at once.
             player.setDeltaMovement(new Vec3(0, Math.max(0, motion.y), 0));
