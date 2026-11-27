@@ -1,0 +1,119 @@
+# vinenoise: the owner's three wishes of 2026-11-27 afternoon. On the lairlook test bed (seed 21, mouth 545 101 610, heart
+# 647 54 630), the hud off.
+# 1. The floor's thickness: the densest by the node, falling off to the new default's away from it (floor-5, the new
+#    default) against floor-1 and floor-4, night vision, the same four spots each: the heart cave's floor from above (f_),
+#    as a player stands on it (s_), the floor from by the heart out to the passage leaving its cave, from 4 blocks up
+#    (m_: the falloff, 5 to 22 blocks of way from the heart), a far passage at the way's point 140 (p_).
+# 2. Both stirs on by default: the log says each stir ("Lair web stir").
+# 3. A grown end lit as a beat runs along its strand: close up near the heart in the lair's own light, a frame every
+#    2 ticks (g_); then the web's cost over 200 ticks standing in the heart cave with a stir under way (stir on) and
+#    with none (vine-off), each twice (lookat lair off).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vinenoise-floor-stir.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+hud off
+log --- 3. a grown end lit by the beat, close up near the heart, the lair's own light
+probe vine-a
+cmd tremor worldlair go way 6 in
+cmd tp @s ~ ~0.4 ~ ~ 70
+wait 100
+probe vine-now
+every 2 g_
+wait 240
+every 0 g_
+log --- 3. the web's cost standing in the heart cave: a stir under way (on1, on2), none (off1, off2)
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 60
+probe vine-now
+lookat lair off
+wait 200
+lookat lair off
+probe vine-off
+wait 200
+lookat lair off
+probe vine-a
+probe vine-now
+wait 200
+lookat lair off
+probe vine-off
+wait 200
+lookat lair off
+probe vine-ab
+log --- 1. laying 1: floor-1
+probe floor-1
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 140
+screenshot 1_f
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 30
+screenshot 1_s
+cmd tp @s 649.5 56 630.5 facing 637.5 52 627.5
+wait 30
+screenshot 1_m
+cmd tremor worldlair go way 140 in
+wait 30
+screenshot 1_p
+log --- 1. laying 4: floor-4
+probe floor-4
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 140
+screenshot 4_f
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 30
+screenshot 4_s
+cmd tp @s 649.5 56 630.5 facing 637.5 52 627.5
+wait 30
+screenshot 4_m
+cmd tremor worldlair go way 140 in
+wait 30
+screenshot 4_p
+log --- 1. laying 5: floor-5, the new default
+probe floor-5
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 140
+screenshot 5_f
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 30
+screenshot 5_s
+cmd tp @s 649.5 56 630.5 facing 637.5 52 627.5
+wait 30
+screenshot 5_m
+cmd tremor worldlair go way 140 in
+wait 30
+screenshot 5_p
