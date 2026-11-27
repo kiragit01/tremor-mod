@@ -91,12 +91,19 @@ public final class ClientHollow {
                     mc.level.getLightEngine().lightOnInSection(net.minecraft.core.SectionPos.of(feet)) ? "on" : "OFF",
                     idle ? "idle" : "BUSY", round, mc.levelRenderer.countRenderedSections());
         }
-        boolean drawn = !loading && own && idle && round == 9;
-        drawnTicks = drawn ? drawnTicks + 1 : 0;
+        drawnTicks = HollowArrival.drawn(waitedTicks, loading, own, idle, round) ? drawnTicks + 1 : 0;
         if (drawnTicks < DRAWN_TICKS) {
             return;
         }
         toldDrawn = true;
+        if (loading || !own || !idle) {
+            Tremor.LOGGER.warn("Hollow: told the server the hollow is drawn {} s in, though the loading screen is {}, "
+                    + "own section {}, mesher {}", waitedTicks / 20, loading ? "up (closed now)" : "gone",
+                    own ? "meshed" : "not meshed", idle ? "idle" : "busy");
+        }
+        if (loading) {
+            mc.screen.onClose(); // as vanilla does once it gives up waiting, after 30 s
+        }
         PacketDistributor.sendToServer(TremorHollowDrawnPayload.INSTANCE);
     }
 
