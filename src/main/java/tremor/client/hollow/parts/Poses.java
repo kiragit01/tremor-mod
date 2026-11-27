@@ -165,6 +165,23 @@ public final class Poses {
     }
 
     /**
+     * The smear round a plug ({@link Looks#smear}): still while the plug is shut; once it has let go ({@code gone}: the
+     * ticks since, negative while it is shut) it darkens from the plug out as the plug withers, texel by texel, and
+     * stays so.
+     */
+    public static void smear(Tile tile, int family, double gone, float[] high, int[] look) {
+        for (int c = 0; c < 256; c++) {
+            look[c] = -1;
+            if (!tile.has(c)) {
+                continue;
+            }
+            boolean dead = gone >= 0 && gone > 8 + 10 * tile.arc[c] + 14 * tile.n[c];
+            high[c] = tile.h[c];
+            look[c] = in(family, dead ? DARK : rest(tile.role[c]));
+        }
+    }
+
+    /**
      * A plug at {@code now}: shut, its lips swell and sink against each other and purse, the hole in their middle
      * opening and shutting a little; let go ({@code gone}: the ticks since, negative while it is shut) it withers open
      * from its middle out, the flesh at the opening's edge dead and shrunk, shreds of its rim left on the rock.

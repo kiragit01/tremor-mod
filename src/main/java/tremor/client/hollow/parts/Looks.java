@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Random;
 
+import tremor.core.shape.WallSmear;
 import tremor.hollow.parts.SurfacePath;
 
 /**
@@ -329,6 +330,38 @@ public final class Looks {
             }
         }
     }
+
+    // ---- the smear round a plug ----
+
+    /**
+     * The flesh smeared over the rock round a plug, as if a density of it gathered there and formed the plug
+     * ({@link WallSmear}): on {@code faces} ({@code x, y, z, side} of each, {@link WallSmear#faces}) round the plug's
+     * {@code cells} across {@code way} (as {@link #plug}); hard texels painted flat in every family (raised where it
+     * was densest, seen in the game on 2026-11-27, it hid the plug). A texel's {@link Tile#arc} is its blocks from
+     * the plug's nearest cell.
+     */
+    public static List<Tile> smear(int[] faces, int[] cells, int way, long seed) {
+        byte[] tone = new byte[256], thick = new byte[256];
+        float[] from = new float[256];
+        List<Tile> tiles = new ArrayList<>();
+        for (int i = 0; i + 3 < faces.length; i += 4) {
+            if (!WallSmear.face(faces[i], faces[i + 1], faces[i + 2], faces[i + 3], cells, SurfacePath.DX[way] != 0 ? 0 : 2,
+                    seed, tone, thick, from)) {
+                continue;
+            }
+            Tile tile = new Tile(faces[i], faces[i + 1], faces[i + 2], faces[i + 3], false);
+            for (int c = 0; c < 256; c++) {
+                if (tone[c] != WallSmear.NONE) {
+                    tile.set(c & 15, c >> 4, 0, SMEAR_ROLE[tone[c]], from[c], 0);
+                }
+            }
+            tiles.add(tile);
+        }
+        return tiles;
+    }
+
+    /** What a texel of the smear is, by its tone ({@link WallSmear#DARK}, {@link WallSmear#FLESH}, {@link WallSmear#LIGHT}). */
+    private static final byte[] SMEAR_ROLE = {Tile.SHADE, Tile.BODY, Tile.BRIGHT};
 
     /** {@link #WEB}: strands from the rock all round into a knot, sagging, a few threads between them. */
     private static void strands(boolean[][] open, int[][] wall, int w, int h, double ci, double cj, Random random,

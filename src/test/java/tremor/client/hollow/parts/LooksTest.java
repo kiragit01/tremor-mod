@@ -110,6 +110,36 @@ class LooksTest {
     }
 
     /**
+     * No test of anything ({@code tremor.core.shape.WallSmearTest} tests the smear): writes {@code scene-smear-<plain|
+     * hollow>}, the rock smeared round a plug across the way at x 20: the way's south wall and under it its north wall,
+     * each from in front, the plug at x 20.5 in the middle; shut, then two seconds after the plug let go.
+     */
+    @Test
+    void thePicturesOfTheSmearRoundAPlug() throws IOException {
+        int[] cells = {20, 1, 0, 20, 2, 0, 20, 3, 0, 20, 1, 1, 20, 2, 1, 20, 3, 1};
+        int[] faces = tremor.core.shape.WallSmear.faces(WAY::solid, cells, 5);
+        float[] high = new float[256];
+        int[] look = new int[256];
+        for (double dim : new double[]{1, 0.5}) {
+            List<BufferedImage> strips = new java.util.ArrayList<>();
+            List<Tile> smear = Looks.smear(faces, cells, 5, 9);
+            for (int k = 0; k < 2; k++) {
+                for (int side : new int[]{3, 2}) {
+                    Preview wall = new Preview(side, side == 3 ? 14 : -27, 4, 13, 3, 4, dim);
+                    for (Tile tile : smear) {
+                        if (tile.side == side) {
+                            Poses.smear(tile, Looks.FLESH, k == 1 ? 40 : -1, high, look);
+                            wall.add(tile, high, look);
+                        }
+                    }
+                    strips.add(wall.image());
+                }
+            }
+            Preview.write(Preview.join(strips, false), "scene-smear-" + (dim == 1 ? "plain" : "hollow"));
+        }
+    }
+
+    /**
      * No test of anything: writes the pictures of each family's parts on their wall as they stand at moments of their
      * story ({@link Preview}), plain and about as dark as the hollow shows them: {@code scene-wall-*} (a column for
      * each family, web, flesh, skin; down it the boil and its cord at rest, struck once, struck twice, bursting, the

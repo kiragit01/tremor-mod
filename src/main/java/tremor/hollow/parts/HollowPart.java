@@ -31,6 +31,8 @@ public final class HollowPart extends Entity {
 
     static final EntityDataAccessor<Integer> KIND = SynchedEntityData.defineId(HollowPart.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Integer> FAMILY = SynchedEntityData.defineId(HollowPart.class, EntityDataSerializers.INT);
+    /** A boil's cord's family: not always its boil's (the owner's pick, 2026-11-27: the boil of the web family). */
+    static final EntityDataAccessor<Integer> CORD = SynchedEntityData.defineId(HollowPart.class, EntityDataSerializers.INT);
     /** Strokes taken; the game time of the last one; the game time it burst, let go or opened ({@link #NEVER}: not yet). */
     static final EntityDataAccessor<Integer> HITS = SynchedEntityData.defineId(HollowPart.class, EntityDataSerializers.INT);
     static final EntityDataAccessor<Integer> T0 = SynchedEntityData.defineId(HollowPart.class, EntityDataSerializers.INT);
@@ -56,6 +58,7 @@ public final class HollowPart extends Entity {
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(KIND, BUD);
         builder.define(FAMILY, 0);
+        builder.define(CORD, 0);
         builder.define(HITS, 0);
         builder.define(T0, NEVER);
         builder.define(T1, NEVER);
@@ -77,6 +80,10 @@ public final class HollowPart extends Entity {
 
     public int family() {
         return entityData.get(FAMILY);
+    }
+
+    public int cordFamily() {
+        return entityData.get(CORD);
     }
 
     public CompoundTag geom() {

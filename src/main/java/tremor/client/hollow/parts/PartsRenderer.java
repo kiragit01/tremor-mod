@@ -53,11 +53,12 @@ public final class PartsRenderer {
     /** Paint lies this far off its face (blocks), more far off; what is lit from within shows this much farther in the fog. */
     private static final float LIFT = 0.004f, LIFT_DISTANCE = 16, LIGHT_REACH = 1.3f;
     private static final double FAR = 48;
-    /** A part's shape as last worked out: for which telling of where it lies and which family. */
+    /** A part's shape as last worked out: for which telling of where it lies, which family and its cord's. */
     private static final class Built {
         CompoundTag geom;
-        int family;
-        List<Tile> body = List.of(), cord = List.of();
+        int family, cordFamily;
+        /** A boil's cord; a plug's smear on the rock round it. */
+        List<Tile> body = List.of(), cord = List.of(), smear = List.of();
         /** Its cord's length (blocks), and how far its body's texels lie from its middle at most (texels). */
         double length, reach;
     }
@@ -150,17 +151,19 @@ public final class PartsRenderer {
         }
     }
 
-    /** The part's shape, worked out again when it is told anew where it lies or of which family it is. */
+    /** The part's shape, worked out again when it is told anew where it lies or of which family it or its cord is. */
     private static Built built(HollowPart part) {
         Built built = BUILT.computeIfAbsent(part.getId(), id -> new Built());
         CompoundTag geom = part.geom();
-        if (built.geom == geom && built.family == part.family()) {
+        if (built.geom == geom && built.family == part.family() && built.cordFamily == part.cordFamily()) {
             return built;
         }
         built.geom = geom;
         built.family = part.family();
+        built.cordFamily = part.cordFamily();
         built.body = List.of();
         built.cord = List.of();
+        built.smear = List.of();
         long seed = geom.getLong("seed");
         if (part.kind() == HollowPart.BUD && geom.contains("face")) {
             long face = geom.getLong("face");
@@ -168,11 +171,14 @@ public final class PartsRenderer {
             long[] faces = geom.getLongArray("cord");
             double[] line = SurfacePath.line(faces, SurfacePath.point(face, cu, cv),
                     new double[]{geom.getDouble("ex"), geom.getDouble("ey"), geom.getDouble("ez")}, seed);
-            built.cord = Looks.cord(faces, line, built.family, seed);
+            built.cord = Looks.cord(faces, line, built.cordFamily, seed);
             built.length = SurfacePath.length(line);
             built.body = List.of(Looks.bud(face, cu, cv, built.family, seed));
         } else if (part.kind() == HollowPart.PLUG && geom.contains("cells")) {
             built.body = Looks.plug(geom.getIntArray("cells"), geom.getInt("way"), built.family, seed);
+            if (geom.contains("smear")) {
+                built.smear = Looks.smear(geom.getIntArray("smear"), geom.getIntArray("cells"), geom.getInt("way"), seed);
+            }
         }
         built.reach = Looks.reach(built.body);
         return built;
@@ -183,8 +189,12 @@ public final class PartsRenderer {
         boolean skin = built.family == Looks.SKIN;
         double gone = part.gone() ? part.sinceGone(now) : -1;
         for (Tile tile : built.cord) {
-            Poses.cord(tile, built.family, now, gone, HIGH, LOOK);
-            emit(out, level, tile, cam, lit, 0, skin);
+            Poses.cord(tile, built.cordFamily, now, gone, HIGH, LOOK);
+            emit(out, level, tile, cam, lit, 0, built.cordFamily == Looks.SKIN);
+        }
+        for (Tile tile : lit ? List.<Tile>of() : built.smear) { // nothing of it is lit from within
+            Poses.smear(tile, built.family, gone, HIGH, LOOK);
+            emit(out, level, tile, cam, false, -0.5f, skin); // over the web, under a cord
         }
         for (Tile tile : built.body) {
             if (part.kind() == HollowPart.BUD) {
@@ -229,7 +239,7 @@ public final class PartsRenderer {
      * those of one height and look as few rectangles, and its sides down to the texel beside it where that is lower.
      * {@code order}: what is drawn over what where two lie flat on one face (a hair farther off it).
      */
-    private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, int order,
+    private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, float order,
                              boolean skin) {
         int side = tile.side;
         int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];

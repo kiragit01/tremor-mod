@@ -1,17 +1,17 @@
-# proto/hollowparts: the mock of the look of the hollow's parts, part 1 (a plug across the way, its cord along the wall
-# and its boil), the same place in each family (web: painted flat; flesh: raised; skin: the rock's own surface raised,
-# flesh in its grooves and crests). The demo lies where most of it shows in one frame (parts lay tells how much);
-# parts view stands a step before the boil, off its wall, facing between it and the plug.
-# 1. Plain light, the HUD off, in creative (no blindness), lights over the walk, the fog pushed out:
-#    p_<family>_view, _plug (from 2 steps), _bud (from its own step, across the way).
-# 2. The hollow's sight, from 5 steps before the plug, facing it, the lights off, the hollow's own fog: in creative
-#    8 ticks after a move (s_creative_moved) and after standing 60 ticks (s_creative_still), then in survival after
-#    standing 60 ticks (s_survival_still): what the blindness a survival player is kept under leaves of the sight.
-# 3. From the player's eye in survival at the hollow's own light and sight, the HUD on: h_<family>_view, _plug, _bud.
-# 4. In each family the film of cause and effect, the hollow's own light, from the view place: the crosshair on the
-#    boil (h_<family>_aim), three strokes of the hand (hold attack), the head turned to between the boil and the plug,
-#    the slack running along the cord and the plug withering open (b_<family>_NNNN, a frame every 2 ticks). The
-#    server's log tells each stroke taken ("Hollow parts: the boil took stroke").
+# proto/hollowparts, round two: part 1 as the owner picked it (2026-11-27): the boil of the web family six steps before
+# its plug, the cord from it along the wall (web, and flesh as a second option), the plug of flesh, the rock round the
+# plug smeared with its flesh. parts lay tells where it lies and how good the place is.
+# 1. Plain light (creative, lights over the walk, the fog pushed out, the HUD off): p_boil (a step before the boil,
+#    facing a quarter of the way from it to the plug), p_bud (across the way from it), p_plug4 / p_plug2 (4 and 2 steps before the plug,
+#    facing it); a_plug4, a_plug2, a_boil the same without the hollow's web (what is the smear's alone); p_boil_fc,
+#    p_plug2_fc with the flesh cord.
+# 2. Survival, the hollow's own light and sight, the HUD on, each still after standing 3.5 s (stillness opens the
+#    sight): h_boil, h_plug4, h_plug3, h_plug2, h_plug2_moving (8 ticks after a move: the sight shut), h_boil_fc,
+#    h_plug2_fc.
+# 3. The films (a frame every 2 ticks): f_ with the web cord, g_ with the flesh cord: from 3 steps before the plug, the
+#    head turned along the cord to the boil, a walk to it, three strokes of the hand, the head turned back to the plug,
+#    a walk toward it while the slack runs on ahead, the plug withering open, a walk through it.
+# 4. Blow by blow: the attack held 30 ticks on the boil; parts mend then says how many strokes it had taken (one).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollow-parts.txt -Ptremor_autotest_timeout=1500
 cmd gamerule sendCommandFeedback true
 waitchunks
@@ -44,14 +44,14 @@ cmd tremor hollow enter
 wait 140
 waitchunks
 wait 40
+# the client has been seen to draw the hollow 567 ticks after the move in (run 20261127-134432): till then all is black
+wait 500
 cmd tremor hollow status
-cmd tremor hollow parts lay web
+cmd tremor hollow parts lay
 wait 10
 cmd tremor hollow parts view
 wait 10
 cmd tremor hollow parts go plug 2
-wait 10
-cmd tremor hollow parts go bud 0
 wait 10
 cmd gamerule sendCommandFeedback false
 log --- 1. plain light: creative (no blindness), lights over the walk, the fog pushed out, the HUD off
@@ -60,131 +60,357 @@ cmd effect clear @s
 cmd tremor hollow parts light on
 config client:effects.hollowFogDistance 32
 cmd tremor hollow parts view
+cmd tremor hollow parts look 25
 wait 60
-screenshot p_web_view
-cmd tremor hollow parts go plug 2
-wait 25
-screenshot p_web_plug
+screenshot p_boil
 cmd tremor hollow parts go bud 0
 wait 25
-screenshot p_web_bud
-cmd tremor hollow parts family flesh
-wait 10
-screenshot p_flesh_bud
+screenshot p_bud
+cmd tremor hollow parts go plug 4
+wait 25
+screenshot p_plug4
 cmd tremor hollow parts go plug 2
 wait 25
-screenshot p_flesh_plug
+screenshot p_plug2
+log --- 1a. the same without the hollow's web (client:effects.hollowVein false): what is the smear's alone
+config client:effects.hollowVein false
+cmd tremor hollow parts go plug 4
+wait 25
+screenshot a_plug4
+cmd tremor hollow parts go plug 2
+wait 25
+screenshot a_plug2
 cmd tremor hollow parts view
+cmd tremor hollow parts look 25
 wait 25
-screenshot p_flesh_view
-cmd tremor hollow parts family skin
-wait 10
-screenshot p_skin_view
+screenshot a_boil
+config client:effects.hollowVein true
+cmd tremor hollow parts cord flesh
+cmd tremor hollow parts view
+cmd tremor hollow parts look 25
+wait 25
+screenshot p_boil_fc
 cmd tremor hollow parts go plug 2
 wait 25
-screenshot p_skin_plug
-cmd tremor hollow parts go bud 0
-wait 25
-screenshot p_skin_bud
-log --- 2. the hollow's sight from 5 steps before the plug: creative after a move and after standing, then survival
+screenshot p_plug2_fc
+cmd tremor hollow parts cord web
+log --- 2. survival: the hollow's own light and sight, the HUD on, each still after standing 3.5 s
 cmd tremor hollow parts light off
 config client:effects.hollowFogDistance 5.5
-cmd tremor hollow parts family flesh
-cmd tremor hollow parts go plug 8
-wait 20
-cmd tremor hollow parts go plug 5
-wait 8
-screenshot s_creative_moved
-wait 52
-screenshot s_creative_still
 cmd gamemode survival
-wait 60
-screenshot s_survival_still
-log --- 3. survival: the hollow's own light and sight, the HUD on
 hud on
-cmd tremor hollow parts family skin
 cmd tremor hollow parts view
-wait 50
-screenshot h_skin_view
+cmd tremor hollow parts look 25
+wait 70
+screenshot h_boil
+cmd tremor hollow parts go plug 4
+wait 70
+screenshot h_plug4
+cmd tremor hollow parts go plug 3
+wait 70
+screenshot h_plug3
 cmd tremor hollow parts go plug 2
-wait 50
-screenshot h_skin_plug
-cmd tremor hollow parts go bud 0
-wait 50
-screenshot h_skin_bud
-cmd tremor hollow parts family flesh
+wait 70
+screenshot h_plug2
+cmd tremor hollow parts go plug 6
 wait 10
-screenshot h_flesh_bud
 cmd tremor hollow parts go plug 2
-wait 50
-screenshot h_flesh_plug
+wait 8
+screenshot h_plug2_moving
+cmd tremor hollow parts cord flesh
 cmd tremor hollow parts view
-wait 50
-screenshot h_flesh_view
-cmd tremor hollow parts family web
-wait 10
-screenshot h_web_view
+cmd tremor hollow parts look 25
+wait 70
+screenshot h_boil_fc
 cmd tremor hollow parts go plug 2
-wait 50
-screenshot h_web_plug
-cmd tremor hollow parts go bud 0
-wait 50
-screenshot h_web_bud
-log --- 4. web: three strokes of the hand, the head turned along the cord, the plug withering open
-cmd tremor hollow parts view
+wait 70
+screenshot h_plug2_fc
+cmd tremor hollow parts cord web
+log --- 3. the film, web cord: at the plug, the head along the cord to the boil, a walk, three strokes, back as the plug opens, through it
+cmd tremor hollow parts go plug 3
+wait 70
+every 2 f_
+wait 20
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
 cmd tremor hollow parts look 0
-wait 50
-screenshot h_web_aim
-every 2 b_web_
+wait 6
+hold forward 14
+cmd tremor hollow parts look 0
 wait 6
 hold attack 2
-wait 10
+wait 8
 hold attack 2
-wait 10
+wait 8
 hold attack 2
-wait 4
-cmd tremor hollow parts look 25
-wait 2
-cmd tremor hollow parts look 50
-wait 100
+wait 3
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100
+hold forward 14
+cmd tremor hollow parts look 100
+wait 60
+cmd tremor hollow parts look 100
+hold forward 30
+wait 10
 every 0 -
+log --- 3. the film again with the flesh cord
 cmd tremor hollow parts mend
-cmd tremor hollow parts family flesh
-log --- 4. flesh: the same
+cmd tremor hollow parts cord flesh
+cmd tremor hollow parts go plug 3
+wait 70
+every 2 g_
+wait 20
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
 cmd tremor hollow parts look 0
-wait 50
-screenshot h_flesh_aim
-every 2 b_flesh_
+wait 6
+hold forward 14
+cmd tremor hollow parts look 0
 wait 6
 hold attack 2
-wait 10
+wait 8
 hold attack 2
-wait 10
+wait 8
 hold attack 2
-wait 4
-cmd tremor hollow parts look 25
-wait 2
-cmd tremor hollow parts look 50
-wait 100
+wait 3
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100
+hold forward 14
+cmd tremor hollow parts look 100
+wait 60
+cmd tremor hollow parts look 100
+hold forward 30
+wait 10
 every 0 -
+log --- 4. blow by blow: the attack held 30 ticks on the boil (parts mend then tells the strokes it took: one)
 cmd tremor hollow parts mend
-cmd tremor hollow parts family skin
-log --- 4. skin: the same
+cmd tremor hollow parts cord web
+cmd tremor hollow parts view
 cmd tremor hollow parts look 0
-wait 50
-screenshot h_skin_aim
-every 2 b_skin_
-wait 6
-hold attack 2
+wait 20
+screenshot h_aim
+hold attack 30
 wait 10
-hold attack 2
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow parts mend
 wait 10
-hold attack 2
-wait 4
-cmd tremor hollow parts look 25
-wait 2
-cmd tremor hollow parts look 50
-wait 100
-every 0 -
 cmd tremor hollow leave
 quit
