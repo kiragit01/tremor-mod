@@ -251,6 +251,11 @@ final class AutoTestRunner {
         modBus.addListener(FMLClientSetupEvent.class, e -> e.enqueueWork(this::prepareClient));
         bus.addListener(ClientTickEvent.Pre.class, this::onClientTickPre);
         bus.addListener(ClientTickEvent.Post.class, this::onClientTick);
+        // The integrated server's whole ticks for the bench: the first of a tick's start listeners, the last of its end's.
+        bus.addListener(EventPriority.HIGHEST, false, net.neoforged.neoforge.event.tick.ServerTickEvent.Pre.class,
+                ServerTicks::onStart);
+        bus.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.event.tick.ServerTickEvent.Post.class,
+                ServerTicks::onEnd);
         bus.addListener(RenderFrameEvent.Pre.class, this::onFrameStart);
         bus.addListener(RenderFrameEvent.Post.class, this::onFrameEnd);
         bus.addListener(ScreenEvent.Opening.class, this::onScreenOpening);
@@ -411,9 +416,7 @@ final class AutoTestRunner {
         FrameBench b = bench;
         if (b != null) {
             b.onTickEnd(System.nanoTime());
-            if (mc.getSingleplayerServer() != null) {
-                b.onServer(mc.getSingleplayerServer(), System.nanoTime());
-            }
+            b.onServer(System.nanoTime());
         }
         tick++;
         if (state == State.FINISHED) {

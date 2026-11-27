@@ -92,12 +92,11 @@ final class FrameBench {
     }
 
     /**
-     * Called once per client tick with the integrated server: its ticks finished since the last call, read from its
-     * own record of the last hundred ({@code getTickTimesNanos}, each tick's time written as it ends), while the window
-     * is open. The tick under way has not written its time yet, so it is counted at the next call.
+     * Called once per client tick: the integrated server's ticks ended since the last call ({@link ServerTicks}, whole
+     * ticks, the mod's work after the game's own included), while the window is open.
      */
-    void onServer(net.minecraft.server.MinecraftServer server, long now) {
-        int last = server.getTickCount() - 1;
+    void onServer(long now) {
+        int last = ServerTicks.ended() - 1;
         if (!measuring || done) {
             return;
         }
@@ -105,13 +104,12 @@ final class FrameBench {
             serverSeen = last; // the window opens here: only the ticks from now on
             return;
         }
-        long[] times = server.getTickTimesNanos();
-        for (int t = Math.max(serverSeen + 1, last - times.length + 1); t <= last; t++) {
+        for (int t = Math.max(serverSeen + 1, last - ServerTicks.KEPT + 1); t <= last; t++) {
             if (serverTicks == serverNanos.length) {
                 serverNanos = Arrays.copyOf(serverNanos, serverTicks * 2);
                 serverAt = Arrays.copyOf(serverAt, serverTicks * 2);
             }
-            serverNanos[serverTicks] = times[Math.floorMod(t, times.length)];
+            serverNanos[serverTicks] = ServerTicks.took(t);
             serverAt[serverTicks++] = now - windowStart;
         }
         serverSeen = Math.max(serverSeen, last);
