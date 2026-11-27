@@ -447,9 +447,19 @@ public final class Depth {
         return false;
     }
 
-    /** Whether the Depth holds {@code run} now. */
+    /** Whether the Depth holds {@code run} now: playing it, or still putting back what it built. */
     public static boolean holds(TrialRuns.Run run) {
-        return events.containsKey(run.id);
+        return events.containsKey(run.id) || puttingAway(run);
+    }
+
+    /** Whether what {@code run} built is still being put back ({@link #putAway}). */
+    static boolean puttingAway(TrialRuns.Run run) {
+        for (PutAway p : putting) {
+            if (p.run == run) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public static boolean is(Level level) {
@@ -907,6 +917,7 @@ public final class Depth {
     // ---- the timeline ----
 
     public static void onServerTick(ServerTickEvent.Post tick) {
+        putAway(LAY_NANOS);
         for (Event e : java.util.List.copyOf(events.values())) {
             tick(e, tick.getServer());
         }
@@ -3516,45 +3527,90 @@ public final class Depth {
     /** The barrel's slot the lamp lies in (the middle of its middle row). */
     public static final int LAMP_SLOT = 13;
 
-    /** Water again wherever this run built (and wherever in the tunnels the cave's closing laid its blocks). */
+    /**
+     * Water again wherever this run built (and wherever in the tunnels the cave's closing laid its blocks), and the
+     * lamp room's ground as it was: what the player left in its barrels is kept and the cave's closing stopped at
+     * once, the blocks put back from this tick on, a share a tick ({@link #putAway}; all at once it held the server
+     * 53-105 ms at every run's end, some 72,000 blocks).
+     */
     private static void unbuild(Event e, ServerLevel level) {
-        long from = System.nanoTime();
-        int blocks = e.built.size();
         keepThings(e, level);
-        for (BlockPos pos : e.built) {
-            if (level.getBlockEntity(pos) instanceof net.minecraft.world.Container box) {
-                box.clearContent(); // nothing spills out of the barrel when it goes
-            }
-            if (!level.getBlockState(pos).is(Blocks.WATER)) {
-                level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-            }
-        }
         if (e.out >= 0) {
             // The cave's closing and any refill under way go first: nothing of them is laid after.
             Slides.drop(level, pos -> e.inCave(pos));
         }
+        java.util.List<BlockPos> water = new java.util.ArrayList<>(e.built);
         if (e.collapse >= 0) {
             for (long c : e.tunnels().cells().keySet()) {
-                BlockPos pos = e.cell(c);
-                if (!level.getBlockState(pos).is(Blocks.WATER)) {
-                    level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-                }
+                water.add(e.cell(c));
             }
         }
-        for (var g : e.ground.entrySet()) {
-            level.setBlock(g.getKey(), g.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+        if (!water.isEmpty() || !e.ground.isEmpty() || !e.routeChunks.isEmpty()) {
+            putting.add(new PutAway(e.run, level, water, new HashMap<>(e.ground), new java.util.HashSet<>(e.routeChunks)));
         }
         e.ground.clear();
         e.built.clear();
         e.keep.clear();
-        for (long chunk : e.routeChunks) {
-            net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(chunk);
-            level.getChunkSource().removeRegionTicket(ROUTE_TICKET, at, 0, at);
-        }
         e.routeChunks.clear();
-        if (blocks > 0) {
-            Tremor.LOGGER.info("depth: the run put away in {} ms, {} blocks", String.format(java.util.Locale.ROOT, "%.1f",
-                    (System.nanoTime() - from) / 1e6), blocks);
+    }
+
+    /**
+     * What an ended run built, being put back ({@link #unbuild}): water at each block in turn, then the ground, then its
+     * chunks let go. Its slot stays its own till then ({@link #holds}), so no run builds there meanwhile.
+     */
+    private static final class PutAway {
+        final TrialRuns.Run run;
+        final ServerLevel level;
+        final java.util.List<BlockPos> water;
+        final Map<BlockPos, BlockState> ground;
+        final java.util.Set<Long> chunks;
+        int next, ticks;
+        long worst;
+
+        PutAway(TrialRuns.Run run, ServerLevel level, java.util.List<BlockPos> water, Map<BlockPos, BlockState> ground,
+                java.util.Set<Long> chunks) {
+            this.run = run;
+            this.level = level;
+            this.water = water;
+            this.ground = ground;
+            this.chunks = chunks;
+        }
+    }
+
+    /** The ended runs whose blocks are being put back, the oldest first. */
+    private static final java.util.ArrayDeque<PutAway> putting = new java.util.ArrayDeque<>();
+
+    /** The ended runs' blocks put back for up to {@code nanos} of this tick, the oldest run's first. */
+    private static void putAway(long nanos) {
+        long t0 = System.nanoTime();
+        while (!putting.isEmpty()) {
+            PutAway p = putting.peek();
+            long began = System.nanoTime();
+            p.ticks++;
+            while (p.next < p.water.size()) {
+                BlockPos pos = p.water.get(p.next++);
+                if (p.level.getBlockEntity(pos) instanceof net.minecraft.world.Container box) {
+                    box.clearContent(); // nothing spills out of the barrel when it goes
+                }
+                if (!p.level.getBlockState(pos).is(Blocks.WATER)) {
+                    p.level.setBlock(pos, Blocks.WATER.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                }
+                if ((p.next & 127) == 0 && System.nanoTime() - t0 >= nanos) {
+                    p.worst = Math.max(p.worst, System.nanoTime() - began);
+                    return;
+                }
+            }
+            for (var g : p.ground.entrySet()) {
+                p.level.setBlock(g.getKey(), g.getValue(), Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+            }
+            for (long chunk : p.chunks) {
+                net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(chunk);
+                p.level.getChunkSource().removeRegionTicket(ROUTE_TICKET, at, 0, at);
+            }
+            p.worst = Math.max(p.worst, System.nanoTime() - began);
+            Tremor.LOGGER.info("depth: {} put away in {} ticks, the slowest {} ms, {} blocks", p.run, p.ticks,
+                    String.format(java.util.Locale.ROOT, "%.1f", p.worst / 1e6), p.water.size());
+            putting.poll();
         }
     }
 
@@ -3741,6 +3797,7 @@ public final class Depth {
             }
         }
         events.clear();
+        putAway(Long.MAX_VALUE); // all of it now, before the save
     }
 
     private static void blackout(ServerPlayer player, boolean dark, int fadeTicks) {
