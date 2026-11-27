@@ -20,6 +20,13 @@ public final class DepthFilm {
      * autotest's {@code whole}).
      */
     public static volatile boolean whole;
+    /**
+     * Whether the client counts the creature's pops (copies coming or going where they could be seen, logged as
+     * "depth pops"), for the films' checks: on in an autotest unless its script turns it off
+     * ({@code /tremor depth film pops off}), never in play, where it was a frame's work for nothing and kept the
+     * hide within its reach from being left out where the camera cannot see it.
+     */
+    public static volatile boolean pops = !System.getProperty("tremor.autotest", "").isBlank();
 
     private DepthFilm() {
     }
