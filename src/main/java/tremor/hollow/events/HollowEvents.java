@@ -34,7 +34,8 @@ public final class HollowEvents {
      * {@code /tremor hollow events}: what the player's level laid; {@code events force <kind,...>|draw}: the next
      * levels lay these, in order, wherever they find a place (a test's), or are drawn again; {@code events go <n>
      * <sense|answer> [back]}: stands the player that many steps of its way before the event's sense or answer, facing
-     * it; {@code events face <n> <sense|answer>}: turns them where they stand to face it.
+     * it; {@code events face <n> <sense|answer>}: turns them where they stand to face it; {@code events boils
+     * <2..4>|draw}: the next plugs of event 1 are held by that many boils (a test's), or drawn again.
      */
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> command() {
         var force = net.minecraft.commands.Commands.argument("kinds",
@@ -74,6 +75,18 @@ public final class HollowEvents {
             HollowEvents events = of(ctx.getSource().getPlayerOrException());
             return say(ctx, events == null ? "No level here" : events.describe());
         }).then(net.minecraft.commands.Commands.literal("force").then(force)).then(go).then(face)
+                .then(net.minecraft.commands.Commands.literal("boils")
+                        .then(net.minecraft.commands.Commands.argument("count",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(Overgrown.FEWEST, Overgrown.MOST))
+                                .executes(ctx -> {
+                                    Overgrown.forcedBoils = com.mojang.brigadier.arguments.IntegerArgumentType
+                                            .getInteger(ctx, "count");
+                                    return say(ctx, "The next plugs are held by " + Overgrown.forcedBoils + " boils");
+                                }))
+                        .then(net.minecraft.commands.Commands.literal("draw").executes(ctx -> {
+                            Overgrown.forcedBoils = null;
+                            return say(ctx, "The boils are drawn again");
+                        })))
                 .then(net.minecraft.commands.Commands.literal("walkthrough").then(net.minecraft.commands.Commands
                         .argument("way", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 8))
                         .executes(ctx -> {
