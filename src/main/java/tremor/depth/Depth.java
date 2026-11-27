@@ -274,9 +274,10 @@ public final class Depth {
         long seepAt = -1, seepFrom = -1, drainAt = -1;
         int[] seep;
         int seeps;
-        /** The climb out ({@link #junction}): how far the oil was last told to close over the eyes (sixteenths), and the
-         * tick the move to the shore is due at. */
-        int oilSent;
+        /** The climb out ({@link #junction}): the step the player last stood on, how far the oil was last told to close
+         * over the eyes and how far it has (as the client's fade goes), and the tick the move to the shore is due at. */
+        int stood;
+        double oilAim, oilLevel;
         long cutAt = -1;
         /** Which pockets the player has left behind and the oil has reached (bits), for the report. */
         long leftPocket, oilPocket;
@@ -2607,9 +2608,10 @@ public final class Depth {
     }
 
     /**
-     * Climbing the way out, its walls wholly in the oil: the oil closes over the eyes as they come up its last steps
-     * (from the screen's edges in, step by step, whole on its top step), and under it the player is moved onto the
-     * shore, into the shaft there at the same place on the step and the same view along the stair
+     * Climbing the way out, its rock in the oil: the oil closes over the eyes as they come up its last steps (from the
+     * screen's edges in, a share a step stood on, {@link tremor.core.depth.OilEdge#climb}), half over them on the last
+     * step but one, and from there on over them by itself whatever the player does; under it whole the player is moved
+     * onto the shore, into the shaft there at the same place on the step and the same view along the stair
      * ({@link tremor.wasteland.BellyEnding#climbIn}). Without a shore ready the old way: the black, and home.
      */
     private static void junction(Event e, ServerPlayer player, ServerLevel level, double tc) {
@@ -2631,20 +2633,31 @@ public final class Depth {
         int floor = e.tunnels().climb().get(0)[1] - 1;
         boolean on = e.tunnels().climb().stream().anyMatch(c -> c[0] == (int) Math.floor(feet[0])
                 && c[2] == (int) Math.floor(feet[2]) && c[1] <= feet[1] + 0.5 && c[1] + 3 > feet[1]);
-        double h = feet[1] - floor;
-        double g = on ? Math.max(0, Math.min(1, (h - (head[5] - 3.5)) / 3.5)) : 0;
-        int q = (int) Math.round(g * 16);
-        if (q != e.oilSent) {
-            e.oilSent = q;
-            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(q > 0, q > 0 ? 4 : 8, TremorBlackoutPayload.OIL,
-                    q / 16f));
+        // The step stood on, not where a jump carries the feet: jumping on a step leaves the oil as it is.
+        if (!on) {
+            e.stood = 0;
+        } else if (player.onGround()) {
+            e.stood = (int) Math.round(feet[1] - floor);
         }
-        if (on && h >= head[5] - 0.05) {
-            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, 3, TremorBlackoutPayload.OIL, 1));
-            e.cutAt = now + 4;
-            Tremor.LOGGER.info("depth: up the way out {} s into the closing, the oil closes over the eyes",
+        double aim = tremor.core.depth.OilEdge.climb(e.stood, head[5]);
+        if (aim >= tremor.core.depth.OilEdge.HALF) {
+            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, tremor.core.depth.OilEdge.FINISH_TICKS,
+                    TremorBlackoutPayload.OIL, 1));
+            e.cutAt = now + (long) Math.ceil((1 - e.oilLevel) * tremor.core.depth.OilEdge.FINISH_TICKS) + 3;
+            Tremor.LOGGER.info("depth: up the way out {} s into the closing, half way the oil goes on over the eyes",
                     String.format(java.util.Locale.ROOT, "%.1f", tc));
+            return;
         }
+        if (aim != e.oilAim) {
+            e.oilAim = aim;
+            Tremor.LOGGER.info("depth: on step {} of {} of the way out, the oil over the eyes to {}", e.stood, head[5],
+                    String.format(java.util.Locale.ROOT, "%.2f", aim));
+            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(aim > 0, tremor.core.depth.OilEdge.CLOSE_TICKS,
+                    TremorBlackoutPayload.OIL, (float) aim));
+        }
+        // How far the client's oil has come (its fade's pace), so the move waits until it is whole.
+        double pace = 1.0 / tremor.core.depth.OilEdge.CLOSE_TICKS;
+        e.oilLevel += Math.max(-pace, Math.min(pace, aim - e.oilLevel));
     }
 
     /** The move to the shore, under the cover: the run won and put away where the player stands, then the shore. */
