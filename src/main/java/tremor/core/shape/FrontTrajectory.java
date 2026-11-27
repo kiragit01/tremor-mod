@@ -97,6 +97,8 @@ public final class FrontTrajectory {
      * taken for a plain sprinter until they run faster: the lead is earned.
      */
     private double travelled, speed = FAR_SPEED, playerSpeed = SPRINT, best = SPRINT, held = HOLD;
+    /** How many times a sleeping hill has touched the runner. */
+    private int touches;
 
     public double travelled() {
         return travelled;
@@ -104,6 +106,17 @@ public final class FrontTrajectory {
 
     public double speed() {
         return speed;
+    }
+
+    /**
+     * A sleeping hill touched the runner (the owner, 2026-11-27, took "a touch does not eat at once, the wave behind
+     * gains; a second mistake is fatal"): the first touch costs them what it slows them, which the wave keeps (it never
+     * eases back), and leaves them the oil from anywhere on the way; the second takes all of their lead, and it runs them
+     * down as it runs down a plain sprinter. (A share of the margin taken at the first as well made the first fatal in
+     * the game: from its far pace it could not ease down in time.)
+     */
+    public void touched() {
+        touches++;
     }
 
     /**
@@ -137,7 +150,7 @@ public final class FrontTrajectory {
      * for every block out.
      */
     public double wanted(double toOil, ChasePace.Tuning tuning) {
-        return ChasePace.wanted(tuning, PACE) + (MARGIN + CLOSING * Math.max(0, toOil)) * lead(best);
+        return ChasePace.wanted(tuning, PACE) + (touches < 2 ? MARGIN + CLOSING * Math.max(0, toOil) : 0) * lead(best);
     }
 
     /** How much of a sprint-jumper's lead a runner at this speed is given: none at a plain sprint, all at a sprint-jump. */

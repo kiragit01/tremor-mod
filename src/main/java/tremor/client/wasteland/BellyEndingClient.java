@@ -31,7 +31,7 @@ public final class BellyEndingClient {
         liftTicks = 0;
         light = payload.phase() == TremorBellyPayload.SHORE ? new TremorWastelandPayload(TremorWastelandPayload.CALM,
                 payload.time(), 0, 0, 0, 1, 0, 0, 0, 0, payload.x(), payload.y(), payload.z(),
-                TremorWastelandPayload.LOOK_CHAOS, 8, 0.5, 0.5, new long[0], new double[0]) : null;
+                TremorWastelandPayload.LOOK_CHAOS, 8, 0.5, 0.5, new long[0], new double[0], -1) : null;
     }
 
     /** The light over the abyss as the wasteland's event would give it, or null when the ending has none. */

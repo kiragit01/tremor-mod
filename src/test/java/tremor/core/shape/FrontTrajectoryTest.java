@@ -81,6 +81,47 @@ class FrontTrajectoryTest {
     }
 
     /**
+     * The owner, 2026-11-27: a sleeping hill's touch does not eat at once, the wave behind gains. A sprint-jumper
+     * touched once anywhere on the way (slowed a second to a walk, thrown three blocks back) still gets into the oil on
+     * every difficulty; touched twice by the hills on the way, it runs them down before the oil.
+     */
+    @Test
+    void oneTouchIsSurvivedAndTheSecondIsTheWaves() {
+        for (int difficulty = 1; difficulty <= 3; difficulty++) {
+            for (double at = 3; at <= 16; at += 1) {
+                assertEquals(1, touched(difficulty, at, Double.NaN), "one touch at " + at + " s on " + difficulty);
+            }
+            // The hills on the way are met some 5, 8 and 11 seconds in.
+            for (double[] two : new double[][]{{5, 8}, {5, 10}, {8, 10}, {10, 12}}) {
+                assertEquals(0, touched(difficulty, two[0], two[1]), "touched at " + two[0] + " and " + two[1]
+                        + " s on " + difficulty);
+            }
+        }
+    }
+
+    /** 1 if a sprint-jumper 122 blocks from the oil, touched at {@code first} and {@code second} s (NaN: not), gets in. */
+    private static int touched(int difficulty, double first, double second) {
+        FrontTrajectory w = new FrontTrajectory();
+        double player = 200, toOil = 122, slowUntil = -1;
+        for (double t = 0; toOil > 0; t += DT) {
+            if (player - w.travelled() - FrontTrajectory.LEAD <= 0) {
+                return 0;
+            }
+            if (Math.abs(t - first) < DT / 2 || Math.abs(t - second) < DT / 2) {
+                w.touched();
+                slowUntil = t + 1;
+                player -= 3;
+                toOil += 3;
+            }
+            double v = t < slowUntil ? 2.5 : FrontTrajectory.PACE;
+            w.step(DT, player - w.travelled(), toOil, v, FrontTrajectory.tuning(difficulty));
+            player += v * DT;
+            toOil -= v * DT;
+        }
+        return 1;
+    }
+
+    /**
      * The owner, 2026-11-17: behind a fast runner no block round them changes until the shore (its carpet reaches
      * {@code FrontField.CARPET_REACH} ahead of the crest), and it is never seen slowing: once its crest is within 54
      * blocks of them its speed only ever rises.

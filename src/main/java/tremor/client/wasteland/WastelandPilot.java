@@ -12,14 +12,15 @@ import tremor.network.TremorWastelandPayload;
  * and slow ones. {@code dodge} sprint-jumps too, steering round the sleeping hills it sees ahead (a few blocks past
  * where they wake), and swerves hard away from one that wakes all the same; {@code graze} passes them a few blocks
  * inside where they wake and keeps on whatever they do; {@code flinch} passes as near and swerves hard away from the
- * one it wakes.
+ * one it wakes; {@code bump} runs into each sleeping hill ahead in turn (its touch, for the films), then for the oil;
+ * {@code brush} into the first only, then round the rest as {@code dodge} does, swerving from the one it woke.
  */
 public final class WastelandPilot {
     private static boolean driving;
     /** The autopilot's modes that steer round the sleeping hills, past them too near, and too near then away. */
-    private static final int DODGE = 8, GRAZE = 9, FLINCH = 10;
-    /** Blocks it keeps outside a hill's waking reach as it passes, or (grazing) inside it. */
-    private static final double CLEAR = 3, GRAZE_IN = 3;
+    private static final int DODGE = 8, GRAZE = 9, FLINCH = 10, BUMP = 11, BRUSH = 12;
+    /** Blocks it keeps outside a hill's waking reach (the edge of its stain) as it passes, or (grazing) inside it. */
+    private static final double CLEAR = 1.5, GRAZE_IN = 3;
 
     private WastelandPilot() {
     }
@@ -60,12 +61,32 @@ public final class WastelandPilot {
         return way;
     }
 
+    /** The way into the nearest sleeping hill ahead from (px, pz), the oil lying (dx, dz) off; to the oil when none is left. */
+    private static double[] bump(double px, double pz, double dx, double dz) {
+        tremor.core.shape.WaveHills.Frame hills = WastelandGround.hillsNow();
+        double far = Math.hypot(dx, dz), nearest = Double.MAX_VALUE;
+        double[] way = {dx, dz};
+        if (hills == null || far < 1) {
+            return way;
+        }
+        double ux = dx / far, uz = dz / far;
+        for (int i = 0; i < tremor.core.shape.WaveHills.COUNT; i++) {
+            double hx = hills.x(i) - px, hz = hills.z(i) - pz, ahead = hx * ux + hz * uz;
+            if (hills.asleep(i) && hills.cover(i) >= 0.5 && ahead > 0 && ahead < nearest
+                    && Math.abs(-hx * uz + hz * ux) < 25) {
+                nearest = ahead;
+                way = new double[]{hx, hz};
+            }
+        }
+        return way;
+    }
+
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         int mode = tremor.client.depth.DepthClient.hunt().pilot();
         TremorWastelandPayload s = WastelandGround.state();
-        boolean on = p != null && !mc.isPaused() && (mode >= 3 && mode <= 6 || mode >= DODGE && mode <= FLINCH)
+        boolean on = p != null && !mc.isPaused() && (mode >= 3 && mode <= 6 || mode >= DODGE && mode <= BRUSH)
                 && (s.phase() == TremorWastelandPayload.WAVE || s.phase() == TremorWastelandPayload.CALM);
         if (!on) {
             if (driving) {
@@ -81,7 +102,7 @@ public final class WastelandPilot {
         boolean backwards = mode == 5 && s.phase() == TremorWastelandPayload.WAVE;
         mc.options.keyUp.setDown(!backwards);
         mc.options.keyDown.setDown(backwards);
-        boolean hills = mode >= DODGE && mode <= FLINCH;
+        boolean hills = mode >= DODGE && mode <= BRUSH;
         boolean sprint = mode == 3 || mode == 6 || hills;
         mc.options.keySprint.setDown(sprint);
         // Sprint-jumping: the jump held, so it hops again as it lands, the fastest one goes on open ground.
@@ -91,7 +112,8 @@ public final class WastelandPilot {
         }
         double dx = s.holeX() - p.getX(), dz = s.holeZ() - p.getZ();
         if (hills) {
-            double[] way = dodge(p.getX(), p.getZ(), dx, dz, mode == DODGE ? CLEAR : -GRAZE_IN, mode != GRAZE);
+            double[] way = mode == BUMP || mode == BRUSH && s.touched() < 0 ? bump(p.getX(), p.getZ(), dx, dz)
+                    : dodge(p.getX(), p.getZ(), dx, dz, mode == DODGE || mode == BRUSH ? CLEAR : -GRAZE_IN, mode != GRAZE);
             dx = way[0];
             dz = way[1];
         }

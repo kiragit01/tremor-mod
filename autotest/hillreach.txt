@@ -1,0 +1,130 @@
+# The wasteland's sleeping hills (the owner, 2026-11-27): each one's reach shown on the ground as its oil seeping out to
+# where its strike can land; the strike aimed where the runner is as it begins, the spot darkening and smoking for its
+# 0.4 s; a touch hurts and slows a second, the client throwing its player off, the wave gaining; a second touch is the
+# wave's. On normal, seed 3:
+# 1. dodging (autopilot dodge: 1.5 blocks outside each stain): the stains seep out as the hills rise and the runner runs
+#    past them; from the eyes, p1_ every 2 ticks; above1 a still from 40 blocks up.
+# 2. grazing (autopilot graze: 3 blocks inside the stain, keeping on): the woken hill strikes on its dust behind the
+#    runner. From behind and above (the film's camera 7 up, 12 back): g2_ every 2 ticks.
+# 3. bumping (autopilot bump: into each sleeping hill ahead in turn): touched once, then a second time, and the wave
+#    runs them down. From the eyes up to each touch, then facing back at the wave: b3_.
+# 4. brushing (autopilot brush: into the first hill, then round the rest): touched once (slowed, thrown off, the wave
+#    gaining), and into the oil all the same. From the eyes, then facing back at the wave: t4_.
+# "wasteland: sleeping hill", "wasteland front", "wasteland report" and "Hill reach paint" lines in the log tell the rest.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hillreach.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+# Earlier runs leave a pool or a lair on the meadow (every taking lays one): clear them, or one takes the player first.
+cmd tremor lair clear
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor depth quiet off
+cmd difficulty normal
+log --- 1. seed 3, dodging just outside the stains: running past the rings
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+every 2 p1_
+wait 80
+every 0 p1_
+view back
+cmd tremor depth film camera 0 40 0
+wait 3
+screenshot above1
+cmd tremor depth film camera off
+view first
+every 2 p1_
+wait 200
+every 0 p1_
+waitfor 1200 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+wait 60
+log --- 2. seed 3, grazing: the strike lands on its dust behind the runner who keeps on
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot graze
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+view back
+cmd tremor depth film camera 0 7 12
+wait 60
+every 2 g2_
+waitfor 400 wasteland: HILL
+wait 50
+every 0 g2_
+cmd tremor depth film camera off
+view first
+waitfor 1200 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+wait 60
+log --- 3. seed 3, bumping into the hills: one touch, the wave gaining; the second, the wave runs them down
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot bump
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 60
+every 2 b3_
+waitfor 400 wasteland: TOUCHED 1
+wait 16
+view front
+wait 50
+view first
+waitfor 400 wasteland: TOUCHED 2
+wait 16
+view front
+waitfor 600 wasteland: CAUGHT
+wait 30
+every 0 b3_
+view first
+wait 160
+cmd tremor wasteland leave
+wait 60
+log --- 4. seed 3, brushing the first hill: one touch, the wave gaining, into the oil all the same
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot brush
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 60
+every 2 t4_
+waitfor 400 wasteland: TOUCHED 1
+wait 16
+view front
+wait 70
+view first
+wait 40
+every 0 t4_
+waitfor 1200 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+wait 60
+cmd tremor depth autopilot off
+quit
