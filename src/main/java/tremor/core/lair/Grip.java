@@ -200,6 +200,28 @@ public final class Grip {
         return fingers;
     }
 
+    /**
+     * The cells of the heart's socket that hold blocks ({@link LairShape#socket}, {@link LairShape#key}s): its stalk,
+     * and of its mound those beside no finger of the grip (sharing a face or an edge with none of its points at its
+     * height): there the mound is left out, so that a finger's foot, where its crack ends and a small one climbs on,
+     * is not hidden behind it.
+     */
+    public static java.util.Set<Long> socket(LairShape shape, long seed) {
+        List<int[]> points = new ArrayList<>();
+        for (Finger finger : fingers(shape, seed)) {
+            points.addAll(finger.points());
+        }
+        java.util.Set<Long> blocks = new java.util.HashSet<>();
+        for (int i = 0; i < shape.socket.size(); i++) {
+            int[] s = shape.socket.get(i);
+            if (i < 2 || points.stream().noneMatch(p -> p[1] == s[1] && Math.abs(p[0] - s[0]) <= 1
+                    && Math.abs(p[2] - s[2]) <= 1)) {
+                blocks.add(LairShape.key(s[0], s[1], s[2]));
+            }
+        }
+        return blocks;
+    }
+
     /** A finger at {@code CORNERS[c]}, of four points if {@code over}, its roots (up to so many) as {@code random} goes. */
     private static Finger finger(LairShape shape, Random random, int c, boolean over, int roots) {
         int hx = shape.heartAt[0], hz = shape.heartAt[2], floor = shape.heart.y;

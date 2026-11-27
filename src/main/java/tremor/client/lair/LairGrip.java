@@ -322,7 +322,8 @@ public final class LairGrip {
         if (stone == null) { // kept as first drawn: dug from under it, it is the same stone until it crumbles
             stone = level.getBlockState(under);
             if (!stone.isSolidRender(level, under) || stone.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
-                stone = TremorBlocks.OILED_STONE.get().defaultBlockState();
+                stone = (under.getY() < 0 ? net.minecraft.world.level.block.Blocks.DEEPSLATE
+                        : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState(); // as the server's crumbling has it
             }
             held.stone[f] = stone;
         }

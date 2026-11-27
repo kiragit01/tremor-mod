@@ -675,31 +675,20 @@ public final class WorldLairs {
 
     /** The socket and the heart on it, as they are before a raid (the grip on it has no blocks: {@link #show}). */
     private static void socket(ServerLevel level, Lair lair, LairShape shape, Random random) {
-        BlockState oiled = TremorBlocks.OILED_STONE.get().defaultBlockState();
         BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
-        java.util.function.Predicate<int[]> byFinger = byFinger(shape, lair.seed);
+        java.util.Set<Long> blocks = Grip.socket(shape, lair.seed);
         for (int i = 0; i < shape.socket.size(); i++) {
             int[] s = shape.socket.get(i);
-            // The stalk under the heart is the creature's flesh; of the mound, one block in three (none by a finger).
-            BlockState block = i < 2 || random.nextInt(3) == 0 ? flesh : oiled;
-            if (i < 2 || !byFinger.test(s)) {
-                level.setBlock(at(lair, s[0], s[1], s[2]), block, FLAGS);
+            // The stalk under the heart is the creature's flesh; of the mound, one block in three, the rest the ground's
+            // own rock with the oil painted on it as on the walls (the owner, 2026-11-26: no more oiled stone); none by
+            // a finger.
+            boolean fleshy = i < 2 || random.nextInt(3) == 0;
+            if (blocks.contains(LairShape.key(s[0], s[1], s[2]))) {
+                BlockPos pos = at(lair, s[0], s[1], s[2]);
+                level.setBlock(pos, fleshy ? flesh : sealing(level, pos), FLAGS);
             }
         }
         level.setBlock(heart(lair), TremorBlocks.LAIR_HEART.get().defaultBlockState(), Block.UPDATE_CLIENTS);
-    }
-
-    /**
-     * Whether a cell of the socket's mound stands beside a finger of the grip (sharing a face or an edge with one of its
-     * points at its height): there the mound is left out, so that the finger's foot, where its crack ends and a small
-     * one climbs on, is not hidden behind it.
-     */
-    static java.util.function.Predicate<int[]> byFinger(LairShape shape, long seed) {
-        List<int[]> points = new ArrayList<>();
-        for (Grip.Finger finger : Grip.fingers(shape, seed)) {
-            points.addAll(finger.points());
-        }
-        return s -> points.stream().anyMatch(p -> p[1] == s[1] && Math.abs(p[0] - s[0]) <= 1 && Math.abs(p[2] - s[2]) <= 1);
     }
 
     /**
@@ -1840,7 +1829,7 @@ public final class WorldLairs {
         BlockPos foot = at(lair, low[0], low[1], low[2]);
         BlockState under = level.getBlockState(foot.below());
         BlockState stone = under.isCollisionShapeFullBlock(level, foot.below()) && natural(under) && !under.isAir() ? under
-                : TremorBlocks.OILED_STONE.get().defaultBlockState(); // its look, as the clients drew it
+                : (foot.getY() - 1 < 0 ? Blocks.DEEPSLATE : Blocks.STONE).defaultBlockState(); // its look, as the clients drew it
         level.playSound(null, foot, stone.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1.0F, 0.7F);
         for (BlockPos at : List.of(foot, at(lair, mid[0], mid[1], mid[2]))) {
             Block.dropResources(stone, level, at);
