@@ -230,5 +230,9 @@ public final class WastelandGround {
         state = TremorWastelandPayload.INACTIVE;
         anchor = null;
         calmLeft = 0;
+        // A game time of this world: kept, it held the jumps in a younger world until its clock passed it.
+        stunnedUntil = Long.MIN_VALUE;
+        touchSeen = -1;
+        shove = false;
     }
 }
