@@ -184,10 +184,10 @@ public final class PartsRenderer {
             long[] faces = geom.getLongArray("cord");
             double[] line = SurfacePath.line(faces, SurfacePath.point(face, cu, cv),
                     new double[]{geom.getDouble("ex"), geom.getDouble("ey"), geom.getDouble("ez")}, seed);
-            built.cord = Looks.cord(faces, line, built.cordFamily, seed);
+            built.cord = Looks.cord(faces, line, built.cordFamily, seed, geom.contains("swell") ? geom.getDouble("swell") : 0.7);
             built.length = SurfacePath.length(line);
             if (kind == HollowPart.BUD) {
-                built.body = List.of(Looks.bud(face, cu, cv, built.family, seed));
+                built.body = List.of(Looks.bud(face, cu, cv, built.family, seed, geom.contains("size") ? geom.getDouble("size") : 1));
             } else if (kind == HollowPart.PLATE) {
                 built.body = List.of(Looks.plate(face, seed));
             }

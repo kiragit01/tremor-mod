@@ -74,6 +74,10 @@ final class Twins extends Placed {
                     event.two = at;
                     long seed = ways.seed ^ at.asLong() * 5;
                     CompoundTag geom = cord(faces, 8, 6, SurfacePath.point(to, 8, 6), seed, null);
+                    // What the clients need to show the count on the other heart once one is broken.
+                    geom.putLong("a", heart.asLong());
+                    geom.putLong("b", at.asLong());
+                    geom.putDouble("seconds", SECONDS);
                     event.cord = event.add(level, HollowPart.TWIN, WEB, geom, Vec3.atCenterOf(heart));
                     event.cord.cordFamily(WEB);
                     event.hold(faces);
@@ -101,7 +105,7 @@ final class Twins extends Placed {
         if (first == null) {
             first = pos;
             since = now;
-            cord.mark(true);
+            cord.countdown(pos.equals(one) ? 1 : 2);
             tremor.Tremor.LOGGER.info("Hollow events: one of the twins at {} broken, the other within {} s", text(pos),
                     SECONDS);
             return true; // no time for half a pair
@@ -138,7 +142,7 @@ final class Twins extends Placed {
             tremor.Tremor.LOGGER.info("Hollow events: the twin at {} grew back", text(first));
             first = null;
             grown++;
-            cord.mark(false);
+            cord.countdown(0);
         }
     }
 

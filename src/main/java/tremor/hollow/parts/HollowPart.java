@@ -158,7 +158,7 @@ public final class HollowPart extends Entity {
         int now = (int) level.getGameTime(), hits = hits() + 1;
         entityData.set(HITS, hits);
         entityData.set(T0, now);
-        boolean burst = hits >= PartRules.BURST_HITS;
+        boolean burst = hits >= blows();
         Vec3 at = position();
         level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, TremorBlocks.LAIR_VEIN.get().defaultBlockState()),
                 at.x, at.y, at.z, burst ? 26 : 7, 0.12, 0.12, 0.12, 0.08);
@@ -167,16 +167,41 @@ public final class HollowPart extends Entity {
         if (burst) {
             entityData.set(T1, now);
         }
-        tremor.Tremor.LOGGER.info("Hollow parts: the boil took stroke {} of {} at game time {}{}", hits, PartRules.BURST_HITS,
+        tremor.Tremor.LOGGER.info("Hollow parts: the boil took stroke {} of {} at game time {}{}", hits, blows(),
                 now, burst ? " and burst" : "");
     }
 
     /** A knot bursts by itself (a signal came to it): as the last stroke, with nobody striking. */
     public void burst() {
         if (kind() == BUD && !gone()) {
-            entityData.set(HITS, PartRules.BURST_HITS - 1);
+            entityData.set(HITS, blows() - 1);
             strike();
         }
+    }
+
+    /** The blows a boil takes to burst: its own ({@code hits}, event 1's), else the parts' three. */
+    public int blows() {
+        CompoundTag geom = geom();
+        return geom.contains("hits") ? geom.getInt("hits") : PartRules.BURST_HITS;
+    }
+
+    /**
+     * Twins: one of them broken ({@code which}: 1 the heart {@code a}, 2 the twin {@code b}), the count running from
+     * now; 0: none broken, no count.
+     */
+    public void countdown(int which) {
+        entityData.set(HITS, which);
+        entityData.set(T0, which > 0 ? (int) level().getGameTime() : NEVER);
+    }
+
+    /** Twins: which of them is broken (1 the heart {@code a}, 2 the twin {@code b}; 0 none). */
+    public int brokenTwin() {
+        return kind() == TWIN ? hits() : 0;
+    }
+
+    /** Twins: the seconds left for the other one at {@code now} (negative: no count running). */
+    public double secondsLeft(double now) {
+        return kind() == TWIN && since() && !gone() ? Math.max(0, geom().getDouble("seconds") - sinceHit(now) / 20) : -1;
     }
 
     /**
@@ -195,6 +220,13 @@ public final class HollowPart extends Entity {
         }
         if (kind() != PLUG) {
             return;
+        }
+        if (geom().contains("holds") && openTicks(now) < 0) {
+            int hits = hits() + 1; // held by several boils (event 1): it opens with the last
+            entityData.set(HITS, hits);
+            if (hits < geom().getInt("holds")) {
+                return;
+            }
         }
         double open = openTicks(now);
         boolean shutting = entityData.get(T0) != NEVER && entityData.get(T0) >= entityData.get(T1);
@@ -314,7 +346,8 @@ public final class HollowPart extends Entity {
 
     @Override
     public boolean canBeCollidedWith() {
-        return kind() == PLUG ? !(openTicks(level().getGameTime()) > PartRules.PLUG_PASS) : kind() == BUD && !gone();
+        return kind() == PLUG ? !(openTicks(level().getGameTime()) > PartRules.PLUG_PASS)
+                : kind() == BUD && !gone() && !geom().getBoolean("soft");
     }
 
     @Override
