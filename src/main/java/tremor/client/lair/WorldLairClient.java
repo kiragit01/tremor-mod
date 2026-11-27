@@ -120,6 +120,12 @@ public final class WorldLairClient {
             return veins;
         }
 
+        /** Its veins worked out anew (a dev switch changed how they are laid). */
+        void layAgain() {
+            veins = null;
+            working = null;
+        }
+
         /** The box the lair's air fills, in the world. */
         AABB box() {
             LairShape s = shape();
@@ -236,6 +242,12 @@ public final class WorldLairClient {
             }
         }
         return false;
+    }
+
+    /** Dev only: every lair's veins worked out anew and drawn from them (a switch changed how they are laid). */
+    public static void layVeinsAgain() {
+        KNOWN.values().forEach(Known::layAgain);
+        LairVeins.forgetCells();
     }
 
     static void drawn(int quads, long nanos, boolean collected) {

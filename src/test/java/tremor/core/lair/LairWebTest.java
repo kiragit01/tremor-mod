@@ -20,7 +20,18 @@ class LairWebTest {
      */
     @Test
     void theFloorUnderFootIsWebbedAsItsClientsDrawIt() {
-        for (long seed : new long[]{21, 2, 7}) {
+        try {
+            for (int floor : new int[]{1, 0, 2, 3, 4}) { // today's floor, as before 23.11, the thicker ones (LairWeb.floor)
+                LairWeb.floor = floor;
+                floorsAsDrawn(floor == 1 ? new long[]{21, 2, 7} : new long[]{21});
+            }
+        } finally {
+            LairWeb.floor = 1;
+        }
+    }
+
+    private static void floorsAsDrawn(long[] seeds) {
+        for (long seed : seeds) {
             LairShape shape = new LairShape(seed, 5, 5, 2, 3);
             PathMap.Cells air = shape::air;
             int[] h = shape.heartAt;
@@ -41,7 +52,8 @@ class LairWebTest {
                             || shape.air(c[0], c[1], c[2] - 1), "seed " + seed + ": shut in at " + c[0] + " " + c[1] + " " + c[2]);
                     continue;
                 }
-                int[] drawn = WebTexels.texels(air, c[0], c[1] - 1, c[2], 1, List.of(heart), LairWeb.SHARE, LairWeb.LEAST);
+                int[] drawn = WebTexels.texels(air, c[0], c[1] - 1, c[2], 1, List.of(heart), LairWeb.floorShare(),
+                        LairWeb.floorLeast());
                 assertArrayEquals(drawn, LairWeb.under(shape, c[0], c[1], c[2]),
                         "seed " + seed + ", the floor under " + c[0] + " " + c[1] + " " + c[2]);
                 floors++;

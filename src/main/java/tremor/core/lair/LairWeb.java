@@ -12,17 +12,30 @@ import java.util.List;
  */
 public final class LairWeb {
     /**
-     * A heart thickens a lair's web by this share of what it does in the hollow (the heart's whole cave lies within
-     * it), and never less than this share of a heart's own place anywhere (the owner, 2026-11-23: its floors bare in
-     * places).
+     * A heart thickens a lair's web on its walls and roofs by this share of what it does in the hollow (the heart's
+     * whole cave lies within it), and nothing more far from it.
      */
-    public static final double SHARE = 0.5, LEAST = 0.25;
+    public static final double SHARE = 0.5;
+    /** Film only: the walls' and roofs' least as it was laid from 2026-11-23 (0.25) for stills of it; else none. */
+    public static volatile double wallLeast;
     /**
-     * Farther than this from the heart (blocks, straight) a heart thickens the web less than {@link #LEAST} however
-     * its ways run (a way is never shorter than 0.99 of the straight line, and the thickening is under it past 4.16
-     * blocks of way): only nearer are its ways walked, round it alone.
+     * Its floors, which lie flat and open with hardly a crease (where most of the web's thickness comes from: the
+     * cords in the creases and the strands widening by them), are thickened by a heart by FLOOR_SHARE and never less
+     * than FLOOR_LEAST of a heart's own place anywhere, by {@link #floor}: 0 as before 2026-11-23 (as the walls), 1 as
+     * since (the owner, 2026-11-23: its floors bare in places; 2026-11-27: the floor meant, by the heart above all,
+     * not the roof), 2 to 4 thicker, for the owner to choose from (a dev switch, {@code probe floor-<n>}).
      */
-    static final int HEART_REACH = 5;
+    private static final double[] FLOOR_SHARE = {0.5, 0.5, 1, 3, 6}, FLOOR_LEAST = {0, 0.25, 0.3, 0.5, 0.7};
+    /** Which of the floors' strengths is laid ({@link #FLOOR_SHARE}); the client and the server in one game alike. */
+    public static volatile int floor = 1;
+    /**
+     * Farther than this from the heart (blocks, straight) a heart thickens a floor less than its least however its
+     * ways run (a way is never shorter than 0.99 of the straight line): only nearer are its ways walked, round it
+     * alone, once a lair (the last walk kept by its shape).
+     */
+    static final int REACH_MOST = 24;
+    private static final java.util.Map<LairShape, Object[]> NEAR_HEART =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private LairWeb() {
     }
@@ -39,12 +52,47 @@ public final class LairWeb {
         if (!shape.air(x, y, z) || shape.air(x, y - 1, z)) {
             return new int[0];
         }
-        PathMap.Cells air = shape::air;
         int[] h = shape.heartAt;
-        int dx = x - h[0], dy = y - h[1], dz = z - h[2], r = HEART_REACH + 1;
-        List<PathMap> heart = dx * dx + dy * dy + dz * dz > HEART_REACH * HEART_REACH ? List.of()
-                : List.of(PathMap.walk(air, h[0] - r, h[1] - r, h[2] - r, h[0] + r, h[1] + r, h[2] + r, h[0], h[1], h[2]));
-        return WebTexels.texels(air, x, y - 1, z, 1, heart, SHARE, LEAST);
+        int dx = x - h[0], dy = y - h[1], dz = z - h[2], reach = reach();
+        // With no least (floor 0) a heart is felt however far: its ways walked over the whole lair, as its clients do.
+        List<PathMap> heart = reach >= 0 && dx * dx + dy * dy + dz * dz > reach * reach ? List.of()
+                : List.of(nearHeart(shape, reach));
+        return WebTexels.texels(shape::air, x, y - 1, z, 1, heart, floorShare(), floorLeast());
+    }
+
+    public static double floorShare() {
+        return FLOOR_SHARE[floor];
+    }
+
+    public static double floorLeast() {
+        return FLOOR_LEAST[floor];
+    }
+
+    /** The straight distance from the heart past which a floor is laid as far from any heart; -1: none (no least). */
+    static int reach() {
+        if (floorLeast() <= 0) {
+            return -1;
+        }
+        int d = 0;
+        while (d < REACH_MOST && Math.min(1, floorShare() * WebTexels.heart(0.99 * d)) >= floorLeast()) {
+            d++;
+        }
+        return d;
+    }
+
+    /** The ways round the heart of {@code shape} within {@code reach} (-1: the whole lair), walked once while wanted. */
+    private static PathMap nearHeart(LairShape shape, int reach) {
+        Object[] kept = NEAR_HEART.get(shape);
+        if (kept == null || (int) kept[0] != reach) {
+            int[] h = shape.heartAt;
+            int r = reach + 1;
+            kept = new Object[]{reach, reach < 0
+                    ? PathMap.walk(shape::air, shape.min[0] - 1, shape.min[1] - 1, shape.min[2] - 1, shape.max[0] + 1,
+                    shape.max[1] + 1, shape.max[2] + 1, h[0], h[1], h[2])
+                    : PathMap.walk(shape::air, h[0] - r, h[1] - r, h[2] - r, h[0] + r, h[1] + r, h[2] + r, h[0], h[1], h[2])};
+            NEAR_HEART.put(shape, kept);
+        }
+        return (PathMap) kept[1];
     }
 
     /** Whether the point {@code x, z} on the top of a block lies on one of {@code texels} of that top. */
