@@ -914,7 +914,12 @@ public final class Depth {
         ServerPlayer player = server.getPlayerList().getPlayer(e.m.player);
         ServerLevel level = server.getLevel(KEY);
         if (player == null || level == null) {
+            // Gone without the logout's way home: what the run built is put away all the same.
             remove(e.m.player);
+            if (level != null) {
+                clearBeam(e, level);
+                unbuild(e, level);
+            }
             return;
         }
         if (e.m.saved) {
