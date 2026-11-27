@@ -112,6 +112,12 @@ public final class ClientHollow {
         forget();
     }
 
+    /** Whether the server was told that the hollow is drawn round the player, this arrival ({@link #onClientTick}). */
+    static boolean toldDrawn() {
+        adopt(Minecraft.getInstance().level);
+        return toldDrawn;
+    }
+
     /** The hollow the local player is in, or null. */
     public static TremorHollowStatePayload state() {
         adopt(Minecraft.getInstance().level);
