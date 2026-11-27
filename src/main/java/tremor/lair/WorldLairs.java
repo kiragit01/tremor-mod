@@ -160,6 +160,8 @@ public final class WorldLairs {
         /** The closing's longest tick so far (ns) and the most of its cells sliding or waiting at once. */
         long worst;
         int most;
+        /** Its cells so far: slid in where a player saw them, laid where nobody did, laid in sight past SLIDES_MOST. */
+        final int[] laid = new int[3];
         /** The node's carrier is out with it, or was taken, while others were still in the lair. */
         boolean carrierOut, carrierTaken;
         /** A script's test players in the lair as it closes: each a point of the way where one stands still. */
@@ -1873,10 +1875,13 @@ public final class WorldLairs {
     /** No more cells than this close in a tick (in a cave the closing slows to what that allows). */
     static final int CLOSE_CELLS = 28;
     /**
-     * A closing cell is shown sliding shut only this near a player (blocks); farther off it is simply there (a display
-     * is drawn no farther: its view range at the default entity distance).
+     * A closing cell is shown sliding shut only where a player would see it come: within SLIDE_NEAR blocks of one's eyes
+     * whatever way they look, or before them (within the cone of this cosine round where they look, the screen and some
+     * to turn in) no farther than SLIDE_SEEN (a display is drawn no farther: its view range at the default entity
+     * distance). Elsewhere it is simply there, and never takes a display from one in sight (the owner, 2026-11-27: some
+     * blocks right by him came too suddenly; past SLIDES_MOST they were laid outright wherever they were).
      */
-    static final double SLIDE_SEEN = 64;
+    static final double SLIDE_SEEN = 64, SLIDE_NEAR = 6, SLIDE_VIEW = Math.cos(Math.toRadians(70));
     /**
      * A block closing the tunnel begins to slide in out of the wall within SLIDE_SPREAD ticks of its cell's turn, and
      * slides over SLIDE_LEAST ticks and up to SLIDE_MORE more: each cell its own, patches of the wall out of step (never
@@ -1884,8 +1889,9 @@ public final class WorldLairs {
      */
     static final int SLIDE_SPREAD = 12, SLIDE_LEAST = 10, SLIDE_MORE = 10;
     /**
-     * No more closing blocks than this slide at once (their displays are entities the clients draw); past it a cell is
-     * simply laid. The heart's cave squeezing in brings the most.
+     * No more closing blocks than this slide at once (their displays are entities the clients draw); past it a cell far
+     * off in sight is simply laid, one within SLIDE_NEAR of a player still slides. The heart's cave squeezing in brings
+     * the most.
      */
     static final int SLIDES_MOST = 320;
     /** Its display stays this long over the block laid under it: a client draws the block once its section is built. */
@@ -2006,6 +2012,7 @@ public final class WorldLairs {
         live.closeOrder = closeOrder(level, lair, live);
         live.worst = System.nanoTime() - begun; // its flood worked out, at the take
         live.most = 0;
+        java.util.Arrays.fill(live.laid, 0);
         live.carrierOut = live.carrierTaken = false;
         live.front = live.shape.foot - tremor.core.lair.Closing.RUN_UP;
         unglow(level, live);
@@ -2722,7 +2729,7 @@ public final class WorldLairs {
                     new net.minecraft.world.phys.AABB(pos)).isEmpty()) {
                 continue;
             }
-            slide(level, pos, now, false, c[1] == -1, 0.9 - Math.hypot(c[0], c[2]) / 4, next[3] != 0);
+            live.laid[slide(level, pos, now, false, c[1] == -1, 0.9 - Math.hypot(c[0], c[2]) / 4, next[3] != 0)]++;
             n++;
         }
     }
@@ -2752,9 +2759,10 @@ public final class WorldLairs {
      * {@code heals}: of the mouth's bowl, which closes with the ground's own blocks from its sides (the meadow's dirt
      * on {@code top}, its grass growing back over it, a ragged black scar of the oil left in it: each block of the top
      * black by the chance {@code scarred}, the most in the middle); elsewhere whatever wall is beside it. {@code slow}:
-     * one pushing out ahead of the squeeze, {@link tremor.core.lair.Closing#SLOW} times as slowly.
+     * one pushing out ahead of the squeeze, {@link tremor.core.lair.Closing#SLOW} times as slowly. Returns 0 if it
+     * slides (or waits to), 1 if it is laid where nobody sees it, 2 if laid in sight past {@link #SLIDES_MOST}.
      */
-    static void slide(ServerLevel level, BlockPos pos, long now, boolean heals, boolean top, double scarred, boolean slow) {
+    static int slide(ServerLevel level, BlockPos pos, long now, boolean heals, boolean top, double scarred, boolean slow) {
         net.minecraft.core.Direction from = null;
         BlockState state = sealing(level, pos); // with no whole block beside it, the rock of its depth (or oiled stone)
         boolean scar = !heals || (top ? level.random.nextDouble() < scarred : level.random.nextInt(4) == 0);
@@ -2792,10 +2800,10 @@ public final class WorldLairs {
                 }
             }
         }
-        if (!playerWithin(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, SLIDE_SEEN)
-                || SLIDES.size() >= SLIDES_MOST) {
-            level.setBlock(pos, state, FLAGS); // nobody near to see it slide, or so many sliding already
-            return;
+        int seen = seen(level, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5);
+        if (seen == 0 || seen == 1 && SLIDES.size() >= SLIDES_MOST) {
+            level.setBlock(pos, state, FLAGS); // where nobody sees it slide, or far off in sight with so many sliding
+            return seen == 0 ? 1 : 2;
         }
         // It comes out of a whole block beside it, there now (the one it takes after, if that is beside it): out of one
         // still closing, or open, its start would be seen (the owner, 2026-11-21). With none yet it waits, unseen,
@@ -2803,9 +2811,30 @@ public final class WorldLairs {
         net.minecraft.core.Direction side = solidSide(level, pos, from);
         if (side == null) {
             WAITING.add(new Waiting(level, pos.immutable(), state, slow));
-            return;
+            return 0;
         }
         start(level, pos, state, side, now, slow);
+        return 0;
+    }
+
+    /**
+     * Whether a player would see a closing block at {@code x, y, z} come: 2 within {@link #SLIDE_NEAR} of one's eyes,
+     * 1 before them (within {@link #SLIDE_VIEW} of where they look) no farther than {@link #SLIDE_SEEN}, 0 neither.
+     */
+    static int seen(ServerLevel level, double x, double y, double z) {
+        int seen = 0;
+        for (ServerPlayer player : level.players()) {
+            double dx = x - player.getX(), dy = y - player.getEyeY(), dz = z - player.getZ();
+            double d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (d <= SLIDE_NEAR) {
+                return 2;
+            }
+            net.minecraft.world.phys.Vec3 look = player.getLookAngle();
+            if (d <= SLIDE_SEEN && look.x * dx + look.y * dy + look.z * dz >= SLIDE_VIEW * d) {
+                seen = 1;
+            }
+        }
+        return seen;
     }
 
     /** What of {@code lair}'s closing still waits for a block beside it is laid as it is (nobody is near to see it). */
@@ -3003,6 +3032,11 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{}: the raid is over ({}, {}); cleansed for {} days", lair.id, why,
                 shut ? "won: it stays shut" : "lost: it comes alive again after them",
                 TremorConfig.COMMON.worldLair.cleansedDays.get());
+        if (live.closeOrder != null) {
+            Tremor.LOGGER.info("Lair #{}: its closing slid {} blocks in where a player would see them, laid {} where nobody"
+                    + " would and {} in sight past {} at once ({} sliding or waiting at most)", lair.id, live.laid[0],
+                    live.laid[1], live.laid[2], SLIDES_MOST, live.most);
+        }
     }
 
     /** After the raid: the lair closes on up to the mouth, faster. */
