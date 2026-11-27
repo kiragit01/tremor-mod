@@ -25,6 +25,29 @@ class SwallowStainTest {
         assertTrue(count(2, 64, 0, 1, 5, 0.3) < count(2, 64, 0, 1, 5, 1), "the outer part goes first");
     }
 
+    /** No texel is black farther from the feet than {@link SwallowStain#reach} says, at any time, spreading or drawn back. */
+    @Test
+    void nothingIsBlackPastItsReachNow() {
+        int black = 0;
+        for (double[] feet : new double[][]{{FX, FZ}, {3.71, -8.23}, {-120.06, 41.9}}) {
+            for (double s : new double[]{0, 0.05, 0.2, 0.44, 0.86, 1.5, 2.5, 6}) {
+                for (double share : new double[]{1, 0.6, 0.2}) {
+                    double reach = SwallowStain.reach(s, share);
+                    for (int tx = (int) Math.floor(feet[0] * 16) - 140; tx <= feet[0] * 16 + 140; tx += 3) {
+                        for (int tz = (int) Math.floor(feet[1] * 16) - 140; tz <= feet[1] * 16 + 140; tz += 3) {
+                            if (SwallowStain.inked(tx, 1024 + (tx & 7), tz, s, feet[0], feet[1], share)) {
+                                black++;
+                                double d = Math.hypot((tx + 0.5) / 16 - feet[0], (tz + 0.5) / 16 - feet[1]);
+                                assertTrue(d <= reach, "black at " + d + " past " + reach + " at " + s + " s");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(black > 10000, "black texels " + black);
+    }
+
     @Test
     void noBlockGridShowsAtTheFront() {
         // Half way out, the texels along a block edge agree with their neighbours across it as often as within a block.

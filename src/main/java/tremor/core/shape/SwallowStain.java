@@ -44,6 +44,17 @@ public final class SwallowStain {
     }
 
     /**
+     * The farthest from the feet (blocks, across) a texel can be black {@code seconds} into the stain, {@code share} of
+     * it left: none comes sooner than {@link #START} and {@link #OUT} a block allow, less the most the front wavers
+     * ({@link #WAVER}) or a drop is flung ahead of it ({@link #DROP_LEAD}, the drop's middle up to {@link #DROP_SIZE}
+     * texels off). A painter need look no farther.
+     */
+    public static double reach(double seconds, double share) {
+        double soonest = Math.max(WAVER, DROP_LEAD + OUT * DROP_SIZE / 16);
+        return Math.max(0, (Math.min(seconds, LAST * share) - START + soonest) / OUT);
+    }
+
+    /**
      * Whether the texel {@code (tx, ty, tz)} of the grid is black {@code seconds} into the stain spreading from
      * {@code (fx, fz)} (blocks), {@code share} of it left as it draws back (1 while it holds).
      */
