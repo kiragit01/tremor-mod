@@ -1,0 +1,101 @@
+# The server switch behavior.contact.eatContainers (proto/servertoggles): off, the blocks that hold things are kept
+# out of the eating. The box of eat-check.txt with its walls of barrels (the roof cobblestone, six thick), three of the
+# west wall's barrels holding diamonds, cloned 24 blocks over it; a tremor hunting at its west side, the player inside.
+# Off: a barrel in its way stands as bedrock does ("a block it cannot eat" in the game log), so it does not get in;
+# after a minute and a half the box matches its copy ("Test passed"), the barrels still hold their diamonds and the
+# belly has nothing (o*, from behind the invisible player, a frame a second). Then the switch on: the barrels are
+# eaten, they and their diamonds into the belly (/tremor belly list), the box no longer its copy (n*).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=eat-containers-off.txt -Ptremor_autotest_timeout=1500
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -900.5 180 38
+cmd forceload add 240 -960 360 -840
+wait 100
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+config ambush.enabled false
+config spawn.crowdDistance 0
+config spawn.baseChance 0
+config behavior.contact.eatContainers false
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd effect give @s minecraft:invisibility 99999 0 true
+cmd clear @s
+log --- off: a box of barrels, diamonds in three of the west wall's, one tremor hunting at its west side
+cmd fill 278 201 -902 282 203 -898 minecraft:barrel
+cmd fill 279 201 -901 281 203 -899 minecraft:air
+cmd fill 278 204 -902 282 209 -898 minecraft:cobblestone
+cmd item replace block 278 201 -900 container.0 with minecraft:diamond 5
+cmd item replace block 278 202 -900 container.0 with minecraft:diamond 5
+cmd item replace block 278 202 -899 container.0 with minecraft:diamond 5
+cmd clone 278 201 -902 282 209 -898 278 225 -902
+cmd tp @s 279.5 201.0 -899.5 90 15
+cmd gamemode survival
+wait 20
+cmd tremor spawn 273 200 -900
+cmd tremor stage hunting
+cmd tremor hold on
+hud off
+wait 20
+hold jump 30
+view back
+every 20 o
+wait 600
+cmd tremor info
+hold jump 30
+wait 600
+cmd tremor info
+hold jump 30
+wait 600
+cmd tremor info
+every 0 o
+view first
+log --- the box against its copy, the barrels' diamonds and the belly, with the switch off
+cmd execute if blocks 278 201 -902 282 209 -898 278 225 -902 all
+cmd data get block 278 202 -900 Items
+cmd tremor belly list
+wait 10
+cmd gamemode spectator
+cmd tp @s 272.5 203.5 -899.5 270 20
+wait 20
+screenshot o_outside
+log --- on again: the barrels are eaten into the belly
+cmd tp @s 279.5 201.0 -899.5 90 15
+cmd gamemode survival
+config behavior.contact.eatContainers true
+wait 20
+hold jump 30
+view back
+every 20 n
+wait 600
+hold jump 30
+wait 600
+every 0 n
+view first
+cmd tremor info
+log --- the box against its copy and the belly, with the switch on
+cmd execute if blocks 278 201 -902 282 209 -898 278 225 -902 all
+cmd tremor belly list
+wait 10
+cmd gamemode spectator
+cmd tp @s 272.5 203.5 -899.5 270 20
+wait 20
+screenshot n_outside
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+hud on
+quit

@@ -1,0 +1,91 @@
+# The server switch behavior.contact.eatBlocks (proto/servertoggles): off, a tremor hunting beside the closed
+# cobblestone box of eat-check.txt with the player inside eats nothing. A copy of the box is cloned 24 blocks over it
+# first; after a minute and a half of the tremor at it (the player jumping inside now and then), the box is compared
+# with its copy block for block ("Test passed": whole) and filmed from inside (o*, from behind the invisible player,
+# a frame a second) and from outside. Then the switch on again: it gnaws in (n*), and the box no longer matches its copy
+# ("Test failed"). The game log has no "gnaws its way" line before "--- on again" and the eating's lines after it.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=eat-off.txt -Ptremor_autotest_timeout=1500
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -900.5 180 38
+cmd forceload add 240 -960 360 -840
+wait 100
+waitchunks
+cmd fill 240 194 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 240 -840 minecraft:air
+config ambush.enabled false
+config spawn.crowdDistance 0
+config spawn.baseChance 0
+config behavior.contact.eatBlocks false
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd effect give @s minecraft:invisibility 99999 0 true
+cmd clear @s
+log --- off: one tremor beside the box, hunting, the player inside
+cmd fill 278 201 -902 282 209 -898 minecraft:cobblestone
+cmd fill 279 201 -901 281 203 -899 minecraft:air
+cmd clone 278 201 -902 282 209 -898 278 225 -902
+cmd tp @s 279.5 201.0 -899.5 90 15
+cmd gamemode survival
+wait 20
+cmd tremor spawn 273 200 -900
+cmd tremor stage hunting
+cmd tremor hold on
+hud off
+wait 20
+hold jump 30
+view back
+every 20 o
+wait 600
+cmd tremor info
+hold jump 30
+wait 600
+cmd tremor info
+hold jump 30
+wait 600
+cmd tremor info
+every 0 o
+view first
+log --- the box against its copy after the tremor at it with the switch off
+cmd execute if blocks 278 201 -902 282 209 -898 278 225 -902 all
+wait 10
+cmd gamemode spectator
+cmd tp @s 272.5 203.5 -899.5 270 20
+wait 20
+screenshot o_outside
+log --- on again: it gnaws in
+cmd tp @s 279.5 201.0 -899.5 90 15
+cmd gamemode survival
+config behavior.contact.eatBlocks true
+wait 20
+hold jump 30
+view back
+every 20 n
+wait 600
+hold jump 30
+wait 600
+every 0 n
+view first
+cmd tremor info
+log --- the box against its copy after the tremor at it with the switch on
+cmd execute if blocks 278 201 -902 282 209 -898 278 225 -902 all
+wait 10
+cmd gamemode spectator
+cmd tp @s 272.5 203.5 -899.5 270 20
+wait 20
+screenshot n_outside
+cmd tremor despawn all
+cmd tremor awaken stop
+hud on
+quit

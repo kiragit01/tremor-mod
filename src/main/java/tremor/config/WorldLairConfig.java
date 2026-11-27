@@ -24,13 +24,14 @@ public final class WorldLairConfig {
     WorldLairConfig(ModConfigSpec.Builder b) {
         b.comment("Lairs in the world. They come with the world's generation, deep under ground nobody has been to",
                         "(/locate structure tremor:lair finds them): a torn mouth, a long descent, and a string of caves joined by winding passages,",
-                        "tremors asleep under their floors; in the last and deepest cave its heart, veins running from it",
-                        "to every sleeper. Signs show over it, the seismograph points to its mouth. Touching the heart",
-                        "starts a raid: waves of small ones, and the grip on the heart to break away finger by finger;",
-                        "the one who breaks it takes the node and runs out as the lair closes")
+                        "nests of ticks on their floors, walls and roofs; in the last and deepest cave its heart,",
+                        "veins running from it to every nest. Signs show over it, the seismograph points to its mouth.",
+                        "Touching the heart starts a raid: waves of ticks, and the grip on the heart to break away",
+                        "tentacle by tentacle; the one who breaks it takes the node and runs out as the lair closes")
                 .translation(KEY).push("worldLair");
         enabled = b.comment("Whether lairs come in the world by themselves: with the world's generation, and by chance",
-                        "if chance is above 0 (the commands make them all the same)")
+                        "if chance is above 0 (the commands make them all the same). Off: no new ones, in new chunks",
+                        "nor near players; those already in the world (in chunks generated before) stay and live on")
                 .translation(KEY + ".enabled").define("enabled", true);
         checkMinutes = b.comment("How often each player in the overworld is looked at for a lair to form near them",
                         "(minutes of game time)")
@@ -44,9 +45,9 @@ public final class WorldLairConfig {
                 .translation(KEY + ".spacing").defineInRange("spacing", 400, 64, 10000);
         chambers = b.comment("How many caves a lair has, the heart's among them (some 30 blocks of way more a cave)")
                 .translation(KEY + ".chambers").defineInRange("chambers", 5, 2, 8);
-        sleepers = b.comment("How many tremors sleep under the floor round the heart")
+        sleepers = b.comment("How many nests of ticks lie round the heart")
                 .translation(KEY + ".sleepers").defineInRange("sleepers", 5, 2, 8);
-        sentries = b.comment("How many tremors sleep under the floor of each of the other caves, beside the way through")
+        sentries = b.comment("How many nests of ticks lie in each of the other caves, beside the way through")
                 .translation(KEY + ".sentries").defineInRange("sentries", 2, 0, 4);
         caches = b.comment("How many dead-end pockets with a cache of what the creature swallowed lie off the passages")
                 .translation(KEY + ".caches").defineInRange("caches", 3, 0, 6);

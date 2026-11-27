@@ -54,7 +54,9 @@ import tremor.world.TremorTags;
  * frenzy builds up to them ({@link Perch}). Never a block a player cannot break (bedrock, barriers, portal frames:
  * unbreakable or {@code #tremor:protected}), nor the mod's own, nor where a crater would not dig (the spawn protection,
  * outside the world border); a container's contents, the container as silk touch takes it, and whatever falls off
- * what it eats go to the {@link Belly}. Not saved; server thread only.
+ * what it eats go to the {@link Belly}. A server switches it off ({@code behavior.contact.eatBlocks}: none of this
+ * starts, the brain goes on as at bedrock) or keeps what holds things out of it ({@code eatContainers}: a block entity
+ * stands as bedrock does). Not saved; server thread only.
  */
 public final class Gnaw {
     /** A player it heard longer ago than this (ticks), or this far (blocks) from there since, is nobody it gnaws toward. */
@@ -318,9 +320,9 @@ public final class Gnaw {
     private ServerPlayer preyNear(long now, Stage stage) {
         boolean frenzy = entity.frenzy();
         Crawler crawler = entity.crawler();
-        if (entity.leaving() || entity.absorbed() || crawler.diving() || now < restUntil
-                || !frenzy && (stage != Stage.HUNTING && stage != Stage.AWAKENING || !entity.aiEnabled()
-                || entity.targetKind() == TremorEntity.TargetKind.MANUAL)) {
+        if (!TremorConfig.COMMON.eatBlocks.get() || entity.leaving() || entity.absorbed() || crawler.diving()
+                || now < restUntil || !frenzy && (stage != Stage.HUNTING && stage != Stage.AWAKENING
+                || !entity.aiEnabled() || entity.targetKind() == TremorEntity.TargetKind.MANUAL)) {
             return null;
         }
         // At them already, it keeps feeling where they are (a player gone quiet in there is not forgotten).
@@ -402,8 +404,8 @@ public final class Gnaw {
         List<Bitten> working = new ArrayList<>();
         for (Iterator<Bitten> it = bite.iterator(); it.hasNext(); ) {
             Bitten b = it.next();
-            if (level.getBlockState(b.pos).isAir()) {
-                showCrack(b, -1); // broken by somebody else meanwhile
+            if (level.getBlockState(b.pos).isAir() || !eatable(b.pos)) {
+                showCrack(b, -1); // broken by somebody else meanwhile, or no more to be eaten (eatContainers off since)
                 it.remove();
             } else if (now >= b.due) {
                 showCrack(b, -1);
@@ -531,7 +533,8 @@ public final class Gnaw {
         }
         BlockState state = level.getBlockState(p);
         return GnawRules.eatable(state.isAir(), state.getDestroySpeed(level, p), state.is(TremorTags.PROTECTED),
-                BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(Tremor.MODID));
+                BuiltInRegistries.BLOCK.getKey(state.getBlock()).getNamespace().equals(Tremor.MODID),
+                state.hasBlockEntity(), TremorConfig.COMMON.eatContainers.get());
     }
 
     private static BlockPos pos(long voxel) {

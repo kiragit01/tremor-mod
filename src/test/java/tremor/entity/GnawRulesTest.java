@@ -43,12 +43,19 @@ class GnawRulesTest {
 
     @Test
     void itEatsWhatAPlayerCanBreakAndNothingElse() {
-        assertTrue(GnawRules.eatable(false, 2, false, false)); // cobblestone
-        assertTrue(GnawRules.eatable(false, 0, false, false)); // a block that breaks at once
-        assertFalse(GnawRules.eatable(false, -1, false, false)); // bedrock, a barrier, an end portal frame
-        assertFalse(GnawRules.eatable(false, 50, true, false)); // #tremor:protected: reinforced deepslate
-        assertFalse(GnawRules.eatable(false, 2, false, true)); // the mod's own: a lair's node
-        assertFalse(GnawRules.eatable(true, 0, false, false)); // air
+        assertTrue(GnawRules.eatable(false, 2, false, false, false, true)); // cobblestone
+        assertTrue(GnawRules.eatable(false, 0, false, false, false, true)); // a block that breaks at once
+        assertFalse(GnawRules.eatable(false, -1, false, false, false, true)); // bedrock, a barrier, an end portal frame
+        assertFalse(GnawRules.eatable(false, 50, true, false, false, true)); // #tremor:protected: reinforced deepslate
+        assertFalse(GnawRules.eatable(false, 2, false, true, false, true)); // the mod's own: a lair's node
+        assertFalse(GnawRules.eatable(true, 0, false, false, false, true)); // air
+    }
+
+    @Test
+    void aServerKeepsWhatHoldsThingsOutOfIt() {
+        assertTrue(GnawRules.eatable(false, 2.5, false, false, true, true)); // a chest: into the belly
+        assertFalse(GnawRules.eatable(false, 2.5, false, false, true, false)); // containers off: it stands as bedrock
+        assertTrue(GnawRules.eatable(false, 2, false, false, false, false)); // the cobblestone round it is still eaten
     }
 
     @Test

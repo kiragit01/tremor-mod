@@ -75,6 +75,7 @@ public final class TremorConfig {
         public final ModConfigSpec.DoubleValue mobAngerFactor;
         public final ModConfigSpec.DoubleValue geophoneRange;
         public final ModConfigSpec.DoubleValue seismographRange;
+        public final ModConfigSpec.BooleanValue trap;
         public final ModConfigSpec.IntValue nodeCapacity;
         public final ModConfigSpec.DoubleValue muffledStepsFactor;
         public final ModConfigSpec.IntValue shardsMin;
@@ -137,6 +138,8 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue spareTamed;
         public final ModConfigSpec.BooleanValue contactStalactites;
         public final ModConfigSpec.BooleanValue contactBuildUp;
+        public final ModConfigSpec.BooleanValue eatBlocks;
+        public final ModConfigSpec.BooleanValue eatContainers;
         public final ModConfigSpec.DoubleValue despawnPlayerDistance;
         public final ModConfigSpec.DoubleValue despawnFarSeconds;
         public final ModConfigSpec.DoubleValue despawnQuietSeconds;
@@ -437,6 +440,16 @@ public final class TremorConfig {
             contactBuildUp = b.comment("After 3 stalactites missed such a player (or after 10 s without a ceiling) it builds the",
                             "pillar up to them out of the ground around it, a rough heap at least 3 wide, and comes up")
                     .translation(KEY + "behavior.contact.buildUp").define("buildUp", true);
+            eatBlocks = b.comment("Whether it eats its way through blocks to a player it heard behind them (walled in, in a",
+                            "house; a frenzy's player up on sand): a few blocks at a time, never one a player cannot break,",
+                            "the mod's own or in the spawn protection. Off: it eats nothing; at a wall it goes round or",
+                            "waits, as at bedrock")
+                    .translation(KEY + "behavior.contact.eatBlocks").define("eatBlocks", true);
+            eatContainers = b.comment("Whether that eating takes blocks that hold things too (a chest, a barrel, a furnace, a",
+                            "hopper, a shulker box: any block with a block entity, other mods' storage and machines too):",
+                            "the block as Silk Touch takes it and all it held go into the belly. Off: such a block stands",
+                            "in its way as bedrock does, and only the blocks round it are eaten")
+                    .translation(KEY + "behavior.contact.eatContainers").define("eatContainers", true);
             b.pop();
 
             b.comment("A naturally spawned entity leaves (sinks and disappears) when no player was near for",
@@ -461,6 +474,11 @@ public final class TremorConfig {
             seismographRange = b.comment("The needle of a seismograph points at the entity within this many blocks",
                             "(as far as the client knows of it); beyond, it turns idly")
                     .translation(KEY + "items.seismographRange").defineInRange("seismographRange", 64.0, 8.0, 160.0);
+            trap = b.comment("Whether the trap catches tremors: a thumper's strike over a node passes into it through a",
+                            "tremor pressed against the node and pulls it in (tears one off a merged one, breaks on a huge",
+                            "one). Off: a strike only goes into the ground, as one beside no node (still heard, still",
+                            "calling tremors up), and a node catches nothing; one holding some already keeps them")
+                    .translation(KEY + "items.trap").define("trap", true);
             nodeCapacity = b.comment("How many tremors a node of the trap holds, counted by mass (a merged one of three",
                             "takes three places); one more and it bursts")
                     .translation(KEY + "items.nodeCapacity").defineInRange("nodeCapacity", 8, 1, 64);
@@ -1411,7 +1429,7 @@ public final class TremorConfig {
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
-            gripEnding = b.comment("How a finger of the grip on a world lair's heart ends once it is broken away: petrify:",
+            gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",
                             "whips back and is dragged slowly down into its root, the floor round it tearing up and",

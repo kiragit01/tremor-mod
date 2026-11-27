@@ -139,11 +139,13 @@ final class GnawRules {
 
     /**
      * Whether it eats a block: one there ({@code air} false) that a player can break ({@code hardness} at least 0: not
-     * bedrock, a barrier, a portal frame), not in {@code #tremor:protected} and not the mod's own ({@code ours}: a
-     * lair's node, the trial's oil).
+     * bedrock, a barrier, a portal frame), not in {@code #tremor:protected}, not the mod's own ({@code ours}: a
+     * lair's node, the trial's oil), and not one that holds things ({@code holds}: a block entity, a chest, a furnace)
+     * if the server keeps those out of it ({@code containers} false: {@code behavior.contact.eatContainers}).
      */
-    static boolean eatable(boolean air, double hardness, boolean isProtected, boolean ours) {
-        return !air && hardness >= 0 && !isProtected && !ours;
+    static boolean eatable(boolean air, double hardness, boolean isProtected, boolean ours, boolean holds,
+                           boolean containers) {
+        return !air && hardness >= 0 && !isProtected && !ours && (containers || !holds);
     }
 
     /**

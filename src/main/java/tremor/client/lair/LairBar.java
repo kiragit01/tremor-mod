@@ -18,10 +18,10 @@ import tremor.core.lair.RaidRules;
  * other way, left to right): the server's boss bar of a raid ({@code tremor.lair.WorldLairs#bar}) drawn in its place
  * as the grip itself, in hard pixels on the bar's own grid and the veins' own colours. A ragged cord of the heart's
  * flesh, thicker and thinner along it, lighter on top and darker under, its own for each lair; a piece of it for each
- * finger of the grip, torn notches between. A finger's crack runs through its piece as down the finger, its points
- * bursting into black from the piece's right end (the tip) on, the one to strike lit by the heart and splitting as it
- * is struck; so what stands is on the left, as vanilla's bars, and what is mended grows back left to right, lit and
- * darkening. A finger broken away is dead ash, darker than the flesh (the owner: a broken one's grey was too bright),
+ * finger of the grip, torn notches between, the cord the longer the more fingers ({@link #STRETCH}). A finger's crack
+ * runs through its piece as down the finger, its points bursting into black from the piece's right end (the tip) on,
+ * the one to strike lit by the heart and splitting as it is struck; so what stands is on the left, as vanilla's bars,
+ * and what is mended grows back left to right, lit and darkening. A finger broken away is dead ash, darker than the flesh (the owner: a broken one's grey was too bright),
  * crumbled away only the dark; breaking away, its pixels die out into ash one by one; fed back, it comes out of the
  * ash from the left, each pixel sorting through the looks before it settles. Never one flat colour (the owner: the
  * flashes were all one tone). With each beat of the heart its light runs out through the flesh from the middle, a
@@ -33,6 +33,12 @@ public final class LairBar {
     private static final String KEY = "tremor.lair.bar";
     /** The bar's box (vanilla's is 182 by 5; the rows past 5 go below vanilla's spacing) and the cord's middle row. */
     private static final int W = 182, H = 9, MID = 4;
+    /**
+     * Each finger's stretch of the cord (pixels): the grip's own four fill vanilla's width, a grip grown stronger
+     * makes it longer (the owner, 2026-11-27); never shorter than vanilla's, nor wider than this share of the screen.
+     */
+    private static final int STRETCH = 45;
+    private static final double MOST = 0.6;
     /** Pixels under vanilla's place: at the top of its breath its title touched the screen's edge (the owner, 2026-11-26). */
     private static final int DOWN = 3;
     /** The veins' own colours (lair_vein, its dim and lit looks), the oil's black, a stone claw's grey: dark to light. */
@@ -139,6 +145,8 @@ public final class LairBar {
                              Component name, boolean ending) {
         long bits = known.gripState, seed = known.seed;
         int n = s.points.length;
+        int width = Math.max(W, Math.min(2 + n * STRETCH, (int) (g.guiWidth() * MOST)));
+        x += (W - width) / 2; // centred where vanilla's bar is
         boolean allGone = true;
         for (int f = 0; f < n; f++) {
             boolean gone = Grip.gone(bits, f);
@@ -168,26 +176,26 @@ public final class LairBar {
         double went = going(gone);
         if (alpha * (1 - went) > 0.05) {
             int a0 = (int) Math.round(255 * alpha * (1 - went)) << 24;
-            g.drawString(font, name, x + W / 2 - font.width(name) / 2,
+            g.drawString(font, name, x + width / 2 - font.width(name) / 2,
                     y - 9 - (int) Math.round(RISE * went), 0xFFFFFF | a0); // clear of the cord's lumps
         }
-        double sinceBeat = known.sinceBeat(now), middle = W / 2.0;
+        double sinceBeat = known.sinceBeat(now), middle = width / 2.0;
         // Where each finger's piece starts along the cord (its notch before it).
-        int inner = W - 2;
+        int inner = width - 2;
         int[] start = new int[n + 1];
         for (int f = 0; f < n; f++) {
             start[f + 1] = start[f] + inner / n + (f < inner % n ? 1 : 0);
         }
         int a = (int) Math.round(255 * alpha * (1 - went)) << 24, yc = y - (int) Math.round(RISE * went);
-        for (int c = 0; c < W; c++) {
+        for (int c = 0; c < width; c++) {
             double behind = sinceBeat * BEAT_SPEED - Math.abs(c + 0.5 - middle);
-            if (c == 0 || c == W - 1) {
+            if (c == 0 || c == width - 1) {
                 claw(g, x + c, yc, c == 0, a, behind, seed);
                 continue;
             }
             // The cord's own ragged thickness here, thinning toward the claws at either end and as it goes; a pixel
             // more where a beat's light is passing.
-            double taper = Math.min(1, Math.min(c, W - 1 - c) / TAPER) * (1 - 0.6 * went);
+            double taper = Math.min(1, Math.min(c, width - 1 - c) / TAPER) * (1 - 0.6 * went);
             int swell = behind >= 0 && behind < SWELL ? 1 : 0;
             int top = MID - (int) Math.round((2 + lump(seed, c, 0) + swell) * taper);
             int bottom = MID + (int) Math.round((2 + lump(seed, c, 1) + swell) * taper);
