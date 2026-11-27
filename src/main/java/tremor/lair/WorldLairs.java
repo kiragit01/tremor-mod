@@ -1122,8 +1122,20 @@ public final class WorldLairs {
 
     /** The player of a raid farther than this from the middle (blocks), and not in the tunnel, has left it: it fails. */
     static final double LEASH = 40;
-    /** A sleeper that heard someone stirs and lets one out no sooner again than this (ticks); this many out at most so. */
-    static final int STIR_AGAIN = 200, ASLEEP_MINIS = 2;
+    /**
+     * A sleeper that heard someone stirs and lets one out no sooner again than this (ticks); so no more than
+     * ASLEEP_MINIS out within {@link #ASLEEP_NEAR} blocks of whoever woke it, and ASLEEP_MOST in the whole lair (the
+     * owner, 2026-11-27: the nests woke far too seldom, two out anywhere in the lair held every other one back).
+     */
+    static final int STIR_AGAIN = 120, ASLEEP_MINIS = 3, ASLEEP_MOST = 8;
+    static final double ASLEEP_NEAR = 24;
+
+    /** Whether a sleeping lair may let one more small one out at {@code player} ({@link #ASLEEP_MINIS}). */
+    private static boolean roomFor(Live live, ServerPlayer player) {
+        live.minis.removeIf(MiniTremor::isRemoved);
+        long near = live.minis.stream().filter(m -> m.distanceToSqr(player) < ASLEEP_NEAR * ASLEEP_NEAR).count();
+        return near < ASLEEP_MINIS && live.minis.size() < ASLEEP_MOST;
+    }
 
     /** Someone touched the heart at {@code pos}: if it is a sleeping lair's, its raid begins with {@code player}'s. */
     public static boolean touch(ServerLevel level, BlockPos pos, ServerPlayer player) {
@@ -3411,8 +3423,7 @@ public final class WorldLairs {
                         vibration.footing(), vibration.foliage(view), params);
                 if (heard >= params.threshold()) {
                     s.stir(now);
-                    live.minis.removeIf(MiniTremor::isRemoved);
-                    if (live.minis.size() < ASLEEP_MINIS) {
+                    if (roomFor(live, player)) {
                         mini(level, lair, live, s, player, 1);
                     }
                     Tremor.LOGGER.info("Lair #{}: a sleeper hears {} ({}, {} heard): it stirs", lair.id,
@@ -3466,8 +3477,7 @@ public final class WorldLairs {
             return;
         }
         sleeper.stir(now);
-        live.minis.removeIf(MiniTremor::isRemoved);
-        if (live.minis.size() < ASLEEP_MINIS) {
+        if (roomFor(live, player)) {
             mini(level, lair, live, sleeper, player, 1);
         }
         Tremor.LOGGER.info("Lair #{}: {} digs into a sleeper's knot at {} {} {}: it stirs", lair.id,
@@ -3478,7 +3488,7 @@ public final class WorldLairs {
     // ---- a step on a nest or on the web ----
 
     /** The web carries a player's step to a nest no sooner again than this, and up to this much later at random (ticks). */
-    static final int VEIN_AGAIN = 400, VEIN_MORE = 200;
+    static final int VEIN_AGAIN = 160, VEIN_MORE = 100;
     /** The web carries a step to the nearest sleeper within this (blocks): as far as one hears a sound. */
     static final double VEIN_REACH = 32;
     /** Each player's last step on a lair's floor (its texel, packed) and when the web may carry a step of theirs again. */
@@ -3546,8 +3556,7 @@ public final class WorldLairs {
     private static void disturbed(ServerLevel level, Lair lair, Live live, SleeperEntity sleeper, ServerPlayer player,
                                   long now, String how, String status) {
         sleeper.stir(now);
-        live.minis.removeIf(MiniTremor::isRemoved);
-        if (live.minis.size() < ASLEEP_MINIS) {
+        if (roomFor(live, player)) {
             mini(level, lair, live, sleeper, player, 1);
         }
         Tremor.LOGGER.info("Lair #{}: {} {} at {} {} {}: the sleeper at {} {} {} stirs", lair.id,

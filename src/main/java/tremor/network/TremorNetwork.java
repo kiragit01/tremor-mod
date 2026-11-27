@@ -5,8 +5,8 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class TremorNetwork {
     // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage;
-    // 46: the wasteland's sleeping hills
-    private static final String PROTOCOL = "46";
+    // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock)
+    private static final String PROTOCOL = "47";
 
     private TremorNetwork() {
     }
@@ -71,5 +71,10 @@ public final class TremorNetwork {
         // The careful pull out of a cache (a mock, easy to remove with tremor.hollow.CarefulPull).
         registrar.playToClient(TremorCachePullPayload.TYPE, TremorCachePullPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.hollow.CachePullClient.accept(payload));
+        // The membranes of flesh cut open with a blade (a mock, easy to remove with tremor.hollow.cut).
+        registrar.playToClient(TremorMembranePayload.TYPE, TremorMembranePayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.hollow.cut.MembraneClient.accept(payload));
+        registrar.playToServer(TremorCutPayload.TYPE, TremorCutPayload.STREAM_CODEC,
+                (payload, context) -> tremor.hollow.cut.Membranes.onCut(context.player(), payload));
     }
 }

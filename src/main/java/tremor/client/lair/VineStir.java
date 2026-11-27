@@ -9,16 +9,16 @@ import tremor.client.hollow.VeinWeb;
  * чуть удлиниться, либо чуть шевельнуться»): 20 to 40 seconds apart, never two at once, one face of the web within
  * {@link #SIGHT} blocks of the camera stirs, texel by texel on its own grid: a strand's free end grows on by two to four
  * texels over a second or so, holds a few seconds and draws back ({@link #GROW}), or two texels of a thin stretch of a
- * strand step a texel aside, the step running four to six texels along it, and it settles back ({@link #RIPPLE}). Off
- * until the owner chooses ({@code probe vine-a|vine-b|vine-ab|vine-off}, {@code vine-now}: the next one at once, on the
- * face nearest the middle of the view). Client only: the server's step on a vein knows none of it. Nothing is worked
- * out while nothing stirs but whether one is due; a stir changes its face's rectangles at rest and has its cell built
- * again, nothing else. Main thread only.
+ * strand step a texel aside, the step running four to six texels along it, and it settles back ({@link #RIPPLE}). Both,
+ * one or the other at random (the owner, 2026-11-27: «берем оба варианта»; {@code probe vine-a|vine-b|vine-ab|vine-off},
+ * {@code vine-now}: the next one at once, on the face nearest the middle of the view). Client only: the server's step
+ * on a vein knows none of it. Nothing is worked out while nothing stirs but whether one is due; a stir changes its
+ * face's rectangles at rest and has its cell built again, nothing else. Main thread only.
  */
 public final class VineStir {
     static final int OFF = 0, GROW = 1, RIPPLE = 2, BOTH = 3;
     /** Which stirs happen ({@link #OFF}: none). */
-    static int mode = OFF;
+    static int mode = BOTH;
     /** Ticks from one stir's end to the next one's start, and up to this many more at random. */
     static final int GAP = 400, GAP_MORE = 400;
     /** A stir happens only on a face this near the camera (blocks), seen at rest. */

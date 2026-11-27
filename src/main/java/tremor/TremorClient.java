@@ -38,6 +38,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.lair.WorldLairClient::onRegisterRenderers);
         modBus.addListener(tremor.client.lair.LairPaint::onRegisterRenderers);
         modBus.addListener(tremor.client.hollow.WallSleepers::onRegisterRenderers);
+        modBus.addListener(tremor.client.hollow.parts.PartsRenderer::onRegisterRenderers); // a mock of the look
         tremor.client.ProbeTool.init();
         tremor.client.ItemDescriptions.init();
         modBus.addListener(tremor.client.hollow.HollowSky::onRegisterDimensionEffects);
@@ -54,6 +55,12 @@ public final class TremorClient {
         game.addListener(tremor.client.render.SleuthRenderer::onRenderLevelStage);
         game.addListener(tremor.client.hollow.CachePullClient::onRenderLevelStage); // the careful pull (a mock)
         game.addListener(tremor.client.hollow.CachePullClient::onClientTick);
+        // The membranes of flesh cut open with a blade (a mock).
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onClientTick);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onInteraction);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onHighlight);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onPlayerTickPost);
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);
@@ -92,6 +99,7 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.HollowVein::onRenderLevelStage);
         game.addListener(tremor.client.hollow.HollowWeb::onClientTick);
         game.addListener(tremor.client.hollow.HollowWeb::onRenderLevelStage);
+        game.addListener(tremor.client.hollow.parts.PartsRenderer::onRenderLevelStage); // over the web: a mock of the look
         game.addListener(tremor.client.hollow.HollowSink::onClientTick);
         game.addListener(tremor.client.hollow.HollowSight::onClientTick);
         // After the pulse: the wake of its rings counts a ring passing under the player for the sounds that follow.

@@ -57,6 +57,11 @@ public final class VeinMesh {
          * which of its own are not drawn meanwhile (their indices).
          */
         int[] extra = NONE, hidden = NONE;
+        /**
+         * For each of {@link #extra}, its own texel nearest it: a beat's light runs over it as over that one (the owner,
+         * 2026-11-27: the grown texels lit too, if cheap); found once a stir's frame, never a beat's.
+         */
+        int[] extraOf = NONE;
 
         Face(int x, int y, int z, int side, VeinWeb.Face web) {
             this.x = x;
@@ -98,6 +103,17 @@ public final class VeinMesh {
         void stir(int[] extra, int[] hidden) {
             this.extra = extra;
             this.hidden = hidden;
+            extraOf = extra.length == 0 ? NONE : new int[extra.length];
+            for (int k = 0; k < extra.length; k++) {
+                int best = Integer.MAX_VALUE;
+                for (int i = 0; i < texels.length; i++) {
+                    int du = VeinWeb.u(texels[i]) - VeinWeb.u(extra[k]), dv = VeinWeb.v(texels[i]) - VeinWeb.v(extra[k]);
+                    if (du * du + dv * dv < best) {
+                        best = du * du + dv * dv;
+                        extraOf[k] = i;
+                    }
+                }
+            }
             rest();
         }
 

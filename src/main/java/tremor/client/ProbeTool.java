@@ -344,7 +344,7 @@ public final class ProbeTool {
                     tremor.client.lair.WorldLairClient.layVeinsAgain();
                     return "probe: the web over the faces' edges " + (what.endsWith("off") ? "off" : "on");
                 }
-                if (what.startsWith("vine-")) { // the web's rare stir, its variants (off until chosen)
+                if (what.startsWith("vine-")) { // the web's rare stir, its variants (both by default)
                     return tremor.client.lair.VineStir.dev(what.substring("vine-".length()));
                 }
                 if (what.startsWith("floor-") || what.startsWith("walls-")) { // the lair web's thickness, for stills

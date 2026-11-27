@@ -221,6 +221,9 @@ public final class Tremor {
         game.addListener(tremor.hollow.CarefulPull::onLeftClickBlock);
         game.addListener(tremor.hollow.CarefulPull::onBreakSpeed);
         game.addListener(tremor.hollow.CarefulPull::onPlayerTick);
+        // The membranes of flesh cut open with a blade (a mock, easy to remove with its package).
+        game.addListener(tremor.hollow.cut.Membranes::onLevelTick);
+        game.addListener(tremor.hollow.cut.Membranes::onServerStopping);
         // The Awakening (SPEC 9, stage 4b). Its tick comes after TremorManager's: it sees the stage of this tick.
         game.addListener(AwakeningManager::onLevelTick);
         game.addListener(AwakeningManager::onLevelUnload);

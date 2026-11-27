@@ -1183,6 +1183,7 @@ final class AutoTestRunner {
                 && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
                 && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
                 && !mc.level.getBlockState(hit.getBlockPos()).isAir()
+                && !tremor.client.hollow.cut.MembraneClient.aimed() // a membrane before it is cut, never mined
                 && mc.gameMode.continueDestroyBlock(hit.getBlockPos(), hit.getDirection())) {
             mc.particleEngine.addBlockHitEffects(hit.getBlockPos(), hit); // as the game's own held attack does
             player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);

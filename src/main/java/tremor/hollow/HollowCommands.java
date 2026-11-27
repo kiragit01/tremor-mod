@@ -89,6 +89,7 @@ public final class HollowCommands {
                         .then(Commands.argument("steps", IntegerArgumentType.integer(0, 1000))
                                 .executes(ctx -> walk(ctx, IntegerArgumentType.getInteger(ctx, "steps")))))
                 .then(complication())
+                .then(tremor.hollow.parts.HollowParts.command()) // a mock of the look of the new events' parts
                 .then(Commands.literal("caches")
                         .then(Commands.literal("plain").executes(ctx -> careful(ctx, false)))
                         .then(Commands.literal("careful").executes(ctx -> careful(ctx, true))
@@ -97,6 +98,7 @@ public final class HollowCommands {
                                     return careful(ctx, true);
                                 }))))
                 .then(Commands.literal("cache").then(Commands.literal("here").executes(HollowCommands::cacheHere)))
+                .then(tremor.hollow.cut.Membranes.command()) // a membrane of flesh to cut open (a mock)
                 .then(Commands.literal("vein").then(Commands.literal("flow")
                                 .then(Commands.literal("in").executes(ctx -> veinFlow(ctx, false)))
                                 .then(Commands.literal("out").executes(ctx -> veinFlow(ctx, true))))

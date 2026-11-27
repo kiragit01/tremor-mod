@@ -21,18 +21,20 @@ class LairWebTest {
     @Test
     void theFloorUnderFootIsWebbedAsItsClientsDrawIt() {
         try {
-            for (int floor : new int[]{1, 0, 2, 3, 4}) { // today's floor, as before 23.11, the thicker ones (LairWeb.floor)
+            // The default (thickest by the heart, falling off), as before 23.11, since 23.11, the thicker ones.
+            for (int floor : new int[]{5, 0, 1, 2, 3, 4}) {
                 LairWeb.floor = floor;
-                floorsAsDrawn(floor == 1 ? new long[]{21, 2, 7} : new long[]{21});
+                floorsAsDrawn(floor == 5 ? new long[]{21, 2, 7} : new long[]{21});
             }
         } finally {
-            LairWeb.floor = 1;
+            LairWeb.floor = 5;
         }
     }
 
     private static void floorsAsDrawn(long[] seeds) {
         for (long seed : seeds) {
             LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            LairWeb.walked(shape); // the server walks the heart's ways on a worker, answering nothing near it till then
             PathMap.Cells air = shape::air;
             int[] h = shape.heartAt;
             PathMap heart = PathMap.walk(air, shape.min[0] - 1, shape.min[1] - 1, shape.min[2] - 1, shape.max[0] + 1,
@@ -68,6 +70,7 @@ class LairWebTest {
     @Test
     void aFootIsOnTheWebOnlyWhereATexelOfItLies() {
         LairShape shape = new LairShape(21, 5, 5, 2, 3);
+        LairWeb.walked(shape);
         assertEquals(0, LairWeb.under(shape, shape.max[0] + 5, 0, 0).length, "not in the lair: no floor of it");
         int checked = 0;
         for (long key : shape.air.keySet()) {

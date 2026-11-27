@@ -96,6 +96,30 @@ class VineStirTest {
         assertTrue(java.util.Arrays.equals(before, face.restMiddle), "as it was, " + Integer.toHexString(t));
     }
 
+    /** A grown texel lights with a beat as the free end it grew from (its own texel nearest it), and on no other. */
+    @Test
+    void aGrownTexelLightsAsTheEndItGrewFrom() {
+        Random r = new Random(5);
+        int checked = 0;
+        for (List<VeinMesh.Face> list : MESH.cells.values()) {
+            for (VeinMesh.Face face : list) {
+                int[][][] frames = checked < 200 ? VineStir.grow(face.texels, r) : null;
+                if (frames == null) {
+                    continue;
+                }
+                int[] first = frames[0][0]; // one texel on from the end
+                face.stir(first, new int[0]);
+                int end = face.texels[face.extraOf[0]];
+                assertTrue(Math.abs(VeinWeb.u(end) - VeinWeb.u(first[0])) <= 1
+                        && Math.abs(VeinWeb.v(end) - VeinWeb.v(first[0])) <= 1, "lit as the end beside it");
+                face.stir(new int[0], new int[0]);
+                assertEquals(0, face.extraOf.length, "nothing extra once still");
+                checked++;
+            }
+        }
+        assertTrue(checked == 200, "ends that can grow: " + checked);
+    }
+
     private static boolean[] grid(int[] texels) {
         boolean[] on = new boolean[256];
         for (int t : texels) {

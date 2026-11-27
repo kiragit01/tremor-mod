@@ -18,6 +18,12 @@ public final class HollowEntities {
                     .sized(0.5F, 2.0F).clientTrackingRange(8).updateInterval(4).noSummon().fireImmune()
                     .build("wall_sleeper"));
 
+    /** A part of the hollow's events (a mock of the look, {@link tremor.hollow.parts.HollowParts}). */
+    public static final DeferredHolder<EntityType<?>, EntityType<tremor.hollow.parts.HollowPart>> PART = TYPES.register(
+            "hollow_part", () -> EntityType.Builder.<tremor.hollow.parts.HollowPart>of(tremor.hollow.parts.HollowPart::new,
+                            MobCategory.MISC).sized(0.5F, 0.5F).clientTrackingRange(8).updateInterval(20).noSummon()
+                    .fireImmune().build("hollow_part"));
+
     private HollowEntities() {
     }
 
