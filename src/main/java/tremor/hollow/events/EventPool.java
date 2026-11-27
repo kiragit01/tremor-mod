@@ -19,7 +19,8 @@ public final class EventPool {
      * drop some or leave them for later, 2026-11-27).
      */
     public static final List<EventKind> POOL = List.of(
-            EventKind.OVERGROWN);
+            EventKind.OVERGROWN,
+            EventKind.SEAM);
     /** The marks give an event each, up to this many. */
     public static final int MOST_BY_MARKS = 5;
 

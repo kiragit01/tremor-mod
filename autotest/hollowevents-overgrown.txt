@@ -29,6 +29,7 @@ cmd clear @s
 cmd effect clear @s
 cmd tremor belly clear
 cmd tremor hollow events force overgrown
+log --- hollow 1 of 1
 cmd tremor hollow enter
 wait 140
 waitchunks

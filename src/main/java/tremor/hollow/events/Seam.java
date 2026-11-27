@@ -22,7 +22,7 @@ final class Seam extends Placed {
      * or with one turn, rising or falling a block a step (level and straight ones were found in none of six hollows,
      * level ones with a turn in none of six more: runs 20261127-171452 and -171937).
      */
-    static final int SAVES = 10, MOST_ROCK = 7, LEAST_ROCK = 1;
+    static final int SAVES = 8, MOST_ROCK = 8, LEAST_ROCK = 1;
 
     private int membrane = -1;
 

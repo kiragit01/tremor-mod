@@ -70,7 +70,18 @@ public final class HollowEvents {
         return net.minecraft.commands.Commands.literal("events").executes(ctx -> {
             HollowEvents events = of(ctx.getSource().getPlayerOrException());
             return say(ctx, events == null ? "No level here" : events.describe());
-        }).then(net.minecraft.commands.Commands.literal("force").then(force)).then(go).then(face);
+        }).then(net.minecraft.commands.Commands.literal("force").then(force)).then(go).then(face)
+                .then(net.minecraft.commands.Commands.literal("glideto").then(net.minecraft.commands.Commands.argument("n", n)
+                        .then(net.minecraft.commands.Commands.argument("point", name)
+                                .then(net.minecraft.commands.Commands.argument("back",
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(-20, 20))
+                                        .executes(ctx -> say(ctx, glideTo(ctx)))))))
+                .then(net.minecraft.commands.Commands.literal("glide").then(net.minecraft.commands.Commands.argument("n", n)
+                        .then(net.minecraft.commands.Commands.argument("from",
+                                        com.mojang.brigadier.arguments.IntegerArgumentType.integer(-40, 40))
+                                .then(net.minecraft.commands.Commands.argument("to",
+                                                com.mojang.brigadier.arguments.IntegerArgumentType.integer(-40, 40))
+                                        .executes(ctx -> say(ctx, glide(ctx)))))));
     }
 
     private static int say(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx,
@@ -113,8 +124,7 @@ public final class HollowEvents {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         Placed event = (Placed) aim[0];
         Vec3 at = (Vec3) aim[1];
-        int step = Math.max(0, Math.min(event.path.size() - 1, (aim[2].equals("sense") ? event.senseStep
-                : event.answerStep) - back));
+        int step = Math.max(0, Math.min(event.path.size() - 1, event.stepOf((String) aim[2]) - back));
         BlockPos stand = event.path.get(step);
         double x = stand.getX() + 0.5, y = stand.getY(), z = stand.getZ() + 0.5;
         double dx = at.x - x, dy = at.y - y - player.getEyeHeight(), dz = at.z - z;
@@ -140,6 +150,104 @@ public final class HollowEvents {
                 player.getYRot() + Math.max(-most, Math.min(most, yaw)),
                 player.getXRot() + Math.max(-most, Math.min(most, pitch)));
         return "Facing the " + aim[2] + " of " + ((Placed) aim[0]).kind.id();
+    }
+
+    /**
+     * {@code events glide <n> <from> <to>}: moves the player along the event's way from step {@code from} to step
+     * {@code to} of it (counted from the step of its sense; negative: before it), at a walk's pace, a little each tick,
+     * facing on along the way: a film's walk on a way that winds and steps, where a walk by the keys toward a point ran
+     * into the walls (runs 20261127-173745 and on). Test only.
+     */
+    private static String glide(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HollowEvents events = of(player);
+        int n = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "n");
+        if (events == null || n > events.placed.size()) {
+            return "No event " + n;
+        }
+        Placed event = events.placed.get(n - 1);
+        int from = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "from") + event.senseStep;
+        int to = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "to") + event.senseStep;
+        List<Vec3> points = new ArrayList<>();
+        for (int i = from; from <= to ? i <= to : i >= to; i += from <= to ? 1 : -1) {
+            if (i >= 0 && i < event.path.size()) {
+                points.add(Vec3.atBottomCenterOf(event.path.get(i)));
+            }
+        }
+        if (points.size() < 2) {
+            return "No way to glide along";
+        }
+        GLIDES.put(player.getUUID(), new Glide(points, new double[]{0}));
+        return "Gliding " + (points.size() - 1) + " steps along event " + n;
+    }
+
+    /**
+     * {@code events glideto <n> <point> <back>}: glides the player along the event's way from the step nearest them to
+     * {@code back} steps before the step of the point (past it if negative). Test only.
+     */
+    private static String glideTo(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        Object[] aim = aim(ctx);
+        if (aim.length == 1) {
+            return (String) aim[0];
+        }
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        Placed event = (Placed) aim[0];
+        int from = 0;
+        for (int i = 0; i < event.path.size(); i++) {
+            if (event.path.get(i).distToCenterSqr(player.position()) < event.path.get(from).distToCenterSqr(player.position())) {
+                from = i;
+            }
+        }
+        int to = Math.max(0, Math.min(event.path.size() - 1, event.stepOf((String) aim[2])
+                - com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "back")));
+        List<Vec3> points = new ArrayList<>();
+        points.add(player.position());
+        for (int i = from; from <= to ? i <= to : i >= to; i += from <= to ? 1 : -1) {
+            points.add(Vec3.atBottomCenterOf(event.path.get(i)));
+        }
+        GLIDES.put(player.getUUID(), new Glide(points, new double[]{0}));
+        return "Gliding from step " + from + " to step " + to + " of event " + aim[2];
+    }
+
+    /** A film's glide along a way: its points, and how far along them it has come (blocks). */
+    private record Glide(List<Vec3> points, double[] done) {
+    }
+
+    private static final java.util.Map<java.util.UUID, Glide> GLIDES = new java.util.HashMap<>();
+    /** A glide goes this far a tick (blocks): a walk. */
+    private static final double GLIDE_PACE = 0.21;
+
+    /** One tick of {@code player}'s glide, if any. */
+    private static void glide(ServerPlayer player) {
+        Glide glide = GLIDES.get(player.getUUID());
+        if (glide == null) {
+            return;
+        }
+        glide.done()[0] += GLIDE_PACE;
+        double left = glide.done()[0];
+        List<Vec3> points = glide.points();
+        for (int i = 0; i + 1 < points.size(); i++) {
+            Vec3 a = points.get(i), b = points.get(i + 1);
+            double length = a.distanceTo(b);
+            if (left <= length || i + 2 == points.size()) {
+                Vec3 at = a.add(b.subtract(a).scale(Math.min(1, left / Math.max(1e-6, length))));
+                Vec3 ahead = points.get(Math.min(points.size() - 1, i + 2));
+                double dx = ahead.x - at.x, dz = ahead.z - at.z;
+                float yaw = dx * dx + dz * dz < 1e-6 ? player.getYRot() : (float) Math.toDegrees(Math.atan2(-dx, dz));
+                // The head turns toward where the way goes, a little each tick.
+                float turn = net.minecraft.util.Mth.wrapDegrees(yaw - player.getYRot());
+                player.teleportTo(player.serverLevel(), at.x, at.y, at.z, player.getYRot() + Math.max(-12, Math.min(12, turn)),
+                        player.getXRot());
+                if (left >= length && i + 2 == points.size()) {
+                    GLIDES.remove(player.getUUID());
+                }
+                return;
+            }
+            left -= length;
+        }
+        GLIDES.remove(player.getUUID());
     }
 
     /** {@code /tremor hollow events force}: the next levels lay these (null: back to the draw). */
@@ -225,6 +333,7 @@ public final class HollowEvents {
     }
 
     public void tick(ServerLevel level, ServerPlayer player, long now) {
+        glide(player);
         long began = System.nanoTime();
         for (Placed event : placed) {
             event.tick(level, player, now);
