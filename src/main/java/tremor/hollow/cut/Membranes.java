@@ -28,34 +28,29 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.block.LairVeinBlock;
-import tremor.block.MembraneBlock;
 import tremor.block.TremorBlocks;
 import tremor.network.TremorCutPayload;
 import tremor.network.TremorMembranePayload;
 import tremor.sound.TremorSounds;
 
 /**
- * MOCK, easy to remove (the owner, 2026-11-27: cutting the flesh of a wall open with a sword or an axe, in ways to
- * choose from): the membranes of flesh laid across tunnels and the cutting of them. {@code /tremor hollow cut
- * hack|vein|sweep [look]} lays one across the way three blocks ahead of the player, filling the tunnel's section there
- * (in the open, a sheet two wide and three high); {@code cut clear} takes them all away. Its cells are
- * {@link MembraneBlock}s, which only stand in the way; the flesh and the cut are a {@link Membrane}, told to the
- * clients near by as they change. The client tells what its player does at one ({@link TremorCutPayload}): a blow, and
- * each tick of attack held, with where the crosshair is on it; only a sword or an axe cuts, anything else dents it and
- * no more (as only an axe strips a log and only a brush clears suspicious sand: the short cut is for one who came with
- * a blade). A slip of {@link Membrane.Way#VEIN} and a blow of {@link Membrane.Way#HACK} are noise, heard as a block
- * broken is. Torn open, its cells are taken away and the way is clear; the remains hang until it is cleared. The
- * server never moves anybody's view. Server thread.
+ * MOCK, easy to remove (the owner, 2026-11-27: cutting the flesh of a wall open with a sword or an axe): the membranes
+ * of flesh laid across tunnels and the cutting of them. {@code /tremor hollow cut [look [seed]]} lays one across the way
+ * three blocks ahead of the player, filling the tunnel's section there (in the open, a sheet two wide and three high);
+ * {@code cut clear} takes them all away. It is no block (the owner, of the lair heart's grip: «пусть лучше не подпускает
+ * к себе как отталкивание шупалец у сердца в логове»): each client keeps its player off it and takes the crosshair on it
+ * itself, so mobs, arrows, items and the rest pass through. The flesh and the cut are a {@link Membrane}, told to the
+ * clients near by as they change. The client tells each blow its player strikes at one ({@link TremorCutPayload}),
+ * with where the crosshair is on it; only a sword or an axe cuts (as only an axe strips a log), and only as far as its
+ * swing had come back; anything else dents it. Blows are no noise (the owner: the hollow has no tremor to hear them).
+ * Torn open, the way is clear; the remains hang until it is cleared. The server never moves anybody. Server thread.
  */
 public final class Membranes {
     /** A membrane is laid this far ahead of the player (blocks); its section is looked for this far round that cell. */
@@ -63,8 +58,6 @@ public final class Membranes {
     /** It is told to the players this near (blocks), anew every this many ticks; it is cut from this near. */
     private static final double TOLD = 64, REACH = 7;
     private static final int TELL_EVERY = 40;
-    /** A held blade is heard every this many ticks of cutting. */
-    private static final int HEARD_EVERY = 4;
 
     private static final class Laid {
         final int id;
@@ -74,8 +67,7 @@ public final class Membranes {
         final int wide, high;
         final long cells, born;
         final Membrane flesh;
-        boolean open, untold = true;
-        int cutting;
+        boolean untold = true;
 
         Laid(int id, ServerLevel level, BlockPos corner, boolean alongX, int wide, int high, long cells,
              Membrane flesh) {
@@ -88,14 +80,6 @@ public final class Membranes {
             this.cells = cells;
             this.flesh = flesh;
             born = level.getGameTime();
-        }
-
-        BlockPos cell(int x, int y) {
-            return alongX ? corner.offset(x, y, 0) : corner.offset(0, y, x);
-        }
-
-        boolean has(int x, int y) {
-            return (cells >>> (x + y * wide) & 1) != 0;
         }
 
         Vec3 at(float u, float v) {
@@ -116,29 +100,23 @@ public final class Membranes {
     private Membranes() {
     }
 
-    /** {@code /tremor hollow cut <hack|vein|sweep> [look [seed]] | clear | points} */
+    /** {@code /tremor hollow cut [look [seed]] | clear} */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
-        LiteralArgumentBuilder<CommandSourceStack> cut = Commands.literal("cut");
-        for (Membrane.Way way : Membrane.Way.values()) {
-            cut.then(Commands.literal(way.name().toLowerCase(Locale.ROOT)).executes(ctx -> lay(ctx, way, 0, null))
-                    .then(Commands.argument("look", IntegerArgumentType.integer(1, Membrane.LOOKS))
-                            .executes(ctx -> lay(ctx, way, IntegerArgumentType.getInteger(ctx, "look") - 1, null))
-                            .then(Commands.argument("seed", LongArgumentType.longArg()) // the films: the same flesh
-                                    .executes(ctx -> lay(ctx, way, IntegerArgumentType.getInteger(ctx, "look") - 1,
-                                            LongArgumentType.getLong(ctx, "seed"))))));
-        }
-        return cut.then(Commands.literal("clear").executes(Membranes::clear))
-                .then(Commands.literal("points").executes(Membranes::points));
+        return Commands.literal("cut").executes(ctx -> lay(ctx, 0, null))
+                .then(Commands.argument("look", IntegerArgumentType.integer(1, Membrane.LOOKS))
+                        .executes(ctx -> lay(ctx, IntegerArgumentType.getInteger(ctx, "look") - 1, null))
+                        .then(Commands.argument("seed", LongArgumentType.longArg()) // the films: the same flesh
+                                .executes(ctx -> lay(ctx, IntegerArgumentType.getInteger(ctx, "look") - 1,
+                                        LongArgumentType.getLong(ctx, "seed")))))
+                .then(Commands.literal("clear").executes(Membranes::clear));
     }
 
     private static boolean free(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        return state.is(TremorBlocks.MEMBRANE.get())
-                || state.getCollisionShape(level, pos).isEmpty() && state.getFluidState().isEmpty();
+        return state.getCollisionShape(level, pos).isEmpty() && state.getFluidState().isEmpty();
     }
 
-    private static int lay(CommandContext<CommandSourceStack> ctx, Membrane.Way way, int look, Long asked)
-            throws CommandSyntaxException {
+    private static int lay(CommandContext<CommandSourceStack> ctx, int look, Long asked) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         ServerLevel level = player.serverLevel();
         Direction through = player.getDirection(), aside = through.getClockWise();
@@ -148,7 +126,7 @@ public final class Membranes {
             Laid old = it.next();
             if (old.level == level && old.corner.closerThan(start, 8)) {
                 it.remove();
-                takeAway(old);
+                tell(old, true);
             }
         }
         if (!free(level, start)) {
@@ -207,67 +185,30 @@ public final class Membranes {
         int wide = maxA - minA + 1, high = maxY - minY + 1;
         BlockPos corner = alongX ? new BlockPos(minA, minY, start.getZ()) : new BlockPos(start.getX(), minY, minA);
         long cells = 0;
-        BlockState cell = TremorBlocks.MEMBRANE.get().defaultBlockState()
-                .setValue(MembraneBlock.AXIS, through.getAxis());
         for (BlockPos at : section) {
             cells |= 1L << ((alongX ? at.getX() : at.getZ()) - minA + (at.getY() - minY) * wide);
-            level.setBlock(at, cell, Block.UPDATE_ALL);
         }
         int id = ++ids;
         long seed = asked != null ? asked
                 : (corner.asLong() ^ 0x5DEECE66DL) * 0x9E3779B97F4A7C15L + id * 0xBF58476D1CE4E5B9L;
-        Laid laid = new Laid(id, level, corner, alongX, wide, high, cells,
-                new Membrane(wide, high, cells, seed, way, look));
+        Laid laid = new Laid(id, level, corner, alongX, wide, high, cells, new Membrane(wide, high, cells, seed, look));
         LAID.add(laid);
         tell(laid, false);
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                "A membrane of flesh %d wide and %d high at %s across %s, to be cut %s (look %d)", wide, high,
-                corner.toShortString(), through.getAxis().getName(), way == Membrane.Way.HACK ? "blow by blow"
-                        : way == Membrane.Way.VEIN ? "along its vein" : "in one sweep", look + 1)), false);
-        Tremor.LOGGER.info("Membrane {}: {} by {} at {} along {}, {}, look {}, seed {}", id, wide, high,
-                corner.toShortString(), alongX ? "x" : "z", way, look + 1, seed);
+                "A membrane of flesh %d wide and %d high at %s across %s (look %d)", wide, high,
+                corner.toShortString(), through.getAxis().getName(), look + 1)), false);
+        Tremor.LOGGER.info("Membrane {}: {} by {} at {} along {}, look {}, seed {}", id, wide, high,
+                corner.toShortString(), alongX ? "x" : "z", look + 1, seed);
         return 1;
     }
 
     private static int clear(CommandContext<CommandSourceStack> ctx) {
         int count = LAID.size();
-        LAID.forEach(Membranes::takeAway);
+        LAID.forEach(laid -> tell(laid, true));
         LAID.clear();
         ctx.getSource().sendSuccess(() -> Component.literal(count + " membrane" + (count == 1 ? "" : "s")
                 + " taken away"), false);
         return count;
-    }
-
-    /** For the films' scripts: where the last one stands and its vein's texels in turn. */
-    private static int points(CommandContext<CommandSourceStack> ctx) {
-        if (LAID.isEmpty()) {
-            ctx.getSource().sendFailure(Component.literal("No membrane"));
-            return 0;
-        }
-        Laid laid = LAID.get(LAID.size() - 1);
-        StringBuilder text = new StringBuilder(String.format(Locale.ROOT,
-                "membrane %d corner %d %d %d along %s size %d %d vein", laid.id, laid.corner.getX(),
-                laid.corner.getY(), laid.corner.getZ(), laid.alongX ? "x" : "z", laid.flesh.w, laid.flesh.h));
-        for (int i : laid.flesh.veinTexels()) {
-            text.append(' ').append(i % laid.flesh.w).append(',').append(i / laid.flesh.w);
-        }
-        ctx.getSource().sendSuccess(() -> Component.literal(text.toString()), false);
-        return 1;
-    }
-
-    /** Whether a membrane's cell is at {@code pos}: one that is not takes itself away ({@link MembraneBlock}). */
-    public static boolean owns(ServerLevel level, BlockPos pos) {
-        for (Laid laid : LAID) {
-            if (laid.level == level && !laid.open) {
-                int x = laid.alongX ? pos.getX() - laid.corner.getX() : pos.getZ() - laid.corner.getZ();
-                int y = pos.getY() - laid.corner.getY();
-                boolean plane = laid.alongX ? pos.getZ() == laid.corner.getZ() : pos.getX() == laid.corner.getX();
-                if (plane && x >= 0 && y >= 0 && x < laid.wide && y < laid.high && laid.has(x, y)) {
-                    return true;
-                }
-            }
-        }
-        return false;
     }
 
     public static void onLevelTick(LevelTickEvent.Post event) {
@@ -275,22 +216,19 @@ public final class Membranes {
             return;
         }
         long time = level.getGameTime();
-        for (Iterator<Laid> it = LAID.iterator(); it.hasNext(); ) {
-            Laid laid = it.next();
+        for (Laid laid : LAID) {
             if (laid.level != level || !level.isLoaded(laid.corner)) {
                 continue;
             }
-            if (!laid.open && !cellsStand(laid)) { // something else took its place (the hollow cleared)
-                it.remove();
-                takeAway(laid);
-                continue;
-            }
-            if (laid.flesh.tick(laid.now()) == Membrane.Did.TORN) {
+            Membrane.Did did = laid.flesh.tick(laid.now());
+            if (did == Membrane.Did.TORN) {
                 torn(laid);
-            }
-            if (laid.flesh.torn() && !laid.open && laid.now() >= laid.flesh.tornAt() + Membrane.PASSABLE) {
-                laid.open = true;
-                cells(laid, Blocks.AIR.defaultBlockState());
+            } else if (did == Membrane.Did.WEAVE) {
+                float[] tip = laid.flesh.tip(laid.now());
+                if (tip != null) { // the flesh begins to grow back over the cut: hurry
+                    Vec3 at = laid.at(tip[0], tip[1]);
+                    sound(laid, at, TremorSounds.GRIP_MEND.get(), 0.7F, 0.8F + 0.2F * level.random.nextFloat());
+                }
             }
             if (laid.untold || (time + laid.id) % TELL_EVERY == 0) {
                 tell(laid, false);
@@ -299,37 +237,7 @@ public final class Membranes {
     }
 
     public static void onServerStopping(ServerStoppingEvent event) {
-        LAID.forEach(Membranes::takeAway);
         LAID.clear();
-    }
-
-    private static boolean cellsStand(Laid laid) {
-        for (int y = 0; y < laid.high; y++) {
-            for (int x = 0; x < laid.wide; x++) {
-                if (laid.has(x, y)) {
-                    return laid.level.getBlockState(laid.cell(x, y)).is(TremorBlocks.MEMBRANE.get());
-                }
-            }
-        }
-        return false;
-    }
-
-    private static void cells(Laid laid, BlockState state) {
-        for (int y = 0; y < laid.high; y++) {
-            for (int x = 0; x < laid.wide; x++) {
-                if (laid.has(x, y) && laid.level.getBlockState(laid.cell(x, y)).is(TremorBlocks.MEMBRANE.get())) {
-                    laid.level.setBlock(laid.cell(x, y), state, Block.UPDATE_ALL);
-                }
-            }
-        }
-    }
-
-    private static void takeAway(Laid laid) {
-        if (!laid.open) {
-            laid.open = true;
-            cells(laid, Blocks.AIR.defaultBlockState());
-        }
-        tell(laid, true);
     }
 
     private static void tell(Laid laid, boolean gone) {
@@ -344,11 +252,11 @@ public final class Membranes {
         Vec3 middle = laid.at(m.w / 2f, m.h / 2f);
         PacketDistributor.sendToPlayersNear(laid.level, null, middle.x, middle.y, middle.z, TOLD,
                 new TremorMembranePayload(laid.id, gone, laid.corner, laid.alongX, laid.wide, laid.high, laid.cells,
-                        m.seed, m.way.ordinal(), m.look, laid.born, m.tornAt(), m.head(), m.fromEnd(), m.slipAt(),
-                        m.stuckUntil(), m.dentU(), m.dentV(), m.dentAt(), m.dentPush(), cuts, cutAts, healAts));
+                        m.seed, m.look, laid.born, m.tornAt(), m.dentU(), m.dentV(), m.dentAt(), m.dentPush(), cuts,
+                        cutAts, healAts));
     }
 
-    /** What a player does at a membrane, as their client tells it. */
+    /** A blow a player strikes at a membrane, as their client tells it. */
     public static void onCut(Player sender, TremorCutPayload cut) {
         if (!(sender instanceof ServerPlayer player) || !Float.isFinite(cut.u()) || !Float.isFinite(cut.v())) {
             return;
@@ -364,42 +272,25 @@ public final class Membranes {
         if (player.getEyePosition().distanceToSqr(at) > REACH * REACH) {
             return;
         }
-        Membrane m = laid.flesh;
         ItemStack held = player.getMainHandItem();
         boolean axe = held.is(ItemTags.AXES), blade = axe || held.is(ItemTags.SWORDS);
-        float now = laid.now();
-        Membrane.Did did = Membrane.Did.NOTHING;
-        if (cut.act() == TremorCutPayload.BLOW) {
-            // The flesh gives away from the one who struck it.
-            double side = laid.alongX ? at.z - player.getZ() : at.x - player.getX();
-            did = m.hit(cut.u(), cut.v(), blade, axe, side >= 0 ? 1 : -1, now);
-            if (did == Membrane.Did.DENT) {
-                sound(laid, at, SoundEvents.SCULK_BLOCK_HIT, 0.9F, 0.6F);
-            } else if (did == Membrane.Did.CUT) {
-                sound(laid, at, SoundEvents.PLAYER_ATTACK_SWEEP, 0.5F, 1.2F);
-                sound(laid, at, TremorSounds.GRIP_SPLIT.get(), 0.8F, 0.9F + 0.3F * laid.level.random.nextFloat());
-                chips(laid, at, 6);
-                // A blow is loud: heard as a block broken is (it wakes sleepers, tremors hear it).
-                laid.level.gameEvent(GameEvent.BLOCK_DESTROY, BlockPos.containing(at), GameEvent.Context.of(player));
+        // A blow is as strong as the swing had come back (the game's own measure); then it comes back anew.
+        float strength = player.getAttackStrengthScale(0.5F);
+        player.resetAttackStrengthTicker();
+        // The flesh gives away from the one who struck it.
+        double side = laid.alongX ? at.z - player.getZ() : at.x - player.getX();
+        Membrane.Did did = laid.flesh.hit(cut.u(), cut.v(), blade, axe, strength, side >= 0 ? 1 : -1, laid.now());
+        if (did == Membrane.Did.DENT) {
+            sound(laid, at, SoundEvents.SCULK_BLOCK_HIT, 0.9F, blade ? 0.8F : 0.6F);
+            if (blade) {
+                sound(laid, at, SoundEvents.PLAYER_ATTACK_WEAK, 0.5F, 0.8F); // nothing to bite on
             }
-        } else if (cut.act() == TremorCutPayload.HELD && blade) {
-            did = m.drag(cut.u(), cut.v(), now);
-            float[] point = m.blade();
-            Vec3 where = point == null ? at : laid.at(point[0], point[1]);
-            if (did == Membrane.Did.CUT && laid.cutting++ % HEARD_EVERY == 0) {
-                sound(laid, where, TremorSounds.GRIP_SPLIT.get(), 0.45F, 1.3F + 0.3F * laid.level.random.nextFloat());
-                chips(laid, where, 2);
-            } else if (did == Membrane.Did.SLIP) {
-                sound(laid, where, TremorSounds.GRIP_BURST.get(), 1.0F, 0.6F);
-                sound(laid, where, TremorSounds.GRIP_MEND.get(), 0.8F, 1.2F);
-                laid.level.gameEvent(GameEvent.BLOCK_DESTROY, BlockPos.containing(where), GameEvent.Context.of(player));
-                Tremor.LOGGER.info("Membrane {}: {} slipped, the cut back to {} of {}", laid.id,
-                        player.getGameProfile().getName(), m.head(), m.veinTexels().length);
-            } else if (did == Membrane.Did.TORN) {
-                torn(laid);
-            }
-        } else if (cut.act() == TremorCutPayload.LET_GO) {
-            m.release();
+        } else if (did == Membrane.Did.CUT) {
+            sound(laid, at, SoundEvents.PLAYER_ATTACK_SWEEP, 0.5F, 1.2F);
+            sound(laid, at, TremorSounds.GRIP_SPLIT.get(), 0.5F + 0.3F * strength,
+                    0.9F + 0.3F * laid.level.random.nextFloat());
+            float[] tip = laid.flesh.tip(laid.now() + 4);
+            chips(laid, tip == null ? at : laid.at(tip[0], tip[1]), 6);
         }
         laid.untold |= did != Membrane.Did.NOTHING;
     }

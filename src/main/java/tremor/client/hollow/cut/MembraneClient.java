@@ -19,23 +19,20 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
 import tremor.Tremor;
-import tremor.block.TremorBlocks;
 import tremor.client.hollow.HollowPulse;
 import tremor.client.render.DeformationRenderer;
 import tremor.hollow.cut.Membrane;
@@ -51,15 +48,15 @@ import tremor.network.TremorMembranePayload;
  * light in along them (the web's own two looks: dim at rest, lit at the full for the beat). Where it is cut there is
  * nothing, and the tunnel beyond shows through. The edge of a gap swells out of the sheet both ways as it parts and
  * shows the flesh's lit colours, at their own full light while it is raw and never dark after, so that a cut is seen
- * in the hollow's dark by its edges; a healed cut leaves a scar that fades. A blow sends a ragged ring of lighter flesh
- * out over the sheet from where it landed. The vein to cut along ({@link Membrane.Way#VEIN}) is a ridge of the
- * brighter flesh, the beat's light running along it from the cut's end (the strands lie dim then), its next texels to
- * put the blade to lit.
+ * in the hollow's dark by its edges; a cut weaving itself shut grows strands of the lighter flesh across its gap before
+ * it closes, and leaves a scar that fades. A blow sends a ragged ring of lighter flesh out over the sheet from where it
+ * landed.
  * <p>
- * Attack on a membrane is this class's alone (the game mines nothing there, and no outline is drawn on its cells): the
- * blow and each tick of attack held are told to the server with where the crosshair meets the membrane's plane, the
- * arm swinging as it does mining. While a blade is led along a vein each beat of the heart kicks the aim a little, and
- * a slip jolts the view: both on this client only, the server moves nothing. Render thread.
+ * It is no block: this client keeps its player off it until it is torn open, as the lair's grip does
+ * ({@code tremor.client.lair.GripTouch}): they cannot walk into it, whatever way they come at it. The crosshair rests on
+ * it before anything behind it within the reach a block has: a click there is a blow, told to the server with where it
+ * landed, the arm swinging, the swing to come back as after any blow (held, or a use, nothing more); nothing behind it
+ * is hit, mined, used or outlined. Render thread.
  */
 public final class MembraneClient {
     private static final ResourceLocation FLESH = texture("lair_grip"), DARK = texture("lair_vein"),
@@ -85,23 +82,19 @@ public final class MembraneClient {
      */
     private static final int LIP_LIGHT = 7;
     /**
-     * The web's strands and the vein to cut along are never darker than this either (block light levels; the hollow's
-     * web keeps a floor too, lower, but it lies on grey rock and these on dark flesh).
+     * The web's strands, and those growing across a cut that weaves itself shut, are never darker than this either (a
+     * block light level; the hollow's web keeps a floor too, lower, but it lies on grey rock and these on dark flesh).
      */
-    private static final int STRAND_LIGHT = 6, VEIN_LIGHT = 9;
+    private static final int STRAND_LIGHT = 6;
     /** What is lit at the full is seen this much farther through the fog (the hollow's own share for its web's light). */
     private static final float LIT_REACH = 1.3f;
-    /** A beat's light runs along the vein and the web's strands this fast (texels a tick) and is this long (texels). */
+    /** A beat's light runs along the web's strands this fast (texels a tick) and is this long (texels). */
     private static final float BEAT_RUNS = 2.2f, BEAT_LONG = 6;
-    /** The beat kicks the aim of one leading a blade along a vein by up to this much on each axis (degrees). */
-    private static final float KICK = 2.2f;
-    /** A slip jolts the view this much (degrees) for this long (ticks). */
-    private static final float JOLT = 2.6f, JOLT_TICKS = 9;
-    /** The crosshair may be this far off the membrane's edge while a held blade still counts as on it (texels). */
-    private static final float OFF_EDGE = 10;
+    /** It keeps the player this far off its middle plane (blocks), as its cells' old shape did. */
+    private static final double SOLID = 1 / 16.0;
 
     /** What a texel of the sheet is of at rest. */
-    private static final byte PLAIN = 0, BLOTCH = 1, CREASED = 2, RIM = 3, PALE_RIM = 4, SHEATH = 5, VEIN = 6, STRAND = 7;
+    private static final byte PLAIN = 0, BLOTCH = 1, CREASED = 2, RIM = 3, PALE_RIM = 4, STRAND = 7;
 
     private static final class Shown {
         final int id;
@@ -113,15 +106,14 @@ public final class MembraneClient {
         final Membrane flesh;
         /**
          * What each texel is of ({@link #PLAIN}...), how far it stands out of the sheet or is sunk into it at rest
-         * (texels), its place in the vein (-1: not of it); the slabs of this frame and how far each stands out toward
-         * the eye.
+         * (texels), its place along its strand of the web (-1: none); the slabs of this frame and how far each stands
+         * out toward the eye.
          */
         final byte[] kind;
         final float[] rise;
-        final int[] veinAt, strandAt;
+        final int[] strandAt;
         final float[] lo, hi, out;
         final int salt;
-        float slipSeen;
 
         Shown(TremorMembranePayload p, ClientLevel level) {
             id = p.id();
@@ -132,19 +124,18 @@ public final class MembraneClient {
             high = p.high();
             cells = p.cells();
             born = p.born();
-            flesh = new Membrane(wide, high, cells, p.seed(), Membrane.Way.values()[Mth.clamp(p.way(), 0, 2)], p.look());
+            flesh = new Membrane(wide, high, cells, p.seed(), Mth.clamp(p.look(), 0, Membrane.LOOKS - 1));
             int w = flesh.w, h = flesh.h, n = w * h;
             salt = (int) (p.seed() ^ p.seed() >>> 32);
             kind = new byte[n];
             rise = new float[n];
-            veinAt = new int[n];
             strandAt = new int[n];
             lo = new float[n];
             hi = new float[n];
             out = new float[n];
             for (int i = 0; i < n; i++) {
                 kind[i] = blotch(i % w / 5f, i / w / 5f, salt + 3) > 0.56f ? BLOTCH : PLAIN;
-                veinAt[i] = strandAt[i] = -1;
+                strandAt[i] = -1;
                 // Round its rim the flesh is thicker where it holds on to the rock: a ragged band, thickest at the
                 // rock, paler in patches.
                 for (int side = 0; side < 4 && flesh.in(i % w, i / w); side++) {
@@ -184,19 +175,8 @@ public final class MembraneClient {
                 }
             }
             // The web: strands of the lighter flesh run in from the rim, bending and forking, as the hollow's web
-            // runs over its rock; they stop short of a vein that is to be cut along.
-            int[] vein = flesh.veinTexels();
-            boolean[] byVein = new boolean[n];
-            for (int at : vein) {
-                for (int dv = -2; dv <= 2; dv++) {
-                    for (int du = -2; du <= 2; du++) {
-                        if (flesh.in(at % w + du, at / w + dv)) {
-                            byVein[at + du + dv * w] = true;
-                        }
-                    }
-                }
-            }
-            for (int c = 0, count = flesh.way == Membrane.Way.VEIN ? 4 : 7; c < count; c++) {
+            // runs over its rock.
+            for (int c = 0; c < 7; c++) {
                 float u = Membrane.rnd(c, 64, salt) * w, v = Membrane.rnd(c, 65, salt) * h;
                 switch ((c + Membrane.hash(2, 66, salt)) % 4) { // from each side of the rim in turn
                     case 0 -> u = 0;
@@ -206,37 +186,21 @@ public final class MembraneClient {
                 }
                 double way = Math.atan2(h * (0.25 + 0.5 * Membrane.rnd(c, 67, salt)) - v,
                         w * (0.25 + 0.5 * Membrane.rnd(c, 68, salt)) - u);
-                strand(u, v, way, 14 + Membrane.hash(c, 69, salt) % 16, 0, c * 7 + 1, byVein, true);
+                strand(u, v, way, 14 + Membrane.hash(c, 69, salt) % 16, 0, c * 7 + 1, true);
             }
-            // The vein: a ridge of lighter flesh, a dimmer sheath along one side of it here and there.
-            for (int k = 0; k < vein.length; k++) {
-                int beside = vein[k] + (Membrane.hash(k / 3, 61, salt) % 2 == 0 ? 1 : -w);
-                if (Membrane.hash(k, 62, salt) % 3 != 0 && beside >= 0 && beside % w != 0
-                        && flesh.in(beside % w, beside / w)) {
-                    kind[beside] = SHEATH;
-                    rise[beside] = 0.15f;
-                }
-            }
-            for (int k = 0; k < vein.length; k++) {
-                veinAt[vein[k]] = k;
-                kind[vein[k]] = VEIN;
-                rise[vein[k]] = 0.45f;
-            }
-            slipSeen = p.slipAt();
         }
 
         /**
          * A strand of the web from (u, v) the way of {@code way} (radians), {@code length} texels long, its texels
          * numbered from {@code from} on (a beat's light runs along them in that turn); it forks once.
          */
-        private void strand(float u, float v, double way, int length, int from, int row, boolean[] byVein,
-                            boolean forks) {
+        private void strand(float u, float v, double way, int length, int from, int row, boolean forks) {
             int w = flesh.w, h = flesh.h, fork = length / 3 + Membrane.hash(row, 70, salt) % Math.max(1, length / 3);
             for (int k = 0; k < length * 2; k++) {
                 double bend = way + (Membrane.noise(k * 0.09f, row, salt + 71) - 0.5) * 2.0;
                 u += (float) Math.cos(bend) * 0.5f;
                 v += (float) Math.sin(bend) * 0.5f;
-                if (u < 0 || v < 0 || u >= w || v >= h || !flesh.in((int) u, (int) v) || byVein[(int) u + (int) v * w]) {
+                if (u < 0 || v < 0 || u >= w || v >= h || !flesh.in((int) u, (int) v)) {
                     return;
                 }
                 int i = (int) u + (int) v * w;
@@ -247,37 +211,54 @@ public final class MembraneClient {
                 }
                 if (forks && k == fork * 2) {
                     strand(u, v, bend + (Membrane.hash(row, 72, salt) % 2 == 0 ? 0.9 : -0.9), length * 3 / 5,
-                            from + k / 2, row + 3, byVein, false);
+                            from + k / 2, row + 3, false);
                 }
             }
         }
 
         boolean same(TremorMembranePayload p) {
             return corner.equals(p.corner()) && alongX == p.alongX() && wide == p.wide() && high == p.high()
-                    && cells == p.cells() && born == p.born() && flesh.seed == p.seed() && flesh.look == p.look()
-                    && flesh.way.ordinal() == p.way();
+                    && cells == p.cells() && born == p.born() && flesh.seed == p.seed() && flesh.look == p.look();
         }
 
-        boolean cell(BlockPos pos) {
-            int x = alongX ? pos.getX() - corner.getX() : pos.getZ() - corner.getZ(), y = pos.getY() - corner.getY();
-            return (alongX ? pos.getZ() == corner.getZ() : pos.getX() == corner.getX()) && x >= 0 && y >= 0
-                    && x < wide && y < high && (cells >>> (x + y * wide) & 1) != 0;
+        /** Whether cell x along, y up of its section is of it. */
+        boolean cell(int x, int y) {
+            return x >= 0 && y >= 0 && x < wide && y < high && (cells >>> (x + y * wide) & 1) != 0;
         }
 
-        /** Where the player's look meets its plane (u, v in texels), or null. */
-        float[] aim(LocalPlayer player) {
-            Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
-            return Membrane.aim(new double[] {corner.getX(), corner.getY(), corner.getZ()}, alongX,
-                    new double[] {eye.x, eye.y, eye.z}, new double[] {look.x, look.y, look.z});
+        /** Whether it is torn open enough to go through (game time {@code time}). */
+        boolean passable(long time) {
+            return flesh.torn() && time - born >= flesh.tornAt() + Membrane.PASSABLE;
+        }
+
+        /** Its middle plane, along the way through (blocks). */
+        double plane() {
+            return (alongX ? corner.getZ() : corner.getX()) + 0.5;
+        }
+
+        /** Whether {@code box} reaches over any of its cells, seen along the way through. */
+        boolean over(AABB box) {
+            double lo = alongX ? box.minX : box.minZ, hi = alongX ? box.maxX : box.maxZ;
+            int a = alongX ? corner.getX() : corner.getZ();
+            for (int y = Math.max(0, Mth.floor(box.minY) - corner.getY()); y < high && corner.getY() + y < box.maxY; y++) {
+                for (int x = Math.max(0, Mth.floor(lo) - a); x < wide && a + x < hi; x++) {
+                    if (cell(x, y)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
         }
     }
 
+    /** Where the crosshair rests on a membrane: which, how far off, and where on it (u, v in texels). */
+    private record Aim(Shown shown, double distance, float u, float v) {
+    }
+
     private static final Map<Integer, Shown> SHOWN = new HashMap<>();
-    /** The membrane attack is held on; whether attack was down a tick ago; the beat that last kicked; the last jolt. */
-    private static Shown held;
-    private static boolean wasDown;
-    private static long lastKick;
-    private static double joltAt = -1000;
+    /** Whether the attack key was down at the end of the last tick, and the tick of the last blow. */
+    private static boolean attackDown;
+    private static int blowTick = -1;
 
     private MembraneClient() {
     }
@@ -297,32 +278,46 @@ public final class MembraneClient {
             shown = new Shown(p, level);
             SHOWN.put(p.id(), shown);
         }
-        shown.flesh.sync(p.cuts(), p.cutAts(), p.healAts(), p.tornAt(), p.head(), p.fromEnd(), p.slipAt(),
-                p.stuckUntil(), p.dentU(), p.dentV(), p.dentAt(), p.dentPush());
-        if (p.slipAt() != shown.slipSeen) {
-            shown.slipSeen = p.slipAt();
-            if (shown == held) {
-                joltAt = level.getGameTime(); // the blade stuck in this player's hand
-            }
-        }
+        shown.flesh.sync(p.cuts(), p.cutAts(), p.healAts(), p.tornAt(), p.dentU(), p.dentV(), p.dentAt(), p.dentPush());
     }
 
-    private static boolean blade(LocalPlayer player) {
-        ItemStack stack = player.getMainHandItem();
-        return stack.is(ItemTags.SWORDS) || stack.is(ItemTags.AXES);
-    }
-
-    /** The membrane the crosshair rests on, within the reach a block has, or null. */
-    private static Shown aimed(Minecraft mc) {
-        if (mc.level != null && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
-                && mc.level.getBlockState(hit.getBlockPos()).is(TremorBlocks.MEMBRANE.get())) {
-            for (Shown shown : SHOWN.values()) {
-                if (shown.level == mc.level && shown.cell(hit.getBlockPos())) {
-                    return shown;
-                }
+    /**
+     * The membrane not yet open the crosshair rests on within the reach a block has, before whatever the game itself
+     * found on that line (a block or an entity farther off, or nothing), or null.
+     */
+    private static Aim aim(Minecraft mc, float partialTick) {
+        LocalPlayer player = mc.player;
+        if (player == null || mc.level == null || SHOWN.isEmpty()) {
+            return null;
+        }
+        Vec3 eye = player.getEyePosition(partialTick), look = player.getViewVector(partialTick);
+        HitResult hit = mc.hitResult;
+        double first = hit == null || hit.getType() == HitResult.Type.MISS ? Double.MAX_VALUE
+                : hit.getLocation().distanceTo(eye);
+        double reach = Math.min(first, player.blockInteractionRange());
+        Aim best = null;
+        for (Shown s : SHOWN.values()) {
+            if (s.level != mc.level || s.passable(mc.level.getGameTime())) {
+                continue;
+            }
+            float[] at = Membrane.aim(new double[] {s.corner.getX(), s.corner.getY(), s.corner.getZ()}, s.alongX,
+                    new double[] {eye.x, eye.y, eye.z}, new double[] {look.x, look.y, look.z});
+            if (at == null || !s.cell(Mth.floor(at[0] / Membrane.PIXELS), Mth.floor(at[1] / Membrane.PIXELS))) {
+                continue;
+            }
+            double along = at[0] / Membrane.PIXELS, up = at[1] / Membrane.PIXELS;
+            double d = eye.distanceTo(s.alongX ? new Vec3(s.corner.getX() + along, s.corner.getY() + up, s.plane())
+                    : new Vec3(s.plane(), s.corner.getY() + up, s.corner.getZ() + along));
+            if (d <= reach && (best == null || d < best.distance)) {
+                best = new Aim(s, d, at[0], at[1]);
             }
         }
-        return null;
+        return best;
+    }
+
+    /** Whether the crosshair rests on a membrane first (the autotest's held attack mines nothing behind it). */
+    public static boolean aimed() {
+        return aim(Minecraft.getInstance(), 1.0F) != null;
     }
 
     /** The last beat of the heart (game time); out of the hollow a beat a second stands in. */
@@ -331,86 +326,77 @@ public final class MembraneClient {
         return beats.isEmpty() ? now - Math.floorMod(now, 20) : beats.get(beats.size() - 1);
     }
 
-    /** Attack on a membrane: the blow, then each tick it is held, told to the server; the beat's kick of the aim. */
+    /** The attack key as it is at the end of each tick (let go, the next click is a new blow); none shown out of a world. */
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        LocalPlayer player = mc.player;
-        if (player == null || mc.level == null) {
+        if (mc.player == null || mc.level == null) {
             SHOWN.clear();
-            held = null;
-            wasDown = false;
+            attackDown = false;
             return;
         }
-        if (mc.isPaused()) {
-            return;
-        }
+        attackDown = mc.options.keyAttack.isDown();
         SHOWN.values().removeIf(shown -> shown.level != mc.level);
-        boolean down = mc.options.keyAttack.isDown() && mc.screen == null && !player.isSpectator();
-        if (down && held == null) {
-            Shown aimed = aimed(mc);
-            float[] at = aimed == null ? null : aimed.aim(player);
-            if (at != null) {
-                held = aimed;
-                if (!wasDown) {
-                    PacketDistributor.sendToServer(new TremorCutPayload(held.id, TremorCutPayload.BLOW, at[0], at[1]));
-                    player.swing(InteractionHand.MAIN_HAND);
-                }
+    }
+
+    /**
+     * A click or a use with the crosshair on a membrane first: nothing behind it is hit, mined or used. A new click is
+     * a blow, told to the server with where it landed; the arm swings, and the swing comes back as after any blow.
+     */
+    public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (!(event.isAttack() || event.isUseItem()) || mc.player == null) {
+            return;
+        }
+        Aim aim = aim(mc, 1.0F);
+        if (aim == null) {
+            return;
+        }
+        event.setCanceled(true);
+        event.setSwingHand(false);
+        LocalPlayer player = mc.player;
+        if (event.isAttack() && !attackDown && blowTick != player.tickCount && !player.isSpectator()) {
+            blowTick = player.tickCount;
+            PacketDistributor.sendToServer(new TremorCutPayload(aim.shown.id, aim.u, aim.v));
+            player.swing(InteractionHand.MAIN_HAND);
+            player.resetAttackStrengthTicker();
+        }
+    }
+
+    /** No outline on a block behind a membrane the crosshair rests on: its flesh is what is there. */
+    public static void onHighlight(RenderHighlightEvent.Block event) {
+        if (aim(Minecraft.getInstance(), event.getDeltaTracker().getGameTimeDeltaPartialTick(false)) != null) {
+            event.setCanceled(true);
+        }
+    }
+
+    /**
+     * Each tick, after the player has moved: out of any membrane not yet open that they have come into or through,
+     * back to the side they came from, their motion into it gone (it does not give). Nothing of this is the server's.
+     */
+    public static void onPlayerTickPost(PlayerTickEvent.Post event) {
+        if (!(event.getEntity() instanceof LocalPlayer player) || player.isSpectator() || player.noPhysics
+                || SHOWN.isEmpty()) {
+            return;
+        }
+        for (Shown s : SHOWN.values()) {
+            AABB box = player.getBoundingBox();
+            if (s.level != player.level() || s.passable(player.level().getGameTime()) || !s.over(box)) {
+                continue;
+            }
+            double plane = s.plane(), half = s.alongX ? box.getZsize() / 2 : box.getXsize() / 2;
+            double at = s.alongX ? player.getZ() : player.getX(), was = s.alongX ? player.zo : player.xo;
+            boolean before = was < plane || was == plane && at < plane;
+            if (before ? at + half <= plane - SOLID : at - half >= plane + SOLID) {
+                continue; // clear of it, on its own side
+            }
+            double to = before ? plane - SOLID - half : plane + SOLID + half;
+            player.setPos(s.alongX ? player.getX() : to, player.getY(), s.alongX ? to : player.getZ());
+            Vec3 v = player.getDeltaMovement();
+            double into = s.alongX ? v.z : v.x;
+            if (before ? into > 0 : into < 0) {
+                player.setDeltaMovement(s.alongX ? v.x : 0, v.y, s.alongX ? 0 : v.z);
             }
         }
-        wasDown = down;
-        if (held == null) {
-            return;
-        }
-        float[] at = down && SHOWN.get(held.id) == held ? held.aim(player) : null;
-        if (at == null || at[0] < -OFF_EDGE || at[1] < -OFF_EDGE || at[0] > held.flesh.w + OFF_EDGE
-                || at[1] > held.flesh.h + OFF_EDGE) {
-            PacketDistributor.sendToServer(new TremorCutPayload(held.id, TremorCutPayload.LET_GO, 0, 0));
-            held = null;
-            return;
-        }
-        if (!blade(player) || held.flesh.way == Membrane.Way.HACK || held.flesh.torn()) {
-            return; // a blow was all
-        }
-        PacketDistributor.sendToServer(new TremorCutPayload(held.id, TremorCutPayload.HELD, at[0], at[1]));
-        player.swing(InteractionHand.MAIN_HAND);
-        long now = mc.level.getGameTime(), beat = lastBeat(now);
-        if (held.flesh.way == Membrane.Way.VEIN && held.flesh.head() >= 0 && beat > lastKick && now - beat <= 1) {
-            lastKick = beat;
-            player.setYRot(player.getYRot() + (player.getRandom().nextFloat() * 2 - 1) * KICK);
-            player.setXRot(Mth.clamp(player.getXRot() + (player.getRandom().nextFloat() * 2 - 1) * KICK, -90, 90));
-        }
-    }
-
-    /** The game itself does nothing with attack on a membrane's cell (no mining of it, no swing of its own). */
-    public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
-        if (event.isAttack() && aimed(Minecraft.getInstance()) != null) {
-            event.setCanceled(true);
-            event.setSwingHand(false);
-        }
-    }
-
-    /** No outline on a membrane's cells: its flesh is what is there. */
-    public static void onHighlight(RenderHighlightEvent.Block event) {
-        ClientLevel level = Minecraft.getInstance().level;
-        if (level != null && level.getBlockState(event.getTarget().getBlockPos()).is(TremorBlocks.MEMBRANE.get())) {
-            event.setCanceled(true);
-        }
-    }
-
-    /** A slip jolts the view, dying away: on this client only, added to wherever the player looks. */
-    public static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || mc.isPaused()) {
-            return;
-        }
-        double since = mc.level.getGameTime() + event.getPartialTick() - joltAt;
-        if (since < 0 || since >= JOLT_TICKS) {
-            return;
-        }
-        double left = 1 - since / JOLT_TICKS, a = JOLT * left * left * mc.options.screenEffectScale().get();
-        event.setYaw(event.getYaw() + (float) (a * Math.sin(since * 2.9)));
-        event.setPitch(event.getPitch() + (float) (a * 0.6 * Math.sin(since * 3.7 + 1)));
-        event.setRoll(event.getRoll() + (float) (a * 0.8 * Math.sin(since * 2.3 + 2)));
     }
 
     // ---- drawing ----
@@ -521,8 +507,10 @@ public final class MembraneClient {
                     continue;
                 }
                 float lip = f.lip[i], push = 0;
-                // The thickness of the flesh there, given up as it swells into the edge of a gap.
-                float half = Math.max(0.25f, HALF + s.rise[i] * (1 - lip)) + SWELL * lip * lip * (3 - 2 * lip);
+                // The thickness of the flesh there, given up as it swells into the edge of a gap; a strand grown
+                // across a gap is thin, and thickens as the gap closes.
+                float half = f.knit[i] > 0 ? 0.2f + 0.3f * f.knit[i]
+                        : Math.max(0.25f, HALF + s.rise[i] * (1 - lip)) + SWELL * lip * lip * (3 - 2 * lip);
                 if (dent != 0) {
                     float r = (float) Math.hypot(i % w + 0.5f - flesh.dentU(), i / w + 0.5f - flesh.dentV());
                     push = dent * Math.max(0, 1 - Math.abs(r - RING_RUNS * dentAge) / RING);
@@ -531,11 +519,8 @@ public final class MembraneClient {
                 s.hi[i] = push + half;
                 s.out[i] = before ? s.hi[i] : -s.lo[i];
             }
-            // The vein: where its cut has come to, and where the light of this beat is on it.
-            int[] vein = flesh.veinTexels();
-            int cut = flesh.head() < 0 ? -1 : (int) Math.ceil(flesh.head());
+            // Where the light of this beat is along the web's strands.
             double beat = (time - lastBeat((long) Math.floor(time))) * BEAT_RUNS;
-            boolean led = flesh.way == Membrane.Way.VEIN;
             float ring = dentAge >= 0 && dentAge < DENT_TICKS ? 1 - dentAge / DENT_TICKS : 0;
             for (int i = 0; i < n; i++) {
                 if (f.open[i]) {
@@ -545,7 +530,7 @@ public final class MembraneClient {
                 int sprite = switch (s.kind[i]) {
                     case BLOTCH, RIM -> DARKER;
                     case CREASED -> DARKEST;
-                    case SHEATH, STRAND, PALE_RIM -> DIMMER;
+                    case STRAND, PALE_RIM -> DIMMER;
                     default -> BASE;
                 };
                 int glow = 0;
@@ -554,27 +539,15 @@ public final class MembraneClient {
                     sprite = DIMMER;
                     tone = 0.6f + 0.4f * f.scar[i];
                 }
-                // The web's strands: each beat's light runs in along them from the rim. Where a vein is to be cut
-                // along the light is the vein's alone, and the strands lie dim.
+                // The web's strands: each beat's light runs in along them from the rim.
                 if (s.strandAt[i] >= 0) {
                     double lit = beat - s.strandAt[i];
-                    if (led) {
-                        tone = 0.8f;
-                    } else if (lit >= 0 && lit < BEAT_LONG) {
+                    if (lit >= 0 && lit < BEAT_LONG) {
                         sprite = lit < BEAT_LONG / 3 ? LIGHTEST : RAWER;
                         glow = Math.max(STRAND_LIGHT, (int) (15 * (1 - lit / BEAT_LONG)));
                     } else {
                         glow = STRAND_LIGHT;
                     }
-                }
-                if (s.veinAt[i] >= 0 && !flesh.torn()) {
-                    int k = flesh.fromEnd() ? vein.length - 1 - s.veinAt[i] : s.veinAt[i];
-                    double lit = beat - (k - Math.max(0, cut));
-                    // Where to put the blade: the next texels of the vein lit (not begun: those at either end).
-                    boolean next = cut < 0 ? k < 3 || k >= vein.length - 3 : k >= cut && k < cut + 3;
-                    boolean lights = lit >= 0 && lit < BEAT_LONG;
-                    sprite = next || lights && lit < BEAT_LONG / 3 ? LIGHTEST : RAWER;
-                    glow = next ? 15 : Math.max(VEIN_LIGHT, lights ? (int) (15 * (1 - lit / BEAT_LONG)) : 0);
                 }
                 // The ring of the blow: a flush of the lighter flesh running out with it, ragged.
                 if (ring > 0 && sprite <= DARKEST) {
@@ -583,9 +556,12 @@ public final class MembraneClient {
                     sprite = off < 1.1f && ring > 0.4f ? RAWER : off < 2.6f ? DIMMER : sprite;
                 }
                 // The edge of a gap: the lit colours of the flesh, right at the gap the brightest, at their own full
-                // light while it is raw and never dark after.
-                boolean lip = f.lip[i] > 0.3f;
-                if (f.lip[i] > 0.75f) {
+                // light while it is raw and never dark after. A strand grown across it: the web's lighter flesh.
+                boolean lip = f.lip[i] > 0.3f && f.knit[i] <= 0;
+                if (f.knit[i] > 0) {
+                    sprite = f.knit[i] < 0.5f ? RAWER : DIMMER;
+                    glow = Math.max(glow, STRAND_LIGHT);
+                } else if (f.lip[i] > 0.75f) {
                     sprite = f.raw[i] > 0.5f ? LIGHTEST : RAWER;
                     glow = Math.max(glow, Math.max(LIP_LIGHT, Math.round(15 * f.raw[i])));
                 } else if (lip) {

@@ -3,34 +3,27 @@ package tremor.hollow.cut;
 import java.util.Arrays;
 
 /**
- * MOCK, easy to remove (the owner, 2026-11-27: cutting the flesh of a wall open with a sword or an axe; his idea of
- * 2026-11-20: hold and do something carefully while panic presses): a membrane of the creature's flesh across a
- * tunnel, and the cut in it. The membrane is a grid of texels, 16 a block, u along it and v up; the cut is the texels
- * a blade went through, each with the tick it was cut at and the tick it heals at. All that is shown follows from
- * those ({@link #field}): a cut texel is a slit at once, the flesh round it parts over the next ticks, farther where
- * more is cut near by (a long slit gapes in its middle and stays a hair at its ends, gashes that meet gape together),
- * its edges swelling as they go, each texel in its own ragged turn; nothing pops. Three ways of cutting to choose from
- * ({@link Way}); in each the membrane tears open once the cut runs from one edge to the one across, the hole running
- * out from the cut and leaving ragged remains round the rim ({@link #remains}). Times are ticks since the membrane was
- * laid. Plain Java, the same on both sides.
+ * MOCK, easy to remove (the owner, 2026-11-27: cutting the flesh of a wall open with a sword or an axe; of the ways
+ * shown him, «можно наверное объединить A и C, типа игрок может начать с любого края и там 2-3-4 удара нужно по полосе
+ * от того где он начал», and «у любого варианта разреза со временем он начинает сплетаться, чтобы чел быстрее это
+ * делал»): a membrane of the creature's flesh across a tunnel, and the cut in it. The membrane is a grid of texels, 16 a
+ * block, u along it and v up; the cut is the texels a blade went through, each with the tick it was cut at and the tick
+ * it heals at. All that is shown follows from those ({@link #field}): a cut texel is a slit at once, the flesh round it
+ * parts over the next ticks, farther where more is cut near by (a long slit gapes in its middle and stays a hair at its
+ * ends), its edges swelling as they go, each texel in its own ragged turn; nothing pops.
+ * <p>
+ * The cut ({@link #hit}): a blade's first blow near an edge starts it there; each blow after it near where it has come
+ * to carries it on across, toward the edge across, 2 to 4 blows by the membrane's width; a blow anywhere else, and a
+ * fist's, only dents the flesh. Left alone a while after a blow, the cut weaves itself shut from where it has come to
+ * back to the edge it began at, strands of flesh growing across the gap before it closes. Once the cut reaches the edge
+ * across the membrane tears open, the hole running out from the cut and leaving ragged remains round the rim
+ * ({@link #remains}). Times are ticks since the membrane was laid. Plain Java, the same on both sides (the cut's own
+ * course, {@link #hit}, is the server's).
  */
 public final class Membrane {
-    /** How it is cut. */
-    public enum Way {
-        /** Every blow of a blade leaves a ragged gash where it lands, running to the nearest gash; no line. */
-        HACK,
-        /**
-         * A ragged vein crosses it; the blade is led along the vein from either end, no faster than it cuts, and the
-         * slit opens behind it. Off the vein the blade sticks: a slip, and the last of the slit closes up.
-         */
-        VEIN,
-        /** The slit follows the blade anywhere but heals from its start: it has to be drawn across in one go. */
-        SWEEP
-    }
-
-    /** What a blow or a tick of a held blade did. */
+    /** What a blow or a tick did. */
     public enum Did {
-        NOTHING, DENT, CUT, SLIP, TORN
+        NOTHING, DENT, CUT, WEAVE, TORN
     }
 
     public static final int PIXELS = 16;
@@ -51,22 +44,25 @@ public final class Membrane {
     static final float SPREAD = 2.2f;
     public static final int PASSABLE = 8;
 
-    /** A gash of a sword and of an axe (texels long), how fast it runs (texels a tick), how far it looks for another. */
-    static final float GASH_SWORD = 16, GASH_AXE = 11, GASH_RATE = 5, JOIN = 14;
-
-    /** The blade is led along the vein this fast at most (texels a tick), within this far of it (texels)... */
-    public static final float LEAD = 1.1f, ON = 2.5f;
-    /** ...goes in within this far of either end, cuts toward an aim up to this far ahead... */
-    static final float START = 3.5f;
-    static final int AHEAD = 7;
-    /** ...and off the vein this many ticks in a row it sticks: this much of the slit closes, the blade held this long. */
-    public static final int OFF = 6;
-    static final int BACK = 10;
-    static final float STUCK = 18, CLOSE = 0.8f;
-
-    /** A sweeping blade follows the aim this fast (texels a tick); its slit heals this long after, over these ticks. */
-    public static final float RIP = 1.7f, HEAL = 34;
-    static final float KNIT = 8;
+    /**
+     * A blade's first blow bites within this many texels of an edge. A blow after it carries the cut on from as far as
+     * this behind where it has come to, up to this many of its steps ahead of it and this far to either side of its way
+     * (texels); the cut turns toward the blow by at most this much (radians).
+     */
+    public static final float EDGE = 6, BEHIND = 5, AHEAD = 2.2f, STRIP = 9;
+    static final double TURN = 0.55;
+    /**
+     * A blow's slit runs on this fast (texels a tick), wandering up to this far either side of its way (texels). A blow
+     * whose swing had not come back carries the cut its strength squared of a step; under this much of a texel, nothing.
+     */
+    static final float RUNS = 4, WANDER = 1.3f, LEAST = 1.5f;
+    /**
+     * The cut weaves itself shut: this many ticks after the last blow that carried it, it starts at where it has come
+     * to, closing back this fast (texels a tick), each texel's edges coming together over this many ticks before it
+     * shuts, strands growing across meanwhile. Two to four blows at a steady pace (a sword's swing comes back in 13
+     * ticks, an axe's in 20 to 25) never meet it; a pause of a few seconds loses the cut.
+     */
+    public static final float WEAVE_AFTER = 40, WEAVE_RATE = 1.2f, KNIT = 8;
 
     /** What is seen of each texel at one moment. */
     public static final class Field {
@@ -78,45 +74,49 @@ public final class Membrane {
         public final float[] raw;
         /** A cut healed over a moment ago, 1 .. 0. */
         public final float[] scar;
+        /** A strand grown across a gap that weaves itself shut, 0 none .. 1 about to close. */
+        public final float[] knit;
 
         Field(int n) {
             open = new boolean[n];
             lip = new float[n];
             raw = new float[n];
             scar = new float[n];
+            knit = new float[n];
         }
     }
 
     public final int w, h;
     public final long seed;
-    public final Way way;
     public final int look;
     private final int salt;
     private final boolean[] in;
     /** How many texels of the membrane lie beyond each one, in a row, each way: 0 at its edge. */
     private final int[] left, right, below, above;
     private final float[] cutAt, healAt;
-    /** The vein's texels in turn, edge to edge ({@link Way#VEIN}; else empty). */
-    private final int[] vein;
 
     private float tornAt = NEVER;
     /** At the tear: how far each texel is from the cut (texels). */
     private float[] far;
 
-    /** The vein: how much of it is cut, from which end, the aim on it in this hold, ticks off it, the blade stuck. */
-    private float head = -1;
-    private boolean fromEnd, on;
-    private int off;
-    private float stuckUntil = -1, slipAt = NEVER;
-    /** The sweep: where the blade is, how far it has gone, when it last moved. */
-    private float bladeU = Float.NaN, bladeV, gone, lastDrag = -100;
+    /**
+     * The cut's course (the server's): the edge it began at (0 low u, 1 high u, 2 low v, 3 high v; -1 none), how far a
+     * full blow carries it (texels), its way unwandered half a texel a point from the edge on, the point that cut each
+     * texel last, and when it starts weaving itself shut.
+     */
+    private int side = -1;
+    private float step;
+    private final float[] wayU, wayV;
+    private int points;
+    private final int[] order;
+    private float weaveAt = NEVER;
+
     /** The last blow's dent: where, when, which way it pushed (+1, -1 along the membrane's own way through). */
     private float dentU, dentV, dentAt = NEVER;
     private int dentPush;
-    private int blows;
 
     private final Field field;
-    private final float[] weight, near, kernel;
+    private final float[] weight, near, kernel, knitSum, knitWeight;
     private final float[] opens;
     /** {@link #remains}, worked out once a texel: 0 not yet, 1 it stays, 2 it goes. */
     private byte[] stays;
@@ -124,11 +124,10 @@ public final class Membrane {
     /**
      * @param cells the cells of the tunnel's section that are membrane: bit x + y * blocksWide (x along it, y up)
      */
-    public Membrane(int blocksWide, int blocksHigh, long cells, long seed, Way way, int look) {
+    public Membrane(int blocksWide, int blocksHigh, long cells, long seed, int look) {
         w = blocksWide * PIXELS;
         h = blocksHigh * PIXELS;
         this.seed = seed;
-        this.way = way;
         this.look = look;
         salt = (int) (seed ^ seed >>> 32);
         int n = w * h;
@@ -156,10 +155,14 @@ public final class Membrane {
         healAt = new float[n];
         Arrays.fill(cutAt, NEVER);
         Arrays.fill(healAt, NEVER);
-        vein = way == Way.VEIN ? vein() : new int[0];
+        wayU = new float[4 * (w + h) + 8];
+        wayV = new float[wayU.length];
+        order = new int[n];
         field = new Field(n);
         weight = new float[n];
         near = new float[n];
+        knitSum = new float[n];
+        knitWeight = new float[n];
         opens = new float[n];
         int side = 2 * REACH + 1;
         kernel = new float[side * side];
@@ -189,41 +192,25 @@ public final class Membrane {
         return tornAt != NEVER;
     }
 
-    /** The vein's texels (u + v * w) in turn from its start; empty unless {@link Way#VEIN}. */
-    public int[] veinTexels() {
-        return vein;
+    /** The edge the cut began at (0 low u, 1 high u, 2 low v, 3 high v), -1 none (the server's copy only). */
+    public int side() {
+        return side;
     }
 
-    /** The vein's k-th texel from the end the cut began at (or from its start, not begun). */
-    public int veinAt(int k) {
-        return vein[fromEnd ? vein.length - 1 - k : k];
+    /** How many blows at full strength carry a cut from that edge across (the server's copy only); 0: none begun. */
+    public int blowsAcross() {
+        return side < 0 ? 0 : Math.round(span() / step);
     }
 
-    /** How much of the vein is cut (texels from the end the cut began at), -1 not begun. */
-    public float head() {
-        return head;
+    private float span() {
+        int i = (int) wayU[0] + (int) wayV[0] * w;
+        return side < 2 ? left[i] + right[i] + 1 : below[i] + above[i] + 1;
     }
 
-    public boolean fromEnd() {
-        return fromEnd;
-    }
-
-    /** The last slip ({@link #NEVER}: none), and until when the blade is stuck after it. */
-    public float slipAt() {
-        return slipAt;
-    }
-
-    public float stuckUntil() {
-        return stuckUntil;
-    }
-
-    /** Where the blade is in the flesh (u, v), or null: the end of the vein's cut, the point of a sweep. */
-    public float[] blade() {
-        if (way == Way.VEIN && head >= 0 && vein.length > 0) {
-            int i = veinAt(Math.min(vein.length - 1, (int) head));
-            return new float[] {i % w + 0.5f, i / w + 0.5f};
-        }
-        return way == Way.SWEEP && !Float.isNaN(bladeU) ? new float[] {bladeU, bladeV} : null;
+    /** Where the cut has come to at {@code now} (u, v; the server's copy only), or null: none, or all woven shut. */
+    public float[] tip(float now) {
+        int k = tipPoint(now);
+        return k < 0 ? null : new float[] {wayU[k], wayV[k]};
     }
 
     public float dentU() {
@@ -266,8 +253,8 @@ public final class Membrane {
     }
 
     /** The other side's copy takes what it was told. */
-    public void sync(int[] cuts, float[] cutAts, float[] healAts, float tornAt, float head, boolean fromEnd,
-                     float slipAt, float stuckUntil, float dentU, float dentV, float dentAt, int dentPush) {
+    public void sync(int[] cuts, float[] cutAts, float[] healAts, float tornAt, float dentU, float dentV, float dentAt,
+                     int dentPush) {
         Arrays.fill(cutAt, NEVER);
         Arrays.fill(healAt, NEVER);
         for (int k = 0; k < cuts.length; k++) {
@@ -276,10 +263,6 @@ public final class Membrane {
                 healAt[cuts[k]] = healAts[k];
             }
         }
-        this.head = head;
-        this.fromEnd = fromEnd;
-        this.slipAt = slipAt;
-        this.stuckUntil = stuckUntil;
         this.dentU = dentU;
         this.dentV = dentV;
         this.dentAt = dentAt;
@@ -297,12 +280,16 @@ public final class Membrane {
     // ---- cutting ----
 
     /**
-     * A blow at (u, v): the flesh gives under it ({@code push}: which way through the membrane, +1 or -1); a blade's
-     * blow in {@link Way#HACK} leaves a gash ({@code axe}: a shorter, wider one).
+     * A blow at (u, v), texels ({@code push}: which way through the membrane the flesh gives, +1 or -1). A fist, or any
+     * tool but a blade, only dents it. A blade's first blow within {@link #EDGE} of an edge starts a cut there; each blow
+     * after it near where the cut has come to, along the strip from that edge, carries it on a step toward the edge
+     * across (a half to a quarter of the way, by the membrane's width there), shorter for a blow whose swing had not come
+     * back ({@code strength}, the game's 0..1); a blade anywhere else only dents it too. Woven shut all the way back,
+     * the cut is gone and begins anew at an edge.
      */
-    public Did hit(float u, float v, boolean blade, boolean axe, int push, float now) {
-        if (torn() || blade && way != Way.HACK) {
-            return Did.NOTHING; // a blade held to it goes in ({@link #drag}), it does not knock
+    public Did hit(float u, float v, boolean blade, boolean axe, float strength, int push, float now) {
+        if (torn()) {
+            return Did.NOTHING;
         }
         dentU = u;
         dentV = v;
@@ -311,192 +298,131 @@ public final class Membrane {
         if (!blade) {
             return Did.DENT;
         }
-        gash(u, v, axe, now);
-        return Did.CUT;
-    }
-
-    private void gash(float u, float v, boolean axe, float now) {
-        int n = blows++;
-        float length = (axe ? GASH_AXE : GASH_SWORD) * (0.8f + 0.4f * rnd(n, 1, salt));
-        float du, dv, back = length / 2;
-        // Toward the nearest cut, so that gashes meet; one alone slants steeply, to either side.
-        int nearest = -1;
-        float nearestFar = JOIN;
-        for (int y = Math.max(0, (int) (v - JOIN)); y <= Math.min(h - 1, (int) (v + JOIN)); y++) {
-            for (int x = Math.max(0, (int) (u - JOIN)); x <= Math.min(w - 1, (int) (u + JOIN)); x++) {
-                float d = (float) Math.hypot(x + 0.5f - u, y + 0.5f - v);
-                if (d < nearestFar && cutAt[x + y * w] != NEVER && healAt[x + y * w] > now) {
-                    nearestFar = d;
-                    nearest = x + y * w;
+        int tip = tipPoint(now), edge = side;
+        float span = 0, tu, tv;
+        if (tip < 0) {
+            int i = Math.max(0, Math.min(w - 1, (int) Math.floor(u))) + Math.max(0, Math.min(h - 1, (int) Math.floor(v))) * w;
+            for (int s = 0, least = (int) EDGE + 1; s < 4 && in[i]; s++) {
+                if (toEdge(i, s) < least) {
+                    least = toEdge(i, s);
+                    edge = s;
                 }
             }
-        }
-        if (nearest >= 0 && nearestFar >= 2) {
-            du = (u - nearest % w - 0.5f) / nearestFar;
-            dv = (v - nearest / w - 0.5f) / nearestFar;
-            back = Math.min(nearestFar + 1, length * 0.7f);
+            if (edge < 0) {
+                return Did.DENT; // no edge near: the blade finds nothing to bite on
+            }
+            // From the very edge, on the row (or the column) struck.
+            span = edge < 2 ? left[i] + right[i] + 1 : below[i] + above[i] + 1;
+            tu = edge == 0 ? i % w - left[i] + 0.5f : edge == 1 ? i % w + right[i] + 0.5f : i % w + 0.5f;
+            tv = edge == 2 ? i / w - below[i] + 0.5f : edge == 3 ? i / w + above[i] + 0.5f : i / w + 0.5f;
         } else {
-            double slant = Math.toRadians(90 + (rnd(n, 2, salt) < 0.5f ? -1 : 1) * (20 + 35 * rnd(n, 3, salt)));
-            du = (float) Math.cos(slant);
-            dv = (float) Math.sin(slant);
+            tu = wayU[tip];
+            tv = wayV[tip];
         }
-        float fore = length / 2;
-        int steps = Math.round((back + fore) * 2);
-        for (int k = 0; k <= steps; k++) {
-            float along = k / 2f - back;
-            float aside = (noise(k * 0.17f, n, salt + 41) - 0.5f) * 2.6f;
-            int x = (int) Math.floor(u + du * along - dv * aside), y = (int) Math.floor(v + dv * along + du * aside);
-            cut(x, y, now + k / 2f / GASH_RATE, NEVER);
+        float fu = edge == 0 ? 1 : edge == 1 ? -1 : 0, fv = edge == 2 ? 1 : edge == 3 ? -1 : 0, pu = -fv, pv = fu;
+        float ahead = (u - tu) * fu + (v - tv) * fv, aside = (u - tu) * pu + (v - tv) * pv;
+        if (tip >= 0 && (ahead < -BEHIND || ahead > AHEAD * step || Math.abs(aside) > STRIP)) {
+            return Did.DENT; // off the strip, or far from where the cut has come to
+        }
+        float full = tip < 0 ? span / Math.max(2, Math.min(4, Math.round(span / PIXELS) + 1)) : step;
+        float forward = full * strength * strength;
+        if (forward < LEAST) {
+            return Did.DENT; // a swing not come back: the blade only knocks
+        }
+        side = edge;
+        step = full;
+        // On from where it has come to, toward the blow (a little), ragged whatever the hand.
+        double turn = ahead > 2 ? Math.max(-TURN, Math.min(TURN, Math.atan2(aside, ahead))) : 0;
+        float cu = (float) (fu * Math.cos(turn) + pu * Math.sin(turn));
+        float cv = (float) (fv * Math.cos(turn) + pv * Math.sin(turn));
+        float length = forward / (float) Math.cos(turn);
+        for (int k = 0; k < cutAt.length; k++) {
+            if (cutAt[k] != NEVER && healAt[k] > now) {
+                // What has not shut yet stays open, the weaving stops; what was coming together opens again from as
+                // far as it had come.
+                float pull = Math.min(1, Math.max(0, now - cutAt[k]) / PART) * Math.min(1, (healAt[k] - now) / KNIT);
+                if (cutAt[k] <= now && healAt[k] - now < KNIT) {
+                    cutAt[k] = Math.max(cutAt[k], now - PART * pull);
+                }
+                healAt[k] = NEVER;
+            }
+        }
+        int across = side ^ 1;
+        points = tip + 1;
+        for (float s = tip < 0 ? 0 : 0.5f; points < wayU.length; s += 0.5f) {
+            float bu = tu + cu * s, bv = tv + cv * s, aside2 = wander(points);
+            int x = (int) Math.floor(bu + pu * aside2), y = (int) Math.floor(bv + pv * aside2);
+            if (!in(x, y)) {
+                break; // at an edge
+            }
+            add(bu, bv);
+            float at = now + s / RUNS;
+            cut(x, y, at, points - 1);
             if (axe) { // a wider chop
-                cut(Math.abs(du) > Math.abs(dv) ? x : x + 1, Math.abs(du) > Math.abs(dv) ? y + 1 : y,
-                        now + k / 2f / GASH_RATE, NEVER);
+                cut(x + (int) pu, y + (int) pv, at, points - 1);
+            }
+            if (s >= length && toEdge(x + y * w, across) > step * 0.5f) {
+                break; // a short way left to the edge across is cut on to it
             }
         }
-    }
-
-    /**
-     * One tick of a blade held on the membrane, aimed at (u, v) (maybe off it): in {@link Way#VEIN} it is led along
-     * the vein, in {@link Way#SWEEP} the slit follows it.
-     */
-    public Did drag(float u, float v, float now) {
-        if (torn() || way == Way.HACK) {
-            return Did.NOTHING;
+        if (points == 0) {
+            side = -1;
+            return Did.DENT; // the first texel strayed off the flesh (a corner): nothing to bite on
         }
-        float ticks = Math.max(0.5f, Math.min(2, now - lastDrag));
-        boolean fresh = now - lastDrag > 3;
-        lastDrag = now;
-        return way == Way.VEIN ? lead(u, v, now, ticks) : sweep(u, v, now, ticks, fresh);
-    }
-
-    /** The blade let go of. */
-    public void release() {
-        bladeU = Float.NaN;
-        on = false;
-        off = 0;
-    }
-
-    private Did lead(float u, float v, float now, float ticks) {
-        if (now < stuckUntil || vein.length == 0) {
-            return Did.NOTHING;
-        }
-        int n = vein.length;
-        if (head < 0) { // the blade goes in at either end
-            float first = away(vein[0], u, v), last = away(vein[n - 1], u, v);
-            if (Math.min(first, last) > START) {
-                return Did.NOTHING;
+        // It weaves itself shut, after a while, from where it has come to back.
+        int last = points - 1;
+        weaveAt = now + WEAVE_AFTER;
+        for (int k = 0; k < cutAt.length; k++) {
+            if (cutAt[k] != NEVER && healAt[k] == NEVER) {
+                healAt[k] = weaveAt + KNIT + Math.max(0, last - order[k]) * 0.5f / WEAVE_RATE;
             }
-            fromEnd = last < first;
-            head = 0;
-        }
-        int best = -1;
-        float bestFar = Float.MAX_VALUE;
-        for (int k = Math.max(0, (int) head - 2); k <= Math.min(n - 1, (int) head + AHEAD); k++) {
-            float d = away(veinAt(k), u, v);
-            if (d < bestFar) {
-                bestFar = d;
-                best = k;
-            }
-        }
-        if (bestFar > ON) {
-            if (on && ++off > OFF) {
-                return slip(now);
-            }
-            return Did.NOTHING;
-        }
-        on = true;
-        off = 0;
-        float to = Math.min(best + 1, head + LEAD * ticks);
-        if (to <= head) {
-            return Did.NOTHING;
-        }
-        for (int k = (int) head; k < Math.min(n, (int) Math.ceil(to)); k++) {
-            int i = veinAt(k);
-            if (!live(i, now)) {
-                cutAt[i] = now;
-                healAt[i] = NEVER;
-            }
-        }
-        head = to;
-        if (head >= n) {
-            tear(now);
-            return Did.TORN;
         }
         return Did.CUT;
     }
 
-    /**
-     * The blade sticks: the last of the slit closes up, its edges coming together first and then its texels shutting
-     * one after another from its end back, and the blade is held meanwhile.
-     */
-    private Did slip(float now) {
-        int back = Math.min((int) head, BACK);
-        for (int k = 0; k < back; k++) {
-            healAt[veinAt((int) head - 1 - k)] = now + KNIT + (k + 1) * CLOSE;
-        }
-        if (head - back < 1) { // all of it closed: the blade goes in anew, at either end
-            for (int k = 0; k < (int) Math.ceil(head); k++) {
-                healAt[veinAt(k)] = Math.min(healAt[veinAt(k)], now + KNIT + (back + 1) * CLOSE);
-            }
-            head = -1;
-        } else {
-            head = (int) head - back;
-        }
-        stuckUntil = now + STUCK;
-        slipAt = now;
-        on = false;
-        off = 0;
-        return Did.SLIP;
+    private void add(float u, float v) {
+        wayU[points] = u;
+        wayV[points] = v;
+        points++;
     }
 
-    private Did sweep(float u, float v, float now, float ticks, boolean fresh) {
-        float tu = Math.max(0, Math.min(w - 0.01f, u)), tv = Math.max(0, Math.min(h - 0.01f, v));
-        if (Float.isNaN(bladeU) || fresh) { // the blade goes in
-            if (u < -START || v < -START || u > w + START || v > h + START) {
-                return Did.NOTHING;
-            }
-            bladeU = tu;
-            bladeV = tv;
-            cut((int) bladeU, (int) bladeV, now, now + HEAL);
-            return Did.CUT;
-        }
-        float du = tu - bladeU, dv = tv - bladeV, d = (float) Math.hypot(du, dv);
-        if (d < 0.05f) {
-            return Did.NOTHING;
-        }
-        float go = Math.min(d, RIP * ticks);
-        du /= d;
-        dv /= d;
-        for (float s = 0.5f; s <= go; s += 0.5f) { // ragged whatever the hand: a texel to either side now and then
-            float aside = Math.round((noise((gone + s) * 0.3f, 7, salt + 43) - 0.5f) * 2.4f);
-            cut((int) Math.floor(bladeU + du * s - dv * aside), (int) Math.floor(bladeV + dv * s + du * aside), now,
-                    now + HEAL + rnd((int) (gone + s), 9, salt) * 3);
-        }
-        gone += go;
-        bladeU += du * go;
-        bladeV += dv * go;
-        cut((int) bladeU, (int) bladeV, now, now + HEAL);
-        return Did.CUT;
+    /** How far the cut strays from its way at its point {@code k} (texels), the same along it whatever the blows. */
+    private float wander(int k) {
+        return (noise(k * 0.085f, 3, salt + 41) - 0.5f) * 2 * WANDER;
     }
 
-    private void cut(int u, int v, float at, float heal) {
+    private void cut(int u, int v, float at, int point) {
         if (u < 0 || v < 0 || u >= w || v >= h || !in[u + v * w]) {
             return;
         }
         int i = u + v * w;
-        if (cutAt[i] != NEVER && healAt[i] > at) {
-            return; // cut already and open still
+        order[i] = point;
+        if (cutAt[i] == NEVER || healAt[i] <= at) { // else cut already and open still
+            cutAt[i] = at;
+            healAt[i] = NEVER;
         }
-        cutAt[i] = at;
-        healAt[i] = heal;
     }
 
-    private float away(int i, float u, float v) {
-        return (float) Math.hypot(i % w + 0.5f - u, i / w + 0.5f - v);
+    /** The last point of the cut's way whose texel is not shut at {@code now}; -1 none (none begun, or all woven shut). */
+    private int tipPoint(float now) {
+        if (side >= 0) {
+            float fu = side == 0 ? 1 : side == 1 ? -1 : 0, fv = side == 2 ? 1 : side == 3 ? -1 : 0;
+            for (int k = points - 1; k >= 0; k--) {
+                float a = wander(k); // the texel the point cut: its way, strayed aside as it was
+                int x = (int) Math.floor(wayU[k] - fv * a), y = (int) Math.floor(wayV[k] + fu * a);
+                if (in(x, y) && cutAt[x + y * w] != NEVER && healAt[x + y * w] > now) {
+                    return k;
+                }
+            }
+        }
+        side = -1;
+        points = 0;
+        return -1;
     }
 
     /**
-     * A tick of its own: scars long healed are forgotten, and a cut that runs from one edge to the one across tears it
-     * open ({@link Did#TORN}, once).
+     * A tick of its own: scars long healed are forgotten; a cut that runs from one edge to the one across tears it open
+     * ({@link Did#TORN}, once); {@link Did#WEAVE} on the tick the cut begins to weave itself shut.
      */
     public Did tick(float now) {
         if (torn()) {
@@ -510,6 +436,10 @@ public final class Membrane {
         if (spans(now)) {
             tear(now);
             return Did.TORN;
+        }
+        if (now >= weaveAt) {
+            weaveAt = NEVER;
+            return Did.WEAVE;
         }
         return Did.NOTHING;
     }
@@ -562,7 +492,7 @@ public final class Membrane {
         far = farFromCut(now);
     }
 
-    /** How far each texel is from the cut as it is at {@code now} (a gash still running counts whole). */
+    /** How far each texel is from the cut as it is at {@code now} (a slit still running counts whole). */
     private float[] farFromCut(float now) {
         int n = cutAt.length;
         float[] d = new float[n];
@@ -639,6 +569,8 @@ public final class Membrane {
         int n = cutAt.length, side = 2 * REACH + 1;
         Arrays.fill(weight, 0);
         Arrays.fill(near, 0);
+        Arrays.fill(knitSum, 0);
+        Arrays.fill(knitWeight, 0);
         Arrays.fill(field.raw, 0);
         for (int i = 0; i < n; i++) {
             if (!live(i, now)) {
@@ -648,7 +580,7 @@ public final class Membrane {
             float age = now - cutAt[i], left = healAt[i] - now;
             float pull = Math.min(1, age / PART) * Math.min(1, left / KNIT);
             float swell = Math.min(1, age / SWELL) * Math.min(1, left / SWELL);
-            float raw = Math.max(0, 1 - age / RAW);
+            float raw = Math.max(0, 1 - age / RAW), knit = Math.max(0, 1 - left / KNIT);
             for (int dv = -REACH; dv <= REACH; dv++) {
                 int y = v + dv;
                 if (y < 0 || y >= h) {
@@ -668,16 +600,27 @@ public final class Membrane {
                     if (du * du + dv * dv <= 16) {
                         field.raw[j] = Math.max(field.raw[j], raw);
                     }
+                    if (du * du + dv * dv <= 9) {
+                        knitSum[j] += knit * k;
+                        knitWeight[j] += k;
+                    }
                 }
             }
         }
         boolean torn = torn() && far != null;
         for (int i = 0; i < n; i++) {
-            float gape = GAPE + RAGGED * (rnd(i % w, i / w, salt + 7) * 2 - 1);
+            int u = i % w, v = i / w;
+            float gape = GAPE + RAGGED * (rnd(u, v, salt + 7) * 2 - 1);
             // When the tear reaches it: out from the cut, each texel a ragged bit sooner or later; never: the remains.
-            opens[i] = !torn || !in[i] || remains(i % w, i / w) ? NEVER
-                    : tornAt + Math.max(0, far[i] / SPREAD + (rnd(i % w, i / w, salt + 9) - 0.5f) * 3);
-            field.open[i] = !in[i] || live(i, now) || weight[i] >= gape || opens[i] <= now;
+            opens[i] = !torn || !in[i] || remains(u, v) ? NEVER
+                    : tornAt + Math.max(0, far[i] / SPREAD + (rnd(u, v, salt + 9) - 0.5f) * 3);
+            boolean gap = live(i, now) || weight[i] >= gape;
+            // A gap weaving itself shut: strands grow across it, here and there first, in runs across the slit.
+            float knit = knitWeight[i] > 0 ? knitSum[i] / knitWeight[i] : 0;
+            boolean strand = in[i] && gap && opens[i] > now
+                    && knit > 0.12f + 0.7f * rnd(u, v, salt + 11) * (0.4f + 0.6f * noise((u + v) * 0.45f, 5, salt + 12));
+            field.knit[i] = strand ? knit : 0;
+            field.open[i] = !in[i] || gap && !strand || opens[i] <= now;
             field.lip[i] = Math.max(Math.min(1, near[i]), Math.max(0, Math.min(1, (weight[i] - gape + LIP) / LIP)));
             field.scar[i] = healAt[i] <= now && now < healAt[i] + SCAR ? 1 - (now - healAt[i]) / SCAR : 0;
         }
@@ -700,52 +643,6 @@ public final class Membrane {
             }
         }
         return field;
-    }
-
-    // ---- the vein ----
-
-    /** A ragged line from one edge to the one across: side to side, top to bottom, or slanting; texels in turn. */
-    private int[] vein() {
-        int kind = hash(1, 77, salt) % 3;
-        float au, av, bu, bv;
-        if (kind == 0) {
-            au = 0;
-            av = h / 6f + hash(2, 77, salt) % Math.max(1, h * 2 / 3);
-            bu = w - 1;
-            bv = h / 6f + hash(3, 77, salt) % Math.max(1, h * 2 / 3);
-        } else if (kind == 1) {
-            au = w / 6f + hash(2, 77, salt) % Math.max(1, w * 2 / 3);
-            av = h - 1;
-            bu = w / 6f + hash(3, 77, salt) % Math.max(1, w * 2 / 3);
-            bv = 0;
-        } else {
-            au = 0;
-            av = h - 1 - h / 8f - hash(2, 77, salt) % Math.max(1, h / 5);
-            bu = w - 1;
-            bv = h / 8f + hash(3, 77, salt) % Math.max(1, h / 5);
-        }
-        float length = (float) Math.hypot(bu - au, bv - av), sway = Math.min(6.5f, Math.min(w, h) / 5f);
-        int steps = Math.max(1, Math.round(length * 2));
-        int[] line = new int[steps * 3 + 3];
-        int count = 0, lastU = 0, lastV = 0;
-        for (int k = 0; k <= steps; k++) {
-            float f = k / (float) steps, ends = Math.min(1, Math.min(f * 6, (1 - f) * 6));
-            float aside = ((noise(k * 0.045f, 0, salt + 31) - 0.5f) * 2 * sway
-                    + (noise(k * 0.2f, 1, salt + 32) - 0.5f) * 2.8f) * ends;
-            int u = Math.max(0, Math.min(w - 1, Math.round(au + (bu - au) * f - (bv - av) / length * aside)));
-            int v = Math.max(0, Math.min(h - 1, Math.round(av + (bv - av) * f + (bu - au) / length * aside)));
-            while (count > 0 && Math.max(Math.abs(u - lastU), Math.abs(v - lastV)) > 1) { // no gaps in it
-                lastU += Integer.signum(u - lastU);
-                lastV += Integer.signum(v - lastV);
-                line[count++] = lastU + lastV * w;
-            }
-            if (count == 0 || u != lastU || v != lastV) {
-                line[count++] = u + v * w;
-                lastU = u;
-                lastV = v;
-            }
-        }
-        return Arrays.copyOf(line, count);
     }
 
     // ---- where a look meets it ----

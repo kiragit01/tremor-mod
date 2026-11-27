@@ -11,14 +11,14 @@ import tremor.Tremor;
  * A membrane of flesh across a tunnel and the cut in it as it is now ({@code tremor.hollow.cut.Membranes}, a mock),
  * for the players near it: where it stands ({@code corner} its least corner, {@code alongX}: it runs along x, else
  * along z; {@code wide} by {@code high} blocks, {@code cells} those of them it fills), what it is ({@code seed},
- * {@code way}, {@code look}), the game time it was laid at (its own times are ticks since), and the cut
- * ({@code tremor.hollow.cut.Membrane#sync}: the texels cut, when each was cut and heals, the tear, the vein's cut, the
- * last slip and blow). {@code gone}: it is no more.
+ * {@code look}), the game time it was laid at (its own times are ticks since), and the cut
+ * ({@code tremor.hollow.cut.Membrane#sync}: the texels cut, when each was cut and heals, the tear, the last blow).
+ * {@code gone}: it is no more.
  */
 public record TremorMembranePayload(int id, boolean gone, BlockPos corner, boolean alongX, int wide, int high,
-                                    long cells, long seed, int way, int look, long born, float tornAt, float head,
-                                    boolean fromEnd, float slipAt, float stuckUntil, float dentU, float dentV,
-                                    float dentAt, int dentPush, int[] cuts, float[] cutAts, float[] healAts)
+                                    long cells, long seed, int look, long born, float tornAt, float dentU,
+                                    float dentV, float dentAt, int dentPush, int[] cuts, float[] cutAts,
+                                    float[] healAts)
         implements CustomPacketPayload {
     /** No membrane is wider or higher than this (blocks), nor has more texels cut than it has. */
     private static final int MAX_SIDE = 8;
@@ -38,14 +38,9 @@ public record TremorMembranePayload(int id, boolean gone, BlockPos corner, boole
         buf.writeByte(high);
         buf.writeLong(cells);
         buf.writeLong(seed);
-        buf.writeByte(way);
         buf.writeByte(look);
         buf.writeVarLong(born);
         buf.writeFloat(tornAt);
-        buf.writeFloat(head);
-        buf.writeBoolean(fromEnd);
-        buf.writeFloat(slipAt);
-        buf.writeFloat(stuckUntil);
         buf.writeFloat(dentU);
         buf.writeFloat(dentV);
         buf.writeFloat(dentAt);
@@ -65,12 +60,9 @@ public record TremorMembranePayload(int id, boolean gone, BlockPos corner, boole
         boolean alongX = buf.readBoolean();
         int wide = Math.max(1, Math.min(MAX_SIDE, buf.readByte())), high = Math.max(1, Math.min(MAX_SIDE, buf.readByte()));
         long cells = buf.readLong(), seed = buf.readLong();
-        int way = buf.readByte(), look = buf.readByte();
+        int look = buf.readByte();
         long born = buf.readVarLong();
-        float tornAt = buf.readFloat(), head = buf.readFloat();
-        boolean fromEnd = buf.readBoolean();
-        float slipAt = buf.readFloat(), stuckUntil = buf.readFloat(), dentU = buf.readFloat(), dentV = buf.readFloat(),
-                dentAt = buf.readFloat();
+        float tornAt = buf.readFloat(), dentU = buf.readFloat(), dentV = buf.readFloat(), dentAt = buf.readFloat();
         int dentPush = buf.readByte();
         int count = Math.max(0, Math.min(wide * high * 256, buf.readVarInt()));
         int[] cuts = new int[count];
@@ -80,8 +72,8 @@ public record TremorMembranePayload(int id, boolean gone, BlockPos corner, boole
             cutAts[k] = buf.readFloat();
             healAts[k] = buf.readFloat();
         }
-        return new TremorMembranePayload(id, gone, corner, alongX, wide, high, cells, seed, way, look, born, tornAt,
-                head, fromEnd, slipAt, stuckUntil, dentU, dentV, dentAt, dentPush, cuts, cutAts, healAts);
+        return new TremorMembranePayload(id, gone, corner, alongX, wide, high, cells, seed, look, born, tornAt, dentU,
+                dentV, dentAt, dentPush, cuts, cutAts, healAts);
     }
 
     @Override

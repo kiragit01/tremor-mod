@@ -59,7 +59,7 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.cut.MembraneClient::onClientTick);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onInteraction);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onHighlight);
-        game.addListener(tremor.client.hollow.cut.MembraneClient::onCameraAngles);
+        game.addListener(tremor.client.hollow.cut.MembraneClient::onPlayerTickPost);
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);
