@@ -42,6 +42,8 @@ public final class OilRenderer {
             cellLeft = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap();
     private static final double CELL_GROW = 0.35, CELL_DELAY = 0.5;
     private static ClientLevel bakedFor;
+    /** The models' bake the oil's mesh was made after ({@link DepthClient#bakes}). */
+    private static int bakedAt;
 
     private OilRenderer() {
     }
@@ -193,8 +195,9 @@ public final class OilRenderer {
         }
         if (!oil.on() && oil.body().length > 0) {
             // No pursuer yet, but the oils barring crossings: their cells, black, swelling in and sinking away.
-            if (bakedFor != mc.level || mass == null) {
+            if (bakedFor != mc.level || mass == null || bakedAt != DepthClient.bakes()) {
                 bakedFor = mc.level;
+                bakedAt = DepthClient.bakes();
                 mass = DeformationRenderer.bakeSolid(mc.level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
             }
             MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
@@ -215,8 +218,9 @@ public final class OilRenderer {
             }
             return;
         }
-        if (bakedFor != mc.level || mass == null) {
+        if (bakedFor != mc.level || mass == null || bakedAt != DepthClient.bakes()) {
             bakedFor = mc.level;
+            bakedAt = DepthClient.bakes();
             mass = DeformationRenderer.bakeSolid(mc.level, tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState());
         }
         Vec3 head = new Vec3(before.x() + (oil.x() - before.x()) * pt, before.y() + (oil.y() - before.y()) * pt,

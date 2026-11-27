@@ -48,6 +48,8 @@ final class DepthTailRenderer {
     private static List<VertexList> meshes;
     private static double[] sums;
     private static ClientLevel bakedFor;
+    /** The models' bake the meshes were made after ({@link DepthClient#bakes}). */
+    private static int bakedAt;
     private static final Turned turned = new Turned();
     private static final double[] block = new double[12];
     private static final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -135,10 +137,11 @@ final class DepthTailRenderer {
     }
 
     private static void bake(ClientLevel level) {
-        if (bakedFor == level && meshes != null) {
+        if (bakedFor == level && meshes != null && bakedAt == DepthClient.bakes()) {
             return;
         }
         bakedFor = level;
+        bakedAt = DepthClient.bakes();
         meshes = new ArrayList<>();
         double[] running = new double[EATEN.length];
         double total = 0;

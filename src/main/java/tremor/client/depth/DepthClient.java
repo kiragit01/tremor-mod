@@ -889,6 +889,22 @@ public final class DepthClient {
                 up[2] * py + side[2] * pz));
     }
 
+    /**
+     * How many times the game's models have been baked anew since it started (a change of resource packs or of mipmap
+     * levels moves the textures round the block atlas): the Depth's renderers bake their own meshes again whenever it
+     * moves on, as {@code DeformationRenderer} drops its own; else the creature, its tail and the oil kept the old
+     * textures until the player next came into the Depth.
+     */
+    private static volatile int bakes;
+
+    public static int bakes() {
+        return bakes;
+    }
+
+    public static void onModelBakingCompleted(net.neoforged.neoforge.client.event.ModelEvent.BakingCompleted event) {
+        bakes++;
+    }
+
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         state = TremorDepthPayload.INACTIVE;
         hunt = huntBefore = TremorHuntPayload.NONE;

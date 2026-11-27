@@ -1691,12 +1691,16 @@ public final class DepthRenderer {
         nowSeen.clear();
     }
 
-    /** The meshes of the flesh, baked once per level. */
+    /** The models' bake the meshes were made after ({@link DepthClient#bakes}). */
+    private static int bakedAt;
+
+    /** The meshes of the flesh, baked once per level and again after the game's models are baked anew. */
     private static void bake(ClientLevel level) {
-        if (bakedFor == level && flesh != null) {
+        if (bakedFor == level && flesh != null && bakedAt == DepthClient.bakes()) {
             return;
         }
         bakedFor = level;
+        bakedAt = DepthClient.bakes();
         flesh = new ArrayList<>();
         for (var block : tremor.block.TremorBlocks.DEPTH_FLESH) {
             flesh.add(DeformationRenderer.bakeSolid(level, block.get().defaultBlockState()));

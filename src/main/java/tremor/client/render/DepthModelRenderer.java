@@ -100,6 +100,8 @@ public final class DepthModelRenderer {
     private static double[] eyeAt, eyeA, eyeB, eyeN;
     /** The skins' and blocks' meshes, baked once per level at full light. */
     private static ClientLevel bakedFor;
+    /** The models' bake the meshes were made after ({@link DepthClient#bakes}). */
+    private static int bakedAt;
     private static List<VertexList> flesh, pool, teeth;
     private static List<List<VertexList>> darkSkins, scars;
     private static final Map<Integer, VertexList> blocks = new HashMap<>();
@@ -267,10 +269,14 @@ public final class DepthModelRenderer {
 
     /** The skins' meshes, as {@link DepthRenderer} bakes them, and the blocks the forms are made of. */
     private static void bake(ClientLevel level) {
-        if (bakedFor == level) {
+        if (bakedFor == level && bakedAt == DepthClient.bakes()) {
             return;
         }
+        if (bakedFor != null) {
+            DepthModelLod.forget(); // its tiles are worked out from these meshes' textures
+        }
         bakedFor = level;
+        bakedAt = DepthClient.bakes();
         SPRITES.clear();
         flesh = new ArrayList<>();
         for (var block : tremor.block.TremorBlocks.DEPTH_FLESH) {
