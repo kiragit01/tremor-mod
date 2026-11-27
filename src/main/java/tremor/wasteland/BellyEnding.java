@@ -323,11 +323,14 @@ public final class BellyEnding {
         return events.containsKey(run.id);
     }
 
-    /** The pools of every live run's ending, which no stale repaint of the wasteland may touch. */
+    /**
+     * The pools of every live run's ending, and how far round each no stale repaint of the wasteland may touch: its
+     * area and a margin (the shaft one comes up in lies within it).
+     */
     static List<int[]> pools() {
         List<int[]> pools = new ArrayList<>();
         for (Event e : events.values()) {
-            pools.add(new int[]{e.holeX, e.holeZ});
+            pools.add(new int[]{e.holeX, e.holeZ, WastelandScene.AREA + 8});
         }
         return pools;
     }

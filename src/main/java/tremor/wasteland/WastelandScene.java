@@ -196,8 +196,8 @@ public final class WastelandScene {
     }
 
     /**
-     * Puts a few stale chunks back to the plain, but not within reach of any of the {@code spared} places {x, z}: the
-     * ways out forming and the ending pools of every live run, which are their scenes' own.
+     * Puts a few stale chunks back to the plain, but not within the reach of any of the {@code spared} places {x, z,
+     * reach}: the ways out forming and the ending pools of every live run, which are their scenes' own.
      */
     static void repaint(ServerLevel level, List<int[]> spared) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -221,7 +221,7 @@ public final class WastelandScene {
 
     private static boolean spared(List<int[]> spared, int x, int z) {
         for (int[] at : spared) {
-            if (Math.hypot(x - at[0], z - at[1]) <= AREA + 8) { // the ending's shaft lies within its area
+            if (Math.hypot(x - at[0], z - at[1]) <= at[2]) {
                 return true;
             }
         }

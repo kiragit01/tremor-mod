@@ -296,12 +296,17 @@ public final class Wasteland {
         return events.containsKey(run.id);
     }
 
-    /** The way out of every live run's wasteland, once it forms: no stale repaint may touch it. */
+    /**
+     * The way out of every live run's wasteland, once it forms, and how far round it no stale repaint may touch: its
+     * area, which it puts back to the plain as it begins and forms nothing past. (Eight blocks more, the ending's
+     * margin, left a stale chunk's columns there unpainted for the session: a ring of an earlier session's pool by
+     * the new shore.)
+     */
     static List<int[]> holes() {
         List<int[]> holes = new ArrayList<>();
         for (Event e : events.values()) {
             if (e.waveStart >= 0) {
-                holes.add(new int[]{e.holeX, e.holeZ});
+                holes.add(new int[]{e.holeX, e.holeZ, WastelandScene.AREA});
             }
         }
         return holes;
