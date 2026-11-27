@@ -121,10 +121,14 @@ class ClosingTest {
             } else if (k != kept) {
                 edges++;
                 double least = Closing.LEAD - Closing.JAG + (slow.contains(k) ? Closing.AHEAD : 0);
-                assertTrue(lead >= least - 1e-9 && lead <= least + 2 * Closing.JAG + 1e-9, "by a wall: before the front, " + lead);
+                double most = least + 2 * Closing.JAG + (slow.contains(k) ? Closing.AHEAD_MORE : 0);
+                assertTrue(lead >= least - 1e-9 && lead <= most + 1e-9, "by a wall: before the front, " + lead);
             }
         }
-        assertTrue(!slow.isEmpty() && slow.size() < edges / 15, "a few push out early: " + slow.size() + " of " + edges);
+        assertTrue(!slow.isEmpty() && slow.size() < edges / 10, "a few push out early: " + slow.size() + " of " + edges);
+        java.util.Map<Long, Double> b = base, a = at;
+        assertTrue(slow.stream().anyMatch(k -> b.get(k) - a.get(k) > Closing.LEAD + Closing.JAG + Closing.AHEAD),
+                "some push out further ahead than the rest");
         for (long k : slow) {
             int[] c = LairShape.cell(k);
             assertTrue(c[2] == 0 || c[2] == 3 || c[1] == 3 || c[0] == 0 || c[0] == 79,
@@ -187,7 +191,8 @@ class ClosingTest {
             for (long k : open) {
                 double lead = base.get(k) - at.get(k);
                 int point = (int) (double) base.get(k);
-                assertTrue(lead >= 0 && lead <= Closing.LEAD + Closing.JAG + (slow.contains(k) ? Closing.AHEAD : 0) + 1e-9);
+                assertTrue(lead >= 0 && lead <= Closing.LEAD + Closing.JAG + (slow.contains(k) ? Closing.AHEAD
+                        + Closing.AHEAD_MORE : 0) + 1e-9);
                 (lead == 0 ? middles : moved).merge(point, 1, Integer::sum);
             }
             int squeezed = 0;
@@ -196,7 +201,7 @@ class ClosingTest {
             }
             assertTrue(squeezed > 0.8 * moved.size(), "seed " + seed + ": most points of the way keep a middle open till the front, "
                     + squeezed + " of " + moved.size());
-            assertTrue(slow.size() > 10 && slow.size() < open.size() / 40, "seed " + seed + ": a few push out early, " + slow.size());
+            assertTrue(slow.size() > 10 && slow.size() < open.size() / 25, "seed " + seed + ": a few push out early, " + slow.size());
         }
     }
 

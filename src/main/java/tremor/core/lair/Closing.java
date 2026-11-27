@@ -122,8 +122,11 @@ public final class Closing {
     public static final double LEAD = 3.5, JAG = 1.5;
     /** A cell this deep or more (blocks from any wall, the one beside it 1) is of a big hall: it closes as the avalanche. */
     public static final int DEEP = 6;
-    /** This share of the blocks of walls and roofs pushes out this many points sooner still, this many times as slowly. */
-    public static final double AHEAD_SHARE = 1 / 30.0, AHEAD = 5, SLOW = 2.5;
+    /**
+     * This share of the blocks of walls and roofs pushes out AHEAD points sooner still and up to AHEAD_MORE more, each
+     * its own (the owner, 2026-11-27: «можно даже дальше чуть выдвигать некоторые блоки»), SLOW times as slowly.
+     */
+    public static final double AHEAD_SHARE = 1 / 20.0, AHEAD = 5, AHEAD_MORE = 4, SLOW = 2.5;
 
     /**
      * Everywhere but the heart's cave the closing squeezes in from the walls (the owner, 2026-11-24/26: «Стены чтобы
@@ -135,9 +138,9 @@ public final class Closing {
      * {@link #DEEP} or more from any wall (a big hall, where a squeeze would be huge: his words, there the avalanche
      * switches on) keeps its point, the front's wall of blocks; the hall's walls squeeze in round it and the two meet
      * by themselves. Now and then a block of a wall or the roof, or of the floor by a wall (never in the
-     * middle of the passage, his words), pushes out {@link #AHEAD} points sooner still and slowly: a runner too near
-     * the front sees blocks begin to come out ahead of them too. None where the passage has no middle (under three
-     * blocks across or high), so they never shut anyone in.
+     * middle of the passage, his words), pushes out {@link #AHEAD} to {@link #AHEAD} + {@link #AHEAD_MORE} points
+     * sooner still and slowly: a runner too near the front sees blocks begin to come out ahead of them too. None where
+     * the passage has no middle (under three blocks across or high), so they never shut anyone in.
      *
      * @param at   every cell the closing takes (keyed as {@link LairShape#key}) and its point, moved earlier here
      * @param open those of them open now, the ones it layers; whatever is not open counts as a wall
@@ -217,8 +220,9 @@ public final class Closing {
             int[] c = LairShape.cell(k);
             double rag = 0.65 * patch(seed ^ 0x5A0E, c[0] / 3.5, c[1] / 3.5, c[2] / 3.5) + 0.35 * unit(seed ^ 0x5A0E, c[0], c[1], c[2]);
             double lead = (m - d) / (m - 1.0) * (LEAD + JAG * (2 * rag - 1));
-            if (d == 1 && unit(seed ^ 0xA4EAD, c[0], c[1], c[2]) < AHEAD_SHARE) {
-                lead += AHEAD; // by a side wall or the roof (the floor only beside a wall)
+            double pick = unit(seed ^ 0xA4EAD, c[0], c[1], c[2]);
+            if (d == 1 && pick < AHEAD_SHARE) {
+                lead += AHEAD + AHEAD_MORE * pick / AHEAD_SHARE; // by a side wall or the roof (the floor only beside a wall)
                 slow.add(k);
             }
             at.put(k, point - lead);
