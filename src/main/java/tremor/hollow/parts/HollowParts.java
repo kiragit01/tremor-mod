@@ -48,7 +48,7 @@ import java.util.Set;
  *   <li>{@code parts light <on|off>}: lights the way round the parts as lamps would (stills in plain light);</li>
  *   <li>{@code parts strike}, {@code parts burst}: a stroke at the boil, or all of them at once; {@code parts mend}:
  *   everything whole again (a film's next take), saying how many strokes the boil had taken; {@code parts clear}: all
- *   of it gone.</li>
+ *   of it gone; {@code parts bulge}: a block of the smeared wall pushed out into the way, and back.</li>
  * </ul>
  * One demo at a time, kept while the server runs. Server thread.
  */
@@ -67,8 +67,6 @@ public final class HollowParts {
      * one time); a place costing less than this is taken at once.
      */
     private static final int REACHED = 40_000, GOOD = 60;
-    /** The rock is smeared this many blocks round the plug at the most. */
-    private static final int SMEAR_REACH = 4;
     /** A way's section wider or higher than this is no place for a plug (cells): it is a cave. */
     private static final int SECTION_MOST = 12;
 
@@ -134,6 +132,7 @@ public final class HollowParts {
                     PARTS.values().forEach(HollowPart::mend);
                     return say(ctx, "The parts are whole again" + took);
                 }))
+                .then(Commands.literal("bulge").executes(ctx -> say(ctx, bulge(ctx.getSource().getLevel()))))
                 .then(Commands.literal("clear").executes(ctx -> {
                     clear();
                     return say(ctx, "The parts are gone");
@@ -143,6 +142,35 @@ public final class HollowParts {
     private static int say(CommandContext<CommandSourceStack> ctx, String text) {
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
+    }
+
+    /** Where {@code parts bulge} pushed a block of the wall out to, and from (null: nowhere). */
+    private static BlockPos bulgedTo, bulgedFrom;
+
+    /**
+     * A block of the boil's wall two steps before the plug, over the height of the eyes, pushed out into the way as the
+     * hollow's walls push theirs (its {@code WallShifter}); called again, pushed back. The smear must go with it.
+     */
+    private static String bulge(ServerLevel level) {
+        if (bulgedTo != null) {
+            level.setBlock(bulgedFrom, level.getBlockState(bulgedTo), 2);
+            level.setBlock(bulgedTo, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+            bulgedTo = bulgedFrom = null;
+            return "The wall is back";
+        }
+        Integer at = STEPS.get("plug");
+        if (at == null || side == null) {
+            return "Nothing is laid";
+        }
+        BlockPos into = walk.get(at - 2).above(2), from = into.relative(side);
+        if (!level.getBlockState(into).isAir() || !solid(level, from)) {
+            return "No block of the wall to push out at " + into.toShortString();
+        }
+        level.setBlock(into, level.getBlockState(from), 2);
+        level.setBlock(from, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 2);
+        bulgedTo = into;
+        bulgedFrom = from;
+        return "A block of the wall pushed out at " + into.toShortString();
     }
 
     /** Where {@code parts light on} put its lights. */
@@ -347,15 +375,15 @@ public final class HollowParts {
             }
         }
         if (best == null) {
-            return "No place for a plug on the " + runs + " straight and level runs of the ways within reach";
+            return "No place for a plug on the " + runs + " straight and level runs of the " + reached.size()
+                    + " cells reached on foot (the room the hollow is entered in has been seen shut)";
         }
         walk = best.walk;
         side = best.aside;
-        // The plug and the rock it smears, then the boil whose cord holds it.
+        // The plug (its smear the clients lay on the rock as it stands), then the boil whose cord holds it.
         CompoundTag shut = new CompoundTag();
         shut.putIntArray("cells", best.cells);
         shut.putInt("way", best.way.get3DDataValue());
-        shut.putIntArray("smear", tremor.core.shape.WallSmear.faces(rock::solid, best.cells, SMEAR_REACH));
         shut.putLong("seed", seed);
         HollowPart plug = add(level, "plug", best.at, HollowPart.PLUG, plugFamily, shut, middle(best.cells));
         double[] end = SurfacePath.middle(best.rim);
@@ -377,7 +405,7 @@ public final class HollowParts {
                         + "faces; the best of %d places on %d straight and level runs of the ways: from %d steps before the "
                         + "boil %d of 3 in sight (the boil, the cord's middle, the plug), the boil %.1f blocks from the eye and "
                         + "the plug %.1f, %.0f degrees apart", FAMILIES[plugFamily], FAMILIES[budFamily], FAMILIES[cordFamily],
-                best.cells.length / 3, walk.get(best.at).toShortString(), shut.getIntArray("smear").length / 4, BUD_BACK,
+                best.cells.length / 3, walk.get(best.at).toShortString(), tremor.core.shape.WallSmear.faces(rock::solid, best.cells, PartRules.SMEAR_REACH).length / 4, BUD_BACK,
                 best.aside.getName(), bud.getDouble("length"), best.faces.length, places, runs, VIEW_BACK, best.seen,
                 best.boil, best.plug, best.apart);
     }

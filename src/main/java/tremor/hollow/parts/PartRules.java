@@ -17,6 +17,8 @@ public final class PartRules {
     public static final double PLUG_OPEN_TICKS = 30, PLUG_PASS = 20;
     /** A plug is this much thinner than its cells either side along the way (blocks): its drawn thickness about. */
     public static final double PLUG_THIN = 0.2;
+    /** The rock round a plug is smeared this many blocks off its cells at the most. */
+    public static final int SMEAR_REACH = 4;
     /** A boil's box: this far out of its rock, this far either way across it (blocks). */
     public static final double BUD_OUT = 0.34, BUD_HALF = 0.3;
 

@@ -31,7 +31,9 @@ import tremor.client.render.DeformationRenderer;
 import tremor.core.shape.SwallowBlots;
 import tremor.hollow.HollowEntities;
 import tremor.hollow.parts.HollowPart;
+import tremor.core.shape.WallSmear;
 import tremor.hollow.parts.HollowParts;
+import tremor.hollow.parts.PartRules;
 import tremor.hollow.parts.SurfacePath;
 
 /**
@@ -53,12 +55,17 @@ public final class PartsRenderer {
     /** Paint lies this far off its face (blocks), more far off; what is lit from within shows this much farther in the fog. */
     private static final float LIFT = 0.004f, LIFT_DISTANCE = 16, LIGHT_REACH = 1.3f;
     private static final double FAR = 48;
+    /** A plug's smear is laid anew on the rock as it stands this often (ticks): the hollow moves its walls. */
+    private static final int SMEAR_TICKS = 5;
     /** A part's shape as last worked out: for which telling of where it lies, which family and its cord's. */
     private static final class Built {
         CompoundTag geom;
         int family, cordFamily;
-        /** A boil's cord; a plug's smear on the rock round it. */
-        List<Tile> body = List.of(), cord = List.of(), smear = List.of();
+        List<Tile> body = List.of(), cord = List.of();
+        /** A plug's smear kept in step with the rock, its faces' tiles, and the game time it was last looked at. */
+        WallSmear.Kept kept;
+        Map<WallSmear.Face, Tile> smear = new java.util.IdentityHashMap<>();
+        long smearAt = Long.MIN_VALUE / 2; // never: far enough back not to overflow
         /** Its cord's length (blocks), and how far its body's texels lie from its middle at most (texels). */
         double length, reach;
     }
@@ -67,8 +74,7 @@ public final class PartsRenderer {
     private static final List<HollowPart> SEEN = new ArrayList<>();
     private static long scanned = Long.MIN_VALUE;
     private static ClientLevel scannedLevel;
-    private static final float[] HIGH = new float[256];
-    private static final int[] LOOK = new int[256], ROWS = new int[16], RECTS = new int[4 * 256];
+    private static final int[] STEP = new int[256], ROWS = new int[16], RECTS = new int[4 * 256];
     private static final boolean[] DONE = new boolean[256];
     private static final float[] shade = new float[6];
     private static final TextureAtlasSprite[] sprites = new TextureAtlasSprite[Poses.TEXTURES.length];
@@ -163,7 +169,9 @@ public final class PartsRenderer {
         built.cordFamily = part.cordFamily();
         built.body = List.of();
         built.cord = List.of();
-        built.smear = List.of();
+        built.kept = null;
+        built.smear = new java.util.IdentityHashMap<>();
+        built.smearAt = Long.MIN_VALUE / 2;
         long seed = geom.getLong("seed");
         if (part.kind() == HollowPart.BUD && geom.contains("face")) {
             long face = geom.getLong("face");
@@ -176,9 +184,6 @@ public final class PartsRenderer {
             built.body = List.of(Looks.bud(face, cu, cv, built.family, seed));
         } else if (part.kind() == HollowPart.PLUG && geom.contains("cells")) {
             built.body = Looks.plug(geom.getIntArray("cells"), geom.getInt("way"), built.family, seed);
-            if (geom.contains("smear")) {
-                built.smear = Looks.smear(geom.getIntArray("smear"), geom.getIntArray("cells"), geom.getInt("way"), seed);
-            }
         }
         built.reach = Looks.reach(built.body);
         return built;
@@ -189,21 +194,54 @@ public final class PartsRenderer {
         boolean skin = built.family == Looks.SKIN;
         double gone = part.gone() ? part.sinceGone(now) : -1;
         for (Tile tile : built.cord) {
-            Poses.cord(tile, built.cordFamily, now, gone, HIGH, LOOK);
+            Poses.cord(tile, built.cordFamily, now, gone, tile.nowHigh, tile.nowLook);
             emit(out, level, tile, cam, lit, 0, built.cordFamily == Looks.SKIN);
         }
-        for (Tile tile : lit ? List.<Tile>of() : built.smear) { // nothing of it is lit from within
-            Poses.smear(tile, built.family, gone, HIGH, LOOK);
-            emit(out, level, tile, cam, false, -0.5f, skin); // over the web, under a cord
+        if (!lit && part.kind() == HollowPart.PLUG) { // nothing of the smear is lit from within
+            smear(level, built, part.geom(), (long) now);
+            for (Tile tile : built.smear.values()) {
+                Poses.smear(tile, built.family, tile.nowHigh, tile.nowLook);
+                emit(out, level, tile, cam, false, -0.5f, skin); // over the web, under a cord
+            }
         }
+        // Every tile of the body stands as it is now before any is drawn: a texel at a tile's edge is drawn down to the
+        // texel of the next tile (left open, the dark showed through the plug's steps there: the owner, 2026-11-27).
         for (Tile tile : built.body) {
             if (part.kind() == HollowPart.BUD) {
-                Poses.bud(tile, built.family, built.reach, now, part.getId(), part.hits(), part.sinceHit(now), gone, HIGH,
-                        LOOK);
+                Poses.bud(tile, built.family, built.reach, now, part.getId(), part.hits(), part.sinceHit(now), gone,
+                        tile.nowHigh, tile.nowLook);
             } else {
-                Poses.plug(tile, built.family, built.reach, now, part.getId(), gone, HIGH, LOOK);
+                Poses.plug(tile, built.family, built.reach, now, part.getId(), gone, tile.nowHigh, tile.nowLook);
             }
+        }
+        for (Tile tile : built.body) {
             emit(out, level, tile, cam, lit, 1, skin);
+        }
+    }
+
+    /**
+     * A plug's smear on the rock round it as the blocks stand now ({@link WallSmear.Kept}), looked at again every
+     * {@value #SMEAR_TICKS} ticks: a block the hollow's walls push out takes it where it stands, and the face it left
+     * bare too. Laid once by the server, the smear went from a block the walls moved (the owner, 2026-11-27: «когда
+     * стены вздуваются, то плоть на них не рендерится»).
+     */
+    private static void smear(ClientLevel level, Built built, CompoundTag geom, long tick) {
+        if (tick - built.smearAt < SMEAR_TICKS || !geom.contains("cells")) {
+            return;
+        }
+        built.smearAt = tick;
+        if (built.kept == null) {
+            built.kept = new WallSmear.Kept(geom.getIntArray("cells"), SurfacePath.DX[geom.getInt("way")] != 0 ? 0 : 2,
+                    PartRules.SMEAR_REACH, geom.getLong("seed"));
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        if (built.kept.update((x, y, z) -> level.getBlockState(pos.set(x, y, z)).isSolidRender(level, pos))) {
+            Map<WallSmear.Face, Tile> now = new java.util.IdentityHashMap<>();
+            for (WallSmear.Face face : built.kept.faces()) {
+                Tile tile = built.smear.get(face);
+                now.put(face, tile != null ? tile : Looks.smear(face));
+            }
+            built.smear = now;
         }
     }
 
@@ -232,12 +270,15 @@ public final class PartsRenderer {
         buffers.endBatch(RenderType.lines());
     }
 
-    // ---- drawing a tile as it stands in HIGH and LOOK ----
+    // ---- drawing a tile as it stands now ----
 
     /**
-     * The texels of {@code tile} whose look is lit from within ({@code lit}) or not: each texel's top at its height,
-     * those of one height and look as few rectangles, and its sides down to the texel beside it where that is lower.
-     * {@code order}: what is drawn over what where two lie flat on one face (a hair farther off it).
+     * The texels of {@code tile} whose look is lit from within ({@code lit}) or not, as they stand now
+     * ({@link Tile#nowHigh}, {@link Tile#nowLook}): each texel's top at its height in whole texels, those of one height
+     * and look as few rectangles, and its sides down to the texel beside it, in this tile or the next, where that is
+     * lower; tops and sides step together, a whole texel at a time (the owner, 2026-11-27: the tops stepped by quarters
+     * while the sides went smoothly, and they parted). {@code order}: what is drawn over what where two lie flat on one
+     * face (a hair farther off it).
      */
     private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, float order,
                              boolean skin) {
@@ -280,27 +321,27 @@ public final class PartsRenderer {
         int light = lit ? LightTexture.FULL_BRIGHT
                 : LightTexture.pack(Math.max(LightTexture.block(packed), LIGHT_FLOOR), LightTexture.sky(packed));
         float lift = (LIFT + 0.0015f * order) * Math.max(1f, (float) far / LIFT_DISTANCE);
-        java.util.Arrays.fill(DONE, false);
+        float[] high = tile.nowHigh;
+        int[] looks = tile.nowLook;
         for (int c = 0; c < 256; c++) {
-            if (LOOK[c] < 0 || Poses.GLOWS[LOOK[c]] != lit) {
-                DONE[c] = true;
-            }
+            DONE[c] = looks[c] < 0 || Poses.GLOWS[looks[c]] != lit;
+            STEP[c] = looks[c] < 0 ? Math.round(tile.floor) : Math.round(high[c]);
         }
-        // The tops: all texels of one look and height (to a quarter of a texel) at once.
+        // The tops: all texels of one look and height at once.
         for (int c = 0; c < 256; c++) {
             if (DONE[c]) {
                 continue;
             }
-            int look = LOOK[c], level4 = Math.round(HIGH[c] * 4);
+            int look = looks[c], step = STEP[c];
             java.util.Arrays.fill(ROWS, 0);
             for (int k = c; k < 256; k++) {
-                if (!DONE[k] && LOOK[k] == look && Math.round(HIGH[k] * 4) == level4) {
+                if (!DONE[k] && looks[k] == look && STEP[k] == step) {
                     ROWS[k >> 4] |= 1 << (k & 15);
                     DONE[k] = true;
                 }
             }
             int count = SwallowBlots.rects(ROWS, 0, RECTS);
-            float h = level4 / 4f / 16 + lift;
+            float h = step / 16f + lift;
             TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
             // Flesh as the hollow's web is drawn: by its texture and the place's light alone, with no shade of its face
             // (shaded, it was all but black there); the rock's own surface takes its face's shade, as the rock beside it.
@@ -323,26 +364,25 @@ public final class PartsRenderer {
                 quads += tile.twoSided ? 2 : 1;
             }
         }
-        // The sides: down to the texel beside it, or to what the tile stands on at its own edge.
+        // The sides: down to the texel beside it, in this tile or the next, or to what the tile stands on.
         for (int c = 0; c < 256; c++) {
-            int look = LOOK[c];
+            int look = looks[c];
             if (look < 0 || Poses.GLOWS[look] != lit) {
                 continue;
             }
-            int u = c & 15, v = c >> 4;
-            float top = HIGH[c];
+            int u = c & 15, v = c >> 4, top = STEP[c];
             for (int e = 0; e < 4; e++) {
                 int eu = e == 0 ? -1 : e == 1 ? 1 : 0, ev = e == 2 ? -1 : e == 3 ? 1 : 0, bu = u + eu, bv = v + ev;
-                float low;
+                int low;
                 if (bu < 0 || bu > 15 || bv < 0 || bv > 15) {
-                    if (tile.next[e] != null) {
-                        continue; // the next tile's texel stands beside it
-                    }
-                    low = tile.floor;
+                    Tile next = tile.next[e];
+                    int nc = (bv & 15) * 16 + (bu & 15);
+                    low = next == null ? Math.round(tile.floor)
+                            : next.nowLook[nc] < 0 ? Math.round(next.floor) : Math.round(next.nowHigh[nc]);
                 } else {
-                    low = LOOK[bv * 16 + bu] < 0 ? tile.floor : HIGH[bv * 16 + bu];
+                    low = STEP[bv * 16 + bu];
                 }
-                if (top - low < 0.2f) {
+                if (top <= low) {
                     continue;
                 }
                 // Its side toward (eu, ev): a strip one texel long from low to top, facing that way.
@@ -351,7 +391,7 @@ public final class PartsRenderer {
                 TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
                 int colour = tone(Poses.TONE[look] * (Poses.SPRITE[look] < 0 ? 0.85f * shade[facing] : 0.5f + 0.35f * shade[facing]));
                 float tu = sprite.getU((u + 0.5f) / 16), tv = sprite.getV((v + 0.5f) / 16);
-                float hi = top / 16 + lift, lo = low / 16 + (low == 0 && !tile.free ? 0 : lift);
+                float hi = top / 16f + lift, lo = low / 16f + (low == 0 && !tile.free ? 0 : lift);
                 float p0 = eu != 0 ? (eu > 0 ? u + 1 : u) / 16f : u / 16f, p1 = eu != 0 ? p0 : (u + 1) / 16f;
                 float q0 = ev != 0 ? (ev > 0 ? v + 1 : v) / 16f : v / 16f, q1 = ev != 0 ? q0 : (v + 1) / 16f;
                 // Counter-clockwise seen from where it faces: along the edge one way for +u and -v, the other for the rest.

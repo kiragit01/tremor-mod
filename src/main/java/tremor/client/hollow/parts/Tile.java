@@ -32,6 +32,12 @@ public final class Tile {
     public boolean twoSided;
     /** The tiles beside it toward lower and higher u, lower and higher v (null: none, its edge is the part's). */
     public final Tile[] next = new Tile[4];
+    /**
+     * How each texel stands this frame ({@link Poses}): its height (texels) and look (-1: none). Kept on the tile so
+     * that a texel at its edge can be drawn down to the texel of the next tile.
+     */
+    public final float[] nowHigh = new float[256];
+    public final int[] nowLook = new int[256];
 
     public Tile(double x, double y, double z, int side, boolean free) {
         this.x = x;

@@ -10,7 +10,11 @@
 #    h_plug2_fc.
 # 3. The films (a frame every 2 ticks): f_ with the web cord, g_ with the flesh cord: from 3 steps before the plug, the
 #    head turned along the cord to the boil, a walk to it, three strokes of the hand, the head turned back to the plug,
-#    a walk toward it while the slack runs on ahead, the plug withering open, a walk through it.
+#    a walk toward it while the slack runs on ahead, the plug withering open, a walk through it sideways, the eyes on
+#    the left wall, then on the right one (the smear must stay drawn there). Before them c_: a step before the plug,
+#    its blades breathing (tops and sides of the raised texels stepping together, no gaps between them); w_: a block
+#    of the smeared wall pushed out into the way and back (parts bulge); after them n_: the walls moving as the hollow
+#    moves them (wall shifts on), the plug seven steps off.
 # 4. Blow by blow: the attack held 30 ticks on the boil; parts mend then says how many strokes it had taken (one).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollow-parts.txt -Ptremor_autotest_timeout=1500
 cmd gamerule sendCommandFeedback true
@@ -127,6 +131,22 @@ cmd tremor hollow parts go plug 2
 wait 70
 screenshot h_plug2_fc
 cmd tremor hollow parts cord web
+log --- 2a. close by the plug, a step before it: its blades breathing, their tops and sides stepping together
+cmd tremor hollow parts go plug 1
+wait 40
+every 2 c_
+wait 80
+every 0 -
+log --- 2b. a block of the smeared wall pushed out into the way and back, as the hollow's walls push theirs
+cmd tremor hollow parts go plug 4
+wait 40
+every 2 w_
+wait 16
+cmd tremor hollow parts bulge
+wait 40
+cmd tremor hollow parts bulge
+wait 30
+every 0 -
 log --- 3. the film, web cord: at the plug, the head along the cord to the boil, a walk, three strokes, back as the plug opens, through it
 cmd tremor hollow parts go plug 3
 wait 70
@@ -259,8 +279,44 @@ cmd tremor hollow parts look 100
 hold forward 14
 cmd tremor hollow parts look 100
 wait 60
-cmd tremor hollow parts look 100
-hold forward 30
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+hold right 24
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+hold left 24
 wait 10
 every 0 -
 log --- 3. the film again with the flesh cord
@@ -397,10 +453,56 @@ cmd tremor hollow parts look 100
 hold forward 14
 cmd tremor hollow parts look 100
 wait 60
-cmd tremor hollow parts look 100
-hold forward 30
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+hold right 24
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+hold left 24
 wait 10
 every 0 -
+log --- 3a. the walls moving as the hollow moves them (6 blocks a second), from seven steps before the plug
+config hollow.level.wallShiftSeconds 1
+config hollow.level.wallShifts 6
+cmd tremor hollow parts mend
+cmd tremor hollow parts go plug 7
+wait 30
+every 4 n_
+wait 240
+every 0 -
+config hollow.level.wallShifts 0
 log --- 4. blow by blow: the attack held 30 ticks on the boil (parts mend then tells the strokes it took: one)
 cmd tremor hollow parts mend
 cmd tremor hollow parts cord web
