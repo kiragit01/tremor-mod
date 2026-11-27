@@ -1,0 +1,166 @@
+# The raid's bar the longer the more tentacles the grip has (proto/servertoggles; the owner, 2026-11-27). The hud on,
+# hints on (the raid's hint names the ticks), frames every other tick unless said.
+# A, few: the lair of seed 21 on the test bed of lairlook-end.txt (its heart at 651 54 632 now), a grip of three
+# tentacles: the bar as wide as vanilla's. Its drop-in as the raid begins (a_*); wave 1, then a crack down tentacle 2
+# (652 _ 631, the nearest), struck with an iron pickaxe at its lit point as the game draws it (s_*), the ticks mending
+# it (m_*, every third tick), then burst by steps till it breaks away (k_*).
+# B, many: a lair of seed 7 (a grip of four) on the slab of lairqa-seeds.txt, two raids on it failed (walked off), so
+# six tentacles: the bar 272 pixels. Its drop-in (b_*), a crack opening and its points burst by steps till the
+# tentacle breaks away (c_*).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=bar-cord.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+config client:effects.hints true
+wait 20
+log --- A: a grip of three tentacles (seed 21)
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tremor worldlair go
+hud on
+wait 40
+cmd tp @s 654.5 52 628.5 facing 652.1 54.6 631.9
+wait 10
+every 2 a_
+cmd tremor worldlair raid
+wait 50
+every 0 a_
+screenshot a_whole
+log --- A: wave 1's ticks come and go, then a crack opens down the tentacle nearest the player (2)
+waitfor 900 worldlair: CRACK 1
+wait 10
+screenshot a_crack
+log --- A: struck with the pickaxe at its lit top point (three strokes of iron burst it), twice over
+cmd tp @s 654.5 52 628.5 facing 652.1 54.6 631.9
+every 2 s_
+lookat 652.11 55.23 631.89
+wait 6
+hold attack 1
+wait 8
+hold attack 1
+wait 8
+hold attack 1
+wait 8
+hold attack 1
+wait 8
+hold attack 1
+wait 8
+hold attack 1
+wait 20
+every 0 s_
+screenshot a_struck
+log --- A: the ticks mend it
+every 3 m_
+wait 360
+every 0 m_
+screenshot a_mended
+log --- A: burst by steps till it breaks away
+every 2 k_
+cmd tremor worldlair skip 1
+wait 10
+cmd tremor worldlair skip 1
+wait 10
+cmd tremor worldlair skip 1
+wait 10
+cmd tremor worldlair skip 1
+wait 10
+cmd tremor worldlair skip 1
+wait 40
+every 0 k_
+screenshot a_broken
+cmd tremor worldlair reset
+wait 40
+log --- B: a lair of seed 7, two raids failed: six tentacles
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd tremor worldlair clear
+cmd kill @e[type=!player]
+cmd fill 470 30 470 730 96 730 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 600 101 600 7
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- B: raid 1, walked off
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+waitfor 400 worldlair: WAVE 1
+cmd tp @s 600.5 101 680.5
+wait 300
+log --- B: raid 2, walked off
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+waitfor 400 worldlair: WAVE 1
+cmd tp @s 600.5 101 680.5
+wait 300
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+cmd gamerule sendCommandFeedback false
+log --- B: raid 3, six tentacles
+cmd tremor worldlair go
+wait 60
+every 2 b_
+cmd tremor worldlair raid
+wait 50
+every 0 b_
+screenshot b_whole
+every 2 c_
+cmd tremor worldlair skip 1
+wait 20
+cmd tremor worldlair skip 1
+wait 12
+cmd tremor worldlair skip 1
+wait 12
+cmd tremor worldlair skip 1
+wait 12
+cmd tremor worldlair skip 1
+wait 40
+every 0 c_
+screenshot b_broken
+cmd tremor worldlair reset
+cmd tremor worldlair clear
+quit
