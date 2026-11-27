@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class WallSmearTest {
@@ -61,5 +62,23 @@ class WallSmearTest {
             most = Math.max(most, row);
         }
         assertTrue(most - least > 12, "not as far along every row of the wall: " + least + " to " + most + " texels");
+    }
+
+    @Test
+    void keptInStepABlockPushedOutTakesTheSmearWhereItStands() {
+        WallSmear.Kept kept = new WallSmear.Kept(CELLS, 0, 4, 9);
+        assertTrue(kept.update(WAY));
+        assertFalse(kept.update(WAY), "nothing moved, nothing new");
+        // The wall block beside the plug at x 11, y 2, z -1 pushed out into the way, to z 0, as the hollow's walls do.
+        WallSmear.Rock pushed = (x, y, z) -> x == 11 && y == 2 && (z == 0 || z != -1 && WAY.solid(x, y, z))
+                || !(x == 11 && y == 2) && WAY.solid(x, y, z);
+        assertTrue(kept.update(pushed));
+        int onIt = 0;
+        for (WallSmear.Face face : kept.faces()) {
+            onIt += face.x() == 11 && face.y() == 2 && face.z() == 0 ? 1 : 0;
+            assertFalse(face.x() == 11 && face.y() == 2 && face.z() == -1, "none on the face it left");
+        }
+        assertTrue(onIt >= 4, "the smear on the block where it stands: " + onIt + " faces");
+        assertTrue(kept.update(WAY), "pushed back");
     }
 }

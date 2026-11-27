@@ -1,0 +1,519 @@
+# proto/hollowparts, round two: part 1 as the owner picked it (2026-11-27): the boil of the web family six steps before
+# its plug, the cord from it along the wall (web, and flesh as a second option), the plug of flesh, the rock round the
+# plug smeared with its flesh. parts lay tells where it lies and how good the place is.
+# 1. Plain light (creative, lights over the walk, the fog pushed out, the HUD off): p_boil (a step before the boil,
+#    facing a quarter of the way from it to the plug), p_bud (across the way from it), p_plug4 / p_plug2 (4 and 2 steps before the plug,
+#    facing it); a_plug4, a_plug2, a_boil the same without the hollow's web (what is the smear's alone); p_boil_fc,
+#    p_plug2_fc with the flesh cord.
+# 2. Survival, the hollow's own light and sight, the HUD on, each still after standing 3.5 s (stillness opens the
+#    sight): h_boil, h_plug4, h_plug3, h_plug2, h_plug2_moving (8 ticks after a move: the sight shut), h_boil_fc,
+#    h_plug2_fc.
+# 3. The films (a frame every 2 ticks): f_ with the web cord, g_ with the flesh cord: from 3 steps before the plug, the
+#    head turned along the cord to the boil, a walk to it, three strokes of the hand, the head turned back to the plug,
+#    a walk toward it while the slack runs on ahead, the plug withering open, a walk through it sideways, the eyes on
+#    the left wall, then on the right one (the smear must stay drawn there). Before them c_: a step before the plug,
+#    its blades breathing (tops and sides of the raised texels stepping together, no gaps between them); w_: a block
+#    of the smeared wall pushed out into the way and back (parts bulge); after them n_: the walls moving as the hollow
+#    moves them (wall shifts on), the plug seven steps off.
+# 4. Blow by blow: the attack held 30 ticks on the boil; parts mend then says how many strokes it had taken (one).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollow-parts.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config hollow.level.wallShifts 0
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow parts lay
+wait 10
+cmd tremor hollow parts view
+wait 10
+cmd tremor hollow parts go plug 2
+wait 10
+cmd gamerule sendCommandFeedback false
+# Laid early (laid 25 s later, no place was found two times: the hollow's ways change), shot late: the client has been
+# seen to draw the hollow 567 ticks after the move in (run 20261127-134432), and till then every frame is black.
+wait 500
+log --- 1. plain light: creative (no blindness), lights over the walk, the fog pushed out, the HUD off
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor hollow parts light on
+config client:effects.hollowFogDistance 32
+cmd tremor hollow parts view
+cmd tremor hollow parts look 25
+wait 60
+screenshot p_boil
+cmd tremor hollow parts go bud 0
+wait 25
+screenshot p_bud
+cmd tremor hollow parts go plug 4
+wait 25
+screenshot p_plug4
+cmd tremor hollow parts go plug 2
+wait 25
+screenshot p_plug2
+log --- 1a. the same without the hollow's web (client:effects.hollowVein false): what is the smear's alone
+config client:effects.hollowVein false
+cmd tremor hollow parts go plug 4
+wait 25
+screenshot a_plug4
+cmd tremor hollow parts go plug 2
+wait 25
+screenshot a_plug2
+cmd tremor hollow parts view
+cmd tremor hollow parts look 25
+wait 25
+screenshot a_boil
+config client:effects.hollowVein true
+cmd tremor hollow parts cord flesh
+cmd tremor hollow parts view
+cmd tremor hollow parts look 25
+wait 25
+screenshot p_boil_fc
+cmd tremor hollow parts go plug 2
+wait 25
+screenshot p_plug2_fc
+cmd tremor hollow parts cord web
+log --- 2. survival: the hollow's own light and sight, the HUD on, each still after standing 3.5 s
+cmd tremor hollow parts light off
+config client:effects.hollowFogDistance 5.5
+cmd gamemode survival
+hud on
+cmd tremor hollow parts view
+cmd tremor hollow parts look 25
+wait 70
+screenshot h_boil
+cmd tremor hollow parts go plug 4
+wait 70
+screenshot h_plug4
+cmd tremor hollow parts go plug 3
+wait 70
+screenshot h_plug3
+cmd tremor hollow parts go plug 2
+wait 70
+screenshot h_plug2
+cmd tremor hollow parts go plug 6
+wait 10
+cmd tremor hollow parts go plug 2
+wait 8
+screenshot h_plug2_moving
+cmd tremor hollow parts cord flesh
+cmd tremor hollow parts view
+cmd tremor hollow parts look 25
+wait 70
+screenshot h_boil_fc
+cmd tremor hollow parts go plug 2
+wait 70
+screenshot h_plug2_fc
+cmd tremor hollow parts cord web
+log --- 2a. close by the plug, a step before it: its blades breathing, their tops and sides stepping together
+cmd tremor hollow parts go plug 1
+wait 40
+every 2 c_
+wait 80
+every 0 -
+log --- 2b. a block of the smeared wall pushed out into the way and back, as the hollow's walls push theirs
+cmd tremor hollow parts go plug 4
+wait 40
+every 2 w_
+wait 16
+cmd tremor hollow parts bulge
+wait 40
+cmd tremor hollow parts bulge
+wait 30
+every 0 -
+log --- 3. the film, web cord: at the plug, the head along the cord to the boil, a walk, three strokes, back as the plug opens, through it
+cmd tremor hollow parts go plug 3
+wait 70
+every 2 f_
+wait 20
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0
+wait 6
+hold forward 14
+cmd tremor hollow parts look 0
+wait 6
+hold attack 2
+wait 8
+hold attack 2
+wait 8
+hold attack 2
+wait 3
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100
+hold forward 14
+cmd tremor hollow parts look 100
+wait 60
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+hold right 24
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+hold left 24
+wait 10
+every 0 -
+log --- 3. the film again with the flesh cord
+cmd tremor hollow parts mend
+cmd tremor hollow parts cord flesh
+cmd tremor hollow parts go plug 3
+wait 70
+every 2 g_
+wait 20
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0 6
+wait 1
+cmd tremor hollow parts look 0
+wait 6
+hold forward 14
+cmd tremor hollow parts look 0
+wait 6
+hold attack 2
+wait 8
+hold attack 2
+wait 8
+hold attack 2
+wait 3
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100 6
+wait 1
+cmd tremor hollow parts look 100
+hold forward 14
+cmd tremor hollow parts look 100
+wait 60
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~-15 ~
+wait 1
+hold right 24
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+cmd tp @s ~ ~ ~ ~15 ~
+wait 1
+hold left 24
+wait 10
+every 0 -
+log --- 3a. the walls moving as the hollow moves them (6 blocks a second), from seven steps before the plug
+config hollow.level.wallShiftSeconds 1
+config hollow.level.wallShifts 6
+cmd tremor hollow parts mend
+cmd tremor hollow parts go plug 7
+wait 30
+every 4 n_
+wait 240
+every 0 -
+config hollow.level.wallShifts 0
+log --- 4. blow by blow: the attack held 30 ticks on the boil (parts mend then tells the strokes it took: one)
+cmd tremor hollow parts mend
+cmd tremor hollow parts cord web
+cmd tremor hollow parts view
+cmd tremor hollow parts look 0
+wait 20
+screenshot h_aim
+hold attack 30
+wait 10
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow parts mend
+wait 10
+cmd tremor hollow leave
+quit
