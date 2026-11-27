@@ -54,7 +54,9 @@ public final class LairWeb {
         }
         int[] h = shape.heartAt;
         int dx = x - h[0], dy = y - h[1], dz = z - h[2], reach = reach();
-        List<PathMap> heart = dx * dx + dy * dy + dz * dz > reach * reach ? List.of() : List.of(nearHeart(shape, reach));
+        // With no least (floor 0) a heart is felt however far: its ways walked over the whole lair, as its clients do.
+        List<PathMap> heart = reach >= 0 && dx * dx + dy * dy + dz * dz > reach * reach ? List.of()
+                : List.of(nearHeart(shape, reach));
         return WebTexels.texels(shape::air, x, y - 1, z, 1, heart, floorShare(), floorLeast());
     }
 
@@ -66,10 +68,11 @@ public final class LairWeb {
         return FLOOR_LEAST[floor];
     }
 
-    /** The straight distance from the heart past which a floor is laid as far from any heart ({@link #REACH_MOST}). */
-    // shortcut: with no least (floor 0, a film's only) the heart is felt farther than REACH_MOST, very faintly; the
-    // server lays it to there.
+    /** The straight distance from the heart past which a floor is laid as far from any heart; -1: none (no least). */
     static int reach() {
+        if (floorLeast() <= 0) {
+            return -1;
+        }
         int d = 0;
         while (d < REACH_MOST && Math.min(1, floorShare() * WebTexels.heart(0.99 * d)) >= floorLeast()) {
             d++;
@@ -77,14 +80,16 @@ public final class LairWeb {
         return d;
     }
 
-    /** The ways round the heart of {@code shape} within {@code reach}, walked once while they are wanted. */
+    /** The ways round the heart of {@code shape} within {@code reach} (-1: the whole lair), walked once while wanted. */
     private static PathMap nearHeart(LairShape shape, int reach) {
         Object[] kept = NEAR_HEART.get(shape);
         if (kept == null || (int) kept[0] != reach) {
             int[] h = shape.heartAt;
             int r = reach + 1;
-            kept = new Object[]{reach, PathMap.walk(shape::air, h[0] - r, h[1] - r, h[2] - r, h[0] + r, h[1] + r,
-                    h[2] + r, h[0], h[1], h[2])};
+            kept = new Object[]{reach, reach < 0
+                    ? PathMap.walk(shape::air, shape.min[0] - 1, shape.min[1] - 1, shape.min[2] - 1, shape.max[0] + 1,
+                    shape.max[1] + 1, shape.max[2] + 1, h[0], h[1], h[2])
+                    : PathMap.walk(shape::air, h[0] - r, h[1] - r, h[2] - r, h[0] + r, h[1] + r, h[2] + r, h[0], h[1], h[2])};
             NEAR_HEART.put(shape, kept);
         }
         return (PathMap) kept[1];
