@@ -65,10 +65,10 @@ public final class Wasteland {
     /** The calm ends after CALM_TICKS, or once the player is CALM_WALK blocks from where they arrived. */
     static final double CALM_WALK = 40;
     static final int CALM_TICKS = 30 * 20;
-    /** The wave starts this far behind the player and the hole forms this far ahead of them (blocks). */
     /**
-     * Close enough that a sprint-jumper, keeping ahead of a wave coming at its far pace, has it at their heels by the
-     * time they reach the oil ({@link FrontTrajectory}); far enough that it comes out of the haze.
+     * The wave starts this far behind the player and the hole forms {@code HOLE_AHEAD} ahead of them (blocks). Close
+     * enough that a sprint-jumper, keeping ahead of a wave coming at its far pace, has it at their heels by the time
+     * they reach the oil ({@link FrontTrajectory}); far enough that it comes out of the haze.
      */
     public static final double WAVE_BEHIND = 200;
     static final double HOLE_AHEAD = 170;

@@ -493,11 +493,6 @@ public final class BellyEnding {
         return 1;
     }
 
-    /**
-     * From a screen already black (the end of the Depth's tunnels, the player just brought home): on to the shore,
-     * also with nothing of theirs in the store (a first run: the calm shore with caches of old loot, no creatures, no
-     * lure); false (nothing done) if the ending is in use or there is no wasteland.
-     */
     /** The time a tick the shore made ready ahead of the climb out may take. */
     private static final long PREPARE_NANOS = 8_000_000;
     private static final tremor.hollow.TickBudget BUDGET = new tremor.hollow.TickBudget(System::nanoTime);
@@ -549,6 +544,11 @@ public final class BellyEnding {
         }
     }
 
+    /**
+     * From a screen already black (the end of the Depth's tunnels, the player just brought home): on to the shore,
+     * also with nothing of theirs in the store (a first run: the calm shore with caches of old loot, no creatures, no
+     * lure); false (nothing done) if the ending is in use or there is no wasteland.
+     */
     public static boolean enterFromDark(ServerPlayer player, TrialRuns.Run run) {
         if (events.containsKey(run.id) || player.server.getLevel(Wasteland.KEY) == null) {
             return false;
@@ -1479,7 +1479,6 @@ public final class BellyEnding {
         }
     }
 
-    /** A copy of the shore saved by a server stopped mid-ending never comes back. */
     /**
      * The lure used on a mob: before the mob's own answer to a click (a villager's trades, a horse's saddle, a pet
      * sitting), so the oil takes it whatever it is; in the wasteland the mob's own answer is always held back.
@@ -1514,6 +1513,7 @@ public final class BellyEnding {
         }
     }
 
+    /** A copy of the shore saved by a server stopped mid-ending never comes back. */
     public static void onEntityJoin(EntityJoinLevelEvent join) {
         if (join.loadedFromDisk() && join.getEntity().getTags().contains(SHADE)) {
             join.setCanceled(true);

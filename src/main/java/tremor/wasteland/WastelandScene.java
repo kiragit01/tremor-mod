@@ -45,7 +45,6 @@ public final class WastelandScene {
     static final double SPREAD_SPEED = 4;
     /** The stain's spreading is timed from this far from the hole (blocks): where the shaft's edge was, before the funnel. */
     static final double SPREAD_FROM = 3;
-    /** Everything the scene can touch lies within this radius and these heights. */
     /** How wide the shore round the pool is, where the ground comes down to the oil (blocks). */
     static final double SHORE = 26;
     /**
@@ -55,6 +54,7 @@ public final class WastelandScene {
     static final double SETTLE_RATE = 0.25;
     /** Nothing the way out forms or settles lies further than this from its hole (blocks). */
     public static final int AREA = (int) (POOL_OUTER + POOL_RAGGED + 1.5 + SHORE + 2);
+    /** Within it, the heights everything the scene can touch lies between (the shaft and its walls aside: deeper). */
     private static final int LOW = TOP - BASIN_DEPTH - 1;
     private static final int HIGH = TOP + 4;
 
