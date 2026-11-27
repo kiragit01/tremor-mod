@@ -97,6 +97,7 @@ public final class HollowCommands {
                                     return careful(ctx, true);
                                 }))))
                 .then(Commands.literal("cache").then(Commands.literal("here").executes(HollowCommands::cacheHere)))
+                .then(tremor.hollow.cut.Membranes.command()) // a membrane of flesh to cut open (a mock)
                 .then(Commands.literal("vein").then(Commands.literal("flow")
                                 .then(Commands.literal("in").executes(ctx -> veinFlow(ctx, false)))
                                 .then(Commands.literal("out").executes(ctx -> veinFlow(ctx, true))))
