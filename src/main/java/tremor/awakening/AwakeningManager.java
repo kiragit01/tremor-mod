@@ -487,6 +487,7 @@ public final class AwakeningManager {
             end(awakening, Awakening.End.CANCELLED, "the server stops");
         }
         Quicksand.stopAll();
+        BogReturn.clear();
         Carry.clear();
         LEVELS.clear();
     }
