@@ -254,29 +254,35 @@ public final class LairBlots {
     // ---- working out ----
 
     /**
-     * The oil over every face of rock that looks into the air of {@code shape} ({@link LairOil#face}), in the lair's own
-     * blocks; and the rock its old rule oiled, by which a lair made with oiled stone is told. Plain work, off the render
-     * thread.
+     * The oil over every face of rock that looks into the air of {@code shape} ({@link LairOil#face}), the blocks of the
+     * heart's socket among the rock (its mound the ground's own rock, painted as the walls; its flesh never: {@link
+     * #look}), in the lair's own blocks; and the rock its old rule oiled, by which a lair made with oiled stone is told
+     * (not the socket's: its mound was oiled stone for a while after the walls were painted). Plain work, off the
+     * render thread.
      */
     static Mesh build(LairShape shape, long seed) {
         Mesh mesh = new Mesh();
         int[] rows = new int[48], out = new int[4 * 256], all = new int[3 * 4 * 256];
         Map<Long, List<Face>> byBlock = new HashMap<>();
         List<Long> probes = new ArrayList<>();
-        java.util.Set<Long> probed = new java.util.HashSet<>();
+        java.util.Set<Long> probed = new java.util.HashSet<>(), socket = tremor.core.lair.Grip.socket(shape, seed);
         for (long cell : shape.air.keySet()) {
+            if (socket.contains(cell)) {
+                continue;
+            }
             int[] c = LairShape.cell(cell);
             for (int k = 0; k < 6; k++) {
                 int x = c[0] + VeinWeb.DX[k], y = c[1] + VeinWeb.DY[k], z = c[2] + VeinWeb.DZ[k];
-                if (shape.air(x, y, z)) {
+                long key = LairShape.key(x, y, z);
+                if (shape.air(x, y, z) && !socket.contains(key)) {
                     continue;
                 }
                 int zone = LairOil.zone(shape, x, y, z);
-                long key = LairShape.key(x, y, z);
-                if (probed.add(key) && LairOil.oiled(shape, seed, x, y, z, zone, shape.air(x, y + 1, z))) {
+                if (!socket.contains(key) && probed.add(key)
+                        && LairOil.oiled(shape, seed, x, y, z, zone, shape.air(x, y + 1, z))) {
                     probes.add(key);
                 }
-                if (!LairOil.face(shape, seed, x, y, z, k ^ 1, zone, rows)) {
+                if (!LairOil.face(shape, seed, socket, x, y, z, k ^ 1, zone, rows)) {
                     continue;
                 }
                 Face face = face(shape, x, y, z, k ^ 1, rows, out, all);
@@ -291,12 +297,15 @@ public final class LairBlots {
         // closing about the middle of its run-up).
         List<Face> laid = new ArrayList<>();
         for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
+            if (socket.contains(e.getKey())) {
+                continue; // the socket's blocks are there from the start, their faces the rock's above
+            }
             int[] c = LairShape.cell(e.getKey());
             int zone = LairOil.zone(shape, c[0], c[1], c[2]);
             List<Face> mine = new ArrayList<>(2);
             for (int k = 0; k < 6; k++) {
                 if (!shape.air(c[0] + VeinWeb.DX[k], c[1] + VeinWeb.DY[k], c[2] + VeinWeb.DZ[k])
-                        || !LairOil.face(shape, seed, c[0], c[1], c[2], k, zone, rows)) {
+                        || !LairOil.face(shape, seed, socket, c[0], c[1], c[2], k, zone, rows)) {
                     continue;
                 }
                 Face face = face(shape, c[0], c[1], c[2], k, rows, out, all);
@@ -489,12 +498,16 @@ public final class LairBlots {
         }
     }
 
-    /** Looks at the face again: is its block there, no oiled stone, open; what light falls on it; whether that changed. */
+    /**
+     * Looks at the face again: is its block there, no oiled stone nor the creature's flesh (the socket's), open; what
+     * light falls on it; whether that changed.
+     */
     private static boolean look(ClientLevel level, WorldLairClient.Known known, Face face, BlockPos.MutableBlockPos pos) {
         int wx = known.x + face.x, wy = known.y + face.y, wz = known.z + face.z, light = face.light;
         boolean shown = face.shown;
         BlockState state = level.getBlockState(pos.set(wx, wy, wz));
-        boolean solid = state.isSolidRender(level, pos) && !state.is(TremorBlocks.OILED_STONE.get());
+        boolean solid = state.isSolidRender(level, pos) && !state.is(TremorBlocks.OILED_STONE.get())
+                && !state.is(TremorBlocks.LAIR_VEIN.get());
         pos.set(wx + VeinWeb.DX[face.side], wy + VeinWeb.DY[face.side], wz + VeinWeb.DZ[face.side]);
         face.shown = solid && !level.getBlockState(pos).isSolidRender(level, pos);
         face.light = LevelRenderer.getLightColor(level, pos);

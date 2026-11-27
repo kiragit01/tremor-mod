@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * Client view of the entities in the current dimension: the latest server snapshots of each (by instance), interpolated
- * for rendering and sound. A dimension may have several entities, {@code spawn.spacing} apart: the client hears of
+ * for rendering and sound. A dimension may have several entities, {@code spawn.distanceBetween} apart: the client hears of
  * those within the server's sync range and draws them all ({@link #renderStates}); the one nearest to the camera is
  * heard rustling and shown by the seismograph ({@link #presence}). Main (render) thread only.
  * <p>

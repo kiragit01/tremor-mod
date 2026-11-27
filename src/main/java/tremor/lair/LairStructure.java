@@ -381,7 +381,6 @@ public final class LairStructure extends Structure {
             LairShape shape = plan.shape;
             LairCells cells = plan.cells;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            BlockState oiled = TremorBlocks.OILED_STONE.get().defaultBlockState();
             cells.in(box.minX() - x, box.minZ() - z, box.maxX() - x, box.maxZ() - z, i -> {
                 int[] c = LairShape.cell(cells.cells[i]);
                 pos.set(x + c[0], y + c[1], z + c[2]);
@@ -406,13 +405,17 @@ public final class LairStructure extends Structure {
                 }
             });
             BlockState flesh = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
-            java.util.function.Predicate<int[]> byFinger = WorldLairs.byFinger(shape, seed);
+            java.util.Set<Long> blocks = tremor.core.lair.Grip.socket(shape, seed);
             for (int i = 0; i < shape.socket.size(); i++) {
                 int[] s = shape.socket.get(i);
-                // The stalk under the heart is the creature's flesh; of the mound, one block in three (none by a finger).
-                if (i < 2 || !byFinger.test(s)) {
-                    set(level, box, others, s, i < 2 || Math.floorMod(SeedMix.of(seed, LairShape.key(s[0], s[1], s[2])), 3) == 0
-                            ? flesh : oiled);
+                long key = LairShape.key(s[0], s[1], s[2]);
+                BlockPos at = new BlockPos(x + s[0], y + s[1], z + s[2]);
+                // The stalk under the heart is the creature's flesh; of the mound, one block in three, the rest the
+                // ground's own rock (the oil painted on it, as WorldLairs lays it); none by a finger. Only what is in
+                // this chunk: the rock is told by its neighbours.
+                if (blocks.contains(key) && box.isInside(at)) {
+                    set(level, box, others, s, i < 2 || Math.floorMod(SeedMix.of(seed, key), 3) == 0 ? flesh
+                            : WorldLairs.sealing(level, at));
                 }
             }
             set(level, box, others, shape.heartAt, TremorBlocks.LAIR_HEART.get().defaultBlockState());

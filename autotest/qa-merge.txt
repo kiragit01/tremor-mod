@@ -55,7 +55,7 @@ cmd tremor despawn all
 cmd tremor awaken stop
 cmd gamemode spectator
 wait 100
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 log --- j: four tremors round the player at 300 -900, set hunting
 cmd tp @s 300.5 201.0 -900.5 180 10
 cmd gamemode survival

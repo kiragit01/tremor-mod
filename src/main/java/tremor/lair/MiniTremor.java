@@ -540,10 +540,11 @@ public final class MiniTremor extends Crawler {
         return null;
     }
 
-    /** The block under it (its own blocks are the ground's). */
+    /** The block under it (its own blocks are the ground's); over none, the rock of its depth, as its clump is drawn. */
     BlockState ground() {
         BlockState state = level().getBlockState(BlockPos.containing(getX(), getY() - 0.5, getZ()));
-        return state.isAir() ? tremor.block.TremorBlocks.OILED_STONE.get().defaultBlockState() : state;
+        return state.isAir() ? (getY() < 0 ? net.minecraft.world.level.block.Blocks.DEEPSLATE
+                : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState() : state;
     }
 
     private void crumbs(int n, double up) {

@@ -22,7 +22,7 @@ cmd fill 250 200 -940 350 200 -820 minecraft:grass_block
 cmd fill 250 201 -940 350 214 -820 minecraft:air
 config ambush.enabled false
 config spawn.baseChance 0
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 hud off
 log --- four tremors merged into a huge one at 300 -900
 cmd tremor spawn 300 200 -904 add

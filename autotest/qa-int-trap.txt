@@ -21,7 +21,7 @@ cmd fill 240 200 -960 360 200 -820 minecraft:grass_block
 cmd fill 240 201 -960 360 240 -820 minecraft:air
 config ambush.enabled false
 config spawn.baseChance 0
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 hud off
 log --- the column, a pool beside it
 cmd setblock 300 200 -900 tremor:node

@@ -22,7 +22,7 @@ cmd fill 220 223 -960 380 250 -800 minecraft:air
 cmd kill @e[type=item]
 config ambush.enabled false
 config spawn.baseChance 0
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 hud off
 cmd tremor spawn 300 200 -880 add
 cmd execute positioned 300 201 -880 run tremor ai off

@@ -21,7 +21,7 @@ cmd fill 280 201 -940 320 203 -906 minecraft:dirt
 cmd fill 280 204 -940 320 204 -906 minecraft:grass_block
 config ambush.enabled false
 # Tremors spawned one after another by commands would crowd each other away before they are held still.
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 hud off
 log --- s: two tremors joining, from the side
 cmd tremor spawn 292 200 -890 add

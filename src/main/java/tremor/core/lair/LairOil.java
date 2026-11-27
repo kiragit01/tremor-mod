@@ -86,13 +86,15 @@ public final class LairOil {
      * round it): its texels of each tone into {@code rows} (3 times 16 rows along {@link SwallowBlots#AXIS_V}, bit u of
      * row v set; black, then soaked, then damp); whether there is any. The zones as the oiled stone's ({@link #oiled}'s
      * noise, the share eased between its steps so no straight line shows where one ends), the same field across every
-     * face, so a blot runs on over a block's edge and round its corners.
+     * face, so a blot runs on over a block's edge and round its corners. The {@code socket}'s blocks ({@link Grip#socket})
+     * are rock to it, as the walls: the heart's mound, the ground's own rock, is painted as they are.
      */
-    public static boolean face(LairShape shape, long seed, int x, int y, int z, int side, int zone, int[] rows) {
+    public static boolean face(LairShape shape, long seed, java.util.Set<Long> socket, int x, int y, int z, int side,
+                               int zone, int[] rows) {
         Field lair = new Field() {
             @Override
             public boolean open(int cx, int cy, int cz) {
-                return shape.air(cx, cy, cz);
+                return shape.air(cx, cy, cz) && !socket.contains(LairShape.key(cx, cy, cz));
             }
 
             @Override

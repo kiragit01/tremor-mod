@@ -51,7 +51,7 @@ import java.util.function.Predicate;
  * In each level of the configured dimensions every player gets a spawn check every {@code checkIntervalSeconds},
  * the players spread over that time, the first check {@code graceSeconds} after the player entered the level
  * ({@link CheckSchedule}). A check rolls only for a living player in survival or adventure mode, outside peaceful
- * difficulty (unless allowed), with no entity within {@code spawn.spacing} (horizontally; the level may have several,
+ * difficulty (unless allowed), with no entity within {@code spawn.distanceBetween} (horizontally; the level may have several,
  * one for each part of the world where players are), fewer than {@code spawn.maxEntities} in the level, no Awakening
  * running within the spacing ({@link AwakeningManager#runsNear}: it would take a new entity at once), and past the
  * pauses around the player ({@link #pauseLeft}): the cooldown after a natural one left within the spacing and the long
@@ -165,7 +165,7 @@ public final class NaturalSpawner {
     /**
      * {@code /tremor spawn natural}: the spawn point search for the player at once and, if it finds one, a natural
      * entity there. Ignores the chance, the pauses, the game mode, the difficulty, the dimension list, the number of
-     * entities and one within {@code spawn.spacing} of the point (it is replaced, as by {@code /tremor spawn}); the
+     * entities and one within {@code spawn.distanceBetween} of the point (it is replaced, as by {@code /tremor spawn}); the
      * distances, the protection zones and the view distance apply, and so does the smooth start: a player above the
      * height the young entity has risen to gets its {@link #sign} instead.
      */
@@ -366,14 +366,14 @@ public final class NaturalSpawner {
         if (level.getDifficulty() == Difficulty.PEACEFUL && !config.allowPeaceful.get()) {
             return "peaceful difficulty";
         }
-        double spacing = config.spacing.get();
+        double spacing = config.distanceBetween.get();
         List<TremorRuntime> runtimes = TremorManager.runtimes(level);
         for (TremorRuntime runtime : runtimes) {
             TremorEntity entity = runtime.entity();
             double away = entity == null ? Double.POSITIVE_INFINITY
                     : TremorManager.horizontal(entity, player.getX(), player.getZ());
             if (away < spacing) {
-                return String.format(Locale.ROOT, "tremor #%d is %.0f blocks away (spawn.spacing %.0f)",
+                return String.format(Locale.ROOT, "tremor #%d is %.0f blocks away (spawn.distanceBetween %.0f)",
                         entity.instance(), away, spacing);
             }
         }

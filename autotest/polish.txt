@@ -17,7 +17,7 @@ cmd tremor awaken stop
 cmd kill @e[type=!player]
 config ambush.enabled false
 config spawn.baseChance 0
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 cmd gamemode spectator
 cmd tp @s 300.5 212.0 -890.5 180 38
 wait 40
