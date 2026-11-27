@@ -227,6 +227,8 @@ public final class Depth {
         final java.util.ArrayDeque<Piece> laying = new java.util.ArrayDeque<>();
         long layWorst;
         int layTicks;
+        /** The chunks the route's pieces were built in, held by {@link Depth#ROUTE_TICKET} until the run is put away. */
+        final java.util.Set<Long> routeChunks = new java.util.HashSet<>();
         /** Whether its route waited for another run's build (logged once). */
         boolean waitedTurn;
         /** Lights this run built that the lantern must never take (the hole's). */
@@ -1324,6 +1326,7 @@ public final class Depth {
             net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(chunk);
             level.getChunkSource().addRegionTicket(ROUTE_TICKET, at, 0, at);
         }
+        e.routeChunks.addAll(chunks);
         sendHunt(e, player);
         Tremor.LOGGER.info("depth: the route laid in {} ms, {} pieces to come in {} chunks", String.format(
                 java.util.Locale.ROOT, "%.1f", (System.nanoTime() - laid) / 1e6), e.laying.size(), chunks.size());
@@ -1653,10 +1656,14 @@ public final class Depth {
     record Piece(java.util.Set<Long> chunks, Runnable work) {
     }
 
-    /** Holds the chunks of the route's pieces while they are built; it lapses by itself after ten minutes. */
+    /**
+     * Holds the chunks of the route's pieces from when they are built until the run is put away ({@link #unbuild}
+     * writes water back into them all, far behind the player too); it lapses by itself after half an hour, should a run
+     * be lost track of.
+     */
     private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> ROUTE_TICKET =
             net.minecraft.server.level.TicketType.create("tremor_depth_route", java.util.Comparator.comparingLong(
-                    net.minecraft.world.level.ChunkPos::toLong), 20 * 60 * 10);
+                    net.minecraft.world.level.ChunkPos::toLong), 20 * 60 * 30);
 
     /**
      * The route's work left over from {@link #layRoute}: as much as {@link #LAY_NANOS} allows this tick, in order, each
@@ -3548,6 +3555,11 @@ public final class Depth {
         e.ground.clear();
         e.built.clear();
         e.keep.clear();
+        for (long chunk : e.routeChunks) {
+            net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(chunk);
+            level.getChunkSource().removeRegionTicket(ROUTE_TICKET, at, 0, at);
+        }
+        e.routeChunks.clear();
     }
 
     /** A light of the lantern's: waterlogged, unlike the dry light in a shelter's pocket, which it must never take. */
