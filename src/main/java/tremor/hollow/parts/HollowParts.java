@@ -62,8 +62,11 @@ public final class HollowParts {
      * of the boil with its cord leading off are taken from this many steps before the boil.
      */
     private static final int BUD_BACK = 6, VIEW_BACK = 1;
-    /** Cells reached on foot looked at for a place at the most; a place costing less than this is taken at once. */
-    private static final int REACHED = 6000, GOOD = 60;
+    /**
+     * Cells reached on foot looked at for a place at the most (6000 were all the open room the hollow was entered in,
+     * one time); a place costing less than this is taken at once.
+     */
+    private static final int REACHED = 40_000, GOOD = 60;
     /** The rock is smeared this many blocks round the plug at the most. */
     private static final int SMEAR_REACH = 4;
     /** A way's section wider or higher than this is no place for a plug (cells): it is a cave. */

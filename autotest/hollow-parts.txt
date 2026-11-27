@@ -44,8 +44,6 @@ cmd tremor hollow enter
 wait 140
 waitchunks
 wait 40
-# the client has been seen to draw the hollow 567 ticks after the move in (run 20261127-134432): till then all is black
-wait 500
 cmd tremor hollow status
 cmd tremor hollow parts lay
 wait 10
@@ -54,6 +52,9 @@ wait 10
 cmd tremor hollow parts go plug 2
 wait 10
 cmd gamerule sendCommandFeedback false
+# Laid early (laid 25 s later, no place was found two times: the hollow's ways change), shot late: the client has been
+# seen to draw the hollow 567 ticks after the move in (run 20261127-134432), and till then every frame is black.
+wait 500
 log --- 1. plain light: creative (no blindness), lights over the walk, the fog pushed out, the HUD off
 cmd gamemode creative
 cmd effect clear @s
