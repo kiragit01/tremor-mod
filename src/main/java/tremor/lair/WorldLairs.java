@@ -2423,9 +2423,13 @@ public final class WorldLairs {
         ServerLevel[] level = new ServerLevel[1];
         Live live = heldBy(level, player);
         if (live == null) {
+            // The raid they died in: of two raids on at once, the first found was taken, and a death in the other's
+            // lair kept its things.
             level[0] = player.serverLevel();
-            live = LIVE.getOrDefault(level[0].dimension(), Map.of()).values().stream().filter(l -> l.phase == Phase.RAID
-                    && lair(level[0], l.id) != null).findFirst().orElse(null);
+            live = LIVE.getOrDefault(level[0].dimension(), Map.of()).values().stream().filter(l -> {
+                Lair at = l.phase == Phase.RAID ? lair(level[0], l.id) : null;
+                return at != null && reach(at, shape(at), 16, 8).contains(player.getX(), player.getY(), player.getZ());
+            }).findFirst().orElse(null);
         }
         Lair lair = live == null ? null : lair(level[0], live.id);
         if (lair == null || player.level() != level[0]
