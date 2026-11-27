@@ -787,6 +787,8 @@ public final class AwakeningManager {
             entity.absorb();
         }
         awakening.begin();
+        // The hollow's hint opens now, while the ground only breathes: never read as the hollow closes in.
+        tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.AWAKENING, target);
         return awakening;
     }
 

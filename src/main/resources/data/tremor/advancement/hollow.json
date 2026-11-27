@@ -1,0 +1,20 @@
+{
+  "parent": "tremor:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:rooted_dirt"
+    },
+    "title": {
+      "translate": "advancements.tremor.hollow.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.hollow.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "awakening": {
+      "trigger": "tremor:awakening"
+    }
+  }
+}

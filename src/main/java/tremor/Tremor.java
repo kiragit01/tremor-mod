@@ -56,6 +56,7 @@ public final class Tremor {
         tremor.hollow.HollowEntities.register(modBus);
         tremor.fluid.TremorFluids.register(modBus);
         tremor.item.TremorItems.register(modBus);
+        tremor.advancement.TremorTriggers.register(modBus); // the moments the hints (advancements) open at
         // A dispenser shoots resonance arrows ringing (a modded arrow is not one it knows by itself).
         modBus.addListener((net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent event) -> event.enqueueWork(() ->
                 net.minecraft.world.level.block.DispenserBlock.registerProjectileBehavior(

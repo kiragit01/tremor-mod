@@ -219,6 +219,7 @@ public final class Ritual {
             }
         }
         PacketDistributor.sendToPlayer(player, new TremorRitualPayload(true));
+        tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.RITUAL, player);
         tremor.sound.TrialCues.ritualHush(player);
         Tremor.LOGGER.info("Ritual: called for {} at {} {} by {} shards; {} tremors will rise",
                 player.getGameProfile().getName(), (int) player.getX(), (int) player.getZ(), shards,

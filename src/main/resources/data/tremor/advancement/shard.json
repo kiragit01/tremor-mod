@@ -1,0 +1,29 @@
+{
+  "parent": "tremor:hollow",
+  "display": {
+    "icon": {
+      "id": "tremor:tremor_shard"
+    },
+    "title": {
+      "translate": "advancements.tremor.shard.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.shard.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "has_shard": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "tremor:tremor_shard"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

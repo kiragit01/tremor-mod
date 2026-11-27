@@ -1,0 +1,258 @@
+# The mod's advancements (the hints; the owner, 2026-11-26/27): each granted by its real event where a script can
+# bring it about, its toast and chat line seen; then the tab in both languages, the tree and a hovered hint each.
+# A tremor near (the root); an Awakening (the hollow); a shard, the helmet, a thumper given; a lair on the hints'
+# test bed (seed 21, mouth 545 101 610): walked into from its entrance (the lair), its heart touched (the raid),
+# the raid run by command (a tentacle), the node taken (the escape), stood still until the lair closes (caught,
+# the wasteland); the lair reset, raided again and left with the node (out); the Depth, the belly's shore, the
+# ritual by their commands.
+# Frames: t_ the toasts as they come; e_/r_ the tab in English and Russian, its tree, then each hint hovered.
+# Most grants come the tick their command runs, sooner than a waitfor after it starts: each is its chat line in the
+# report ("has made the advancement [...]", "reached the goal", "completed the challenge"), 15 of them.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=advancements.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule announceAdvancements true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd advancement revoke @s from tremor:root
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd tp @s 600.5 101 600.5 0 10
+hud on
+wait 40
+log --- the root: a tremor near
+cmd tremor spawn 600 100 625
+wait 50
+screenshot t_root
+cmd tremor despawn all
+wait 20
+log --- the hints ahead, readable before they open (the root alone)
+probe advancements
+wait 10
+screenshot e_tree_root
+probe advancements-hollow
+wait 10
+screenshot e_ahead_hollow
+probe advancements-raid
+wait 10
+screenshot e_ahead_raid
+probe close
+wait 10
+log --- the hollow: an Awakening begins
+cmd tremor awaken
+wait 40
+screenshot t_hollow
+cmd tremor awaken stop
+wait 60
+log --- things in hand
+cmd give @s tremor:tremor_shard
+wait 20
+cmd give @s tremor:resonant_helmet
+wait 20
+cmd give @s tremor:thumper
+wait 20
+cmd clear @s
+wait 120
+log --- the lair: walked into its mouth
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tremor worldlair go entrance
+wait 20
+lookat lair in
+press forward
+wait 80
+release
+lookat lair off
+screenshot t_lair
+log --- the raid: its heart touched
+cmd tremor worldlair go
+wait 60
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 30
+screenshot t_escape
+log --- caught: stood still as the lair closes
+waitfor 2400 \[Caught by the Lair\]
+wait 60
+screenshot t_caught
+cmd tremor wasteland leave
+wait 100
+log --- out with the node: the lair reset, raided again, its mouth reached with the node
+cmd tremor worldlair reset
+wait 40
+cmd tremor worldlair go
+wait 60
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 10
+cmd tremor worldlair go mouth
+wait 40
+screenshot t_out
+wait 100
+log --- the Depth
+cmd tremor depth enter
+waitfor 300 \[Down into the Depth\]
+wait 30
+screenshot t_depth
+cmd tremor depth leave
+wait 100
+log --- the belly's shore
+cmd tremor belly ending
+waitfor 900 \[The Belly's Shore\]
+wait 30
+screenshot t_shore
+cmd tremor belly ending leave
+wait 200
+log --- the ritual of shards
+cmd tp @s 600.5 101 600.5
+wait 20
+cmd tremor ritual
+wait 40
+screenshot t_ritual
+cmd tremor ritual stop
+wait 60
+log --- the tab in English
+probe advancements
+wait 10
+screenshot e_tree
+probe advancements-root
+wait 10
+screenshot e_root
+probe advancements-hollow
+wait 10
+screenshot e_hollow
+probe advancements-shard
+wait 10
+screenshot e_shard
+probe advancements-resonant_helmet
+wait 10
+screenshot e_resonant_helmet
+probe advancements-ritual
+wait 10
+screenshot e_ritual
+probe advancements-lair
+wait 10
+screenshot e_lair
+probe advancements-raid
+wait 10
+screenshot e_raid
+probe advancements-tentacle
+wait 10
+screenshot e_tentacle
+probe advancements-escape
+wait 10
+screenshot e_escape
+probe advancements-out
+wait 10
+screenshot e_out
+probe advancements-trap
+wait 10
+screenshot e_trap
+probe advancements-caught
+wait 10
+screenshot e_caught
+probe advancements-wasteland
+wait 10
+screenshot e_wasteland
+probe advancements-depth
+wait 10
+screenshot e_depth
+probe advancements-shore
+wait 10
+screenshot e_shore
+probe close
+log --- the tab in Russian
+probe lang-ru_ru
+wait 300
+probe advancements
+wait 10
+screenshot r_tree
+probe advancements-root
+wait 10
+screenshot r_root
+probe advancements-hollow
+wait 10
+screenshot r_hollow
+probe advancements-shard
+wait 10
+screenshot r_shard
+probe advancements-resonant_helmet
+wait 10
+screenshot r_resonant_helmet
+probe advancements-ritual
+wait 10
+screenshot r_ritual
+probe advancements-lair
+wait 10
+screenshot r_lair
+probe advancements-raid
+wait 10
+screenshot r_raid
+probe advancements-tentacle
+wait 10
+screenshot r_tentacle
+probe advancements-escape
+wait 10
+screenshot r_escape
+probe advancements-out
+wait 10
+screenshot r_out
+probe advancements-trap
+wait 10
+screenshot r_trap
+probe advancements-caught
+wait 10
+screenshot r_caught
+probe advancements-wasteland
+wait 10
+screenshot r_wasteland
+probe advancements-depth
+wait 10
+screenshot r_depth
+probe advancements-shore
+wait 10
+screenshot r_shore
+probe close
+probe lang-en_us
+wait 300
+quit

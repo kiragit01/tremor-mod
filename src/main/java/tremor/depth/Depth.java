@@ -943,6 +943,7 @@ public final class Depth {
                     player.setDeltaMovement(Vec3.ZERO);
                     player.resetFallDistance();
                     breathe(player);
+                    tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.DEPTH, player);
                     if (e.direct) {
                         // A run at the hole starts whole, whatever the last run left of the player.
                         player.setHealth(player.getMaxHealth());

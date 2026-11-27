@@ -1,0 +1,20 @@
+{
+  "parent": "tremor:shard",
+  "display": {
+    "icon": {
+      "id": "minecraft:black_candle"
+    },
+    "title": {
+      "translate": "advancements.tremor.ritual.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.ritual.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "ritual": {
+      "trigger": "tremor:ritual"
+    }
+  }
+}

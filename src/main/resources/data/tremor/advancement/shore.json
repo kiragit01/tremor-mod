@@ -1,0 +1,20 @@
+{
+  "parent": "tremor:depth",
+  "display": {
+    "icon": {
+      "id": "tremor:belly_lure"
+    },
+    "title": {
+      "translate": "advancements.tremor.shore.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.shore.description"
+    },
+    "frame": "goal"
+  },
+  "criteria": {
+    "shore": {
+      "trigger": "tremor:shore"
+    }
+  }
+}
