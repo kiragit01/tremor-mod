@@ -69,13 +69,12 @@ public final class WorldLairData extends SavedData {
     private final List<Lair> lairs = new ArrayList<>();
     private int lastId;
     /**
-     * Who a lair of this world put into the trial, and which lair (a win there gives them its node), and who won theirs
+     * Who a lair of this world put into the trial (which lair, carrying its node or not), and who won theirs carrying it
      * and is owed the node once home ({@code WorldLairs#trialOver}, {@code WorldLairs#reward}): kept with the world, so
      * a restart between the win and coming home keeps the node owed, and another world opened in the same game never
      * sees them. The overworld's data holds them.
      */
-    final java.util.Map<java.util.UUID, Integer> caught = new java.util.HashMap<>();
-    final java.util.Set<java.util.UUID> owed = new java.util.HashSet<>();
+    final tremor.core.lair.LairClaims claims = new tremor.core.lair.LairClaims();
 
     static WorldLairData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(FACTORY, NAME);
@@ -137,15 +136,16 @@ public final class WorldLairData extends SavedData {
         }
         tag.put("lairs", list);
         ListTag taken = new ListTag();
-        caught.forEach((player, lair) -> {
+        claims.claims().forEach((player, claim) -> {
             CompoundTag t = new CompoundTag();
             t.putUUID("player", player);
-            t.putInt("lair", lair);
+            t.putInt("lair", claim.lair());
+            t.putBoolean("carried", claim.carried());
             taken.add(t);
         });
         tag.put("caught", taken);
         ListTag due = new ListTag();
-        owed.forEach(player -> due.add(net.minecraft.nbt.NbtUtils.createUUID(player)));
+        claims.owed().forEach(player -> due.add(net.minecraft.nbt.NbtUtils.createUUID(player)));
         tag.put("owed", due);
         return tag;
     }
@@ -185,10 +185,11 @@ public final class WorldLairData extends SavedData {
         }
         for (Tag raw : tag.getList("caught", Tag.TAG_COMPOUND)) {
             CompoundTag t = (CompoundTag) raw;
-            data.caught.put(t.getUUID("player"), t.getInt("lair"));
+            // Kept without it for a day before the owner's «Только нёсшему»: those were all the node's carriers.
+            data.claims.caught(t.getUUID("player"), t.getInt("lair"), !t.contains("carried") || t.getBoolean("carried"));
         }
         for (Tag raw : tag.getList("owed", Tag.TAG_INT_ARRAY)) {
-            data.owed.add(net.minecraft.nbt.NbtUtils.loadUUID(raw));
+            data.claims.owed().add(net.minecraft.nbt.NbtUtils.loadUUID(raw));
         }
         return data;
     }

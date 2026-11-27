@@ -3135,11 +3135,12 @@ public final class WorldLairs {
         boolean taken = tremor.wasteland.Wasteland.enter(player, null, true);
         TAKING.remove(player.getUUID());
         if (taken) {
+            // Only the one who carried the node gets it on a win (the owner, 2026-11-28: «Только нёсшему»).
             WorldLairData data = trialData(level.getServer());
-            data.caught.put(player.getUUID(), lair.id);
+            data.claims.caught(player.getUUID(), lair.id, had);
             data.setDirty();
-            Tremor.LOGGER.info("Lair #{}: {} is caught ({}); the trial takes them", lair.id,
-                    player.getGameProfile().getName(), why);
+            Tremor.LOGGER.info("Lair #{}: {} is caught ({}){}; the trial takes them", lair.id,
+                    player.getGameProfile().getName(), why, had ? " with the node" : ", the node not on them");
             status(level, "worldlair: CAUGHT");
         } else {
             if (had) {
@@ -3219,17 +3220,20 @@ public final class WorldLairs {
         }
     }
 
-    /** The run of {@code player} in the trial is over: taken there by a lair and {@code won}, a node waits for them. */
+    /**
+     * The run of {@code player} in the trial is over: taken there by a lair carrying its node and {@code won}, a node
+     * waits for them ({@link tremor.core.lair.LairClaims}).
+     */
     public static void trialOver(ServerPlayer player, boolean won) {
         WorldLairData data = trialData(player.server);
-        Integer id = data.caught.remove(player.getUUID());
-        if (id != null) {
+        tremor.core.lair.LairClaims.Claim claim = data.claims.over(player.getUUID(), won);
+        if (claim != null) {
             data.setDirty();
         }
-        if (id != null && won) {
-            data.owed.add(player.getUUID());
-            Tremor.LOGGER.info("Lair #{}: {} won the trial it took them into: the node is theirs", id,
-                    player.getGameProfile().getName());
+        if (claim != null && won) {
+            Tremor.LOGGER.info(claim.carried() ? "Lair #{}: {} won the trial it took them into: the node is theirs"
+                    : "Lair #{}: {} won the trial it took them into, but did not carry its node: nothing owed",
+                    claim.lair(), player.getGameProfile().getName());
         }
     }
 
@@ -3241,7 +3245,7 @@ public final class WorldLairs {
      */
     private static void reward(net.minecraft.server.MinecraftServer server) {
         WorldLairData data = trialData(server);
-        boolean changed = data.owed.removeIf(id -> {
+        boolean changed = data.claims.owed().removeIf(id -> {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null || !player.isAlive() || inTrial(player)) {
                 return false;
@@ -3250,13 +3254,13 @@ public final class WorldLairs {
             Tremor.LOGGER.info("World lairs: {} is home and has the node", player.getGameProfile().getName());
             return true;
         });
-        changed |= data.caught.entrySet().removeIf(e -> {
+        changed |= data.claims.claims().entrySet().removeIf(e -> {
             ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
             if (player == null || inTrial(player) || tremor.depth.TrialRuns.of(player) != null) {
                 return false;
             }
-            Tremor.LOGGER.info("Lair #{}: {} is home with no win of the trial it took them into: nothing owed", e.getValue(),
-                    player.getGameProfile().getName());
+            Tremor.LOGGER.info("Lair #{}: {} is home with no win of the trial it took them into: nothing owed",
+                    e.getValue().lair(), player.getGameProfile().getName());
             return true;
         });
         if (changed) {
@@ -3836,9 +3840,9 @@ public final class WorldLairs {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         trialOver(player, won);
         WorldLairData data = trialData(player.server);
-        String text = "Trial over (" + (won ? "won" : "lost") + "): " + data.caught.size() + " caught by lairs, "
-                + data.owed.size() + " owed a node" + (data.owed.contains(player.getUUID()) ? ", " + player.getGameProfile()
-                .getName() + " among them" : "");
+        String text = "Trial over (" + (won ? "won" : "lost") + "): " + data.claims.claims().size() + " caught by lairs, "
+                + data.claims.owed().size() + " owed a node" + (data.claims.owes(player.getUUID()) ? ", "
+                + player.getGameProfile().getName() + " among them" : "");
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
     }
