@@ -22,7 +22,7 @@ import tremor.spawn.SpawnPauses;
 
 /**
  * Per-dimension saved state ({@code data/tremor.dat} of the dimension): its entities (SPEC 4; several since 1.1.0,
- * one for each part of the world where players are, {@code spawn.spacing} apart), the counter their instance numbers
+ * one for each part of the world where players are, {@code spawn.distanceBetween} apart), the counter their instance numbers
  * come from, which only ever grows so clients can tell a respawned entity from the old one, and where the natural
  * spawn pauses ({@link SpawnPauses}): around where a naturally spawned entity left (SPEC 11) and where one went deep
  * after an Awakening (the long cooldown of SPEC 9). A save of before 1.1.0 (one entity, pauses without a place) is

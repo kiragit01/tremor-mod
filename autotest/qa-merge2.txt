@@ -30,7 +30,7 @@ cmd effect give @s minecraft:regeneration 99999 2 true
 cmd effect give @s minecraft:saturation 99999 0 true
 cmd clear @s
 hud off
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 log --- j: four tremors round the player at 300 -900, set hunting
 cmd tp @s 300.5 201.0 -900.5 180 10
 cmd gamemode survival

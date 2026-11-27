@@ -641,9 +641,9 @@ public final class TremorConfig {
         public final ModConfigSpec.IntValue maxY;
         public final ModConfigSpec.IntValue attempts;
         public final ModConfigSpec.IntValue cooldownSeconds;
-        public final ModConfigSpec.IntValue spacing;
+        public final ModConfigSpec.IntValue distanceBetween;
         public final ModConfigSpec.IntValue maxEntities;
-        public final ModConfigSpec.IntValue crowdDistance;
+        public final ModConfigSpec.IntValue giveWayDistance;
         public final ModConfigSpec.IntValue graceSeconds;
         public final ModConfigSpec.IntValue protectionRadius;
         public final ModConfigSpec.BooleanValue allowPeaceful;
@@ -709,16 +709,18 @@ public final class TremorConfig {
             cooldownSeconds = b.comment("No natural spawn within 500 blocks of where a naturally spawned entity left,",
                             "for this long after (seconds)")
                     .translation(KEY + "spawn.cooldownSeconds").defineInRange("cooldownSeconds", 600, 0, 86400);
-            spacing = b.comment("None appears by itself within this distance (blocks) of another one, and a command",
-                            "spawn this near another replaces it; 0 = off: several may be about together")
-                    .translation(KEY + "spawn.spacing").defineInRange("spacing", 0, 0, 100000);
+            // was spacing until 2.0: files of 1.4 hold 500 under that key, it is dropped on load and all get 0
+            distanceBetween = b.comment("None appears by itself within this distance (blocks) of another one, and a",
+                            "command spawn this near another replaces it; 0 = off: several may be about together")
+                    .translation(KEY + "spawn.distanceBetween").defineInRange("distanceBetween", 0, 0, 100000);
             maxEntities = b.comment("At most this many entities appear by themselves in a dimension at once (1: one",
                             "for the whole dimension, as before 1.1.0)")
                     .translation(KEY + "spawn.maxEntities").defineInRange("maxEntities", 4, 1, 64);
-            crowdDistance = b.comment("Two entities that come this near each other (blocks, horizontally) do not stay",
+            // was crowdDistance until 2.0: files of 1.4 hold 100 under that key, it is dropped on load and all get 0
+            giveWayDistance = b.comment("Two entities that come this near each other (blocks, horizontally) do not stay",
                             "so: the calmer one gives way, turning away, calming down and sinking into the ground;",
                             "0 = off")
-                    .translation(KEY + "spawn.crowdDistance").defineInRange("crowdDistance", 0, 0, 10000);
+                    .translation(KEY + "spawn.giveWayDistance").defineInRange("giveWayDistance", 0, 0, 10000);
             graceSeconds = b.comment("A player's first spawn check comes this long after the player enters the",
                             "dimension: joining, the server starting, changing dimension (seconds)")
                     .translation(KEY + "spawn.graceSeconds").defineInRange("graceSeconds", 60, 0, 3600);
@@ -962,8 +964,8 @@ public final class TremorConfig {
             swallowTicks = b.comment("How long the hill rises under the rooted player before the screen goes dark",
                             "(ticks)")
                     .translation(KEY + "awakening.swallowTicks").defineInRange("swallowTicks", 50, 1, 600);
-            cooldownSeconds = b.comment("After an Awakening the entity has gone deep: no natural spawn within",
-                            "spawn.spacing of it for this long (seconds)")
+            cooldownSeconds = b.comment("After an Awakening the entity has gone deep: no natural spawn within 500",
+                            "blocks of it for this long (seconds)")
                     .translation(KEY + "awakening.cooldownSeconds")
                     .defineInRange("cooldownSeconds", 3600, 0, 604800);
             emergeTicks = b.comment("After a victory: how long the hill at the swallow point rises (the first fifth)",

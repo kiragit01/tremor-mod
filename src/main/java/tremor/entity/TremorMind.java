@@ -1053,7 +1053,7 @@ final class TremorMind {
     }
 
     /**
-     * Another entity came too near ({@code spawn.crowdDistance}, {@link TremorManager}): this one gives way. As when
+     * Another entity came too near ({@code spawn.giveWayDistance}, {@link TremorManager}): this one gives way. As when
      * leaving, it drops what it was after, hears nothing more and strikes nobody, and the ground sighs; it turns away
      * from {@code other} (entity number {@code instance}) and hurries off, its bump going down over
      * {@value #YIELD_SECONDS} s until it is under the ground, and is gone. Not saved as such: one saved meanwhile is

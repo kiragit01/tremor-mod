@@ -6,7 +6,7 @@ import java.util.function.BiPredicate;
 
 /**
  * Entities do not stay near each other (there is one for each part of the world where players are,
- * {@code spawn.spacing} apart): of two that come within {@code spawn.crowdDistance} of each other (horizontally), one
+ * {@code spawn.distanceBetween} apart): of two that come within {@code spawn.giveWayDistance} of each other (horizontally), one
  * gives way, turning away, calming and sinking into the ground ({@code tremor.entity.TremorMind#yieldTo}). The one that
  * stays is one held by something else (an Awakening took it, a frenzy drives it, its brain is off, it follows a
  * command); else the angrier one, then a command's before a natural one, then the older. One leaving already counts no

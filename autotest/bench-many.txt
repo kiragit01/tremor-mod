@@ -25,7 +25,7 @@ cmd kill @e[type=minecraft:item]
 
 config client:render.maxDeformedBlocks 20000
 config spawn.maxEntities 64
-config spawn.spacing 0
+config spawn.distanceBetween 0
 hud off
 fps 260
 wait 40

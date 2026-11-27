@@ -19,7 +19,7 @@ cmd fill 260 194 -940 340 199 -840 minecraft:stone
 cmd fill 260 200 -940 340 200 -840 minecraft:grass_block
 cmd fill 260 201 -940 340 240 -840 minecraft:air
 config ambush.enabled false
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 cmd effect give @s minecraft:night_vision 99999 0 true
 cmd clear @s
 log --- the column: node in the ground, thumper on it, geophone on top

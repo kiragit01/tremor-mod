@@ -23,7 +23,7 @@ cmd fill 280 194 -940 360 199 -860 minecraft:stone
 cmd fill 280 200 -940 360 200 -860 minecraft:grass_block
 cmd fill 280 201 -940 360 240 -860 minecraft:air
 config ambush.enabled false
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 cmd effect give @s minecraft:night_vision 99999 0 true
 cmd fill 330 201 -906 346 206 -894 minecraft:stone
 cmd fill 330 201 -900 344 202 -900 minecraft:air

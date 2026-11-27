@@ -24,7 +24,7 @@ cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
 cmd fill 240 201 -960 360 230 -840 minecraft:air
 config ambush.enabled false
 config spawn.baseChance 0
-config spawn.crowdDistance 0
+config spawn.giveWayDistance 0
 config awakening.craterRadius 0
 config awakening.lethal false
 config awakening.buildupSeconds 600

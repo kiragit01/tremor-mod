@@ -54,7 +54,7 @@ import java.util.function.Supplier;
  * {@code /tremor ...} debug commands (SPEC 14.1), op level 2. A dimension may have several entities (one for each part
  * of the world where players are); the commands act on the one nearest to where they run:
  * <ul>
- *   <li>{@code spawn [pos]} (in place of an entity within {@code spawn.spacing} of the place, else one more),
+ *   <li>{@code spawn [pos]} (in place of an entity within {@code spawn.distanceBetween} of the place, else one more),
  *   {@code spawn natural} (a natural spawn for the player at once, SPEC 11), {@code despawn [all]},
  *   {@code goto [pos]} (without a position: the block looked at, else the feet; heard sounds do
  *   not replace it until it is reached), {@code stop} (forget the target, goto or sound), {@code info} (also the
@@ -728,7 +728,7 @@ public final class TremorCommands {
 
     /**
      * {@code /tremor spawn [pos [add]]}: a tremor at the block (looked at, by default), in place of the nearest one
-     * within {@code spawn.spacing}; with {@code add}, one more whatever is near (the debug probe's Alt+click).
+     * within {@code spawn.distanceBetween}; with {@code add}, one more whatever is near (the debug probe's Alt+click).
      */
     private static int spawn(CommandContext<CommandSourceStack> ctx, BlockPos requested, boolean replace)
             throws CommandSyntaxException {
