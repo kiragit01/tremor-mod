@@ -23,11 +23,13 @@ public final class LairWeb {
      * cords in the creases and the strands widening by them), are thickened by a heart by FLOOR_SHARE and never less
      * than FLOOR_LEAST of a heart's own place anywhere, by {@link #floor}: 0 as before 2026-11-23 (as the walls), 1 as
      * since (the owner, 2026-11-23: its floors bare in places; 2026-11-27: the floor meant, by the heart above all,
-     * not the roof), 2 to 4 thicker, for the owner to choose from (a dev switch, {@code probe floor-<n>}).
+     * not the roof), 2 to 4 thicker (a dev switch, {@code probe floor-<n>}), 5 the thickest by the heart, as 4, falling
+     * off from it to 1's least far from it (the owner, 2026-11-27: «густота в логове мне нравится как "самая густая".
+     * но везде в остальном "новая по умолчанию"... от узла должно уходить вот много»).
      */
-    private static final double[] FLOOR_SHARE = {0.5, 0.5, 1, 3, 6}, FLOOR_LEAST = {0, 0.25, 0.3, 0.5, 0.7};
+    private static final double[] FLOOR_SHARE = {0.5, 0.5, 1, 3, 6, 6}, FLOOR_LEAST = {0, 0.25, 0.3, 0.5, 0.7, 0.25};
     /** Which of the floors' strengths is laid ({@link #FLOOR_SHARE}); the client and the server in one game alike. */
-    public static volatile int floor = 1;
+    public static volatile int floor = 5;
     /**
      * Farther than this from the heart (blocks, straight) a heart thickens a floor less than its least however its
      * ways run (a way is never shorter than 0.99 of the straight line): only nearer are its ways walked, round it

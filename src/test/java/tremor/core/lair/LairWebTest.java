@@ -21,12 +21,13 @@ class LairWebTest {
     @Test
     void theFloorUnderFootIsWebbedAsItsClientsDrawIt() {
         try {
-            for (int floor : new int[]{1, 0, 2, 3, 4}) { // today's floor, as before 23.11, the thicker ones (LairWeb.floor)
+            // The default (thickest by the heart, falling off), as before 23.11, since 23.11, the thicker ones.
+            for (int floor : new int[]{5, 0, 1, 2, 3, 4}) {
                 LairWeb.floor = floor;
-                floorsAsDrawn(floor == 1 ? new long[]{21, 2, 7} : new long[]{21});
+                floorsAsDrawn(floor == 5 ? new long[]{21, 2, 7} : new long[]{21});
             }
         } finally {
-            LairWeb.floor = 1;
+            LairWeb.floor = 5;
         }
     }
 
