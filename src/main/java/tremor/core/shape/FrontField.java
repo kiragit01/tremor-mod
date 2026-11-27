@@ -828,23 +828,38 @@ public final class FrontField implements GroundField {
         return height * hills * alive * profile * rise;
     }
 
-    /** The shore of this scene's pool. */
-    private Shore shore() {
-        Shore s = lastShore;
-        if (s == null || s.seed != seed) {
-            lastShore = s = new Shore(seed);
+    /** The shore of this scene's pool, looked up once a frame ({@link #SHORES}). */
+    Shore shore() {
+        Shore s = shore;
+        if (s == null) {
+            shore = s = SHORES.computeIfAbsent(seed, Shore::new);
         }
         return s;
     }
 
-    /** The last scene's shore: it is the same every frame, and takes a while to work out. */
-    private static volatile Shore lastShore;
+    /** This frame's shore, once asked for; null before. */
+    private Shore shore;
+
+    /**
+     * The scenes' shores by their seeds: each is the same every frame and takes a while to work out. One kept for the
+     * last scene asked about was thrown away and worked out again at every turn between two scenes at once: two runs
+     * of the trial on a server, or on a world opened to LAN whose own client draws one of them (the server thread and
+     * the render thread taking turns). The few asked about last are kept.
+     */
+    private static final java.util.Map<Long, Shore> SHORES = java.util.Collections.synchronizedMap(
+            new java.util.LinkedHashMap<>(16, 0.75f, true) {
+                @Override
+                protected boolean removeEldestEntry(java.util.Map.Entry<Long, Shore> eldest) {
+                    return size() > SHORES_KEPT;
+                }
+            });
+    private static final int SHORES_KEPT = 8;
 
     /**
      * The shore of a scene's pool, slice by slice of the circle round the hole ({@link #slice}): how far the oil
      * reaches, and the ring's hills there, all hashed by the scene's seed and none of it changing while it lasts.
      */
-    private static final class Shore {
+    static final class Shore {
         static final int SLICES = 2048;
         /** In a slice: the oil's edge, the ring's line beyond it, its widths inside and outside, its hills' heights. */
         static final int EDGE = 0, LINE = 1, IN = 2, OUT = 3, HILLS = 4, WATCHERS = 5, VALUES = 6;
