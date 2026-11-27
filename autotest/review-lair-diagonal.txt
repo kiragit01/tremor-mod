@@ -1,0 +1,85 @@
+# proto/review-lair: finger 3 of the test lair's grip (corner -1 -1, four points) struck from its corner's diagonal
+# (648.5 52 629.5), an iron pickaxe, three strokes a point at each point's gash: all twelve land (the game log: points 1
+# to 4 of 4 of finger 3, then "finger 3 of the grip breaks away"), and nothing touches the heart behind it (from here the
+# lower points have the heart and its stalk behind them; the test runner's held attack mined those until it asked the
+# game's click event as the game's own held attack does).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-lair-diagonal.txt -Ptremor_autotest_timeout=1500 -Ptremor_autotest_fresh=true
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tp @s 648.5 52 629.5 facing 650.6 53.8 631.6
+wait 20
+cmd tremor worldlair crack
+wait 30
+lookat 650.893 55.231 631.893
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 20
+lookat 650.577 54.520 631.577
+wait 6
+screenshot p2
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 20
+lookat 650.417 53.503 631.417
+wait 6
+screenshot p3
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 20
+lookat 650.354 52.453 631.354
+wait 6
+screenshot p4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 30
+quit
