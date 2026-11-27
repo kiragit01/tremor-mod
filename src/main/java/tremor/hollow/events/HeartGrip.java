@@ -67,6 +67,7 @@ final class HeartGrip extends Placed {
         Random random = new Random(ways.seed ^ heart.asLong());
         List<long[]> cords = new ArrayList<>();
         List<Long> hosts = new ArrayList<>();
+        List<Integer> boilSteps = new ArrayList<>();
         for (int i = path.size() - 2; i >= Math.max(1, path.size() - WITHIN) && cords.size() < want; i--) {
             BlockPos cell = path.get(i);
             Direction heading = Ways.step(path.get(i), path.get(i + 1));
@@ -82,6 +83,7 @@ final class HeartGrip extends Placed {
                 if (faces != null && faces.length <= 16) {
                     cords.add(faces);
                     hosts.add(host);
+                    boilSteps.add(i);
                     break;
                 }
             }
@@ -112,6 +114,7 @@ final class HeartGrip extends Placed {
                 event.sense = boil.getBoundingBox().getCenter();
             }
             event.points.put("boil" + (k + 1), boil.getBoundingBox().getCenter());
+            event.steps.put("boil" + (k + 1), boilSteps.get(k));
         }
         event.path = path;
         event.senseStep = event.answerStep = path.size() - 1;
