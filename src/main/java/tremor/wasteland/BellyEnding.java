@@ -1274,7 +1274,7 @@ public final class BellyEnding {
         if (e.m.lair && allUp && e.ticks >= Math.max(STAIN_AT + 40, e.m.lastRiseEnd) + HOME_HOLD) {
             Tremor.LOGGER.info("belly ending: done, on the lair's shore");
             status(player, "DONE");
-            events.remove(e.run.id);
+            end(e, player.server, false);
             return;
         }
         if (allUp && e.m.homeRecede < 0 && e.m.homeStain >= 0
@@ -1287,7 +1287,7 @@ public final class BellyEnding {
         if (e.m.homeRecede >= 0 && level.getGameTime() >= e.m.homeRecede + HOME_RECEDE) {
             Tremor.LOGGER.info("belly ending: done, the ground whole");
             status(player, "DONE");
-            events.remove(e.run.id);
+            end(e, player.server, false);
         }
     }
 
