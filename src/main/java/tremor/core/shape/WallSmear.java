@@ -9,22 +9,23 @@ import tremor.core.noise.PerlinNoise;
  * плоскими пикселями, типа там повышенная плотность которая образовала этот плотный переход»). Given the cells it
  * gathers round: the faces of rock open to the air near them ({@link #faces}), and on each such face the texels
  * smeared, on the face's 16-texel grid as {@link SwallowBlots} lays it ({@link #face}): all but whole by the cells,
- * thinning out into the bare rock one to four blocks off them, how far by a slow noise (far on one wall, near on the
+ * thinning out into the bare rock one to three blocks off them, how far by a slow noise (far on one wall, near on the
  * next), in blots drawn out along the way, holes in it, drops and flecks flung past it; in three tones (darker at its
- * fringe, mottled lighter where it is dense) and as thick as a texel or two where it is densest, for a raised look
- * (drawn flat, nothing else is lost). One field over every face, so that it runs on over their edges and round their
- * corners; never a ring or an even front. Plain Java, and the same for the same cells and seed: drawing it is the
- * caller's.
+ * fringe, mottled lighter where it is dense) and as thick as a texel or two where it is densest, by the cells, for a
+ * raised look (drawn flat, nothing else is lost). One field over every face, so that it runs on over their edges and
+ * round their corners; never a ring or an even front. Plain Java, and the same for the same cells and seed: drawing it
+ * is the caller's.
  */
 public final class WallSmear {
     /** A texel's tone: bare, the darker flesh of the smear's fringe, the flesh, the lighter flesh. */
     public static final byte NONE = -1, DARK = 0, FLESH = 1, LIGHT = 2;
     /**
      * How far it spreads from the nearest of its cells, at least and up to this much more by a slow noise: half of
-     * the rock is smeared a block and a half off them where it spreads least, three where most; flecks fly a block or
-     * so farther.
+     * the rock is smeared a block off them where it spreads least, a block and a half where most; flecks fly a block
+     * or so farther. (Twice as far, seen in the game on 2026-11-27, it filled a tunnel two wide from four blocks off
+     * and the plug it gathers round was lost in it.)
      */
-    static final double SPREAD = 0.7, SPREAD_MORE = 0.8;
+    static final double SPREAD = 0.45, SPREAD_MORE = 0.35;
     /** The step to each side, by Direction ordinal: down, up, north, south, west, east. */
     private static final int[] DX = {0, 0, 0, 0, -1, 1}, DY = {-1, 1, 0, 0, 0, 0}, DZ = {0, 0, -1, 1, 0, 0};
     /** The axes of its noise, turned off the world's grid, on which the faces lie: unturned it went in squares. */
@@ -117,13 +118,13 @@ public final class WallSmear {
                 d = 0.2; // a fleck flung farther
             }
             from[c] = (float) near;
-            thick[c] = (byte) (d > 1 && near < 0.9 ? 2 : d > 0.75 && near < 1.6 ? 1 : 0);
+            thick[c] = (byte) (d > 1.05 && near < 0.35 ? 2 : d > 0.8 && near < 0.8 ? 1 : 0);
             if (d <= 0) {
                 tone[c] = NONE;
                 continue;
             }
             double n = unit(seed ^ 0x5EA4, tx, ty, tz);
-            tone[c] = d <= 0.15 ? DARK : d > 0.6 ? (n > 0.75 ? LIGHT : FLESH) : n < 0.2 ? DARK : FLESH;
+            tone[c] = d <= 0.15 ? DARK : d > 0.7 ? (n > 0.85 ? LIGHT : FLESH) : n < 0.2 ? DARK : FLESH;
             any = true;
         }
         return any;
