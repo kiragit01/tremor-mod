@@ -339,11 +339,6 @@ public final class ProbeTool {
                 if (what.startsWith("skip-")) { // the skip button held still at a fill, for stills
                     return tremor.client.depth.SkipButton.dev(what.substring("skip-".length()));
                 }
-                if (what.equals("web-today") || what.equals("web-a") || what.equals("web-b")) { // the strands' laying
-                    tremor.core.shape.WebTexels.strands = what.equals("web-a") ? 1 : what.equals("web-b") ? 2 : 0;
-                    tremor.client.lair.WorldLairClient.layVeinsAgain();
-                    return "probe: the web's strands " + what.substring("web-".length());
-                }
                 if (what.startsWith("web-edge-")) { // the web's rectangles drawn out past a face's edges, or not
                     tremor.client.lair.LairVeins.edgeless = what.endsWith("off");
                     tremor.client.lair.WorldLairClient.layVeinsAgain();

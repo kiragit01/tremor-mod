@@ -26,14 +26,8 @@ class LairWebTest {
                 LairWeb.floor = floor;
                 floorsAsDrawn(floor == 5 ? new long[]{21, 2, 7} : new long[]{21});
             }
-            LairWeb.floor = 5;
-            for (int strands : new int[]{1, 2}) { // the strands' variants for the owner (WebTexels.strands)
-                WebTexels.strands = strands;
-                floorsAsDrawn(new long[]{21});
-            }
         } finally {
             LairWeb.floor = 5;
-            WebTexels.strands = 0;
         }
     }
 
