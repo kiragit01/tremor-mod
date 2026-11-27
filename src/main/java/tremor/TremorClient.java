@@ -80,6 +80,7 @@ public final class TremorClient {
         game.addListener(ClientBlackout::onRespawn);
         game.addListener(ClientBlackout::onLoggingOut);
         game.addListener(tremor.client.awakening.ClientAwakening::onLoggingOut);
+        game.addListener(tremor.client.awakening.ClientPuddles::onLoggingOut);
         game.addListener(tremor.client.hollow.ClientHollow::onLoggingOut);
         game.addListener(tremor.client.hollow.ClientHollow::onClientTick);
         // Lowest priority: the root's part is taken out of the view after other mods changed it.

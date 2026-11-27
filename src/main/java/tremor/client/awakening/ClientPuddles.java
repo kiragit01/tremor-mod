@@ -2,6 +2,7 @@ package tremor.client.awakening;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import tremor.network.TremorPuddlePayload;
 
 import java.util.ArrayList;
@@ -28,6 +29,15 @@ public final class ClientPuddles {
 
     public static void accept(TremorPuddlePayload payload) {
         PUDDLES.put(payload.id(), payload);
+    }
+
+    /**
+     * Forgets them all: one its player left the game in, never told its end, went on lifting them toward its height
+     * and darkening their eyes below it in the next world they joined, as long as that world's time was short of its
+     * start and {@link #FORGET}.
+     */
+    public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        PUDDLES.clear();
     }
 
     /** The puddles known in this level, dropping those drawn back. */
