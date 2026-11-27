@@ -880,6 +880,15 @@ public final class WorldLairs {
                     continue;
                 }
                 tick(level, lair, live, now);
+                if (now % 20 == 0 && !lair.spent) {
+                    // Whoever is in its ways has found it: the raid's hint opens, before its heart is touched.
+                    for (ServerPlayer player : level.players()) {
+                        if (about(lair, shape, player.getX(), player.getZ(), 2)
+                                && level(lair, shape, player.getX(), player.getY(), player.getZ(), 2) != Integer.MIN_VALUE) {
+                            tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.LAIR, player);
+                        }
+                    }
+                }
                 if (now % 10 == 0 && lair.formed && !lair.spent) {
                     // What grows in the black round its mouth withers, as on the home lair's (the owner, 2026-11-22).
                     if (live.stain == null) {
@@ -1201,6 +1210,9 @@ public final class WorldLairs {
                 + " or lava dried, {} sources of it gone, {} of its walls it poured in by sealed)", lair.id,
                 player.getGameProfile().getName(), live.fingers.size(), live.placed.size(), cleared, dried[0], dried[1],
                 dried[2]);
+        List<ServerPlayer> in = party(level, lair, live);
+        in.add(player); // whoever touched it, from wherever
+        in.forEach(p -> tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.RAID, p));
         status(level, "worldlair: RAID");
     }
 
@@ -1821,6 +1833,9 @@ public final class WorldLairs {
         level.playSound(null, foot, tremor.sound.TremorSounds.GRIP_TEAR.get(), SoundSource.HOSTILE, 1.6F, 0.8F);
         level.playSound(null, foot, tremor.sound.TremorSounds.RUMBLE.get(), SoundSource.HOSTILE, 1.0F, 0.7F);
         Tremor.LOGGER.info("Lair #{}: finger {} of the grip breaks away from the heart", lair.id, f + 1);
+        // The escape's hint opens before the node falls out.
+        party(level, lair, live).forEach(p -> tremor.advancement.TremorTriggers.fire(
+                tremor.advancement.TremorTriggers.TENTACLE, p));
     }
 
     /**
@@ -2042,6 +2057,7 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{}: {} takes the node; the lair flinches (its {} sleepers clench and sink), its closing "
                 + "sets out in {} s", lair.id, player.getGameProfile().getName(), all.size(),
                 tremor.core.lair.Closing.SET_OUT / 20.0);
+        tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.ESCAPE, player);
         status(level, "worldlair: ESCAPE");
     }
 
@@ -2504,6 +2520,9 @@ public final class WorldLairs {
                     player.getGameProfile().getName(), holds(player, lair.id) ? "the node" : "nothing",
                     bowl ? "in the mouth's bowl" : way >= shape.route.size() - 4 ? "at the mouth" : String.format(Locale.ROOT, "under the sky at %.0f %.0f %.0f",
                             player.getX(), player.getY(), player.getZ()), (now - live.escapeAt) / 20);
+            if (holds(player, lair.id)) {
+                tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.OUT, player);
+            }
             status(level, "worldlair: OUT");
             if (behind(level, lair, live, player) < Integer.MAX_VALUE) {
                 // The owner, 2026-11-21: by the last one out of it; the faster closing to the mouth once nobody is in it.

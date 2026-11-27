@@ -245,6 +245,27 @@ public final class TremorManager {
             if (level.getGameTime() % CROWD_INTERVAL == 0) {
                 crowd(runtimes(level));
             }
+            if (level.getGameTime() % 20 == 0) {
+                heard(level);
+            }
+        }
+    }
+
+    /** A tremor is heard (its rustle carries this far, blocks) or seen: the advancements' first hint opens. */
+    static final double HEARD = 40;
+
+    private static void heard(ServerLevel level) {
+        for (TremorRuntime runtime : runtimes(level)) {
+            TremorEntity entity = runtime.entity();
+            if (entity == null) {
+                continue;
+            }
+            Vec3 at = entity.crawler().position();
+            for (ServerPlayer player : level.players()) {
+                if (!player.isSpectator() && player.distanceToSqr(at.x(), at.y(), at.z()) <= HEARD * HEARD) {
+                    tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.TREMOR_NEAR, player);
+                }
+            }
         }
     }
 

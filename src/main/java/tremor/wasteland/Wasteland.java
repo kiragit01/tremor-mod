@@ -403,6 +403,11 @@ public final class Wasteland {
         tremor.lair.Lairs.taken(player, toDepth); // a pool of oil stays where they were taken
         tremor.sound.TrialCues.taken(player); // the ground is heard swallowing them
         blackout(player, true, FADE_IN_TICKS);
+        // The hints open under the black: the plain's calm comes before its wave, time to read them.
+        if (tremor.lair.WorldLairs.taking(player)) {
+            tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.CAUGHT, player);
+        }
+        tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.WASTELAND, player);
         return true;
     }
 

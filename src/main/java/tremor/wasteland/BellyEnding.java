@@ -730,6 +730,7 @@ public final class BellyEnding {
         }
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
+        tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.SHORE, player);
         PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.SHORE, e.holeX + 0.5,
                 WastelandScene.TOP + 1, e.holeZ + 0.5, level.getGameTime() - 40));
         e.waiting.addAll(Belly.mobsOf(player.server, player.getUUID()));
