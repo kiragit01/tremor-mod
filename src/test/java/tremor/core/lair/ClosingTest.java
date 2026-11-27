@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 class ClosingTest {
     /** A way like the filmed lair's: the heart cave's door at 13, the descent from 169, out at 228. */
     private static final int FOOT = 13, DESCENT = 169, OUT = 228;
+    /** The closing's full pace on the way and up the descent (points a tick): {@code WorldLairs.CLOSE_SPEED, CLIMB_SPEED}. */
+    private static final double CLOSE = 0.23, CLIMB = 0.19;
 
     /**
      * A runner 5 s from the heart cave's door at a run when the node is taken (round the socket, as in the filmed lair),
@@ -26,7 +28,7 @@ class ClosingTest {
             }
             int at = pos < 0 ? LairShape.HEART : (int) (FOOT + pos);
             if (tick >= Closing.SET_OUT) {
-                front = Closing.step(front, at, tick - Closing.SET_OUT, front >= DESCENT ? 0.14 : 0.17, phase);
+                front = Closing.step(front, at, tick - Closing.SET_OUT, front >= DESCENT ? CLIMB : CLOSE, phase);
             }
             if (Closing.caught(front, at, FOOT)) {
                 return new double[]{tick, least, flattest};
@@ -48,9 +50,12 @@ class ClosingTest {
         for (double phase = 0; phase < 6.3; phase += 0.5) {
             double[] r = run(10, 0.25, Integer.MAX_VALUE, 0, phase);
             assertEquals(-1, r[0], "out, phase " + phase);
-            assertTrue(r[1] >= Closing.NEAR - 0.5, "never nearer than its surges' gap: " + r[1]);
+            // A point under it at most: its own pace carries it on while the runner's point (a whole one) waits.
+            assertTrue(r[1] >= Closing.NEAR - 1, "never nearer than its surges' gap: " + r[1]);
             assertTrue(r[2] <= 5 * 20, "never long at its farthest: " + r[2] + " ticks");
-            assertEquals(-1, run(10, 0.2, Integer.MAX_VALUE, 0, phase)[0], "a steady walk gets out too");
+            // The owner, 2026-11-27: run as fast as one can, not stroll. A walk along the test bed's way made 3.3 points
+            // a second (a sprint with its jumps 5 to 5.3): even 4 is taken.
+            assertTrue(run(10, 0.2, Integer.MAX_VALUE, 0, phase)[0] > 0, "a steady walk is taken, phase " + phase);
         }
     }
 
@@ -71,19 +76,19 @@ class ClosingTest {
         double front = FOOT - Closing.RUN_UP;
         int t = 0;
         for (; t < Closing.CROSS; t++) {
-            front = Closing.step(front, LairShape.HEART, t, 0.17, 1);
+            front = Closing.step(front, LairShape.HEART, t, CLOSE, 1);
         }
         assertEquals(FOOT, front, 1e-6, "at the door once it has crossed the heart cave's floor");
         for (; t < Closing.CROSS + 20; t++) {
-            front = Closing.step(front, LairShape.HEART, t, 0.17, 1);
+            front = Closing.step(front, LairShape.HEART, t, CLOSE, 1);
         }
         double first = front - FOOT;
-        assertTrue(first < 0.7, "its first second at the door: a crawl, " + first);
+        assertTrue(first < 4 * CLOSE, "its first second at the door: a crawl, " + first);
         double before = front;
         for (; t < Closing.CROSS + Closing.RAMP; t++) {
-            front = Closing.step(front, LairShape.HEART, t, 0.17, 1);
+            front = Closing.step(front, LairShape.HEART, t, CLOSE, 1);
         }
-        assertTrue(Closing.step(front, LairShape.HEART, t, 0.17, 1) - front > 0.16, "full pace after the ramp");
+        assertTrue(Closing.step(front, LairShape.HEART, t, CLOSE, 1) - front > CLOSE - 0.01, "full pace after the ramp");
         assertTrue(front - before > 4 * first, "it gathers speed");
         assertTrue(Closing.SET_OUT >= 40 && Closing.SET_OUT <= 60, "two or three seconds after the node is taken");
     }
@@ -232,7 +237,7 @@ class ClosingTest {
             double z = shape.heart.z + 0.5 + 2.5 * (shape.heart.z - door[2]) / Math.max(1, Math.hypot(shape.heart.x - door[0], shape.heart.z - door[2]));
             for (int tick = 0; tick < Closing.SET_OUT + Closing.CROSS; tick++) {
                 if (tick >= Closing.SET_OUT) {
-                    front = Closing.step(front, LairShape.HEART, tick - Closing.SET_OUT, 0.17, 1);
+                    front = Closing.step(front, LairShape.HEART, tick - Closing.SET_OUT, CLOSE, 1);
                 }
                 double dx = door[0] + 0.5 - x, dz = door[2] + 0.5 - z, d = Math.hypot(dx, dz);
                 if (d < 0.5) {

@@ -1863,11 +1863,13 @@ public final class WorldLairs {
     // ---- the node and the way out ----
 
     /**
-     * The closing's full pace along the way out (points a tick: 3.4 blocks a second, a run keeps ahead of it), slower
-     * up the descent where the runner climbs; how it sets out, gathers speed, surges and keeps behind its runner is
-     * {@link tremor.core.lair.Closing}'s.
+     * The closing's full pace along the way out (points a tick: 4.6 blocks a second; the owner, 2026-11-27: at least a
+     * walk's, a little above, so a player runs as fast as they can), slower up the descent where the runner climbs. On
+     * the test bed a walk along the way made 3.1 to 3.4 points a second and is taken in about 15 s; a sprint that jumps
+     * its steps made 5 to 5.3 and keeps ahead of it; one that bumps into every step (4.2) is taken too. How it sets
+     * out, gathers speed, surges and keeps behind its runner is {@link tremor.core.lair.Closing}'s.
      */
-    static final double CLOSE_SPEED = 0.17, CLIMB_SPEED = 0.14;
+    static final double CLOSE_SPEED = 0.23, CLIMB_SPEED = 0.19;
     /** No more cells than this close in a tick (in a cave the closing slows to what that allows). */
     static final int CLOSE_CELLS = 28;
     /**
