@@ -4115,7 +4115,8 @@ public final class WorldLairs {
             slide.shown().discard();
             return true;
         });
-        WAITING.clear();
+        // Its own cells only: clearing them all left another lair closing meanwhile with holes in its closing.
+        WAITING.removeIf(w -> w.level == level && box.contains(net.minecraft.world.phys.Vec3.atCenterOf(w.pos)));
         int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
         for (Map.Entry<Long, Integer> e : live.shape.air.entrySet()) {
             int[] c = LairShape.cell(e.getKey());
