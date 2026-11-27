@@ -235,6 +235,16 @@ public final class WorldLairs {
 
     public static void register(IEventBus game) {
         game.addListener(WorldLairs::onServerTick);
+        // The whole tick, from the first thing in it to the last ({@code worldlair cost}): vanilla's own count of a
+        // tick (tick query) ends before ServerTickEvent.Post, so it never sees the lairs.
+        game.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ServerTickEvent.Pre.class,
+                event -> tickBegan = System.nanoTime());
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ServerTickEvent.Post.class, event -> {
+            long took = System.nanoTime() - tickBegan;
+            tickSum += took;
+            tickMost = Math.max(tickMost, took);
+            ticksCounted++;
+        });
         game.addListener(WorldLairs::onServerStopped);
         game.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload event) -> WAITING.removeIf(
                 w -> w.level == event.getLevel()));
@@ -799,7 +809,19 @@ public final class WorldLairs {
 
     // ---- the tick ----
 
+    /** The server's whole ticks and the lairs' own part of them since last asked ({@code /tremor worldlair cost}). */
+    private static long tickBegan, tickSum, tickMost, lairSum, lairMost;
+    private static int ticksCounted;
+
     private static void onServerTick(ServerTickEvent.Post event) {
+        long began = System.nanoTime();
+        tickLairs(event);
+        long took = System.nanoTime() - began;
+        lairSum += took;
+        lairMost = Math.max(lairMost, took);
+    }
+
+    private static void tickLairs(ServerTickEvent.Post event) {
         slides();
         forming();
         if (event.getServer().getTickCount() % 20 == 0) {
@@ -3654,7 +3676,21 @@ public final class WorldLairs {
                                 .executes(ctx -> standIn(ctx, true))
                                 .then(Commands.literal("die").executes(ctx -> standIn(ctx, false)))))
                 .then(Commands.literal("list").executes(WorldLairs::list))
+                .then(Commands.literal("cost").executes(WorldLairs::cost))
                 .then(Commands.literal("clear").executes(WorldLairs::clear));
+    }
+
+    /** The server's whole ticks and the lairs' part of them since last asked, for measurements; counted anew. */
+    private static int cost(CommandContext<CommandSourceStack> ctx) {
+        int n = Math.max(1, ticksCounted);
+        String text = String.format(Locale.ROOT, "Server ticks %d: whole %.2f ms mean, %.2f ms longest; the lairs' part "
+                + "%.2f ms mean, %.2f ms longest", ticksCounted, tickSum / 1e6 / n, tickMost / 1e6, lairSum / 1e6 / n,
+                lairMost / 1e6);
+        tickSum = tickMost = lairSum = lairMost = 0;
+        ticksCounted = 0;
+        Tremor.LOGGER.info(text);
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     /** A lair near the player: forced into whatever ground is there, or ({@code natural}) only as one forms by itself. */
