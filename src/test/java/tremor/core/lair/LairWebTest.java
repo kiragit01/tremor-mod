@@ -34,6 +34,7 @@ class LairWebTest {
     private static void floorsAsDrawn(long[] seeds) {
         for (long seed : seeds) {
             LairShape shape = new LairShape(seed, 5, 5, 2, 3);
+            LairWeb.walked(shape); // the server walks the heart's ways on a worker, answering nothing near it till then
             PathMap.Cells air = shape::air;
             int[] h = shape.heartAt;
             PathMap heart = PathMap.walk(air, shape.min[0] - 1, shape.min[1] - 1, shape.min[2] - 1, shape.max[0] + 1,
@@ -69,6 +70,7 @@ class LairWebTest {
     @Test
     void aFootIsOnTheWebOnlyWhereATexelOfItLies() {
         LairShape shape = new LairShape(21, 5, 5, 2, 3);
+        LairWeb.walked(shape);
         assertEquals(0, LairWeb.under(shape, shape.max[0] + 5, 0, 0).length, "not in the lair: no floor of it");
         int checked = 0;
         for (long key : shape.air.keySet()) {
