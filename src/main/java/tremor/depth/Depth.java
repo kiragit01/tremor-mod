@@ -229,6 +229,9 @@ public final class Depth {
         int layTicks;
         /** The chunks the route's pieces were built in, held by {@link Depth#ROUTE_TICKET} until the run is put away. */
         final java.util.Set<Long> routeChunks = new java.util.HashSet<>();
+        /** A run at the hole being built under its black: the player's eyes as they arrived, where its lamp floats
+         * from once the wall is there to float clear of; null otherwise. */
+        Vec3 lampFrom;
         /** Whether its route waited for another run's build (logged once). */
         boolean waitedTurn;
         /** Lights this run built that the lantern must never take (the hole's). */
@@ -943,8 +946,10 @@ public final class Depth {
         holdFloating(e);
         switch (e.phase) {
             case ENTERING -> {
-                if (e.ticks == FADE_IN_TICKS && e.play && e.direct && !TrialRuns.build(e.run)) {
-                    e.ticks--; // a run at the hole is built at once: under its black until no other run builds
+                if (e.ticks == FADE_IN_TICKS && e.play && e.direct && (!TrialRuns.build(e.run) || puttingAway(e.run))) {
+                    // A run at the hole is built under its black: once no other run builds, and its slot's last run
+                    // (a totem's restart: this very run) is all put away.
+                    e.ticks--;
                     break;
                 }
                 if (e.ticks == FADE_IN_TICKS) {
@@ -967,21 +972,33 @@ public final class Depth {
                         player.setHealth(player.getMaxHealth());
                         player.getFoodData().setFoodLevel(20);
                     }
-                    // In play the route, the wall and the tunnels are laid when the chase begins (layRoute).
+                    // In play the route, the wall and the tunnels are laid when the chase begins (layRoute). A run at
+                    // the hole has them all at once, built under its black a share a tick (in one tick it held the
+                    // server 360-415 ms), the light waiting for them; its lamp floats once the wall stands.
                     if (e.play && e.direct) {
-                        long built = System.nanoTime();
-                        buildShelters(e, level);
-                        buildWall(e, level);
-                        buildTunnels(e, level);
-                        TrialRuns.built(e.run);
-                        Tremor.LOGGER.info("depth: the run at the hole built at once in {} ms, {} blocks", String.format(
-                                java.util.Locale.ROOT, "%.1f", (System.nanoTime() - built) / 1e6), e.built.size());
+                        e.laying.addAll(shelterPieces(e, level, 1));
+                        e.laying.addAll(wallPieces(e, level));
+                        e.laying.addAll(tunnelPieces(e, level));
+                        ticket(e, level, e.laying);
+                        e.lampFrom = player.getEyePosition();
+                    } else {
+                        floatLamp(e, player, level, player.getEyePosition());
                     }
-                    floatLamp(e, player, level);
                     send(e, player);
                     if (e.play && e.direct) {
                         sendHunt(e, player);
                     }
+                    break;
+                }
+                if (!e.laying.isEmpty()) {
+                    lay(e, level, BLACK_NANOS);
+                }
+                if (e.lampFrom != null && e.laying.isEmpty()) {
+                    floatLamp(e, player, level, e.lampFrom);
+                    e.lampFrom = null;
+                }
+                if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS && (!e.laying.isEmpty() || e.lampFrom != null)) {
+                    e.ticks--; // the black held until the run at the hole stands whole
                 } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
                     blackout(player, false, FADE_OUT_TICKS);
                     e.phase = Phase.INSIDE;
@@ -1034,7 +1051,7 @@ public final class Depth {
                     }
                 }
                 if (!e.laying.isEmpty() && !laidNow) { // the laying's tick has had its share: the pieces from the next
-                    lay(e, level);
+                    lay(e, level, LAY_NANOS);
                 }
                 if (e.play && !e.direct && e.inTunnels < 0 && e.phase == Phase.INSIDE) {
                     bends(e, player, level);
@@ -1307,30 +1324,13 @@ public final class Depth {
         // Mid-scene, so a few milliseconds a tick (it stalled the server 2 to 5 s at once): the first shelter now, whole,
         // as it is the one coming out of the fog; the rest, each piece whole, beyond sight, in the route's order.
         buildShelter(e, level, 1);
-        for (int i = 2; i <= DepthRoute.SHELTERS; i++) {
-            int n = i;
-            BlockPos o = BlockPos.containing(e.route.x(i), e.route.y(i), e.route.z(i));
-            java.util.Set<Long> near = new java.util.HashSet<>();
-            for (int dx = -8; dx <= 8; dx += 16) {
-                for (int dz = -8; dz <= 8; dz += 16) {
-                    near.add(net.minecraft.world.level.ChunkPos.asLong((o.getX() + dx) >> 4, (o.getZ() + dz) >> 4));
-                }
-            }
-            e.laying.add(new Piece(near, () -> buildShelter(e, level, n)));
-        }
+        e.laying.addAll(shelterPieces(e, level, 2));
         e.laying.addAll(wallPieces(e, level));
         e.laying.addAll(tunnelPieces(e, level));
-        // Their chunks load meanwhile, off the tick (a piece in a chunk not yet there waited a second and more for it).
-        java.util.Set<Long> chunks = new java.util.HashSet<>();
-        e.laying.forEach(piece -> chunks.addAll(piece.chunks()));
-        for (long chunk : chunks) {
-            net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(chunk);
-            level.getChunkSource().addRegionTicket(ROUTE_TICKET, at, 0, at);
-        }
-        e.routeChunks.addAll(chunks);
+        int chunks = ticket(e, level, e.laying);
         sendHunt(e, player);
         Tremor.LOGGER.info("depth: the route laid in {} ms, {} pieces to come in {} chunks", String.format(
-                java.util.Locale.ROOT, "%.1f", (System.nanoTime() - laid) / 1e6), e.laying.size(), chunks.size());
+                java.util.Locale.ROOT, "%.1f", (System.nanoTime() - laid) / 1e6), e.laying.size(), chunks);
         Tremor.LOGGER.info("depth: the route laid from {} {} {} toward yaw {}", String.format(java.util.Locale.ROOT, "%.1f", e.routeX),
                 String.format(java.util.Locale.ROOT, "%.1f", e.routeY), String.format(java.util.Locale.ROOT, "%.1f", e.routeZ),
                 String.format(java.util.Locale.ROOT, "%.0f", Math.toDegrees(e.routeYaw)));
@@ -1643,16 +1643,6 @@ public final class Depth {
     /** How far down the shelters' chains run (y): a little over the floor, far out of sight. */
     static final int CHAIN_BOTTOM = 4;
 
-    /**
-     * Builds the route's shelters ({@link DepthShelter}) under the black of arrival, so none appears in sight. Written
-     * without neighbour updates, so the water round them stays as it is and never flows into the pockets.
-     */
-    private static void buildShelters(Event e, ServerLevel level) {
-        for (int i = 1; i <= DepthRoute.SHELTERS; i++) {
-            buildShelter(e, level, i);
-        }
-    }
-
     /** A piece of the route's building and the chunks it sets blocks in, which must be there before it is built. */
     record Piece(java.util.Set<Long> chunks, Runnable work) {
     }
@@ -1670,10 +1660,10 @@ public final class Depth {
      * The route's work left over from {@link #layRoute}: as much as {@link #LAY_NANOS} allows this tick, in order, each
      * piece once its chunks have loaded.
      */
-    private static void lay(Event e, ServerLevel level) {
+    private static void lay(Event e, ServerLevel level, long nanos) {
         long t0 = System.nanoTime();
         e.layTicks++;
-        while (!e.laying.isEmpty() && System.nanoTime() - t0 < LAY_NANOS) {
+        while (!e.laying.isEmpty() && System.nanoTime() - t0 < nanos) {
             for (long c : e.laying.peek().chunks()) {
                 if (level.getChunkSource().getChunkNow(net.minecraft.world.level.ChunkPos.getX(c),
                         net.minecraft.world.level.ChunkPos.getZ(c)) == null) {
@@ -1708,6 +1698,41 @@ public final class Depth {
 
     /** Server time the route's building may take a tick ({@link #lay}), as the belly's ending's forming takes. */
     static final long LAY_NANOS = 8_000_000;
+    /** And a run at the hole's under its black (as the belly's shore is built under its own): it is all there by the
+     * time the black would lift (some 20 ticks of it). */
+    static final long BLACK_NANOS = 20_000_000;
+
+    /** Shelters {@code from} to the last as pieces of the route's building, each whole, with the chunks round it. */
+    private static java.util.List<Piece> shelterPieces(Event e, ServerLevel level, int from) {
+        java.util.List<Piece> pieces = new java.util.ArrayList<>();
+        for (int i = from; i <= DepthRoute.SHELTERS; i++) {
+            int n = i;
+            BlockPos o = BlockPos.containing(e.route.x(i), e.route.y(i), e.route.z(i));
+            java.util.Set<Long> near = new java.util.HashSet<>();
+            for (int dx = -8; dx <= 8; dx += 16) {
+                for (int dz = -8; dz <= 8; dz += 16) {
+                    near.add(net.minecraft.world.level.ChunkPos.asLong((o.getX() + dx) >> 4, (o.getZ() + dz) >> 4));
+                }
+            }
+            pieces.add(new Piece(near, () -> buildShelter(e, level, n)));
+        }
+        return pieces;
+    }
+
+    /**
+     * The chunks of {@code pieces} held for the run ({@link #ROUTE_TICKET}) so they load meanwhile, off the tick (a
+     * piece in a chunk not yet there waited a second and more for it); how many.
+     */
+    private static int ticket(Event e, ServerLevel level, java.util.Collection<Piece> pieces) {
+        java.util.Set<Long> chunks = new java.util.HashSet<>();
+        pieces.forEach(piece -> chunks.addAll(piece.chunks()));
+        for (long chunk : chunks) {
+            net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(chunk);
+            level.getChunkSource().addRegionTicket(ROUTE_TICKET, at, 0, at);
+        }
+        e.routeChunks.addAll(chunks);
+        return chunks.size();
+    }
     /** Cells of the wall or the tunnels set in one piece of that work. */
     static final int LAY_PIECE = 256;
 
@@ -1768,14 +1793,9 @@ public final class Depth {
     /** The wall's stones: rough and dark. */
     private static final Block[] WALL = {Blocks.COBBLED_DEEPSLATE, Blocks.DEEPSLATE, Blocks.BLACKSTONE};
     /**
-     * Builds the wall at the route's end ({@link DepthWall}) under the black of arrival: its face square across the
-     * last leg's way, the hole's mouth at the route's last point.
+     * The wall at the route's end ({@link DepthWall}) as pieces of {@link #LAY_PIECE} cells, in order: its face square
+     * across the last leg's way, the hole's mouth at the route's last point.
      */
-    private static void buildWall(Event e, ServerLevel level) {
-        wallPieces(e, level).forEach(piece -> piece.work().run());
-    }
-
-    /** {@link #buildWall} as pieces of {@link #LAY_PIECE} cells, in order. */
     private static java.util.List<Piece> wallPieces(Event e, ServerLevel level) {
         java.util.List<int[]> cells = DepthWall.cells(e.seed, visibility);
         int[] n = DepthWall.facing(e.route);
@@ -1892,15 +1912,10 @@ public final class Depth {
     }
 
     /**
-     * Builds the tunnels behind the hole ({@link DepthTunnels}) under the black of arrival: their water, air and lights,
-     * and the shell of rock round them wherever there is open water (the wall's own stones stay as they are, its
-     * hole's light too, and the block closing the hole is opened).
+     * The tunnels behind the hole ({@link DepthTunnels}) as pieces, their cells {@link #LAY_PIECE} at a time, then
+     * their lights and things: their water, air and lights, and the shell of rock round them wherever there is open
+     * water (the wall's own stones stay as they are, its hole's light too, and the block closing the hole is opened).
      */
-    private static void buildTunnels(Event e, ServerLevel level) {
-        tunnelPieces(e, level).forEach(piece -> piece.work().run());
-    }
-
-    /** {@link #buildTunnels} as pieces: its cells {@link #LAY_PIECE} at a time, then its lights and things. */
     private static java.util.List<Piece> tunnelPieces(Event e, ServerLevel level) {
         java.util.List<Map.Entry<Long, Integer>> cells = new java.util.ArrayList<>(e.tunnels().cells().entrySet());
         java.util.List<Piece> pieces = new java.util.ArrayList<>();
@@ -2887,7 +2902,7 @@ public final class Depth {
      * The plain lamp as the player arrives: not given, but floating lit in the water a few blocks in front of where they
      * look, an item they swim to and pick up as any other (its glow the first thing seen in the dark).
      */
-    private static void floatLamp(Event e, ServerPlayer player, ServerLevel level) {
+    private static void floatLamp(Event e, ServerPlayer player, ServerLevel level, Vec3 eye) {
         // One plain lamp per player per run: an arrival made again (a totem's restart) while the player still carries
         // the first, or while it floats, floats no second one.
         if (player.getInventory().contains(new net.minecraft.world.item.ItemStack(tremor.item.TremorItems.LAMP.get()))
@@ -2895,7 +2910,7 @@ public final class Depth {
             Tremor.LOGGER.info("depth: the player has the plain lamp already, none floated");
             return;
         }
-        Vec3 eye = player.getEyePosition(), look = player.getLookAngle();
+        Vec3 look = player.getLookAngle();
         Vec3 flat = new Vec3(look.x, 0, look.z).lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : new Vec3(look.x, 0, look.z).normalize();
         if (e.direct) {
             // At the hole it floats beside the start, off to the side of the way in (swimming into the hole for it
