@@ -58,7 +58,7 @@ wait 70
 every 2 f1_
 wait 24
 cmd tremor hollow events glideto 1 boil1 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil1
 wait 3
 hold attack 2
@@ -69,7 +69,7 @@ hold attack 2
 wait 6
 wait 8
 cmd tremor hollow events glideto 1 boil2 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil2
 wait 3
 hold attack 2
@@ -80,7 +80,7 @@ hold attack 2
 wait 6
 wait 8
 cmd tremor hollow events glideto 1 boil3 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil3
 wait 3
 hold attack 2
@@ -91,7 +91,7 @@ hold attack 2
 wait 6
 wait 8
 cmd tremor hollow events glideto 1 boil4 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil4
 wait 3
 hold attack 2
@@ -139,7 +139,7 @@ wait 70
 every 2 f2_
 wait 24
 cmd tremor hollow events glideto 1 boil1 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil1
 wait 3
 hold attack 2
@@ -150,7 +150,7 @@ hold attack 2
 wait 6
 wait 8
 cmd tremor hollow events glideto 1 boil2 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil2
 wait 3
 hold attack 2
@@ -161,7 +161,7 @@ hold attack 2
 wait 6
 wait 8
 cmd tremor hollow events glideto 1 boil3 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil3
 wait 3
 hold attack 2
@@ -172,7 +172,7 @@ hold attack 2
 wait 6
 wait 8
 cmd tremor hollow events glideto 1 boil4 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil4
 wait 3
 hold attack 2
@@ -220,7 +220,7 @@ wait 70
 every 2 f3_
 wait 24
 cmd tremor hollow events glideto 1 boil1 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil1
 wait 3
 hold attack 2
@@ -231,7 +231,7 @@ hold attack 2
 wait 6
 wait 8
 cmd tremor hollow events glideto 1 boil2 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil2
 wait 3
 hold attack 2
@@ -242,7 +242,7 @@ hold attack 2
 wait 6
 wait 8
 cmd tremor hollow events glideto 1 boil3 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil3
 wait 3
 hold attack 2
@@ -253,7 +253,7 @@ hold attack 2
 wait 6
 wait 8
 cmd tremor hollow events glideto 1 boil4 0
-wait 26
+wait 56
 cmd tremor hollow events face 1 boil4
 wait 3
 hold attack 2
