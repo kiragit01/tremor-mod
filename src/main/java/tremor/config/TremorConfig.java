@@ -1429,7 +1429,7 @@ public final class TremorConfig {
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
-            gripEnding = b.comment("How a finger of the grip on a world lair's heart ends once it is broken away: petrify:",
+            gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",
                             "whips back and is dragged slowly down into its root, the floor round it tearing up and",
