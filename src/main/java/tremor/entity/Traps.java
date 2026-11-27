@@ -25,6 +25,7 @@ import tremor.Tremor;
 import tremor.block.NodeBlock;
 import tremor.block.NodeBlockEntity;
 import tremor.block.TremorBlocks;
+import tremor.config.TremorConfig;
 import tremor.core.behavior.Stage;
 import tremor.core.behavior.TrapRules;
 import tremor.core.graph.SurfaceGraph;
@@ -43,8 +44,8 @@ import java.util.Map;
  * it is gone), a merged one has one tremor torn off it (its hill shrinks by one), a huge one breaks the thumper, which
  * goes into the belly. What comes out of a node (a spill, a burst) rises out of the ground round it, angry. A node
  * carried nearly full hums, and tremors hear whoever carries it; one who dies with it bursts it there. Nothing of a pull
- * is saved: one under way when the world is saved comes back as the tremor (the node has it counted already). Server
- * thread only.
+ * is saved: one under way when the world is saved comes back as the tremor (the node has it counted already). A server
+ * switches the catching off ({@code items.trap}): every strike then goes into the ground. Server thread only.
  */
 public final class Traps {
     /** A strike is this loud (a door is 14, an explosion 20). */
@@ -79,8 +80,8 @@ public final class Traps {
     public static void struck(ServerLevel level, BlockPos thumper) {
         BlockPos at = thumper.below();
         VibrationListener.lure(level, at, "thumper", LOUDNESS, "thumper");
-        if (!(level.getBlockEntity(at) instanceof NodeBlockEntity node)) {
-            return; // into the ground
+        if (!TremorConfig.COMMON.trap.get() || !(level.getBlockEntity(at) instanceof NodeBlockEntity node)) {
+            return; // into the ground (the trap switched off by the server catches nothing)
         }
         TremorRuntime key = pressed(level, at);
         if (key == null) {

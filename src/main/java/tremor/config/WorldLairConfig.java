@@ -30,7 +30,8 @@ public final class WorldLairConfig {
                         "the one who breaks it takes the node and runs out as the lair closes")
                 .translation(KEY).push("worldLair");
         enabled = b.comment("Whether lairs come in the world by themselves: with the world's generation, and by chance",
-                        "if chance is above 0 (the commands make them all the same)")
+                        "if chance is above 0 (the commands make them all the same). Off: no new ones, in new chunks",
+                        "nor near players; those already in the world (in chunks generated before) stay and live on")
                 .translation(KEY + ".enabled").define("enabled", true);
         checkMinutes = b.comment("How often each player in the overworld is looked at for a lair to form near them",
                         "(minutes of game time)")
