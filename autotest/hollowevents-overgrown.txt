@@ -1,7 +1,8 @@
 # proto/hollowevents, event 1: the overgrown passage laid by the events' pool in a real hollow (the default world, seed 1337, real terrain: the hollow entered on the surface where spreadplayers puts the player). The pool is
 # forced to lay only this event; events tells where it lies. A plug of flesh, and two to four small boils on the
-# walls, the floor and the roof of the way's last six steps before it, each burst by one or two blows, a wandering web
-# cord from each to the plug's rim; it opens with the last. Stills in the hollow's own light (survival, the HUD on, the
+# walls, the floor and the roof of the way's last nine steps before it, each at its own distance back, each burst by
+# one or two blows, a wandering web cord from each to the plug's rim; it opens with the last. Three hollows: the plug
+# held by 2, then 3, then 4 boils (events boils <n>; the frames and stills of each prefixed by its number). Stills in the hollow's own light (survival, the HUD on, the
 # screen clean, each after standing 3.5 s): s_sense (2 steps before the first boil, facing the plug: the boils and their
 # cords coming together on it), s_answer (3 steps before the plug). The film (f_, a frame every 2 ticks, the screen
 # clean): from before the boils, to each in turn along the way, its blows, then the plug withering open, through.
@@ -30,7 +31,8 @@ cmd clear @s
 cmd effect clear @s
 cmd tremor belly clear
 cmd tremor hollow events force overgrown
-log --- hollow 1 of 2
+log --- hollow 1 of 3
+cmd tremor hollow events boils 2
 cmd tremor hollow enter
 wait 140
 waitchunks
@@ -40,6 +42,7 @@ cmd tremor hollow events
 wait 60
 waitchunks
 cmd gamerule sendCommandFeedback false
+wait 160
 log --- 1. stills
 cmd tremor hollow events go 1 sense 2
 cmd tremor hollow events face 1 answer
@@ -109,7 +112,8 @@ cmd tremor hollow leave
 wait 60
 waitchunks
 cmd gamemode survival
-log --- hollow 2 of 2
+log --- hollow 2 of 3
+cmd tremor hollow events boils 3
 cmd tremor hollow enter
 wait 140
 waitchunks
@@ -119,6 +123,7 @@ cmd tremor hollow events
 wait 60
 waitchunks
 cmd gamerule sendCommandFeedback false
+wait 160
 log --- 1. stills
 cmd tremor hollow events go 1 sense 2
 cmd tremor hollow events face 1 answer
@@ -132,6 +137,87 @@ cmd tremor hollow events go 1 sense 3
 cmd tremor hollow events face 1 answer
 wait 70
 every 2 f2_
+wait 24
+cmd tremor hollow events glideto 1 boil1 0
+wait 26
+cmd tremor hollow events face 1 boil1
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil1
+wait 3
+hold attack 2
+wait 6
+wait 8
+cmd tremor hollow events glideto 1 boil2 0
+wait 26
+cmd tremor hollow events face 1 boil2
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil2
+wait 3
+hold attack 2
+wait 6
+wait 8
+cmd tremor hollow events glideto 1 boil3 0
+wait 26
+cmd tremor hollow events face 1 boil3
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil3
+wait 3
+hold attack 2
+wait 6
+wait 8
+cmd tremor hollow events glideto 1 boil4 0
+wait 26
+cmd tremor hollow events face 1 boil4
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 boil4
+wait 3
+hold attack 2
+wait 6
+wait 8
+wait 50
+cmd tremor hollow events glideto 1 past 0
+wait 50
+every 0 -
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+log --- hollow 3 of 3
+cmd tremor hollow events boils 4
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd gamerule sendCommandFeedback false
+wait 160
+log --- 1. stills
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s3_sense
+cmd tremor hollow events go 1 answer 3
+wait 70
+screenshot s3_answer
+log --- 2. the film
+cmd tremor hollow events go 1 sense 3
+cmd tremor hollow events face 1 answer
+wait 70
+every 2 f3_
 wait 24
 cmd tremor hollow events glideto 1 boil1 0
 wait 26

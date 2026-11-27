@@ -16,8 +16,9 @@ import tremor.hollow.parts.SurfacePath;
 
 /**
  * Event 1, the overgrown passage: a plug of flesh shuts a tunnel of the way, the rock round it smeared with its flesh,
- * and {@value #FEWEST} to {@value #MOST} smaller boils sit on the rock of the way's last steps before it, on different
- * planes (walls, the floor, the roof), each within a stroke's reach and its rock kept from being built over, each burst
+ * and {@value #FEWEST} to {@value #MOST} smaller boils sit on the rock of the way's last steps before it, each at its own
+ * distance back from it and on different planes (walls, the floor, the roof), each within a stroke's reach from the way
+ * and its rock kept from being built over, each burst
  * by one or two blows; a web cord runs from each to the plug's rim, wandering over the rock and across planes as a
  * living thing grows. With the last boil burst and its slack run home, the plug withers open, for good. (The owner,
  * 2026-11-27, on the first version: «выглядит как просто дверь с кнопкой а не живой организм ... провод идёт ровно по
@@ -26,8 +27,14 @@ import tremor.hollow.parts.SurfacePath;
  * ({@link HollowPart#BUD}, {@link HollowPart#PLUG}). Server thread.
  */
 final class Overgrown extends Placed {
-    /** The boils lie on the rock round the way's last this many steps before its plug. */
-    static final int BACK = 6;
+    /**
+     * The boils lie on the rock round the way's last this many steps before its plug, each at its own distance back
+     * (the owner, 2026-11-27: «и на разной дистанции чтобы тоже хаотичность ощущалась»): the steps are cut into as many
+     * bands as there are boils, near to far, and each boil is taken from its own band.
+     */
+    static final int BACK = 9;
+    /** A test's count of boils for the next plugs (2 to 4), or null: drawn ({@code /tremor hollow events boils}). */
+    static Integer forcedBoils;
     /** As many boils as this at the fewest and the most, each burst by this many blows at the most. */
     static final int FEWEST = 2, MOST = 4, BLOWS = 2;
     /** A boil this much smaller than the parts' own. */
@@ -37,7 +44,7 @@ final class Overgrown extends Placed {
     /** Boils this far apart at the least (blocks). */
     static final double APART = 1.6;
     /** A cord over this many faces at the most. */
-    static final int CORD_MOST = 26;
+    static final int CORD_MOST = 34;
 
     Overgrown() {
         super(EventKind.OVERGROWN);
@@ -67,26 +74,26 @@ final class Overgrown extends Placed {
             List<Long> rims = rims(level, cells, heading);
             List<Spot> spots = spots(ways, path, i, cells);
             Collections.shuffle(spots, random);
-            int want = FEWEST + random.nextInt(MOST - FEWEST + 1);
+            int want = forcedBoils != null ? forcedBoils : FEWEST + random.nextInt(MOST - FEWEST + 1);
             List<Spot> chosen = new ArrayList<>();
             List<long[]> cords = new ArrayList<>();
-            // One on each plane first, in a shuffled order of the planes; then any.
-            List<Integer> planes = new ArrayList<>(List.of(0, 1, 2));
-            Collections.shuffle(planes, random);
-            for (int round = 0; round < 2 && chosen.size() < want; round++) {
-                for (int p = 0; p < (round == 0 ? 3 : 1) && chosen.size() < want; p++) {
+            // Each boil from its own band of distance back from the plug, near to far, on a plane none before it took if
+            // there is one; failing that, any plane in its band; failing that, anywhere left.
+            for (int k = 0; k < want; k++) {
+                int lo = 1 + k * BACK / want, hi = (k + 1) * BACK / want;
+                for (int pass = 0; pass < 3 && chosen.size() == k; pass++) {
                     for (Spot spot : spots) {
-                        if (chosen.size() >= want || round == 0 && spot.plane() != planes.get(p) || chosen.contains(spot)
-                                || chosen.stream().anyMatch(c -> far(c.face(), spot.face()) < APART)) {
+                        int back = i - spot.step();
+                        if (chosen.contains(spot) || chosen.stream().anyMatch(c -> far(c.face(), spot.face()) < APART)
+                                || pass < 2 && (back < lo || back > hi)
+                                || pass == 0 && chosen.stream().anyMatch(c -> c.plane() == spot.plane())) {
                             continue;
                         }
-                        long[] faces = cord(ways, spot.face(), rims, seed + chosen.size() * 31L);
+                        long[] faces = cord(ways, spot.face(), rims, seed + k * 31L);
                         if (faces != null) {
                             chosen.add(spot);
                             cords.add(faces);
-                            if (round == 0) {
-                                break; // one of this plane
-                            }
+                            break;
                         }
                     }
                 }
@@ -103,11 +110,12 @@ final class Overgrown extends Placed {
             event.points.put("past", Vec3.atBottomCenterOf(path.get(Math.min(path.size() - 1, i + 3))).add(0, 1.4, 0));
             StringBuilder planesSeen = new StringBuilder();
             for (Spot spot : chosen) {
-                planesSeen.append(spot.plane() == 0 ? "floor " : spot.plane() == 1 ? "roof " : "wall ");
+                planesSeen.append(spot.plane() == 0 ? "floor" : spot.plane() == 1 ? "roof" : "wall").append(" ")
+                        .append(i - spot.step()).append(" back, ");
             }
             event.where = "the plug at " + text(cell) + " across " + heading.getName() + " (" + cells.length / 3
-                    + " cells), " + chosen.size() + " boils on the " + planesSeen.toString().trim() + " of its last "
-                    + BACK + " steps, cords over " + cords.stream().mapToInt(c -> c.length).sum() + " faces";
+                    + " cells), " + chosen.size() + " boils (" + planesSeen + "steps of the way), cords over "
+                    + cords.stream().mapToInt(c -> c.length).sum() + " faces";
             keepOpen(ways, cells);
             ways.take(w, i - BACK - 1, i + 1);
             return event;
