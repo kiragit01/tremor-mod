@@ -1139,6 +1139,7 @@ public final class WorldLairs {
     private static void onServerStopped(ServerStoppedEvent event) {
         LIVE.clear();
         NEXT_LOOK.clear();
+        STEPS.clear(); // their waits are in this world's game time: another world opened next would wait on them
         STAND_INS.clear();
         SLIDES.clear(); // those still waiting for their turn hold the old level
         WAITING.clear();
