@@ -73,14 +73,6 @@ public final class FrontTrajectory {
     static final double SETTLE = 2;
     /** The player's speed is smoothed over about this long (seconds), so that a hop or a stumble does not count. */
     static final double PLAYER_EASE = 1;
-    /**
-     * A sleeping hill's touch takes this share of the {@link #MARGIN} it gives a sprint-jumper ({@link #touched}): it
-     * comes on, gaining on them some ten blocks, yet leaves them the oil from anywhere on the way; a second touch takes
-     * all of their lead, and it runs them down as it runs down a plain sprinter (the owner, 2026-11-27, took "a touch
-     * does not eat at once, the wave behind gains; a second mistake is fatal"). The whole lead at once was fatal at the
-     * first touch: from its far pace it could not ease down in time.
-     */
-    static final double TOUCH_SHARE = 0.6;
 
     /**
      * The wasteland's own numbers for {@link ChasePace} by the world's difficulty (vanilla's id), not the shared ones: on
@@ -116,7 +108,13 @@ public final class FrontTrajectory {
         return speed;
     }
 
-    /** A sleeping hill touched the runner: the first time it takes {@link #TOUCH_SHARE} of their margin, then all. */
+    /**
+     * A sleeping hill touched the runner (the owner, 2026-11-27, took "a touch does not eat at once, the wave behind
+     * gains; a second mistake is fatal"): the first touch costs them what it slows them, which the wave keeps (it never
+     * eases back), and leaves them the oil from anywhere on the way; the second takes all of their lead, and it runs them
+     * down as it runs down a plain sprinter. (A share of the margin taken at the first as well made the first fatal in
+     * the game: from its far pace it could not ease down in time.)
+     */
     public void touched() {
         touches++;
     }
@@ -152,8 +150,7 @@ public final class FrontTrajectory {
      * for every block out.
      */
     public double wanted(double toOil, ChasePace.Tuning tuning) {
-        double margin = touches == 0 ? MARGIN : touches == 1 ? MARGIN * (1 - TOUCH_SHARE) : 0;
-        return ChasePace.wanted(tuning, PACE) + (margin + (touches < 2 ? CLOSING * Math.max(0, toOil) : 0)) * lead(best);
+        return ChasePace.wanted(tuning, PACE) + (touches < 2 ? MARGIN + CLOSING * Math.max(0, toOil) : 0) * lead(best);
     }
 
     /** How much of a sprint-jumper's lead a runner at this speed is given: none at a plain sprint, all at a sprint-jump. */

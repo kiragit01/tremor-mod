@@ -6,8 +6,10 @@
 #    past them; from the eyes, p1_ every 2 ticks; above1 a still from 40 blocks up.
 # 2. grazing (autopilot graze: 3 blocks inside the stain, keeping on): the woken hill strikes on its dust behind the
 #    runner. From behind and above (the film's camera 7 up, 12 back): g2_ every 2 ticks.
-# 3. bumping (autopilot bump: into each sleeping hill ahead in turn): touched once (slowed, the wave gaining), then a
-#    second time, and the wave runs them down. From the eyes up to each touch, then facing back at the wave: b3_.
+# 3. bumping (autopilot bump: into each sleeping hill ahead in turn): touched once, then a second time, and the wave
+#    runs them down. From the eyes up to each touch, then facing back at the wave: b3_.
+# 4. brushing (autopilot brush: into the first hill, then round the rest): touched once (slowed, thrown off, the wave
+#    gaining), and into the oil all the same. From the eyes, then facing back at the wave: t4_.
 # "wasteland: sleeping hill", "wasteland front", "wasteland report" and "Hill reach paint" lines in the log tell the rest.
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hillreach.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
@@ -97,6 +99,30 @@ waitfor 600 wasteland: CAUGHT
 wait 30
 every 0 b3_
 view first
+wait 160
+cmd tremor wasteland leave
+wait 60
+log --- 4. seed 3, brushing the first hill: one touch, the wave gaining, into the oil all the same
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot brush
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 60
+every 2 t4_
+waitfor 400 wasteland: TOUCHED 1
+wait 16
+view front
+wait 70
+view first
+wait 40
+every 0 t4_
+waitfor 1200 wasteland: (SINKING|CAUGHT)
 wait 160
 cmd tremor wasteland leave
 wait 60

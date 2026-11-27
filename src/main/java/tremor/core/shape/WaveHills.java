@@ -324,8 +324,9 @@ public final class WaveHills {
                     }
                     x += dx * e;
                     z += dz * e;
-                    // The spot it strikes darkens and smokes for the strike's time, and stays under it.
-                    spot[i] = v;
+                    // The spot it strikes darkens (welling up within a third of the strike) and smokes for the strike's
+                    // time, and stays under it.
+                    spot[i] = Math.min(1, 3 * v);
                     // One flowing mass: drawn in to a lance by NARROWED of the way (its head never wider than where it
                     // lands, so nothing of it reaches past its landed ground), its tail stretched back along its way, a
                     // little lower, rearing up where it lands; the lumps on its flanks drawn in with it.

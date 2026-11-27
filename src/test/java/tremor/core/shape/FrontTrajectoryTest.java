@@ -82,8 +82,8 @@ class FrontTrajectoryTest {
 
     /**
      * The owner, 2026-11-27: a sleeping hill's touch does not eat at once, the wave behind gains. A sprint-jumper
-     * touched once anywhere on the way (slowed a second to a walk) still gets into the oil on every difficulty, and the
-     * wave comes on after them; touched twice by the hills on the way, it runs them down before the oil.
+     * touched once anywhere on the way (slowed a second to a walk, thrown three blocks back) still gets into the oil on
+     * every difficulty; touched twice by the hills on the way, it runs them down before the oil.
      */
     @Test
     void oneTouchIsSurvivedAndTheSecondIsTheWaves() {
@@ -110,6 +110,8 @@ class FrontTrajectoryTest {
             if (Math.abs(t - first) < DT / 2 || Math.abs(t - second) < DT / 2) {
                 w.touched();
                 slowUntil = t + 1;
+                player -= 3;
+                toOil += 3;
             }
             double v = t < slowUntil ? 2.5 : FrontTrajectory.PACE;
             w.step(DT, player - w.travelled(), toOil, v, FrontTrajectory.tuning(difficulty));

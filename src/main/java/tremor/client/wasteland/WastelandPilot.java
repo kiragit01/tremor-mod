@@ -12,12 +12,13 @@ import tremor.network.TremorWastelandPayload;
  * and slow ones. {@code dodge} sprint-jumps too, steering round the sleeping hills it sees ahead (a few blocks past
  * where they wake), and swerves hard away from one that wakes all the same; {@code graze} passes them a few blocks
  * inside where they wake and keeps on whatever they do; {@code flinch} passes as near and swerves hard away from the
- * one it wakes; {@code bump} runs into each sleeping hill ahead in turn (its touch, for the films), then for the oil.
+ * one it wakes; {@code bump} runs into each sleeping hill ahead in turn (its touch, for the films), then for the oil;
+ * {@code brush} into the first only, then round the rest as {@code dodge} does, swerving from the one it woke.
  */
 public final class WastelandPilot {
     private static boolean driving;
     /** The autopilot's modes that steer round the sleeping hills, past them too near, and too near then away. */
-    private static final int DODGE = 8, GRAZE = 9, FLINCH = 10, BUMP = 11;
+    private static final int DODGE = 8, GRAZE = 9, FLINCH = 10, BUMP = 11, BRUSH = 12;
     /** Blocks it keeps outside a hill's waking reach (the edge of its stain) as it passes, or (grazing) inside it. */
     private static final double CLEAR = 1.5, GRAZE_IN = 3;
 
@@ -85,7 +86,7 @@ public final class WastelandPilot {
         LocalPlayer p = mc.player;
         int mode = tremor.client.depth.DepthClient.hunt().pilot();
         TremorWastelandPayload s = WastelandGround.state();
-        boolean on = p != null && !mc.isPaused() && (mode >= 3 && mode <= 6 || mode >= DODGE && mode <= BUMP)
+        boolean on = p != null && !mc.isPaused() && (mode >= 3 && mode <= 6 || mode >= DODGE && mode <= BRUSH)
                 && (s.phase() == TremorWastelandPayload.WAVE || s.phase() == TremorWastelandPayload.CALM);
         if (!on) {
             if (driving) {
@@ -101,7 +102,7 @@ public final class WastelandPilot {
         boolean backwards = mode == 5 && s.phase() == TremorWastelandPayload.WAVE;
         mc.options.keyUp.setDown(!backwards);
         mc.options.keyDown.setDown(backwards);
-        boolean hills = mode >= DODGE && mode <= BUMP;
+        boolean hills = mode >= DODGE && mode <= BRUSH;
         boolean sprint = mode == 3 || mode == 6 || hills;
         mc.options.keySprint.setDown(sprint);
         // Sprint-jumping: the jump held, so it hops again as it lands, the fastest one goes on open ground.
@@ -111,8 +112,8 @@ public final class WastelandPilot {
         }
         double dx = s.holeX() - p.getX(), dz = s.holeZ() - p.getZ();
         if (hills) {
-            double[] way = mode == BUMP ? bump(p.getX(), p.getZ(), dx, dz)
-                    : dodge(p.getX(), p.getZ(), dx, dz, mode == DODGE ? CLEAR : -GRAZE_IN, mode != GRAZE);
+            double[] way = mode == BUMP || mode == BRUSH && s.touched() < 0 ? bump(p.getX(), p.getZ(), dx, dz)
+                    : dodge(p.getX(), p.getZ(), dx, dz, mode == DODGE || mode == BRUSH ? CLEAR : -GRAZE_IN, mode != GRAZE);
             dx = way[0];
             dz = way[1];
         }

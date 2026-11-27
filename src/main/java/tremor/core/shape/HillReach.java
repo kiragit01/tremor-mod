@@ -18,8 +18,11 @@ import tremor.core.noise.PerlinNoise;
 public final class HillReach {
     /** A texel's tone: bare, the oil, the soaked ground, the soaked ground drying (paler). */
     public static final byte NONE = -1, OIL = 0, SOAKED = 1, DRY = 2;
-    /** The edge lies past the reach by this much at the most (blocks), by a slow noise and each texel's chance. */
-    public static final double EDGE = 0.7;
+    /**
+     * The edge lies past the reach by this much at the most (blocks), by a slow noise in lobes some seven blocks apart
+     * along it and each texel's chance: within 0.7 the rings stood as round discs seen from above.
+     */
+    public static final double EDGE = 1.2;
     /** The rim of the darker tone inside the edge (blocks), give or take a third by each texel. */
     static final double RIM = 0.3;
     /** The axes of its noise, turned off the world's grid, on which the faces lie (as {@link WallSmear}'s). */
@@ -48,9 +51,9 @@ public final class HillReach {
             p[2] = z + o[2] + (a[2] * u + b[2] * v) / 16;
             long tx = (long) Math.floor(p[0] * 16), ty = (long) Math.floor(p[1] * 16), tz = (long) Math.floor(p[2] * 16);
             double far = Math.hypot(p[0] - cx, p[2] - cz);
-            // The edge: past the reach by a slow noise over a couple of blocks and a little by the texel's own chance.
-            double edge = reach + EDGE * Math.max(0, Math.min(1, 0.5 + 1.2 * noise(p, 2.2, 1, off)
-                    + 0.3 * (unit(seed, tx, ty, tz) - 0.5)));
+            // The edge: past the reach by a slow noise over a few blocks and a little by the texel's own chance.
+            double edge = reach + EDGE * Math.max(0, Math.min(1, 0.5 + 2 * noise(p, 3.5, 1, off)
+                    + 0.2 * (unit(seed, tx, ty, tz) - 0.5)));
             at[c] = 2;
             tone[c] = NONE;
             if (far >= edge) {
