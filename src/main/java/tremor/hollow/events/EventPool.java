@@ -22,7 +22,8 @@ public final class EventPool {
             EventKind.OVERGROWN,
             EventKind.SEAM,
             EventKind.PLATE,
-            EventKind.THROAT);
+            EventKind.THROAT,
+            EventKind.KNOT);
     /** The marks give an event each, up to this many. */
     public static final int MOST_BY_MARKS = 5;
 
