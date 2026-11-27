@@ -3710,6 +3710,15 @@ public final class Depth {
     }
 
     public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent stopping) {
+        // Before the players are saved (a dedicated server's stop, or the guests of a world open to LAN as its host
+        // quits): whoever is still in a run goes home as at a logout. Saved in the Depth's water with no run, they came
+        // back there at their next login, held under the surface by its drag, and drowned.
+        for (Event e : java.util.List.copyOf(events.values())) {
+            ServerPlayer player = stopping.getServer().getPlayerList().getPlayer(e.m.player);
+            if (player != null) {
+                bringBack(player);
+            }
+        }
         ServerLevel level = stopping.getServer().getLevel(KEY);
         for (Event e : events.values()) {
             if (level != null) {
