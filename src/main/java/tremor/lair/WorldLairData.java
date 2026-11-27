@@ -56,8 +56,9 @@ public final class WorldLairData extends SavedData {
          */
         boolean gripRead;
         long since;
-        /** Its shape, worked out once from the above ({@link WorldLairs#shape}). */
+        /** Its shape, worked out once from the above ({@link WorldLairs#shape}), and its socket's blocks (LairMend). */
         transient tremor.core.lair.LairShape shape;
+        transient java.util.Set<Long> socket;
 
         /** How far {@code px, pz} is from its mouth (blocks, across). */
         double distance(double px, double pz) {
