@@ -235,6 +235,27 @@ class MembraneTest {
     }
 
     @Test
+    void whatTheTearLeavesHangsLongOnlyByTheWallsWhateverTheWay() {
+        for (int[] size : new int[][] {{2, 3}, {2, 2}, {3, 3}, {1, 2}}) {
+            for (long seed = 1; seed <= 12; seed++) {
+                Membrane m = membrane(size[0], size[1], seed);
+                cutAcross(m, 0, 0, 6, PACE);
+                Membrane.Field field = m.field(m.tornAt() + 60);
+                for (int u = 0; u < m.w; u++) {
+                    int top = u + (m.h - 1) * m.w, hanging = 0;
+                    while (hanging < m.h && !field.open[top - hanging * m.w]) {
+                        hanging++;
+                    }
+                    int byWall = Math.min(m.toEdge(top, 0), m.toEdge(top, 1));
+                    assertTrue(byWall < 5 // the stubs along the walls stand there from the floor up
+                                    || hanging <= Membrane.FRINGE + Math.max(0, Membrane.HUG - byWall),
+                            size[0] + " by " + size[1] + ", seed " + seed + ": " + hanging + " texels hang at " + u);
+                }
+            }
+        }
+    }
+
+    @Test
     void theOtherLookLeavesTheFleshPartedLikeCurtainsWithAGapToStepThrough() {
         for (long seed = 1; seed <= 12; seed++) {
             Membrane m = new Membrane(2, 3, 0b111111, seed, 1);

@@ -87,14 +87,18 @@ class Film:
         self.lines = []
         self.at = CENTRE
         self.far = 2.0
+        self.ex = 1.0  # how far along it from its least corner the eye stands (blocks)
+        self.centre = CENTRE  # the texel the eyes rest on before and after
+        self.pose = POSE['g']
+        self.nearer = NEARER['g']
 
     def add(self, *lines):
         for line in lines:
             self.lines.extend(line.split('\n'))
 
     def look(self, u, v):
-        """The eyes on texel (u, v): the membrane's least corner is 1 west, 1.62 down and `far` south of the eye."""
-        dx, dy, dz = u / 16.0 - 1.0, v / 16.0 - 1.62, self.far
+        """The eyes on texel (u, v): the membrane's least corner is `ex` west, 1.62 down and `far` south of the eye."""
+        dx, dy, dz = u / 16.0 - self.ex, v / 16.0 - 1.62, self.far
         self.add('look %.2f %.2f' % (-math.degrees(math.atan2(dx, dz)),
                                      -math.degrees(math.atan2(dy, math.hypot(dx, dz)))))
         self.at = (u, v)
@@ -114,17 +118,17 @@ class Film:
 
     def begin(self, name, rest, near=True, seed=11):
         """To the pose, a membrane laid, the film's frames begun, `rest` ticks of it untouched."""
-        self.add('log --- g%s' % name, POSE['g'], 'cmd tremor hollow cut 1 %d' % seed)
+        self.add('log --- g%s' % name, self.pose, 'cmd tremor hollow cut 1 %d' % seed)
         self.far = 3.0
         if near:
-            self.add(NEARER['g'])
+            self.add(self.nearer)
             self.far = 2.0
-        self.look(*CENTRE)
+        self.look(*self.centre)
         self.add('wait 12', 'every 1 g%s_' % name, 'wait %d' % rest)
 
     def end(self, rest, walk_on):
         """The eyes back to its middle, and (torn open) the walk through."""
-        self.turn(*CENTRE, 8)
+        self.turn(*self.centre, 8)
         self.add('wait %d' % rest)
         if walk_on:
             self.add('hold forward 36', 'wait 6')
@@ -201,8 +205,39 @@ def films():
     return f.lines
 
 
+def sizes():
+    """Other ways than two by three: the membrane fills the section of the way where it is laid. In the hollow, a way
+    two by two and one three by three built where the films' way was (absolute places of the hollow's copy), each:
+    a still of it whole from three blocks, then the cut from two blocks to the tear and through (g2: from the left
+    edge, three blows; g3: from the top, four), and a still of the torn way from three blocks."""
+    f = Film()
+    f.add(SETUP, 'log --- the hollow', HOLLOW, 'cmd give @s minecraft:iron_sword',
+          'cmd gamerule sendCommandFeedback false', 'wait 520', 'hud on')
+    for name, air, x, ex, blows in (
+            ('2', 'cmd fill 12 201 20 13 202 32 minecraft:air', 13.0, 1.0, ((29.5, 17), (16, 15), (5, 18))),
+            ('3', 'cmd fill 11 201 20 13 203 32 minecraft:air', 12.5, 1.5,
+             ((24, 45.5), (26, 33), (22, 20), (25, 6)))):
+        f.pose = 'cmd tp @s %.1f 201.0 23.5 0 0' % x
+        f.nearer = 'cmd tp @s %.1f 201.0 24.5 0 0' % x
+        f.ex = ex
+        f.centre = (ex * 16, 18.0 if name == '2' else 26.0)
+        f.add('cmd tremor hollow cut clear', 'cmd fill 8 201 20 17 206 32 minecraft:stone', air, f.pose, 'wait 10',
+              'hud off', 'cmd tremor hollow cut 1 11', 'look 0 0', 'wait 40', 'screenshot size%s_whole' % name,
+              'hud on')
+        f.begin(name, 14)
+        for u, v in blows:
+            f.blow(u, v)
+        f.end(30, True)
+        f.add('hud off', f.pose, 'look 0 0', 'wait 40', 'screenshot size%s_torn' % name, 'hud on')
+    f.add('cmd gamerule sendCommandFeedback true', LEAVE, 'quit')
+    return f.lines
+
+
 if __name__ == '__main__':
-    lines = films()
-    with open(OUT, 'w', encoding='utf-8', newline='\n') as out:
+    import sys
+    sized = len(sys.argv) > 1 and sys.argv[1] == 'sizes'
+    lines = sizes() if sized else films()
+    path = OUT.replace('films', 'sizes') if sized else OUT
+    with open(path, 'w', encoding='utf-8', newline='\n') as out:
         out.write('\n'.join(lines) + '\n')
-    print(os.path.normpath(OUT), len(lines), 'lines')
+    print(os.path.normpath(path), len(lines), 'lines')

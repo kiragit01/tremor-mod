@@ -43,6 +43,11 @@ public final class Membrane {
     /** The tear runs out from the cut this fast (texels a tick); the way is open this many ticks after it began. */
     static final float SPREAD = 2.2f;
     public static final int PASSABLE = 8;
+    /**
+     * Of what the tear leaves (look 0), the shreds from the top hang at most this far over the middle of the way, and
+     * a texel longer for each texel nearer a side wall than this (texels).
+     */
+    static final int FRINGE = 3, HUG = 8;
 
     /**
      * A blade's first blow bites within this many texels of an edge. A blow after it carries the cut on from as far as
@@ -531,8 +536,8 @@ public final class Membrane {
 
     /**
      * Whether texel (u, v) stays after the tear. Look 0: ragged remains round the rim, shreds hanging from the top
-     * (now and then a long one), stubs at the sides, nothing left on the floor. Look 1: the flesh parted like
-     * two curtains, with a ragged gap between them.
+     * (long ones only by the walls, over the middle of the way a short fringe), stubs at the sides, nothing left on
+     * the floor. Look 1: the flesh parted like two curtains, with a ragged gap between them.
      */
     public boolean remains(int u, int v) {
         if (!in(u, v)) {
@@ -559,8 +564,11 @@ public final class Membrane {
             int fringe = 1 + (int) (4 * noise(u / 3f, 0, salt + 21)) + hash(u / 2, 1, salt) % 2;
             return above[i] < fringe || left[i] < l || right[i] < r;
         }
-        int top = 2 + (int) (9 * Math.pow(noise(u / 3.5f, 0, salt + 21), 1.6)) + hash(u / 2, 1, salt) % 3
-                + (hash(u / 2, 2, salt) % 6 == 0 ? 5 : 0);
+        // The shreds from the top hang long only by the walls; over the middle of the way a short fringe (the owner,
+        // 2026-11-27: a flap in the middle of the passage «сильно выпирает»).
+        int top = Math.min(FRINGE + Math.max(0, HUG - Math.min(left[i], right[i])),
+                2 + (int) (9 * Math.pow(noise(u / 3.5f, 0, salt + 21), 1.6)) + hash(u / 2, 1, salt) % 3
+                        + (hash(u / 2, 2, salt) % 6 == 0 ? 5 : 0));
         int l = 1 + (int) (3.2f * noise(v / 4f, 1, salt + 22)) + hash(v, 3, salt) % 2;
         int r = 1 + (int) (3.2f * noise(v / 4f, 2, salt + 23)) + hash(v, 4, salt) % 2;
         return above[i] < top || left[i] < l || right[i] < r;
