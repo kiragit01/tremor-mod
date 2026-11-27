@@ -1009,15 +1009,17 @@ public final class Depth {
                 if (e.up && !e.wayChosen && !e.direct && t >= DepthMotion.WAY_AT) {
                     chooseWay(e, player);
                 }
+                boolean laidNow = false;
                 if (e.play && t >= DepthMotion.END && !e.playing && (e.direct || layTurn(e))) {
                     // The first frame is over: from here the air is vanilla's, running down under water as always.
                     e.playing = true;
                     player.removeEffect(MobEffects.WATER_BREATHING);
                     if (!e.direct) {
                         layRoute(e, player, level);
+                        laidNow = true;
                     }
                 }
-                if (!e.laying.isEmpty()) {
+                if (!e.laying.isEmpty() && !laidNow) { // the laying's tick has had its share: the pieces from the next
                     lay(e, level);
                 }
                 if (e.play && !e.direct && e.inTunnels < 0 && e.phase == Phase.INSIDE) {
