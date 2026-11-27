@@ -1975,9 +1975,9 @@ public final class WorldLairs {
         Grip.Finger finger = live.fingers.get(f);
         int[] low = finger.points().get(finger.points().size() - 1), mid = finger.points().get(finger.points().size() / 2);
         BlockPos foot = at(lair, low[0], low[1], low[2]);
-        BlockState under = level.getBlockState(foot.below());
-        BlockState stone = under.isCollisionShapeFullBlock(level, foot.below()) && natural(under) && !under.isAir() ? under
-                : (foot.getY() - 1 < 0 ? Blocks.DEEPSLATE : Blocks.STONE).defaultBlockState(); // its look, as the clients drew it
+        // Its look, as the clients draw it: the oil's black stone, dried (the owner, 2026-11-28: «вернуть щупальцам
+        // промасленным вид»); its break heard, its crumbs dropped (cobbled deepslate).
+        BlockState stone = TremorBlocks.OILED_STONE.get().defaultBlockState();
         level.playSound(null, foot, stone.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1.0F, 0.7F);
         for (BlockPos at : List.of(foot, at(lair, mid[0], mid[1], mid[2]))) {
             Block.dropResources(stone, level, at);
