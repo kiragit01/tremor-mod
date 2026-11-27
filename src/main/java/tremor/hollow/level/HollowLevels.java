@@ -235,6 +235,12 @@ public final class HollowLevels {
         return level == null ? "No level" : level.walkBetween(player, back);
     }
 
+    /** The events of the pool laid in the level of {@code event} ({@code /tremor hollow events}), or null. */
+    public static tremor.hollow.events.HollowEvents events(HollowEvent event) {
+        EventLevel level = LEVELS.get(event);
+        return level == null ? null : level.events();
+    }
+
     /** The level of {@code event} for {@code /tremor hollow status}, or null if it has none. */
     public static String describe(HollowEvent event) {
         EventLevel level = LEVELS.get(event);

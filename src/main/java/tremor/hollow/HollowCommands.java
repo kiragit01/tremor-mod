@@ -99,6 +99,7 @@ public final class HollowCommands {
                                 }))))
                 .then(Commands.literal("cache").then(Commands.literal("here").executes(HollowCommands::cacheHere)))
                 .then(tremor.hollow.cut.Membranes.command()) // a membrane of flesh to cut open (a mock)
+                .then(tremor.hollow.events.HollowEvents.command()) // the events' pool: what is laid, a test's force
                 .then(Commands.literal("vein").then(Commands.literal("flow")
                                 .then(Commands.literal("in").executes(ctx -> veinFlow(ctx, false)))
                                 .then(Commands.literal("out").executes(ctx -> veinFlow(ctx, true))))

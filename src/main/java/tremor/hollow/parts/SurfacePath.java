@@ -92,6 +92,14 @@ public final class SurfacePath {
      * within {@code reach} blocks of {@code from}.
      */
     public static long[] find(Solid rock, long from, long to, int reach) {
+        return find(rock, from, to, reach, face -> 0);
+    }
+
+    /**
+     * As above, {@code extra} added to what lying on each face costs (more, or a little less: a step always costs more
+     * than nothing): a cord of its own wandering way.
+     */
+    public static long[] find(Solid rock, long from, long to, int reach, java.util.function.LongToDoubleFunction extra) {
         if (!open(rock, from) || !open(rock, to)) {
             return null;
         }
@@ -125,7 +133,7 @@ public final class SurfacePath {
                 if (Math.abs(x(to2) - fx) > reach || Math.abs(y(to2) - fy) > reach || Math.abs(z(to2) - fz) > reach) {
                     continue;
                 }
-                double c = head[0] + 1 + weight(rock, to2);
+                double c = head[0] + Math.max(0.2, 1 + weight(rock, to2) + extra.applyAsDouble(to2));
                 Double old = cost.get(to2);
                 if (old == null || c < old - 1e-9) {
                     cost.put(to2, c);

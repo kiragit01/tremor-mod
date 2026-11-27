@@ -1,0 +1,73 @@
+# proto/hollowevents, the coordinator's check: the twin that did not break after a short walk toward it (run
+# 20261127-175247). The first film's steps again: the heart mined, left to grow back, mined again, the head turned to
+# the twin, a short walk toward it by the keys, a blow held 16 ticks (d_ stills with the debug screen: what the
+# crosshair is on); then the same with the blow held 30 ticks.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowevents-twinprobe.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_pickaxe
+cmd give @s minecraft:stick 8
+cmd give @s minecraft:dirt 8
+cmd tremor marks @s set 3
+cmd tremor hollow events force twins
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+# The chat's lines fade in ten seconds: the film starts on a clean screen.
+wait 220
+cmd tremor hollow events go 1 sense 2
+wait 40
+cmd tremor hollow events glide 1 -2 -1
+wait 14
+cmd tremor hollow events face 1 sense
+hold attack 16
+wait 260
+cmd tremor hollow events face 1 sense
+hold attack 16
+wait 4
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer
+hold forward 4
+cmd tremor hollow events face 1 answer
+hud debug
+screenshot d_before
+hold attack 16
+screenshot d_after16
+cmd tremor hollow events
+hold attack 30
+screenshot d_after46
+hud on
+cmd tremor hollow events

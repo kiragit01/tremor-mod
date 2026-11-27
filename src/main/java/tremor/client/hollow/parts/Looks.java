@@ -49,6 +49,11 @@ public final class Looks {
      * blocks along it from the root, {@link Tile#group} its turn (0 the edge).
      */
     public static List<Tile> cord(long[] faces, double[] line, int family, long seed) {
+        return cord(faces, line, family, seed, 0.7);
+    }
+
+    /** As above, its width swelling and thinning by {@code swell} texels either way along it (a living thing's: more). */
+    public static List<Tile> cord(long[] faces, double[] line, int family, long seed, double swell) {
         Random random = new Random(seed ^ 0x42524149L);
         double turn = 4.2 + 1.2 * random.nextDouble(), phase = random.nextDouble() * 64;
         double total = SurfacePath.length(line);
@@ -96,7 +101,7 @@ public final class Looks {
             float[][] near = nearest.get(e.getKey());
             for (int c = 0; c < 256; c++) {
                 double d = near[0][c], s = near[1][c];
-                double wide = 3.8 + 0.7 * wobble(s * 1.4 + phase) + 1.1 * Math.max(0, 1 - s / 0.6)
+                double wide = 3.8 + swell * wobble(s * 1.4 + phase) + 1.1 * Math.max(0, 1 - s / 0.6)
                         + 0.7 * Math.max(0, 1 - (total - s) / 0.5);
                 if (Math.abs(d) > wide) {
                     continue;
@@ -129,15 +134,20 @@ public final class Looks {
      * {@link Tile#group} 0 the dome, 1 and up a root.
      */
     public static Tile bud(long face, double cu, double cv, int family, long seed) {
+        return bud(face, cu, cv, family, seed, 1);
+    }
+
+    /** As above, {@code size} times as big (its dome, its gash and its roots). */
+    public static Tile bud(long face, double cu, double cv, int family, long seed, double size) {
         Random random = new Random(seed ^ 0x424F494CL);
         Tile tile = Tile.on(face);
-        double radius = family != WEB ? 5.6 : 5.2, high = family != WEB ? 5 : 2;
+        double radius = (family != WEB ? 5.6 : 5.2) * size, high = (family != WEB ? 5 : 2) * Math.max(0.6, size);
         double p1 = random.nextDouble() * 6.283, p2 = random.nextDouble() * 6.283;
         int roots = 4 + random.nextInt(2);
         double[] bearing = new double[roots], reach = new double[roots];
         for (int j = 0; j < roots; j++) {
             bearing[j] = p1 + 6.283 * (j + 0.6 * (random.nextDouble() - 0.5)) / roots;
-            reach[j] = 3.2 + 3.4 * random.nextDouble();
+            reach[j] = (3.2 + 3.4 * random.nextDouble()) * size;
         }
         for (int c = 0; c < 256; c++) {
             int u = c & 15, v = c >> 4;
@@ -146,8 +156,8 @@ public final class Looks {
             if (r <= edge) {
                 double dome = high * Math.sqrt(Math.max(0, 1 - sq(r / edge)));
                 double jag = Math.round(0.8 * Math.sin(v * 1.9 + p2));
-                byte role = r > edge - 1.15 ? Tile.RIM : Math.abs(du + jag) <= 1.1 && Math.abs(dv) <= 3 ? Tile.CORE
-                        : Math.abs(du + jag) <= 2.3 && Math.abs(dv) <= 4.2 ? Tile.HALO : Tile.BODY;
+                byte role = r > edge - 1.15 ? Tile.RIM : Math.abs(du + jag) <= 1.1 && Math.abs(dv) <= 3 * size ? Tile.CORE
+                        : Math.abs(du + jag) <= 2.3 * size && Math.abs(dv) <= 4.2 * size ? Tile.HALO : Tile.BODY;
                 tile.set(u, v, (family != WEB ? 1 : 0) + Math.round(dome), role, (float) r, 0);
                 if (role == Tile.BODY && dome > 0.7 * high && tile.n[c] > 0.45) {
                     tile.role[c] = Tile.BRIGHT;
@@ -160,6 +170,37 @@ public final class Looks {
                 if (out < reach[j] && Math.abs(off) * r < wide / 2 + 0.25) {
                     tile.set(u, v, family != WEB ? 1 : 0, out > reach[j] - 1.3 ? Tile.RIM : Tile.BODY, (float) r, 1 + j);
                 }
+            }
+        }
+        return tile;
+    }
+
+    // ---- the plate ----
+
+    /**
+     * A plate on a floor's {@code face} (the events' plate, {@code tremor.hollow.events.Plate}): a ragged ring of the
+     * web's flesh with a dark mouth in its middle that things sink into, short roots out of the ring. Flat, as the web
+     * is. A texel's {@link Tile#arc} is its texels from the middle; {@link Tile#group} 0 the ring, 1 the mouth, 2 a root.
+     */
+    public static Tile plate(long face, long seed) {
+        Random random = new Random(seed ^ 0x504C4154L);
+        Tile tile = Tile.on(face);
+        double p1 = random.nextDouble() * 6.283, p2 = random.nextDouble() * 6.283;
+        for (int c = 0; c < 256; c++) {
+            int u = c & 15, v = c >> 4;
+            double du = u + 0.5 - 8, dv = v + 0.5 - 8, r = Math.hypot(du, dv), th = Math.atan2(dv, du);
+            double edge = 6.9 * (1 + 0.08 * Math.sin(3 * th + p1) + 0.06 * Math.sin(7 * th + p2));
+            double mouth = 3.4 * (1 + 0.12 * Math.sin(4 * th + p2));
+            if (r <= mouth) {
+                tile.set(u, v, 0, r > mouth - 1 ? Tile.RIM : Tile.SHADE, (float) r, 1);
+            } else if (r <= edge) {
+                tile.set(u, v, 0, r > edge - 1.1 ? Tile.RIM : Tile.BODY, (float) r, 0);
+                if (tile.role[c] != Tile.RIM && tile.n[c] > 0.7) {
+                    // A few specks that glint, as on the other parts; some brighter flesh.
+                    tile.role[c] = tile.n[c] > 0.86 ? Tile.CREST : Tile.BRIGHT;
+                }
+            } else if (Math.abs(Math.IEEEremainder(th * 5 + p1 + 0.3 * Math.sin(r), 6.283)) < 0.55 && r < edge + 2.5) {
+                tile.set(u, v, 0, Tile.RIM, (float) r, 2);
             }
         }
         return tile;

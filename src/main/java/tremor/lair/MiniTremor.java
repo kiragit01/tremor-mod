@@ -64,6 +64,30 @@ public final class MiniTremor extends Crawler {
     static final int STUCK_TICKS = 20;
     static final double BURROW_PACE = 0.8;
 
+    /** Ticks it has left before it goes back under for good (a hollow's tick); -1: as long as its lair keeps it. */
+    private int life = -1;
+
+    /**
+     * A tick let out in the hollow (its event 4, the knot): at {@code x, y, z} for {@code player}, coming up no sooner
+     * than {@code rest} ticks (seen dropping out of its knot meanwhile), gone back under after {@code lifeTicks}. No
+     * lair keeps it.
+     */
+    public static MiniTremor loose(net.minecraft.server.level.ServerLevel level, double x, double y, double z,
+                                   Player player, int lifeTicks, int rest) {
+        MiniTremor mini = LairEntities.MINI_TREMOR.get().create(level);
+        if (mini == null) {
+            return null;
+        }
+        mini.lair = -1;
+        mini.wave = 1;
+        mini.target = player.getUUID();
+        mini.life = lifeTicks;
+        mini.rest = rest;
+        mini.moveTo(x, y, z);
+        level.addFreshEntity(mini);
+        return mini;
+    }
+
     public MiniTremor(EntityType<? extends MiniTremor> type, Level level) {
         super(type, level);
         noPhysics = true;
@@ -249,6 +273,9 @@ public final class MiniTremor extends Crawler {
         }
         ServerLevel level = (ServerLevel) level();
         stateTicks++;
+        if (life > 0 && --life == 0) {
+            sinkAway(); // a hollow's tick has bitten its while
+        }
         switch (state()) {
             case BURST -> {
                 if (stateTicks >= RaidRules.BURST_TICKS) {

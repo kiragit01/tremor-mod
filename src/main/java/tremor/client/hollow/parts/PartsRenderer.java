@@ -57,6 +57,8 @@ public final class PartsRenderer {
     private static final double FAR = 48;
     /** A plug's smear is laid anew on the rock as it stands this often (ticks): the hollow moves its walls. */
     private static final int SMEAR_TICKS = 5;
+    /** New faces of a smear laid in one frame at most: the rest the frames after (it is first built some 48 blocks off). */
+    private static final int SMEAR_FACES = 16;
     /** A part's shape as last worked out: for which telling of where it lies, which family and its cord's. */
     private static final class Built {
         CompoundTag geom;
@@ -139,6 +141,7 @@ public final class PartsRenderer {
             buffers.endBatch(RenderType.solid());
         }
         outline(buffers, cam);
+        PlateThings.draw(SEEN, level, now, cam);
         RenderSystem.setShaderFogStart(fogStart);
         RenderSystem.setShaderFogEnd(fogEnd);
         RenderSystem.polygonOffset(0f, 0f);
@@ -173,16 +176,22 @@ public final class PartsRenderer {
         built.smear = new java.util.IdentityHashMap<>();
         built.smearAt = Long.MIN_VALUE / 2;
         long seed = geom.getLong("seed");
-        if (part.kind() == HollowPart.BUD && geom.contains("face")) {
+        int kind = part.kind();
+        if (kind != HollowPart.PLUG && kind != HollowPart.HOLD && geom.contains("face")
+                && geom.getLongArray("cord").length > 0) {
             long face = geom.getLong("face");
             double cu = geom.getDouble("cu"), cv = geom.getDouble("cv");
             long[] faces = geom.getLongArray("cord");
             double[] line = SurfacePath.line(faces, SurfacePath.point(face, cu, cv),
                     new double[]{geom.getDouble("ex"), geom.getDouble("ey"), geom.getDouble("ez")}, seed);
-            built.cord = Looks.cord(faces, line, built.cordFamily, seed);
+            built.cord = Looks.cord(faces, line, built.cordFamily, seed, geom.contains("swell") ? geom.getDouble("swell") : 0.7);
             built.length = SurfacePath.length(line);
-            built.body = List.of(Looks.bud(face, cu, cv, built.family, seed));
-        } else if (part.kind() == HollowPart.PLUG && geom.contains("cells")) {
+            if (kind == HollowPart.BUD) {
+                built.body = List.of(Looks.bud(face, cu, cv, built.family, seed, geom.contains("size") ? geom.getDouble("size") : 1));
+            } else if (kind == HollowPart.PLATE) {
+                built.body = List.of(Looks.plate(face, seed));
+            }
+        } else if (kind == HollowPart.PLUG && geom.contains("cells")) {
             built.body = Looks.plug(geom.getIntArray("cells"), geom.getInt("way"), built.family, seed);
         }
         built.reach = Looks.reach(built.body);
@@ -192,9 +201,11 @@ public final class PartsRenderer {
     private static void draw(VertexConsumer out, ClientLevel level, HollowPart part, double now, Vec3 cam, boolean lit) {
         Built built = built(part);
         boolean skin = built.family == Looks.SKIN;
-        double gone = part.gone() ? part.sinceGone(now) : -1;
+        int kind = part.kind();
+        double gone = part.gone() && kind != HollowPart.PLATE ? part.sinceGone(now) : -1;
+        double signal = signal(part, now);
         for (Tile tile : built.cord) {
-            Poses.cord(tile, built.cordFamily, now, gone, tile.nowHigh, tile.nowLook);
+            Poses.cord(tile, built.cordFamily, now, gone, signal, tile.nowHigh, tile.nowLook);
             emit(out, level, tile, cam, lit, 0, built.cordFamily == Looks.SKIN);
         }
         if (!lit && part.kind() == HollowPart.PLUG) { // nothing of the smear is lit from within
@@ -207,16 +218,37 @@ public final class PartsRenderer {
         // Every tile of the body stands as it is now before any is drawn: a texel at a tile's edge is drawn down to the
         // texel of the next tile (left open, the dark showed through the plug's steps there: the owner, 2026-11-27).
         for (Tile tile : built.body) {
-            if (part.kind() == HollowPart.BUD) {
+            if (kind == HollowPart.BUD) {
                 Poses.bud(tile, built.family, built.reach, now, part.getId(), part.hits(), part.sinceHit(now), gone,
                         tile.nowHigh, tile.nowLook);
+            } else if (kind == HollowPart.PLATE) {
+                Poses.plate(tile, now, part.since() ? part.sinceHit(now) : -1, tile.nowHigh, tile.nowLook);
             } else {
-                Poses.plug(tile, built.family, built.reach, now, part.getId(), gone, tile.nowHigh, tile.nowLook);
+                Poses.plug(tile, built.family, built.reach, now, part.getId(), part.openTicks(now), tile.nowHigh,
+                        tile.nowLook);
             }
         }
         for (Tile tile : built.body) {
             emit(out, level, tile, cam, lit, 1, skin);
         }
+    }
+
+    /**
+     * Where the signal along a part's cord is ({@link PartRules#signal}; negative: none): an ear's runs once from it
+     * when it hears; a pressed plate's over and over to its plug; a broken twin's over and over to the other, faster
+     * in the last third of its while.
+     */
+    private static double signal(HollowPart part, double now) {
+        if (!part.since()) {
+            return -1;
+        }
+        double since = part.sinceHit(now);
+        return switch (part.kind()) {
+            case HollowPart.EAR -> PartRules.signal(since);
+            case HollowPart.PLATE -> PartRules.signal(since % 24);
+            case HollowPart.TWIN -> part.gone() ? -1 : PartRules.signal(since % (since > 160 ? 10 : 20));
+            default -> -1;
+        };
     }
 
     /**
@@ -226,13 +258,13 @@ public final class PartsRenderer {
      * стены вздуваются, то плоть на них не рендерится»).
      */
     private static void smear(ClientLevel level, Built built, CompoundTag geom, long tick) {
-        if (tick - built.smearAt < SMEAR_TICKS || !geom.contains("cells")) {
+        if (tick - built.smearAt < SMEAR_TICKS && (built.kept == null || !built.kept.pending()) || !geom.contains("cells")) {
             return;
         }
         built.smearAt = tick;
         if (built.kept == null) {
             built.kept = new WallSmear.Kept(geom.getIntArray("cells"), SurfacePath.DX[geom.getInt("way")] != 0 ? 0 : 2,
-                    PartRules.SMEAR_REACH, geom.getLong("seed"));
+                    PartRules.SMEAR_REACH, geom.getLong("seed"), SMEAR_FACES);
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         if (built.kept.update((x, y, z) -> level.getBlockState(pos.set(x, y, z)).isSolidRender(level, pos))) {

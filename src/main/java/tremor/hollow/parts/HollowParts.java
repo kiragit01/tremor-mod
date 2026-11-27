@@ -275,7 +275,7 @@ public final class HollowParts {
     }
 
     /** {@code cell} of the walk, or the cell beside it away from the wall {@code aside} if it lies against that wall. */
-    private static BlockPos off(ServerLevel level, BlockPos cell, Direction aside) {
+    public static BlockPos off(ServerLevel level, BlockPos cell, Direction aside) {
         if (aside == null) {
             return cell;
         }
@@ -411,7 +411,7 @@ public final class HollowParts {
     }
 
     /** The middle of {@code cells} ({@code x, y, z} of each). */
-    private static Vec3 middle(int[] cells) {
+    public static Vec3 middle(int[] cells) {
         double x = 0, y = 0, z = 0;
         for (int i = 0; i < cells.length; i += 3) {
             x += cells[i] + 0.5;
@@ -423,7 +423,7 @@ public final class HollowParts {
     }
 
     /** Whether nothing solid stands between {@code eye} and {@code at}. */
-    private static boolean sees(ServerLevel level, Vec3 eye, Vec3 at) {
+    public static boolean sees(ServerLevel level, Vec3 eye, Vec3 at) {
         net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(eye, at,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
                 net.minecraft.world.phys.shapes.CollisionContext.empty()));
@@ -439,10 +439,10 @@ public final class HollowParts {
         return part;
     }
 
-    private static final long NONE = Long.MIN_VALUE;
+    public static final long NONE = Long.MIN_VALUE;
 
     /** The face of the wall {@code aside} of {@code cell}, within two cells of it; {@link #NONE} if there is none. */
-    private static long wall(ServerLevel level, BlockPos cell, Direction aside) {
+    public static long wall(ServerLevel level, BlockPos cell, Direction aside) {
         BlockPos at = cell;
         for (int k = 0; k < 3; k++) {
             BlockPos next = at.relative(aside);
@@ -461,7 +461,7 @@ public final class HollowParts {
      * The open cells of the way's section at {@code cell} across {@code way} ({@code x, y, z} of each), or null if it
      * is no tunnel there (it opens wider than two cells aside or higher than four).
      */
-    private static int[] section(ServerLevel level, BlockPos cell, Direction way) {
+    public static int[] section(ServerLevel level, BlockPos cell, Direction way) {
         Direction aside = way.getClockWise();
         Set<BlockPos> seen = new LinkedHashSet<>();
         ArrayDeque<BlockPos> queue = new ArrayDeque<>();
@@ -517,15 +517,15 @@ public final class HollowParts {
         return new ArrayList<>(seen);
     }
 
-    private static boolean passable(ServerLevel level, BlockPos at) {
+    public static boolean passable(ServerLevel level, BlockPos at) {
         return level.getBlockState(at).getCollisionShape(level, at).isEmpty();
     }
 
-    private static boolean solid(ServerLevel level, BlockPos at) {
+    public static boolean solid(ServerLevel level, BlockPos at) {
         return level.getBlockState(at).isSolidRender(level, at);
     }
 
-    private static boolean standable(ServerLevel level, BlockPos at) {
+    public static boolean standable(ServerLevel level, BlockPos at) {
         return passable(level, at) && passable(level, at.above()) && !passable(level, at.below());
     }
 }

@@ -1,0 +1,156 @@
+package tremor.hollow.events;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import tremor.hollow.HollowEntities;
+import tremor.hollow.parts.HollowPart;
+import tremor.hollow.parts.SurfacePath;
+
+/**
+ * One event laid in a level of the hollow: its parts, the cells of rock its parts lie on (the hollow's moving walls
+ * leave them be), where along its way its sense and its answer are (the debug walks and the films stand by them). Each
+ * kind is its own class with its own laying and rules; what is drawn is its parts' ({@link HollowPart}) and the blocks
+ * it sets. Server thread.
+ */
+abstract class Placed {
+    /** The families of the look, as the owner picked them for the parts (2026-11-27): the web, and flesh for a plug. */
+    static final int WEB = 0, FLESH = 1;
+    final EventKind kind;
+    final List<HollowPart> parts = new ArrayList<>();
+    /** Blocks of rock its parts lie on: the walls are not moved there. */
+    final LongSet held = new LongOpenHashSet();
+    /** The way it lies on, and the steps of it where its sense and its answer are. */
+    List<BlockPos> path = List.of();
+    int senseStep, answerStep;
+    /** The points of its sense and of its answer, to face. */
+    Vec3 sense = Vec3.ZERO, answer = Vec3.ZERO;
+    /** Where it was laid, for the log and the status. */
+    String where = "";
+    /** A test's walk through has been by it ({@link Walkthrough}). */
+    boolean walked;
+    /** More points the films face by name ({@code /tremor hollow events face <n> <name>}): a root, an edge... */
+    final java.util.Map<String, Vec3> points = new java.util.LinkedHashMap<>();
+
+    /** The step of its way each named point is by (a point not named here: the answer's step). */
+    final java.util.Map<String, Integer> steps = new java.util.HashMap<>();
+
+    /** The step of its way the point named {@code name} is by. */
+    int stepOf(String name) {
+        return name.equals("sense") ? senseStep : steps.getOrDefault(name, answerStep);
+    }
+
+    /** The point named {@code name}: {@code sense}, {@code answer} or one of {@link #points}; null if none. */
+    Vec3 point(String name) {
+        return name.equals("sense") ? sense : name.equals("answer") ? answer : points.get(name);
+    }
+
+    Placed(EventKind kind) {
+        this.kind = kind;
+    }
+
+    /** Every tick of the level while it runs, {@code now} its game time. */
+    void tick(ServerLevel level, ServerPlayer player, long now) {
+    }
+
+    /** A noise of the player at {@code at} as loud as {@code loudness} reached the ground (0: a sneaking step). */
+    void noise(ServerLevel level, Vec3 at, double loudness, long now) {
+    }
+
+    /** Whether it holds the heart at {@code pos} so that it cannot be broken. */
+    boolean holdsHeart(BlockPos pos) {
+        return false;
+    }
+
+    /** The heart at {@code pos} was broken: whether the time a heart gives is held back for now. */
+    boolean heartBroken(ServerLevel level, BlockPos pos, long now) {
+        return false;
+    }
+
+    /** The level ended: what it laid goes. */
+    void end(ServerLevel level) {
+        parts.forEach(Entity::discard);
+        parts.clear();
+    }
+
+    String describe() {
+        return kind.id() + " " + where;
+    }
+
+    // ---- laying ----
+
+    /** A part of {@code kind} and {@code family} told {@code geom}, at {@code at}, added to the level and kept. */
+    HollowPart add(ServerLevel level, int kind, int family, CompoundTag geom, Vec3 at) {
+        HollowPart part = HollowEntities.PART.get().create(level);
+        part.set(kind, family, geom, at);
+        level.addFreshEntity(part);
+        parts.add(part);
+        return part;
+    }
+
+    /** The cells {@code cells} ({@code x, y, z} of each) are kept open by the level, as its ways are. */
+    static void keepOpen(Ways ways, int[] cells) {
+        for (int i = 0; i + 2 < cells.length; i += 3) {
+            ways.open.add(BlockPos.asLong(cells[i], cells[i + 1], cells[i + 2]));
+        }
+    }
+
+    /** A plug of flesh over {@code cells} across {@code heading}, shut; the answer to face is its middle. */
+    HollowPart plug(ServerLevel level, int[] cells, net.minecraft.core.Direction heading, long seed) {
+        CompoundTag geom = new CompoundTag();
+        geom.putIntArray("cells", cells);
+        geom.putInt("way", heading.get3DDataValue());
+        geom.putLong("seed", seed);
+        HollowPart plug = add(level, HollowPart.PLUG, FLESH, geom, tremor.hollow.parts.HollowParts.middle(cells));
+        answer = tremor.hollow.parts.HollowParts.middle(cells);
+        return plug;
+    }
+
+    /** The rock under each of {@code faces} is held. */
+    void hold(long[] faces) {
+        for (long face : faces) {
+            held.add(BlockPos.asLong(SurfacePath.x(face), SurfacePath.y(face), SurfacePath.z(face)));
+        }
+    }
+
+    /**
+     * The telling of a cord over {@code faces} from texel ({@code cu}, {@code cv}) of the first face to {@code end}
+     * on the last: its faces, its ends, its line's length; {@code into} gets the line's first point.
+     */
+    static CompoundTag cord(long[] faces, double cu, double cv, double[] end, long seed, double[] into) {
+        double[] line = SurfacePath.line(faces, SurfacePath.point(faces[0], cu, cv), end, seed);
+        CompoundTag geom = new CompoundTag();
+        geom.putLong("face", faces[0]);
+        geom.putDouble("cu", cu);
+        geom.putDouble("cv", cv);
+        geom.putLongArray("cord", faces);
+        geom.putDouble("ex", end[0]);
+        geom.putDouble("ey", end[1]);
+        geom.putDouble("ez", end[2]);
+        geom.putDouble("length", SurfacePath.length(line));
+        geom.putLong("seed", seed);
+        if (into != null) {
+            into[0] = line[0];
+            into[1] = line[1];
+            into[2] = line[2];
+        }
+        return geom;
+    }
+
+    static String text(BlockPos pos) {
+        return pos.getX() + " " + pos.getY() + " " + pos.getZ();
+    }
+
+    static String text(Vec3 at) {
+        return String.format(Locale.ROOT, "%.1f %.1f %.1f", at.x, at.y, at.z);
+    }
+}
