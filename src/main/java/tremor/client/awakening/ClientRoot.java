@@ -106,11 +106,15 @@ public final class ClientRoot {
      * comes.
      */
     public static void onPlayerTickPost(PlayerTickEvent.Post event) {
-        if (heldAt != null && event.getEntity() instanceof LocalPlayer player) {
-            player.setPos(heldAt);
+        if (!(event.getEntity() instanceof LocalPlayer player)) {
+            return; // the integrated server's players tick on its own thread: clearing heldAt for them raced the client's
+        }
+        Vec3 at = heldAt;
+        heldAt = null;
+        if (at != null) {
+            player.setPos(at);
             player.setDeltaMovement(Vec3.ZERO);
         }
-        heldAt = null;
     }
 
     /**

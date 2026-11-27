@@ -928,6 +928,15 @@ final class AutoTestRunner {
                     report.line("lookat " + step.text() + "; " + tremor.client.lair.WorldLairClient.cost());
                     break;
                 }
+                if (step.text().equals("mirage")) {
+                    // A film's camera on the wasteland's mirage piece nearest the player (its places are random).
+                    double[] at = tremor.client.render.MirageRenderer.nearest(player.getX(), player.getZ());
+                    if (at == null) {
+                        report.line("lookat mirage: none shown");
+                        break;
+                    }
+                    xyz = new String[]{String.valueOf(at[0]), String.valueOf(at[1]), String.valueOf(at[2])};
+                }
                 if (step.text().equals("tremor")) {
                     // A film's camera on a tremor whose way the script cannot know (the ritual's huge one).
                     tremor.client.ClientTremor.RenderState biggest = null;

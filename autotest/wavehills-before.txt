@@ -1,0 +1,33 @@
+# The run of wavehills.txt's first part on a build without the sleeping hills (proto/depth-all 6eb5c17f), for the
+# before frames: normal, seed 3, straight for the oil (autopilot jump), from the eyes: b1_ every 10 ticks from the wave
+# until the oil takes the runner (a1_ of wavehills.txt are the same ticks with the hills).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wavehills-before.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd tremor lair clear
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor depth quiet off
+cmd difficulty normal
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+every 10 b1_
+waitfor 900 wasteland: (SINKING|CAUGHT)
+wait 20
+every 0 b1_
+wait 140
+cmd tremor wasteland leave
+wait 60
+cmd tremor depth autopilot off
+quit

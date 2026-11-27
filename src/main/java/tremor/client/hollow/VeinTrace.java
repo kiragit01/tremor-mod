@@ -1,6 +1,8 @@
 package tremor.client.hollow;
 
+import tremor.core.path.PathMap;
 import tremor.core.shape.SwallowBlots;
+import tremor.core.shape.WebTexels;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -287,7 +289,7 @@ final class VeinTrace {
         int[] last = null;
         for (int guard = 0; guard < 4096; guard++) {
             if (cells.open(x, y, z)) {
-                int[] f = floor(cells, x, y, z);
+                int[] f = WebTexels.floor(cells, x, y, z);
                 // A floor above or below in the same column (a ledge over a pit) is kept as the one before.
                 if (last == null || f[0] != last[0] || f[2] != last[2]) {
                     path.add(f);
@@ -319,15 +321,6 @@ final class VeinTrace {
             d = bd;
         }
         return path;
-    }
-
-    /** The open cell over the floor under the open cell {@code x, y, z} (at most 4 down; else the cell itself). */
-    static int[] floor(PathMap.Cells cells, int x, int y, int z) {
-        int f = y;
-        for (int i = 0; i < 4 && cells.open(x, f - 1, z); i++) {
-            f--;
-        }
-        return cells.open(x, f - 1, z) ? new int[]{x, y, z} : new int[]{x, f, z};
     }
 
     /** A number 0..1 by place and salt. */

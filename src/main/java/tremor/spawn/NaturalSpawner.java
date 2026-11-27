@@ -65,8 +65,8 @@ import java.util.function.Predicate;
  * <p>
  * With {@code spawn.smoothStart} the entity is young in a young world ({@link SmoothStart}): no spawn point lies above
  * the height it has risen to ({@link #youngCeiling}), a player above it gets a {@link #sign} in place of a roll's
- * spawn, and one that comes up is {@link TremorEntity#young young}: it does not reach above that height either
- * ({@link #outOfReach}).
+ * spawn, and one that comes up is {@link TremorEntity#young young}: reluctant to climb above that height
+ * ({@link #reluctance}).
  * <p>
  * Spawns are logged at INFO, failed checks (and why) at DEBUG, a too narrow distance band ({@link #maxDistance}) as a
  * warning.
@@ -310,12 +310,12 @@ public final class NaturalSpawner {
     }
 
     /**
-     * Whether height {@code y} is above where {@code entity} reaches: it came up young ({@link TremorEntity#young}) and
-     * the entity has not risen so high yet. It neither hears, strikes nor takes anybody there (the lead: "нападать она
-     * начнёт, когда поднимется").
+     * How much of a sound from height {@code y} reaches {@code entity}: one that came up young
+     * ({@link TremorEntity#young}) hears what is above the height the entity has risen to at
+     * {@link SmoothStart#RELUCTANCE} of its loudness; nothing else holds it there.
      */
-    public static boolean outOfReach(Level level, TremorEntity entity, double y) {
-        return entity.young() && y > youngCeiling(level);
+    public static double reluctance(Level level, TremorEntity entity, double y) {
+        return entity.young() && y > youngCeiling(level) ? SmoothStart.RELUCTANCE : 1;
     }
 
     /** The world's day with its fraction, as F3 counts days (the Nether and the End share the overworld's time). */

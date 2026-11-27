@@ -52,11 +52,15 @@ public final class HollowDigging {
     /** On the way out of the hollow the blindness it gave goes at once (the way out is to be seen). */
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         Player player = event.getEntity();
-        var blind = player.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
-        if (event.getFrom() == HollowDimension.KEY && blind != null && blind.getDuration() <= BLIND_TICKS
-                && blind.isAmbient()) {
+        if (event.getFrom() == HollowDimension.KEY && ownBlindness(player)) {
             player.removeEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
         }
+    }
+
+    /** Whether {@code player}'s blindness is the one the hollow gives (ambient, short), not one of another source. */
+    public static boolean ownBlindness(Player player) {
+        var blind = player.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
+        return blind != null && blind.getDuration() <= BLIND_TICKS && blind.isAmbient();
     }
 
     public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
