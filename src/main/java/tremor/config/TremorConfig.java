@@ -507,9 +507,9 @@ public final class TremorConfig {
             b.pop();
 
             b.comment("The belly's ending: the shore of the oil after the Depth").translation(KEY + "belly").push("belly");
-            bellyOldCaches = b.comment("Rubble caches of old loot on the shore at every ending, beyond those holding",
-                            "the player's own things: what earlier victims carried (invented loot, never a real",
-                            "player's things); 0 = none")
+            bellyOldCaches = b.comment("Caches of old loot on the shore at every ending, beside those holding the",
+                            "player's own things: stains of the oil with what earlier victims carried in them (invented",
+                            "loot, never a real player's things); 0 = none")
                     .translation(KEY + "belly.oldCaches").defineInRange("oldCaches", 3, 0, 8);
             b.pop();
 

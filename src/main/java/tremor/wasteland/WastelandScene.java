@@ -26,7 +26,7 @@ import tremor.core.shape.PoolEdge;
  * {@link AbyssFunnel}, its throat going down almost to the bottom of the world; the pillar of light over it is the client's,
  * {@code tremor.client.wasteland.AbyssLight}), and around it a wide shallow pool of black oil ({@code oil_bed}, sunk a
  * little into the plain) spreading out from the shaft's edge and running over it down the walls, whose inner part
- * lies over a deep basin of the oil. {@link #restore} puts the plain back where the last one formed.
+ * lies over a deep basin of the oil. {@link #restoreRows} puts the plain back where the last one formed.
  */
 public final class WastelandScene {
     /** The plain's top block. */
@@ -295,14 +295,10 @@ public final class WastelandScene {
         return text.toString();
     }
 
-    /** Puts the plain back over everything a way out formed around (cx, cz) could have touched. */
-    static void restore(ServerLevel level, int cx, int cz) {
-        restoreRows(level, cx, cz, -AREA, null);
-    }
-
     /**
-     * {@link #restore} a row at a time from row {@code from} (dx from the hole) while {@code budget} has time (all of
-     * it with none); returns the next row, past {@link #AREA} once done.
+     * Puts the plain back over everything a way out formed around (cx, cz) could have touched, a row at a time from row
+     * {@code from} (dx from the hole, {@code -AREA} to begin) while {@code budget} has time (all of it with none);
+     * returns the next row, past {@link #AREA} once done.
      */
     static int restoreRows(ServerLevel level, int cx, int cz, int from, tremor.hollow.TickBudget budget) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -321,8 +317,9 @@ public final class WastelandScene {
     }
 
     /**
-     * A way out forming around the hole at (hx, hz), over ticks on the server: what nobody sees is put in place at once
-     * (the walls of the shaft in ground, the basin of oil under the inner part of the pool, under a lid of ground);
+     * A way out forming around the hole at (hx, hz), over ticks on the server: what nobody sees is put in place first,
+     * a few rows a tick ({@link #layOut}: the walls of the shaft in ground, the basin of oil under the inner part of the
+     * pool, under a lid of ground);
      * then the shaft opens from the top down over {@value #SHAFT_TICKS} ticks; from tick
      * {@value #SPREAD_START} the oil spreads outward from the shaft's edge, running over it, at {@value #SPREAD_SPEED} blocks a second, its edge
      * fraying (noise on the radius and a per-block hash, so single cells turn a moment before or after their
@@ -338,109 +335,139 @@ public final class WastelandScene {
         /** The oil over the deep basin, packed at the plain's top: the cells the drop may open. */
         final Set<Long> lid = new HashSet<>();
         private final double phase;
+        private final boolean basin;
+        /**
+         * While it is laid out ({@link #layOut}): the next row (dx from the hole), and the columns gathered so far, the
+         * funnel's, the pool's and those that settle, in the order the rows came; null once laid out.
+         */
+        private int row = -AREA;
+        private List<long[]> shaftCols = new ArrayList<>(), poolCols = new ArrayList<>();
+        private List<int[]> settleCols = new ArrayList<>();
         /** The funnel's columns (packed x, z), the lowest height each is open down to now, and at the last. */
-        private final long[] shaft;
-        private final int[] shaftOpen, shaftFloor;
+        private long[] shaft;
+        private int[] shaftOpen, shaftFloor;
         /** The pool's columns, packed at the plain's top, sorted by the tick each turns at. */
-        private final long[] pool;
-        private final int[] poolTick;
+        private long[] pool;
+        private int[] poolTick;
         /**
          * The columns that settle (the pool's and the shore's), sorted by the tick each starts at: packed x/z, its
          * height now and to come in eighths of a block over the bottom of the plain's top block (8 = the flat plain,
          * 7 = a layer block at the oil's level), and the tick by which it has settled.
          */
-        private final long[] settle;
-        private final int[] height, target, start;
+        private long[] settle;
+        private int[] height, target, start;
         private final List<Integer> settling = new ArrayList<>();
         private int next, nextSettle, ticks;
 
-        Forming(ServerLevel level, int hx, int hz, long seed) {
-            this(level, hx, hz, seed, true);
-        }
-
-        /** With {@code basin} false, no deep oil under the pool (the belly's ending drains it at once: none is wanted). */
-        Forming(ServerLevel level, int hx, int hz, long seed, boolean basin) {
+        /**
+         * With {@code basin} false, no deep oil under the pool (the belly's ending drains it at once: none is wanted).
+         * Nothing is laid till {@link #layOut}.
+         */
+        Forming(int hx, int hz, long seed, boolean basin) {
             this.hx = hx;
             this.hz = hz;
             this.phase = PoolEdge.phase(seed);
+            this.basin = basin;
+        }
+
+        /**
+         * Lays out what nobody sees, a row at a time while {@code budget} has time (all of it with none): the walls of
+         * the shaft and the basin written, the funnel's, the pool's and the shore's columns gathered. True once it is
+         * all laid out and the forming may {@link #tick}.
+         */
+        boolean layOut(ServerLevel level, tremor.hollow.TickBudget budget) {
+            if (shaft != null) {
+                return true;
+            }
+            int from = row;
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-            BlockState deep = TremorBlocks.OIL.get().defaultBlockState();
-            List<long[]> shaftCols = new ArrayList<>();
-            List<long[]> poolCols = new ArrayList<>();
-            List<int[]> settleCols = new ArrayList<>();
-            for (int dx = -AREA; dx <= AREA; dx++) {
-                for (int dz = -AREA; dz <= AREA; dz++) {
-                    double r = Math.hypot(dx, dz);
-                    if (r > AREA) {
-                        continue;
-                    }
-                    int x = hx + dx, z = hz + dz;
-                    int open = funnel(dx, dz);
-                    if (open > 0) {
-                        shaftCols.add(new long[]{x, z, TOP + 1 - open});
-                        continue;
-                    }
-                    // The funnel's walls: ground all the way down, so the basin never pours into it; on top of them the
-                    // oil's bed, whose oil runs over the edge.
-                    boolean wall = funnel(dx + 1, dz) > 0 || funnel(dx - 1, dz) > 0 || funnel(dx, dz + 1) > 0
-                            || funnel(dx, dz - 1) > 0;
-                    if (wall) {
-                        BlockState ground = groundAt(x, z);
-                        for (int y = SHAFT_FLOOR; y < TOP; y++) {
-                            put(level, pos.set(x, y, z), ground);
-                        }
-                    }
-                    double angle = Math.atan2(dz, dx), edge = PoolEdge.outer(angle, phase);
-                    // The final edge wanders with the angle and frays cell by cell, so no run of it is straight.
-                    double outer = edge + (hash(x * 5, z * 11) - 0.5) * 1.6;
-                    int now = 8 + relief(x, z);
-                    if (r > outer) {
-                        // From the smooth outline: the per-cell fraying of the edge would make the shore's slope jitter.
-                        double beyond = r - edge;
-                        if (beyond > SHORE) {
-                            continue;
-                        }
-                        // The shore: a frayed beach one to two cells wide at the oil's level, mixed with ground on
-                        // its outer side, then the dunes coming down to it.
-                        int to;
-                        if (beyond <= 1 + 0.6 * hash(x, z)) {
-                            to = 7;
-                        } else if (beyond <= 2.2) {
-                            to = hash(z, x) < 0.5 ? 7 : 8;
-                        } else {
-                            double s = Math.min(1, (beyond - 2) / (SHORE - 2));
-                            // Linear: an even slope of at most 24 layers over the shore's width, no steeper anywhere.
-                            to = 8 + (int) Math.round((now - 8) * s);
-                        }
-                        if (to < now) {
-                            // Done by the time the stain reaches the edge here: a gentle slope running outward with it.
-                            settleCols.add(new int[]{x, z, now, to, settleTick(outer, angle)});
-                        }
-                        continue;
-                    }
-                    if (r <= BASIN_OUTER + BASIN_RAGGED * ragged(angle, phase + 5, 1.7)) {
-                        lid.add(BlockPos.asLong(x, TOP, z));
-                        for (int y = TOP - BASIN_DEPTH; basin && !wall && y < TOP; y++) {
-                            // Shut in on every side, out of sight: nothing round it needs to hear of it.
-                            if (level.getBlockState(pos.set(x, y, z)) != deep) {
-                                level.setBlock(pos, deep, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
-                            }
-                        }
-                    }
-                    int tick = turnTick(r, angle, x, z);
-                    poolCols.add(new long[]{BlockPos.asLong(x, TOP, z), tick});
-                    if (now > 8) {
-                        settleCols.add(new int[]{x, z, now, 8, settleTick(r, angle)});
-                    }
-                }
+            for (; row <= AREA && (budget == null || row == from || budget.hasTime()); row++) {
+                layRow(level, row, pos);
             }
             if (basin) {
-                // Each block of oil laid asks for a fluid tick of its own (the game's liquids do as they are placed):
-                // some fifty thousand, run together six ticks on (a server tick of a tenth of a second), for a basin
-                // where no oil can flow.
-                level.getFluidTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(hx - AREA,
-                        TOP - BASIN_DEPTH, hz - AREA, hx + AREA, TOP - 1, hz + AREA));
+                // Each block of oil laid asks for a fluid tick of its own (the game's liquids do as they are placed),
+                // six ticks on: some fifty thousand in all, for a basin where no oil can flow. These rows' are dropped.
+                level.getFluidTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(hx + from,
+                        TOP - BASIN_DEPTH, hz - AREA, hx + row - 1, TOP - 1, hz + AREA));
             }
+            if (row <= AREA) {
+                return false;
+            }
+            finish();
+            return true;
+        }
+
+        /** Lays out the row {@code dx} from the hole ({@link #layOut}). */
+        private void layRow(ServerLevel level, int dx, BlockPos.MutableBlockPos pos) {
+            BlockState deep = TremorBlocks.OIL.get().defaultBlockState();
+            for (int dz = -AREA; dz <= AREA; dz++) {
+                double r = Math.hypot(dx, dz);
+                if (r > AREA) {
+                    continue;
+                }
+                int x = hx + dx, z = hz + dz;
+                int open = funnel(dx, dz);
+                if (open > 0) {
+                    shaftCols.add(new long[]{x, z, TOP + 1 - open});
+                    continue;
+                }
+                // The funnel's walls: ground all the way down, so the basin never pours into it; on top of them the
+                // oil's bed, whose oil runs over the edge.
+                boolean wall = funnel(dx + 1, dz) > 0 || funnel(dx - 1, dz) > 0 || funnel(dx, dz + 1) > 0
+                        || funnel(dx, dz - 1) > 0;
+                if (wall) {
+                    BlockState ground = groundAt(x, z);
+                    for (int y = SHAFT_FLOOR; y < TOP; y++) {
+                        put(level, pos.set(x, y, z), ground);
+                    }
+                }
+                double angle = Math.atan2(dz, dx), edge = PoolEdge.outer(angle, phase);
+                // The final edge wanders with the angle and frays cell by cell, so no run of it is straight.
+                double outer = edge + (hash(x * 5, z * 11) - 0.5) * 1.6;
+                int now = 8 + relief(x, z);
+                if (r > outer) {
+                    // From the smooth outline: the per-cell fraying of the edge would make the shore's slope jitter.
+                    double beyond = r - edge;
+                    if (beyond > SHORE) {
+                        continue;
+                    }
+                    // The shore: a frayed beach one to two cells wide at the oil's level, mixed with ground on
+                    // its outer side, then the dunes coming down to it.
+                    int to;
+                    if (beyond <= 1 + 0.6 * hash(x, z)) {
+                        to = 7;
+                    } else if (beyond <= 2.2) {
+                        to = hash(z, x) < 0.5 ? 7 : 8;
+                    } else {
+                        double s = Math.min(1, (beyond - 2) / (SHORE - 2));
+                        // Linear: an even slope of at most 24 layers over the shore's width, no steeper anywhere.
+                        to = 8 + (int) Math.round((now - 8) * s);
+                    }
+                    if (to < now) {
+                        // Done by the time the stain reaches the edge here: a gentle slope running outward with it.
+                        settleCols.add(new int[]{x, z, now, to, settleTick(outer, angle)});
+                    }
+                    continue;
+                }
+                if (r <= BASIN_OUTER + BASIN_RAGGED * ragged(angle, phase + 5, 1.7)) {
+                    lid.add(BlockPos.asLong(x, TOP, z));
+                    for (int y = TOP - BASIN_DEPTH; basin && !wall && y < TOP; y++) {
+                        // Shut in on every side, out of sight: nothing round it needs to hear of it.
+                        if (level.getBlockState(pos.set(x, y, z)) != deep) {
+                            level.setBlock(pos, deep, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                        }
+                    }
+                }
+                int tick = turnTick(r, angle, x, z);
+                poolCols.add(new long[]{BlockPos.asLong(x, TOP, z), tick});
+                if (now > 8) {
+                    settleCols.add(new int[]{x, z, now, 8, settleTick(r, angle)});
+                }
+            }
+        }
+
+        /** The columns gathered, in the order they go in ({@link #layOut}'s last step). */
+        private void finish() {
             shaft = new long[shaftCols.size()];
             shaftOpen = new int[shaftCols.size()];
             shaftFloor = new int[shaftCols.size()];
@@ -469,6 +496,8 @@ public final class WastelandScene {
                 target[i] = c[3];
                 start[i] = c[4];
             }
+            shaftCols = poolCols = null;
+            settleCols = null;
         }
 
         /**
@@ -587,7 +616,7 @@ public final class WastelandScene {
      * it pours away; pools of it lie left in hollows of the terraces; the terraces' tops lie in tide bands, wet and
      * black by the oil, drying toward the old shore, a broken dark line at the foot of each step; the funnel in the
      * middle stays open, the oil running over its rim. No oil is left under the ring (the basin's there is earth now),
-     * so no crack lets any in. {@link #restore} puts all of it back. The bed lies still: nothing of the oil moves on it
+     * so no crack lets any in. {@link #restoreRows} puts all of it back. The bed lies still: nothing of the oil moves on it
      * once the player is there.
      */
     static void drain(ServerLevel level, int hx, int hz, long seed) {

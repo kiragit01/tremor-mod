@@ -160,8 +160,15 @@ public final class Wasteland {
         int heeled, reported;
         /** Whether the sinking leads on into the Depth ({@code tremor.depth.Depth}) instead of home. */
         boolean toDepth;
-        /** The way out's place is chosen but it has not begun forming yet (its chunks loading). */
+        /** The way out's place is chosen but it is not built yet (its chunks loading, then a few rows a tick). */
         boolean holePending;
+        /** The slot's last way out, put back to the plain a few rows a tick under the arrival's black; null: none left. */
+        int[] oldHole;
+        /** The next row (dx) of the plain being put back, the last way out's, then the new one's; MIN_VALUE: none going. */
+        int restoreRow = Integer.MIN_VALUE;
+        /** Of the way out's building: the game time it began, the time spent putting the plain back and laying out. */
+        long buildBegan;
+        long restoreNanos, layoutNanos;
         /** Pieces of the player's own world for the mirage ({@link Mirage}), cut as they were taken. */
         final tremor.network.TremorMiragePayload mirage;
         /** The sleeping hills on the way, placed as the wave comes ({@link WaveHills}); null before it. */
@@ -185,6 +192,10 @@ public final class Wasteland {
             arriveYaw = old.arriveYaw;
             toDepth = old.toDepth;
             mirage = old.mirage;
+            if (old.oldHole != null) {
+                oldHole = old.oldHole;
+                restoreRow = old.restoreRow;
+            }
         }
 
         Event(ServerPlayer p, TrialRuns.Run run, long seed) {
@@ -286,9 +297,17 @@ public final class Wasteland {
     private static Event remove(UUID player) {
         Event e = of(player);
         if (e != null) {
-            events.remove(e.run.id);
+            drop(e);
         }
         return e;
+    }
+
+    /** Takes the event out; a last way out it had not put back yet is left to the slot's next entry. */
+    private static void drop(Event e) {
+        events.remove(e.run.id);
+        if (e.oldHole != null) {
+            lastHole.putIfAbsent(e.run.slot, e.oldHole);
+        }
     }
 
     /** Whether the wasteland holds {@code run} now. */
@@ -535,7 +554,7 @@ public final class Wasteland {
     private static void tick(Event e, MinecraftServer server, ServerLevel level) {
         ServerPlayer player = server.getPlayerList().getPlayer(e.m.player);
         if (player == null || level == null) {
-            events.remove(e.run.id);
+            drop(e);
             return;
         }
         if (e.m.saved) {
@@ -547,10 +566,13 @@ public final class Wasteland {
             return;
         }
         e.ticks++;
+        if (e.oldHole != null) {
+            putBack(e, level);
+        }
         if (e.holePending) {
             formHole(e, level);
         }
-        if (e.forming != null && !e.forming.tick(level)) {
+        if (e.forming != null && !e.holePending && !e.forming.tick(level)) {
             e.forming = null;
         }
         switch (e.phase) {
@@ -578,12 +600,17 @@ public final class Wasteland {
     }
 
     private static void entering(Event e, ServerPlayer player, ServerLevel level) {
-        if (e.ticks == FADE_IN_TICKS) {
-            // An empty plain: whatever formed last time in this slot is put back as it was.
-            int[] hole = lastHole.remove(e.run.slot);
-            if (hole != null) {
-                WastelandScene.restore(level, hole[0], hole[1]);
+        if (e.ticks == 1 && e.oldHole == null) {
+            // An empty plain: whatever formed last time in this slot is put back as it was, a few rows a tick (putBack)
+            // while the screen goes black and the player arrives, its chunks loaded ahead.
+            e.oldHole = lastHole.remove(e.run.slot);
+            if (e.oldHole != null) {
+                net.minecraft.world.level.ChunkPos at = new net.minecraft.world.level.ChunkPos(e.oldHole[0] >> 4,
+                        e.oldHole[1] >> 4);
+                level.getChunkSource().addRegionTicket(HOLE_TICKET, at, HOLE_CHUNKS, at);
             }
+        }
+        if (e.ticks == FADE_IN_TICKS) {
             WastelandScene.Crawl crawl = lastCrawl.remove(e.run.slot);
             if (crawl != null) {
                 crawl.restore(level);
@@ -601,7 +628,8 @@ public final class Wasteland {
             player.setDeltaMovement(Vec3.ZERO);
             player.resetFallDistance();
             PacketDistributor.sendToPlayer(player, e.mirage);
-        } else if (e.ticks == FADE_IN_TICKS + ARRIVE_TICKS) {
+        } else if (e.ticks >= FADE_IN_TICKS + ARRIVE_TICKS && e.oldHole == null) {
+            // (The black holds on while the last way out is still being put back: its chunks were slow to come.)
             blackout(player, false, FADE_OUT_TICKS);
             change(e, player, Phase.CALM);
         }
@@ -837,32 +865,90 @@ public final class Wasteland {
     private static final int HOLE_CHUNKS = WastelandScene.AREA / 16 + 1;
 
     /**
-     * The way out begins forming once its chunks are loaded and no other run is building: whatever an earlier run
-     * left there (the level is saved) is put back to the plain first.
+     * The way out's heavy work a tick at the most (nanoseconds): while the run is played, and under the arrival's black,
+     * where nothing else goes on. Done at once, the plain put back and the forming laid out took a server tick of some
+     * 110 ms, over an earlier session's pool there up to 570 ms; the slot's last way out, put back at the arrival,
+     * as long.
      */
-    private static void formHole(Event e, ServerLevel level) {
-        int cx = e.holeX >> 4, cz = e.holeZ >> 4;
-        for (int x = cx - HOLE_CHUNKS; x <= cx + HOLE_CHUNKS; x++) {
-            for (int z = cz - HOLE_CHUNKS; z <= cz + HOLE_CHUNKS; z++) {
-                if (level.getChunkSource().getChunkNow(x, z) == null) {
-                    return; // next tick
+    private static final long BUILD_NANOS = 8_000_000, DARK_NANOS = 20_000_000;
+    private static final tremor.hollow.TickBudget BUILD = new tremor.hollow.TickBudget(System::nanoTime);
+
+    /** Whether every chunk a way out round (x, z) can touch is loaded. */
+    private static boolean loaded(ServerLevel level, int x, int z) {
+        int cx = x >> 4, cz = z >> 4;
+        for (int i = cx - HOLE_CHUNKS; i <= cx + HOLE_CHUNKS; i++) {
+            for (int j = cz - HOLE_CHUNKS; j <= cz + HOLE_CHUNKS; j++) {
+                if (level.getChunkSource().getChunkNow(i, j) == null) {
+                    return false;
                 }
             }
         }
-        if (!TrialRuns.build(e.run)) {
-            return;
+        return true;
+    }
+
+    /**
+     * The slot's last way out put back to the plain under the arrival's black, a few rows a tick, once its chunks are
+     * loaded and no other run is building.
+     */
+    private static void putBack(Event e, ServerLevel level) {
+        if (e.restoreRow == Integer.MIN_VALUE) {
+            if (!loaded(level, e.oldHole[0], e.oldHole[1]) || !TrialRuns.build(e.run)) {
+                return; // next tick
+            }
+            e.restoreRow = -WastelandScene.AREA;
+            e.buildBegan = level.getGameTime();
+        }
+        BUILD.start(DARK_NANOS);
+        e.restoreRow = WastelandScene.restoreRows(level, e.oldHole[0], e.oldHole[1], e.restoreRow, BUILD);
+        if (e.restoreRow > WastelandScene.AREA) {
+            Tremor.LOGGER.info("wasteland: the last way out at {} {} put back over {} ticks ({})", e.oldHole[0],
+                    e.oldHole[1], level.getGameTime() - e.buildBegan + 1, e.run);
+            e.oldHole = null;
+            e.restoreRow = Integer.MIN_VALUE;
+            TrialRuns.built(e.run);
+        }
+    }
+
+    /**
+     * The way out is built once its chunks are loaded, the slot's last one is put back and no other run is building,
+     * a few rows a tick: whatever an earlier run left there (the level is saved) put back to the plain first, then the
+     * forming laid out (WastelandScene.Forming#layOut); it forms from the tick after.
+     */
+    private static void formHole(Event e, ServerLevel level) {
+        if (e.restoreRow == Integer.MIN_VALUE) {
+            if (e.oldHole != null || !loaded(level, e.holeX, e.holeZ) || !TrialRuns.build(e.run)) {
+                return; // next tick
+            }
+            e.restoreRow = -WastelandScene.AREA;
+            e.buildBegan = level.getGameTime();
+        }
+        BUILD.start(BUILD_NANOS);
+        if (e.forming == null) {
+            long t0 = System.nanoTime();
+            e.restoreRow = WastelandScene.restoreRows(level, e.holeX, e.holeZ, e.restoreRow, BUILD);
+            e.restoreNanos += System.nanoTime() - t0;
+            if (e.restoreRow <= WastelandScene.AREA) {
+                return;
+            }
+            e.forming = new WastelandScene.Forming(e.holeX, e.holeZ, e.seed, true);
+            if (!BUILD.hasTime()) {
+                return;
+            }
         }
         long t0 = System.nanoTime();
-        WastelandScene.restore(level, e.holeX, e.holeZ);
-        long t1 = System.nanoTime();
-        e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, e.seed);
+        boolean laid = e.forming.layOut(level, BUILD);
+        e.layoutNanos += System.nanoTime() - t0;
+        if (!laid) {
+            return;
+        }
         e.lid = e.forming.lid;
         e.holePending = false;
+        e.restoreRow = Integer.MIN_VALUE;
         TrialRuns.built(e.run);
-        Tremor.LOGGER.info("wasteland: the way out begun at {} {}, {} s after the wave, in {} ms (the plain put back in {}"
-                        + " ms, the forming laid out in {} ms) ({})", e.holeX, e.holeZ,
+        Tremor.LOGGER.info("wasteland: the way out begun at {} {}, {} s after the wave, built over {} ticks (the plain put"
+                        + " back in {} ms, the forming laid out in {} ms) ({})", e.holeX, e.holeZ,
                 String.format(java.util.Locale.ROOT, "%.2f", (level.getGameTime() - e.waveStart) / 20.0),
-                (System.nanoTime() - t0) / 1_000_000, (t1 - t0) / 1_000_000, (System.nanoTime() - t1) / 1_000_000, e.run);
+                level.getGameTime() - e.buildBegan + 1, e.restoreNanos / 1_000_000, e.layoutNanos / 1_000_000, e.run);
     }
 
     private static void sinking(Event e, ServerPlayer player, ServerLevel level) {

@@ -62,11 +62,6 @@ import tremor.network.TremorBlackoutPayload;
  */
 public final class BellyEnding {
     static final int FADE_TICKS = 20;
-    /**
-     * Ticks of the pool's forming run each server tick under the black, so it is whole on arrival: about 300 of them,
-     * so it takes a handful of server ticks (each one longer: the same blocks are set, sooner).
-     */
-    static final int FORM_PER_TICK = 64;
     /** Dark after the move, for the chunks round the shore to arrive. */
     static final int ARRIVE_TICKS = 30;
     /**
@@ -241,7 +236,9 @@ public final class BellyEnding {
         boolean waited;
         /** The next row (dx from the hole) of the restoring of the plain, or MAX_VALUE when none is going. */
         int restoreDx = Integer.MAX_VALUE;
-        /** The drained lake's tide bands laid (a tick after the drain, when made ready ahead). */
+        /** The tick the forming's laying out began at, till it is told; -1 after. */
+        int layoutFrom = -1;
+        /** The drained lake's tide bands laid (a tick after the drain). */
         boolean banded;
         WastelandScene.FarStair far;
         double[] pose;
@@ -405,7 +402,9 @@ public final class BellyEnding {
             ctx.getSource().sendFailure(Component.literal("The belly's ending cannot start now"));
             return 0;
         }
-        events.put(run.id, new Event(player, run));
+        Event e = new Event(player, run);
+        events.put(run.id, e);
+        loadAhead(player.server.getLevel(Wasteland.KEY), e);
         blackout(player, true, FADE_TICKS);
         ctx.getSource().sendSuccess(() -> Component.literal("Into the belly"), false);
         return 1;
@@ -496,15 +495,42 @@ public final class BellyEnding {
         return 1;
     }
 
-    /** The time a tick the shore made ready ahead of the climb out may take. */
-    private static final long PREPARE_NANOS = 8_000_000;
+    /**
+     * The time a tick the shore's building may take (nanoseconds): made ready ahead of the climb out, while the player
+     * is in the Depth's cave; under the black with no cave before it (the command, the black after the Depth without a
+     * climb), where nothing else goes on, more. Done at once there, the putting back and the pool's forming took server
+     * ticks of 0.1 to 0.8 s (chunks generated on the way among them).
+     */
+    private static final long PREPARE_NANOS = 8_000_000, DARK_NANOS = 20_000_000;
     private static final tremor.hollow.TickBudget BUDGET = new tremor.hollow.TickBudget(System::nanoTime);
-    /** Keeps the shore's chunks loaded while it is made ready ahead of the climb out. */
+    /** Keeps the shore's chunks loaded while the ending lasts, from its start: they are loaded ahead of its building. */
     private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> SHORE_TICKET =
             net.minecraft.server.level.TicketType.create("tremor_shore", java.util.Comparator.comparingLong(
                     net.minecraft.world.level.ChunkPos::toLong));
     /** The shore's chunks round the hole: the scene's reach in chunks. */
     private static final int SHORE_CHUNKS = WastelandScene.AREA / 16 + 2;
+
+    /**
+     * The shore's chunks loaded ahead of its building, on every way in (the climb out of the Depth, the black after it
+     * without one, the command): built over chunks not yet there, the putting back and the drain loaded and generated
+     * them on the server thread, a stall of a third of a second for everyone.
+     */
+    private static void loadAhead(ServerLevel level, Event e) {
+        level.getChunkSource().addRegionTicket(SHORE_TICKET, e.shoreChunk(), SHORE_CHUNKS, e.shoreChunk());
+    }
+
+    /** Whether every chunk the shore's building can touch is loaded. */
+    private static boolean shoreLoaded(ServerLevel level, Event e) {
+        int reach = WastelandScene.AREA / 16 + 1, cx = e.holeX >> 4, cz = e.holeZ >> 4;
+        for (int x = cx - reach; x <= cx + reach; x++) {
+            for (int z = cz - reach; z <= cz + reach; z++) {
+                if (level.getChunkSource().getChunkNow(x, z) == null) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
 
     /**
      * From the Depth's cave, as the player's head comes out in it: the shore made ready out of sight (its pool formed
@@ -520,7 +546,7 @@ public final class BellyEnding {
         e.prepared = true;
         e.ticks = FADE_TICKS - 1;
         events.put(run.id, e);
-        level.getChunkSource().addRegionTicket(SHORE_TICKET, e.shoreChunk(), SHORE_CHUNKS, e.shoreChunk());
+        loadAhead(level, e);
         Tremor.LOGGER.info("belly ending: the shore made ready ahead of the climb out");
     }
 
@@ -559,6 +585,7 @@ public final class BellyEnding {
         Event e = new Event(player, run);
         e.ticks = FADE_TICKS - 1;
         events.put(run.id, e);
+        loadAhead(player.server.getLevel(Wasteland.KEY), e);
         return true;
     }
 
@@ -595,18 +622,19 @@ public final class BellyEnding {
     }
 
     private static void entering(Event e, ServerPlayer player, ServerLevel level) {
-        if (e.far == null && e.ticks >= FADE_TICKS && !TrialRuns.build(e.run)) {
-            // Another run's heavy build goes on: this shore waits its turn, under the black or the climb's cover.
+        if (e.far == null && e.ticks >= FADE_TICKS && (!shoreLoaded(level, e) || !TrialRuns.build(e.run))) {
+            // Its chunks still coming, or another run's heavy build going on: this shore waits, under the black or the
+            // climb's cover.
             if (!e.waited) {
                 e.waited = true;
-                Tremor.LOGGER.info("belly ending: {} waits for another run's build", e.run);
+                Tremor.LOGGER.info("belly ending: {} waits for its chunks or another run's build", e.run);
             }
             e.ticks--;
             return;
         }
-        // Made ready ahead of the climb out, while the player watches the cave's roof fall: a few milliseconds a tick,
-        // so the server never stalls there. Under the black (no cave before it) all at once, as ever.
-        BUDGET.start(e.prepared ? PREPARE_NANOS : Long.MAX_VALUE / 4);
+        // A few milliseconds a tick, so the server never stalls for anyone: made ready ahead of the climb out while the
+        // player watches the cave's roof fall; under the black (no cave before it) more, the pool's forming run faster.
+        BUDGET.start(e.prepared ? PREPARE_NANOS : DARK_NANOS);
         if (e.ticks == FADE_TICKS) {
             e.restoreDx = -WastelandScene.AREA;
         }
@@ -615,13 +643,18 @@ public final class BellyEnding {
             e.restoreDx = WastelandScene.restoreRows(level, e.holeX, e.holeZ, e.restoreDx, BUDGET);
             if (e.restoreDx > WastelandScene.AREA) {
                 e.restoreDx = Integer.MAX_VALUE;
-                long t0 = System.nanoTime();
-                e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2), false);
-                Tremor.LOGGER.info("belly ending: restored in {} server ticks, the forming laid out in {} ms",
-                        e.ticks - FADE_TICKS + 1, (System.nanoTime() - t0) / 1_000_000);
+                e.forming = new WastelandScene.Forming(e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2), false);
+                e.layoutFrom = e.ticks;
+                Tremor.LOGGER.info("belly ending: restored in {} server ticks", e.ticks - FADE_TICKS + 1);
             }
+        } else if (e.forming != null && !e.forming.layOut(level, BUDGET)) {
+            return; // laid out over the ticks the budget allows: at once under the black
         } else if (e.forming != null) {
-            for (int i = 0; e.prepared ? BUDGET.hasTime() : i < FORM_PER_TICK; i++) {
+            if (e.layoutFrom >= 0) {
+                Tremor.LOGGER.info("belly ending: the forming laid out in {} server ticks", e.ticks - e.layoutFrom);
+                e.layoutFrom = -1;
+            }
+            while (BUDGET.hasTime()) {
                 if (!e.forming.tick(level)) {
                     e.forming = null;
                     e.formed = true;
@@ -630,10 +663,7 @@ public final class BellyEnding {
                     WastelandScene.drain(level, e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2));
                     Tremor.LOGGER.info("belly ending: the pool formed and drained in {} server ticks (the drain {} ms)",
                             e.ticks - FADE_TICKS, (System.nanoTime() - t0) / 1_000_000);
-                    if (!e.prepared) {
-                        bands(e, level);
-                    }
-                    break;
+                    break; // the tide bands a tick after (next branch)
                 }
             }
         } else if (e.formed && !e.banded) {
@@ -1398,7 +1428,7 @@ public final class BellyEnding {
         }
         ServerPlayer player = server.getPlayerList().getPlayer(e.m.player);
         ServerLevel wasteland = server.getLevel(Wasteland.KEY);
-        if (e.prepared && wasteland != null) {
+        if (wasteland != null) {
             wasteland.getChunkSource().removeRegionTicket(SHORE_TICKET, e.shoreChunk(), SHORE_CHUNKS, e.shoreChunk());
         }
         if (e.phase != Phase.HOME && wasteland != null) {
