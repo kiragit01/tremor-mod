@@ -1,6 +1,6 @@
 # lairmend (2026-11-21): the frame time at a world lair's grip, the same views on two builds to compare (the grip as
-# invisible blocks, then as the client's own solid shapes). The test bed of lairlook-end.txt (seed 21; heart 647 54
-# 630). From beside the grip, looking at the heart (the crosshair on it): the living fingers (asleep), then, the raid
+# invisible blocks, then as the client's own solid shapes). The test bed of lairlook-end.txt (seed 21; heart 651 54
+# 632). From beside the grip, looking at the heart (the crosshair on it): the living fingers (asleep), then, the raid
 # run to its end by command, the stone claws with the node lying. A frame unlimited; run alone (mc-client.sh exclusive).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmend-bench.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
@@ -39,10 +39,10 @@ hud off
 config client:effects.gripEnding PETRIFY
 cmd gamemode creative
 cmd effect give @s minecraft:night_vision infinite 0 true
-cmd tp @s 651.5 52 629.5
+cmd tp @s 655.5 52 631.5
 wait 100
 waitchunks
-lookat 647.5 54.5 630.5
+lookat 651.5 54.5 632.5
 wait 60
 screenshot b_living
 bench grip_living 400
@@ -51,8 +51,8 @@ wait 20
 cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 100
-cmd tp @s 651.5 52 629.5
-lookat 647.5 52.6 630.5
+cmd tp @s 655.5 52 631.5
+lookat 651.5 52.6 632.5
 wait 60
 screenshot b_claws
 bench grip_claws 400

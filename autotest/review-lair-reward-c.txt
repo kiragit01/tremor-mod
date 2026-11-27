@@ -1,0 +1,13 @@
+# proto/review-lair: the node a lair's trial owes is kept with the world, part 3 of 3 (after review-lair-reward-b.txt,
+# the same world). Loaded again, the player is home with no win of the trial the lair took them into told: nothing is
+# owed (the game log: "is home with no win of the trial it took them into: nothing owed"), and they still have the one
+# node of part 2.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-lair-reward-c.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+wait 80
+cmd gamerule sendCommandFeedback true
+log --- loaded again: home, nothing owed
+cmd clear @s tremor:node 0
+cmd tremor worldlair trialover won
+quit

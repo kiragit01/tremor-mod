@@ -7,7 +7,7 @@
 # (frames n_: every tick while they stand, every other as they run); caught, the trial takes them, they leave it by
 # command before its wave comes and are back in the heart's cave: every sound there for 30 s is reported. The game log tells the closing
 # every second (its front, the runner's point and the gap: the note's timeline). Night vision. The test bed of
-# lairlook-end.txt (seed 21; heart 647 54 630).
+# lairlook-end.txt (seed 21; heart 651 54 632).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-take.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -55,7 +55,7 @@ log --- a runner who goes at once, seen from in front of them
 sounds on
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 50
@@ -74,7 +74,7 @@ sounds off
 cmd tremor worldlair list
 log --- back in the emptied heart's cave: what is heard there for 10 s
 wait 40
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 wait 40
 sounds on
 wait 200
@@ -94,7 +94,7 @@ cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 50
@@ -123,13 +123,13 @@ wait 40
 sounds on
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 50
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
 wait 2
-lookat 641 53.5 628
+lookat 645 53.5 630
 every 1 n_
 wait 80
 every 0 n_

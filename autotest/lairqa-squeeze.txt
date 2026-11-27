@@ -1,7 +1,7 @@
 # lairqa: the closing as the owner asked on 2026-11-21: the heart's cave squeezes in on its door (its far side, its
 # sides and its dome first), each closing block out of a whole block beside it (never seen to start in the open), and
 # the flood through every open place joined to the lair, a player taken only as it reaches the cell they stand in.
-# The test bed of lairlook-end.txt (seed 21; heart 647 54 630). Night vision. In the game log each closing second
+# The test bed of lairlook-end.txt (seed 21; heart 651 54 632). Night vision. In the game log each closing second
 # tells its front, the player's point and its longest tick. Runs, the lair reset between them:
 #   1. one who runs at once, seen from their own eyes from the take (frames s_, every other tick): out;
 #   2. one who stands 4 s by the node, from their own eyes (frames t_): the squeeze reaches them, the trial takes them;
@@ -48,7 +48,7 @@ cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 300 worldlair: LOOSE
 wait 50
@@ -76,15 +76,15 @@ cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 300 worldlair: LOOSE
 wait 50
-lookat 641 53.5 628
+lookat 645 53.5 630
 bench heart-cave-before 40
 cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
 wait 2
-lookat 641 53.5 628
+lookat 645 53.5 630
 every 2 t_
 bench heart-cave-squeezing-in 80
 lookat lair out
@@ -108,7 +108,7 @@ cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 300 worldlair: LOOSE
 wait 50
@@ -134,7 +134,7 @@ cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 300 worldlair: LOOSE
 wait 50
