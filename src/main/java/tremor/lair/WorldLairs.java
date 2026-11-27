@@ -2695,6 +2695,7 @@ public final class WorldLairs {
         Starts starts = live.starts != null ? live.starts.join() : Starts.of(live.shape, lair.seed);
         live.starts = null; // its queue is the flood's now
         live.flooding = new Flooding(lair, live.shape, starts);
+        live.levels = Map.of(); // not an earlier closing's (a lair lost and come alive again) while this one floods
     }
 
     /** The flood goes on a part a tick ({@link #FLOOD_NANOS}) till it is through; then its order is worked out on a worker. */
