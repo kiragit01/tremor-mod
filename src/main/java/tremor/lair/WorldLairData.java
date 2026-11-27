@@ -56,8 +56,21 @@ public final class WorldLairData extends SavedData {
          */
         boolean gripRead;
         long since;
-        /** Its shape, worked out once from the above ({@link WorldLairs#shape}), and its socket's blocks (LairMend). */
+        /**
+         * What is asked of it while nobody is near, out of its shape ({@link WorldLairs#outline}): the box of its air
+         * (min x, y, z, max x, y, z, from its mouth), its heart's cell (x, y, z) and its heart cave's middle column
+         * (x, z). Kept with it, so its shape is worked out only when someone comes near; null in one kept before (worked
+         * out once, off the server's thread, then kept).
+         */
+        int[] outline;
+        /** Its outline was worked out since it was last saved. */
+        transient boolean outlined;
+        /**
+         * Its shape, worked out from the above while it is wanted ({@link WorldLairs#shape}: let go once nobody is near),
+         * being worked out on a worker ({@link WorldLairs#prepare}), and its socket's blocks (LairMend).
+         */
         transient tremor.core.lair.LairShape shape;
+        transient java.util.concurrent.CompletableFuture<tremor.core.lair.LairShape> building;
         transient java.util.Set<Long> socket;
 
         /** How far {@code px, pz} is from its mouth (blocks, across). */
@@ -98,6 +111,7 @@ public final class WorldLairData extends SavedData {
         lair.sentries = sentries;
         lair.caches = caches;
         lair.since = now;
+        lair.outline = WorldLairs.outline(shape);
         lair.gripRead = true;
         lair.wonKnown = true;
         lairs.add(lair);
@@ -129,6 +143,9 @@ public final class WorldLairData extends SavedData {
             t.putInt("gone", l.gone);
             t.putInt("crumbled", l.crumbled);
             t.putBoolean("gripRead", l.gripRead);
+            if (l.outline != null) {
+                t.putIntArray("outline", l.outline);
+            }
             if (l.wonKnown) {
                 t.putBoolean("won", l.won);
             }
@@ -179,6 +196,8 @@ public final class WorldLairData extends SavedData {
             l.gone = t.getInt("gone");
             l.crumbled = t.getInt("crumbled");
             l.gripRead = t.getBoolean("gripRead");
+            int[] outline = t.getIntArray("outline");
+            l.outline = outline.length == WorldLairs.OUTLINE ? outline : null;
             l.won = t.getBoolean("won");
             l.wonKnown = t.contains("won");
             data.lairs.add(l);
