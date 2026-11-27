@@ -81,14 +81,13 @@ final class Teeth extends Placed {
      */
     private static boolean vault(Ways ways, BlockPos cell, int high) {
         ServerLevel level = ways.level;
-        for (int dx = -2; dx <= 2; dx++) {
-            for (int dz = -2; dz <= 2; dz++) {
-                for (int up = high; up <= HALL + 2; up++) {
-                    BlockPos at = cell.offset(dx, up, dz);
-                    if (!level.isLoaded(at) || ways.open.contains(at.asLong()) || !HollowParts.solid(level, at)) {
-                        return false;
-                    }
-                }
+        // Whole rock over the way's middle up past the vault's top (a vault of five by five all of rock was found over
+        // a way in two of 140 places: runs 20261127-171937 and -172638); round it only rock is opened, and none under
+        // anything but rock, so the vault never breaks into what lies above.
+        for (int up = high; up <= HALL + 2; up++) {
+            BlockPos at = cell.above(up);
+            if (!level.isLoaded(at) || ways.open.contains(at.asLong()) || !HollowParts.solid(level, at)) {
+                return false;
             }
         }
         java.util.Random random = new java.util.Random(ways.seed ^ cell.asLong() * 11);
@@ -97,6 +96,10 @@ final class Teeth extends Placed {
                 int top = (int) Math.round(HALL + 1.5 - 1.1 * Math.hypot(dx, dz) + random.nextDouble() - 0.5);
                 for (int up = high; up < top; up++) {
                     BlockPos at = cell.offset(dx, up, dz);
+                    if (!HollowParts.solid(level, at) || !HollowParts.solid(level, at.above())
+                            || ways.open.contains(at.asLong()) || level.getBlockState(at).hasBlockEntity()) {
+                        break; // the column stops where the rock does
+                    }
                     level.setBlock(at, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
                     ways.open.add(at.asLong());
                 }
