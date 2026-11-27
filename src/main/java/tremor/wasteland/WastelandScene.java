@@ -84,8 +84,17 @@ public final class WastelandScene {
     }
 
     static BlockState groundAt(int x, int z) {
-        return (pale(x, z) ? TremorBlocks.WASTELAND_GROUND_PALE : TremorBlocks.WASTELAND_GROUND).get()
-                .defaultBlockState();
+        return ground(pale(x, z));
+    }
+
+    private static BlockState ground(boolean pale) {
+        return (pale ? TremorBlocks.WASTELAND_GROUND_PALE : TremorBlocks.WASTELAND_GROUND).get().defaultBlockState();
+    }
+
+    /** A layer block of the plain's ground, {@code layers} eighths high. */
+    private static BlockState layer(boolean pale, int layers) {
+        return (pale ? TremorBlocks.WASTELAND_LAYER_PALE : TremorBlocks.WASTELAND_LAYER).get().defaultBlockState()
+                .setValue(WastelandLayerBlock.LAYERS, layers);
     }
 
     /**
@@ -100,18 +109,32 @@ public final class WastelandScene {
         return (int) Math.round(h * 8);
     }
 
-    /** The plain at a block above the flat top ({@code y > TOP}): ground and a layer up to the relief, else air. */
-    static BlockState above(int x, int y, int z) {
-        int eighths = relief(x, z);
+    /**
+     * The plain as it was generated at height {@code y} of a column whose ground is pale or not and whose relief is
+     * {@code eighths} ({@link #pale}, {@link #relief}: asked once a column, their noise being most of the cost):
+     * deepslate, the ground's layers, then over the flat top ground and a layer up to the relief, else air.
+     */
+    private static BlockState plain(int y, boolean pale, int eighths) {
+        if (y <= TOP) {
+            return y > TOP - GROUND_LAYERS ? ground(pale) : Blocks.DEEPSLATE.defaultBlockState();
+        }
         int over = y - TOP - 1;
         if (over < eighths / 8) {
-            return groundAt(x, z);
+            return ground(pale);
         }
         if (over == eighths / 8 && eighths % 8 != 0) {
-            return (pale(x, z) ? TremorBlocks.WASTELAND_LAYER_PALE : TremorBlocks.WASTELAND_LAYER).get()
-                    .defaultBlockState().setValue(WastelandLayerBlock.LAYERS, eighths % 8);
+            return layer(pale, eighths % 8);
         }
         return Blocks.AIR.defaultBlockState();
+    }
+
+    /** Puts the plain back in column (x, z) from {@code y0} up to {@code y1}. */
+    private static void plainColumn(ServerLevel level, int x, int z, int y0, int y1, BlockPos.MutableBlockPos pos) {
+        boolean pale = pale(x, z);
+        int eighths = y1 > TOP ? relief(x, z) : 0;
+        for (int y = y0; y <= y1; y++) {
+            put(level, pos.set(x, y, z), plain(y, pale, eighths));
+        }
     }
 
     /** Where a player stands on the plain at a column. */
@@ -131,11 +154,13 @@ public final class WastelandScene {
         }
         int baseX = chunk.getPos().getMinBlockX(), baseZ = chunk.getPos().getMinBlockZ();
         BlockState pink = TremorBlocks.WASTELAND_GROUND.get().defaultBlockState();
-        for (int y = TOP - GROUND_LAYERS + 1; y <= TOP + RELIEF_MAX + 1; y++) {
-            net.minecraft.world.level.chunk.LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
-            for (int x = 0; x < 16; x++) {
-                for (int z = 0; z < 16; z++) {
-                    BlockState state = y <= TOP ? groundAt(baseX + x, baseZ + z) : above(baseX + x, y, baseZ + z);
+        for (int x = 0; x < 16; x++) {
+            for (int z = 0; z < 16; z++) {
+                boolean pale = pale(baseX + x, baseZ + z);
+                int eighths = relief(baseX + x, baseZ + z);
+                for (int y = TOP - GROUND_LAYERS + 1; y <= TOP + RELIEF_MAX + 1; y++) {
+                    net.minecraft.world.level.chunk.LevelChunkSection section = chunk.getSection(chunk.getSectionIndex(y));
+                    BlockState state = plain(y, pale, eighths);
                     BlockState old = section.getBlockState(x, y & 15, z);
                     if (state != old && (y > TOP ? old.isAir() : old == pink)) {
                         section.setBlockState(x, y & 15, z, state, false);
@@ -188,9 +213,7 @@ public final class WastelandScene {
                     if (spared(spared, x, z)) { // inside: put back as the way out began
                         continue;
                     }
-                    for (int y = SHAFT_FLOOR - 1; y <= HIGH; y++) {
-                        put(level, pos.set(x, y, z), plain(x, y, z));
-                    }
+                    plainColumn(level, x, z, SHAFT_FLOOR - 1, HIGH, pos);
                 }
             }
         }
@@ -291,21 +314,10 @@ public final class WastelandScene {
                 }
                 int x = cx + dx, z = cz + dz;
                 // Only the shaft and its walls go deeper than the basin.
-                int bottom = Math.hypot(dx, dz) <= AbyssFunnel.REACH + 2 ? SHAFT_FLOOR - 1 : LOW;
-                for (int y = bottom; y <= HIGH; y++) {
-                    put(level, pos.set(x, y, z), plain(x, y, z));
-                }
+                plainColumn(level, x, z, Math.hypot(dx, dz) <= AbyssFunnel.REACH + 2 ? SHAFT_FLOOR - 1 : LOW, HIGH, pos);
             }
         }
         return dx;
-    }
-
-    /** The plain as it was generated, at a block. */
-    private static BlockState plain(int x, int y, int z) {
-        if (y > TOP) {
-            return above(x, y, z);
-        }
-        return y > TOP - GROUND_LAYERS ? groundAt(x, z) : Blocks.DEEPSLATE.defaultBlockState();
     }
 
     /**
@@ -320,6 +332,8 @@ public final class WastelandScene {
      * the oil's own level, mixed with ground on its outer side.
      */
     static final class Forming {
+        /** The funnel opens nothing farther than this from the hole (blocks): its reach and a block more. */
+        private static final double FUNNEL_OUT = AbyssFunnel.REACH + 1;
         final int hx, hz;
         /** The oil over the deep basin, packed at the plain's top: the cells the drop may open. */
         final Set<Long> lid = new HashSet<>();
@@ -371,17 +385,18 @@ public final class WastelandScene {
                     boolean wall = funnel(dx + 1, dz) > 0 || funnel(dx - 1, dz) > 0 || funnel(dx, dz + 1) > 0
                             || funnel(dx, dz - 1) > 0;
                     if (wall) {
+                        BlockState ground = groundAt(x, z);
                         for (int y = SHAFT_FLOOR; y < TOP; y++) {
-                            put(level, pos.set(x, y, z), groundAt(x, z));
+                            put(level, pos.set(x, y, z), ground);
                         }
                     }
-                    double angle = Math.atan2(dz, dx);
+                    double angle = Math.atan2(dz, dx), edge = PoolEdge.outer(angle, phase);
                     // The final edge wanders with the angle and frays cell by cell, so no run of it is straight.
-                    double outer = PoolEdge.outer(angle, phase) + (hash(x * 5, z * 11) - 0.5) * 1.6;
+                    double outer = edge + (hash(x * 5, z * 11) - 0.5) * 1.6;
                     int now = 8 + relief(x, z);
                     if (r > outer) {
                         // From the smooth outline: the per-cell fraying of the edge would make the shore's slope jitter.
-                        double beyond = r - PoolEdge.outer(angle, phase);
+                        double beyond = r - edge;
                         if (beyond > SHORE) {
                             continue;
                         }
@@ -537,6 +552,9 @@ public final class WastelandScene {
 
         /** How many cells down from the plain's top the funnel opens the column {@code dx, dz} from the hole (0: none). */
         private int funnel(int dx, int dz) {
+            if (dx * dx + dz * dz > FUNNEL_OUT * FUNNEL_OUT) {
+                return 0; // past the widest tear of its rim nothing is open (AbyssFunnel.REACH): no noise asked
+            }
             return AbyssFunnel.depth(dx, dz, phase, hash((hx + dx) * 3, (hz + dz) * 7), TOP + 1 - SHAFT_FLOOR);
         }
     }
@@ -1082,10 +1100,7 @@ public final class WastelandScene {
         void restore(ServerLevel level) {
             BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
             for (long cell : touched) {
-                int x = BlockPos.getX(cell), z = BlockPos.getZ(cell);
-                for (int y = LOW; y <= HIGH; y++) {
-                    put(level, pos.set(x, y, z), plain(x, y, z));
-                }
+                plainColumn(level, BlockPos.getX(cell), BlockPos.getZ(cell), LOW, HIGH, pos);
             }
         }
     }
@@ -1095,12 +1110,11 @@ public final class WastelandScene {
      * ground, a layer block for the rest, air above.
      */
     static void column(ServerLevel level, int x, int z, int eighths, BlockPos.MutableBlockPos pos) {
+        boolean pale = pale(x, z);
         for (int y = TOP; y <= HIGH; y++) {
             int fill = Math.max(0, Math.min(8, eighths - (y - TOP) * 8));
-            BlockState state = fill == 8 ? groundAt(x, z) : fill == 0 ? Blocks.AIR.defaultBlockState()
-                    : (pale(x, z) ? TremorBlocks.WASTELAND_LAYER_PALE : TremorBlocks.WASTELAND_LAYER).get()
-                    .defaultBlockState().setValue(WastelandLayerBlock.LAYERS, fill);
-            put(level, pos.set(x, y, z), state);
+            put(level, pos.set(x, y, z), fill == 8 ? ground(pale) : fill == 0 ? Blocks.AIR.defaultBlockState()
+                    : layer(pale, fill));
         }
     }
 
