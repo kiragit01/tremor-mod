@@ -133,11 +133,25 @@ public final class LairMend {
             }
             LairShape shape = WorldLairs.shape(lair);
             int x = pos.getX() - lair.x, y = pos.getY() - lair.y, z = pos.getZ() - lair.z;
-            if (ground ? shape.heartGround(x, y, z)
-                    : tremor.core.lair.Grip.socket(shape, lair.seed).contains(LairShape.key(x, y, z))) {
+            // Its cave's ground (a block deep) and its socket lie within a block of the box of its air: a block broken,
+            // blown up or pushed anywhere else in the world is not looked at (it had every lair's grip and socket worked
+            // out anew, each time).
+            if (x < shape.min[0] - 1 || x > shape.max[0] + 1 || y < shape.min[1] - 1 || y > shape.max[1] + 1
+                    || z < shape.min[2] - 1 || z > shape.max[2] + 1) {
+                continue;
+            }
+            if (ground ? shape.heartGround(x, y, z) : socket(lair, shape).contains(LairShape.key(x, y, z))) {
                 return true;
             }
         }
         return false;
+    }
+
+    /** The blocks of {@code lair}'s socket ({@link tremor.core.lair.Grip#socket}), worked out once a lair. */
+    private static java.util.Set<Long> socket(Lair lair, LairShape shape) {
+        if (lair.socket == null) {
+            lair.socket = tremor.core.lair.Grip.socket(shape, lair.seed);
+        }
+        return lair.socket;
     }
 }
