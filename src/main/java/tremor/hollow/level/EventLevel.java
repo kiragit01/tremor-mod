@@ -259,7 +259,9 @@ final class EventLevel {
         marks = taken != null ? tremor.hollow.Marks.next(taken) : 1;
         boolean marksOn = TremorConfig.COMMON.marks.enabled.get();
         cachesWanted = Complications.caches(Complications.marksFor(Complications.Kind.CACHES, marks, marksOn));
-        sleepersWanted = Complications.sleepers(Complications.marksFor(Complications.Kind.SLEEPERS, marks, marksOn));
+        // The ear and the throat of the events' pool took the sleepers' place (2026-11-27): only a test forces them on.
+        sleepersWanted = Boolean.TRUE.equals(Complications.forced(Complications.Kind.SLEEPERS))
+                ? Complications.sleepers(Math.max(marks, tremor.hollow.Marks.SLEEPERS_FROM)) : 0;
         darkness = Complications.marksFor(Complications.Kind.DARKNESS, marks, marksOn) > 0;
         box = event.hollowBox();
         centreX = (box.minX() + box.maxX() + 1) / 2.0;
@@ -535,6 +537,10 @@ final class EventLevel {
                 : config.stillSeconds.get()), STILL_DISTANCE,
                 SINK_DEPTH / sinkTicks, SINK_DEPTH), ticks(config.recoverSeconds.get()));
         sleepers.place(hollow, plan.paths(), this.start, nodes, sleepersWanted, seed + 3);
+        ServerPlayer taken = hollow.getServer().getPlayerList().getPlayer(event.player());
+        events.lay(hollow, plan.paths(), this.start, List.copyOf(nodes), way,
+                TremorConfig.COMMON.marks.enabled.get() ? marks : 0, nightmare,
+                taken == null || !taken.getInventory().isEmpty(), seed + 5, this::addNode, this::reviveNode);
         wallFrom = prepareTicks;
         stage = Stage.WALL;
         Tremor.LOGGER.info("Hollow level: {} ready in {} ms of server time over {} ticks (reading {} ms, widening {} "
@@ -723,6 +729,7 @@ final class EventLevel {
         closer.tick(hollow, this, schedule.radius(), at, player.getBbHeight(), ticks,
                 begin + (long) (config.budgetMillis.get() * 1e6), config.fillsPerTick.get());
         sleepers.watch(player, hollow.getGameTime());
+        events.tick(hollow, player, hollow.getGameTime());
         if (darkness) {
             hush.tick(loud);
             float dark = (float) hush.level();
@@ -742,6 +749,8 @@ final class EventLevel {
 
     /** The player's marks, this one counted ({@link tremor.hollow.Marks}). */
     private final int marks;
+    /** The events of the pool laid along the ways ({@link tremor.hollow.events.HollowEvents}). */
+    private final tremor.hollow.events.HollowEvents events = new tremor.hollow.events.HollowEvents();
     /** Side pockets with a cache asked of the planning ({@link Complications}), and the caches laid. */
     private final int cachesWanted;
     private final LevelCaches caches = new LevelCaches();
@@ -766,6 +775,7 @@ final class EventLevel {
             if (loudness > 0) { // a sneaking step makes none
                 sleepers.heard(hollow, new Vec3(source.x(), source.y(), source.z()), base >= LOUD);
             }
+            events.noise(hollow, new Vec3(source.x(), source.y(), source.z()), loudness, hollow.getGameTime());
         }
     }
 
@@ -797,7 +807,9 @@ final class EventLevel {
                         + nodes.size() + " hearts");
                 Outcomes.victory(player);
             } else {
-                double bonus = nightmare ? tremor.hollow.Nightmare.HEART_SECONDS
+                // A twin's first gives no time: else breaking it and letting it grow back would give time without end.
+                double bonus = events.heartBroken(hollow, pos, hollow.getGameTime()) ? 0
+                        : nightmare ? tremor.hollow.Nightmare.HEART_SECONDS
                         : TremorConfig.COMMON.hollow.heartBonusSeconds.get();
                 clock.grant(bonus);
                 Outcomes.heart(player);
@@ -808,6 +820,29 @@ final class EventLevel {
             }
         }
         return true;
+    }
+
+    /** The events of the pool laid in this level. */
+    tremor.hollow.events.HollowEvents events() {
+        return events;
+    }
+
+    /** A twin heart of the events: a heart more of this level, standing at {@code pos}. */
+    private void addNode(BlockPos pos) {
+        nodes.add(pos);
+        broken = java.util.Arrays.copyOf(broken, nodes.size());
+    }
+
+    /** A broken heart at {@code pos} grew back (a twin, too late): standing again. */
+    private void reviveNode(BlockPos pos) {
+        int i = nodes.indexOf(pos);
+        if (i >= 0 && broken[i]) {
+            broken[i] = false;
+            ServerPlayer player = hollow.getServer().getPlayerList().getPlayer(event.player());
+            if (player != null) {
+                sync(player, true);
+            }
+        }
     }
 
     /** A cache at {@code pos} broke open; true if it was one of this level's (what it held leaves the belly then). */
@@ -843,6 +878,7 @@ final class EventLevel {
     void ended() {
         caches.clear(hollow);
         sleepers.remove();
+        events.end(hollow);
         ServerPlayer gone = hollow.getServer().getPlayerList().getPlayer(event.player());
         if (darkness && gone != null && sentDark != 0) {
             PacketDistributor.sendToPlayer(gone, new tremor.network.TremorHollowDarkPayload(0));
@@ -905,7 +941,7 @@ final class EventLevel {
         return pos.getX() > box.minX() && pos.getX() < box.maxX() && pos.getZ() > box.minZ()
                 && pos.getZ() < box.maxZ() && pos.getY() > box.minY() && pos.getY() < box.maxY()
                 && Math.hypot(pos.getX() + 0.5 - centreX, pos.getZ() + 0.5 - centreZ) < radius - 1
-                && !keepsOpen(pos.asLong()) && !isNode(pos) && distance >= near && distance <= far;
+                && !keepsOpen(pos.asLong()) && !isNode(pos) && !events.holds(pos) && distance >= near && distance <= far;
     }
 
     /** For {@code /tremor hollow status}. */
@@ -935,6 +971,7 @@ final class EventLevel {
                 outcomeCalled || event.outcome() != null ? "stopped (outcome)" : running() ? "running" : "waiting",
                 ticks == 0 ? 0 : workNanos / 1e6 / ticks, worstNanos / 1e6, prepareMillis, prepareTicks,
                 millis(Stage.PLAN)));
+        text.append("\n  ").append(events.describe());
         if (nodes.size() > 1) {
             text.append(String.format(Locale.ROOT, "\n  hearts: %d of %d broken, %d beating in turn (a beat every "
                             + "%.1f ticks), %.1f s added, the time left %.0f%% (%.1f s), the closing at %.0f%% of its "
@@ -1215,9 +1252,11 @@ final class EventLevel {
 
     /** The time given on arrival (seconds; 0 or less: no limit), before any heart added to it. */
     private double baseSeconds() {
-        return nightmare ? tremor.hollow.Nightmare.SECONDS
-                : Difficulty.current().hollowSeconds(TremorConfig.COMMON.hollow.level.breathSeconds.get())
-                        * tremor.hollow.Marks.breathFactor(marks);
+        // The marks no longer cut the time now that the events' pool grows with them (the lead, 2026-11-27, after the
+        // owner's «либо убрать либо уменьшить»); each event's own seconds are laid into it.
+        double base = nightmare ? tremor.hollow.Nightmare.SECONDS
+                : Difficulty.current().hollowSeconds(TremorConfig.COMMON.hollow.level.breathSeconds.get());
+        return base <= 0 ? base : base + events.seconds();
     }
 
     /** Sends the state when it is due ({@code force}: now). */

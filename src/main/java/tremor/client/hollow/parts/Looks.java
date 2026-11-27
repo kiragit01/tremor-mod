@@ -165,6 +165,37 @@ public final class Looks {
         return tile;
     }
 
+    // ---- the plate ----
+
+    /**
+     * A plate on a floor's {@code face} (the events' plate, {@code tremor.hollow.events.Plate}): a ragged ring of the
+     * web's flesh with a dark mouth in its middle that things sink into, short roots out of the ring. Flat, as the web
+     * is. A texel's {@link Tile#arc} is its texels from the middle; {@link Tile#group} 0 the ring, 1 the mouth, 2 a root.
+     */
+    public static Tile plate(long face, long seed) {
+        Random random = new Random(seed ^ 0x504C4154L);
+        Tile tile = Tile.on(face);
+        double p1 = random.nextDouble() * 6.283, p2 = random.nextDouble() * 6.283;
+        for (int c = 0; c < 256; c++) {
+            int u = c & 15, v = c >> 4;
+            double du = u + 0.5 - 8, dv = v + 0.5 - 8, r = Math.hypot(du, dv), th = Math.atan2(dv, du);
+            double edge = 6.9 * (1 + 0.08 * Math.sin(3 * th + p1) + 0.06 * Math.sin(7 * th + p2));
+            double mouth = 3.4 * (1 + 0.12 * Math.sin(4 * th + p2));
+            if (r <= mouth) {
+                tile.set(u, v, 0, r > mouth - 1 ? Tile.RIM : Tile.SHADE, (float) r, 1);
+            } else if (r <= edge) {
+                tile.set(u, v, 0, r > edge - 1.1 ? Tile.RIM : Tile.BODY, (float) r, 0);
+                if (tile.role[c] != Tile.RIM && tile.n[c] > 0.7) {
+                    // A few specks that glint, as on the other parts; some brighter flesh.
+                    tile.role[c] = tile.n[c] > 0.86 ? Tile.CREST : Tile.BRIGHT;
+                }
+            } else if (Math.abs(Math.IEEEremainder(th * 5 + p1 + 0.3 * Math.sin(r), 6.283)) < 0.55 && r < edge + 2.5) {
+                tile.set(u, v, 0, Tile.RIM, (float) r, 2);
+            }
+        }
+        return tile;
+    }
+
     // ---- the plug ----
 
     /**

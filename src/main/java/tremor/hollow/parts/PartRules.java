@@ -21,6 +21,35 @@ public final class PartRules {
     public static final int SMEAR_REACH = 4;
     /** A boil's box: this far out of its rock, this far either way across it (blocks). */
     public static final double BUD_OUT = 0.34, BUD_HALF = 0.3;
+    /** A game time that never came: a part's moment that has not happened. */
+    public static final int NEVER = -1_000_000;
+    /** A plug shuts again over this long (ticks): fast, so one who let go of what held it open cannot run through it. */
+    public static final double PLUG_CLOSE_TICKS = 12;
+    /** A thing laid on a plate sinks into it over this long (ticks), holding the plate down meanwhile. */
+    public static final double SWALLOW_TICKS = 160;
+
+    /**
+     * How far open a plug is at {@code now}, as ticks of its opening ({@link #PLUG_OPEN_TICKS} and on: open; a fifth
+     * more: its rim's shreds gone too), negative while it is shut: it began to open at {@code opened} ({@link #NEVER}:
+     * never) and to shut again at {@code closed} ({@link #NEVER}, or before it opened: not shutting). Shutting, it
+     * grows back from its rim inward as it had withered open, faster.
+     */
+    public static double plugOpen(double now, int opened, int closed) {
+        if (opened == NEVER) {
+            return -1;
+        }
+        double full = 1.2 * PLUG_OPEN_TICKS;
+        if (closed == NEVER || closed < opened) {
+            return Math.max(0, Math.min(full, now - opened));
+        }
+        double left = Math.min(full, closed - opened) - Math.max(0, now - closed) * full / PLUG_CLOSE_TICKS;
+        return left > 0 ? left : -1;
+    }
+
+    /** Where a cord's signal is at {@code since} ticks after it set out (blocks from its root; negative: none). */
+    public static double signal(double since) {
+        return since < 0 ? -1 : since / 20 * SIGNAL_SPEED;
+    }
 
     private PartRules() {
     }

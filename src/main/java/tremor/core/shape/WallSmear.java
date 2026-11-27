@@ -147,17 +147,33 @@ public final class WallSmear {
      */
     public static final class Kept {
         private final int[] cells;
-        private final int axis, reach;
+        private final int axis, reach, most;
         private final long seed;
+        /** Whether faces found were left to lay at a later update (at most {@code most} are laid in one). */
+        private boolean pending;
         /** Each face looked at, by its block and side; null where nothing of the smear lies on it. */
         private final java.util.Map<Long, Face> laid = new java.util.LinkedHashMap<>();
 
         /** {@code axis}, {@code seed}: as {@link #face}; {@code reach}: as {@link #faces}. */
         public Kept(int[] cells, int axis, int reach, long seed) {
+            this(cells, axis, reach, seed, Integer.MAX_VALUE);
+        }
+
+        /**
+         * As above, laying at most {@code most} new faces in one update and the rest at the next ones: the first
+         * sight of a plug laid some 140 faces in one frame of 36 to 73 ms (runs of 2026-11-27).
+         */
+        public Kept(int[] cells, int axis, int reach, long seed, int most) {
             this.cells = cells.clone();
             this.axis = axis;
             this.reach = reach;
             this.seed = seed;
+            this.most = most;
+        }
+
+        /** Whether faces found are still to be laid (the next update lays more). */
+        public boolean pending() {
+            return pending;
         }
 
         /** Finds the faces again as {@code rock} stands now; whether any came or went. */
@@ -165,10 +181,14 @@ public final class WallSmear {
             int[] found = WallSmear.faces(rock, cells, reach);
             java.util.Set<Long> now = new java.util.HashSet<>();
             boolean changed = false;
+            int left = most;
+            pending = false;
             for (int i = 0; i + 3 < found.length; i += 4) {
                 long id = key(found[i], found[i + 1], found[i + 2]) * 8 + found[i + 3];
                 now.add(id);
-                if (!laid.containsKey(id)) {
+                if (!laid.containsKey(id) && left-- <= 0) {
+                    pending = true;
+                } else if (!laid.containsKey(id)) {
                     byte[] tone = new byte[256], thick = new byte[256];
                     float[] from = new float[256];
                     laid.put(id, face(found[i], found[i + 1], found[i + 2], found[i + 3], cells, axis, seed, tone, thick, from)

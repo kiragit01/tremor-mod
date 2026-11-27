@@ -369,6 +369,32 @@ public final class StalactiteCrawlers {
         return c.instance;
     }
 
+    /** Crawler {@code instance} of {@code level} sinks into the rock (a hollow's event that laid it ended). */
+    public static void sink(ServerLevel level, int instance) {
+        List<Creature> creatures = CRAWLERS.get(level);
+        if (creatures != null) {
+            for (Creature c : creatures) {
+                if (c.instance == instance && c.state != State.SINK) {
+                    c.sink(level, "its hollow's event ended");
+                }
+            }
+        }
+    }
+
+    /** Where crawler {@code instance} of {@code level} is, or null if it is gone. */
+    public static net.minecraft.world.phys.Vec3 at(ServerLevel level, int instance) {
+        List<Creature> creatures = CRAWLERS.get(level);
+        if (creatures != null) {
+            for (Creature c : creatures) {
+                if (c.instance == instance) {
+                    Vec3 p = c.crawler.position();
+                    return new net.minecraft.world.phys.Vec3(p.x(), p.y(), p.z());
+                }
+            }
+        }
+        return null;
+    }
+
     /** Removes every crawler of {@code level}; how many there were. */
     public static int clear(ServerLevel level) {
         List<Due> due = DUE.remove(level);
@@ -953,6 +979,9 @@ public final class StalactiteCrawlers {
     }
 
     private static void smash(ServerLevel level, BlockPos landed) {
+        if (HollowDimension.is(level)) {
+            return; // the hollow's ways are its own: a pit knocked in one could shut a player in
+        }
         BlockPos p = landed.below();
         for (int i = 0; i < 2; i++, p = p.below()) {
             BlockState state = level.getBlockState(p);

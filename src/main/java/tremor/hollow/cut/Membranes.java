@@ -119,7 +119,7 @@ public final class Membranes {
     private static int lay(CommandContext<CommandSourceStack> ctx, int look, Long asked) throws CommandSyntaxException {
         ServerPlayer player = ctx.getSource().getPlayerOrException();
         ServerLevel level = player.serverLevel();
-        Direction through = player.getDirection(), aside = through.getClockWise();
+        Direction through = player.getDirection();
         BlockPos start = player.blockPosition().relative(through, AHEAD);
         // Whatever stood near is taken away first.
         for (Iterator<Laid> it = LAID.iterator(); it.hasNext(); ) {
@@ -129,6 +129,49 @@ public final class Membranes {
                 tell(old, true);
             }
         }
+        Laid laid = lay(level, start, through, look, asked);
+        if (laid == null) {
+            ctx.getSource().sendFailure(Component.literal("No room for a membrane ahead"));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                "A membrane of flesh %d wide and %d high at %s across %s (look %d)", laid.wide, laid.high,
+                laid.corner.toShortString(), through.getAxis().getName(), look + 1)), false);
+        return 1;
+    }
+
+    /**
+     * Lays a membrane across {@code through} filling the way's section at {@code start} (a block up if that one is
+     * not free), as the command does; its id, or -1 if there is no room. A hollow's seam lays its own so.
+     */
+    public static int lay(ServerLevel level, BlockPos start, Direction through, Long asked) {
+        Laid laid = lay(level, start, through, 0, asked);
+        return laid == null ? -1 : laid.id;
+    }
+
+    /** Takes membrane {@code id} away (its remains too). */
+    public static void remove(int id) {
+        for (Iterator<Laid> it = LAID.iterator(); it.hasNext(); ) {
+            Laid laid = it.next();
+            if (laid.id == id) {
+                it.remove();
+                tell(laid, true);
+            }
+        }
+    }
+
+    /** Whether membrane {@code id} has been torn open (or is gone). */
+    public static boolean torn(int id) {
+        for (Laid laid : LAID) {
+            if (laid.id == id) {
+                return laid.flesh.tornAt() != Membrane.NEVER;
+            }
+        }
+        return true;
+    }
+
+    private static Laid lay(ServerLevel level, BlockPos start, Direction through, int look, Long asked) {
+        Direction aside = through.getClockWise();
         if (!free(level, start)) {
             start = start.above();
         }
@@ -170,8 +213,7 @@ public final class Membranes {
             }
         }
         if (section.isEmpty()) {
-            ctx.getSource().sendFailure(Component.literal("No room for a membrane ahead"));
-            return 0;
+            return null;
         }
         boolean alongX = through.getAxis() == Direction.Axis.Z;
         int minA = Integer.MAX_VALUE, maxA = Integer.MIN_VALUE, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
@@ -194,12 +236,9 @@ public final class Membranes {
         Laid laid = new Laid(id, level, corner, alongX, wide, high, cells, new Membrane(wide, high, cells, seed, look));
         LAID.add(laid);
         tell(laid, false);
-        ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
-                "A membrane of flesh %d wide and %d high at %s across %s (look %d)", wide, high,
-                corner.toShortString(), through.getAxis().getName(), look + 1)), false);
         Tremor.LOGGER.info("Membrane {}: {} by {} at {} along {}, look {}, seed {}", id, wide, high,
                 corner.toShortString(), alongX ? "x" : "z", look + 1, seed);
-        return 1;
+        return laid;
     }
 
     private static int clear(CommandContext<CommandSourceStack> ctx) {

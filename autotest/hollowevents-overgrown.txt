@@ -1,0 +1,181 @@
+# proto/hollowevents, event 1: the overgrown passage laid by the events' pool in a real hollow (the default world, seed 1337, real terrain: the hollow entered on the surface where spreadplayers puts the player). The pool is
+# forced to lay only this event; events tells where it lies. Stills in the hollow's own light (survival, the HUD on,
+# each after standing 3.5 s): s_sense (4 steps before the boil, facing it: the boil on the wall and its cord leading
+# on to the plug), s_both (2 steps before it, facing the plug), s_answer (3 steps before the plug). The film (f_, a
+# frame every 2 ticks): from 4 steps before the boil, the head along the cord to the plug and back, a walk to the
+# boil, three blows, the head to the plug, a walk to it while the slack runs on ahead, the plug withering open, through.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowevents-overgrown.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd tremor hollow events force overgrown
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+log --- 1. stills
+cmd tremor hollow events go 1 sense 4
+wait 70
+screenshot s_sense
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s_both
+cmd tremor hollow events go 1 answer 3
+wait 70
+screenshot s_answer
+log --- 2. the film
+cmd tremor hollow events go 1 sense 4
+wait 70
+cmd gamerule sendCommandFeedback false
+every 2 f_
+wait 16
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 1
+cmd tremor hollow events face 1 answer 5
+wait 2
+wait 30
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 1
+cmd tremor hollow events face 1 sense 6
+wait 2
+wait 6
+cmd tremor hollow events face 1 sense
+hold forward 4
+cmd tremor hollow events face 1 sense
+hold forward 4
+cmd tremor hollow events face 1 sense
+hold forward 4
+cmd tremor hollow events face 1 sense
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 sense
+wait 3
+hold attack 2
+wait 6
+cmd tremor hollow events face 1 sense
+wait 3
+hold attack 2
+wait 6
+wait 10
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 1
+cmd tremor hollow events face 1 answer 6
+wait 2
+cmd tremor hollow events face 1 answer
+hold forward 4
+cmd tremor hollow events face 1 answer
+hold forward 4
+cmd tremor hollow events face 1 answer
+hold forward 4
+cmd tremor hollow events face 1 answer
+hold forward 4
+wait 40
+cmd tremor hollow events face 1 past
+hold forward 5
+cmd tremor hollow events face 1 past
+hold forward 5
+cmd tremor hollow events face 1 past
+hold forward 5
+cmd tremor hollow events face 1 past
+hold forward 5
+cmd tremor hollow events face 1 past
+hold forward 5
+cmd tremor hollow events face 1 past
+hold forward 5
+wait 20
+every 0 -
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status

@@ -28,6 +28,8 @@ public final class Poses {
             0.62f};
     public static final boolean[] GLOWS = {false, false, false, false, true, true, true, false, false, false, false, false,
             false, true, false, false};
+    /** A signal along a cord is this long (blocks). */
+    private static final double SIGNAL_BAND = 0.9;
     /** Of a part's crest texels this share glints, each this share of its own slow turn (ticks a turn, least and most). */
     private static final double GLINTS = 0.45, GLINT_ON = 0.5, GLINT_TURN = 50, GLINT_TURN_MOST = 95;
 
@@ -80,6 +82,15 @@ public final class Poses {
      * the cord behind it dark and sagging, then dead and falling away texel by texel, its edges first.
      */
     public static void cord(Tile tile, int family, double now, double gone, float[] high, int[] look) {
+        cord(tile, family, now, gone, -1, high, look);
+    }
+
+    /**
+     * As above, with a signal running along it from its root ({@code signal}: blocks from the root its front has come,
+     * {@link PartRules#signal}; negative: none): a short band of lit flesh, swelling a little where raised, which the
+     * eye follows from what heard to what answers.
+     */
+    public static void cord(Tile tile, int family, double now, double gone, double signal, float[] high, int[] look) {
         boolean raised = family != Looks.WEB;
         double front = gone >= 0 ? Math.max(0, gone - PartRules.BURST_TICKS) / 20 * PartRules.SLACK_SPEED : -1;
         for (int c = 0; c < 256; c++) {
@@ -91,6 +102,10 @@ public final class Poses {
             int l = glint(tile, c, rest(tile.role[c]), now);
             if (raised && tile.role[c] != Tile.RIM) {
                 h += 0.3 * Math.sin(2 * Math.PI * (s / 1.6 - now / 50));
+            }
+            if (signal >= 0 && s <= signal && s > signal - SIGNAL_BAND) {
+                l = tile.role[c] == Tile.RIM ? GLOW : LIT;
+                h += raised ? 0.6 : 0;
             }
             if (front >= 0 && s <= front + 0.35) {
                 double behind = (front - s) / PartRules.SLACK_SPEED * 20 / PartRules.WITHER_TICKS;
@@ -161,6 +176,29 @@ public final class Poses {
             }
             high[c] = (float) h;
             look[c] = in(family, l);
+        }
+    }
+
+    /**
+     * A plate at {@code now} ({@link Looks#plate}): at rest its ring breathes a little and a few specks glint; pressed
+     * ({@code pressed}: ticks since, negative while up) its ring lights from within, beating, and its mouth darkens:
+     * what holds the plug open.
+     */
+    public static void plate(Tile tile, double now, double pressed, float[] high, int[] look) {
+        double beat = pressed >= 0 ? 0.5 + 0.5 * Math.sin(pressed / 6 * 2 * Math.PI) : 0;
+        for (int c = 0; c < 256; c++) {
+            look[c] = -1;
+            if (!tile.has(c)) {
+                continue;
+            }
+            int role = tile.role[c], l = glint(tile, c, rest(role), now);
+            if (pressed >= 0 && tile.group[c] == 0 && role != Tile.RIM) {
+                l = tile.n[c] < 0.35 + 0.5 * beat ? LIT : GLOW;
+            } else if (pressed >= 0 && tile.group[c] == 1) {
+                l = PIT;
+            }
+            high[c] = tile.h[c];
+            look[c] = l;
         }
     }
 
