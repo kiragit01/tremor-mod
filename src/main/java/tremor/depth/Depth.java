@@ -958,10 +958,13 @@ public final class Depth {
                     }
                     // In play the route, the wall and the tunnels are laid when the chase begins (layRoute).
                     if (e.play && e.direct) {
+                        long built = System.nanoTime();
                         buildShelters(e, level);
                         buildWall(e, level);
                         buildTunnels(e, level);
                         TrialRuns.built(e.run);
+                        Tremor.LOGGER.info("depth: the run at the hole built at once in {} ms, {} blocks", String.format(
+                                java.util.Locale.ROOT, "%.1f", (System.nanoTime() - built) / 1e6), e.built.size());
                     }
                     floatLamp(e, player, level);
                     send(e, player);
@@ -3515,6 +3518,8 @@ public final class Depth {
 
     /** Water again wherever this run built (and wherever in the tunnels the cave's closing laid its blocks). */
     private static void unbuild(Event e, ServerLevel level) {
+        long from = System.nanoTime();
+        int blocks = e.built.size();
         keepThings(e, level);
         for (BlockPos pos : e.built) {
             if (level.getBlockEntity(pos) instanceof net.minecraft.world.Container box) {
@@ -3547,6 +3552,10 @@ public final class Depth {
             level.getChunkSource().removeRegionTicket(ROUTE_TICKET, at, 0, at);
         }
         e.routeChunks.clear();
+        if (blocks > 0) {
+            Tremor.LOGGER.info("depth: the run put away in {} ms, {} blocks", String.format(java.util.Locale.ROOT, "%.1f",
+                    (System.nanoTime() - from) / 1e6), blocks);
+        }
     }
 
     /** A light of the lantern's: waterlogged, unlike the dry light in a shelter's pocket, which it must never take. */
