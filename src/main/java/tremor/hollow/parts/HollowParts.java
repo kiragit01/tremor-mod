@@ -13,7 +13,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import tremor.core.shape.SwallowBlots;
 import tremor.hollow.HollowDimension;
 import tremor.hollow.HollowEntities;
 import tremor.hollow.HollowEvent;
@@ -34,12 +33,15 @@ import java.util.Set;
  * events and asked how it would look), to choose a family of the look from in the game; not the game's rules. Laid by
  * command in the hollow the player is in, on the walk to its nearest heart: a plug across the way, a thick cord from it
  * along the wall to a boil a few steps before it; strike the boil three times with the hand and it bursts, the slack
- * runs along the cord and the plug withers open.
+ * runs along the cord and the plug withers open. It is laid where most of it shows in one frame: the straightest
+ * stretch of the walk with the boil, the cord and the plug in sight from a step before the boil.
  * <ul>
  *   <li>{@code /tremor hollow parts lay <web|flesh|skin>}: lays it ahead of the player (what was laid before goes);</li>
  *   <li>{@code parts family <web|flesh|skin>}: the same parts in another family, where they lie;</li>
- *   <li>{@code parts go <bud|plug> [back]}: stands the player that many steps of the walk before the part, facing it;
- *   {@code parts view [back]}: that many steps before the boil, facing between it and its plug (both in one frame);</li>
+ *   <li>{@code parts go <bud|plug> [back]}: stands the player that many steps of the walk before the part (past it,
+ *   if negative), off the boil's wall, facing the part; {@code parts view [back]}: that many steps before the boil
+ *   (one), facing between it and its plug (both in one frame); {@code parts look <0..100>}: turns the player where
+ *   they stand to face that many hundredths of the way from the boil to the plug (a film's turn of the head);</li>
  *   <li>{@code parts light <on|off>}: lights the way round the parts as lamps would (stills in plain light);</li>
  *   <li>{@code parts strike}, {@code parts burst}: a stroke at the boil, or all of them at once; {@code parts mend}:
  *   everything whole again (a film's next take); {@code parts clear}: all of it gone.</li>
@@ -48,8 +50,13 @@ import java.util.Set;
  */
 public final class HollowParts {
     public static final String[] FAMILIES = {"web", "flesh", "skin"};
-    /** The plug is laid this many steps of the walk ahead at least, the boil this many before the plug. */
-    private static final int AHEAD = 9, BUD_BACK = 4;
+    /**
+     * The plug is laid this many steps of the walk ahead at least, the boil this many before the plug; the stills of
+     * both in one frame are taken from this many steps before the boil. Near each other: a survival player in the
+     * hollow sees five blocks at the most (the blindness it keeps them under ends the fog there, whatever the hollow's
+     * own fog says), and half as bright as near already at three.
+     */
+    private static final int AHEAD = 9, BUD_BACK = 2, VIEW_BACK = 1;
     /** A way's section wider or higher than this is no place for a plug (cells): it is a cave. */
     private static final int SECTION_MOST = 12;
 
@@ -57,6 +64,8 @@ public final class HollowParts {
     private static List<BlockPos> walk = List.of();
     private static final Map<String, HollowPart> PARTS = new HashMap<>();
     private static final Map<String, Integer> STEPS = new HashMap<>();
+    /** The side of the walk the boil's wall is on. */
+    private static Direction side;
 
     private HollowParts() {
     }
@@ -75,13 +84,16 @@ public final class HollowParts {
         LiteralArgumentBuilder<CommandSourceStack> go = Commands.literal("go");
         for (String name : new String[]{"bud", "plug"}) {
             go.then(Commands.literal(name).executes(ctx -> say(ctx, go(ctx.getSource().getPlayerOrException(), name, 5)))
-                    .then(Commands.argument("back", IntegerArgumentType.integer(0, 30)).executes(ctx -> say(ctx,
+                    .then(Commands.argument("back", IntegerArgumentType.integer(-10, 30)).executes(ctx -> say(ctx,
                             go(ctx.getSource().getPlayerOrException(), name, IntegerArgumentType.getInteger(ctx, "back"))))));
         }
         return Commands.literal("parts").then(lay).then(family).then(go)
-                .then(Commands.literal("view").executes(ctx -> say(ctx, view(ctx.getSource().getPlayerOrException(), 3)))
+                .then(Commands.literal("view").executes(ctx -> say(ctx, view(ctx.getSource().getPlayerOrException(), VIEW_BACK)))
                         .then(Commands.argument("back", IntegerArgumentType.integer(0, 30)).executes(ctx -> say(ctx,
                                 view(ctx.getSource().getPlayerOrException(), IntegerArgumentType.getInteger(ctx, "back"))))))
+                .then(Commands.literal("look").then(Commands.argument("share", IntegerArgumentType.integer(0, 100))
+                        .executes(ctx -> say(ctx, look(ctx.getSource().getPlayerOrException(),
+                                IntegerArgumentType.getInteger(ctx, "share"))))))
                 .then(Commands.literal("light")
                         .then(Commands.literal("on").executes(ctx -> say(ctx, light(ctx.getSource().getLevel(), true))))
                         .then(Commands.literal("off").executes(ctx -> say(ctx, light(ctx.getSource().getLevel(), false)))))
@@ -129,17 +141,14 @@ public final class HollowParts {
         return LIGHTS.size() + " lights over the walk";
     }
 
-    /** Stands {@code player} {@code back} steps before the boil, facing between it and its plug. */
+    /** Stands {@code player} {@code back} steps before the boil, off its wall, facing between it and its plug. */
     private static String view(ServerPlayer player, int back) {
         HollowPart bud = PARTS.get("bud"), plug = PARTS.get("plug");
         if (bud == null || plug == null) {
             return "Nothing is laid";
         }
-        BlockPos stand = walk.get(Math.max(0, STEPS.get("bud") - back));
-        Vec3 at = bud.getBoundingBox().getCenter().add(plug.getBoundingBox().getCenter()).scale(0.5);
-        double dx = at.x - stand.getX() - 0.5, dy = at.y - stand.getY() - player.getEyeHeight(), dz = at.z - stand.getZ() - 0.5;
-        player.teleportTo(player.serverLevel(), stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5,
-                (float) Math.toDegrees(Math.atan2(-dx, dz)), (float) Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz))));
+        BlockPos stand = off(player.serverLevel(), walk.get(Math.max(0, STEPS.get("bud") - back)), side);
+        face(player, stand, bud.getBoundingBox().getCenter().add(plug.getBoundingBox().getCenter()).scale(0.5));
         return "At " + stand.toShortString() + ", the boil and its plug ahead";
     }
 
@@ -164,24 +173,80 @@ public final class HollowParts {
         return bud.gone() ? "The boil has burst" : "The boil took " + bud.hits() + " of " + PartRules.BURST_HITS + " strokes";
     }
 
-    /** Stands {@code player} {@code back} steps of the walk before the part, facing it. */
+    /** Turns {@code player} where they stand to face {@code share} hundredths of the way from the boil to its plug. */
+    private static String look(ServerPlayer player, int share) {
+        HollowPart bud = PARTS.get("bud"), plug = PARTS.get("plug");
+        if (bud == null || plug == null) {
+            return "Nothing is laid";
+        }
+        Vec3 from = bud.getBoundingBox().getCenter(), to = plug.getBoundingBox().getCenter();
+        Vec3 at = from.add(to.subtract(from).scale(share / 100.0)), eye = player.getEyePosition();
+        double dx = at.x - eye.x, dy = at.y - eye.y, dz = at.z - eye.z;
+        player.teleportTo(player.serverLevel(), player.getX(), player.getY(), player.getZ(),
+                (float) Math.toDegrees(Math.atan2(-dx, dz)), (float) Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz))));
+        return "Facing " + share + " hundredths of the way from the boil to the plug";
+    }
+
+    /**
+     * Stands {@code player} {@code back} steps of the walk before the part (past it, if negative), off the boil's
+     * wall, facing the part.
+     */
     private static String go(ServerPlayer player, String name, int back) {
         HollowPart part = PARTS.get(name);
         if (part == null || part.isRemoved()) {
             return "No " + name + " is laid";
         }
-        BlockPos stand = walk.get(Math.max(0, STEPS.get(name) - back));
+        BlockPos stand = off(player.serverLevel(), walk.get(Math.max(0, Math.min(walk.size() - 1, STEPS.get(name) - back))), side);
         Vec3 at = part.getBoundingBox().getCenter();
+        face(player, stand, at);
+        return String.format(Locale.ROOT, "At %s, %.1f blocks from the %s", stand.toShortString(),
+                Math.sqrt(at.distanceToSqr(stand.getX() + 0.5, stand.getY() + player.getEyeHeight(), stand.getZ() + 0.5)), name);
+    }
+
+    /** Stands {@code player} in {@code stand}, the eyes on {@code at}. */
+    private static void face(ServerPlayer player, BlockPos stand, Vec3 at) {
         double dx = at.x - stand.getX() - 0.5, dy = at.y - stand.getY() - player.getEyeHeight(), dz = at.z - stand.getZ() - 0.5;
         player.teleportTo(player.serverLevel(), stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5,
                 (float) Math.toDegrees(Math.atan2(-dx, dz)), (float) Math.toDegrees(-Math.atan2(dy, Math.hypot(dx, dz))));
-        return String.format(Locale.ROOT, "At %s, %.1f blocks from the %s", stand.toShortString(),
-                Math.sqrt(dx * dx + dy * dy + dz * dz), name);
+    }
+
+    /** {@code cell} of the walk, or the cell beside it away from the wall {@code aside} if it lies against that wall. */
+    private static BlockPos off(ServerLevel level, BlockPos cell, Direction aside) {
+        if (aside == null) {
+            return cell;
+        }
+        BlockPos away = cell.relative(aside.getOpposite());
+        return !passable(level, cell.relative(aside)) && standable(level, away) ? away : cell;
     }
 
     // ---- laying ----
 
-    /** Lays the demo ahead of {@code player} on the walk to the nearest heart; what it did, for the command. */
+    /**
+     * A place the demo can lie: the plug's step of the walk and the way there, its section, the side of the wall the
+     * boil sits on, the boil's face and the face the cord ends on, the cord's faces and line; and how good a place it
+     * is for a still from {@value #VIEW_BACK} steps before the boil, off its wall: how many of the boil, the cord's
+     * middle and the plug are in sight from there, how many times the walk steps up or down and turns between there
+     * and the plug, how far the boil and the plug are from the eye (blocks) and how far apart they are seen (degrees).
+     */
+    private record Place(int at, Direction way, int[] cells, Direction aside, long host, long rim, long[] faces,
+                         double[] line, int seen, int steps, int turns, double boil, double plug, double apart) {
+        /**
+         * The less the better: all of it in sight first, then a level walk, the boil within a stroke's reach but not
+         * in the face (a way two wide, the eye off the boil's wall), both in one frame (a frame is some hundred degrees
+         * wide), the plug near enough to be made out in the hollow's sight (half as bright at three blocks, all but
+         * black at four and a half), a straight walk.
+         */
+        double cost() {
+            return (3 - seen) * 1000 + steps * 300 + (boil > 2.7 ? 500 : boil < 1.5 ? 400 : 0) + Math.max(0, apart - 75) * 20
+                    + Math.max(0, plug - 3.4) * 100 + turns * 10;
+        }
+    }
+
+    /**
+     * Lays the demo ahead of {@code player} on the walk to the nearest heart: of the places where the way is a tunnel
+     * and a cord runs along its wall from the boil to the plug, the one where most of it is in sight in one frame and
+     * the walk is the straightest, the nearest of such. What it did, for the command.
+     */
     private static String lay(ServerPlayer player, int family) throws CommandSyntaxException {
         HollowEvent event = HollowManager.event(player);
         ServerLevel level = player.serverLevel();
@@ -196,7 +261,9 @@ public final class HollowParts {
         }
         SurfacePath.Solid rock = (x, y, z) -> solid(level, new BlockPos(x, y, z));
         long seed = level.getGameTime() * 31 + node.asLong();
-        // The first place ahead where the way is a tunnel and a cord runs along its wall from the boil to the plug.
+        double cu = 6.5 + 3 * Math.floorMod(seed, 100L) / 100.0, cv = 6.5 + 3 * Math.floorMod(seed / 100, 100L) / 100.0;
+        Place best = null;
+        int places = 0;
         for (int at = AHEAD; at + 2 < found.size(); at++) {
             BlockPos cell = found.get(at), before = found.get(at - 1), boil = found.get(at - BUD_BACK);
             Direction way = Direction.fromDelta(found.get(at + 1).getX() - cell.getX(), 0, found.get(at + 1).getZ() - cell.getZ());
@@ -207,46 +274,91 @@ public final class HollowParts {
             if (cells == null) {
                 continue;
             }
+            int turns = 0, steps = 0;
+            for (int k = Math.max(2, at - BUD_BACK - VIEW_BACK + 1); k <= at + 1; k++) {
+                BlockPos a = found.get(k - 2), b = found.get(k - 1), c = found.get(k);
+                turns += c.getX() - b.getX() != b.getX() - a.getX() || c.getZ() - b.getZ() != b.getZ() - a.getZ() ? 1 : 0;
+                steps += c.getY() != b.getY() ? 1 : 0;
+            }
             for (Direction aside : new Direction[]{way.getClockWise(), way.getCounterClockWise()}) {
                 long host = wall(level, boil.above(), aside), rim = wall(level, cell.above(), aside);
-                long[] faces = host == NONE || rim == NONE ? null : SurfacePath.find(rock, host, rim, 16);
+                long[] faces = host == NONE || rim == NONE ? null : SurfacePath.find(rock, host, rim, 10);
                 if (faces == null || faces.length > 3 * BUD_BACK + 6) {
                     continue;
                 }
-                walk = found;
-                // The plug, then the boil whose cord holds it.
-                CompoundTag shut = new CompoundTag();
-                shut.putIntArray("cells", cells);
-                shut.putInt("way", way.get3DDataValue());
-                shut.putLong("seed", seed);
-                double mx = 0, my = 0, mz = 0;
-                for (int i = 0; i < cells.length; i += 3) {
-                    mx += cells[i] + 0.5;
-                    my += cells[i + 1] + 0.5;
-                    mz += cells[i + 2] + 0.5;
+                places++;
+                double[] line = SurfacePath.line(faces, SurfacePath.point(host, cu, cv), SurfacePath.middle(rim), seed);
+                // What of it shows from where the stills are taken: the boil, the cord's middle, the plug's middle.
+                BlockPos stand = off(level, found.get(Math.max(0, at - BUD_BACK - VIEW_BACK)), aside);
+                Vec3 eye = new Vec3(stand.getX() + 0.5, stand.getY() + 1.62, stand.getZ() + 0.5);
+                int middle = line.length / 6, on = SurfacePath.side(faces[Math.min(middle, faces.length - 1)]);
+                int out = SurfacePath.side(host);
+                Vec3 boilAt = new Vec3(line[0] + 0.3 * SurfacePath.DX[out], line[1] + 0.3 * SurfacePath.DY[out],
+                        line[2] + 0.3 * SurfacePath.DZ[out]), plugAt = middle(cells);
+                int seen = (sees(level, eye, boilAt) ? 1 : 0)
+                        + (sees(level, eye, new Vec3(line[3 * middle] + 0.2 * SurfacePath.DX[on], line[3 * middle + 1]
+                        + 0.2 * SurfacePath.DY[on], line[3 * middle + 2] + 0.2 * SurfacePath.DZ[on])) ? 1 : 0)
+                        + (sees(level, eye, plugAt) ? 1 : 0);
+                Vec3 toBoil = boilAt.subtract(eye), toPlug = plugAt.subtract(eye);
+                double apart = Math.toDegrees(Math.acos(Math.max(-1, Math.min(1, toBoil.normalize().dot(toPlug.normalize())))));
+                Place place = new Place(at, way, cells, aside, host, rim, faces, line, seen, steps, turns,
+                        toBoil.length(), toPlug.length(), apart);
+                if (best == null || place.cost() < best.cost()) {
+                    best = place;
                 }
-                int n = cells.length / 3;
-                HollowPart plug = add(level, "plug", at, HollowPart.PLUG, family, shut, new Vec3(mx / n, my / n, mz / n));
-                double cu = 6.5 + 3 * Math.floorMod(seed, 100L) / 100.0, cv = 6.5 + 3 * Math.floorMod(seed / 100, 100L) / 100.0;
-                double[] middle = point(host, cu, cv), end = SurfacePath.middle(rim);
-                CompoundTag bud = new CompoundTag();
-                bud.putLong("face", host);
-                bud.putDouble("cu", cu);
-                bud.putDouble("cv", cv);
-                bud.putLongArray("cord", faces);
-                bud.putDouble("ex", end[0]);
-                bud.putDouble("ey", end[1]);
-                bud.putDouble("ez", end[2]);
-                bud.putDouble("length", SurfacePath.length(SurfacePath.line(faces, middle, end, seed)));
-                bud.putInt("target", plug.getId());
-                bud.putLong("seed", seed);
-                add(level, "bud", at - BUD_BACK, HollowPart.BUD, family, bud, new Vec3(middle[0], middle[1], middle[2]));
-                return String.format(Locale.ROOT, "Laid in the family %s: a plug of %d cells %d steps ahead at %s, its boil "
-                                + "%d steps before it on the %s wall, a cord of %.1f blocks over %d faces", FAMILIES[family], n,
-                        at, cell.toShortString(), BUD_BACK, aside.getName(), bud.getDouble("length"), faces.length);
             }
         }
-        return "No place for a plug on the " + found.size() + " steps of the walk to the heart at " + node.toShortString();
+        if (best == null) {
+            return "No place for a plug on the " + found.size() + " steps of the walk to the heart at " + node.toShortString();
+        }
+        walk = found;
+        side = best.aside;
+        // The plug, then the boil whose cord holds it.
+        CompoundTag shut = new CompoundTag();
+        shut.putIntArray("cells", best.cells);
+        shut.putInt("way", best.way.get3DDataValue());
+        shut.putLong("seed", seed);
+        HollowPart plug = add(level, "plug", best.at, HollowPart.PLUG, family, shut, middle(best.cells));
+        double[] end = SurfacePath.middle(best.rim);
+        CompoundTag bud = new CompoundTag();
+        bud.putLong("face", best.host);
+        bud.putDouble("cu", cu);
+        bud.putDouble("cv", cv);
+        bud.putLongArray("cord", best.faces);
+        bud.putDouble("ex", end[0]);
+        bud.putDouble("ey", end[1]);
+        bud.putDouble("ez", end[2]);
+        bud.putDouble("length", SurfacePath.length(best.line));
+        bud.putInt("target", plug.getId());
+        bud.putLong("seed", seed);
+        add(level, "bud", best.at - BUD_BACK, HollowPart.BUD, family, bud, new Vec3(best.line[0], best.line[1], best.line[2]));
+        return String.format(Locale.ROOT, "Laid in the family %s: a plug of %d cells %d steps ahead at %s, its boil %d steps "
+                        + "before it on the %s wall, a cord of %.1f blocks over %d faces; the best of %d places: from %d steps "
+                        + "before the boil %d of 3 in sight (the boil, the cord's middle, the plug), the boil %.1f blocks "
+                        + "from the eye and the plug %.1f, %.0f degrees apart, the walk stepping %d times and turning %d "
+                        + "between", FAMILIES[family], best.cells.length / 3, best.at,
+                found.get(best.at).toShortString(), BUD_BACK, best.aside.getName(), bud.getDouble("length"),
+                best.faces.length, places, VIEW_BACK, best.seen, best.boil, best.plug, best.apart, best.steps, best.turns);
+    }
+
+    /** The middle of {@code cells} ({@code x, y, z} of each). */
+    private static Vec3 middle(int[] cells) {
+        double x = 0, y = 0, z = 0;
+        for (int i = 0; i < cells.length; i += 3) {
+            x += cells[i] + 0.5;
+            y += cells[i + 1] + 0.5;
+            z += cells[i + 2] + 0.5;
+        }
+        int n = cells.length / 3;
+        return new Vec3(x / n, y / n, z / n);
+    }
+
+    /** Whether nothing solid stands between {@code eye} and {@code at}. */
+    private static boolean sees(ServerLevel level, Vec3 eye, Vec3 at) {
+        net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(eye, at,
+                net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
+                net.minecraft.world.phys.shapes.CollisionContext.empty()));
+        return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceToSqr(at) < 0.09;
     }
 
     private static HollowPart add(ServerLevel level, String name, int step, int kind, int family, CompoundTag geom, Vec3 at) {
@@ -256,14 +368,6 @@ public final class HollowParts {
         PARTS.put(name, part);
         STEPS.put(name, step);
         return part;
-    }
-
-    /** The point at texel (u, v) of {@code face}. */
-    public static double[] point(long face, double u, double v) {
-        int s = SurfacePath.side(face);
-        int[] o = SwallowBlots.ORIGIN[s], a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
-        return new double[]{SurfacePath.x(face) + o[0] + (a[0] * u + b[0] * v) / 16,
-                SurfacePath.y(face) + o[1] + (a[1] * u + b[1] * v) / 16, SurfacePath.z(face) + o[2] + (a[2] * u + b[2] * v) / 16};
     }
 
     private static final long NONE = Long.MIN_VALUE;

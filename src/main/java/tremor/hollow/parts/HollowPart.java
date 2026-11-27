@@ -119,6 +119,8 @@ public final class HollowPart extends Entity {
         if (burst) {
             entityData.set(T1, now);
         }
+        tremor.Tremor.LOGGER.info("Hollow parts: the boil took stroke {} of {} at game time {}{}", hits, PartRules.BURST_HITS,
+                now, burst ? " and burst" : "");
     }
 
     /** A plug opens, now: it withers away from its middle out. */

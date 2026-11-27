@@ -7,6 +7,8 @@ import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Random;
 
+import tremor.core.shape.SwallowBlots;
+
 /**
  * The way a cord of the hollow's parts takes over the rock (a mock of the look, {@link HollowParts}): from one face of
  * a block to another over the faces between them, as the creature's web lies (on over the next block, up the face
@@ -152,6 +154,14 @@ public final class SurfacePath {
             }
         }
         return NO_FLOOR;
+    }
+
+    /** The point at texel (u, v) of {@code face}, on its grid as the web lays it ({@link SwallowBlots}). */
+    public static double[] point(long face, double u, double v) {
+        int s = side(face);
+        int[] o = SwallowBlots.ORIGIN[s], a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
+        return new double[]{x(face) + o[0] + (a[0] * u + b[0] * v) / 16, y(face) + o[1] + (a[1] * u + b[1] * v) / 16,
+                z(face) + o[2] + (a[2] * u + b[2] * v) / 16};
     }
 
     /** The middle of {@code face}. */

@@ -28,6 +28,17 @@ public final class Looks {
     private Looks() {
     }
 
+    /** How far from its middle a part's texels lie at most (texels; a plug's rim aside): how far it tears or opens. */
+    public static double reach(List<Tile> tiles) {
+        double reach = 0;
+        for (Tile tile : tiles) {
+            for (int c = 0; c < 256; c++) {
+                reach = tile.has(c) && tile.group[c] < RIM_GROUP ? Math.max(reach, tile.arc[c]) : reach;
+            }
+        }
+        return reach;
+    }
+
     // ---- the cord ----
 
     /**
@@ -100,9 +111,9 @@ public final class Looks {
                 } else if (within < 0.24) {
                     tile.set(u, v, family != WEB ? 1 + Math.round(tube) : 0, Tile.RIM, (float) s, 0);
                 } else {
-                    boolean lit = within < 0.66 && d * near[2][c] > -0.2 * wide;
-                    tile.set(u, v, family != WEB ? 1 + Math.round(2 * tube) : 0, lit ? Tile.BRIGHT : Tile.BODY, (float) s,
-                            1 + (int) Math.floorMod((long) Math.floor(at), 3L));
+                    boolean lit = within < 0.66 && d * near[2][c] > -0.2 * wide, crest = within > 0.34 && within < 0.52 && tube > 0.86;
+                    tile.set(u, v, family != WEB ? 1 + Math.round(2 * tube) : 0, crest ? Tile.CREST : lit ? Tile.BRIGHT : Tile.BODY,
+                            (float) s, 1 + (int) Math.floorMod((long) Math.floor(at), 3L));
                 }
             }
         }
@@ -262,18 +273,20 @@ public final class Looks {
     }
 
     /**
-     * {@link #FLESH}: lips of flesh pressed together round the middle, where they stand highest; the seams between
-     * them wide in the middle (a dark star of a hole there) and thin toward the rock, a twisted rim against the rock.
+     * {@link #FLESH}: blades of flesh wound shut round the middle as an iris is, each standing high at its leading
+     * edge and sloping down to where it tucks under the next (a dark seam at that step's foot), all of them curling
+     * one way and higher toward the middle; a small hole in the very middle; a twisted rim against the rock. Lighter
+     * on its crests and darker at its feet, so that it bulges from in front too.
      */
     private static void lobes(boolean[][] open, int[][] wall, int w, int h, double ci, double cj, Random random,
                               float[][] high, byte[][] role, float[][] arc, byte[][] group) {
-        int lobes = 4 + random.nextInt(3);
-        double[] seam = new double[lobes];
-        double base = random.nextDouble() * 6.283;
-        for (int m = 0; m < lobes; m++) {
-            seam[m] = base + 6.283 * (m + 0.5 * (random.nextDouble() - 0.5)) / lobes;
+        int blades = 6 + random.nextInt(2);
+        double[] seam = new double[blades];
+        double base = random.nextDouble() * 6.283, curl = (random.nextBoolean() ? 1 : -1) * (0.045 + 0.02 * random.nextDouble());
+        double turn = 4.4 + random.nextDouble();
+        for (int m = 0; m < blades; m++) {
+            seam[m] = base + 6.283 * (m + 0.35 * (random.nextDouble() - 0.5)) / blades;
         }
-        boolean[][] flesh = new boolean[w][h];
         for (int i = 0; i < w; i++) {
             for (int j = 0; j < h; j++) {
                 if (!open[i][j]) {
@@ -281,42 +294,38 @@ public final class Looks {
                 }
                 double di = i + 0.5 - ci, dj = j + 0.5 - cj, r = Math.hypot(di, dj), th = Math.atan2(dj, di);
                 arc[i][j] = (float) r;
-                boolean gap = false;
-                int lobe = 0;
-                double best = 9;
-                for (int m = 0; m < lobes; m++) {
-                    double off = Math.IEEEremainder(th - seam[m] - 0.22 * Math.sin(r * 0.4 + m * 1.7), 6.283);
-                    double wide = 0.5 + 1.1 * Math.max(0, 1 - r / 9) + 0.25 * wobble(r * 0.35 + m * 3);
-                    if (wall[i][j] > 2 && (r < 0.9 || Math.abs(off) < 1.5 && r * Math.abs(Math.sin(off)) < wide)) {
-                        gap = true;
-                    }
-                    if (off >= 0 && off < best) {
-                        best = off;
-                        lobe = m;
-                    }
-                }
-                if (!gap) {
-                    flesh[i][j] = true;
-                    group[i][j] = (byte) (lobe + 1);
-                }
-            }
-        }
-        int[][] toGap = distance(flesh, w, h, null);
-        for (int i = 0; i < w; i++) {
-            for (int j = 0; j < h; j++) {
-                if (!flesh[i][j]) {
+                int thick = (int) Math.max(1, Math.min(3, Math.round(2 + 1.3 * wobble(th * 4.5 + turn))));
+                if (wall[i][j] <= thick) {
+                    // The rim it is drawn tight by: a texel to three of it against the rock, ragged, standing out,
+                    // twisted as the cord; its inner edge a crest, here and there.
+                    double at = (th * 0.5 * Math.max(w, h) / 3.14 + wall[i][j] + 0.8 * wobble(th * 3)) / turn;
+                    high[i][j] = 1 + thick;
+                    role[i][j] = at - Math.floor(at) < 0.26 ? Tile.RIM : wall[i][j] == thick && thick > 1 ? Tile.CREST : Tile.BODY;
+                    group[i][j] = RIM_GROUP;
                     continue;
                 }
-                double r = arc[i][j], lip = Math.max(0, Math.min(1, (9 - r) / 7));
-                int d = toGap[i][j];
-                high[i][j] = Math.max(1, 2 + Math.round(3.5 * lip * lip * (3 - 2 * lip)) - (d <= 1 ? 1 : 0));
-                role[i][j] = d <= 1 ? Tile.RIM : r < 5.5 || Tile.unit(i, j, 7) > 0.8 ? Tile.BRIGHT : Tile.BODY;
-                if (wall[i][j] <= 2) {
-                    // The rim it is drawn tight by: two texels of it against the rock, standing out, twisted as the cord.
-                    high[i][j] = 3;
-                    role[i][j] = (i + j) / 2 % 3 == 0 ? Tile.RIM : Tile.BRIGHT;
-                    group[i][j] = RIM_GROUP;
+                if (r < 1.2) {
+                    continue; // the hole in the very middle
                 }
+                // Its blade: the one whose leading seam lies nearest behind it, the seams curling with the distance.
+                double unwound = th - curl * r, past = 9;
+                int blade = 0;
+                for (int m = 0; m < blades; m++) {
+                    double off = unwound - seam[m] - 6.283 * Math.floor((unwound - seam[m]) / 6.283);
+                    if (off < past) {
+                        past = off;
+                        blade = m;
+                    }
+                }
+                double next = seam[(blade + 1) % blades] - seam[blade];
+                double span = next - 6.283 * Math.floor(next / 6.283), across = past / span;
+                double lip = Math.max(0, Math.min(1, (11 - r) / 8));
+                int tall = (int) Math.round(1 + (1 - across) * (2.2 + 1.8 * lip));
+                high[i][j] = tall;
+                boolean foot = (span - past) * r < 1.1;
+                role[i][j] = foot ? Tile.RIM : past * r < 1.05 ? Tile.CREST : past * r < 2.2 || tall >= 4 ? Tile.BRIGHT
+                        : tall >= 2 ? Tile.BODY : Tile.SHADE;
+                group[i][j] = (byte) (blade + 1);
             }
         }
     }
@@ -395,7 +404,7 @@ public final class Looks {
                 if (d > wide / 2 + 0.2) {
                     continue;
                 }
-                byte kind = d < 0.55 ? Tile.BRIGHT : d < wide / 2 - 0.45 ? Tile.BODY : Tile.RIM;
+                byte kind = d < 0.55 ? Tile.CREST : d < wide / 2 - 0.45 ? Tile.BODY : Tile.RIM;
                 if (Float.isNaN(high[i][j]) || kind > role[i][j]) {
                     high[i][j] = 0;
                     role[i][j] = kind;

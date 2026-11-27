@@ -32,32 +32,24 @@ import tremor.core.shape.SwallowBlots;
 import tremor.hollow.HollowEntities;
 import tremor.hollow.parts.HollowPart;
 import tremor.hollow.parts.HollowParts;
-import tremor.hollow.parts.PartRules;
 import tremor.hollow.parts.SurfacePath;
 
 /**
  * Draws the hollow's parts (a mock of the look, {@link HollowParts}; {@link HollowPart}) as they stand: each one's
  * shape in its family ({@link Looks}) worked out once, then every frame each texel's height and look from what has
- * happened to the part (its breath, a stroke's flinch, its bursting, the slack running along its cord, its withering),
- * drawn as the web is: hard texels of the creature's own flesh textures on the rock's faces, a hair off them or raised
+ * happened to the part ({@link Poses}: its breath, a stroke's flinch, its bursting, the slack running along its cord,
+ * its withering), drawn as the web is: hard texels of the creature's own flesh textures on the rock's faces, a hair off them or raised
  * out of them in steps with their sides, in the place's own light; what is lit from within at full brightness, seen a
  * little farther through the black fog, as the heart's light is. Nothing is drawn by the game for these entities.
  * Render thread.
  */
 public final class PartsRenderer {
-    private static final String[] TEXTURES = {"lair_vein", "lair_vein_dim", "lair_vein_lit", "lair_grip_lit", "lair_grip_burst"};
     /**
-     * The looks a texel takes: the texture its pixel comes from (-1: its rock's own), how dark, and whether it is lit
-     * from within. The flesh at rest is the web's own dim red, which the hollow's light shows; the lair's dark flesh
-     * (all but black there) only for the grooves and edges.
+     * A part is lit at least as a block light this bright would light it. In the hollow's own dim (its sky gives four
+     * tenths of full light whatever the block light) the game's light curve leaves a low block light all but nothing:
+     * 4 adds a twentieth, this an eighth.
      */
-    static final int RIM = 0, DARK = 1, BODY = 2, BRIGHT = 3, GLOW = 4, LIT = 5, HOT = 6, DEAD = 7, PIT = 8, SKIN = 9,
-            SKIN_LIGHT = 10, SKIN_DEAD = 11;
-    private static final int[] SPRITE = {0, 1, 1, 1, 1, 2, 3, 1, 4, -1, -1, -1};
-    private static final float[] TONE = {1f, 0.55f, 0.82f, 1.12f, 1.25f, 1f, 1f, 0.4f, 0.8f, 0.92f, 1.1f, 0.6f};
-    private static final boolean[] GLOWS = {false, false, false, false, true, true, true, false, false, false, false, false};
-    /** A part is lit at least as a block light this bright would light it: a pigment the player's own light picks out. */
-    private static final int LIGHT_FLOOR = 4;
+    private static final int LIGHT_FLOOR = 8;
     /** Paint lies this far off its face (blocks), more far off; what is lit from within shows this much farther in the fog. */
     private static final float LIFT = 0.004f, LIFT_DISTANCE = 16, LIGHT_REACH = 1.3f;
     private static final double FAR = 48;
@@ -78,7 +70,7 @@ public final class PartsRenderer {
     private static final int[] LOOK = new int[256], ROWS = new int[16], RECTS = new int[4 * 256];
     private static final boolean[] DONE = new boolean[256];
     private static final float[] shade = new float[6];
-    private static final TextureAtlasSprite[] sprites = new TextureAtlasSprite[TEXTURES.length];
+    private static final TextureAtlasSprite[] sprites = new TextureAtlasSprite[Poses.TEXTURES.length];
     private static long logNanos, logMost, logQuads, logFrames;
     private static int quads;
 
@@ -110,8 +102,8 @@ public final class PartsRenderer {
         long began = System.nanoTime();
         double now = tick + event.getPartialTick().getGameTimeDeltaPartialTick(false);
         var atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
-        for (int i = 0; i < TEXTURES.length; i++) {
-            sprites[i] = atlas.getSprite(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/" + TEXTURES[i]));
+        for (int i = 0; i < Poses.TEXTURES.length; i++) {
+            sprites[i] = atlas.getSprite(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/" + Poses.TEXTURES[i]));
         }
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = level.getShade(d, true);
@@ -174,7 +166,7 @@ public final class PartsRenderer {
             long face = geom.getLong("face");
             double cu = geom.getDouble("cu"), cv = geom.getDouble("cv");
             long[] faces = geom.getLongArray("cord");
-            double[] line = SurfacePath.line(faces, HollowParts.point(face, cu, cv),
+            double[] line = SurfacePath.line(faces, SurfacePath.point(face, cu, cv),
                     new double[]{geom.getDouble("ex"), geom.getDouble("ey"), geom.getDouble("ez")}, seed);
             built.cord = Looks.cord(faces, line, built.family, seed);
             built.length = SurfacePath.length(line);
@@ -182,27 +174,24 @@ public final class PartsRenderer {
         } else if (part.kind() == HollowPart.PLUG && geom.contains("cells")) {
             built.body = Looks.plug(geom.getIntArray("cells"), geom.getInt("way"), built.family, seed);
         }
-        built.reach = 0;
-        for (Tile tile : built.body) {
-            for (int c = 0; c < 256; c++) {
-                built.reach = tile.has(c) && tile.group[c] < Looks.RIM_GROUP ? Math.max(built.reach, tile.arc[c]) : built.reach;
-            }
-        }
+        built.reach = Looks.reach(built.body);
         return built;
     }
 
     private static void draw(VertexConsumer out, ClientLevel level, HollowPart part, double now, Vec3 cam, boolean lit) {
         Built built = built(part);
-        boolean flesh = built.family != Looks.WEB, skin = built.family == Looks.SKIN;
+        boolean skin = built.family == Looks.SKIN;
+        double gone = part.gone() ? part.sinceGone(now) : -1;
         for (Tile tile : built.cord) {
-            cord(tile, part, flesh, now);
+            Poses.cord(tile, built.family, now, gone, HIGH, LOOK);
             emit(out, level, tile, cam, lit, 0, skin);
         }
         for (Tile tile : built.body) {
             if (part.kind() == HollowPart.BUD) {
-                bud(tile, part, built, flesh, now);
+                Poses.bud(tile, built.family, built.reach, now, part.getId(), part.hits(), part.sinceHit(now), gone, HIGH,
+                        LOOK);
             } else {
-                plug(tile, part, built, flesh, now);
+                Poses.plug(tile, built.family, built.reach, now, part.getId(), gone, HIGH, LOOK);
             }
             emit(out, level, tile, cam, lit, 1, skin);
         }
@@ -233,136 +222,6 @@ public final class PartsRenderer {
         buffers.endBatch(RenderType.lines());
     }
 
-    // ---- how each part stands now ----
-
-    /**
-     * A boil's cord: alive it swells slowly along its length; cut (its boil burst), the slack runs along it from the
-     * boil, a last lit twitch at its front, the cord behind it dark and sagging, then dead and falling away texel by
-     * texel, its edges first.
-     */
-    private static void cord(Tile tile, HollowPart part, boolean flesh, double now) {
-        double front = part.gone() ? Math.max(0, part.sinceGone(now) - PartRules.BURST_TICKS) / 20 * PartRules.SLACK_SPEED : -1;
-        for (int c = 0; c < 256; c++) {
-            LOOK[c] = -1;
-            if (!tile.has(c) || tile.arc[c] < 0.2) {
-                continue; // none, or under the boil
-            }
-            double s = tile.arc[c], h = tile.h[c];
-            int look = tile.role[c] == Tile.RIM ? RIM : tile.role[c] == Tile.BRIGHT ? BRIGHT : BODY;
-            if (flesh && tile.role[c] != Tile.RIM) {
-                h += 0.3 * Math.sin(2 * Math.PI * (s / 1.6 - now / 50));
-            }
-            if (front >= 0 && s <= front + 0.35) {
-                double behind = (front - s) / PartRules.SLACK_SPEED * 20 / PartRules.WITHER_TICKS;
-                if (behind < 0) {
-                    look = tile.role[c] == Tile.RIM ? DARK : LIT;
-                    h += flesh ? 0.5 : 0;
-                } else {
-                    if (behind >= 1 || tile.n[c] < (behind - 0.2) / 0.8 * (tile.role[c] == Tile.RIM ? 1.5 : 1)) {
-                        continue;
-                    }
-                    look = behind < 0.2 ? DARK : DEAD;
-                    h *= 1 - 0.67 * Math.min(1, behind / 0.3);
-                }
-            }
-            HIGH[c] = (float) h;
-            LOOK[c] = look;
-        }
-    }
-
-    /**
-     * A boil: it breathes, its gash beats hot; a stroke squashes it for a moment and tears the gash wider; bursting, it
-     * tears open from the middle out in a flare and leaves a dark pit in a ragged dead rim.
-     */
-    private static void bud(Tile tile, HollowPart part, Built built, boolean flesh, double now) {
-        double beat = (now + part.getId() * 7) % 26, thump = beat < 3 ? beat / 3 : Math.exp(-(beat - 3) / 6);
-        double breath = 1 + 0.07 * Math.sin(now / 36 * 2 * Math.PI);
-        int hits = part.hits();
-        double flinch = part.sinceHit(now) / PartRules.FLINCH_TICKS;
-        double squash = flinch >= 0 && flinch < 1 ? 1 - 0.45 * Math.sin(Math.PI * flinch) * (1 - flinch) : 1;
-        double burst = part.gone() ? Math.min(1, part.sinceGone(now) / PartRules.BURST_TICKS) : -1;
-        for (int c = 0; c < 256; c++) {
-            LOOK[c] = -1;
-            if (!tile.has(c)) {
-                continue;
-            }
-            int role = tile.role[c];
-            double h = tile.h[c], r = tile.arc[c], n = tile.n[c];
-            int look;
-            if (tile.group[c] > 0) {
-                look = burst > 0.5 ? DEAD : role == Tile.RIM ? RIM : BODY; // a root
-            } else if (burst < 0) {
-                h = h * breath * squash + (flesh ? 0.5 : 0.25) * thump * (role == Tile.CORE || role == Tile.HALO ? 1 : 0.4);
-                look = switch (role) {
-                    case Tile.CORE -> thump > 0.3 || hits > 0 ? HOT : LIT;
-                    case Tile.HALO -> hits > 0 && n < 0.45 * hits ? HOT : thump > 0.5 ? LIT : GLOW;
-                    case Tile.BRIGHT -> hits > 0 && r < 1.6 + 0.9 * hits && n < 0.6 ? LIT : BRIGHT;
-                    case Tile.BODY -> hits > 0 && r < 1.6 + 0.9 * hits && n < 0.5 ? LIT : BODY;
-                    default -> RIM;
-                };
-            } else if (role == Tile.RIM) {
-                if (n > 0.78) {
-                    continue;
-                }
-                look = burst > 0.4 ? DEAD : DARK;
-                h = Math.min(h, 1 + (1 - burst));
-            } else if (r + (n - 0.5) * 1.6 < burst * (built.reach + 1.5)) {
-                if (r > 2.7) {
-                    continue; // torn away
-                }
-                look = PIT;
-                h = 0;
-            } else {
-                look = HOT; // the flare, while it tears
-                h += 1 - burst;
-            }
-            HIGH[c] = (float) h;
-            LOOK[c] = look;
-        }
-    }
-
-    /**
-     * A plug: shut, its lobes swell and sink against each other; let go, it withers open from its middle out, the
-     * flesh at the opening's edge dead and shrunk, shreds of its rim left on the rock.
-     */
-    private static void plug(Tile tile, HollowPart part, Built built, boolean flesh, double now) {
-        double open = part.gone() ? Math.pow(Math.min(1.2, part.sinceGone(now) / PartRules.PLUG_OPEN_TICKS), 0.8) * (built.reach + 4) : -1;
-        for (int c = 0; c < 256; c++) {
-            LOOK[c] = -1;
-            if (!tile.has(c)) {
-                continue;
-            }
-            int role = tile.role[c];
-            double h = tile.h[c], edge = tile.arc[c] + (tile.n[c] - 0.5) * 4;
-            int look = role == Tile.RIM ? RIM : role == Tile.BRIGHT ? BRIGHT : BODY;
-            boolean rim = tile.group[c] >= Looks.RIM_GROUP;
-            if (flesh && !rim) {
-                // Its lips swell and sink against each other, and purse: the hole in their middle opens and shuts a little.
-                double purse = Math.sin(now / 38 * 2 * Math.PI + part.getId());
-                if (tile.arc[c] < 2.2 + 1.1 * purse + tile.n[c]) {
-                    continue;
-                }
-                h += 0.45 * Math.sin(now / 44 * 2 * Math.PI + tile.group[c] * 2.1) + 0.6 * purse * Math.max(0, 1 - tile.arc[c] / 7);
-            }
-            if (open >= 0) {
-                if (rim) {
-                    if (edge < open && tile.n[c] > 0.3) {
-                        continue;
-                    }
-                    look = edge < open + 5 ? DEAD : look;
-                    h = edge < open ? Math.min(h, 1) : h;
-                } else if (edge < open) {
-                    continue;
-                } else if (edge < open + 5) {
-                    h *= 0.4 + 0.12 * (edge - open);
-                    look = DEAD;
-                }
-            }
-            HIGH[c] = (float) h;
-            LOOK[c] = look;
-        }
-    }
-
     // ---- drawing a tile as it stands in HIGH and LOOK ----
 
     /**
@@ -378,6 +237,10 @@ public final class PartsRenderer {
         double ox = tile.x + o[0] - cam.x, oy = tile.y + o[1] - cam.y, oz = tile.z + o[2] - cam.z;
         double far = Math.sqrt(sq(ox + 0.5 * (a[0] + b[0])) + sq(oy + 0.5 * (a[1] + b[1])) + sq(oz + 0.5 * (a[2] + b[2])));
         if (far > FAR) {
+            return;
+        }
+        // A face turned away from the eye shows nothing of itself (a plug's far skin; its near one hides it).
+        if (!tile.twoSided && nx * (ox + 0.5 * (a[0] + b[0])) + ny * (oy + 0.5 * (a[1] + b[1])) + nz * (oz + 0.5 * (a[2] + b[2])) > 0.5) {
             return;
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -409,12 +272,7 @@ public final class PartsRenderer {
         float lift = (LIFT + 0.0015f * order) * Math.max(1f, (float) far / LIFT_DISTANCE);
         java.util.Arrays.fill(DONE, false);
         for (int c = 0; c < 256; c++) {
-            if (skin && LOOK[c] >= 0) {
-                // Its flesh is its rock's own surface raised: only the grooves, the gash and the light are flesh.
-                LOOK[c] = LOOK[c] == BODY || LOOK[c] == DARK ? SKIN : LOOK[c] == BRIGHT ? SKIN_LIGHT
-                        : LOOK[c] == DEAD ? SKIN_DEAD : LOOK[c];
-            }
-            if (LOOK[c] < 0 || GLOWS[LOOK[c]] != lit) {
+            if (LOOK[c] < 0 || Poses.GLOWS[LOOK[c]] != lit) {
                 DONE[c] = true;
             }
         }
@@ -433,8 +291,10 @@ public final class PartsRenderer {
             }
             int count = SwallowBlots.rects(ROWS, 0, RECTS);
             float h = level4 / 4f / 16 + lift;
-            TextureAtlasSprite sprite = SPRITE[look] < 0 ? rock : sprites[SPRITE[look]];
-            int colour = tone(TONE[look] * shade[side]);
+            TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
+            // Flesh as the hollow's web is drawn: by its texture and the place's light alone, with no shade of its face
+            // (shaded, it was all but black there); the rock's own surface takes its face's shade, as the rock beside it.
+            int colour = tone(Poses.SPRITE[look] < 0 ? Poses.TONE[look] * shade[side] : Poses.TONE[look]);
             for (int r = 0; r < count; r++) {
                 int u0 = RECTS[4 * r], v0 = RECTS[4 * r + 1], u1 = RECTS[4 * r + 2], v1 = RECTS[4 * r + 3];
                 for (int j = 0; j < 4; j++) {
@@ -456,7 +316,7 @@ public final class PartsRenderer {
         // The sides: down to the texel beside it, or to what the tile stands on at its own edge.
         for (int c = 0; c < 256; c++) {
             int look = LOOK[c];
-            if (look < 0 || GLOWS[look] != lit) {
+            if (look < 0 || Poses.GLOWS[look] != lit) {
                 continue;
             }
             int u = c & 15, v = c >> 4;
@@ -478,8 +338,8 @@ public final class PartsRenderer {
                 // Its side toward (eu, ev): a strip one texel long from low to top, facing that way.
                 int sx = a[0] * eu + b[0] * ev, sy = a[1] * eu + b[1] * ev, sz = a[2] * eu + b[2] * ev;
                 int facing = SurfacePath.side(sx, sy, sz);
-                TextureAtlasSprite sprite = SPRITE[look] < 0 ? rock : sprites[SPRITE[look]];
-                int colour = tone(TONE[look] * shade[facing] * 0.85f);
+                TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
+                int colour = tone(Poses.TONE[look] * (Poses.SPRITE[look] < 0 ? 0.85f * shade[facing] : 0.5f + 0.35f * shade[facing]));
                 float tu = sprite.getU((u + 0.5f) / 16), tv = sprite.getV((v + 0.5f) / 16);
                 float hi = top / 16 + lift, lo = low / 16 + (low == 0 && !tile.free ? 0 : lift);
                 float p0 = eu != 0 ? (eu > 0 ? u + 1 : u) / 16f : u / 16f, p1 = eu != 0 ? p0 : (u + 1) / 16f;

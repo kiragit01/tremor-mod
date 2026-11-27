@@ -1,6 +1,7 @@
 package tremor.client.hollow.parts;
 
 import org.junit.jupiter.api.Test;
+import tremor.hollow.parts.PartRules;
 import tremor.hollow.parts.SurfacePath;
 
 import javax.imageio.ImageIO;
@@ -20,7 +21,7 @@ class LooksTest {
     /** A way along x, two wide (z 0, 1) and three high (y 1..3). */
     private static final SurfacePath.Solid WAY = (x, y, z) -> !(y >= 1 && y <= 3 && z >= 0 && z <= 1 && x >= 0 && x <= 40);
     private static final int[][] COLOUR = {{0x2C, 0x08, 0x0E}, {0x5C, 0x14, 0x1E}, {0x8C, 0x1E, 0x28}, {0xFF, 0xB4, 0x8C},
-            {0xD6, 0x46, 0x42}};
+            {0xD6, 0x46, 0x42}, {0x3A, 0x0C, 0x14}, {0xA0, 0x24, 0x30}};
 
     private static List<Tile> wallCord(int family) {
         long from = SurfacePath.face(2, 2, -1, 3), to = SurfacePath.face(9, 2, -1, 3);
@@ -85,10 +86,80 @@ class LooksTest {
             assertEquals(6, front);
             double share = texels / (6 * 256.0);
             if (family == Looks.FLESH) {
-                assertTrue(share > 0.7 && share < 0.97, "the lips fill the way but for their seams: " + share);
+                assertTrue(share > 0.97, "the blades fill the way but for the hole in their middle: " + share);
+                // As it stands, the hole its blades purse round is always there, now smaller, now wider.
+                int[] shown = new int[2];
+                float[] high = new float[256];
+                int[] look = new int[256];
+                for (int k = 0; k < 2; k++) {
+                    for (Tile tile : tiles) {
+                        if (tile.side == 4) {
+                            Poses.plug(tile, family, Looks.reach(tiles), k == 0 ? 28.5 : 9.5, 0, -1, high, look);
+                            for (int c = 0; c < 256; c++) {
+                                shown[k] += look[c] >= 0 ? 1 : 0;
+                            }
+                        }
+                    }
+                }
+                assertTrue(texels - shown[0] >= 4, "pursed tight, texels of the hole: " + (texels - shown[0]));
+                assertTrue(shown[1] < shown[0] - 10, "pursed wide it shows fewer: " + shown[1] + " against " + shown[0]);
             } else {
                 assertTrue(share > 0.2 && share < 0.7, "strands with the dark between them: " + share);
             }
+        }
+    }
+
+    /**
+     * No test of anything: writes the pictures of each family's parts on their wall as they stand at moments of their
+     * story ({@link Preview}), plain and about as dark as the hollow shows them: {@code scene-wall-*} (a column for
+     * each family, web, flesh, skin; down it the boil and its cord at rest, struck once, struck twice, bursting, the
+     * slack half way along the cord, all over) and {@code scene-plug-*} (a row for each family; along it the plug shut
+     * with its hole pursed and wide, then withering open).
+     */
+    @Test
+    void thePicturesOfEachFamilysScenes() throws IOException {
+        float[] high = new float[256];
+        int[] look = new int[256];
+        long from = SurfacePath.face(2, 2, -1, 3), to = SurfacePath.face(9, 2, -1, 3);
+        long[] faces = SurfacePath.find(WAY, from, to, 24);
+        double[] line = SurfacePath.line(faces, SurfacePath.point(from, 8, 8), SurfacePath.middle(to), 5);
+        double half = PartRules.BURST_TICKS + SurfacePath.length(line) / 2 / PartRules.SLACK_SPEED * 20;
+        // Each moment of the boil and its cord: {now, strokes, ticks since the last, ticks since it burst}.
+        double[][] moments = {{4, 0, 1e6, -1}, {40, 1, 3, -1}, {60, 2, 30, -1}, {70, 3, 5, 5}, {100, 3, half, half},
+                {300, 3, 200, 200}};
+        // Each moment of the plug: {now, ticks since it let go}.
+        double[][] opening = {{28.5, -1}, {9.5, -1}, {9.5, 6}, {9.5, 13}, {9.5, 21}, {9.5, 40}};
+        int[] cells = {5, 1, 0, 5, 2, 0, 5, 3, 0, 5, 1, 1, 5, 2, 1, 5, 3, 1};
+        for (double dim : new double[]{1, 0.5}) {
+            List<BufferedImage> walls = new java.util.ArrayList<>(), plugs = new java.util.ArrayList<>();
+            for (int family : new int[]{Looks.WEB, Looks.FLESH, Looks.SKIN}) {
+                List<Tile> cord = Looks.cord(faces, line, family, 5);
+                Tile bud = Looks.bud(from, 8, 8, family, 5);
+                List<BufferedImage> strips = new java.util.ArrayList<>();
+                for (double[] m : moments) {
+                    Preview wall = new Preview(3, 1, 4, 10, 3, 4, dim);
+                    for (Tile tile : cord) {
+                        Poses.cord(tile, family, m[0], m[3], high, look);
+                        wall.add(tile, high, look);
+                    }
+                    Poses.bud(bud, family, Looks.reach(List.of(bud)), m[0], 0, (int) m[1], m[2], m[3], high, look);
+                    strips.add(wall.add(bud, high, look).image());
+                }
+                walls.add(Preview.join(strips, false));
+                List<Tile> plug = Looks.plug(cells, 5, family, 3).stream().filter(t -> t.side == 4).toList();
+                List<BufferedImage> row = new java.util.ArrayList<>();
+                for (double[] m : opening) {
+                    Preview across = new Preview(4, -1, 5, 4, 5, 6, dim).hole(1, 1, 3, 4);
+                    for (Tile tile : plug) {
+                        Poses.plug(tile, family, Looks.reach(plug), m[0], 0, m[1], high, look);
+                        across.add(tile, high, look);
+                    }
+                    row.add(across.image());
+                }
+                plugs.add(Preview.join(row, true));
+            }
+            Preview.write(Preview.join(walls, true), "scene-wall-" + (dim == 1 ? "plain" : "hollow"));
+            Preview.write(Preview.join(plugs, false), "scene-plug-" + (dim == 1 ? "plain" : "hollow"));
         }
     }
 

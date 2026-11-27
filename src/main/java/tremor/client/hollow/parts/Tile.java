@@ -13,8 +13,12 @@ import tremor.hollow.parts.SurfacePath;
  * normal). Plain Java; {@link PartsRenderer} draws it.
  */
 public final class Tile {
-    /** What a texel is: the dark sheath or outline, flesh, a strand's bright middle, a boil's hot gash, the lit flesh round it. */
-    public static final byte RIM = 0, BODY = 1, BRIGHT = 2, CORE = 3, HALO = 4;
+    /**
+     * What a texel is: the dark sheath or outline, flesh, the brighter flesh of a strand's middle or a swelling's top,
+     * a boil's hot gash, the lit flesh round it, the darker flesh at a swelling's foot, and the very crest of a turn,
+     * a blade or a strand (bright as {@link #BRIGHT}; some of these glint).
+     */
+    public static final byte RIM = 0, BODY = 1, BRIGHT = 2, CORE = 3, HALO = 4, SHADE = 5, CREST = 6;
 
     /** The block whose face it is (its low corner), and which face. */
     public final double x, y, z;
