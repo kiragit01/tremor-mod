@@ -140,7 +140,10 @@ public final class Closing {
      * by themselves. Now and then a block of a wall or the roof, or of the floor by a wall (never in the
      * middle of the passage, his words), pushes out {@link #AHEAD} to {@link #AHEAD} + {@link #AHEAD_MORE} points
      * sooner still and slowly: a runner too near the front sees blocks begin to come out ahead of them too. None where
-     * the passage has no middle (under three blocks across or high), so they never shut anyone in.
+     * the passage has no middle (under three blocks across or high), so they never shut anyone in. Wherever one stands
+     * not by a wall, the floor's cell and the two over it (the room to stand and to jump up a step) close only as the
+     * front passes: a roof coming down over a step, or the floor by its riser rising, never shuts in one still ahead of
+     * the front.
      *
      * @param at   every cell the closing takes (keyed as {@link LairShape#key}) and its point, moved earlier here
      * @param open those of them open now, the ones it layers; whatever is not open counts as a wall
@@ -210,12 +213,26 @@ public final class Closing {
                 }
             }
         }
+        // The way's air: over the floor, as high as one needs to stand on it and to jump up a step from it (the floor's
+        // cell and the two over it), wherever the cell one stands in is not by a wall (a step's riser is no wall to it).
+        // It closes only as the front passes: a roof coming down over a step, or the floor by its riser rising, never
+        // shuts in one still ahead of the front (the owner: «так чтоб игрок мог убежать»).
+        boolean[] way = new boolean[depth.length];
+        for (long k : open) {
+            int f = g.index(k);
+            if (depth[f - sz] != 0 || depth[f + sz] == 0 || depth[f + sz] == 1) {
+                continue; // not a floor, no room over it, or by a wall (it rises with the wall)
+            }
+            for (int u = f; u <= f + 2 * sz && depth[u] != 0; u += sz) {
+                way[u] = true;
+            }
+        }
         for (int head = 0; head < tail; head++) {
             int i = queue[head], d = depth[i], m = Math.min(middle[i], DEEP);
             long k = g.key(i);
-            Double point = d >= m ? null : at.get(k);
+            Double point = d >= m || way[i] ? null : at.get(k);
             if (point == null || keep.contains(k)) {
-                continue; // its passage's middle, or deep in a hall: as the front passes; the heart's cave its own
+                continue; // the passage's middle, the way's air, deep in a hall: as the front passes; the heart's cave its own
             }
             int[] c = LairShape.cell(k);
             double rag = 0.65 * patch(seed ^ 0x5A0E, c[0] / 3.5, c[1] / 3.5, c[2] / 3.5) + 0.35 * unit(seed ^ 0x5A0E, c[0], c[1], c[2]);

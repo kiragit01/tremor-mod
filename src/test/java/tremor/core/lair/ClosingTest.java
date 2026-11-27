@@ -139,17 +139,55 @@ class ClosingTest {
             assertTrue(c[2] == 0 || c[2] == 3 || c[1] == 3 || c[0] == 0 || c[0] == 79,
                     "by a side wall or the roof, never the floor's middle: " + c[0]);
         }
-        // Three high and three across: the floor's middle and the one over it stay till the front, two high to run on.
+        // Three high and three across: the floor's middle and the two over it stay till the front, three high to run on
+        // and to jump up a step; the roof comes down first over the floor by the walls.
         open.clear();
         base = box(40, 3, 3, open);
         at = new java.util.HashMap<>(base);
         Closing.layers(at, open, java.util.Set.of(), 8);
         for (int x = 1; x < 39; x++) {
-            for (int y = 0; y < 2; y++) {
+            for (int y = 0; y < 3; y++) {
                 long k = LairShape.key(x, y, 1);
                 assertEquals(base.get(k), at.get(k), "the way on, at " + x + " " + y);
             }
-            assertTrue(at.get(LairShape.key(x, 2, 1)) < base.get(LairShape.key(x, 2, 1)), "its roof comes down first");
+            assertTrue(at.get(LairShape.key(x, 2, 0)) < base.get(LairShape.key(x, 2, 0)), "its roof by the walls comes down first");
+        }
+    }
+
+    @Test
+    void aStepKeepsTheAirToJumpItTillItsFloorCloses() {
+        // Five across and four high, its floor and roof a block higher from x 20 on: the door of the filmed lair's heart
+        // cave, where a runner near the front was shut in under a roof come down over the step.
+        java.util.Set<Long> open = new java.util.HashSet<>();
+        java.util.Map<Long, Double> base = new java.util.HashMap<>();
+        for (int x = 0; x < 40; x++) {
+            int floor = x < 20 ? 0 : 1;
+            for (int y = floor; y < floor + 4; y++) {
+                for (int z = 0; z < 5; z++) {
+                    base.put(LairShape.key(x, y, z), (double) x);
+                    open.add(LairShape.key(x, y, z));
+                }
+            }
+        }
+        java.util.Map<Long, Double> at = new java.util.HashMap<>(base);
+        java.util.Set<Long> slow = Closing.layers(at, open, java.util.Set.of(), 21);
+        for (int x = 3; x < 37; x++) { // its ends' rock aside
+            int floor = x < 20 ? 0 : 1;
+            for (int z = 1; z <= 3; z++) {
+                double under = at.get(LairShape.key(x, floor, z));
+                for (int up = 1; up <= 2; up++) {
+                    long k = LairShape.key(x, floor + up, z);
+                    assertTrue(at.get(k) >= under - 1e-9, "the air over the floor closes no sooner than it, at " + x + " " + z);
+                    assertTrue(!slow.contains(k), "no block pushes out early over the way, at " + x + " " + z);
+                }
+            }
+            for (int up = 0; up <= 2; up++) {
+                long k = LairShape.key(x, floor + up, 2);
+                assertEquals(base.get(k), at.get(k), 1e-9, "the way's middle, to stand and to jump (the floor by the riser"
+                        + " too): as the front passes, at " + x + " " + up);
+            }
+            long roof = LairShape.key(x, floor + 3, 2);
+            assertTrue(at.get(roof) < base.get(roof), "the roof over it still comes down first, at " + x);
         }
     }
 
@@ -161,9 +199,10 @@ class ClosingTest {
         for (long k : open) {
             int[] c = LairShape.cell(k);
             int depth = 1 + Math.min(Math.min(Math.min(c[0], 29 - c[0]), 15 - c[1]), Math.min(c[2], 19 - c[2])); // not by the floor
+            boolean way = c[1] <= 2 && c[0] > 0 && c[0] < 29 && c[2] > 0 && c[2] < 19; // over its floor, not by a wall
             double lead = base.get(k) - at.get(k);
-            if (depth >= Closing.DEEP) {
-                assertEquals(0, lead, 1e-9, "deep in the hall: the avalanche");
+            if (depth >= Closing.DEEP || way) {
+                assertEquals(0, lead, 1e-9, "deep in the hall, or the room to stand and jump over its floor: as the front passes");
             } else {
                 assertTrue(lead > 0, "its walls and roof squeeze in, " + depth + " deep");
             }
