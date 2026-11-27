@@ -65,6 +65,7 @@ public final class LairClient {
         game.addListener(LairClient::onMovementInput);
         game.addListener(LairPaint::onRenderLevelStage);
         game.addListener(WorldLairClient::onClientTick);
+        game.addListener(LairBlots::onRenderLevelStage); // the oil on the rock, under the web
         game.addListener(LairVeins::onRenderLevelStage);
         game.addListener(LairBar::onBossBar);
         game.addListener(LairKnots::onRenderLevelStage);

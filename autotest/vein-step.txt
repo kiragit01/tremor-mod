@@ -1,10 +1,10 @@
-# 1127: a step on the lair's web calls up a small one (the owner, 2026-11-26: «если чел наступил на жилу то она тоже
-# типа призывает мини тварь»). The lairlook test bed (seed 21; mouth 545 101 610), made with no sentries in its caves so
-# that no sleeper out there hears the walk: asleep, the player walks (jumping over its steps) along the way in from its
-# second cave, the web calls one up out of the floor some blocks off (VEIN) and they stop; its bump crawls to them and
-# it comes up beside them ("a mini tremor comes up" in the log, v_up); walking on 10 s more, no second call (the web's
-# wait is 20 s). Then its raid is run on to the node falling out (LOOSE): well past the web's wait, walking out along
-# its way, no call any more.
+# 1127: feet disturb a sleeper as a sound does (the owner, 2026-11-27: he meant the nests, and the web may carry a
+# step to the nearest one). The lairlook test bed (seed 21; mouth 545 101 610), asleep, with its sentries: the
+# player goes sneaking (no sound) along the way in from its second cave; a step onto a strand of the web reaches the
+# nearest sleeper (VEIN), which stirs and lets a small one out; it crawls to them and comes up beside them (v_up);
+# sneaking on 10 s more, no second answer (the web's wait is 20 s). Then the player is set down by knots 1 to 6
+# in turn and sneaks onto each: a floor knot answers (NEST, "steps on a sleeper's knot" in the log). Then its raid is run on to the node falling out (LOOSE): walking out along its way, no
+# answer any more.
 # Frames v_ every 4 ticks, w_ after the win.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vein-step.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
@@ -39,7 +39,6 @@ cmd kill @e[type=item]
 config spawn.baseChance 0
 config ambush.enabled false
 config awakening.lethal false
-config worldLair.sentries 0
 wait 20
 cmd tremor worldlair make 545 101 610 21
 waitfor 2400 worldlair: FORMED
@@ -55,8 +54,18 @@ wait 60
 screenshot v_in
 lookat lair in
 every 4 v_
-press forward+jump
-waitfor 600 worldlair: VEIN
+log sneaking over the web: it carries nothing
+press forward+sneak
+wait 500
+release
+log walking: the sleepers near hear the steps (a sound), the web carries a step to one farther off (run 20261127-011058)
+press sneak
+cmd tremor worldlair go cave 2
+wait 20
+release
+lookat lair in
+press forward
+wait 300
 screenshot v_called
 wait 10
 release
@@ -65,7 +74,7 @@ waitmini 6 400
 screenshot v_up
 wait 60
 lookat lair off
-log walking on: no second call before the web's wait
+log walking on: no second answer before the web's wait
 lookat lair in
 press forward+jump
 wait 200
@@ -73,7 +82,57 @@ release
 lookat lair off
 every 0 -
 wait 40
-log the lair won: no call any more
+log set down by the sleepers' knots in turn, sneaking onto each (no sound): one on a floor answers (NEST)
+wait 220
+press sneak
+cmd tremor worldlair go knot 1
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot1
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 2
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot2
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 3
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot3
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 4
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot4
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 5
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot5
+release
+wait 10
+press sneak
+cmd tremor worldlair go knot 6
+wait 10
+press forward+sneak
+wait 70
+screenshot v_knot6
+release
+wait 10
+log the lair won: no answer any more
 cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid

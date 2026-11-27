@@ -681,6 +681,22 @@ public final class DeformationRenderer {
                 col.grow * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz) / GROW_DISTANCE));
     }
 
+    /**
+     * Each block whose copy is drawn this frame (packed by {@link BlockPos#asLong}), for paint lying on the ground that
+     * must ride with it, found by its blocks rather than asked of every block it lies on ({@link #copy} for where).
+     */
+    public static void copied(java.util.function.LongConsumer each) {
+        if (!frameReady || frameWarp) {
+            return;
+        }
+        for (int i = 0, n = drawn.size(); i < n; i++) {
+            Column col = drawn.get(i);
+            if (!col.fill && col.drawnStamp == frameStamp && !col.meshes.isEmpty()) {
+                each.accept(BlockPos.asLong(col.x, col.y, col.z));
+            }
+        }
+    }
+
     /** Tests only: the copies drawn tinted red, told from the real blocks on shots ({@code tint} of an autotest). */
     public static void tintCopies(boolean on) {
         VertexList.tinted = on;
