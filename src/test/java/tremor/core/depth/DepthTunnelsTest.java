@@ -224,43 +224,6 @@ class DepthTunnelsTest {
         assertTrue(whole >= 50, "the way out climbs all the way on " + whole + " of 60 seeds");
     }
 
-    /** The way out's shaft is walled wholly in the oil, and the oil frays out into the cave's rock round its foot. */
-    @Test
-    void theWayOutIsWalledInOilThatFraysOutRoundItsFoot() {
-        for (long seed = 0; seed < 20; seed++) {
-            DepthTunnels t = DepthTunnels.of(seed);
-            Set<Long> oiled = t.oiled();
-            if (t.climb().isEmpty()) {
-                assertTrue(oiled.isEmpty(), "seed " + seed);
-                continue;
-            }
-            for (int[] c : t.climb()) {
-                for (int[] d : DepthTunnels.NEIGHBOURS) {
-                    if (t.kind(c[0] + d[0], c[1] + d[1], c[2] + d[2]) == DepthTunnels.ROCK) {
-                        assertTrue(oiled.contains(DepthTunnels.key(c[0] + d[0], c[1] + d[1], c[2] + d[2])),
-                                "seed " + seed + ": a bare wall of the shaft");
-                    }
-                }
-            }
-            int[] foot = t.climb().get(0);
-            int fringe = 0;
-            for (long k : oiled) {
-                assertEquals(DepthTunnels.ROCK, t.kind(DepthTunnels.a(k), DepthTunnels.b(k), DepthTunnels.k(k)), "seed " + seed);
-                boolean beside = false;
-                for (int[] d : DepthTunnels.NEIGHBOURS) {
-                    beside |= t.climb().stream().anyMatch(c -> c[0] == DepthTunnels.a(k) + d[0]
-                            && c[1] == DepthTunnels.b(k) + d[1] && c[2] == DepthTunnels.k(k) + d[2]);
-                }
-                if (!beside) {
-                    fringe++;
-                    assertTrue(Math.abs(DepthTunnels.a(k) - foot[0]) <= 4 && Math.abs(DepthTunnels.k(k) - foot[2]) <= 4,
-                            "seed " + seed + ": oil far from the foot");
-                }
-            }
-            assertTrue(fringe > 0, "seed " + seed + ": no fringe round the foot");
-        }
-    }
-
     /**
      * The way out is found by its light: from the pool's edge (standing at the cave's floor round the shaft's top, the
      * eye a block and a half up) some cell of its stair is in plain sight, rock never between, on most seeds.

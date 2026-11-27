@@ -1,6 +1,7 @@
 package tremor.block;
 
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -211,15 +212,12 @@ public final class TremorBlocks {
             "oil_mass", BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1.0F, BLAST_PROOF)
                     .noLootTable());
 
-    /**
-     * Rock wholly in the creature's oil, running down it: the walls of the shaft out of the Depth's cave and of the one
-     * it comes up in on the wasteland's shore. Its sides are the oil running (tools/oil_wall_texture.py), its top and
-     * bottom the oil's own; it gives as rock does, drops nothing, and its steps are thick and wet.
-     */
-    public static final DeferredBlock<net.minecraft.world.level.block.Block> OIL_WALL = BLOCKS.registerSimpleBlock(
-            "oil_wall", BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(3.0F, 6.0F)
-                    .sound(tremor.fluid.OilEffects.BED_SOUND).noLootTable()
-                    .isValidSpawn((state, level, pos, type) -> false));
+    static {
+        // The rock in running oil the shafts out of the Depth's cave were walled in (2026-11-21) is gone: the oil is
+        // painted on their own rock now. One left in a world saved meanwhile loads as that rock.
+        BLOCKS.addAlias(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "oil_wall"),
+                ResourceLocation.withDefaultNamespace("cobbled_deepslate"));
+    }
 
     /**
      * The flesh of the Depth's creature (four kinds) and its scars: never placed in the world, only there to give the

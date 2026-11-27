@@ -14,8 +14,27 @@ public final class OilEdge {
     static final double RAGGED = 0.16;
     /** How fast the front's noise slides down the screen (cells a second). */
     static final double RUN = 1.6;
+    /**
+     * The climb out ({@link #climb}): the oil comes half over the eyes, then goes on over them by itself; it comes and
+     * goes at a whole screen in {@link #CLOSE_TICKS} as the player climbs (a step's share in half a second), and goes on
+     * from half at a whole in {@link #FINISH_TICKS}; it comes in over the {@link #RISE} steps below the last but one.
+     */
+    public static final double HALF = 0.5;
+    public static final int CLOSE_TICKS = 60, FINISH_TICKS = 40, RISE = 3;
 
     private OilEdge() {
+    }
+
+    /**
+     * How far the oil is to close over the eyes (0..{@link #HALF}) with the player last standing {@code stood} steps up a
+     * stair of {@code steps}: by the step stood on, so a jump on a step leaves it as it is (the owner, 2026-11-27: up the
+     * steps it swung between the whole screen and half of it as he jumped, and left him two or three pixels to find his
+     * way by); a share more a step from {@link #RISE} steps below the last but one (from the cave's floor on a short
+     * stair), half on it, where it goes on by itself.
+     */
+    public static double climb(int stood, int steps) {
+        int from = Math.max(0, steps - 1 - RISE), span = Math.max(1, steps - 1 - from);
+        return HALF * Math.max(0, Math.min(1, (stood - from) / (double) span));
     }
 
     /** The tone of cell (x, y) of a grid {@code cols} by {@code rows} at coverage {@code c} (0..1), {@code t} seconds in. */

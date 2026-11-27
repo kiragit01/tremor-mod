@@ -5,8 +5,9 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class TremorNetwork {
     // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage;
-    // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock)
-    private static final String PROTOCOL = "48";
+    // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock); 48: a sleeping
+    // hill's last touch in the wasteland payload; 49: the shaft out of the Depth's cave, the oil painted on its rock
+    private static final String PROTOCOL = "49";
 
     private TremorNetwork() {
     }
@@ -40,6 +41,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.wasteland.BellyEndingClient.accept(payload));
         registrar.playToClient(TremorBellyStainPayload.TYPE, TremorBellyStainPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.wasteland.BellyStainPaint.accept(payload));
+        registrar.playToClient(TremorShaftPayload.TYPE, TremorShaftPayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.lair.ShaftBlots.accept(payload));
         registrar.playToClient(TremorDepthPayload.TYPE, TremorDepthPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.depth.DepthClient.accept(payload));
         registrar.playToClient(TremorOilPayload.TYPE, TremorOilPayload.STREAM_CODEC,

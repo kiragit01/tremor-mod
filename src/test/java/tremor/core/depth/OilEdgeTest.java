@@ -61,6 +61,36 @@ class OilEdgeTest {
         assertTrue(covered(0.5, 0) > COLS * ROWS / 4 && covered(0.5, 0) < covered(0.7, 0));
     }
 
+    /**
+     * Up the stair the oil comes in a share a step, by the step stood on, and is half over the eyes on the last step but
+     * one, where it goes on by itself; there the middle of the screen is still clear, the way on seen (but for a run of
+     * it from the top edge here and there).
+     */
+    @Test
+    void upTheStairItComesHalfWayAStepAtATimeTheMiddleStillClear() {
+        int steps = 6;
+        assertEquals(0, OilEdge.climb(0, steps));
+        assertEquals(0, OilEdge.climb(steps - 1 - OilEdge.RISE, steps));
+        for (int s = steps - OilEdge.RISE; s < steps; s++) {
+            assertTrue(OilEdge.climb(s, steps) > OilEdge.climb(s - 1, steps), "step " + s);
+        }
+        assertEquals(OilEdge.HALF, OilEdge.climb(steps - 1, steps), 1e-9);
+        assertEquals(OilEdge.HALF, OilEdge.climb(steps + 2, steps), 1e-9);
+        assertEquals(0, OilEdge.climb(0, 2)); // a short stair: none on the cave's floor
+        assertEquals(OilEdge.HALF, OilEdge.climb(1, 2), 1e-9);
+        for (double t : new double[]{0, 0.7, 3.1}) {
+            int clear = 0, all = 0;
+            for (int x = COLS * 2 / 5; x < COLS * 3 / 5; x++) {
+                for (int y = ROWS * 2 / 5; y < ROWS * 3 / 5; y++, all++) {
+                    boolean seen = OilEdge.at(x, y, COLS, ROWS, OilEdge.HALF, t) == OilEdge.CLEAR;
+                    clear += seen ? 1 : 0;
+                    assertTrue(seen || y < ROWS / 2, "cell " + x + " " + y); // no run reaches past the middle
+                }
+            }
+            assertTrue(clear > 0.85 * all, "the middle " + clear + " of " + all + " clear");
+        }
+    }
+
     @Test
     void itsFrontIsRaggedAndRunsDown() {
         // Along the top rows the front stands at different depths column by column: not a smooth curve.
