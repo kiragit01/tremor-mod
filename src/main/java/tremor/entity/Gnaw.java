@@ -404,8 +404,8 @@ public final class Gnaw {
         List<Bitten> working = new ArrayList<>();
         for (Iterator<Bitten> it = bite.iterator(); it.hasNext(); ) {
             Bitten b = it.next();
-            if (level.getBlockState(b.pos).isAir()) {
-                showCrack(b, -1); // broken by somebody else meanwhile
+            if (level.getBlockState(b.pos).isAir() || !eatable(b.pos)) {
+                showCrack(b, -1); // broken by somebody else meanwhile, or no more to be eaten (eatContainers off since)
                 it.remove();
             } else if (now >= b.due) {
                 showCrack(b, -1);
