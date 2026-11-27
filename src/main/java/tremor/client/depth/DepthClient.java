@@ -883,6 +883,11 @@ public final class DepthClient {
         hunt = huntBefore = TremorHuntPayload.NONE;
         pull = 0;
         oil = oilBefore = tremor.network.TremorOilPayload.NONE;
+        // As a run's end resets them (no word of the end comes once the connection is gone): else the next run began
+        // with the last one's sickness at the screen's edges, and the server was told of a key still held.
+        BENDS.reset();
+        uvHeld = false;
+        uvTint = 0;
     }
 
     /**
