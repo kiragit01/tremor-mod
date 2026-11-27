@@ -1,6 +1,7 @@
 # The mod's advancements (the hints; the owner, 2026-11-26/27): each granted by its real event where a script can
 # bring it about, its toast and chat line seen; then the tab in both languages, the tree and a hovered hint each.
-# A tremor near (the root); an Awakening (the hollow); a shard, the helmet, a thumper given; a lair on the hints'
+# A tremor near (the root); an Awakening (the hollow); a shard and the helmet given; a tremor caught by a thumper on
+# a node, a geophone on top (the trap, off in a corner of the bed); a lair on the hints'
 # test bed (seed 21, mouth 545 101 610): walked into from its entrance (the lair), its heart touched (the raid),
 # the raid run by command (a tentacle), the node taken (the escape), stood still until the lair closes (caught,
 # the wasteland); the lair reset, raided again and left with the node (out); the Depth, the belly's shore, the
@@ -82,10 +83,25 @@ cmd give @s tremor:tremor_shard
 wait 20
 cmd give @s tremor:resonant_helmet
 wait 20
-cmd give @s tremor:thumper
-wait 20
 cmd clear @s
 wait 120
+log --- the trap: a tremor caught in a node
+cmd setblock 700 100 700 tremor:node
+cmd setblock 700 101 700 tremor:thumper
+cmd setblock 700 102 700 tremor:geophone
+cmd tp @s 706.5 101 706.5 135 10
+wait 20
+cmd tremor spawn 688 100 700 add
+waitfor 1500 \[The Hunter Hunted\]
+wait 30
+screenshot t_trap
+cmd fill 700 101 700 700 102 700 minecraft:air
+cmd setblock 700 100 700 minecraft:grass_block
+wait 20
+cmd tremor despawn all
+cmd kill @e[type=item]
+cmd tp @s 600.5 101 600.5 0 10
+wait 60
 log --- the lair: walked into its mouth
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
 cmd tremor worldlair go entrance
@@ -108,7 +124,7 @@ cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
 wait 30
 screenshot t_escape
 log --- caught: stood still as the lair closes
-waitfor 2400 \[Caught by the Lair\]
+waitfor 2400 \[The Lair Closes\]
 wait 60
 screenshot t_caught
 cmd tremor wasteland leave
