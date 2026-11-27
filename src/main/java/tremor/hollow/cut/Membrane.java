@@ -62,7 +62,7 @@ public final class Membrane {
     /** ...and off the vein this many ticks in a row it sticks: this much of the slit closes, the blade held this long. */
     public static final int OFF = 6;
     static final int BACK = 10;
-    static final float STUCK = 12, CLOSE = 0.8f;
+    static final float STUCK = 18, CLOSE = 0.8f;
 
     /** A sweeping blade follows the aim this fast (texels a tick); its slit heals this long after, over these ticks. */
     public static final float RIP = 1.7f, HEAL = 34;
@@ -424,15 +424,18 @@ public final class Membrane {
         return Did.CUT;
     }
 
-    /** The blade sticks: the last of the slit closes up from its end back, and the blade is held a moment. */
+    /**
+     * The blade sticks: the last of the slit closes up, its edges coming together first and then its texels shutting
+     * one after another from its end back, and the blade is held meanwhile.
+     */
     private Did slip(float now) {
         int back = Math.min((int) head, BACK);
         for (int k = 0; k < back; k++) {
-            healAt[veinAt((int) head - 1 - k)] = now + (k + 1) * CLOSE;
+            healAt[veinAt((int) head - 1 - k)] = now + KNIT + (k + 1) * CLOSE;
         }
         if (head - back < 1) { // all of it closed: the blade goes in anew, at either end
             for (int k = 0; k < (int) Math.ceil(head); k++) {
-                healAt[veinAt(k)] = Math.min(healAt[veinAt(k)], now + (back + 1) * CLOSE);
+                healAt[veinAt(k)] = Math.min(healAt[veinAt(k)], now + KNIT + (back + 1) * CLOSE);
             }
             head = -1;
         } else {
@@ -595,8 +598,9 @@ public final class Membrane {
     // ---- what is seen ----
 
     /**
-     * Whether texel (u, v) stays after the tear: ragged remains round the rim, shreds hanging from the top (now and
-     * then a long one), stubs at the sides, a low lump here and there below.
+     * Whether texel (u, v) stays after the tear. Look 0: ragged remains round the rim, shreds hanging from the top
+     * (now and then a long one), stubs at the sides, nothing left on the floor. Look 1: the flesh parted like
+     * two curtains, with a ragged gap between them.
      */
     public boolean remains(int u, int v) {
         if (!in(u, v)) {
@@ -613,12 +617,21 @@ public final class Membrane {
     }
 
     private boolean staysAfterTheTear(int u, int v, int i) {
+        if (look == 1) {
+            // The other look: the flesh parted like two curtains, more of it the higher up, a ragged gap between
+            // them to step through (never less than two fifths of the way), a short fringe along the top.
+            float up = (below[i] + 0.5f) / (below[i] + above[i] + 1), most = (left[i] + right[i] + 1) * 0.3f;
+            float hang = 3 + 7 * (float) Math.pow(up, 1.3);
+            float l = Math.min(most, (int) (hang + 3.2f * noise(v / 5f, 1, salt + 22)) + hash(v, 3, salt) % 2);
+            float r = Math.min(most, (int) (hang + 3.2f * noise(v / 5f, 2, salt + 23)) + hash(v, 4, salt) % 2);
+            int fringe = 1 + (int) (4 * noise(u / 3f, 0, salt + 21)) + hash(u / 2, 1, salt) % 2;
+            return above[i] < fringe || left[i] < l || right[i] < r;
+        }
         int top = 2 + (int) (9 * Math.pow(noise(u / 3.5f, 0, salt + 21), 1.6)) + hash(u / 2, 1, salt) % 3
                 + (hash(u / 2, 2, salt) % 6 == 0 ? 5 : 0);
         int l = 1 + (int) (3.2f * noise(v / 4f, 1, salt + 22)) + hash(v, 3, salt) % 2;
         int r = 1 + (int) (3.2f * noise(v / 4f, 2, salt + 23)) + hash(v, 4, salt) % 2;
-        int low = noise(u / 4f, 3, salt + 24) > 0.62f ? 1 : 0;
-        return above[i] < top || left[i] < l || right[i] < r || below[i] < low;
+        return above[i] < top || left[i] < l || right[i] < r;
     }
 
     /** What is seen of each texel at {@code now}; the same arrays every time. */

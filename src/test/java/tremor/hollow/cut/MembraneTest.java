@@ -264,6 +264,33 @@ class MembraneTest {
     }
 
     @Test
+    void theOtherLookLeavesTheFleshPartedLikeCurtainsWithAGapToStepThrough() {
+        for (long seed = 1; seed <= 12; seed++) {
+            Membrane m = new Membrane(2, 3, 0b111111, seed, Membrane.Way.SWEEP, 1);
+            float now = 0;
+            while (!m.torn()) {
+                m.drag(-2 + now * 1.5f, 24, now);
+                m.tick(now++);
+            }
+            Membrane.Field field = m.field(m.tornAt() + 60);
+            for (int v = 0; v < 36; v++) { // the gap: a player's width at least, from the floor to over the head
+                int gap = 0;
+                for (int u = 0; u < m.w; u++) {
+                    gap += field.open[u + v * m.w] ? 1 : 0;
+                }
+                assertTrue(gap >= 10, "seed " + seed + ": a gap of " + gap + " texels at " + v);
+            }
+            int high = 0, low = 0;
+            for (int u = 0; u < m.w; u++) {
+                high += field.open[u + 40 * m.w] ? 0 : 1;
+                low += field.open[u + 3 * m.w] ? 0 : 1;
+            }
+            assertTrue(high > low && high >= 12, "seed " + seed + ": " + high + " texels of flesh up, " + low + " down");
+            assertFalse(field.open[20 * m.w] && field.open[m.w - 1 + 20 * m.w], "seed " + seed + ": nothing at the sides");
+        }
+    }
+
+    @Test
     void theOtherSidesCopyShowsTheSame() {
         Membrane m = membrane(Membrane.Way.VEIN, 7);
         float now = lead(m, 0, false);
