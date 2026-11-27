@@ -21,7 +21,7 @@ import tremor.core.shape.WallSmear;
  */
 public final class ShaftOil implements LairOil.Field {
     /** How much of a face the oil takes (as {@link LairOil#share}): the roof, a wall, a step (its tread or its front). */
-    static final double ROOF = 0.95, WALL = 0.75, STEP = 0.2;
+    static final double ROOF = 0.95, WALL = 0.65, STEP = 0.28;
     /**
      * How much the lairs' zones count here ({@link LairOil.Field#zones}): their patches, three blocks across, made one
      * stair's treads all black and the next one's bare by chance; so the oil lies as the faces have it, ragged.

@@ -66,7 +66,7 @@ class ShaftOilTest {
             String at = "seed " + seed + ": roof " + roof + ", walls " + walls + ", treads " + treads + ", their edges "
                     + edges + ", backs " + backs;
             assertTrue(roof > 0.85 && walls > 0.75, at);
-            assertTrue(treads > 0.1 && treads < 0.6, at);
+            assertTrue(treads > 0.1 && treads < 0.7, at);
             assertTrue(edges < 0.15 && backs > edges + 0.25, at);
         }
     }
