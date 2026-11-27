@@ -64,6 +64,8 @@ waitfor 900 belly: SHORE
 wait 20
 cmd tremor belly ending cache far
 wait 10
+# The nearest cache's stain drawn (worked out off the render thread before it is first shown).
+screenshot B_cache
 bench B-shore-cache 200
 bench B-shore-mobs 200
 cmd tp @s ~ ~ ~ ~-80 ~5
