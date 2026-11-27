@@ -24,6 +24,9 @@ public final class HollowEvents {
 
     private final List<Placed> placed = new ArrayList<>();
     private String drawn = "none";
+    /** The level's ways and their hearts, as laid along (a test's walk through goes along them). */
+    private List<List<BlockPos>> ways = List.of();
+    private List<BlockPos> hearts = List.of();
     /** What the events' ticks cost the server: in all, at most in one tick, and the ticks counted. */
     private long tickNanos, worstNanos, ticks;
 
@@ -71,6 +74,15 @@ public final class HollowEvents {
             HollowEvents events = of(ctx.getSource().getPlayerOrException());
             return say(ctx, events == null ? "No level here" : events.describe());
         }).then(net.minecraft.commands.Commands.literal("force").then(force)).then(go).then(face)
+                .then(net.minecraft.commands.Commands.literal("walkthrough").then(net.minecraft.commands.Commands
+                        .argument("way", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 8))
+                        .executes(ctx -> {
+                            ServerPlayer player = ctx.getSource().getPlayerOrException();
+                            HollowEvents events = of(player);
+                            int w = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "way") - 1;
+                            return say(ctx, events == null || w >= events.ways.size() ? "No way " + (w + 1)
+                                    : Walkthrough.start(player, events, w + 1, events.ways.get(w), events.hearts.get(w)));
+                        })))
                 .then(net.minecraft.commands.Commands.literal("glideto").then(net.minecraft.commands.Commands.argument("n", n)
                         .then(net.minecraft.commands.Commands.argument("point", name)
                                 .then(net.minecraft.commands.Commands.argument("back",
@@ -274,6 +286,8 @@ public final class HollowEvents {
             ways.add(path.stream().map(BlockPos::of).toList());
         }
         Ways along = new Ways(level, ways, List.copyOf(hearts), start, open, seed, nightmare);
+        this.ways = ways;
+        this.hearts = List.copyOf(hearts);
         List<EventKind> order = forced != null ? forced : EventPool.order(EventPool.POOL, nightmare, carries, seed);
         int count = forced != null ? forced.size() : EventPool.count(marks, hearts.size());
         boolean[] heartTaken = new boolean[ways.size()];
@@ -334,6 +348,7 @@ public final class HollowEvents {
 
     public void tick(ServerLevel level, ServerPlayer player, long now) {
         glide(player);
+        Walkthrough.tick(level, player);
         long began = System.nanoTime();
         for (Placed event : placed) {
             event.tick(level, player, now);
@@ -348,6 +363,11 @@ public final class HollowEvents {
         for (Placed event : placed) {
             event.noise(level, at, loudness, now);
         }
+    }
+
+    /** The events laid, in the order laid. */
+    List<Placed> placed() {
+        return placed;
     }
 
     /** Whether the hollow's moving walls must leave the block at {@code pos} be (an event's part lies on it). */
@@ -380,7 +400,10 @@ public final class HollowEvents {
                 "; their ticks %.4f ms on average, %.3f ms at most over %d", ticks == 0 ? 0 : tickNanos / 1e6 / ticks,
                 worstNanos / 1e6, ticks));
         for (int i = 0; i < placed.size(); i++) {
-            text.append("\n  ").append(i + 1).append(". ").append(placed.get(i).describe());
+            Placed event = placed.get(i);
+            text.append("\n  ").append(i + 1).append(". ").append(event.describe()).append(String.format(Locale.ROOT,
+                    " [way %d, steps %d to %d of %d]", ways.indexOf(event.path) + 1, event.senseStep, event.answerStep,
+                    event.path.size()));
         }
         return text.toString();
     }

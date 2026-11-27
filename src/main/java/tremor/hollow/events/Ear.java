@@ -39,17 +39,20 @@ final class Ear {
     }
 
     /**
-     * The cell for an ear by step {@code cell} of a way heading {@code heading}: one beside it across the way where a
-     * player can stand and the floor is rock (so it stands by the way), else the step itself; null if neither will do.
+     * The cell for an ear by step {@code cell} of {@code path}, heading {@code heading}: one beside it across the way,
+     * off the way's own steps, where a player can stand and the floor is rock (so it stands by the way); else the step
+     * itself if there is room over it to step across the sensor's half block (on a step of a way two high the walk
+     * through found the way shut by it: run 20261127-180915); null if neither will do.
      */
-    static BlockPos spot(ServerLevel level, BlockPos cell, Direction heading) {
+    static BlockPos spot(ServerLevel level, java.util.List<BlockPos> path, BlockPos cell, Direction heading) {
         for (Direction side : Ways.across(heading)) {
             BlockPos beside = cell.relative(side);
-            if (HollowParts.standable(level, beside) && HollowParts.solid(level, beside.below())) {
+            if (!path.contains(beside) && HollowParts.standable(level, beside) && HollowParts.solid(level, beside.below())) {
                 return beside;
             }
         }
-        return HollowParts.standable(level, cell) && HollowParts.solid(level, cell.below()) ? cell : null;
+        return HollowParts.standable(level, cell) && HollowParts.solid(level, cell.below())
+                && HollowParts.passable(level, cell.above(2)) ? cell : null;
     }
 
     /** Sets the game's sensor at {@code block}, resting for good (nothing ticks it back to listening). */

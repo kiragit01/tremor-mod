@@ -971,6 +971,8 @@ final class EventLevel {
                 outcomeCalled || event.outcome() != null ? "stopped (outcome)" : running() ? "running" : "waiting",
                 ticks == 0 ? 0 : workNanos / 1e6 / ticks, worstNanos / 1e6, prepareMillis, prepareTicks,
                 millis(Stage.PLAN)));
+        text.append(String.format(Locale.ROOT, "\n  the clock: %.1f s given, %.1f s of them laid in by the events",
+                baseSeconds(), events.seconds()));
         text.append("\n  ").append(events.describe());
         if (nodes.size() > 1) {
             text.append(String.format(Locale.ROOT, "\n  hearts: %d of %d broken, %d beating in turn (a beat every "

@@ -44,7 +44,7 @@ final class Knot extends Placed {
         for (int i : ways.candidates(w, BACK + 1, 1, 4)) {
             BlockPos cell = path.get(i);
             Direction heading = Ways.step(path.get(i - 1), cell);
-            BlockPos at = heading == null ? null : Ear.spot(level, path.get(i - BACK), heading);
+            BlockPos at = heading == null ? null : Ear.spot(level, path, path.get(i - BACK), heading);
             if (at == null) {
                 ways.miss("no floor for the ear");
                 continue;

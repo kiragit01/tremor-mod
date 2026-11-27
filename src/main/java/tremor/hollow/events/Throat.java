@@ -44,7 +44,7 @@ final class Throat extends Placed {
             BlockPos cell = path.get(i);
             int[] cells = heading == null || Ways.straight(path, i - 1) != heading ? null
                     : HollowParts.section(level, cell, heading);
-            BlockPos at = cells == null ? null : Ear.spot(level, path.get(i - BACK), heading);
+            BlockPos at = cells == null ? null : Ear.spot(level, path, path.get(i - BACK), heading);
             if (at == null) {
                 ways.miss(cells == null ? "bent or no tunnel" : "no floor for the ear");
                 continue;

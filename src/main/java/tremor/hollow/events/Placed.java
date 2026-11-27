@@ -36,6 +36,8 @@ abstract class Placed {
     Vec3 sense = Vec3.ZERO, answer = Vec3.ZERO;
     /** Where it was laid, for the log and the status. */
     String where = "";
+    /** A test's walk through has been by it ({@link Walkthrough}). */
+    boolean walked;
     /** More points the films face by name ({@code /tremor hollow events face <n> <name>}): a root, an edge... */
     final java.util.Map<String, Vec3> points = new java.util.LinkedHashMap<>();
 
