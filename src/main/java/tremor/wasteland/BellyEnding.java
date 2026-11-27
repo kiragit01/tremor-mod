@@ -241,6 +241,8 @@ public final class BellyEnding {
         boolean waited;
         /** The next row (dx from the hole) of the restoring of the plain, or MAX_VALUE when none is going. */
         int restoreDx = Integer.MAX_VALUE;
+        /** The tick the forming's laying out began at, till it is told; -1 after. */
+        int layoutFrom = -1;
         /** The drained lake's tide bands laid (a tick after the drain, when made ready ahead). */
         boolean banded;
         WastelandScene.FarStair far;
@@ -615,12 +617,17 @@ public final class BellyEnding {
             e.restoreDx = WastelandScene.restoreRows(level, e.holeX, e.holeZ, e.restoreDx, BUDGET);
             if (e.restoreDx > WastelandScene.AREA) {
                 e.restoreDx = Integer.MAX_VALUE;
-                long t0 = System.nanoTime();
-                e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2), false);
-                Tremor.LOGGER.info("belly ending: restored in {} server ticks, the forming laid out in {} ms",
-                        e.ticks - FADE_TICKS + 1, (System.nanoTime() - t0) / 1_000_000);
+                e.forming = new WastelandScene.Forming(e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2), false);
+                e.layoutFrom = e.ticks;
+                Tremor.LOGGER.info("belly ending: restored in {} server ticks", e.ticks - FADE_TICKS + 1);
             }
+        } else if (e.forming != null && !e.forming.layOut(level, BUDGET)) {
+            return; // laid out over the ticks the budget allows: at once under the black
         } else if (e.forming != null) {
+            if (e.layoutFrom >= 0) {
+                Tremor.LOGGER.info("belly ending: the forming laid out in {} server ticks", e.ticks - e.layoutFrom);
+                e.layoutFrom = -1;
+            }
             for (int i = 0; e.prepared ? BUDGET.hasTime() : i < FORM_PER_TICK; i++) {
                 if (!e.forming.tick(level)) {
                     e.forming = null;
