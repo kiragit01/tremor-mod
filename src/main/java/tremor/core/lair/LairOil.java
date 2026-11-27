@@ -34,6 +34,19 @@ public final class LairOil {
             INSIDE = LOBE_MUCH / 2 + FRAY_MUCH / 2 + JITTER / 2 + HOLE + 0.02;
     private static final int SALT_LOBE = 0x10BE, SALT_FRAY = 0xF4A7, SALT_SPOT = 0x5B07, SALT_JITTER = 0x7177;
 
+    /** Where the oil lies ({@link #depths}): the open cells its faces look into, and its level on a face of the rock. */
+    public interface Field {
+        boolean open(int x, int y, int z);
+
+        /** The level (as {@link #level}'s) on face {@code side} of the rock cell (x, y, z) at its point (px, py, pz). */
+        double level(int x, int y, int z, int side, double px, double py, double pz);
+
+        /** How much the zones' noise counts: 1 as the lairs' patches; less, and the oil lies more as the level has it. */
+        default double zones() {
+            return 1;
+        }
+    }
+
     private LairOil() {
     }
 
@@ -76,9 +89,47 @@ public final class LairOil {
      * face, so a blot runs on over a block's edge and round its corners.
      */
     public static boolean face(LairShape shape, long seed, int x, int y, int z, int side, int zone, int[] rows) {
+        Field lair = new Field() {
+            @Override
+            public boolean open(int cx, int cy, int cz) {
+                return shape.air(cx, cy, cz);
+            }
+
+            @Override
+            public double level(int rx, int ry, int rz, int s, double px, double py, double pz) {
+                return LairOil.level(shape, px, py, pz, rx == x && ry == y && rz == z ? zone : zone(shape, rx, ry, rz), s == 1);
+            }
+        };
         java.util.Arrays.fill(rows, 0, 48, 0);
+        double[] d = new double[256];
+        if (!depths(lair, seed, x, y, z, side, 0, d)) {
+            return false;
+        }
+        boolean any = false;
+        for (int i = 0; i < 256; i++) {
+            int tone = tone(d[i]);
+            if (tone >= 0) {
+                rows[16 * tone + (i >> 4)] |= 1 << (i & 15);
+                any = true;
+            }
+        }
+        return any;
+    }
+
+    /** A texel's tone by how deep in the oil it lies ({@link #depths}): {@link #BLACK}, {@link #SOAK}, {@link #WET}, or -1 bare. */
+    public static int tone(double d) {
+        return d > 0 ? BLACK : d > -SOAKED ? SOAK : d > -DAMP ? WET : -1;
+    }
+
+    /**
+     * The oil on face {@code side} (a Direction's ordinal) of the rock cell (x, y, z) of {@code field}: how deep in it
+     * each texel lies, into {@code d} (row v along {@link SwallowBlots#AXIS_V}, texel u: {@code d[16 v + u]}; its tone
+     * by {@link #tone}); false if none reaches the face even moved {@code more} deeper (as a caller may move it). The
+     * zones' noise held under the field's level, its edges ragged in lobes and frays, drops flung off it and holes in
+     * it, the same field across every face, so a blot runs on over a block's edge and round its corners.
+     */
+    public static boolean depths(Field field, long seed, int x, int y, int z, int side, double more, double[] d) {
         int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
-        boolean floor = side == 1;
         // The zones' noise and how much the oil takes, at the face's corners, edges' middles and middle (eased in
         // between): the share in the heart's cave goes by where on the face, not by the cell. On its edges the share is
         // that of every face meeting there, not its own: decided by which way a face looks, a ledge's riser came out
@@ -91,19 +142,20 @@ public final class LairOil {
                 double px = x + o[0] + (a[0] * 8 * i + b[0] * 8 * j) / 16.0;
                 double py = y + o[1] + (a[1] * 8 * i + b[1] * 8 * j) / 16.0;
                 double pz = z + o[2] + (a[2] * 8 * i + b[2] * 8 * j) / 16.0;
-                double shared = i == 1 && j == 1 ? Double.NaN : shared(shape, px, py, pz);
-                double d = (Double.isNaN(shared) ? level(shape, px, py, pz, zone, floor) : shared)
-                        - noise(seed ^ 0x51ED, (px - 0.5) / ZONE_XZ, (py - 0.5) / ZONE_Y, (pz - 0.5) / ZONE_XZ);
-                edge[3 * j + i] = d;
-                most = Math.max(most, d);
-                least = Math.min(least, d);
+                double shared = i == 1 && j == 1 ? Double.NaN : shared(field, px, py, pz);
+                double e = (Double.isNaN(shared) ? field.level(x, y, z, side, px, py, pz) : shared) - (field.zones()
+                        * noise(seed ^ 0x51ED, (px - 0.5) / ZONE_XZ, (py - 0.5) / ZONE_Y, (pz - 0.5) / ZONE_XZ)
+                        + (1 - field.zones()) * 0.5);
+                edge[3 * j + i] = e;
+                most = Math.max(most, e);
+                least = Math.min(least, e);
             }
         }
-        if (most < -REACH) {
+        if (most < -REACH - more) {
             return false; // bare however its edge frays
         }
-        if (least > INSIDE) {
-            java.util.Arrays.fill(rows, 0, 16, 0xFFFF); // black however its edge frays
+        if (least > INSIDE + more) {
+            java.util.Arrays.fill(d, 1); // black however its edge frays
             return true;
         }
         // The lobes, at every fourth texel's corner of the face (eased in between).
@@ -122,26 +174,20 @@ public final class LairOil {
         for (int i = 0; i < 3; i++) {
             base[i] = 16 * (v[i] + o[i]) - (a[i] < 0 || b[i] < 0 ? 1 : 0) - (a[i] == 0 && b[i] == 0 && o[i] == 1 ? 1 : 0);
         }
-        boolean any = false;
         for (int row = 0; row < 16; row++) {
             for (int u = 0; u < 16; u++) {
                 int tx = base[0] + a[0] * u + b[0] * row, ty = base[1] + a[1] * u + b[1] * row;
                 int tz = base[2] + a[2] * u + b[2] * row;
-                double d = between(edge, 3, (u + 0.5) / 8, (row + 0.5) / 8)
+                double t = between(edge, 3, (u + 0.5) / 8, (row + 0.5) / 8)
                         - LOBE_MUCH * (between(lobe, 5, (u + 0.5) / 4, (row + 0.5) / 4) - 0.5)
                         - FRAY_MUCH * (noise(seed ^ SALT_FRAY, (tx + 0.5) / FRAY, (ty + 0.5) / FRAY, (tz + 0.5) / FRAY) - 0.5)
                         - JITTER * (unit(seed ^ SALT_JITTER, tx, ty, tz) - 0.5);
                 double spot = noise(seed ^ SALT_SPOT, (tx + 0.5) / SPOT, (ty + 0.5) / SPOT, (tz + 0.5) / SPOT);
-                d += spot > SPOT_EDGE ? DROP * (spot - SPOT_EDGE) / (1 - SPOT_EDGE)
-                        : spot < 1 - SPOT_EDGE ? -HOLE * (1 - SPOT_EDGE - spot) / (1 - SPOT_EDGE) : 0;
-                int tone = d > 0 ? BLACK : d > -SOAKED ? SOAK : d > -DAMP ? WET : -1;
-                if (tone >= 0) {
-                    rows[16 * tone + row] |= 1 << u;
-                    any = true;
-                }
+                d[16 * row + u] = t + (spot > SPOT_EDGE ? DROP * (spot - SPOT_EDGE) / (1 - SPOT_EDGE)
+                        : spot < 1 - SPOT_EDGE ? -HOLE * (1 - SPOT_EDGE - spot) / (1 - SPOT_EDGE) : 0);
             }
         }
-        return any;
+        return true;
     }
 
     /**
@@ -169,11 +215,11 @@ public final class LairOil {
     }
 
     /**
-     * The level ({@link #level}) at a point on the edge of faces (blocks, the lair's grid; its coordinates whole or
-     * halves): the mean of the levels of every face of the lair's rock that touches it, whichever way each looks, so
-     * that faces meeting there have the one level there; NaN if none does.
+     * The level at a point on the edge of faces (blocks, the field's grid; its coordinates whole or halves): the mean
+     * of the levels of every face of the field's rock that touches it, whichever way each looks, so that faces meeting
+     * there have the one level there; NaN if none does.
      */
-    static double shared(LairShape shape, double x, double y, double z) {
+    static double shared(Field field, double x, double y, double z) {
         // The cells touching the point: on a whole coordinate the two either side of it, on a half the one it is in.
         int x0 = (int) Math.floor(x - 0.25), x1 = (int) Math.floor(x + 0.25), y0 = (int) Math.floor(y - 0.25);
         int y1 = (int) Math.floor(y + 0.25), z0 = (int) Math.floor(z - 0.25), z1 = (int) Math.floor(z + 0.25);
@@ -188,10 +234,11 @@ public final class LairOil {
                         if (nx > x1 || ny > y1 || nz > z1) {
                             continue;
                         }
-                        boolean here = shape.air(cx, cy, cz), there = shape.air(nx, ny, nz);
+                        boolean here = field.open(cx, cy, cz), there = field.open(nx, ny, nz);
                         if (here != there) {
+                            // The rock's face toward the air: the way k from the lower cell, back from the upper.
                             int rx = here ? nx : cx, ry = here ? ny : cy, rz = here ? nz : cz;
-                            sum += level(shape, x, y, z, zone(shape, rx, ry, rz), !here && k == 1);
+                            sum += field.level(rx, ry, rz, here ? k ^ 1 : k, x, y, z);
                             n++;
                         }
                     }
