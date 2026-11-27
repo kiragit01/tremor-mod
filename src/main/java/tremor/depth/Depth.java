@@ -645,9 +645,9 @@ public final class Depth {
 
     /**
      * Into the Depth from a screen already black (the end of the wasteland), the way back being where the player came
-     * from before that: the move is now, the scene starts once the chunks around have come.
+     * from before that: the move is now, the scene starts once the chunks around have come. The run is the one handed
+     * on from the wasteland; false (nothing done) if the Depth holds it already or is missing.
      */
-    /** The run handed on from the wasteland; false (nothing done) if the Depth holds it already or is missing. */
     public static boolean enterFromDark(ServerPlayer player, TrialRuns.Run run) {
         if (events.containsKey(run.id) || player.server.getLevel(KEY) == null) {
             return false;
@@ -2992,11 +2992,6 @@ public final class Depth {
     }
 
     /**
-     * The attack key held or let go with the lamp in hand, as the client tells it ({@link tremor.network.TremorUvPayload}):
-     * the lantern shines ultraviolet for as long as it is held and the lamp has charge, as any item is used by holding
-     * a button; let go, it is the ordinary beam again.
-     */
-    /**
      * The first frame skipped (the owner, 2026-11-26: a button held, and the pockets come in at once as the swim off
      * begins): the screen goes black over {@link #SKIP_DARK} ticks, the scene goes on from its end, where the route
      * is laid as after it played through, and the screen comes back over {@link #SKIP_LIGHT}. Only in play, in the
@@ -3021,6 +3016,11 @@ public final class Depth {
     /** The skip's black: coming over this many ticks, and going again over these. */
     static final int SKIP_DARK = 12, SKIP_LIGHT = 30;
 
+    /**
+     * The attack key held or let go with the lamp in hand, as the client tells it ({@link tremor.network.TremorUvPayload}):
+     * the lantern shines ultraviolet for as long as it is held and the lamp has charge, as any item is used by holding
+     * a button; let go, it is the ordinary beam again.
+     */
     public static void onUvKey(net.minecraft.world.entity.player.Player player, boolean held) {
         Event e = of(player.getUUID());
         if (e != null && e.playing && e.phase == Phase.INSIDE && player instanceof ServerPlayer sp) {
