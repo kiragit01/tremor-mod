@@ -357,6 +357,12 @@ public final class ProbeTool {
                     return "probe: lair web floor " + tremor.core.lair.LairWeb.floor + ", walls' least "
                             + tremor.core.lair.LairWeb.wallLeast;
                 }
+                if (what.startsWith("advancements")) { // the advancement screen on the mod's tab, for stills
+                    return tremor.client.dev.AdvancementView.show(what);
+                }
+                if (what.startsWith("lang-")) { // the game's language, for stills in both
+                    return tremor.client.dev.AdvancementView.lang(what.substring("lang-".length()));
+                }
                 if (what.startsWith("glimpse-")) { // a still of the debug screen's glimpse n, held 3 s
                     int n = Integer.parseInt(what.substring("glimpse-".length()));
                     DebugScramble.force(n, 3000);
