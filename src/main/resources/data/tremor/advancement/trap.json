@@ -13,17 +13,8 @@
     "frame": "task"
   },
   "criteria": {
-    "has_thumper": {
-      "trigger": "minecraft:inventory_changed",
-      "conditions": {
-        "items": [
-          {
-            "items": [
-              "tremor:thumper"
-            ]
-          }
-        ]
-      }
+    "trap": {
+      "trigger": "tremor:trap"
     }
   }
 }
