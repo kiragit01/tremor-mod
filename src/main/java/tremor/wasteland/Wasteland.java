@@ -65,10 +65,10 @@ public final class Wasteland {
     /** The calm ends after CALM_TICKS, or once the player is CALM_WALK blocks from where they arrived. */
     static final double CALM_WALK = 40;
     static final int CALM_TICKS = 30 * 20;
-    /** The wave starts this far behind the player and the hole forms this far ahead of them (blocks). */
     /**
-     * Close enough that a sprint-jumper, keeping ahead of a wave coming at its far pace, has it at their heels by the
-     * time they reach the oil ({@link FrontTrajectory}); far enough that it comes out of the haze.
+     * The wave starts this far behind the player and the hole forms {@code HOLE_AHEAD} ahead of them (blocks). Close
+     * enough that a sprint-jumper, keeping ahead of a wave coming at its far pace, has it at their heels by the time
+     * they reach the oil ({@link FrontTrajectory}); far enough that it comes out of the haze.
      */
     public static final double WAVE_BEHIND = 200;
     static final double HOLE_AHEAD = 170;
@@ -296,12 +296,17 @@ public final class Wasteland {
         return events.containsKey(run.id);
     }
 
-    /** The way out of every live run's wasteland, once it forms: no stale repaint may touch it. */
+    /**
+     * The way out of every live run's wasteland, once it forms, and how far round it no stale repaint may touch: its
+     * area, which it puts back to the plain as it begins and forms nothing past. (Eight blocks more, the ending's
+     * margin, left a stale chunk's columns there unpainted for the session: a ring of an earlier session's pool by
+     * the new shore.)
+     */
     static List<int[]> holes() {
         List<int[]> holes = new ArrayList<>();
         for (Event e : events.values()) {
             if (e.waveStart >= 0) {
-                holes.add(new int[]{e.holeX, e.holeZ});
+                holes.add(new int[]{e.holeX, e.holeZ, WastelandScene.AREA});
             }
         }
         return holes;
@@ -849,13 +854,15 @@ public final class Wasteland {
         }
         long t0 = System.nanoTime();
         WastelandScene.restore(level, e.holeX, e.holeZ);
+        long t1 = System.nanoTime();
         e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, e.seed);
         e.lid = e.forming.lid;
         e.holePending = false;
         TrialRuns.built(e.run);
-        Tremor.LOGGER.info("wasteland: the way out begun at {} {}, {} s after the wave, in {} ms ({})", e.holeX, e.holeZ,
+        Tremor.LOGGER.info("wasteland: the way out begun at {} {}, {} s after the wave, in {} ms (the plain put back in {}"
+                        + " ms, the forming laid out in {} ms) ({})", e.holeX, e.holeZ,
                 String.format(java.util.Locale.ROOT, "%.2f", (level.getGameTime() - e.waveStart) / 20.0),
-                (System.nanoTime() - t0) / 1_000_000, e.run);
+                (System.nanoTime() - t0) / 1_000_000, (t1 - t0) / 1_000_000, (System.nanoTime() - t1) / 1_000_000, e.run);
     }
 
     private static void sinking(Event e, ServerPlayer player, ServerLevel level) {

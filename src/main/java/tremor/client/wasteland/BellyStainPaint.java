@@ -143,20 +143,26 @@ public final class BellyStainPaint {
         double fx = s.p.x(), fz = s.p.z(), ground = s.p.y();
         int bx = net.minecraft.util.Mth.floor(fx), by = net.minecraft.util.Mth.floor(s.p.y() - 1e-3);
         int bz = net.minecraft.util.Mth.floor(fz);
-        int span = 2 * REACH + 3;
+        // Only as far out as it can be black by now (a cache's stain, held small, reaches a few blocks of the seven):
+        // the columns farther off, every face of them bare, were looked at every frame for nothing.
+        double reachNow = SwallowStain.reach(seconds, share) + 0.1; // a wall's face lies a texel into its own block
+        int r = Math.min(REACH, (int) Math.ceil(reachNow) + 2);
+        int span = 2 * r + 3;
         double[] surface = new double[span * span];
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int i = 0; i < span; i++) {
             for (int j = 0; j < span; j++) {
-                surface[i * span + j] = surface(level, bx - REACH - 1 + i, by, bz - REACH - 1 + j, ground, pos);
+                surface[i * span + j] = surface(level, bx - r - 1 + i, by, bz - r - 1 + j, ground, pos);
             }
         }
         for (int i = 1; i < span - 1; i++) {
             for (int j = 1; j < span - 1; j++) {
-                int x = bx - REACH - 1 + i, z = bz - REACH - 1 + j;
+                int x = bx - r - 1 + i, z = bz - r - 1 + j;
                 double top = surface[i * span + j];
-                if (Double.isNaN(top) || top - ground > STEP || Math.hypot(x + 0.5 - fx, z + 0.5 - fz) > REACH) {
-                    continue; // nothing to lie on, or the top of a wall round its ground
+                if (Double.isNaN(top) || top - ground > STEP || Math.hypot(x + 0.5 - fx, z + 0.5 - fz) > REACH
+                        || Math.hypot(Math.max(0, Math.max(x - fx, fx - x - 1)), Math.max(0, Math.max(z - fz, fz - z - 1)))
+                        > reachNow) {
+                    continue; // nothing to lie on, the top of a wall round its ground, or out of its reach
                 }
                 int y = (int) Math.ceil(top) - 1;
                 int covered = face(out, m, level, s, x, y, z, Direction.UP, top - y, 0, 16, seconds, share, cam,

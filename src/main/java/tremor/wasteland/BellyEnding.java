@@ -323,11 +323,14 @@ public final class BellyEnding {
         return events.containsKey(run.id);
     }
 
-    /** The pools of every live run's ending, which no stale repaint of the wasteland may touch. */
+    /**
+     * The pools of every live run's ending, and how far round each no stale repaint of the wasteland may touch: its
+     * area and a margin (the shaft one comes up in lies within it).
+     */
     static List<int[]> pools() {
         List<int[]> pools = new ArrayList<>();
         for (Event e : events.values()) {
-            pools.add(new int[]{e.holeX, e.holeZ});
+            pools.add(new int[]{e.holeX, e.holeZ, WastelandScene.AREA + 8});
         }
         return pools;
     }
@@ -493,11 +496,6 @@ public final class BellyEnding {
         return 1;
     }
 
-    /**
-     * From a screen already black (the end of the Depth's tunnels, the player just brought home): on to the shore,
-     * also with nothing of theirs in the store (a first run: the calm shore with caches of old loot, no creatures, no
-     * lure); false (nothing done) if the ending is in use or there is no wasteland.
-     */
     /** The time a tick the shore made ready ahead of the climb out may take. */
     private static final long PREPARE_NANOS = 8_000_000;
     private static final tremor.hollow.TickBudget BUDGET = new tremor.hollow.TickBudget(System::nanoTime);
@@ -549,6 +547,11 @@ public final class BellyEnding {
         }
     }
 
+    /**
+     * From a screen already black (the end of the Depth's tunnels, the player just brought home): on to the shore,
+     * also with nothing of theirs in the store (a first run: the calm shore with caches of old loot, no creatures, no
+     * lure); false (nothing done) if the ending is in use or there is no wasteland.
+     */
     public static boolean enterFromDark(ServerPlayer player, TrialRuns.Run run) {
         if (events.containsKey(run.id) || player.server.getLevel(Wasteland.KEY) == null) {
             return false;
@@ -1274,7 +1277,7 @@ public final class BellyEnding {
         if (e.m.lair && allUp && e.ticks >= Math.max(STAIN_AT + 40, e.m.lastRiseEnd) + HOME_HOLD) {
             Tremor.LOGGER.info("belly ending: done, on the lair's shore");
             status(player, "DONE");
-            events.remove(e.run.id);
+            end(e, player.server, false);
             return;
         }
         if (allUp && e.m.homeRecede < 0 && e.m.homeStain >= 0
@@ -1287,7 +1290,7 @@ public final class BellyEnding {
         if (e.m.homeRecede >= 0 && level.getGameTime() >= e.m.homeRecede + HOME_RECEDE) {
             Tremor.LOGGER.info("belly ending: done, the ground whole");
             status(player, "DONE");
-            events.remove(e.run.id);
+            end(e, player.server, false);
         }
     }
 
@@ -1422,6 +1425,11 @@ public final class BellyEnding {
             if (e.m.pool != null) {
                 e.m.pool.restoreNow();
             }
+            if (player != null && e.m.homeStain >= 0 && e.m.homeRecede < 0) {
+                // Cut short at home (a death there): the stain draws back as at the end, never left on the ground.
+                stain(player, e.m.homeStain, e.m.homeX, e.m.homeY, e.m.homeZ, e.m.homeStart,
+                        player.level().getGameTime(), HOME_RECEDE, 0);
+            }
         }
         if (player != null) {
             PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);
@@ -1474,7 +1482,6 @@ public final class BellyEnding {
         }
     }
 
-    /** A copy of the shore saved by a server stopped mid-ending never comes back. */
     /**
      * The lure used on a mob: before the mob's own answer to a click (a villager's trades, a horse's saddle, a pet
      * sitting), so the oil takes it whatever it is; in the wasteland the mob's own answer is always held back.
@@ -1509,6 +1516,7 @@ public final class BellyEnding {
         }
     }
 
+    /** A copy of the shore saved by a server stopped mid-ending never comes back. */
     public static void onEntityJoin(EntityJoinLevelEvent join) {
         if (join.loadedFromDisk() && join.getEntity().getTags().contains(SHADE)) {
             join.setCanceled(true);

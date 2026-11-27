@@ -408,8 +408,12 @@ final class AutoTestRunner {
 
     private void onClientTick(ClientTickEvent.Post event) {
         keepOffTheMouse();
-        if (bench != null) {
-            bench.onTickEnd(System.nanoTime());
+        FrameBench b = bench;
+        if (b != null) {
+            b.onTickEnd(System.nanoTime());
+            if (mc.getSingleplayerServer() != null) {
+                b.onServer(mc.getSingleplayerServer(), System.nanoTime());
+            }
         }
         tick++;
         if (state == State.FINISHED) {
@@ -1358,6 +1362,7 @@ final class AutoTestRunner {
                 RenderStats.avgEvaluated(), RenderStats.avgRaised()));
         report.raw("  parts       " + RenderStats.breakdown());
         report.raw("  worst       " + r.worst());
+        report.raw("  server      " + r.server());
         RenderStats.Motion motion = r.renderer().motion();
         if (motion.frames() > 0) {
             report.raw(String.format(Locale.ROOT,

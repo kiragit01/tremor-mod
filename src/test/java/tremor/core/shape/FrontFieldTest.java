@@ -2,6 +2,8 @@ package tremor.core.shape;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
@@ -261,6 +263,21 @@ class FrontFieldTest {
 
     private static double edge(double angle) {
         return PoolEdge.outer(angle, PoolEdge.phase(SEED));
+    }
+
+    /**
+     * Two scenes at once (two runs, or a LAN world's server and its client) take turns asking for their shores: each
+     * is worked out once and kept, not thrown away at every turn.
+     */
+    @Test
+    void eachScenesShoreIsKeptWhileAnotherIsAskedAbout() {
+        Vec3 viewer = new Vec3(0.5, 64, 130.5);
+        FrontField.Shore mine = withPool(116, viewer).shore();
+        FrontField other = new FrontField(0.5, 216.5, 0, -1, 116, SEED + 1, 116 / SPEED, 0.5, 100.5, false, viewer,
+                viewer, 200);
+        assertNotSame(mine, other.shore(), "another scene's shore");
+        assertSame(mine, withPool(200, viewer).shore(), "worked out again after the other scene's turn");
+        assertSame(other.shore(), other.shore(), "asked twice in one frame");
     }
 
     @Test
