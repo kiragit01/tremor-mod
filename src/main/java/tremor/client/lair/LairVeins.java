@@ -494,16 +494,18 @@ public final class LairVeins {
             return n; // no beat's light on it
         }
         // The texels the light is passing, each over its texel at rest (a little farther off the face), in rectangles
-        // of one look: the lit texture, the dim one, the flesh's own at the dark texels' tone.
+        // of one look: the lit texture, the dim one, the flesh's own at the dark texels' tone. A stir's texels after
+        // its own, each lit as its own texel nearest it.
         boolean any = false;
-        for (int i = 0; i < face.texels.length; i++) {
-            int t = face.texels[i];
-            if (!face.shows(i)) {
+        int own = face.texels.length;
+        for (int i = 0; i < own + face.extra.length; i++) {
+            int t = i < own ? face.texels[i] : face.extra[i - own], at = i < own ? i : face.extraOf[i - own];
+            if (i < own && !face.shows(i)) {
                 continue;
             }
             // How far behind the light's front this texel is (blocks); past the tail it is at rest again.
-            double behind = known.sinceBeat(now - face.arcs[i] * ticksPerBlock) * SPEED / 20, along = behind / TAIL;
-            double strength = face.strengths[i];
+            double behind = known.sinceBeat(now - face.arcs[at] * ticksPerBlock) * SPEED / 20, along = behind / TAIL;
+            double strength = face.strengths[at];
             if (outBeat && !(along >= 0 && along < 1)) {
                 along = outAlong;
                 strength = outStrength;
