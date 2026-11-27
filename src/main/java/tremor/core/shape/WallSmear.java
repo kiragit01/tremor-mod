@@ -130,6 +130,67 @@ public final class WallSmear {
         return any;
     }
 
+    /**
+     * One face of rock with the smear on it: which ({@code x, y, z, side}, as {@link #faces} gives them) and each
+     * texel's tone, thickness and blocks from the nearest cell ({@link #face}).
+     */
+    public record Face(int x, int y, int z, int side, byte[] tone, byte[] thick, float[] from) {
+    }
+
+    /**
+     * The smear round {@code cells} kept in step with the rock as it stands: {@link #update} finds the faces again
+     * ({@link #faces}), lays each new one's texels once ({@link #face}) and drops those gone, so that a block the
+     * hollow's walls push out takes the smear where it stands, and the face it bared takes it too (the owner,
+     * 2026-11-27: «когда стены вздуваются, то плоть на них не рендерится»: laid once, the smear stayed with faces the
+     * blocks had left). Faces are looked for, not drawn: whatever draws them rides them on the ground's moving copies
+     * itself. The caller's thread only.
+     */
+    public static final class Kept {
+        private final int[] cells;
+        private final int axis, reach;
+        private final long seed;
+        /** Each face looked at, by its block and side; null where nothing of the smear lies on it. */
+        private final java.util.Map<Long, Face> laid = new java.util.LinkedHashMap<>();
+
+        /** {@code axis}, {@code seed}: as {@link #face}; {@code reach}: as {@link #faces}. */
+        public Kept(int[] cells, int axis, int reach, long seed) {
+            this.cells = cells.clone();
+            this.axis = axis;
+            this.reach = reach;
+            this.seed = seed;
+        }
+
+        /** Finds the faces again as {@code rock} stands now; whether any came or went. */
+        public boolean update(Rock rock) {
+            int[] found = WallSmear.faces(rock, cells, reach);
+            java.util.Set<Long> now = new java.util.HashSet<>();
+            boolean changed = false;
+            for (int i = 0; i + 3 < found.length; i += 4) {
+                long id = key(found[i], found[i + 1], found[i + 2]) * 8 + found[i + 3];
+                now.add(id);
+                if (!laid.containsKey(id)) {
+                    byte[] tone = new byte[256], thick = new byte[256];
+                    float[] from = new float[256];
+                    laid.put(id, face(found[i], found[i + 1], found[i + 2], found[i + 3], cells, axis, seed, tone, thick, from)
+                            ? new Face(found[i], found[i + 1], found[i + 2], found[i + 3], tone, thick, from) : null);
+                    changed = true;
+                }
+            }
+            return laid.keySet().retainAll(now) || changed;
+        }
+
+        /** The faces the smear lies on now. */
+        public java.util.List<Face> faces() {
+            java.util.List<Face> on = new java.util.ArrayList<>();
+            for (Face face : laid.values()) {
+                if (face != null) {
+                    on.add(face);
+                }
+            }
+            return on;
+        }
+    }
+
     /** How far the point {@code p} is from the nearest of {@code cells} (blocks; none inside one or on its face). */
     static double nearest(int[] cells, double[] p) {
         double best = Double.MAX_VALUE;
