@@ -151,13 +151,6 @@ public final class AwakeningManager {
         return start(level, target, false, nearest(level, target.getX(), target.getZ()));
     }
 
-    /**
-     * {@code /tremor awaken stop}: ends the Awakening of {@code level}, else the one {@code executor} is the target of
-     * (when run from inside the hollow), as cancelled; a target being swallowed or in the hollow is brought back out
-     * ({@link #cancel}). Returns it, or null if there is none.
-     *
-     * @param executor the player running the command, or null
-     */
     /** The build-up of the Awakening here (or of {@code executor}) ends at once; null if none is building up. */
     static Awakening hurry(ServerLevel level, ServerPlayer executor) {
         Awakening awakening = running(level);
@@ -167,6 +160,13 @@ public final class AwakeningManager {
         return awakening != null && awakening.hurry(level.getGameTime()) ? awakening : null;
     }
 
+    /**
+     * {@code /tremor awaken stop}: ends the Awakening of {@code level}, else the one {@code executor} is the target of
+     * (when run from inside the hollow), as cancelled; a target being swallowed or in the hollow is brought back out
+     * ({@link #cancel}). Returns it, or null if there is none.
+     *
+     * @param executor the player running the command, or null
+     */
     static Awakening stop(ServerLevel level, ServerPlayer executor) {
         Awakening awakening = running(level);
         if (awakening == null && executor != null) {

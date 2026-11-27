@@ -365,10 +365,6 @@ public final class TremorCommands {
     private static final double MERGE_RADIUS = 48;
 
     /**
-     * {@code /tremor merge [radius]}: every tremor within the radius of whoever runs it joins the others, pair by
-     * pair, into one ({@link tremor.entity.Joining}); for trying and filming. Who ran it is told when it is done.
-     */
-    /**
      * {@code /tremor ritual [at <pos>]}: the shards' ritual starts for the player who runs it, as if the shards were
      * given; with {@code at}, for a film, it closes on that place instead of the player (who is still the one taken).
      */
@@ -420,8 +416,11 @@ public final class TremorCommands {
         return 1;
     }
 
+    /**
+     * {@code /tremor merge [radius]}: every tremor within the radius of whoever runs it joins the others, pair by
+     * pair, into one ({@link tremor.entity.Joining}); for trying and filming. Who ran it is told when it is done.
+     */
     private static int merge(CommandContext<CommandSourceStack> ctx, double radius) {
-
         CommandSourceStack source = ctx.getSource();
         net.minecraft.world.phys.Vec3 p = source.getPosition();
         UUID requester = source.getEntity() instanceof ServerPlayer player ? player.getUUID() : null;
@@ -487,10 +486,6 @@ public final class TremorCommands {
         return mass;
     }
 
-    /**
-     * {@code /tremor swallow look <name>}: the look of the hill that swallows a player from now on, a mock to choose
-     * from ({@link tremor.core.shape.SwallowShape}); sent with each Awakening, so the carry's swallow has it too.
-     */
     /** {@code /tremor swallow dark on|off}: the Awakening's Darkness, off only to film the swallow's looks. */
     private static int swallowDark(CommandContext<CommandSourceStack> ctx, boolean on) {
         AwakeningManager.swallowDark = on;
@@ -498,6 +493,10 @@ public final class TremorCommands {
         return on ? 1 : 0;
     }
 
+    /**
+     * {@code /tremor swallow look <name>}: the look of the hill that swallows a player from now on, a mock to choose
+     * from ({@link tremor.core.shape.SwallowShape}); sent with each Awakening, so the carry's swallow has it too.
+     */
     private static int swallowLook(CommandContext<CommandSourceStack> ctx, String name) {
         String[] names = tremor.core.shape.SwallowShape.NAMES;
         for (int i = 0; i < names.length; i++) {
@@ -543,7 +542,6 @@ public final class TremorCommands {
         return i + 1;
     }
 
-    /** {@code /tremor ambush}: the nearest tremor lies in wait where it is ({@link TremorRuntime#lurk}). */
     /**
      * {@code /tremor echo}: the nearest tremor stops, draws in and sends its echo out, ring after ring while they find
      * nobody ({@code echo.rings}), as when it froze to listen; for tests.
@@ -562,6 +560,7 @@ public final class TremorCommands {
         return 1;
     }
 
+    /** {@code /tremor ambush}: the nearest tremor lies in wait where it is ({@link TremorRuntime#lurk}). */
     private static int ambush(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         TremorRuntime runtime = requireRuntime(ctx.getSource());
         int instance = runtime.entity().instance();

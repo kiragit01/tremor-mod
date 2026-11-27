@@ -61,7 +61,6 @@ public final class RiftShape implements CraterRules.Shape {
     /** Each wall takes half of the width, give or take this much of it, changing over this many blocks. */
     private static final double SHARE = 0.18;
     private static final double SHARE_SCALE = 7;
-    /** The depth by the distance {@code t} from the swallow point (1 at an end): {@code 1 - t^2}. */
     /** The depth along it is bent by noise by up to this much of it, over this many blocks. */
     private static final double DEPTH_NOISE = 0.15;
     private static final double DEPTH_SCALE = 8;
@@ -488,7 +487,10 @@ public final class RiftShape implements CraterRules.Shape {
         return width * (side < 0 ? share : 1 - share);
     }
 
-    /** How deep the rift goes at {@code a} on its floor, before its roughness: the full depth at the swallow point. */
+    /**
+     * How deep the rift goes at {@code a} on its floor, before its roughness: the full depth at the swallow point,
+     * {@code 1 - t^2} of it at the distance {@code t} from there (1 at an end).
+     */
     private double depthAlong(double a) {
         double t = t(a);
         if (t >= 1) {

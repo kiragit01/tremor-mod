@@ -1300,7 +1300,6 @@ public final class TremorRuntime {
         return normals;
     }
 
-    /** {@code player} made a sound at {@code at} that the entity heard. */
     /**
      * A listener's signal reached the entity ({@link Listeners}): it hears {@code source} as a sound {@code perceived}
      * loud, {@code bonus} more anger on top (its own listener calls it: it wakes), the brain goes there; from
@@ -1356,6 +1355,7 @@ public final class TremorRuntime {
         }
     }
 
+    /** {@code player} made a sound at {@code at} that the entity heard. */
     public void heardPlayer(net.minecraft.world.entity.player.Player player, Vec3 at) {
         TremorEntity entity = this.entity;
         if (entity != null) {
