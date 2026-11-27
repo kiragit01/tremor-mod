@@ -89,6 +89,7 @@ final class Throat extends Placed {
                 event.points.put("past", Vec3.atBottomCenterOf(path.get(Math.min(path.size() - 1, i + 3))).add(0, 1.4, 0));
                 event.sense = Vec3.atCenterOf(at);
                 event.points.put("root", event.root.getBoundingBox().getCenter());
+                event.steps.put("root", i - 1);
                 event.where = "the ear at " + text(at) + ", the throat " + BACK + " steps on at " + text(cell) + " across "
                         + heading.getName() + " (" + cells.length / 3 + " cells), its root at " + text(event.root.blockPosition())
                         + ", a cord over " + toBase.length + " faces";
@@ -110,6 +111,10 @@ final class Throat extends Placed {
             pending = true;
         }
         if (!pending) {
+            return;
+        }
+        if (throat.openTicks(now) < 0) {
+            pending = false; // shut already
             return;
         }
         Vec3 off = player.position().subtract(Vec3.atCenterOf(cell));
