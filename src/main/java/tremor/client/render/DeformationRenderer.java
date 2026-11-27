@@ -909,6 +909,7 @@ public final class DeformationRenderer {
     /** Forgets all baked geometry, e.g. after a resource reload moved the textures around the atlas. */
     public static void invalidate() {
         modelsChanged = true;
+        chaosPool = null; // baked anew when next asked for, by the Depth's creature too (which may ask first)
     }
 
     /** Drops everything that references the old level. */
