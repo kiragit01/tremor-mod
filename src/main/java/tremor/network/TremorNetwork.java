@@ -6,8 +6,9 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class TremorNetwork {
     // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage;
     // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock); 48: a sleeping
-    // hill's last touch in the wasteland payload; 49: the shaft out of the Depth's cave, the oil painted on its rock
-    private static final String PROTOCOL = "49";
+    // hill's last touch in the wasteland payload; 49: the shaft out of the Depth's cave, the oil painted on its rock;
+    // 50: the Depth's oil word tells its body and stains only when they change (same)
+    private static final String PROTOCOL = "50";
 
     private TremorNetwork() {
     }

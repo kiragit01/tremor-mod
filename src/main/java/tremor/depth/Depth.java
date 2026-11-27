@@ -227,6 +227,12 @@ public final class Depth {
         final java.util.ArrayDeque<Piece> laying = new java.util.ArrayDeque<>();
         long layWorst;
         int layTicks;
+        /**
+         * The oil creature's body and stains as last told to the client in full ({@link Depth#sendOil}; null: tell them
+         * next), and over the second so far the longs of them a word of every tick would hold and those told.
+         */
+        long[] sentBody, sentStains;
+        final long[] oilWord = new long[2];
         /** The chunks the route's pieces were built in, held by {@link Depth#ROUTE_TICKET} until the run is put away. */
         final java.util.Set<Long> routeChunks = new java.util.HashSet<>();
         /** A run at the hole being built under its black: the player's eyes as they arrived, where its lamp floats
@@ -2189,7 +2195,9 @@ public final class Depth {
                             + e.oilHunt.bars().stream().filter(b -> b.awake()).map(b -> String.format(java.util.Locale.ROOT,
                             "; bar %d front %.1f%s", b.crossing().at(), b.front(), b.lit() ? " lit" : "")).reduce("", String::concat),
                     (e.m.uv ? ", ultraviolet" + (e.m.held ? " on it" : "") : "")
-                            + String.format(java.util.Locale.ROOT, ", charge %.2f", e.m.charge));
+                            + String.format(java.util.Locale.ROOT, ", charge %.2f, the oil's word %.1f of %.1f kB",
+                            e.m.charge, e.oilWord[1] * 8 / 1024.0, e.oilWord[0] * 8 / 1024.0));
+            e.oilWord[0] = e.oilWord[1] = 0;
         }
         if (e.oilHunt == null) {
             e.oilHunt = new tremor.core.depth.DepthOilHunt(e.tunnels(), e.act,
@@ -3464,7 +3472,8 @@ public final class Depth {
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
                 from.getZ() + 0.5, false, e.m.uv, false, (float) e.m.charge, -1, new long[0], pilot, glow,
                 stainPairs(e, player.blockPosition(), 24), fullFill, false, Long.MIN_VALUE,
-                tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), 0f));
+                tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), 0f, false));
+        e.sentBody = null; // what the client keeps is now this film's: the next word tells all
     }
 
     /** Rock at {@code pos} (if it is rock the stain can take) is to go black at game tick {@code at}, or sooner. */
@@ -3527,17 +3536,31 @@ public final class Depth {
 
     private static void sendOil(Event e, ServerPlayer player) {
         long[] body = bodyCells(e).stream().mapToLong(c -> e.cell(c).asLong()).toArray();
+        long[] stains = stainPairs(e, player.blockPosition(), 24);
+        // The body and the stains only when they change (each up to some hundreds of longs, every tick), with a word of
+        // the scene (it may have cleared the client's: send) and once a second besides; else the client keeps its own.
+        boolean same = e.ticks % 20 != 0 && java.util.Arrays.equals(body, e.sentBody)
+                && java.util.Arrays.equals(stains, e.sentStains);
+        e.oilWord[0] += body.length + stains.length;
+        if (!same) {
+            e.sentBody = body;
+            e.sentStains = stains;
+            e.oilWord[1] += body.length + stains.length;
+        }
+        long[] told = same ? NOTHING : body, toldStains = same ? NOTHING : stains;
         if (e.oil == null) {
             PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.m.uv, false,
-                    (float) e.m.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
-                    slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter));
+                    (float) e.m.charge, e.collapse, told, pilot, glow, toldStains, fullFill, slowPilot, e.searAt,
+                    tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter, same));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.m.uv,
-                e.m.held, (float) e.m.charge, e.collapse, body, pilot, glow, stainPairs(e, player.blockPosition(), 24), fullFill,
-                slowPilot, e.searAt, tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter));
+                e.m.held, (float) e.m.charge, e.collapse, told, pilot, glow, toldStains, fullFill, slowPilot, e.searAt,
+                tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter, same));
     }
+
+    private static final long[] NOTHING = new long[0];
 
     /** The barrel's slot the lamp lies in (the middle of its middle row). */
     public static final int LAMP_SLOT = 13;
@@ -3655,6 +3678,7 @@ public final class Depth {
     }
 
     private static void send(Event e, ServerPlayer player) {
+        e.sentBody = null; // a word of the scene may clear the client's oil: the next tells all of it
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : TremorDepthPayload.NO_SCENE,
                 visibility, skin | lookFlags | eyeLook << 8, e.arriveX, ARRIVE_Y, e.arriveZ, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
     }

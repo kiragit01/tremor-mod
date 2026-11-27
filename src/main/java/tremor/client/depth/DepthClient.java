@@ -163,8 +163,14 @@ public final class DepthClient {
     /** How violet the block light is now (0..1), eased after the lamp's ultraviolet. */
     private static double uvTint;
 
-    /** The oil creature in the tunnels, every tick: the one before is kept, to draw its head between the two. */
+    /**
+     * The oil creature in the tunnels, every tick: the one before is kept, to draw its head between the two; its body
+     * and stains as last told when they come as the same ({@link tremor.network.TremorOilPayload#same}).
+     */
     public static void acceptOil(tremor.network.TremorOilPayload payload) {
+        if (payload.same()) {
+            payload = payload.withPartsOf(oil);
+        }
         oilBefore = oil.on() ? oil : payload;
         oil = payload;
     }
