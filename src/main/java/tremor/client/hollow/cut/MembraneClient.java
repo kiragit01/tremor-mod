@@ -587,30 +587,62 @@ public final class MembraneClient {
                 int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
                 double far = Math.sqrt(cam.distanceToSqr(x + 0.5, y + 0.5, z + 0.5));
                 float lift = SMEAR_LIFT * Math.max(1f, (float) far / LIFT_DISTANCE), grown = 1;
-                double mx = x + 0.5, my = y + 0.5, mz = z + 0.5;
-                DeformationRenderer.Copy copy = DeformationRenderer.copy(x, y, z);
-                if (copy != null) {
-                    mx += copy.dx();
-                    my += copy.dy();
-                    mz += copy.dz();
-                    grown = 1 + 2 * copy.grow();
+                DeformationRenderer.Copy main = DeformationRenderer.copy(x, y, z);
+                java.util.List<DeformationRenderer.Copy> copies = new java.util.ArrayList<>(2);
+                copies.add(main); // null: on the block itself
+                if (main != null) {
+                    copies.addAll(DeformationRenderer.seams(x, y, z)); // and on its seam's copies, as on its own
                 }
-                double bx = mx + (o[0] - 0.5) * grown + d.getStepX() * lift;
-                double by = my + (o[1] - 0.5) * grown + d.getStepY() * lift;
-                double bz = mz + (o[2] - 0.5) * grown + d.getStepZ() * lift;
-                int[] rects = shown.smearRects[i];
-                for (int r = 0; r + 4 < rects.length; r += 5) {
-                    int tone = rects[r];
-                    TextureAtlasSprite tex = sprites[tone == WallSmear.DARK ? DARKER : tone == WallSmear.LIGHT ? DIMMER : BASE];
-                    float u0 = rects[r + 1] / 16f, v0 = rects[r + 2] / 16f, u1 = rects[r + 3] / 16f, v1 = rects[r + 4] / 16f;
-                    float su0 = tex.getU(u0), su1 = tex.getU(u1), sv0 = tex.getV(1 - v0), sv1 = tex.getV(1 - v1);
-                    flat(bx, by, bz, a, b, u0 * grown, v0 * grown, su0, sv0, colour, light, d);
-                    flat(bx, by, bz, a, b, u1 * grown, v0 * grown, su1, sv0, colour, light, d);
-                    flat(bx, by, bz, a, b, u1 * grown, v1 * grown, su1, sv1, colour, light, d);
-                    flat(bx, by, bz, a, b, u0 * grown, v1 * grown, su0, sv1, colour, light, d);
+                for (DeformationRenderer.Copy copy : copies) {
+                    double mx = x + 0.5, my = y + 0.5, mz = z + 0.5;
+                    float[] proud = null; // how far the copy stands out past the blocks beside it
+                    grown = 1;
+                    if (copy != null) {
+                        mx += copy.dx();
+                        my += copy.dy();
+                        mz += copy.dz();
+                        grown = 1 + 2 * copy.grow();
+                        proud = copy == main ? DeformationRenderer.proud(x, y, z, side, copy) : null;
+                    }
+                    double bx = mx + (o[0] - 0.5) * grown + d.getStepX() * lift;
+                    double by = my + (o[1] - 0.5) * grown + d.getStepY() * lift;
+                    double bz = mz + (o[2] - 0.5) * grown + d.getStepZ() * lift;
+                    int[] rects = shown.smearRects[i];
+                    for (int r = 0; r + 4 < rects.length; r += 5) {
+                        int tone = rects[r];
+                        TextureAtlasSprite tex = sprites[tone == WallSmear.DARK ? DARKER : tone == WallSmear.LIGHT ? DIMMER : BASE];
+                        float u0 = rects[r + 1] / 16f, v0 = rects[r + 2] / 16f, u1 = rects[r + 3] / 16f, v1 = rects[r + 4] / 16f;
+                        float su0 = tex.getU(u0), su1 = tex.getU(u1), sv0 = tex.getV(1 - v0), sv1 = tex.getV(1 - v1);
+                        flat(bx, by, bz, a, b, u0 * grown, v0 * grown, su0, sv0, colour, light, d);
+                        flat(bx, by, bz, a, b, u1 * grown, v0 * grown, su1, sv0, colour, light, d);
+                        flat(bx, by, bz, a, b, u1 * grown, v1 * grown, su1, sv1, colour, light, d);
+                        flat(bx, by, bz, a, b, u0 * grown, v1 * grown, su0, sv1, colour, light, d);
+                        for (int e = 0; proud != null && e < 4; e++) {
+                            // Down the side of its copy standing out past the block beside it: the edge's texels down it.
+                            boolean on = e == 0 ? rects[r + 1] == 0 : e == 1 ? rects[r + 3] == 16 : e == 2 ? rects[r + 2] == 0
+                                    : rects[r + 4] == 16;
+                            if (!on || proud[e] < 0.002f) {
+                                continue;
+                            }
+                            DeformationRenderer.skirt(side, e, e < 2 ? v0 : u0, e < 2 ? v1 : u1, proud[e], grown, lift, SKIRT,
+                                    SKIRT_UV);
+                            int[] axis = e < 2 ? a : b;
+                            int sign = e % 2 == 0 ? -1 : 1;
+                            for (int k = 0; k < 8; k++) {
+                                out.addVertex(m, (float) (x + copy.dx() + SKIRT[3 * k] - cam.x),
+                                                (float) (y + copy.dy() + SKIRT[3 * k + 1] - cam.y),
+                                                (float) (z + copy.dz() + SKIRT[3 * k + 2] - cam.z))
+                                        .setColor(colour).setUv(tex.getU(SKIRT_UV[2 * k]), tex.getV(1 - SKIRT_UV[2 * k + 1]))
+                                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
+                                        .setNormal(sign * axis[0], sign * axis[1], sign * axis[2]);
+                            }
+                        }
+                    }
                 }
             }
         }
+
+        private final float[] SKIRT = new float[24], SKIRT_UV = new float[16];
 
         /** A corner of a rectangle of the smear: (u, v) blocks along a face's axes from its corner. */
         void flat(double bx, double by, double bz, int[] a, int[] b, float u, float v, float su, float sv, int colour,

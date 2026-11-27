@@ -961,6 +961,7 @@ public final class LairPaint {
             int dim = dim(shown.getBlockX(), shown.getBlockY(), shown.getBlockZ());
             super.renderInner(shown, state, pose, dim == 255 ? buffers
                     : type -> new Dimmed(buffers.getBuffer(type), dim / 255f), light, partialTick);
+            ClosingCoat.draw(shown, pose, buffers, light); // a closing block's oil and web, as the rock it comes from has
         }
     }
 

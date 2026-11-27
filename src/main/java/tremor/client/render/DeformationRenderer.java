@@ -646,20 +646,111 @@ public final class DeformationRenderer {
     public static boolean dryPools = true;
 
     /**
-     * Where the copy standing for the block at (x, y, z) is drawn this frame: the top copy of its stack, {@code h}
-     * blocks out along {@code axis}, grown by {@code grow} on every side about its middle (as {@link VertexList#emit}).
+     * Where a copy standing for the block at (x, y, z) is drawn this frame: the top copy of its stack, {@code h}
+     * blocks out along {@code axis} (and a seam's {@code side} blocks along {@code cross}, {@link #seams}), grown by
+     * {@code grow} on every side about its middle (as {@link VertexList#emit}).
      */
-    public record Copy(Direction axis, double h, float grow) {
+    public record Copy(Direction axis, double h, float grow, Direction cross, double side) {
+        public Copy(Direction axis, double h, float grow) {
+            this(axis, h, grow, null, 0);
+        }
+
         public double dx() {
-            return axis.getStepX() * h;
+            return axis.getStepX() * h + (cross == null ? 0 : cross.getStepX() * side);
         }
 
         public double dy() {
-            return axis.getStepY() * h;
+            return axis.getStepY() * h + (cross == null ? 0 : cross.getStepY() * side);
         }
 
         public double dz() {
-            return axis.getStepZ() * h;
+            return axis.getStepZ() * h + (cross == null ? 0 : cross.getStepZ() * side);
+        }
+    }
+
+    /**
+     * The seam's copies standing for the block at (x, y, z) this frame ({@link Column#cross}): rows of copies of it the
+     * other way, filling the corner a ledge's two faces leave as they go apart (as {@code draw} lays them). Paint riding
+     * the block is drawn on each as on its own copy (the owners, 2026-11-27: a lair's heaving dome and the hollow's
+     * breathing walls showed them bare, grey boxes and gaps in the flesh). Empty if none.
+     */
+    public static List<Copy> seams(int x, int y, int z) {
+        if (!frameReady || frameWarp) {
+            return List.of();
+        }
+        Column col = columns.get(VoxelPos.pack(x, y, z));
+        if (col == null || col.fill || col.cross == null || col.drawnStamp != frameStamp || col.meshes.isEmpty()) {
+            return List.of();
+        }
+        float bx = (float) (x - camX), by = (float) (y - camY), bz = (float) (z - camZ);
+        float grow = col.grow * Math.max(1f, (float) Math.sqrt(bx * bx + by * by + bz * bz) / GROW_DISTANCE);
+        List<Copy> out = new ArrayList<>();
+        for (int k = 1, stack = (int) Math.ceil(col.h); k <= stack; k++) {
+            double off = Column.seamOff(col.h, k), length = Column.seamLength(col.crossReach, col.h, off);
+            for (int s = 0; length - s > Column.SEAM_MIN; s++) {
+                out.add(new Copy(col.axis, off, Column.stackGrow(grow, k + s), col.cross, length - s));
+            }
+        }
+        return out;
+    }
+
+    /**
+     * How far face {@code side} of the block at (x, y, z), on its {@code copy}, stands out past each block beside it on
+     * its plane this frame: {low u, high u, low v, high v} along the face's axes as
+     * {@link tremor.core.shape.SwallowBlots} lays them
+     * (blocks; 0 where nothing of its side shows: a neighbour as far out, or air beyond, its own face). Paint riding a
+     * copy is drawn down those sides too (the owners, 2026-11-27: oil and flesh gone where blocks breathe): between it
+     * and a neighbour heaved less only the copy's bare side showed.
+     */
+    public static float[] proud(int x, int y, int z, int side, Copy copy) {
+        float[] out = new float[4];
+        ClientLevel level = Minecraft.getInstance().level;
+        if (copy == null || level == null) {
+            return out;
+        }
+        int[] a = tremor.core.shape.SwallowBlots.AXIS_U[side], b = tremor.core.shape.SwallowBlots.AXIS_V[side];
+        Direction face = Direction.from3DDataValue(side);
+        double h = copy.dx() * face.getStepX() + copy.dy() * face.getStepY() + copy.dz() * face.getStepZ();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int e = 0; e < 4; e++) {
+            int[] axis = e < 2 ? a : b;
+            int sign = e % 2 == 0 ? -1 : 1, nx = x + sign * axis[0], ny = y + sign * axis[1], nz = z + sign * axis[2];
+            if (!level.getBlockState(pos.set(nx, ny, nz)).isSolidRender(level, pos)) {
+                continue; // air beyond: that side is a face of its own
+            }
+            Copy beside = copy(nx, ny, nz);
+            double there = beside == null ? 0 : beside.dx() * face.getStepX() + beside.dy() * face.getStepY()
+                    + beside.dz() * face.getStepZ();
+            out[e] = (float) Math.max(0, h - there);
+        }
+        return out;
+    }
+
+    /**
+     * The strip of paint down side {@code e} ({@link #proud}'s order) of face {@code side} of a copy grown {@code grown}
+     * about its block's middle: along that edge from {@code from} to {@code to} (of the face, 0..1), from the face's
+     * plane {@code depth} blocks back, {@code lift} off the side. Into {@code at}: its corners {x, y, z} relative to the
+     * block's least corner (the copy's own move left out), twice round, once each way (no side of it culled); into
+     * {@code uv}: each corner's place on the face's grid (0..1) whose texel it shows, the edge's own texel down its depth.
+     */
+    public static void skirt(int side, int e, float from, float to, float depth, float grown, float lift, float[] at,
+                             float[] uv) {
+        int[] o = tremor.core.shape.SwallowBlots.ORIGIN[side], a = tremor.core.shape.SwallowBlots.AXIS_U[side];
+        int[] b = tremor.core.shape.SwallowBlots.AXIS_V[side];
+        Direction face = Direction.from3DDataValue(side);
+        int[] axis = e < 2 ? a : b;
+        int sign = e % 2 == 0 ? -1 : 1;
+        float edge = e % 2 == 0 ? 0 : 1, texel = e % 2 == 0 ? 0.5f / 16 : 15.5f / 16;
+        for (int k = 0; k < 8; k++) {
+            int j = k < 4 ? k : 7 - k; // round one way, then back the other
+            float along = j == 1 || j == 2 ? to : from, back = j >= 2 ? depth : 0;
+            float u = e < 2 ? edge : along, v = e < 2 ? along : edge;
+            for (int i = 0; i < 3; i++) {
+                float p = o[i] + a[i] * u + b[i] * v - (i == 0 ? face.getStepX() : i == 1 ? face.getStepY() : face.getStepZ()) * back;
+                at[3 * k + i] = 0.5f + (p - 0.5f) * grown + sign * axis[i] * lift;
+            }
+            uv[2 * k] = e < 2 ? texel : along;
+            uv[2 * k + 1] = e < 2 ? along : texel;
         }
     }
 

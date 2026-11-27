@@ -282,6 +282,15 @@ public final class PartsRenderer {
      */
     private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, float order,
                              boolean skin) {
+        emit(out, level, tile, cam, lit, order, skin, null);
+    }
+
+    /**
+     * As above; on {@code shift}, a copy of the seam of its block ({@link DeformationRenderer#seams}) instead of the
+     * block's own copy, or (null) on its own and then on each of its seam's copies.
+     */
+    private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, float order,
+                             boolean skin, DeformationRenderer.Copy shift) {
         int side = tile.side;
         int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
         int nx = SurfacePath.DX[side], ny = SurfacePath.DY[side], nz = SurfacePath.DZ[side];
@@ -296,6 +305,7 @@ public final class PartsRenderer {
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         float grown = 1;
+        float[] proud = null; // how far its copy stands out past the blocks beside it (the ground breathing)
         TextureAtlasSprite rock = null;
         if (tile.free) {
             pos.set(Math.floor(tile.x + 0.5), Math.floor(tile.y + 0.5), Math.floor(tile.z + 0.5));
@@ -308,13 +318,19 @@ public final class PartsRenderer {
                 return; // its rock is gone, or grown over
             }
             rock = skin ? Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(host) : null;
-            // Where the ground heaves, on the copy of its block, moved and grown as the copy is.
-            DeformationRenderer.Copy copy = DeformationRenderer.copy(bx, by, bz);
+            // Where the ground heaves, on the copy of its block, moved and grown as the copy is; and on its seam's.
+            DeformationRenderer.Copy copy = shift != null ? shift : DeformationRenderer.copy(bx, by, bz);
+            if (copy != null && shift == null) {
+                for (DeformationRenderer.Copy seam : DeformationRenderer.seams(bx, by, bz)) {
+                    emit(out, level, tile, cam, lit, order, skin, seam);
+                }
+            }
             if (copy != null) {
                 ox += copy.dx();
                 oy += copy.dy();
                 oz += copy.dz();
                 grown = 1 + 2 * copy.grow();
+                proud = shift != null ? null : DeformationRenderer.proud(bx, by, bz, side, copy);
             }
         }
         int packed = LevelRenderer.getLightColor(level, pos);
@@ -374,7 +390,8 @@ public final class PartsRenderer {
             for (int e = 0; e < 4; e++) {
                 int eu = e == 0 ? -1 : e == 1 ? 1 : 0, ev = e == 2 ? -1 : e == 3 ? 1 : 0, bu = u + eu, bv = v + ev;
                 int low;
-                if (bu < 0 || bu > 15 || bv < 0 || bv > 15) {
+                boolean edge = bu < 0 || bu > 15 || bv < 0 || bv > 15;
+                if (edge) {
                     Tile next = tile.next[e];
                     int nc = (bv & 15) * 16 + (bu & 15);
                     low = next == null ? Math.round(tile.floor)
@@ -382,7 +399,10 @@ public final class PartsRenderer {
                 } else {
                     low = STEP[bv * 16 + bu];
                 }
-                if (top <= low) {
+                // At the tile's edge on a copy standing out past the block beside it, down past the face to that block's
+                // (the owner, 2026-11-27: gaps in the flesh where the blocks breathe).
+                float down = edge && proud != null ? proud[e] : 0;
+                if (top <= low && down < 0.002f) {
                     continue;
                 }
                 // Its side toward (eu, ev): a strip one texel long from low to top, facing that way.
@@ -391,7 +411,7 @@ public final class PartsRenderer {
                 TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
                 int colour = tone(Poses.TONE[look] * (Poses.SPRITE[look] < 0 ? 0.85f * shade[facing] : 0.5f + 0.35f * shade[facing]));
                 float tu = sprite.getU((u + 0.5f) / 16), tv = sprite.getV((v + 0.5f) / 16);
-                float hi = top / 16f + lift, lo = low / 16f + (low == 0 && !tile.free ? 0 : lift);
+                float hi = top / 16f + lift, lo = down >= 0.002f ? -down : low / 16f + (low == 0 && !tile.free ? 0 : lift);
                 float p0 = eu != 0 ? (eu > 0 ? u + 1 : u) / 16f : u / 16f, p1 = eu != 0 ? p0 : (u + 1) / 16f;
                 float q0 = ev != 0 ? (ev > 0 ? v + 1 : v) / 16f : v / 16f, q1 = ev != 0 ? q0 : (v + 1) / 16f;
                 // Counter-clockwise seen from where it faces: along the edge one way for +u and -v, the other for the rest.

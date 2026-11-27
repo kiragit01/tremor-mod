@@ -231,6 +231,7 @@ public final class LairVeins {
         }
         // The cells of a lair this client no longer knows (gone, or of another level) let go.
         CELLS.entrySet().removeIf(e -> !WorldLairClient.KNOWN.containsValue(e.getKey()) && close(e.getValue()));
+        CARRIED.keySet().removeIf(k -> !WorldLairClient.KNOWN.containsValue(k));
         if (WorldLairClient.KNOWN.isEmpty() || mc.level == null) {
             return;
         }
@@ -302,6 +303,7 @@ public final class LairVeins {
                     KEPT.add(cell);
                 }
             }
+            quads += carried(out, mc.level, known, cam, flesh, pos);
         }
         VineStir.begin(mc.level.getGameTime());
         // The copies' own depth bias (DeformationRenderer's polygon offset): on a copy, the lift alone lost to it.
@@ -488,6 +490,25 @@ public final class LairVeins {
                     quad(out, side, ox, oy, oz, rim, i, off, face.light, RIM, flesh, copy);
                 }
                 n += rim.length / 4;
+            }
+        }
+        if (rest && copy != null) {
+            // Down the sides its copy shows past its neighbours, however the face itself was drawn; and on its seam's
+            // copies (DeformationRenderer.seams), as on its own.
+            float[] proud = tremor.client.render.DeformationRenderer.proud(wx, wy, wz, side, copy);
+            boolean rims = far <= RIM_FAR * RIM_FAR;
+            n += skirts(out, side, ox, oy, oz, face.restMiddle, off, face.light, 1, flesh, copy, proud);
+            if (rims) {
+                n += skirts(out, side, ox, oy, oz, face.restRim, off, face.light, RIM, flesh, copy, proud);
+            }
+            for (tremor.client.render.DeformationRenderer.Copy seam : tremor.client.render.DeformationRenderer.seams(wx, wy, wz)) {
+                for (int i = 0; i < face.restMiddle.length; i += 4) {
+                    quad(out, side, ox, oy, oz, face.restMiddle, i, off, face.light, 1, flesh, seam);
+                }
+                for (int i = 0; rims && i < face.restRim.length; i += 4) {
+                    quad(out, side, ox, oy, oz, face.restRim, i, off, face.light, RIM, flesh, seam);
+                }
+                n += face.restMiddle.length / 4 + (rims ? face.restRim.length / 4 : 0);
             }
         }
         if (!beat && !outBeat) {
@@ -834,6 +855,157 @@ public final class LairVeins {
             out.addVertex((float) (ox + x), (float) (oy + y), (float) (oz + z), colour, sprite.getU(u), sprite.getV(v),
                     OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
         }
+    }
+
+    /**
+     * The rectangles {@code r} of face {@code side} where they reach its edges, down the sides of its copy that stand out
+     * past the blocks beside it ({@code proud}, {@link tremor.client.render.DeformationRenderer#proud}): the edge's
+     * texels down each strip, as {@link #quad} lays the face's; quads drawn.
+     */
+    private static int skirts(VertexConsumer out, int side, double ox, double oy, double oz, int[] r, float off,
+                              int light, float tone, TextureAtlasSprite sprite,
+                              tremor.client.render.DeformationRenderer.Copy copy, float[] proud) {
+        int quads = 0;
+        float grown = 1 + 2 * copy.grow();
+        for (int i = 0; i < r.length; i += 4) {
+            for (int e = 0; e < 4; e++) {
+                boolean on = e == 0 ? r[i] == 0 : e == 1 ? r[i + 2] == 16 : e == 2 ? r[i + 1] == 0 : r[i + 3] == 16;
+                if (!on || proud[e] < 0.002f) {
+                    continue;
+                }
+                float from = (e < 2 ? r[i + 1] : r[i]) / 16f, to = (e < 2 ? r[i + 3] : r[i + 2]) / 16f;
+                tremor.client.render.DeformationRenderer.skirt(side, e, from, to, proud[e], grown, off, SKIRT, SKIRT_UV);
+                int[] axis = e < 2 ? SwallowBlots.AXIS_U[side] : SwallowBlots.AXIS_V[side];
+                int sign = e % 2 == 0 ? -1 : 1;
+                int g = Math.min(255, Math.round(255 * shade[LairBlots.side(sign * axis[0], sign * axis[1],
+                        sign * axis[2])] * tone));
+                int colour = 0xFF000000 | g << 16 | g << 8 | g;
+                double bx = ox + copy.dx(), by = oy + copy.dy(), bz = oz + copy.dz();
+                for (int k = 0; k < 8; k++) {
+                    out.addVertex((float) (bx + SKIRT[3 * k]), (float) (by + SKIRT[3 * k + 1]),
+                            (float) (bz + SKIRT[3 * k + 2]), colour, sprite.getU(SKIRT_UV[2 * k]),
+                            sprite.getV(SKIRT_UV[2 * k + 1]), OverlayTexture.NO_OVERLAY, light, sign * axis[0],
+                            sign * axis[1], sign * axis[2]);
+                }
+                quads += 2;
+            }
+        }
+        return quads;
+    }
+
+    private static final float[] SKIRT = new float[24], SKIRT_UV = new float[16];
+
+    // ---- the web the closing's blocks carry ----
+
+    /** The web a closing block keeps on its face toward the open way once laid ({@link #carry}), by lair and block. */
+    private static final Map<WorldLairClient.Known, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<int[][]>> CARRIED =
+            new IdentityHashMap<>();
+
+    /**
+     * The web at rest on face {@code side} of the lair's block (x, y, z): of its rock, or carried there by a closing block
+     * ({@link #carry}); {its bright rectangles, its dark ones, {side}} as {@link VeinMesh.Face#restMiddle} has them, or
+     * null if none.
+     */
+    static int[][] web(WorldLairClient.Known known, int x, int y, int z, int side) {
+        VeinMesh mesh = known.veins();
+        VeinMesh.Face face = mesh == null ? null : mesh.at(x, y, z, side);
+        if (face != null) {
+            return face.restMiddle.length + face.restRim.length == 0 ? null : new int[][]{face.restMiddle, face.restRim, {side}};
+        }
+        var carried = CARRIED.get(known);
+        int[][] kept = carried == null ? null : carried.get(LairShape.key(x, y, z));
+        return kept != null && kept[2][0] == side ? kept : null;
+    }
+
+    /**
+     * A closing block laid at the lair's cell (x, y, z) keeps the web it brought out of the rock it slid from, on its
+     * face {@code side} toward the open way (the owner, 2026-11-27: the lair's moving blocks without its oil and web).
+     */
+    static void carry(WorldLairClient.Known known, int x, int y, int z, int side, int[][] web) {
+        CARRIED.computeIfAbsent(known, k -> new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>())
+                .putIfAbsent(LairShape.key(x, y, z), new int[][]{web[0], web[1], {side}});
+    }
+
+    /**
+     * The web {@code web} ({@link #web}) on face {@code side} of the unit block a display draws under {@code pose}
+     * ({@code far} blocks off), over its oil, as the rock's own is drawn.
+     */
+    static void drawOn(int side, int[][] web, PoseStack.Pose pose, VertexConsumer out, int light, double far) {
+        TextureAtlasSprite flesh = builtWith;
+        if (flesh == null || far > REST_FAR) {
+            return;
+        }
+        float lift = (float) (0.004 * Math.max(1, far / LIFT_DISTANCE));
+        for (int i = 0; i < web[0].length; i += 4) {
+            on(out, side, web[0], i, 1, pose, light, flesh, lift);
+        }
+        for (int i = 0; far <= RIM_FAR && i < web[1].length; i += 4) {
+            on(out, side, web[1], i, RIM, pose, light, flesh, lift);
+        }
+    }
+
+    /** The texels {@code r[i]..} of face {@code side} on the unit block of a display, under its pose, over its oil. */
+    private static void on(VertexConsumer out, int side, int[] r, int i, float tone, PoseStack.Pose pose, int light,
+                           TextureAtlasSprite sprite, float lift) {
+        int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
+        float nx = VeinWeb.DX[side], ny = VeinWeb.DY[side], nz = VeinWeb.DZ[side];
+        int g = Math.min(255, Math.round(255 * shade[side] * tone));
+        int colour = 0xFF000000 | g << 16 | g << 8 | g;
+        for (int j = 0; j < 4; j++) {
+            float u = (j == 1 || j == 2 ? r[i + 2] : r[i]) / 16f, v = (j >= 2 ? r[i + 3] : r[i + 1]) / 16f;
+            out.addVertex(pose, o[0] + a[0] * u + b[0] * v + nx * lift, o[1] + a[1] * u + b[1] * v + ny * lift,
+                            o[2] + a[2] * u + b[2] * v + nz * lift)
+                    .setColor(colour).setUv(sprite.getU(u), sprite.getV(v)).setOverlay(OverlayTexture.NO_OVERLAY)
+                    .setLight(light).setNormal(pose, nx, ny, nz);
+        }
+    }
+
+    /**
+     * The web the closing's blocks keep on their laid blocks ({@link #CARRIED}) in {@code known}, where its block is there
+     * and the air before it open, as the rock's own is drawn; let go once covered (the next layer laid over it) or gone.
+     */
+    private static int carried(VertexConsumer out, ClientLevel level, WorldLairClient.Known known, Vec3 cam,
+                               TextureAtlasSprite flesh, BlockPos.MutableBlockPos pos) {
+        var carried = CARRIED.get(known);
+        if (carried == null || carried.isEmpty()) {
+            return 0;
+        }
+        int n = 0;
+        for (var it = carried.long2ObjectEntrySet().iterator(); it.hasNext(); ) {
+            var e = it.next();
+            int[] c = LairShape.cell(e.getLongKey());
+            int[][] web = e.getValue();
+            int side = web[2][0], wx = known.x + c[0], wy = known.y + c[1], wz = known.z + c[2];
+            if (!level.getBlockState(pos.set(wx, wy, wz)).isSolidRender(level, pos)) {
+                it.remove(); // gone: the lair opened again, or mined
+                continue;
+            }
+            pos.set(wx + VeinWeb.DX[side], wy + VeinWeb.DY[side], wz + VeinWeb.DZ[side]);
+            if (level.getBlockState(pos).isSolidRender(level, pos)) {
+                it.remove(); // covered: the closing laid on over it
+                continue;
+            }
+            double ox = wx - cam.x, oy = wy - cam.y, oz = wz - cam.z;
+            double cx = ox + 0.5 + 0.5 * VeinWeb.DX[side], cy = oy + 0.5 + 0.5 * VeinWeb.DY[side];
+            double cz = oz + 0.5 + 0.5 * VeinWeb.DZ[side], far = cx * cx + cy * cy + cz * cz;
+            if (far > REST_FAR * REST_FAR || cx * VeinWeb.DX[side] + cy * VeinWeb.DY[side] + cz * VeinWeb.DZ[side] > 0.01) {
+                continue;
+            }
+            int light = LevelRenderer.getLightColor(level, pos);
+            float off = LIFT * Math.max(1f, (float) Math.sqrt(far) / LIFT_DISTANCE);
+            tremor.client.render.DeformationRenderer.Copy copy = tremor.client.render.DeformationRenderer.copy(wx, wy, wz);
+            for (int i = 0; i < web[0].length; i += 4) {
+                quad(out, side, ox, oy, oz, web[0], i, off, light, 1, flesh, copy);
+            }
+            n += web[0].length / 4;
+            if (far <= RIM_FAR * RIM_FAR) {
+                for (int i = 0; i < web[1].length; i += 4) {
+                    quad(out, side, ox, oy, oz, web[1], i, off, light, RIM, flesh, copy);
+                }
+                n += web[1].length / 4;
+            }
+        }
+        return n;
     }
 
     // ---- the heart ----

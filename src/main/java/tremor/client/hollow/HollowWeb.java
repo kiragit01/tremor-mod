@@ -370,6 +370,12 @@ public final class HollowWeb {
             if (sq <= restSq) {
                 int count = whole ? f.rects.length : fading(f, now);
                 emit(buffer, whole ? f.rects : restRects, 0, count, f, cam, lift, copy, restUv, light);
+                if (copy != null) {
+                    skirts(buffer, whole ? f.rects : restRects, count, f, cam, lift, copy, restUv, light);
+                    for (DeformationRenderer.Copy seam : DeformationRenderer.seams(f.bx, f.by, f.bz)) {
+                        emit(buffer, whole ? f.rects : restRects, 0, count, f, cam, lift, seam, restUv, light);
+                    }
+                }
                 rest += count;
             }
             if (sq <= litSq && cells != null && Double.isNaN(f.gone)
@@ -603,6 +609,39 @@ public final class HollowWeb {
         litRects.addElements(litRects.size(), restRects, 0, count);
         return true;
     }
+
+    /**
+     * The first {@code count} packed rectangles of {@code rects} where they reach the face's edges, down the sides of
+     * its block's copy that stand out past the blocks beside it ({@link DeformationRenderer#proud}): each edge's texels
+     * down its strip, so no bare rock shows between the web and a neighbour heaved less.
+     */
+    private static void skirts(VertexConsumer out, int[] rects, int count, VeinWeb.Face f, Vec3 cam, float lift,
+                               DeformationRenderer.Copy copy, float[] uv, int light) {
+        float[] proud = DeformationRenderer.proud(f.bx, f.by, f.bz, f.dir, copy);
+        float grown = 1 + 2 * copy.grow();
+        double bx = f.bx - cam.x + copy.dx(), by = f.by - cam.y + copy.dy(), bz = f.bz - cam.z + copy.dz();
+        for (int k = 0; k < count; k++) {
+            int r = rects[k];
+            int u0 = r & 15, v0 = r >> 4 & 15, u1 = (r >> 8 & 15) + 1, v1 = (r >> 12 & 15) + 1, s = r >> 16 & 3;
+            for (int e = 0; e < 4; e++) {
+                boolean on = e == 0 ? u0 == 0 : e == 1 ? u1 == 16 : e == 2 ? v0 == 0 : v1 == 16;
+                if (!on || proud[e] < 0.002f) {
+                    continue;
+                }
+                DeformationRenderer.skirt(f.dir, e, (e < 2 ? v0 : u0) / 16f, (e < 2 ? v1 : u1) / 16f, proud[e], grown,
+                        lift, SKIRT, SKIRT_UV);
+                int[] axis = e < 2 ? SwallowBlots.AXIS_U[f.dir] : SwallowBlots.AXIS_V[f.dir];
+                int sign = e % 2 == 0 ? -1 : 1;
+                for (int j = 0; j < 8; j++) {
+                    out.addVertex((float) (bx + SKIRT[3 * j]), (float) (by + SKIRT[3 * j + 1]),
+                            (float) (bz + SKIRT[3 * j + 2]), 0xFFFFFFFF, uv[2 * s], uv[2 * s + 1],
+                            OverlayTexture.NO_OVERLAY, light, sign * axis[0], sign * axis[1], sign * axis[2]);
+                }
+            }
+        }
+    }
+
+    private static final float[] SKIRT = new float[24], SKIRT_UV = new float[16];
 
     /**
      * Draws {@code count} packed rectangles of {@code rects} from {@code from} on the face, lifted off it; on the copy
