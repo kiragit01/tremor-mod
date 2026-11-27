@@ -21,12 +21,14 @@ import tremor.Tremor;
  * @param arriveX   where the player arrives in the run's region (the petals of arrival are blown there)
  * @param hillWoke  the game time each sleeping hill was woken at ({@link tremor.core.shape.WaveHills}), -1 while it
  *                  sleeps; empty before the wave
- * @param hillAims  where each strikes, x then z
+ * @param hillAims  where each strikes, x then z (its home until it strikes)
+ * @param touched   the game time a sleeping hill last touched the player (-1: none yet): the client throws its own
+ *                  player off the hill and holds its jumps a moment ({@code tremor.client.wasteland.WastelandGround})
  */
 public record TremorWastelandPayload(int phase, long waveStart, double originX, double originZ, double dirX,
                                      double dirZ, double travelled, double speed, long reportTime, long seed, double holeX, double holeY, double holeZ,
                                      int look, int chaosTicks, double arriveX, double arriveZ, long[] hillWoke,
-                                     double[] hillAims)
+                                     double[] hillAims, long touched)
         implements CustomPacketPayload {
     /**
      * The wave's body all its own ground, or a crust of ground over the creature's oil, or every copy a random block
@@ -40,7 +42,7 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
     public static final int CAUGHT = 4;
 
     public static final TremorWastelandPayload INACTIVE = new TremorWastelandPayload(NONE, -1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
-            0, 0, LOOK_CHAOS, 8, 0.5, 0.5, new long[0], new double[0]);
+            0, 0, LOOK_CHAOS, 8, 0.5, 0.5, new long[0], new double[0], -1);
 
     public static final Type<TremorWastelandPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland"));
@@ -74,6 +76,7 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
         for (double aim : hillAims) {
             buf.writeDouble(aim);
         }
+        buf.writeLong(touched);
     }
 
     private static TremorWastelandPayload read(FriendlyByteBuf buf) {
@@ -81,7 +84,7 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
                 buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readLong(), buf.readLong(),
                 buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readVarInt(), buf.readVarInt(), buf.readDouble(), buf.readDouble(),
-                readLongs(buf), readDoubles(buf));
+                readLongs(buf), readDoubles(buf), buf.readLong());
     }
 
     /** A few per hill: a count past that is a broken packet, never trusted to size an array. */

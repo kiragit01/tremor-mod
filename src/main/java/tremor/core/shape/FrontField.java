@@ -602,14 +602,22 @@ public final class FrontField implements GroundField {
 
     @Override
     public double at(double x, double y, double z) {
-        return at(x, z, carpet, clear);
+        return at(x, z, carpet, clear, true);
+    }
+
+    /**
+     * The field at a column with the sleeping hills' ground left out: the wave's own, which catches, where a hill's only
+     * touches ({@code Wasteland}).
+     */
+    public double waveAt(double x, double z) {
+        return at(x, z, carpet, clear, false);
     }
 
     /**
      * The field at a column, with the carpet or without it (the server measures a player without it), held down round
-     * the viewer or not.
+     * the viewer or not, with the sleeping hills or without them.
      */
-    private double at(double x, double z, boolean withCarpet, boolean held) {
+    private double at(double x, double z, boolean withCarpet, boolean held, boolean withHills) {
         if (grow <= 0) {
             return 0;
         }
@@ -642,7 +650,7 @@ public final class FrontField implements GroundField {
             }
         }
         double front = ridge > 0 ? front(x, z, seen, withCarpet) * dry * ridge : 0;
-        if (hills != null) {
+        if (hills != null && withHills) {
             front = Math.max(front, hills.at(x, z) * dry);
         }
         if (held && front > CARPET_HIGH && seen < (CLEAR_NEAR + CLEAR_RISE) * (CLEAR_NEAR + CLEAR_RISE) && hold() > 0) {
@@ -655,7 +663,7 @@ public final class FrontField implements GroundField {
     /** All of the hold round the viewer while the ground under them, as the server measures it, is low; then none. */
     private double hold() {
         if (Double.isNaN(hold)) {
-            hold = 1 - smooth((at(viewX, viewZ, false, false) - CLEAR_FROM) / (CLEAR_UNTIL - CLEAR_FROM));
+            hold = 1 - smooth((at(viewX, viewZ, false, false, true) - CLEAR_FROM) / (CLEAR_UNTIL - CLEAR_FROM));
         }
         return hold;
     }

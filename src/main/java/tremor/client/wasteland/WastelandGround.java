@@ -51,6 +51,16 @@ public final class WastelandGround {
     private static tremor.core.shape.WaveHills.Frame hillsNow;
     private static long hillsSeed;
     private static double hillsX = Double.NaN, hillsZ;
+    /**
+     * A sleeping hill's touch (the server's: it hurts and slows, {@code Wasteland}): the client throws its own player
+     * off the hill, {@value #SHOVE} blocks a tick outward and {@value #HOP} up (the server never moves the player's body:
+     * it jerks with lag), and holds its jumps for {@value #STUNNED_TICKS} ticks, the slowness's own time.
+     */
+    private static final double SHOVE = 0.45, HOP = 0.3;
+    private static final int STUNNED_TICKS = 20;
+    /** The last touch answered (game time), whether the throw is still to come, and until when jumps are held. */
+    private static long touchSeen = -1, stunnedUntil = Long.MIN_VALUE;
+    private static boolean shove;
 
     private WastelandGround() {
     }
@@ -60,6 +70,11 @@ public final class WastelandGround {
         return state.waving() ? hillsNow : null;
     }
 
+    /** The sleeping hills as placed for this run (where they stand asleep, how far they reach), or null. */
+    static tremor.core.shape.WaveHills placed() {
+        return state.waving() && hillsNow != null ? hills : null;
+    }
+
     /** The event as the client last heard of it. */
     public static TremorWastelandPayload state() {
         return state;
@@ -67,6 +82,10 @@ public final class WastelandGround {
 
     public static void accept(TremorWastelandPayload payload) {
         boolean same = payload.phase() == state.phase();
+        if (payload.touched() >= 0 && payload.touched() != touchSeen) {
+            touchSeen = payload.touched();
+            shove = true;
+        }
         state = payload;
         follower.report(payload.travelled(), payload.speed(), payload.reportTime() / 20.0);
         if (!same) {
@@ -144,9 +163,10 @@ public final class WastelandGround {
         return clock;
     }
 
-    /** While sinking, nothing lifts the player: no jumping or swimming up. */
+    /** While sinking, nothing lifts the player: no jumping or swimming up; nor a moment after a hill's touch. */
     public static void onMovementInput(MovementInputUpdateEvent event) {
-        if (state.phase() == TremorWastelandPayload.SINKING && event.getEntity() instanceof LocalPlayer) {
+        if (event.getEntity() instanceof LocalPlayer p && (state.phase() == TremorWastelandPayload.SINKING
+                || p.level().getGameTime() < stunnedUntil)) {
             Input input = event.getInput();
             input.jumping = false;
         }
@@ -172,6 +192,9 @@ public final class WastelandGround {
                     player.getX() + Math.cos(a) * r, player.getY() + 1 + random.nextDouble() * (PETALS_HIGH - 1),
                     player.getZ() + Math.sin(a) * r, 0, 0, 0);
         }
+        if (shove) {
+            throwOff(player);
+        }
         if (state.phase() != TremorWastelandPayload.SINKING) {
             return;
         }
@@ -181,6 +204,26 @@ public final class WastelandGround {
         Vec3 v = player.getDeltaMovement();
         double y = v.y + (-PULL_SPEED - v.y) * ease;
         player.setDeltaMovement(v.x * (1 - ease * 0.3), Math.min(v.y, y), v.z * (1 - ease * 0.3));
+    }
+
+    /**
+     * Throws the player off the hill that touched them: outward from its middle (back along the run where none is
+     * found under them), keeping a little of their own speed, with a hop; their jumps held a moment.
+     */
+    private static void throwOff(LocalPlayer player) {
+        shove = false;
+        stunnedUntil = player.level().getGameTime() + STUNNED_TICKS;
+        tremor.core.shape.WaveHills.Frame f = hillsNow();
+        int i = f == null ? -1 : f.touching(player.getX(), player.getZ());
+        double ax = i >= 0 ? player.getX() - f.x(i) : -state.dirX(), az = i >= 0 ? player.getZ() - f.z(i) : -state.dirZ();
+        double far = Math.hypot(ax, az);
+        if (far < 1e-3) {
+            ax = -state.dirX();
+            az = -state.dirZ();
+            far = Math.hypot(ax, az);
+        }
+        Vec3 v = player.getDeltaMovement();
+        player.setDeltaMovement(v.x * 0.3 + ax / far * SHOVE, Math.max(v.y, HOP), v.z * 0.3 + az / far * SHOVE);
     }
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {

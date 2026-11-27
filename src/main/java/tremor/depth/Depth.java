@@ -486,7 +486,8 @@ public final class Depth {
                         .then(Commands.literal("naive").executes(ctx -> autopilotCommand(ctx, 7)))
                         .then(Commands.literal("dodge").executes(ctx -> autopilotCommand(ctx, 8)))
                         .then(Commands.literal("graze").executes(ctx -> autopilotCommand(ctx, 9)))
-                        .then(Commands.literal("flinch").executes(ctx -> autopilotCommand(ctx, 10))))
+                        .then(Commands.literal("flinch").executes(ctx -> autopilotCommand(ctx, 10)))
+                        .then(Commands.literal("bump").executes(ctx -> autopilotCommand(ctx, 11))))
                 .then(Commands.literal("opening")
                         .then(Commands.literal("up").executes(ctx -> openingCommand(ctx, true)))
                         .then(Commands.literal("old").executes(ctx -> openingCommand(ctx, false))))
@@ -801,7 +802,8 @@ public final class Depth {
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: autopilot "
                 + new String[]{"off", "flawless", "slow", "run (wasteland)", "walk (wasteland)", "back (wasteland)",
-                "jump (wasteland)", "naive", "dodge (wasteland)", "graze (wasteland)", "flinch (wasteland)"}[mode]),
+                "jump (wasteland)", "naive", "dodge (wasteland)", "graze (wasteland)", "flinch (wasteland)",
+                "bump (wasteland)"}[mode]),
                 false);
         return 1;
     }

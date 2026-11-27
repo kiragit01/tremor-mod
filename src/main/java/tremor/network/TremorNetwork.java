@@ -6,7 +6,7 @@ import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 public final class TremorNetwork {
     // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage;
     // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock)
-    private static final String PROTOCOL = "47";
+    private static final String PROTOCOL = "48";
 
     private TremorNetwork() {
     }
