@@ -3,7 +3,7 @@
 # pillar of three blocks by it (nobody at the grip), wave 2's small ones come; one climbs onto the stone claw and feeds
 # it back (the log: "feeds finger 2 of the grip back", the status FED), seen from the pillar (frames f_, every other tick, night
 # vision); then the player down at the grip strikes its one lit point and it breaks away again. Sounds reported.
-# The test bed of lairlook-end.txt (seed 21; heart 647 54 630; finger 2 at 648 _ 629).
+# The test bed of lairlook-end.txt (seed 21; heart 651 54 632; finger 2 at 652 _ 631).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-feed.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -47,7 +47,7 @@ cmd tremor worldlair go
 config client:effects.gripEnding PETRIFY
 wait 40
 log --- the raid begun; finger 2 cracked and burst by command, by it
-cmd tp @s 651.5 52 626.5 facing 648.4 53.8 629.8
+cmd tp @s 655.5 52 628.5 facing 652.4 53.8 631.8
 cmd tremor worldlair raid
 wait 20
 cmd tremor worldlair skip 1
@@ -55,8 +55,8 @@ wait 30
 cmd tremor worldlair skip 4
 wait 20
 log --- up a pillar by it: nobody at the grip; wave 2 comes, a small one feeds the stone claw back
-cmd fill 652 52 627 652 54 627 minecraft:stone
-cmd tp @s 652.5 55 627.5 facing 648.5 53.2 629.5
+cmd fill 656 52 629 656 54 629 minecraft:stone
+cmd tp @s 656.5 55 629.5 facing 652.5 53.2 631.5
 sounds on
 every 2 f_
 waitfor 900 worldlair: FED
@@ -64,13 +64,17 @@ wait 60
 every 0 f_
 sounds off
 log --- down at the grip: its one lit point struck, it breaks away again
-cmd tp @s 651.5 52 626.5 facing 648.4 53 629.6
+cmd tp @s 655.5 52 628.5 facing 652.4 53 631.6
 wait 10
-lookat 648.375 52.7 629.625
+lookat 652.646 52.453 631.354
 wait 4
 hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
 wait 20
-lookat 648.375 52.6 629.5
+lookat 652.375 52.6 631.5
 wait 4
 hold attack 2
 wait 40

@@ -46,9 +46,9 @@ cmd tremor worldlair go
 wait 40
 hud on
 log --- a living finger aimed at: its block's outline
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 wait 10
-lookat 648.5 53.5 629.5
+lookat 652.5 53.5 631.5
 wait 10
 screenshot o_aim_living
 log --- the raid run to its end; finger 2's stone claw walked into from 2 blocks out
@@ -57,7 +57,7 @@ wait 20
 cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 60
-cmd tp @s 649.86 52 628.14 45 10
+cmd tp @s 653.86 52 630.14 45 10
 wait 10
 hold forward 12
 wait 10
@@ -68,20 +68,20 @@ screenshot o_claw_walked
 log --- the raid failed by command; a crack down finger 2, its four points struck at their blocks
 cmd tremor worldlair reset
 wait 20
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 wait 10
 cmd tremor worldlair crack
 wait 30
-lookat 648.5 55.5 629.5
+lookat 652.5 55.5 631.5
 hold attack 1
 wait 6
-lookat 648.5 54.5 629.5
+lookat 652.5 54.5 631.5
 hold attack 1
 wait 6
-lookat 648.5 53.5 629.5
+lookat 652.5 53.5 631.5
 hold attack 1
 wait 6
-lookat 648.5 52.5 629.5
+lookat 652.5 52.5 631.5
 hold attack 1
 wait 30
 cmd gamerule sendCommandFeedback true

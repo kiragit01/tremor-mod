@@ -138,7 +138,7 @@ wait 6
 cmd tp @s 655.5 52 631.5 facing 651.8 53.6 632
 wait 50
 every 0 c_
-log --- finger 3 from the west (as finger 2 from the east: from its corner's diagonal its three lower points took no stroke): open, the stills of each look; with night vision too
+log --- finger 3 from the west, as finger 2 from the east: open, the stills of each look; with night vision too
 cmd tp @s 647.5 52 631.5 facing 650.6 53.8 631.6
 wait 10
 cmd tremor worldlair crack

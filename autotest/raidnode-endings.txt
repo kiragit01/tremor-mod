@@ -5,7 +5,7 @@
 # root (frames s_), then the three stone claws round the heart (stills a_claws). The spares (client config
 # effects.gripEnding RECOIL or WITHER) are filmed by setting it before a finger breaks. Each crack is opened by command
 # on the lair asleep (no waves, no menders) and its points struck with a pickaxe. Night vision. The test bed of
-# lairlook-end.txt (seed 21; heart 647 54 630; fingers at 648 _ 631, 648 _ 629, 646 _ 629).
+# lairlook-end.txt (seed 21; heart 651 54 632; fingers at 652 _ 633, 652 _ 631, 650 _ 631).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-endings.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -49,79 +49,107 @@ config client:effects.gripEnding PETRIFY
 cmd tremor worldlair go
 wait 40
 log --- finger 2 cracked by command and struck point by point, then seen from the east as it dies into stone
-cmd tp @s 651.5 52 626.5 facing 648.4 53.8 629.8
+cmd tp @s 655.5 52 628.5 facing 652.4 53.8 631.8
 wait 10
 cmd tremor worldlair crack
 wait 30
-lookat 648.375 55.35 629.625
+lookat 652.107 55.231 631.893
 wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 8
-lookat 648.375 54.5 629.625
+lookat 652.423 54.520 631.577
 wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 8
-lookat 648.375 53.5 629.625
+lookat 652.583 53.503 631.417
 wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 8
-lookat 648.375 52.7 629.625
+lookat 652.646 52.453 631.354
 wait 4
 hold attack 2
-cmd tp @s 651.5 52 629.5 facing 648.5 53.6 629.5
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+cmd tp @s 655.5 52 631.5 facing 652.5 53.6 631.5
 every 1 p_
 wait 90
 every 0 p_
 log --- finger 3, seen close from where it was struck
-cmd tp @s 644.5 52 627.5 facing 646.6 53.8 629.6
+cmd tp @s 648.5 52 629.5 facing 650.6 53.8 631.6
 wait 10
 cmd tremor worldlair crack
 wait 30
-lookat 646.35 55.5 629.35
+lookat 650.35 55.5 631.35
 wait 4
 hold attack 2
 wait 8
-lookat 646.35 54.5 629.35
+lookat 650.35 54.5 631.35
 wait 4
 hold attack 2
 wait 8
-lookat 646.35 53.5 629.35
+lookat 650.35 53.5 631.35
 wait 4
 hold attack 2
 wait 8
-lookat 646.35 52.5 629.35
+lookat 650.35 52.5 631.35
 wait 4
 hold attack 2
-lookat 646.6 54.0 629.6
+lookat 650.6 54.0 631.6
 every 1 q_
 wait 90
 every 0 q_
 log --- finger 1, seen at its root
-cmd tp @s 648.5 52 634.5 facing 648.1 53.6 631.4
+cmd tp @s 652.5 52 636.5 facing 652.1 53.6 633.4
 wait 10
 cmd tremor worldlair crack
 wait 30
-lookat 648.375 54.35 631.375
+lookat 652.173 54.781 633.173
 wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 8
-lookat 648.375 53.5 631.375
+lookat 652.519 53.789 633.519
 wait 4
+hold attack 2
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 8
-lookat 648.4 52.7 631.5
+lookat 652.640 52.579 633.640
 wait 4
 hold attack 2
-cmd tp @s 651.5 52 633.5
-lookat 648.4 53.2 631.4
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+cmd tp @s 655.5 52 635.5
+lookat 652.4 53.2 633.4
 every 1 s_
 wait 90
 every 0 s_
 log --- the three stone claws round the heart
-cmd tp @s 652.5 52 634.5 facing 647.5 54.2 630.5
+cmd tp @s 656.5 52 636.5 facing 651.5 54.2 632.5
 wait 10
 screenshot a_claws
-cmd tp @s 642.5 52 626.5 facing 647.5 54.2 630.5
+cmd tp @s 646.5 52 628.5 facing 651.5 54.2 632.5
 wait 10
 screenshot a_claws_far_side
 cmd tremor worldlair list

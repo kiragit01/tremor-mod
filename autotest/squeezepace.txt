@@ -1,6 +1,6 @@
 # The squeeze's pace against a runner's (proto/squeezepace; the owner, 2026-11-27: «игрок должен типа бежать как можно
 # быстрее, а не пешочком гулять ... как минимум со скоростью обычного шага, или выше чуть»): on the lairlook test bed
-# (seed 21, mouth 545 101 610, heart 647 54 630) as squeeze.txt, night vision, the lair's small ones coming up on the
+# (seed 21, mouth 545 101 610, heart 651 54 632) as squeeze.txt, night vision, the lair's small ones coming up on the
 # way as in play, the raid skipped on to the node. The node taken from beside the heart, the runner is put at the heart
 # cave's door (point 18) 2 s later and goes on from there along the way (its jumps up steps the harness's); the walker
 # past the door's bend, at point 21, 3.4 s later: the cave crossed at their paces (the harness's own way across the

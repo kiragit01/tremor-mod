@@ -1,5 +1,5 @@
 # The world lair's closing as the walls squeezing in behind the runner (proto/squeeze; the owner, 2026-11-24/26:
-# «Стены чтобы сжимались а не лавина»), on the lairlook test bed (seed 21, mouth 545 101 610, heart 647 54 630), night
+# «Стены чтобы сжимались а не лавина»), on the lairlook test bed (seed 21, mouth 545 101 610, heart 651 54 632), night
 # vision, the raid skipped on to the node. The node taken, the runner stands at the way's point 33 looking back down the
 # straight to point 25 as the closing comes up the tunnel (a_, every tick: the walls and roof coming in ahead of the
 # front, the floor by the walls rising, a block pushing out slowly at the far end, the middle shut as it passes); turned

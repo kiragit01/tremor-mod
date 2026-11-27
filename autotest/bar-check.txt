@@ -1,4 +1,4 @@
-# 1122g: the raid's bar (LairBar) on the lairlook test bed (seed 21; heart 647 54 630; finger 2 at 648 _ 629): coming
+# 1122g: the raid's bar (LairBar) on the lairlook test bed (seed 21; heart 651 54 632; finger 2 at 652 _ 631): coming
 # in as the raid begins, whole, a crack open (k_crack), a finger broken away (k_broken), fed back by a small one while
 # the player is up a pillar (frames f_ every other tick: it grows in from both ends), the node out (frames e_: the
 # grip gone, it empties and fades). The hud on, the bar at the top.
@@ -48,7 +48,7 @@ cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
 cmd tremor worldlair go
 hud on
 wait 40
-cmd tp @s 651.5 52 626.5 facing 648.4 53.8 629.8
+cmd tp @s 655.5 52 628.5 facing 652.4 53.8 631.8
 cmd tremor worldlair raid
 wait 6
 screenshot k_in
@@ -60,8 +60,8 @@ screenshot k_crack
 cmd tremor worldlair skip 4
 wait 20
 screenshot k_broken
-cmd fill 652 52 627 652 54 627 minecraft:stone
-cmd tp @s 652.5 55 627.5 facing 648.5 53.2 629.5
+cmd fill 656 52 629 656 54 629 minecraft:stone
+cmd tp @s 656.5 55 629.5 facing 652.5 53.2 631.5
 every 2 f_
 waitfor 900 worldlair: FED
 wait 30

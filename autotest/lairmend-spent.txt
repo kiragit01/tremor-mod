@@ -1,6 +1,6 @@
 # lairmend (2026-11-21): a world lair after its raid (the owner: nothing immortal in a dead lair; a lost one comes
-# alive again after its cleansed days, a won one stays shut). The test bed of lairlook-end.txt (seed 21; heart 647 54
-# 630; finger 2's foot drawn at 648.45 52 629.55, finger 3's at 646.55 52 629.55), its cleansed days set short (0.005:
+# alive again after its cleansed days, a won one stays shut). The test bed of lairlook-end.txt (seed 21; heart 651 54
+# 632; finger 2's foot drawn at 652.45 52 631.55, finger 3's at 650.55 52 631.55), its cleansed days set short (0.005:
 # six seconds). The raid run to its end by command, everyone gone: spent by a loss. Back at once: its heart's cave dug
 # as any ground (the floor under the feet: they go down a block, it drops); stone claw 2 struck with a pickaxe: it
 # crumbles (the game log: "the stone claw of finger 2 crumbles", some stone drops; filmed from the eyes, k_); the
@@ -50,7 +50,7 @@ cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[mine
 cmd tremor worldlair go
 wait 40
 log --- the raid run to its end; everyone gone: spent by a loss
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 cmd tremor worldlair raid
 wait 20
 cmd tremor worldlair skip 99
@@ -59,26 +59,26 @@ wait 60
 cmd gamemode spectator
 cmd tp @s 1200 120 600
 wait 30
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 cmd gamemode survival
 wait 40
 cmd gamerule sendCommandFeedback true
 cmd tremor worldlair list
 cmd gamerule sendCommandFeedback false
 log --- its heart's cave dug as any ground: the floor under the feet
-cmd tp @s 650.5 52 629.5 0 90
+cmd tp @s 654.5 52 631.5 0 90
 wait 10
 cmd kill @e[type=item]
 hold attack 10
 wait 20
-cmd execute if block 650 51 629 minecraft:air run say ok-spent-floor-dug
-cmd execute unless block 650 51 629 minecraft:air run say FAIL-spent-floor-came-back
+cmd execute if block 654 51 631 minecraft:air run say ok-spent-floor-dug
+cmd execute unless block 654 51 631 minecraft:air run say FAIL-spent-floor-came-back
 cmd execute if entity @e[type=item,distance=..4] run say ok-spent-floor-dropped
 log --- stone claw 2 struck with a pickaxe: it crumbles (filmed from the eyes)
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 wait 10
 cmd kill @e[type=item]
-lookat 648.39 53.79 629.61
+lookat 652.39 53.79 631.61
 hud off
 every 1 k_
 wait 6
@@ -88,39 +88,39 @@ every 0 k_
 hud on
 cmd execute if entity @e[type=item,distance=..5] run say ok-claw-stone-dropped
 log --- the floor under stone claw 3's foot taken away (as a dig from the side would): it crumbles into the hole (filmed)
-cmd tp @s 644.5 52 627.5
+cmd tp @s 648.5 52 629.5
 wait 10
 cmd kill @e[type=item]
-lookat 646.5 52.6 629.5
+lookat 650.5 52.6 631.5
 hud off
 every 1 u_
 wait 6
-cmd setblock 646 51 629 minecraft:air destroy
+cmd setblock 650 51 631 minecraft:air destroy
 wait 60
 every 0 u_
 hud on
-cmd execute if block 646 51 629 minecraft:air run say ok-floor-under-claw-gone
+cmd execute if block 650 51 631 minecraft:air run say ok-floor-under-claw-gone
 log --- away until its days are over
 cmd gamemode spectator
 cmd tp @s 1200 120 600
 wait 200
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 cmd gamemode survival
 wait 60
 cmd gamerule sendCommandFeedback true
 cmd tremor worldlair list
 cmd gamerule sendCommandFeedback false
-cmd execute if block 647 54 630 tremor:lair_heart run say ok-lost-lair-alive-again-heart-back
-cmd execute unless block 647 54 630 tremor:lair_heart run say FAIL-no-heart
-cmd execute unless block 650 51 629 minecraft:air unless block 646 51 629 minecraft:air run say ok-ground-dug-while-spent-back
-cmd execute if block 646 51 629 minecraft:air run say FAIL-hole-under-finger-3-left
+cmd execute if block 651 54 632 tremor:lair_heart run say ok-lost-lair-alive-again-heart-back
+cmd execute unless block 651 54 632 tremor:lair_heart run say FAIL-no-heart
+cmd execute unless block 654 51 631 minecraft:air unless block 650 51 631 minecraft:air run say ok-ground-dug-while-spent-back
+cmd execute if block 650 51 631 minecraft:air run say FAIL-hole-under-finger-3-left
 hud off
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 wait 20
 screenshot s_revived
 hud on
 log --- raided again to its end; the node taken and carried out under the sky: won
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 cmd tremor worldlair raid
 wait 20
 cmd tremor worldlair skip 99
@@ -138,12 +138,12 @@ log --- away again past its days: still spent
 cmd gamemode spectator
 cmd tp @s 1200 120 600
 wait 200
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 cmd gamemode survival
 wait 60
 cmd gamerule sendCommandFeedback true
 cmd tremor worldlair list
 cmd gamerule sendCommandFeedback false
-cmd execute in minecraft:overworld unless block 647 54 630 tremor:lair_heart run say ok-won-lair-stays-shut
-cmd execute in minecraft:overworld if block 647 54 630 tremor:lair_heart run say FAIL-won-lair-came-back
+cmd execute in minecraft:overworld unless block 651 54 632 tremor:lair_heart run say ok-won-lair-stays-shut
+cmd execute in minecraft:overworld if block 651 54 632 tremor:lair_heart run say FAIL-won-lair-came-back
 log --- done

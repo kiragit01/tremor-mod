@@ -46,7 +46,7 @@ cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 300 worldlair: LOOSE
 cmd tremor worldlair ghost 30
@@ -72,7 +72,7 @@ cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 300 worldlair: LOOSE
 cmd tremor worldlair ghost 24
@@ -93,7 +93,7 @@ cmd tremor worldlair go
 wait 40
 cmd tremor worldlair raid
 wait 20
-cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54 632.5
 cmd tremor worldlair skip 99
 waitfor 300 worldlair: LOOSE
 cmd tremor worldlair ghost 228
