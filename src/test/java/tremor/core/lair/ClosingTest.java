@@ -8,6 +8,8 @@ import org.junit.jupiter.api.Test;
 class ClosingTest {
     /** A way like the filmed lair's: the heart cave's door at 13, the descent from 169, out at 228. */
     private static final int FOOT = 13, DESCENT = 169, OUT = 228;
+    /** The closing's full pace on the way and up the descent (points a tick): {@code WorldLairs.CLOSE_SPEED, CLIMB_SPEED}. */
+    private static final double CLOSE = 0.23, CLIMB = 0.19;
 
     /**
      * A runner 5 s from the heart cave's door at a run when the node is taken (round the socket, as in the filmed lair),
@@ -26,7 +28,7 @@ class ClosingTest {
             }
             int at = pos < 0 ? LairShape.HEART : (int) (FOOT + pos);
             if (tick >= Closing.SET_OUT) {
-                front = Closing.step(front, at, tick - Closing.SET_OUT, front >= DESCENT ? 0.14 : 0.17, phase);
+                front = Closing.step(front, at, tick - Closing.SET_OUT, front >= DESCENT ? CLIMB : CLOSE, phase);
             }
             if (Closing.caught(front, at, FOOT)) {
                 return new double[]{tick, least, flattest};
@@ -48,9 +50,12 @@ class ClosingTest {
         for (double phase = 0; phase < 6.3; phase += 0.5) {
             double[] r = run(10, 0.25, Integer.MAX_VALUE, 0, phase);
             assertEquals(-1, r[0], "out, phase " + phase);
-            assertTrue(r[1] >= Closing.NEAR - 0.5, "never nearer than its surges' gap: " + r[1]);
+            // A point under it at most: its own pace carries it on while the runner's point (a whole one) waits.
+            assertTrue(r[1] >= Closing.NEAR - 1, "never nearer than its surges' gap: " + r[1]);
             assertTrue(r[2] <= 5 * 20, "never long at its farthest: " + r[2] + " ticks");
-            assertEquals(-1, run(10, 0.2, Integer.MAX_VALUE, 0, phase)[0], "a steady walk gets out too");
+            // The owner, 2026-11-27: run as fast as one can, not stroll. A walk along the test bed's way made 3.3 points
+            // a second (a sprint with its jumps 5 to 5.3): even 4 is taken.
+            assertTrue(run(10, 0.2, Integer.MAX_VALUE, 0, phase)[0] > 0, "a steady walk is taken, phase " + phase);
         }
     }
 
@@ -71,19 +76,19 @@ class ClosingTest {
         double front = FOOT - Closing.RUN_UP;
         int t = 0;
         for (; t < Closing.CROSS; t++) {
-            front = Closing.step(front, LairShape.HEART, t, 0.17, 1);
+            front = Closing.step(front, LairShape.HEART, t, CLOSE, 1);
         }
         assertEquals(FOOT, front, 1e-6, "at the door once it has crossed the heart cave's floor");
         for (; t < Closing.CROSS + 20; t++) {
-            front = Closing.step(front, LairShape.HEART, t, 0.17, 1);
+            front = Closing.step(front, LairShape.HEART, t, CLOSE, 1);
         }
         double first = front - FOOT;
-        assertTrue(first < 0.7, "its first second at the door: a crawl, " + first);
+        assertTrue(first < 4 * CLOSE, "its first second at the door: a crawl, " + first);
         double before = front;
         for (; t < Closing.CROSS + Closing.RAMP; t++) {
-            front = Closing.step(front, LairShape.HEART, t, 0.17, 1);
+            front = Closing.step(front, LairShape.HEART, t, CLOSE, 1);
         }
-        assertTrue(Closing.step(front, LairShape.HEART, t, 0.17, 1) - front > 0.16, "full pace after the ramp");
+        assertTrue(Closing.step(front, LairShape.HEART, t, CLOSE, 1) - front > CLOSE - 0.01, "full pace after the ramp");
         assertTrue(front - before > 4 * first, "it gathers speed");
         assertTrue(Closing.SET_OUT >= 40 && Closing.SET_OUT <= 60, "two or three seconds after the node is taken");
     }
@@ -121,26 +126,68 @@ class ClosingTest {
             } else if (k != kept) {
                 edges++;
                 double least = Closing.LEAD - Closing.JAG + (slow.contains(k) ? Closing.AHEAD : 0);
-                assertTrue(lead >= least - 1e-9 && lead <= least + 2 * Closing.JAG + 1e-9, "by a wall: before the front, " + lead);
+                double most = least + 2 * Closing.JAG + (slow.contains(k) ? Closing.AHEAD_MORE : 0);
+                assertTrue(lead >= least - 1e-9 && lead <= most + 1e-9, "by a wall: before the front, " + lead);
             }
         }
-        assertTrue(!slow.isEmpty() && slow.size() < edges / 15, "a few push out early: " + slow.size() + " of " + edges);
+        assertTrue(!slow.isEmpty() && slow.size() < edges / 10, "a few push out early: " + slow.size() + " of " + edges);
+        java.util.Map<Long, Double> b = base, a = at;
+        assertTrue(slow.stream().anyMatch(k -> b.get(k) - a.get(k) > Closing.LEAD + Closing.JAG + Closing.AHEAD),
+                "some push out further ahead than the rest");
         for (long k : slow) {
             int[] c = LairShape.cell(k);
             assertTrue(c[2] == 0 || c[2] == 3 || c[1] == 3 || c[0] == 0 || c[0] == 79,
                     "by a side wall or the roof, never the floor's middle: " + c[0]);
         }
-        // Three high and three across: the floor's middle and the one over it stay till the front, two high to run on.
+        // Three high and three across: the floor's middle and the two over it stay till the front, three high to run on
+        // and to jump up a step; the roof comes down first over the floor by the walls.
         open.clear();
         base = box(40, 3, 3, open);
         at = new java.util.HashMap<>(base);
         Closing.layers(at, open, java.util.Set.of(), 8);
         for (int x = 1; x < 39; x++) {
-            for (int y = 0; y < 2; y++) {
+            for (int y = 0; y < 3; y++) {
                 long k = LairShape.key(x, y, 1);
                 assertEquals(base.get(k), at.get(k), "the way on, at " + x + " " + y);
             }
-            assertTrue(at.get(LairShape.key(x, 2, 1)) < base.get(LairShape.key(x, 2, 1)), "its roof comes down first");
+            assertTrue(at.get(LairShape.key(x, 2, 0)) < base.get(LairShape.key(x, 2, 0)), "its roof by the walls comes down first");
+        }
+    }
+
+    @Test
+    void aStepKeepsTheAirToJumpItTillItsFloorCloses() {
+        // Five across and four high, its floor and roof a block higher from x 20 on: the door of the filmed lair's heart
+        // cave, where a runner near the front was shut in under a roof come down over the step.
+        java.util.Set<Long> open = new java.util.HashSet<>();
+        java.util.Map<Long, Double> base = new java.util.HashMap<>();
+        for (int x = 0; x < 40; x++) {
+            int floor = x < 20 ? 0 : 1;
+            for (int y = floor; y < floor + 4; y++) {
+                for (int z = 0; z < 5; z++) {
+                    base.put(LairShape.key(x, y, z), (double) x);
+                    open.add(LairShape.key(x, y, z));
+                }
+            }
+        }
+        java.util.Map<Long, Double> at = new java.util.HashMap<>(base);
+        java.util.Set<Long> slow = Closing.layers(at, open, java.util.Set.of(), 21);
+        for (int x = 3; x < 37; x++) { // its ends' rock aside
+            int floor = x < 20 ? 0 : 1;
+            for (int z = 1; z <= 3; z++) {
+                double under = at.get(LairShape.key(x, floor, z));
+                for (int up = 1; up <= 2; up++) {
+                    long k = LairShape.key(x, floor + up, z);
+                    assertTrue(at.get(k) >= under - 1e-9, "the air over the floor closes no sooner than it, at " + x + " " + z);
+                    assertTrue(!slow.contains(k), "no block pushes out early over the way, at " + x + " " + z);
+                }
+            }
+            for (int up = 0; up <= 2; up++) {
+                long k = LairShape.key(x, floor + up, 2);
+                assertEquals(base.get(k), at.get(k), 1e-9, "the way's middle, to stand and to jump (the floor by the riser"
+                        + " too): as the front passes, at " + x + " " + up);
+            }
+            long roof = LairShape.key(x, floor + 3, 2);
+            assertTrue(at.get(roof) < base.get(roof), "the roof over it still comes down first, at " + x);
         }
     }
 
@@ -152,9 +199,10 @@ class ClosingTest {
         for (long k : open) {
             int[] c = LairShape.cell(k);
             int depth = 1 + Math.min(Math.min(Math.min(c[0], 29 - c[0]), 15 - c[1]), Math.min(c[2], 19 - c[2])); // not by the floor
+            boolean way = c[1] <= 2 && c[0] > 0 && c[0] < 29 && c[2] > 0 && c[2] < 19; // over its floor, not by a wall
             double lead = base.get(k) - at.get(k);
-            if (depth >= Closing.DEEP) {
-                assertEquals(0, lead, 1e-9, "deep in the hall: the avalanche");
+            if (depth >= Closing.DEEP || way) {
+                assertEquals(0, lead, 1e-9, "deep in the hall, or the room to stand and jump over its floor: as the front passes");
             } else {
                 assertTrue(lead > 0, "its walls and roof squeeze in, " + depth + " deep");
             }
@@ -187,7 +235,8 @@ class ClosingTest {
             for (long k : open) {
                 double lead = base.get(k) - at.get(k);
                 int point = (int) (double) base.get(k);
-                assertTrue(lead >= 0 && lead <= Closing.LEAD + Closing.JAG + (slow.contains(k) ? Closing.AHEAD : 0) + 1e-9);
+                assertTrue(lead >= 0 && lead <= Closing.LEAD + Closing.JAG + (slow.contains(k) ? Closing.AHEAD
+                        + Closing.AHEAD_MORE : 0) + 1e-9);
                 (lead == 0 ? middles : moved).merge(point, 1, Integer::sum);
             }
             int squeezed = 0;
@@ -196,7 +245,7 @@ class ClosingTest {
             }
             assertTrue(squeezed > 0.8 * moved.size(), "seed " + seed + ": most points of the way keep a middle open till the front, "
                     + squeezed + " of " + moved.size());
-            assertTrue(slow.size() > 10 && slow.size() < open.size() / 40, "seed " + seed + ": a few push out early, " + slow.size());
+            assertTrue(slow.size() > 10 && slow.size() < open.size() / 25, "seed " + seed + ": a few push out early, " + slow.size());
         }
     }
 
@@ -227,7 +276,7 @@ class ClosingTest {
             double z = shape.heart.z + 0.5 + 2.5 * (shape.heart.z - door[2]) / Math.max(1, Math.hypot(shape.heart.x - door[0], shape.heart.z - door[2]));
             for (int tick = 0; tick < Closing.SET_OUT + Closing.CROSS; tick++) {
                 if (tick >= Closing.SET_OUT) {
-                    front = Closing.step(front, LairShape.HEART, tick - Closing.SET_OUT, 0.17, 1);
+                    front = Closing.step(front, LairShape.HEART, tick - Closing.SET_OUT, CLOSE, 1);
                 }
                 double dx = door[0] + 0.5 - x, dz = door[2] + 0.5 - z, d = Math.hypot(dx, dz);
                 if (d < 0.5) {

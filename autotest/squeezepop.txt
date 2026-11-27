@@ -1,0 +1,136 @@
+# The squeeze close by, from the runner's own eyes (proto/squeezepace; the owner, 2026-11-27: «некоторые блоки которые
+# прям возле игрока резко слишком появлялись. приоритет на анимации надо давать блоком которые на экране игрока или очень
+# близко к нему»), on the lairlook test bed (seed 21) as squeezepace.txt, a frame every other tick (10 fps real time):
+#   p_  standing at the way's point 40, looking back the way it comes, till it takes them
+#   q_  the same with the closing's slides outlined (`tremor worldlair tint`): a block that comes without an outline
+#       was laid outright
+#   w_  a walk from past the door's bend (put there 3.4 s after the take) till the squeeze takes them
+# The game log's line at the raid's end tells how many of its blocks slid in where a player would see them and how many
+# were laid outright. The lair reset between runs.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=squeezepop.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+hud off
+log --- p_ standing at point 40, looking back the way it comes
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+cmd tremor worldlair go way 40 in
+wait 2
+every 2 p_
+waitfor 600 worldlair: (OUT|CAUGHT)
+every 0 p_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+log --- q_ the same, outlined
+cmd tremor worldlair tint
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+cmd tremor worldlair go way 40 in
+wait 2
+every 2 q_
+waitfor 600 worldlair: (OUT|CAUGHT)
+every 0 q_
+cmd tremor worldlair tint
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd execute in minecraft:overworld run tp @s 545.5 101 610.5
+wait 40
+cmd tremor worldlair reset
+cmd clear @s
+wait 40
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+log --- w_ a walk from past the door's bend till the squeeze takes them
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tp @s 644.5 52 633.5 facing 647.5 54 630.5
+cmd tremor worldlair skip 99
+waitfor 300 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+wait 68
+cmd tremor worldlair go way 21
+wait 2
+every 2 w_
+lookat lair out
+press forward
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 w_
+wait 60
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list
+quit

@@ -15,6 +15,7 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.MeshData;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -105,9 +106,15 @@ public final class LairBlots {
         /** As last looked at: the light on it, whether its block is there, open, and no oiled stone. */
         int light;
         boolean shown;
-        /** The frame its block rode a copy in, and the copy; the cell it is kept in. */
+        /** A closing block's face ({@link Mesh#laid}): the point of the way its block closes at, and its lair. */
+        float point;
+        WorldLairClient.Known in;
+        /** The frame its block rode a copy in, the copy, how far out past its neighbours it stands then; its cell. */
         int rode = -1;
         DeformationRenderer.Copy copy;
+        float[] proud;
+        /** The seam's copies of its block this frame ({@link DeformationRenderer#seams}): drawn on each too. */
+        List<DeformationRenderer.Copy> seams = List.of();
         Cell cell;
 
         Face(int x, int y, int z, int side, int[] rects, int[] count) {
@@ -128,6 +135,14 @@ public final class LairBlots {
         /** Rock its old rule oiled ({@link LairShape#key}s), in an order spread over the whole lair. */
         long[] probes = new long[0];
         int faces, rects;
+        /**
+         * The faces a block of the lair's closing has, laid in its air, toward the air beside it (by the block), and all
+         * of them in the order of the points of the way their blocks close at ({@link #laidAt}): the oil goes on with
+         * the rock as it closes in (the owner, 2026-11-27: its blocks «как-то не учитывают мазут»).
+         */
+        final Long2ObjectOpenHashMap<Face[]> laid = new Long2ObjectOpenHashMap<>();
+        Face[] laidOrder = new Face[0];
+        float[] laidAt = new float[0];
     }
 
     /** What is kept of one lair. */
@@ -143,8 +158,8 @@ public final class LairBlots {
             working = CompletableFuture.supplyAsync(() -> {
                 long began = System.nanoTime();
                 Mesh mesh = build(known.shape(), known.seed);
-                Tremor.LOGGER.info("Lair blots: {} rectangles on {} faces worked out in {} ms", mesh.rects, mesh.faces,
-                        (System.nanoTime() - began) / 1_000_000);
+                Tremor.LOGGER.info("Lair blots: {} rectangles on {} faces, {} faces of its closing's blocks, worked out in {} ms",
+                        mesh.rects, mesh.faces, mesh.laidOrder.length, (System.nanoTime() - began) / 1_000_000);
                 return mesh;
             }, Util.backgroundExecutor());
         }
@@ -264,31 +279,66 @@ public final class LairBlots {
                 if (!LairOil.face(shape, seed, x, y, z, k ^ 1, zone, rows)) {
                     continue;
                 }
-                // Merged into few rectangles a tone, the black, the soaked and the damp in turn.
-                int[] count = new int[3];
-                int n = 0;
-                for (int t = 0; t < 3; t++) {
-                    count[t] = SwallowBlots.rects(rows, 16 * t, out);
-                    System.arraycopy(out, 0, all, n, 4 * count[t]);
-                    n += 4 * count[t];
-                }
-                Face face = new Face(x, y, z, k ^ 1, Arrays.copyOf(all, n), count);
-                for (int e = 0; e < 4; e++) {
-                    int[] axis = e < 2 ? SwallowBlots.AXIS_U[face.side] : SwallowBlots.AXIS_V[face.side];
-                    int sign = e % 2 == 0 ? -1 : 1;
-                    face.round |= shape.air(x + sign * axis[0], y + sign * axis[1], z + sign * axis[2]) ? 1 << e : 0;
-                }
+                Face face = face(shape, x, y, z, k ^ 1, rows, out, all);
                 mesh.cells.computeIfAbsent(LairShape.key(x >> 4, y >> 4, z >> 4), key2 -> new ArrayList<>()).add(face);
                 byBlock.computeIfAbsent(key, key2 -> new ArrayList<>()).add(face);
                 mesh.faces++;
-                mesh.rects += n / 4;
+                mesh.rects += face.rects.length / 4;
             }
         }
         byBlock.forEach((key, faces) -> mesh.blocks.put((long) key, faces.toArray(new Face[0])));
+        // The faces of the blocks the closing lays in its air, by the oil's own field there (the heart's cave's cells
+        // closing about the middle of its run-up).
+        List<Face> laid = new ArrayList<>();
+        for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
+            int[] c = LairShape.cell(e.getKey());
+            int zone = LairOil.zone(shape, c[0], c[1], c[2]);
+            List<Face> mine = new ArrayList<>(2);
+            for (int k = 0; k < 6; k++) {
+                if (!shape.air(c[0] + VeinWeb.DX[k], c[1] + VeinWeb.DY[k], c[2] + VeinWeb.DZ[k])
+                        || !LairOil.face(shape, seed, c[0], c[1], c[2], k, zone, rows)) {
+                    continue;
+                }
+                Face face = face(shape, c[0], c[1], c[2], k, rows, out, all);
+                face.point = e.getValue() == LairShape.HEART ? shape.foot - 3 : e.getValue();
+                mine.add(face);
+                laid.add(face);
+            }
+            if (!mine.isEmpty()) {
+                mesh.laid.put((long) e.getKey(), mine.toArray(new Face[0]));
+            }
+        }
+        laid.sort(Comparator.comparingDouble(f -> f.point));
+        mesh.laidOrder = laid.toArray(new Face[0]);
+        mesh.laidAt = new float[laid.size()];
+        for (int i = 0; i < laid.size(); i++) {
+            mesh.laidAt[i] = laid.get(i).point;
+        }
         // Spread over the lair: every so many of them in turn, so that those looked at first lie all over it.
         java.util.Collections.shuffle(probes, new java.util.Random(seed));
         mesh.probes = probes.stream().mapToLong(Long::longValue).toArray();
         return mesh;
+    }
+
+    /**
+     * The face {@code side} of the lair's block (x, y, z) with the oil {@code rows} hold ({@link LairOil#face}), merged
+     * into few rectangles a tone, the black, the soaked and the damp in turn; its edges with the lair's air beyond them.
+     */
+    private static Face face(LairShape shape, int x, int y, int z, int side, int[] rows, int[] out, int[] all) {
+        int[] count = new int[3];
+        int n = 0;
+        for (int t = 0; t < 3; t++) {
+            count[t] = SwallowBlots.rects(rows, 16 * t, out);
+            System.arraycopy(out, 0, all, n, 4 * count[t]);
+            n += 4 * count[t];
+        }
+        Face face = new Face(x, y, z, side, Arrays.copyOf(all, n), count);
+        for (int e = 0; e < 4; e++) {
+            int[] axis = e < 2 ? SwallowBlots.AXIS_U[side] : SwallowBlots.AXIS_V[side];
+            int sign = e % 2 == 0 ? -1 : 1;
+            face.round |= shape.air(x + sign * axis[0], y + sign * axis[1], z + sign * axis[2]) ? 1 << e : 0;
+        }
+        return face;
     }
 
     // ---- drawing ----
@@ -358,6 +408,7 @@ public final class LairBlots {
         }
         look(mc.level, seen, pos);
         ride();
+        laid(mc.level, cam, pos);
         for (Cell cell : seen) {
             cell.runs(frame, cell.wet > 0);
             if (!cell.solid.isEmpty() || !cell.wetRuns.isEmpty()) {
@@ -467,6 +518,8 @@ public final class LairBlots {
                     if (copy != null && face.shown && face.cell.seen == frame) {
                         face.rode = frame;
                         face.copy = copy;
+                        face.proud = DeformationRenderer.proud(bx, by, bz, face.side, copy);
+                        face.seams = DeformationRenderer.seams(bx, by, bz);
                         face.cell.rode = frame;
                         RIDING.add(face);
                     }
@@ -546,12 +599,110 @@ public final class LairBlots {
         return quads;
     }
 
+    /** The closing blocks' faces looked at again a frame at most (round the front: {@link #laid}). */
+    private static final int LAID_LOOKS = 1500;
+    /** This frame's faces of blocks the closing laid that show ({@link Mesh#laid}). */
+    private static final List<Face> LAID = new ArrayList<>();
+
     /**
-     * The faces on copies this frame, on the CPU: moved and grown as each copy is, lifted off it, over its depth bias as
-     * the web is ({@link LairVeins}), shown as much as their cells are; quads drawn.
+     * The faces of the blocks a lair's closing has laid, where they can show: the points of its way round its front
+     * (behind it all is shut, ahead of it nothing laid yet), within {@link #FAR}; a share of them looked at again a
+     * frame, those that show this frame into {@link #LAID}, on the copy of their block where the ground breathes.
+     */
+    private static void laid(ClientLevel level, Vec3 cam, BlockPos.MutableBlockPos pos) {
+        LAID.clear();
+        for (Lair lair : LAIRS.values()) {
+            WorldLairClient.Known k = lair.known;
+            if (lair.mesh == null || lair.verdict != PAINTED || k.level != level || k.front <= 0) {
+                continue;
+            }
+            float[] at = lair.mesh.laidAt;
+            int from = Arrays.binarySearch(at, (float) k.front - 8), to = Arrays.binarySearch(at, (float) k.front + 16);
+            from = from < 0 ? -from - 1 : from;
+            to = to < 0 ? -to - 1 : to;
+            int every = Math.max(1, (to - from + LAID_LOOKS - 1) / LAID_LOOKS);
+            for (int i = from; i < to; i++) {
+                Face face = lair.mesh.laidOrder[i];
+                double dx = k.x + face.x + 0.5 - cam.x, dy = k.y + face.y + 0.5 - cam.y, dz = k.z + face.z + 0.5 - cam.z;
+                if (dx * dx + dy * dy + dz * dz > FAR * FAR) {
+                    continue;
+                }
+                if ((i + frame) % every == 0) {
+                    look(level, k, face, pos);
+                }
+                if (face.shown) {
+                    int bx = k.x + face.x, by = k.y + face.y, bz = k.z + face.z;
+                    face.copy = DeformationRenderer.copy(bx, by, bz);
+                    face.proud = face.copy == null ? null : DeformationRenderer.proud(bx, by, bz, face.side, face.copy);
+                    face.seams = face.copy == null ? List.of() : DeformationRenderer.seams(bx, by, bz);
+                    face.in = k;
+                    LAID.add(face);
+                }
+            }
+        }
+    }
+
+    /** How much shows {@code far} blocks off of what is drawn out to {@code reach}: fading over its last {@link #FADE}. */
+    private static float fade(double far, double reach) {
+        return (float) Math.max(0, Math.min(1, (reach - far) / FADE));
+    }
+
+    /**
+     * The oil a closing block has once laid at the lair's cell (x, y, z) ({@link Mesh#laid}), drawn on its display as it
+     * slides in, on the faces of the unit block the display draws under {@code pose} ({@code far} blocks off): the same
+     * as the block once laid, so nothing changes as it takes over from the display.
+     */
+    static void drawOn(WorldLairClient.Known known, int x, int y, int z, PoseStack.Pose pose, MultiBufferSource buffers,
+                       int light, double far) {
+        Lair lair = LAIRS.get(known);
+        Face[] faces = lair == null || lair.mesh == null || lair.verdict != PAINTED || builtWith == null || hidden ? null
+                : lair.mesh.laid.get(LairShape.key(x, y, z));
+        if (faces == null) {
+            return;
+        }
+        float black = fade(far, FAR), wet = fade(far, NEAR);
+        for (int pass = 0; pass < 2; pass++) {
+            VertexConsumer out = buffers.getBuffer(pass == 0 ? RenderType.solid() : LairType.DARKENING);
+            for (Face face : faces) {
+                for (int t = 0, at = 0; t < 3; t++) {
+                    float strength = t == 0 ? black : STRENGTH[t] * wet;
+                    boolean here = (pass == 0) == (t == 0 && black >= 1) && strength > 0;
+                    for (int r = 0; r < face.count[t]; r++, at += 4) {
+                        if (here) {
+                            on(out, face, at, strength, t == 0, pose, light, (float) (0.002 * Math.max(1, far / LIFT_DISTANCE)));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /** The rectangle {@code face.rects[i]..} on the unit block of a display, under its pose, a hair off its face. */
+    private static void on(VertexConsumer out, Face face, int i, float strength, boolean black, PoseStack.Pose pose,
+                           int light, float lift) {
+        int side = face.side;
+        int[] r = face.rects, o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
+        float nx = VeinWeb.DX[side], ny = VeinWeb.DY[side], nz = VeinWeb.DZ[side], hair = black ? HAIR : 0;
+        int g = Math.min(255, Math.round(255 * shade[side]));
+        int colour = Math.round(255 * strength) << 24 | g << 16 | g << 8 | g;
+        float u0 = r[i] / 16f - hair, u1 = r[i + 2] / 16f + hair, v0 = r[i + 1] / 16f - hair, v1 = r[i + 3] / 16f + hair;
+        for (int j = 0; j < 4; j++) {
+            float u = j == 1 || j == 2 ? u1 : u0, v = j >= 2 ? v1 : v0;
+            out.addVertex(pose, o[0] + a[0] * u + b[0] * v + nx * lift, o[1] + a[1] * u + b[1] * v + ny * lift,
+                            o[2] + a[2] * u + b[2] * v + nz * lift)
+                    .setColor(colour)
+                    .setUv(builtWith.getU(Mth.clamp(u, INSET, 1 - INSET)), builtWith.getV(1 - Mth.clamp(v, INSET, 1 - INSET)))
+                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+        }
+    }
+
+    /**
+     * The faces on copies this frame, and those of the closing's blocks laid ({@link #LAID}), on the CPU: moved and
+     * grown as each copy is, lifted off it, over its depth bias as the web is ({@link LairVeins}), shown as much as
+     * their cells are (a laid block's by how far off it is); quads drawn.
      */
     private static int drawRiding(Matrix4f view, Vec3 cam) {
-        if (RIDING.isEmpty()) {
+        if (RIDING.isEmpty() && LAID.isEmpty()) {
             return 0;
         }
         Matrix4fStack stack = RenderSystem.getModelViewStack();
@@ -565,19 +716,26 @@ public final class LairBlots {
         for (int pass = 0; pass < 2; pass++) {
             RenderType type = pass == 0 ? RenderType.solid() : LairType.DARKENING;
             VertexConsumer out = buffers.getBuffer(type);
-            for (Face face : RIDING) {
-                Cell cell = face.cell;
-                WorldLairClient.Known k = cell.lair.known;
+            for (int f = 0, n = RIDING.size() + LAID.size(); f < n; f++) {
+                Face face = f < RIDING.size() ? RIDING.get(f) : LAID.get(f - RIDING.size());
+                Cell cell = f < RIDING.size() ? face.cell : null;
+                WorldLairClient.Known k = cell != null ? cell.lair.known : face.in;
                 double ox = k.x + face.x - cam.x, oy = k.y + face.y - cam.y, oz = k.z + face.z - cam.z;
-                float off = LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
+                double far = Math.sqrt(ox * ox + oy * oy + oz * oz);
+                float off = LIFT * Math.max(1f, (float) far / LIFT_DISTANCE);
+                float black = cell != null ? cell.black : fade(far, FAR), wet = cell != null ? cell.wet : fade(far, NEAR);
                 for (int t = 0, at = 0; t < 3; t++) {
                     // The black of a whole cell solid; the black of one fading, and the wet tones, over the ground.
-                    float strength = t == 0 ? cell.black >= 1 ? 1 : cell.black : STRENGTH[t] * cell.wet;
-                    boolean here = (pass == 0) == (t == 0 && cell.black >= 1) && strength > 0;
+                    float strength = t == 0 ? black >= 1 ? 1 : black : STRENGTH[t] * wet;
+                    boolean here = (pass == 0) == (t == 0 && black >= 1) && strength > 0;
                     for (int r = 0; r < face.count[t]; r++, at += 4) {
                         if (here) {
                             quad(out, face, ox, oy, oz, at, off, strength, t == 0, builtWith, face.copy);
-                            quads++;
+                            quads += 1 + skirts(out, face, ox, oy, oz, at, off, strength, builtWith, face.copy, face.proud);
+                            for (DeformationRenderer.Copy seam : face.seams) {
+                                quad(out, face, ox, oy, oz, at, off, strength, t == 0, builtWith, seam);
+                                quads++;
+                            }
                         }
                     }
                 }
@@ -691,6 +849,53 @@ public final class LairBlots {
                     sprite.getU(Mth.clamp(u, INSET, 1 - INSET)), sprite.getV(1 - Mth.clamp(v, INSET, 1 - INSET)),
                     OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
         }
+    }
+
+    /**
+     * The texels {@code face.rects[i]..} where they reach an edge of the face, drawn down the side of its copy that
+     * stands out past the block beside it ({@code proud}, {@link DeformationRenderer#proud}): the edge's texels down the
+     * strip, so no bare rock shows between it and a neighbour heaved less; quads drawn.
+     */
+    private static int skirts(VertexConsumer out, Face face, double ox, double oy, double oz, int i, float off,
+                              float strength, TextureAtlasSprite sprite, DeformationRenderer.Copy copy, float[] proud) {
+        int[] r = face.rects;
+        int quads = 0;
+        if (copy == null) {
+            return 0;
+        }
+        for (int e = 0; e < 4; e++) {
+            boolean on = e == 0 ? r[i] == 0 : e == 1 ? r[i + 2] == 16 : e == 2 ? r[i + 1] == 0 : r[i + 3] == 16;
+            if (!on || proud == null || proud[e] < 0.002f) {
+                continue;
+            }
+            float from = (e < 2 ? r[i + 1] : r[i]) / 16f, to = (e < 2 ? r[i + 3] : r[i + 2]) / 16f;
+            DeformationRenderer.skirt(face.side, e, from, to, proud[e], 1 + 2 * copy.grow(), off, SKIRT, SKIRT_UV);
+            int[] axis = e < 2 ? SwallowBlots.AXIS_U[face.side] : SwallowBlots.AXIS_V[face.side];
+            int sign = e % 2 == 0 ? -1 : 1, way = side(sign * axis[0], sign * axis[1], sign * axis[2]);
+            int g = Math.min(255, Math.round(255 * shade[way]));
+            int colour = Math.round(255 * strength) << 24 | g << 16 | g << 8 | g;
+            double bx = ox + copy.dx(), by = oy + copy.dy(), bz = oz + copy.dz();
+            for (int k = 0; k < 8; k++) {
+                out.addVertex((float) (bx + SKIRT[3 * k]), (float) (by + SKIRT[3 * k + 1]), (float) (bz + SKIRT[3 * k + 2]),
+                        colour, sprite.getU(Mth.clamp(SKIRT_UV[2 * k], INSET, 1 - INSET)),
+                        sprite.getV(1 - Mth.clamp(SKIRT_UV[2 * k + 1], INSET, 1 - INSET)), OverlayTexture.NO_OVERLAY,
+                        face.light, sign * axis[0], sign * axis[1], sign * axis[2]);
+            }
+            quads += 2;
+        }
+        return quads;
+    }
+
+    private static final float[] SKIRT = new float[24], SKIRT_UV = new float[16];
+
+    /** A Direction's ordinal by its step. */
+    static int side(int dx, int dy, int dz) {
+        for (int k = 0; k < 6; k++) {
+            if (VeinWeb.DX[k] == dx && VeinWeb.DY[k] == dy && VeinWeb.DZ[k] == dz) {
+                return k;
+            }
+        }
+        return 0;
     }
 
     /** Frees a lair's vertex buffers (built again if wanted); true. */

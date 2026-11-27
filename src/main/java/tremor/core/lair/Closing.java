@@ -122,8 +122,11 @@ public final class Closing {
     public static final double LEAD = 3.5, JAG = 1.5;
     /** A cell this deep or more (blocks from any wall, the one beside it 1) is of a big hall: it closes as the avalanche. */
     public static final int DEEP = 6;
-    /** This share of the blocks of walls and roofs pushes out this many points sooner still, this many times as slowly. */
-    public static final double AHEAD_SHARE = 1 / 30.0, AHEAD = 5, SLOW = 2.5;
+    /**
+     * This share of the blocks of walls and roofs pushes out AHEAD points sooner still and up to AHEAD_MORE more, each
+     * its own (the owner, 2026-11-27: «можно даже дальше чуть выдвигать некоторые блоки»), SLOW times as slowly.
+     */
+    public static final double AHEAD_SHARE = 1 / 20.0, AHEAD = 5, AHEAD_MORE = 4, SLOW = 2.5;
 
     /**
      * Everywhere but the heart's cave the closing squeezes in from the walls (the owner, 2026-11-24/26: «Стены чтобы
@@ -135,9 +138,12 @@ public final class Closing {
      * {@link #DEEP} or more from any wall (a big hall, where a squeeze would be huge: his words, there the avalanche
      * switches on) keeps its point, the front's wall of blocks; the hall's walls squeeze in round it and the two meet
      * by themselves. Now and then a block of a wall or the roof, or of the floor by a wall (never in the
-     * middle of the passage, his words), pushes out {@link #AHEAD} points sooner still and slowly: a runner too near
-     * the front sees blocks begin to come out ahead of them too. None where the passage has no middle (under three
-     * blocks across or high), so they never shut anyone in.
+     * middle of the passage, his words), pushes out {@link #AHEAD} to {@link #AHEAD} + {@link #AHEAD_MORE} points
+     * sooner still and slowly: a runner too near the front sees blocks begin to come out ahead of them too. None where
+     * the passage has no middle (under three blocks across or high), so they never shut anyone in. Wherever one stands
+     * not by a wall, the floor's cell and the two over it (the room to stand and to jump up a step) close only as the
+     * front passes: a roof coming down over a step, or the floor by its riser rising, never shuts in one still ahead of
+     * the front.
      *
      * @param at   every cell the closing takes (keyed as {@link LairShape#key}) and its point, moved earlier here
      * @param open those of them open now, the ones it layers; whatever is not open counts as a wall
@@ -207,18 +213,33 @@ public final class Closing {
                 }
             }
         }
+        // The way's air: over the floor, as high as one needs to stand on it and to jump up a step from it (the floor's
+        // cell and the two over it), wherever the cell one stands in is not by a wall (a step's riser is no wall to it).
+        // It closes only as the front passes: a roof coming down over a step, or the floor by its riser rising, never
+        // shuts in one still ahead of the front (the owner: «так чтоб игрок мог убежать»).
+        boolean[] way = new boolean[depth.length];
+        for (long k : open) {
+            int f = g.index(k);
+            if (depth[f - sz] != 0 || depth[f + sz] == 0 || depth[f + sz] == 1) {
+                continue; // not a floor, no room over it, or by a wall (it rises with the wall)
+            }
+            for (int u = f; u <= f + 2 * sz && depth[u] != 0; u += sz) {
+                way[u] = true;
+            }
+        }
         for (int head = 0; head < tail; head++) {
             int i = queue[head], d = depth[i], m = Math.min(middle[i], DEEP);
             long k = g.key(i);
-            Double point = d >= m ? null : at.get(k);
+            Double point = d >= m || way[i] ? null : at.get(k);
             if (point == null || keep.contains(k)) {
-                continue; // its passage's middle, or deep in a hall: as the front passes; the heart's cave its own
+                continue; // the passage's middle, the way's air, deep in a hall: as the front passes; the heart's cave its own
             }
             int[] c = LairShape.cell(k);
             double rag = 0.65 * patch(seed ^ 0x5A0E, c[0] / 3.5, c[1] / 3.5, c[2] / 3.5) + 0.35 * unit(seed ^ 0x5A0E, c[0], c[1], c[2]);
             double lead = (m - d) / (m - 1.0) * (LEAD + JAG * (2 * rag - 1));
-            if (d == 1 && unit(seed ^ 0xA4EAD, c[0], c[1], c[2]) < AHEAD_SHARE) {
-                lead += AHEAD; // by a side wall or the roof (the floor only beside a wall)
+            double pick = unit(seed ^ 0xA4EAD, c[0], c[1], c[2]);
+            if (d == 1 && pick < AHEAD_SHARE) {
+                lead += AHEAD + AHEAD_MORE * pick / AHEAD_SHARE; // by a side wall or the roof (the floor only beside a wall)
                 slow.add(k);
             }
             at.put(k, point - lead);
