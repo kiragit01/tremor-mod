@@ -1132,13 +1132,10 @@ public final class Depth {
         }
     }
 
-    /** Where the server keeps the funnel on the flank (eased after the player as the client does), NaN before it opens. */
-    private static double funnelU = Double.NaN, funnelTheta;
-
     /**
-     * The eye's real light, and the lantern's kept out of the body: while the first frame lasts, the lantern lights no
-     * place deeper than a block under the creature's skin (so the funnel's throat is black by real lack of light).
-     * The eye itself casts no light.
+     * The lantern's light kept out of the body: while the first frame lasts, the lantern lights no place deeper than a
+     * block under the creature's skin (so the funnel's throat is black by real lack of light). The eye itself casts no
+     * light.
      */
     private static void eyeLights(Event e, ServerPlayer player, ServerLevel level, Map<BlockPos, Integer> wanted) {
         double t = (level.getGameTime() - e.start) / 20.0;
@@ -1151,18 +1148,6 @@ public final class Depth {
             double[] b = pose.body(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
             return tremor.core.depth.DepthBody.outside(b[0], b[1], b[2]) < -1;
         });
-        double open = tremor.core.depth.DepthLook.funnelOpen(t);
-        Vec3 eye = player.getEyePosition();
-        double[] cam = pose.body(eye.x, eye.y, eye.z);
-        double[] target = tremor.core.depth.DepthLook.funnelTarget(cam[0], cam[1], cam[2]);
-        if (open <= 0 || Double.isNaN(funnelU)) {
-            funnelU = target[0];
-            funnelTheta = target[1];
-        } else {
-            double k = 1 - Math.exp(-BEAM_TICKS / 20.0 / 0.45);
-            funnelU += (target[0] - funnelU) * k;
-            funnelTheta += Math.IEEEremainder(target[1] - funnelTheta, 2 * Math.PI) * k;
-        }
     }
 
     /** The oil creature's eyes' light: weak, one block each just ahead of its head toward the player. */
