@@ -1964,8 +1964,6 @@ public final class WorldLairs {
     /** What marks the node a lair let go: the lair's id, in the item's custom data. */
     static final String NODE_TAG = "tremor_lair";
 
-    /** Who was taken into the trial by a lair, and which (a win there still gives them the node). */
-    private static final Map<UUID, Integer> CAUGHT = new HashMap<>();
     /** Who a lair is putting into the trial this moment ({@link #taking}). */
     private static final Set<UUID> TAKING = new HashSet<>();
 
@@ -1977,8 +1975,13 @@ public final class WorldLairs {
         return TAKING.contains(player.getUUID());
     }
 
-    /** Who won the trial they were taken into by a lair: a node waits for them once they are home. */
-    private static final Set<UUID> REWARDED = new HashSet<>();
+    /**
+     * Who a lair put into the trial, and who won theirs and is owed its node once home: kept with the world, in the
+     * overworld's lair data ({@link WorldLairData#caught}, {@link WorldLairData#owed}).
+     */
+    private static WorldLairData trialData(net.minecraft.server.MinecraftServer server) {
+        return WorldLairData.get(server.overworld());
+    }
 
     /**
      * A block sliding in to close the tunnel: its display joins at {@code at} in its place in the wall ({@code start}:
@@ -3132,7 +3135,9 @@ public final class WorldLairs {
         boolean taken = tremor.wasteland.Wasteland.enter(player, null, true);
         TAKING.remove(player.getUUID());
         if (taken) {
-            CAUGHT.put(player.getUUID(), lair.id);
+            WorldLairData data = trialData(level.getServer());
+            data.caught.put(player.getUUID(), lair.id);
+            data.setDirty();
             Tremor.LOGGER.info("Lair #{}: {} is caught ({}); the trial takes them", lair.id,
                     player.getGameProfile().getName(), why);
             status(level, "worldlair: CAUGHT");
@@ -3216,26 +3221,52 @@ public final class WorldLairs {
 
     /** The run of {@code player} in the trial is over: taken there by a lair and {@code won}, a node waits for them. */
     public static void trialOver(ServerPlayer player, boolean won) {
-        Integer id = CAUGHT.remove(player.getUUID());
+        WorldLairData data = trialData(player.server);
+        Integer id = data.caught.remove(player.getUUID());
+        if (id != null) {
+            data.setDirty();
+        }
         if (id != null && won) {
-            REWARDED.add(player.getUUID());
+            data.owed.add(player.getUUID());
             Tremor.LOGGER.info("Lair #{}: {} won the trial it took them into: the node is theirs", id,
                     player.getGameProfile().getName());
         }
     }
 
-    /** Each winner, once home (out of the trial, alive), gets the node. */
+    /**
+     * Each winner, once home (out of the trial, alive), gets the node. One a lair put into the trial who is home again
+     * with no win told (their run ended otherwise: a death, a logout, a restart, none of which tells the run's end) is
+     * no longer owed anything: kept with the world, such a claim would have given the node at the end of some later
+     * trial of theirs.
+     */
     private static void reward(net.minecraft.server.MinecraftServer server) {
-        REWARDED.removeIf(id -> {
+        WorldLairData data = trialData(server);
+        boolean changed = data.owed.removeIf(id -> {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
-            if (player == null || !player.isAlive() || tremor.wasteland.Wasteland.is(player.level())
-                    || tremor.depth.Depth.is(player.level())) {
+            if (player == null || !player.isAlive() || inTrial(player)) {
                 return false;
             }
             player.getInventory().placeItemBackInInventory(tremor.block.NodeBlock.item(0));
             Tremor.LOGGER.info("World lairs: {} is home and has the node", player.getGameProfile().getName());
             return true;
         });
+        changed |= data.caught.entrySet().removeIf(e -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
+            if (player == null || inTrial(player) || tremor.depth.TrialRuns.of(player) != null) {
+                return false;
+            }
+            Tremor.LOGGER.info("Lair #{}: {} is home with no win of the trial it took them into: nothing owed", e.getValue(),
+                    player.getGameProfile().getName());
+            return true;
+        });
+        if (changed) {
+            data.setDirty();
+        }
+    }
+
+    /** Whether {@code player} is in the trial's places (the wasteland, the belly's shore, the Depth). */
+    private static boolean inTrial(ServerPlayer player) {
+        return tremor.wasteland.Wasteland.is(player.level()) || tremor.depth.Depth.is(player.level());
     }
 
     /**
@@ -3792,7 +3823,24 @@ public final class WorldLairs {
                                 .then(Commands.literal("die").executes(ctx -> standIn(ctx, false)))))
                 .then(Commands.literal("list").executes(WorldLairs::list))
                 .then(Commands.literal("cost").executes(WorldLairs::cost))
+                .then(Commands.literal("trialover")
+                        // For tests: the trial the player is in ends now as won or lost, as the Depth tells it.
+                        .then(Commands.literal("won").executes(ctx -> trialOverCommand(ctx, true)))
+                        .then(Commands.literal("lost").executes(ctx -> trialOverCommand(ctx, false))))
                 .then(Commands.literal("clear").executes(WorldLairs::clear));
+    }
+
+    /** {@code worldlair trialover won|lost}: the lairs told the player's trial is over, as the Depth tells them; what is owed. */
+    private static int trialOverCommand(CommandContext<CommandSourceStack> ctx, boolean won)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        trialOver(player, won);
+        WorldLairData data = trialData(player.server);
+        String text = "Trial over (" + (won ? "won" : "lost") + "): " + data.caught.size() + " caught by lairs, "
+                + data.owed.size() + " owed a node" + (data.owed.contains(player.getUUID()) ? ", " + player.getGameProfile()
+                .getName() + " among them" : "");
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     /** The server's whole ticks and the lairs' part of them since last asked, for measurements; counted anew. */
