@@ -10,11 +10,15 @@ import tremor.core.noise.PerlinNoise;
  * The sleeping hills of the wasteland's run (the owner, 2026-11-26: "спящих но высоких (как при пробуждении или
  * бешенстве) холмов тремора психозного вида, которые стоят на месте"): a few tall still hills of the creature,
  * standing between where the runner was when the wave came and the oil, drawn in the wave's own look as part of its
- * field ({@link FrontField}). They rise out of the plain as the wave appears, breathing slowly. One who comes too near
- * one wakes it ({@link #wakeReach}): it shudders a moment ({@link #SHUDDER}), so that a runner who sees it can swerve,
- * then throws itself at where the runner will be ({@link #aim}) and rises there; its ground catches like the wave's
- * (the owner: "тебе нужно уклоняться от холмов перед тобой"). A woken hill stays where it landed until the wave
- * swallows it, as it swallows them all on its way. The wave behind is slow enough that a swerve round them costs
+ * field ({@link FrontField}). They rise out of the plain as the wave appears, breathing slowly. One who comes within
+ * the reach of its strike wakes it ({@link #wakeReach}, the ground round it seeping with its oil out to there,
+ * {@link HillReach}: the owner, 2026-11-27, could not tell how far to keep off them): it shudders a moment
+ * ({@link #SHUDDER}), then throws itself at where the runner is as it begins ({@link #aim}), the oil welling up and
+ * dust rising on that spot for the {@link #STRIKE} it takes, and rises there as a narrow lance; whoever keeps on, or
+ * steps aside, is out of its ground by then ({@link #BITE}), whoever stands or runs into it is not. Its ground touches
+ * them (the owner: "тебе нужно уклоняться от холмов перед тобой"): that hurts and slows (the server's), and the wave
+ * behind gains on whoever it touched ({@link FrontTrajectory#touched}). A woken hill stays where it landed until the
+ * wave swallows it, as it swallows them all on its way. The wave behind is slow enough that a swerve round them costs
  * nothing worse than a nearer wave ({@link FrontTrajectory#MARGIN}); the danger is ahead.
  * <p>
  * Where they stand: {@value #ON_WAY} on the way, the first close to the straight line from where the runner stood to
@@ -35,14 +39,23 @@ public final class WaveHills {
     static final double SHORT_OF_POOL = 4;
     /** Heights (blocks) and widths (the Gaussian's, blocks): the higher the wider, none like the next. */
     static final double HIGH_MIN = 7, HIGH_MAX = 11, WIDE_MIN = 3.2, WIDE_MAX = 4.4;
-    /** How far beyond its catching reach a runner wakes it (blocks): brushing too close. */
-    static final double WAKE_MARGIN = 5;
     /** The least gap between the reaches of two hills on the way (blocks): a lane to run between them. */
     static final double LANE = 5;
     /** Seconds it shudders before it strikes, and the strike's own. */
     public static final double SHUDDER = 0.9, STRIKE = 0.4;
     /** The strike carries its middle this far at the most (blocks). */
     static final double LUNGE = 8;
+    /**
+     * Where it lands its ground catches this far round its middle (blocks; the lumps of its ground a little farther,
+     * {@link #bite}): a sprint-jumper who keeps on past the spot it aims at is 2.8 blocks off it when it lands, a
+     * sprinter 2.2, so one who keeps on or steps aside gets clear and one who stands, turns back or runs into it does
+     * not (the owner, 2026-11-27, took the strike that shows where it lands).
+     */
+    static final double BITE = 1.8;
+    /** By this share of the strike it has drawn itself in to its landed width; the lumps on its flanks come in by half. */
+    static final double NARROWED = 0.75, LOBES_IN = 0.5;
+    /** It sways this far each way as it stands (blocks). */
+    static final double SWAY = 0.25;
     /** Seconds it takes to rise out of the plain, and the most it waits after the wave appears before it begins. */
     static final double RISE = 3, RISE_DELAY = 1.5;
     /** Risen this far it can be woken: higher than a player by then, and never stood in unwoken. */
@@ -53,6 +66,8 @@ public final class WaveHills {
     static final double TREMBLE = 0.15, TREMBLE_HIGH = 0.04;
     /** Asleep it breathes by this share of its height, over this many seconds, give or take a third. */
     static final double BREATH = 0.05, BREATH_PERIOD = 4.5;
+    /** The most a landed hill stands over its sleeping height, breathing (more than as it lands, 1 + REAR). */
+    private static final double LANDED_MOST = (1 + LANDED) * (1 + 1.4 * BREATH);
     /** The ground this high under a player catches them ({@code FrontField.CATCH}). */
     static final double CATCH = FrontField.CATCH;
     /**
@@ -64,9 +79,18 @@ public final class WaveHills {
     /** How much slower or faster than the wave's own the copies of a hill change block in the chaos look. */
     static final double CHURN_ASLEEP = 3, CHURN_SHUDDER = 0.25, CHURN_STRIKE = 0.5, CHURN_AWAKE = 0.7;
 
-    /** One hill: its home, height, width, lobes (two lumps on its flanks, so no two are round alike), its rhythms. */
+    /**
+     * One hill: its home, height, width, lobes (two lumps on its flanks, so no two are round alike), its rhythms, and
+     * its width once it has struck ({@link #BITE} of ground round its middle at its landed height).
+     */
     private record Hill(double x, double z, double high, double wide, double delay, double period, double phase,
-                        double[] lobes, double tremble) {
+                        double[] lobes, double tremble, double narrow) {
+        Hill(double x, double z, double high, double wide, double delay, double period, double phase, double[] lobes,
+             double tremble) {
+            this(x, z, high, wide, delay, period, phase, lobes, tremble,
+                    BITE / Math.sqrt(Math.log(high * LANDED_MOST / CATCH)));
+        }
+
         /** How far along the run from (startX, startZ) the way (ux, uz) it stands. */
         double z(double startX, double startZ, double ux, double uz) {
             return (x - startX) * ux + (z - startZ) * uz;
@@ -166,23 +190,63 @@ public final class WaveHills {
         return hill.wide * Math.sqrt(Math.log(hill.high * (1 + REAR) / CATCH));
     }
 
-    /** How near its middle a runner wakes hill {@code i} (blocks). */
+    /**
+     * How near its middle a runner wakes hill {@code i} (blocks): as far as its strike can reach ({@link #strikeReach}),
+     * so the stain of its reach on the ground ({@link HillReach}) is where it wakes too: off it nothing stirs.
+     */
     public double wakeReach(int i) {
         return wakeReach(hills[i]);
     }
 
     private static double wakeReach(Hill hill) {
-        return reach(hill) + WAKE_MARGIN;
+        return strikeReach(hill);
     }
 
     /**
-     * Where hill {@code i}, woken now, strikes: where the runner at (px, pz) going (vx, vz) blocks a second will be
-     * as it lands, if they keep on so ("it shudders a moment first so a runner who sees it can swerve"), no further
-     * than {@value #LUNGE} blocks from its middle.
+     * The farthest from its home hill {@code i}'s strike can catch (blocks): its middle carried {@value #LUNGE} blocks
+     * at most (and swaying, {@link #SWAY}) and its landed ground round it ({@link #bite}). Neither the strike on its
+     * way, drawn in narrow before it is far out (its head narrower than where it lands), nor the hill asleep or
+     * shuddering reaches farther.
      */
-    public double[] aim(int i, double px, double pz, double vx, double vz) {
+    public double strikeReach(int i) {
+        return strikeReach(hills[i]);
+    }
+
+    private static double strikeReach(Hill hill) {
+        return LUNGE + Math.sqrt(2) * SWAY + bite(hill);
+    }
+
+    /** How far round where it lands hill {@code i}'s ground can catch (blocks). */
+    public double bite(int i) {
+        return bite(hills[i]);
+    }
+
+    /**
+     * How far round where it lands a hill's ground can catch at the most (blocks): its middle and the lumps on its
+     * flanks, drawn in, at the highest it stands landed and the lumps of its ground at their most ({@link #RAGGED}).
+     */
+    private static double bite(Hill hill) {
+        double top = hill.high * LANDED_MOST * (1 + RAGGED), w = hill.narrow;
+        double most = w * Math.sqrt(Math.log(top / CATCH));
+        for (int k = 0; k < 2; k++) {
+            int o = k * LOBE_VALUES;
+            double high = hill.lobes[o + 2] * top;
+            if (high > CATCH) {
+                most = Math.max(most, hill.lobes[o + 1] * w * (1 - LOBES_IN)
+                        + hill.lobes[o + 3] * w * Math.sqrt(Math.log(high / CATCH)));
+            }
+        }
+        return most;
+    }
+
+    /**
+     * Where hill {@code i} strikes as it begins its strike: where the runner at (px, pz) is then (the owner,
+     * 2026-11-27: the strike readable before it lands, the spot showing for the strike's time), no further than
+     * {@value #LUNGE} blocks from its middle.
+     */
+    public double[] aim(int i, double px, double pz) {
         Hill hill = hills[i];
-        double ax = px + vx * (SHUDDER + STRIKE) - hill.x, az = pz + vz * (SHUDDER + STRIKE) - hill.z;
+        double ax = px - hill.x, az = pz - hill.z;
         double far = Math.hypot(ax, az), k = far > LUNGE ? LUNGE / far : 1;
         return new double[]{hill.x + ax * k, hill.z + az * k};
     }
@@ -218,18 +282,27 @@ public final class WaveHills {
         private final double[] width = new double[COUNT], along = new double[COUNT], across = new double[COUNT];
         private final double[] wayX = new double[COUNT], wayZ = new double[COUNT], reachNow = new double[COUNT];
         private final double[] cover = new double[COUNT], rising = new double[COUNT];
+        /** Its width ahead of its middle on the strike's way, and how far its lumps sit out (a share of their own). */
+        private final double[] head = new double[COUNT], lobesOut = new double[COUNT];
+        /** The stain of its reach (before the wave's swallowing), and of the spot it strikes, as shares spread. */
+        private final double[] ring = new double[COUNT], spot = new double[COUNT];
+        private final double[] aimX, aimZ;
         private final int[] state = new int[COUNT];
 
         private Frame(double age, double[] woke, double[] aimX, double[] aimZ) {
+            this.aimX = aimX;
+            this.aimZ = aimZ;
             for (int i = 0; i < COUNT; i++) {
                 Hill hill = hills[i];
                 double r = smooth((age - hill.delay) / RISE);
                 // Everything below is continuous in time: each term fades in and out where its state begins and ends.
-                double base = hill.high * r, w = hill.wide * (0.6 + 0.4 * r), wa = w, wc = w;
-                double x = hill.x + 0.25 * Math.sin(age * 0.9 + hill.phase);
-                double z = hill.z + 0.25 * Math.cos(age * 0.7 + hill.tremble);
+                double base = hill.high * r, w = hill.wide * (0.6 + 0.4 * r), wa = w, wc = w, wh = w, out = 1;
+                double x = hill.x + SWAY * Math.sin(age * 0.9 + hill.phase);
+                double z = hill.z + SWAY * Math.cos(age * 0.7 + hill.tremble);
                 double breath = Math.sin(2 * Math.PI * age / hill.period + hill.phase), h, wx = 1, wz = 0;
                 double since = woke == null || Double.isNaN(woke[i]) ? Double.NaN : age - woke[i];
+                // Its reach's stain seeps out as it rises and is drawn back into it as it wakes, gone by its landing.
+                ring[i] = r * (Double.isNaN(since) || since < 0 ? 1 : 1 - smooth(since / (SHUDDER + STRIKE)));
                 if (Double.isNaN(since) || since < 0) {
                     state[i] = ASLEEP;
                     h = base * (1 + BREATH * breath);
@@ -251,9 +324,16 @@ public final class WaveHills {
                     }
                     x += dx * e;
                     z += dz * e;
-                    // One flowing mass: stretched along its way as it goes, a little lower, rearing up where it lands.
+                    // The spot it strikes darkens and smokes for the strike's time, and stays under it.
+                    spot[i] = v;
+                    // One flowing mass: drawn in to a lance by NARROWED of the way (its head never wider than where it
+                    // lands, so nothing of it reaches past its landed ground), its tail stretched back along its way, a
+                    // little lower, rearing up where it lands; the lumps on its flanks drawn in with it.
+                    w += (hill.narrow * (0.6 + 0.4 * r) - w) * smooth(v / NARROWED);
+                    out = 1 - LOBES_IN * e;
                     wa = w * (1 + 0.9 * stretch * Math.min(1, far / LUNGE));
                     wc = w * (1 - 0.12 * stretch);
+                    wh = wc;
                     if (v < 1) {
                         state[i] = STRIKING;
                         h = base * (1 + REAR) * (1 - 0.15 * stretch);
@@ -270,6 +350,8 @@ public final class WaveHills {
                 width[i] = w;
                 along[i] = wa;
                 across[i] = wc;
+                head[i] = wh;
+                lobesOut[i] = out;
                 wayX[i] = wx;
                 wayZ[i] = wz;
                 rising[i] = r;
@@ -304,6 +386,43 @@ public final class WaveHills {
             return state[i] == ASLEEP;
         }
 
+        /**
+         * How much of the stain of hill {@code i}'s reach lies on the ground round its home ({@link HillReach}, out to
+         * {@link WaveHills#strikeReach}): out from it as it rises, drawn back into it as it wakes and strikes, gone as
+         * the wave swallows it; 0 to 1.
+         */
+        public double ring(int i) {
+            return ring[i] * cover[i];
+        }
+
+        /** How much of the stain on the spot hill {@code i} strikes lies there: spread over the strike, kept under it. */
+        public double spot(int i) {
+            return spot[i] * cover[i];
+        }
+
+        /** Where hill {@code i} strikes (read once it strikes, {@link #spot} above 0). */
+        public double aimX(int i) {
+            return aimX[i];
+        }
+
+        public double aimZ(int i) {
+            return aimZ[i];
+        }
+
+        /** The hill whose ground stands highest at (px, pz), or -1 where none lifts it: the one that touches a runner there. */
+        public int touching(double px, double pz) {
+            int best = -1;
+            double most = 0;
+            for (int i = 0; i < COUNT; i++) {
+                double h = lump(i, px, pz);
+                if (h > most) {
+                    most = h;
+                    best = i;
+                }
+            }
+            return best;
+        }
+
         /** How near its middle a runner wakes hill {@code i} (blocks). */
         public double wakeReach(int i) {
             return WaveHills.this.wakeReach(i);
@@ -311,12 +430,12 @@ public final class WaveHills {
 
         /**
          * The sleeping hill a runner at (px, pz) wakes now, or -1: risen, not yet swallowed, and they within its
-         * {@link #wakeReach}.
+         * {@link #wakeReach} of its home (where the stain of its reach lies, whatever its sway).
          */
         public int wakes(double px, double pz) {
             for (int i = 0; i < COUNT; i++) {
                 if (state[i] == ASLEEP && rising[i] > WAKES_RISEN && cover[i] > 0.5
-                        && Math.hypot(px - mx[i], pz - mz[i]) <= WaveHills.wakeReach(hills[i])) {
+                        && Math.hypot(px - hills[i].x, pz - hills[i].z) <= WaveHills.wakeReach(hills[i])) {
                     return i;
                 }
             }
@@ -343,7 +462,7 @@ public final class WaveHills {
         /**
          * Hill {@code i}'s height at a column, its lobes with it, before the hold under the catching height. The lobes
          * keep their own ways from the middle whatever the hill does (turned to the strike's way, they jumped as it
-         * began); all of it is stretched along the strike's way.
+         * began), drawn in as it strikes; all of it is stretched back along the strike's way.
          */
         private double lump(int i, double x, double z) {
             double dx = x - mx[i], dz = z - mz[i], reach = reachNow[i];
@@ -354,7 +473,7 @@ public final class WaveHills {
             double[] lobes = hills[i].lobes;
             for (int k = 0; k < 2; k++) {
                 int o = k * LOBE_VALUES;
-                double off = lobes[o + 1] * width[i], lw = lobes[o + 3];
+                double off = lobes[o + 1] * width[i] * lobesOut[i], lw = lobes[o + 3];
                 double q = stretched(i, dx - Math.cos(lobes[o]) * off, dz - Math.sin(lobes[o]) * off) / (lw * lw);
                 h = Math.max(h, lobes[o + 2] * Math.exp(-q));
             }
@@ -362,9 +481,13 @@ public final class WaveHills {
             return high[i] * cover[i] * h * (1 + RAGGED * Math.max(-1, Math.min(1, 2 * n)));
         }
 
-        /** The squared distance of an offset from a hill's middle in its widths, along its way and across it. */
+        /**
+         * The squared distance of an offset from a hill's middle in its widths: across its way, and along it, the head
+         * (ahead of the middle) as wide as across, the tail stretched back.
+         */
         private double stretched(int i, double dx, double dz) {
-            double a = (dx * wayX[i] + dz * wayZ[i]) / along[i], c = (-dx * wayZ[i] + dz * wayX[i]) / across[i];
+            double along = dx * wayX[i] + dz * wayZ[i], c = (-dx * wayZ[i] + dz * wayX[i]) / across[i];
+            double a = along / (along > 0 ? head[i] : this.along[i]);
             return a * a + c * c;
         }
 
@@ -413,6 +536,10 @@ public final class WaveHills {
                 if (speed > 0 && cover[i] > 0.5) {
                     out.add(new GroundField.Heave(new Vec3(mx[i], y, mz[i]), 1.6 * Math.max(along[i], across[i]),
                             speed));
+                }
+                if (state[i] == STRIKING && cover[i] > 0.5) {
+                    // Dust off the spot it strikes, before it lands there.
+                    out.add(new GroundField.Heave(new Vec3(aimX[i], y, aimZ[i]), bite(hills[i]), 8));
                 }
             }
             return out;
