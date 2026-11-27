@@ -3827,6 +3827,9 @@ public final class WorldLairs {
                                 .then(Commands.literal("die").executes(ctx -> standIn(ctx, false)))))
                 .then(Commands.literal("list").executes(WorldLairs::list))
                 .then(Commands.literal("cost").executes(WorldLairs::cost))
+                .then(Commands.literal("heap").executes(WorldLairs::heap))
+                .then(Commands.literal("fake").then(Commands.argument("n", IntegerArgumentType.integer(1, 500))
+                        .executes(ctx -> fake(ctx, IntegerArgumentType.getInteger(ctx, "n")))))
                 .then(Commands.literal("trialover")
                         // For tests: the trial the player is in ends now as won or lost, as the Depth tells it.
                         .then(Commands.literal("won").executes(ctx -> trialOverCommand(ctx, true)))
@@ -3845,6 +3848,48 @@ public final class WorldLairs {
                 + player.getGameProfile().getName() + " among them" : "");
         ctx.getSource().sendSuccess(() -> Component.literal(text), false);
         return 1;
+    }
+
+    /** {@code worldlair heap}, for measurements: the heap in use after a collection, and the lairs' shapes held. */
+    private static int heap(CommandContext<CommandSourceStack> ctx) {
+        for (int i = 0; i < 3; i++) {
+            System.gc();
+        }
+        Runtime runtime = Runtime.getRuntime();
+        int lairs = 0, shapes = 0;
+        for (ServerLevel level : ctx.getSource().getServer().getAllLevels()) {
+            for (Lair lair : WorldLairData.get(level).lairs()) {
+                lairs++;
+                shapes += lair.shape != null ? 1 : 0;
+            }
+        }
+        String text = String.format(Locale.ROOT, "Heap %.1f MB in use after a collection; %d lairs, %d shapes held",
+                (runtime.totalMemory() - runtime.freeMemory()) / 1048576.0, lairs, shapes);
+        Tremor.LOGGER.info(text);
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return shapes;
+    }
+
+    /**
+     * {@code worldlair fake <n>}, for measurements: n lairs kept as formed far out east (a thousand blocks apart from
+     * x 20000, nothing carved), each of its own seed, as a world with many adopted lairs keeps them.
+     */
+    private static int fake(CommandContext<CommandSourceStack> ctx, int n) {
+        ServerLevel level = ctx.getSource().getLevel();
+        WorldLairData data = WorldLairData.get(level);
+        WorldLairConfig config = TremorConfig.COMMON.worldLair;
+        for (int i = 0; i < n; i++) {
+            long seed = SeedMix.of(0xFA4E, i);
+            LairShape shape = new LairShape(seed, config.chambers.get(), config.sleepers.get(), config.sentries.get(),
+                    config.caches.get());
+            Lair lair = data.add(20000 + 1000 * i, 100, 20000, seed, shape, config.chambers.get(), config.sleepers.get(),
+                    config.sentries.get(), config.caches.get(), level.getGameTime());
+            lair.formed = true;
+            lair.shape = null; // as one loaded from the world: nothing worked out yet
+        }
+        data.setDirty();
+        ctx.getSource().sendSuccess(() -> Component.literal("Kept " + n + " lairs far out east"), false);
+        return n;
     }
 
     /** The server's whole ticks and the lairs' part of them since last asked, for measurements; counted anew. */
