@@ -181,6 +181,12 @@ public final class FrontField implements GroundField {
     static final double RIDGE_DIES = 10, RIDGE_DYING = 70;
     /** Enough for the plain's low relief over and under the scan's centre. */
     public static final int SCAN_HEIGHT = 5;
+    /**
+     * A sleeping hill ({@link WaveHills}) is whole while its middle lies this far ahead of the front's line or more,
+     * and gone once it lies this far behind it: the wall swallows it on its way, its face then standing higher than
+     * the hill over it, so it sinks inside the wall unseen.
+     */
+    static final double HILL_TAKEN = 2, HILL_GONE = -10;
 
     private final double originX, originZ, dirX, dirZ, travelled, age, grow, seedZ;
     private final long seed;
@@ -193,6 +199,8 @@ public final class FrontField implements GroundField {
     /** Whether the front has gone so far past the pool that every part of the ring has risen. */
     private final boolean ringRisen;
     private final boolean carpet, clear;
+    /** The sleeping hills on the way this frame, or null. */
+    private final WaveHills.Frame hills;
     /** How much of the hold round the viewer is on this frame ({@link #CLEAR_NEAR}); NaN until first asked. */
     private double hold = Double.NaN;
 
@@ -201,7 +209,15 @@ public final class FrontField implements GroundField {
                       double ageSeconds, double holeX, double holeZ, boolean carpet, Vec3 scanCenter, Vec3 viewer,
                       double scanRadius) {
         this(originX, originZ, dirX, dirZ, travelled, seed, ageSeconds, holeX, holeZ, carpet, scanCenter, viewer,
-                scanRadius, false);
+                scanRadius, false, null);
+    }
+
+    /** As the last constructor, with no sleeping hills. */
+    public FrontField(double originX, double originZ, double dirX, double dirZ, double travelled, long seed,
+                      double ageSeconds, double holeX, double holeZ, boolean carpet, Vec3 scanCenter, Vec3 viewer,
+                      double scanRadius, boolean clear) {
+        this(originX, originZ, dirX, dirZ, travelled, seed, ageSeconds, holeX, holeZ, carpet, scanCenter, viewer,
+                scanRadius, clear, null);
     }
 
     /**
@@ -219,11 +235,14 @@ public final class FrontField implements GroundField {
      *                   {@link #VIEW_BAND}); null for no fading
      * @param scanRadius radius of the region scanned, more than {@code FOLLOW + VIEW_BAND}
      * @param clear      whether the ground is held down round the viewer ({@link #CLEAR_NEAR}): looks only
+     * @param hills      the sleeping hills on the way this frame ({@link WaveHills}), swallowed here as the front comes;
+     *                   null for none
      */
     public FrontField(double originX, double originZ, double dirX, double dirZ, double travelled, long seed,
                       double ageSeconds, double holeX, double holeZ, boolean carpet, Vec3 scanCenter, Vec3 viewer,
-                      double scanRadius, boolean clear) {
+                      double scanRadius, boolean clear, WaveHills.Frame hills) {
         this.carpet = carpet;
+        this.hills = hills;
         this.clear = clear && viewer != null;
         double len = Math.hypot(dirX, dirZ);
         if (!(len > 0) || !Double.isFinite(travelled) || !Double.isFinite(ageSeconds)
@@ -264,6 +283,24 @@ public final class FrontField implements GroundField {
         this.grow = g * g * (3 - 2 * g);
         this.seedZ = new SplittableRandom(seed).nextDouble(0, 200);
         this.wanderOnAxis = wander(0, head(0));
+        if (hills != null) {
+            for (int i = 0; i < WaveHills.COUNT; i++) {
+                hills.cover(i, smooth((ahead(hills.x(i), hills.z(i)) - HILL_GONE) / (HILL_TAKEN - HILL_GONE)));
+            }
+        }
+    }
+
+    /** The sleeping hills of this frame, the wave's swallowing of them told; null if there are none. */
+    public WaveHills.Frame hills() {
+        return hills;
+    }
+
+    /**
+     * How much slower (more than 1) or faster than the chosen pace a copy at this column changes its block in the
+     * chaos look: by the sleeping hill there, if any ({@link WaveHills.Frame#churn}).
+     */
+    public double churn(double x, double z) {
+        return hills == null ? 1 : hills.churn(x, z);
     }
 
     private static long mix(long h) {
@@ -605,6 +642,9 @@ public final class FrontField implements GroundField {
             }
         }
         double front = ridge > 0 ? front(x, z, seen, withCarpet) * dry * ridge : 0;
+        if (hills != null) {
+            front = Math.max(front, hills.at(x, z) * dry);
+        }
         if (held && front > CARPET_HIGH && seen < (CLEAR_NEAR + CLEAR_RISE) * (CLEAR_NEAR + CLEAR_RISE) && hold() > 0) {
             double keep = 1 - hold * (1 - smooth((Math.sqrt(seen) - CLEAR_NEAR) / CLEAR_RISE));
             front = CARPET_HIGH + (front - CARPET_HIGH) * keep;
@@ -634,6 +674,9 @@ public final class FrontField implements GroundField {
         double seen = Double.isNaN(viewX) ? 0 : nearest(cx, cz, hx, hz, viewX, viewZ);
         if (seen >= viewFar) {
             return false;
+        }
+        if (hills != null && hills.mayRaise(cx - hx, cz - hz, cx + hx, cz + hz)) {
+            return true;
         }
         boolean pool = !Double.isNaN(holeX) && nearest(cx, cz, hx, hz, holeX, holeZ) < POOL_REACH;
         if (pool && ringRisen) {
@@ -928,10 +971,16 @@ public final class FrontField implements GroundField {
     /** Spots along the moving face, near the viewer, that shake dust off as the ground rises under them. */
     @Override
     public List<Heave> heaves() {
-        if (grow <= 0 || ridge <= 0 || Double.isNaN(viewX)) {
+        if (grow <= 0 || Double.isNaN(viewX)) {
             return List.of();
         }
         List<Heave> out = new java.util.ArrayList<>();
+        if (hills != null) {
+            out.addAll(hills.heaves(scanCenter.y()));
+        }
+        if (ridge <= 0) {
+            return out;
+        }
         double reach = Math.min(DUST_REACH, viewNear), middle = along(viewX, viewZ);
         for (double s = Math.ceil((middle - reach) / DUST_SPACING) * DUST_SPACING; s <= middle + reach; s += DUST_SPACING) {
             double along = travelled + lead(s) + FACE / 2;

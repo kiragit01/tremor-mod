@@ -655,8 +655,9 @@ public final class TremorConfig {
                             "bottom of the world (on day 0 within 16 blocks of it), and that height rises 16 blocks a",
                             "day until on day 7 it is grown and appears anywhere. A player above the height it has",
                             "risen to gets only signs of it: a low rumble from below, and once it is near, the ground",
-                            "trembling underfoot. One that came up for a player down there neither hunts nor strikes",
-                            "anyone above that height. The days are the world's, as F3 shows them")
+                            "trembling underfoot. One that came up down there is reluctant to climb: what it hears from",
+                            "above that height reaches it a third as loud, so only a lot of noise up there draws it, and",
+                            "once it comes it attacks as anywhere. The days are the world's, as F3 shows them")
                     .translation(KEY + "spawn.smoothStart").define("smoothStart", false);
             caveMultiplier = b.comment("Chance multiplier when the player cannot see the sky (in a cave or under a",
                             "roof; leaves and water are no roof)")

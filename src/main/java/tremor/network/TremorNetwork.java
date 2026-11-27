@@ -4,7 +4,9 @@ import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
 public final class TremorNetwork {
-    private static final String PROTOCOL = "45"; // 45: the membranes of flesh and the cutting of them (a mock)
+    // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage;
+    // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock)
+    private static final String PROTOCOL = "47";
 
     private TremorNetwork() {
     }
@@ -32,6 +34,8 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.MarksCounter.accept(payload));
         registrar.playToClient(TremorWastelandPayload.TYPE, TremorWastelandPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.wasteland.WastelandGround.accept(payload));
+        registrar.playToClient(TremorMiragePayload.TYPE, TremorMiragePayload.STREAM_CODEC,
+                (payload, context) -> tremor.client.render.MirageRenderer.accept(payload));
         registrar.playToClient(TremorBellyPayload.TYPE, TremorBellyPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.wasteland.BellyEndingClient.accept(payload));
         registrar.playToClient(TremorBellyStainPayload.TYPE, TremorBellyStainPayload.STREAM_CODEC,

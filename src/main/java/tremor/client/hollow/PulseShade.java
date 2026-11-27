@@ -1,5 +1,7 @@
 package tremor.client.hollow;
 
+import tremor.core.shape.WebTexels;
+
 /** How the beat's light on the floor lights a texel ({@link HollowPulseFloor}). Plain Java, no game classes. */
 final class PulseShade {
     private PulseShade() {
@@ -43,12 +45,6 @@ final class PulseShade {
 
     /** A texel's own number, 0..1, by its place on the world's texel grid and a salt. */
     static double hash(int x, int y, int z, int salt) {
-        int h = x * 0x27d4eb2d ^ y * 0x165667b1 ^ z * 0x9e3779b1 ^ salt * 0x85ebca6b;
-        h ^= h >>> 15;
-        h *= 0x2c1b3c6d;
-        h ^= h >>> 12;
-        h *= 0x297a2d39;
-        h ^= h >>> 15;
-        return (h >>> 8) / (double) (1 << 24);
+        return WebTexels.hash(x, y, z, salt);
     }
 }

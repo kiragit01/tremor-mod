@@ -38,12 +38,45 @@ class FrontTrajectoryTest {
     }
 
     @Test
-    void aSprinterReachesTheOilWithTheWaveABreathBehindOnEveryDifficulty() {
+    void aSprinterReachesTheOilWithTheWaveABreathAndTheMarginBehindOnEveryDifficulty() {
         for (ChasePace.Tuning tuning : new ChasePace.Tuning[]{ChasePace.EASY, ChasePace.NORMAL, ChasePace.HARD}) {
             double[] r = run(200, 122, t -> FrontTrajectory.PACE, tuning);
             assertEquals(1, r[0]);
-            double wanted = ChasePace.wanted(tuning, FrontTrajectory.PACE);
+            double wanted = ChasePace.wanted(tuning, FrontTrajectory.PACE) + FrontTrajectory.MARGIN;
             assertEquals(wanted, r[1], 0.3 * wanted);
+        }
+    }
+
+    /**
+     * The owner, 2026-11-26, on the sleeping hills: a second or two lost must not doom a runner who keeps going, and
+     * the avalanche must never look like a brake. A sprint-jumper who stops dead for two seconds anywhere on the way
+     * (2.5 on easy) still gets into the oil, and once its crest is within 54 blocks of them it never goes slower than
+     * its pace behind a sprint-jumper: what they lost stays lost, it is not given back by a wave easing off to their
+     * pace or its floor. (A stop while it is still easing from its far pace lets the rest of that easing come nearer.)
+     */
+    @Test
+    void aLostSecondOrTwoDoesNotDoomARunnerWhoKeepsGoingAndTheWaveNeverEasesBack() {
+        double chase = FrontTrajectory.PACE * (1 + FrontTrajectory.CLOSING);
+        for (int difficulty = 1; difficulty <= 3; difficulty++) {
+            double lost = difficulty == 1 ? 2.5 : 2;
+            for (double at = 2; at <= 15; at += 0.5) {
+                double from = at;
+                FrontTrajectory w = new FrontTrajectory();
+                double player = 200, toOil = 122;
+                for (double t = 0; toOil > 0; t += DT) {
+                    double gap = player - w.travelled() - FrontTrajectory.LEAD;
+                    assertTrue(gap > 0, "caught on " + difficulty + " after " + lost + " s lost at " + from + " s, "
+                            + toOil + " from the oil");
+                    if (gap < 30) {
+                        assertTrue(w.speed() >= chase - 0.05, "eased off near the runner on " + difficulty + " to "
+                                + w.speed() + " at gap " + gap + ", " + lost + " s lost at " + from + " s");
+                    }
+                    double v = t >= from && t < from + lost ? 0 : FrontTrajectory.PACE;
+                    w.step(DT, player - w.travelled(), toOil, v, FrontTrajectory.tuning(difficulty));
+                    player += v * DT;
+                    toOil -= v * DT;
+                }
+            }
         }
     }
 

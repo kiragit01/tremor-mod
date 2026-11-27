@@ -1,0 +1,84 @@
+# The world lair's closing as the walls squeezing in behind the runner (proto/squeeze; the owner, 2026-11-24/26:
+# «Стены чтобы сжимались а не лавина»), on the lairlook test bed (seed 21, mouth 545 101 610, heart 647 54 630), night
+# vision, the raid skipped on to the node. The node taken, the runner stands at the way's point 33 looking back down the
+# straight to point 25 as the closing comes up the tunnel (a_, every tick: the walls and roof coming in ahead of the
+# front, the floor by the walls rising, a block pushing out slowly at the far end, the middle shut as it passes); turned
+# and sprinting on out (b_, every third tick: blocks coming out ahead at its surges); out, five blocks off the mouth
+# looking back as it ends (h_). squeeze-near.txt stands too near it; squeeze-cave.txt looks back into a cave.
+# To see which blocks are which, put `cmd tremor worldlair tint` after the raid's line: the closing's sliding blocks
+# outlined, the layers yellow, the slow ones pushing out ahead red.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=squeeze.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+hud off
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 40
+log --- the node taken; at the way's point 33 looking back down the straight to point 25 as the closing comes
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..24]
+wait 12
+cmd tremor worldlair go way 33 in
+lookat 632.1 58.4 622.0
+wait 118
+every 1 a_
+wait 75
+every 0 a_
+log --- turned, sprinting on out
+cmd tp @s ~ ~ ~ ~180 0
+lookat lair out
+press forward+sprint
+every 3 b_
+waitfor 1800 worldlair: (OUT|CAUGHT)
+every 0 b_
+log --- out: five blocks off the mouth, looking back at it as the closing ends
+release
+lookat lair off
+cmd tp @s 545.5 101 615.5 180 28
+every 2 h_
+wait 100
+every 0 h_
+cmd tremor worldlair list
+quit

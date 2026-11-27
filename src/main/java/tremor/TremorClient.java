@@ -127,6 +127,10 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.WaveDread::onComputeCameraAngles);
         game.addListener(tremor.client.wasteland.WaveDread::onClientTick);
         game.addListener(tremor.client.wasteland.ArrivalPetals::onClientTick);
+        // The mirage: pieces of the player's own world glitching far off as the avalanche comes.
+        game.addListener(tremor.client.render.MirageRenderer::onClientTick);
+        game.addListener(tremor.client.render.MirageRenderer::onRenderLevelStage);
+        game.addListener(tremor.client.render.MirageRenderer::onLoggingOut);
         // The Depth prototype: its water's fog, the marine snow, the push away from the creature, the creature.
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.depth.DepthClient::onRenderFog);

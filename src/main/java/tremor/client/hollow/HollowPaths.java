@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import tremor.config.TremorConfig;
 import tremor.core.math.Vec3;
+import tremor.core.path.PathMap;
 import tremor.core.shape.RippleParams;
 import tremor.network.TremorHollowStatePayload;
 

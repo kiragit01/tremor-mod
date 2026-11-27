@@ -545,8 +545,7 @@ public final class TremorRuntime {
      * ({@link TremorMind#heard}); what the brain does about it is decided on the next tick.
      *
      * @return what the entity perceived, or null if the vibration was not evaluated: no entity, stopped by an error,
-     * paused (its chunk is not loaded), the source is beyond the hearing distance, or above the height a young entity
-     * has risen to ({@link NaturalSpawner#outOfReach})
+     * paused (its chunk is not loaded), or the source is beyond the hearing distance
      */
     public Perception hear(Vibration vibration) {
         TremorEntity entity = this.entity;
@@ -565,7 +564,7 @@ public final class TremorRuntime {
         HearingParams params = TremorConfig.COMMON.hearingParams();
         Vec3 listener = entity.crawler().position();
         double distance = vibration.source().distance(listener);
-        if (distance > params.maxDistance() || NaturalSpawner.outOfReach(level, entity, vibration.source().y())) {
+        if (distance > params.maxDistance()) {
             return null;
         }
         LevelVoxelView view = new LevelVoxelView(level);
@@ -574,7 +573,8 @@ public final class TremorRuntime {
         }
         double perceived = Hearing.perceived(view, vibration.source(), listener, vibration.loudness(),
                 vibration.footing(), vibration.foliage(view), params)
-                * TremorConfig.COMMON.depth(level, listener.y(), TremorConfig.COMMON.depthHearingFactor);
+                * TremorConfig.COMMON.depth(level, listener.y(), TremorConfig.COMMON.depthHearingFactor)
+                * NaturalSpawner.reluctance(level, entity, vibration.source().y()); // young: reluctant to climb
         if (mind(entity).listening()) {
             perceived *= TremorConfig.COMMON.alertListenFactor.getAsDouble();
         }
@@ -1309,9 +1309,12 @@ public final class TremorRuntime {
     void relay(Vec3 source, net.minecraft.world.entity.player.Player player, double perceived, double bonus,
                String event) {
         TremorEntity entity = this.entity;
-        if (entity == null || error != null || paused || NaturalSpawner.outOfReach(level, entity, source.y())) {
+        if (entity == null || error != null || paused) {
             return;
         }
+        double reluctance = NaturalSpawner.reluctance(level, entity, source.y()); // young: reluctant to climb
+        perceived *= reluctance;
+        bonus *= reluctance;
         long now = level.getGameTime();
         entity.setLastHeard(new TremorEntity.Heard(source, now, perceived, event));
         data.setDirty();
@@ -1329,8 +1332,7 @@ public final class TremorRuntime {
     void echoed(Vec3 source, net.minecraft.world.entity.player.Player player, double perceived, double bonus) {
         relay(source, player, perceived, bonus, "echo");
         TremorEntity entity = this.entity;
-        if (entity != null && error == null && !paused && !entity.leaving() && !entity.absorbed()
-                && !NaturalSpawner.outOfReach(level, entity, source.y())) {
+        if (entity != null && error == null && !paused && !entity.leaving() && !entity.absorbed()) {
             mind(entity).knew(source);
         }
     }

@@ -23,6 +23,7 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4fStack;
 import tremor.Tremor;
 import tremor.client.render.DeformationRenderer;
+import tremor.core.path.PathMap;
 import tremor.core.shape.SwallowBlots;
 import tremor.network.TremorHollowStatePayload;
 

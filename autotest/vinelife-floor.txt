@@ -1,0 +1,174 @@
+# vinelife: the lair web's floor (the owner, 2026-11-27: the floor bare by the heart, the roof seeded and grown denser
+# still). On the lairlook test bed (seed 21, mouth 545 101 610, heart 647 54 630), night vision, the hud off, the same
+# four spots in each laying: the heart cave's floor from above (f_), as a player stands on it (s_), its roof (r_), a
+# passage at the way's point 140 (p_); then the web's cost over 200 ticks at the floor spot (lookat lair off). Layings: today as published
+# (walls-today floor-1: t), as before 2026-11-23 (walls-before floor-0: b), the branch's default (floor-1: d), the
+# thicker floors (floor-2, floor-3, floor-4: 2, 3, 4).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vinelife-floor.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+log --- the web over a block's outer edge at the way's point 218 (found by proto/oilblots): drawn out (e_on), as before (e_off)
+cmd tremor worldlair go way 218 in
+wait 100
+still on
+screenshot e_on
+still off
+probe web-edge-off
+wait 100
+still on
+screenshot e_off
+still off
+probe web-edge-on
+log --- laying t: walls-today floor-1
+probe walls-today
+probe floor-1
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 140
+screenshot t_f
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 30
+screenshot t_s
+cmd tp @s 656.5 53.6 637.5 facing 645.5 63 624.5
+wait 30
+screenshot t_r
+cmd tremor worldlair go way 140 in
+wait 30
+screenshot t_p
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 40
+lookat lair off
+wait 200
+lookat lair off
+log --- laying b: walls-before floor-0
+probe walls-before
+probe floor-0
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 140
+screenshot b_f
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 30
+screenshot b_s
+cmd tp @s 656.5 53.6 637.5 facing 645.5 63 624.5
+wait 30
+screenshot b_r
+cmd tremor worldlair go way 140 in
+wait 30
+screenshot b_p
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 40
+lookat lair off
+wait 200
+lookat lair off
+log --- laying d: floor-1
+probe floor-1
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 140
+screenshot d_f
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 30
+screenshot d_s
+cmd tp @s 656.5 53.6 637.5 facing 645.5 63 624.5
+wait 30
+screenshot d_r
+cmd tremor worldlair go way 140 in
+wait 30
+screenshot d_p
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 40
+lookat lair off
+wait 200
+lookat lair off
+log --- laying 2: floor-2
+probe floor-2
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 140
+screenshot 2_f
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 30
+screenshot 2_s
+cmd tp @s 656.5 53.6 637.5 facing 645.5 63 624.5
+wait 30
+screenshot 2_r
+cmd tremor worldlair go way 140 in
+wait 30
+screenshot 2_p
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 40
+lookat lair off
+wait 200
+lookat lair off
+log --- laying 3: floor-3
+probe floor-3
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 140
+screenshot 3_f
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 30
+screenshot 3_s
+cmd tp @s 656.5 53.6 637.5 facing 645.5 63 624.5
+wait 30
+screenshot 3_r
+cmd tremor worldlair go way 140 in
+wait 30
+screenshot 3_p
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 40
+lookat lair off
+wait 200
+lookat lair off
+log --- laying 4: floor-4
+probe floor-4
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 140
+screenshot 4_f
+cmd tp @s 644.5 53.6 634.5 facing 650.5 52 630.5
+wait 30
+screenshot 4_s
+cmd tp @s 656.5 53.6 637.5 facing 645.5 63 624.5
+wait 30
+screenshot 4_r
+cmd tremor worldlair go way 140 in
+wait 30
+screenshot 4_p
+cmd tp @s 657.5 58 637.5 facing 649.5 52 630.5
+wait 40
+lookat lair off
+wait 200
+lookat lair off

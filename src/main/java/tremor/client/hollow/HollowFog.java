@@ -18,7 +18,8 @@ import tremor.network.TremorHollowStatePayload;
  * <p>
  * Both through NeoForge's fog events, at the lowest priority, after other mods: {@link #onRenderFog} sets where the fog
  * starts and ends for the terrain and the sky (a spherical fog: a ceiling or a pit fogs as a wall does), keeping a
- * thicker fog that is already there (lava, powder snow, blindness), though not the water's start behind the eye,
+ * thicker fog that is already there (lava, powder snow, a blindness of another source: the hollow's own,
+ * {@code HollowDigging}'s for shader packs, is not kept), though not the water's start behind the eye,
  * which would make it thicker than either ({@link FogCurve#near(double, double)}: under water it is as in the air);
  * {@link #onComputeFogColor} makes it black, after vanilla has brightened it for night vision, so night vision does
  * not lift it (it still lightens what is within the fog, as it lightens a dark cave). NeoForge writes both into the
@@ -69,8 +70,14 @@ public final class HollowFog {
             return;
         }
         double light = exit();
-        float far = (float) Math.min(far() + (EXIT_FAR - far()) * light, event.getFarPlaneDistance());
-        double near = FogCurve.near(far, event.getNearPlaneDistance());
+        // The hollow's own blindness would cap every survival player at its 5 blocks: stillness and the light of the
+        // way out would never open the fog (they did only in creative). In lava and powder snow their fog stays.
+        FogType fluid = event.getCamera().getFluidInCamera();
+        boolean own = fluid != FogType.LAVA && fluid != FogType.POWDER_SNOW
+                && tremor.hollow.HollowDigging.ownBlindness(mc.player);
+        float far = (float) Math.min(far() + (EXIT_FAR - far()) * light,
+                own ? mc.gameRenderer.getRenderDistance() : event.getFarPlaneDistance());
+        double near = FogCurve.near(far, own ? Double.NaN : event.getNearPlaneDistance());
         event.setFarPlaneDistance(far);
         event.setNearPlaneDistance((float) (near + (far * EXIT_NEAR_SHARE - near) * light));
         event.setFogShape(FogShape.SPHERE);

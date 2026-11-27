@@ -320,6 +320,14 @@ public final class ProbeTool {
                 tremor.client.render.DeformationRenderer.dryPools = what.endsWith("on");
                 return "probe: the ground under oil keeps still " + (what.endsWith("on") ? "on" : "off");
             }
+            case "blots-hide", "blots-show" -> { // the painted oil not drawn, to tell what else a frame shows
+                tremor.client.lair.LairBlots.hidden = what.endsWith("hide");
+                return "probe: the painted oil " + (what.endsWith("hide") ? "hidden" : "shown");
+            }
+            case "blots-on", "blots-off" -> { // lairs made from now on: the oil painted in blots, or oiled stone
+                tremor.lair.WorldLairs.blots = what.endsWith("on");
+                return "probe: a lair's oil " + (what.endsWith("on") ? "painted in blots" : "as oiled stone");
+            }
             case "next" -> {
                 turnSelection(1);
                 return "probe: commands go to #" + selected;
@@ -330,6 +338,24 @@ public final class ProbeTool {
                 }
                 if (what.startsWith("skip-")) { // the skip button held still at a fill, for stills
                     return tremor.client.depth.SkipButton.dev(what.substring("skip-".length()));
+                }
+                if (what.startsWith("web-edge-")) { // the web's rectangles drawn out past a face's edges, or not
+                    tremor.client.lair.LairVeins.edgeless = what.endsWith("off");
+                    tremor.client.lair.WorldLairClient.layVeinsAgain();
+                    return "probe: the web over the faces' edges " + (what.endsWith("off") ? "off" : "on");
+                }
+                if (what.startsWith("vine-")) { // the web's rare stir, its variants (off until chosen)
+                    return tremor.client.lair.VineStir.dev(what.substring("vine-".length()));
+                }
+                if (what.startsWith("floor-") || what.startsWith("walls-")) { // the lair web's thickness, for stills
+                    if (what.startsWith("floor-")) {
+                        tremor.core.lair.LairWeb.floor = Integer.parseInt(what.substring("floor-".length()));
+                    } else {
+                        tremor.core.lair.LairWeb.wallLeast = what.equals("walls-today") ? 0.25 : 0;
+                    }
+                    tremor.client.lair.WorldLairClient.layVeinsAgain();
+                    return "probe: lair web floor " + tremor.core.lair.LairWeb.floor + ", walls' least "
+                            + tremor.core.lair.LairWeb.wallLeast;
                 }
                 if (what.startsWith("glimpse-")) { // a still of the debug screen's glimpse n, held 3 s
                     int n = Integer.parseInt(what.substring("glimpse-".length()));

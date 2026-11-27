@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
+import tremor.Tremor;
 import tremor.config.TremorConfig;
 import tremor.core.shape.HollowShape;
 import tremor.hollow.HollowDimension;
@@ -36,6 +37,8 @@ public final class ClientHollow {
      * is queued a frame after it comes.
      */
     private static final int DRAWN_TICKS = 10;
+    /** Client ticks in this level of the hollow before the server was told it is drawn: a warning says what is missing. */
+    private static int waitedTicks;
 
     private ClientHollow() {
     }
@@ -67,18 +70,28 @@ public final class ClientHollow {
     public static void onClientTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         adopt(mc.level);
-        if (toldDrawn || mc.level == null || mc.player == null || !HollowDimension.is(mc.level)
-                || mc.screen instanceof ReceivingLevelScreen) {
+        if (toldDrawn || mc.level == null || mc.player == null || !HollowDimension.is(mc.level)) {
             return;
         }
         BlockPos feet = mc.player.blockPosition();
-        boolean drawn = (mc.level.isOutsideBuildHeight(feet) || mc.levelRenderer.isSectionCompiled(feet))
-                && mc.levelRenderer.hasRenderedAllSections();
-        for (int dz = -1; dz <= 1 && drawn; dz++) {
-            for (int dx = -1; dx <= 1 && drawn; dx++) {
-                drawn = mc.level.getChunkSource().hasChunk((feet.getX() >> 4) + dx, (feet.getZ() >> 4) + dz);
+        boolean loading = mc.screen instanceof ReceivingLevelScreen;
+        boolean own = mc.level.isOutsideBuildHeight(feet) || mc.levelRenderer.isSectionCompiled(feet);
+        boolean idle = mc.levelRenderer.hasRenderedAllSections();
+        int round = 0;
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                round += mc.level.getChunkSource().hasChunk((feet.getX() >> 4) + dx, (feet.getZ() >> 4) + dz) ? 1 : 0;
             }
         }
+        if (++waitedTicks % 200 == 100) { // 5 s in, then every 10 s: the server waits 30 s at most
+            Tremor.LOGGER.warn("Hollow: not drawn {} s after the move in: loading screen {}, screen {}, own section at "
+                            + "{} {} (light {}), mesher {}, {} of 9 chunks round, {} visible sections meshed",
+                    waitedTicks / 20, loading ? "UP" : "gone", mc.screen == null ? "none"
+                            : mc.screen.getClass().getSimpleName(), feet.toShortString(), own ? "meshed" : "NOT MESHED",
+                    mc.level.getLightEngine().lightOnInSection(net.minecraft.core.SectionPos.of(feet)) ? "on" : "OFF",
+                    idle ? "idle" : "BUSY", round, mc.levelRenderer.countRenderedSections());
+        }
+        boolean drawn = !loading && own && idle && round == 9;
         drawnTicks = drawn ? drawnTicks + 1 : 0;
         if (drawnTicks < DRAWN_TICKS) {
             return;
@@ -136,6 +149,7 @@ public final class ClientHollow {
         heardOf = false;
         toldDrawn = false;
         drawnTicks = 0;
+        waitedTicks = 0;
         widest = Double.NaN;
     }
 }
