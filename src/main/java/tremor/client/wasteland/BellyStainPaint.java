@@ -2,6 +2,7 @@ package tremor.client.wasteland;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -66,8 +67,30 @@ public final class BellyStainPaint {
         return ride ? DeformationRenderer.copy(x, y, z) : null;
     }
 
-    private record Stain(TremorBellyStainPayload p, ClientLevel level, Long2ObjectOpenHashMap<float[]> faces) {
+    /**
+     * A stain told, its faces' kept texels (by {@link #key}), whether it has been drawn whole, and the faces being worked
+     * out off the render thread before it first is ({@link #ready}), or null.
+     */
+    private static final class Stain {
+        final TremorBellyStainPayload p;
+        final ClientLevel level;
+        final Long2ObjectOpenHashMap<float[]> faces;
+        boolean shown;
+        CompletableFuture<Long2ObjectOpenHashMap<float[]>> building;
+
+        Stain(TremorBellyStainPayload p, ClientLevel level, Long2ObjectOpenHashMap<float[]> faces) {
+            this.p = p;
+            this.level = level;
+            this.faces = faces;
+        }
     }
+
+    /**
+     * Faces a stain may still have to work out the frame it is first drawn; with more (a cache's stain, laid on the
+     * shore already spread: some two hundred, 0.1 ms each, six such stains at once a frame of 100 ms) it waits for them
+     * to be worked out off the render thread, a few frames.
+     */
+    private static final int AT_ONCE = 16;
 
     private static final Map<Integer, Stain> STAINS = new HashMap<>();
     private static final int[] rows = new int[16], rects = new int[4 * 256], topRows = new int[16];
@@ -79,8 +102,12 @@ public final class BellyStainPaint {
     public static void accept(TremorBellyStainPayload payload) {
         Stain old = STAINS.get(payload.id());
         boolean same = old != null && old.p.x() == payload.x() && old.p.z() == payload.z();
-        STAINS.put(payload.id(), new Stain(payload, Minecraft.getInstance().level,
-                same ? old.faces : new Long2ObjectOpenHashMap<>()));
+        Stain s = new Stain(payload, Minecraft.getInstance().level, same ? old.faces : new Long2ObjectOpenHashMap<>());
+        if (same) { // told again (opened, drawing back): drawn on as it was
+            s.shown = old.shown;
+            s.building = old.building;
+        }
+        STAINS.put(payload.id(), s);
     }
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
@@ -120,8 +147,8 @@ public final class BellyStainPaint {
                 seconds = Math.min(seconds, s.p.hold()) * share;
                 share = 1;
             }
-            if (seconds > 0) {
-                draw(out, buffers, event.getModelViewMatrix(), mc.level, s, seconds, share, cam, sprite);
+            if (seconds > 0 && ready(s, seconds, share, cam, sprite)) {
+                draw(out, buffers, event.getModelViewMatrix(), mc.level, s, seconds, share, cam, sprite, null);
             }
         }
         // The copies' own depth bias (DeformationRenderer's polygon offset): on a copy far off, the stain's lift alone
@@ -137,9 +164,51 @@ public final class BellyStainPaint {
         RenderSystem.applyModelViewMatrix();
     }
 
+    /**
+     * Whether the stain can be drawn whole this frame. Once it has been, always (a face it grows onto is worked out as
+     * it is drawn); before, only once at most {@link #AT_ONCE} of the faces it would draw now are still to be worked
+     * out, the rest being worked out off the render thread first.
+     */
+    private static boolean ready(Stain s, double seconds, double share, Vec3 cam, TextureAtlasSprite sprite) {
+        if (s.shown) {
+            return true;
+        }
+        if (s.building != null) {
+            if (!s.building.isDone()) {
+                return false;
+            }
+            s.faces.putAll(s.building.join());
+            s.building = null;
+        }
+        java.util.List<int[]> missing = new java.util.ArrayList<>();
+        draw(null, null, null, s.level, s, seconds, share, cam, sprite, missing);
+        if (missing.size() <= AT_ONCE) {
+            s.shown = true;
+            return true;
+        }
+        double fx = s.p.x(), fz = s.p.z();
+        s.building = CompletableFuture.supplyAsync(() -> {
+            Long2ObjectOpenHashMap<float[]> worked = new Long2ObjectOpenHashMap<>();
+            for (int[] f : missing) {
+                worked.put(key(f[0], f[1], f[2], f[3]), SwallowStain.face(f[0], f[1], f[2], f[3], fx, fz));
+            }
+            return worked;
+        }, net.minecraft.Util.backgroundExecutor());
+        return false;
+    }
+
+    /** A face's key among a stain's kept faces: its voxel and its side. */
+    private static long key(int x, int y, int z, int f) {
+        return BlockPos.asLong(x, y, z) ^ (long) f << 61;
+    }
+
+    /**
+     * Draws the stain {@code seconds} into it, {@code share} of it left; or, with {@code missing} given, draws nothing
+     * and gathers the faces it would draw whose texels are not worked out yet (voxel and side).
+     */
     private static void draw(VertexConsumer out, MultiBufferSource.BufferSource buffers, Matrix4f m, ClientLevel level,
                              Stain s, double seconds, double share,
-                             Vec3 cam, TextureAtlasSprite sprite) {
+                             Vec3 cam, TextureAtlasSprite sprite, java.util.List<int[]> missing) {
         double fx = s.p.x(), fz = s.p.z(), ground = s.p.y();
         int bx = net.minecraft.util.Mth.floor(fx), by = net.minecraft.util.Mth.floor(s.p.y() - 1e-3);
         int bz = net.minecraft.util.Mth.floor(fz);
@@ -166,7 +235,7 @@ public final class BellyStainPaint {
                 }
                 int y = (int) Math.ceil(top) - 1;
                 int covered = face(out, m, level, s, x, y, z, Direction.UP, top - y, 0, 16, seconds, share, cam,
-                        sprite, pos, Double.NaN);
+                        sprite, pos, Double.NaN, missing);
                 if (covered > 0) {
                     DeformationRenderer.Copy copy = copyOf(x, y, z);
                     if (runOff && copy != null && copy.axis() == Direction.UP && top - y > 1 - 1e-6) {
@@ -193,7 +262,7 @@ public final class BellyStainPaint {
                             int v1 = (int) Math.round(Math.min(1, top + SwallowStain.CREEP_MOST - vy) * 16);
                             if (v1 > v0) {
                                 face(out, m, level, s, nx, vy, nz, d.getOpposite(), 1, v0, v1, seconds, share, cam,
-                                        sprite, pos, top);
+                                        sprite, pos, top, missing);
                             }
                         }
                         continue;
@@ -205,7 +274,7 @@ public final class BellyStainPaint {
                         int v1 = (int) Math.round(Math.min(1, top - vy) * 16);
                         if (v1 > v0) {
                             face(out, m, level, s, x, vy, z, d, 1, v0, v1, seconds, share, cam, sprite, pos,
-                                    Double.NaN);
+                                    Double.NaN, missing);
                         }
                     }
                 }
@@ -220,10 +289,17 @@ public final class BellyStainPaint {
      */
     private static int face(VertexConsumer out, Matrix4f m, ClientLevel level, Stain s, int x, int y, int z,
                              Direction d, double height, int v0, int v1, double seconds, double share, Vec3 cam,
-                             TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos, double climb) {
+                             TextureAtlasSprite sprite, BlockPos.MutableBlockPos pos, double climb,
+                             java.util.List<int[]> missing) {
         int f = d.ordinal();
-        long key = BlockPos.asLong(x, y, z) ^ (long) f << 61;
+        long key = key(x, y, z, f);
         float[] kept = s.faces.get(key);
+        if (missing != null) {
+            if (kept == null) {
+                missing.add(new int[]{x, y, z, f});
+            }
+            return 0; // only gathering what is still to be worked out
+        }
         if (kept == null) {
             kept = SwallowStain.face(x, y, z, f, s.p.x(), s.p.z());
             s.faces.put(key, kept);
