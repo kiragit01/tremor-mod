@@ -206,8 +206,8 @@ public final class WorldLairs {
         final ServerLevel level;
         final Lair lair;
         final boolean force;
-        /** The chunks it reaches, and those of them it holds loaded itself. */
-        final List<net.minecraft.world.level.ChunkPos> chunks = new ArrayList<>(), held = new ArrayList<>();
+        /** The chunks it reaches, each held loaded by a ticket of its own ({@link #HOLD}). */
+        final List<net.minecraft.world.level.ChunkPos> chunks = new ArrayList<>();
         /**
          * Its cells once its chunks are in: its seal, its walls, then the air from the heart's cave outward, the mouth
          * last ({@link tremor.core.lair.LairCells}); and for each the part of the lair it stands by (as
@@ -226,6 +226,15 @@ public final class WorldLairs {
     }
 
     private static final List<Forming> FORMING = new ArrayList<>();
+    /**
+     * What holds a forming lair's chunks loaded: a ticket as forced chunks have (the same level), but not saved with the
+     * world, and loading them in the background. Forced chunks were saved: a lair half carved when the server stopped
+     * left its chunks forced for good (begun again, it found them forced already and never let them go), and forcing
+     * loaded each chunk there and then, in the tick, generated if it was new.
+     */
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> HOLD =
+            net.minecraft.server.level.TicketType.create("tremor_lair",
+                    java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
     private static final Map<ResourceKey<Level>, Map<Integer, Live>> LIVE = new HashMap<>();
     /** When each player is next looked at for a lair to form near them (game time). */
     private static final Map<UUID, Long> NEXT_LOOK = new HashMap<>();
@@ -429,10 +438,7 @@ public final class WorldLairs {
             for (int cz = (lair.z + shape.min[2] - 2) >> 4; cz <= (lair.z + shape.max[2] + 2) >> 4; cz++) {
                 net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(cx, cz);
                 f.chunks.add(chunk);
-                if (!level.getForcedChunks().contains(chunk.toLong())) {
-                    level.setChunkForced(cx, cz, true);
-                    f.held.add(chunk);
-                }
+                level.getChunkSource().addRegionTicket(HOLD, chunk, 2, chunk);
             }
         }
         FORMING.add(f);
@@ -446,7 +452,8 @@ public final class WorldLairs {
         FORMING.removeIf(f -> {
             if (f.cells == null) {
                 for (net.minecraft.world.level.ChunkPos chunk : f.chunks) {
-                    if (!f.level.hasChunk(chunk.x, chunk.z)) {
+                    // Loaded whole (hasChunk only says its ticket is there: reading it then would load it in the tick).
+                    if (f.level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
                         if (++f.waited > CARVE_WAIT) {
                             drop(f, "its chunks did not come in");
                             return true;
@@ -762,10 +769,10 @@ public final class WorldLairs {
     }
 
     private static void letGo(Forming f) {
-        for (net.minecraft.world.level.ChunkPos chunk : f.held) {
-            f.level.setChunkForced(chunk.x, chunk.z, false);
+        for (net.minecraft.world.level.ChunkPos chunk : f.chunks) {
+            f.level.getChunkSource().removeRegionTicket(HOLD, chunk, 2, chunk);
         }
-        f.held.clear();
+        f.chunks.clear();
     }
 
     /** Whether a lair may take this block: not the unbreakable, not the mod's own (but its own oiled stone). */
