@@ -406,7 +406,10 @@ public final class WastelandScene {
                     if (r <= BASIN_OUTER + BASIN_RAGGED * ragged(angle, phase + 5, 1.7)) {
                         lid.add(BlockPos.asLong(x, TOP, z));
                         for (int y = TOP - BASIN_DEPTH; basin && !wall && y < TOP; y++) {
-                            put(level, pos.set(x, y, z), deep);
+                            // Shut in on every side, out of sight: nothing round it needs to hear of it.
+                            if (level.getBlockState(pos.set(x, y, z)) != deep) {
+                                level.setBlock(pos, deep, Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE);
+                            }
                         }
                     }
                     int tick = turnTick(r, angle, x, z);
@@ -415,6 +418,13 @@ public final class WastelandScene {
                         settleCols.add(new int[]{x, z, now, 8, settleTick(r, angle)});
                     }
                 }
+            }
+            if (basin) {
+                // Each block of oil laid asks for a fluid tick of its own (the game's liquids do as they are placed):
+                // some fifty thousand, run together six ticks on (a server tick of a tenth of a second), for a basin
+                // where no oil can flow.
+                level.getFluidTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(hx - AREA,
+                        TOP - BASIN_DEPTH, hz - AREA, hx + AREA, TOP - 1, hz + AREA));
             }
             shaft = new long[shaftCols.size()];
             shaftOpen = new int[shaftCols.size()];

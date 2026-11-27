@@ -849,13 +849,15 @@ public final class Wasteland {
         }
         long t0 = System.nanoTime();
         WastelandScene.restore(level, e.holeX, e.holeZ);
+        long t1 = System.nanoTime();
         e.forming = new WastelandScene.Forming(level, e.holeX, e.holeZ, e.seed);
         e.lid = e.forming.lid;
         e.holePending = false;
         TrialRuns.built(e.run);
-        Tremor.LOGGER.info("wasteland: the way out begun at {} {}, {} s after the wave, in {} ms ({})", e.holeX, e.holeZ,
+        Tremor.LOGGER.info("wasteland: the way out begun at {} {}, {} s after the wave, in {} ms (the plain put back in {}"
+                        + " ms, the forming laid out in {} ms) ({})", e.holeX, e.holeZ,
                 String.format(java.util.Locale.ROOT, "%.2f", (level.getGameTime() - e.waveStart) / 20.0),
-                (System.nanoTime() - t0) / 1_000_000, e.run);
+                (System.nanoTime() - t0) / 1_000_000, (t1 - t0) / 1_000_000, (System.nanoTime() - t1) / 1_000_000, e.run);
     }
 
     private static void sinking(Event e, ServerPlayer player, ServerLevel level) {
