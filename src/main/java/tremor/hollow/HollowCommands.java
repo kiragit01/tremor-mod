@@ -106,6 +106,10 @@ public final class HollowCommands {
                         .then(Commands.literal("style")
                                 .then(Commands.literal("web").executes(ctx -> veinStyle(ctx, false)))
                                 .then(Commands.literal("trail").executes(ctx -> veinStyle(ctx, true)))))
+                .then(Commands.literal("entry") // the flesh a player comes into (tests and comparing)
+                        .then(Commands.literal("strands").executes(ctx -> entry(ctx, false, false)))
+                        .then(Commands.literal("pixels").executes(ctx -> entry(ctx, true, false)))
+                        .then(Commands.literal("replay").executes(ctx -> entry(ctx, entryPixels, true))))
                 .then(Commands.literal("tosleeper").executes(ctx -> toSleeper(ctx, 0, 6))
                         .then(Commands.argument("n", IntegerArgumentType.integer(0, 9))
                                 .executes(ctx -> toSleeper(ctx, IntegerArgumentType.getInteger(ctx, "n"), 6))
@@ -138,6 +142,28 @@ public final class HollowCommands {
     /** Whether the old vein is drawn instead of the web; single player only, as {@link #veinFlowsOut}. */
     public static boolean veinTrail() {
         return veinTrail;
+    }
+
+    private static volatile boolean entryPixels;
+    private static volatile int entryReplays;
+
+    /** Whether the flesh a player comes into breaks up into pixels instead of drawing back into strands; as {@link #veinFlowsOut}. */
+    public static boolean entryPixels() {
+        return entryPixels;
+    }
+
+    /** Counts {@code /tremor hollow entry replay}: the client lays the flesh again where the player stands. */
+    public static int entryReplays() {
+        return entryReplays;
+    }
+
+    /** {@code /tremor hollow entry strands|pixels|replay}: how the flesh of the arrival goes; or once more, here. */
+    private static int entry(CommandContext<CommandSourceStack> ctx, boolean pixels, boolean replay) {
+        entryPixels = pixels;
+        entryReplays += replay ? 1 : 0;
+        ctx.getSource().sendSuccess(() -> Component.literal(replay ? "The flesh of the arrival once more, here"
+                : pixels ? "The flesh of the arrival breaks up into pixels" : "The flesh of the arrival draws back into strands"), false);
+        return 1;
     }
 
     /** {@code /tremor hollow vein flow in|out}: the beat's light runs toward the hearts, or out of them. */

@@ -95,6 +95,8 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.HollowPulseFloor::onClientTick);
         game.addListener(tremor.client.hollow.HollowPulseFloor::onRenderLevelStage);
         // After the paths: the vein is traced again from the maps they walked.
+        game.addListener(tremor.client.hollow.HollowEntryFlesh::onClientTick); // before the web: under it
+        game.addListener(tremor.client.hollow.HollowEntryFlesh::onRenderLevelStage);
         game.addListener(tremor.client.hollow.HollowVein::onClientTick);
         game.addListener(tremor.client.hollow.HollowVein::onRenderLevelStage);
         game.addListener(tremor.client.hollow.HollowWeb::onClientTick);
