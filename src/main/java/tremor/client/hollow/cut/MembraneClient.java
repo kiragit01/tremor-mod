@@ -45,13 +45,16 @@ import tremor.network.TremorMembranePayload;
 /**
  * MOCK (with {@code tremor.hollow.cut.Membranes}): the membranes of flesh this client was told of, drawn, and what its
  * player does at them told to the server. A membrane is drawn texel by texel on the world's texel grid, each texel a
- * small slab of the lair's flesh in its own texture's colours (the darker flesh in blotches), a texel thick, across the
- * middle of its cells; where it is cut there is nothing, and the tunnel beyond shows through. The edge of a gap swells
- * out of the sheet both ways as it parts and shows the flesh's lit colours while it is raw (lit a while by its own
- * light, as the web's beat is), dimming as it dries; a healed cut leaves a scar that fades. A blow dents the sheet
- * away from the one who struck and it wobbles back. The vein to cut along ({@link Membrane.Way#VEIN}) is a line of
- * lighter flesh, a light running along it from the cut's end at each beat of the heart, the texel to put the blade to
- * lit.
+ * small slab of the lair's flesh in its own texture's colours, a texel thick, across the middle of its cells: dark
+ * flesh with darker blotches and creases, a ragged thicker band round its rim, and over it strands of the lighter
+ * flesh running in from the rim and forking, as the hollow's web runs over its rock; each beat of the heart sends its
+ * light in along them (the web's own two looks: dim at rest, lit at the full for the beat). Where it is cut there is
+ * nothing, and the tunnel beyond shows through. The edge of a gap swells out of the sheet both ways as it parts and
+ * shows the flesh's lit colours, at their own full light while it is raw and never dark after, so that a cut is seen
+ * in the hollow's dark by its edges; a healed cut leaves a scar that fades. A blow sends a ragged ring of lighter flesh
+ * out over the sheet from where it landed. The vein to cut along ({@link Membrane.Way#VEIN}) is a ridge of the
+ * brighter flesh, the beat's light running along it from the cut's end (the strands lie dim then), its next texels to
+ * put the blade to lit.
  * <p>
  * Attack on a membrane is this class's alone (the game mines nothing there, and no outline is drawn on its cells): the
  * blow and each tick of attack held are told to the server with where the crosshair meets the membrane's plane, the
@@ -76,9 +79,19 @@ public final class MembraneClient {
      * each texel a slab stands out over the one below it and (less) the one to its right on the screen.
      */
     private static final float EMBOSS = 0.2f, EMBOSS_ASIDE = 0.6f, GAP_DEPTH = 1.5f;
-    /** The raw edge of a cut is lit by its own light, at most this much (a block light level). */
-    private static final int RAW_LIGHT = 13;
-    /** A beat's light runs along the vein this fast (texels a tick) and is this long (texels). */
+    /**
+     * The edge of a cut is lit by its own light: at the full while it is raw (as the web's beat is), and never less
+     * than this once it has dried (a block light level), so that a cut shows in the hollow's dark by its edges.
+     */
+    private static final int LIP_LIGHT = 7;
+    /**
+     * The web's strands and the vein to cut along are never darker than this either (block light levels; the hollow's
+     * web keeps a floor too, lower, but it lies on grey rock and these on dark flesh).
+     */
+    private static final int STRAND_LIGHT = 6, VEIN_LIGHT = 9;
+    /** What is lit at the full is seen this much farther through the fog (the hollow's own share for its web's light). */
+    private static final float LIT_REACH = 1.3f;
+    /** A beat's light runs along the vein and the web's strands this fast (texels a tick) and is this long (texels). */
     private static final float BEAT_RUNS = 2.2f, BEAT_LONG = 6;
     /** The beat kicks the aim of one leading a blade along a vein by up to this much on each axis (degrees). */
     private static final float KICK = 2.2f;
@@ -88,7 +101,7 @@ public final class MembraneClient {
     private static final float OFF_EDGE = 10;
 
     /** What a texel of the sheet is of at rest. */
-    private static final byte PLAIN = 0, BLOTCH = 1, CREASED = 2, RIM = 3, SHEATH = 4, VEIN = 5;
+    private static final byte PLAIN = 0, BLOTCH = 1, CREASED = 2, RIM = 3, PALE_RIM = 4, SHEATH = 5, VEIN = 6, STRAND = 7;
 
     private static final class Shown {
         final int id;
@@ -105,8 +118,9 @@ public final class MembraneClient {
          */
         final byte[] kind;
         final float[] rise;
-        final int[] veinAt;
+        final int[] veinAt, strandAt;
         final float[] lo, hi, out;
+        final int salt;
         float slipSeen;
 
         Shown(TremorMembranePayload p, ClientLevel level) {
@@ -119,23 +133,26 @@ public final class MembraneClient {
             cells = p.cells();
             born = p.born();
             flesh = new Membrane(wide, high, cells, p.seed(), Membrane.Way.values()[Mth.clamp(p.way(), 0, 2)], p.look());
-            int w = flesh.w, h = flesh.h, n = w * h, salt = (int) (p.seed() ^ p.seed() >>> 32);
+            int w = flesh.w, h = flesh.h, n = w * h;
+            salt = (int) (p.seed() ^ p.seed() >>> 32);
             kind = new byte[n];
             rise = new float[n];
             veinAt = new int[n];
+            strandAt = new int[n];
             lo = new float[n];
             hi = new float[n];
             out = new float[n];
             for (int i = 0; i < n; i++) {
                 kind[i] = blotch(i % w / 5f, i / w / 5f, salt + 3) > 0.56f ? BLOTCH : PLAIN;
-                veinAt[i] = -1;
-                // Round its rim the flesh is thicker where it holds on to the rock, a ragged band, thickest at the rock.
+                veinAt[i] = strandAt[i] = -1;
+                // Round its rim the flesh is thicker where it holds on to the rock: a ragged band, thickest at the
+                // rock, paler in patches.
                 for (int side = 0; side < 4 && flesh.in(i % w, i / w); side++) {
                     int along = side < 2 ? i / w : i % w, far = flesh.toEdge(i, side);
                     int band = 1 + (int) (2.6f * Membrane.noise(along / 3f, side, salt + 51))
                             + (Membrane.hash(along, side, salt + 52) % 6 == 0 ? 1 : 0);
                     if (far < band) {
-                        kind[i] = RIM;
+                        kind[i] = Membrane.noise(along / 4f, side + 4, salt + 51) > 0.5f ? PALE_RIM : RIM;
                         rise[i] = Math.max(rise[i], 0.35f + 0.3f * (band - far));
                     }
                 }
@@ -160,14 +177,38 @@ public final class MembraneClient {
                     if (u < 0 || v < 0 || u >= w || v >= h || !flesh.in((int) u, (int) v)) {
                         break;
                     }
-                    if (kind[i] != RIM) {
+                    if (kind[i] != RIM && kind[i] != PALE_RIM) {
                         kind[i] = CREASED;
                         rise[i] = -0.22f;
                     }
                 }
             }
-            // The vein: a ridge of lighter flesh, a dimmer sheath along one side of it here and there.
+            // The web: strands of the lighter flesh run in from the rim, bending and forking, as the hollow's web
+            // runs over its rock; they stop short of a vein that is to be cut along.
             int[] vein = flesh.veinTexels();
+            boolean[] byVein = new boolean[n];
+            for (int at : vein) {
+                for (int dv = -2; dv <= 2; dv++) {
+                    for (int du = -2; du <= 2; du++) {
+                        if (flesh.in(at % w + du, at / w + dv)) {
+                            byVein[at + du + dv * w] = true;
+                        }
+                    }
+                }
+            }
+            for (int c = 0, count = flesh.way == Membrane.Way.VEIN ? 4 : 7; c < count; c++) {
+                float u = Membrane.rnd(c, 64, salt) * w, v = Membrane.rnd(c, 65, salt) * h;
+                switch ((c + Membrane.hash(2, 66, salt)) % 4) { // from each side of the rim in turn
+                    case 0 -> u = 0;
+                    case 1 -> v = h - 1;
+                    case 2 -> u = w - 1;
+                    default -> v = 0;
+                }
+                double way = Math.atan2(h * (0.25 + 0.5 * Membrane.rnd(c, 67, salt)) - v,
+                        w * (0.25 + 0.5 * Membrane.rnd(c, 68, salt)) - u);
+                strand(u, v, way, 14 + Membrane.hash(c, 69, salt) % 16, 0, c * 7 + 1, byVein, true);
+            }
+            // The vein: a ridge of lighter flesh, a dimmer sheath along one side of it here and there.
             for (int k = 0; k < vein.length; k++) {
                 int beside = vein[k] + (Membrane.hash(k / 3, 61, salt) % 2 == 0 ? 1 : -w);
                 if (Membrane.hash(k, 62, salt) % 3 != 0 && beside >= 0 && beside % w != 0
@@ -182,6 +223,33 @@ public final class MembraneClient {
                 rise[vein[k]] = 0.45f;
             }
             slipSeen = p.slipAt();
+        }
+
+        /**
+         * A strand of the web from (u, v) the way of {@code way} (radians), {@code length} texels long, its texels
+         * numbered from {@code from} on (a beat's light runs along them in that turn); it forks once.
+         */
+        private void strand(float u, float v, double way, int length, int from, int row, boolean[] byVein,
+                            boolean forks) {
+            int w = flesh.w, h = flesh.h, fork = length / 3 + Membrane.hash(row, 70, salt) % Math.max(1, length / 3);
+            for (int k = 0; k < length * 2; k++) {
+                double bend = way + (Membrane.noise(k * 0.09f, row, salt + 71) - 0.5) * 2.0;
+                u += (float) Math.cos(bend) * 0.5f;
+                v += (float) Math.sin(bend) * 0.5f;
+                if (u < 0 || v < 0 || u >= w || v >= h || !flesh.in((int) u, (int) v) || byVein[(int) u + (int) v * w]) {
+                    return;
+                }
+                int i = (int) u + (int) v * w;
+                if (strandAt[i] < 0) {
+                    strandAt[i] = from + k / 2;
+                    kind[i] = STRAND;
+                    rise[i] = 0.25f;
+                }
+                if (forks && k == fork * 2) {
+                    strand(u, v, bend + (Membrane.hash(row, 72, salt) % 2 == 0 ? 0.9 : -0.9), length * 3 / 5,
+                            from + k / 2, row + 3, byVein, false);
+                }
+            }
         }
 
         boolean same(TremorMembranePayload p) {
@@ -367,10 +435,24 @@ public final class MembraneClient {
                         atlas.getSprite(DIM), atlas.getSprite(RAW), atlas.getSprite(LIT)});
         for (Shown shown : SHOWN.values()) {
             if (shown.level == level && cam.distanceToSqr(Vec3.atCenterOf(shown.corner)) < FAR * FAR) {
-                pen.draw(shown, time);
+                pen.draw(shown, time, false);
             }
         }
         buffers.endBatch(RenderType.solid());
+        // What is lit by its own light (the raw edge of a cut, a beat's light) shows through the fog a little farther
+        // than the rest, as the light of the hollow's web does.
+        float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
+        RenderSystem.setShaderFogStart(fogStart * LIT_REACH);
+        RenderSystem.setShaderFogEnd(fogEnd * LIT_REACH);
+        pen.out = buffers.getBuffer(RenderType.solid());
+        for (Shown shown : SHOWN.values()) {
+            if (shown.level == level && cam.distanceToSqr(Vec3.atCenterOf(shown.corner)) < FAR * FAR) {
+                pen.draw(shown, time, true);
+            }
+        }
+        buffers.endBatch(RenderType.solid());
+        RenderSystem.setShaderFogStart(fogStart);
+        RenderSystem.setShaderFogEnd(fogEnd);
         view.popMatrix();
         RenderSystem.applyModelViewMatrix();
     }
@@ -386,7 +468,7 @@ public final class MembraneClient {
     /** Draws one membrane at a time, texel by texel. */
     private static final class Pen {
         private static final int BASE = 0, DARKER = 1, DARKEST = 2, DIMMER = 3, RAWER = 4, LIGHTEST = 5;
-        final VertexConsumer out;
+        VertexConsumer out;
         final Matrix4f m;
         final Vec3 cam;
         final ClientLevel level;
@@ -403,7 +485,8 @@ public final class MembraneClient {
             this.sprites = sprites;
         }
 
-        void draw(Shown shown, double time) {
+        /** The slabs of {@code shown} that are lit by their own light at the full ({@code own}), or the others. */
+        void draw(Shown shown, double time, boolean own) {
             s = shown;
             Membrane flesh = s.flesh;
             int w = flesh.w, h = flesh.h, n = w * h;
@@ -452,6 +535,8 @@ public final class MembraneClient {
             int[] vein = flesh.veinTexels();
             int cut = flesh.head() < 0 ? -1 : (int) Math.ceil(flesh.head());
             double beat = (time - lastBeat((long) Math.floor(time))) * BEAT_RUNS;
+            boolean led = flesh.way == Membrane.Way.VEIN;
+            float ring = dentAge >= 0 && dentAge < DENT_TICKS ? 1 - dentAge / DENT_TICKS : 0;
             for (int i = 0; i < n; i++) {
                 if (f.open[i]) {
                     continue;
@@ -460,7 +545,7 @@ public final class MembraneClient {
                 int sprite = switch (s.kind[i]) {
                     case BLOTCH, RIM -> DARKER;
                     case CREASED -> DARKEST;
-                    case SHEATH -> DIMMER;
+                    case SHEATH, STRAND, PALE_RIM -> DIMMER;
                     default -> BASE;
                 };
                 int glow = 0;
@@ -469,38 +554,65 @@ public final class MembraneClient {
                     sprite = DIMMER;
                     tone = 0.6f + 0.4f * f.scar[i];
                 }
+                // The web's strands: each beat's light runs in along them from the rim. Where a vein is to be cut
+                // along the light is the vein's alone, and the strands lie dim.
+                if (s.strandAt[i] >= 0) {
+                    double lit = beat - s.strandAt[i];
+                    if (led) {
+                        tone = 0.8f;
+                    } else if (lit >= 0 && lit < BEAT_LONG) {
+                        sprite = lit < BEAT_LONG / 3 ? LIGHTEST : RAWER;
+                        glow = Math.max(STRAND_LIGHT, (int) (15 * (1 - lit / BEAT_LONG)));
+                    } else {
+                        glow = STRAND_LIGHT;
+                    }
+                }
                 if (s.veinAt[i] >= 0 && !flesh.torn()) {
                     int k = flesh.fromEnd() ? vein.length - 1 - s.veinAt[i] : s.veinAt[i];
                     double lit = beat - (k - Math.max(0, cut));
-                    boolean next = cut < 0 ? k == 0 || k == vein.length - 1 : k == cut;
+                    // Where to put the blade: the next texels of the vein lit (not begun: those at either end).
+                    boolean next = cut < 0 ? k < 3 || k >= vein.length - 3 : k >= cut && k < cut + 3;
                     boolean lights = lit >= 0 && lit < BEAT_LONG;
                     sprite = next || lights && lit < BEAT_LONG / 3 ? LIGHTEST : RAWER;
-                    glow = next ? 15 : lights ? (int) (14 * (1 - lit / BEAT_LONG)) : 0;
+                    glow = next ? 15 : Math.max(VEIN_LIGHT, lights ? (int) (15 * (1 - lit / BEAT_LONG)) : 0);
                 }
-                // The edge of a gap: the lit colours of the flesh while it is raw, right at the gap the brightest.
+                // The ring of the blow: a flush of the lighter flesh running out with it, ragged.
+                if (ring > 0 && sprite <= DARKEST) {
+                    float off = Math.abs((float) Math.hypot(u + 0.5f - flesh.dentU(), v + 0.5f - flesh.dentV())
+                            + (Membrane.rnd(u, v, s.salt + 81) - 0.5f) * 1.8f - RING_RUNS * dentAge);
+                    sprite = off < 1.1f && ring > 0.4f ? RAWER : off < 2.6f ? DIMMER : sprite;
+                }
+                // The edge of a gap: the lit colours of the flesh, right at the gap the brightest, at their own full
+                // light while it is raw and never dark after.
+                boolean lip = f.lip[i] > 0.3f;
                 if (f.lip[i] > 0.75f) {
-                    sprite = f.raw[i] > 0.55f ? LIGHTEST : f.raw[i] > 0.2f ? RAWER : DIMMER;
-                    glow = Math.max(glow, Math.round(RAW_LIGHT * f.raw[i]));
-                } else if (f.lip[i] > 0.3f) {
-                    sprite = f.raw[i] > 0.55f ? RAWER : DIMMER;
-                    glow = Math.max(glow, Math.round(RAW_LIGHT * f.raw[i] * 0.7f));
+                    sprite = f.raw[i] > 0.5f ? LIGHTEST : RAWER;
+                    glow = Math.max(glow, Math.max(LIP_LIGHT, Math.round(15 * f.raw[i])));
+                } else if (lip) {
+                    sprite = f.raw[i] > 0.5f ? RAWER : DIMMER;
+                    glow = Math.max(glow, Math.round(12 * f.raw[i]));
                 } else if (f.lip[i] > 0.08f && sprite <= DARKEST) {
                     sprite = DIMMER;
                     tone = 0.8f;
                 }
                 // The shade of its own relief: lighter where it faces up and to the left of the screen, darker where
-                // down and right; a gap next to it counts as a hollow.
+                // down and right; a gap next to it counts as a hollow. The edge of a gap keeps nearly all its colour.
                 float here = s.out[i];
                 float below = v > 0 && flesh.in(u, v - 1) ? s.out[i - w] : here;
                 float above = v < h - 1 && flesh.in(u, v + 1) ? s.out[i + w] : here;
                 float toRight = flesh.in(u + right, v) ? s.out[i + right] : here;
                 float toLeft = flesh.in(u - right, v) ? s.out[i - right] : here;
-                tone *= Mth.clamp(1 + EMBOSS * (below - above + EMBOSS_ASIDE * (toRight - toLeft)), 0.5f, 1.5f);
+                float relief = EMBOSS * (below - above + EMBOSS_ASIDE * (toRight - toLeft));
+                tone *= lip ? Mth.clamp(1 + relief / 2, 0.85f, 1.2f) : Mth.clamp(1 + relief, 0.5f, 1.5f);
                 int packed = light[u / Membrane.PIXELS + v / Membrane.PIXELS * s.wide];
-                if (glow > LightTexture.block(packed)) {
+                if (glow >= 15) {
+                    packed = LightTexture.FULL_BRIGHT;
+                } else if (glow > LightTexture.block(packed)) {
                     packed = LightTexture.pack(glow, LightTexture.sky(packed));
                 }
-                slab(i, u, v, w, h, sprite, tone, packed);
+                if (packed == LightTexture.FULL_BRIGHT == own) {
+                    slab(i, u, v, w, h, sprite, tone, packed);
+                }
             }
         }
 
