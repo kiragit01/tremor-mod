@@ -1,0 +1,69 @@
+# The review's checks of the Depth's runs ending and starting again (proto/review-depth), by the server's log and the
+# action bar's status:
+# A. a run at the hole: built under its black a share a tick ("depth: the route built in N more ticks"), the light only
+#    once it stands whole (the status TUNNELS-less "ROUTE" once the scene plays), its lamp floating beside the start.
+# B. a totem's restart in the tunnels (the totem in the off hand, a killing blow): "a totem saved the player: the
+#    tunnels again", the run's blocks put back first ("run N ... put away in N ticks"), then the run at the hole built
+#    again under the black, the scene again, one lamp floating.
+# C. the first frame skipped by its key (the probe presses it): the route laid at once ("depth: ROUTE").
+# D. a death in the tunnels with no totem: home, the run's blocks put back over ticks, the run over ("is over").
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-depth-check.txt -Ptremor_autotest_timeout=1500
+render 8
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+config spawn.baseChance 0
+config ambush.enabled false
+config trial.realDeath true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor depth autopilot off
+cmd tremor status on
+log --- A. a run at the hole, seed 1
+cmd tremor depth tunnels 1
+waitfor 400 depth: ROUTE
+wait 10
+cmd execute in tremor:depth if entity @e[type=item,tag=tremor_depth_lamp] run say A the lamp floats
+cmd execute in tremor:depth unless entity @e[type=item,tag=tremor_depth_lamp] run say A NO lamp floats
+screenshot A_hole
+log --- B. a totem's restart in the tunnels
+cmd item replace entity @s weapon.offhand with minecraft:totem_of_undying
+cmd tremor depth breathe 200
+cmd tremor depth way 6
+waitfor 100 depth: TUNNELS
+wait 20
+cmd damage @s 200 minecraft:generic
+waitfor 400 depth: ROUTE
+wait 10
+cmd execute in tremor:depth if entity @e[type=item,tag=tremor_depth_lamp] run say B the lamp floats again
+cmd execute in tremor:depth unless entity @e[type=item,tag=tremor_depth_lamp] run say B NO lamp floats
+screenshot B_again
+cmd tremor depth leave
+wait 80
+log --- C. the first frame skipped
+cmd clear @s
+cmd tremor depth enter
+waitfor 200 depth: VOID
+wait 100
+probe skip-press
+waitfor 200 depth: ROUTE
+wait 20
+screenshot C_skipped
+cmd tremor depth leave
+wait 80
+log --- D. a death in the tunnels
+cmd clear @s
+cmd tremor depth tunnels 1
+waitfor 400 depth: ROUTE
+cmd tremor depth way 6
+waitfor 100 depth: TUNNELS
+wait 20
+cmd damage @s 200 minecraft:generic
+wait 100
+cmd tremor depth status
+wait 20
+cmd gamerule sendCommandFeedback true
+quit
