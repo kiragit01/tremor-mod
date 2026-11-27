@@ -104,6 +104,8 @@ class DepthCrossingsTest {
     }
 
     /** For the films and the report: each seed's pockets and crossings, and which are barred on normal. */
+    @org.junit.jupiter.api.Disabled("a tool for the films and the reports, not a test: prints twelve seeds' tunnels and"
+            + " asserts nothing; run it by hand")
     @Test
     void printTheCrossings() {
         for (long seed = 1; seed <= 12; seed++) {
