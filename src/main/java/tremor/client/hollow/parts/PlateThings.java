@@ -30,7 +30,7 @@ final class PlateThings {
     /** What lies in a plate already: of every kind, by its seed. */
     private static final ItemLike[] LYING = {Items.STICK, Items.BONE, Items.DIRT, Items.ROTTEN_FLESH, Items.WOODEN_PICKAXE,
             Items.LEATHER_BOOTS, Items.COBBLESTONE, Items.APPLE, Items.FLINT, Items.COAL, Items.STRING, Items.TORCH};
-    private static final int SUNK = 4;
+    private static final int SUNK = 5;
 
     private PlateThings() {
     }
@@ -50,7 +50,8 @@ final class PlateThings {
             int light = LevelRenderer.getLightColor(level, BlockPos.containing(x, y + 0.1, z));
             Random random = new Random(part.geom().getLong("seed"));
             for (int k = 0; k < SUNK; k++) {
-                double angle = 2 * Math.PI * (k + 0.4 * random.nextDouble()) / SUNK, r = 0.08 + 0.1 * random.nextDouble();
+                // Apart round the mouth, each seen for what it is (close together they read as one heap: 20261127-173745).
+                double angle = 2 * Math.PI * (k + 0.4 * random.nextDouble()) / SUNK, r = 0.17 + 0.12 * random.nextDouble();
                 ItemStack stack = new ItemStack(LYING[random.nextInt(LYING.length)]);
                 thing(pose, buffers, level, stack, x + r * Math.cos(angle) - cam.x, y - cam.y, z + r * Math.sin(angle) - cam.z,
                         random.nextFloat() * 360, 50 + random.nextFloat() * 35, 0.02 + 0.05 * random.nextDouble(), light, k);
@@ -76,7 +77,7 @@ final class PlateThings {
         pose.translate(x, y + up, z);
         pose.mulPose(Axis.YP.rotationDegrees(yaw));
         pose.mulPose(Axis.XP.rotationDegrees(tip));
-        pose.scale(0.42f, 0.42f, 0.42f);
+        pose.scale(0.36f, 0.36f, 0.36f);
         Minecraft.getInstance().getItemRenderer().renderStatic(stack, ItemDisplayContext.FIXED, light,
                 OverlayTexture.NO_OVERLAY, pose, buffers, level, seed);
         pose.popPose();
