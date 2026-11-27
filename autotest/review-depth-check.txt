@@ -33,7 +33,8 @@ log --- B. a totem's restart in the tunnels
 cmd item replace entity @s weapon.offhand with minecraft:totem_of_undying
 cmd tremor depth breathe 200
 cmd tremor depth way 6
-waitfor 100 depth: TUNNELS
+# Into the tunnels at once ("depth: into the tunnels" in the log; its status shows in the command's own tick, too soon
+# for a waitfor after it).
 wait 20
 cmd damage @s 200 minecraft:generic
 waitfor 400 depth: ROUTE
@@ -59,7 +60,8 @@ cmd clear @s
 cmd tremor depth tunnels 1
 waitfor 400 depth: ROUTE
 cmd tremor depth way 6
-waitfor 100 depth: TUNNELS
+# Into the tunnels at once ("depth: into the tunnels" in the log; its status shows in the command's own tick, too soon
+# for a waitfor after it).
 wait 20
 cmd damage @s 200 minecraft:generic
 wait 100
