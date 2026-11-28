@@ -15,7 +15,7 @@ import tremor.hollow.parts.PartRules;
  * The ear of events 3 and 4 (the draft, 2026-11-27: the senses): a drum on the floor of the way (the owner's pick,
  * 2026-11-28: a pale membrane in a frame of flesh; {@link tremor.block.HollowEarBlock}, drawn by the clients), a web
  * cord ({@link HollowPart#EAR}) running from under it to what it sets off. It hears only the player's noise within
- * {@value #HEAR} blocks, never a sneaking step; hearing, it clicks, rings run over its membrane and a signal runs
+ * {@value #HEAR} blocks, never a sneaking step; hearing, it twitches wetly, rings run over its floor and a signal runs
  * along its cord. Breaking its block kills it: its cord withers from it. Server thread.
  */
 final class Ear {
@@ -83,8 +83,10 @@ final class Ear {
         if (loudness <= 0 || now < deafUntil || !alive(level) || at.distanceTo(Vec3.atCenterOf(block)) > HEAR) {
             return false;
         }
-        level.playSound(null, block, SoundEvents.SCULK_CLICKING, SoundSource.HOSTILE, 1.0f,
-                0.8f + 0.2f * level.random.nextFloat());
+        // A wet twitch of flesh, low, as the doors' sounds are (the owner, 2026-11-28, of the sculk sensor's clicks:
+        // «звук получается как у скалка и надо бы наверное другой»).
+        level.playSound(null, block, SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.0f,
+                0.6f + 0.1f * level.random.nextFloat());
         activeUntil = now + ACTIVE;
         deafUntil = now + ACTIVE + DEAF;
         cord.mark(true);
@@ -99,7 +101,7 @@ final class Ear {
         if (activeUntil != Long.MIN_VALUE && now >= activeUntil) {
             activeUntil = Long.MIN_VALUE;
             if (level.getBlockState(block).is(EAR.get())) {
-                level.playSound(null, block, SoundEvents.SCULK_CLICKING_STOP, SoundSource.HOSTILE, 1.0f, 0.9f);
+                level.playSound(null, block, SoundEvents.SLIME_BLOCK_STEP, SoundSource.HOSTILE, 0.8f, 0.6f);
             }
         }
         if (!cord.gone() && !level.getBlockState(block).is(EAR.get())) {
