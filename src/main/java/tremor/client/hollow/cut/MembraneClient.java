@@ -392,6 +392,22 @@ public final class MembraneClient {
         return best;
     }
 
+    /**
+     * The membranes shown in {@code level} as still patches of the hollow's ground ({@code HollowStill}): {x, y, z, r}
+     * of each, its middle and half its size and {@code past} more.
+     */
+    public static List<double[]> patches(ClientLevel level, double past) {
+        List<double[]> found = new java.util.ArrayList<>();
+        for (Shown s : SHOWN.values()) {
+            if (s.level == level) {
+                double along = s.wide / 2.0, up = s.high / 2.0;
+                found.add(new double[]{s.corner.getX() + (s.alongX ? along : 0.5), s.corner.getY() + up,
+                        s.corner.getZ() + (s.alongX ? 0.5 : along), Math.max(along, up) + past});
+            }
+        }
+        return found;
+    }
+
     /** Whether the crosshair rests on a membrane first (the autotest's held attack mines nothing behind it). */
     public static boolean aimed() {
         return aim(Minecraft.getInstance(), 1.0F) != null;

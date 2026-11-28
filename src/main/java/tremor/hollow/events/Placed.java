@@ -114,6 +114,11 @@ abstract class Placed {
         geom.putLong("seed", seed);
         HollowPart plug = add(level, HollowPart.PLUG, FLESH, geom, tremor.hollow.parts.HollowParts.middle(cells));
         answer = tremor.hollow.parts.HollowParts.middle(cells);
+        for (int i = 0; i + 2 < cells.length; i += 3) { // no moving wall takes or leaves the rock its blocks come out of
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                held.add(BlockPos.asLong(cells[i] + side.getStepX(), cells[i + 1] + side.getStepY(), cells[i + 2] + side.getStepZ()));
+            }
+        }
         return plug;
     }
 
