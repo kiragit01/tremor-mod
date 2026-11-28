@@ -293,6 +293,20 @@ The node you carry out of a lair is a trap for creatures. It works with a thumpe
 - A node holds 8. The fuller, the faster it beats, oil and cracks creep over the ground around it, and a comparator reads how full it is. Overfull, it bursts.
 - Broken, it lets out everything it holds, and they come out angry. Silk Touch digs it out whole, with them inside. Carry a nearly full one and it hums, and creatures hear whoever carries it; die with it and it bursts right there.
 
+## The mod's blocks
+
+Besides the geophone, the thumper and the node (above), these are the blocks you'll run into. None of them is crafted.
+
+- Heart Node: the hollow's heart. Breaking it is the victory; anywhere else it's just a block.
+- Mire: the hollow's soft ground, mud you sink into that holds you like a weak cobweb.
+- Quicksand: the ground of an ambush. It looks like the block it was, and gives way and holds the same way.
+- Rubble Cache: rubble with things in it, on a crater's bottom and in a lair's pockets. It breaks like gravel (a shovel is faster) and spills what it holds; it doesn't fall, pistons don't move it, and one open to the air glints faintly now and then.
+- Oil, Oil Bed, Oil Mass: the creature's black oil, in its pools, the wasteland and the Depth. A shallow pool is slow to wade and quick to cross hopping.
+- Oiled Stone: rock soaked in oil, in lairs. Steps on it thud wetly.
+- Wasteland Ground (pale, soaked, wet, dried) and its layers: the wasteland's ground.
+- Lair Vein and Lair Heart: the creature's flesh grown into the stone round a lair's heart, flashing with every beat, and the heart itself. The heart can't be broken or carried off, only touched; at the raid's end it comes loose as the node.
+- Hollow Ear and Hollow Veil: the ear on the hollow's floor (break it and it dies) and the wall of flesh in front of a twin heart (break it by hand).
+
 ## Advancements
 
 15 of them, in a tab of their own. Their descriptions are hints too. What gives each:
