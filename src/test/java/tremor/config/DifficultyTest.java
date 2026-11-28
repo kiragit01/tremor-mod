@@ -48,4 +48,13 @@ class DifficultyTest {
         assertEquals(1, Difficulty.NIGHTMARE.ambushChance(0.8), 1e-12, "a chance stays a chance");
         assertEquals(0, Difficulty.HARD.hollowSeconds(0), 1e-12, "no limit stays no limit");
     }
+
+    @Test
+    void gameLevel() {
+        assertEquals(1, Difficulty.CALM.gameLevel(2));
+        assertEquals(2, Difficulty.NORMAL.gameLevel(3));
+        assertEquals(3, Difficulty.HARD.gameLevel(1));
+        assertEquals(3, Difficulty.NIGHTMARE.gameLevel(1));
+        assertEquals(0, Difficulty.HARD.gameLevel(0));
+    }
 }

@@ -80,7 +80,7 @@ final class DepthPilot {
         }
         modeTicks++;
         Options o = mc.options;
-        int difficulty = mc.level.getDifficulty().getId();
+        int difficulty = DepthClient.legs(); // the server's word: the mod's difficulty as the game's
         DepthAct act = DepthAct.of(difficulty);
         ChasePace.Tuning tuning = DepthAct.pace(difficulty);
         boolean slow = oil.slow();
