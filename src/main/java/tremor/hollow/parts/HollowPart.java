@@ -314,9 +314,11 @@ public final class HollowPart extends Entity {
                 AABB cell = new AABB(cells[i], cells[i + 1], cells[i + 2], cells[i] + 1, cells[i + 1] + 1, cells[i + 2] + 1);
                 box = box == null ? cell : box.minmax(cell);
             }
-            // As thick as it is drawn, in the middle of its cells along the way.
-            return box == null ? super.makeBoundingBox() : box.deflate(Math.abs(SurfacePath.DX[way]) * PartRules.PLUG_THIN,
-                    0, Math.abs(SurfacePath.DZ[way]) * PartRules.PLUG_THIN);
+            // Along the way, as far as its blocks reach and the camera's near plane past them: the eye of one pressed
+            // against it stays outside (a veil of small blocks with its own blocks behind it: as thick as it is drawn).
+            double out = geom.getBoolean("veil") ? -PartRules.PLUG_THIN : PartRules.PLUG_HALF - 0.5;
+            return box == null ? super.makeBoundingBox() : box.inflate(Math.abs(SurfacePath.DX[way]) * out, 0,
+                    Math.abs(SurfacePath.DZ[way]) * out);
         }
         if (kind() == BUD && geom.contains("face")) {
             int side = SurfacePath.side(geom.getLong("face"));
