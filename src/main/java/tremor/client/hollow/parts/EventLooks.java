@@ -513,7 +513,7 @@ final class EventLooks {
             dead = smooth((t - 60) / 60);
         } else if (part.since()) {
             double t = part.sinceHit(now);
-            shut = smooth(t / 2) * (1 - smooth((t - tremor.hollow.events.BiteRules.TRAP_REST_TICKS + 22) / 20));
+            shut = smooth(t / 2) * (1 - smooth((t - tremor.hollow.events.BiteRules.TRAP_OPENS_TICKS) / 20));
             bit = t < 8;
         }
         Random random = new Random(seed ^ 0x54524150L);
