@@ -52,6 +52,8 @@ public final class HollowFog {
     private static float lastFar = 5;
     /** A pack's dark of blindness 1 ends about here (blocks): Complementary's is 89 % at 5 / blindness. */
     private static final float PACK_BLIND_FAR = 5;
+    /** The night vision given on the client under a pack in the hollow (this very instance: only it is taken away). */
+    private static net.minecraft.world.effect.MobEffectInstance packLight;
 
     private HollowFog() {
     }
@@ -61,15 +63,41 @@ public final class HollowFog {
      * reads none of this fog, and Iris gives it as the effect's ticks left / 20: so before each frame the client's copy
      * of it is shortened to end the pack's dark where this fog ends, and standing still and the light of the way out
      * open it as they open the fog without a pack. The server's effect is untouched; nothing changes without a pack.
+     * <p>
+     * A pack does not read the hollow's own dim light either (its dimension's ambient light), so within the fog it was
+     * nearly black: the client is given night vision there, the one light Iris tells a pack of (Complementary lifts its
+     * least light by it), which shows the hollow about as lit as without a pack. A night vision of the player's own is
+     * left alone, and the given one is taken away on the way out or when the pack is switched off.
      */
     public static void onRenderFrame(net.neoforged.neoforge.client.event.RenderFrameEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!tremor.client.render.ShaderPack.active() || !inFog(mc) || !tremor.hollow.HollowDigging.ownBlindness(mc.player)) {
+        LocalPlayer player = mc.player;
+        if (player == null) {
+            packLight = null;
+            return;
+        }
+        boolean pack = tremor.client.render.ShaderPack.active() && inFog(mc);
+        if (!pack && packLight == null) {
+            return;
+        }
+        var sight = player.getEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
+        if (pack && (sight == null || sight == packLight)) {
+            // Longer than the 10 s under which night vision flickers out.
+            packLight = new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.NIGHT_VISION,
+                    1000, 0, true, false, false);
+            player.getActiveEffectsMap().put(net.minecraft.world.effect.MobEffects.NIGHT_VISION, packLight);
+        } else if (!pack) {
+            if (sight != null && sight == packLight) {
+                player.getActiveEffectsMap().remove(net.minecraft.world.effect.MobEffects.NIGHT_VISION);
+            }
+            packLight = null;
+        }
+        if (!pack || !tremor.hollow.HollowDigging.ownBlindness(player)) {
             return;
         }
         // Whole ticks only: the pack's dark moves in steps of 1/20 as the fog opens.
         int ticks = Math.max(1, Math.min(20, Math.round(20 * PACK_BLIND_FAR / lastFar)));
-        mc.player.getActiveEffectsMap().put(net.minecraft.world.effect.MobEffects.BLINDNESS,
+        player.getActiveEffectsMap().put(net.minecraft.world.effect.MobEffects.BLINDNESS,
                 new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, ticks,
                         0, true, false, false));
     }
