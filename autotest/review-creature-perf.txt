@@ -1,0 +1,160 @@
+# The creature's cost for the review (proto/review-creature): frame times (FPS) and the integrated server's whole
+# ticks over each window, no frame captures in the windows (they skew the frame time); /tremor info after each gives
+# the nearest tremor's own tick cost. Run alone on the machine (mc-client.sh exclusive), on a world of its own made
+# anew every run:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-creature-perf.txt -Ptremor_autotest_timeout=1500 -Ptremor_autotest_world=review-creature -Ptremor_autotest_fresh=true
+# All on one flat field (stone, grass at y 200, air above), forceloaded:
+# A. a tremor hunting the player: spawned 20 blocks behind, the player jumps to be heard and sprints away across the
+#    field, seen from in front of the player (the tremor behind them).
+# B. eight tremors at once, minds on, hunting over the field; the player a spectator above (not prey).
+# C. two tremors joining into one (/tremor merge), seen from the side.
+# D. a tremor gnawing through a cobblestone wall to the player jumping inside a closed hut.
+# E. the thumper knocking, three tremors 40 blocks off coming to it; the player a spectator above.
+# An Awakening with its hill, a big crater and 16 hills: review-core-perf.txt.
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+hud off
+fps 260
+cmd tp @s 1100.5 270.0 1060.5 0 55
+wait 40
+waitchunks
+cmd forceload add 1020 1020 1180 1180
+wait 60
+waitchunks
+cmd fill 1020 190 1020 1180 199 1180 minecraft:stone
+cmd fill 1020 200 1020 1180 200 1180 minecraft:grass_block
+cmd fill 1020 201 1020 1180 240 1180 minecraft:air
+cmd fill 1020 241 1020 1180 280 1180 minecraft:air
+cmd kill @e[type=minecraft:item]
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.maxEntities 64
+config spawn.distanceBetween 0
+config spawn.giveWayDistance 0
+config awakening.buildupSeconds 600
+config awakening.craterRadius 0
+config awakening.lethal false
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+wait 40
+bench empty 100
+log --- A. a tremor hunting the player across the field
+cmd tp @s 1050.5 201.0 1100.5 -90 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 1030 200 1100
+cmd execute positioned 1030 201 1100 run tremor stage hunting
+wait 10
+hold jump 20
+view front
+press forward+sprint
+bench A-hunt 200
+release
+cmd gamerule sendCommandFeedback true
+cmd tremor info
+cmd gamerule sendCommandFeedback false
+view first
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+wait 40
+log --- B. eight tremors hunting at once
+cmd tp @s 1100.5 270.0 1060.5 0 55
+cmd tremor spawn 1050 200 1060 add
+cmd execute positioned 1050 201 1060 run tremor stage hunting
+cmd tremor spawn 1080 200 1060 add
+cmd execute positioned 1080 201 1060 run tremor stage hunting
+cmd tremor spawn 1110 200 1060 add
+cmd execute positioned 1110 201 1060 run tremor stage hunting
+cmd tremor spawn 1140 200 1060 add
+cmd execute positioned 1140 201 1060 run tremor stage hunting
+cmd tremor spawn 1050 200 1110 add
+cmd execute positioned 1050 201 1110 run tremor stage hunting
+cmd tremor spawn 1080 200 1110 add
+cmd execute positioned 1080 201 1110 run tremor stage hunting
+cmd tremor spawn 1110 200 1110 add
+cmd execute positioned 1110 201 1110 run tremor stage hunting
+cmd tremor spawn 1140 200 1110 add
+cmd execute positioned 1140 201 1110 run tremor stage hunting
+wait 100
+bench B-eight 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1080 201 1060 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+wait 40
+log --- C. two tremors joining
+cmd tremor spawn 1092 200 1080 add
+cmd tremor spawn 1108 200 1080 add
+cmd execute positioned 1092 201 1080 run tremor ai off
+cmd execute positioned 1092 201 1080 run tremor stage hunting
+cmd execute positioned 1092 201 1080 run tremor hold on
+cmd execute positioned 1108 201 1080 run tremor ai off
+cmd execute positioned 1108 201 1080 run tremor stage hunting
+cmd execute positioned 1108 201 1080 run tremor hold on
+cmd tp @s 1100.5 202.5 1090.5 180 6
+wait 60
+cmd execute positioned 1100 201 1080 run tremor merge
+bench C-merge 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1100 201 1080 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+wait 40
+log --- D. a tremor gnawing through a wall to the player
+cmd fill 1128 201 1100 1134 210 1106 minecraft:cobblestone
+cmd fill 1129 201 1101 1133 204 1105 minecraft:air
+cmd tp @s 1131.5 201.0 1102.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 1131 200 1092
+cmd execute positioned 1131 201 1092 run tremor stage hunting
+cmd execute positioned 1131 201 1092 run tremor hold on
+wait 10
+hold jump 30
+view back
+wait 100
+press jump
+bench D-gnaw 200
+release
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1131 201 1092 run tremor info
+cmd gamerule sendCommandFeedback false
+view first
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+cmd fill 1128 201 1100 1134 210 1106 minecraft:air
+cmd kill @e[type=minecraft:item]
+wait 40
+log --- E. the thumper calling three tremors from 40 blocks
+cmd tp @s 1100.5 225.0 1115.5 0 45
+cmd setblock 1100 201 1140 tremor:thumper
+cmd tremor spawn 1060 200 1140 add
+cmd tremor spawn 1140 200 1140 add
+cmd tremor spawn 1100 200 1176 add
+wait 20
+cmd setblock 1101 201 1140 minecraft:redstone_block
+wait 100
+bench E-thumper 200
+cmd gamerule sendCommandFeedback true
+cmd execute positioned 1100 201 1140 run tremor info
+cmd gamerule sendCommandFeedback false
+cmd setblock 1101 201 1140 minecraft:air
+cmd setblock 1100 201 1140 minecraft:air
+cmd tremor despawn all
+cmd forceload remove 1020 1020 1180 1180
+wait 20
+quit
