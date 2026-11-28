@@ -30,6 +30,12 @@ public final class TwinWays {
      * 0.6: 0.9 s by hand, and the stop before it).
      */
     public static final double PACE = 4.3, BREAK = 3.75, SLACK = 2.5, VEIL = 2;
+    /**
+     * The way round takes this much more (seconds): its turns in a passage a block wide, off the way, aside, on, back
+     * in and on again, half a second or so each, and the look down to the twin on its floor (its film, 2026-11-28: the
+     * walk round did not reach the twin before the count ran out).
+     */
+    public static final double TURNS = 3;
 
 
     private TwinWays() {
@@ -56,9 +62,9 @@ public final class TwinWays {
      * {@code dug}: made air; {@code veil}: the veil's blocks; {@code twin}: where the twin stands; {@code from}: the
      * side of the twin its cord comes to (0 back toward the mouth, 1 aside); {@code box}: the rock that must be whole
      * for it, forward 1 to {@code box[0]}, aside {@code box[1]} to {@code box[2]}; {@code steps}: the walk from the
-     * mouth to where the twin is struck.
+     * mouth to where the twin is struck; {@code walk}: the cells of that walk past the mouth, in order.
      */
-    public record Plan(List<int[]> dug, List<int[]> veil, int[] twin, int[] box, int steps) {
+    public record Plan(List<int[]> dug, List<int[]> veil, int[] twin, int[] box, int steps, List<int[]> walk) {
     }
 
     /** The plan of {@code way} (not {@link Way#APART}), a tunnel {@code length} cells long. Plain. */
@@ -68,14 +74,18 @@ public final class TwinWays {
             case WALL -> {
                 veil.add(new int[]{1, 0, 0});
                 veil.add(new int[]{1, 0, 1});
-                return new Plan(dug, veil, new int[]{2, 0, 1}, new int[]{3, -1, 1}, 1);
+                return new Plan(dug, veil, new int[]{2, 0, 1}, new int[]{3, -1, 1}, 1, List.of());
             }
             case TUNNEL -> {
                 for (int f = 1; f <= length; f++) {
                     dug.add(new int[]{f, 0, 0});
                     dug.add(new int[]{f, 0, 1});
                 }
-                return new Plan(dug, veil, new int[]{length + 1, 0, 1}, new int[]{length + 2, -1, 1}, length);
+                List<int[]> walk = new ArrayList<>();
+                for (int f = 1; f <= length; f++) {
+                    walk.add(new int[]{f, 0, 0});
+                }
+                return new Plan(dug, veil, new int[]{length + 1, 0, 1}, new int[]{length + 2, -1, 1}, length, walk);
             }
             default -> {
                 // In one cell; the block at the second, open over it at the height of the eyes; past it the tunnel,
@@ -93,7 +103,12 @@ public final class TwinWays {
                         dug.add(new int[]{f, 0, up});
                     }
                 }
-                return new Plan(dug, veil, new int[]{end, 0, 0}, new int[]{end + 1, -1, 3}, ROUND_STEPS);
+                List<int[]> walk = new ArrayList<>(List.of(new int[]{1, 0, 0}, new int[]{1, 1, 0}, new int[]{1, 2, 0},
+                        new int[]{2, 2, 0}, new int[]{3, 2, 0}, new int[]{4, 2, 0}, new int[]{4, 1, 0}));
+                for (int f = 4; f < end; f++) {
+                    walk.add(new int[]{f, 0, 0});
+                }
+                return new Plan(dug, veil, new int[]{end, 0, 0}, new int[]{end + 1, -1, 3}, ROUND_STEPS, walk);
             }
         }
     }

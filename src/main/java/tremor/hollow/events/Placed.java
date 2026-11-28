@@ -43,6 +43,9 @@ abstract class Placed {
     /** More points the films face by name ({@code /tremor hollow events face <n> <name>}): a root, an edge... */
     final java.util.Map<String, Vec3> points = new java.util.LinkedHashMap<>();
 
+    /** Test only: the cells of a dug way past its mouth (the answer's step) to where its piece is struck, in order. */
+    List<Vec3> walk = List.of();
+
     /** The step of its way each named point is by (a point not named here: the answer's step). */
     final java.util.Map<String, Integer> steps = new java.util.HashMap<>();
 

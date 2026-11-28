@@ -110,6 +110,8 @@ public final class HollowEvents {
                             return say(ctx, events == null || w >= events.ways.size() ? "No way " + (w + 1)
                                     : Walkthrough.start(player, events, w + 1, events.ways.get(w), events.hearts.get(w)));
                         })))
+                .then(net.minecraft.commands.Commands.literal("walkway").then(net.minecraft.commands.Commands.argument("n", n)
+                        .executes(ctx -> say(ctx, walkWay(ctx)))))
                 .then(net.minecraft.commands.Commands.literal("glideto").then(net.minecraft.commands.Commands.argument("n", n)
                         .then(net.minecraft.commands.Commands.argument("point", name)
                                 .then(net.minecraft.commands.Commands.argument("back",
@@ -248,6 +250,42 @@ public final class HollowEvents {
         }
         GLIDES.put(player.getUUID(), new Glide(points, new double[]{0}));
         return "Gliding from step " + from + " to step " + to + " of event " + aim[2];
+    }
+
+    /**
+     * {@code events walkway <n>}: glides the player at a walk's pace from the step of the event's way nearest them back
+     * to its answer's step (the mouth of a dug way) and on along the dug way to where its piece is struck (the twins'
+     * way round: does a walk reach the twin within the count). Test only.
+     */
+    private static String walkWay(com.mojang.brigadier.context.CommandContext<net.minecraft.commands.CommandSourceStack> ctx)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        HollowEvents events = of(player);
+        int n = com.mojang.brigadier.arguments.IntegerArgumentType.getInteger(ctx, "n");
+        if (events == null || n > events.placed.size() || events.placed.get(n - 1).walk.isEmpty()) {
+            return "No dug way to walk for event " + n;
+        }
+        Placed event = events.placed.get(n - 1);
+        int from = 0;
+        for (int i = 0; i < event.path.size(); i++) {
+            if (event.path.get(i).distToCenterSqr(player.position()) < event.path.get(from).distToCenterSqr(player.position())) {
+                from = i;
+            }
+        }
+        List<Vec3> points = new ArrayList<>();
+        points.add(player.position());
+        for (int i = from; from <= event.answerStep ? i <= event.answerStep : i >= event.answerStep;
+             i += from <= event.answerStep ? 1 : -1) {
+            points.add(Vec3.atBottomCenterOf(event.path.get(i)));
+        }
+        points.addAll(event.walk);
+        double length = 0;
+        for (int i = 0; i + 1 < points.size(); i++) {
+            length += points.get(i).distanceTo(points.get(i + 1));
+        }
+        GLIDES.put(player.getUUID(), new Glide(points, new double[]{0}));
+        return String.format(Locale.ROOT, "Walking %.1f blocks (%d ticks at a walk) to where event %d's piece is struck",
+                length, (int) Math.ceil(length / GLIDE_PACE), n);
     }
 
     /** A film's glide along a way: its points, and how far along them it has come (blocks). */

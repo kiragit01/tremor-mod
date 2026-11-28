@@ -1,0 +1,162 @@
+# proto/hollowfix4: the round-four films' problems. 1: the black screen is the game's own look from inside a block: the
+# player's box 0.07 into a wall (where the films' back-steps put it) and 0.3 off it (as close as a walk stands), on the
+# surface; then the throat's cell before it and the films' place. 2: the knot's ticks on normal difficulty (the test
+# world is peaceful, where a small one's bite is 0). 3: the twins' way round, the heart and the twin broken by hand and
+# the walk round at a walk. 4: the grip's boils burst, the freed heart broken by hand, the vines where it stood.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowfix4.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud off
+sounds on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+log --- 1. a corridor of stone a block wide
+cmd tp @s ~ ~ ~ 0 0
+cmd fill ~-3 ~ ~-1 ~3 ~4 ~6 minecraft:air
+cmd fill ~-1 ~-1 ~-1 ~1 ~-1 ~6 minecraft:stone
+cmd fill ~-1 ~ ~-1 ~-1 ~2 ~6 minecraft:stone
+cmd fill ~1 ~ ~-1 ~1 ~2 ~6 minecraft:stone
+cmd fill ~-1 ~3 ~-1 ~1 ~3 ~6 minecraft:stone
+wait 20
+log --- b1: the box 0.07 into the wall (a teleport skips the walls)
+cmd execute align xyz run tp @s ~0.23 ~ ~0.5 0 0
+wait 30
+screenshot b1_box_into_wall
+cmd data get entity @s Pos
+log --- b2: 0.3 off the wall, as a walk stands against it
+cmd execute align xyz run tp @s ~0.3 ~ ~0.5 0 0
+wait 30
+screenshot b2_as_walked
+hold left 10
+wait 10
+screenshot b3_walked_against_the_wall
+cmd data get entity @s Pos
+cmd difficulty normal
+cmd effect give @s minecraft:resistance 900 1 true
+cmd effect give @s minecraft:regeneration 900 1 true
+cmd tremor hollow events force throat knot
+log --- hollow 1: the throat and the knot, on normal difficulty
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+log --- b4: the cell before the throat
+cmd tremor hollow events go 1 answer 1
+cmd tremor hollow events face 1 answer
+wait 40
+screenshot b4_cell_before_throat
+cmd data get entity @s Pos
+log --- b5: backed off toward its middle as the films did
+cmd execute as @s at @s rotated ~ 0 if block ^ ^ ^-0.7 #minecraft:air if block ^ ^1 ^-0.7 #minecraft:air run tp @s ^ ^ ^-0.2
+cmd execute as @s at @s rotated ~ 0 if block ^ ^ ^-0.7 #minecraft:air if block ^ ^1 ^-0.7 #minecraft:air run tp @s ^ ^ ^-0.2
+cmd execute as @s at @s rotated ~ 0 if block ^ ^ ^-0.7 #minecraft:air if block ^ ^1 ^-0.7 #minecraft:air run tp @s ^ ^ ^-0.2
+cmd execute as @s at @s rotated ~ 0 if block ^ ^ ^-0.7 #minecraft:air if block ^ ^1 ^-0.7 #minecraft:air run tp @s ^ ^ ^-0.2
+cmd execute as @s at @s rotated ~ 0 if block ^ ^ ^-0.7 #minecraft:air if block ^ ^1 ^-0.7 #minecraft:air run tp @s ^ ^ ^-0.2
+cmd execute as @s at @s rotated ~ 0 if block ^ ^ ^-0.7 #minecraft:air if block ^ ^1 ^-0.7 #minecraft:air run tp @s ^ ^ ^-0.2
+cmd tremor hollow events face 1 answer
+wait 30
+screenshot b5_films_place
+cmd data get entity @s Pos
+log --- 2. the knot heard: its ticks come up and bite
+cmd tremor hollow events go 2 sense 1
+cmd tremor hollow events face 2 answer
+wait 40
+hold jump 2
+wait 220
+cmd tremor hollow events
+cmd difficulty peaceful
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect give @s minecraft:instant_health 1 4 true
+cmd tremor hollow events twins round
+cmd tremor hollow events force twins grip
+log --- hollow 2: the twins' way round and the grip
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow events
+wait 60
+waitchunks
+log --- 3. the twins: the heart broken by hand, the walk round, the twin broken by hand
+cmd tremor hollow events go 1 sense 0
+cmd tremor hollow events face 1 sense
+wait 20
+hold attack 110
+cmd tremor hollow events walkway 1
+wait 70
+cmd tremor hollow events face 1 answer
+wait 6
+screenshot w1_at_the_twin
+hold attack 110
+wait 20
+cmd tremor hollow events
+log --- 4. the grip: its boils burst, the freed heart broken, the vines
+cmd tremor hollow events glideto 2 boil1 0
+wait 50
+cmd tremor hollow events face 2 boil1
+wait 4
+hold attack 2
+wait 12
+hold attack 2
+wait 12
+hold attack 2
+wait 20
+cmd tremor hollow events glideto 2 boil2 0
+wait 50
+cmd tremor hollow events face 2 boil2
+wait 4
+hold attack 2
+wait 12
+hold attack 2
+wait 12
+hold attack 2
+wait 20
+cmd tremor hollow events glideto 2 boil3 0
+wait 50
+cmd tremor hollow events face 2 boil3
+wait 4
+hold attack 2
+wait 12
+hold attack 2
+wait 12
+hold attack 2
+wait 60
+cmd tremor hollow events
+cmd tremor hollow events go 2 answer 0
+cmd tremor hollow events face 2 answer
+wait 20
+screenshot g1_heart_free
+hold attack 110
+wait 30
+screenshot g2_vines
+wait 80
+screenshot g3_vines_later
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60

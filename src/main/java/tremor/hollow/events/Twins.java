@@ -99,7 +99,7 @@ final class Twins extends Placed {
                         continue;
                     }
                     Direction toward = Direction.getNearest(-dx, 0, -dz);
-                    Twins event = twin(ways, w, heart, at, Ways.face(heart, toward.getOpposite()), Ways.face(at, toward),
+                    Twins event = twin(ways, w, heart, at, Ways.face(heart, toward.getOpposite()), Ways.face(at, toward), 0,
                             0, 0, Map.of(), List.of(), "beside", addHeart);
                     if (event != null) {
                         return event;
@@ -149,7 +149,7 @@ final class Twins extends Placed {
                         set.put(beside, Blocks.AIR.defaultBlockState());
                     }
                 }
-                Twins event = twin(ways, w, heart, at, front, host, back, back, set, List.of(), "in the wall " + back
+                Twins event = twin(ways, w, heart, at, front, host, 0, back, back, set, List.of(), "in the wall " + back
                         + " steps of the way from", addHeart);
                 if (event != null) {
                     return event;
@@ -189,7 +189,8 @@ final class Twins extends Placed {
                     List<BlockPos> veil = plan.veil().stream().map(c -> cell(mouth, on, aside, c)).toList();
                     veil.forEach(c -> set.put(c, TremorBlocks.HOLLOW_VEIL.get().defaultBlockState()));
                     BlockPos at = cell(mouth, on, aside, plan.twin());
-                    Twins event = twin(ways, w, heart, at, front, Ways.face(at, on.getOpposite()), back,
+                    Twins event = twin(ways, w, heart, at, front, Ways.face(at, on.getOpposite()),
+                            way == TwinWays.Way.ROUND ? (int) TwinWays.TURNS : 0, back,
                             back + plan.steps(), set, veil, way.name().toLowerCase(java.util.Locale.ROOT) + ", "
                                     + plan.steps() + " steps off the way " + back + " steps from", addHeart);
                     if (event != null) {
@@ -210,6 +211,8 @@ final class Twins extends Placed {
                             event.veilCells = veil;
                         }
                         event.points.put("mouth", Vec3.atBottomCenterOf(mouth).add(0, 1.4, 0));
+                        event.walk = plan.walk().stream().map(c -> Vec3.atBottomCenterOf(cell(mouth, on, aside, c))).toList();
+                        event.points.put("face", Ways.off(Ways.face(at, on.getOpposite()), 0.05)); // its face toward its way
                         return event;
                     }
                 }
@@ -248,7 +251,7 @@ final class Twins extends Placed {
      * {@code steps} of walking from it, a cord from the heart's face {@code from} to the twin's {@code to}; the blocks
      * of {@code set} are set first (what is dug, the veil); null (and nothing changed) if no cord finds its way.
      */
-    private static Twins twin(Ways ways, int w, BlockPos heart, BlockPos at, long from, long to, int back, int steps,
+    private static Twins twin(Ways ways, int w, BlockPos heart, BlockPos at, long from, long to, int more, int back, int steps,
                               Map<BlockPos, BlockState> set, List<BlockPos> veil, String how, Consumer<BlockPos> addHeart) {
         ServerLevel level = ways.level;
         List<BlockPos> path = ways.path(w);
@@ -274,7 +277,7 @@ final class Twins extends Placed {
         event.one = heart;
         event.two = at;
         event.seconds = TwinWays.seconds(back == 0 ? (int) Math.round(Math.sqrt(at.distSqr(heart))) : steps)
-                + (veil.isEmpty() ? 0 : (int) TwinWays.VEIL);
+                + (veil.isEmpty() ? 0 : (int) TwinWays.VEIL) + more;
         long seed = ways.seed ^ at.asLong() * 5;
         CompoundTag geom = cord(faces, 8, 6, SurfacePath.point(to, 8, 6), seed, null);
         // What the clients need to show the count on the other heart once one is broken.
