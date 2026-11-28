@@ -114,7 +114,8 @@ public final class VeinWeb {
 
     /**
      * The faces of rock the web lies on now, compared with the faces {@code had} (made over the cells {@code before},
-     * or null): those gone (no longer rock looking into an open cell some heart's way reaches) and those to make (new,
+     * or null): those gone (no longer rock looking into a cell some heart's way reaches, open or a heart's or a
+     * cache's own) and those to make (new,
      * or whose creases changed), nearest {@code px, py, pz} first. {@code box}: the cells' x, y, z and sizes along
      * them; {@code bare}: blocks ({@link VeinTrace#key}) no web lies on (the hearts, the caches).
      */
@@ -127,7 +128,9 @@ public final class VeinWeb {
         for (int y = y0; y < y1; y++) {
             for (int z = z0; z < z1; z++) {
                 for (int x = x0; x < x1; x++) {
-                    if (!cells.open(x, y, z) || !reached(maps, x, y, z)) {
+                    // A heart's or a cache's own cell too: the rock it touches carries the web under it, so that no clean
+                    // outline of the block is left where it stood once it is broken or taken (the owner, 2026-11-28).
+                    if (!cells.open(x, y, z) && !bare.contains(VeinTrace.key(x, y, z)) || !reached(maps, x, y, z)) {
                         continue;
                     }
                     for (int k = 0; k < 6; k++) {
