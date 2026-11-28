@@ -2670,6 +2670,9 @@ public final class WorldLairs {
                 tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.OUT, player);
             }
             status(level, "worldlair: OUT");
+            // Out before the closing's flood is through (it floods for some ten ticks after the take): through now, or
+            // nobody else would be found in it, and it would shut with them inside.
+            order(level, lair, live);
             if (behind(level, lair, live, player) < Integer.MAX_VALUE) {
                 // The owner, 2026-11-21: by the last one out of it; the faster closing to the mouth once nobody is in it.
                 live.carrierOut = true;
