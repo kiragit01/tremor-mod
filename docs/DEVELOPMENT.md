@@ -38,6 +38,8 @@
 
 Если в коде поменялось значение конфига по умолчанию, удали `run-autotest/config/tremor-*.toml`, иначе там останется старое.
 
+Тот же скрипт под шейдер-паком: `-Ptremor_shaders=true`. Gradle ничего не скачивает: jar-файлы Oculus и Embeddium (те же, что у игроков) кладутся руками в `run-forge-autotest/shader-mods/`, пак — в `run-forge-autotest/shaderpacks/`, а `run-forge-autotest/config/oculus.properties` называет его (`shaderPack=<файл>`, `enableShaders=true`). В папке `mods/` игры для разработки они бы не загрузились (у них имена SRG), поэтому с флагом Gradle сам переводит их в имена Mojang и ставит рядом с модом; без флага их нет. В отчёте строка `shader pack: in use` или `none` говорит, рисовал ли кадр пак.
+
 `tools/contact-sheet.py <папка отчёта> <out.png> <имена скриншотов...>` склеивает скриншоты в одну картинку. Для движения лучше GIF: пример — `autotest/leap-film.txt` и `autotest/shard-film.txt` (игра замедлена до 4 тиков в секунду, кадр каждый тик; только `main`, в 1.20.1 нет `/tick`).
 
 ## Сеть и сервер

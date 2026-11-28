@@ -1,0 +1,46 @@
+# The belly's shore under a shader pack on Forge (Oculus): the shaft's walls 4.5 s after the arrival (as shaderpass-b's
+# b_shore) and again 20 s and 40 s after it, to tell the light settling late on Forge from a difference of the pack.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=forge2-shaders-shore.txt [-Ptremor_shaders=true]
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty easy
+cmd tremor lair clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+config marks.enabled false
+config awakening.lethal false
+hud off
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+cmd gamemode survival
+wait 100
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly ending seed 7
+wait 5
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 90
+screenshot b_shore
+wait 310
+screenshot b_shore_20s
+wait 400
+screenshot b_shore_40s
+cmd tremor belly ending leave
+waitfor 400 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+cmd clear @s
+hud on
+quit
