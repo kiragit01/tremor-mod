@@ -47,6 +47,8 @@ public final class HollowField implements GroundField {
     private final double[] front, tail;
     /** The region scanned reaches this far round its centre; the rings stand this share higher far out. */
     private final double scanRadius, farBoost;
+    /** Round the pieces of the events the ground keeps still: {x, y, z, r} of each ({@link #still}); empty: none. */
+    private final double[] still;
     /** The rings stand {@link #farBoost} higher from this far from the player on, rising from {@link #FAR_FROM}. */
     public static final double FAR_FROM = 4, FAR_FULL = 10;
 
@@ -57,6 +59,26 @@ public final class HollowField implements GroundField {
          * not known (nothing moves there).
          */
         double at(Vec3 origin, double x, double y, double z);
+    }
+
+    /** The ground eases back in over this much past a still patch (blocks, {@link #still}). */
+    public static final double STILL_FADE = 1.5;
+
+    /**
+     * How much of its heave and rings the ground keeps at a point among the still patches {@code spheres} ({x, y, z, r}
+     * of each): none within a patch's {@code r} of its middle, all from {@link #STILL_FADE} past it, eased between; the
+     * least of them all (the owner, 2026-11-28: where an event's piece lies on the rock nothing breathes over it).
+     */
+    public static double still(double[] spheres, double x, double y, double z) {
+        double share = 1;
+        for (int i = 0; i + 3 < spheres.length; i += 4) {
+            double dx = x - spheres[i], dy = y - spheres[i + 1], dz = z - spheres[i + 2], r = spheres[i + 3];
+            double d2 = dx * dx + dy * dy + dz * dz, far = r + STILL_FADE;
+            if (d2 < far * far) {
+                share = Math.min(share, AwakeningShape.smoothstep((Math.sqrt(d2) - r) / STILL_FADE));
+            }
+        }
+        return share;
     }
 
     /**
@@ -90,6 +112,13 @@ public final class HollowField implements GroundField {
      */
     public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
                        List<AwakeningField.Ring> rings, Path path, double scanRadius, double farBoost) {
+        this(params, player, anchor, breath, timeSeconds, rings, path, scanRadius, farBoost, new double[0]);
+    }
+
+    /** As above, the ground kept still round {@code still} ({x, y, z, r} of each patch, {@link #still}). */
+    public HollowField(HollowParams params, Vec3 player, Vec3 anchor, double breath, double timeSeconds,
+                       List<AwakeningField.Ring> rings, Path path, double scanRadius, double farBoost, double[] still) {
+        this.still = still.clone();
         this.scanRadius = scanRadius;
         this.farBoost = farBoost;
         this.path = path;
@@ -179,6 +208,9 @@ public final class HollowField implements GroundField {
         if (h != 0) {
             double ey = y - player.y() - HollowShape.EYE_HEIGHT;
             h *= HollowShape.eyeShare(Math.sqrt(px * px + ey * ey + pz * pz));
+            if (still.length > 0) {
+                h *= still(still, x, y, z);
+            }
         }
         return h;
     }

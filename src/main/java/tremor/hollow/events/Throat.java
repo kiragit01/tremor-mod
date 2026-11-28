@@ -1,7 +1,6 @@
 package tremor.hollow.events;
 
 import java.util.List;
-import java.util.Random;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -15,24 +14,25 @@ import tremor.hollow.parts.SurfacePath;
 
 /**
  * Event 3, the ear and the throat (the draft, 2026-11-27, in place of the sleepers in the walls): an ear on the floor
- * of the way ({@link Ear}), its web cord running {@value #BACK} steps on along the wall to a boil at the root of a
- * throat, a ring of flesh round the tunnel, open. Heard, the signal runs to the root and the throat shuts the tunnel
- * from all sides; three blows at the root burst it and the throat opens again, for good. Sneaked past, or with the
- * ear broken first, it never shuts; struck first, the root lets the throat be. It never shuts on one standing in it
- * or already past it. Server thread.
+ * of the way ({@link Ear}), its web cord running {@value #BACK} steps on along the wall to the rim of a throat, a ring
+ * of flesh round the tunnel, open. It is passed by sneaking (the owner, 2026-11-28: «лучше именно что сделать, чтобы
+ * игрок на шифте эту дверь проходил»; the root's boil that opened it is gone): a step not sneaked, heard by the ear (the
+ * signal runs along its cord) or at the throat itself ({@link ThroatRules#HEAR} of it), shuts it from all sides; it
+ * opens again after a quiet while ({@link ThroatRules#QUIET_TICKS}). With the ear broken it hears nothing. It never
+ * shuts on one standing in it or already past it. Server thread.
  */
 final class Throat extends Placed {
     /** The ear lies this many steps of the way before the throat. */
     static final int BACK = 6;
-    /** A stroke of the hand reaches a part this far from the eye (blocks): a survival player's reach for entities. */
-    static final double REACH = 3;
 
     private Ear ear;
-    private HollowPart throat, root;
+    private HollowPart throat;
     private BlockPos cell;
     private Direction heading;
-    private boolean pending;
-    private int shut;
+    private boolean pending, closed;
+    private int shut, opened;
+    /** The last noise heard, or its shutting, whichever came later (game time): it opens again a quiet while after. */
+    private long quietSince = Long.MIN_VALUE;
 
     private Throat() {
         super(EventKind.THROAT);
@@ -54,44 +54,25 @@ final class Throat extends Placed {
             long floor = Ways.face(at.below(), Direction.UP);
             for (Direction aside : Ways.across(heading)) {
                 long rim = HollowParts.wall(level, cell.above(), aside);
-                long base = HollowParts.wall(level, path.get(i - 1).above(), aside);
-                long[] toRim = rim == HollowParts.NONE || base == HollowParts.NONE ? null
-                        : SurfacePath.find(ways.rock, base, rim, 3);
-                long[] toBase = toRim == null ? null : wandering(ways, floor, base, 10, 2 * BACK + 10,
+                long seed = ways.seed ^ cell.asLong() * 17;
+                long[] toRim = rim == HollowParts.NONE ? null : wandering(ways, floor, rim, 10, 2 * BACK + 12,
                         ways.seed ^ cell.asLong() * 19);
-                if (toBase == null || toBase.length > 2 * BACK + 10) {
-                    ways.miss(rim == HollowParts.NONE || base == HollowParts.NONE ? "no rim" : toRim == null
-                            ? "no root by the rim" : "no cord");
-                    continue;
-                }
-                // The root is struck from the step before its own, as in most hollows (in one, a wall two cells off
-                // the way held it out of reach there: the films, 2026-11-28).
-                if (!ways.seen(path.get(i - 2), Ways.off(base, tremor.hollow.parts.PartRules.BUD_OUT / 2), REACH)) {
-                    ways.miss("the root out of reach");
+                if (toRim == null || toRim.length > 2 * BACK + 12) {
+                    ways.miss(rim == HollowParts.NONE ? "no rim" : "no cord");
                     continue;
                 }
                 Throat event = new Throat();
-                long seed = ways.seed ^ cell.asLong() * 17;
                 event.throat = event.plug(level, cells, heading, seed);
                 CompoundTag squeeze = event.throat.geom().copy();
                 squeeze.putBoolean("throat", true); // drawn as flesh squeezing in from all four sides, not as a plug
                 event.throat.set(HollowPart.PLUG, FLESH, squeeze, event.throat.position());
                 event.throat.opened();
-                Random random = new Random(seed);
-                double[] point = new double[3];
-                CompoundTag geom = cord(toRim, 6.5 + 3 * random.nextDouble(), 6.5 + 3 * random.nextDouble(),
-                        SurfacePath.middle(rim), seed, point);
-                geom.putInt("target", event.throat.getId());
-                event.root = event.add(level, HollowPart.BUD, WEB, geom, new Vec3(point[0], point[1], point[2]));
-                event.root.cordFamily(WEB);
                 event.ear = Ear.set(level, at);
-                CompoundTag heard = cord(toBase, 8, 8, SurfacePath.point(base, geom.getDouble("cu"),
-                        geom.getDouble("cv")), seed + 1, null);
-                heard.putInt("target", event.root.getId());
+                CompoundTag heard = cord(toRim, 8, 8, SurfacePath.middle(rim), seed + 1, null);
+                heard.putInt("target", event.throat.getId());
                 event.ear.cord = event.add(level, HollowPart.EAR, WEB, heard, Vec3.atBottomCenterOf(at));
                 event.ear.cord.cordFamily(WEB);
                 event.hold(toRim);
-                event.hold(toBase);
                 keepOpen(ways, cells);
                 event.cell = cell;
                 event.heading = heading;
@@ -100,11 +81,8 @@ final class Throat extends Placed {
                 event.answerStep = i;
                 event.points.put("past", Vec3.atBottomCenterOf(path.get(Math.min(path.size() - 1, i + 3))).add(0, 1.4, 0));
                 event.sense = Vec3.atCenterOf(at);
-                event.points.put("root", event.root.getBoundingBox().getCenter());
-                event.steps.put("root", i - 1);
                 event.where = "the ear at " + text(at) + ", the throat " + BACK + " steps on at " + text(cell) + " across "
-                        + heading.getName() + " (" + cells.length / 3 + " cells), its root at " + text(event.root.blockPosition())
-                        + ", a cord over " + toBase.length + " faces";
+                        + heading.getName() + " (" + cells.length / 3 + " cells), a cord over " + toRim.length + " faces";
                 ways.take(w, i - BACK - 1, i + 1);
                 return event;
             }
@@ -114,29 +92,39 @@ final class Throat extends Placed {
 
     @Override
     void noise(ServerLevel level, Vec3 at, double loudness, long now) {
-        ear.hear(level, at, loudness, now);
+        if (!ear.alive(level)) {
+            return; // it hears through its ear: broken, the throat stays open
+        }
+        boolean atThroat = ThroatRules.hears(loudness, at.distanceTo(Vec3.atCenterOf(cell)));
+        if (atThroat || ThroatRules.hears(loudness, at.distanceTo(Vec3.atCenterOf(ear.block)))) {
+            quietSince = now;
+        }
+        ear.hear(level, at, loudness, now); // its click and rings, its signal along the cord (not while it is deaf)
+        pending |= atThroat; // felt at the throat itself: it shuts at once
     }
 
     @Override
     void tick(ServerLevel level, ServerPlayer player, long now) {
-        if (ear.tick(level, now) && !root.gone()) {
-            pending = true;
+        pending |= ear.tick(level, now); // its signal reached the throat
+        if (pending) {
+            Vec3 off = player.position().subtract(Vec3.atCenterOf(cell));
+            if (closed || off.x * heading.getStepX() + off.z * heading.getStepZ() > -0.4) {
+                pending = false; // shut already; or in it or past it: never shut on the player or behind them
+            } else if (!player.getBoundingBox().intersects(throat.getBoundingBox().inflate(0.2))) {
+                pending = false;
+                closed = true;
+                quietSince = Math.max(quietSince, now);
+                throat.shut();
+                shut++;
+                tremor.Tremor.LOGGER.info("Hollow events: the throat at {} shuts", text(cell));
+            }
         }
-        if (!pending) {
-            return;
-        }
-        if (throat.openTicks(now) < 0) {
-            pending = false; // shut already
-            return;
-        }
-        Vec3 off = player.position().subtract(Vec3.atCenterOf(cell));
-        if (off.x * heading.getStepX() + off.z * heading.getStepZ() > -0.4) {
-            pending = false; // in it or past it: never shut on the player or behind them
-        } else if (!player.getBoundingBox().intersects(throat.getBoundingBox().inflate(0.2))) {
-            pending = false;
-            throat.shut();
-            shut++;
-            tremor.Tremor.LOGGER.info("Hollow events: the throat at {} shuts", text(cell));
+        if (ThroatRules.opens(closed, quietSince, now)) {
+            closed = false;
+            throat.open();
+            opened++;
+            tremor.Tremor.LOGGER.info("Hollow events: the throat at {} opens again after {} quiet ticks", text(cell),
+                    ThroatRules.QUIET_TICKS);
         }
     }
 
@@ -148,7 +136,7 @@ final class Throat extends Placed {
 
     @Override
     String describe() {
-        return super.describe() + String.format(" (the ear %s, shut %d times, the root %s)", ear.cord.gone() ? "dead"
-                : "alive", shut, root.gone() ? "burst" : "whole");
+        return super.describe() + String.format(" (the ear %s, shut %d times, opened again %d, %s now)",
+                ear.cord.gone() ? "dead" : "alive", shut, opened, closed ? "shut" : "open");
     }
 }

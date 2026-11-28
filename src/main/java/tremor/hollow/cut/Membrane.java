@@ -34,6 +34,12 @@ public final class Membrane {
     public static final int PIXELS = 16;
     /** How many looks there are to choose from ({@link #look}: 0 ..). */
     public static final int LOOKS = 2;
+    /**
+     * A test look told to the clients with the look ({@code /tremor hollow cut test}, the owner, 2026-11-28: to cut
+     * either look at different sizes): the sheet of slabs a texel square, as thick as the flesh is there, its swelling
+     * and the ring of a blow standing out of it, as it was drawn before it was made flat (commit 25690848).
+     */
+    public static final int STEPPED = 16;
     public static final float NEVER = Float.POSITIVE_INFINITY;
     /** A player strikes once in this many ticks at the most: their client tells a blow only for a click after the key was up. */
     public static final int BLOW_TICKS = 2;

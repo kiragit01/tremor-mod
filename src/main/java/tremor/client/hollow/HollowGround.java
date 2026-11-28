@@ -125,7 +125,8 @@ public final class HollowGround {
         }
         lastField = new HollowField(params, position, anchor,
                 HollowShape.breathAmplitude(params, closeness) * release * (1 - CALM * HollowSight.open()), gameTime / TICKS_PER_SECOND, rings,
-                HollowPaths.ready() ? HollowPaths::at : null, region().ringRadius() + params.follow(), FAR_BOOST);
+                HollowPaths.ready() ? HollowPaths::at : null, region().ringRadius() + params.follow(), FAR_BOOST,
+                HollowStill.near(Minecraft.getInstance().level, position, Math.max(params.breathRadius(), params.ringRadius())));
         return lastField;
     }
 
@@ -189,6 +190,7 @@ public final class HollowGround {
 
     /** Forgets everything, e.g. when the level changes. */
     public static void reset() {
+        HollowStill.reset();
         last = null;
         lastBeats = List.of();
         anchor = null;
