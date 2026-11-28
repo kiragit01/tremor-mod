@@ -28,6 +28,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.wasteland.ArrivalPetals::onRegisterGuiLayers);
         modBus.addListener(tremor.client.hollow.HollowTimeBar::onRegisterGuiLayers);
         modBus.addListener(tremor.client.MarksCounter::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.hollow.cut.MembraneClient::onRegisterGuiLayers); // the hint at the seam
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterGuiLayers);
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterKeys);
         tremor.client.depth.SkipButton.init();
@@ -63,6 +64,7 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.cut.MembraneClient::onInteraction);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onHighlight);
         game.addListener(tremor.client.hollow.cut.MembraneClient::onPlayerTickPost);
+        game.addListener(tremor.client.hollow.parts.PartsTouch::onPlayerTickPost); // the grip's tentacles, door cords
         game.addListener(tremor.client.DebugScramble::onDebugText);
         game.addListener(ClientTremor::onLoggingOut);
         game.addListener(tremor.client.DebugProbeHud::onLoggingOut);

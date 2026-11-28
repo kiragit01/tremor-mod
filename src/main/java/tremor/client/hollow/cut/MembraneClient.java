@@ -6,7 +6,11 @@ import java.util.Map;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.inventory.tooltip.DefaultTooltipPositioner;
+import net.minecraft.client.gui.screens.inventory.tooltip.TooltipRenderUtil;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -18,23 +22,31 @@ import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RenderHighlightEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fStack;
+import org.joml.Vector2ic;
+import org.joml.Vector4f;
 import tremor.Tremor;
 import tremor.client.hollow.HollowPulse;
 import tremor.client.render.DeformationRenderer;
+import tremor.config.TremorConfig;
 import tremor.core.shape.SwallowBlots;
 import tremor.core.shape.WallSmear;
 import tremor.hollow.cut.Membrane;
@@ -60,7 +72,8 @@ import tremor.network.TremorMembranePayload;
  * ({@code tremor.client.lair.GripTouch}): they cannot walk into it, whatever way they come at it. The crosshair rests on
  * it before anything behind it within the reach a block has: a click there is a blow, told to the server with where it
  * landed, the arm swinging, the swing to come back as after any blow (held, or a use, nothing more); nothing behind it
- * is hit, mined, used or outlined. Render thread.
+ * is hit, mined, used or outlined. The first time one stands at a membrane without cutting it, a hint in the air at
+ * its edge says what cuts it ({@link SeamHint}). Render thread.
  */
 public final class MembraneClient {
     private static final ResourceLocation FLESH = texture("lair_grip"), DARK = texture("lair_vein"),
@@ -314,6 +327,12 @@ public final class MembraneClient {
             return (alongX ? corner.getZ() : corner.getX()) + 0.5;
         }
 
+        /** The point {@code along}, {@code up} blocks from its least corner on its middle plane. */
+        Vec3 at(double along, double up) {
+            return alongX ? new Vec3(corner.getX() + along, corner.getY() + up, plane())
+                    : new Vec3(plane(), corner.getY() + up, corner.getZ() + along);
+        }
+
         /** Whether {@code box} reaches over any of its cells, seen along the way through. */
         boolean over(AABB box) {
             double lo = alongX ? box.minX : box.minZ, hi = alongX ? box.maxX : box.maxZ;
@@ -340,6 +359,15 @@ public final class MembraneClient {
      * {@code startAttack}, the same event as its held attack).
      */
     private static long upAt, blowAt = -1;
+    /**
+     * The hint at the wall, whether a blade struck a membrane since the last tick, the two side edges of the membrane
+     * it is at (as high as the eyes of one standing before it), and the last frame's view, where it is placed by.
+     */
+    private static final SeamHint HINT = new SeamHint();
+    private static boolean bladeStruck;
+    private static Vec3 hintLeft, hintRight;
+    private static final Matrix4f VIEW = new Matrix4f();
+    private static Vec3 viewFrom = Vec3.ZERO;
 
     private MembraneClient() {
     }
@@ -435,6 +463,29 @@ public final class MembraneClient {
             upAt = mc.level.getGameTime();
         }
         SHOWN.values().removeIf(shown -> shown.level != mc.level);
+        // The hint at the wall: by the nearest membrane not yet open, its middle in sight from the eyes.
+        LocalPlayer player = mc.player;
+        Vec3 eye = player.getEyePosition();
+        Shown near = null;
+        double distance = Double.POSITIVE_INFINITY;
+        for (Shown s : SHOWN.values()) {
+            double d = eye.distanceTo(s.at(s.wide / 2.0, s.high / 2.0));
+            if (d < distance && !s.flesh.torn() && !player.isSpectator()) {
+                near = s;
+                distance = d;
+            }
+        }
+        boolean seen = near != null && mc.level.clip(new ClipContext(eye, near.at(near.wide / 2.0, near.high / 2.0),
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player)).getType() == HitResult.Type.MISS;
+        if (HINT.tick(TremorConfig.CLIENT.seamHint.get(), distance, seen, bladeStruck)) {
+            TremorConfig.CLIENT.seamHint.set(false); // once: never again
+            TremorConfig.CLIENT.seamHint.save();
+        }
+        bladeStruck = false;
+        if (near != null) {
+            hintLeft = near.at(0, Math.min(near.high, 2) * 0.75);
+            hintRight = near.at(near.wide, Math.min(near.high, 2) * 0.75);
+        }
     }
 
     /**
@@ -456,6 +507,7 @@ public final class MembraneClient {
         if (event.isAttack() && blowAt < upAt && !player.isSpectator()) {
             blowAt = mc.level.getGameTime();
             PacketDistributor.sendToServer(new TremorCutPayload(aim.shown.id, aim.u, aim.v));
+            bladeStruck |= player.getMainHandItem().is(ItemTags.SWORDS) || player.getMainHandItem().is(ItemTags.AXES);
             player.swing(InteractionHand.MAIN_HAND);
             player.resetAttackStrengthTicker();
         }
@@ -466,6 +518,52 @@ public final class MembraneClient {
         if (aim(Minecraft.getInstance(), event.getDeltaTracker().getGameTimeDeltaPartialTick(false)) != null) {
             event.setCanceled(true);
         }
+    }
+
+    /** The hint in the air under the rest of the HUD: it is of the world. */
+    public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
+        event.registerBelow(VanillaGuiLayers.CROSSHAIR, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "seam_hint"),
+                MembraneClient::renderHint);
+    }
+
+    /**
+     * The hint at the membrane's edge on the right of the screen, placed by it as the game's own tooltip is by the
+     * pointer, and drawn as that one is: the dark box with the purple frame, one line; faded in and out.
+     */
+    private static void renderHint(GuiGraphics g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        float alpha = HINT.alpha(delta.getGameTimeDeltaPartialTick(false));
+        if (alpha <= 0.02f || hintLeft == null || mc.options.hideGui) {
+            return;
+        }
+        Vector4f left = onScreen(hintLeft, g), right = onScreen(hintRight, g);
+        Vector4f at = left.w <= 0 || right.w > 0 && right.x > left.x ? right : left;
+        if (at.w <= 0) {
+            return; // behind the eyes
+        }
+        Component line = Component.translatable("tremor.hint.seam");
+        int width = mc.font.width(line), back = fade(0xF0100010, alpha);
+        Vector2ic pos = DefaultTooltipPositioner.INSTANCE.positionTooltip(g.guiWidth(), g.guiHeight(), Math.round(at.x),
+                Math.round(at.y), width, 8);
+        TooltipRenderUtil.renderTooltipBackground(g, pos.x(), pos.y(), width, 8, 0, back, back, fade(0x505000FF, alpha),
+                fade(0x5028007F, alpha));
+        g.drawString(mc.font, line, pos.x(), pos.y(), fade(0xFFFFFFFF, alpha), true);
+    }
+
+    /** Where {@code at} is on the screen in the last frame (GUI pixels; w not above 0: behind the eyes). */
+    private static Vector4f onScreen(Vec3 at, GuiGraphics g) {
+        Vector4f p = VIEW.transform(new Vector4f((float) (at.x - viewFrom.x), (float) (at.y - viewFrom.y),
+                (float) (at.z - viewFrom.z), 1));
+        if (p.w > 0) {
+            p.x = (p.x / p.w + 1) / 2 * g.guiWidth();
+            p.y = (1 - p.y / p.w) / 2 * g.guiHeight();
+        }
+        return p;
+    }
+
+    /** {@code argb} with its alpha times {@code alpha}. */
+    private static int fade(int argb, float alpha) {
+        return Math.round((argb >>> 24) * alpha) << 24 | argb & 0xFFFFFF;
     }
 
     /**
@@ -503,7 +601,12 @@ public final class MembraneClient {
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || level == null || SHOWN.isEmpty()) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || level == null) {
+            return;
+        }
+        VIEW.set(event.getProjectionMatrix()).mul(event.getModelViewMatrix());
+        viewFrom = event.getCamera().getPosition();
+        if (SHOWN.isEmpty()) {
             return;
         }
         Vec3 cam = event.getCamera().getPosition();

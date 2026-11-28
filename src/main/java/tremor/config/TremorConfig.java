@@ -1322,6 +1322,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowVein;
         public final ModConfigSpec.IntValue hollowLook;
         public final ModConfigSpec.BooleanValue hints;
+        public final ModConfigSpec.BooleanValue seamHint;
         public final ModConfigSpec.BooleanValue skipButton;
         public final ModConfigSpec.EnumValue<GripEnding> gripEnding;
         public final ModConfigSpec.BooleanValue packWaterFog;
@@ -1431,6 +1432,10 @@ public final class TremorConfig {
             hints = b.comment("Short hints over the hotbar the first time in a game one meets the hollow, a lair's raid and",
                             "its escape, for a player who has read nothing about the mod")
                     .translation(KEY + "effects.hints").define("hints", false);
+            seamHint = b.comment("The first time one stands 5 s at a membrane of flesh across a way in the hollow without",
+                            "cutting it, a hint in the air at its edge says what cuts it. It turns itself off once shown",
+                            "(or once one cuts a membrane); turn it on to see it again")
+                    .translation(KEY + "effects.seamHint").define("seamHint", true);
             skipButton = b.comment("Show the button of the key that skips the Depth's first frame (shown two seconds as the",
                             "skip becomes there, and while the key is held); off, the key still skips")
                     .translation(KEY + "effects.skipButton").define("skipButton", true);
@@ -1438,11 +1443,10 @@ public final class TremorConfig {
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
-            hollowLook = b.comment("For comparing the looks of the hollow's events side by side (a sum): 1: no block of them",
-                            "is stretched, each keeps a cube's shape; 4: what shuts a passage closes and opens round its",
-                            "middle, block after block, in place of from its rim or its middle; 8 or 16: the ear's two",
-                            "other looks (a horn, a shell) in place of its feelers. 0: as made. (2 is gone)")
-                    .translation(KEY + "effects.hollowLook").defineInRange("hollowLook", 0, 0, 31);
+            hollowLook = b.comment("For trying a look of the hollow's events: 1: the cord to each door (a wall, the throat)",
+                            "also of small blocks in free poses, as the grip's tentacles are; they keep the player off",
+                            "them a little. 0: as made")
+                    .translation(KEY + "effects.hollowLook").defineInRange("hollowLook", 0, 0, 1);
             gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",

@@ -331,7 +331,7 @@ public final class Depth {
             int h = route.hole();
             this.mouth = BlockPos.containing(route.x(h), route.y(h), route.z(h));
             java.util.Arrays.fill(eaten, -1);
-            this.act = tremor.core.depth.DepthAct.of(p.level().getDifficulty().getId());
+            this.act = tremor.core.depth.DepthAct.of(tremor.config.Difficulty.current().gameLevel(p.level().getDifficulty().getId()));
         }
 
         /** Lays the route anew, the wall's hole and the tunnels behind it with it. */
@@ -647,7 +647,7 @@ public final class Depth {
         }
         double seconds = DoubleArgumentType.getDouble(ctx, "seconds");
         startHunt(e, player, player.level().getGameTime() - Math.round(seconds * 20),
-                seconds * tremor.core.chase.ChasePace.of(player.level().getDifficulty().getId()).ceiling() * DepthRoute.SWIM);
+                seconds * tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current().gameLevel(player.level().getDifficulty().getId())).ceiling() * DepthRoute.SWIM);
         return 1;
     }
 
@@ -1183,7 +1183,7 @@ public final class Depth {
                     String.format(java.util.Locale.ROOT, "%.0f", off), String.format(java.util.Locale.ROOT, "%.0f", ROUTE_FROM_ARRIVAL));
         }
         e.routeYaw = Math.atan2(ax, -az);
-        e.routeLegs = level.getDifficulty().getId();
+        e.routeLegs = tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId());
         e.routeFirst = DepthRoute.firstLeg(e.routeLegs, Math.max(20, visibility - FIRST_SHORT_OF_SIGHT));
         e.lay(DepthRoute.of(e.seed, e.routeX, e.routeY, e.routeZ, e.routeYaw, e.routeFirst, e.routeLegs));
         // A player who swam up under the surface, or far down, is over or under the depths a route keeps to. The
@@ -1348,7 +1348,7 @@ public final class Depth {
             e.velocity = e.velocity.lerp(c.subtract(e.lastCentre).scale(20), 0.25);
         }
         e.lastCentre = c;
-        var tuning = tremor.core.chase.ChasePace.of(level.getDifficulty().getId());
+        var tuning = tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId()));
         // The grace runs only while they breathe (their head in the pocket's air) and it is there to be seen holding
         // off, not while it is still coming from afar.
         boolean near = e.hunt.behind(c.x, c.y, c.z) <= 2 * tremor.core.chase.ChasePace.wanted(tuning, DepthRoute.SWIM)
@@ -2070,7 +2070,7 @@ public final class Depth {
         }
         if (e.oilHunt == null) {
             e.oilHunt = new tremor.core.depth.DepthOilHunt(e.tunnels(), e.act,
-                    tremor.core.depth.DepthAct.pace(level.getDifficulty().getId()));
+                    tremor.core.depth.DepthAct.pace(tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId())));
         }
         if (e.inTunnels == now) {
             roomDark(e, level);
@@ -2321,7 +2321,7 @@ public final class Depth {
         if (pocket < 0 || now % 5 != 0) {
             return;
         }
-        double grace = tremor.core.chase.ChasePace.of(level.getDifficulty().getId()).grace(), spent = e.oilHunt.sheltered();
+        double grace = tremor.core.chase.ChasePace.of(tremor.config.Difficulty.current().gameLevel(level.getDifficulty().getId())).grace(), spent = e.oilHunt.sheltered();
         boolean come = spent >= grace;
         var walls = e.tunnels().pocketWalls(pocket);
         if (e.oilHunt.lurking() || come) {

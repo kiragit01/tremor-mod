@@ -50,9 +50,7 @@ public final class SleuthRenderer {
     private static final float T = 1 / 16f;
 
     private static final class Sleuth {
-        long seed;
-        int unit;
-        double px, py, pz, ph, cx, cy, cz, ch;
+        double px, py, pz, cx, cy, cz;
         long pt, ct, born;
         long goneAt = Long.MIN_VALUE;
     }
@@ -82,35 +80,38 @@ public final class SleuthRenderer {
     }
 
     public static void accept(TremorSleuthPayload p) {
-        Sleuth s = SLEUTHS.get(p.id());
-        if (!p.present()) {
+        double[] at = p.points();
+        for (int i = 0; i < p.ids().length; i++) {
+            accept(p.ids()[i], p.gameTime(), at[3 * i], at[3 * i + 1], at[3 * i + 2]);
+        }
+        for (int id : p.gone()) {
+            Sleuth s = SLEUTHS.get(id);
             if (s != null && s.goneAt == Long.MIN_VALUE) {
                 s.goneAt = p.gameTime();
             }
-            return;
         }
+    }
+
+    /** Sleuth {@code id} is at {@code x, y, z} at game time {@code time}. */
+    private static void accept(int id, long time, double x, double y, double z) {
+        Sleuth s = SLEUTHS.get(id);
         if (s == null) {
             s = new Sleuth();
-            s.born = p.gameTime();
-            s.cx = p.x();
-            s.cy = p.y();
-            s.cz = p.z();
-            s.ch = p.heading();
-            s.ct = p.gameTime() - 2;
-            SLEUTHS.put(p.id(), s);
+            s.born = time;
+            s.cx = x;
+            s.cy = y;
+            s.cz = z;
+            s.ct = time - 2;
+            SLEUTHS.put(id, s);
         }
         s.px = s.cx;
         s.py = s.cy;
         s.pz = s.cz;
-        s.ph = s.ch;
         s.pt = s.ct;
-        s.cx = p.x();
-        s.cy = p.y();
-        s.cz = p.z();
-        s.ch = p.heading();
-        s.ct = p.gameTime();
-        s.seed = p.seed();
-        s.unit = p.unit();
+        s.cx = x;
+        s.cy = y;
+        s.cz = z;
+        s.ct = time;
     }
 
     /** Mod bus: after a resource reload the faces are looked up again, on the render thread at the next frame. */

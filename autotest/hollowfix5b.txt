@@ -1,0 +1,97 @@
+# proto/hollowfix5, second run: the film of the ear and of the throat with its cord of blocks (look 1), with the
+# game's sound, and the doors' cords seen from farther back at look 1 and 0. As hollowfix5.txt (the same setup).
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:effects.hollowLook 0
+hud off
+sounds on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd effect give @s minecraft:saturation 1200 0 true
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 40
+cmd tremor hollow events boils 2
+log --- hollow A: the overgrown passage, the trap tied to a wall, the throat and its ear
+cmd tremor hollow events force overgrown plate throat
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+log --- 1. film ear_: look 1 (the cords to the doors of blocks), the ear swaying, a jump by it: it hears with its wet sound, along the way to the throat: shut, its cord of blocks
+config client:effects.hollowLook 1
+cmd tremor hollow events go 3 sense 1
+cmd tremor hollow events face 3 sense
+wait 80
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 30
+every 1 ear_
+wait 40
+hold jump 2
+wait 46
+cmd tremor hollow events glideto 3 answer 3
+wait 30
+cmd tremor hollow events face 3 answer 10
+cmd tremor hollow events face 3 answer 10
+cmd tremor hollow events face 3 answer 10
+cmd tremor hollow events face 3 answer
+wait 50
+every 0 -
+cmd tremor hollow events
+screenshot d1_throat_shut
+config client:effects.hollowLook 0
+wait 10
+screenshot d0_throat_shut
+log --- 2. the doors from farther back: their cords of blocks (look 1) and as made (0)
+config client:effects.hollowLook 1
+cmd tremor hollow events go 2 sense 2
+cmd tremor hollow events face 2 answer
+wait 40
+screenshot d1_tied_far
+config client:effects.hollowLook 0
+wait 10
+screenshot d0_tied_far
+config client:effects.hollowLook 1
+cmd tremor hollow events go 1 answer 6
+cmd tremor hollow events face 1 answer
+wait 40
+screenshot d1_overgrown_far
+config client:effects.hollowLook 0
+wait 10
+screenshot d0_overgrown_far
+config client:effects.hollowLook 1
+cmd tremor hollow events go 1 boil1 1
+cmd tremor hollow events face 1 boil1
+wait 30
+screenshot d1_overgrown_boil1
+cmd tremor hollow events go 1 boil2 1
+cmd tremor hollow events face 1 boil2
+wait 30
+screenshot d1_overgrown_boil2
+config client:effects.hollowLook 0
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+cmd tremor hollow events force draw
