@@ -68,6 +68,7 @@ public final class LairClient {
         game.addListener(LairBlots::onRenderLevelStage); // the oil on the rock, under the web
         game.addListener(ShaftBlots::onRenderLevelStage); // the same oil on the shaft out of the Depth's cave
         game.addListener(LairVeins::onRenderLevelStage);
+        game.addListener(MendVines::onRenderLevelStage); // a block mended, over the web
         game.addListener(LairBar::onBossBar);
         game.addListener(LairKnots::onRenderLevelStage);
         game.addListener(AvalancheClient::onClientTick);
@@ -95,6 +96,7 @@ public final class LairClient {
                 WorldLairClient.KNOWN.remove(p.id()); // a lair in the world forgotten: its veins, heart and grip go
             }
             case TremorLairPayload.HEART -> WorldLairClient.accept(p);
+            case TremorLairPayload.MEND -> MendVines.accept(p);
             case TremorLairPayload.SINK -> {
                 sinking = true;
                 sinkTicks = 0;
@@ -108,6 +110,7 @@ public final class LairClient {
         LAIRS.clear();
         WorldLairClient.forget();
         AvalancheClient.forget();
+        MendVines.forget();
         sinking = false;
     }
 
