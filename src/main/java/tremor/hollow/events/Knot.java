@@ -120,6 +120,9 @@ final class Knot extends Placed {
     void end(ServerLevel level) {
         super.end(level);
         ear.end(level);
+        if (tick != null && !tick.isRemoved()) {
+            tick.sinkAway(); // its level ended (the player died, left, went out): it goes back under with it
+        }
     }
 
     @Override
