@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -19,14 +17,9 @@ import tremor.Tremor;
  * @param unit     how many texels across its mini blocks are
  */
 public record TremorSleuthPayload(int id, boolean present, long gameTime, float x, float z, int floor, float heading,
-                                  long seed, int unit) implements CustomPacketPayload {
-    public static final Type<TremorSleuthPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "sleuth"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorSleuthPayload> STREAM_CODEC =
-            StreamCodec.ofMember(TremorSleuthPayload::write, TremorSleuthPayload::read);
-
-    private void write(FriendlyByteBuf buf) {
+                                  long seed, int unit) implements TremorPayload {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeVarInt(id);
         buf.writeBoolean(present);
         buf.writeVarLong(gameTime);
@@ -38,13 +31,9 @@ public record TremorSleuthPayload(int id, boolean present, long gameTime, float 
         buf.writeVarInt(unit);
     }
 
-    private static TremorSleuthPayload read(FriendlyByteBuf buf) {
+    static TremorSleuthPayload read(FriendlyByteBuf buf) {
         return new TremorSleuthPayload(buf.readVarInt(), buf.readBoolean(), buf.readVarLong(), buf.readFloat(),
                 buf.readFloat(), buf.readVarInt(), buf.readFloat(), buf.readLong(), buf.readVarInt());
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
 }

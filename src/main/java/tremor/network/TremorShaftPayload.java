@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -13,19 +11,14 @@ import tremor.Tremor;
  * @param cells its open cells ({@code BlockPos.asLong}); none: no shaft
  * @param seed  the oil's own noise
  */
-public record TremorShaftPayload(long[] cells, long seed) implements CustomPacketPayload {
-    public static final Type<TremorShaftPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "shaft"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorShaftPayload> STREAM_CODEC = StreamCodec.ofMember(
-            (p, buf) -> {
-                buf.writeLongArray(p.cells);
-                buf.writeLong(p.seed);
-            },
-            buf -> new TremorShaftPayload(buf.readLongArray(), buf.readLong()));
-
+public record TremorShaftPayload(long[] cells, long seed) implements TremorPayload {
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(FriendlyByteBuf buf) {
+        buf.writeLongArray(cells);
+        buf.writeLong(seed);
+    }
+
+    static TremorShaftPayload read(FriendlyByteBuf buf) {
+        return new TremorShaftPayload(buf.readLongArray(), buf.readLong());
     }
 }

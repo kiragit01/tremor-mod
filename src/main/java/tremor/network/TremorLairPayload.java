@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -21,7 +19,7 @@ import tremor.Tremor;
  * @param flags {@link #DIGGING}: its ground is caving in now
  */
 public record TremorLairPayload(int kind, int id, double x, double y, double z, long seed, float r0, long t0, float r1,
-                                long t1, int stage, float wet, int flags) implements CustomPacketPayload {
+                                long t1, int stage, float wet, int flags) implements TremorPayload {
     public static final int STATE = 0, GONE = 1, SINK = 2, RELEASE = 3;
     public static final int DIGGING = 1;
     /** Of a lair in the world: the stain round its mouth (and what the seismograph points to). */
@@ -31,28 +29,28 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
     /** Of a {@link #HEART}: it was won, {@code t0} the game time it was ({@link #won}). */
     public static final int WON = 8;
 
-    public static final Type<TremorLairPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "lair"));
+    @Override
+    public void write(FriendlyByteBuf buf) {
+        buf.writeByte(kind);
+        buf.writeVarInt(id);
+        buf.writeDouble(x);
+        buf.writeDouble(y);
+        buf.writeDouble(z);
+        buf.writeLong(seed);
+        buf.writeFloat(r0);
+        buf.writeLong(t0);
+        buf.writeFloat(r1);
+        buf.writeLong(t1);
+        buf.writeByte(stage);
+        buf.writeFloat(wet);
+        buf.writeByte(flags);
+    }
 
-    public static final StreamCodec<FriendlyByteBuf, TremorLairPayload> STREAM_CODEC = StreamCodec.ofMember(
-            (p, buf) -> {
-                buf.writeByte(p.kind);
-                buf.writeVarInt(p.id);
-                buf.writeDouble(p.x);
-                buf.writeDouble(p.y);
-                buf.writeDouble(p.z);
-                buf.writeLong(p.seed);
-                buf.writeFloat(p.r0);
-                buf.writeLong(p.t0);
-                buf.writeFloat(p.r1);
-                buf.writeLong(p.t1);
-                buf.writeByte(p.stage);
-                buf.writeFloat(p.wet);
-                buf.writeByte(p.flags);
-            },
-            buf -> new TremorLairPayload(buf.readByte(), buf.readVarInt(), buf.readDouble(), buf.readDouble(),
-                    buf.readDouble(), buf.readLong(), buf.readFloat(), buf.readLong(), buf.readFloat(), buf.readLong(),
-                    buf.readByte(), buf.readFloat(), buf.readByte()));
+    static TremorLairPayload read(FriendlyByteBuf buf) {
+        return new TremorLairPayload(buf.readByte(), buf.readVarInt(), buf.readDouble(), buf.readDouble(),
+                            buf.readDouble(), buf.readLong(), buf.readFloat(), buf.readLong(), buf.readFloat(), buf.readLong(),
+                            buf.readByte(), buf.readFloat(), buf.readByte());
+    }
 
     /**
      * A lair in the world (kind {@link #HEART}): its mouth at {@code x, y, z} (the first air over the ground there),
@@ -98,10 +96,5 @@ public record TremorLairPayload(int kind, int id, double x, double y, double z, 
     /** A word about lair {@code id} that needs nothing else: it is gone, or the player sinks or is let go. */
     public static TremorLairPayload of(int kind, int id) {
         return new TremorLairPayload(kind, id, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
-    }
-
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
     }
 }

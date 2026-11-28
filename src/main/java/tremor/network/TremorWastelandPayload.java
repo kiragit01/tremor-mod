@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -29,7 +27,7 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
                                      double dirZ, double travelled, double speed, long reportTime, long seed, double holeX, double holeY, double holeZ,
                                      int look, int chaosTicks, double arriveX, double arriveZ, long[] hillWoke,
                                      double[] hillAims, long touched)
-        implements CustomPacketPayload {
+        implements TremorPayload {
     /**
      * The wave's body all its own ground, or a crust of ground over the creature's oil, or every copy a random block
      * changing all the time.
@@ -44,13 +42,8 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
     public static final TremorWastelandPayload INACTIVE = new TremorWastelandPayload(NONE, -1, 0, 0, 0, 1, 0, 0, 0, 0, 0,
             0, 0, LOOK_CHAOS, 8, 0.5, 0.5, new long[0], new double[0], -1);
 
-    public static final Type<TremorWastelandPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorWastelandPayload> STREAM_CODEC =
-            StreamCodec.ofMember(TremorWastelandPayload::write, TremorWastelandPayload::read);
-
-    private void write(FriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeVarInt(phase);
         buf.writeLong(waveStart);
         buf.writeDouble(originX);
@@ -79,7 +72,7 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
         buf.writeLong(touched);
     }
 
-    private static TremorWastelandPayload read(FriendlyByteBuf buf) {
+    static TremorWastelandPayload read(FriendlyByteBuf buf) {
         return new TremorWastelandPayload(buf.readVarInt(), buf.readLong(), buf.readDouble(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readDouble(), buf.readLong(), buf.readLong(),
                 buf.readDouble(),
@@ -117,8 +110,4 @@ public record TremorWastelandPayload(int phase, long waveStart, double originX, 
         return phase >= CALM;
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
 }

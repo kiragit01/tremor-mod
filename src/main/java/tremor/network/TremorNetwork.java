@@ -108,6 +108,13 @@ public final class TremorNetwork {
         CHANNEL.send(PacketDistributor.DIMENSION.with(level::dimension), payload);
     }
 
+    /** The players within {@code radius} of the point in {@code level}, but {@code excluded} (may be null). */
+    public static void sendToPlayersNear(ServerLevel level, ServerPlayer excluded, double x, double y, double z,
+                                         double radius, TremorPayload payload) {
+        CHANNEL.send(PacketDistributor.NEAR.with(() -> new PacketDistributor.TargetPoint(excluded, x, y, z, radius,
+                level.dimension())), payload);
+    }
+
     private static <T extends TremorPayload> void clientbound(int id, Class<T> type, Function<FriendlyByteBuf, T> read,
                                                               Consumer<T> handler) {
         CHANNEL.messageBuilder(type, id, NetworkDirection.PLAY_TO_CLIENT)

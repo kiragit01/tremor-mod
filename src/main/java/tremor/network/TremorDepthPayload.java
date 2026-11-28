@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -25,7 +23,7 @@ import tremor.Tremor;
  */
 public record TremorDepthPayload(long start, int visibility, int tail, double x, double y, double z, boolean play,
                                  long seed, long chase, long tunnels)
-        implements CustomPacketPayload {
+        implements TremorPayload {
     /** The tail of lagging blocks switched off ({@code /tremor depth tail off}). */
     public static final int TAIL_OFF = 1 << 16;
 
@@ -39,13 +37,8 @@ public record TremorDepthPayload(long start, int visibility, int tail, double x,
 
     public static final TremorDepthPayload INACTIVE = new TremorDepthPayload(NO_SCENE, 48, 0, 0, 0, 0, false, 0, -1, -1);
 
-    public static final Type<TremorDepthPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorDepthPayload> STREAM_CODEC =
-            StreamCodec.ofMember(TremorDepthPayload::write, TremorDepthPayload::read);
-
-    private void write(FriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeLong(start);
         buf.writeVarInt(visibility);
         buf.writeVarInt(tail);
@@ -58,7 +51,7 @@ public record TremorDepthPayload(long start, int visibility, int tail, double x,
         buf.writeLong(tunnels);
     }
 
-    private static TremorDepthPayload read(FriendlyByteBuf buf) {
+    static TremorDepthPayload read(FriendlyByteBuf buf) {
         return new TremorDepthPayload(buf.readLong(), buf.readVarInt(), buf.readVarInt(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readLong(), buf.readLong(), buf.readLong());
     }
@@ -67,8 +60,4 @@ public record TremorDepthPayload(long start, int visibility, int tail, double x,
         return start != NO_SCENE;
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
 }

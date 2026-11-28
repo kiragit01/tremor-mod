@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -26,17 +24,12 @@ import tremor.Tremor;
 public record TremorHuntPayload(boolean on, double x, double y, double z, float fx, float fy, float fz, long[] eaten,
                                 long lunge, double rx, double ry, double rz, float yaw, float first, float wx, float wz,
                                 int opening, int pilot, int legs)
-        implements CustomPacketPayload {
+        implements TremorPayload {
     public static final TremorHuntPayload NONE = new TremorHuntPayload(false, 0, 0, 0, 1, 0, 0, new long[0], -1, 0, 0, 0,
             0, 0, 1, 0, 1, 0, 3);
 
-    public static final Type<TremorHuntPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_hunt"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorHuntPayload> STREAM_CODEC =
-            StreamCodec.ofMember(TremorHuntPayload::write, TremorHuntPayload::read);
-
-    private void write(FriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeBoolean(on);
         buf.writeDouble(x);
         buf.writeDouble(y);
@@ -58,7 +51,7 @@ public record TremorHuntPayload(boolean on, double x, double y, double z, float 
         buf.writeVarInt(legs);
     }
 
-    private static TremorHuntPayload read(FriendlyByteBuf buf) {
+    static TremorHuntPayload read(FriendlyByteBuf buf) {
         return new TremorHuntPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readLongArray(), buf.readLong(), buf.readDouble(),
                 buf.readDouble(), buf.readDouble(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readFloat(),
@@ -70,8 +63,4 @@ public record TremorHuntPayload(boolean on, double x, double y, double z, float 
         return first > 0;
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
 }

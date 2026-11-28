@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -33,7 +31,7 @@ import tremor.Tremor;
 public record TremorOilPayload(boolean on, double x, double y, double z, boolean inRock, boolean uv, boolean held,
                                float charge, long collapse, long[] body, boolean pilot, long[] stains, boolean slow,
                                long searAt, float falter, boolean same)
-        implements CustomPacketPayload {
+        implements TremorPayload {
     public static final TremorOilPayload NONE = new TremorOilPayload(false, 0, 0, 0, false, false, false, 1, -1,
             new long[0], false, new long[0], false, Long.MIN_VALUE, 0f, false);
 
@@ -43,13 +41,8 @@ public record TremorOilPayload(boolean on, double x, double y, double z, boolean
                 searAt, falter, false);
     }
 
-    public static final Type<TremorOilPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_oil"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorOilPayload> STREAM_CODEC =
-            StreamCodec.ofMember(TremorOilPayload::write, TremorOilPayload::read);
-
-    private void write(FriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeBoolean(on);
         buf.writeDouble(x);
         buf.writeDouble(y);
@@ -68,14 +61,10 @@ public record TremorOilPayload(boolean on, double x, double y, double z, boolean
         buf.writeBoolean(same);
     }
 
-    private static TremorOilPayload read(FriendlyByteBuf buf) {
+    static TremorOilPayload read(FriendlyByteBuf buf) {
         return new TremorOilPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readLong(), buf.readLongArray(),
                 buf.readBoolean(), buf.readLongArray(), buf.readBoolean(), buf.readLong(), buf.readFloat(), buf.readBoolean());
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
 }

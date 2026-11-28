@@ -1,13 +1,9 @@
 package tremor.network;
 
-import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.codec.ByteBufCodecs;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
-import net.minecraft.resources.ResourceLocation;
-import tremor.Tremor;
+import net.minecraft.network.FriendlyByteBuf;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -18,17 +14,23 @@ import java.util.List;
  * @param event id of the hollow event
  * @param cells feet cells of the tunnel from the mouth inward (a few)
  */
-public record TremorHollowDraughtPayload(int event, List<BlockPos> cells) implements CustomPacketPayload {
-    public static final Type<TremorHollowDraughtPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "hollow_draught"));
-
-    public static final StreamCodec<ByteBuf, TremorHollowDraughtPayload> STREAM_CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, TremorHollowDraughtPayload::event,
-            BlockPos.STREAM_CODEC.apply(ByteBufCodecs.list(16)), TremorHollowDraughtPayload::cells,
-            TremorHollowDraughtPayload::new);
+public record TremorHollowDraughtPayload(int event, List<BlockPos> cells) implements TremorPayload {
+    /** At most this many cells come in one message. */
+    private static final int MAX_CELLS = 16;
 
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(FriendlyByteBuf buf) {
+        buf.writeVarInt(event);
+        buf.writeCollection(cells, FriendlyByteBuf::writeBlockPos);
+    }
+
+    static TremorHollowDraughtPayload read(FriendlyByteBuf buf) {
+        int event = buf.readVarInt();
+        return new TremorHollowDraughtPayload(event, buf.readCollection(n -> {
+            if (n > MAX_CELLS) {
+                throw new io.netty.handler.codec.DecoderException(n + " cells, at most " + MAX_CELLS);
+            }
+            return new ArrayList<>(n);
+        }, FriendlyByteBuf::readBlockPos));
     }
 }

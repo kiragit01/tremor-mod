@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -22,16 +20,11 @@ import tremor.Tremor;
  *               {@link #OWN}, after how many ticks it is let go (0: played out)
  */
 public record TremorCuePayload(int op, int cue, double x, double y, double z, float volume, float pitch, int arg)
-        implements CustomPacketPayload {
+        implements TremorPayload {
     public static final int AT = 0, OWN = 1, PICK = 2, TRIM = 3, TRY = 4, HUSH = 5, LIST = 6;
 
-    public static final Type<TremorCuePayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "cue"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorCuePayload> STREAM_CODEC =
-            StreamCodec.ofMember(TremorCuePayload::write, TremorCuePayload::read);
-
-    private void write(FriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeByte(op);
         buf.writeVarInt(cue);
         buf.writeDouble(x);
@@ -42,13 +35,9 @@ public record TremorCuePayload(int op, int cue, double x, double y, double z, fl
         buf.writeVarInt(arg);
     }
 
-    private static TremorCuePayload read(FriendlyByteBuf buf) {
+    static TremorCuePayload read(FriendlyByteBuf buf) {
         return new TremorCuePayload(buf.readByte(), buf.readVarInt(), buf.readDouble(), buf.readDouble(),
                 buf.readDouble(), buf.readFloat(), buf.readFloat(), buf.readVarInt());
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
 }

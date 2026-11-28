@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -21,26 +19,21 @@ import tremor.Tremor;
  */
 public record TremorBellyStainPayload(int id, double x, double y, double z, long start, long recede, int recedeTicks,
                                       float hold)
-        implements CustomPacketPayload {
-    public static final Type<TremorBellyStainPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "belly_stain"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorBellyStainPayload> STREAM_CODEC = StreamCodec.ofMember(
-            (p, buf) -> {
-                buf.writeVarInt(p.id);
-                buf.writeDouble(p.x);
-                buf.writeDouble(p.y);
-                buf.writeDouble(p.z);
-                buf.writeLong(p.start);
-                buf.writeLong(p.recede);
-                buf.writeVarInt(p.recedeTicks);
-                buf.writeFloat(p.hold);
-            },
-            buf -> new TremorBellyStainPayload(buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
-                    buf.readLong(), buf.readLong(), buf.readVarInt(), buf.readFloat()));
-
+        implements TremorPayload {
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(FriendlyByteBuf buf) {
+        buf.writeVarInt(id);
+        buf.writeDouble(x);
+        buf.writeDouble(y);
+        buf.writeDouble(z);
+        buf.writeLong(start);
+        buf.writeLong(recede);
+        buf.writeVarInt(recedeTicks);
+        buf.writeFloat(hold);
+    }
+
+    static TremorBellyStainPayload read(FriendlyByteBuf buf) {
+        return new TremorBellyStainPayload(buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                            buf.readLong(), buf.readLong(), buf.readVarInt(), buf.readFloat());
     }
 }

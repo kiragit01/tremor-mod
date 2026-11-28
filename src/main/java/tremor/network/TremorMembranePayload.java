@@ -2,8 +2,6 @@ package tremor.network;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -19,17 +17,12 @@ public record TremorMembranePayload(int id, boolean gone, BlockPos corner, boole
                                     long cells, long seed, int look, long born, float tornAt, float dentU,
                                     float dentV, float dentAt, int dentPush, int[] cuts, float[] cutAts,
                                     float[] healAts)
-        implements CustomPacketPayload {
+        implements TremorPayload {
     /** No membrane is wider or higher than this (blocks), nor has more texels cut than it has. */
     private static final int MAX_SIDE = 8;
 
-    public static final Type<TremorMembranePayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "membrane"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorMembranePayload> STREAM_CODEC =
-            StreamCodec.ofMember(TremorMembranePayload::write, TremorMembranePayload::read);
-
-    private void write(FriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeVarInt(id);
         buf.writeBoolean(gone);
         buf.writeBlockPos(corner);
@@ -53,7 +46,7 @@ public record TremorMembranePayload(int id, boolean gone, BlockPos corner, boole
         }
     }
 
-    private static TremorMembranePayload read(FriendlyByteBuf buf) {
+    static TremorMembranePayload read(FriendlyByteBuf buf) {
         int id = buf.readVarInt();
         boolean gone = buf.readBoolean();
         BlockPos corner = buf.readBlockPos();
@@ -76,8 +69,4 @@ public record TremorMembranePayload(int id, boolean gone, BlockPos corner, boole
                 dentV, dentAt, dentPush, cuts, cutAts, healAts);
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
 }

@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -16,26 +14,21 @@ import tremor.Tremor;
  * @param y     the pool's surface (SHORE); the height the player's feet rise to (RISE)
  * @param time  the game time the light began (SHORE)
  */
-public record TremorBellyPayload(int phase, double x, double y, double z, long time) implements CustomPacketPayload {
+public record TremorBellyPayload(int phase, double x, double y, double z, long time) implements TremorPayload {
     public static final int NONE = 0, SHORE = 1, RISE = 2;
     public static final TremorBellyPayload INACTIVE = new TremorBellyPayload(NONE, 0, 0, 0, 0);
 
-    public static final Type<TremorBellyPayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "belly"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorBellyPayload> STREAM_CODEC = StreamCodec.ofMember(
-            (p, buf) -> {
-                buf.writeVarInt(p.phase);
-                buf.writeDouble(p.x);
-                buf.writeDouble(p.y);
-                buf.writeDouble(p.z);
-                buf.writeLong(p.time);
-            },
-            buf -> new TremorBellyPayload(buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
-                    buf.readLong()));
-
     @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
+    public void write(FriendlyByteBuf buf) {
+        buf.writeVarInt(phase);
+        buf.writeDouble(x);
+        buf.writeDouble(y);
+        buf.writeDouble(z);
+        buf.writeLong(time);
+    }
+
+    static TremorBellyPayload read(FriendlyByteBuf buf) {
+        return new TremorBellyPayload(buf.readVarInt(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
+                            buf.readLong());
     }
 }

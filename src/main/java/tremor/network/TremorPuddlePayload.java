@@ -1,8 +1,6 @@
 package tremor.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.codec.StreamCodec;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
@@ -14,15 +12,10 @@ import java.util.UUID;
  * ({@link Long#MAX_VALUE} while the player is still in it). Sent again with the end once they are out.
  */
 public record TremorPuddlePayload(int id, UUID target, double x, double y, double z, long start, long end)
-        implements CustomPacketPayload {
+        implements TremorPayload {
 
-    public static final Type<TremorPuddlePayload> TYPE =
-            new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "puddle"));
-
-    public static final StreamCodec<FriendlyByteBuf, TremorPuddlePayload> STREAM_CODEC =
-            StreamCodec.ofMember(TremorPuddlePayload::write, TremorPuddlePayload::read);
-
-    private void write(FriendlyByteBuf buf) {
+    @Override
+    public void write(FriendlyByteBuf buf) {
         buf.writeVarInt(id);
         buf.writeUUID(target);
         buf.writeDouble(x);
@@ -32,13 +25,9 @@ public record TremorPuddlePayload(int id, UUID target, double x, double y, doubl
         buf.writeVarLong(end);
     }
 
-    private static TremorPuddlePayload read(FriendlyByteBuf buf) {
+    static TremorPuddlePayload read(FriendlyByteBuf buf) {
         return new TremorPuddlePayload(buf.readVarInt(), buf.readUUID(), buf.readDouble(), buf.readDouble(),
                 buf.readDouble(), buf.readVarLong(), buf.readVarLong());
     }
 
-    @Override
-    public Type<? extends CustomPacketPayload> type() {
-        return TYPE;
-    }
 }
