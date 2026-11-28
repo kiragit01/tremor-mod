@@ -112,6 +112,7 @@ public final class TremorClient {
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.hollow.HollowFog::onRenderFog);
         game.addListener(EventPriority.LOWEST, tremor.client.hollow.HollowFog::onComputeFogColor);
+        game.addListener(tremor.client.hollow.HollowFog::onRenderFrame); // under a shader pack: its dark to the fog's
         // The wasteland prototype: its haze, and the pull into the black water.
         game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.wasteland.WastelandSky::onRenderFog);

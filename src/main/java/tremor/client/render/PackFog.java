@@ -33,7 +33,8 @@ import org.lwjgl.opengl.GL11;
  * <p>
  * The Depth's water is laid only behind the client's switch {@code effects.packWaterFog}, off by default: with
  * Complementary our fog showed wrong in the water, so the pack's own water fog alone (the owner, 2026-11-21). The
- * oil's inside is laid either way.
+ * oil's inside is laid either way. So is, in the hollow, the pale haze of the light of the way out (the hollow's dark
+ * itself is its blindness, which packs read).
  */
 public final class PackFog {
     /** The Depth's haze under a pack: none over this share of the visibility, all of it from this share on. */
@@ -53,7 +54,7 @@ public final class PackFog {
             Camera camera = event.getCamera();
             water = tremor.client.depth.DepthClient.underWater(camera);
             wanted = ShaderPack.active() && (water ? tremor.config.TremorConfig.CLIENT.packWaterFog.get()
-                    : tremor.client.OilClient.cameraInOil(camera));
+                    : tremor.client.OilClient.cameraInOil(camera) || tremor.client.hollow.HollowFog.wayOutShows());
             if (wanted) {
                 start = RenderSystem.getShaderFogStart();
                 end = RenderSystem.getShaderFogEnd();
