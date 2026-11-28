@@ -1,7 +1,6 @@
 package tremor.entity;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -31,11 +30,13 @@ import java.util.SplittableRandom;
 /**
  * The sleuths (a prototype for 1.5.0; an old note of the user's, and his words of 2026-11-12): points of dust that crawl
  * over the ground and squeak when they come under a player's feet, calling the big tremor. A huge tremor that lost the
- * player scatters {@value #MIN}..{@value #MAX} of them on floors around where it last heard them
- * ({@link PoliceRules#scatter}: at random, no two nearer than {@value #SPACING}); each wanders its own small area on
- * ragged, random paths at about a block a second ({@link PoliceRules.Dust}); how it looks (and the rhythm of its crawl) is
- * one of several mocks to choose from ({@link SleuthLook}, {@code /tremor sleuths look <kind>}). Whenever one comes under the feet of a player
- * who could be taken ({@link AwakeningManager#takeable}), crouching or standing still makes no difference, it squeaks,
+ * player scatters {@value #MIN}..{@value #MAX} of them around where it last heard them, within {@value #RADIUS} blocks
+ * (the owner, 2026-11-28: far more over a wider area), on floors, walls and roofs alike ({@link PoliceRules#scatter}: at
+ * random, no two nearer than {@value #SPACING}); each wanders its own small area on ragged, random paths at about a
+ * block a second, from face to face of the ground ({@link PoliceRules.Dust}), the ground bulging over it
+ * ({@link SleuthLook}). Whenever one comes under the feet of a player who could be taken
+ * ({@link AwakeningManager#takeable}), crouching or standing still makes no difference, or one on a wall or the roof
+ * touches them ({@link PoliceRules#touches}), it squeaks,
  * bursts into dust and is gone, and the place is marked for its tremor: a huge one's police answer it
  * ({@link Police#answer}), any other hears it there as from a listener. They cannot be disarmed: neither a carpet nor
  * breaking their block does anything; one sees them coming and steps out of the way. They live
@@ -44,13 +45,13 @@ import java.util.SplittableRandom;
  */
 public final class Sleuths {
     /** A huge tremor that lost the player scatters this many at the least... */
-    static final int MIN = 6;
+    static final int MIN = 24;
     /** ...and at the most. */
-    static final int MAX = 10;
+    static final int MAX = 40;
     /** Around where it last heard the player, this far at most (blocks), no two nearer than this. */
-    static final double RADIUS = 20;
+    static final double RADIUS = 32;
     static final double SPACING = 3;
-    static final int PLACE_TRIES = 200;
+    static final int PLACE_TRIES = 600;
     static final int LIFETIME_SECONDS = 240;
     static final double TICK_SECONDS = 0.05;
 
@@ -74,7 +75,7 @@ public final class Sleuths {
     }
 
     /**
-     * {@code owner} scatters {@code count} sleuths on the floors around {@code where}; returns how many found room. None
+     * {@code owner} scatters {@code count} sleuths on the ground around {@code where}; returns how many found room. None
      * in the hollow, nor while the mod is switched off.
      */
     static int scatter(TremorRuntime owner, Vec3 where, int count, String why) {
@@ -88,28 +89,31 @@ public final class Sleuths {
             return 0;
         }
         SplittableRandom random = random(level);
-        List<int[]> floors = PoliceRules.scatter(new LevelVoxelView(level), where.x(), where.y(), where.z(), radius,
+        List<int[]> faces = PoliceRules.scatter(new LevelVoxelView(level), where.x(), where.y(), where.z(), radius,
                 count, Math.min(SPACING, radius), random, PLACE_TRIES);
         // Never where its tremor cannot get (the floor of a sealed room, as listeners, the QA's B2).
         tremor.core.graph.SurfaceGraph graph = owner.graph();
         long home = owner.entity() == null ? tremor.core.graph.SurfaceGraph.NO_NODE
                 : graph.nearestNode(owner.entity().crawler().position(), 2);
         Map<Long, Boolean> islands = new HashMap<>();
-        floors.removeIf(f -> {
+        faces.removeIf(f -> {
             long node = graph.nearestNode(new Vec3(f[0] + 0.5, f[1] + 0.5, f[2] + 0.5), 1);
             return node != tremor.core.graph.SurfaceGraph.NO_NODE
                     && !tremor.core.graph.Islands.open(graph, node, home, Listeners.ISLAND_LIMIT, islands);
         });
         long until = level.getGameTime() + LIFETIME_SECONDS * 20L;
         List<Sleuth> all = SLEUTHS.computeIfAbsent(level, key -> new ArrayList<>());
-        for (int[] f : floors) {
-            all.add(new Sleuth(owner, new PoliceRules.Dust(f[0], f[1], f[2], random.nextDouble() * Math.PI * 2,
+        int[] by = new int[6];
+        for (int[] f : faces) {
+            all.add(new Sleuth(owner, new PoliceRules.Dust(f[0], f[1], f[2], f[3], random.nextDouble() * Math.PI * 2,
                     0.6 + random.nextDouble() * 0.8), until));
+            by[f[3]]++;
         }
-        Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d in %s scatters %d sleuths around %.0f %.0f %.0f (%s)",
-                owner.entity() == null ? 0 : owner.entity().instance(), level.dimension().location(), floors.size(),
-                where.x(), where.y(), where.z(), why));
-        return floors.size();
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d in %s scatters %d sleuths around %.0f %.0f %.0f (%s): "
+                        + "%d on floors, %d on walls, %d on roofs", owner.entity() == null ? 0 : owner.entity().instance(),
+                level.dimension().location(), faces.size(), where.x(), where.y(), where.z(), why, by[PoliceRules.UP],
+                faces.size() - by[PoliceRules.UP] - by[PoliceRules.DOWN], by[PoliceRules.DOWN]));
+        return faces.size();
     }
 
     /** A huge tremor lost the player around {@code where}: {@value #MIN}..{@value #MAX} sleuths there. */
@@ -125,14 +129,12 @@ public final class Sleuths {
 
     /** Removes every sleuth of {@code level}; how many there were. */
     public static int clear(ServerLevel level) {
-        SleuthLook.clear(level);
         List<Sleuth> all = SLEUTHS.remove(level);
         return all == null ? 0 : all.size();
     }
 
     /** Forgets every sleuth (the server stops). */
     static void clearAll() {
-        SleuthLook.clearAll();
         SLEUTHS.clear();
         RANDOMS.clear();
     }
@@ -140,7 +142,6 @@ public final class Sleuths {
     /** Each tick (from {@link TremorManager}): the sleuths crawl, kick up dust, go off under feet, or go. */
     static void tick(ServerLevel level) {
         long now = level.getGameTime();
-        SleuthLook.tickWorld(level, now); // what the gone ones left heals on
         List<Sleuth> all = SLEUTHS.get(level);
         if (all == null || all.isEmpty()) {
             return;
@@ -164,8 +165,7 @@ public final class Sleuths {
     private static boolean tick(ServerLevel level, LevelVoxelView view, SplittableRandom random, Sleuth s,
                                 List<ServerPlayer> takeable, long now) {
         PoliceRules.Dust d = s.dust;
-        BlockPos under = BlockPos.containing(d.x(), d.floor(), d.z());
-        if (!level.isLoaded(under)) {
+        if (!level.isLoaded(new BlockPos(d.bx(), d.by(), d.bz()))) {
             s.look.gone(level, d);
             return true; // left behind in a chunk that unloaded
         }
@@ -176,7 +176,9 @@ public final class Sleuths {
             return true;
         }
         for (ServerPlayer player : takeable) {
-            if (PoliceRules.underFeet(d.x(), d.floor(), d.z(), player.getX(), player.getY(), player.getZ())) {
+            if (d.face() == PoliceRules.UP ? PoliceRules.underFeet(d.x(), d.by(), d.z(), player.getX(), player.getY(),
+                    player.getZ()) : PoliceRules.touches(d.x(), d.y(), d.z(), player.getX(), player.getY(), player.getZ(),
+                    player.getBbWidth(), player.getBbHeight())) {
                 s.look.gone(level, d);
                 goOff(level, s, player);
                 return true;
@@ -190,12 +192,12 @@ public final class Sleuths {
     }
 
     /**
-     * It came under {@code player}'s feet: a short high squeak and a burst of dust, and the place is marked for its
-     * tremor: a huge one's police answer it, any other hears it there as from a listener.
+     * It came under {@code player}'s feet (or touched them): a short high squeak and a burst of dust, and the place is
+     * marked for its tremor: a huge one's police answer it, any other hears it there as from a listener.
      */
     private static void goOff(ServerLevel level, Sleuth s, ServerPlayer player) {
         PoliceRules.Dust d = s.dust;
-        double y = d.floor() + 1;
+        double y = d.y();
         RandomSource random = level.getRandom();
         level.playSound(null, d.x(), y, d.z(), SoundEvents.BAT_HURT, SoundSource.HOSTILE, 0.9f,
                 1.7f + random.nextFloat() * 0.2f);
@@ -221,34 +223,17 @@ public final class Sleuths {
 
     /**
      * {@code /tremor sleuths [n] [radius]}: the tremor a command goes to (a police's: its huge one) scatters n sleuths
-     * (6 to 10) within the radius ({@value #RADIUS} blocks) around whoever runs it.
+     * ({@value #MIN} to {@value #MAX}) within the radius ({@value #RADIUS} blocks) around whoever runs it.
      */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("sleuths")
                 .executes(ctx -> scatter(ctx, 0, RADIUS))
-                .then(Commands.literal("look").then(Commands.argument("kind", StringArgumentType.word())
-                        .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
-                                java.util.Arrays.stream(SleuthLook.Kind.values()).map(SleuthLook.Kind::id), builder))
-                        .executes(ctx -> look(ctx, StringArgumentType.getString(ctx, "kind")))))
-                .then(Commands.argument("count", IntegerArgumentType.integer(1, 32))
+                .then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
                         .executes(ctx -> scatter(ctx, IntegerArgumentType.getInteger(ctx, "count"), RADIUS))
                         .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0,
                                         64))
                                 .executes(ctx -> scatter(ctx, IntegerArgumentType.getInteger(ctx, "count"),
                                         com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "radius")))));
-    }
-
-    /** {@code /tremor sleuths look <kind>}: every sleuth takes that look ({@link SleuthLook}). */
-    private static int look(CommandContext<CommandSourceStack> ctx, String name) {
-        for (SleuthLook.Kind kind : SleuthLook.Kind.values()) {
-            if (kind.id().equals(name)) {
-                SleuthLook.kind = kind;
-                ctx.getSource().sendSuccess(() -> Component.literal("Sleuths look: " + kind.id()), false);
-                return kind.ordinal();
-            }
-        }
-        ctx.getSource().sendFailure(Component.literal("No such look: " + name));
-        return 0;
     }
 
     private static int scatter(CommandContext<CommandSourceStack> ctx, int count, double radius) {
@@ -265,7 +250,7 @@ public final class Sleuths {
         int placed = scatter(owner, where, count > 0 ? count : MIN + source.getLevel().getRandom().nextInt(MAX - MIN + 1),
                 radius, "a command");
         if (placed == 0) {
-            source.sendFailure(Component.literal("No floor here for sleuths"));
+            source.sendFailure(Component.literal("No ground here for sleuths"));
             return 0;
         }
         source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Tremor #%d scatters %d sleuths around "

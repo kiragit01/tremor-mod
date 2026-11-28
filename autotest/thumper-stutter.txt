@@ -1,0 +1,61 @@
+# The thumper's stutter (the review's leftover): a thumper knocking, three tremors 40 blocks off coming to it and
+# listening there, their echo rings out (each an ordinary bump's ring of some 33 blocks); the player a spectator above.
+# Three windows of 10 s for the long frames; the setup is review-creature-perf.txt's. Run alone on a world made anew:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=thumper-stutter.txt -Ptremor_autotest_timeout=1500 -Ptremor_autotest_world=review-creature -Ptremor_autotest_fresh=true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+hud off
+fps 260
+cmd tp @s 1100.5 270.0 1060.5 0 55
+wait 40
+waitchunks
+cmd forceload add 1020 1020 1180 1180
+wait 60
+waitchunks
+cmd fill 1020 190 1020 1180 199 1180 minecraft:stone
+cmd fill 1020 200 1020 1180 200 1180 minecraft:grass_block
+cmd fill 1020 201 1020 1180 240 1180 minecraft:air
+cmd fill 1020 241 1020 1180 280 1180 minecraft:air
+cmd kill @e[type=minecraft:item]
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.maxEntities 64
+config spawn.distanceBetween 0
+config spawn.giveWayDistance 0
+config awakening.buildupSeconds 600
+config awakening.craterRadius 0
+config awakening.lethal false
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+wait 40
+bench empty 100
+log --- the thumper calling three tremors from 40 blocks
+cmd tp @s 1100.5 225.0 1115.5 0 45
+cmd setblock 1100 201 1140 tremor:thumper
+cmd tremor spawn 1060 200 1140 add
+cmd tremor spawn 1140 200 1140 add
+cmd tremor spawn 1100 200 1176 add
+wait 20
+cmd setblock 1101 201 1140 minecraft:redstone_block
+wait 100
+bench thumper-1 200
+bench thumper-2 200
+bench thumper-3 200
+cmd setblock 1101 201 1140 minecraft:air
+cmd setblock 1100 201 1140 minecraft:air
+cmd tremor despawn all
+cmd forceload remove 1020 1020 1180 1180
+wait 20
+quit

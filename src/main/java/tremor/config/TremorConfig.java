@@ -727,7 +727,9 @@ public final class TremorConfig {
             protectionRadius = b.comment("No spawn this close (blocks, horizontally) to the world spawn point and to",
                             "the beds and respawn anchors of the players online; 0 = off")
                     .translation(KEY + "spawn.protectionRadius").defineInRange("protectionRadius", 32, 0, 1024);
-            allowPeaceful = b.comment("Whether the entity appears by itself in peaceful difficulty too")
+            allowPeaceful = b.comment("Whether the entity comes in peaceful difficulty too, by itself and when called.",
+                            "Off: on peaceful none comes in any way (a thumper, a tremor's call, shards, a lair's",
+                            "raid and its ticks) and those about sink into the ground")
                     .translation(KEY + "spawn.allowPeaceful").define("allowPeaceful", false);
             undergroundOnly = b.comment("Whether the entity appears by itself only in caves: under the ground where",
                             "no light of the sky reaches, however dark it is (not under an overhang or a tree at",

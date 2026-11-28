@@ -328,15 +328,20 @@ public final class Summons {
         }
     }
 
-    /** The player the caller hunts (the last it heard), else the nearest within 64 blocks; null if none. */
+    /**
+     * The player the caller hunts (the last it heard), else the nearest within 64 blocks; null if none. Never one in
+     * creative or spectator mode, whom a tremor can neither strike nor take: no answer rises behind them.
+     */
     private static ServerPlayer hunted(ServerLevel level, TremorRuntime runtime, Vec3 at) {
         UUID quarry = runtime.quarry();
         ServerPlayer player = quarry == null ? null : level.getServer().getPlayerList().getPlayer(quarry);
-        if (player != null && player.level() == level && player.isAlive() && !player.isSpectator()) {
+        if (player != null && player.level() == level && player.isAlive() && !player.isSpectator()
+                && !player.isCreative()) {
             return player;
         }
-        net.minecraft.world.entity.player.Player near = level.getNearestPlayer(at.x(), at.y(), at.z(), 64, false);
-        return near instanceof ServerPlayer p && !p.isSpectator() ? p : null;
+        net.minecraft.world.entity.player.Player near = level.getNearestPlayer(at.x(), at.y(), at.z(), 64,
+                net.minecraft.world.entity.EntitySelector.NO_CREATIVE_OR_SPECTATOR);
+        return near instanceof ServerPlayer p ? p : null;
     }
 
     /**

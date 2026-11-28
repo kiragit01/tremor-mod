@@ -8,8 +8,10 @@ public final class TremorNetwork {
     // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock); 48: a sleeping
     // hill's last touch in the wasteland payload; 49: the shaft out of the Depth's cave, the oil painted on its rock;
     // 50: the Depth's oil word tells its body and stains only when they change (same); 51: the Depth's looks the game
-    // does not use gone (the 1:8 model's payload, the eye's width, the skins', maws' and oil's looks)
-    private static final String PROTOCOL = "51";
+    // does not use gone (the 1:8 model's payload, the eye's width, the skins', maws' and oil's looks); 52: the Awakening's
+    // word without the swallow's looks, the bog's puddle word gone; 53: a sleuth's word tells its point in the world (on
+    // walls and roofs too)
+    private static final String PROTOCOL = "53";
 
     private TremorNetwork() {
     }
@@ -65,8 +67,6 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.depth.Depth.onSkip(context.player()));
         registrar.playToClient(TremorSleuthPayload.TYPE, TremorSleuthPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.render.SleuthRenderer.accept(payload));
-        registrar.playToClient(TremorPuddlePayload.TYPE, TremorPuddlePayload.STREAM_CODEC,
-                (payload, context) -> tremor.client.awakening.ClientPuddles.accept(payload));
         registrar.playToClient(TremorReportPayload.TYPE, TremorReportPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.ProbeReport.accept(payload));
         registrar.playToServer(TremorHollowDrawnPayload.TYPE, TremorHollowDrawnPayload.STREAM_CODEC,

@@ -328,6 +328,10 @@ public final class ProbeTool {
                 tremor.client.lair.LairBlots.hidden = what.endsWith("hide");
                 return "probe: the painted oil " + (what.endsWith("hide") ? "hidden" : "shown");
             }
+            case "peaceful-on", "peaceful-off" -> { // the peaceful rule, off in autotests (TremorSwitch.keptOnPeaceful)
+                tremor.TremorSwitch.keptOnPeaceful = what.endsWith("off");
+                return "probe: the peaceful rule " + (what.endsWith("on") ? "on" : "off");
+            }
             case "blots-on", "blots-off" -> { // lairs made from now on: the oil painted in blots, or oiled stone
                 tremor.lair.WorldLairs.blots = what.endsWith("on");
                 return "probe: a lair's oil " + (what.endsWith("on") ? "painted in blots" : "as oiled stone");

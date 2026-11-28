@@ -84,8 +84,6 @@ public final class AwakeningManager {
     private static final double VIBRATION_MARGIN = 3;
 
     private static final Map<ResourceKey<Level>, LevelState> LEVELS = new HashMap<>();
-    /** The Awakening gives its Darkness ({@code /tremor swallow dark on|off}: off only to film the swallow's looks). */
-    public static boolean swallowDark = true;
     /** Id of the next Awakening; ids are never reused while the server runs. */
     private static int nextId = 1;
 
@@ -126,6 +124,9 @@ public final class AwakeningManager {
         String name = target.getGameProfile().getName();
         if (tremor.TremorSwitch.off(level)) {
             throw new Refusal("Tremor is switched off (/tremor system on)");
+        }
+        if (tremor.TremorSwitch.peaceful(level)) {
+            throw new Refusal("No tremors on peaceful difficulty (spawn.allowPeaceful)");
         }
         if (HollowDimension.is(level)) {
             throw new Refusal("No Awakening in the hollow");
@@ -304,7 +305,6 @@ public final class AwakeningManager {
             return;
         }
         Quicksand.tick(level);
-        BogReturn.tick(level);
         Outcomes.leftDrops(level);
         forgetGone(level);
         Carry.tick(level); // before the Awakenings: one a carry starts now is ticked at once, no gap in the root
@@ -420,7 +420,6 @@ public final class AwakeningManager {
             if (awakening != null) {
                 awakening.victorArrived(player);
             }
-            BogReturn.arrived(player);
         }
     }
 
@@ -437,7 +436,6 @@ public final class AwakeningManager {
      */
     public static void onLivingDeath(LivingDeathEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
-            BogReturn.forget(player.getUUID()); // a death needs no puddle
             Awakening awakening = targetOf(player.getUUID());
             if (awakening != null && !awakening.swallowed()) {
                 awakening.targetDied();
@@ -487,7 +485,6 @@ public final class AwakeningManager {
             end(awakening, Awakening.End.CANCELLED, "the server stops");
         }
         Quicksand.stopAll();
-        BogReturn.clear();
         Carry.clear();
         LEVELS.clear();
     }

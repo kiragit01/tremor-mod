@@ -1,0 +1,1347 @@
+# The sleuths in a cave (the owner, 2026-11-28: far more of them over a wider area, on the walls and the roof too, "in a
+# cave it would be scarier"). Benches alone (mc-client.sh exclusive), in a boxy cave carved in stone and lit by a few
+# torches, a tremor lying still under its floor with its brain off: the cave empty, ten sleuths within 20 blocks (the old
+# most), then the sleuths a tremor scatters by default; the frame cost is in the game log too ('Pixel sleuths:'). Then a
+# film from the player's eyes in a ragged cave by torchlight (frames f_ every tick, the hud off): the sleuths a tremor
+# scatters there by default, a slow look round.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sleuths-cave.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set midnight
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd gamemode spectator
+waitchunks
+cmd execute in minecraft:overworld run tp @s 2030.5 70 2030.5
+cmd forceload add 1984 1984 2079 2079
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 1996 26 1996 2064 64 2064 minecraft:stone
+cmd fill 2015 40 2015 2045 46 2045 minecraft:air
+cmd fill 2009 41 2020 2016 45 2040 minecraft:air
+cmd fill 2044 40 2024 2053 44 2036 minecraft:air
+cmd fill 2020 47 2021 2040 49 2039 minecraft:air
+cmd fill 2024 39 2024 2036 39 2036 minecraft:air
+cmd fill 2030 41 2008 2036 45 2016 minecraft:air
+cmd fill 2022 40 2045 2028 43 2054 minecraft:air
+cmd fill 2027 40 2027 2029 46 2029 minecraft:stone
+cmd fill 2038 40 2019 2039 44 2020 minecraft:stone
+cmd setblock 2018 40 2018 minecraft:torch
+cmd setblock 2042 40 2042 minecraft:torch
+cmd setblock 2018 40 2042 minecraft:torch
+cmd setblock 2042 40 2018 minecraft:torch
+cmd setblock 2033 41 2010 minecraft:torch
+cmd setblock 2050 40 2030 minecraft:torch
+cmd kill @e[type=item]
+wait 40
+cmd tremor spawn 2034 39 2036
+cmd tremor ai off
+cmd gamemode creative
+cmd tp @s 2032.5 40 2032.5 -135 10
+hud off
+wait 100
+waitchunks
+log --- the cave, no sleuths
+bench empty 100
+log --- ten sleuths within 20 blocks
+cmd tremor sleuths 10 20
+wait 40
+bench ten 200
+cmd tremor despawn all
+wait 20
+cmd tremor spawn 2034 39 2036
+cmd tremor ai off
+wait 20
+log --- the sleuths a tremor scatters by default
+cmd tremor sleuths
+wait 40
+bench default 200
+cmd tremor despawn all
+cmd forceload remove 1984 1984 2079 2079
+log --- the ragged cave
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 2145.5 70 2030.5
+cmd forceload add 2084 1979 2206 2081
+wait 100
+waitchunks
+cmd fill 2100 18 1995 2190 64 2065 minecraft:stone
+cmd fill 2122 41 2040 2128 45 2046 minecraft:andesite
+cmd fill 2183 38 2027 2187 40 2031 minecraft:andesite
+cmd fill 2160 43 2006 2168 49 2014 minecraft:andesite
+cmd fill 2169 36 2047 2173 38 2051 minecraft:andesite
+cmd fill 2101 38 2054 2109 44 2062 minecraft:andesite
+cmd fill 2156 31 2006 2160 33 2010 minecraft:andesite
+cmd fill 2130 50 1998 2136 54 2004 minecraft:andesite
+cmd fill 2154 48 2025 2158 50 2029 minecraft:andesite
+cmd fill 2142 44 2026 2150 50 2034 minecraft:andesite
+cmd fill 2115 48 2056 2121 52 2062 minecraft:andesite
+cmd fill 2104 33 2044 2108 35 2048 minecraft:andesite
+cmd fill 2117 29 2026 2121 31 2030 minecraft:andesite
+cmd fill 2171 38 2021 2177 42 2027 minecraft:andesite
+cmd fill 2121 34 2039 2125 36 2043 minecraft:andesite
+cmd fill 2162 36 2001 2166 38 2005 minecraft:andesite
+cmd fill 2126 48 2057 2134 54 2065 minecraft:andesite
+cmd fill 2174 29 2002 2182 35 2010 minecraft:andesite
+cmd fill 2161 45 2048 2167 49 2054 minecraft:andesite
+cmd fill 2127 39 2056 2131 41 2060 minecraft:andesite
+cmd fill 2169 41 2014 2175 45 2020 minecraft:andesite
+cmd fill 2158 44 2020 2164 48 2026 minecraft:andesite
+cmd fill 2164 41 2014 2168 43 2018 minecraft:andesite
+cmd fill 2111 32 2040 2119 38 2048 minecraft:andesite
+cmd fill 2165 29 2028 2169 31 2032 minecraft:andesite
+cmd fill 2170 46 2042 2178 52 2050 minecraft:andesite
+cmd fill 2129 46 2034 2135 50 2040 minecraft:andesite
+cmd fill 2173 48 2004 2177 50 2008 minecraft:diorite
+cmd fill 2122 48 2018 2128 52 2024 minecraft:diorite
+cmd fill 2145 47 2055 2151 51 2061 minecraft:diorite
+cmd fill 2133 32 2007 2137 34 2011 minecraft:diorite
+cmd fill 2124 42 2020 2128 44 2024 minecraft:diorite
+cmd fill 2104 48 2028 2112 54 2036 minecraft:diorite
+cmd fill 2132 42 2055 2136 44 2059 minecraft:diorite
+cmd fill 2176 28 2052 2182 32 2058 minecraft:diorite
+cmd fill 2162 43 2019 2170 49 2027 minecraft:diorite
+cmd fill 2131 34 2005 2139 40 2013 minecraft:diorite
+cmd fill 2109 42 2047 2115 46 2053 minecraft:diorite
+cmd fill 2162 29 2049 2168 33 2055 minecraft:diorite
+cmd fill 2107 36 2038 2113 40 2044 minecraft:diorite
+cmd fill 2106 42 2012 2110 44 2016 minecraft:diorite
+cmd fill 2151 30 2051 2157 34 2057 minecraft:granite
+cmd fill 2184 33 2059 2188 35 2063 minecraft:granite
+cmd fill 2163 30 2013 2167 32 2017 minecraft:granite
+cmd fill 2169 44 1998 2173 46 2002 minecraft:granite
+cmd fill 2147 32 2052 2153 36 2058 minecraft:granite
+cmd fill 2176 40 2026 2184 46 2034 minecraft:granite
+cmd fill 2161 36 2003 2169 42 2011 minecraft:granite
+cmd fill 2175 35 2003 2183 41 2011 minecraft:granite
+cmd fill 2103 41 2040 2107 43 2044 minecraft:granite
+cmd fill 2104 36 2033 2110 40 2039 minecraft:granite
+cmd fill 2182 34 2049 2190 40 2057 minecraft:granite
+cmd fill 2154 36 2039 2160 40 2045 minecraft:granite
+cmd fill 2119 33 2006 2123 35 2010 minecraft:granite
+cmd fill 2152 32 2008 2156 34 2012 minecraft:granite
+cmd fill 2184 43 2047 2188 45 2051 minecraft:granite
+cmd fill 2110 31 2037 2116 35 2043 minecraft:granite
+cmd fill 2117 37 2030 2123 41 2036 minecraft:tuff
+cmd fill 2152 44 2053 2156 46 2057 minecraft:tuff
+cmd fill 2181 34 2008 2185 36 2012 minecraft:tuff
+cmd fill 2148 33 2040 2156 39 2048 minecraft:tuff
+cmd fill 2170 28 2033 2178 34 2041 minecraft:tuff
+cmd fill 2166 30 2047 2170 32 2051 minecraft:tuff
+cmd fill 2151 43 2052 2155 45 2056 minecraft:tuff
+cmd fill 2150 45 2006 2158 51 2014 minecraft:tuff
+cmd fill 2129 35 2056 2137 41 2064 minecraft:tuff
+cmd fill 2179 39 2044 2183 41 2048 minecraft:tuff
+cmd fill 2132 40 2005 2138 44 2011 minecraft:tuff
+cmd fill 2137 43 2046 2145 49 2054 minecraft:tuff
+cmd fill 2162 45 2001 2170 51 2009 minecraft:tuff
+cmd fill 2176 28 2027 2184 34 2035 minecraft:tuff
+cmd fill 2142 44 2015 2148 48 2021 minecraft:tuff
+cmd fill 2179 43 2043 2187 49 2051 minecraft:tuff
+cmd fill 2125 30 2035 2131 34 2041 minecraft:tuff
+cmd fill 2126 39 2000 2132 43 2006 minecraft:tuff
+cmd fill 2155 32 2052 2159 34 2056 minecraft:gravel
+cmd fill 2110 48 2048 2116 52 2054 minecraft:gravel
+cmd fill 2166 48 2057 2170 50 2061 minecraft:gravel
+cmd fill 2183 50 2024 2189 54 2030 minecraft:gravel
+cmd fill 2167 44 2020 2173 48 2026 minecraft:gravel
+cmd fill 2111 36 1998 2115 38 2002 minecraft:gravel
+cmd fill 2156 29 2011 2162 33 2017 minecraft:gravel
+cmd fill 2176 40 2042 2182 44 2048 minecraft:gravel
+cmd fill 2159 35 2021 2165 39 2027 minecraft:dirt
+cmd fill 2141 42 2009 2149 48 2017 minecraft:dirt
+cmd fill 2112 30 2027 2116 32 2031 minecraft:dirt
+cmd fill 2162 38 2040 2170 44 2048 minecraft:dirt
+cmd fill 2127 41 2035 2135 47 2043 minecraft:dirt
+cmd fill 2179 48 2041 2187 54 2049 minecraft:dirt
+cmd fill 2134 35 2026 2140 39 2032 minecraft:dirt
+cmd fill 2150 37 2035 2156 41 2041 minecraft:dirt
+cmd fill 2149 33 2017 2149 33 2017 minecraft:air
+cmd fill 2148 33 2018 2150 33 2018 minecraft:air
+cmd fill 2147 33 2019 2150 33 2019 minecraft:air
+cmd fill 2148 33 2020 2150 33 2020 minecraft:air
+cmd fill 2150 33 2022 2150 33 2022 minecraft:air
+cmd fill 2147 34 2015 2151 34 2015 minecraft:air
+cmd fill 2146 34 2016 2154 34 2016 minecraft:air
+cmd fill 2143 34 2017 2154 34 2017 minecraft:air
+cmd fill 2143 34 2018 2154 34 2018 minecraft:air
+cmd fill 2143 34 2019 2156 34 2019 minecraft:air
+cmd fill 2143 34 2020 2157 34 2020 minecraft:air
+cmd fill 2141 34 2021 2157 34 2021 minecraft:air
+cmd fill 2140 34 2022 2157 34 2022 minecraft:air
+cmd fill 2140 34 2023 2157 34 2023 minecraft:air
+cmd fill 2142 34 2024 2145 34 2024 minecraft:air
+cmd fill 2153 34 2024 2158 34 2024 minecraft:air
+cmd fill 2152 34 2025 2158 34 2025 minecraft:air
+cmd fill 2152 34 2026 2158 34 2026 minecraft:air
+cmd fill 2152 34 2027 2159 34 2027 minecraft:air
+cmd fill 2156 34 2028 2159 34 2028 minecraft:air
+cmd fill 2160 34 2032 2161 34 2032 minecraft:air
+cmd fill 2159 34 2033 2161 34 2033 minecraft:air
+cmd fill 2160 34 2034 2161 34 2034 minecraft:air
+cmd fill 2168 34 2034 2168 34 2034 minecraft:air
+cmd fill 2148 35 2013 2149 35 2013 minecraft:air
+cmd fill 2146 35 2014 2150 35 2014 minecraft:air
+cmd fill 2142 35 2015 2154 35 2015 minecraft:air
+cmd fill 2140 35 2016 2155 35 2016 minecraft:air
+cmd fill 2140 35 2017 2156 35 2017 minecraft:air
+cmd fill 2141 35 2018 2156 35 2018 minecraft:air
+cmd fill 2140 35 2019 2157 35 2019 minecraft:air
+cmd fill 2139 35 2020 2157 35 2020 minecraft:air
+cmd fill 2139 35 2021 2157 35 2021 minecraft:air
+cmd fill 2138 35 2022 2157 35 2022 minecraft:air
+cmd fill 2136 35 2023 2157 35 2023 minecraft:air
+cmd fill 2135 35 2024 2158 35 2024 minecraft:air
+cmd fill 2135 35 2025 2147 35 2025 minecraft:air
+cmd fill 2151 35 2025 2159 35 2025 minecraft:air
+cmd fill 2135 35 2026 2135 35 2026 minecraft:air
+cmd fill 2137 35 2026 2145 35 2026 minecraft:air
+cmd fill 2151 35 2026 2159 35 2026 minecraft:air
+cmd fill 2135 35 2027 2136 35 2027 minecraft:air
+cmd fill 2139 35 2027 2143 35 2027 minecraft:air
+cmd fill 2152 35 2027 2159 35 2027 minecraft:air
+cmd fill 2139 35 2028 2143 35 2028 minecraft:air
+cmd fill 2153 35 2028 2159 35 2028 minecraft:air
+cmd fill 2139 35 2029 2140 35 2029 minecraft:air
+cmd fill 2142 35 2029 2142 35 2029 minecraft:air
+cmd fill 2155 35 2029 2159 35 2029 minecraft:air
+cmd fill 2157 35 2030 2160 35 2030 minecraft:air
+cmd fill 2157 35 2031 2161 35 2031 minecraft:air
+cmd fill 2169 35 2031 2170 35 2031 minecraft:air
+cmd fill 2158 35 2032 2162 35 2032 minecraft:air
+cmd fill 2165 35 2032 2172 35 2032 minecraft:air
+cmd fill 2158 35 2033 2171 35 2033 minecraft:air
+cmd fill 2159 35 2034 2172 35 2034 minecraft:air
+cmd fill 2159 35 2035 2172 35 2035 minecraft:air
+cmd fill 2161 35 2036 2172 35 2036 minecraft:air
+cmd fill 2161 35 2037 2172 35 2037 minecraft:air
+cmd fill 2171 35 2038 2171 35 2038 minecraft:air
+cmd fill 2148 36 2013 2149 36 2013 minecraft:air
+cmd fill 2145 36 2014 2151 36 2014 minecraft:air
+cmd fill 2142 36 2015 2153 36 2015 minecraft:air
+cmd fill 2139 36 2016 2155 36 2016 minecraft:air
+cmd fill 2139 36 2017 2156 36 2017 minecraft:air
+cmd fill 2139 36 2018 2156 36 2018 minecraft:air
+cmd fill 2139 36 2019 2157 36 2019 minecraft:air
+cmd fill 2139 36 2020 2157 36 2020 minecraft:air
+cmd fill 2138 36 2021 2157 36 2021 minecraft:air
+cmd fill 2136 36 2022 2157 36 2022 minecraft:air
+cmd fill 2135 36 2023 2158 36 2023 minecraft:air
+cmd fill 2135 36 2024 2158 36 2024 minecraft:air
+cmd fill 2134 36 2025 2148 36 2025 minecraft:air
+cmd fill 2151 36 2025 2159 36 2025 minecraft:air
+cmd fill 2134 36 2026 2147 36 2026 minecraft:air
+cmd fill 2152 36 2026 2159 36 2026 minecraft:air
+cmd fill 2134 36 2027 2145 36 2027 minecraft:air
+cmd fill 2152 36 2027 2160 36 2027 minecraft:air
+cmd fill 2134 36 2028 2143 36 2028 minecraft:air
+cmd fill 2153 36 2028 2160 36 2028 minecraft:air
+cmd fill 2135 36 2029 2143 36 2029 minecraft:air
+cmd fill 2155 36 2029 2160 36 2029 minecraft:air
+cmd fill 2136 36 2030 2143 36 2030 minecraft:air
+cmd fill 2156 36 2030 2161 36 2030 minecraft:air
+cmd fill 2169 36 2030 2170 36 2030 minecraft:air
+cmd fill 2141 36 2031 2141 36 2031 minecraft:air
+cmd fill 2157 36 2031 2162 36 2031 minecraft:air
+cmd fill 2166 36 2031 2174 36 2031 minecraft:air
+cmd fill 2158 36 2032 2175 36 2032 minecraft:air
+cmd fill 2158 36 2033 2177 36 2033 minecraft:air
+cmd fill 2179 36 2033 2180 36 2033 minecraft:air
+cmd fill 2159 36 2034 2180 36 2034 minecraft:air
+cmd fill 2159 36 2035 2180 36 2035 minecraft:air
+cmd fill 2161 36 2036 2181 36 2036 minecraft:air
+cmd fill 2161 36 2037 2181 36 2037 minecraft:air
+cmd fill 2162 36 2038 2181 36 2038 minecraft:air
+cmd fill 2166 36 2039 2178 36 2039 minecraft:air
+cmd fill 2168 36 2040 2169 36 2040 minecraft:air
+cmd fill 2173 36 2040 2178 36 2040 minecraft:air
+cmd fill 2177 36 2041 2177 36 2041 minecraft:air
+cmd fill 2148 37 2013 2149 37 2013 minecraft:air
+cmd fill 2145 37 2014 2151 37 2014 minecraft:air
+cmd fill 2143 37 2015 2152 37 2015 minecraft:air
+cmd fill 2140 37 2016 2153 37 2016 minecraft:air
+cmd fill 2139 37 2017 2155 37 2017 minecraft:air
+cmd fill 2139 37 2018 2155 37 2018 minecraft:air
+cmd fill 2139 37 2019 2156 37 2019 minecraft:air
+cmd fill 2139 37 2020 2156 37 2020 minecraft:air
+cmd fill 2138 37 2021 2157 37 2021 minecraft:air
+cmd fill 2137 37 2022 2157 37 2022 minecraft:air
+cmd fill 2135 37 2023 2158 37 2023 minecraft:air
+cmd fill 2135 37 2024 2148 37 2024 minecraft:air
+cmd fill 2150 37 2024 2158 37 2024 minecraft:air
+cmd fill 2134 37 2025 2147 37 2025 minecraft:air
+cmd fill 2152 37 2025 2158 37 2025 minecraft:air
+cmd fill 2133 37 2026 2146 37 2026 minecraft:air
+cmd fill 2152 37 2026 2159 37 2026 minecraft:air
+cmd fill 2132 37 2027 2145 37 2027 minecraft:air
+cmd fill 2153 37 2027 2160 37 2027 minecraft:air
+cmd fill 2132 37 2028 2143 37 2028 minecraft:air
+cmd fill 2154 37 2028 2160 37 2028 minecraft:air
+cmd fill 2133 37 2029 2143 37 2029 minecraft:air
+cmd fill 2156 37 2029 2160 37 2029 minecraft:air
+cmd fill 2134 37 2030 2143 37 2030 minecraft:air
+cmd fill 2156 37 2030 2160 37 2030 minecraft:air
+cmd fill 2169 37 2030 2170 37 2030 minecraft:air
+cmd fill 2135 37 2031 2142 37 2031 minecraft:air
+cmd fill 2158 37 2031 2161 37 2031 minecraft:air
+cmd fill 2167 37 2031 2176 37 2031 minecraft:air
+cmd fill 2158 37 2032 2177 37 2032 minecraft:air
+cmd fill 2179 37 2032 2179 37 2032 minecraft:air
+cmd fill 2159 37 2033 2181 37 2033 minecraft:air
+cmd fill 2160 37 2034 2181 37 2034 minecraft:air
+cmd fill 2160 37 2035 2182 37 2035 minecraft:air
+cmd fill 2162 37 2036 2183 37 2036 minecraft:air
+cmd fill 2162 37 2037 2183 37 2037 minecraft:air
+cmd fill 2163 37 2038 2183 37 2038 minecraft:air
+cmd fill 2166 37 2039 2183 37 2039 minecraft:air
+cmd fill 2169 37 2040 2180 37 2040 minecraft:air
+cmd fill 2172 37 2041 2178 37 2041 minecraft:air
+cmd fill 2177 37 2042 2178 37 2042 minecraft:air
+cmd fill 2148 38 2013 2149 38 2013 minecraft:air
+cmd fill 2147 38 2014 2150 38 2014 minecraft:air
+cmd fill 2143 38 2015 2151 38 2015 minecraft:air
+cmd fill 2142 38 2016 2152 38 2016 minecraft:air
+cmd fill 2141 38 2017 2152 38 2017 minecraft:air
+cmd fill 2140 38 2018 2152 38 2018 minecraft:air
+cmd fill 2140 38 2019 2152 38 2019 minecraft:air
+cmd fill 2154 38 2019 2155 38 2019 minecraft:air
+cmd fill 2139 38 2020 2156 38 2020 minecraft:air
+cmd fill 2138 38 2021 2156 38 2021 minecraft:air
+cmd fill 2138 38 2022 2156 38 2022 minecraft:air
+cmd fill 2136 38 2023 2157 38 2023 minecraft:air
+cmd fill 2135 38 2024 2148 38 2024 minecraft:air
+cmd fill 2153 38 2024 2157 38 2024 minecraft:air
+cmd fill 2134 38 2025 2146 38 2025 minecraft:air
+cmd fill 2153 38 2025 2155 38 2025 minecraft:air
+cmd fill 2133 38 2026 2145 38 2026 minecraft:air
+cmd fill 2153 38 2026 2153 38 2026 minecraft:air
+cmd fill 2132 38 2027 2144 38 2027 minecraft:air
+cmd fill 2131 38 2028 2143 38 2028 minecraft:air
+cmd fill 2131 38 2029 2143 38 2029 minecraft:air
+cmd fill 2156 38 2029 2157 38 2029 minecraft:air
+cmd fill 2130 38 2030 2143 38 2030 minecraft:air
+cmd fill 2156 38 2030 2158 38 2030 minecraft:air
+cmd fill 2129 38 2031 2141 38 2031 minecraft:air
+cmd fill 2169 38 2031 2176 38 2031 minecraft:air
+cmd fill 2107 38 2032 2107 38 2032 minecraft:air
+cmd fill 2128 38 2032 2138 38 2032 minecraft:air
+cmd fill 2167 38 2032 2179 38 2032 minecraft:air
+cmd fill 2106 38 2033 2108 38 2033 minecraft:air
+cmd fill 2162 38 2033 2164 38 2033 minecraft:air
+cmd fill 2166 38 2033 2182 38 2033 minecraft:air
+cmd fill 2107 38 2034 2108 38 2034 minecraft:air
+cmd fill 2162 38 2034 2184 38 2034 minecraft:air
+cmd fill 2163 38 2035 2184 38 2035 minecraft:air
+cmd fill 2163 38 2036 2185 38 2036 minecraft:air
+cmd fill 2163 38 2037 2187 38 2037 minecraft:air
+cmd fill 2117 38 2038 2117 38 2038 minecraft:air
+cmd fill 2165 38 2038 2186 38 2038 minecraft:air
+cmd fill 2117 38 2039 2117 38 2039 minecraft:air
+cmd fill 2168 38 2039 2185 38 2039 minecraft:air
+cmd fill 2117 38 2040 2117 38 2040 minecraft:air
+cmd fill 2170 38 2040 2184 38 2040 minecraft:air
+cmd fill 2116 38 2041 2117 38 2041 minecraft:air
+cmd fill 2172 38 2041 2181 38 2041 minecraft:air
+cmd fill 2116 38 2042 2117 38 2042 minecraft:air
+cmd fill 2174 38 2042 2178 38 2042 minecraft:air
+cmd fill 2149 39 2013 2149 39 2013 minecraft:air
+cmd fill 2149 39 2014 2149 39 2014 minecraft:air
+cmd fill 2149 39 2015 2149 39 2015 minecraft:air
+cmd fill 2143 39 2016 2146 39 2016 minecraft:air
+cmd fill 2148 39 2016 2149 39 2016 minecraft:air
+cmd fill 2142 39 2017 2150 39 2017 minecraft:air
+cmd fill 2142 39 2018 2150 39 2018 minecraft:air
+cmd fill 2141 39 2019 2151 39 2019 minecraft:air
+cmd fill 2140 39 2020 2151 39 2020 minecraft:air
+cmd fill 2140 39 2021 2151 39 2021 minecraft:air
+cmd fill 2139 39 2022 2149 39 2022 minecraft:air
+cmd fill 2138 39 2023 2149 39 2023 minecraft:air
+cmd fill 2137 39 2024 2147 39 2024 minecraft:air
+cmd fill 2134 39 2025 2145 39 2025 minecraft:air
+cmd fill 2133 39 2026 2144 39 2026 minecraft:air
+cmd fill 2131 39 2027 2142 39 2027 minecraft:air
+cmd fill 2130 39 2028 2142 39 2028 minecraft:air
+cmd fill 2128 39 2029 2142 39 2029 minecraft:air
+cmd fill 2106 39 2030 2108 39 2030 minecraft:air
+cmd fill 2126 39 2030 2142 39 2030 minecraft:air
+cmd fill 2105 39 2031 2110 39 2031 minecraft:air
+cmd fill 2126 39 2031 2141 39 2031 minecraft:air
+cmd fill 2170 39 2031 2172 39 2031 minecraft:air
+cmd fill 2175 39 2031 2175 39 2031 minecraft:air
+cmd fill 2103 39 2032 2110 39 2032 minecraft:air
+cmd fill 2127 39 2032 2137 39 2032 minecraft:air
+cmd fill 2168 39 2032 2179 39 2032 minecraft:air
+cmd fill 2103 39 2033 2110 39 2033 minecraft:air
+cmd fill 2127 39 2033 2132 39 2033 minecraft:air
+cmd fill 2168 39 2033 2184 39 2033 minecraft:air
+cmd fill 2104 39 2034 2110 39 2034 minecraft:air
+cmd fill 2127 39 2034 2129 39 2034 minecraft:air
+cmd fill 2167 39 2034 2185 39 2034 minecraft:air
+cmd fill 2104 39 2035 2111 39 2035 minecraft:air
+cmd fill 2166 39 2035 2185 39 2035 minecraft:air
+cmd fill 2106 39 2036 2114 39 2036 minecraft:air
+cmd fill 2118 39 2036 2119 39 2036 minecraft:air
+cmd fill 2165 39 2036 2186 39 2036 minecraft:air
+cmd fill 2106 39 2037 2121 39 2037 minecraft:air
+cmd fill 2166 39 2037 2187 39 2037 minecraft:air
+cmd fill 2107 39 2038 2121 39 2038 minecraft:air
+cmd fill 2166 39 2038 2186 39 2038 minecraft:air
+cmd fill 2107 39 2039 2121 39 2039 minecraft:air
+cmd fill 2169 39 2039 2186 39 2039 minecraft:air
+cmd fill 2107 39 2040 2122 39 2040 minecraft:air
+cmd fill 2171 39 2040 2186 39 2040 minecraft:air
+cmd fill 2107 39 2041 2121 39 2041 minecraft:air
+cmd fill 2172 39 2041 2184 39 2041 minecraft:air
+cmd fill 2112 39 2042 2120 39 2042 minecraft:air
+cmd fill 2175 39 2042 2179 39 2042 minecraft:air
+cmd fill 2181 39 2042 2181 39 2042 minecraft:air
+cmd fill 2113 39 2043 2118 39 2043 minecraft:air
+cmd fill 2113 39 2044 2118 39 2044 minecraft:air
+cmd fill 2114 39 2045 2116 39 2045 minecraft:air
+cmd fill 2143 40 2018 2147 40 2018 minecraft:air
+cmd fill 2142 40 2019 2148 40 2019 minecraft:air
+cmd fill 2141 40 2020 2149 40 2020 minecraft:air
+cmd fill 2141 40 2021 2148 40 2021 minecraft:air
+cmd fill 2139 40 2022 2147 40 2022 minecraft:air
+cmd fill 2139 40 2023 2145 40 2023 minecraft:air
+cmd fill 2137 40 2024 2144 40 2024 minecraft:air
+cmd fill 2135 40 2025 2143 40 2025 minecraft:air
+cmd fill 2133 40 2026 2142 40 2026 minecraft:air
+cmd fill 2131 40 2027 2141 40 2027 minecraft:air
+cmd fill 2129 40 2028 2141 40 2028 minecraft:air
+cmd fill 2105 40 2029 2108 40 2029 minecraft:air
+cmd fill 2127 40 2029 2142 40 2029 minecraft:air
+cmd fill 2104 40 2030 2111 40 2030 minecraft:air
+cmd fill 2125 40 2030 2142 40 2030 minecraft:air
+cmd fill 2104 40 2031 2112 40 2031 minecraft:air
+cmd fill 2124 40 2031 2139 40 2031 minecraft:air
+cmd fill 2103 40 2032 2112 40 2032 minecraft:air
+cmd fill 2123 40 2032 2135 40 2032 minecraft:air
+cmd fill 2170 40 2032 2177 40 2032 minecraft:air
+cmd fill 2179 40 2032 2179 40 2032 minecraft:air
+cmd fill 2103 40 2033 2112 40 2033 minecraft:air
+cmd fill 2123 40 2033 2130 40 2033 minecraft:air
+cmd fill 2134 40 2033 2135 40 2033 minecraft:air
+cmd fill 2169 40 2033 2181 40 2033 minecraft:air
+cmd fill 2183 40 2033 2184 40 2033 minecraft:air
+cmd fill 2103 40 2034 2113 40 2034 minecraft:air
+cmd fill 2122 40 2034 2129 40 2034 minecraft:air
+cmd fill 2169 40 2034 2185 40 2034 minecraft:air
+cmd fill 2103 40 2035 2113 40 2035 minecraft:air
+cmd fill 2118 40 2035 2127 40 2035 minecraft:air
+cmd fill 2169 40 2035 2185 40 2035 minecraft:air
+cmd fill 2104 40 2036 2125 40 2036 minecraft:air
+cmd fill 2168 40 2036 2186 40 2036 minecraft:air
+cmd fill 2105 40 2037 2124 40 2037 minecraft:air
+cmd fill 2168 40 2037 2186 40 2037 minecraft:air
+cmd fill 2105 40 2038 2122 40 2038 minecraft:air
+cmd fill 2168 40 2038 2186 40 2038 minecraft:air
+cmd fill 2106 40 2039 2122 40 2039 minecraft:air
+cmd fill 2171 40 2039 2186 40 2039 minecraft:air
+cmd fill 2106 40 2040 2122 40 2040 minecraft:air
+cmd fill 2172 40 2040 2185 40 2040 minecraft:air
+cmd fill 2106 40 2041 2121 40 2041 minecraft:air
+cmd fill 2173 40 2041 2184 40 2041 minecraft:air
+cmd fill 2107 40 2042 2120 40 2042 minecraft:air
+cmd fill 2176 40 2042 2182 40 2042 minecraft:air
+cmd fill 2110 40 2043 2120 40 2043 minecraft:air
+cmd fill 2112 40 2044 2118 40 2044 minecraft:air
+cmd fill 2113 40 2045 2117 40 2045 minecraft:air
+cmd fill 2112 40 2046 2116 40 2046 minecraft:air
+cmd fill 2139 41 2023 2140 41 2023 minecraft:air
+cmd fill 2138 41 2024 2140 41 2024 minecraft:air
+cmd fill 2142 41 2024 2142 41 2024 minecraft:air
+cmd fill 2137 41 2025 2140 41 2025 minecraft:air
+cmd fill 2142 41 2025 2142 41 2025 minecraft:air
+cmd fill 2135 41 2026 2140 41 2026 minecraft:air
+cmd fill 2133 41 2027 2140 41 2027 minecraft:air
+cmd fill 2133 41 2028 2140 41 2028 minecraft:air
+cmd fill 2104 41 2029 2110 41 2029 minecraft:air
+cmd fill 2104 41 2030 2111 41 2030 minecraft:air
+cmd fill 2124 41 2030 2131 41 2030 minecraft:air
+cmd fill 2103 41 2031 2113 41 2031 minecraft:air
+cmd fill 2123 41 2031 2131 41 2031 minecraft:air
+cmd fill 2103 41 2032 2112 41 2032 minecraft:air
+cmd fill 2123 41 2032 2130 41 2032 minecraft:air
+cmd fill 2134 41 2032 2134 41 2032 minecraft:air
+cmd fill 2179 41 2032 2179 41 2032 minecraft:air
+cmd fill 2102 41 2033 2113 41 2033 minecraft:air
+cmd fill 2122 41 2033 2129 41 2033 minecraft:air
+cmd fill 2175 41 2033 2183 41 2033 minecraft:air
+cmd fill 2103 41 2034 2114 41 2034 minecraft:air
+cmd fill 2117 41 2034 2118 41 2034 minecraft:air
+cmd fill 2121 41 2034 2128 41 2034 minecraft:air
+cmd fill 2171 41 2034 2185 41 2034 minecraft:air
+cmd fill 2103 41 2035 2115 41 2035 minecraft:air
+cmd fill 2117 41 2035 2127 41 2035 minecraft:air
+cmd fill 2170 41 2035 2170 41 2035 minecraft:air
+cmd fill 2172 41 2035 2185 41 2035 minecraft:air
+cmd fill 2103 41 2036 2126 41 2036 minecraft:air
+cmd fill 2172 41 2036 2185 41 2036 minecraft:air
+cmd fill 2104 41 2037 2124 41 2037 minecraft:air
+cmd fill 2172 41 2037 2185 41 2037 minecraft:air
+cmd fill 2105 41 2038 2124 41 2038 minecraft:air
+cmd fill 2172 41 2038 2185 41 2038 minecraft:air
+cmd fill 2106 41 2039 2123 41 2039 minecraft:air
+cmd fill 2173 41 2039 2185 41 2039 minecraft:air
+cmd fill 2106 41 2040 2122 41 2040 minecraft:air
+cmd fill 2174 41 2040 2184 41 2040 minecraft:air
+cmd fill 2106 41 2041 2122 41 2041 minecraft:air
+cmd fill 2176 41 2041 2183 41 2041 minecraft:air
+cmd fill 2107 41 2042 2121 41 2042 minecraft:air
+cmd fill 2180 41 2042 2182 41 2042 minecraft:air
+cmd fill 2108 41 2043 2121 41 2043 minecraft:air
+cmd fill 2111 41 2044 2121 41 2044 minecraft:air
+cmd fill 2112 41 2045 2119 41 2045 minecraft:air
+cmd fill 2113 41 2046 2116 41 2046 minecraft:air
+cmd fill 2113 41 2047 2114 41 2047 minecraft:air
+cmd fill 2107 42 2028 2108 42 2028 minecraft:air
+cmd fill 2104 42 2029 2111 42 2029 minecraft:air
+cmd fill 2104 42 2030 2111 42 2030 minecraft:air
+cmd fill 2103 42 2031 2112 42 2031 minecraft:air
+cmd fill 2123 42 2031 2127 42 2031 minecraft:air
+cmd fill 2103 42 2032 2112 42 2032 minecraft:air
+cmd fill 2123 42 2032 2128 42 2032 minecraft:air
+cmd fill 2103 42 2033 2113 42 2033 minecraft:air
+cmd fill 2122 42 2033 2128 42 2033 minecraft:air
+cmd fill 2177 42 2033 2179 42 2033 minecraft:air
+cmd fill 2103 42 2034 2115 42 2034 minecraft:air
+cmd fill 2117 42 2034 2118 42 2034 minecraft:air
+cmd fill 2121 42 2034 2128 42 2034 minecraft:air
+cmd fill 2176 42 2034 2184 42 2034 minecraft:air
+cmd fill 2103 42 2035 2115 42 2035 minecraft:air
+cmd fill 2117 42 2035 2127 42 2035 minecraft:air
+cmd fill 2176 42 2035 2185 42 2035 minecraft:air
+cmd fill 2103 42 2036 2125 42 2036 minecraft:air
+cmd fill 2178 42 2036 2185 42 2036 minecraft:air
+cmd fill 2103 42 2037 2124 42 2037 minecraft:air
+cmd fill 2178 42 2037 2185 42 2037 minecraft:air
+cmd fill 2105 42 2038 2124 42 2038 minecraft:air
+cmd fill 2178 42 2038 2185 42 2038 minecraft:air
+cmd fill 2106 42 2039 2123 42 2039 minecraft:air
+cmd fill 2178 42 2039 2185 42 2039 minecraft:air
+cmd fill 2106 42 2040 2122 42 2040 minecraft:air
+cmd fill 2178 42 2040 2183 42 2040 minecraft:air
+cmd fill 2106 42 2041 2122 42 2041 minecraft:air
+cmd fill 2179 42 2041 2182 42 2041 minecraft:air
+cmd fill 2107 42 2042 2121 42 2042 minecraft:air
+cmd fill 2181 42 2042 2181 42 2042 minecraft:air
+cmd fill 2107 42 2043 2121 42 2043 minecraft:air
+cmd fill 2111 42 2044 2121 42 2044 minecraft:air
+cmd fill 2112 42 2045 2120 42 2045 minecraft:air
+cmd fill 2113 42 2046 2116 42 2046 minecraft:air
+cmd fill 2114 42 2047 2114 42 2047 minecraft:air
+cmd fill 2106 43 2029 2110 43 2029 minecraft:air
+cmd fill 2106 43 2030 2111 43 2030 minecraft:air
+cmd fill 2105 43 2031 2111 43 2031 minecraft:air
+cmd fill 2104 43 2032 2112 43 2032 minecraft:air
+cmd fill 2104 43 2033 2113 43 2033 minecraft:air
+cmd fill 2123 43 2033 2125 43 2033 minecraft:air
+cmd fill 2128 43 2033 2128 43 2033 minecraft:air
+cmd fill 2104 43 2034 2113 43 2034 minecraft:air
+cmd fill 2123 43 2034 2125 43 2034 minecraft:air
+cmd fill 2104 43 2035 2115 43 2035 minecraft:air
+cmd fill 2117 43 2035 2119 43 2035 minecraft:air
+cmd fill 2123 43 2035 2125 43 2035 minecraft:air
+cmd fill 2104 43 2036 2124 43 2036 minecraft:air
+cmd fill 2181 43 2036 2183 43 2036 minecraft:air
+cmd fill 2104 43 2037 2122 43 2037 minecraft:air
+cmd fill 2180 43 2037 2183 43 2037 minecraft:air
+cmd fill 2105 43 2038 2122 43 2038 minecraft:air
+cmd fill 2180 43 2038 2184 43 2038 minecraft:air
+cmd fill 2106 43 2039 2122 43 2039 minecraft:air
+cmd fill 2180 43 2039 2183 43 2039 minecraft:air
+cmd fill 2106 43 2040 2121 43 2040 minecraft:air
+cmd fill 2180 43 2040 2182 43 2040 minecraft:air
+cmd fill 2107 43 2041 2121 43 2041 minecraft:air
+cmd fill 2180 43 2041 2181 43 2041 minecraft:air
+cmd fill 2107 43 2042 2121 43 2042 minecraft:air
+cmd fill 2108 43 2043 2121 43 2043 minecraft:air
+cmd fill 2111 43 2044 2120 43 2044 minecraft:air
+cmd fill 2112 43 2045 2116 43 2045 minecraft:air
+cmd fill 2118 43 2045 2118 43 2045 minecraft:air
+cmd fill 2113 43 2046 2115 43 2046 minecraft:air
+cmd fill 2109 44 2030 2110 44 2030 minecraft:air
+cmd fill 2108 44 2031 2110 44 2031 minecraft:air
+cmd fill 2109 44 2033 2110 44 2033 minecraft:air
+cmd fill 2108 44 2034 2112 44 2034 minecraft:air
+cmd fill 2107 44 2035 2113 44 2035 minecraft:air
+cmd fill 2106 44 2036 2118 44 2036 minecraft:air
+cmd fill 2106 44 2037 2121 44 2037 minecraft:air
+cmd fill 2106 44 2038 2120 44 2038 minecraft:air
+cmd fill 2106 44 2039 2120 44 2039 minecraft:air
+cmd fill 2107 44 2040 2119 44 2040 minecraft:air
+cmd fill 2108 44 2041 2120 44 2041 minecraft:air
+cmd fill 2109 44 2042 2120 44 2042 minecraft:air
+cmd fill 2111 44 2043 2118 44 2043 minecraft:air
+cmd fill 2112 44 2044 2118 44 2044 minecraft:air
+cmd fill 2113 44 2045 2116 44 2045 minecraft:air
+cmd fill 2113 45 2036 2114 45 2036 minecraft:air
+cmd fill 2113 45 2037 2114 45 2037 minecraft:air
+cmd fill 2116 45 2037 2117 45 2037 minecraft:air
+cmd fill 2109 45 2038 2119 45 2038 minecraft:air
+cmd fill 2109 45 2039 2117 45 2039 minecraft:air
+cmd fill 2109 45 2040 2116 45 2040 minecraft:air
+cmd fill 2110 45 2041 2116 45 2041 minecraft:air
+cmd fill 2111 45 2042 2116 45 2042 minecraft:air
+cmd fill 2112 45 2043 2116 45 2043 minecraft:air
+cmd fill 2113 45 2044 2116 45 2044 minecraft:air
+cmd fill 2114 45 2045 2115 45 2045 minecraft:air
+cmd fill 2113 46 2038 2114 46 2038 minecraft:air
+cmd fill 2113 46 2039 2114 46 2039 minecraft:air
+cmd fill 2113 46 2040 2114 46 2040 minecraft:air
+cmd fill 2114 46 2041 2114 46 2041 minecraft:air
+cmd setblock 2112 40 2043 minecraft:torch
+cmd setblock 2118 39 2037 minecraft:torch
+cmd setblock 2125 40 2036 minecraft:torch
+cmd setblock 2131 38 2030 minecraft:torch
+cmd setblock 2138 37 2031 minecraft:torch
+cmd setblock 2144 34 2017 minecraft:torch
+cmd setblock 2151 34 2022 minecraft:torch
+cmd setblock 2157 34 2025 minecraft:torch
+cmd setblock 2164 35 2036 minecraft:torch
+cmd setblock 2170 35 2033 minecraft:torch
+cmd setblock 2176 37 2041 minecraft:torch
+cmd kill @e[type=item]
+wait 60
+cmd tremor spawn 2180 37 2038
+cmd tremor ai off
+cmd tremor set amplitude 0.01
+cmd gamemode creative
+cmd tp @s 2145.5 34 2020.5 -90 8
+wait 100
+waitchunks
+cmd tremor sleuths
+wait 30
+log --- film: a slow look round the cave from the player's eyes
+every 1 f_
+look -90.0 6.0
+wait 1
+look -89.0 6.6
+wait 1
+look -88.0 7.2
+wait 1
+look -87.0 7.7
+wait 1
+look -86.0 8.3
+wait 1
+look -85.0 8.9
+wait 1
+look -84.0 9.4
+wait 1
+look -83.0 10.0
+wait 1
+look -82.0 10.6
+wait 1
+look -81.0 11.1
+wait 1
+look -80.0 11.7
+wait 1
+look -79.0 12.2
+wait 1
+look -78.0 12.8
+wait 1
+look -77.0 13.3
+wait 1
+look -76.0 13.9
+wait 1
+look -75.0 14.4
+wait 1
+look -74.0 14.9
+wait 1
+look -73.0 15.5
+wait 1
+look -72.0 16.0
+wait 1
+look -71.0 16.5
+wait 1
+look -70.0 17.0
+wait 1
+look -69.0 17.5
+wait 1
+look -68.0 18.0
+wait 1
+look -67.0 18.5
+wait 1
+look -66.0 18.9
+wait 1
+look -65.0 19.4
+wait 1
+look -64.0 19.8
+wait 1
+look -63.0 20.3
+wait 1
+look -62.0 20.7
+wait 1
+look -61.0 21.1
+wait 1
+look -60.0 21.6
+wait 1
+look -59.0 22.0
+wait 1
+look -58.0 22.3
+wait 1
+look -57.0 22.7
+wait 1
+look -56.0 23.1
+wait 1
+look -55.0 23.5
+wait 1
+look -54.0 23.8
+wait 1
+look -53.0 24.1
+wait 1
+look -52.0 24.5
+wait 1
+look -51.0 24.8
+wait 1
+look -50.0 25.1
+wait 1
+look -49.0 25.3
+wait 1
+look -48.0 25.6
+wait 1
+look -47.0 25.9
+wait 1
+look -46.0 26.1
+wait 1
+look -45.0 26.3
+wait 1
+look -44.0 26.5
+wait 1
+look -43.0 26.7
+wait 1
+look -42.0 26.9
+wait 1
+look -41.0 27.1
+wait 1
+look -40.0 27.3
+wait 1
+look -39.0 27.4
+wait 1
+look -38.0 27.5
+wait 1
+look -37.0 27.6
+wait 1
+look -36.0 27.7
+wait 1
+look -35.0 27.8
+wait 1
+look -34.0 27.9
+wait 1
+look -33.0 27.9
+wait 1
+look -32.0 28.0
+wait 1
+look -31.0 28.0
+wait 1
+look -30.0 28.0
+wait 1
+look -29.0 28.0
+wait 1
+look -28.0 28.0
+wait 1
+look -27.0 27.9
+wait 1
+look -26.0 27.9
+wait 1
+look -25.0 27.8
+wait 1
+look -24.0 27.7
+wait 1
+look -23.0 27.6
+wait 1
+look -22.0 27.5
+wait 1
+look -21.0 27.4
+wait 1
+look -20.0 27.3
+wait 1
+look -19.0 27.1
+wait 1
+look -18.0 26.9
+wait 1
+look -17.0 26.7
+wait 1
+look -16.0 26.5
+wait 1
+look -15.0 26.3
+wait 1
+look -14.0 26.1
+wait 1
+look -13.0 25.9
+wait 1
+look -12.0 25.6
+wait 1
+look -11.0 25.3
+wait 1
+look -10.0 25.1
+wait 1
+look -9.0 24.8
+wait 1
+look -8.0 24.5
+wait 1
+look -7.0 24.1
+wait 1
+look -6.0 23.8
+wait 1
+look -5.0 23.5
+wait 1
+look -4.0 23.1
+wait 1
+look -3.0 22.7
+wait 1
+look -2.0 22.3
+wait 1
+look -1.0 22.0
+wait 1
+look 0.0 21.6
+wait 1
+look 1.0 21.1
+wait 1
+look 2.0 20.7
+wait 1
+look 3.0 20.3
+wait 1
+look 4.0 19.8
+wait 1
+look 5.0 19.4
+wait 1
+look 6.0 18.9
+wait 1
+look 7.0 18.5
+wait 1
+look 8.0 18.0
+wait 1
+look 9.0 17.5
+wait 1
+look 10.0 17.0
+wait 1
+look 11.0 16.5
+wait 1
+look 12.0 16.0
+wait 1
+look 13.0 15.5
+wait 1
+look 14.0 14.9
+wait 1
+look 15.0 14.4
+wait 1
+look 16.0 13.9
+wait 1
+look 17.0 13.3
+wait 1
+look 18.0 12.8
+wait 1
+look 19.0 12.2
+wait 1
+look 20.0 11.7
+wait 1
+look 21.0 11.1
+wait 1
+look 22.0 10.6
+wait 1
+look 23.0 10.0
+wait 1
+look 24.0 9.4
+wait 1
+look 25.0 8.9
+wait 1
+look 26.0 8.3
+wait 1
+look 27.0 7.7
+wait 1
+look 28.0 7.2
+wait 1
+look 29.0 6.6
+wait 1
+look 30.0 6.0
+wait 1
+look 31.0 5.4
+wait 1
+look 32.0 4.8
+wait 1
+look 33.0 4.3
+wait 1
+look 34.0 3.7
+wait 1
+look 35.0 3.1
+wait 1
+look 36.0 2.6
+wait 1
+look 37.0 2.0
+wait 1
+look 38.0 1.4
+wait 1
+look 39.0 0.9
+wait 1
+look 40.0 0.3
+wait 1
+look 41.0 -0.2
+wait 1
+look 42.0 -0.8
+wait 1
+look 43.0 -1.3
+wait 1
+look 44.0 -1.9
+wait 1
+look 45.0 -2.4
+wait 1
+look 46.0 -2.9
+wait 1
+look 47.0 -3.5
+wait 1
+look 48.0 -4.0
+wait 1
+look 49.0 -4.5
+wait 1
+look 50.0 -5.0
+wait 1
+look 51.0 -5.5
+wait 1
+look 52.0 -6.0
+wait 1
+look 53.0 -6.5
+wait 1
+look 54.0 -6.9
+wait 1
+look 55.0 -7.4
+wait 1
+look 56.0 -7.8
+wait 1
+look 57.0 -8.3
+wait 1
+look 58.0 -8.7
+wait 1
+look 59.0 -9.1
+wait 1
+look 60.0 -9.6
+wait 1
+look 61.0 -10.0
+wait 1
+look 62.0 -10.3
+wait 1
+look 63.0 -10.7
+wait 1
+look 64.0 -11.1
+wait 1
+look 65.0 -11.5
+wait 1
+look 66.0 -11.8
+wait 1
+look 67.0 -12.1
+wait 1
+look 68.0 -12.5
+wait 1
+look 69.0 -12.8
+wait 1
+look 70.0 -13.1
+wait 1
+look 71.0 -13.3
+wait 1
+look 72.0 -13.6
+wait 1
+look 73.0 -13.9
+wait 1
+look 74.0 -14.1
+wait 1
+look 75.0 -14.3
+wait 1
+look 76.0 -14.5
+wait 1
+look 77.0 -14.7
+wait 1
+look 78.0 -14.9
+wait 1
+look 79.0 -15.1
+wait 1
+look 80.0 -15.3
+wait 1
+look 81.0 -15.4
+wait 1
+look 82.0 -15.5
+wait 1
+look 83.0 -15.6
+wait 1
+look 84.0 -15.7
+wait 1
+look 85.0 -15.8
+wait 1
+look 86.0 -15.9
+wait 1
+look 87.0 -15.9
+wait 1
+look 88.0 -16.0
+wait 1
+look 89.0 -16.0
+wait 1
+look 90.0 -16.0
+wait 1
+look 91.0 -16.0
+wait 1
+look 92.0 -16.0
+wait 1
+look 93.0 -15.9
+wait 1
+look 94.0 -15.9
+wait 1
+look 95.0 -15.8
+wait 1
+look 96.0 -15.7
+wait 1
+look 97.0 -15.6
+wait 1
+look 98.0 -15.5
+wait 1
+look 99.0 -15.4
+wait 1
+look 100.0 -15.3
+wait 1
+look 101.0 -15.1
+wait 1
+look 102.0 -14.9
+wait 1
+look 103.0 -14.7
+wait 1
+look 104.0 -14.5
+wait 1
+look 105.0 -14.3
+wait 1
+look 106.0 -14.1
+wait 1
+look 107.0 -13.9
+wait 1
+look 108.0 -13.6
+wait 1
+look 109.0 -13.3
+wait 1
+look 110.0 -13.1
+wait 1
+look 111.0 -12.8
+wait 1
+look 112.0 -12.5
+wait 1
+look 113.0 -12.1
+wait 1
+look 114.0 -11.8
+wait 1
+look 115.0 -11.5
+wait 1
+look 116.0 -11.1
+wait 1
+look 117.0 -10.7
+wait 1
+look 118.0 -10.3
+wait 1
+look 119.0 -10.0
+wait 1
+look 120.0 -9.6
+wait 1
+look 121.0 -9.1
+wait 1
+look 122.0 -8.7
+wait 1
+look 123.0 -8.3
+wait 1
+look 124.0 -7.8
+wait 1
+look 125.0 -7.4
+wait 1
+look 126.0 -6.9
+wait 1
+look 127.0 -6.5
+wait 1
+look 128.0 -6.0
+wait 1
+look 129.0 -5.5
+wait 1
+look 130.0 -5.0
+wait 1
+look 131.0 -4.5
+wait 1
+look 132.0 -4.0
+wait 1
+look 133.0 -3.5
+wait 1
+look 134.0 -2.9
+wait 1
+look 135.0 -2.4
+wait 1
+look 136.0 -1.9
+wait 1
+look 137.0 -1.3
+wait 1
+look 138.0 -0.8
+wait 1
+look 139.0 -0.2
+wait 1
+look 140.0 0.3
+wait 1
+look 141.0 0.9
+wait 1
+look 142.0 1.4
+wait 1
+look 143.0 2.0
+wait 1
+look 144.0 2.6
+wait 1
+look 145.0 3.1
+wait 1
+look 146.0 3.7
+wait 1
+look 147.0 4.3
+wait 1
+look 148.0 4.8
+wait 1
+look 149.0 5.4
+wait 1
+look 150.0 6.0
+wait 1
+look 151.0 6.6
+wait 1
+look 152.0 7.2
+wait 1
+look 153.0 7.7
+wait 1
+look 154.0 8.3
+wait 1
+look 155.0 8.9
+wait 1
+look 156.0 9.4
+wait 1
+look 157.0 10.0
+wait 1
+look 158.0 10.6
+wait 1
+look 159.0 11.1
+wait 1
+look 160.0 11.7
+wait 1
+look 161.0 12.2
+wait 1
+look 162.0 12.8
+wait 1
+look 163.0 13.3
+wait 1
+look 164.0 13.9
+wait 1
+look 165.0 14.4
+wait 1
+look 166.0 14.9
+wait 1
+look 167.0 15.5
+wait 1
+look 168.0 16.0
+wait 1
+look 169.0 16.5
+wait 1
+look 170.0 17.0
+wait 1
+look 171.0 17.5
+wait 1
+look 172.0 18.0
+wait 1
+look 173.0 18.5
+wait 1
+look 174.0 18.9
+wait 1
+look 175.0 19.4
+wait 1
+look 176.0 19.8
+wait 1
+look 177.0 20.3
+wait 1
+look 178.0 20.7
+wait 1
+look 179.0 21.1
+wait 1
+look 180.0 21.6
+wait 1
+look 181.0 22.0
+wait 1
+look 182.0 22.3
+wait 1
+look 183.0 22.7
+wait 1
+look 184.0 23.1
+wait 1
+look 185.0 23.5
+wait 1
+look 186.0 23.8
+wait 1
+look 187.0 24.1
+wait 1
+look 188.0 24.5
+wait 1
+look 189.0 24.8
+wait 1
+look 190.0 25.1
+wait 1
+look 191.0 25.3
+wait 1
+look 192.0 25.6
+wait 1
+look 193.0 25.9
+wait 1
+look 194.0 26.1
+wait 1
+look 195.0 26.3
+wait 1
+look 196.0 26.5
+wait 1
+look 197.0 26.7
+wait 1
+look 198.0 26.9
+wait 1
+look 199.0 27.1
+wait 1
+look 200.0 27.3
+wait 1
+look 201.0 27.4
+wait 1
+look 202.0 27.5
+wait 1
+look 203.0 27.6
+wait 1
+look 204.0 27.7
+wait 1
+look 205.0 27.8
+wait 1
+look 206.0 27.9
+wait 1
+look 207.0 27.9
+wait 1
+look 208.0 28.0
+wait 1
+look 209.0 28.0
+wait 1
+look 210.0 28.0
+wait 1
+look 211.0 28.0
+wait 1
+look 212.0 28.0
+wait 1
+look 213.0 27.9
+wait 1
+look 214.0 27.9
+wait 1
+look 215.0 27.8
+wait 1
+look 216.0 27.7
+wait 1
+look 217.0 27.6
+wait 1
+look 218.0 27.5
+wait 1
+look 219.0 27.4
+wait 1
+look 220.0 27.3
+wait 1
+look 221.0 27.1
+wait 1
+look 222.0 26.9
+wait 1
+look 223.0 26.7
+wait 1
+look 224.0 26.5
+wait 1
+look 225.0 26.3
+wait 1
+look 226.0 26.1
+wait 1
+look 227.0 25.9
+wait 1
+look 228.0 25.6
+wait 1
+look 229.0 25.3
+wait 1
+look 230.0 25.1
+wait 1
+look 231.0 24.8
+wait 1
+look 232.0 24.5
+wait 1
+look 233.0 24.1
+wait 1
+look 234.0 23.8
+wait 1
+look 235.0 23.5
+wait 1
+look 236.0 23.1
+wait 1
+look 237.0 22.7
+wait 1
+look 238.0 22.3
+wait 1
+look 239.0 22.0
+wait 1
+look 240.0 21.6
+wait 1
+look 241.0 21.1
+wait 1
+look 242.0 20.7
+wait 1
+look 243.0 20.3
+wait 1
+look 244.0 19.8
+wait 1
+look 245.0 19.4
+wait 1
+look 246.0 18.9
+wait 1
+look 247.0 18.5
+wait 1
+look 248.0 18.0
+wait 1
+look 249.0 17.5
+wait 1
+look 250.0 17.0
+wait 1
+look 251.0 16.5
+wait 1
+look 252.0 16.0
+wait 1
+look 253.0 15.5
+wait 1
+look 254.0 14.9
+wait 1
+look 255.0 14.4
+wait 1
+look 256.0 13.9
+wait 1
+look 257.0 13.3
+wait 1
+look 258.0 12.8
+wait 1
+look 259.0 12.2
+wait 1
+look 260.0 11.7
+wait 1
+look 261.0 11.1
+wait 1
+look 262.0 10.6
+wait 1
+look 263.0 10.0
+wait 1
+look 264.0 9.4
+wait 1
+look 265.0 8.9
+wait 1
+look 266.0 8.3
+wait 1
+look 267.0 7.7
+wait 1
+look 268.0 7.2
+wait 1
+look 269.0 6.6
+wait 1
+every 0 f_
+cmd tremor despawn all
+cmd forceload remove 2084 1979 2206 2081
+cmd gamemode spectator
+hud on
+quit
