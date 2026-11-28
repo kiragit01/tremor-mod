@@ -22,8 +22,9 @@ public final class TremorNetwork {
     // does not use gone (the 1:8 model's payload, the eye's width, the skins', maws' and oil's looks); 52: the Awakening's
     // word without the swallow's looks, the bog's puddle word gone; 53: a sleuth's word tells its point in the world (on
     // walls and roofs too); 54: a membrane's look may carry the seam's old test look (Membrane.STEPPED); 55: one sleuths'
-    // word a tick to each player for all of them, packed small (Compact)
-    private static final String PROTOCOL = "55";
+    // word a tick to each player for all of them, packed small (Compact); 56: the lair payload's MEND kind, a block a
+    // world lair mends (the clients draw its vines)
+    private static final String PROTOCOL = "56";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Tremor.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
