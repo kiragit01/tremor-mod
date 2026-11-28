@@ -58,6 +58,40 @@ public final class PartRules {
         return since < 0 ? -1 : since / 20 * SIGNAL_SPEED;
     }
 
+    /**
+     * A block of a tentacle or a door's cord keeps a player off the face it sits on this many times its size (it stands
+     * out 0.9 of it, its turned corners more), and is felt this many times its size either way along that face.
+     */
+    public static final double SOFT_OUT = 1.0, SOFT_ALONG = 0.6;
+
+    /**
+     * How far out from each side's faces ({@code out}, by side: the most any block needs, never less than it held) a
+     * player's box {@code minX..maxZ} must go to clear the blocks of {@code chain} on the walls that it touches (each
+     * {x, y, z of its point on the rock, the side of the rock there, two more, its size, ...}: the client's drawing of a
+     * tentacle). One on the floor or the roof keeps nobody off (walked over, under), nor one behind its face.
+     */
+    public static void keepOff(float[][] chain, double minX, double minY, double minZ, double maxX, double maxY,
+                               double maxZ, double[] out) {
+        for (float[] b : chain) {
+            int side = (int) b[3];
+            int nx = SurfacePath.DX[side], nz = SurfacePath.DZ[side];
+            double size = b[6], along = SOFT_ALONG * size;
+            if (nx == 0 && nz == 0 || b[1] + along <= minY || b[1] - along >= maxY) {
+                continue;
+            }
+            // Along the face across the way: z for a face looking along x, x for one looking along z.
+            double t = nx != 0 ? b[2] : b[0], lo = nx != 0 ? minZ : minX, hi = nx != 0 ? maxZ : maxX;
+            if (t + along <= lo || t - along >= hi) {
+                continue;
+            }
+            double face = nx != 0 ? b[0] : b[2], near = nx > 0 ? minX : nx < 0 ? maxX : nz > 0 ? minZ : maxZ;
+            double gap = (nx + nz) * (near - face), reach = SOFT_OUT * size;
+            if (gap < reach && gap > -0.5) {
+                out[side] = Math.max(out[side], reach - gap);
+            }
+        }
+    }
+
     private PartRules() {
     }
 }
