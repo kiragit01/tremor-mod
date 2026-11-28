@@ -44,7 +44,9 @@ import tremor.sound.TremorSounds;
  * MOCK, easy to remove (the owner, 2026-11-27: cutting the flesh of a wall open with a sword or an axe): the membranes
  * of flesh laid across tunnels and the cutting of them. {@code /tremor hollow cut [look [seed]]} lays one across the way
  * three blocks ahead of the player, filling the tunnel's section there (in the open, a sheet two wide and three high);
- * {@code cut clear} takes them all away. It is no block (the owner, of the lair heart's grip: «пусть лучше не подпускает
+ * {@code cut test <wide> <high> <flat|old>} one of that many blocks before the player's eyes in the look of the
+ * hollow's seam now or in the one before it was made flat ({@link Membrane#STEPPED}); {@code cut clear} takes them all
+ * away. It is no block (the owner, of the lair heart's grip: «пусть лучше не подпускает
  * к себе как отталкивание шупалец у сердца в логове»): each client keeps its player off it and takes the crosshair on it
  * itself, so mobs, arrows, items and the rest pass through. The flesh and the cut are a {@link Membrane}, told to the
  * clients near by as they change. The client tells each blow its player strikes at one ({@link TremorCutPayload}),
@@ -67,12 +69,15 @@ public final class Membranes {
         final int wide, high;
         final long cells, born;
         final Membrane flesh;
+        /** The look told to the clients: the flesh's, and maybe {@link Membrane#STEPPED}. */
+        final int look;
         boolean untold = true;
         /** When each player's last blow at it was taken (game time). */
         final java.util.Map<java.util.UUID, Long> blows = new java.util.HashMap<>();
 
         Laid(int id, ServerLevel level, BlockPos corner, boolean alongX, int wide, int high, long cells,
-             Membrane flesh) {
+             Membrane flesh, int look) {
+            this.look = look;
             this.id = id;
             this.level = level;
             this.corner = corner;
@@ -102,9 +107,13 @@ public final class Membranes {
     private Membranes() {
     }
 
-    /** {@code /tremor hollow cut [look [seed]] | clear} */
+    /** {@code /tremor hollow cut [look [seed]] | test <wide> <high> <flat|old> | clear} */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
+        var size = Commands.argument("high", IntegerArgumentType.integer(1, 8)) // its cells fit a long's 64 bits
+                .then(Commands.literal("flat").executes(ctx -> test(ctx, 0)))
+                .then(Commands.literal("old").executes(ctx -> test(ctx, Membrane.STEPPED)));
         return Commands.literal("cut").executes(ctx -> lay(ctx, 0, null))
+                .then(Commands.literal("test").then(Commands.argument("wide", IntegerArgumentType.integer(1, 8)).then(size)))
                 .then(Commands.argument("look", IntegerArgumentType.integer(1, Membrane.LOOKS))
                         .executes(ctx -> lay(ctx, IntegerArgumentType.getInteger(ctx, "look") - 1, null))
                         .then(Commands.argument("seed", LongArgumentType.longArg()) // the films: the same flesh
@@ -123,14 +132,7 @@ public final class Membranes {
         ServerLevel level = player.serverLevel();
         Direction through = player.getDirection();
         BlockPos start = player.blockPosition().relative(through, AHEAD);
-        // Whatever stood near is taken away first.
-        for (Iterator<Laid> it = LAID.iterator(); it.hasNext(); ) {
-            Laid old = it.next();
-            if (old.level == level && old.corner.closerThan(start, 8)) {
-                it.remove();
-                tell(old, true);
-            }
-        }
+        clearNear(level, start);
         Laid laid = lay(level, start, through, look, asked);
         if (laid == null) {
             ctx.getSource().sendFailure(Component.literal("No room for a membrane ahead"));
@@ -139,6 +141,51 @@ public final class Membranes {
         ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                 "A membrane of flesh %d wide and %d high at %s across %s (look %d)", laid.wide, laid.high,
                 laid.corner.toShortString(), through.getAxis().getName(), look + 1)), false);
+        return 1;
+    }
+
+    /** Whatever membrane stood near {@code start} is taken away. */
+    private static void clearNear(ServerLevel level, BlockPos start) {
+        for (Iterator<Laid> it = LAID.iterator(); it.hasNext(); ) {
+            Laid old = it.next();
+            if (old.level == level && old.corner.closerThan(start, 8)) {
+                it.remove();
+                tell(old, true);
+            }
+        }
+    }
+
+    /**
+     * {@code cut test <wide> <high> <flat|old>}: a membrane {@code wide} by {@code high} blocks ({@link #AHEAD} ahead,
+     * across the player's way, its middle before their eyes, standing on their floor; only its free cells), in the
+     * seam's look now or ({@code look} {@link Membrane#STEPPED}) in the one before it was made flat: to cut both at
+     * different sizes.
+     */
+    private static int test(CommandContext<CommandSourceStack> ctx, int look) throws CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        ServerLevel level = player.serverLevel();
+        Direction through = player.getDirection(), aside = through.getClockWise();
+        int wide = IntegerArgumentType.getInteger(ctx, "wide"), high = IntegerArgumentType.getInteger(ctx, "high");
+        BlockPos start = player.blockPosition().relative(through, AHEAD).relative(aside, -(wide - 1) / 2);
+        clearNear(level, start);
+        Set<BlockPos> section = new HashSet<>();
+        for (int x = 0; x < wide; x++) {
+            for (int y = 0; y < high; y++) {
+                BlockPos at = start.relative(aside, x).above(y);
+                if (free(level, at)) {
+                    section.add(at);
+                }
+            }
+        }
+        Laid laid = section.isEmpty() ? null : laid(level, section, start, through, look, null);
+        if (laid == null) {
+            ctx.getSource().sendFailure(Component.literal("No room for a membrane ahead"));
+            return 0;
+        }
+        ctx.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
+                "A membrane of flesh %d wide and %d high at %s across %s, %s; cut it with a sword or an axe", laid.wide,
+                laid.high, laid.corner.toShortString(), through.getAxis().getName(),
+                look == Membrane.STEPPED ? "the old look (slabs a texel square)" : "the look now (a flat sheet)")), false);
         return 1;
     }
 
@@ -214,9 +261,12 @@ public final class Membranes {
                 }
             }
         }
-        if (section.isEmpty()) {
-            return null;
-        }
+        return section.isEmpty() ? null : laid(level, section, start, through, look, asked);
+    }
+
+    /** A membrane over {@code section} (free cells in one plane across {@code through}, that of {@code start}). */
+    private static Laid laid(ServerLevel level, Set<BlockPos> section, BlockPos start, Direction through, int look,
+                             Long asked) {
         boolean alongX = through.getAxis() == Direction.Axis.Z;
         int minA = Integer.MAX_VALUE, maxA = Integer.MIN_VALUE, minY = Integer.MAX_VALUE, maxY = Integer.MIN_VALUE;
         for (BlockPos at : section) {
@@ -235,11 +285,13 @@ public final class Membranes {
         int id = ++ids;
         long seed = asked != null ? asked
                 : (corner.asLong() ^ 0x5DEECE66DL) * 0x9E3779B97F4A7C15L + id * 0xBF58476D1CE4E5B9L;
-        Laid laid = new Laid(id, level, corner, alongX, wide, high, cells, new Membrane(wide, high, cells, seed, look));
+        Laid laid = new Laid(id, level, corner, alongX, wide, high, cells,
+                new Membrane(wide, high, cells, seed, look & ~Membrane.STEPPED), look);
         LAID.add(laid);
         tell(laid, false);
-        Tremor.LOGGER.info("Membrane {}: {} by {} at {} along {}, look {}, seed {}", id, wide, high,
-                corner.toShortString(), alongX ? "x" : "z", look + 1, seed);
+        Tremor.LOGGER.info("Membrane {}: {} by {} at {} along {}, look {}{}, seed {}", id, wide, high,
+                corner.toShortString(), alongX ? "x" : "z", (look & ~Membrane.STEPPED) + 1,
+                (look & Membrane.STEPPED) != 0 ? " (the old sheet of slabs)" : "", seed);
         return laid;
     }
 
@@ -293,7 +345,7 @@ public final class Membranes {
         Vec3 middle = laid.at(m.w / 2f, m.h / 2f);
         PacketDistributor.sendToPlayersNear(laid.level, null, middle.x, middle.y, middle.z, TOLD,
                 new TremorMembranePayload(laid.id, gone, laid.corner, laid.alongX, laid.wide, laid.high, laid.cells,
-                        m.seed, m.look, laid.born, m.tornAt(), m.dentU(), m.dentV(), m.dentAt(), m.dentPush(), cuts,
+                        m.seed, laid.look, laid.born, m.tornAt(), m.dentU(), m.dentV(), m.dentAt(), m.dentPush(), cuts,
                         cutAts, healAts));
     }
 
