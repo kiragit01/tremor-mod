@@ -3,7 +3,6 @@ package tremor.client.render;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import tremor.core.depth.DepthBody;
 import tremor.core.depth.DepthGaze;
 import tremor.core.depth.DepthLook;
@@ -25,12 +24,12 @@ final class DepthEyes {
     private static final int FULL = 0xF000F0;
 
     /** The pupils' own texture (tools/depth_pupil_texture.py). */
-    private static final net.minecraft.resources.ResourceLocation WHITE = net.minecraft.resources.ResourceLocation
-            .fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/pupil_block.png");
+    private static final net.minecraft.resources.ResourceLocation WHITE = new net.minecraft.resources.ResourceLocation(
+            tremor.Tremor.MODID, "textures/entity/depth/pupil_block.png");
 
     /** The staring eyes' dark blocks' own texture (the same generator). */
-    private static final net.minecraft.resources.ResourceLocation IRIS = net.minecraft.resources.ResourceLocation
-            .fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/iris_block.png");
+    private static final net.minecraft.resources.ResourceLocation IRIS = new net.minecraft.resources.ResourceLocation(
+            tremor.Tremor.MODID, "textures/entity/depth/iris_block.png");
 
     private DepthEyes() {
     }
@@ -391,7 +390,7 @@ final class DepthEyes {
                 float x = (float) (cx + (nr[0] + ur[0] * q[0] + vr[0] * q[1]) * h);
                 float y = (float) (cy + (nr[1] + ur[1] * q[0] + vr[1] * q[1]) * h);
                 float z = (float) (cz + (nr[2] + ur[2] * q[0] + vr[2] * q[1]) * h);
-                out.addVertex(x, y, z, tone, (float) q[2], (float) q[3], OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+                VertexList.put(out, x, y, z, tone, (float) q[2], (float) q[3], light, nx, ny, nz);
             }
         }
     }
@@ -495,43 +494,58 @@ final class DepthEyes {
         }
 
         @Override
-        public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light, float nx,
-                              float ny, float nz) {
+        public void vertex(float x, float y, float z, float red, float green, float blue, float alpha, float u, float v,
+                           int overlay, int light, float nx, float ny, float nz) {
             float px = x - cx, py = y - cy, pz = z - cz;
-            to.addVertex(cx + (float) (m[0][0] * px + m[0][1] * py + m[0][2] * pz),
+            to.vertex(cx + (float) (m[0][0] * px + m[0][1] * py + m[0][2] * pz),
                     cy + (float) (m[1][0] * px + m[1][1] * py + m[1][2] * pz),
-                    cz + (float) (m[2][0] * px + m[2][1] * py + m[2][2] * pz), color, u, v, overlay, light,
+                    cz + (float) (m[2][0] * px + m[2][1] * py + m[2][2] * pz), red, green, blue, alpha, u, v, overlay, light,
                     (float) (m[0][0] * nx + m[0][1] * ny + m[0][2] * nz), (float) (m[1][0] * nx + m[1][1] * ny + m[1][2] * nz),
                     (float) (m[2][0] * nx + m[2][1] * ny + m[2][2] * nz));
         }
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
+        public VertexConsumer vertex(double x, double y, double z) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public VertexConsumer setColor(int r, int g, int b, int a) {
+        public VertexConsumer color(int r, int g, int b, int a) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
+        public VertexConsumer uv(float u, float v) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
+        public VertexConsumer overlayCoords(int u, int v) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
+        public VertexConsumer uv2(int u, int v) {
             throw new UnsupportedOperationException();
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
+        public VertexConsumer normal(float x, float y, float z) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void endVertex() {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+            throw new UnsupportedOperationException();
+        }
+
+        @Override
+        public void unsetDefaultColor() {
             throw new UnsupportedOperationException();
         }
     }

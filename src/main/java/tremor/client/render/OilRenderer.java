@@ -9,8 +9,8 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
 import tremor.client.depth.DepthClient;
 import tremor.network.TremorOilPayload;
 
@@ -47,7 +47,10 @@ public final class OilRenderer {
     }
 
     /** The head's way (the copies behind the head follow it), and its searing under the ultraviolet. */
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         TremorOilPayload oil = DepthClient.oil();
         if (mc.level == null || !DepthClient.here()) {
@@ -162,15 +165,18 @@ public final class OilRenderer {
     }
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-            return;
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            DeformationRenderer.withCamera(event, OilRenderer::render);
         }
+    }
+
+    private static void render(RenderLevelStageEvent event) {
         TremorOilPayload oil = DepthClient.oil(), before = DepthClient.oilBefore();
         Minecraft mc = Minecraft.getInstance();
         if (!DepthClient.here() || mc.level == null) {
             return;
         }
-        float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float pt = event.getPartialTick();
         Vec3 cam = event.getCamera().getPosition();
         double time = (mc.level.getGameTime() + pt) / 20.0;
         if (!oil.on() && oil.body().length > 0) {
@@ -531,9 +537,9 @@ public final class OilRenderer {
                     case WEST -> new double[]{lz, 1 - ly};
                     case EAST -> new double[]{1 - lz, 1 - ly};
                 };
-                float u = inkSprite == null ? 0 : inkSprite.getU((float) uv[0]), v = inkSprite == null ? 0 : inkSprite.getV((float) uv[1]);
-                out.addVertex(x, y, z, inkColour, u, v, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,
-                        inkSprite == null ? 0xF000F0 : inkLight, nx, ny, nz);
+                // 1.20.1's sprites take texels (0..16), 1.21.1's a share (0..1).
+                float u = inkSprite == null ? 0 : inkSprite.getU((float) uv[0] * 16), v = inkSprite == null ? 0 : inkSprite.getV((float) uv[1] * 16);
+                VertexList.put(out, x, y, z, inkColour, u, v, inkSprite == null ? 0xF000F0 : inkLight, nx, ny, nz);
             }
         }
     }
@@ -547,7 +553,7 @@ public final class OilRenderer {
         pose.scale(1.004f, 1.004f, 1.004f);
         pose.translate(-0.5, -0.5, -0.5);
         Minecraft.getInstance().getBlockRenderer().renderBatched(tremor.block.TremorBlocks.OIL_MASS.get().defaultBlockState(),
-                p, level, pose, out, true, TURNED_RANDOM, net.neoforged.neoforge.client.model.data.ModelData.EMPTY,
+                p, level, pose, out, true, TURNED_RANDOM, net.minecraftforge.client.model.data.ModelData.EMPTY,
                 RenderType.solid());
     }
 

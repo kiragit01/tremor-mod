@@ -92,8 +92,8 @@ final class VertexList implements VertexConsumer {
         dy += c;
         dz += c;
         for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
-            out.addVertex(d[o] * s + dx, d[o + 1] * sy * s + dy, d[o + 2] * s + dz,
-                    tint(Float.floatToRawIntBits(d[o + 8])), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+            put(out, d[o] * s + dx, d[o + 1] * sy * s + dy, d[o + 2] * s + dz,
+                    tint(Float.floatToRawIntBits(d[o + 8])), d[o + 3], d[o + 4],
                     Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
         }
     }
@@ -200,8 +200,8 @@ final class VertexList implements VertexConsumer {
             }
             for (int i = q, o = q * STRIDE; i < q + 4; i++, o += STRIDE) {
                 int colour = Float.floatToRawIntBits(d[o + 8]);
-                out.addVertex(d[o] + dx, d[o + 1] + dy, d[o + 2] + dz, tint(shade < 1 ? scale(colour, shade) : colour),
-                        d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY, light, d[o + 5], d[o + 6], d[o + 7]);
+                put(out, d[o] + dx, d[o + 1] + dy, d[o + 2] + dz, tint(shade < 1 ? scale(colour, shade) : colour),
+                        d[o + 3], d[o + 4], light, d[o + 5], d[o + 6], d[o + 7]);
             }
             emitted += 4;
         }
@@ -237,7 +237,7 @@ final class VertexList implements VertexConsumer {
                 // Taken a little out along the face, so a corner's light is the water's in front of it.
                 float lx = x + d[o + 5] * 0.5f, ly = y + d[o + 6] * 0.5f, lz = z + d[o + 7] * 0.5f;
                 int colour = scale(Float.floatToRawIntBits(d[o + 8]), shade * corners.shade(lx, ly, lz));
-                out.addVertex(x, y, z, tint(colour), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                put(out, x, y, z, tint(colour), d[o + 3], d[o + 4],
                         corners.light(lx, ly, lz), d[o + 5], d[o + 6], d[o + 7]);
             }
             emitted += 4;
@@ -330,9 +330,9 @@ final class VertexList implements VertexConsumer {
             for (int j = 3; j >= 0; j--) {
                 int o = (q + j) * STRIDE;
                 int colour = Float.floatToRawIntBits(d[o + 8]);
-                out.addVertex(d[o] + (0.5f - d[o]) * pull + dx, d[o + 1] + (0.5f - d[o + 1]) * pull + dy,
+                put(out, d[o] + (0.5f - d[o]) * pull + dx, d[o + 1] + (0.5f - d[o + 1]) * pull + dy,
                         d[o + 2] + (0.5f - d[o + 2]) * pull + dz, tint(shade < 1 ? scale(colour, shade) : colour),
-                        d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY, light, -d[o + 5], -d[o + 6], -d[o + 7]);
+                        d[o + 3], d[o + 4], light, -d[o + 5], -d[o + 6], -d[o + 7]);
             }
         }
         return size;
@@ -349,8 +349,8 @@ final class VertexList implements VertexConsumer {
         dy += c;
         dz += c;
         for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
-            out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
-                    tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+            put(out, d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
+                    tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4],
                     Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
         }
     }
@@ -363,8 +363,8 @@ final class VertexList implements VertexConsumer {
         dy += c;
         dz += c;
         for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
-            out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
-                    tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+            put(out, d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
+                    tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4],
                     light, d[o + 5], d[o + 6], d[o + 7]);
         }
         return size;
@@ -386,8 +386,11 @@ final class VertexList implements VertexConsumer {
                 d[o + 5], d[o + 6], d[o + 7]);
     }
 
-    /** One whole vertex through the bulk method (the fast path of a {@code BufferBuilder} in the block format). */
-    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int light,
+    /**
+     * One whole vertex through the bulk method (the fast path of a {@code BufferBuilder} in the block format): 1.21.1's
+     * {@code addVertex} with an ARGB colour and no overlay.
+     */
+    static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int light,
                             float normalX, float normalY, float normalZ) {
         out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
                 (argb >>> 24) / 255f, u, v, OverlayTexture.NO_OVERLAY, light, normalX, normalY, normalZ);

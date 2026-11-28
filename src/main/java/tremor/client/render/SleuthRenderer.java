@@ -1,6 +1,6 @@
 package tremor.client.render;
 
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -8,15 +8,14 @@ import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.model.data.ModelData;
 import tremor.Tremor;
 import tremor.core.shape.PixelMound;
 import tremor.network.TremorSleuthPayload;
@@ -27,7 +26,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.SequencedMap;
 
 /**
  * Draws the pixel sleuths ({@link TremorSleuthPayload}; the user's drawing and words, 2026-11-12): pieces of the floor 4 to
@@ -99,9 +97,12 @@ public final class SleuthRenderer {
     }
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-            return;
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            DeformationRenderer.withCamera(event, SleuthRenderer::render);
         }
+    }
+
+    private static void render(RenderLevelStageEvent event) {
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level != owner) {
@@ -113,7 +114,7 @@ public final class SleuthRenderer {
             return;
         }
         long start = System.nanoTime();
-        double t = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false) - DELAY;
+        double t = level.getGameTime() + event.getPartialTick() - DELAY;
         net.minecraft.world.phys.Vec3 cam = event.getCamera().getPosition();
         MultiBufferSource.BufferSource out = buffers();
         VertexConsumer vc = out.getBuffer(RenderType.solid());
@@ -168,9 +169,9 @@ public final class SleuthRenderer {
             float base = (float) (y + 1 - cam.y);
             // A hair apart by its place, so that two pieces as high do not flicker where they overlap.
             float top = base + (float) (p.h() * T) + ((p.x() * 7 + p.z() * 13) & 7) * 0.0004f;
-            TextureAtlasSprite s = f.top;
+            TextureAtlasSprite s = f.top; // 1.20.1's sprites take texels (0..16), 1.21.1's a share (0..1)
             quad(vc, x0, top, z0, x0, top, z1, x1, top, z1, x1, top, z0, colour(mc, level, state, pos, f.topTint, 1f),
-                    s.getU(ix * T), s.getV(iz * T), s.getU((ix + p.w()) * T), s.getV((iz + p.l()) * T), light, 0, 1, 0);
+                    s.getU(ix), s.getV(iz), s.getU(ix + p.w()), s.getV(iz + p.l()), light, 0, 1, 0);
             if (s != f.side) {
                 turfSides(vc, s, colour(mc, level, state, pos, f.topTint, 0.8f),
                         colour(mc, level, state, pos, f.topTint, 0.6f), x0, x1, z0, z1, base, top, ix, iz, p, light);
@@ -179,13 +180,13 @@ public final class SleuthRenderer {
             }
             TextureAtlasSprite ss = f.side;
             float rows = (float) Math.min(1, p.h() * T);
-            float sv0 = ss.getV(1 - rows), sv1 = ss.getV(1);
+            float sv0 = ss.getV(16 * (1 - rows)), sv1 = ss.getV(16);
             int sideZ = colour(mc, level, state, pos, f.sideTint, 0.8f);
             int sideX = colour(mc, level, state, pos, f.sideTint, 0.6f);
-            float nu0 = ss.getU((16 - ix - p.w()) * T), nu1 = ss.getU((16 - ix) * T);
-            float su0 = ss.getU(ix * T), su1 = ss.getU((ix + p.w()) * T);
-            float wu0 = ss.getU(iz * T), wu1 = ss.getU((iz + p.l()) * T);
-            float eu0 = ss.getU((16 - iz - p.l()) * T), eu1 = ss.getU((16 - iz) * T);
+            float nu0 = ss.getU(16 - ix - p.w()), nu1 = ss.getU(16 - ix);
+            float su0 = ss.getU(ix), su1 = ss.getU(ix + p.w());
+            float wu0 = ss.getU(iz), wu1 = ss.getU(iz + p.l());
+            float eu0 = ss.getU(16 - iz - p.l()), eu1 = ss.getU(16 - iz);
             quad(vc, x1, top, z0, x1, base, z0, x0, base, z0, x0, top, z0, sideZ, nu0, sv0, nu1, sv1, light, 0, 0, -1);
             quad(vc, x0, top, z1, x0, base, z1, x1, base, z1, x1, top, z1, sideZ, su0, sv0, su1, sv1, light, 0, 0, 1);
             quad(vc, x0, top, z0, x0, base, z0, x0, base, z1, x0, top, z1, sideX, wu0, sv0, wu1, sv1, light, -1, 0, 0);
@@ -222,20 +223,20 @@ public final class SleuthRenderer {
                               float nz, float ax, float ay, float az, float au, float av, float bx, float by, float bz,
                               float bu, float bv, float cx, float cy, float cz, float cu, float cv, float dx, float dy,
                               float dz, float du, float dv) {
-        vc.addVertex(ax, ay, az, colour, s.getU(au * T), s.getV(av * T), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
-        vc.addVertex(bx, by, bz, colour, s.getU(bu * T), s.getV(bv * T), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
-        vc.addVertex(cx, cy, cz, colour, s.getU(cu * T), s.getV(cv * T), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
-        vc.addVertex(dx, dy, dz, colour, s.getU(du * T), s.getV(dv * T), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+        VertexList.put(vc, ax, ay, az, colour, s.getU(au), s.getV(av), light, nx, ny, nz);
+        VertexList.put(vc, bx, by, bz, colour, s.getU(bu), s.getV(bv), light, nx, ny, nz);
+        VertexList.put(vc, cx, cy, cz, colour, s.getU(cu), s.getV(cv), light, nx, ny, nz);
+        VertexList.put(vc, dx, dy, dz, colour, s.getU(du), s.getV(dv), light, nx, ny, nz);
     }
 
     /** A quad in vanilla's order: its first corner at {@code u0 v0}, then {@code u0 v1}, {@code u1 v1}, {@code u1 v0}. */
     private static void quad(VertexConsumer vc, float ax, float ay, float az, float bx, float by, float bz, float cx,
                              float cy, float cz, float dx, float dy, float dz, int colour, float u0, float v0, float u1,
                              float v1, int light, float nx, float ny, float nz) {
-        vc.addVertex(ax, ay, az, colour, u0, v0, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
-        vc.addVertex(bx, by, bz, colour, u0, v1, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
-        vc.addVertex(cx, cy, cz, colour, u1, v1, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
-        vc.addVertex(dx, dy, dz, colour, u1, v0, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
+        VertexList.put(vc, ax, ay, az, colour, u0, v0, light, nx, ny, nz);
+        VertexList.put(vc, bx, by, bz, colour, u0, v1, light, nx, ny, nz);
+        VertexList.put(vc, cx, cy, cz, colour, u1, v1, light, nx, ny, nz);
+        VertexList.put(vc, dx, dy, dz, colour, u1, v0, light, nx, ny, nz);
     }
 
     /** The floor of column {@code bx, bz} at {@code y} or a block up or down: a full block with nothing over it. */
@@ -278,9 +279,9 @@ public final class SleuthRenderer {
 
     private static MultiBufferSource.BufferSource buffers() {
         if (buffers == null) {
-            SequencedMap<RenderType, ByteBufferBuilder> fixed = new LinkedHashMap<>();
-            fixed.put(RenderType.solid(), new ByteBufferBuilder(RenderType.solid().bufferSize()));
-            buffers = MultiBufferSource.immediateWithBuffers(fixed, new ByteBufferBuilder(256));
+            Map<RenderType, BufferBuilder> fixed = new LinkedHashMap<>();
+            fixed.put(RenderType.solid(), new BufferBuilder(RenderType.solid().bufferSize()));
+            buffers = MultiBufferSource.immediateWithBuffers(fixed, new BufferBuilder(256));
         }
         return buffers;
     }

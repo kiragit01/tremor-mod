@@ -5,7 +5,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.Direction;
@@ -41,10 +40,10 @@ final class SwallowPaint {
     /** What a face is painted with: black, the creature's hide, deepslate; and none (the copy's own block). */
     private static final int BLACK = 0, HIDE = 1, DEEPSLATE = 2, BOG = 3, NONE = -1;
     private static final ResourceLocation[] SPRITES = {
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/swallow_hide"),
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/swallow_hide"),
-            ResourceLocation.withDefaultNamespace("block/deepslate"),
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/swallow_bog")};
+            new ResourceLocation(Tremor.MODID, "block/swallow_hide"),
+            new ResourceLocation(Tremor.MODID, "block/swallow_hide"),
+            new ResourceLocation("block/deepslate"),
+            new ResourceLocation(Tremor.MODID, "block/swallow_bog")};
     /** The layers a column's paint goes into: the first of these its block has. */
     private static final List<RenderType> LAYERS = List.of(RenderType.solid(), RenderType.cutoutMipped(),
             RenderType.cutout(), RenderType.translucent(), RenderType.tripwire());
@@ -147,7 +146,7 @@ final class SwallowPaint {
                     AwakeningGround.insideShare(), AwakeningGround.look() == SwallowShape.BOG);
         }
         // The puddles a player taken by the bog comes back out of after another outcome than a victory.
-        double now = level.getGameTime() + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        double now = level.getGameTime() + Minecraft.getInstance().getPartialTick();
         for (tremor.network.TremorPuddlePayload puddle : tremor.client.awakening.ClientPuddles.all()) {
             double share = tremor.client.awakening.ClientPuddles.share(puddle, now);
             if (share > 0) {
@@ -271,46 +270,61 @@ final class SwallowPaint {
         VertexConsumer dark = new Dimmed(out.getBuffer(type), dim);
         Minecraft.getInstance().getBlockRenderer().renderBatched(state, pos, level, pose, dark, false,
                 net.minecraft.util.RandomSource.create(state.getSeed(pos)),
-                net.neoforged.neoforge.client.model.data.ModelData.EMPTY, type);
+                net.minecraftforge.client.model.data.ModelData.EMPTY, type);
         return 4;
     }
 
     /** Passes vertices on with their colour taken down by a factor (a plant going black with the bog). */
     private record Dimmed(VertexConsumer to, float dim) implements VertexConsumer {
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            to.addVertex(x, y, z);
+        public VertexConsumer vertex(double x, double y, double z) {
+            to.vertex(x, y, z);
             return this;
         }
 
         @Override
-        public VertexConsumer setColor(int r, int g, int b, int a) {
-            to.setColor(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
+        public VertexConsumer color(int r, int g, int b, int a) {
+            to.color(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
-            to.setUv(u, v);
+        public VertexConsumer uv(float u, float v) {
+            to.uv(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
-            to.setUv1(u, v);
+        public VertexConsumer overlayCoords(int u, int v) {
+            to.overlayCoords(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
-            to.setUv2(u, v);
+        public VertexConsumer uv2(int u, int v) {
+            to.uv2(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            to.setNormal(x, y, z);
+        public VertexConsumer normal(float x, float y, float z) {
+            to.normal(x, y, z);
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+            to.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+            to.defaultColor(r, g, b, a);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            to.unsetDefaultColor();
         }
     }
 
@@ -557,8 +571,8 @@ final class SwallowPaint {
             float tu = (turn & 1) == 0 ? ca : 1 - cb, tv = (turn & 1) == 0 ? 1 - cb : ca;
             tu = (turn & 2) == 0 ? tu : 1 - tu;
             tv = (turn & 4) == 0 ? tv : 1 - tv;
-            out.addVertex(px + x, py + y, pz + z, colour, t[0] + (t[2] - t[0]) * tu, t[1] + (t[3] - t[1]) * tv,
-                    OverlayTexture.NO_OVERLAY, light, in ? -nx : nx, in ? -ny : ny, in ? -nz : nz);
+            VertexList.put(out, px + x, py + y, pz + z, colour, t[0] + (t[2] - t[0]) * tu, t[1] + (t[3] - t[1]) * tv,
+                    light, in ? -nx : nx, in ? -ny : ny, in ? -nz : nz);
         }
         return 4;
     }
