@@ -51,11 +51,13 @@ import tremor.network.TremorLairPayload;
  */
 final class MendVines {
     /**
-     * Ticks: the vine over the hole's walls (from 1 to here), over its open faces (to {@link #SHUT} at the latest; the
-     * block is laid 28 ticks on); its letting go once the block is laid, its spill's with it, and how long after the
-     * block is seen laid that starts.
+     * Ticks: the hole left as it is first (the owner, 2026-11-28: «наверное нужно микро кулдаун перед восстановлением
+     * блока»), the vine over its walls (to here), over its open faces (to {@link #SHUT} at the latest; the server lays the
+     * block 43 ticks on, {@code LairMend#MEND_TICKS}), each slow enough to be seen (his word: «слишком быстро ... игрок
+     * даже не видит этого»); its letting go once the block is laid, its spill's with it, and how long after the block is
+     * seen laid that starts.
      */
-    private static final float WALLS = 8, SHUT = 18, DRAIN = 22, AFTER_LAID = 2;
+    private static final float PAUSE = 8, WALLS = 24, SHUT = 38, DRAIN = 22, AFTER_LAID = 2;
     /** A texel is dark this long after it comes and before it goes (ticks). */
     private static final float FRINGE = 1;
     /** Let go after this many ticks whatever happens (its block never seen: out of reach). */
@@ -65,10 +67,11 @@ final class MendVines {
     private static final float LIFT = 0.0055f;
     /**
      * Its looks by {@link FleshDrain#DARK} and on: the lair's vine as its web is drawn ({@link LairVeins}: its flesh and
-     * its dark rim), lit here and there as the hollow's flesh is.
+     * its dark rim) and a shade between; never the lit flesh (the owner: «не надо что он светился пока восстанавливается»),
+     * in the world's own light where it lies.
      */
-    private static final ResourceLocation[] TEXTURES = {tex("lair_vein"), tex("lair_vein"), tex("lair_vein_lit")};
-    private static final float[] TONES = {0.55f, 1, 0.62f};
+    private static final ResourceLocation[] TEXTURES = {tex("lair_vein"), tex("lair_vein"), tex("lair_vein")};
+    private static final float[] TONES = {0.55f, 1, 0.8f};
     private static final Direction[] DIRECTIONS = Direction.values();
     /** What a face is: one of its cell's toward the air, one toward the rock, the rock's beside an open one. */
     private static final int OPEN = 0, WALL = 1, SPILL = 2;
@@ -179,13 +182,13 @@ final class MendVines {
                 if (open[s]) {
                     // Closes from its rims in, as the vine comes over them off the walls.
                     float rim = Math.min(Math.min(u, 1 - u), Math.min(v, 1 - v)) / 0.5f;
-                    f.on[c] = WALLS + 0.5f + (SHUT - WALLS - 2.5f) * rim * (0.7f + 0.3f * random.nextFloat())
-                            + 1.5f * random.nextFloat();
+                    f.on[c] = WALLS + 1 + (SHUT - WALLS - 3) * rim * (0.7f + 0.3f * random.nextFloat())
+                            + 2 * random.nextFloat();
                 } else {
                     // Creeps over the walls from where it comes in.
                     float x = o[0] + a[0] * u + b[0] * v - sx, y = o[1] + a[1] * u + b[1] * v - sy, z = o[2] + a[2] * u + b[2] * v - sz;
-                    f.on[c] = 1 + (WALLS - 2) * Math.min(1, (float) Math.sqrt(x * x + y * y + z * z) / 1.6f)
-                            * (0.8f + 0.2f * random.nextFloat()) + random.nextFloat();
+                    f.on[c] = PAUSE + (WALLS - PAUSE - 1.5f) * Math.min(1, (float) Math.sqrt(x * x + y * y + z * z) / 1.6f)
+                            * (0.8f + 0.2f * random.nextFloat()) + 1.5f * random.nextFloat();
                 }
             }
             if (open[s]) {
@@ -208,23 +211,32 @@ final class MendVines {
             }
             m.faces.add(f);
         }
-        m.light = LightTexture.pack(Math.max(block, 4), sky);
+        m.light = LightTexture.pack(block, sky); // the hole's walls in the light that falls into it, nothing more
         m.layNanos = System.nanoTime() - began;
         return m;
     }
 
     /**
-     * The vine spilt over the rock round open face {@code s}, in its plane: a ragged band a texel to three and a half
-     * wide off its rims, coming as the face closes and drawing back to the rims as the vine lets go, its outer texels
-     * first.
+     * The vine spilt over the rock round open face {@code s}, in its plane, never an even band (the owner, 2026-11-28:
+     * «будто не хватает большей хаотичности разбросанной лозе»): three to six tongues off the rims, each its own reach (2
+     * to 9 texels) and breadth, none between them; strays on their own out to a block off; two to four small clumps off
+     * the rims. It comes as the face closes, and draws back to the rims as the vine lets go, its farthest texels first.
      */
     private static void spill(Mend m, ClientLevel level, BlockPos pos, int s, RandomSource random,
                               BlockPos.MutableBlockPos at) {
         int[] a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
         int nx = VeinWeb.DX[s], ny = VeinWeb.DY[s], nz = VeinWeb.DZ[s];
-        float[] wide = new float[64]; // by the rim's texel nearest, round it
-        for (int k = 0; k < wide.length; k++) {
-            wide[k] = 1 + 2.5f * random.nextFloat() * random.nextFloat();
+        // The tongues, by where round the rims they stand (64 texels round, in order): middle, half breadth, reach.
+        float[][] tongues = new float[3 + random.nextInt(4)][];
+        for (int k = 0; k < tongues.length; k++) {
+            tongues[k] = new float[]{64 * random.nextFloat(), 1.5f + 4.5f * random.nextFloat(), 2 + 7 * random.nextFloat()};
+        }
+        // The clumps: their middles (texels from the face's middle), their sizes.
+        float[][] clumps = new float[2 + random.nextInt(3)][];
+        for (int k = 0; k < clumps.length; k++) {
+            float round = 64 * random.nextFloat(), off = 3 + 8 * random.nextFloat();
+            float[] rim = rim(round);
+            clumps[k] = new float[]{rim[0] + rim[2] * off, rim[1] + rim[3] * off, 0.8f + 1.4f * random.nextFloat()};
         }
         for (int i = -1; i <= 1; i++) {
             for (int j = -1; j <= 1; j++) {
@@ -236,18 +248,30 @@ final class MendVines {
                 Face f = new Face(bx, by, bz, s, LevelRenderer.getLightColor(level, at), SPILL);
                 boolean any = false;
                 for (int c = 0; c < 256; c++) {
-                    float u = i + ((c & 15) + 0.5f) / 16 - 0.5f, v = j + ((c >> 4) + 0.5f) / 16 - 0.5f;
-                    float out = 16 * (Math.max(Math.abs(u), Math.abs(v)) - 0.5f);
-                    int ru = Math.round(16 * (Math.max(-0.5f, Math.min(0.5f, u)) + 0.5f));
-                    int rv = Math.round(16 * (Math.max(-0.5f, Math.min(0.5f, v)) + 0.5f));
-                    float w = wide[(ru == 0 || ru == 16 ? 32 + rv : rv) & 63];
-                    if (out <= 0 || out > w) {
+                    // The texel's middle in texels from the face's middle; how far off the rims; where round them.
+                    float u = 16 * i + (c & 15) + 0.5f - 8, v = 16 * j + (c >> 4) + 0.5f - 8;
+                    float out = Math.max(Math.abs(u), Math.abs(v)) - 8;
+                    float ru = Math.max(-8, Math.min(8, u)), rv = Math.max(-8, Math.min(8, v));
+                    float round = ru <= -8 ? 8 + rv : rv >= 8 ? 24 + ru : ru >= 8 ? 40 - rv : 56 - ru;
+                    float reach = 0;
+                    for (float[] t : tongues) {
+                        float d = Math.abs(round - t[0]);
+                        d = Math.min(d, 64 - d) / t[1];
+                        reach = Math.max(reach, t[2] * (1 - d * d));
+                    }
+                    boolean in = out < reach * (0.55f + 0.45f * random.nextFloat())
+                            || random.nextFloat() < 0.07f * (1 - out / 14);
+                    for (float[] k : clumps) {
+                        float du = u - k[0], dv = v - k[1];
+                        in |= du * du + dv * dv < k[2] * k[2] * (0.5f + 0.7f * random.nextFloat());
+                    }
+                    if (!in || out <= 0) {
                         continue;
                     }
-                    float share = out / w;
+                    float far = Math.min(1, out / 11);
                     f.look[c] = random.nextFloat() < 0.35f ? FleshDrain.DARK : FleshDrain.FLESH;
-                    f.on[c] = WALLS + 3 + (SHUT - WALLS - 3) * (0.4f * share + 0.6f * random.nextFloat());
-                    f.off[c] = (DRAIN - 1) * (1 - share) * (0.6f + 0.4f * random.nextFloat());
+                    f.on[c] = WALLS + 4 + (SHUT - WALLS - 4) * (0.4f * far + 0.6f * random.nextFloat());
+                    f.off[c] = (DRAIN - 1) * (1 - far) * (0.6f + 0.4f * random.nextFloat());
                     any = true;
                 }
                 if (any) {
@@ -255,6 +279,13 @@ final class MendVines {
                 }
             }
         }
+    }
+
+    /** The point {@code round} texels round a face's rims (in order, from its low u, low v corner up its low u edge), in texels from its middle, and the way out there. */
+    private static float[] rim(float round) {
+        float r = (round % 64 + 64) % 64, t = r % 16;
+        return r < 16 ? new float[]{-8, t - 8, -1, 0} : r < 32 ? new float[]{t - 8, 8, 0, 1}
+                : r < 48 ? new float[]{8, 8 - t, 1, 0} : new float[]{8 - t, -8, 0, -1};
     }
 
     /**
@@ -267,10 +298,10 @@ final class MendVines {
                                BlockPos.MutableBlockPos at) {
         int[] o = SwallowBlots.ORIGIN[s], a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
         int nx = VeinWeb.DX[s], ny = VeinWeb.DY[s], nz = VeinWeb.DZ[s];
-        for (int k = 12 + random.nextInt(8), tries = 0; k > 0 && tries < 80; tries++) {
-            float pu = 2.1f * random.nextFloat() - 1.05f, pv = 2.1f * random.nextFloat() - 1.05f;
-            float out = Math.max(Math.abs(pu), Math.abs(pv)) - 0.5f, near = 1 - out / 0.55f;
-            if (out <= 0 || random.nextFloat() > near * near) {
+        for (int k = 10 + random.nextInt(17), tries = 0; k > 0 && tries < 120; tries++) {
+            float pu = 2.9f * random.nextFloat() - 1.45f, pv = 2.9f * random.nextFloat() - 1.45f;
+            float out = Math.max(Math.abs(pu), Math.abs(pv)) - 0.5f, near = 1 - out / 0.95f;
+            if (out <= 0 || random.nextFloat() > near * (float) Math.sqrt(near)) {
                 continue;
             }
             int i = (int) Math.floor(pu + 0.5f), j = (int) Math.floor(pv + 0.5f);
@@ -287,8 +318,8 @@ final class MendVines {
                     pos.getZ() + o[2] + a[2] * (pu + 0.5f) + b[2] * (pv + 0.5f));
             m.specks.add(new Speck(middle, new Vector3f(a[0] * cu + b[0] * su, a[1] * cu + b[1] * su, a[2] * cu + b[2] * su),
                     new Vector3f(b[0] * cu - a[0] * su, b[1] * cu - a[1] * su, b[2] * cu - a[2] * su), s,
-                    WALLS + 1 + (SHUT - WALLS - 1) * random.nextFloat(),
-                    (DRAIN - 1) * (1 - out / 0.55f) * (0.6f + 0.4f * random.nextFloat()),
+                    WALLS + 2 + (SHUT - WALLS - 2) * random.nextFloat(),
+                    (DRAIN - 1) * (1 - out / 0.95f) * (0.6f + 0.4f * random.nextFloat()),
                     (random.nextInt(16) + 0.5f) / 16, (random.nextInt(16) + 0.5f) / 16,
                     random.nextFloat() < 0.3f ? FleshDrain.DARK : FleshDrain.FLESH,
                     LevelRenderer.getLightColor(level, at.set(bx + nx, by + ny, bz + nz))));
@@ -370,7 +401,7 @@ final class MendVines {
             boolean any = false;
             for (int c = 0; c < 256; c++) {
                 float left = laid ? f.off[c] - (now - m.drain) : Float.POSITIVE_INFINITY; // till it goes
-                float since = laid ? Float.POSITIVE_INFINITY : now - f.on[c];
+                float since = now - f.on[c]; // a texel that never came (a spill face's off the spill) never shows
                 if (since >= 0 && left > 0) {
                     ROWS[(since < FRINGE || left < FRINGE ? FleshDrain.DARK : f.look[c]) * 16 + (c >> 4)] |= 1 << (c & 15);
                     any = true;

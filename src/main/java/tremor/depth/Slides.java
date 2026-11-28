@@ -139,13 +139,12 @@ public final class Slides {
     }
 
     /**
-     * As {@link #refill}, but nothing slides in: the barrier holds the cell as long and the block is laid when a
-     * slide's would be, heard laid; how it comes back is the clients' to draw (a world lair's vines).
+     * As {@link #refill}, but nothing slides in: the barrier holds the cell and the block is laid {@code ticks} on, heard
+     * laid; how it comes back is the clients' to draw (a world lair's vines).
      */
-    public static void hold(ServerLevel level, BlockPos pos, BlockState state) {
+    public static void hold(ServerLevel level, BlockPos pos, BlockState state, int ticks) {
         level.setBlock(pos, Blocks.BARRIER.defaultBlockState(), FLAGS);
-        SLIDES.add(new Slide(level, pos.immutable(), state, null, null, refill == Look.HUNT ? HUNT_TICKS : SMOOTH_TICKS,
-                true, false));
+        SLIDES.add(new Slide(level, pos.immutable(), state, null, null, ticks, true, false));
         Tremor.LOGGER.info("slides: {} broken at {} {} {} comes back (held)", BuiltInRegistries.BLOCK.getKey(state.getBlock()),
                 pos.getX(), pos.getY(), pos.getZ());
     }
