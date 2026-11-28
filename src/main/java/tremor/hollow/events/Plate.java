@@ -57,6 +57,12 @@ final class Plate extends Placed {
                 ways.miss(heading == null ? "bent" : cells == null ? "no tunnel" : "no floor for the plate");
                 continue;
             }
+            // One standing on it sees its plug open, all of it (in both hollows of the films it lay round a corner:
+            // 2026-11-28; with its middle alone in sight, most of it was round the corner in one run of the fix).
+            if (!inSight(ways, on, cells)) {
+                ways.miss("the plug out of sight of the plate");
+                continue;
+            }
             long floor = Ways.face(on.below(), Direction.UP);
             for (Direction aside : Ways.across(heading)) {
                 long rim = HollowParts.wall(level, cell.above(), aside);
@@ -91,6 +97,16 @@ final class Plate extends Placed {
             }
         }
         return null;
+    }
+
+    /** Whether every cell of a plug over {@code cells} is in sight from the plate at {@code on}. */
+    private static boolean inSight(Ways ways, BlockPos on, int[] cells) {
+        for (int c = 0; c + 2 < cells.length; c += 3) {
+            if (!ways.seen(on, new Vec3(cells[c] + 0.5, cells[c + 1] + 0.5, cells[c + 2] + 0.5), BACK + 3)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     @Override
