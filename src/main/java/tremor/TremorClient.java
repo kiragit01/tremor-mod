@@ -28,6 +28,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.wasteland.ArrivalPetals::onRegisterGuiLayers);
         modBus.addListener(tremor.client.hollow.HollowTimeBar::onRegisterGuiLayers);
         modBus.addListener(tremor.client.MarksCounter::onRegisterGuiLayers);
+        modBus.addListener(tremor.client.hollow.cut.MembraneClient::onRegisterGuiLayers); // the hint at the seam
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterGuiLayers);
         modBus.addListener(tremor.client.depth.SkipButton::onRegisterKeys);
         tremor.client.depth.SkipButton.init();
