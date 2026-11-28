@@ -1,0 +1,170 @@
+# mpcheck run 1, Bob, part 1 (see mpcheck-raid-alice.txt): in the heart cave with Alice; fights wave 1, strikes
+# finger 2's points, stands still while she goes out with the node and is caught (no node for him after a won trial);
+# caught again beside her in A2 (only she is owed the node); in the raid when peaceful comes; then he touches the heart
+# himself and logs out mid-raid (part 2 logs him in again).
+cmd tremor status on
+waitchunks
+cmd say MARK b-joined
+wait 100
+cmd say MARK b-joined
+waitfor 9000 MARK bed
+hud on
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tp @s 654.5 52 630.5 facing 651.5 54 632.5
+wait 40
+cmd say MARK b-in
+log --- A. wave 1 for both
+waitfor 600 worldlair: WAVE 1
+wait 60
+screenshot b10_bar_wave1
+lookat lair mini
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+hold attack 1
+wait 6
+lookat lair off
+log --- he strikes finger 2's points
+waitfor 2400 MARK a-crack2
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+cmd tp @s 654.5 52 631.5 facing 652.4 53.8 631.8
+wait 24
+cmd kill @e[type=tremor:mini_tremor]
+lookat 652.107 55.231 631.893
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 652.423 54.520 631.577
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 652.583 53.503 631.417
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 652.646 52.453 631.354
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 652.107 55.231 631.893
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 652.423 54.520 631.577
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 652.583 53.503 631.417
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+lookat 652.646 52.453 631.354
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 2
+hold attack 2
+wait 20
+cmd say MARK b-struck2
+log --- he stands still while she goes out with the node, till the closing takes him
+waitfor 3600 wasteland:
+wait 100
+cmd data get entity @s Dimension
+log --- in the trial with nothing: told it is won, home: no node (0 expected)
+cmd tremor worldlair trialover won
+cmd tremor wasteland leave
+wait 100
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd clear @s tremor:node 0
+cmd say MARK b-home1
+
+log --- A2. both caught, the node on her
+waitfor 2400 MARK a-again
+cmd tp @s 654.5 52 630.5 facing 651.5 54 632.5
+wait 20
+cmd say MARK b-in2
+waitfor 3600 wasteland:
+wait 100
+cmd data get entity @s Dimension
+cmd tremor worldlair trialover won
+cmd tremor wasteland leave
+wait 100
+cmd data get entity @s Dimension
+log --- home with no node (0 expected)
+cmd clear @s tremor:node 0
+cmd say MARK b-home2
+
+log --- B. in the raid when peaceful comes
+waitfor 2400 MARK a-peace
+cmd tp @s 654.5 52 630.5 facing 651.5 54 632.5
+wait 20
+cmd say MARK b-in3
+waitfor 1200 worldlair: WAVE 1
+wait 60
+screenshot b30_raid_before_peaceful
+waitfor 1200 MARK a-peaceful
+wait 100
+screenshot b31_peaceful
+wait 100
+screenshot b32_peaceful_later
+waitfor 1200 MARK a-normal
+
+log --- C. he touches the heart, wave 1, and logs out mid-raid
+waitfor 1200 MARK a-logout
+cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+wait 20
+lookat 651.6 54.4 632.9
+wait 4
+hold use 2
+waitfor 400 worldlair: WAVE 1
+wait 60
+screenshot b40_before_logout
+cmd data get entity @s Pos
+quit
