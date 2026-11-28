@@ -1,0 +1,165 @@
+# proto/hollowlooks3, event 8: the twins' four ways (the owner, 2026-11-28), each forced in a hollow of its own
+# (the default world, seed 1337, real terrain): apart (the twin in the wall of the heart's way 7 to 13 steps back, the
+# wall cut away either side of it), wall (a niche off the way, a veil of flesh between, the twin seen through it: the
+# veil is broken first), round (the twin seen down a slot too low to pass and too long to reach through, the way goes
+# round), tunnel (at the end of a straight tunnel off the way). A way the rock will not take gives way to the next:
+# `tremor hollow events` in the report says which was laid. Stills (the hollow's own light, survival, the HUD on):
+# s<n>_mouth (where the way to the twin sets out, facing the twin), s<n>_back (3 steps before it on the heart's way),
+# s<n>_heart (2 steps before the heart). The dev switch of the looks: config client:effects.hollowLook <0..7> (1 no
+# stretch, 2 rock, 4 the other motion; a sum): the veil's look changes with 2 (and 4 as it withers open).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowevents-twinways.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_pickaxe
+cmd tremor hollow events force twins
+cmd tremor hollow events twins apart
+log --- hollow 1 of 4: apart
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s1_mouth
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s1_back
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot s1_heart
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events force twins
+cmd tremor hollow events twins wall
+log --- hollow 2 of 4: wall
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s2_mouth
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s2_back
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot s2_heart
+log --- the veil in the rock's blocks, then broken
+config client:effects.hollowLook 2
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 veil
+wait 40
+screenshot s2_veil_rock
+config client:effects.hollowLook 0
+cmd tremor hollow events face 1 veil
+hold attack 40
+wait 10
+screenshot s2_veil_open
+wait 40
+screenshot s2_veil_gone
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events force twins
+cmd tremor hollow events twins round
+log --- hollow 3 of 4: round
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s3_mouth
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s3_back
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot s3_heart
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events force twins
+cmd tremor hollow events twins tunnel
+log --- hollow 4 of 4: tunnel
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s4_mouth
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s4_back
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot s4_heart
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events twins draw
+cmd tremor hollow events force draw
