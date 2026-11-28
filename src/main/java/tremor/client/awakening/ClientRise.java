@@ -2,7 +2,7 @@ package tremor.client.awakening;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraftforge.event.TickEvent;
 import tremor.core.shape.SwallowShape;
 import tremor.network.TremorAwakeningPayload;
 import tremor.network.TremorAwakeningPayload.Phase;
@@ -24,7 +24,10 @@ public final class ClientRise {
     private ClientRise() {
     }
 
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         TremorAwakeningPayload state = mc.level == null || player == null ? null : ClientEmerge.state();

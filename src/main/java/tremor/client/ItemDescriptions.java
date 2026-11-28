@@ -7,8 +7,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.Style;
-import net.neoforged.neoforge.common.NeoForge;
-import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.ItemTooltipEvent;
 import tremor.Tremor;
 
 /**
@@ -23,7 +23,7 @@ public final class ItemDescriptions {
     }
 
     public static void init() {
-        NeoForge.EVENT_BUS.addListener(ItemDescriptions::onTooltip);
+        MinecraftForge.EVENT_BUS.addListener(ItemDescriptions::onTooltip);
     }
 
     private static void onTooltip(ItemTooltipEvent event) {

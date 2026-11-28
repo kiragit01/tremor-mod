@@ -191,7 +191,7 @@ final class ProbeScreen extends Screen {
                             command("swallow", Items.SOUL_SAND, "tremor awaken swallow"),
                             command("awaken_stop", Items.MILK_BUCKET, "tremor awaken stop"),
                             command("crater", Items.TNT_MINECART, "tremor crater")),
-                    row("police", command("huge", Items.HEAVY_CORE, "tremor mass 4"),
+                    row("police", command("huge", Items.NETHERITE_BLOCK, "tremor mass 4"), // 1.20.1 has no heavy core
                             command("police", Items.IRON_BARS, "tremor police"),
                             command("sleuths", Items.GUNPOWDER, "tremor sleuths"),
                             command("carry", Items.LEAD, "tremor carry")),
