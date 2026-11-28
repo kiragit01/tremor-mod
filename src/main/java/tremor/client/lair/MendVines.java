@@ -35,28 +35,27 @@ import tremor.core.shape.SwallowBlots;
 import tremor.network.TremorLairPayload;
 
 /**
- * A block a world lair mends ({@code tremor.lair.LairMend#regrow}) is flooded with the lair's vine as oil floods, pixel
- * by pixel, and so takes its shape (the owner, 2026-11-28: «я просил именно чтобы оно пиксель блок заполняло, будто
- * мазут типа прям постепенно блок заливался этой лозой образуя его»; not a block of vine swelling, which is the
- * Depth's hunt). The vine comes in at a point of the side of its cell that leans on the rock farthest from the eyes,
- * spreads over that side and rises from it in every way, a pixel at a time in each column of the block's pixels, each
- * column its own way, till it stands at the cell's other sides: its rising top is seen in the hole as pixels at their
- * own depths, and the cell's open faces fill pixel by pixel as it reaches them. While it rises, flat pixels of vine lie
- * strewn on the rock round it off the block grid, so its outline is never even (the owner: «пусть за рамки блока тоже
- * выходит и типа пока восстанавливается рядом разбросанные пиксели вне сетки»); they go as it fills. Once the block is
- * laid under it the vine lets go texel by texel as the hollow's flesh does round a player coming in ({@link FleshDrain}),
- * its strands last. Flat pixels only, different every time. The server tells only where ({@link TremorLairPayload#MEND});
- * what comes back and when is its own ({@code tremor.depth.Slides#hold}). Main and render thread.
+ * A block a world lair mends ({@code tremor.lair.LairMend#regrow}) is filled with the lair's vine pixel by pixel as oil
+ * spreads, its walls first, and the vine takes its shape (the owner, 2026-11-28: «я думал чтобы сначала появлялось
+ * именно заполнения стенок, и типа внутренее заполнение и сжатия к центру блока»; nothing seen through it, never a
+ * block of vine swelling). The vine comes in at a point of the side of its cell that leans on the rock farthest from the
+ * eyes and creeps over the hole's walls from there, then closes the cell's open faces from their rims in; every face is
+ * drawn from both sides, so a gap in one shows the vine on the inside of the others, never the hole. While it closes,
+ * it spills over the rock round the rims and flat pixels of vine lie strewn round it off the block grid (the owner:
+ * «пусть за рамки блока тоже выходит ... рядом разбросанные пиксели вне сетки»). Once the block is laid under it the
+ * vine lets go texel by texel as the hollow's flesh does round a player coming in ({@link FleshDrain}), its strands
+ * last, and the spill and the strewn pixels draw back into it as it does, the farthest first, ending with it (the
+ * owner: «пусть именно на этапе превращения блока в настоящий будут уходить и вышедшая за край лоза»). Flat pixels only,
+ * different every time. The server tells only where ({@link TremorLairPayload#MEND}); what comes back and when is its
+ * own ({@code tremor.depth.Slides#hold}). Main and render thread.
  */
 final class MendVines {
     /**
-     * Ticks: the vine's spread over the side it comes in at (its last column starts rising by then), a column's rise
-     * through the cell at the quickest and the slowest (it is full before its block is laid, 28 ticks on); its letting
-     * go once the block is laid, and how long after that it starts.
+     * Ticks: the vine over the hole's walls (from 1 to here), over its open faces (to {@link #SHUT} at the latest; the
+     * block is laid 28 ticks on); its letting go once the block is laid, its spill's with it, and how long after the
+     * block is seen laid that starts.
      */
-    private static final float SPREAD = 9, RISE = 8, RISE_MOST = 12, DRAIN = 22, AFTER_LAID = 2;
-    /** The pixels strewn round it come over this many ticks from the start, and go between these two (ticks). */
-    private static final float SPECKS_COME = 15, SPECKS_GO = 19, SPECKS_GONE = 26;
+    private static final float WALLS = 8, SHUT = 18, DRAIN = 22, AFTER_LAID = 2;
     /** A texel is dark this long after it comes and before it goes (ticks). */
     private static final float FRINGE = 1;
     /** Let go after this many ticks whatever happens (its block never seen: out of reach). */
@@ -71,16 +70,23 @@ final class MendVines {
     private static final ResourceLocation[] TEXTURES = {tex("lair_vein"), tex("lair_vein"), tex("lair_vein_lit")};
     private static final float[] TONES = {0.55f, 1, 0.62f};
     private static final Direction[] DIRECTIONS = Direction.values();
+    /** What a face is: one of its cell's toward the air, one toward the rock, the rock's beside an open one. */
+    private static final int OPEN = 0, WALL = 1, SPILL = 2;
 
-    /** One of its cell's open faces: its texels' looks, when each comes (ticks from the start) and goes (from the drain's). */
+    /** A face its vine lies on: each texel's look, when it comes and when it goes (ticks; an open face's going from the drain's start). */
     private static final class Face {
-        final int side, light;
+        final int x, y, z, side, light, kind;
         final byte[] look = new byte[256];
         final float[] on = new float[256], off = new float[256];
 
-        Face(int side, int light) {
+        Face(int x, int y, int z, int side, int light, int kind) {
+            this.x = x;
+            this.y = y;
+            this.z = z;
             this.side = side;
             this.light = light;
+            this.kind = kind;
+            Arrays.fill(on, Float.POSITIVE_INFINITY);
         }
     }
 
@@ -93,12 +99,10 @@ final class MendVines {
         final ClientLevel level;
         final BlockPos pos;
         final long born;
-        final List<Face> faces = new ArrayList<>(6);
+        final List<Face> faces = new ArrayList<>();
         final List<Speck> specks = new ArrayList<>();
         /** The side the vine comes in at (a Direction's ordinal); the light it is seen in inside the hole. */
         int from, light;
-        /** Each column of the cell's pixels across that side ({@code v * 16 + u} on its face): when it starts rising, and how long it takes. */
-        final float[] start = new float[256], rise = new float[256];
         /** When its vine starts to let go (ticks from the start), once its block is seen laid. */
         float drain = Float.NaN;
         /** Its cell seen held (its barrier, or the hole a breaking player's client makes at once). */
@@ -138,7 +142,7 @@ final class MendVines {
         MENDS.clear();
     }
 
-    /** The side its vine comes in at (the rock beside it farthest from the eyes), its columns, its open faces, its specks. */
+    /** The side its vine comes in at (the rock beside it farthest from the eyes), its faces, its spill, its specks. */
     private static Mend lay(ClientLevel level, BlockPos pos, Vec3 eye) {
         long began = System.nanoTime();
         Mend m = new Mend(level, pos);
@@ -160,60 +164,104 @@ final class MendVines {
                 m.from = s;
             }
         }
-        // It comes in at a point of that side and spreads over it, each column of pixels starting to rise as it gets
-        // there, a little out of turn, and rising its own pace.
-        float pu = 0.2f + 0.6f * random.nextFloat(), pv = 0.2f + 0.6f * random.nextFloat();
-        for (int c = 0; c < 256; c++) {
-            float du = ((c & 15) + 0.5f) / 16 - pu, dv = ((c >> 4) + 0.5f) / 16 - pv;
-            m.start[c] = 1 + SPREAD * Math.min(1, (float) Math.sqrt(du * du + dv * dv) / 0.85f) * (0.75f + 0.25f * random.nextFloat())
-                    + 1.5f * random.nextFloat();
-            m.rise[c] = RISE + (RISE_MOST - RISE) * random.nextFloat();
-        }
+        // Where it comes in: a point of that side.
         int[] fo = SwallowBlots.ORIGIN[m.from], fu = SwallowBlots.AXIS_U[m.from], fv = SwallowBlots.AXIS_V[m.from];
-        int fx = VeinWeb.DX[m.from], fy = VeinWeb.DY[m.from], fz = VeinWeb.DZ[m.from];
+        float pu = 0.2f + 0.6f * random.nextFloat(), pv = 0.2f + 0.6f * random.nextFloat();
+        float sx = fo[0] + fu[0] * pu + fv[0] * pv, sy = fo[1] + fu[1] * pu + fv[1] * pv, sz = fo[2] + fu[2] * pu + fv[2] * pv;
         int block = 0, sky = 0;
         byte[] going = new byte[256];
         for (Direction d : DIRECTIONS) {
             int s = d.ordinal();
-            if (!open[s]) {
-                continue;
-            }
-            block = Math.max(block, LightTexture.block(light[s]));
-            sky = Math.max(sky, LightTexture.sky(light[s]));
-            Face f = new Face(s, light[s]);
-            // Each texel comes as the vine's column under it has risen to it.
+            Face f = new Face(pos.getX(), pos.getY(), pos.getZ(), s, light[s], open[s] ? OPEN : WALL);
             int[] o = SwallowBlots.ORIGIN[s], a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
             for (int c = 0; c < 256; c++) {
-                float x = o[0] + a[0] * ((c & 15) + 0.5f) / 16 + b[0] * ((c >> 4) + 0.5f) / 16 - fo[0];
-                float y = o[1] + a[1] * ((c & 15) + 0.5f) / 16 + b[1] * ((c >> 4) + 0.5f) / 16 - fo[1];
-                float z = o[2] + a[2] * ((c & 15) + 0.5f) / 16 + b[2] * ((c >> 4) + 0.5f) / 16 - fo[2];
-                int cu = Math.max(0, Math.min(15, (int) Math.floor(16 * (x * fu[0] + y * fu[1] + z * fu[2]))));
-                int cv = Math.max(0, Math.min(15, (int) Math.floor(16 * (x * fv[0] + y * fv[1] + z * fv[2]))));
-                float deep = Math.max(1 / 16f, -(x * fx + y * fy + z * fz)); // how far it is from the side it comes in at
-                f.on[c] = m.start[cv * 16 + cu] + m.rise[cv * 16 + cu] * deep;
+                float u = ((c & 15) + 0.5f) / 16, v = ((c >> 4) + 0.5f) / 16;
+                if (open[s]) {
+                    // Closes from its rims in, as the vine comes over them off the walls.
+                    float rim = Math.min(Math.min(u, 1 - u), Math.min(v, 1 - v)) / 0.5f;
+                    f.on[c] = WALLS + 0.5f + (SHUT - WALLS - 2.5f) * rim * (0.7f + 0.3f * random.nextFloat())
+                            + 1.5f * random.nextFloat();
+                } else {
+                    // Creeps over the walls from where it comes in.
+                    float x = o[0] + a[0] * u + b[0] * v - sx, y = o[1] + a[1] * u + b[1] * v - sy, z = o[2] + a[2] * u + b[2] * v - sz;
+                    f.on[c] = 1 + (WALLS - 2) * Math.min(1, (float) Math.sqrt(x * x + y * y + z * z) / 1.6f)
+                            * (0.8f + 0.2f * random.nextFloat()) + random.nextFloat();
+                }
             }
-            // It lets go from a point of the face of its own, its strands last (the hollow's).
-            double qa = 0.8 * random.nextDouble() - 0.4, qb = 0.8 * random.nextDouble() - 0.4;
-            int go = FleshDrain.face(pos.getX(), pos.getY(), pos.getZ(), s, 16,
-                    pos.getX() + 0.5 * (1 + d.getStepX()) + qa * a[0] + qb * b[0],
-                    pos.getY() + 0.5 * (1 + d.getStepY()) + qa * a[1] + qb * b[1],
-                    pos.getZ() + 0.5 * (1 + d.getStepZ()) + qa * a[2] + qb * b[2], 1, seed, FleshDrain.STRANDS, f.look, going);
-            float steps = Math.max(1, (go & 255) - (go >> 8));
-            for (int c = 0; c < 256; c++) {
-                f.off[c] = DRAIN * (going[c] - (go >> 8)) / steps;
+            if (open[s]) {
+                block = Math.max(block, LightTexture.block(light[s]));
+                sky = Math.max(sky, LightTexture.sky(light[s]));
+                // It lets go from a point of the face of its own, its strands last (the hollow's).
+                double qa = 0.8 * random.nextDouble() - 0.4, qb = 0.8 * random.nextDouble() - 0.4;
+                int go = FleshDrain.face(pos.getX(), pos.getY(), pos.getZ(), s, 16,
+                        pos.getX() + 0.5 * (1 + d.getStepX()) + qa * a[0] + qb * b[0],
+                        pos.getY() + 0.5 * (1 + d.getStepY()) + qa * a[1] + qb * b[1],
+                        pos.getZ() + 0.5 * (1 + d.getStepZ()) + qa * a[2] + qb * b[2], 1, seed, FleshDrain.STRANDS, f.look, going);
+                float steps = Math.max(1, (go & 255) - (go >> 8));
+                for (int c = 0; c < 256; c++) {
+                    f.off[c] = DRAIN * (going[c] - (go >> 8)) / steps;
+                }
+                spill(m, level, pos, s, random, at);
+                specks(m, level, pos, s, random, at);
+            } else {
+                Arrays.fill(f.look, FleshDrain.FLESH);
             }
             m.faces.add(f);
-            specks(m, level, pos, s, random, at);
         }
-        m.light = LightTexture.pack(block, sky);
+        m.light = LightTexture.pack(Math.max(block, 4), sky);
         m.layNanos = System.nanoTime() - began;
         return m;
     }
 
     /**
+     * The vine spilt over the rock round open face {@code s}, in its plane: a ragged band a texel to three and a half
+     * wide off its rims, coming as the face closes and drawing back to the rims as the vine lets go, its outer texels
+     * first.
+     */
+    private static void spill(Mend m, ClientLevel level, BlockPos pos, int s, RandomSource random,
+                              BlockPos.MutableBlockPos at) {
+        int[] a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
+        int nx = VeinWeb.DX[s], ny = VeinWeb.DY[s], nz = VeinWeb.DZ[s];
+        float[] wide = new float[64]; // by the rim's texel nearest, round it
+        for (int k = 0; k < wide.length; k++) {
+            wide[k] = 1 + 2.5f * random.nextFloat() * random.nextFloat();
+        }
+        for (int i = -1; i <= 1; i++) {
+            for (int j = -1; j <= 1; j++) {
+                int bx = pos.getX() + i * a[0] + j * b[0], by = pos.getY() + i * a[1] + j * b[1], bz = pos.getZ() + i * a[2] + j * b[2];
+                if (i == 0 && j == 0 || !level.getBlockState(at.set(bx, by, bz)).isSolidRender(level, at)
+                        || level.getBlockState(at.set(bx + nx, by + ny, bz + nz)).isSolidRender(level, at)) {
+                    continue; // the cell itself, or no rock there in the face's plane
+                }
+                Face f = new Face(bx, by, bz, s, LevelRenderer.getLightColor(level, at), SPILL);
+                boolean any = false;
+                for (int c = 0; c < 256; c++) {
+                    float u = i + ((c & 15) + 0.5f) / 16 - 0.5f, v = j + ((c >> 4) + 0.5f) / 16 - 0.5f;
+                    float out = 16 * (Math.max(Math.abs(u), Math.abs(v)) - 0.5f);
+                    int ru = Math.round(16 * (Math.max(-0.5f, Math.min(0.5f, u)) + 0.5f));
+                    int rv = Math.round(16 * (Math.max(-0.5f, Math.min(0.5f, v)) + 0.5f));
+                    float w = wide[(ru == 0 || ru == 16 ? 32 + rv : rv) & 63];
+                    if (out <= 0 || out > w) {
+                        continue;
+                    }
+                    float share = out / w;
+                    f.look[c] = random.nextFloat() < 0.35f ? FleshDrain.DARK : FleshDrain.FLESH;
+                    f.on[c] = WALLS + 3 + (SHUT - WALLS - 3) * (0.4f * share + 0.6f * random.nextFloat());
+                    f.off[c] = (DRAIN - 1) * (1 - share) * (0.6f + 0.4f * random.nextFloat());
+                    any = true;
+                }
+                if (any) {
+                    m.faces.add(f);
+                }
+            }
+        }
+    }
+
+    /**
      * Flat pixels of vine strewn over the rock round open face {@code s}, in its plane, thicker by the cell (the owner,
      * 2026-11-28: «рядом разбросанные пиксели вне сетки ... да бы не было ровного контура»): each where it falls, turned
-     * its own way and of its own size, so on no grid; each comes as the vine rises and goes as it fills.
+     * its own way and of its own size, so on no grid; each comes as the face closes and goes as the vine lets go (ticks
+     * from then), the farthest first.
      */
     private static void specks(Mend m, ClientLevel level, BlockPos pos, int s, RandomSource random,
                                BlockPos.MutableBlockPos at) {
@@ -239,7 +287,8 @@ final class MendVines {
                     pos.getZ() + o[2] + a[2] * (pu + 0.5f) + b[2] * (pv + 0.5f));
             m.specks.add(new Speck(middle, new Vector3f(a[0] * cu + b[0] * su, a[1] * cu + b[1] * su, a[2] * cu + b[2] * su),
                     new Vector3f(b[0] * cu - a[0] * su, b[1] * cu - a[1] * su, b[2] * cu - a[2] * su), s,
-                    1 + SPECKS_COME * random.nextFloat(), SPECKS_GO + (SPECKS_GONE - SPECKS_GO) * random.nextFloat(),
+                    WALLS + 1 + (SHUT - WALLS - 1) * random.nextFloat(),
+                    (DRAIN - 1) * (1 - out / 0.55f) * (0.6f + 0.4f * random.nextFloat()),
                     (random.nextInt(16) + 0.5f) / 16, (random.nextInt(16) + 0.5f) / 16,
                     random.nextFloat() < 0.3f ? FleshDrain.DARK : FleshDrain.FLESH,
                     LevelRenderer.getLightColor(level, at.set(bx + nx, by + ny, bz + nz))));
@@ -287,16 +336,7 @@ final class MendVines {
                     || !event.getFrustum().isVisible(new AABB(m.pos).inflate(0.6))) {
                 continue;
             }
-            boolean laid = !Float.isNaN(m.drain);
-            int quads = faces(out, m, laid ? Float.POSITIVE_INFINITY : now, laid ? now - m.drain : Float.NEGATIVE_INFINITY, cam);
-            if (!laid) {
-                quads += rising(out, m, now, cam);
-                for (Speck p : m.specks) {
-                    if (now >= p.on() && now < p.off()) {
-                        quads += speck(out, p, cam);
-                    }
-                }
-            }
+            int quads = draw(out, m, now, cam);
             long spent = System.nanoTime() - began;
             m.frames++;
             m.nanos += spent;
@@ -315,75 +355,69 @@ final class MendVines {
     }
 
     /**
-     * Its open faces' texels come by {@code now} (ticks from the start) and not yet gone {@code since} ticks after the
-     * vine began to let go, in as few rectangles as can be, a little off the faces; quads.
+     * Its vine at {@code now} (ticks from its start): till its block is laid, its walls and open faces from inside (seen
+     * through the hole and through the gaps), its open faces and its spill from outside, its specks; then its open faces,
+     * spill and specks letting go. Quads.
      */
-    private static int faces(VertexConsumer out, Mend m, float now, float since, Vec3 cam) {
-        double ox = m.pos.getX() - cam.x, oy = m.pos.getY() - cam.y, oz = m.pos.getZ() - cam.z;
+    private static int draw(VertexConsumer out, Mend m, float now, Vec3 cam) {
+        boolean laid = !Float.isNaN(m.drain);
         int quads = 0;
         for (Face f : m.faces) {
-            int s = f.side;
-            double cx = ox + 0.5 + 0.5 * VeinWeb.DX[s], cy = oy + 0.5 + 0.5 * VeinWeb.DY[s], cz = oz + 0.5 + 0.5 * VeinWeb.DZ[s];
-            if (cx * VeinWeb.DX[s] + cy * VeinWeb.DY[s] + cz * VeinWeb.DZ[s] > 0.01) {
-                continue; // turned away from the camera
+            if (laid && f.kind == WALL) {
+                continue; // under the block laid
             }
             Arrays.fill(ROWS, 0);
+            boolean any = false;
             for (int c = 0; c < 256; c++) {
-                float left = f.off[c] - since; // till it goes
-                if (now >= f.on[c] && left > 0) {
-                    ROWS[(now - f.on[c] < FRINGE || left < FRINGE ? FleshDrain.DARK : f.look[c]) * 16 + (c >> 4)] |= 1 << (c & 15);
+                float left = laid ? f.off[c] - (now - m.drain) : Float.POSITIVE_INFINITY; // till it goes
+                float since = laid ? Float.POSITIVE_INFINITY : now - f.on[c];
+                if (since >= 0 && left > 0) {
+                    ROWS[(since < FRINGE || left < FRINGE ? FleshDrain.DARK : f.look[c]) * 16 + (c >> 4)] |= 1 << (c & 15);
+                    any = true;
                 }
+            }
+            if (!any) {
+                continue;
+            }
+            double ox = f.x - cam.x, oy = f.y - cam.y, oz = f.z - cam.z;
+            int s = f.side;
+            double cx = ox + 0.5 + 0.5 * VeinWeb.DX[s], cy = oy + 0.5 + 0.5 * VeinWeb.DY[s], cz = oz + 0.5 + 0.5 * VeinWeb.DZ[s];
+            boolean outside = cx * VeinWeb.DX[s] + cy * VeinWeb.DY[s] + cz * VeinWeb.DZ[s] < 0.01; // its outer side faces the camera
+            // From outside: an open face and the spill; from inside (the cell's faces only, before the block is laid).
+            boolean front = f.kind != WALL && outside, back = !laid && f.kind != SPILL && !outside;
+            if (!front && !back) {
+                continue;
             }
             float lift = LIFT * Math.max(1f, (float) Math.sqrt(cx * cx + cy * cy + cz * cz) / 16);
             int[] o = SwallowBlots.ORIGIN[s], a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
-            float nx = VeinWeb.DX[s], ny = VeinWeb.DY[s], nz = VeinWeb.DZ[s], over = lift + 0.001f;
+            float sign = front ? 1 : -1, nx = VeinWeb.DX[s] * sign, ny = VeinWeb.DY[s] * sign, nz = VeinWeb.DZ[s] * sign;
+            float over = lift + 0.001f;
+            int light = front ? f.light : m.light;
             for (int look = 0; look < TEXTURES.length; look++) {
                 int n = SwallowBlots.rects(ROWS, look * 16, RECTS);
-                int colour = grey(TONES[look] * SHADE[s]);
+                int colour = grey(TONES[look] * SHADE[front ? s : s ^ 1]);
                 TextureAtlasSprite sprite = SPRITES[look];
                 for (int i = 0; i < n; i++) {
-                    // Drawn out past the face's edges by the lift, as the web's are, so that faces meet at its edges.
-                    for (int j = 0; j < 4; j++) {
+                    // Drawn out past the face's edges by the lift, as the web's are, so that faces meet at its edges;
+                    // its inner side the other way round, a lift inside the cell (over the rock's own face there).
+                    for (int k = 0; k < 4; k++) {
+                        int j = front ? k : 3 - k;
                         int ru = j == 1 || j == 2 ? RECTS[4 * i + 2] : RECTS[4 * i], rv = j >= 2 ? RECTS[4 * i + 3] : RECTS[4 * i + 1];
                         float u = ru / 16f, v = rv / 16f;
                         float pu = u + (ru == 0 ? -over : ru == 16 ? over : 0), pv = v + (rv == 0 ? -over : rv == 16 ? over : 0);
                         out.addVertex((float) (ox + o[0] + a[0] * pu + b[0] * pv + nx * lift),
                                 (float) (oy + o[1] + a[1] * pu + b[1] * pv + ny * lift),
                                 (float) (oz + o[2] + a[2] * pu + b[2] * pv + nz * lift), colour, sprite.getU(u),
-                                sprite.getV(1 - v), OverlayTexture.NO_OVERLAY, f.light, nx, ny, nz);
+                                sprite.getV(1 - v), OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
                     }
                 }
                 quads += n;
             }
         }
-        return quads;
-    }
-
-    /**
-     * The vine's rising top inside the cell at {@code now}: each column of pixels risen so far, a pixel at a time, its top
-     * a flat pixel at that depth facing away from the side it came in at; quads.
-     */
-    private static int rising(VertexConsumer out, Mend m, float now, Vec3 cam) {
-        int[] o = SwallowBlots.ORIGIN[m.from], a = SwallowBlots.AXIS_U[m.from], b = SwallowBlots.AXIS_V[m.from];
-        float nx = VeinWeb.DX[m.from], ny = VeinWeb.DY[m.from], nz = VeinWeb.DZ[m.from];
-        float ox = (float) (m.pos.getX() - cam.x) + o[0], oy = (float) (m.pos.getY() - cam.y) + o[1];
-        float oz = (float) (m.pos.getZ() - cam.z) + o[2];
-        int colour = grey(TONES[FleshDrain.FLESH] * SHADE[m.from ^ 1]);
-        TextureAtlasSprite sprite = SPRITES[FleshDrain.FLESH];
-        int quads = 0;
-        for (int c = 0; c < 256; c++) {
-            int h = (int) (16 * (now - m.start[c]) / m.rise[c]);
-            if (h <= 0 || h >= 16) {
-                continue; // not come yet (the rock's own face there), or up at the cell's other side (its face's texel)
+        for (Speck p : m.specks) {
+            if (now >= p.on() && !(now - m.drain >= p.off())) {
+                quads += speck(out, p, cam);
             }
-            float u0 = (c & 15) / 16f, v0 = (c >> 4) / 16f, u1 = u0 + 1 / 16f, v1 = v0 + 1 / 16f, deep = h / 16f;
-            for (int j = 3; j >= 0; j--) { // seen from inside the cell: the other way round from the side's own face
-                float u = j == 1 || j == 2 ? u1 : u0, v = j >= 2 ? v1 : v0;
-                out.addVertex(ox + a[0] * u + b[0] * v - nx * deep, oy + a[1] * u + b[1] * v - ny * deep,
-                        oz + a[2] * u + b[2] * v - nz * deep, colour, sprite.getU(u), sprite.getV(1 - v),
-                        OverlayTexture.NO_OVERLAY, m.light, -nx, -ny, -nz);
-            }
-            quads++;
         }
         return quads;
     }
@@ -412,10 +446,13 @@ final class MendVines {
 
     /** What it cost, in the log, once it is over. */
     private static void told(Mend m) {
-        Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair mend look at %d %d %d: %d open faces, in at side %s, %d specks, "
-                        + "laid in %.2f ms; its block seen laid at %.1f ticks; %d frames drawn, %.3f ms a frame on average, "
-                        + "%.3f at most, %d quads a frame on average, %d at most", m.pos.getX(), m.pos.getY(), m.pos.getZ(),
-                m.faces.size(), DIRECTIONS[m.from], m.specks.size(), m.layNanos / 1e6, m.drain - AFTER_LAID, m.frames,
-                m.nanos / 1e6 / Math.max(1, m.frames), m.most / 1e6, m.quads / Math.max(1, m.frames), m.quadsMost));
+        int open = (int) m.faces.stream().filter(f -> f.kind == OPEN).count();
+        int spilt = (int) m.faces.stream().filter(f -> f.kind == SPILL).count();
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair mend look at %d %d %d: %d open faces, in at side %s, %d faces "
+                        + "spilt over, %d specks, laid in %.2f ms; its block seen laid at %.1f ticks; %d frames drawn, %.3f ms "
+                        + "a frame on average, %.3f at most, %d quads a frame on average, %d at most", m.pos.getX(),
+                m.pos.getY(), m.pos.getZ(), open, DIRECTIONS[m.from], spilt, m.specks.size(), m.layNanos / 1e6,
+                m.drain - AFTER_LAID, m.frames, m.nanos / 1e6 / Math.max(1, m.frames), m.most / 1e6,
+                m.quads / Math.max(1, m.frames), m.quadsMost));
     }
 }
