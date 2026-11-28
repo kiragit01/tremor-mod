@@ -44,13 +44,14 @@ public final class DetachedCamera {
         float k = (float) event.getPartialTick();
         try {
             float eye = Mth.lerp(k, eyeHeightOld.getFloat(camera), eyeHeight.getFloat(camera));
-            setPosition.invoke(camera, Mth.lerp(k, entity.xo, entity.getX()), Mth.lerp(k, entity.yo, entity.getY()) + eye,
-                    Mth.lerp(k, entity.zo, entity.getZ()));
+            setPosition.invoke(camera, Mth.lerp(k, entity.xo, entity.getX()),
+                    Mth.lerp(k, entity.yo, entity.getY()) + eye, Mth.lerp(k, entity.zo, entity.getZ()));
             setRotation.invoke(camera, event.getYaw(), event.getPitch());
             move.invoke(camera, -(double) maxZoom.invoke(camera, d), 0.0, 0.0);
         } catch (ReflectiveOperationException | RuntimeException e) {
             setPosition = null;
-            Tremor.LOGGER.warn("Cannot set the detached camera's distance ({}); it stays at the game's own", e.toString());
+            Tremor.LOGGER.warn("Cannot set the detached camera's distance ({}); it stays at the game's own",
+                    e.toString());
         }
     }
 

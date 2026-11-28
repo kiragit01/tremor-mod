@@ -499,9 +499,9 @@ final class DepthEyes {
             float px = x - cx, py = y - cy, pz = z - cz;
             to.vertex(cx + (float) (m[0][0] * px + m[0][1] * py + m[0][2] * pz),
                     cy + (float) (m[1][0] * px + m[1][1] * py + m[1][2] * pz),
-                    cz + (float) (m[2][0] * px + m[2][1] * py + m[2][2] * pz), red, green, blue, alpha, u, v, overlay, light,
-                    (float) (m[0][0] * nx + m[0][1] * ny + m[0][2] * nz), (float) (m[1][0] * nx + m[1][1] * ny + m[1][2] * nz),
-                    (float) (m[2][0] * nx + m[2][1] * ny + m[2][2] * nz));
+                    cz + (float) (m[2][0] * px + m[2][1] * py + m[2][2] * pz), red, green, blue, alpha, u, v, overlay,
+                    light, (float) (m[0][0] * nx + m[0][1] * ny + m[0][2] * nz),
+                    (float) (m[1][0] * nx + m[1][1] * ny + m[1][2] * nz), (float) (m[2][0] * nx + m[2][1] * ny + m[2][2] * nz));
         }
 
         @Override

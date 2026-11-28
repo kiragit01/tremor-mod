@@ -253,7 +253,8 @@ final class AutoTestRunner {
         bus.addListener(EventPriority.NORMAL, false, net.minecraftforge.client.event.sound.PlaySoundEvent.class,
                 this::onSound);
         // After the Depth's film camera, as 1.21.1's distance event has it (Forge has none: DetachedCamera).
-        bus.addListener(EventPriority.NORMAL, false, net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles.class,
+        bus.addListener(EventPriority.NORMAL, false,
+                net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles.class,
                 e -> tremor.client.DetachedCamera.distance(cameraDistance));
     }
 
@@ -1311,7 +1312,8 @@ final class AutoTestRunner {
     /** {@code LivingEntity.jumpFromGround}, protected on 1.20.1: by its Mojang name (autotests run in development). */
     private static void jump(LocalPlayer player) {
         try {
-            java.lang.reflect.Method m = net.minecraft.world.entity.LivingEntity.class.getDeclaredMethod("jumpFromGround");
+            java.lang.reflect.Method m =
+                    net.minecraft.world.entity.LivingEntity.class.getDeclaredMethod("jumpFromGround");
             m.setAccessible(true);
             m.invoke(player);
         } catch (ReflectiveOperationException e) {

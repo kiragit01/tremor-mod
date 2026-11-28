@@ -538,7 +538,8 @@ public final class OilRenderer {
                     case EAST -> new double[]{1 - lz, 1 - ly};
                 };
                 // 1.20.1's sprites take texels (0..16), 1.21.1's a share (0..1).
-                float u = inkSprite == null ? 0 : inkSprite.getU((float) uv[0] * 16), v = inkSprite == null ? 0 : inkSprite.getV((float) uv[1] * 16);
+                float u = inkSprite == null ? 0 : inkSprite.getU((float) uv[0] * 16),
+                        v = inkSprite == null ? 0 : inkSprite.getV((float) uv[1] * 16);
                 VertexList.put(out, x, y, z, inkColour, u, v, inkSprite == null ? 0xF000F0 : inkLight, nx, ny, nz);
             }
         }
