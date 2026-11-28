@@ -11,15 +11,7 @@ class DepthGazeTest {
     private static final double A = 5.28, B = 6.6;
 
     private static double[][] several() {
-        return DepthLook.starePupils(0);
-    }
-
-    private static double[][] many() {
-        return DepthLook.starePupils(1);
-    }
-
-    private static double[][] ring() {
-        return DepthLook.starePupils(2);
+        return DepthLook.starePupils();
     }
 
     @Test
@@ -42,18 +34,6 @@ class DepthGazeTest {
         assertEquals(null, DepthLook.funnelSeen(90, 0, w, 1, 0, 0, 28));
     }
 
-    @Test
-    void aRingsPupilsLieApartRoundABlackMiddle() {
-        double[][] ring = ring();
-        for (int i = 0; i < ring.length; i++) {
-            assertTrue(Math.hypot(ring[i][0], ring[i][1]) - ring[i][3] / 2 > 0.6, "the middle is left black: " + i);
-            for (int j = 0; j < i; j++) {
-                double gap = Math.hypot(ring[i][0] - ring[j][0], ring[i][1] - ring[j][1]) - (ring[i][3] + ring[j][3]) / 2;
-                assertTrue(gap > 0.04, "pupils " + i + " and " + j + " touch: " + gap);
-            }
-        }
-    }
-
     /** Runs {@code g} from {@code from} to {@code to} seconds, the camera and the light given by the time. */
     private static void run(DepthGaze g, double from, double to, java.util.function.DoubleFunction<double[]> camera,
                             java.util.function.DoubleUnaryOperator light) {
@@ -67,7 +47,7 @@ class DepthGazeTest {
 
     @Test
     void aKnotsPupilsLieApartTheBiggestInTheMiddle() {
-        for (double[][] knot : new double[][][]{several(), many()}) {
+        for (double[][] knot : new double[][][]{several()}) {
             assertTrue(Math.hypot(knot[0][0], knot[0][1]) < 1e-9, "the biggest in the middle");
             for (int i = 0; i < knot.length; i++) {
                 assertTrue(i == 0 || knot[i][3] <= knot[i - 1][3], "sizes fall");
@@ -176,7 +156,7 @@ class DepthGazeTest {
 
     @Test
     void noPupilIsEverOutsideTheOpening() {
-        for (double[][] knot : new double[][][]{several(), many(), ring()}) {
+        for (double[][] knot : new double[][][]{several()}) {
             DepthGaze g = new DepthGaze(knot, A, B, 0.14, 9);
             double[] l = new double[g.count()];
             // The player swimming round and far aside, the light coming and going.
@@ -196,7 +176,7 @@ class DepthGazeTest {
 
     @Test
     void itsTurningsStayTurnings() {
-        DepthGaze g = new DepthGaze(many(), A, B, 0.14, 10);
+        DepthGaze g = new DepthGaze(several(), A, B, 0.14, 10);
         double[] l = new double[g.count()];
         for (double t = 0; t < 120; t += DT) {
             g.advance(t, DT, 20 * Math.sin(t), 5, 12, l);

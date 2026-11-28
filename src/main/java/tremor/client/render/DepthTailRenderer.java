@@ -63,12 +63,12 @@ final class DepthTailRenderer {
      */
     static void draw(MultiBufferSource.BufferSource buffers, double t, Vec3 cam, Vector3f look, DepthChase.Pose drawn) {
         TremorDepthPayload s = DepthClient.state();
-        if ((s.skin() & TremorDepthPayload.TAIL_OFF) != 0) {
+        if ((s.tail() & TremorDepthPayload.TAIL_OFF) != 0) {
             return;
         }
         ClientLevel level = Minecraft.getInstance().level;
         bake(level);
-        int asked = TremorDepthPayload.tailRate(s.skin());
+        int asked = TremorDepthPayload.tailRate(s.tail());
         double rate = asked > 0 ? asked : DepthTail.RATE, vis = s.visibility();
         // The two courses the body has been on: the first frame's, and the route from when it set off after the
         // player (it jumps there beyond sight); each block follows the one it came loose on.

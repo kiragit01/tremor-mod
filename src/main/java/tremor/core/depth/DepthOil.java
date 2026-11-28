@@ -374,9 +374,9 @@ public final class DepthOil {
         return da * da + db * db + dk * dk < CATCH * CATCH;
     }
 
-    // ---- the stain landing loose: splats on the texel grid ----
+    // ---- the stain's ink ----
 
-    /** A piece of the stain's ink in the world, blind to blocks: a blot ({@link DepthLook.Blot}) or a splat's oblong. */
+    /** A piece of the stain's ink in the world, blind to blocks: a blot ({@link DepthLook.Blot}). */
     public interface Ink {
         /**
          * Whether the point, on a face square to {@code axis} (0 x, 1 y, 2 z), lies in it, its edge pushed in or out by
@@ -393,111 +393,6 @@ public final class DepthOil {
         /** How far from its middle any of it can reach (blocks). */
         double reach();
     }
-
-    /** How deep (blocks, from its middle) an oblong reaches into the faces square to it: through a block and onto its rim. */
-    public static final double DEPTH = 0.75;
-
-    /**
-     * An oblong of a splat: on any face it is the rectangle {@code lo..hi} along the face's two axes (edges on the
-     * world's texel grid, so it is sharp and runs on over an edge) wherever the face lies within {@link #DEPTH} of its
-     * middle; a hard edge, no rag.
-     */
-    public record Oblong(double[] lo, double[] hi) implements Ink {
-        @Override
-        public boolean covers(double px, double py, double pz, int axis, double rag) {
-            double[] p = {px, py, pz};
-            for (int i = 0; i < 3; i++) {
-                if (i == axis ? Math.abs(p[i] - (lo[i] + hi[i]) / 2) > DEPTH : p[i] < lo[i] || p[i] >= hi[i]) {
-                    return false;
-                }
-            }
-            return true;
-        }
-
-        public double x() {
-            return (lo[0] + hi[0]) / 2;
-        }
-
-        public double y() {
-            return (lo[1] + hi[1]) / 2;
-        }
-
-        public double z() {
-            return (lo[2] + hi[2]) / 2;
-        }
-
-        public double reach() {
-            double s = 0;
-            for (int i = 0; i < 3; i++) {
-                double e = Math.max(DEPTH, (hi[i] - lo[i]) / 2);
-                s += e * e;
-            }
-            return Math.sqrt(s);
-        }
-    }
-
-    /**
-     * The stain landing loose over block {@code (x, y, z)} at {@code p} (0 when it was first told of, 1 its turn, over
-     * {@code span} ticks), the oil coming from {@code (hx, hy, hz)}: a big splat landing at a moment of its own (any
-     * time from early on to well before its turn, so zones far off may be hit before nearer ones), whole within a tick,
-     * 12 to 30 texels across, a ragged union of squares and oblongs; sometimes a smaller one landing at another moment;
-     * and round each a few drops flung out. By its turn about three quarters of the block is under its own ink (more
-     * with its neighbours'); what is left goes with the turn. Added to {@code out}.
-     */
-    public static void splats(int x, int y, int z, double p, double span, double hx, double hy, double hz,
-                              java.util.List<? super Ink> out) {
-        double dx = hx - x - 0.5, dy = hy - y - 0.5, dz = hz - z - 0.5, l = Math.sqrt(dx * dx + dy * dy + dz * dz);
-        double[] to = l < 1e-9 ? new double[]{0, 1, 0} : new double[]{dx / l, dy / l, dz / l};
-        for (int s = 0; s < 2; s++) {
-            if (s == 1 && DepthLook.unit(x, y, z, 120) > 0.4) {
-                continue;
-            }
-            double land = s == 0 ? 0.1 + 0.65 * DepthLook.unit(x, y, z, 121) : 0.05 + 0.85 * DepthLook.unit(x, y, z, 122);
-            double since = (p - land) * span;
-            if (since < 0) {
-                continue;
-            }
-            // Half its size the moment it lands, all of it a tick later.
-            double grow = Math.min(1, 0.55 + 0.45 * since);
-            // Every number its own hash (salt and index apart), so neighbouring blocks share nothing.
-            int salt = 1000 + 500 * s;
-            double size = (s == 0 ? 12 + 18 * Math.pow(DepthLook.unit(x, y, z, salt), 1.2)
-                    : 5 + 8 * DepthLook.unit(x, y, z, salt)) / 16;
-            double[] c = new double[3];
-            for (int i = 0; i < 3; i++) {
-                c[i] = new int[]{x, y, z}[i] + 0.5 + 0.2 * to[i] + 0.5 * (DepthLook.unit(x, y, z, salt + 1 + i) - 0.5);
-            }
-            // Many oblongs scattered round its middle, each of its own width and height: a ragged lump, never one square.
-            int boxes = 6 + (int) (6 * DepthLook.unit(x, y, z, salt + 4));
-            for (int n = 0; n < boxes; n++) {
-                double[] lo = new double[3], hi = new double[3];
-                for (int i = 0; i < 3; i++) {
-                    double mid = c[i] + size * 0.45 * (DepthLook.unit(x, y, z, salt + 10 + 3 * n + i) - 0.5) * 2;
-                    double half = size / 2 * (0.25 + 0.45 * DepthLook.unit(x, y, z, salt + 50 + 3 * n + i)) * grow;
-                    lo[i] = Math.floor((mid - half) * 16) / 16;
-                    hi[i] = lo[i] + Math.max(1, Math.round(2 * half * 16)) / 16.0;
-                }
-                out.add(new Oblong(lo, hi));
-            }
-            // Drops flung round it, landing with it: one to three texels, a little way out from its edge.
-            int drops = 3 + (int) (5 * DepthLook.unit(x, y, z, salt + 7));
-            for (int n = 0; n < drops; n++) {
-                double[] lo = new double[3], hi = new double[3];
-                double ux = DepthLook.unit(x, y, z, salt + 100 + 3 * n) - 0.5, uy = DepthLook.unit(x, y, z, salt + 101 + 3 * n) - 0.5,
-                        uz = DepthLook.unit(x, y, z, salt + 102 + 3 * n) - 0.5, ul = Math.max(1e-9, Math.sqrt(ux * ux + uy * uy + uz * uz));
-                double out01 = (size * 0.55 + (2 + 8 * DepthLook.unit(x, y, z, salt + 150 + n)) / 16) * grow;
-                double[] u = {ux / ul, uy / ul, uz / ul};
-                for (int i = 0; i < 3; i++) {
-                    int texels = 1 + (int) (3 * DepthLook.unit(x, y, z, salt + 200 + 3 * n + i));
-                    lo[i] = Math.floor((c[i] + u[i] * out01) * 16) / 16;
-                    hi[i] = lo[i] + texels / 16.0;
-                }
-                out.add(new Oblong(lo, hi));
-            }
-        }
-    }
-
-    // ---- the pace, for the tests and the report ----
 
     /**
      * How long the creature takes from the hole's mouth to every open cell of {@code tunnels} by its quickest way

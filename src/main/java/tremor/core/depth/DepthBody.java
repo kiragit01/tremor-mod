@@ -39,11 +39,8 @@ public final class DepthBody {
     static final double CREST_MOST = 0.75, CREST_FROM = 165, KEEL_FROM = 420;
     /** Over the tail's last stretch its blocks stick out, up to this far at its end. */
     static final double FRAY = 70, FRAY_MOST = 7;
-    /**
-     * The eye: its middle along the body, its width (blocks; its height is 7/12 of that) and the plane of skin cells
-     * its lids lie in ({@code w} cell).
-     */
-    public static final double EYE_U = 75, EYE_WIDTH = 13;
+    /** The eye: its middle along the body, and the plane of skin cells its lids lay in ({@code w} cell). */
+    public static final double EYE_U = 75;
     public static final int EYE_K = -142;
     /** Its side toward the player ({@code -w}, level): the angle {@code atan2(v, w)} of the eye's middle. */
     public static final double EYE_THETA = Math.PI;

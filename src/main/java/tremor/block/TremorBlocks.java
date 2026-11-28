@@ -234,25 +234,6 @@ public final class TremorBlocks {
                             .mapColor(MapColor.QUARTZ).strength(-1.0F, BLAST_PROOF).noLootTable()))
                     .toList();
 
-    public static final java.util.List<DeferredBlock<net.minecraft.world.level.block.Block>> DEPTH_FLESH =
-            java.util.stream.Stream.of("depth_flesh_1", "depth_flesh_2", "depth_flesh_3", "depth_flesh_4", "depth_scar")
-                    .map(name -> BLOCKS.registerSimpleBlock(name, BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.COLOR_RED).strength(-1.0F, BLAST_PROOF).noLootTable()))
-                    .toList();
-
-    /**
-     * The Depth creature's dark skins (slick, basalt, hide, glass; one seamless tile each in its eight orientations, drawn by
-     * {@code tools/depth_skin_textures.py}): as the flesh, never placed, only models for the renderer.
-     */
-    public static final java.util.List<java.util.List<DeferredBlock<net.minecraft.world.level.block.Block>>> DEPTH_SKINS =
-            java.util.stream.Stream.of("slick", "basalt", "hide", "glass")
-                    .map(family -> java.util.stream.IntStream.rangeClosed(1, 8)
-                            .mapToObj(n -> BLOCKS.registerSimpleBlock("depth_" + family + "_" + n,
-                                    BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK)
-                                            .strength(-1.0F, BLAST_PROOF).noLootTable()))
-                            .toList())
-                    .toList();
-
     /** The black oil as a liquid in the level ({@link tremor.fluid.TremorFluids}). */
     public static final DeferredBlock<net.minecraft.world.level.block.LiquidBlock> OIL = BLOCKS.registerBlock("oil",
             properties -> new net.minecraft.world.level.block.LiquidBlock(tremor.fluid.TremorFluids.OIL.get(),
