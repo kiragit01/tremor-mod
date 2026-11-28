@@ -3325,6 +3325,30 @@ public final class WorldLairs {
     }
 
     /**
+     * Where {@code player}, whom the trial took at {@code pos} of {@code level}, comes home: there, but for a place in a
+     * lair shut for good since (its runner out with the node: all of it closed under its mouth's level, the world's
+     * caves its flood reached too, and they would come back sealed in its rock), which sends them to its mouth on the
+     * meadow instead, where {@code /tremor worldlair go mouth} stands (the owner, 2026-11-28: «возвращать к входу»).
+     */
+    public static net.minecraft.world.phys.Vec3 home(ServerPlayer player, ServerLevel level, net.minecraft.world.phys.Vec3 pos) {
+        for (Lair lair : WorldLairData.get(level).lairs()) {
+            int[] o = lair.spent && lair.won && pos.y < lair.y ? outlineNow(lair) : null;
+            if (o == null || !new net.minecraft.world.phys.AABB(lair.x + o[0], lair.y + o[1], lair.z + o[2], lair.x + o[3] + 1,
+                    lair.y + o[4] + 1, lair.z + o[5] + 1).inflate(MARGIN).contains(pos)) {
+                continue;
+            }
+            double[] at = beforeMouth(lair, shape(lair), 9);
+            BlockPos column = BlockPos.containing(at[0], 0, at[1]);
+            level.getChunkAt(column); // the heightmap of a chunk not loaded says the bottom of the world
+            double y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, column.getX(), column.getZ());
+            Tremor.LOGGER.info(String.format(Locale.ROOT, "Lair #%d: %s, taken in it, comes home at its mouth, %.1f %.1f %.1f:"
+                    + " it is shut for good", lair.id, player.getGameProfile().getName(), at[0], y, at[1]));
+            return new net.minecraft.world.phys.Vec3(at[0], y, at[1]);
+        }
+        return pos;
+    }
+
+    /**
      * The run of {@code player} in the trial is over: taken there by a lair carrying its node and {@code won}, a node
      * waits for them ({@link tremor.core.lair.LairClaims}).
      */
@@ -4041,6 +4065,13 @@ public final class WorldLairs {
         return 1;
     }
 
+    /** The column {@code far} blocks before {@code lair}'s mouth, out along the last stretch of its way: {x, z}. */
+    static double[] beforeMouth(Lair lair, LairShape shape, double far) {
+        double[] out = shape.route.get(shape.route.size() - 1), in = shape.route.get(shape.route.size() - 6);
+        double ax = out[0] - in[0], az = out[2] - in[2], d = Math.max(1e-3, Math.hypot(ax, az));
+        return new double[]{lair.x + out[0] + 0.5 + ax / d * far, lair.z + out[2] + 0.5 + az / d * far};
+    }
+
     /**
      * To the nearest lair: by its heart (on the floor a few blocks from it, facing it); over the meadow by its mouth,
      * looking down into it ({@code entrance}), or on the meadow before it ({@code mouth}); low beside the first
@@ -4064,11 +4095,9 @@ public final class WorldLairs {
         float pitch = Float.NaN;
         switch (where) {
             case "entrance", "mouth" -> {
-                double[] out = shape.route.get(shape.route.size() - 1), in = shape.route.get(shape.route.size() - 6);
-                double ax = out[0] - in[0], az = out[2] - in[2], d = Math.max(1e-3, Math.hypot(ax, az));
-                double far = where.equals("mouth") ? 9 : 5;
-                x = lair.x + out[0] + 0.5 + ax / d * far;
-                z = lair.z + out[2] + 0.5 + az / d * far;
+                double[] before = beforeMouth(lair, shape, where.equals("mouth") ? 9 : 5);
+                x = before[0];
+                z = before[1];
                 y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, (int) Math.floor(x), (int) Math.floor(z))
                         + (where.equals("mouth") ? 0 : 5);
                 lx = lair.x + 0.5;
