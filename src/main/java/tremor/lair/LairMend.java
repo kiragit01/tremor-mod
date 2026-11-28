@@ -21,8 +21,9 @@ import tremor.sound.TremorSounds;
 /**
  * The heart's cave of a world lair mends itself while the lair is alive (the owner, 2026-11-21: a stone claw hung in the
  * air once the floor under it was dug away): a block a player breaks of its floor, walls or roof (one block deep round
- * its air) or of its socket comes back ({@link #MEND_TICKS} later; a barrier holds the cell meanwhile,
- * {@link #regrow}: vine fills it, its walls first, and turns into it), and nothing is dropped. Heard as a block broken all
+ * its air) or of its socket comes back at once, as at the Depth's way out (a barrier holds the cell meanwhile, the block
+ * slides back in hunting for its look; with the experimental vine mending, {@link #regrow}, vine fills it, its walls
+ * first, and turns into it, {@link #MEND_TICKS} later), and nothing is dropped. Heard as a block broken all
  * the same. Asleep, in its raid, on its way out and while it closes; a spent lair is dug as any ground is (its stone
  * claws crumble instead: {@link WorldLairs#crumble}). The passages, the other caves and the mouth break as ever, and so
  * does what a player brought into the cave, anything holding things, and the lair's heart.
@@ -62,23 +63,30 @@ public final class LairMend {
             WorldLairs.dug(level, knot, player); // it wakes before anything else hears the digging
         }
         level.gameEvent(GameEvent.BLOCK_DESTROY, pos, GameEvent.Context.of(player, state)); // its sleepers hear it
-        regrow(level, pos, state);
+        regrow(level, pos, state, player.getEyePosition());
     }
 
     /**
-     * A block the lair guards, broken out (a pickaxe, an explosion, a stalactite's fall), comes back at once: held and
-     * laid as a refill is ({@link Slides#hold}), drawn by the clients near as the living thing's own mending (the owner,
+     * A block the lair guards, broken out (a pickaxe, an explosion, a stalactite's fall), comes back at once, sliding in
+     * from beside it ({@link Slides#refill}). With the experimental vine mending ({@code worldLair.vineMending}, off by
+     * default; the owner, 2026-11-28 night: the psychosis stays the default till the vine is light and finished): held
+     * ({@link Slides#hold}) {@link #MEND_TICKS} ticks and drawn by the clients near as the living thing's own mending (the owner,
      * 2026-11-28: vine fills it pixel by pixel as oil spreads, its walls first, then turns into the block;
      * {@code tremor.client.lair.MendVines}), heard as wet flesh growing shut; the socket's flesh dark (a beat's flash it
      * was broken in would never go out).
      */
-    public static void regrow(ServerLevel level, BlockPos pos, BlockState state) {
+    public static void regrow(ServerLevel level, BlockPos pos, BlockState state, net.minecraft.world.phys.Vec3 from) {
+        BlockState back = state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
+                != LairVeinBlock.TORN ? state.setValue(LairVeinBlock.PULSE, 0) : state;
+        if (!tremor.config.TremorConfig.COMMON.worldLair.vineMending.get()) {
+            Slides.refill(level, pos, back, from); // as ever: it slides back in from beside it, hunting for its look
+            return;
+        }
         PacketDistributor.sendToPlayersNear(level, null, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 64,
                 TremorLairPayload.mend(pos));
         level.playSound(null, pos, TremorSounds.GRIP_MEND.get(), SoundSource.HOSTILE, 0.9F,
                 0.85F + 0.3F * level.random.nextFloat());
-        Slides.hold(level, pos, state.is(TremorBlocks.LAIR_VEIN.get()) && state.getValue(LairVeinBlock.PULSE)
-                != LairVeinBlock.TORN ? state.setValue(LairVeinBlock.PULSE, 0) : state, MEND_TICKS);
+        Slides.hold(level, pos, back, MEND_TICKS);
     }
 
     /**
@@ -88,12 +96,13 @@ public final class LairMend {
      */
     private static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate detonate) {
         if (detonate.getLevel() instanceof ServerLevel level) {
+            net.minecraft.world.phys.Vec3 from = detonate.getExplosion().center();
             detonate.getAffectedBlocks().removeIf(pos -> {
                 BlockState state = level.getBlockState(pos);
                 if (!guarded(level, pos, state)) {
                     return false;
                 }
-                regrow(level, pos, state);
+                regrow(level, pos, state, from);
                 return true;
             });
         }

@@ -652,5 +652,6 @@
   "tremor.configuration.worldLair.caches": "Pockets with a cache",
   "tremor.configuration.worldLair.cleansedDays": "After the raid no tremors near it for (days)",
   "tremor.configuration.worldLair.cleansedDistance": "...within (blocks)",
+  "tremor.configuration.worldLair.vineMending": "Experimental: the lair mends from vines",
   "tremor.lair.bar": "Lair Heart"
 }

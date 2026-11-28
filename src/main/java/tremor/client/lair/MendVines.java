@@ -70,8 +70,11 @@ final class MendVines {
      * its dark rim) and a shade between; never the lit flesh (the owner: «не надо что он светился пока восстанавливается»),
      * in the world's own light where it lies.
      */
-    private static final ResourceLocation[] TEXTURES = {tex("lair_vein"), tex("lair_vein"), tex("lair_vein")};
-    private static final float[] TONES = {0.55f, 1, 0.8f};
+    private static final ResourceLocation[] TEXTURES = {tex("lair_vein"), tex("lair_vein"), tex("lair_vein"),
+            tex("oil_still")};
+    private static final float[] TONES = {0.55f, 1, 0.8f, 1};
+    /** The lair's black oil, on the hole's walls at once till the vine comes over them (the owner, 2026-11-28). */
+    private static final byte OIL = 3;
     private static final Direction[] DIRECTIONS = Direction.values();
     /** What a face is: one of its cell's toward the air, one toward the rock, the rock's beside an open one. */
     private static final int OPEN = 0, WALL = 1, SPILL = 2;
@@ -95,7 +98,7 @@ final class MendVines {
 
     /** A flat pixel of vine round the cell, off the block grid: its middle and its two half sides, its texel, look, light. */
     private record Speck(Vector3f middle, Vector3f a, Vector3f b, int side, float on, float off, float u, float v,
-                         byte look, int light) {
+                         byte look, int light, float raise) {
     }
 
     private static final class Mend {
@@ -300,34 +303,56 @@ final class MendVines {
      */
     private static void specks(Mend m, ClientLevel level, BlockPos pos, int s, RandomSource random,
                                BlockPos.MutableBlockPos at) {
-        int[] o = SwallowBlots.ORIGIN[s], a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
-        int nx = VeinWeb.DX[s], ny = VeinWeb.DY[s], nz = VeinWeb.DZ[s];
         for (int k = 10 + random.nextInt(17), tries = 0; k > 0 && tries < 120; tries++) {
             float pu = 2.9f * random.nextFloat() - 1.45f, pv = 2.9f * random.nextFloat() - 1.45f;
             float out = Math.max(Math.abs(pu), Math.abs(pv)) - 0.5f, near = 1 - out / 0.95f;
-            if (out <= 0 || random.nextFloat() > near * (float) Math.sqrt(near)) {
-                continue;
+            if (out > 0 && random.nextFloat() <= near * (float) Math.sqrt(near)
+                    && speck(m, level, pos, s, random, at, pu, pv, out, (1 + 1.6f * random.nextFloat()) / 32, 1)) {
+                k--;
             }
-            int i = (int) Math.floor(pu + 0.5f), j = (int) Math.floor(pv + 0.5f);
-            int bx = pos.getX() + i * a[0] + j * b[0], by = pos.getY() + i * a[1] + j * b[1], bz = pos.getZ() + i * a[2] + j * b[2];
-            if (!level.getBlockState(at.set(bx, by, bz)).isSolidRender(level, at)
-                    || level.getBlockState(at.set(bx + nx, by + ny, bz + nz)).isSolidRender(level, at)) {
-                continue; // no rock there in the face's plane to lie on
-            }
-            k--;
-            float half = (1 + 1.6f * random.nextFloat()) / 32, turn = (float) (Math.PI / 2 * random.nextFloat());
-            float cu = (float) Math.cos(turn) * half, su = (float) Math.sin(turn) * half;
-            Vector3f middle = new Vector3f(pos.getX() + o[0] + a[0] * (pu + 0.5f) + b[0] * (pv + 0.5f),
-                    pos.getY() + o[1] + a[1] * (pu + 0.5f) + b[1] * (pv + 0.5f),
-                    pos.getZ() + o[2] + a[2] * (pu + 0.5f) + b[2] * (pv + 0.5f));
-            m.specks.add(new Speck(middle, new Vector3f(a[0] * cu + b[0] * su, a[1] * cu + b[1] * su, a[2] * cu + b[2] * su),
-                    new Vector3f(b[0] * cu - a[0] * su, b[1] * cu - a[1] * su, b[2] * cu - a[2] * su), s,
-                    PAUSE + 0.5f * (WALLS - PAUSE) + 0.5f * (WALLS - PAUSE) * (0.5f * out / 0.95f + 0.5f * random.nextFloat()),
-                    (DRAIN - 1) * (1 - out / 0.95f) * (0.6f + 0.4f * random.nextFloat()),
-                    (random.nextInt(16) + 0.5f) / 16, (random.nextInt(16) + 0.5f) / 16,
-                    random.nextFloat() < 0.3f ? FleshDrain.DARK : FleshDrain.FLESH,
-                    LevelRenderer.getLightColor(level, at.set(bx + nx, by + ny, bz + nz))));
         }
+        // The rims smeared: pixels of their own sizes and turns straddling them all round, so the block's outline is
+        // never a straight line on the grid while it fills (the owner: «более хаотично размазанный край чтоб не
+        // ощущалась ровность»), a little over the face's own texels.
+        for (int k = 28 + random.nextInt(16), tries = 0; k > 0 && tries < 120; tries++) {
+            float[] rim = rim(64 * random.nextFloat());
+            float off = 1.8f * random.nextFloat() * random.nextFloat();
+            float pu = (rim[0] + rim[2] * off) / 16, pv = (rim[1] + rim[3] * off) / 16;
+            if (speck(m, level, pos, s, random, at, pu, pv, Math.max(Math.abs(pu), Math.abs(pv)) - 0.5f,
+                    (1.5f + 3 * random.nextFloat()) / 32, 1.3f)) {
+                k--;
+            }
+        }
+    }
+
+    /**
+     * A flat pixel of vine at (pu, pv) of open face {@code s}'s plane (blocks from its middle), {@code out} off its rims,
+     * {@code half} its half side, raised {@code raise} times the texels' lift, if there is rock there to lie on.
+     */
+    private static boolean speck(Mend m, ClientLevel level, BlockPos pos, int s, RandomSource random,
+                                 BlockPos.MutableBlockPos at, float pu, float pv, float out, float half, float raise) {
+        int[] o = SwallowBlots.ORIGIN[s], a = SwallowBlots.AXIS_U[s], b = SwallowBlots.AXIS_V[s];
+        int nx = VeinWeb.DX[s], ny = VeinWeb.DY[s], nz = VeinWeb.DZ[s];
+        int i = (int) Math.floor(pu + 0.5f), j = (int) Math.floor(pv + 0.5f);
+        int bx = pos.getX() + i * a[0] + j * b[0], by = pos.getY() + i * a[1] + j * b[1], bz = pos.getZ() + i * a[2] + j * b[2];
+        if (i == 0 && j == 0 || !level.getBlockState(at.set(bx, by, bz)).isSolidRender(level, at)
+                || level.getBlockState(at.set(bx + nx, by + ny, bz + nz)).isSolidRender(level, at)) {
+            return false; // no rock there in the face's plane to lie on
+        }
+        float turn = (float) (Math.PI / 2 * random.nextFloat());
+        float cu = (float) Math.cos(turn) * half, su = (float) Math.sin(turn) * half;
+        Vector3f middle = new Vector3f(pos.getX() + o[0] + a[0] * (pu + 0.5f) + b[0] * (pv + 0.5f),
+                pos.getY() + o[1] + a[1] * (pu + 0.5f) + b[1] * (pv + 0.5f),
+                pos.getZ() + o[2] + a[2] * (pu + 0.5f) + b[2] * (pv + 0.5f));
+        float far = Math.max(0, Math.min(1, out / 0.95f));
+        m.specks.add(new Speck(middle, new Vector3f(a[0] * cu + b[0] * su, a[1] * cu + b[1] * su, a[2] * cu + b[2] * su),
+                new Vector3f(b[0] * cu - a[0] * su, b[1] * cu - a[1] * su, b[2] * cu - a[2] * su), s,
+                PAUSE + 0.5f * (WALLS - PAUSE) + 0.5f * (WALLS - PAUSE) * (0.5f * far + 0.5f * random.nextFloat()),
+                (DRAIN - 1) * (1 - far) * (0.6f + 0.4f * random.nextFloat()),
+                (random.nextInt(16) + 0.5f) / 16, (random.nextInt(16) + 0.5f) / 16,
+                random.nextFloat() < 0.3f ? FleshDrain.DARK : FleshDrain.FLESH,
+                LevelRenderer.getLightColor(level, at.set(bx + nx, by + ny, bz + nz)), raise));
+        return true;
     }
 
     static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -406,8 +431,10 @@ final class MendVines {
             for (int c = 0; c < 256; c++) {
                 float left = laid ? f.off[c] - (now - m.drain) : Float.POSITIVE_INFINITY; // till it goes
                 float since = now - f.on[c]; // a texel that never came (a spill face's off the spill) never shows
-                if (since >= 0 && left > 0) {
-                    ROWS[(since < FRINGE || left < FRINGE ? FleshDrain.DARK : f.look[c]) * 16 + (c >> 4)] |= 1 << (c & 15);
+                int look = left <= 0 ? -1 : since >= 0 ? since < FRINGE || left < FRINGE ? FleshDrain.DARK : f.look[c]
+                        : f.kind == WALL && !laid ? OIL : -1; // the hole's walls oiled at once, till the vine comes
+                if (look >= 0) {
+                    ROWS[look * 16 + (c >> 4)] |= 1 << (c & 15);
                     any = true;
                 }
             }
@@ -461,7 +488,7 @@ final class MendVines {
     private static int speck(VertexConsumer out, Speck p, Vec3 cam) {
         float nx = VeinWeb.DX[p.side()], ny = VeinWeb.DY[p.side()], nz = VeinWeb.DZ[p.side()];
         float x = (float) (p.middle().x - cam.x), y = (float) (p.middle().y - cam.y), z = (float) (p.middle().z - cam.z);
-        float lift = LIFT * Math.max(1f, (float) Math.sqrt(x * x + y * y + z * z) / 16);
+        float lift = p.raise() * LIFT * Math.max(1f, (float) Math.sqrt(x * x + y * y + z * z) / 16);
         int colour = grey(TONES[p.look()] * SHADE[p.side()]);
         TextureAtlasSprite sprite = SPRITES[p.look()];
         Vector3f a = p.a(), b = p.b();

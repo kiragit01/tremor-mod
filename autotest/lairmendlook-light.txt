@@ -1,13 +1,15 @@
 # lairmendlook-light (2026-11-28): blocks of a world lair's heart cave mended on lighter spots, not under its oil (the
-# owner looked at the v5 stills on the oiled floor), filmed with the game's sound: fa_ a floor block 3 blocks off from
-# the side, fb_ another, ww_ the wall of the step a walk northward stops at (light stone; the wall above the oil there
-# steps back out of reach). The test bed of lairmend.txt (seed 21;
+# owner looked at the v5 stills on the oiled floor), filmed with the game's sound, the experimental vine mending on
+# (worldLair.vineMending): fa_ a floor block 3 blocks off from the side, fb_ another, ww_ the wall of the step a walk
+# northward stops at (light stone; the wall above the oil there steps back out of reach); then off: of_ a floor block
+# mended as it always was (it slides back in hunting for its look). The test bed of lairmend.txt (seed 21;
 # heart 651 54 632). Clean screen, survival, a pickaxe, a frame every tick at the real tick rate, a pling 1.5 s before
 # each take. Each mend's cost is in the game log ("Lair mend look at ...").
 # Record: TREMOR_AUTOTEST_SOUND=1 ALSOFT_DRIVERS=wave ALSOFT_CONF=<ini with drivers = wave, file = <wav>>
 # bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmendlook-light.txt -Ptremor_autotest_timeout=1500 --no-configuration-cache
 cmd tremor status on
 waitchunks
+config worldLair.vineMending true
 cmd gamerule commandModificationBlockLimit 2147483647
 cmd gamerule doDaylightCycle false
 cmd gamerule doMobSpawning false
@@ -88,4 +90,18 @@ hold attack 10
 wait 75
 every 0 ww_
 cmd kill @e[type=tremor:mini_tremor]
+config worldLair.vineMending false
+log --- of: the vine mending off: a floor block mended as it always was
+cmd tp @s 657.5 52 634.5
+wait 20
+lookat 654.5 51.99 634.5
+wait 20
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 30
+every 1 of_
+wait 10
+hold attack 10
+wait 50
+every 0 of_
+cmd execute unless block 654 51 634 minecraft:stone run say FAIL-off-not-back
 log --- done

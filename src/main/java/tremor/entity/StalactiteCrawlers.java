@@ -993,7 +993,7 @@ public final class StalactiteCrawlers {
             }
             if (tremor.lair.LairMend.guarded(level, p, state)) {
                 // A lair's guarded floor comes back at once, as after a pickaxe (the owner, 2026-11-24).
-                tremor.lair.LairMend.regrow(level, p, state);
+                tremor.lair.LairMend.regrow(level, p, state, net.minecraft.world.phys.Vec3.atCenterOf(landed));
                 return;
             }
             level.destroyBlock(p, true);

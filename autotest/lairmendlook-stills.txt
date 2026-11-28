@@ -6,6 +6,7 @@
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairmendlook-stills.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
+config worldLair.vineMending true
 cmd gamerule commandModificationBlockLimit 2147483647
 cmd gamerule doDaylightCycle false
 cmd gamerule doMobSpawning false

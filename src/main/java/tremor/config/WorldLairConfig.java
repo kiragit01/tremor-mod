@@ -20,6 +20,7 @@ public final class WorldLairConfig {
     public final ModConfigSpec.IntValue caches;
     public final ModConfigSpec.DoubleValue cleansedDays;
     public final ModConfigSpec.IntValue cleansedDistance;
+    public final ModConfigSpec.BooleanValue vineMending;
 
     WorldLairConfig(ModConfigSpec.Builder b) {
         b.comment("Lairs in the world. They come with the world's generation, deep under ground nobody has been to",
@@ -55,6 +56,10 @@ public final class WorldLairConfig {
                 .translation(KEY + ".cleansedDays").defineInRange("cleansedDays", 10.0, 0.0, 365.0);
         cleansedDistance = b.comment("...within this many blocks of it")
                 .translation(KEY + ".cleansedDistance").defineInRange("cleansedDistance", 96, 0, 1024);
+        vineMending = b.comment("Experimental. How a block broken in a living lair's heart cave comes back: off, it slides",
+                        "back in hunting for its look, as it always has (27 ticks); on, the lair's vine fills it, its walls",
+                        "first, and turns into it (43 ticks; heavier on the client when a block is broken)")
+                .translation(KEY + ".vineMending").define("vineMending", false);
         b.pop();
     }
 }
