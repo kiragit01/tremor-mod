@@ -113,7 +113,7 @@ public final class TremorBlocks {
                     .isValidSpawn((state, level, pos, type) -> false));
 
     /**
-     * The wasteland's ground where its pool's oil lay and drained away ({@code WastelandScene.drain}): dark and wet,
+     * The wasteland's ground where its pool's oil lay and drained away ({@code WastelandScene.Drain}): dark and wet,
      * clumps of the black left in it; it squelches underfoot.
      */
     public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_SOAKED =
