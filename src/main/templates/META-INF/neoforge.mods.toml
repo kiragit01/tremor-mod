@@ -8,12 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="kiragit01"
 logoFile="tremor_logo.png"
-description='''
-The ground itself is listening. Something vast crawls beneath the surface of the world, a mound that follows every
-footstep through the rock. Walk softly, sneak, stay still when the ripples pass. If it reaches you at the peak of its
-anger, the earth opens and takes you into the Hollow, and you will have to find its beating heart before the ground
-closes in.
-'''
+description='''The ground itself is listening: a creature under the ground hears every step, merges into ever bigger ones, keeps lairs deep below, and swallows you into the hollow or the trial beyond it.'''
 
 [[dependencies.${mod_id}]]
     modId="neoforge"
