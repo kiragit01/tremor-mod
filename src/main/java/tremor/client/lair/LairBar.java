@@ -8,7 +8,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
-import net.neoforged.neoforge.client.event.CustomizeGuiOverlayEvent;
+import net.minecraftforge.client.event.CustomizeGuiOverlayEvent;
 import tremor.core.lair.Grip;
 import tremor.core.lair.RaidRules;
 
@@ -134,7 +134,7 @@ public final class LairBar {
             state = new State(known.more, points);
             STATES.put(known, state);
         }
-        double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = mc.level.getGameTime() + event.getPartialTick();
         tremor.client.Hints.show(event.getBossEvent().getProgress() <= 0.001F ? "escape" : "raid");
         draw(event.getGuiGraphics(), mc.font, event.getX(), event.getY() - 2 + DOWN, known, state, now,
                 event.getBossEvent().getName(), event.getBossEvent().getProgress() <= 0.001F);

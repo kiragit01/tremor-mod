@@ -56,9 +56,9 @@ public final class ResonantSight {
         for (int f = 0; f < 6; f++) {
             for (int k = 0; k < 4; k++) {
                 int[] q = FACES[f][k];
-                out.addVertex(pose, q[0] * 1.04F - 0.02F, q[1] * 1.04F - 0.02F, q[2] * 1.04F - 0.02F)
-                        .setColor(0.4F, 0.3F, 0.3F, 1F).setUv(us[k], vs[k]).setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setLight(light).setNormal(pose, OUT[f][0], OUT[f][1], OUT[f][2]);
+                out.vertex(pose.pose(), q[0] * 1.04F - 0.02F, q[1] * 1.04F - 0.02F, q[2] * 1.04F - 0.02F)
+                        .color(0.4F, 0.3F, 0.3F, 1F).uv(us[k], vs[k]).overlayCoords(OverlayTexture.NO_OVERLAY)
+                        .uv2(light).normal(pose.normal(), OUT[f][0], OUT[f][1], OUT[f][2]).endVertex();
             }
         }
     }

@@ -11,10 +11,9 @@ import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RenderHighlightEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RenderHighlightEvent;
 import tremor.config.TremorConfig;
 import tremor.core.lair.Grip;
 import tremor.lair.MiniTremor;
@@ -97,8 +96,11 @@ public final class GripTouch {
     }
 
     /** Each tick, after the player has moved: out of any finger or claw they have come into, sideways. */
-    static void onPlayerTickPost(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LocalPlayer player) || player.isSpectator() || player.noPhysics
+    static void onPlayerTickPost(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!(event.player instanceof LocalPlayer player) || player.isSpectator() || player.noPhysics
                 || WorldLairClient.KNOWN.isEmpty()) {
             return;
         }
@@ -164,7 +166,7 @@ public final class GripTouch {
             return null;
         }
         Vec3 eye = player.getEyePosition(partialTick), look = player.getViewVector(partialTick);
-        double reach = player.blockInteractionRange();
+        double reach = player.getBlockReach();
         Aim best = null;
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
             if (known.level != player.level() || !near(known, eye.x, eye.y, eye.z)) {
@@ -302,14 +304,17 @@ public final class GripTouch {
     /** No outline on a block behind a finger or claw the crosshair rests on. */
     static void onHighlight(RenderHighlightEvent.Block event) {
         Minecraft mc = Minecraft.getInstance();
-        float partialTick = event.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float partialTick = event.getPartialTick();
         if (mc.player != null && first(aim(mc, partialTick), event.getTarget(), mc.player.getEyePosition(partialTick))) {
             event.setCanceled(true);
         }
     }
 
     /** The attack key as it is at the end of each tick: let go, the next stroke is a new one. */
-    static void onClientTick(ClientTickEvent.Post event) {
+    static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         attackDown = mc.options.keyAttack.isDown();
         if (!attackDown) {

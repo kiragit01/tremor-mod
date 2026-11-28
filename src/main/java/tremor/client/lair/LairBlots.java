@@ -12,9 +12,7 @@ import java.util.concurrent.CompletableFuture;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -39,9 +37,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.lwjgl.opengl.GL11;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
@@ -68,7 +65,7 @@ import tremor.core.shape.SwallowBlots;
  * block is drawn on the copy, as the web is. Render thread but for the working out.
  */
 public final class LairBlots {
-    private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
+    private static final ResourceLocation OIL = new ResourceLocation(Tremor.MODID, "block/oil_still");
     /** The black is drawn this far from the camera at most (blocks), the wet tones this far; each fades over the last FADE. */
     private static final double FAR = 48, NEAR = 24, FADE = 8;
     /** How far the blots lie out of their faces (blocks), more far off: under the web's ({@link LairVeins}), over the rock. */
@@ -244,7 +241,7 @@ public final class LairBlots {
     private static int frame;
     /** Tests only ({@code probe blots-hide|blots-show}): nothing of the oil drawn, to tell what else a frame shows. */
     public static boolean hidden;
-    private static ByteBufferBuilder building;
+    private static BufferBuilder building;
     private static TextureAtlasSprite builtWith;
     private static long logNanos, logMost, logQuads, logFrames;
 
@@ -364,7 +361,7 @@ public final class LairBlots {
         }
         frame++;
         long began = System.nanoTime();
-        double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = mc.level.getGameTime() + event.getPartialTick();
         TextureAtlasSprite oil = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS).getSprite(OIL);
         if (oil != builtWith) { // the atlas made anew: every cell built again in its pixels
             LAIRS.values().forEach(LairBlots::close);
@@ -424,7 +421,7 @@ public final class LairBlots {
                 KEPT.add(cell);
             }
         }
-        int quads = drawKept(event.getModelViewMatrix(), cam) + drawRiding(event.getModelViewMatrix(), cam);
+        int quads = drawKept(event.getPoseStack().last().pose(), cam) + drawRiding(event.getPoseStack().last().pose(), cam);
         buildNearest(mc.level, cam, oil, now, pos);
         long spent = System.nanoTime() - began;
         if (quads > 0) {
@@ -571,15 +568,13 @@ public final class LairBlots {
                 cell.gpu.bind();
                 if (black != null && !black.isEmpty()) {
                     RenderSystem.setShaderColor(1, 1, 1, pass == 0 ? 1 : cell.black);
-                    shader.setDefaultUniforms(VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix(),
-                            Minecraft.getInstance().getWindow());
+                    LairType.setDefaultUniforms(shader, VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix());
                     shader.apply();
                     quads += runs(black, type);
                 }
                 if (wet != null && !wet.isEmpty()) {
                     RenderSystem.setShaderColor(1, 1, 1, cell.wet);
-                    shader.setDefaultUniforms(VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix(),
-                            Minecraft.getInstance().getWindow());
+                    LairType.setDefaultUniforms(shader, VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix());
                     shader.apply();
                     quads += runs(wet, type);
                 }
@@ -701,11 +696,11 @@ public final class LairBlots {
         float u0 = r[i] / 16f - hair, u1 = r[i + 2] / 16f + hair, v0 = r[i + 1] / 16f - hair, v1 = r[i + 3] / 16f + hair;
         for (int j = 0; j < 4; j++) {
             float u = j == 1 || j == 2 ? u1 : u0, v = j >= 2 ? v1 : v0;
-            out.addVertex(pose, o[0] + a[0] * u + b[0] * v + nx * lift, o[1] + a[1] * u + b[1] * v + ny * lift,
+            out.vertex(pose.pose(), o[0] + a[0] * u + b[0] * v + nx * lift, o[1] + a[1] * u + b[1] * v + ny * lift,
                             o[2] + a[2] * u + b[2] * v + nz * lift)
-                    .setColor(colour)
-                    .setUv(builtWith.getU(Mth.clamp(u, INSET, 1 - INSET)), builtWith.getV(1 - Mth.clamp(v, INSET, 1 - INSET)))
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(pose, nx, ny, nz);
+                    .color(colour)
+                    .uv(builtWith.getU(Mth.clamp(u, INSET, 1 - INSET) * 16), builtWith.getV((1 - Mth.clamp(v, INSET, 1 - INSET)) * 16))
+                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(pose.normal(), nx, ny, nz).endVertex();
         }
     }
 
@@ -718,9 +713,9 @@ public final class LairBlots {
         if (RIDING.isEmpty() && LAID.isEmpty()) {
             return 0;
         }
-        Matrix4fStack stack = RenderSystem.getModelViewStack();
-        stack.pushMatrix();
-        stack.set(view);
+        PoseStack stack = RenderSystem.getModelViewStack();
+        stack.pushPose();
+        stack.last().pose().set(view);
         RenderSystem.applyModelViewMatrix();
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         int quads = 0;
@@ -757,7 +752,7 @@ public final class LairBlots {
         }
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
-        stack.popMatrix();
+        stack.popPose();
         RenderSystem.applyModelViewMatrix();
         return quads;
     }
@@ -785,9 +780,10 @@ public final class LairBlots {
             return;
         }
         if (building == null) {
-            building = new ByteBufferBuilder(1 << 18);
+            building = new BufferBuilder(1 << 18);
         }
-        BufferBuilder buffer = new BufferBuilder(building, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+        BufferBuilder buffer = building;
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
         List<Face> faces = nearest.faces;
         int n = faces.size(), quads = 0;
         for (Face face : faces) {
@@ -805,7 +801,7 @@ public final class LairBlots {
             }
             nearest.starts[t][n] = quads;
         }
-        MeshData mesh = buffer.build();
+        BufferBuilder.RenderedBuffer mesh = buffer.endOrDiscardIfEmpty();
         if (mesh == null && nearest.gpu != null) {
             nearest.gpu.close();
             nearest.gpu = null;
@@ -858,8 +854,8 @@ public final class LairBlots {
             double x = 0.5 + (o[0] + a[0] * u + b[0] * v - 0.5) * grown + nx * off;
             double y = 0.5 + (o[1] + a[1] * u + b[1] * v - 0.5) * grown + ny * off;
             double z = 0.5 + (o[2] + a[2] * u + b[2] * v - 0.5) * grown + nz * off;
-            out.addVertex((float) (ox + x), (float) (oy + y), (float) (oz + z), colour,
-                    sprite.getU(Mth.clamp(u, INSET, 1 - INSET)), sprite.getV(1 - Mth.clamp(v, INSET, 1 - INSET)),
+            put(out, (float) (ox + x), (float) (oy + y), (float) (oz + z), colour,
+                    sprite.getU(Mth.clamp(u, INSET, 1 - INSET) * 16), sprite.getV((1 - Mth.clamp(v, INSET, 1 - INSET)) * 16),
                     OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
         }
     }
@@ -889,9 +885,9 @@ public final class LairBlots {
             int colour = Math.round(255 * strength) << 24 | g << 16 | g << 8 | g;
             double bx = ox + copy.dx(), by = oy + copy.dy(), bz = oz + copy.dz();
             for (int k = 0; k < 8; k++) {
-                out.addVertex((float) (bx + SKIRT[3 * k]), (float) (by + SKIRT[3 * k + 1]), (float) (bz + SKIRT[3 * k + 2]),
-                        colour, sprite.getU(Mth.clamp(SKIRT_UV[2 * k], INSET, 1 - INSET)),
-                        sprite.getV(1 - Mth.clamp(SKIRT_UV[2 * k + 1], INSET, 1 - INSET)), OverlayTexture.NO_OVERLAY,
+                put(out, (float) (bx + SKIRT[3 * k]), (float) (by + SKIRT[3 * k + 1]), (float) (bz + SKIRT[3 * k + 2]),
+                        colour, sprite.getU(Mth.clamp(SKIRT_UV[2 * k], INSET, 1 - INSET) * 16),
+                        sprite.getV((1 - Mth.clamp(SKIRT_UV[2 * k + 1], INSET, 1 - INSET)) * 16), OverlayTexture.NO_OVERLAY,
                         face.light, sign * axis[0], sign * axis[1], sign * axis[2]);
             }
             quads += 2;
@@ -921,5 +917,12 @@ public final class LairBlots {
             cell.built = false;
         }
         return true;
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

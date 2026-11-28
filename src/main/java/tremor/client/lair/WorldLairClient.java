@@ -20,7 +20,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
 import tremor.block.TremorBlocks;
 import tremor.client.ClientTremor;
 import tremor.config.TremorConfig;
@@ -209,9 +209,10 @@ public final class WorldLairClient {
     }
 
     /** A client tick: each heart that is due beats (its clock runs on between the server's words). */
-    static void onClientTick(net.neoforged.neoforge.client.event.ClientTickEvent.Post event) {
+    static void onClientTick(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
         Minecraft mc = Minecraft.getInstance();
-        if (KNOWN.isEmpty() || mc.level == null || mc.isPaused()) {
+        if (event.phase != net.minecraftforge.event.TickEvent.Phase.END || KNOWN.isEmpty() || mc.level == null
+                || mc.isPaused()) {
             return;
         }
         // Those of another level let go, and those gone far from (the server tells a lair again within STAIN_TRACK, 192

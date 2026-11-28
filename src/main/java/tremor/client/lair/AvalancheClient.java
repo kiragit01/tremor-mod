@@ -19,8 +19,8 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import tremor.Tremor;
 import tremor.core.lair.Avalanche;
 import tremor.core.lair.LairShape;
@@ -66,7 +66,10 @@ public final class AvalancheClient {
     }
 
     /** A client tick: the nearest closing's front, the swell, the rumble's layers and the dust. */
-    static void onClientTick(ClientTickEvent.Post event) {
+    static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || mc.player == null || mc.isPaused()) {
@@ -242,7 +245,7 @@ public final class AvalancheClient {
                 distance, closing == null ? " (stopped)" : String.format(Locale.ROOT, " (point %.1f)", closing.front),
                 swell, SHAKE_DEGREES * aimShake * mc.options.screenEffectScale().get(), STARTED, LAYERS.size(), sounding,
                 dust, crumbs, nanos / 1e6 / n, worst / 1e6, server == null ? ""
-                        : String.format(Locale.ROOT, "; the server %.2f ms a tick", server.getAverageTickTimeNanos() / 1e6)));
+                        : String.format(Locale.ROOT, "; the server %.2f ms a tick", server.getAverageTickTime())));
         allDust += dust;
         allCrumbs += crumbs;
         allLayers += layers;

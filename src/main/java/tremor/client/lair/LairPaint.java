@@ -34,10 +34,9 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.joml.Vector3f;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
@@ -69,7 +68,7 @@ import tremor.network.TremorLairPayload;
  * owner, 2026-11-26: random black cubes nobody can tell, out of place). Render thread, but for the needs.
  */
 public final class LairPaint {
-    private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
+    private static final ResourceLocation OIL = new ResourceLocation(Tremor.MODID, "block/oil_still");
     /** How far a run lies out of its face (blocks), more far off, as the belly's stain. */
     private static final float LIFT = 0.0015f, LIFT_DISTANCE = 16;
     /** The oil's texture is taken this far inside its sprite's edges (a sixteenth of a texel). */
@@ -226,22 +225,22 @@ public final class LairPaint {
             return;
         }
         frame++;
-        double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = mc.level.getGameTime() + event.getPartialTick();
         TextureAtlasSprite sprite = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS).getSprite(OIL);
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = mc.level.getShade(d, true);
         }
         Vec3 cam = event.getCamera().getPosition();
         Vector3f look = event.getCamera().getLookVector();
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.identity();
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.setIdentity();
         RenderSystem.applyModelViewMatrix();
         // The mod's own buffers, drawn at once while the matrix above stands. Put into the game's own, with Iris
         // among the mods (its shaders on or off) the stain was drawn later in the frame, when the camera's turn is
         // the matrix again: turned twice, it hung in the air and swung with the view.
         MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
-        Matrix4f m = event.getModelViewMatrix();
+        Matrix4f m = event.getPoseStack().last().pose();
         later = 0;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         SHOWN.clear();
@@ -283,7 +282,7 @@ public final class LairPaint {
             laterFace[i] = null;
         }
         buffers.endBatch(LairType.DARKENING);
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
     }
 
@@ -675,10 +674,10 @@ public final class LairPaint {
             // The texture never off its sprite, however far past the face's edge a run is drawn out, nor on its
             // very edge: there a pixel now and then took the sprite beside it in the atlas, and a run drawn out past
             // a ledge showed a thin bright line of some other texture along it.
-            out.addVertex(m, (float) (px + nx * off), (float) (py + ny * off), (float) (pz + nz * off)).setColor(colour)
-                    .setUv(sprite.getU(Mth.clamp(ca, INSET, 1 - INSET)),
-                            sprite.getV(1 - Mth.clamp(cb - slide, INSET, 1 - INSET)))
-                    .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(nx, ny, nz);
+            out.vertex(m, (float) (px + nx * off), (float) (py + ny * off), (float) (pz + nz * off)).color(colour)
+                    .uv(sprite.getU(Mth.clamp(ca, INSET, 1 - INSET) * 16),
+                            sprite.getV((1 - Mth.clamp(cb - slide, INSET, 1 - INSET)) * 16))
+                    .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nx, ny, nz).endVertex();
         }
     }
 
@@ -957,7 +956,11 @@ public final class LairPaint {
             Vec3 to = shown.position().add(0.5, 0.5, 0.5)
                     .subtract(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
             float pull = (float) (-to.length() / 104858);
-            pose.last().pose().translateLocal((float) to.x * pull, (float) to.y * pull, (float) to.z * pull);
+            // 1.20.1's pose holds the camera's turn (1.21.1's model-view held it): the pull, along the world's line to
+            // the camera, turned into the view's axes as the pose's own are.
+            org.joml.Vector3f by = new org.joml.Vector3f((float) to.x * pull, (float) to.y * pull, (float) to.z * pull)
+                    .mulTranspose(com.mojang.blaze3d.systems.RenderSystem.getInverseViewRotationMatrix());
+            pose.last().pose().translateLocal(by.x, by.y, by.z);
             int dim = dim(shown.getBlockX(), shown.getBlockY(), shown.getBlockZ());
             super.renderInner(shown, state, pose, dim == 255 ? buffers
                     : type -> new Dimmed(buffers.getBuffer(type), dim / 255f), light, partialTick);
@@ -968,39 +971,54 @@ public final class LairPaint {
     /** Passes vertices on with their colour taken down by a factor (a display drawn through the stain). */
     private record Dimmed(VertexConsumer to, float dim) implements VertexConsumer {
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            to.addVertex(x, y, z);
+        public VertexConsumer vertex(double x, double y, double z) {
+            to.vertex(x, y, z);
             return this;
         }
 
         @Override
-        public VertexConsumer setColor(int r, int g, int b, int a) {
-            to.setColor(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
+        public VertexConsumer color(int r, int g, int b, int a) {
+            to.color(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
-            to.setUv(u, v);
+        public VertexConsumer uv(float u, float v) {
+            to.uv(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
-            to.setUv1(u, v);
+        public VertexConsumer overlayCoords(int u, int v) {
+            to.overlayCoords(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
-            to.setUv2(u, v);
+        public VertexConsumer uv2(int u, int v) {
+            to.uv2(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            to.setNormal(x, y, z);
+        public VertexConsumer normal(float x, float y, float z) {
+            to.normal(x, y, z);
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+            to.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+            to.defaultColor(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            to.unsetDefaultColor();
         }
     }
 
