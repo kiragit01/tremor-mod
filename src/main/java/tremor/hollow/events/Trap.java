@@ -38,7 +38,9 @@ final class Trap extends Placed {
     private HollowPart mouth, plug;
     private BlockPos at;
     private boolean sprung;
-    private long bitAt = Long.MIN_VALUE;
+    /** Sprung on a thing: it goes down this long after the snap, and the mouth begins to dry this long after (ticks, as drawn). */
+    private static final int SWALLOWS = 16, DRIES = 60;
+    private long sprungAt, bitAt = Long.MIN_VALUE;
     private int bites;
 
     private Trap(EventKind kind) {
@@ -140,7 +142,15 @@ final class Trap extends Placed {
 
     @Override
     void tick(ServerLevel level, ServerPlayer player, long now) {
-        if (mouth == null || mouth.isRemoved() || sprung) {
+        if (mouth == null || mouth.isRemoved()) {
+            return;
+        }
+        if (sprung) {
+            if (now - sprungAt == SWALLOWS) {
+                level.playSound(null, at, SoundEvents.SPONGE_ABSORB, SoundSource.HOSTILE, 0.8f, 0.5f);
+            } else if (now - sprungAt == DRIES) {
+                level.playSound(null, at, SoundEvents.CHORUS_FLOWER_DEATH, SoundSource.HOSTILE, 1.0f, 0.8f);
+            }
             return;
         }
         // A thing thrown onto it: it shuts on the thing for good, the thing whole into the belly.
@@ -151,10 +161,14 @@ final class Trap extends Placed {
             Belly.keep(level, stack, player.getUUID());
             mouth.swallow(stack);
             sprung = true;
+            sprungAt = now;
             open();
             level.playSound(null, at, SoundEvents.EVOKER_FANGS_ATTACK, SoundSource.HOSTILE, 1.0f, 0.6f);
             tremor.Tremor.LOGGER.info("Hollow events: the trap at {} sprang on {}: into the belly", text(at), stack);
             return;
+        }
+        if (bitAt != Long.MIN_VALUE && now - bitAt == BiteRules.TRAP_OPENS_TICKS) {
+            level.playSound(null, at, SoundEvents.HONEY_BLOCK_STEP, SoundSource.HOSTILE, 1.0f, 0.6f); // its lips part
         }
         if (bitAt != Long.MIN_VALUE && !BiteRules.resting(bitAt, now) && mouth.since()) {
             mouth.mark(false); // rested: open again

@@ -8,6 +8,8 @@ public final class BiteRules {
     /** The trap bites this hard (6 hearts) and lies shut this long after (ticks: 3 s, time to cross it) before it opens again. */
     public static final float TRAP_BITE = 12;
     public static final int TRAP_REST_TICKS = 60;
+    /** It begins to open again this long after a bite (ticks), wide open 20 later: as the clients draw it. */
+    public static final int TRAP_OPENS_TICKS = TRAP_REST_TICKS - 22;
 
     private BiteRules() {
     }

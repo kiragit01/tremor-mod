@@ -7,6 +7,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import tremor.hollow.parts.HollowPart;
 import tremor.hollow.parts.HollowParts;
@@ -33,7 +35,7 @@ final class Knot extends Placed {
     private Ear ear;
     private HollowPart knot;
     private BlockPos under;
-    private long dropAt = Long.MIN_VALUE;
+    private long dropAt = Long.MIN_VALUE, landAt = Long.MIN_VALUE;
     private boolean dropped;
     /** Its ticks let out so far, of {@link #TICKS}. */
     private final java.util.List<MiniTremor> ticks = new java.util.ArrayList<>();
@@ -113,8 +115,12 @@ final class Knot extends Placed {
         if (last != null && !last.isRemoved()) {
             points.put("tick", last.position().add(0, 0.5, 0)); // the films follow the last one out
         }
+        if (now == landAt) { // the first, drawn dropping out of it, lands on the floor under it
+            level.playSound(null, under, SoundEvents.MUD_BREAK, SoundSource.HOSTILE, 0.7f, 0.6f);
+        }
         if (dropAt != Long.MIN_VALUE && now >= dropAt) {
             // The first drops out of it (the clients draw that), the next come up out of the floor under it.
+            landAt = dropped ? landAt : now + LANDS;
             dropped = true;
             MiniTremor tick = MiniTremor.loose(level, under.getX() + 0.5, under.getY(), under.getZ() + 0.5, player,
                     LIFE_TICKS, LANDS);

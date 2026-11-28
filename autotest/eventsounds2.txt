@@ -1,0 +1,193 @@
+# proto/eventsounds: the hollow's events whose sounds were there before, heard for the films, and the trap and the
+# twins' count again (as eventsounds.txt: the mix written to a WAV, a note-block pling 2 s before each part). Hollow 1:
+# the overgrown passage (two boils struck open: the strokes, the bursts, the wall opening as the last slack reaches
+# it), the ear and the throat (a jump two steps before the throat: it shuts; quiet: it opens again 5 s later), the
+# seam (the membrane cut left and right, torn, walked through), the trap (bitten: open again; a stick: swallowed, dry).
+# Hollow 2: the twins behind a veil (the veil broken: it withers open; the heart mined: the twin throbbing with the
+# count; the twin mined in time).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=eventsounds2.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:effects.hollowLook 0
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_sword
+cmd give @s minecraft:stick 4
+cmd effect give @s minecraft:resistance 900 3 true
+cmd effect give @s minecraft:saturation 900 0 true
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 40
+cmd tremor hollow events force overgrown throat seam trap
+cmd tremor hollow events boils 2
+log --- hollow 1 of 2: the overgrown passage, the throat, the seam, the trap
+cmd tremor hollow enter hearts 4
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+log --- 6. the overgrown passage
+cmd tremor hollow events go 1 sense 3
+cmd tremor hollow events face 1 answer
+wait 40
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 40
+log --- 6a. boil 1
+cmd tremor hollow events go 1 boil1 1
+wait 10
+cmd tremor hollow events face 1 boil1
+hold attack 2
+wait 8
+cmd tremor hollow events face 1 boil1
+hold attack 2
+wait 30
+log --- 6b. boil 2
+cmd tremor hollow events go 1 boil2 1
+wait 10
+cmd tremor hollow events face 1 boil2
+hold attack 2
+wait 8
+cmd tremor hollow events face 1 boil2
+hold attack 2
+wait 4
+log --- 6c. the wall opens
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 120
+cmd tremor hollow events
+log --- 7. the ear and the throat
+cmd tremor hollow events go 2 answer 2
+cmd tremor hollow events face 2 answer
+wait 40
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 40
+log --- 7a. a jump: it shuts
+hold jump 2
+wait 30
+cmd tremor hollow events
+log --- 7b. quiet: it opens
+wait 130
+cmd tremor hollow events
+log --- 8. the seam
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tremor hollow events go 3 sense 0
+wait 40
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 40
+log --- 8a. cut
+cmd tremor hollow events face 3 left
+wait 8
+hold attack 2
+wait 16
+cmd tremor hollow events face 3 right
+wait 8
+hold attack 2
+wait 30
+log --- 8b. through
+cmd tremor hollow events face 3 through
+hold forward 5
+cmd tremor hollow events face 3 through
+hold forward 5
+cmd tremor hollow events face 3 through
+hold forward 5
+cmd tremor hollow events face 3 through
+hold forward 5
+wait 60
+cmd tremor hollow events
+log --- 10. the trap
+cmd item replace entity @s weapon.mainhand with minecraft:stick 4
+cmd tremor hollow events go 4 sense 2
+cmd tremor hollow events face 4 sense
+wait 40
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 40
+log --- 10a. stepped on
+cmd tremor hollow events go 4 sense 0
+wait 4
+cmd tremor hollow events go 4 sense 1
+cmd tremor hollow events face 4 sense
+wait 90
+cmd tremor hollow events
+log --- 10b. a stick onto it (put a block ahead, over it: a throw from the step before may land on that step)
+cmd execute rotated ~ 0 positioned ^ ^0.5 ^1 run summon minecraft:item ~ ~ ~ {Item:{id:"minecraft:stick",count:1},PickupDelay:200}
+wait 140
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 900 3 true
+cmd clear @s
+cmd give @s minecraft:iron_pickaxe
+cmd tremor hollow events force twins
+cmd tremor hollow events twins wall
+log --- hollow 2 of 2: the twins behind a veil
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+log --- 9. the veil
+cmd tremor hollow events go 1 answer 0
+cmd tremor hollow events face 1 veil
+wait 40
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 40
+log --- 9a. broken
+cmd tremor hollow events face 1 veil
+hold attack 40
+wait 60
+cmd tremor hollow events
+log --- 11. the twins' count
+cmd tremor hollow events go 1 sense 2
+cmd tremor hollow events face 1 sense
+wait 40
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 40
+log --- 11a. the heart mined
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 10
+cmd tremor hollow events face 1 sense
+hold attack 30
+wait 10
+cmd tremor hollow events
+cmd tremor hollow events glideto 1 answer 0
+wait 70
+cmd tremor hollow events face 1 answer
+wait 40
+log --- 11b. the twin mined
+cmd tremor hollow events face 1 answer
+hold attack 30
+wait 60
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow events twins draw
+cmd tremor hollow events force draw
