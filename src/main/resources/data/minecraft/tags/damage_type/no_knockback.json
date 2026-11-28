@@ -5,6 +5,7 @@
     "tremor:depth",
     "tremor:depth_below",
     "tremor:oil",
-    "tremor:oil_bar"
+    "tremor:oil_bar",
+    "tremor:floor_bite"
   ]
 }
