@@ -69,21 +69,6 @@ class LooksTest {
 
     @Test
     void theEventsFlatPiecesLieWhereTheyShould() {
-        // The web over a held heart: on every open face, every thread hung on one of its boils; all torn, nothing left.
-        List<Tile> wrap = Looks.wrap(5, 2, 5, 3, 9);
-        assertEquals(5, wrap.size());
-        double[] hitAt = new double[8];
-        for (Tile tile : wrap) {
-            int threads = 0, left = 0;
-            Poses.wrap(tile, 1000, 3, hitAt, tile.nowHigh, tile.nowLook);
-            for (int c = 0; c < 256; c++) {
-                threads += tile.has(c) ? 1 : 0;
-                left += tile.nowLook[c] >= 0 ? 1 : 0;
-                assertTrue(!tile.has(c) || tile.group[c] >= 1 && tile.group[c] <= 3, "a thread on no boil");
-            }
-            assertTrue(threads > 60 && threads < 230, "threads' texels on a face: " + threads);
-            assertEquals(0, left);
-        }
         // The twins' skin: on the floor between them, from one to the other; the count's dark runs from the broken one.
         SurfacePath.Solid floor = (x, y, z) -> y <= 0;
         List<Tile> skin = Looks.skin(floor, new int[]{0, 1, 0}, new int[]{3, 1, 0}, 4);

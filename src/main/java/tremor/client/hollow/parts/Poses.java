@@ -249,30 +249,6 @@ public final class Poses {
     }
 
     /**
-     * The web wound over a held heart ({@link Looks#wrap}) at {@code now}: its threads glint; those hung on a boil
-     * that has burst ({@code hits} of them so far, boil {@code j} at {@code hitAt[j]}) flash, die and fall away texel
-     * by texel.
-     */
-    public static void wrap(Tile tile, double now, int hits, double[] hitAt, float[] high, int[] look) {
-        for (int c = 0; c < 256; c++) {
-            look[c] = -1;
-            if (!tile.has(c)) {
-                continue;
-            }
-            int owner = tile.group[c] - 1, l = glint(tile, c, rest(tile.role[c]), now);
-            if (owner < hits) {
-                double torn = now - hitAt[Math.min(owner, hitAt.length - 1)];
-                if (tile.n[c] < (torn - 5) / 24) {
-                    continue;
-                }
-                l = torn < 5 ? LIT : DEAD;
-            }
-            high[c] = 0;
-            look[c] = l;
-        }
-    }
-
-    /**
      * The twins' skin ({@link Looks#skin}, {@code len} blocks from one heart to the other) at {@code now}: a beat runs
      * over it as a lit band from one heart to the other and back. With one of them broken ({@code broken}: 1 the heart
      * at arc 0, 2 the other; {@code share}: how much of the count is gone, 0 to 1, negative for none) the skin dies

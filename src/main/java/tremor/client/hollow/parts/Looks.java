@@ -213,42 +213,6 @@ public final class Looks {
     }
 
     /**
-     * The web wound over a held heart (the events' grip, the owner's pick, 2026-11-28): flat threads running
-     * diagonally over every open face of the block at ({@code x, y, z}), two ways crossing, each thread its own width
-     * and wavering, one thread going on round the block's edges. {@link Tile#group} is one more than the boil a
-     * thread hangs on (of {@code holds}): it tears when that many have burst.
-     */
-    public static List<Tile> wrap(int x, int y, int z, int holds, long seed) {
-        Random random = new Random(seed ^ 0x57524150L);
-        double[] gap = {5.6 + 2 * random.nextDouble(), 5.6 + 2 * random.nextDouble()};
-        double[] phase = {random.nextDouble() * 8, random.nextDouble() * 8};
-        List<Tile> tiles = new ArrayList<>();
-        double[] p = new double[3];
-        for (int side = 1; side < 6; side++) {
-            Tile tile = new Tile(x, y, z, side, true);
-            for (int c = 0; c < 256; c++) {
-                tile.point((c & 15) + 0.5, (c >> 4) + 0.5, 0, p);
-                for (int k = 0; k < 2; k++) {
-                    double zed = k == 0 ? p[2] : -p[2];
-                    double across = (p[0] + p[1] + zed) * 16 / 1.732, along = (p[0] - p[1]) * 16 / 1.414;
-                    double at = (across + 1.1 * wobble(along * 0.21 + 9 * k + phase[k])) / gap[k] + phase[k];
-                    long thread = (long) Math.floor(at);
-                    double within = (at - thread) * gap[k], wide = 2.1 + 1.3 * Tile.unit(thread, k, seed);
-                    if (within >= wide) {
-                        continue;
-                    }
-                    boolean crossing = tile.has(c);
-                    int owner = (int) (Tile.unit(thread, k + 2, seed) * Math.max(1, holds));
-                    tile.set(c & 15, c >> 4, 0, crossing ? Tile.CREST : within < 0.75 || within > wide - 0.75 ? Tile.RIM
-                            : Tile.BRIGHT, 0, 1 + owner); // dark-edged, to stand off the heart's own red
-                }
-            }
-            tiles.add(tile);
-        }
-        return tiles;
-    }
-
-    /**
      * The twins' one skin (the events' twin hearts, the owner's pick, 2026-11-28): flesh painted flat on the floor
      * between the hearts at {@code a} and {@code b} ({@code x, y, z} each), a ragged band wider and narrower as it goes,
      * with holes and darker and brighter patches. A texel's {@link Tile#arc} is its blocks from {@code a} along the way
