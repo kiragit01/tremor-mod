@@ -130,14 +130,15 @@ final class EventLooks {
      * own moment of the breath, how far along the way off the middle, which flesh}.
      */
     static float[][] throat(int[] cells, int way, long seed) {
-        return wall(cells, way, seed, false, 1);
+        return wall(cells, way, seed, false, 1, 1);
     }
 
     /**
      * As {@link #throat}, for a plug or a veil: {@code even}, every lump a cube but for a hair (the owner's look
-     * rule: a block keeps a cube's shape); of the lumps only {@code share} are kept (a veil: the way shows through).
+     * rule: a block keeps a cube's shape); of the lumps only {@code share} are kept, each {@code size} times as big (a
+     * veil: small ones with the way showing between them).
      */
-    static float[][] wall(int[] cells, int way, long seed, boolean even, double share) {
+    static float[][] wall(int[] cells, int way, long seed, boolean even, double share, double size) {
         boolean alongX = SurfacePath.DX[way] != 0;
         Set<Long> open = new HashSet<>();
         int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE, low = Integer.MAX_VALUE, top = Integer.MIN_VALUE;
@@ -174,7 +175,7 @@ final class EventLooks {
                 }
                 float wide = even ? 0.12f : 0.4f;
                 float[] lump = {(float) pa, (float) pb, (float) ra, (float) rb, (float) best,
-                        (float) (0.5 + 0.24 * random.nextDouble()), 1 - wide / 2 + wide * random.nextFloat(),
+                        (float) (size * (0.5 + 0.24 * random.nextDouble())), 1 - wide / 2 + wide * random.nextFloat(),
                         1 - wide / 2 + wide * random.nextFloat(), 1 - wide / 2 + wide * random.nextFloat(), random.nextFloat() * 6.283f,
                         (random.nextFloat() - 0.5f) * 1.1f, random.nextFloat() * 6.283f, (random.nextFloat() - 0.5f) * 0.22f,
                         random.nextFloat()};

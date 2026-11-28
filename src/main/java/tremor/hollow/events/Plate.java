@@ -114,7 +114,9 @@ final class Plate extends Placed {
         boolean sinking = plate.gone() && plate.sinceGone(now) < PartRules.SWALLOW_TICKS;
         // Past the plug (on its far side), the way back is never shut.
         Vec3 off = player.position().subtract(Vec3.atCenterOf(plugCell));
-        passed |= off.x * heading.getStepX() + off.z * heading.getStepZ() > 0.6;
+        // (Near it only: where the way bends back, the far side of its plane is also where the player came in, and the
+        // plug stood open from the start: run 20261128-035014.)
+        passed |= off.x * heading.getStepX() + off.z * heading.getStepZ() > 0.6 && off.lengthSqr() < 16;
         // One who stands on it with nothing to give is bitten, and then let through (the owner, 2026-11-28).
         stoodTicks = BiteRules.stood(stoodTicks, stood);
         if (BiteRules.plateBites(stoodTicks, bitten, sinking)) {

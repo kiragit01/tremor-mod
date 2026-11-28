@@ -237,7 +237,8 @@ public final class PartsRenderer {
             built.body = List.of(Looks.pit(face, 8, 8, seed, 5.6, 0.5, Math.atan2(b[1] - a[1], b[0] - a[0])));
         } else if (kind == HollowPart.PLUG && geom.contains("cells")) {
             built.lumps = geom.getBoolean("throat") ? EventLooks.throat(geom.getIntArray("cells"), geom.getInt("way"), seed)
-                    : EventLooks.wall(geom.getIntArray("cells"), geom.getInt("way"), seed, true, geom.getBoolean("veil") ? 0.5 : 1);
+                    : EventLooks.wall(geom.getIntArray("cells"), geom.getInt("way"), seed, true, geom.getBoolean("veil") ? 0.6 : 1,
+                    geom.getBoolean("veil") ? 0.5 : 1);
             built.rock = rockNear(level, part.blockPosition());
             boolean alongX = SurfacePath.DX[geom.getInt("way")] != 0;
             for (float[] lump : built.lumps) { // how far from its middle it reaches: it withers open that far
@@ -298,7 +299,8 @@ public final class PartsRenderer {
             }
             emit(out, level, tile, cam, lit, 0, built.cordFamily == Looks.SKIN);
         }
-        if (!lit && part.kind() == HollowPart.PLUG) { // nothing of the smear is lit from within
+        // Nothing of the smear is lit from within; a veil has none (its twin must show through it and past it).
+        if (!lit && part.kind() == HollowPart.PLUG && !part.geom().getBoolean("veil")) {
             smear(level, built, part.geom(), (long) now);
             for (Tile tile : built.smear.values()) {
                 Poses.smear(tile, built.family, tile.nowHigh, tile.nowLook);

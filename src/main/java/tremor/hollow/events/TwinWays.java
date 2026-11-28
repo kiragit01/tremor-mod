@@ -20,7 +20,7 @@ public final class TwinWays {
     public enum Way { APART, WALL, ROUND, TUNNEL }
 
     /** A tunnel is this long (cells; fewest, most); the slot of the way round, and the steps of the way round it. */
-    public static final int TUNNEL_FEWEST = 6, TUNNEL_MOST = 9, SLOT = 5, ROUND_STEPS = 11;
+    public static final int TUNNEL_FEWEST = 5, TUNNEL_MOST = 7, SLOT = 5, ROUND_STEPS = 11;
     /**
      * The count: the run between them at a walk ({@value #PACE} blocks a second; a sprint is 5.6, a step up costs a
      * jump), a heart broken by hand ({@value #BREAK} s: its strength 2.5, one and a half times that), and

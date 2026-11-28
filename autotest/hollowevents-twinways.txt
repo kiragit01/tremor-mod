@@ -43,6 +43,7 @@ cmd tremor hollow status
 cmd tremor hollow events
 wait 60
 waitchunks
+wait 240
 cmd tremor hollow events go 1 answer 0
 cmd tremor hollow events face 1 answer
 wait 70
@@ -72,6 +73,7 @@ cmd tremor hollow status
 cmd tremor hollow events
 wait 60
 waitchunks
+wait 240
 cmd tremor hollow events go 1 answer 0
 cmd tremor hollow events face 1 answer
 wait 70
@@ -114,6 +116,7 @@ cmd tremor hollow status
 cmd tremor hollow events
 wait 60
 waitchunks
+wait 240
 cmd tremor hollow events go 1 answer 0
 cmd tremor hollow events face 1 answer
 wait 70
@@ -143,6 +146,7 @@ cmd tremor hollow status
 cmd tremor hollow events
 wait 60
 waitchunks
+wait 240
 cmd tremor hollow events go 1 answer 0
 cmd tremor hollow events face 1 answer
 wait 70

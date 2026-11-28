@@ -44,7 +44,7 @@ final class Twins extends Placed {
     /** The twin stands this many steps of the way back from its heart (fewest, most; nearer only if no wall takes it). */
     static final int FEWEST = 7, MOST = 13, NEAREST = 5;
     /** A dug way sets out from the heart's way within its last this many steps. */
-    static final int MOUTH_BACK = 9;
+    static final int MOUTH_BACK = 16;
     private HollowPart cord, veil;
     private List<BlockPos> veilCells = List.of();
     private BlockPos one, two;
@@ -165,18 +165,25 @@ final class Twins extends Placed {
         List<BlockPos> path = ways.path(w);
         TwinWays.Plan plan = TwinWays.plan(way, TwinWays.TUNNEL_FEWEST + random.nextInt(TwinWays.TUNNEL_MOST - TwinWays.TUNNEL_FEWEST + 1));
         boolean left = random.nextBoolean();
+        // Why it found no place, for the log: mouths not free, tries whose rock ended so many cells in, tries with no cord.
+        int taken = 0, cordless = 0;
+        int[] ends = new int[plan.box()[0] + 1];
         for (int back = 2; back <= MOUTH_BACK && back < path.size() - 2; back++) {
             int i = path.size() - 1 - back;
             BlockPos mouth = path.get(i);
             if (!ways.free(w, i - 1, path.size() - 1, true) || !HollowParts.standable(ways.level, mouth)) {
+                taken++;
                 continue;
             }
             for (Direction on : Direction.Plane.HORIZONTAL) {
                 for (int hand = 0; hand < 2; hand++) {
                     Direction aside = hand == 0 == left ? on.getClockWise() : on.getCounterClockWise();
-                    if (!whole(ways, mouth, on, aside, plan)) {
+                    int end = whole(ways, mouth, on, aside, plan);
+                    if (end > 0) {
+                        ends[end]++;
                         continue;
                     }
+                    cordless++;
                     Map<BlockPos, BlockState> set = new LinkedHashMap<>();
                     plan.dug().forEach(c -> set.put(cell(mouth, on, aside, c), Blocks.AIR.defaultBlockState()));
                     List<BlockPos> veil = plan.veil().stream().map(c -> cell(mouth, on, aside, c)).toList();
@@ -208,6 +215,8 @@ final class Twins extends Placed {
                 }
             }
         }
+        tremor.Tremor.LOGGER.info("Hollow events: no rock for the twins {}: {} mouths not free, the rock ended so many cells"
+                + " in {}, {} with no cord", way, taken, java.util.Arrays.toString(ends), cordless);
         return null;
     }
 
@@ -216,19 +225,22 @@ final class Twins extends Placed {
         return mouth.relative(on, c[0]).relative(aside, c[1]).above(c[2]);
     }
 
-    /** Whether the rock of {@code plan}'s box off {@code mouth} is whole and nobody's, a block under it and two over it too. */
-    private static boolean whole(Ways ways, BlockPos mouth, Direction on, Direction aside, TwinWays.Plan plan) {
+    /**
+     * 0 if the rock of {@code plan}'s box off {@code mouth} is whole and nobody's, a block under it and two over it
+     * too; else how many cells in it first is not.
+     */
+    private static int whole(Ways ways, BlockPos mouth, Direction on, Direction aside, TwinWays.Plan plan) {
         int[] box = plan.box();
         for (int f = 1; f <= box[0]; f++) {
             for (int s = box[1]; s <= box[2]; s++) {
                 for (int up = -1; up <= 2; up++) {
                     if (!rock(ways, cell(mouth, on, aside, new int[]{f, s, up}))) {
-                        return false;
+                        return f;
                     }
                 }
             }
         }
-        return true;
+        return 0;
     }
 
     /**
