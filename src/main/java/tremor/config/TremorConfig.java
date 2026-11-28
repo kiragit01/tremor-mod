@@ -1322,6 +1322,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowVein;
         public final ModConfigSpec.IntValue hollowLook;
         public final ModConfigSpec.BooleanValue hints;
+        public final ModConfigSpec.BooleanValue seamHint;
         public final ModConfigSpec.BooleanValue skipButton;
         public final ModConfigSpec.EnumValue<GripEnding> gripEnding;
         public final ModConfigSpec.BooleanValue packWaterFog;
@@ -1431,6 +1432,10 @@ public final class TremorConfig {
             hints = b.comment("Short hints over the hotbar the first time in a game one meets the hollow, a lair's raid and",
                             "its escape, for a player who has read nothing about the mod")
                     .translation(KEY + "effects.hints").define("hints", false);
+            seamHint = b.comment("The first time one stands 5 s at a membrane of flesh across a way in the hollow without",
+                            "cutting it, a hint in the air at its edge says what cuts it. It turns itself off once shown",
+                            "(or once one cuts a membrane); turn it on to see it again")
+                    .translation(KEY + "effects.seamHint").define("seamHint", true);
             skipButton = b.comment("Show the button of the key that skips the Depth's first frame (shown two seconds as the",
                             "skip becomes there, and while the key is held); off, the key still skips")
                     .translation(KEY + "effects.skipButton").define("skipButton", true);
