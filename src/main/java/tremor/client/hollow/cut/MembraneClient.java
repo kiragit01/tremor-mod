@@ -162,7 +162,7 @@ public final class MembraneClient {
             high = p.high();
             cells = p.cells();
             born = p.born();
-            stepped = (p.look() & Membrane.STEPPED) != 0;
+            stepped = oldLook(p);
             flesh = new Membrane(wide, high, cells, p.seed(), Mth.clamp(p.look() & ~Membrane.STEPPED, 0, Membrane.LOOKS - 1));
             int w = flesh.w, h = flesh.h, n = w * h;
             salt = (int) (p.seed() ^ p.seed() >>> 32);
@@ -258,7 +258,7 @@ public final class MembraneClient {
         boolean same(TremorMembranePayload p) {
             return corner.equals(p.corner()) && alongX == p.alongX() && wide == p.wide() && high == p.high()
                     && cells == p.cells() && born == p.born() && flesh.seed == p.seed()
-                    && flesh.look == (p.look() & ~Membrane.STEPPED) && stepped == ((p.look() & Membrane.STEPPED) != 0);
+                    && flesh.look == (p.look() & ~Membrane.STEPPED) && stepped == oldLook(p);
         }
 
         /** The smear on the rock round it ({@link WallSmear}, on its own cells and seed), once. */
@@ -986,5 +986,13 @@ public final class MembraneClient {
                     .setColor(colour).setUv(su, sv).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
                     .setNormal(nx, ny, nz);
         }
+    }
+
+    /**
+     * Whether {@code p} is drawn in the older look of slabs a texel square ({@link Membrane#STEPPED}): as the server
+     * says, or always with the experimental switch on (the owner, 2026-11-28: he likes both looks of the seam's wall).
+     */
+    static boolean oldLook(TremorMembranePayload p) {
+        return (p.look() & Membrane.STEPPED) != 0 || tremor.config.TremorConfig.CLIENT.seamOldLook.get();
     }
 }
