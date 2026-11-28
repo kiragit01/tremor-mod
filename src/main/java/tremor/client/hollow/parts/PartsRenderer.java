@@ -226,7 +226,9 @@ public final class PartsRenderer {
             double[] line = SurfacePath.line(faces, SurfacePath.point(face, cu, cv),
                     new double[]{geom.getDouble("ex"), geom.getDouble("ey"), geom.getDouble("ez")}, seed);
             if (!self) { // a knot has no cord of its own: its ear's runs to it
-                built.cord = Looks.cord(faces, line, built.cordFamily, seed, geom.contains("swell") ? geom.getDouble("swell") : 0.7);
+                BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+                built.cord = Looks.cord((x, y, z) -> level.getBlockState(at.set(x, y, z)).isSolidRender(level, at), faces, line,
+                        built.cordFamily, seed, geom.contains("swell") ? geom.getDouble("swell") : 0.7);
             }
             built.length = SurfacePath.length(line);
             if (kind == HollowPart.BUD) {
