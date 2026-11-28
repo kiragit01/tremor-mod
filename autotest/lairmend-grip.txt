@@ -51,7 +51,7 @@ cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 4 true
 cmd effect give @s minecraft:night_vision infinite 0 true
 cmd attribute @s minecraft:generic.knockback_resistance base set 1
-cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe{Enchantments:[{id:"minecraft:efficiency",lvl:5s}]}
 cmd tremor worldlair go
 wait 40
 hud on
@@ -167,7 +167,7 @@ hold attack 1
 wait 20
 hud on
 log --- finger 2 broken away by command
-cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe{Enchantments:[{id:"minecraft:efficiency",lvl:5s}]}
 cmd tremor worldlair skip 2
 wait 10
 log --- up a pillar (nobody at the grip): a small one feeds the stone claw back

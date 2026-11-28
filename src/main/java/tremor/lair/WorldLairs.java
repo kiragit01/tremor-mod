@@ -300,6 +300,15 @@ public final class WorldLairs {
      * grip has no blocks: its player's client tells where it struck a finger it draws as a hit at that finger's cell
      * ({@code tremor.client.lair.GripTouch}), within the reach a block has.
      */
+    /**
+     * As 1.21.1's {@code canInteractWithBlock(pos, 1.0)}: the eye within the block reach and one block more of the
+     * block's box (Forge's {@code canReach} measures to the block's middle).
+     */
+    private static boolean reaches(ServerPlayer player, BlockPos pos) {
+        double reach = player.getBlockReach() + 1.0;
+        return new net.minecraft.world.phys.AABB(pos).distanceToSqr(player.getEyePosition()) < reach * reach;
+    }
+
     private static void onLeftClickBlock(PlayerInteractEvent.LeftClickBlock event) {
         if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START
                 || !(event.getLevel() instanceof ServerLevel level) || !(event.getEntity() instanceof ServerPlayer player)) {
@@ -309,7 +318,7 @@ public final class WorldLairs {
         if (state.is(TremorBlocks.LAIR_HEART.get())) {
             touch(level, event.getPos(), player);
         } else if (state.is(TremorBlocks.LAIR_GRIP.get()) || gripCell(level, event.getPos())) {
-            if (player.canReach(event.getPos(), 1.0) && !strike(level, event.getPos(), player)) {
+            if (reaches(player, event.getPos()) && !strike(level, event.getPos(), player)) {
                 crumbleAt(level, event.getPos(), player);
             }
             event.setCanceled(true); // never broken as a block (a creative hand would)

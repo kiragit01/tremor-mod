@@ -26,7 +26,7 @@ cmd tremor trap fill 300 201 -900 5
 cmd tp @s 300.5 201.0 -898.5 180 50
 cmd gamemode survival
 cmd clear @s
-cmd give @s minecraft:diamond_pickaxe[minecraft:enchantments={levels:{"minecraft:silk_touch":1}}]
+cmd give @s minecraft:diamond_pickaxe{Enchantments:[{id:"minecraft:silk_touch",lvl:1s}]}
 wait 40
 log --- dug with Silk Touch
 lookat 300.5 201.5 -899.5

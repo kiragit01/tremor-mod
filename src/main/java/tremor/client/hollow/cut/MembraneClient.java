@@ -69,6 +69,8 @@ public final class MembraneClient {
     private static final double FAR = 48;
     /** The edge of a gap swells this far out of the sheet either way (texels); the sheet is half this thick either way. */
     private static final float SWELL = 1.6f, HALF = 0.5f;
+    /** The sheet itself is flat: its two faces lie this far either side of its middle (texels). */
+    private static final float FLAT = 0.03f;
     /**
      * A blow sends a ring out over the sheet from where it landed: this deep (texels) at first, this wide (texels to
      * either side of its crest), running this fast (texels a tick), gone after these ticks.
@@ -702,9 +704,11 @@ public final class MembraneClient {
                     float r = (float) Math.hypot(i % w + 0.5f - flesh.dentU(), i / w + 0.5f - flesh.dentV());
                     push = dent * Math.max(0, 1 - Math.abs(r - RING_RUNS * dentAge) / RING);
                 }
-                s.lo[i] = push - half;
-                s.hi[i] = push + half;
-                s.out[i] = before ? s.hi[i] : -s.lo[i];
+                // A flat sheet (the owner's look rule, 2026-11-28: no little cubes; pixels flat): its swelling and the
+                // ring of a blow are only painted on it, as the shade of a relief it no longer has.
+                s.lo[i] = -FLAT;
+                s.hi[i] = FLAT;
+                s.out[i] = before ? push + half : half - push;
             }
             // Where the light of this beat is along the web's strands.
             double beat = (time - lastBeat((long) Math.floor(time))) * BEAT_RUNS;
@@ -779,7 +783,7 @@ public final class MembraneClient {
             }
         }
 
-        /** The slab of texel (u, v): its two faces, and of its four sides what the slabs next to it leave bare. */
+        /** Texel (u, v) of the sheet: its two faces. */
         void slab(int i, int u, int v, int w, int h, int sprite, float tone, int light) {
             // The texel of the texture of the flesh for this texel of the sheet, each cell turned its own way.
             int turn = Membrane.hash(u / Membrane.PIXELS, v / Membrane.PIXELS, (int) s.flesh.seed);
@@ -797,31 +801,6 @@ public final class MembraneClient {
             // toward +through and -through
             quad(u, v, hi, u + 1, v, hi, u + 1, v + 1, hi, u, v + 1, hi, 0, su, sv, tone, light);
             quad(u, v, lo, u, v + 1, lo, u + 1, v + 1, lo, u + 1, v, lo, 1, su, sv, tone, light);
-            for (int side = 2; side < 6; side++) {
-                int nu = side == 2 ? u + 1 : side == 3 ? u - 1 : u, nv = side == 4 ? v + 1 : side == 5 ? v - 1 : v;
-                if (nu < 0 || nv < 0 || nu >= w || nv >= h || Float.isNaN(s.lo[nu + nv * w])) {
-                    side(side, u, v, lo, hi, su, sv, tone, light); // nothing next to it: all of this side
-                    continue;
-                }
-                // What of this side stands clear of the slab next to it: below its lower face, above its upper one.
-                float nlo = s.lo[nu + nv * w], nhi = s.hi[nu + nv * w];
-                if (nlo - lo > 0.02f) {
-                    side(side, u, v, lo, Math.min(hi, nlo), su, sv, tone, light);
-                }
-                if (hi - nhi > 0.02f) {
-                    side(side, u, v, Math.max(lo, nhi), hi, su, sv, tone, light);
-                }
-            }
-        }
-
-        /** One side of the slab of texel (u, v) from {@code a} to {@code b} through: 2 +along, 3 -along, 4 up, 5 down. */
-        void side(int side, int u, int v, float a, float b, float su, float sv, float tone, int light) {
-            switch (side) {
-                case 2 -> quad(u + 1, v, a, u + 1, v + 1, a, u + 1, v + 1, b, u + 1, v, b, 2, su, sv, tone, light);
-                case 3 -> quad(u, v, a, u, v, b, u, v + 1, b, u, v + 1, a, 3, su, sv, tone, light);
-                case 4 -> quad(u, v + 1, a, u, v + 1, b, u + 1, v + 1, b, u + 1, v + 1, a, 4, su, sv, tone, light);
-                default -> quad(u, v, a, u + 1, v, a, u + 1, v, b, u, v, b, 5, su, sv, tone, light);
-            }
         }
 
         /**

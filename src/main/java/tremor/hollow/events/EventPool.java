@@ -9,9 +9,9 @@ import java.util.function.Predicate;
 
 /**
  * The draw of a hollow's events (the draft the owner liked, 2026-11-27): as many as the marks give, plus one for each
- * heart over the first; a nightmare takes the hardest first, else the order is a shuffle; an event that needs a thing
- * of the player's is left out for one who carries nothing (the owner: «если у игрока нет никаких ресов то это событие
- * не проявляется»); one that finds no place gives way to the next. Each event at most once. Plain Java.
+ * heart over the first; a nightmare takes the hardest first, else the order is a shuffle; an event marked as needing a
+ * thing of the player's ({@link EventKind#needsItems}: none now, the plate comes up for empty pockets too) is left out
+ * for one who carries nothing; one that finds no place gives way to the next. Each event at most once. Plain Java.
  */
 public final class EventPool {
     /**
@@ -26,7 +26,8 @@ public final class EventPool {
             EventKind.KNOT,
             EventKind.TEETH,
             EventKind.GRIP,
-            EventKind.TWINS);
+            EventKind.TWINS,
+            EventKind.TRAP);
     /** The marks give an event each, up to this many. */
     public static final int MOST_BY_MARKS = 5;
 

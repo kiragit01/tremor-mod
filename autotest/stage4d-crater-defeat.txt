@@ -66,7 +66,7 @@ cmd give @s minecraft:torch 64
 cmd give @s minecraft:cobblestone 1280
 cmd item replace entity @s armor.chest with minecraft:iron_chestplate
 cmd item replace entity @s weapon.offhand with minecraft:shield
-cmd item replace entity @s armor.head with minecraft:iron_helmet[enchantments={levels:{"minecraft:vanishing_curse":1}}]
+cmd item replace entity @s armor.head with minecraft:iron_helmet{Enchantments:[{id:"minecraft:vanishing_curse",lvl:1s}]}
 cmd xp set @s 5 levels
 wait 10
 cmd tremor awaken
@@ -194,7 +194,7 @@ cmd give @s minecraft:torch 64
 cmd give @s minecraft:cobblestone 1280
 cmd item replace entity @s armor.chest with minecraft:iron_chestplate
 cmd item replace entity @s weapon.offhand with minecraft:shield
-cmd item replace entity @s armor.head with minecraft:iron_helmet[enchantments={levels:{"minecraft:vanishing_curse":1}}]
+cmd item replace entity @s armor.head with minecraft:iron_helmet{Enchantments:[{id:"minecraft:vanishing_curse",lvl:1s}]}
 wait 10
 cmd tremor awaken
 wait 220

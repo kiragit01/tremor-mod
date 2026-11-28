@@ -78,7 +78,7 @@ cmd effect give @s minecraft:night_vision infinite 0 true
 cmd gamemode survival
 cmd effect give @s minecraft:resistance infinite 4 true
 cmd attribute @s minecraft:generic.knockback_resistance base set 1
-cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe{Enchantments:[{id:"minecraft:efficiency",lvl:5s}]}
 cmd kill @e[type=item]
 cmd tp @s 650.5 52 636.5
 wait 10
