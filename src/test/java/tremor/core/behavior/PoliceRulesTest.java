@@ -177,4 +177,21 @@ class PoliceRulesTest {
             }
         }
     }
+
+    @Test
+    void drawnAFewTriesAtATimeTheyLieAsDrawnInOneGo() {
+        tremor.core.testing.ArrayVoxelGrid g = tremor.core.testing.ArrayVoxelGrid.cave(0, 5);
+        g.fill(-20, 1, 3, 20, 4, 20, true);
+        java.util.List<int[]> once = PoliceRules.scatter(g, 0.5, 2, 0.5, 20, 60, 2, new SplittableRandom(3), 600);
+        java.util.List<int[]> sliced = new java.util.ArrayList<>();
+        SplittableRandom random = new SplittableRandom(3);
+        for (int tries = 0; tries < 600; tries += 50) {
+            PoliceRules.scatter(g, 0.5, 2, 0.5, 20, 60, 2, random, 50, sliced);
+        }
+        assertTrue(once.size() > 20, "placed " + once.size());
+        assertTrue(once.size() == sliced.size(), once.size() + " against " + sliced.size());
+        for (int i = 0; i < once.size(); i++) {
+            assertTrue(java.util.Arrays.equals(once.get(i), sliced.get(i)), "the same faces in the same order");
+        }
+    }
 }
