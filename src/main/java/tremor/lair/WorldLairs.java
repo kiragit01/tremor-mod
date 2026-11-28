@@ -82,6 +82,8 @@ import tremor.network.TremorLairPayload;
 public final class WorldLairs {
     /** A lair is awake (its heart beats, the clients are told of it) while a player is this near any of it (blocks). */
     static final double ACTIVE = 64;
+    /** Its shape is worked out on a worker once a player is this much nearer than ACTIVE, and let go farther (blocks). */
+    static final double COMING = 32;
     /** A sleeper is out while a player is within this of its place, and goes once none is within that (blocks). */
     static final double SLEEPER_NEAR = 48, SLEEPER_FAR = 64;
     /** A lair's mouth forms this far from the player looked at (blocks across), and this many places are tried. */
@@ -157,6 +159,15 @@ public final class WorldLairs {
         int closed;
         /** Every cell the closing takes and the point of the way it closes at ({@link #closeOrder}). */
         Map<Long, Double> levels = Map.of();
+        /**
+         * The close order being worked out, none of it in one tick (once all of it in the node's take, 60 ms on the test
+         * bed): its flood's starts, from its shape alone, on a worker since the raid began; the flood through the
+         * world's blocks, a part a tick from the take; its order, on a worker. All of it is wanted only once the
+         * closing sets out, {@link tremor.core.lair.Closing#SET_OUT} after the take ({@link #order}).
+         */
+        java.util.concurrent.CompletableFuture<Starts> starts;
+        Flooding flooding;
+        java.util.concurrent.CompletableFuture<List<long[]>> ordering;
         /** The closing's longest tick so far (ns) and the most of its cells sliding or waiting at once. */
         long worst;
         int most;
@@ -206,8 +217,8 @@ public final class WorldLairs {
         final ServerLevel level;
         final Lair lair;
         final boolean force;
-        /** The chunks it reaches, and those of them it holds loaded itself. */
-        final List<net.minecraft.world.level.ChunkPos> chunks = new ArrayList<>(), held = new ArrayList<>();
+        /** The chunks it reaches, each held loaded by a ticket of its own ({@link #HOLD}). */
+        final List<net.minecraft.world.level.ChunkPos> chunks = new ArrayList<>();
         /**
          * Its cells once its chunks are in: its seal, its walls, then the air from the heart's cave outward, the mouth
          * last ({@link tremor.core.lair.LairCells}); and for each the part of the lair it stands by (as
@@ -226,6 +237,15 @@ public final class WorldLairs {
     }
 
     private static final List<Forming> FORMING = new ArrayList<>();
+    /**
+     * What holds a forming lair's chunks loaded: a ticket as forced chunks have (the same level), but not saved with the
+     * world, and loading them in the background. Forced chunks were saved: a lair half carved when the server stopped
+     * left its chunks forced for good (begun again, it found them forced already and never let them go), and forcing
+     * loaded each chunk there and then, in the tick, generated if it was new.
+     */
+    private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> HOLD =
+            net.minecraft.server.level.TicketType.create("tremor_lair",
+                    java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
     private static final Map<ResourceKey<Level>, Map<Integer, Live>> LIVE = new HashMap<>();
     /** When each player is next looked at for a lair to form near them (game time). */
     private static final Map<UUID, Long> NEXT_LOOK = new HashMap<>();
@@ -235,6 +255,16 @@ public final class WorldLairs {
 
     public static void register(IEventBus game) {
         game.addListener(WorldLairs::onServerTick);
+        // The whole tick, from the first thing in it to the last ({@code worldlair cost}): vanilla's own count of a
+        // tick (tick query) ends before ServerTickEvent.Post, so it never sees the lairs.
+        game.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ServerTickEvent.Pre.class,
+                event -> tickBegan = System.nanoTime());
+        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ServerTickEvent.Post.class, event -> {
+            long took = System.nanoTime() - tickBegan;
+            tickSum += took;
+            tickMost = Math.max(tickMost, took);
+            ticksCounted++;
+        });
         game.addListener(WorldLairs::onServerStopped);
         game.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload event) -> WAITING.removeIf(
                 w -> w.level == event.getLevel()));
@@ -326,12 +356,79 @@ public final class WorldLairs {
 
     // ---- the shape in the world ----
 
-    /** The shape of {@code lair}, worked out once from its seed and sizes. */
+    /**
+     * The shape of {@code lair}, from its seed and sizes: worked out now if it is not at hand (waited for if a worker is
+     * at it), kept while it is wanted ({@link #release}). A world's lairs each held theirs for good, all worked out in
+     * the first tick after loading (60 lairs: 549 ms, a megabyte or so each).
+     */
     static LairShape shape(Lair lair) {
         if (lair.shape == null) {
-            lair.shape = new LairShape(lair.seed, lair.chambers, lair.sleepers, lair.sentries, lair.caches);
+            lair.shape = lair.building != null ? lair.building.join()
+                    : new LairShape(lair.seed, lair.chambers, lair.sleepers, lair.sentries, lair.caches);
+            lair.building = null;
+            if (lair.outline == null) {
+                lair.outline = outline(lair.shape);
+                lair.outlined = true;
+            }
         }
         return lair.shape;
+    }
+
+    /** Whether {@code lair}'s shape is at hand without a wait. */
+    static boolean shaped(Lair lair) {
+        return lair.shape != null || lair.building != null && lair.building.isDone();
+    }
+
+    /** {@code lair}'s shape is worked out on a worker, unless it is at hand or being worked out. */
+    static void prepare(Lair lair) {
+        if (lair.shape == null && lair.building == null) {
+            long seed = lair.seed;
+            int chambers = lair.chambers, sleepers = lair.sleepers, sentries = lair.sentries, caches = lair.caches;
+            lair.building = java.util.concurrent.CompletableFuture.supplyAsync(
+                    () -> new LairShape(seed, chambers, sleepers, sentries, caches), net.minecraft.Util.backgroundExecutor());
+        }
+    }
+
+    /** Nobody wants {@code lair}'s shape now (nobody near, not forming): it goes, worked out again when wanted. */
+    static void release(Lair lair) {
+        if (lair.building != null && lair.building.isDone()) {
+            shape(lair); // its outline taken, if it had none
+        }
+        lair.shape = null;
+        lair.building = null;
+        lair.socket = null;
+    }
+
+    /** The numbers of a lair's outline ({@link Lair#outline}). */
+    static final int OUTLINE = 11;
+
+    /** {@code shape}'s outline ({@link Lair#outline}). */
+    static int[] outline(LairShape shape) {
+        return new int[]{shape.min[0], shape.min[1], shape.min[2], shape.max[0], shape.max[1], shape.max[2],
+                shape.heartAt[0], shape.heartAt[1], shape.heartAt[2], shape.heart.x, shape.heart.z};
+    }
+
+    /**
+     * {@code lair}'s outline, or null while it is being worked out (one kept before outlines were: a moment after
+     * loading, off the server's thread).
+     */
+    static int[] outline(Lair lair) {
+        if (lair.outline == null) {
+            if (shaped(lair)) {
+                shape(lair);
+            } else {
+                prepare(lair);
+            }
+        }
+        return lair.outline;
+    }
+
+    /** {@code lair}'s outline, worked out now if it is not known yet (for a rule that must hold this tick). */
+    static int[] outlineNow(Lair lair) {
+        if (lair.outline == null) {
+            shape(lair);
+        }
+        return lair.outline;
     }
 
     static BlockPos at(Lair lair, int x, int y, int z) {
@@ -339,14 +436,14 @@ public final class WorldLairs {
     }
 
     static BlockPos heart(Lair lair) {
-        int[] h = shape(lair).heartAt;
-        return at(lair, h[0], h[1], h[2]);
+        int[] o = outlineNow(lair);
+        return at(lair, o[6], o[7], o[8]);
     }
 
     /** The middle of the heart's cave {x, z}. */
     static double[] middle(Lair lair) {
-        LairShape shape = shape(lair);
-        return new double[]{lair.x + shape.heart.x + 0.5, lair.z + shape.heart.z + 0.5};
+        int[] o = outlineNow(lair);
+        return new double[]{lair.x + o[9] + 0.5, lair.z + o[10] + 0.5};
     }
 
     /** Where {@code x, y, z} (feet) is in {@code lair}: {@link LairShape#level} of it, the way within {@code reach}. */
@@ -364,10 +461,14 @@ public final class WorldLairs {
         return false;
     }
 
-    /** Whether {@code x, z} lies within {@code reach} blocks of the box the lair's air fills (across). */
-    static boolean about(Lair lair, LairShape shape, double x, double z, double reach) {
-        return x >= lair.x + shape.min[0] - reach && x <= lair.x + shape.max[0] + 1 + reach
-                && z >= lair.z + shape.min[2] - reach && z <= lair.z + shape.max[2] + 1 + reach;
+    /**
+     * Whether {@code x, z} lies within {@code reach} blocks of the box the lair's air fills (across); not while its
+     * outline is being worked out (a moment after loading one kept before outlines were).
+     */
+    static boolean about(Lair lair, double x, double z, double reach) {
+        int[] o = outline(lair);
+        return o != null && x >= lair.x + o[0] - reach && x <= lair.x + o[3] + 1 + reach
+                && z >= lair.z + o[2] - reach && z <= lair.z + o[5] + 1 + reach;
     }
 
     /** What a lair may carve or blacken: the ground's own stuff, never a thing built, held or flowing. */
@@ -419,10 +520,7 @@ public final class WorldLairs {
             for (int cz = (lair.z + shape.min[2] - 2) >> 4; cz <= (lair.z + shape.max[2] + 2) >> 4; cz++) {
                 net.minecraft.world.level.ChunkPos chunk = new net.minecraft.world.level.ChunkPos(cx, cz);
                 f.chunks.add(chunk);
-                if (!level.getForcedChunks().contains(chunk.toLong())) {
-                    level.setChunkForced(cx, cz, true);
-                    f.held.add(chunk);
-                }
+                level.getChunkSource().addRegionTicket(HOLD, chunk, 2, chunk);
             }
         }
         FORMING.add(f);
@@ -436,7 +534,8 @@ public final class WorldLairs {
         FORMING.removeIf(f -> {
             if (f.cells == null) {
                 for (net.minecraft.world.level.ChunkPos chunk : f.chunks) {
-                    if (!f.level.hasChunk(chunk.x, chunk.z)) {
+                    // Loaded whole (hasChunk only says its ticket is there: reading it then would load it in the tick).
+                    if (f.level.getChunkSource().getChunkNow(chunk.x, chunk.z) == null) {
                         if (++f.waited > CARVE_WAIT) {
                             drop(f, "its chunks did not come in");
                             return true;
@@ -752,10 +851,10 @@ public final class WorldLairs {
     }
 
     private static void letGo(Forming f) {
-        for (net.minecraft.world.level.ChunkPos chunk : f.held) {
-            f.level.setChunkForced(chunk.x, chunk.z, false);
+        for (net.minecraft.world.level.ChunkPos chunk : f.chunks) {
+            f.level.getChunkSource().removeRegionTicket(HOLD, chunk, 2, chunk);
         }
-        f.held.clear();
+        f.chunks.clear();
     }
 
     /** Whether a lair may take this block: not the unbreakable, not the mod's own (but its own oiled stone). */
@@ -799,7 +898,19 @@ public final class WorldLairs {
 
     // ---- the tick ----
 
+    /** The server's whole ticks and the lairs' own part of them since last asked ({@code /tremor worldlair cost}). */
+    private static long tickBegan, tickSum, tickMost, lairSum, lairMost;
+    private static int ticksCounted;
+
     private static void onServerTick(ServerTickEvent.Post event) {
+        long began = System.nanoTime();
+        tickLairs(event);
+        long took = System.nanoTime() - began;
+        lairSum += took;
+        lairMost = Math.max(lairMost, took);
+    }
+
+    private static void tickLairs(ServerTickEvent.Post event) {
         slides();
         forming();
         if (event.getServer().getTickCount() % 20 == 0) {
@@ -826,16 +937,29 @@ public final class WorldLairs {
                     }
                     continue;
                 }
-                LairShape shape = shape(lair);
-                boolean near = false;
+                if (outline(lair) == null) {
+                    continue; // one kept before outlines were: its shape being worked out on a worker, a moment
+                }
+                if (lair.outlined) {
+                    lair.outlined = false;
+                    data.setDirty(); // its outline kept from now on
+                }
+                boolean near = false, coming = false;
                 for (ServerPlayer player : level.players()) {
-                    near |= about(lair, shape, player.getX(), player.getZ(), ACTIVE);
+                    near |= about(lair, player.getX(), player.getZ(), ACTIVE);
+                    coming |= about(lair, player.getX(), player.getZ(), ACTIVE + COMING);
                 }
                 Live live = lives.get(lair.id);
                 near |= live != null && !live.ghosts.isEmpty(); // a script's test players keep it awake as players do
+                if (live == null && (near || coming)) {
+                    prepare(lair); // its shape worked out on a worker before anyone is near enough to wake it
+                }
                 if (near && live == null) {
+                    if (!shaped(lair)) {
+                        continue; // its shape a tick or two more on its worker (one come straight in by a teleport)
+                    }
                     live = new Live(level.dimension(), lair.id);
-                    live.shape(shape, lair.seed, RaidRules.moreFingers(lair.failed));
+                    live.shape(shape(lair), lair.seed, RaidRules.moreFingers(lair.failed));
                     live.phase = lair.spent ? Phase.SPENT : Phase.ASLEEP;
                     kept(level, lair, live);
                     lives.put(lair.id, live);
@@ -846,8 +970,12 @@ public final class WorldLairs {
                             && loaded(level, lair)) {
                         revive(level, lair);
                     }
+                    if (!coming && (lair.shape != null || lair.building != null)) {
+                        release(lair); // nobody near: worked out again when someone comes
+                    }
                     continue;
                 }
+                LairShape shape = live.shape;
                 if (!near) {
                     if (live.phase == Phase.LOOSE || live.phase == Phase.ESCAPE) {
                         // Everyone gone with its heart torn off and the lair not yet closing: it is spent (asleep
@@ -872,7 +1000,7 @@ public final class WorldLairs {
                 if (now % 20 == 0 && !lair.spent) {
                     // Whoever is in its ways has found it: the raid's hint opens, before its heart is touched.
                     for (ServerPlayer player : level.players()) {
-                        if (about(lair, shape, player.getX(), player.getZ(), 2)
+                        if (about(lair, player.getX(), player.getZ(), 2)
                                 && level(lair, shape, player.getX(), player.getY(), player.getZ(), 2) != Integer.MIN_VALUE) {
                             tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.LAIR, player);
                         }
@@ -1080,7 +1208,7 @@ public final class WorldLairs {
                 beats ? TrapRules.beatTicks(live.stage) : 0, (float) live.told, live.gripTold,
                 RaidRules.moreFingers(lair.failed), lair.spent && lair.won ? lair.wonAt : Long.MIN_VALUE);
         for (ServerPlayer player : level.players()) {
-            if (about(lair, live.shape, player.getX(), player.getZ(), STAIN_TRACK)) {
+            if (about(lair, player.getX(), player.getZ(), STAIN_TRACK)) {
                 PacketDistributor.sendToPlayer(player, stain);
                 PacketDistributor.sendToPlayer(player, heart);
             }
@@ -1110,6 +1238,7 @@ public final class WorldLairs {
     private static void onServerStopped(ServerStoppedEvent event) {
         LIVE.clear();
         NEXT_LOOK.clear();
+        STEPS.clear(); // their waits are in this world's game time: another world opened next would wait on them
         STAND_INS.clear();
         SLIDES.clear(); // those still waiting for their turn hold the old level
         WAITING.clear();
@@ -1161,6 +1290,10 @@ public final class WorldLairs {
         live.side = -1;
         live.nextBeat = now;
         live.stage = RaidRules.stage(0);
+        LairShape shape = live.shape;
+        long seed = lair.seed;
+        live.starts = java.util.concurrent.CompletableFuture.supplyAsync(() -> Starts.of(shape, seed),
+                net.minecraft.Util.backgroundExecutor()); // where its closing's flood starts, ready long before the take
         regrip(level, lair, live); // whole, whatever an earlier raid left of it
         tell(level, lair, live, now);
         BlockPos heart = heart(lair);
@@ -1842,9 +1975,9 @@ public final class WorldLairs {
         Grip.Finger finger = live.fingers.get(f);
         int[] low = finger.points().get(finger.points().size() - 1), mid = finger.points().get(finger.points().size() / 2);
         BlockPos foot = at(lair, low[0], low[1], low[2]);
-        BlockState under = level.getBlockState(foot.below());
-        BlockState stone = under.isCollisionShapeFullBlock(level, foot.below()) && natural(under) && !under.isAir() ? under
-                : (foot.getY() - 1 < 0 ? Blocks.DEEPSLATE : Blocks.STONE).defaultBlockState(); // its look, as the clients drew it
+        // Its look, as the clients draw it: the oil's black stone, dried (the owner, 2026-11-28: «вернуть щупальцам
+        // промасленным вид»); its break heard, its crumbs dropped (cobbled deepslate).
+        BlockState stone = TremorBlocks.OILED_STONE.get().defaultBlockState();
         level.playSound(null, foot, stone.getSoundType().getBreakSound(), SoundSource.BLOCKS, 1.0F, 0.7F);
         for (BlockPos at : List.of(foot, at(lair, mid[0], mid[1], mid[2]))) {
             Block.dropResources(stone, level, at);
@@ -1921,8 +2054,6 @@ public final class WorldLairs {
     /** What marks the node a lair let go: the lair's id, in the item's custom data. */
     static final String NODE_TAG = "tremor_lair";
 
-    /** Who was taken into the trial by a lair, and which (a win there still gives them the node). */
-    private static final Map<UUID, Integer> CAUGHT = new HashMap<>();
     /** Who a lair is putting into the trial this moment ({@link #taking}). */
     private static final Set<UUID> TAKING = new HashSet<>();
 
@@ -1934,8 +2065,13 @@ public final class WorldLairs {
         return TAKING.contains(player.getUUID());
     }
 
-    /** Who won the trial they were taken into by a lair: a node waits for them once they are home. */
-    private static final Set<UUID> REWARDED = new HashSet<>();
+    /**
+     * Who a lair put into the trial, and who won theirs and is owed its node once home: kept with the world, in the
+     * overworld's lair data ({@link WorldLairData#caught}, {@link WorldLairData#owed}).
+     */
+    private static WorldLairData trialData(net.minecraft.server.MinecraftServer server) {
+        return WorldLairData.get(server.overworld());
+    }
 
     /**
      * A block sliding in to close the tunnel: its display joins at {@code at} in its place in the wall ({@code start}:
@@ -2025,8 +2161,9 @@ public final class WorldLairs {
         live.phase = Phase.ESCAPE;
         live.escapeAt = now;
         long begun = System.nanoTime();
-        live.closeOrder = closeOrder(level, lair, live);
-        live.worst = System.nanoTime() - begun; // its flood worked out, at the take
+        flood(lair, live); // its order worked out over the next ticks, before it sets out (finale)
+        floodOn(level, lair, live);
+        live.worst = System.nanoTime() - begun; // its flood's first part, at the take
         live.most = 0;
         java.util.Arrays.fill(live.laid, 0);
         live.carrierOut = live.carrierTaken = false;
@@ -2393,9 +2530,13 @@ public final class WorldLairs {
         ServerLevel[] level = new ServerLevel[1];
         Live live = heldBy(level, player);
         if (live == null) {
+            // The raid they died in: of two raids on at once, the first found was taken, and a death in the other's
+            // lair kept its things.
             level[0] = player.serverLevel();
-            live = LIVE.getOrDefault(level[0].dimension(), Map.of()).values().stream().filter(l -> l.phase == Phase.RAID
-                    && lair(level[0], l.id) != null).findFirst().orElse(null);
+            live = LIVE.getOrDefault(level[0].dimension(), Map.of()).values().stream().filter(l -> {
+                Lair at = l.phase == Phase.RAID ? lair(level[0], l.id) : null;
+                return at != null && reach(at, shape(at), 16, 8).contains(player.getX(), player.getY(), player.getZ());
+            }).findFirst().orElse(null);
         }
         Lair lair = live == null ? null : lair(level[0], live.id);
         if (lair == null || player.level() != level[0]
@@ -2420,6 +2561,11 @@ public final class WorldLairs {
      * caves and up the descent; caught, the trial takes them; out at the top, they have it.
      */
     private static void finale(ServerLevel level, Lair lair, Live live, long now) {
+        if (live.phase == Phase.ESCAPE && live.flooding != null) {
+            long begun = System.nanoTime();
+            floodOn(level, lair, live); // nobody is caught meanwhile: the front stands still till it sets out
+            live.worst = Math.max(live.worst, System.nanoTime() - begun);
+        }
         if (live.phase == Phase.ESCAPE && (live.carrierOut || live.carrierTaken)) {
             others(level, lair, live, now, null);
             return;
@@ -2618,78 +2764,72 @@ public final class WorldLairs {
      * them flooded from them a block a point; the points also kept by cell ({@link Live#levels}): a player is taken as
      * the front passes the cell they stand in. Beyond the heart's cave the cells by the walls come before their points,
      * the walls squeezing in ahead of the front ({@link tremor.core.lair.Closing#layers}). What the mouth cut out of the
-     * air over the ground stays air.
+     * air over the ground stays air. Worked out over the ticks from the node's take ({@link Live#flooding}); whatever
+     * of it is not through yet is done now.
      */
-    static List<long[]> closeOrder(ServerLevel level, Lair lair, Live live) {
+    static List<long[]> order(ServerLevel level, Lair lair, Live live) {
+        if (live.closeOrder == null && live.flooding == null && live.ordering == null) {
+            flood(lair, live);
+        }
+        Flooding flooding = live.flooding;
+        if (flooding != null) {
+            flooding.run(level, lair, live.shape, Long.MAX_VALUE);
+            flooded(lair, live, flooding);
+        }
+        if (live.ordering != null) {
+            live.closeOrder = live.ordering.join();
+            live.ordering = null;
+        }
+        return live.closeOrder;
+    }
+
+    /** The closing's flood begins from its starts (worked out since the raid began, or now). */
+    private static void flood(Lair lair, Live live) {
+        Starts starts = live.starts != null ? live.starts.join() : Starts.of(live.shape, lair.seed);
+        live.starts = null; // its queue is the flood's now
+        live.flooding = new Flooding(lair, live.shape, starts);
+        live.levels = Map.of(); // not an earlier closing's (a lair lost and come alive again) while this one floods
+    }
+
+    /** The flood goes on a part a tick ({@link #FLOOD_NANOS}) till it is through; then its order is worked out on a worker. */
+    private static void floodOn(ServerLevel level, Lair lair, Live live) {
+        Flooding flooding = live.flooding;
+        if (flooding != null && flooding.run(level, lair, live.shape, FLOOD_NANOS)) {
+            flooded(lair, live, flooding);
+        }
+    }
+
+    /** The closing's flood is given so long a tick (ns): through in some ten ticks, well before the closing sets out. */
+    static final long FLOOD_NANOS = 2_000_000;
+
+    /**
+     * The flood is through: the points kept by cell (a cell of its own it did not reach, shut off by something in the
+     * way, at its own point), and the order worked out from them on a worker, its shape alone.
+     */
+    private static void flooded(Lair lair, Live live, Flooding flooding) {
         LairShape shape = live.shape;
-        // Where each cell closes (a point of the way): the heart's cave squeezing in, the way's own cells at their points.
-        Map<Long, Double> squeeze = tremor.core.lair.Closing.squeeze(shape, lair.seed), at = new HashMap<>(squeeze);
-        java.util.PriorityQueue<Flood> flood = new java.util.PriorityQueue<>((a, b) -> Double.compare(a.at, b.at));
-        for (Map.Entry<Long, Double> e : at.entrySet()) {
-            flood.add(new Flood(e.getValue(), e.getKey()));
-        }
-        for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
-            int[] c = LairShape.cell(e.getKey());
-            int i = e.getValue();
-            if (i >= 0 && c[1] < 0 && (near(shape, i, c) || near(shape, i + 1, c))) {
-                at.put(e.getKey(), (double) i);
-                flood.add(new Flood(i, e.getKey()));
-            }
-        }
-        // ...and everything else open that joins them, as it floods out from them a block a point: the lair's pockets
-        // and nooks, its bowl, the world's caves it cut into, what the player dug (the owner, 2026-11-21: it builds up
-        // every place it is in). Within its box and MARGIN round it, under the mouth's level, never out under the sky:
-        // a big cave beyond is plugged off there, as thick as the margin.
-        int x0 = lair.x + shape.min[0] - MARGIN + 4, x1 = lair.x + shape.max[0] + MARGIN - 4,
-                y0 = lair.y + shape.min[1] - MARGIN + 4, z0 = lair.z + shape.min[2] - MARGIN + 4,
-                z1 = lair.z + shape.max[2] + MARGIN - 4; // MARGIN - 4 plus a column's own 0 to 7: ragged about MARGIN
-        Map<Long, Double> done = new HashMap<>();
-        java.util.Set<Long> open = new java.util.HashSet<>();
-        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
-        while (!flood.isEmpty()) {
-            Flood head = flood.poll();
-            long key = head.cell;
-            if (done.containsKey(key)) {
-                continue;
-            }
-            done.put(key, head.at);
-            int[] c = LairShape.cell(key);
-            if (!fillable(level.getBlockState(pos.set(lair.x + c[0], lair.y + c[1], lair.z + c[2])))) {
-                continue; // laid already, or blocked: the flood goes on round it
-            }
-            open.add(key);
-            for (int[] d : sides) {
-                int nx = c[0] + d[0], ny = c[1] + d[1], nz = c[2] + d[2];
-                long n = LairShape.key(nx, ny, nz);
-                if (done.containsKey(n) || ny >= 0) {
-                    continue;
-                }
-                pos.set(lair.x + nx, lair.y + ny, lair.z + nz);
-                boolean own = shape.air.containsKey(n);
-                // The world's own air only, never its water or lava (a lake under the sky was walled flat to its
-                // surface), and plugged off at a ragged reach, not a box's plane (the owner, 2026-11-24).
-                int rag = (int) (LairShape.key(nx, 0, nz) * 0x9E3779B97F4A7C15L >>> 61); // 0..7, a column's own
-                if (own || pos.getX() >= x0 - rag && pos.getX() <= x1 + rag && pos.getY() >= y0 - rag
-                        && pos.getZ() >= z0 - rag && pos.getZ() <= z1 + rag && level.isLoaded(pos)
-                        && level.getBlockState(pos).isAir() && !level.canSeeSky(pos)) {
-                    flood.add(new Flood(head.at + 1, n));
-                }
-            }
-        }
-        // A cell of its own the flood did not reach (shut off by something in the way) closes at its own point.
         for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
             if (LairShape.cell(e.getKey())[1] < 0 && e.getValue() >= 0) {
-                done.putIfAbsent(e.getKey(), (double) e.getValue());
+                flooding.done.putIfAbsent(e.getKey(), (double) e.getValue());
             }
         }
-        live.levels = done; // a player is caught as the front passes their cell's point, as before
-        // The walls squeeze in on the way (the owner, 2026-11-24/26: «Стены чтобы сжимались а не лавина»): the cells by
-        // them close before the front, its middle as it passes, a big hall's deep middle as the avalanche; a wall here
-        // is whatever it does not take open (rock, and the edge of what it takes: a big cave's plug, the sky over a shaft).
-        Map<Long, Double> closes = new HashMap<>(done);
+        live.levels = flooding.done; // a player is caught as the front passes their cell's point, as before
+        live.flooding = null;
+        live.ordering = java.util.concurrent.CompletableFuture.supplyAsync(() -> order(lair, shape, flooding),
+                net.minecraft.Util.backgroundExecutor());
+    }
+
+    /**
+     * The order of the cells the flood came to (no blocks read: off the server's thread). The walls squeeze in on the
+     * way (the owner, 2026-11-24/26: «Стены чтобы сжимались а не лавина»): the cells by them close before the front,
+     * its middle as it passes, a big hall's deep middle as the avalanche; a wall here is whatever it does not take open
+     * (rock, and the edge of what it takes: a big cave's plug, the sky over a shaft).
+     */
+    private static List<long[]> order(Lair lair, LairShape shape, Flooding flooding) {
+        Map<Long, Double> done = flooding.done, closes = new HashMap<>(done);
         long begun = System.nanoTime();
-        java.util.Set<Long> slow = tremor.core.lair.Closing.layers(closes, open, squeeze.keySet(), lair.seed);
+        java.util.Set<Long> slow = tremor.core.lair.Closing.layers(closes, flooding.open, flooding.squeeze.keySet(),
+                lair.seed);
         double took = (System.nanoTime() - begun) / 1e6;
         List<long[]> order = new ArrayList<>(done.size());
         int layered = 0;
@@ -2702,9 +2842,97 @@ public final class WorldLairs {
         Tremor.LOGGER.info("Lair #{}: its closing takes {} cells, {} of them not its own (its pockets' and bowl's are its "
                 + "own), {} of its heart's cave; {} squeeze in from the walls ahead of its front, {} of them pushing out "
                 + "early and slowly (the squeeze worked out in {} ms)", lair.id, order.size(), order.size()
-                - shape.air.keySet().stream().filter(done::containsKey).count(), squeeze.size(), layered, slow.size(),
-                String.format(Locale.ROOT, "%.1f", took));
+                - shape.air.keySet().stream().filter(done::containsKey).count(), flooding.squeeze.size(), layered,
+                slow.size(), String.format(Locale.ROOT, "%.1f", took));
         return order;
+    }
+
+    /**
+     * Where the closing's flood starts, from the lair's shape alone: where each cell closes (a point of the way), the
+     * heart's cave squeezing in ({@code squeeze}), the way's own cells at their points; in its queue.
+     */
+    record Starts(Map<Long, Double> squeeze, java.util.PriorityQueue<Flood> flood) {
+        static Starts of(LairShape shape, long seed) {
+            Map<Long, Double> squeeze = tremor.core.lair.Closing.squeeze(shape, seed), at = new HashMap<>(squeeze);
+            java.util.PriorityQueue<Flood> flood = new java.util.PriorityQueue<>((a, b) -> Double.compare(a.at, b.at));
+            for (Map.Entry<Long, Double> e : at.entrySet()) {
+                flood.add(new Flood(e.getValue(), e.getKey()));
+            }
+            for (Map.Entry<Long, Integer> e : shape.air.entrySet()) {
+                int[] c = LairShape.cell(e.getKey());
+                int i = e.getValue();
+                if (i >= 0 && c[1] < 0 && (near(shape, i, c) || near(shape, i + 1, c))) {
+                    flood.add(new Flood(i, e.getKey()));
+                }
+            }
+            return new Starts(squeeze, flood);
+        }
+    }
+
+    /**
+     * The closing's flood from its starts through everything else open that joins them, a block a point: the lair's
+     * pockets and nooks, its bowl, the world's caves it cut into, what the player dug (the owner, 2026-11-21: it builds
+     * up every place it is in). Within its box and MARGIN round it, under the mouth's level, never out under the sky: a
+     * big cave beyond is plugged off there, as thick as the margin. Each cell's point as it comes to it, the open ones
+     * kept apart (the layers squeeze those in).
+     */
+    static final class Flooding {
+        final Map<Long, Double> squeeze, done = new HashMap<>();
+        final java.util.Set<Long> open = new java.util.HashSet<>();
+        final java.util.PriorityQueue<Flood> flood;
+        final int x0, x1, y0, z0, z1;
+        final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+
+        Flooding(Lair lair, LairShape shape, Starts starts) {
+            squeeze = starts.squeeze();
+            flood = starts.flood();
+            x0 = lair.x + shape.min[0] - MARGIN + 4;
+            x1 = lair.x + shape.max[0] + MARGIN - 4;
+            y0 = lair.y + shape.min[1] - MARGIN + 4;
+            z0 = lair.z + shape.min[2] - MARGIN + 4;
+            z1 = lair.z + shape.max[2] + MARGIN - 4; // MARGIN - 4 plus a column's own 0 to 7: ragged about MARGIN
+        }
+
+        /** Floods on for about {@code nanos} at most; whether it is through. */
+        boolean run(ServerLevel level, Lair lair, LairShape shape, long nanos) {
+            long began = System.nanoTime();
+            for (int n = 1; !flood.isEmpty(); n++) {
+                if ((n & 63) == 0 && System.nanoTime() - began > nanos) {
+                    return false;
+                }
+                Flood head = flood.poll();
+                long key = head.cell;
+                if (done.containsKey(key)) {
+                    continue;
+                }
+                done.put(key, head.at);
+                int[] c = LairShape.cell(key);
+                if (!fillable(level.getBlockState(pos.set(lair.x + c[0], lair.y + c[1], lair.z + c[2])))) {
+                    continue; // laid already, or blocked: the flood goes on round it
+                }
+                open.add(key);
+                for (int[] d : SIDES) {
+                    int nx = c[0] + d[0], ny = c[1] + d[1], nz = c[2] + d[2];
+                    long next = LairShape.key(nx, ny, nz);
+                    if (done.containsKey(next) || ny >= 0) {
+                        continue;
+                    }
+                    pos.set(lair.x + nx, lair.y + ny, lair.z + nz);
+                    boolean own = shape.air.containsKey(next);
+                    // The world's own air only, never its water or lava (a lake under the sky was walled flat to its
+                    // surface), and plugged off at a ragged reach, not a box's plane (the owner, 2026-11-24).
+                    int rag = (int) (LairShape.key(nx, 0, nz) * 0x9E3779B97F4A7C15L >>> 61); // 0..7, a column's own
+                    if (own || pos.getX() >= x0 - rag && pos.getX() <= x1 + rag && pos.getY() >= y0 - rag
+                            && pos.getZ() >= z0 - rag && pos.getZ() <= z1 + rag && level.isLoaded(pos)
+                            && level.getBlockState(pos).isAir() && !level.canSeeSky(pos)) {
+                        flood.add(new Flood(head.at + 1, next));
+                    }
+                }
+            }
+            return true;
+        }
+
+        private static final int[][] SIDES = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     }
 
     /** A cell the closing's flood has come to (packed as {@link LairShape#key}), and the point it closes at. */
@@ -2731,6 +2959,7 @@ public final class WorldLairs {
      * {@code most} in a tick (the front waits for them: in a cave it comes on slower).
      */
     static void close(ServerLevel level, Lair lair, Live live, long now, int most) {
+        order(level, lair, live); // through by now, as a rule
         int n = 0;
         while (live.closed < live.closeOrder.size() && live.closeOrder.get(live.closed)[1] < live.front * SUB) {
             if (n >= most) {
@@ -2996,9 +3225,12 @@ public final class WorldLairs {
         boolean taken = tremor.wasteland.Wasteland.enter(player, null, true);
         TAKING.remove(player.getUUID());
         if (taken) {
-            CAUGHT.put(player.getUUID(), lair.id);
-            Tremor.LOGGER.info("Lair #{}: {} is caught ({}); the trial takes them", lair.id,
-                    player.getGameProfile().getName(), why);
+            // Only the one who carried the node gets it on a win (the owner, 2026-11-28: «Только нёсшему»).
+            WorldLairData data = trialData(level.getServer());
+            data.claims.caught(player.getUUID(), lair.id, had);
+            data.setDirty();
+            Tremor.LOGGER.info("Lair #{}: {} is caught ({}){}; the trial takes them", lair.id,
+                    player.getGameProfile().getName(), why, had ? " with the node" : ", the node not on them");
             status(level, "worldlair: CAUGHT");
         } else {
             if (had) {
@@ -3017,8 +3249,9 @@ public final class WorldLairs {
      * the place is spent and cleansed of tremors for a long while.
      */
     static void over(ServerLevel level, Lair lair, Live live, long now, String why, boolean shut) {
-        if (live.closeOrder == null) {
-            live.closeOrder = closeOrder(level, lair, live);
+        boolean taken = live.closeOrder != null || live.flooding != null || live.ordering != null;
+        order(level, lair, live); // the rest of it now, if the node was taken a moment ago; all of it, if never
+        if (!taken) {
             live.front = live.shape.foot;
         }
         if (!shut) {
@@ -3077,28 +3310,57 @@ public final class WorldLairs {
         }
     }
 
-    /** The run of {@code player} in the trial is over: taken there by a lair and {@code won}, a node waits for them. */
+    /**
+     * The run of {@code player} in the trial is over: taken there by a lair carrying its node and {@code won}, a node
+     * waits for them ({@link tremor.core.lair.LairClaims}).
+     */
     public static void trialOver(ServerPlayer player, boolean won) {
-        Integer id = CAUGHT.remove(player.getUUID());
-        if (id != null && won) {
-            REWARDED.add(player.getUUID());
-            Tremor.LOGGER.info("Lair #{}: {} won the trial it took them into: the node is theirs", id,
-                    player.getGameProfile().getName());
+        WorldLairData data = trialData(player.server);
+        tremor.core.lair.LairClaims.Claim claim = data.claims.over(player.getUUID(), won);
+        if (claim != null) {
+            data.setDirty();
+        }
+        if (claim != null && won) {
+            Tremor.LOGGER.info(claim.carried() ? "Lair #{}: {} won the trial it took them into: the node is theirs"
+                    : "Lair #{}: {} won the trial it took them into, but did not carry its node: nothing owed",
+                    claim.lair(), player.getGameProfile().getName());
         }
     }
 
-    /** Each winner, once home (out of the trial, alive), gets the node. */
+    /**
+     * Each winner, once home (out of the trial, alive), gets the node. One a lair put into the trial who is home again
+     * with no win told (their run ended otherwise: a death, a logout, a restart, none of which tells the run's end) is
+     * no longer owed anything: kept with the world, such a claim would have given the node at the end of some later
+     * trial of theirs.
+     */
     private static void reward(net.minecraft.server.MinecraftServer server) {
-        REWARDED.removeIf(id -> {
+        WorldLairData data = trialData(server);
+        boolean changed = data.claims.owed().removeIf(id -> {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
-            if (player == null || !player.isAlive() || tremor.wasteland.Wasteland.is(player.level())
-                    || tremor.depth.Depth.is(player.level())) {
+            if (player == null || !player.isAlive() || inTrial(player)) {
                 return false;
             }
             player.getInventory().placeItemBackInInventory(tremor.block.NodeBlock.item(0));
             Tremor.LOGGER.info("World lairs: {} is home and has the node", player.getGameProfile().getName());
             return true;
         });
+        changed |= data.claims.claims().entrySet().removeIf(e -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(e.getKey());
+            if (player == null || inTrial(player) || tremor.depth.TrialRuns.of(player) != null) {
+                return false;
+            }
+            Tremor.LOGGER.info("Lair #{}: {} is home with no win of the trial it took them into: nothing owed",
+                    e.getValue().lair(), player.getGameProfile().getName());
+            return true;
+        });
+        if (changed) {
+            data.setDirty();
+        }
+    }
+
+    /** Whether {@code player} is in the trial's places (the wasteland, the belly's shore, the Depth). */
+    private static boolean inTrial(ServerPlayer player) {
+        return tremor.wasteland.Wasteland.is(player.level()) || tremor.depth.Depth.is(player.level());
     }
 
     /**
@@ -3160,7 +3422,7 @@ public final class WorldLairs {
     public static boolean raiding(ServerLevel level, double x, double z) {
         for (Live live : LIVE.getOrDefault(level.dimension(), Map.of()).values()) {
             Lair lair = raids(live) ? lair(level, live.id) : null;
-            if (lair != null && about(lair, live.shape, x, z, RAID_CALM)) {
+            if (lair != null && about(lair, x, z, RAID_CALM)) {
                 return true;
             }
         }
@@ -3392,7 +3654,7 @@ public final class WorldLairs {
         for (Live live : lives.values()) {
             Lair lair = lair(level, live.id);
             if (lair != null && live.phase == Phase.ASLEEP && !(live.sleepers.isEmpty() && live.sentries.isEmpty())
-                    && about(lair, live.shape, pos.x, pos.z, 16) && pos.y <= lair.y + 16) {
+                    && about(lair, pos.x, pos.z, 16) && pos.y <= lair.y + 16) {
                 return true;
             }
         }
@@ -3654,7 +3916,88 @@ public final class WorldLairs {
                                 .executes(ctx -> standIn(ctx, true))
                                 .then(Commands.literal("die").executes(ctx -> standIn(ctx, false)))))
                 .then(Commands.literal("list").executes(WorldLairs::list))
+                .then(Commands.literal("cost").executes(WorldLairs::cost))
+                .then(Commands.literal("heap").executes(WorldLairs::heap))
+                .then(Commands.literal("fake").then(Commands.argument("n", IntegerArgumentType.integer(1, 500))
+                        .executes(ctx -> fake(ctx, IntegerArgumentType.getInteger(ctx, "n"), false))
+                        .then(Commands.literal("old").executes(ctx -> fake(ctx, IntegerArgumentType.getInteger(ctx, "n"), true)))))
+                .then(Commands.literal("trialover")
+                        // For tests: the trial the player is in ends now as won or lost, as the Depth tells it.
+                        .then(Commands.literal("won").executes(ctx -> trialOverCommand(ctx, true)))
+                        .then(Commands.literal("lost").executes(ctx -> trialOverCommand(ctx, false))))
                 .then(Commands.literal("clear").executes(WorldLairs::clear));
+    }
+
+    /** {@code worldlair trialover won|lost}: the lairs told the player's trial is over, as the Depth tells them; what is owed. */
+    private static int trialOverCommand(CommandContext<CommandSourceStack> ctx, boolean won)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = ctx.getSource().getPlayerOrException();
+        trialOver(player, won);
+        WorldLairData data = trialData(player.server);
+        String text = "Trial over (" + (won ? "won" : "lost") + "): " + data.claims.claims().size() + " caught by lairs, "
+                + data.claims.owed().size() + " owed a node" + (data.claims.owes(player.getUUID()) ? ", "
+                + player.getGameProfile().getName() + " among them" : "");
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
+    }
+
+    /** {@code worldlair heap}, for measurements: the heap in use after a collection, and the lairs' shapes held. */
+    private static int heap(CommandContext<CommandSourceStack> ctx) {
+        for (int i = 0; i < 3; i++) {
+            System.gc();
+        }
+        Runtime runtime = Runtime.getRuntime();
+        int lairs = 0, shapes = 0;
+        for (ServerLevel level : ctx.getSource().getServer().getAllLevels()) {
+            for (Lair lair : WorldLairData.get(level).lairs()) {
+                lairs++;
+                shapes += lair.shape != null ? 1 : 0;
+            }
+        }
+        String text = String.format(Locale.ROOT, "Heap %.1f MB in use after a collection; %d lairs, %d shapes held",
+                (runtime.totalMemory() - runtime.freeMemory()) / 1048576.0, lairs, shapes);
+        Tremor.LOGGER.info(text);
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return shapes;
+    }
+
+    /**
+     * {@code worldlair fake <n> [old]}, for measurements: n lairs kept as formed far out east (a thousand blocks apart
+     * from x 20000, nothing carved), each of its own seed, as a world with many adopted lairs keeps them; {@code old}:
+     * kept without their outlines, as before outlines were.
+     */
+    private static int fake(CommandContext<CommandSourceStack> ctx, int n, boolean old) {
+        ServerLevel level = ctx.getSource().getLevel();
+        WorldLairData data = WorldLairData.get(level);
+        WorldLairConfig config = TremorConfig.COMMON.worldLair;
+        for (int i = 0; i < n; i++) {
+            long seed = SeedMix.of(0xFA4E, i);
+            LairShape shape = new LairShape(seed, config.chambers.get(), config.sleepers.get(), config.sentries.get(),
+                    config.caches.get());
+            Lair lair = data.add(20000 + 1000 * i, 100, 20000, seed, shape, config.chambers.get(), config.sleepers.get(),
+                    config.sentries.get(), config.caches.get(), level.getGameTime());
+            lair.formed = true;
+            lair.shape = null; // as one loaded from the world: nothing worked out yet
+            if (old) {
+                lair.outline = null; // as one kept before outlines were
+            }
+        }
+        data.setDirty();
+        ctx.getSource().sendSuccess(() -> Component.literal("Kept " + n + " lairs far out east"), false);
+        return n;
+    }
+
+    /** The server's whole ticks and the lairs' part of them since last asked, for measurements; counted anew. */
+    private static int cost(CommandContext<CommandSourceStack> ctx) {
+        int n = Math.max(1, ticksCounted);
+        String text = String.format(Locale.ROOT, "Server ticks %d: whole %.2f ms mean, %.2f ms longest; the lairs' part "
+                + "%.2f ms mean, %.2f ms longest", ticksCounted, tickSum / 1e6 / n, tickMost / 1e6, lairSum / 1e6 / n,
+                lairMost / 1e6);
+        tickSum = tickMost = lairSum = lairMost = 0;
+        ticksCounted = 0;
+        Tremor.LOGGER.info(text);
+        ctx.getSource().sendSuccess(() -> Component.literal(text), false);
+        return 1;
     }
 
     /** A lair near the player: forced into whatever ground is there, or ({@code natural}) only as one forms by itself. */
@@ -4067,7 +4410,8 @@ public final class WorldLairs {
             slide.shown().discard();
             return true;
         });
-        WAITING.clear();
+        // Its own cells only: clearing them all left another lair closing meanwhile with holes in its closing.
+        WAITING.removeIf(w -> w.level == level && box.contains(net.minecraft.world.phys.Vec3.atCenterOf(w.pos)));
         int[][] sides = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
         for (Map.Entry<Long, Integer> e : live.shape.air.entrySet()) {
             int[] c = LairShape.cell(e.getKey());
@@ -4092,6 +4436,9 @@ public final class WorldLairs {
         live.wave = 0;
         live.node = null;
         live.closeOrder = null;
+        live.starts = null;
+        live.flooding = null;
+        live.ordering = null; // one still being worked out is let be
         live.closed = 0;
         live.overAt = 0;
         live.stage = 0;
@@ -4157,9 +4504,9 @@ public final class WorldLairs {
 
     /** Whether every chunk of the lair is in (a lair is put back only whole, all at once). */
     static boolean loaded(ServerLevel level, Lair lair) {
-        LairShape shape = shape(lair);
-        for (int cx = (lair.x + shape.min[0] - 2) >> 4; cx <= (lair.x + shape.max[0] + 2) >> 4; cx++) {
-            for (int cz = (lair.z + shape.min[2] - 2) >> 4; cz <= (lair.z + shape.max[2] + 2) >> 4; cz++) {
+        int[] o = outlineNow(lair);
+        for (int cx = (lair.x + o[0] - 2) >> 4; cx <= (lair.x + o[3] + 2) >> 4; cx++) {
+            for (int cz = (lair.z + o[2] - 2) >> 4; cz <= (lair.z + o[5] + 2) >> 4; cz++) {
                 if (!level.hasChunk(cx, cz)) {
                     return false;
                 }

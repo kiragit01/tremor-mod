@@ -56,8 +56,22 @@ public final class WorldLairData extends SavedData {
          */
         boolean gripRead;
         long since;
-        /** Its shape, worked out once from the above ({@link WorldLairs#shape}). */
+        /**
+         * What is asked of it while nobody is near, out of its shape ({@link WorldLairs#outline}): the box of its air
+         * (min x, y, z, max x, y, z, from its mouth), its heart's cell (x, y, z) and its heart cave's middle column
+         * (x, z). Kept with it, so its shape is worked out only when someone comes near; null in one kept before (worked
+         * out once, off the server's thread, then kept).
+         */
+        int[] outline;
+        /** Its outline was worked out since it was last saved. */
+        transient boolean outlined;
+        /**
+         * Its shape, worked out from the above while it is wanted ({@link WorldLairs#shape}: let go once nobody is near),
+         * being worked out on a worker ({@link WorldLairs#prepare}), and its socket's blocks (LairMend).
+         */
         transient tremor.core.lair.LairShape shape;
+        transient java.util.concurrent.CompletableFuture<tremor.core.lair.LairShape> building;
+        transient java.util.Set<Long> socket;
 
         /** How far {@code px, pz} is from its mouth (blocks, across). */
         double distance(double px, double pz) {
@@ -67,6 +81,13 @@ public final class WorldLairData extends SavedData {
 
     private final List<Lair> lairs = new ArrayList<>();
     private int lastId;
+    /**
+     * Who a lair of this world put into the trial (which lair, carrying its node or not), and who won theirs carrying it
+     * and is owed the node once home ({@code WorldLairs#trialOver}, {@code WorldLairs#reward}): kept with the world, so
+     * a restart between the win and coming home keeps the node owed, and another world opened in the same game never
+     * sees them. The overworld's data holds them.
+     */
+    final tremor.core.lair.LairClaims claims = new tremor.core.lair.LairClaims();
 
     static WorldLairData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(FACTORY, NAME);
@@ -90,6 +111,7 @@ public final class WorldLairData extends SavedData {
         lair.sentries = sentries;
         lair.caches = caches;
         lair.since = now;
+        lair.outline = WorldLairs.outline(shape);
         lair.gripRead = true;
         lair.wonKnown = true;
         lairs.add(lair);
@@ -121,12 +143,27 @@ public final class WorldLairData extends SavedData {
             t.putInt("gone", l.gone);
             t.putInt("crumbled", l.crumbled);
             t.putBoolean("gripRead", l.gripRead);
+            if (l.outline != null) {
+                t.putIntArray("outline", l.outline);
+            }
             if (l.wonKnown) {
                 t.putBoolean("won", l.won);
             }
             list.add(t);
         }
         tag.put("lairs", list);
+        ListTag taken = new ListTag();
+        claims.claims().forEach((player, claim) -> {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("player", player);
+            t.putInt("lair", claim.lair());
+            t.putBoolean("carried", claim.carried());
+            taken.add(t);
+        });
+        tag.put("caught", taken);
+        ListTag due = new ListTag();
+        claims.owed().forEach(player -> due.add(net.minecraft.nbt.NbtUtils.createUUID(player)));
+        tag.put("owed", due);
         return tag;
     }
 
@@ -159,9 +196,19 @@ public final class WorldLairData extends SavedData {
             l.gone = t.getInt("gone");
             l.crumbled = t.getInt("crumbled");
             l.gripRead = t.getBoolean("gripRead");
+            int[] outline = t.getIntArray("outline");
+            l.outline = outline.length == WorldLairs.OUTLINE ? outline : null;
             l.won = t.getBoolean("won");
             l.wonKnown = t.contains("won");
             data.lairs.add(l);
+        }
+        for (Tag raw : tag.getList("caught", Tag.TAG_COMPOUND)) {
+            CompoundTag t = (CompoundTag) raw;
+            // Kept without it for a day before the owner's «Только нёсшему»: those were all the node's carriers.
+            data.claims.caught(t.getUUID("player"), t.getInt("lair"), !t.contains("carried") || t.getBoolean("carried"));
+        }
+        for (Tag raw : tag.getList("owed", Tag.TAG_INT_ARRAY)) {
+            data.claims.owed().add(net.minecraft.nbt.NbtUtils.loadUUID(raw));
         }
         return data;
     }

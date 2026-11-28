@@ -14,7 +14,6 @@ import java.lang.invoke.MethodType;
  */
 public final class ShaderPack {
     private static final MethodHandle IN_USE = bind("isShaderPackInUse");
-    private static final MethodHandle SHADOW_PASS = bind("isRenderingShadowPass");
 
     private ShaderPack() {
     }
@@ -22,11 +21,6 @@ public final class ShaderPack {
     /** A pack is drawing the world now (false without Iris, with its shaders switched off, and outside a world). */
     public static boolean active() {
         return call(IN_USE);
-    }
-
-    /** The frame's shadow pass is being drawn now: the view is the sun's, the target is the shadow map. */
-    public static boolean shadowPass() {
-        return call(SHADOW_PASS);
     }
 
     private static boolean call(MethodHandle handle) {

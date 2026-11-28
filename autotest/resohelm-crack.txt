@@ -1,7 +1,7 @@
 # proto/resohelm (the owner, 2026-11-22): a small one dies of a blow landing while its heart is open that takes 4 or
 # more (by the blow's weight, not its quickness: a bare hand never kills); and a diamond pickaxe's first stroke on a lit
 # point of the grip must show it cracking. The test bed of lairmend-grip.txt (seed 21; finger 2's lit top point's gash
-# at 648.11 55.23 629.89), the player in survival by the grip, the raid begun.
+# at 652.11 55.23 631.89), the player in survival by the grip, the raid begun.
 #   blows    a bare hand's full blow at a small one's bite: glances off (1); an iron sword's: breaks it (6) (game log:
 #            "a blow of ... at a small one"); k_ that kill, every tick (its blocks cracking as they fly apart)
 #   c_       the lit top point struck twice with a diamond pickaxe, every tick (game log: "cracked 3 of 6" on the server,
@@ -47,7 +47,7 @@ cmd effect give @s minecraft:saturation infinite 0 true
 cmd attribute @s minecraft:generic.knockback_resistance base set 1
 cmd tremor worldlair go
 wait 40
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 cmd tremor worldlair raid
 waitfor 600 WAVE 1
 log --- blows: a bare hand at a small one's bite, then an iron sword
@@ -66,10 +66,10 @@ wait 8
 waitfor 900 worldlair: CRACK 1
 cmd kill @e[type=tremor:mini_tremor]
 log --- c: the lit top point struck twice with a diamond pickaxe
-cmd tp @s 650.5 52 628.5
+cmd tp @s 654.5 52 630.5
 cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe
 wait 10
-lookat 648.11 55.23 629.89
+lookat 652.11 55.23 631.89
 wait 4
 hud off
 screenshot c_before

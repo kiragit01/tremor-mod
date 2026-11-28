@@ -129,6 +129,13 @@ public final class DepthClient {
         if (payload.active() && !state.active()) {
             anchor = new tremor.core.depth.DepthAnchor(payload.x(), payload.y(), payload.z());
         }
+        if (payload.active() && payload.play() && (tunnelsAhead == null || aheadSeed != payload.seed())) {
+            // The tunnels hang on the seed alone and take 50 to 700 ms to work out: off the render thread, from the
+            // run's first word, long before the player swims into the hole (where it was a frame that long).
+            long seed = payload.seed();
+            aheadSeed = seed;
+            tunnelsAhead = java.util.concurrent.CompletableFuture.supplyAsync(() -> tremor.core.depth.DepthTunnels.of(seed));
+        }
         state = payload;
         if (!payload.active()) {
             hunt = huntBefore = TremorHuntPayload.NONE;
@@ -156,8 +163,14 @@ public final class DepthClient {
     /** How violet the block light is now (0..1), eased after the lamp's ultraviolet. */
     private static double uvTint;
 
-    /** The oil creature in the tunnels, every tick: the one before is kept, to draw its head between the two. */
+    /**
+     * The oil creature in the tunnels, every tick: the one before is kept, to draw its head between the two; its body
+     * and stains as last told when they come as the same ({@link tremor.network.TremorOilPayload#same}).
+     */
     public static void acceptOil(tremor.network.TremorOilPayload payload) {
+        if (payload.same()) {
+            payload = payload.withPartsOf(oil);
+        }
         oilBefore = oil.on() ? oil : payload;
         oil = payload;
     }
@@ -306,6 +319,9 @@ public final class DepthClient {
 
     private static tremor.core.depth.DepthTunnels tunnels;
     private static long tunnelsSeed;
+    /** The tunnels being worked out ahead ({@link #accept}), and for which seed. */
+    private static java.util.concurrent.CompletableFuture<tremor.core.depth.DepthTunnels> tunnelsAhead;
+    private static long aheadSeed;
 
     /** This run's tunnels behind the wall's hole, or null if the scene does not go on into play. */
     public static tremor.core.depth.DepthTunnels tunnels() {
@@ -313,8 +329,9 @@ public final class DepthClient {
             return null;
         }
         if (tunnels == null || tunnelsSeed != state.seed()) {
-            tunnels = tremor.core.depth.DepthTunnels.of(state.seed());
-            tunnelsSeed = state.seed();
+            long seed = state.seed();
+            tunnels = tunnelsAhead != null && aheadSeed == seed ? tunnelsAhead.join() : tremor.core.depth.DepthTunnels.of(seed);
+            tunnelsSeed = seed;
         }
         return tunnels;
     }
@@ -878,11 +895,32 @@ public final class DepthClient {
                 up[2] * py + side[2] * pz));
     }
 
+    /**
+     * How many times the game's models have been baked anew since it started (a change of resource packs or of mipmap
+     * levels moves the textures round the block atlas): the Depth's renderers bake their own meshes again whenever it
+     * moves on, as {@code DeformationRenderer} drops its own; else the creature, its tail and the oil kept the old
+     * textures until the player next came into the Depth.
+     */
+    private static volatile int bakes;
+
+    public static int bakes() {
+        return bakes;
+    }
+
+    public static void onModelBakingCompleted(net.neoforged.neoforge.client.event.ModelEvent.BakingCompleted event) {
+        bakes++;
+    }
+
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         state = TremorDepthPayload.INACTIVE;
         hunt = huntBefore = TremorHuntPayload.NONE;
         pull = 0;
         oil = oilBefore = tremor.network.TremorOilPayload.NONE;
+        // As a run's end resets them (no word of the end comes once the connection is gone): else the next run began
+        // with the last one's sickness at the screen's edges, and the server was told of a key still held.
+        BENDS.reset();
+        uvHeld = false;
+        uvTint = 0;
     }
 
     /**

@@ -316,15 +316,12 @@ public final class LairGrip {
         Random random = new Random(known.seed * 31 + finger.corner());
         BlockState flesh = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
         double[] foot = finger.at(0, heart);
-        int[] low = finger.points().get(n - 1);
-        BlockPos under = new BlockPos(known.x + low[0], known.y + low[1] - 1, known.z + low[2]);
+        // Dried into the oil's black stone wherever it stands (the owner, 2026-11-28: «а можешь вернуть щупальцам
+        // промасленным вид, оно выглядело более подходяще типа будто высохло»; it took the stone under its foot, oiled
+        // on the old floor, grey since the floor is the world's own rock), as the server's crumbling has it.
         BlockState stone = held.stone[f];
-        if (stone == null) { // kept as first drawn: dug from under it, it is the same stone until it crumbles
-            stone = level.getBlockState(under);
-            if (!stone.isSolidRender(level, under) || stone.getRenderShape() != net.minecraft.world.level.block.RenderShape.MODEL) {
-                stone = (under.getY() < 0 ? net.minecraft.world.level.block.Blocks.DEEPSLATE
-                        : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState(); // as the server's crumbling has it
-            }
+        if (stone == null) {
+            stone = TremorBlocks.OILED_STONE.get().defaultBlockState();
             held.stone[f] = stone;
         }
         double dim = smooth(a / DIM);

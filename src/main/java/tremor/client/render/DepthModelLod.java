@@ -82,6 +82,17 @@ final class DepthModelLod {
         }
     }
 
+    /**
+     * Forgets the levels and the render types of their tiles (worked out from the meshes' textures), so they are made
+     * anew from the meshes baked again after the game's models were ({@link tremor.client.depth.DepthClient#bakes}).
+     * The tiles' own textures are {@link TiledType}'s.
+     */
+    static void forget() {
+        formIndex = -1;
+        types = new RenderType[0];
+        typeIds.clear();
+    }
+
     /** Whether a model at 1:{@code scale} is drawn by levels of detail: at full size and half. */
     static boolean wanted(double scale) {
         return scale <= 2;

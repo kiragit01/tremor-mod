@@ -1185,13 +1185,27 @@ final class AutoTestRunner {
      * one only mines while the window holds the mouse, which an unattended test window usually does not.
      */
     private void mine(LocalPlayer player) {
-        if (mc.gameMode != null && mc.level != null && mc.screen == null
-                && !(tremor.client.depth.DepthClient.here() && tremor.depth.Depth.lampInHand(player)) // the lamp shines, never mines
-                && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
-                && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
-                && !mc.level.getBlockState(hit.getBlockPos()).isAir()
-                && !tremor.client.hollow.cut.MembraneClient.aimed() // a membrane before it is cut, never mined
-                && mc.gameMode.continueDestroyBlock(hit.getBlockPos(), hit.getDirection())) {
+        if (mc.gameMode == null || mc.level == null || mc.screen != null
+                || tremor.client.depth.DepthClient.here() && tremor.depth.Depth.lampInHand(player) // the lamp shines, never mines
+                || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
+                || mc.level.getBlockState(hit.getBlockPos()).isAir()
+                || tremor.client.hollow.cut.MembraneClient.aimed()) { // a membrane before it is cut, never mined
+            return;
+        }
+        // The game's own held attack asks its click event first, and mines nothing if a listener takes the click (a
+        // finger of a lair's grip before the block: GripTouch). Without it the test mined the block behind a finger
+        // (the heart, its stalk), a hit at the heart that began a raid and closed the crack it was striking.
+        var input = net.neoforged.neoforge.client.ClientHooks.onClickInput(0, mc.options.keyAttack,
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (input.isCanceled()) {
+            if (input.shouldSwingHand()) {
+                mc.particleEngine.addBlockHitEffects(hit.getBlockPos(), hit);
+                player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            }
+            return;
+        }
+        if (mc.gameMode.continueDestroyBlock(hit.getBlockPos(), hit.getDirection()) && input.shouldSwingHand()) {
             mc.particleEngine.addBlockHitEffects(hit.getBlockPos(), hit); // as the game's own held attack does
             player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         }

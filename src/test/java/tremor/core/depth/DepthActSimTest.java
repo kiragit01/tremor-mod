@@ -239,6 +239,8 @@ class DepthActSimTest {
     private static final ChasePace.Tuning[] TUNINGS = {DepthAct.pace(1), DepthAct.pace(2), DepthAct.pace(3)};
     private static final String[] NAMES = {"easy", "normal", "hard"};
 
+    @org.junit.jupiter.api.Disabled("a tool for tuning, not a test: prints the simulated runs' table (60 runs) and asserts"
+            + " nothing; run it by hand")
     @Test
     void printTheTable() {
         for (int slow = 0; slow < 2; slow++) {

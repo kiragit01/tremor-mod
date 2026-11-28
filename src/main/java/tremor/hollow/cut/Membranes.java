@@ -297,8 +297,9 @@ public final class Membranes {
 
     /** A blow a player strikes at a membrane, as their client tells it. */
     public static void onCut(Player sender, TremorCutPayload cut) {
-        if (!(sender instanceof ServerPlayer player) || !Float.isFinite(cut.u()) || !Float.isFinite(cut.v())) {
-            return;
+        if (!(sender instanceof ServerPlayer player) || player.isSpectator() || !player.isAlive()
+                || !Float.isFinite(cut.u()) || !Float.isFinite(cut.v())) {
+            return; // the client sends none of a spectator's or a dead player's blows; a modified one might
         }
         Laid laid = null;
         for (Laid l : LAID) {

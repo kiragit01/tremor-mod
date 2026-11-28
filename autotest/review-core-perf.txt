@@ -1,0 +1,188 @@
+# The renderer core's and the network's cost, for the review (proto/review-core): frame times (FPS), the renderer's
+# parts and the integrated server's whole ticks over each window, no frame captures in the windows (they skew the frame
+# time). Run alone on the machine (mc-client.sh exclusive), on a world of its own made anew every run, so that every
+# run digs the same ground:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-core-perf.txt -Ptremor_autotest_timeout=1500 -Ptremor_autotest_world=review-core -Ptremor_autotest_fresh=true
+# A. an Awakening on a flat field (the original mod's core; the perf bench's parts 3 and 4): its breathing zone round
+#    the player standing still, the tremor's hill near (seen from behind the player), then the hill rising under the
+#    player and swallowing them (the build-up is 25 s from the awaken).
+# B. a big crater (radius 20, depth 30) dug in the natural ground, seen from its rim (crater-fps part 3).
+# C. many copies in view: 16 hills crawling at once over a flat field below the player (bench-many), the shipped
+#    budgets.
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamerule sendCommandFeedback false
+cmd gamemode spectator
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+hud off
+fps 260
+log --- A. an Awakening on a flat field
+cmd tp @s 860.5 215.0 270.5 0 25
+wait 40
+waitchunks
+cmd fill 830 188 270 890 193 330 minecraft:stone
+cmd fill 830 194 270 890 199 330 minecraft:dirt
+cmd fill 830 200 270 890 200 330 minecraft:grass_block
+cmd fill 830 201 270 890 208 330 minecraft:air
+cmd fill 830 209 270 890 216 330 minecraft:air
+cmd fill 830 217 270 890 224 330 minecraft:air
+cmd fill 830 225 270 890 232 330 minecraft:air
+cmd fill 830 233 270 890 240 330 minecraft:air
+cmd fill 830 241 270 890 248 330 minecraft:air
+cmd fill 830 249 270 890 256 330 minecraft:air
+cmd fill 830 257 270 890 264 330 minecraft:air
+cmd fill 830 265 270 890 272 330 minecraft:air
+cmd fill 830 273 270 890 280 330 minecraft:air
+cmd fill 830 281 270 890 288 330 minecraft:air
+cmd fill 830 289 270 890 289 330 minecraft:air
+wait 40
+config awakening.buildupSeconds 25
+cmd tp @s 860.5 201.0 300.5 0 30
+cmd gamemode survival
+cmd effect give @s minecraft:resistance 600 4 true
+cmd tremor spawn 860 200 318
+wait 20
+cmd gamerule sendCommandFeedback true
+cmd tremor awaken
+cmd gamerule sendCommandFeedback false
+wait 100
+view back
+bench A-zone 200
+wait 205
+bench A-swallow 80
+wait 100
+waitchunks
+cmd tremor hollow leave
+wait 100
+cmd tremor awaken stop
+cmd tremor despawn all
+view first
+config awakening.buildupSeconds 20
+cmd gamemode spectator
+log --- B. a big crater in the natural ground
+config awakening.craterRadius 20
+config awakening.craterDepth 30
+cmd tp @s 43.5 120 300.5 270 30
+wait 40
+waitchunks
+cmd execute positioned 60.5 0 300.5 positioned over motion_blocking_no_leaves run tp @s ~-26 ~12 ~ 270 30
+wait 40
+waitchunks
+bench B-idle 100
+cmd execute positioned 60.5 0 300.5 positioned over motion_blocking_no_leaves run tremor crater
+bench B-dig 400
+cmd gamerule sendCommandFeedback true
+cmd tremor info
+cmd gamerule sendCommandFeedback false
+config awakening.craterRadius 12
+config awakening.craterDepth 20
+log --- C. many copies in view: 16 hills crawling
+cmd tp @s 1100.5 270.0 1060.5 0 55
+wait 40
+waitchunks
+cmd forceload add 1020 1020 1180 1180
+wait 60
+waitchunks
+cmd fill 1020 190 1020 1180 199 1180 minecraft:stone
+cmd fill 1020 200 1020 1180 200 1180 minecraft:grass_block
+cmd fill 1020 201 1020 1180 240 1180 minecraft:air
+cmd fill 1020 241 1020 1180 280 1180 minecraft:air
+cmd kill @e[type=minecraft:item]
+config spawn.maxEntities 64
+config spawn.distanceBetween 0
+wait 40
+bench C-empty 100
+cmd tremor spawn 1068 200 1070
+cmd execute positioned 1068 201 1070 run tremor ai off
+cmd execute positioned 1068 201 1070 run tremor stage hunting
+cmd execute positioned 1068 201 1070 run tremor hold
+cmd tremor spawn 1068 200 1077
+cmd execute positioned 1068 201 1077 run tremor ai off
+cmd execute positioned 1068 201 1077 run tremor stage hunting
+cmd execute positioned 1068 201 1077 run tremor hold
+cmd tremor spawn 1068 200 1084
+cmd execute positioned 1068 201 1084 run tremor ai off
+cmd execute positioned 1068 201 1084 run tremor stage hunting
+cmd execute positioned 1068 201 1084 run tremor hold
+cmd tremor spawn 1068 200 1091
+cmd execute positioned 1068 201 1091 run tremor ai off
+cmd execute positioned 1068 201 1091 run tremor stage hunting
+cmd execute positioned 1068 201 1091 run tremor hold
+cmd tremor spawn 1077 200 1070
+cmd execute positioned 1077 201 1070 run tremor ai off
+cmd execute positioned 1077 201 1070 run tremor stage hunting
+cmd execute positioned 1077 201 1070 run tremor hold
+cmd tremor spawn 1077 200 1077
+cmd execute positioned 1077 201 1077 run tremor ai off
+cmd execute positioned 1077 201 1077 run tremor stage hunting
+cmd execute positioned 1077 201 1077 run tremor hold
+cmd tremor spawn 1077 200 1084
+cmd execute positioned 1077 201 1084 run tremor ai off
+cmd execute positioned 1077 201 1084 run tremor stage hunting
+cmd execute positioned 1077 201 1084 run tremor hold
+cmd tremor spawn 1077 200 1091
+cmd execute positioned 1077 201 1091 run tremor ai off
+cmd execute positioned 1077 201 1091 run tremor stage hunting
+cmd execute positioned 1077 201 1091 run tremor hold
+cmd tremor spawn 1086 200 1070
+cmd execute positioned 1086 201 1070 run tremor ai off
+cmd execute positioned 1086 201 1070 run tremor stage hunting
+cmd execute positioned 1086 201 1070 run tremor hold
+cmd tremor spawn 1086 200 1077
+cmd execute positioned 1086 201 1077 run tremor ai off
+cmd execute positioned 1086 201 1077 run tremor stage hunting
+cmd execute positioned 1086 201 1077 run tremor hold
+cmd tremor spawn 1086 200 1084
+cmd execute positioned 1086 201 1084 run tremor ai off
+cmd execute positioned 1086 201 1084 run tremor stage hunting
+cmd execute positioned 1086 201 1084 run tremor hold
+cmd tremor spawn 1086 200 1091
+cmd execute positioned 1086 201 1091 run tremor ai off
+cmd execute positioned 1086 201 1091 run tremor stage hunting
+cmd execute positioned 1086 201 1091 run tremor hold
+cmd tremor spawn 1095 200 1070
+cmd execute positioned 1095 201 1070 run tremor ai off
+cmd execute positioned 1095 201 1070 run tremor stage hunting
+cmd execute positioned 1095 201 1070 run tremor hold
+cmd tremor spawn 1095 200 1077
+cmd execute positioned 1095 201 1077 run tremor ai off
+cmd execute positioned 1095 201 1077 run tremor stage hunting
+cmd execute positioned 1095 201 1077 run tremor hold
+cmd tremor spawn 1095 200 1084
+cmd execute positioned 1095 201 1084 run tremor ai off
+cmd execute positioned 1095 201 1084 run tremor stage hunting
+cmd execute positioned 1095 201 1084 run tremor hold
+cmd tremor spawn 1095 200 1091
+cmd execute positioned 1095 201 1091 run tremor ai off
+cmd execute positioned 1095 201 1091 run tremor stage hunting
+cmd execute positioned 1095 201 1091 run tremor hold
+wait 40
+cmd execute positioned 1068 201 1070 run tremor goto 1068 200 1140
+cmd execute positioned 1068 201 1077 run tremor goto 1068 200 1147
+cmd execute positioned 1068 201 1084 run tremor goto 1068 200 1154
+cmd execute positioned 1068 201 1091 run tremor goto 1068 200 1161
+cmd execute positioned 1077 201 1070 run tremor goto 1077 200 1140
+cmd execute positioned 1077 201 1077 run tremor goto 1077 200 1147
+cmd execute positioned 1077 201 1084 run tremor goto 1077 200 1154
+cmd execute positioned 1077 201 1091 run tremor goto 1077 200 1161
+cmd execute positioned 1086 201 1070 run tremor goto 1086 200 1140
+cmd execute positioned 1086 201 1077 run tremor goto 1086 200 1147
+cmd execute positioned 1086 201 1084 run tremor goto 1086 200 1154
+cmd execute positioned 1086 201 1091 run tremor goto 1086 200 1161
+cmd execute positioned 1095 201 1070 run tremor goto 1095 200 1140
+cmd execute positioned 1095 201 1077 run tremor goto 1095 200 1147
+cmd execute positioned 1095 201 1084 run tremor goto 1095 200 1154
+cmd execute positioned 1095 201 1091 run tremor goto 1095 200 1161
+wait 10
+bench C-16-hills 200
+cmd tremor despawn all
+cmd forceload remove 1020 1020 1180 1180
+wait 20
+quit

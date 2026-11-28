@@ -1,6 +1,6 @@
 # lairmend (2026-11-21): the heart's cave of a world lair mends itself (the owner: a stone claw hung in the air once
-# the floor under it was dug away). The test bed of lairlook-end.txt (seed 21; heart 647 54 630, its cave's floor at
-# 52; finger 2's foot at 648 52 629, finger 3's at 646 52 629). In survival with a pickaxe: asleep, the floor under a
+# the floor under it was dug away). The test bed of lairlook-end.txt (seed 21; heart 651 54 632, its cave's floor at
+# 52; finger 2's foot at 652 52 631, finger 3's at 650 52 631). In survival with a pickaxe: asleep, the floor under a
 # living finger dug (it comes back: the game log's "slides: ... comes back (hunt)", then the block is there), the
 # floor under the feet dug (nobody falls in: the feet's height told before and after), a torch and a block of stone
 # put into the cave's air and broken (the player's own: they drop, nothing comes back), the floor of a passage dug
@@ -49,40 +49,40 @@ cmd item replace entity @s weapon.mainhand with minecraft:netherite_pickaxe[mine
 cmd tremor worldlair go
 wait 40
 log --- a torch and a block of stone put into the cave's air and broken (the player's own): they drop, nothing comes back
-cmd setblock 645 52 632 minecraft:torch
-cmd setblock 643 52 630 minecraft:stone
+cmd setblock 649 52 634 minecraft:torch
+cmd setblock 647 52 632 minecraft:stone
 cmd kill @e[type=item]
-cmd tp @s 644.5 52 629.5
+cmd tp @s 648.5 52 631.5
 wait 10
-lookat 645.5 52.25 632.5
+lookat 649.5 52.25 634.5
 wait 4
 hold attack 1
 wait 10
-lookat 643.5 52.99 630.5
+lookat 647.5 52.99 632.5
 wait 4
 hold attack 8
 wait 40
-cmd execute if block 645 52 632 minecraft:air run say ok-torch-gone
+cmd execute if block 649 52 634 minecraft:air run say ok-torch-gone
 cmd execute if entity @e[type=item,nbt={Item:{id:"minecraft:torch"}}] run say ok-torch-dropped
-cmd execute if block 643 52 630 minecraft:air run say ok-own-stone-gone
+cmd execute if block 647 52 632 minecraft:air run say ok-own-stone-gone
 cmd execute if entity @e[type=item,nbt={Item:{id:"minecraft:cobblestone"}}] run say ok-own-stone-dropped
-cmd execute unless block 643 52 630 minecraft:air run say FAIL-own-stone-came-back
+cmd execute unless block 647 52 632 minecraft:air run say FAIL-own-stone-came-back
 cmd kill @e[type=item]
 cmd kill @e[type=tremor:mini_tremor]
 log --- asleep: the floor under living finger 2 dug (its sleepers may hear it)
-cmd tp @s 651.5 52 629.5
+cmd tp @s 655.5 52 631.5
 wait 10
-lookat 648.9 51.99 629.1
+lookat 652.9 51.99 631.1
 wait 4
 hold attack 10
 wait 6
-cmd execute if block 648 51 629 minecraft:barrier run say ok-held-by-a-barrier
+cmd execute if block 652 51 631 minecraft:barrier run say ok-held-by-a-barrier
 wait 40
-cmd execute if block 648 51 629 tremor:oiled_stone run say ok-back-under-living-finger
-cmd execute unless block 648 51 629 tremor:oiled_stone run say FAIL-not-back-under-living-finger
+cmd execute if block 652 51 631 minecraft:stone run say ok-back-under-living-finger
+cmd execute unless block 652 51 631 minecraft:stone run say FAIL-not-back-under-living-finger
 cmd kill @e[type=tremor:mini_tremor]
 log --- asleep: the floor under the feet dug: nobody falls in
-cmd tp @s 650.5 52 629.5 0 90
+cmd tp @s 654.5 52 631.5 0 90
 wait 10
 cmd gamerule sendCommandFeedback true
 cmd data get entity @s Pos[1]
@@ -91,12 +91,12 @@ cmd data get entity @s Pos[1]
 wait 40
 cmd data get entity @s Pos[1]
 cmd gamerule sendCommandFeedback false
-cmd execute unless block 650 51 629 minecraft:air run say ok-floor-under-feet-back
+cmd execute unless block 654 51 631 minecraft:air run say ok-floor-under-feet-back
 cmd kill @e[type=tremor:mini_tremor]
 log --- a passage's floor dug (way point 21): it breaks as ever
 cmd tremor worldlair go way 21
 wait 20
-cmd tp @s 631.5 56 622.5 0 90
+cmd tp @s 635.5 55 624.5 0 90
 wait 10
 cmd gamerule sendCommandFeedback true
 cmd data get entity @s Pos
@@ -104,11 +104,11 @@ hold attack 8
 wait 30
 cmd data get entity @s Pos
 cmd gamerule sendCommandFeedback false
-cmd execute if block 631 55 622 minecraft:air run say ok-passage-floor-gone
-cmd execute unless block 631 55 622 minecraft:air run say FAIL-passage-floor-there
+cmd execute if block 635 54 624 minecraft:air run say ok-passage-floor-gone
+cmd execute unless block 635 54 624 minecraft:air run say FAIL-passage-floor-there
 cmd execute if entity @e[type=item,distance=..3] run say ok-passage-block-dropped
 log --- the raid run to its end: every finger a stone claw, the node lying
-cmd tp @s 651.5 52 626.5
+cmd tp @s 655.5 52 628.5
 wait 10
 cmd tremor worldlair raid
 wait 20
@@ -116,26 +116,26 @@ cmd tremor worldlair skip 99
 waitfor 200 worldlair: LOOSE
 wait 80
 log --- the floor under stone claw 2 dug, filmed from the eyes (from a step farther off: the claw in sight)
-cmd tp @s 652.5 52 630.5
+cmd tp @s 656.5 52 632.5
 wait 10
-lookat 648.9 51.99 629.1
+lookat 652.9 51.99 631.1
 wait 10
 every 1 m_
 wait 6
 hold attack 10
-cmd execute if block 648 51 629 minecraft:barrier run say ok-claw-floor-held-by-a-barrier
+cmd execute if block 652 51 631 minecraft:barrier run say ok-claw-floor-held-by-a-barrier
 wait 44
 every 0 m_
-cmd execute if block 648 51 629 tremor:oiled_stone run say ok-back-under-stone-claw
-cmd execute unless block 648 51 629 tremor:oiled_stone run say FAIL-not-back-under-stone-claw
+cmd execute if block 652 51 631 minecraft:stone run say ok-back-under-stone-claw
+cmd execute unless block 652 51 631 minecraft:stone run say FAIL-not-back-under-stone-claw
 log --- the stalk of flesh under where the heart was
-cmd tp @s 647.5 52 626.5
+cmd tp @s 651.5 52 628.5
 wait 10
-lookat 647.5 53.5 630.05
+lookat 651.5 53.5 632.05
 wait 4
 hold attack 10
 wait 40
-cmd execute if block 647 53 630 tremor:lair_vein[pulse=3] run say ok-stalk-back-torn-and-lit
-cmd execute unless block 647 53 630 tremor:lair_vein run say FAIL-stalk-not-back
+cmd execute if block 651 53 632 tremor:lair_vein[pulse=3] run say ok-stalk-back-torn-and-lit
+cmd execute unless block 651 53 632 tremor:lair_vein run say FAIL-stalk-not-back
 log --- done
 cmd tremor worldlair list

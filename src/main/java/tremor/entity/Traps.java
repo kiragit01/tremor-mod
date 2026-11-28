@@ -65,6 +65,8 @@ public final class Traps {
     /** A carried node is heard this often (ticks); its hum (8 s long) is played this often. */
     static final int HUM_TICKS = 40, HUM_SOUND_TICKS = 160;
 
+    /** A catch is the doing of the players this near the node (blocks): its advancement is theirs. */
+    static final double CATCH_SEEN = 48;
     /** The tremors being pulled into nodes, since when. */
     private static final Map<TremorRuntime, Long> PULLED = new HashMap<>();
 
@@ -184,6 +186,11 @@ public final class Traps {
     private static void caught(ServerLevel level, BlockPos at, NodeBlockEntity node) {
         level.playSound(null, at, TremorSounds.PULL.get(), SoundSource.BLOCKS, 1.6f, 0.6f);
         level.playSound(null, at, TremorSounds.SIGH.get(), SoundSource.BLOCKS, 0.9f, 0.7f);
+        for (ServerPlayer player : level.players()) { // whoever stands by their trap as it catches
+            if (player.blockPosition().closerThan(at, CATCH_SEEN)) {
+                tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.TRAP, player);
+            }
+        }
         int held = node.held() + 1, capacity = NodeBlock.capacity();
         TrapRules.Catch outcome = TrapRules.afterCatch(held, capacity, level.random.nextDouble());
         Tremor.LOGGER.info("The node at {} holds {} of {}: {}", at.toShortString(), held, capacity, outcome);

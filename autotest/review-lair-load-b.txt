@@ -1,0 +1,14 @@
+# proto/review-lair: the lairs' shapes on the server with many lairs in a world, part 2 of 2 (after
+# review-lair-load-a.txt, the same world): loaded again, the server's longest tick since it started (the first ticks
+# after loading among them) and the lairs' part of it, then the heap and the shapes held.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-lair-load-b.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback true
+wait 100
+cmd tremor worldlair cost
+cmd tremor worldlair heap
+wait 200
+cmd tremor worldlair cost
+cmd tremor worldlair heap
+quit

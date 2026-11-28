@@ -1,0 +1,27 @@
+# proto/review-lair: the node a lair's trial owes is kept with the world, part 2 of 3 (after review-lair-reward-a.txt,
+# the same world, not a fresh one). Loaded again, the player is home: the node owed is given (the game log: "is home
+# and has the node"; `clear @s tremor:node 0` finds one). Then the lair put back, raided again and its node taken, the
+# player caught again and the game quits in the trial with no win told: review-lair-reward-c.txt.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-lair-reward-b.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+wait 60
+cmd gamerule sendCommandFeedback true
+log --- loaded again: home, the node owed given
+cmd clear @s tremor:node 0
+cmd tremor worldlair trialover lost
+log --- the lair put back, raided, its node taken, caught again; quits in the trial with no win told
+cmd gamemode survival
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair reset
+wait 40
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 40
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..24]
+waitfor 900 worldlair: CAUGHT
+wait 100
+quit

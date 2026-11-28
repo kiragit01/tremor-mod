@@ -35,6 +35,8 @@ public final class TremorTriggers {
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> ESCAPE = moment("escape");
     /** The player is out of the lair with its node. */
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> OUT = moment("out");
+    /** A node under a thumper catches a tremor with the player by it ({@code tremor.entity.Traps}). */
+    public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> TRAP = moment("trap");
     /** A lair closed on the player and the trial takes them. */
     public static final DeferredHolder<CriterionTrigger<?>, PlayerTrigger> CAUGHT = moment("caught");
     /** The trial takes the player, any way, into the wasteland. */

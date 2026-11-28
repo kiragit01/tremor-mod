@@ -5,8 +5,8 @@
 # crack, the crack's texels going out from the bottom, dropping off (night vision for this part, said in the note);
 # its points then struck one by one, each splitting with its crumbs; the finger letting go and the heart sagging.
 # Last the small ones coming up beside the player, never in them, standing on three likely spots (each rise is logged
-# with its distance in cells). The test bed of lairlook-end.txt (seed 21; heart 647 54 630; fingers at 648 _ 631,
-# 648 _ 629, 646 _ 629). Sounds reported. Frames a_ (stills), b_ (every tick), d_ (every 4th).
+# with its distance in cells). The test bed of lairlook-end.txt (seed 21; heart 651 54 632; fingers at 652 _ 633,
+# 652 _ 631, 650 _ 631). Sounds reported. Frames a_ (stills), b_ (every tick), d_ (every 4th).
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-close.txt -Ptremor_autotest_timeout=1500
 cmd tremor status on
 waitchunks
@@ -50,20 +50,20 @@ wait 40
 sounds on
 log --- 1. the grip clasping the heart, from four sides, in its own light (the raid on: the heart at its brightest)
 cmd tremor worldlair raid
-cmd tp @s 644.5 52 633.5 facing 647.5 54.6 630.5
+cmd tp @s 648.5 52 635.5 facing 651.5 54.6 632.5
 wait 20
 screenshot a_grip_open_side
-cmd tp @s 652.5 52 634.5 facing 647.5 54.6 630.5
+cmd tp @s 656.5 52 636.5 facing 651.5 54.6 632.5
 wait 6
 screenshot a_grip_south_east
-cmd tp @s 652.5 52 626.5 facing 647.5 54.6 630.5
+cmd tp @s 656.5 52 628.5 facing 651.5 54.6 632.5
 wait 6
 screenshot a_grip_north_east
-cmd tp @s 642.5 52 626.5 facing 647.5 54.6 630.5
+cmd tp @s 646.5 52 628.5 facing 651.5 54.6 632.5
 wait 6
 screenshot a_grip_north_west
 log --- 2. by finger 2: wave 1, its crack opening, a small one mending it, then its points struck
-cmd tp @s 651.5 52 626.5 facing 648.8 53.0 629.2
+cmd tp @s 655.5 52 628.5 facing 652.8 53.0 631.2
 waitfor 400 worldlair: CRACK 1
 cmd effect give @s minecraft:night_vision infinite 0 true
 every 1 b_
@@ -94,66 +94,114 @@ hold attack 1
 wait 3
 lookat lair off
 cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
-lookat 648.375 55.35 629.625
+lookat 652.107 55.231 631.893
 wait 3
 hold attack 2
-wait 5
-lookat 648.375 54.5 629.625
-wait 3
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 5
-lookat 648.375 53.5 629.625
+lookat 652.423 54.520 631.577
 wait 3
 hold attack 2
-wait 5
-lookat 648.375 52.7 629.625
-wait 3
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 5
-lookat 648.375 55.35 629.625
+lookat 652.583 53.503 631.417
 wait 3
 hold attack 2
-wait 5
-lookat 648.375 54.5 629.625
-wait 3
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 5
-lookat 648.375 53.5 629.625
+lookat 652.646 52.453 631.354
 wait 3
 hold attack 2
-wait 5
-lookat 648.375 52.7 629.625
-wait 3
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 5
-lookat 648.375 55.35 629.625
+lookat 652.107 55.231 631.893
 wait 3
 hold attack 2
-wait 5
-lookat 648.375 54.5 629.625
-wait 3
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 5
-lookat 648.375 53.5 629.625
+lookat 652.423 54.520 631.577
 wait 3
 hold attack 2
-wait 5
-lookat 648.375 52.7 629.625
-wait 3
+wait 6
+hold attack 2
+wait 6
 hold attack 2
 wait 5
-lookat 647.8 54.4 630.3
+lookat 652.583 53.503 631.417
+wait 3
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 5
+lookat 652.646 52.453 631.354
+wait 3
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 5
+lookat 652.107 55.231 631.893
+wait 3
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 5
+lookat 652.423 54.520 631.577
+wait 3
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 5
+lookat 652.583 53.503 631.417
+wait 3
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 5
+lookat 652.646 52.453 631.354
+wait 3
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 5
+lookat 651.8 54.4 632.3
 wait 50
 every 0 b_
 screenshot a_finger2_gone_heart_sags
 cmd effect clear @s minecraft:night_vision
 log --- the small ones come up beside the player: over a sleeper, by the grip, in the doorway
 every 4 d_
-cmd tp @s 641.5 52 633.5 facing 647 53 630
+cmd tp @s 645.5 52 635.5 facing 651 53 632
 wait 160
-cmd tp @s 645.5 52 632.5 facing 647 53 630
+cmd tp @s 649.5 52 634.5 facing 651 53 632
 wait 160
-cmd tp @s 637.5 53 627.5 facing 647 53 630
+cmd tp @s 641.5 53 629.5 facing 651 53 632
 wait 160
 every 0 d_
 sounds off

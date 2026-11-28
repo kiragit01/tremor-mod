@@ -2,6 +2,7 @@ package tremor.client.render;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.Executor;
 
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.platform.TextureUtil;
@@ -12,6 +13,7 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.renderer.texture.SpriteContents;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.client.renderer.texture.TextureManager;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 
@@ -62,6 +64,14 @@ final class TiledType extends RenderType {
             for (int l = 0; l <= levels; l++) {
                 mips[l].upload(l, 0, 0, 0, 0, w >> l, h >> l, false, false, levels > 0, false);
             }
+        }
+
+        /**
+         * Kept as first uploaded through a resource reload, which loads every registered texture again: by then the
+         * atlas may have freed the sprite these pixels came from, and the game crashed ("Image is not allocated").
+         */
+        @Override
+        public void reset(TextureManager manager, ResourceManager resources, ResourceLocation path, Executor executor) {
         }
     }
 }

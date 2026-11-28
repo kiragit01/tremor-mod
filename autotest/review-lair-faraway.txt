@@ -1,0 +1,32 @@
+# proto/review-lair: a lair begun where its chunks are not all in (its mouth at the edge of what the player has loaded,
+# most of it beyond): its chunks come in in the background under its own ticket (not forced, not saved with the world;
+# forcing them loaded, and generated, each one in the tick it was begun), and it forms once they are all in. The game
+# log tells how many chunks it holds and over how many ticks it formed; the cost lines tell the server's longest tick
+# over the making (the command included) and over the forming.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-lair-faraway.txt -Ptremor_autotest_timeout=1500 -Ptremor_autotest_fresh=true
+cmd tremor status on
+render 6
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 3000.5 140 3000.5
+wait 100
+waitchunks
+config spawn.baseChance 0
+config ambush.enabled false
+wait 40
+cmd tremor worldlair cost
+log --- a lair begun 90 blocks east, at the edge of what is loaded (render distance 6)
+cmd execute positioned 3090 0 3000 positioned over motion_blocking_no_leaves run tremor worldlair make ~ ~ ~ 21
+wait 2
+cmd tremor worldlair cost
+waitfor 2400 worldlair: (FORMED|GIVEN UP)
+cmd tremor worldlair cost
+cmd tremor worldlair list
+quit

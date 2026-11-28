@@ -46,6 +46,7 @@ public final class TremorClient {
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterDimensionEffects);
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterParticles);
         modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
+        modBus.addListener(tremor.client.depth.DepthClient::onModelBakingCompleted);
         modBus.addListener(tremor.client.OilClient::onRegisterClientExtensions);
         modBus.addListener(tremor.client.hollow.CachePullClient::onRegisterClientExtensions); // the careful pull
         modBus.addListener(tremor.client.render.LensType::onRegisterNamedRenderTypes);
@@ -80,6 +81,7 @@ public final class TremorClient {
         game.addListener(ClientBlackout::onRespawn);
         game.addListener(ClientBlackout::onLoggingOut);
         game.addListener(tremor.client.awakening.ClientAwakening::onLoggingOut);
+        game.addListener(tremor.client.awakening.ClientPuddles::onLoggingOut);
         game.addListener(tremor.client.hollow.ClientHollow::onLoggingOut);
         game.addListener(tremor.client.hollow.ClientHollow::onClientTick);
         // Lowest priority: the root's part is taken out of the view after other mods changed it.

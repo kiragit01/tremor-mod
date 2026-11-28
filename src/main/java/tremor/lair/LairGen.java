@@ -121,7 +121,7 @@ public final class LairGen {
         WorldLairData data = WorldLairData.get(level);
         for (Lair l : data.lairs()) {
             if (l.formed && !l.spent && level.players().stream().anyMatch(p ->
-                    WorldLairs.about(l, WorldLairs.shape(l), p.getX(), p.getZ(), WorldLairs.ACTIVE))) {
+                    WorldLairs.about(l, p.getX(), p.getZ(), WorldLairs.ACTIVE))) {
                 fill(level, l);
             }
         }

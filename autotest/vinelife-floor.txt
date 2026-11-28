@@ -1,5 +1,5 @@
 # vinelife: the lair web's floor (the owner, 2026-11-27: the floor bare by the heart, the roof seeded and grown denser
-# still). On the lairlook test bed (seed 21, mouth 545 101 610, heart 647 54 630), night vision, the hud off, the same
+# still). On the lairlook test bed (seed 21, mouth 545 101 610, heart 651 54 632), night vision, the hud off, the same
 # four spots in each laying: the heart cave's floor from above (f_), as a player stands on it (s_), its roof (r_), a
 # passage at the way's point 140 (p_); then the web's cost over 200 ticks at the floor spot (lookat lair off). Layings: today as published
 # (walls-today floor-1: t), as before 2026-11-23 (walls-before floor-0: b), the branch's default (floor-1: d), the
