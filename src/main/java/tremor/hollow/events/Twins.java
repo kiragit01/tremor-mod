@@ -334,6 +334,7 @@ final class Twins extends Placed {
             veil.open();
             tremor.Tremor.LOGGER.info("Hollow events: the veil before the twin at {} was broken", text(two));
         }
+        countBeat(level, now);
         if (first == null || now - since < seconds * 20L) {
             return;
         }
@@ -349,6 +350,21 @@ final class Twins extends Placed {
             first = null;
             grown++;
             cord.countdown(0);
+        }
+    }
+
+    /**
+     * Counting: the one still standing throbs each time the beat drawn along their cord ({@code PartsRenderer})
+     * reaches it, faster in the last third of the count; the heart's own flesh, heard over the hollow's low heartbeat.
+     */
+    private void countBeat(ServerLevel level, long now) {
+        if (first == null || cord.gone()) {
+            return;
+        }
+        boolean late = (now - since) / 20.0 / seconds > 0.66;
+        if (now % (late ? 9 : 18) == 0) {
+            level.playSound(null, first.equals(one) ? two : one, SoundEvents.SCULK_CATALYST_STEP, SoundSource.HOSTILE,
+                    1.0f, late ? 1.0f : 0.8f);
         }
     }
 

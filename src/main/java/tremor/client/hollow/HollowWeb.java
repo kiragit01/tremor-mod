@@ -206,8 +206,12 @@ public final class HollowWeb {
         Set<Long> had = new HashSet<>(faces.keySet());
         List<PathMap> maps = new ArrayList<>(heartMaps);
         Set<Long> bare = new HashSet<>();
-        for (BlockPos heart : hearts) {
-            bare.add(VeinTrace.key(heart.getX(), heart.getY(), heart.getZ()));
+        for (int h = 0; h < hearts.size(); h++) {
+            // A living heart only: what stands where a broken one stood is rock as any other, under the web (bare, it
+            // was a clean block among the vines: the owner, 2026-11-28).
+            if (Double.isNaN(brokenAt.get(h))) {
+                bare.add(VeinTrace.key(hearts.get(h).getX(), hearts.get(h).getY(), hearts.get(h).getZ()));
+            }
         }
         for (int[] cache : HollowPaths.caches()) {
             bare.add(VeinTrace.key(cache[0], cache[1], cache[2]));

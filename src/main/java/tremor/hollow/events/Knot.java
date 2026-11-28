@@ -7,19 +7,24 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import tremor.hollow.parts.HollowPart;
 import tremor.hollow.parts.HollowParts;
 import tremor.hollow.parts.PartRules;
 import tremor.hollow.parts.SurfacePath;
+import tremor.core.lair.RaidRules;
 import tremor.lair.MiniTremor;
 
 /**
  * Event 4, the ear and the knot (the draft, 2026-11-27; the small one a tick, the owner the same day): an ear on the
  * floor of the way ({@link Ear}), its web cord running {@value #BACK} steps on to a knot on the roof or a wall of the
- * way. Heard, the signal runs to the knot, it bursts and a tick drops out of it (the lair's small one), which comes
- * up and bites for {@value #LIFE_TICKS} ticks and goes back under. Sneaked past, or with the ear broken first, the
- * knot stays shut. Once. Server thread.
+ * way. Heard, the signal runs to the knot, it bursts and lets its ticks out as a lair's sleeper lets out its first wave
+ * (the owner, 2026-11-28: «можно и просто гнездо там спавнить»): the first drops out of it, the others come up out of
+ * the floor under it, {@link RaidRules#RELEASE_GAP} ticks apart; each comes up and bites for {@value #LIFE_TICKS}
+ * ticks and goes back under (seen as through the resonant helmet: the hollow is all of the shard). Sneaked past, or
+ * with the ear broken first, the knot stays shut. Once. Server thread.
  */
 final class Knot extends Placed {
     /** The ear lies this many steps of the way before the knot. */
@@ -30,9 +35,12 @@ final class Knot extends Placed {
     private Ear ear;
     private HollowPart knot;
     private BlockPos under;
-    private long dropAt = Long.MIN_VALUE;
+    private long dropAt = Long.MIN_VALUE, landAt = Long.MIN_VALUE;
     private boolean dropped;
-    private MiniTremor tick;
+    /** Its ticks let out so far, of {@link #TICKS}. */
+    private final java.util.List<MiniTremor> ticks = new java.util.ArrayList<>();
+    /** It lets out this many in all: a lair's first wave. */
+    static final int TICKS = RaidRules.minis(1);
 
     private Knot() {
         super(EventKind.KNOT);
@@ -103,16 +111,25 @@ final class Knot extends Placed {
             knot.burst();
             dropAt = now + Math.round(PartRules.BURST_TICKS);
         }
-        if (tick != null && !tick.isRemoved()) {
-            points.put("tick", tick.position().add(0, 0.5, 0)); // the films follow it
+        MiniTremor last = ticks.isEmpty() ? null : ticks.get(ticks.size() - 1);
+        if (last != null && !last.isRemoved()) {
+            points.put("tick", last.position().add(0, 0.5, 0)); // the films follow the last one out
+        }
+        if (now == landAt) { // the first, drawn dropping out of it, lands on the floor under it
+            level.playSound(null, under, SoundEvents.MUD_BREAK, SoundSource.HOSTILE, 0.7f, 0.6f);
         }
         if (dropAt != Long.MIN_VALUE && now >= dropAt) {
-            dropAt = Long.MIN_VALUE;
+            // The first drops out of it (the clients draw that), the next come up out of the floor under it.
+            landAt = dropped ? landAt : now + LANDS;
             dropped = true;
-            tick = MiniTremor.loose(level, under.getX() + 0.5, under.getY(), under.getZ() + 0.5, player,
+            MiniTremor tick = MiniTremor.loose(level, under.getX() + 0.5, under.getY(), under.getZ() + 0.5, player,
                     LIFE_TICKS, LANDS);
-            tremor.Tremor.LOGGER.info("Hollow events: the knot over {} lets out a tick{}", text(under),
-                    tick == null ? ", but none could be made" : "");
+            if (tick != null) {
+                ticks.add(tick);
+            }
+            dropAt = tick != null && ticks.size() < TICKS ? now + RaidRules.RELEASE_GAP : Long.MIN_VALUE;
+            tremor.Tremor.LOGGER.info("Hollow events: the knot over {} lets out tick {} of {}{}", text(under),
+                    ticks.size(), TICKS, tick == null ? ", but none could be made" : "");
         }
     }
 
@@ -120,14 +137,16 @@ final class Knot extends Placed {
     void end(ServerLevel level) {
         super.end(level);
         ear.end(level);
-        if (tick != null && !tick.isRemoved()) {
-            tick.sinkAway(); // its level ended (the player died, left, went out): it goes back under with it
+        for (MiniTremor tick : ticks) {
+            if (!tick.isRemoved()) {
+                tick.sinkAway(); // its level ended (the player died, left, went out): it goes back under with it
+            }
         }
     }
 
     @Override
     String describe() {
         return super.describe() + String.format(" (the ear %s, the knot %s)", ear.cord.gone() ? "dead" : "alive",
-                dropped ? "burst, its tick out" : "shut");
+                dropped ? "burst, " + ticks.size() + " of its " + TICKS + " ticks out" : "shut");
     }
 }

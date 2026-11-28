@@ -22,6 +22,18 @@ class StandSpotsTest {
     }
 
     @Test
+    void theNearOnesComeFirstAsWhenTheyWereAll() {
+        // Over a crater the search goes out past its rim; a place built over still finds the same spot beside it.
+        List<StandSpots.Offset> offsets = StandSpots.offsets();
+        int near = 5 * 5 * (StandSpots.DOWN + StandSpots.UP + 1);
+        for (int i = 0; i < offsets.size(); i++) {
+            StandSpots.Offset offset = offsets.get(i);
+            assertEquals(i < near, Math.max(Math.abs(offset.dx()), Math.abs(offset.dz())) <= 2, "at " + i);
+        }
+        assertTrue(StandSpots.RADIUS >= 15, "past the rim of a crater of the default radius from its middle");
+    }
+
+    @Test
     void everyOffsetOnceNearestFirst() {
         List<StandSpots.Offset> offsets = StandSpots.offsets();
         int side = 2 * StandSpots.RADIUS + 1;

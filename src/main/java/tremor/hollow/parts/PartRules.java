@@ -15,8 +15,15 @@ public final class PartRules {
     public static final double WITHER_TICKS = 26;
     /** A plug withers open over this long (ticks); it is walked through from this long after it let go. */
     public static final double PLUG_OPEN_TICKS = 30, PLUG_PASS = 20;
-    /** A plug is this much thinner than its cells either side along the way (blocks): its drawn thickness about. */
+    /** A veil is this much thinner than its cells either side along the way (blocks): its drawn thickness about. */
     public static final double PLUG_THIN = 0.2;
+    /**
+     * A shut plug or throat stands in the way this far either side of its middle (blocks), so that the eye of a player
+     * pressed against it stays out of its blocks (the owner, 2026-11-28: «игрока не должно подпускать ровно настолько,
+     * чтоб он не видел внутренность элемента»): they reach 0.89 off the middle at the most (64,000 drawn lumps
+     * measured), the camera's near plane 0.1 past the eye, a player's half width 0.3.
+     */
+    public static final double PLUG_HALF = 0.7;
     /** The rock round a plug is smeared this many blocks off its cells at the most. */
     public static final int SMEAR_REACH = 4;
     /** A boil's box: this far out of its rock, this far either way across it (blocks). */

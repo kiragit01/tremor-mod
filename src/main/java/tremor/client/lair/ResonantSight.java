@@ -13,7 +13,8 @@ import tremor.item.ResonantHelmetItem;
 /**
  * What the resonant helmet shows the one wearing it ({@link ResonantHelmetItem}; the owner, 2026-11-21/22): a small
  * one's shell standing open on its lit flesh as it strikes, the moment a blow kills it ({@code HeartRules}); to anyone
- * else it strikes shut ({@link WorldLairClient}). And the game's own cracks for a small one breaking. Render thread.
+ * else it strikes shut ({@link WorldLairClient}). In the hollow, to everyone. And the game's own cracks for a small one
+ * breaking. Render thread.
  */
 public final class ResonantSight {
     private static float sight;
@@ -31,7 +32,9 @@ public final class ResonantSight {
         float step = now - last > 100 ? 1 : (now - last) / 600F;
         last = now;
         Minecraft mc = Minecraft.getInstance();
-        boolean worn = mc.player != null && ResonantHelmetItem.worn(mc.player);
+        // In the hollow all is of the shard: its ticks are seen as through the helmet (the owner, 2026-11-28: «чтоб они
+        // были видны по дефолту так как типа он и так в измерение где всё под воздействием осколка»).
+        boolean worn = mc.player != null && (ResonantHelmetItem.worn(mc.player) || tremor.hollow.HollowDimension.is(mc.level));
         sight = Math.max(0, Math.min(1, sight + (worn ? step : -step)));
         return sight;
     }

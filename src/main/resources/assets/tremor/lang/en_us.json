@@ -144,7 +144,7 @@
   "tremor.configuration.effects.hollowPulsePaint": "The beat's light painted on the floor",
   "tremor.configuration.effects.hollowWave": "The wave of the ground along the passages",
   "tremor.configuration.effects.hollowVein": "The creature's web in the passages",
-  "tremor.configuration.effects.hollowLook": "Compare the event looks (1 cubes, 2 rock, 4 other motion)",
+  "tremor.configuration.effects.hollowLook": "Compare the event looks (1 cubes, 4 other motion, 8 or 16 other ears)",
   "tremor.configuration.effects.gripEnding": "How a broken tentacle of a lair's grip ends",
   "tremor.configuration.effects.gripEnding.petrify": "Dies into stone where it stands",
   "tremor.configuration.effects.gripEnding.recoil": "Torn back into its root",

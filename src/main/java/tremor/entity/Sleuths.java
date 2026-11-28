@@ -31,10 +31,11 @@ import java.util.SplittableRandom;
  * The sleuths (a prototype for 1.5.0; an old note of the user's, and his words of 2026-11-12): points of dust that crawl
  * over the ground and squeak when they come under a player's feet, calling the big tremor. A huge tremor that lost the
  * player scatters {@value #MIN}..{@value #MAX} of them around where it last heard them, within {@value #RADIUS} blocks
- * (the owner, 2026-11-28: far more over a wider area), on floors, walls and roofs alike ({@link PoliceRules#scatter}: at
- * random, no two nearer than {@value #SPACING}); each wanders its own small area on ragged, random paths at about a
- * block a second, from face to face of the ground ({@link PoliceRules.Dust}), the ground bulging over it
- * ({@link SleuthLook}). Whenever one comes under the feet of a player who could be taken
+ * (the owner, 2026-11-28: far more over a wider area; then even more, "so that it is really hard for the player to get
+ * through, the floor is nearly clear"), on floors, walls and roofs ({@link PoliceRules#scatter}: at random, the floor
+ * more often than the roof, no two nearer than {@value #SPACING}); each wanders its own small area on ragged, random
+ * paths at about a block a second, from face to face of the ground ({@link PoliceRules.Dust}), the ground bulging over
+ * it ({@link SleuthLook}). Whenever one comes under the feet of a player who could be taken
  * ({@link AwakeningManager#takeable}), crouching or standing still makes no difference, or one on a wall or the roof
  * touches them ({@link PoliceRules#touches}), it squeaks,
  * bursts into dust and is gone, and the place is marked for its tremor: a huge one's police answer it
@@ -45,13 +46,13 @@ import java.util.SplittableRandom;
  */
 public final class Sleuths {
     /** A huge tremor that lost the player scatters this many at the least... */
-    static final int MIN = 24;
+    static final int MIN = 96;
     /** ...and at the most. */
-    static final int MAX = 40;
+    static final int MAX = 128;
     /** Around where it last heard the player, this far at most (blocks), no two nearer than this. */
     static final double RADIUS = 32;
-    static final double SPACING = 3;
-    static final int PLACE_TRIES = 600;
+    static final double SPACING = 2;
+    static final int PLACE_TRIES = 2400;
     static final int LIFETIME_SECONDS = 240;
     static final double TICK_SECONDS = 0.05;
 
@@ -88,6 +89,7 @@ public final class Sleuths {
         if (where == null || count <= 0 || HollowDimension.is(level) || tremor.TremorSwitch.off(level)) {
             return 0;
         }
+        long start = System.nanoTime();
         SplittableRandom random = random(level);
         List<int[]> faces = PoliceRules.scatter(new LevelVoxelView(level), where.x(), where.y(), where.z(), radius,
                 count, Math.min(SPACING, radius), random, PLACE_TRIES);
@@ -110,9 +112,10 @@ public final class Sleuths {
             by[f[3]]++;
         }
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Tremor #%d in %s scatters %d sleuths around %.0f %.0f %.0f (%s): "
-                        + "%d on floors, %d on walls, %d on roofs", owner.entity() == null ? 0 : owner.entity().instance(),
-                level.dimension().location(), faces.size(), where.x(), where.y(), where.z(), why, by[PoliceRules.UP],
-                faces.size() - by[PoliceRules.UP] - by[PoliceRules.DOWN], by[PoliceRules.DOWN]));
+                        + "%d on floors, %d on walls, %d on roofs (%.1f ms)", owner.entity() == null ? 0
+                        : owner.entity().instance(), level.dimension().location(), faces.size(), where.x(), where.y(),
+                where.z(), why, by[PoliceRules.UP], faces.size() - by[PoliceRules.UP] - by[PoliceRules.DOWN],
+                by[PoliceRules.DOWN], (System.nanoTime() - start) / 1e6));
         return faces.size();
     }
 
@@ -228,7 +231,7 @@ public final class Sleuths {
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("sleuths")
                 .executes(ctx -> scatter(ctx, 0, RADIUS))
-                .then(Commands.argument("count", IntegerArgumentType.integer(1, 64))
+                .then(Commands.argument("count", IntegerArgumentType.integer(1, 256))
                         .executes(ctx -> scatter(ctx, IntegerArgumentType.getInteger(ctx, "count"), RADIUS))
                         .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0,
                                         64))

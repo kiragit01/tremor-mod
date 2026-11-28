@@ -114,13 +114,24 @@ abstract class Placed {
         geom.putLong("seed", seed);
         HollowPart plug = add(level, HollowPart.PLUG, FLESH, geom, tremor.hollow.parts.HollowParts.middle(cells));
         answer = tremor.hollow.parts.HollowParts.middle(cells);
+        for (int i = 0; i + 2 < cells.length; i += 3) { // no moving wall takes or leaves the rock its blocks come out of
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.values()) {
+                held.add(BlockPos.asLong(cells[i] + side.getStepX(), cells[i + 1] + side.getStepY(), cells[i + 2] + side.getStepZ()));
+            }
+        }
         return plug;
     }
 
-    /** The rock under each of {@code faces} is held. */
+    /** The rock under each of {@code faces} is held, and every block within one of it: a cord's smear lies round it. */
     void hold(long[] faces) {
         for (long face : faces) {
-            held.add(BlockPos.asLong(SurfacePath.x(face), SurfacePath.y(face), SurfacePath.z(face)));
+            for (int dx = -1; dx <= 1; dx++) {
+                for (int dy = -1; dy <= 1; dy++) {
+                    for (int dz = -1; dz <= 1; dz++) {
+                        held.add(BlockPos.asLong(SurfacePath.x(face) + dx, SurfacePath.y(face) + dy, SurfacePath.z(face) + dz));
+                    }
+                }
+            }
         }
     }
 

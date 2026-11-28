@@ -1148,8 +1148,9 @@ public final class BellyEnding {
         if (home == null) {
             home = player.server.overworld();
         }
-        BlockPos under = BlockPos.containing(e.m.fromPos).below();
-        double x = e.m.fromPos.x, y = e.m.fromPos.y, z = e.m.fromPos.z;
+        Vec3 from = tremor.lair.WorldLairs.home(player, home, e.m.fromPos);
+        BlockPos under = BlockPos.containing(from).below();
+        double x = from.x, y = from.y, z = from.z;
         float yaw = e.m.fromYaw;
         double[] shore = tremor.lair.Lairs.shore(home, player.getUUID());
         if (shore != null) {
@@ -1174,7 +1175,7 @@ public final class BellyEnding {
                 e.m.homeY = e.m.centre.top.getY() + 1;
             } else {
                 e.m.up = true; // no ground to rise out of: standing where they were
-                e.m.homeY = e.m.fromPos.y;
+                e.m.homeY = from.y;
             }
         }
         e.m.homeX = x;
@@ -1369,10 +1370,11 @@ public final class BellyEnding {
             endShore(e, player, wasteland);
             if (bringHome && player != null && Wasteland.is(player.level())) {
                 ServerLevel home = server.getLevel(e.m.fromLevel);
+                home = home != null ? home : server.overworld();
+                Vec3 to = tremor.lair.WorldLairs.home(player, home, e.m.fromPos);
                 moving = true;
                 try {
-                    player.teleportTo(home != null ? home : server.overworld(), e.m.fromPos.x, e.m.fromPos.y, e.m.fromPos.z,
-                            Set.of(), e.m.fromYaw, e.m.fromPitch);
+                    player.teleportTo(home, to.x, to.y, to.z, Set.of(), e.m.fromYaw, e.m.fromPitch);
                 } finally {
                     moving = false;
                 }

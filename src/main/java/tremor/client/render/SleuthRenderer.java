@@ -140,6 +140,7 @@ public final class SleuthRenderer {
         long start = System.nanoTime();
         double t = level.getGameTime() + event.getPartialTick() - DELAY;
         net.minecraft.world.phys.Vec3 cam = event.getCamera().getPosition();
+        net.minecraft.client.renderer.culling.Frustum frustum = event.getFrustum();
         MultiBufferSource.BufferSource out = buffers();
         VertexConsumer vc = out.getBuffer(RenderType.solid());
         int cuboids = 0;
@@ -152,8 +153,11 @@ public final class SleuthRenderer {
                 continue;
             }
             double a = s.ct == s.pt ? 1 : Math.max(0, Math.min(1, (t - s.pt) / (s.ct - s.pt)));
-            cuboids += draw(level, mc, vc, cam, s.px + (s.cx - s.px) * a, s.py + (s.cy - s.py) * a,
-                    s.pz + (s.cz - s.pz) * a, Math.min(grow, sink));
+            double x = s.px + (s.cx - s.px) * a, y = s.py + (s.cy - s.py) * a, z = s.pz + (s.cz - s.pz) * a;
+            // Out of sight, nothing to draw (a crowd of them round the player: most are behind or aside).
+            if (frustum.isVisible(new net.minecraft.world.phys.AABB(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1))) {
+                cuboids += draw(level, mc, vc, cam, x, y, z, Math.min(grow, sink));
+            }
         }
         out.endBatch(RenderType.solid());
         costNanos += System.nanoTime() - start;

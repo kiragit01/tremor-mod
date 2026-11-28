@@ -357,7 +357,7 @@ public final class HollowEvents {
         return switch (kind) {
             case OVERGROWN -> Overgrown.lay(ways, w);
             case SEAM -> Seam.lay(ways, w);
-            case PLATE -> Plate.lay(ways, w);
+            case PLATE -> Trap.tied(ways, w);
             case THROAT -> Throat.lay(ways, w);
             case KNOT -> Knot.lay(ways, w);
             case TEETH -> Teeth.lay(ways, w);

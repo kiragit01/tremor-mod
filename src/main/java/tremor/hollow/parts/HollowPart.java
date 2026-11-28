@@ -213,6 +213,8 @@ public final class HollowPart extends Entity {
         if (kind() == HOLD && !gone()) {
             int hits = hits() + 1;
             entityData.set(HITS, hits);
+            // A tentacle's tip peels off the heart as the slack reaches it.
+            level().playSound(null, getX(), getY(), getZ(), SoundEvents.HONEY_BLOCK_BREAK, SoundSource.HOSTILE, 0.9f, 0.6f);
             if (hits >= geom().getInt("holds")) {
                 entityData.set(T1, now);
             }
@@ -235,6 +237,8 @@ public final class HollowPart extends Entity {
             entityData.set(T0, NEVER);
             Vec3 at = position();
             level().playSound(null, at.x, at.y, at.z, SoundEvents.SCULK_BLOCK_SPREAD, SoundSource.HOSTILE, 1.0f, 0.6f);
+            // Its flesh peeling apart: the sculk alone is lost under the hollow's hum.
+            level().playSound(null, at.x, at.y, at.z, SoundEvents.HONEY_BLOCK_STEP, SoundSource.HOSTILE, 1.0f, 0.5f);
         }
     }
 
@@ -253,6 +257,8 @@ public final class HollowPart extends Entity {
         entityData.set(T0, now);
         Vec3 at = position();
         level().playSound(null, at.x, at.y, at.z, SoundEvents.SCULK_BLOCK_CHARGE, SoundSource.HOSTILE, 1.0f, 0.5f);
+        // A wet clench from all sides: the sculk alone is lost under the hollow's hum.
+        level().playSound(null, at.x, at.y, at.z, SoundEvents.SLIME_BLOCK_BREAK, SoundSource.HOSTILE, 0.6f, 0.5f);
     }
 
     /** An ear's signal sets out along its cord, a plate is pressed or let go, twins begin or stop counting: {@link #T0}. */
@@ -314,9 +320,11 @@ public final class HollowPart extends Entity {
                 AABB cell = new AABB(cells[i], cells[i + 1], cells[i + 2], cells[i] + 1, cells[i + 1] + 1, cells[i + 2] + 1);
                 box = box == null ? cell : box.minmax(cell);
             }
-            // As thick as it is drawn, in the middle of its cells along the way.
-            return box == null ? super.makeBoundingBox() : box.deflate(Math.abs(SurfacePath.DX[way]) * PartRules.PLUG_THIN,
-                    0, Math.abs(SurfacePath.DZ[way]) * PartRules.PLUG_THIN);
+            // Along the way, as far as its blocks reach and the camera's near plane past them: the eye of one pressed
+            // against it stays outside (a veil of small blocks with its own blocks behind it: as thick as it is drawn).
+            double out = geom.getBoolean("veil") ? -PartRules.PLUG_THIN : PartRules.PLUG_HALF - 0.5;
+            return box == null ? super.makeBoundingBox() : box.inflate(Math.abs(SurfacePath.DX[way]) * out, 0,
+                    Math.abs(SurfacePath.DZ[way]) * out);
         }
         if (kind() == BUD && geom.contains("face")) {
             int side = SurfacePath.side(geom.getLong("face"));

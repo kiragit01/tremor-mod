@@ -1432,10 +1432,10 @@ public final class TremorConfig {
                             "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
             hollowLook = b.comment("For comparing the looks of the hollow's events side by side (a sum): 1: no block of them",
-                            "is stretched, each keeps a cube's shape; 2: what shuts a passage is drawn in the rock's own",
-                            "blocks in place of flesh; 4: what shuts a passage closes and opens round its middle, block",
-                            "after block, in place of from its rim or its middle. 0: as first made")
-                    .translation(KEY + "effects.hollowLook").defineInRange("hollowLook", 0, 0, 7);
+                            "is stretched, each keeps a cube's shape; 4: what shuts a passage closes and opens round its",
+                            "middle, block after block, in place of from its rim or its middle; 8 or 16: the ear's two",
+                            "other looks (a horn, a shell) in place of its feelers. 0: as made. (2 is gone)")
+                    .translation(KEY + "effects.hollowLook").defineInRange("hollowLook", 0, 0, 31);
             gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",

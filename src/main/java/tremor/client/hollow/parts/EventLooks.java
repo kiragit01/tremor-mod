@@ -39,7 +39,7 @@ import tremor.hollow.parts.SurfacePath;
  * lair's own, their own textures) in free poses, each offset, turned, leaned and scaled its own way by the part's seed
  * and breathing its own breath, as the lair's knots and its grip's tentacles are ({@code tremor.client.lair.LairKnots},
  * {@code LairGrip}). The throat squeezing a way shut from all four sides, the burrow a tick drops out of, the ear's
- * drum, the plate's two lips. What is flat on them (the hole, the rings, the smear) is drawn as tiles by
+ * drum, a trap's two lips. What is flat on them (the hole, the rings, the smear) is drawn as tiles by
  * {@link PartsRenderer}. Where each lump lies at rest is worked out once a part; each frame only its pose. Render
  * thread.
  */
@@ -57,11 +57,12 @@ final class EventLooks {
      * The dev switch of the looks (the client config {@code effects.hollowLook}, bits): {@link #CUBES} nothing
      * stretched (every block of the earlier pieces kept to a cube's shape, the ear's membrane of small cubes; the
      * owner, 2026-11-28: «кубы обычно у нас нигде не расстягивались чересчур и сохраняли форму куба»);
-     * {@link #ROCK} what shuts a way drawn in the blocks of the rock round it in place of flesh; {@link #SWEEP} what
-     * shuts a way moving another way, round its middle as a hand goes round a clock, each block swinging in from its
-     * rock (his: «чист на текстуру или слегка логику сдвигов движений»). 0: as first made.
+     * {@link #SWEEP} what shuts a way moving another way, round its middle as a hand goes round a clock, each block
+     * swinging in from its rock (his: «чист на текстуру или слегка логику сдвигов движений»). 0: as first made. (2,
+     * what shuts a way drawn in the rock's own blocks, is gone: his «ну второй точно нет».) {@link #EAR_HORN} and
+     * {@link #EAR_SHELL}: the ear's two other looks, to compare ({@link #ear}).
      */
-    static final int CUBES = 1, ROCK = 2, SWEEP = 4;
+    static final int CUBES = 1, SWEEP = 4, EAR_HORN = 8, EAR_SHELL = 16;
     private static int look;
     private static final BlockState[] pale = new BlockState[4];
     private static VertexConsumer out;
@@ -112,10 +113,13 @@ final class EventLooks {
                     knot(level, part, now, cam);
                 } else if (geom.contains("face")) {
                     boil(level, part, now, cam);
+                    if (built.chain != null) {
+                        tentacle(level, part, built, now, cam);
+                    }
                 }
             }
             case HollowPart.EAR -> ear(level, part, now, cam);
-            case HollowPart.PLATE -> plate(level, part, now, cam);
+            case HollowPart.PLATE -> trap(level, part, now, cam);
             default -> {
             }
         }
@@ -200,7 +204,6 @@ final class EventLooks {
         double front = (1 - open) * (built.reach + 0.5), middle = alongX ? part.getX() : part.getZ();
         double across = alongX ? part.getZ() : part.getX();
         int light = light(level, part.getX(), part.getY(), part.getZ());
-        BlockState rock = (look & ROCK) != 0 ? built.rock : null;
         for (float[] l : built.lumps) {
             double shut, swing = 0, far = Math.hypot(l[0] - across, l[1] - part.getY());
             boolean slides = squeeze;
@@ -227,7 +230,7 @@ final class EventLooks {
             double along = middle + l[12];
             // A veil is of the lair's darker flesh: of the heart's own red, as a plug is, the twin behind it did not
             // show (the films, 2026-11-28: dark red behind dark red).
-            BlockState state = l[13] >= 0.86 || open > 0 && shut < 0.7 ? dark : rock != null ? rock
+            BlockState state = l[13] >= 0.86 || open > 0 && shut < 0.7 ? dark
                     : veil ? (l[13] < 0.5 ? dim : dark) : l[13] < 0.6 ? flesh : dim;
             lump(state, (alongX ? along : a) - cam.x, b - cam.y, (alongX ? a : along) - cam.z, 1, 0, 0, 0, size * l[6],
                     size * l[7], size * l[8], l[9] + 0.1f * (float) Math.sin(now / 40 + l[11]), l[10], light);
@@ -269,6 +272,77 @@ final class EventLooks {
         double core = 0.21 * scale * grown * (1 + 0.14 * thump);
         lump(thump > 0.3 || part.hits() > 0 ? hot : lit, px - cam.x, py - cam.y, pz - cam.z, side, 0, 0.55 * core, 0, core, core,
                 core, random.nextFloat() * 6.283f + 0.05f * (float) Math.sin(now / 31), 0.3f, light);
+    }
+
+    // ---- a grip's tentacle ----
+
+    /**
+     * A tentacle of the grip on a heart at rest (the owner, 2026-11-28: «было бы круто всё же произвольными блоками
+     * этот визуал тоже сделать»; as the lair's own, {@code tremor.client.lair.LairGrip}): a chain of real blocks of
+     * flesh along its cord's {@code line} over {@code faces} from its boil, thick at its foot and thinner on, each a
+     * cube turned and leaned its own way and sitting on the rock a little off the line, then over an edge of the
+     * heart ({@code geom}'s {@code heart}, {@code over}) onto its next side, holding it. Each block {the point of the
+     * line it sits by (3), the side of the rock there, off the line across (2), its size, its turn, its lean, its
+     * blocks along the tentacle, its own moment of the breath, which flesh}.
+     */
+    static float[][] tentacle(long[] faces, double[] line, CompoundTag geom, long seed) {
+        Random random = new Random(seed ^ 0x54454E54L);
+        int n = line.length / 3, front = SurfacePath.side(faces[faces.length - 1]), over = geom.getInt("over");
+        double[] points = java.util.Arrays.copyOf(line, line.length + (over >> 1 != front >> 1 ? 6 : 0));
+        int[] sides = new int[points.length / 3 - 1];
+        for (int i = 0; i < sides.length; i++) {
+            sides[i] = i < faces.length ? SurfacePath.side(faces[i]) : i == n - 1 ? front : over;
+        }
+        if (points.length > line.length) {
+            // Over the heart's edge between the side it comes in by and the next, and on across that one.
+            BlockPos heart = BlockPos.of(geom.getLong("heart"));
+            double[] middle = {heart.getX() + 0.5, heart.getY() + 0.5, heart.getZ() + 0.5};
+            int[][] d = {SurfacePath.DX, SurfacePath.DY, SurfacePath.DZ};
+            double far = 0.05 + 0.3 * random.nextDouble();
+            for (int a = 0; a < 3; a++) {
+                double along = d[a][front] == 0 && d[a][over] == 0 ? line[line.length - 3 + a] - middle[a] : 0;
+                points[line.length + a] = middle[a] + 0.5 * d[a][front] + 0.5 * d[a][over] + along;
+                points[line.length + 3 + a] = middle[a] + 0.5 * d[a][over] - far * d[a][front] + 0.7 * along;
+            }
+        }
+        double total = SurfacePath.length(points);
+        List<float[]> blocks = new ArrayList<>();
+        double from = 0, s = 0.1;
+        for (int i = 0; i < sides.length; i++) {
+            double ax = points[3 * i], ay = points[3 * i + 1], az = points[3 * i + 2];
+            double dx = points[3 * i + 3] - ax, dy = points[3 * i + 4] - ay, dz = points[3 * i + 5] - az;
+            double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            while (s < from + length) {
+                double t = (s - from) / length, size = (0.42 - 0.2 * s / total) * (0.85 + 0.3 * random.nextDouble());
+                blocks.add(new float[]{(float) (ax + t * dx), (float) (ay + t * dy), (float) (az + t * dz), sides[i],
+                        (float) ((random.nextDouble() - 0.5) * 0.16), (float) ((random.nextDouble() - 0.5) * 0.16), (float) size,
+                        random.nextFloat() * 6.283f, (random.nextFloat() - 0.5f) * 0.9f, (float) s, random.nextFloat() * 6.283f,
+                        random.nextFloat()});
+                s += size * (0.5 + 0.2 * random.nextDouble());
+            }
+            from += length;
+        }
+        return blocks.toArray(new float[0][]);
+    }
+
+    /**
+     * A grip's tentacle at {@code now}: still, breathing. Its boil burst, the slack runs along it from the boil: each
+     * block lit as it passes, then dark and shrinking away where it sits, the tip on the heart last.
+     */
+    private static void tentacle(ClientLevel level, HollowPart part, PartsRenderer.Built built, double now, Vec3 cam) {
+        double front = part.gone() ? Math.max(0, part.sinceGone(now) - PartRules.BURST_TICKS) / 20 * PartRules.SLACK_SPEED : -1;
+        int light = light(level, part.getX(), part.getY(), part.getZ());
+        for (float[] b : built.chain) {
+            double size = b[6] * (1 + 0.04 * Math.sin(now / 30 + b[10]));
+            BlockState state = b[11] < 0.15 ? dark : b[11] < 0.45 ? dim : flesh;
+            if (front >= 0 && b[9] <= front + 0.35) {
+                double behind = (front - b[9]) / PartRules.SLACK_SPEED * 20 / PartRules.WITHER_TICKS;
+                state = behind < 0 ? lit : dark;
+                size *= behind < 0 ? 1.08 : 1 - smooth(behind);
+            }
+            lump(state, b[0] - cam.x, b[1] - cam.y, b[2] - cam.z, (int) b[3], b[4], 0.4 * size, b[5], size, size, size, b[7],
+                    b[8], light);
+        }
     }
 
     // ---- the knot ----
@@ -335,97 +409,91 @@ final class EventLooks {
     // ---- the ear ----
 
     /**
-     * An ear at {@code now}: a drum, a pale membrane lying in a frame of lumps of flesh on the floor. Hearing, the
-     * frame twitches (and rings run over the membrane: {@link Poses#drum}); dead, the membrane sinks and the frame
-     * shrinks and dims.
+     * An ear at {@code now} (the owner on the pale drum, 2026-11-28: «визуально эта перепонка белая и тд выглядит
+     * херово и сильно выбивается и не читается»): a low knot of dark flesh on the floor with feelers standing out of
+     * it, each a stalk of a few small blocks, swaying slowly, each its own way, and leaning toward the player when
+     * they are near: it listens for them (as the sculk sensor's feelers, which every player knows for a thing that
+     * hears). Hearing, the feelers shiver and their tips light (and rings run over the floor under it:
+     * {@link Poses#drum}); dead, they droop into the knot and dim. Two other looks to compare, behind the dev switch:
+     * {@link #EAR_HORN} a funnel of blocks leaning out round a dark middle, {@link #EAR_SHELL} a shell standing on its
+     * edge, a curl of blocks round a dark middle.
      */
     private static void ear(ClientLevel level, HollowPart part, double now, Vec3 cam) {
         double px = part.getX(), py = part.getY(), pz = part.getZ();
         double dead = part.gone() ? smooth(part.sinceGone(now) / 24) : 0;
         double heard = part.since() ? part.sinceHit(now) : 1e9;
-        double twitch = heard < 34 ? Math.sin(heard * 0.9) * Math.exp(-heard / 12) : 0;
+        double shiver = heard < 34 ? Math.sin(heard * 1.9) * Math.exp(-heard / 12) : 0;
+        boolean lights = heard < 30 && dead == 0;
         Random random = new Random(part.geom().getLong("seed") ^ 0x454152L);
         int light = light(level, px, py + 0.5, pz);
-        int frame = 8;
-        for (int i = 0; i < frame; i++) {
-            double angle = 2 * Math.PI * (i + 0.6 * (random.nextDouble() - 0.5)) / frame, r = 0.33 + 0.05 * random.nextDouble();
-            double size = (0.23 + 0.1 * random.nextDouble()) * (1 - 0.3 * dead);
-            double high = (0.25 + 0.11 * random.nextDouble()) * (1 - 0.45 * dead) * (1 + 0.05 * Math.sin(now / 28 + i * 2.3)
-                    + 0.18 * twitch * (i % 2 == 0 ? 1 : -1));
-            float lean = (random.nextFloat() - 0.5f) * 0.6f;
-            BlockState state = dead > 0.5 ? (i % 2 == 0 ? dark : dim) : i % 4 == 1 ? dark : i % 3 == 0 ? dim : flesh;
-            lump(state, px - cam.x, py - cam.y, pz - cam.z, 1, r * Math.cos(angle), high / 2 - 0.02, r * Math.sin(angle),
-                    size * 1.25, high, size, (float) -(angle + Math.PI / 2) + 0.4f * lean, lean, light);
+        double x = px - cam.x, y = py - cam.y, z = pz - cam.z;
+        // The knot it grows from: a few blocks of the darker flesh, low on the floor.
+        for (int i = 0; i < 4; i++) {
+            double angle = 2 * Math.PI * (i + 0.6 * (random.nextDouble() - 0.5)) / 4, r = 0.09 + 0.05 * random.nextDouble();
+            double size = (0.15 + 0.05 * random.nextDouble()) * (1 - 0.2 * dead) * (1 + 0.04 * Math.sin(now / 28 + i * 2.3));
+            lump(i % 2 == 0 ? dark : dim, x, y, z, 1, r * Math.cos(angle), 0.32 * size, r * Math.sin(angle), size, size, size,
+                    random.nextFloat() * 6.283f, (random.nextFloat() - 0.5f) * 0.7f, light);
         }
-        if ((look & CUBES) != 0) {
-            // Nothing stretched: the membrane nine small pale cubes side by side, each sunk and leaned a hair its own way.
-            for (int i = 0; i < 9; i++) {
-                double size = 0.2 + 0.02 * random.nextDouble();
-                lump(pale[(i + (int) Math.floorMod(part.geom().getLong("seed"), 4L)) % 4], px - cam.x, py - cam.y, pz - cam.z, 1,
-                        (i % 3 - 1) * 0.2, PartsRenderer.DRUM_TOP - size / 2 - 0.012 - 0.02 * random.nextDouble() - 0.2 * dead,
-                        (i / 3 - 1) * 0.2, size, size, size, (random.nextFloat() - 0.5f) * 0.3f, (random.nextFloat() - 0.5f) * 0.08f,
-                        light);
+        if ((look & EAR_HORN) != 0) {
+            // A funnel: two rings of blocks leaning out, the outer higher, round a dark block sunk in the middle.
+            for (int i = 0; i < 13; i++) {
+                boolean outer = i >= 5;
+                double angle = 2 * Math.PI * (i + 0.5 * (random.nextDouble() - 0.5)) / (outer ? 8 : 5);
+                double r = (outer ? 0.34 : 0.2) + 0.04 * random.nextDouble() + 0.03 * shiver * (i % 2 == 0 ? 1 : -1);
+                double size = ((outer ? 0.19 : 0.14) + 0.04 * random.nextDouble()) * (1 - 0.35 * dead);
+                double high = ((outer ? 0.36 : 0.2) + 0.05 * random.nextDouble()) * (1 - 0.6 * dead);
+                lump(lights && !outer ? lit : i % 3 == 0 ? dim : flesh, x, y, z, 1, r * Math.cos(angle), high,
+                        r * Math.sin(angle), size, size, size, (float) -angle, (float) (0.6 + 0.2 * random.nextDouble()), light);
             }
+            lump(dark, x, y, z, 1, 0, 0.1, 0, 0.24, 0.24, 0.24, random.nextFloat(), 0, light);
             return;
         }
-        double thick = 0.07 * (1 - 0.6 * dead);
-        lump(pale[(int) Math.floorMod(part.geom().getLong("seed"), 4L)], px - cam.x, py - cam.y, pz - cam.z, 1, 0,
-                PartsRenderer.DRUM_TOP - thick / 2 - 0.2 * dead, 0, 0.625, thick, 0.625, 0, 0, light);
+        if ((look & EAR_SHELL) != 0) {
+            // A shell on its edge: a curl of blocks winding in round a dark middle, thinner as it winds.
+            double turn = random.nextDouble() * Math.PI, cos = Math.cos(turn), sin = Math.sin(turn);
+            for (int i = 0; i < 11; i++) {
+                double angle = -0.6 + 0.52 * i, r = (0.34 - 0.017 * i) * (1 - 0.5 * dead);
+                double size = (0.2 - 0.008 * i) * (1 + 0.1 * shiver * (i % 2 == 0 ? 1 : -1)) * (1 - 0.3 * dead);
+                double along = r * Math.cos(angle), high = 0.42 * (1 - 0.5 * dead) + r * Math.sin(angle);
+                lump(lights && i > 7 ? lit : i % 3 == 1 ? dim : flesh, x, y, z, 1, along * cos, high, along * sin, size, size, size,
+                        (float) -turn + (random.nextFloat() - 0.5f) * 0.5f, (float) angle, light);
+            }
+            lump(dark, x, y, z, 1, 0, 0.4 * (1 - 0.5 * dead), 0, 0.17, 0.17, 0.17, (float) -turn, 0.4f, light);
+            return;
+        }
+        // The feelers: toward the player a little, when they are near.
+        LocalPlayer player = Minecraft.getInstance().player;
+        double tx = 0, tz = 0;
+        if (player != null) {
+            double dx = player.getX() - px, dz = player.getZ() - pz, far = Math.max(0.3, Math.hypot(dx, dz));
+            double pull = 0.2 * smooth((7 - far) / 4);
+            tx = dx / far * pull;
+            tz = dz / far * pull;
+        }
+        for (int f = 0; f < 4; f++) {
+            double angle = 2 * Math.PI * (f + 0.7 * (random.nextDouble() - 0.5)) / 4, r = 0.08 + 0.06 * random.nextDouble();
+            double out = 0.18 + 0.2 * random.nextDouble(), tall = (0.7 + 0.35 * random.nextDouble()) * (1 - 0.7 * dead);
+            double sway = 0.05 * Math.sin(now / (17 + 3 * f) + f * 1.7), own = random.nextDouble() * 6.283;
+            int blocks = 6 + random.nextInt(2);
+            for (int k = 0; k < blocks; k++) {
+                // Up its stalk: farther out, swayed and shivering more toward its tip, drooping out once dead.
+                double t = (k + 0.5) / blocks, bend = t * t;
+                double off = r + out * (bend + dead * t) + 0.09 * shiver * bend * Math.sin(own + 5 * f);
+                double size = (0.115 - 0.05 * t) * (1 - 0.3 * dead) * (0.9 + 0.2 * random.nextDouble());
+                boolean tip = k == blocks - 1;
+                lump(tip && lights ? lit : dead > 0.5 ? dark : tip ? flesh : k % 2 == 0 ? dim : flesh, x, y, z, 1,
+                        off * Math.cos(angle) + bend * (tx + sway * Math.cos(own)), 0.1 + tall * t,
+                        off * Math.sin(angle) + bend * (tz + sway * Math.sin(own)), size, size, size,
+                        random.nextFloat() * 6.283f + (float) sway, (random.nextFloat() - 0.5f) * 0.6f, light);
+            }
+        }
     }
 
-    // ---- the plate ----
+    // ---- the trap ----
 
-    /** Which way a plate's mouth lies on its floor (radians, from +x toward +z), by its seed. */
+    /** Which way a trap's mouth lies on its floor (radians, from +x toward +z), by its seed. */
     static double mouthTurn(long seed) {
         return new Random(seed ^ 0x4D4F5554L).nextDouble() * Math.PI;
-    }
-
-    /** How far open a plate's mouth is at {@code now}, 0 to 1 ({@link #plate}). */
-    static double mouthOpen(HollowPart part, double now) {
-        LocalPlayer player = Minecraft.getInstance().player;
-        double near = 0;
-        if (player != null) {
-            // Wide for one with a thing in hand; a little for one with none, so that it still reads as a mouth.
-            near = smooth((5.5 - Math.sqrt(part.distanceToSqr(player))) / 3.5)
-                    * (player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty() ? 0.35 : 1);
-        }
-        double open = 0.12 + 0.05 * Math.sin(now / 30 + part.getId()) + 0.78 * near;
-        if (part.gone() && part.sinceGone(now) < PartRules.SWALLOW_TICKS) {
-            double share = part.sinceGone(now) / PartRules.SWALLOW_TICKS; // chewing what it swallows, then shut over it
-            open = 0.1 + (0.5 + 0.25 * Math.sin(now * 0.45)) * (1 - smooth((share - 0.7) / 0.3));
-        }
-        return open;
-    }
-
-    /**
-     * A plate at {@code now}: a mouth in the floor, two lips of lumps of flesh either side of a dark slit, all but
-     * shut and breathing. It opens wide as a player comes near with a thing in hand (and the thing lies dark in it:
-     * {@link PlateThings}); pressed, its lips light from within one after another; swallowing, it chews and shuts.
-     */
-    private static void plate(ClientLevel level, HollowPart part, double now, Vec3 cam) {
-        long face = part.geom().getLong("face"), seed = part.geom().getLong("seed");
-        if (part.geom().getBoolean("trap")) {
-            trap(level, part, now, cam);
-            return;
-        }
-        double px = SurfacePath.x(face) + 0.5, py = SurfacePath.y(face) + 1, pz = SurfacePath.z(face) + 0.5;
-        double turn = mouthTurn(seed), cos = Math.cos(turn), sin = Math.sin(turn), open = mouthOpen(part, now);
-        boolean pressed = part.since();
-        Random random = new Random(seed ^ 0x4C495053L);
-        int light = light(level, px, py + 0.5, pz);
-        for (int lip = -1; lip <= 1; lip += 2) {
-            for (int i = 0; i < 5; i++) {
-                double t = (i - 2 + 0.5 * (random.nextDouble() - 0.5)) / 2;
-                double along = 0.4 * t, off = lip * (0.09 + (0.02 + 0.27 * open) * (1 - 0.8 * t * t));
-                double size = 0.22 + 0.06 * random.nextDouble() - 0.05 * Math.abs(t);
-                double high = (0.13 + 0.05 * random.nextDouble() + 0.05 * open) * (1 + 0.06 * Math.sin(now / 24 + i * 2.1 + lip));
-                float lean = (random.nextFloat() - 0.5f) * 0.3f;
-                BlockState state = pressed && Math.floorMod(i + lip + (long) (now / 5), 3) == 0 ? lit : (i + lip) % 2 == 0 ? flesh : dim;
-                lump(state, px - cam.x, py - cam.y, pz - cam.z, 1, along * cos - off * sin, high / 2 - 0.03, along * sin + off * cos,
-                        size * 1.3, high, size * 0.62, (float) (-turn - lip * t * 0.6 * open) + lean,
-                        (float) (lip * (0.12 + 0.4 * open)) + lean, light);
-            }
-        }
     }
 
     /**
@@ -445,7 +513,7 @@ final class EventLooks {
             dead = smooth((t - 60) / 60);
         } else if (part.since()) {
             double t = part.sinceHit(now);
-            shut = smooth(t / 2) * (1 - smooth((t - tremor.hollow.events.BiteRules.TRAP_REST_TICKS + 22) / 20));
+            shut = smooth(t / 2) * (1 - smooth((t - tremor.hollow.events.BiteRules.TRAP_OPENS_TICKS) / 20));
             bit = t < 8;
         }
         Random random = new Random(seed ^ 0x54524150L);
