@@ -1314,6 +1314,7 @@ public final class TremorConfig {
         public final ForgeConfigSpec.BooleanValue hollowWave;
         public final ForgeConfigSpec.BooleanValue hollowVein;
         public final ForgeConfigSpec.IntValue hollowLook;
+        public final ForgeConfigSpec.BooleanValue seamOldLook;
         public final ForgeConfigSpec.BooleanValue hints;
         public final ForgeConfigSpec.BooleanValue seamHint;
         public final ForgeConfigSpec.BooleanValue skipButton;
@@ -1440,6 +1441,10 @@ public final class TremorConfig {
                             "also of small blocks in free poses, as the grip's tentacles are; they keep the player off",
                             "them a little. 0: as made")
                     .translation(KEY + "effects.hollowLook").defineInRange("hollowLook", 0, 0, 1);
+            seamOldLook = b.comment("Experimental: the membrane of flesh across a way in the hollow (the seam) drawn in its",
+                            "older look, of slabs a texel square, in place of the flat sheet (the owner, 2026-11-28, likes",
+                            "both). Only the drawing changes")
+                    .translation(KEY + "effects.seamOldLook").define("seamOldLook", false);
             gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",
