@@ -1,0 +1,53 @@
+# mpfix2, Alice: her defeat's crater opens over another player's way out of the hollow (Bob's, 8 blocks off, as in
+# mpcheck run 2): he must come out on the ground beside it, not down in it.
+# MP_PORT=25581 tools/mp-test.sh mpfix2-crater-alice.txt mpfix2-crater-bob.txt 900
+# The server's hollow.level: graceSeconds 120, stillSeconds 60, sinkSeconds 120, breathSeconds 0 (nobody is pulled in
+# while the two wait for each other: with the defaults Bob, standing still, was pulled in himself after 15 s).
+cmd tremor status on
+waitchunks
+waitfor 6000 MARK b-joined
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd tremor despawn all
+cmd effect clear @s
+cmd clear @s
+cmd gamemode creative
+cmd spreadplayers 40 40 0 3 false Alice
+wait 60
+waitchunks
+cmd gamemode survival
+cmd data get entity @s Pos
+cmd say MARK a-here
+wait 60
+cmd say MARK a-here
+waitfor 2400 MARK b-in
+wait 20
+log --- into her hollow; the ground pulls her in: her crater opens round her swallow point, over Bob's way out
+cmd tremor hollow enter
+wait 300
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow outcome defeat
+waitfor 2400 Alice was swallowed by the ground
+wait 60
+cmd gamemode spectator
+cmd tp @s 37.5 110 18.5 facing 43.5 80 39.5
+wait 60
+screenshot a10_her_crater
+cmd say MARK a-crater
+wait 60
+cmd say MARK a-crater
+waitfor 2400 MARK b-out
+wait 40
+cmd data get entity Bob Pos
+screenshot a11_bob_out_beside_it
+cmd say MARK a-done
+wait 60
+cmd say MARK a-done
+wait 40
+quit

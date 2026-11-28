@@ -1,0 +1,39 @@
+# mpfix2, Bob (see mpfix2-crater-alice.txt): in his hollow 8 blocks from Alice's swallow point while her defeat's
+# crater opens over his way out; then out: on the ground beside her crater, unhurt, not down on its bottom.
+cmd tremor status on
+waitchunks
+cmd say MARK b-joined
+wait 100
+cmd say MARK b-joined
+waitfor 9000 MARK a-here
+wait 40
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd execute at Alice run tp @s ~8 ~ ~ facing entity Alice eyes
+wait 20
+cmd data get entity @s Pos
+log --- into his hollow 8 blocks from her
+cmd tremor hollow enter
+wait 300
+waitchunks
+cmd data get entity @s Dimension
+cmd say MARK b-in
+wait 60
+cmd say MARK b-in
+waitfor 3600 Alice was swallowed by the ground
+waitfor 1200 MARK a-crater
+log --- out of his hollow: his way out lies over her crater now
+cmd tremor hollow leave
+wait 120
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd data get entity @s Health
+screenshot b10_out_beside_her_crater
+cmd say MARK b-out
+wait 60
+cmd say MARK b-out
+waitfor 2400 MARK a-done
+wait 40
+quit

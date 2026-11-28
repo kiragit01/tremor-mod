@@ -23,9 +23,10 @@ cmd data get entity @s Dimension
 cmd tremor worldlair trialover won
 cmd tremor wasteland leave
 wait 40
-log --- home: where (the lair shut after him), and no node (0 expected)
+log --- home: at the lair's mouth on the meadow (it shut after him: mpfix2), and no node (0 expected)
 cmd data get entity @s Dimension
 cmd data get entity @s Pos
+cmd execute at @s positioned over motion_blocking_no_leaves if entity @s[distance=..1.5] run say MARK b-home-on-the-surface
 cmd execute at @s unless block ~ ~1 ~ minecraft:cave_air unless block ~ ~1 ~ minecraft:air run say MARK b-head-in-a-block
 cmd execute at @s unless block ~ ~ ~ minecraft:cave_air unless block ~ ~ ~ minecraft:air run say MARK b-feet-in-a-block
 screenshot b20_home
@@ -36,8 +37,11 @@ cmd say MARK b-home
 log --- 2. he touches the heart and logs out mid-raid
 waitfor 3600 MARK a-logout
 wait 20
-cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+# A block off hers: in the same spot as Alice his click took her, not the heart (he came home where she stood, at the
+# mouth, and stayed in her: two players exactly on one spot never push apart).
+cmd tp @s 653.5 52 635.5 facing 651.6 54.4 632.9
 wait 20
+waitchunks
 lookat 651.6 54.4 632.9
 wait 4
 hold use 2

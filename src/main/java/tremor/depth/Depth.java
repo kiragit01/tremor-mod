@@ -3502,9 +3502,10 @@ public final class Depth {
         if (back == null) {
             back = player.server.overworld();
         }
+        Vec3 to = tremor.lair.WorldLairs.home(player, back, e.m.fromPos);
         moving = true;
         try {
-            player.teleportTo(back, e.m.fromPos.x, e.m.fromPos.y, e.m.fromPos.z, Set.of(), player.getYRot(), player.getXRot());
+            player.teleportTo(back, to.x, to.y, to.z, Set.of(), player.getYRot(), player.getXRot());
         } finally {
             moving = false;
         }
