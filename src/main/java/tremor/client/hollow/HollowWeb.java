@@ -18,9 +18,9 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.client.render.DeformationRenderer;
 import tremor.core.path.PathMap;
@@ -122,7 +122,10 @@ public final class HollowWeb {
     }
 
     /** Keeps the hearts, takes what the worker made, sets it to work on a new reading, walks the ways round the player. */
-    public static void onClientTick(ClientTickEvent.Post tick) {
+    public static void onClientTick(TickEvent.ClientTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         TremorHollowStatePayload state = ClientHollow.state();
@@ -293,7 +296,7 @@ public final class HollowWeb {
         long started = System.nanoTime(), collections = collections();
         TremorHollowStatePayload state = ClientHollow.state();
         int period = state == null ? 0 : state.beatTicks();
-        double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = mc.level.getGameTime() + event.getPartialTick();
         double tail = Math.min(HollowPulseFloor.TAIL_MOST, HollowPulseFloor.TAIL_SHARE * HollowPaths.SPEED
                 * Math.max(period, 10) / 20.0);
         boolean out = tremor.hollow.HollowCommands.veinFlowsOut();
@@ -307,9 +310,9 @@ public final class HollowWeb {
         double restSq = Math.pow(Math.min(fogEnd + 1, REST_MOST), 2);
         double litSq = Math.pow(fogEnd * HollowPulseFloor.LIGHT_REACH * 0.92 + 0.9, 2);
         double far = Math.sqrt(Math.max(restSq, litSq));
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.set(event.getModelViewMatrix());
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.last().pose().set(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer buffer = buffers.getBuffer(RenderType.solid());
@@ -404,7 +407,7 @@ public final class HollowWeb {
         }
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
         long spent = System.nanoTime() - started;
         frameNanos += spent;
@@ -451,8 +454,8 @@ public final class HollowWeb {
     /** The sprite's u, v at each of the vein textures' four shades, into {@code uv}. */
     private static void uvs(TextureAtlasSprite sprite, float[] uv) {
         for (int s = 0; s < 4; s++) {
-            uv[2 * s] = sprite.getU(HollowVein.SHADES[s][0] / 16);
-            uv[2 * s + 1] = sprite.getV(HollowVein.SHADES[s][1] / 16);
+            uv[2 * s] = sprite.getU(HollowVein.SHADES[s][0]);
+            uv[2 * s + 1] = sprite.getV(HollowVein.SHADES[s][1]);
         }
     }
 
@@ -633,7 +636,7 @@ public final class HollowWeb {
                 int[] axis = e < 2 ? SwallowBlots.AXIS_U[f.dir] : SwallowBlots.AXIS_V[f.dir];
                 int sign = e % 2 == 0 ? -1 : 1;
                 for (int j = 0; j < 8; j++) {
-                    out.addVertex((float) (bx + SKIRT[3 * j]), (float) (by + SKIRT[3 * j + 1]),
+                    put(out, (float) (bx + SKIRT[3 * j]), (float) (by + SKIRT[3 * j + 1]),
                             (float) (bz + SKIRT[3 * j + 2]), 0xFFFFFFFF, uv[2 * s], uv[2 * s + 1],
                             OverlayTexture.NO_OVERLAY, light, sign * axis[0], sign * axis[1], sign * axis[2]);
                 }
@@ -668,9 +671,16 @@ public final class HollowWeb {
             float cu = uv[2 * s], cv = uv[2 * s + 1];
             for (int j = 0; j < 4; j++) {
                 float ca = (j == 1 || j == 2 ? u1 : u0) / 16f * grown, cb = (j >= 2 ? v1 : v0) / 16f * grown;
-                out.addVertex(ox + a[0] * ca + b[0] * cb, oy + a[1] * ca + b[1] * cb, oz + a[2] * ca + b[2] * cb,
+                put(out, ox + a[0] * ca + b[0] * cb, oy + a[1] * ca + b[1] * cb, oz + a[2] * ca + b[2] * cb,
                         0xFFFFFFFF, cu, cv, OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
             }
         }
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

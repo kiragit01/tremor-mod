@@ -63,7 +63,7 @@ public final class HollowTimeBar {
     private static double shownLeft;
     private static double shownTime;
     /** The pips: texture, size, gap, the frames of a pip cracking (0 whole .. last broken) and ticks per frame. */
-    private static final ResourceLocation PIPS = ResourceLocation.fromNamespaceAndPath(Tremor.MODID,
+    private static final ResourceLocation PIPS = new ResourceLocation(Tremor.MODID,
             "textures/gui/hollow_hearts.png");
     private static final int PIP = 9;
     private static final int PIP_GAP = 2;

@@ -92,7 +92,7 @@ public final class ClientHollow {
                     waitedTicks / 20, loading ? "UP" : "gone", mc.screen == null ? "none"
                             : mc.screen.getClass().getSimpleName(), feet.toShortString(), own ? "meshed" : "NOT MESHED",
                     mc.level.getLightEngine().lightOnInSection(net.minecraft.core.SectionPos.of(feet)) ? "on" : "OFF",
-                    idle ? "idle" : "BUSY", round, mc.levelRenderer.countRenderedSections());
+                    idle ? "idle" : "BUSY", round, mc.levelRenderer.countRenderedChunks());
         }
         drawnTicks = HollowArrival.drawn(waitedTicks, loading, own, idle, round) ? drawnTicks + 1 : 0;
         if (drawnTicks < DRAWN_TICKS) {

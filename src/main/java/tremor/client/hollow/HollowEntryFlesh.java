@@ -7,12 +7,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentLinkedQueue;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -33,10 +32,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.client.ClientBlackout;
 import tremor.client.render.DeformationRenderer;
@@ -94,8 +93,22 @@ public final class HollowEntryFlesh {
         }
     }
 
-    /** A mesh from a worker: its bytes, to free once it is sent; null mesh: nothing to draw. */
-    private record Built(ByteBufferBuilder bytes, MeshData mesh, int quads, int shown, long nanos) {
+    /**
+     * A mesh from a worker: its builder, to give back once it is sent (null: the job's rings' one, {@link Job#ringBytes});
+     * null mesh: nothing to draw.
+     */
+    private record Built(BufferBuilder bytes, BufferBuilder.RenderedBuffer mesh, int quads, int shown, long nanos) {
+    }
+
+    /**
+     * The workers' builders, given back once their meshes are sent or dropped: 1.20.1's {@code BufferBuilder} never
+     * frees its memory, so they are kept for the next meshes instead of made and freed for each as 1.21.1's bytes are.
+     */
+    private static final ConcurrentLinkedQueue<BufferBuilder> BUILDERS = new ConcurrentLinkedQueue<>();
+
+    private static BufferBuilder builder() {
+        BufferBuilder bytes = BUILDERS.poll();
+        return bytes != null ? bytes : new BufferBuilder(1 << 16);
     }
 
     private static final class Job {
@@ -107,6 +120,8 @@ public final class HollowEntryFlesh {
         TextureAtlasSprite[] sprites;
         final float[] shade = new float[6];
         CompletableFuture<Built[]> working;
+        /** The one builder all the rings' meshes are in (set by the worker before {@link #working} completes). */
+        BufferBuilder ringBytes;
         CompletableFuture<Built> next;
         VertexBuffer[] rings;
         int[] ringQuads;
@@ -124,7 +139,10 @@ public final class HollowEntryFlesh {
     private HollowEntryFlesh() {
     }
 
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (job != null && job.level != mc.level) {
             close();
@@ -180,7 +198,7 @@ public final class HollowEntryFlesh {
         TextureAtlas atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
         j.sprites = new TextureAtlasSprite[TEXTURES.length];
         for (int t = 0; t < TEXTURES.length; t++) {
-            j.sprites[t] = atlas.getSprite(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/" + TEXTURES[t]));
+            j.sprites[t] = atlas.getSprite(new ResourceLocation(Tremor.MODID, "block/" + TEXTURES[t]));
         }
         for (Direction d : DIRECTIONS) {
             j.shade[d.ordinal()] = level.getShade(d, true);
@@ -265,9 +283,10 @@ public final class HollowEntryFlesh {
         }
         j.last = last;
         Built[] rings = new Built[last / RING + 1];
+        j.ringBytes = builder();
         for (int r = 0; r < rings.length; r++) {
             int ring = r;
-            rings[r] = mesh(j, -1, f -> f.first / RING == ring);
+            rings[r] = mesh(j, -1, f -> f.first / RING == ring, j.ringBytes, false);
         }
         j.workNanos = System.nanoTime() - began;
         return rings;
@@ -275,13 +294,15 @@ public final class HollowEntryFlesh {
 
     /** The mesh of the faces letting go once step {@code shown} is shown: what is left of each (a worker). */
     private static Built live(Job j, int shown) {
-        return mesh(j, shown, f -> f.first / RING * RING <= shown && f.last > shown);
+        return mesh(j, shown, f -> f.first / RING * RING <= shown && f.last > shown, builder(), true);
     }
 
-    private static Built mesh(Job j, int shown, java.util.function.Predicate<Face> which) {
+    /** A mesh in {@code bytes}, which the mesh owns (given back with it) if {@code own}. */
+    private static Built mesh(Job j, int shown, java.util.function.Predicate<Face> which, BufferBuilder bytes,
+                              boolean own) {
         long began = System.nanoTime();
-        ByteBufferBuilder bytes = new ByteBufferBuilder(1 << 16);
-        BufferBuilder buffer = new BufferBuilder(bytes, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+        BufferBuilder buffer = bytes;
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
         int[] rows = new int[16], out = new int[4 * 256];
         int quads = 0;
         for (Face f : j.faces) {
@@ -294,11 +315,11 @@ public final class HollowEntryFlesh {
                 }
             }
         }
-        MeshData mesh = buffer.build();
-        if (mesh == null) {
-            bytes.close();
+        BufferBuilder.RenderedBuffer mesh = buffer.endOrDiscardIfEmpty();
+        if (mesh == null && own) {
+            BUILDERS.add(bytes);
         }
-        return new Built(mesh == null ? null : bytes, mesh, quads, shown, System.nanoTime() - began);
+        return new Built(mesh == null || !own ? null : bytes, mesh, quads, shown, System.nanoTime() - began);
     }
 
     /**
@@ -333,12 +354,12 @@ public final class HollowEntryFlesh {
                 float px = ox + 0.5f + (o[0] + a[0] * sa + b[0] * sb - 0.5f) * grown + nx * lift;
                 float py = oy + 0.5f + (o[1] + a[1] * sa + b[1] * sb - f.drop - 0.5f) * grown + ny * lift;
                 float pz = oz + 0.5f + (o[2] + a[2] * sa + b[2] * sb - 0.5f) * grown + nz * lift;
-                float u = sprite.getU(ca), v = sprite.getV(1 - cb);
+                float u = sprite.getU(ca * 16), v = sprite.getV((1 - cb) * 16);
                 if (m == null) {
-                    to.addVertex(px, py, pz, colour, u, v, OverlayTexture.NO_OVERLAY, f.light, nx, ny, nz);
+                    put(to, px, py, pz, colour, u, v, OverlayTexture.NO_OVERLAY, f.light, nx, ny, nz);
                 } else {
-                    to.addVertex(m, px, py, pz).setColor(colour).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
-                            .setLight(f.light).setNormal(nx, ny, nz);
+                    to.vertex(m, px, py, pz).color(colour).uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY)
+                            .uv2(f.light).normal(nx, ny, nz).endVertex();
                 }
             }
         }
@@ -352,9 +373,9 @@ public final class HollowEntryFlesh {
     // shortcut: the sides a lifted copy bares past the blocks beside it stay bare (the web draws skirts there); add
     // them if a film shows gaps.
     private static int ride(Job j, Matrix4f view, Vec3 cam) {
-        Matrix4fStack stack = RenderSystem.getModelViewStack();
-        stack.pushMatrix();
-        stack.identity();
+        PoseStack stack = RenderSystem.getModelViewStack();
+        stack.pushPose();
+        stack.setIdentity();
         RenderSystem.applyModelViewMatrix();
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         VertexConsumer to = buffers.getBuffer(RenderType.solid());
@@ -392,7 +413,7 @@ public final class HollowEntryFlesh {
         buffers.endBatch(RenderType.solid());
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
-        stack.popMatrix();
+        stack.popPose();
         RenderSystem.applyModelViewMatrix();
         return quads[0];
     }
@@ -415,6 +436,7 @@ public final class HollowEntryFlesh {
                 j.ringQuads[r] = made[r].quads;
                 j.wholeQuads += made[r].quads;
             }
+            BUILDERS.add(j.ringBytes); // all its meshes sent
         }
         Built next = j.next == null ? null : j.next.getNow(null);
         if (next != null) {
@@ -438,8 +460,8 @@ public final class HollowEntryFlesh {
                 return;
             }
         }
-        draw(j, event.getModelViewMatrix(), event.getCamera().getPosition());
-        int ridden = ride(j, event.getModelViewMatrix(), event.getCamera().getPosition());
+        draw(j, event.getPoseStack().last().pose(), event.getCamera().getPosition());
+        int ridden = ride(j, event.getPoseStack().last().pose(), event.getCamera().getPosition());
         j.ridden += ridden;
         j.riddenMost = Math.max(j.riddenMost, ridden);
         if (j.step >= 0) {
@@ -462,9 +484,11 @@ public final class HollowEntryFlesh {
             kept = new VertexBuffer(VertexBuffer.Usage.STATIC);
         }
         kept.bind();
-        kept.upload(built.mesh);
+        kept.upload(built.mesh); // which lets the builder's mesh go
         VertexBuffer.unbind();
-        built.bytes.close();
+        if (built.bytes != null) {
+            BUILDERS.add(built.bytes);
+        }
         return kept;
     }
 
@@ -504,7 +528,10 @@ public final class HollowEntryFlesh {
         if (j.rings != null) {
             Arrays.stream(j.rings).filter(r -> r != null).forEach(VertexBuffer::close);
         } else {
-            j.working.thenAccept(made -> Arrays.stream(made).forEach(HollowEntryFlesh::free));
+            j.working.thenAccept(made -> {
+                Arrays.stream(made).forEach(HollowEntryFlesh::free);
+                BUILDERS.add(j.ringBytes);
+            });
         }
         if (j.live != null) {
             j.live.close();
@@ -530,8 +557,17 @@ public final class HollowEntryFlesh {
 
     private static void free(Built built) {
         if (built.mesh != null) {
-            built.mesh.close();
-            built.bytes.close();
+            built.mesh.release();
+            if (built.bytes != null) {
+                BUILDERS.add(built.bytes);
+            }
         }
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

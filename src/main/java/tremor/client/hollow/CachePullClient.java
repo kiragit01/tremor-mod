@@ -24,10 +24,10 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
 import tremor.core.shape.BumpShape;
@@ -46,9 +46,9 @@ import tremor.network.TremorCachePullPayload;
  * only (out of the hollow a beat a second stands in). Render thread.
  */
 public final class CachePullClient {
-    private static final ResourceLocation BONE = ResourceLocation.withDefaultNamespace("block/bone_block_side"),
-            GRAVEL = ResourceLocation.withDefaultNamespace("block/suspicious_gravel_0"),
-            HEART = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/heart_node");
+    private static final ResourceLocation BONE = new ResourceLocation("block/bone_block_side"),
+            GRAVEL = new ResourceLocation("block/suspicious_gravel_0"),
+            HEART = new ResourceLocation(Tremor.MODID, "block/heart_node");
     /** The heart's core texel (as the hollow's pulse takes it), u and v of 1. */
     private static final float CORE_U = 7.5f / 16, CORE_V = 8.5f / 16;
     /** The slit shut, the cut open, the open cut's ragged rim: shares of the cache's own texel. */
@@ -74,19 +74,19 @@ public final class CachePullClient {
     }
 
     /**
-     * Mod bus: a careful cache struck at sheds none of vanilla's chips, which would hide the knot under the
-     * crosshair.
+     * The rubble cache's client extensions, which {@code RubbleCacheBlock.initializeClient} asks for (Forge 1.20.1 has
+     * no event to register them): a careful cache struck at sheds none of vanilla's chips, which would hide the knot
+     * under the crosshair.
      */
-    public static void onRegisterClientExtensions(
-            net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
-        event.registerBlock(new net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions() {
+    public static net.minecraftforge.client.extensions.common.IClientBlockExtensions blockExtensions() {
+        return new net.minecraftforge.client.extensions.common.IClientBlockExtensions() {
             @Override
             public boolean addHitEffects(net.minecraft.world.level.block.state.BlockState state,
                                          net.minecraft.world.level.Level level, HitResult target,
                                          net.minecraft.client.particle.ParticleEngine manager) {
                 return Complications.careful();
             }
-        }, TremorBlocks.RUBBLE_CACHE.get());
+        };
     }
 
     public static void accept(TremorCachePullPayload payload) {
@@ -144,7 +144,10 @@ public final class CachePullClient {
     }
 
     /** Careful caches nearby; at each beat while pulling a small kick of the aim; the aim on the knot or off it. */
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || mc.level == null || mc.isPaused()) {
@@ -191,7 +194,7 @@ public final class CachePullClient {
         double[] head = Seam.head(Seam.rows(p.seed(), p.stage()), p.stage(), share);
         lean = aim == null || aim[1] >= head[1] ? 1 : -1;
         if (off % 2 == 1) { // the thread straining: a string's creak, higher as the slip comes
-            mc.level.playLocalSound(x + 0.5, y + 0.5, z + 0.5, SoundEvents.CROSSBOW_LOADING_MIDDLE.value(),
+            mc.level.playLocalSound(x + 0.5, y + 0.5, z + 0.5, SoundEvents.CROSSBOW_LOADING_MIDDLE,
                     SoundSource.BLOCKS, 0.7f, 0.6f + 0.13f * off, false);
         }
     }
@@ -243,7 +246,7 @@ public final class CachePullClient {
         if (p != null && !caches.contains(p.pos())) {
             caches.add(p.pos());
         }
-        double now = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = level.getGameTime() + event.getPartialTick();
         var atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
         TextureAtlasSprite bone = atlas.getSprite(BONE), gravel = atlas.getSprite(GRAVEL), heart = atlas.getSprite(HEART);
         BlockPos looked = null;
@@ -253,15 +256,15 @@ public final class CachePullClient {
             lookedFace = hit.getDirection().get3DDataValue();
         }
         Vec3 cam = event.getCamera().getPosition();
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.identity();
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.setIdentity();
         RenderSystem.applyModelViewMatrix();
         // The mod's own buffers, drawn at once while the matrix above stands (as the lair's veins are).
         MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         tremor.core.shape.HollowField field = HollowGround.lastFrame();
-        Face f = new Face(out, event.getModelViewMatrix(), cam, bone, gravel, heart);
+        Face f = new Face(out, event.getPoseStack().last().pose(), cam, bone, gravel, heart);
         for (BlockPos pos : caches) {
             double far = cam.distanceToSqr(Vec3.atCenterOf(pos));
             if (far > FAR * FAR || !level.getBlockState(pos).is(TremorBlocks.RUBBLE_CACHE.get())) {
@@ -294,7 +297,7 @@ public final class CachePullClient {
             }
         }
         buffers.endBatch(RenderType.solid());
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
     }
 
@@ -369,7 +372,7 @@ public final class CachePullClient {
             lift += 0.002f; // over the seam's texels
             for (int du = 0; du < (big ? 3 : 2); du++) {
                 for (int dv = 0; dv < (big ? 3 : 2); dv++) {
-                    quad(u0 + du, v0 + dv, heart.getU(CORE_U), heart.getV(CORE_V), colour, LightTexture.FULL_BRIGHT);
+                    quad(u0 + du, v0 + dv, heart.getU(CORE_U * 16), heart.getV(CORE_V * 16), colour, LightTexture.FULL_BRIGHT);
                 }
             }
             lift = keep;
@@ -378,7 +381,7 @@ public final class CachePullClient {
         /** Texel (u, v) of the face in the texel of {@code sprite} there, times {@code tone}. */
         void texel(int u, int v, TextureAtlasSprite sprite, float tone, int light) {
             int grey = Math.min(255, Math.round(255 * shade * tone));
-            quad(u, v, sprite.getU((u + 0.5f) / 16), sprite.getV(1 - (v + 0.5f) / 16),
+            quad(u, v, sprite.getU(u + 0.5f), sprite.getV(16 - (v + 0.5f)),
                     0xFF000000 | grey << 16 | grey << 8 | grey, light);
         }
 
@@ -393,9 +396,9 @@ public final class CachePullClient {
                 int k = turned ? 3 - j : j;
                 double[] c = Seam.point(pos.getX(), pos.getY(), pos.getZ(), face, k == 1 || k == 2 ? u + 1 : u,
                         k >= 2 ? v + 1 : v, lift);
-                out.addVertex(m, (float) (c[0] - cam.x), (float) (c[1] - cam.y), (float) (c[2] - cam.z))
-                        .setColor(colour).setUv(tu, tv).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-                        .setNormal(d.getStepX(), d.getStepY(), d.getStepZ());
+                out.vertex(m, (float) (c[0] - cam.x), (float) (c[1] - cam.y), (float) (c[2] - cam.z))
+                        .color(colour).uv(tu, tv).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+                        .normal(d.getStepX(), d.getStepY(), d.getStepZ()).endVertex();
             }
         }
     }

@@ -17,9 +17,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.core.path.PathMap;
 import tremor.core.shape.HollowField;
@@ -44,8 +44,8 @@ import java.util.Map;
  * {@code hollowVein} or {@code hollowSigns} off. Main and render thread.
  */
 public final class HollowVein {
-    static final ResourceLocation DIM = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_dim");
-    static final ResourceLocation LIT = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_lit");
+    static final ResourceLocation DIM = new ResourceLocation(Tremor.MODID, "block/lair_vein_dim");
+    static final ResourceLocation LIT = new ResourceLocation(Tremor.MODID, "block/lair_vein_lit");
     /** The four shades of the vein textures, darkest first: a texel (u, v of 16) of each, at the same places in all. */
     static final float[][] SHADES = {{15.5f, 1.5f}, {0.5f, 0.5f}, {2.5f, 0.5f}, {15.5f, 2.5f}};
     /** The lit shade of each of {@link PulseShade}'s six levels. */
@@ -104,7 +104,10 @@ public final class HollowVein {
     }
 
     /** Traces the vein again whenever the maps change; marks broken hearts; lets the old vein go. */
-    public static void onClientTick(ClientTickEvent.Post tick) {
+    public static void onClientTick(TickEvent.ClientTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         TremorHollowStatePayload state = ClientHollow.state();
@@ -221,7 +224,7 @@ public final class HollowVein {
         long started = System.nanoTime();
         TremorHollowStatePayload state = ClientHollow.state();
         int period = state == null ? 0 : state.beatTicks();
-        double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = mc.level.getGameTime() + event.getPartialTick();
         double tail = Math.min(HollowPulseFloor.TAIL_MOST, HollowPulseFloor.TAIL_SHARE * HollowPaths.SPEED
                 * Math.max(period, 10) / 20.0);
         boolean out = tremor.hollow.HollowCommands.veinFlowsOut();
@@ -234,9 +237,9 @@ public final class HollowVein {
         float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
         double restSq = Math.pow(fogEnd + 1, 2);
         double litSq = Math.pow(fogEnd * HollowPulseFloor.LIGHT_REACH * 0.92 + 0.9, 2);
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.set(event.getModelViewMatrix());
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.last().pose().set(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
         VertexConsumer buffer = buffers.getBuffer(RenderType.solid());
@@ -344,7 +347,7 @@ public final class HollowVein {
             RenderSystem.setShaderFogStart(fogStart);
             RenderSystem.setShaderFogEnd(fogEnd);
         }
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
         long spent = System.nanoTime() - started;
         frameNanos += spent;
@@ -453,16 +456,23 @@ public final class HollowVein {
         double h = field == null ? 0 : field.at(bx + 0.5, by + 0.5, bz + 0.5);
         float lift = (float) h + LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
-        float cu = sprite.getU(SHADES[shade][0] / 16), cv = sprite.getV(SHADES[shade][1] / 16);
+        float cu = sprite.getU(SHADES[shade][0]), cv = sprite.getV(SHADES[shade][1]);
         for (int k = 0; k < count; k++) {
             int u0 = rects[4 * k], r0 = rects[4 * k + 1], u1 = rects[4 * k + 2], r1 = rects[4 * k + 3];
             for (int j = 0; j < 4; j++) {
                 float ca = (j == 1 || j == 2 ? u1 : u0) / 16f, cb = (j >= 2 ? r1 : r0) / 16f;
                 float px = o[0] + a[0] * ca + b[0] * cb + nx * lift, py = o[1] + a[1] * ca + b[1] * cb + ny * lift;
                 float pz = o[2] + a[2] * ca + b[2] * cb + nz * lift;
-                out.addVertex(px + ox, py + oy, pz + oz, 0xFFFFFFFF, cu, cv, OverlayTexture.NO_OVERLAY, light, nx, ny,
+                put(out, px + ox, py + oy, pz + oz, 0xFFFFFFFF, cu, cv, OverlayTexture.NO_OVERLAY, light, nx, ny,
                         nz);
             }
         }
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

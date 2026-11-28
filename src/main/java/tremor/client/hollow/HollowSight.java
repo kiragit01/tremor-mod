@@ -2,7 +2,7 @@ package tremor.client.hollow;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraftforge.event.TickEvent;
 
 /**
  * Stillness opens the eyes in the hollow: while the local player sneaks, or once they have stood still for
@@ -27,7 +27,10 @@ public final class HollowSight {
     }
 
     /** Counts how long the player has stood still, and whether they sneak. */
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
         if (player == null || ClientHollow.state() == null || mc.isPaused()) {
