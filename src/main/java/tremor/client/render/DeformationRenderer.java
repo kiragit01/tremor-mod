@@ -110,8 +110,10 @@ public final class DeformationRenderer {
     private static final double RADIUS_STEP = 0.5;
     private static final double RADIUS_SHRINK = 1.0;
     /**
-     * A bump whose own collection radius is this (blocks) or more has it spread over frames ({@link #advanceCollect}):
-     * a giant's takes a hundred milliseconds and more in one go, an ordinary bump's well under one.
+     * A bump whose collection radius is this (blocks) or more has it spread over frames ({@link #advanceCollect}): a
+     * giant's takes a hundred milliseconds and more in one go, an ordinary bump's well under one; so does one widened
+     * this far by its ripple's reach (an echo's ring some 33 blocks: 23-39 ms frames by a knocking thumper, the review),
+     * made in time for its ring ({@link Collecting#ring}).
      */
     private static final double SPREAD_RADIUS = 20;
     /** Steps of a spread collection between two looks at the clock, and the time a frame spends on one at most. */
@@ -523,6 +525,11 @@ public final class DeformationRenderer {
         int sorted, built;
         /** What the sorting kept, once the scan is complete; null until then. */
         ThinSwell.Result thin;
+        /**
+         * Spread only for its ripple's reach: it is made whole in the frame the ring's front comes near the edge of what
+         * the last collection holds, if it is not through by then, so the ring is drawn as it was made at once.
+         */
+        boolean ring;
         final List<Column> active = new ArrayList<>();
         final it.unimi.dsi.fastutil.longs.LongOpenHashSet activeKeys = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 
@@ -1591,14 +1598,23 @@ public final class DeformationRenderer {
         double band = Math.max(options.normalBand(), bump.free + BAND_BEYOND);
         double radius = RenderReach.collectRadius(params, ripple, REACH_SLACK, band, RADIUS_STEP);
         if (bump.collecting == null && needsCollect(bump, frame, radius, tick)) {
-            // Spread by the bump's own reach, not a ripple's: an ordinary bump's echo stays as it was.
-            boolean spread = bump.collected
-                    && RenderReach.collectRadius(params, null, REACH_SLACK, band, RADIUS_STEP) >= SPREAD_RADIUS;
-            collect(level, bump, frame, params, new SurfaceCollector.Options(radius, band,
-                    options.minNormalDot() - FACE_MARGIN), spread, tick);
+            double ownRadius = RenderReach.collectRadius(params, null, REACH_SLACK, band, RADIUS_STEP);
+            boolean own = ownRadius >= SPREAD_RADIUS, ring = !own && radius >= SPREAD_RADIUS;
+            // A bump first drawn while its young ring runs is collected at once as far as its own reach, its ring's wide
+            // collection spread from the next frame on (a ring already out past that reach: the wide one at once).
+            boolean first = ring && !bump.collected && ripple != null
+                    && ripple.speed() * state.rippleAgeSeconds() + RING_AHEAD < ownRadius - REACH_SLACK;
+            collect(level, bump, frame, params, new SurfaceCollector.Options(first ? ownRadius : radius, band,
+                    options.minNormalDot() - FACE_MARGIN), bump.collected && (own || ring), tick);
+            if (bump.collecting != null) {
+                bump.collecting.ring = ring;
+            }
         }
         if (bump.collecting != null) {
-            advanceCollect(level, bump, tick);
+            // The ring's front near the edge of what the last, narrower collection holds: the next one is wanted whole.
+            advanceCollect(level, bump, tick, bump.collecting.ring && ripple != null
+                    && bump.collectRadius < bump.collecting.radius
+                    && ripple.speed() * state.rippleAgeSeconds() + RING_AHEAD >= bump.collectRadius - REACH_SLACK);
         }
         if (ripple != null) {
             scanRing(level, bump, frame, ripple, state.rippleAgeSeconds(), now, tick);
@@ -2090,8 +2106,10 @@ public final class DeformationRenderer {
      * the reach taken for its long back ({@link RenderReach}), so that still holds it. (shortcut: a giant as long in
      * front as behind would show a low rim cut off at its front; add the distance crawled during a collection to the
      * slack if such shapes are wanted.)
+     *
+     * @param whole made whole in this frame: a ring's front is about to leave what the last collection holds
      */
-    private static void advanceCollect(ClientLevel level, Bump bump, long tick) {
+    private static void advanceCollect(ClientLevel level, Bump bump, long tick, boolean whole) {
         Collecting next = bump.collecting;
         source.begin(level);
         voxels.setTime(tick);
@@ -2122,8 +2140,11 @@ public final class DeformationRenderer {
                 collected(bump, next.active, next.activeKeys, next.thin.fills(), next.frame, next.radius, tick);
                 return;
             }
-        } while (System.nanoTime() - began < COLLECT_NANOS);
+        } while (whole || System.nanoTime() - began < COLLECT_NANOS);
     }
+
+    /** A ripple-spread collection is made whole once the ring's front is this near what the last one holds (blocks). */
+    private static final double RING_AHEAD = 2;
 
     /**
      * The bump's new collection is in, made at {@code frame}: {@code taken} (the columns of its points, their voxels
