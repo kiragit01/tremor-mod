@@ -211,25 +211,6 @@ public final class TremorCommands {
                 .then(tremor.entity.Police.command())
                 .then(tremor.entity.Sleuths.command())
                 .then(tremor.awakening.Carry.command())
-                .then(Commands.literal("swallow")
-                        .then(Commands.literal("dark")
-                                .then(Commands.literal("on").executes(ctx -> swallowDark(ctx, true)))
-                                .then(Commands.literal("off").executes(ctx -> swallowDark(ctx, false))))
-                        .then(Commands.literal("look")
-                        .then(Commands.argument("look", StringArgumentType.word())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
-                                        tremor.core.shape.SwallowShape.NAMES, builder))
-                                .executes(ctx -> swallowLook(ctx, StringArgumentType.getString(ctx, "look")))))
-                        .then(Commands.literal("inside")
-                        .then(Commands.argument("inside", StringArgumentType.word())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
-                                        tremor.core.shape.SwallowInside.NAMES, builder))
-                                .executes(ctx -> swallowInside(ctx, StringArgumentType.getString(ctx, "inside")))))
-                        .then(Commands.literal("blots")
-                        .then(Commands.argument("blots", StringArgumentType.word())
-                                .suggests((ctx, builder) -> SharedSuggestionProvider.suggest(
-                                        tremor.core.shape.SwallowBlots.NAMES, builder))
-                                .executes(ctx -> swallowBlots(ctx, StringArgumentType.getString(ctx, "blots"))))))
                 .then(Commands.literal("mass")
                         .then(Commands.argument("mass", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1,
                                         tremor.core.behavior.Mass.MAX_JOINED))
@@ -487,62 +468,6 @@ public final class TremorCommands {
         answer(ctx.getSource(), () -> Component.literal(String.format(Locale.ROOT, "Tremor #%d: mass %d, was %d%s",
                 entity.instance(), mass, before, tremor.core.behavior.Mass.huge(mass) ? " (huge)" : "")));
         return mass;
-    }
-
-    /** {@code /tremor swallow dark on|off}: the Awakening's Darkness, off only to film the swallow's looks. */
-    private static int swallowDark(CommandContext<CommandSourceStack> ctx, boolean on) {
-        AwakeningManager.swallowDark = on;
-        ctx.getSource().sendSuccess(() -> Component.literal("The swallow's Darkness " + (on ? "on" : "off")), false);
-        return on ? 1 : 0;
-    }
-
-    /**
-     * {@code /tremor swallow look <name>}: the look of the hill that swallows a player from now on, a mock to choose
-     * from ({@link tremor.core.shape.SwallowShape}); sent with each Awakening, so the carry's swallow has it too.
-     */
-    private static int swallowLook(CommandContext<CommandSourceStack> ctx, String name) {
-        String[] names = tremor.core.shape.SwallowShape.NAMES;
-        for (int i = 0; i < names.length; i++) {
-            if (names[i].equals(name)) {
-                tremor.network.TremorAwakeningPayload.serverLook = i;
-                ctx.getSource().sendSuccess(() -> Component.literal("Swallow look: " + name), false);
-                return i + 1;
-            }
-        }
-        ctx.getSource().sendFailure(Component.literal("No such look: " + name));
-        return 0;
-    }
-
-    /**
-     * {@code /tremor swallow inside <name>}: what the swallowed player sees inside the hill from now on
-     * ({@link tremor.core.shape.SwallowInside}), with any look; sent with each Awakening.
-     */
-    private static int swallowInside(CommandContext<CommandSourceStack> ctx, String name) {
-        String[] names = tremor.core.shape.SwallowInside.NAMES;
-        for (int i = 0; i < names.length; i++) {
-            if (names[i].equals(name)) {
-                tremor.network.TremorAwakeningPayload.serverInside = i;
-                ctx.getSource().sendSuccess(() -> Component.literal("Swallow inside: " + name), false);
-                return i + 1;
-            }
-        }
-        ctx.getSource().sendFailure(Component.literal("No such inside: " + name));
-        return 0;
-    }
-
-    /**
-     * {@code /tremor swallow blots blocks|free}: how the inside's paint comes from now on, face by face or as free blots
-     * on one grid ({@link tremor.core.shape.SwallowBlots}); sent with each Awakening.
-     */
-    private static int swallowBlots(CommandContext<CommandSourceStack> ctx, String name) {
-        int i = java.util.Arrays.asList(tremor.core.shape.SwallowBlots.NAMES).indexOf(name);
-        if (i < 0) {
-            ctx.getSource().sendFailure(Component.literal("No such blots: " + name));
-            return 0;
-        }
-        tremor.network.TremorAwakeningPayload.serverBlots = i;
-        ctx.getSource().sendSuccess(() -> Component.literal("Swallow blots: " + name), false);
-        return i + 1;
     }
 
     /**

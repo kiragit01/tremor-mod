@@ -124,8 +124,8 @@ public final class Quicksand {
     private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>();
 
     /**
-     * A bog's (the swallow's look bog): no burst of the ground's dust when the mud goes back to ground, which is wrong
-     * for oil (the owner).
+     * A bog's ({@link Bog}, the shards' ritual): no burst of the ground's dust when the mud goes back to ground, which
+     * is wrong for oil (the owner).
      */
     boolean quiet;
 
@@ -289,27 +289,6 @@ public final class Quicksand {
     }
 
     /**
-     * A pit for a player to rise out of (a victor taken by the bog, held by {@code victim}): every column within
-     * {@code radius} gives way at once, {@code deepest} in the middle, as at the end of a pull.
-     */
-    void pit(Awakening victim, double radius, double deepest) {
-        victims.put(victim, Hold.PULLING);
-        releasedAt = -1;
-        int nearY = Mth.floor(center.y() - EPSILON);
-        int r = (int) Math.ceil(radius) + 1;
-        int cx = Mth.floor(center.x());
-        int cz = Mth.floor(center.z());
-        for (int z = cz - r; z <= cz + r; z++) {
-            for (int x = cx - r; x <= cx + r; x++) {
-                double depth = depth(Math.hypot(x + 0.5 - center.x(), z + 0.5 - center.z()), radius, deepest);
-                if (depth > 0) {
-                    soften(x, z, nearY, depth);
-                }
-            }
-        }
-    }
-
-    /**
      * A bog ({@link #hold}) is over: its ground goes back to what it was, the columns somebody still stands in once
      * they are out (or lifted out after {@value #SETTLE_LIMIT_TICKS} ticks, {@link #tick}).
      */
@@ -367,20 +346,6 @@ public final class Quicksand {
             releasedAt = level.getGameTime();
         }
         settle(false);
-    }
-
-    /**
-     * {@code victim}'s victor is out of the pit ({@link #pit}), standing on its top: all of it goes back to ground now,
-     * their column too (they stand at its top already, so the lift onto it is nothing to see).
-     */
-    void closePit(Awakening victim) {
-        if (victims.remove(victim) == null) {
-            return;
-        }
-        if (victims.isEmpty()) {
-            releasedAt = level.getGameTime();
-        }
-        settle(true);
     }
 
     /**

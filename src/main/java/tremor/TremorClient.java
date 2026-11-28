@@ -81,7 +81,6 @@ public final class TremorClient {
         game.addListener(ClientBlackout::onRespawn);
         game.addListener(ClientBlackout::onLoggingOut);
         game.addListener(tremor.client.awakening.ClientAwakening::onLoggingOut);
-        game.addListener(tremor.client.awakening.ClientPuddles::onLoggingOut);
         game.addListener(tremor.client.hollow.ClientHollow::onLoggingOut);
         game.addListener(tremor.client.hollow.ClientHollow::onClientTick);
         // Lowest priority: the root's part is taken out of the view after other mods changed it.
@@ -167,7 +166,6 @@ public final class TremorClient {
         game.addListener(tremor.client.hollow.HollowStride::onJump);
         // The emerging hill's clock first too: its rumble follows it in the same tick.
         game.addListener(tremor.client.awakening.ClientEmerge::onClientTick);
-        game.addListener(tremor.client.awakening.ClientRise::onClientTick);
         // The trial's sounds: after the wasteland's, the Depth's and the lairs' own ticks, which tell them of this tick.
         tremor.client.sound.TrialSoundscape.register(game);
         game.addListener(tremor.client.sound.AwakeningSounds::onClientTick);
