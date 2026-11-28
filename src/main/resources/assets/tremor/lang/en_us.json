@@ -6,6 +6,8 @@
   "tremor.hint.hollow": "Find the heart and break it before the earth closes in",
   "tremor.hint.raid": "Break the cracks on the tentacles with an iron pickaxe or better while the ticks try to mend them",
   "tremor.hint.escape": "Node in hand, run: the lair closes behind you all the way to the entrance",
+  "tremor.configuration.effects.seamHint": "Hint at the first membrane of flesh (turns off once shown)",
+  "tremor.hint.seam": "Cut it with a sword or an axe",
   "advancements.tremor.root.title": "Tremor",
   "advancements.tremor.root.description": "It hears you through the ground: sneak or stand still and it loses you.",
   "advancements.tremor.hollow.title": "The Hollow",

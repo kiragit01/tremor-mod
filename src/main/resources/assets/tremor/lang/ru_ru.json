@@ -6,6 +6,8 @@
   "tremor.hint.hollow": "Найди и разбей сердце, пока земля не сомкнулась",
   "tremor.hint.raid": "Ломай трещины на щупальцах киркой не хуже железной, пока клещи пытаются их чинить",
   "tremor.hint.escape": "С узлом в руках беги: логово закрывается за тобой до самого входа",
+  "tremor.configuration.effects.seamHint": "Подсказка у первой перепонки (выключается, когда показана)",
+  "tremor.hint.seam": "Разрежь мечом или топором",
   "advancements.tremor.root.title": "Тремор",
   "advancements.tremor.root.description": "Тварь слышит тебя через землю: крадись или замри, и она тебя потеряет.",
   "advancements.tremor.hollow.title": "Изнанка",
