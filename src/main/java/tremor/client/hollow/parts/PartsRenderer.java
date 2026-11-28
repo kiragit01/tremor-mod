@@ -508,6 +508,9 @@ public final class PartsRenderer {
         if (nx * (ox + 0.5 * (a[0] + b[0])) + ny * (oy + 0.5 * (a[1] + b[1])) + nz * (oz + 0.5 * (a[2] + b[2])) > 0.5) {
             return;
         }
+        if (!any(tile.nowLook, lit)) {
+            return; // nothing of it in this pass (most faces in the pass of what is lit from within): no rock looked up
+        }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         float grown = 1;
         float[] proud = null; // how far its copy stands out past the blocks beside it (the ground breathing)
@@ -608,6 +611,16 @@ public final class PartsRenderer {
                 quads++;
             }
         }
+    }
+
+    /** Whether any texel of {@code looks} is drawn in the pass of what is lit from within ({@code lit}) or the other. */
+    private static boolean any(int[] looks, boolean lit) {
+        for (int look : looks) {
+            if (look >= 0 && Poses.GLOWS[look] == lit) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** How far the middle of {@code tile}'s face is from the eye (blocks). */
