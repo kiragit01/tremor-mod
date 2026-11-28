@@ -244,9 +244,10 @@ public final class Carry {
         SINKING.add(new Sinking(police, now));
         level.playSound(null, player.getX(), player.getY(), player.getZ(), TremorSounds.PULL, SoundSource.HOSTILE,
                 (float) TremorConfig.COMMON.transitionVolume.getAsDouble(), 0.9f);
-        Tremor.LOGGER.info(String.format(Locale.ROOT, "Police #%d of tremor #%d grabs %s at %.1f %.1f %.1f: the carry "
-                        + "begins", p.instance(), carry.parent, carry.name, player.getX(), player.getY(),
-                player.getZ()));
+        Vec3 bump = p.crawler().position();
+        Tremor.LOGGER.info(String.format(Locale.ROOT, "Police #%d of tremor #%d grabs %s at %.1f %.1f %.1f (its bump at "
+                        + "%.1f %.1f %.1f): the carry begins", p.instance(), carry.parent, carry.name, player.getX(),
+                player.getY(), player.getZ(), bump.x(), bump.y(), bump.z()));
         return true;
     }
 
