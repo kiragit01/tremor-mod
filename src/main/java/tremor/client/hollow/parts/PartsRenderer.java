@@ -51,7 +51,9 @@ public final class PartsRenderer {
      * tenths of full light whatever the block light) the game's light curve leaves a low block light all but nothing:
      * 4 adds a twentieth, this an eighth.
      */
-    private static final int LIGHT_FLOOR = 8;
+    static final int LIGHT_FLOOR = 8;
+    /** An ear's membrane lies this high over its floor (blocks). */
+    static final double DRUM_TOP = 0.3;
     /** Paint lies this far off its face (blocks), more far off; what is lit from within shows this much farther in the fog. */
     private static final float LIFT = 0.004f, LIFT_DISTANCE = 16, LIGHT_REACH = 1.3f;
     private static final double FAR = 48;
@@ -60,7 +62,7 @@ public final class PartsRenderer {
     /** New faces of a smear laid in one frame at most: the rest the frames after (it is first built some 48 blocks off). */
     private static final int SMEAR_FACES = 16;
     /** A part's shape as last worked out: for which telling of where it lies, which family and its cord's. */
-    private static final class Built {
+    static final class Built {
         CompoundTag geom;
         int family, cordFamily;
         List<Tile> body = List.of(), cord = List.of();
@@ -70,6 +72,14 @@ public final class PartsRenderer {
         long smearAt = Long.MIN_VALUE / 2; // never: far enough back not to overflow
         /** Its cord's length (blocks), and how far its body's texels lie from its middle at most (texels). */
         double length, reach;
+        /** An events' throat: its lumps at rest ({@link EventLooks#throat}). */
+        float[][] lumps;
+        /** The twins' skin on the floor between them, and how far apart they stand (blocks). */
+        List<Tile> skin = List.of();
+        double span;
+        /** A held heart's web: when this client saw each of its boils burst (game time), and how many so far. */
+        final double[] hitAt = new double[8];
+        int hitsSeen;
     }
 
     private static final Map<Integer, Built> BUILT = new HashMap<>();
@@ -133,11 +143,14 @@ public final class PartsRenderer {
                 RenderSystem.setShaderFogEnd(fogEnd * LIGHT_REACH);
             }
             VertexConsumer out = buffers.getBuffer(RenderType.solid());
+            EventLooks.begin(out, pass == 1, shade);
             for (HollowPart part : SEEN) {
                 if (!part.isRemoved() && part.distanceToSqr(cam) < FAR * FAR) {
                     draw(out, level, part, now, cam, pass == 1);
                 }
             }
+            quads += EventLooks.quads;
+            EventLooks.quads = 0;
             buffers.endBatch(RenderType.solid());
         }
         outline(buffers, cam);
@@ -161,7 +174,7 @@ public final class PartsRenderer {
     }
 
     /** The part's shape, worked out again when it is told anew where it lies or of which family it or its cord is. */
-    private static Built built(HollowPart part) {
+    private static Built built(ClientLevel level, HollowPart part) {
         Built built = BUILT.computeIfAbsent(part.getId(), id -> new Built());
         CompoundTag geom = part.geom();
         if (built.geom == geom && built.family == part.family() && built.cordFamily == part.cordFamily()) {
@@ -175,8 +188,12 @@ public final class PartsRenderer {
         built.kept = null;
         built.smear = new java.util.IdentityHashMap<>();
         built.smearAt = Long.MIN_VALUE / 2;
+        built.lumps = null;
+        built.skin = List.of();
+        built.hitsSeen = 0;
         long seed = geom.getLong("seed");
         int kind = part.kind();
+        boolean self = geom.getBoolean("self");
         if (kind != HollowPart.PLUG && kind != HollowPart.HOLD && geom.contains("face")
                 && geom.getLongArray("cord").length > 0) {
             long face = geom.getLong("face");
@@ -184,28 +201,90 @@ public final class PartsRenderer {
             long[] faces = geom.getLongArray("cord");
             double[] line = SurfacePath.line(faces, SurfacePath.point(face, cu, cv),
                     new double[]{geom.getDouble("ex"), geom.getDouble("ey"), geom.getDouble("ez")}, seed);
-            built.cord = Looks.cord(faces, line, built.cordFamily, seed, geom.contains("swell") ? geom.getDouble("swell") : 0.7);
+            if (!self) { // a knot has no cord of its own: its ear's runs to it
+                built.cord = Looks.cord(faces, line, built.cordFamily, seed, geom.contains("swell") ? geom.getDouble("swell") : 0.7);
+            }
             built.length = SurfacePath.length(line);
             if (kind == HollowPart.BUD) {
-                built.body = List.of(Looks.bud(face, cu, cv, built.family, seed, geom.contains("size") ? geom.getDouble("size") : 1));
+                built.body = List.of(self ? Looks.pit(face, cu, cv, seed, 4.4, 1, 0)
+                        : Looks.bud(face, cu, cv, built.family, seed, geom.contains("size") ? geom.getDouble("size") : 1));
             } else if (kind == HollowPart.PLATE) {
-                built.body = List.of(Looks.plate(face, seed));
+                // Its mouth's length on the face's grid, as its lips lie in the world.
+                Tile on = Tile.on(face);
+                double turn = EventLooks.mouthTurn(seed);
+                double[] a = on.uv(0, 0, 0), b = on.uv(Math.cos(turn), 0, Math.sin(turn));
+                built.body = List.of(Looks.pit(face, 8, 8, seed, 6.2, 0.62, Math.atan2(b[1] - a[1], b[0] - a[0])));
+            } else if (kind == HollowPart.EAR) {
+                built.body = List.of(Looks.drum(SurfacePath.x(face), SurfacePath.y(face) + 1, SurfacePath.z(face), DRUM_TOP));
+            } else if (kind == HollowPart.TWIN && geom.contains("a")) {
+                BlockPos a = BlockPos.of(geom.getLong("a")), b = BlockPos.of(geom.getLong("b"));
+                BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+                // Their one skin on the floor between them where they stand close; apart, the cord alone ties them.
+                if (a.distManhattan(b) <= 5 && Math.abs(a.getY() - b.getY()) <= 1) {
+                    built.skin = Looks.skin((x, y, z) -> level.getBlockState(pos.set(x, y, z)).isSolidRender(level, pos),
+                            new int[]{a.getX(), a.getY(), a.getZ()}, new int[]{b.getX(), b.getY(), b.getZ()}, seed);
+                }
+                built.span = Math.hypot(b.getX() - a.getX(), b.getZ() - a.getZ());
             }
         } else if (kind == HollowPart.PLUG && geom.contains("cells")) {
-            built.body = Looks.plug(geom.getIntArray("cells"), geom.getInt("way"), built.family, seed);
+            if (geom.getBoolean("throat")) {
+                built.lumps = EventLooks.throat(geom.getIntArray("cells"), geom.getInt("way"), seed);
+            } else {
+                built.body = Looks.plug(geom.getIntArray("cells"), geom.getInt("way"), built.family, seed);
+            }
+        } else if (kind == HollowPart.HOLD && geom.contains("heart")) {
+            BlockPos heart = part.heart();
+            built.body = Looks.wrap(heart.getX(), heart.getY(), heart.getZ(), geom.getInt("holds"), seed ^ heart.asLong());
         }
         built.reach = Looks.reach(built.body);
+        if (built.lumps != null) {
+            for (float[] lump : built.lumps) {
+                built.reach = Math.max(built.reach, lump[4]); // how far its middle lies from the rock (blocks)
+            }
+        }
         return built;
     }
 
     private static void draw(VertexConsumer out, ClientLevel level, HollowPart part, double now, Vec3 cam, boolean lit) {
-        Built built = built(part);
+        Built built = built(level, part);
         boolean skin = built.family == Looks.SKIN;
         int kind = part.kind();
+        EventLooks.draw(level, part, built, now, cam);
+        if (!lit && !built.skin.isEmpty()) {
+            double left = part.secondsLeft(now), all = part.geom().getDouble("seconds");
+            for (Tile tile : built.skin) {
+                Poses.skin(tile, now, part.brokenTwin(), left < 0 || all <= 0 ? -1 : 1 - left / all, built.span,
+                        part.gone() ? part.sinceGone(now) : -1, tile.nowHigh, tile.nowLook);
+                emit(out, level, tile, cam, false, -1, false);
+            }
+        }
+        if (lit && !built.skin.isEmpty()) {
+            for (Tile tile : built.skin) {
+                emit(out, level, tile, cam, true, -1, false); // as it stands since the pass before
+            }
+        }
+        if (kind == HollowPart.HOLD) {
+            built.hitsSeen = Math.min(built.hitsSeen, part.hits()); // mended
+            while (built.hitsSeen < Math.min(part.hits(), built.hitAt.length)) {
+                built.hitAt[built.hitsSeen++] = now;
+            }
+        }
+        boolean self = part.geom().getBoolean("self");
         double gone = part.gone() && kind != HollowPart.PLATE ? part.sinceGone(now) : -1;
         double signal = signal(part, now);
+        double left = kind == HollowPart.TWIN ? part.secondsLeft(now) : -1, all = part.geom().getDouble("seconds");
+        double share = left < 0 || all <= 0 ? -1 : 1 - left / all;
+        if (kind == HollowPart.TWIN && !part.gone()) {
+            // The beat from one to the other and back; counting, from where the dark has come to the one still standing.
+            double front = Math.max(0, share) * built.length, turn = now % (share > 0.66 ? 9 : 18) / (share > 0.66 ? 9 : 18);
+            signal = share < 0 ? Poses.beat(now, built.length, part.getId()) : part.brokenTwin() == 1
+                    ? front + turn * (built.length - front) : built.length - front - turn * (built.length - front) + 0.9;
+        }
         for (Tile tile : built.cord) {
             Poses.cord(tile, built.cordFamily, now, gone, signal, tile.nowHigh, tile.nowLook);
+            if (share >= 0) {
+                Poses.count(tile, part.brokenTwin(), share, built.length, tile.nowLook);
+            }
             emit(out, level, tile, cam, lit, 0, built.cordFamily == Looks.SKIN);
         }
         if (!lit && part.kind() == HollowPart.PLUG) { // nothing of the smear is lit from within
@@ -218,11 +297,18 @@ public final class PartsRenderer {
         // Every tile of the body stands as it is now before any is drawn: a texel at a tile's edge is drawn down to the
         // texel of the next tile (left open, the dark showed through the plug's steps there: the owner, 2026-11-27).
         for (Tile tile : built.body) {
-            if (kind == HollowPart.BUD) {
+            if (kind == HollowPart.BUD && self) {
+                // The burrow's flesh dries once its tick is out and away.
+                Poses.pit(tile, now, gone < 0 ? -1 : gone - PartRules.BURST_TICKS - 14, false, tile.nowHigh, tile.nowLook);
+            } else if (kind == HollowPart.BUD) {
                 Poses.bud(tile, built.family, built.reach, now, part.getId(), part.hits(), part.sinceHit(now), gone,
                         tile.nowHigh, tile.nowLook);
             } else if (kind == HollowPart.PLATE) {
-                Poses.plate(tile, now, part.since() ? part.sinceHit(now) : -1, tile.nowHigh, tile.nowLook);
+                Poses.pit(tile, now, -1, part.since(), tile.nowHigh, tile.nowLook);
+            } else if (kind == HollowPart.EAR) {
+                Poses.drum(tile, part.since() && !part.gone() ? part.sinceHit(now) : -1, tile.nowHigh, tile.nowLook);
+            } else if (kind == HollowPart.HOLD) {
+                Poses.wrap(tile, now, part.gone() ? built.hitAt.length : built.hitsSeen, built.hitAt, tile.nowHigh, tile.nowLook);
             } else {
                 Poses.plug(tile, built.family, built.reach, now, part.getId(), part.openTicks(now), tile.nowHigh,
                         tile.nowLook);
@@ -246,7 +332,7 @@ public final class PartsRenderer {
         return switch (part.kind()) {
             case HollowPart.EAR -> PartRules.signal(since);
             case HollowPart.PLATE -> PartRules.signal(since % 24);
-            case HollowPart.TWIN -> part.gone() ? -1 : PartRules.signal(since % (since > 160 ? 10 : 20));
+            case HollowPart.TWIN -> -1; // its own beat and count: draw()
             default -> -1;
         };
     }

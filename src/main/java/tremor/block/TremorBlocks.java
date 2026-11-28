@@ -359,6 +359,17 @@ public final class TremorBlocks {
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
 
+    /** The ear of the hollow's events ({@link HollowEarBlock}): broken by hand in a moment, drops nothing. */
+    public static final DeferredBlock<HollowEarBlock> HOLLOW_EAR = BLOCKS.registerBlock("hollow_ear",
+            HollowEarBlock::new, BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .strength(1.5F)
+                    .noOcclusion()
+                    .sound(SoundType.SCULK)
+                    .pushReaction(PushReaction.DESTROY)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
     /** What a {@link #QUICKSAND} was. */
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<QuicksandBlockEntity>>
             QUICKSAND_ENTITY = BLOCK_ENTITIES.register("quicksand",

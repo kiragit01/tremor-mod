@@ -138,12 +138,39 @@ abstract class Placed {
         geom.putDouble("ez", end[2]);
         geom.putDouble("length", SurfacePath.length(line));
         geom.putLong("seed", seed);
+        geom.putDouble("swell", 1.8); // thicker and thinner along it, as a living thing
         if (into != null) {
             into[0] = line[0];
             into[1] = line[1];
             into[2] = line[2];
         }
         return geom;
+    }
+
+    /**
+     * The faces of a cord from {@code from} to {@code to} wandering its own way by {@code seed} ({@link #wander}: over
+     * the rock across planes, never a straight line along a wall; the owner, 2026-11-28: every cord alive and each time
+     * a new weave), no longer than {@code most} faces; failing that the plain way ({@link SurfacePath#find}); null if
+     * neither is found within {@code reach}.
+     */
+    static long[] wandering(Ways ways, long from, long to, int reach, int most, long seed) {
+        long[] faces = SurfacePath.find(ways.rock, from, to, reach + 2, face -> wander(face, seed));
+        return faces != null && faces.length <= most ? faces : SurfacePath.find(ways.rock, from, to, reach);
+    }
+
+    /**
+     * What lying on {@code face} costs a cord more (or less) than the plain way: a field of noise of its own, so that
+     * the cheapest way meanders, and the floor and the roof made cheaper, so that it crosses planes.
+     */
+    static double wander(long face, long seed) {
+        int side = SurfacePath.side(face);
+        long h = (SurfacePath.x(face) * 0x9E3779B97F4A7C15L) ^ (SurfacePath.y(face) * 0xC2B2AE3D27D4EB4FL + side)
+                ^ (SurfacePath.z(face) * 0x165667B19E3779F9L) ^ seed;
+        h ^= h >>> 31;
+        h *= 0xBF58476D1CE4E5B9L;
+        h ^= h >>> 29;
+        double noise = (h >>> 11) * 0x1.0p-53;
+        return 3.2 * noise - (side == 1 ? 5 : side == 0 ? 1.5 : 0);
     }
 
     static String text(BlockPos pos) {

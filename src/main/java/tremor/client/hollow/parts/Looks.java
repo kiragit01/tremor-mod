@@ -59,6 +59,8 @@ public final class Looks {
         double total = SurfacePath.length(line);
         Map<Long, Tile> tiles = new LinkedHashMap<>();
         Map<Long, float[][]> nearest = new LinkedHashMap<>();
+        List<double[]> runs = new ArrayList<>(); // each stretch of it on a face: where it starts, its way, how long, its arc
+        List<Tile> runTiles = new ArrayList<>();
         double from = 0;
         for (int i = 0; i < faces.length; i++) {
             double ax = line[3 * i], ay = line[3 * i + 1], az = line[3 * i + 2];
@@ -75,6 +77,8 @@ public final class Looks {
             });
             double[] a = tile.uv(ax, ay, az), b = tile.uv(bx, by, bz);
             double tu = (b[0] - a[0]) / length, tv = (b[1] - a[1]) / length;
+            runs.add(new double[]{a[0], a[1], tu, tv, length, from});
+            runTiles.add(tile);
             // Which way across it is up, on a wall: its turns are lit on that side.
             int[] fu = tremor.core.shape.SwallowBlots.AXIS_U[tile.side], fv = tremor.core.shape.SwallowBlots.AXIS_V[tile.side];
             double up = Math.signum(-tv * fu[1] + tu * fv[1]);
@@ -123,7 +127,169 @@ public final class Looks {
                 }
             }
         }
+        // Twigs: here and there a short one forks off it over the rock, bending, thinning to a texel, a new weave by
+        // every seed (the owner, 2026-11-28: every cord alive, branching, never the same twice). Flat as the web even on
+        // a raised cord's rock; it takes the arc of where it forks, so a signal lights it and the slack kills it there.
+        for (int k = 0; k < runs.size(); k++) {
+            double[] r = runs.get(k);
+            Tile tile = runTiles.get(k);
+            for (int twigs = random.nextInt(3); twigs > 0; twigs--) {
+                double along = r[4] * (0.15 + 0.7 * random.nextDouble());
+                double turned = (random.nextBoolean() ? 1 : -1) * (0.55 + 0.8 * random.nextDouble());
+                double du = r[2] * Math.cos(turned) - r[3] * Math.sin(turned), dv = r[2] * Math.sin(turned) + r[3] * Math.cos(turned);
+                double pu = r[0] + r[2] * along, pv = r[1] + r[3] * along, reach = 5 + 7 * random.nextDouble();
+                double bend = (random.nextDouble() - 0.5) * 0.16;
+                float s = (float) (r[5] + along / 16);
+                for (double q = 0; q < reach; q += 0.5) {
+                    double nu = du * Math.cos(bend) - dv * Math.sin(bend);
+                    dv = du * Math.sin(bend) + dv * Math.cos(bend);
+                    du = nu;
+                    pu += 0.5 * du;
+                    pv += 0.5 * dv;
+                    double wide = 0.7 + 1.4 * (1 - q / reach);
+                    for (int u = (int) Math.floor(pu - 1); u <= pu + 1; u++) {
+                        for (int v = (int) Math.floor(pv - 1); v <= pv + 1; v++) {
+                            double d = Math.hypot(u + 0.5 - pu, v + 0.5 - pv);
+                            if (u < 0 || v < 0 || u > 15 || v > 15 || tile.has(v * 16 + u) || d > wide / 2 + 0.25) {
+                                continue;
+                            }
+                            tile.set(u, v, family != WEB ? 1 : 0, q > reach - 1.5 || d > wide / 2 - 0.2 && wide > 1.4 ? Tile.RIM
+                                    : Tile.BODY, s, 0);
+                        }
+                    }
+                }
+            }
+        }
         return new ArrayList<>(tiles.values());
+    }
+
+    // ---- the events' flat pieces (the owner's look rule, 2026-11-28: pixels only as flat overlays on faces) ----
+
+    /**
+     * A dark hole painted flat on {@code face}, its middle at texel ({@code cu}, {@code cv}): the mouth of an events'
+     * knot (a burrow) or plate, whose lips are real blocks over it ({@link EventLooks}). {@code radius} texels along
+     * its length, {@code squash} of that across, its length turned {@code turn} on the face's grid; ragged, with gum and
+     * short roots of flesh round it. {@link Tile#group} 1 the hole, 2 the flesh round it; {@link Tile#arc} its texels
+     * from the middle.
+     */
+    public static Tile pit(long face, double cu, double cv, long seed, double radius, double squash, double turn) {
+        Random random = new Random(seed ^ 0x504954L);
+        Tile tile = Tile.on(face);
+        double p1 = random.nextDouble() * 6.283, p2 = random.nextDouble() * 6.283;
+        for (int c = 0; c < 256; c++) {
+            int u = c & 15, v = c >> 4;
+            double du = u + 0.5 - cu, dv = v + 0.5 - cv;
+            double a = du * Math.cos(turn) + dv * Math.sin(turn), b = (-du * Math.sin(turn) + dv * Math.cos(turn)) / squash;
+            double r = Math.hypot(a, b), th = Math.atan2(b, a);
+            double edge = radius * (1 + 0.12 * Math.sin(3 * th + p1) + 0.08 * Math.sin(5 * th + p2));
+            if (r <= edge) {
+                tile.set(u, v, 0, r > edge - 1 ? Tile.RIM : Tile.SHADE, (float) r, 1);
+            } else if (r < edge + 1.6 && Tile.unit(u, v, seed) > 0.35
+                    || Math.abs(Math.IEEEremainder(th * 5 + p1 + 0.4 * Math.sin(r), 6.283)) < 0.6 && r < edge + 2 + 3 * random.nextDouble()) {
+                tile.set(u, v, 0, r > edge + 1.2 ? Tile.RIM : Tile.unit(v, u, seed) > 0.7 ? Tile.CREST : Tile.BODY, (float) r, 2);
+            }
+        }
+        return tile;
+    }
+
+    /**
+     * The web wound over a held heart (the events' grip, the owner's pick, 2026-11-28): flat threads running
+     * diagonally over every open face of the block at ({@code x, y, z}), two ways crossing, each thread its own width
+     * and wavering, one thread going on round the block's edges. {@link Tile#group} is one more than the boil a
+     * thread hangs on (of {@code holds}): it tears when that many have burst.
+     */
+    public static List<Tile> wrap(int x, int y, int z, int holds, long seed) {
+        Random random = new Random(seed ^ 0x57524150L);
+        double[] gap = {5.6 + 2 * random.nextDouble(), 5.6 + 2 * random.nextDouble()};
+        double[] phase = {random.nextDouble() * 8, random.nextDouble() * 8};
+        List<Tile> tiles = new ArrayList<>();
+        double[] p = new double[3];
+        for (int side = 1; side < 6; side++) {
+            Tile tile = new Tile(x, y, z, side, true);
+            for (int c = 0; c < 256; c++) {
+                tile.point((c & 15) + 0.5, (c >> 4) + 0.5, 0, p);
+                for (int k = 0; k < 2; k++) {
+                    double zed = k == 0 ? p[2] : -p[2];
+                    double across = (p[0] + p[1] + zed) * 16 / 1.732, along = (p[0] - p[1]) * 16 / 1.414;
+                    double at = (across + 1.1 * wobble(along * 0.21 + 9 * k + phase[k])) / gap[k] + phase[k];
+                    long thread = (long) Math.floor(at);
+                    double within = (at - thread) * gap[k], wide = 2.1 + 1.3 * Tile.unit(thread, k, seed);
+                    if (within >= wide) {
+                        continue;
+                    }
+                    boolean crossing = tile.has(c);
+                    int owner = (int) (Tile.unit(thread, k + 2, seed) * Math.max(1, holds));
+                    tile.set(c & 15, c >> 4, 0, crossing ? Tile.CREST : within < 0.75 || within > wide - 0.75 ? Tile.RIM
+                            : Tile.BRIGHT, 0, 1 + owner); // dark-edged, to stand off the heart's own red
+                }
+            }
+            tiles.add(tile);
+        }
+        return tiles;
+    }
+
+    /**
+     * The twins' one skin (the events' twin hearts, the owner's pick, 2026-11-28): flesh painted flat on the floor
+     * between the hearts at {@code a} and {@code b} ({@code x, y, z} each), a ragged band wider and narrower as it goes,
+     * with holes and darker and brighter patches. A texel's {@link Tile#arc} is its blocks from {@code a} along the way
+     * to {@code b}: the beat and the count run over it by that.
+     */
+    public static List<Tile> skin(SurfacePath.Solid rock, int[] a, int[] b, long seed) {
+        double dx = b[0] - a[0], dz = b[2] - a[2], len = Math.max(1e-6, Math.hypot(dx, dz));
+        dx /= len;
+        dz /= len;
+        double own = Math.floorMod(seed, 64);
+        List<Tile> tiles = new ArrayList<>();
+        double[] p = new double[3];
+        for (int x = Math.min(a[0], b[0]) - 2; x <= Math.max(a[0], b[0]) + 2; x++) {
+            for (int z = Math.min(a[2], b[2]) - 2; z <= Math.max(a[2], b[2]) + 2; z++) {
+                for (int y = Math.min(a[1], b[1]) - 2; y <= Math.max(a[1], b[1]); y++) {
+                    if (!rock.solid(x, y, z) || rock.solid(x, y + 1, z)) {
+                        continue;
+                    }
+                    Tile tile = Tile.on(SurfacePath.face(x, y, z, 1));
+                    boolean any = false;
+                    for (int c = 0; c < 256; c++) {
+                        tile.point((c & 15) + 0.5, (c >> 4) + 0.5, 0, p);
+                        double rx = p[0] - a[0] - 0.5, rz = p[2] - a[2] - 0.5, t = rx * dx + rz * dz;
+                        double d = t < 0 ? Math.hypot(rx, rz) : t > len ? Math.hypot(rx - len * dx, rz - len * dz)
+                                : Math.abs(rx * dz - rz * dx);
+                        t = Math.max(0, Math.min(len, t));
+                        double edge = 1.15 + 0.5 * wobble(t * 1.7 + own) + 0.3 * wobble((p[0] - p[2]) * 2.3 + own);
+                        if (d > edge) {
+                            continue;
+                        }
+                        double patch = wobble(p[0] * 2.9 + own) * wobble(p[2] * 2.9 + 7 + own);
+                        tile.set(c & 15, c >> 4, 0, d > edge - 0.13 ? Tile.RIM : patch > 0.2 ? Tile.BRIGHT : patch < -0.25
+                                ? Tile.SHADE : Tile.BODY, (float) t, 0);
+                        if (tile.n[c] > (tile.role[c] == Tile.RIM ? 0.55 : 0.92)) {
+                            tile.h[c] = Float.NaN; // a ragged edge, a hole
+                        } else {
+                            any = true;
+                        }
+                    }
+                    if (any) {
+                        tiles.add(tile);
+                    }
+                }
+            }
+        }
+        return tiles;
+    }
+
+    /**
+     * The top of an ear's membrane (the events' drum) in the block at ({@code x, y, z}), {@code top} blocks over its
+     * floor: where the rings run when it hears. A texel's {@link Tile#arc} is its texels from the middle.
+     */
+    public static Tile drum(int x, int y, int z, double top) {
+        Tile tile = new Tile(x, y + top - tremor.core.shape.SwallowBlots.ORIGIN[1][1], z, 1, true);
+        for (int c = 0; c < 256; c++) {
+            int u = c & 15, v = c >> 4;
+            if (u >= 3 && u <= 12 && v >= 3 && v <= 12) {
+                tile.set(u, v, 0, Tile.BODY, (float) Math.hypot(u - 7.5, v - 7.5), 0);
+            }
+        }
+        return tile;
     }
 
     // ---- the boil ----
@@ -170,37 +336,6 @@ public final class Looks {
                 if (out < reach[j] && Math.abs(off) * r < wide / 2 + 0.25) {
                     tile.set(u, v, family != WEB ? 1 : 0, out > reach[j] - 1.3 ? Tile.RIM : Tile.BODY, (float) r, 1 + j);
                 }
-            }
-        }
-        return tile;
-    }
-
-    // ---- the plate ----
-
-    /**
-     * A plate on a floor's {@code face} (the events' plate, {@code tremor.hollow.events.Plate}): a ragged ring of the
-     * web's flesh with a dark mouth in its middle that things sink into, short roots out of the ring. Flat, as the web
-     * is. A texel's {@link Tile#arc} is its texels from the middle; {@link Tile#group} 0 the ring, 1 the mouth, 2 a root.
-     */
-    public static Tile plate(long face, long seed) {
-        Random random = new Random(seed ^ 0x504C4154L);
-        Tile tile = Tile.on(face);
-        double p1 = random.nextDouble() * 6.283, p2 = random.nextDouble() * 6.283;
-        for (int c = 0; c < 256; c++) {
-            int u = c & 15, v = c >> 4;
-            double du = u + 0.5 - 8, dv = v + 0.5 - 8, r = Math.hypot(du, dv), th = Math.atan2(dv, du);
-            double edge = 6.9 * (1 + 0.08 * Math.sin(3 * th + p1) + 0.06 * Math.sin(7 * th + p2));
-            double mouth = 3.4 * (1 + 0.12 * Math.sin(4 * th + p2));
-            if (r <= mouth) {
-                tile.set(u, v, 0, r > mouth - 1 ? Tile.RIM : Tile.SHADE, (float) r, 1);
-            } else if (r <= edge) {
-                tile.set(u, v, 0, r > edge - 1.1 ? Tile.RIM : Tile.BODY, (float) r, 0);
-                if (tile.role[c] != Tile.RIM && tile.n[c] > 0.7) {
-                    // A few specks that glint, as on the other parts; some brighter flesh.
-                    tile.role[c] = tile.n[c] > 0.86 ? Tile.CREST : Tile.BRIGHT;
-                }
-            } else if (Math.abs(Math.IEEEremainder(th * 5 + p1 + 0.3 * Math.sin(r), 6.283)) < 0.55 && r < edge + 2.5) {
-                tile.set(u, v, 0, Tile.RIM, (float) r, 2);
             }
         }
         return tile;

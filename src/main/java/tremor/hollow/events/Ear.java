@@ -6,27 +6,25 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.SculkSensorBlock;
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.SculkSensorPhase;
 import net.minecraft.world.phys.Vec3;
 import tremor.hollow.parts.HollowPart;
 import tremor.hollow.parts.HollowParts;
 import tremor.hollow.parts.PartRules;
 
 /**
- * The ear of events 3 and 4 (the draft, 2026-11-27: the senses): the game's own sculk sensor on the floor of the way,
- * read at a glance by anyone who has met one, a web cord ({@link HollowPart#EAR}) running from under it to what it
- * sets off. It does not listen as the game's sensors do (eight blocks round, before it can be seen in the hollow's
- * dark): set resting for good, it hears only the player's noise within {@value #HEAR} blocks, never a sneaking step;
- * hearing, its tendrils click and glow as the game's do and a signal runs along its cord. Breaking its block kills it:
- * its cord withers from it. Server thread.
+ * The ear of events 3 and 4 (the draft, 2026-11-27: the senses): a drum on the floor of the way (the owner's pick,
+ * 2026-11-28: a pale membrane in a frame of flesh; {@link tremor.block.HollowEarBlock}, drawn by the clients), a web
+ * cord ({@link HollowPart#EAR}) running from under it to what it sets off. It hears only the player's noise within
+ * {@value #HEAR} blocks, never a sneaking step; hearing, it clicks, rings run over its membrane and a signal runs
+ * along its cord. Breaking its block kills it: its cord withers from it. Server thread.
  */
 final class Ear {
     /** It hears the player's noise this near (blocks, from where a noise is made to its middle). */
     static final double HEAR = 4.5;
-    /** Its tendrils click this long (ticks, the game's own), and it hears nothing more for this long after. */
+    /** It clicks this long (ticks), and it hears nothing more for this long after. */
     static final int ACTIVE = 30, DEAF = 60;
+    private static final net.neoforged.neoforge.registries.DeferredBlock<tremor.block.HollowEarBlock> EAR =
+            tremor.block.TremorBlocks.HOLLOW_EAR;
 
     final BlockPos block;
     HollowPart cord;
@@ -55,15 +53,14 @@ final class Ear {
                 && HollowParts.passable(level, cell.above(2)) ? cell : null;
     }
 
-    /** Sets the game's sensor at {@code block}, resting for good (nothing ticks it back to listening). */
+    /** Sets the ear's block at {@code block}. */
     static Ear set(ServerLevel level, BlockPos block) {
-        level.setBlock(block, Blocks.SCULK_SENSOR.defaultBlockState().setValue(SculkSensorBlock.PHASE,
-                SculkSensorPhase.COOLDOWN), 2);
+        level.setBlock(block, EAR.get().defaultBlockState(), 2);
         return new Ear(block);
     }
 
     boolean alive(ServerLevel level) {
-        return level.getBlockState(block).is(Blocks.SCULK_SENSOR) && !cord.gone();
+        return level.getBlockState(block).is(EAR.get()) && !cord.gone();
     }
 
     /** A noise of the player at {@code at}, {@code loudness} into the ground: whether it heard it (its signal sets out). */
@@ -71,8 +68,6 @@ final class Ear {
         if (loudness <= 0 || now < deafUntil || !alive(level) || at.distanceTo(Vec3.atCenterOf(block)) > HEAR) {
             return false;
         }
-        BlockState state = level.getBlockState(block);
-        level.setBlock(block, state.setValue(SculkSensorBlock.PHASE, SculkSensorPhase.ACTIVE), 2);
         level.playSound(null, block, SoundEvents.SCULK_CLICKING, SoundSource.HOSTILE, 1.0f,
                 0.8f + 0.2f * level.random.nextFloat());
         activeUntil = now + ACTIVE;
@@ -84,17 +79,15 @@ final class Ear {
         return true;
     }
 
-    /** Each tick: its tendrils rest again, a dead one's cord withers; true once its signal reaches the cord's end. */
+    /** Each tick: its clicking stops, a dead one's cord withers; true once its signal reaches the cord's end. */
     boolean tick(ServerLevel level, long now) {
         if (activeUntil != Long.MIN_VALUE && now >= activeUntil) {
             activeUntil = Long.MIN_VALUE;
-            BlockState state = level.getBlockState(block);
-            if (state.is(Blocks.SCULK_SENSOR)) {
-                level.setBlock(block, state.setValue(SculkSensorBlock.PHASE, SculkSensorPhase.COOLDOWN), 2);
+            if (level.getBlockState(block).is(EAR.get())) {
                 level.playSound(null, block, SoundEvents.SCULK_CLICKING_STOP, SoundSource.HOSTILE, 1.0f, 0.9f);
             }
         }
-        if (!cord.gone() && !level.getBlockState(block).is(Blocks.SCULK_SENSOR)) {
+        if (!cord.gone() && !level.getBlockState(block).is(EAR.get())) {
             cord.end(); // killed: the slack runs along its cord from it, and nothing it says arrives any more
             due = Long.MIN_VALUE;
             tremor.Tremor.LOGGER.info("Hollow events: the ear at {} was broken", Placed.text(block));
@@ -108,7 +101,7 @@ final class Ear {
 
     /** It goes with its level (its block too, if it still stands). */
     void end(ServerLevel level) {
-        if (level.getBlockState(block).is(Blocks.SCULK_SENSOR)) {
+        if (level.getBlockState(block).is(EAR.get())) {
             level.setBlock(block, Blocks.AIR.defaultBlockState(), 2);
         }
     }

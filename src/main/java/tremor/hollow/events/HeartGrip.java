@@ -79,7 +79,7 @@ final class HeartGrip extends Placed {
                 if (host == HollowParts.NONE || hosts.stream().anyMatch(h -> near(h, host))) {
                     continue;
                 }
-                long[] faces = SurfacePath.find(ways.rock, host, front, 10);
+                long[] faces = wandering(ways, host, front, 10, 16, ways.seed ^ host * 37);
                 if (faces != null && faces.length <= 16) {
                     cords.add(faces);
                     hosts.add(host);
@@ -108,7 +108,7 @@ final class HeartGrip extends Placed {
             CompoundTag geom = cord(faces, 6.5 + 3 * random.nextDouble(), 6.5 + 3 * random.nextDouble(), grip, seed, point);
             geom.putInt("target", event.hold.getId());
             HollowPart boil = event.add(level, HollowPart.BUD, WEB, geom, new Vec3(point[0], point[1], point[2]));
-            boil.cordFamily(FLESH); // a tentacle: raised flesh, not the web's flat band
+            boil.cordFamily(WEB); // the web's flat band, wound on over the heart (the owner's pick, 2026-11-28)
             event.hold(faces);
             if (k == 0) {
                 event.sense = boil.getBoundingBox().getCenter();

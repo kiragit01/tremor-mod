@@ -1,8 +1,10 @@
-# proto/hollowevents, event 8: twin hearts laid by the events' pool in a real hollow (the default world, seed 1337, real terrain: the hollow entered on the surface where spreadplayers puts the player): a twin heart on the
-# floor of a heart's chamber, a web cord between them. One broken, a signal runs along the cord over and over; the
-# other not broken within 12 s, the first grows back; broken in time, both are gone (here the last hearts: the
-# victory). Stills (the hollow's own light, survival, the HUD on, after standing 3.5 s): s_both (2 steps before the
-# heart, facing between them). The film (f_): the first mined, the wait, it grows back; mined again, the other at once.
+# proto/hollowlooks2, event 8: twin hearts laid by the events' pool in a real hollow (the default world, seed 1337, real terrain: the hollow entered on the surface where spreadplayers puts the player): a heart's twin stands apart from it
+# in the wall of its way, 7 to 13 steps back by the hollow's seed, a living web cord over the rock between them, a
+# beat lurching along it. One broken, the cord dies dark from it toward the other as the count runs (8 to 10 s by the
+# way between them); the other not broken in time, the first grows back; broken in time, both are gone (here the last
+# hearts: the victory). Stills (the hollow's own light, survival, the HUD on, after standing 3.5 s): s_heart (2 steps
+# before the heart), s_twin (2 steps before the twin, facing it), s_cord (half way, facing the heart). The film (f_):
+# the heart mined, the count watched out from a few steps back, it grows back; mined again, the walk to the twin, the twin.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowevents-twins.txt -Ptremor_autotest_timeout=1500
 cmd gamerule sendCommandFeedback true
 waitchunks
@@ -40,9 +42,17 @@ wait 60
 waitchunks
 log --- 1. stills
 cmd tremor hollow events go 1 sense 2
-cmd tremor hollow events face 1 middle
+cmd tremor hollow events face 1 sense
 wait 70
-screenshot s1_both
+screenshot s1_heart
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s1_twin
+cmd tremor hollow events go 1 answer -3
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot s1_cord
 log --- 2. the film
 cmd tremor hollow events go 1 sense 2
 wait 70
@@ -54,61 +64,51 @@ hold forward 3
 cmd tremor hollow events face 1 sense
 hold forward 3
 cmd tremor hollow events face 1 sense
-hold attack 16
-wait 10
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 2
-wait 250
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 2
-hold attack 16
-wait 4
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 2
-cmd tremor hollow events glideto 1 answer 1
-wait 8
-cmd tremor hollow events face 1 answer
-wait 6
 hold attack 30
-wait 40
+wait 34
+hold back 8
+wait 12
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+wait 200
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 10
+cmd tremor hollow events face 1 sense
+hold attack 30
+wait 34
+cmd tremor hollow events glideto 1 answer 0
+wait 70
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer
+wait 4
+hold attack 40
+wait 60
 every 0 -
 cmd gamerule sendCommandFeedback true
 cmd tremor hollow events
@@ -128,9 +128,17 @@ wait 60
 waitchunks
 log --- 1. stills
 cmd tremor hollow events go 1 sense 2
-cmd tremor hollow events face 1 middle
+cmd tremor hollow events face 1 sense
 wait 70
-screenshot s2_both
+screenshot s2_heart
+cmd tremor hollow events go 1 answer 2
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s2_twin
+cmd tremor hollow events go 1 answer -3
+cmd tremor hollow events face 1 sense
+wait 70
+screenshot s2_cord
 log --- 2. the film
 cmd tremor hollow events go 1 sense 2
 wait 70
@@ -142,61 +150,51 @@ hold forward 3
 cmd tremor hollow events face 1 sense
 hold forward 3
 cmd tremor hollow events face 1 sense
-hold attack 16
-wait 10
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 1
-cmd tremor hollow events face 1 middle 10
-wait 2
-wait 250
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 1
-cmd tremor hollow events face 1 sense 10
-wait 2
-hold attack 16
-wait 4
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 1
-cmd tremor hollow events face 1 answer 15
-wait 2
-cmd tremor hollow events glideto 1 answer 1
-wait 8
-cmd tremor hollow events face 1 answer
-wait 6
 hold attack 30
-wait 40
+wait 34
+hold back 8
+wait 12
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+cmd tremor hollow events face 1 sense 10
+wait 1
+wait 200
+cmd tremor hollow events go 1 sense 1
+cmd tremor hollow events face 1 sense
+wait 10
+cmd tremor hollow events face 1 sense
+hold attack 30
+wait 34
+cmd tremor hollow events glideto 1 answer 0
+wait 70
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer 15
+wait 1
+cmd tremor hollow events face 1 answer
+wait 4
+hold attack 40
+wait 60
 every 0 -
 cmd gamerule sendCommandFeedback true
 cmd tremor hollow events

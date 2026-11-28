@@ -55,7 +55,8 @@ final class Knot extends Placed {
                     : HollowParts.NONE, HollowParts.wall(level, cell.above(), heading.getClockWise()),
                     HollowParts.wall(level, cell.above(), heading.getCounterClockWise())};
             for (long spot : spots) {
-                long[] faces = spot == HollowParts.NONE ? null : SurfacePath.find(ways.rock, floor, spot, 10);
+                long[] faces = spot == HollowParts.NONE ? null : wandering(ways, floor, spot, 10, 2 * BACK + 10,
+                        ways.seed ^ cell.asLong() * 23);
                 if (faces == null || faces.length > 2 * BACK + 10) {
                     ways.miss(spot == HollowParts.NONE ? "no roof or wall" : "no cord");
                     continue;
@@ -65,6 +66,7 @@ final class Knot extends Placed {
                 double[] point = new double[3];
                 CompoundTag geom = cord(new long[]{spot}, 8, 8, SurfacePath.point(spot, 8.5, 8), seed, point);
                 geom.putBoolean("self", true);
+                geom.putLong("under", cell.asLong()); // where its tick lands: the clients show it dropping there
                 event.knot = event.add(level, HollowPart.BUD, WEB, geom, new Vec3(point[0], point[1], point[2]));
                 event.knot.cordFamily(WEB);
                 event.ear = Ear.set(level, at);

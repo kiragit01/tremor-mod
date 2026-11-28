@@ -140,7 +140,6 @@ final class Overgrown extends Placed {
             geom.putInt("target", plug.getId());
             geom.putInt("hits", 1 + random.nextInt(BLOWS));
             geom.putDouble("size", SIZE);
-            geom.putDouble("swell", 1.8); // thicker and thinner along it, as a living thing
             geom.putBoolean("soft", true); // walked over and past, never into
             HollowPart boil = add(level, HollowPart.BUD, WEB, geom, new Vec3(at[0], at[1], at[2]));
             boil.cordFamily(WEB);
@@ -210,21 +209,6 @@ final class Overgrown extends Placed {
             }
         }
         return null;
-    }
-
-    /**
-     * What lying on {@code face} costs this cord more (or less) than the plain way: a field of noise of its own, so that
-     * the cheapest way meanders, and the floor and the roof made cheaper, so that it crosses planes.
-     */
-    private static double wander(long face, long seed) {
-        int side = SurfacePath.side(face);
-        long h = (SurfacePath.x(face) * 0x9E3779B97F4A7C15L) ^ (SurfacePath.y(face) * 0xC2B2AE3D27D4EB4FL + side)
-                ^ (SurfacePath.z(face) * 0x165667B19E3779F9L) ^ seed;
-        h ^= h >>> 31;
-        h *= 0xBF58476D1CE4E5B9L;
-        h ^= h >>> 29;
-        double noise = (h >>> 11) * 0x1.0p-53;
-        return 3.2 * noise - (side == 1 ? 5 : side == 0 ? 1.5 : 0);
     }
 
     /** How far apart the middles of two faces are (blocks). */
