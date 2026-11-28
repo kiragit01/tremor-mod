@@ -153,6 +153,7 @@ public final class Tremor {
         game.addListener(tremor.wasteland.Wasteland::onPlayerLoggedOut);
         game.addListener(tremor.wasteland.Wasteland::onLivingDeath);
         game.addListener(tremor.wasteland.Wasteland::onChangedDimension);
+        game.addListener(tremor.wasteland.Wasteland::onServerStopping);
         game.addListener(tremor.wasteland.Wasteland::onServerStopped);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoadOld);
