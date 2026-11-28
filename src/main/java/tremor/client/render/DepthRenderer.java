@@ -177,6 +177,11 @@ public final class DepthRenderer {
             lastAll.clear();
             lastSeen.clear();
         }
+        if (countPops && !tremor.core.depth.DepthFilm.pops) {
+            lastAll.clear(); // switched off: switched on again, it counts afresh
+            lastSeen.clear();
+        }
+        countPops = tremor.core.depth.DepthFilm.pops;
         popT = t;
         popLookX = lookWorld.x();
         popLookY = lookWorld.y();
@@ -246,8 +251,9 @@ public final class DepthRenderer {
                     }
                     // A cell of the smooth hide whose every copy lies out of view is not worked out at all: its block
                     // is moved by its shift and the breath at most, its column reaches its drop, a bend's sink and a
-                    // copy more in. Not near the funnel (a dent reaches deeper) nor where the pop counter counts.
-                    if (layer == 0 && smoothSkin && !nearFunnel && d >= POP_KEPT && !asBefore) {
+                    // copy more in. Not near the funnel (a dent reaches deeper) nor where the pop counter counts (a
+                    // film's check: it notes every copy within its reach, seen or not).
+                    if (layer == 0 && smoothSkin && !nearFunnel && (d >= POP_KEPT || !countPops) && !asBefore) {
                         int sm = slice[2][n];
                         if (DepthUnseen.outside(sides, x, y, z, DepthUnseen.OUT + Math.abs(DepthBody.shift(sm))
                                 + DepthLook.BREATH_MOST + DepthBody.drop(sm) + shearMost + 1.15)) {
@@ -1628,8 +1634,14 @@ public final class DepthRenderer {
     private static final double POP_COS = Math.cos(Math.toRadians(52));
     private static float popLookX, popLookY, popLookZ;
 
+    /** Whether this frame counts the pops ({@link tremor.core.depth.DepthFilm#pops}: a film's check, never in play). */
+    private static boolean countPops;
+
     /** Notes a copy of the skin this frame: cell {@code (i, j, k)}, its {@code m}th copy in from its outer block. */
     static void note(int i, int j, int k, int m, boolean seen) {
+        if (!countPops) {
+            return;
+        }
         long key = ((long) i << 30 | (long) (j + 512) << 20 | (long) (k + 512) << 10) * 16 + Math.min(15, m);
         nowAll.add(key);
         if (seen) {
@@ -1643,6 +1655,9 @@ public final class DepthRenderer {
      * funnel opens, travels and closes, and while the body glides.
      */
     private static void countPops() {
+        if (!countPops) {
+            return;
+        }
         long pops = 0;
         var it = nowSeen.iterator();
         while (it.hasNext()) {
@@ -1676,12 +1691,16 @@ public final class DepthRenderer {
         nowSeen.clear();
     }
 
-    /** The meshes of the flesh, baked once per level. */
+    /** The models' bake the meshes were made after ({@link DepthClient#bakes}). */
+    private static int bakedAt;
+
+    /** The meshes of the flesh, baked once per level and again after the game's models are baked anew. */
     private static void bake(ClientLevel level) {
-        if (bakedFor == level && flesh != null) {
+        if (bakedFor == level && flesh != null && bakedAt == DepthClient.bakes()) {
             return;
         }
         bakedFor = level;
+        bakedAt = DepthClient.bakes();
         flesh = new ArrayList<>();
         for (var block : tremor.block.TremorBlocks.DEPTH_FLESH) {
             flesh.add(DeformationRenderer.bakeSolid(level, block.get().defaultBlockState()));

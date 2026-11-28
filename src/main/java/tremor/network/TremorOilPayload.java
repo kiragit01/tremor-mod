@@ -31,15 +31,25 @@ import tremor.Tremor;
  *                 /tremor depth oil eyes|glint}, for the owner to compare)
  * @param falter   how much the plain lamp's beam is dimmed this tick as the oil closes in, 0..1
  *                 ({@link tremor.core.depth.DepthLampFalter}): its lens flickers and its sputter sounds by it
+ * @param same     whether the body and the stains are as last told (the server sends them only when they change, with
+ *                 a word of the scene and once a second besides): {@code body} and {@code stains} come empty and the
+ *                 client keeps its last ({@link #withPartsOf})
  */
 public record TremorOilPayload(boolean on, double x, double y, double z, boolean inRock, boolean uv, boolean held,
                                float charge, long collapse, long[] body, boolean pilot,
                                boolean glow, long[] stains, boolean fullFill, boolean slow, long searAt, byte look,
-                               float falter)
+                               float falter, boolean same)
         implements CustomPacketPayload {
     public static final TremorOilPayload NONE = new TremorOilPayload(false, 0, 0, 0, false, false, false, 1, -1,
             new long[0], false, true, new long[0], true, false, Long.MIN_VALUE,
-            tremor.core.depth.DepthOilLook.pack(tremor.core.depth.DepthOilLook.DEFAULT_EYES, tremor.core.depth.DepthOilLook.DEFAULT_GLINT), 0f);
+            tremor.core.depth.DepthOilLook.pack(tremor.core.depth.DepthOilLook.DEFAULT_EYES, tremor.core.depth.DepthOilLook.DEFAULT_GLINT), 0f,
+            false);
+
+    /** This word with the body and the stains of {@code last}, the word before it, in place of its own (empty, same). */
+    public TremorOilPayload withPartsOf(TremorOilPayload last) {
+        return new TremorOilPayload(on, x, y, z, inRock, uv, held, charge, collapse, last.body, pilot, glow, last.stains,
+                fullFill, slow, searAt, look, falter, false);
+    }
 
     public static final Type<TremorOilPayload> TYPE =
             new Type<>(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth_oil"));
@@ -66,13 +76,14 @@ public record TremorOilPayload(boolean on, double x, double y, double z, boolean
         buf.writeLong(searAt);
         buf.writeByte(look);
         buf.writeFloat(falter);
+        buf.writeBoolean(same);
     }
 
     private static TremorOilPayload read(FriendlyByteBuf buf) {
         return new TremorOilPayload(buf.readBoolean(), buf.readDouble(), buf.readDouble(), buf.readDouble(),
                 buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readLong(), buf.readLongArray(),
                 buf.readBoolean(), buf.readBoolean(), buf.readLongArray(), buf.readBoolean(), buf.readBoolean(), buf.readLong(),
-                buf.readByte(), buf.readFloat());
+                buf.readByte(), buf.readFloat(), buf.readBoolean());
     }
 
     @Override

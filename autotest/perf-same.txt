@@ -278,13 +278,12 @@ look 160 0
 cmd tremor depth at 76
 waitfor 100 depth: ROUTE
 cmd tremor status off
-wait 40
-cmd tp @s 15.0 168.0 -41.0
-wait 40
 cmd effect give @s minecraft:water_breathing 600 0 true
-wait 20
-cmd tp @s 20.49 163.50 -43.61
-lookat 28.7 164.8 -11.6
+wait 100
+# Where the route was laid (0.5 110.9 0.5 for seed 7 with the view at yaw 160), looking back along its first legs
+# where the creature comes from: the old places (15 168 -41, 20.49 163.5 -43.61) lie off today's route, out of its
+# bounds, where the Depth comes up from below instead and the run ends before the frames.
+lookat 4.2 110.9 15.0
 cmd tremor depth chase 0.00
 wait 190
 cmd tick freeze
@@ -316,13 +315,12 @@ look 160 0
 cmd tremor depth at 76
 waitfor 100 depth: ROUTE
 cmd tremor status off
-wait 40
-cmd tp @s 15.0 168.0 -41.0
-wait 40
 cmd effect give @s minecraft:water_breathing 600 0 true
-wait 20
-cmd tp @s 20.49 163.50 -43.61
-lookat 28.7 164.8 -11.6
+wait 100
+# Where the route was laid (0.5 110.9 0.5 for seed 7 with the view at yaw 160), looking back along its first legs
+# where the creature comes from: the old places (15 168 -41, 20.49 163.5 -43.61) lie off today's route, out of its
+# bounds, where the Depth comes up from below instead and the run ends before the frames.
+lookat 4.2 110.9 15.0
 cmd tremor depth chase 0.00
 wait 190
 cmd tick freeze
