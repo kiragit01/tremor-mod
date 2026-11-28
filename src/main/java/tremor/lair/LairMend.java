@@ -22,7 +22,7 @@ import tremor.sound.TremorSounds;
  * The heart's cave of a world lair mends itself while the lair is alive (the owner, 2026-11-21: a stone claw hung in the
  * air once the floor under it was dug away): a block a player breaks of its floor, walls or roof (one block deep round
  * its air) or of its socket comes back at once, as fast as at the Depth's way out (a barrier holds the cell meanwhile,
- * {@link #regrow}: it grows back as vine and the vine turns into it), and nothing is dropped. Heard as a block broken all
+ * {@link #regrow}: vine floods it and turns into it), and nothing is dropped. Heard as a block broken all
  * the same. Asleep, in its raid, on its way out and while it closes; a spent lair is dug as any ground is (its stone
  * claws crumble instead: {@link WorldLairs#crumble}). The passages, the other caves and the mouth break as ever, and so
  * does what a player brought into the cave, anything holding things, and the lair's heart.
@@ -61,7 +61,7 @@ public final class LairMend {
     /**
      * A block the lair guards, broken out (a pickaxe, an explosion, a stalactite's fall), comes back at once: held and
      * laid as a refill is ({@link Slides#hold}), drawn by the clients near as the living thing's own mending (the owner,
-     * 2026-11-28: each face comes back as vine pixel by pixel, then the vine turns into the block;
+     * 2026-11-28: vine floods it pixel by pixel as oil does, from the rock beside it, then turns into the block;
      * {@code tremor.client.lair.MendVines}), heard as wet flesh growing shut; the socket's flesh dark (a beat's flash it
      * was broken in would never go out).
      */
