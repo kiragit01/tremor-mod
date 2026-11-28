@@ -1,0 +1,33 @@
+# mpcheck run 5, Bob (see mpcheck-waste-alice.txt): in the wasteland's trial at the same time as Alice, his own run.
+cmd tremor status on
+waitchunks
+cmd say MARK b-joined
+wait 100
+cmd say MARK b-joined
+waitfor 9000 MARK a-ready
+wait 20
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd say MARK b-ready
+wait 60
+cmd say MARK b-ready
+waitfor 2400 MARK go
+cmd tremor wasteland enter
+waitfor 1200 wasteland: CALM
+wait 60
+cmd tremor wasteland status
+screenshot b10_calm
+look 270 0
+wait 20
+screenshot b11_calm_side
+wait 40
+cmd say MARK b-calm
+waitfor 1200 MARK a-left
+cmd tremor wasteland leave
+wait 100
+cmd data get entity @s Dimension
+cmd tremor wasteland status
+wait 20
+cmd say MARK b-left
+wait 40
+quit

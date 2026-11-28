@@ -1,0 +1,101 @@
+# mpcheck run 1b, Alice (MP_PORT=25581 tools/mp-test.sh mpcheck-raid2-alice.txt mpcheck-raid2-bob-1.txt+mpcheck-raid2-bob-2.txt 1500):
+# 1. the fix check: the raid skipped on, she takes the node and is out by the mouth a moment after (before the
+# closing's flood is through) while Bob stands in the heart cave: the lair must close on by him and the trial take him
+# with nothing; she keeps the node, he is owed none after a won trial; where he comes back (the lair shut for good
+# after him). 2. Bob touches the heart (the runner) and logs out mid-raid: the runner's part passes to her; he logs in
+# again in the raid; the raid reset: nothing left. Marks are said twice where the other may still be busy.
+cmd tremor status on
+waitchunks
+waitfor 6000 MARK b-joined
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 200
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+wait 60
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+cmd tremor worldlair make 545 101 610 21
+waitfor 3600 worldlair: FORMED
+cmd kill @e[type=item]
+cmd tremor worldlair list
+cmd say MARK bed
+wait 60
+cmd say MARK bed
+hud on
+
+log --- 1. out with the node a moment after the take, Bob in the heart cave
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+waitfor 2400 MARK b-in
+cmd tremor worldlair raid
+wait 40
+cmd tremor worldlair skip 99
+waitfor 1200 worldlair: LOOSE
+wait 40
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..24]
+wait 6
+cmd tremor worldlair go mouth
+wait 20
+cmd clear @s tremor:node 0
+waitfor 4000 MARK b-home
+wait 20
+log --- the node is hers (1 expected)
+cmd clear @s tremor:node 0
+cmd clear @s tremor:node
+cmd tremor worldlair list
+
+log --- 2. Bob touches the heart and logs out mid-raid; back in
+cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+wait 20
+cmd tremor worldlair reset
+wait 100
+cmd tremor worldlair list
+cmd say MARK a-logout
+wait 60
+cmd say MARK a-logout
+waitfor 2400 Bob left the game
+wait 40
+cmd tremor worldlair list
+screenshot a40_bob_gone
+waitfor 3600 MARK b-back
+wait 20
+cmd tremor worldlair list
+screenshot a41_bob_back
+cmd say MARK a-after
+wait 60
+cmd say MARK a-after
+waitfor 1200 MARK b-checked
+cmd tremor worldlair reset
+wait 100
+cmd tremor worldlair list
+cmd execute if entity @e[type=tremor:mini_tremor] run say MARK ticks-left
+cmd say MARK a-done
+wait 60
+cmd say MARK a-done
+wait 100
+quit

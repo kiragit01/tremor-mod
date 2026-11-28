@@ -1,0 +1,16 @@
+# mpcheck run 2, Alice, part 2 (see mpcheck-hollow-alice-1.txt): logged in again after logging out in her hollow:
+# where she is, what she has, the hollow's events cleared.
+waitchunks
+hud on
+wait 60
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd data get entity @s Inventory
+cmd tremor hollow status
+screenshot a30_back_in
+cmd say MARK a-back
+waitfor 2400 MARK b-done
+cmd tremor hollow status
+cmd tremor info
+wait 40
+quit

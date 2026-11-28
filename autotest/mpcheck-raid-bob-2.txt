@@ -1,0 +1,20 @@
+# mpcheck run 1, Bob, part 2 (see mpcheck-raid-alice.txt): logged in again in the raid he left: where he is, what he
+# sees (the raid's bar if the raid still has him), then the raid reset by Alice: nothing left for him.
+waitchunks
+hud on
+wait 40
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+screenshot b50_back_in
+waitfor 2400 MARK a-after
+cmd tremor worldlair list
+wait 60
+screenshot b51_back_in_raid
+cmd say MARK b-checked
+waitfor 2400 MARK a-done
+wait 40
+screenshot b52_after_reset
+cmd execute if entity @e[type=tremor:mini_tremor] run say MARK ticks-left-bob
+cmd say MARK b-done
+wait 40
+quit

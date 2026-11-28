@@ -1,0 +1,42 @@
+# mpcheck run 5, Alice: both players in the wasteland's trial at once, each in a run of their own (by command, at the
+# same mark), each looking about in the calm (frames), then both leave it.
+# MP_PORT=25584 MP_DIR=run-mp4 tools/mp-test.sh mpcheck-waste-alice.txt mpcheck-waste-bob.txt 900
+cmd tremor status on
+waitchunks
+waitfor 6000 MARK b-joined
+cmd gamerule sendCommandFeedback true
+cmd gamerule doMobSpawning false
+cmd difficulty normal
+cmd time set noon
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd say MARK a-ready
+wait 100
+cmd say MARK a-ready
+wait 100
+cmd say MARK a-ready
+waitfor 2400 MARK b-ready
+wait 100
+cmd say MARK go
+wait 40
+cmd say MARK go
+cmd tremor wasteland enter
+waitfor 1200 wasteland: CALM
+wait 60
+cmd tremor wasteland status
+screenshot a10_calm
+look 90 0
+wait 20
+screenshot a11_calm_side
+cmd say MARK a-calm
+waitfor 1200 MARK b-calm
+wait 20
+cmd tremor wasteland status
+cmd tremor wasteland leave
+wait 100
+cmd data get entity @s Dimension
+cmd tremor wasteland status
+cmd say MARK a-left
+waitfor 1200 MARK b-left
+wait 40
+quit

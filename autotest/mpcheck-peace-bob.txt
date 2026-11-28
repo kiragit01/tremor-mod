@@ -1,0 +1,37 @@
+# mpcheck run 4, Bob (see mpcheck-peace-alice.txt): taken by an Awakening in the Nether while Alice is taken in the
+# overworld; peaceful comes while both are in their hollows.
+cmd tremor status on
+waitchunks
+cmd say MARK b-joined
+wait 100
+cmd say MARK b-joined
+waitfor 9000 MARK a-ready
+cmd gamemode creative
+cmd execute in minecraft:the_nether run spreadplayers 0 0 0 20 under 100 false @s
+wait 100
+waitchunks
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:fire_resistance infinite 0 true
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd say MARK b-ready
+wait 60
+cmd say MARK b-ready
+waitfor 2400 MARK go
+cmd tremor awaken
+wait 300
+waitchunks
+cmd data get entity @s Dimension
+cmd tremor hollow status
+cmd say MARK b-in
+wait 60
+cmd say MARK b-in
+waitfor 1200 MARK a-peaceful-done
+cmd data get entity @s Dimension
+cmd data get entity @s Pos
+cmd tremor hollow status
+screenshot b11_after_peaceful
+cmd say MARK b-checked
+wait 100
+quit
