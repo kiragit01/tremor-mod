@@ -54,6 +54,8 @@ legacyForge {
             systemProperty 'tremor.autotest.seed', providers.gradleProperty('tremor_autotest_seed').getOrElse('')
             systemProperty 'tremor.autotest.fresh', providers.gradleProperty('tremor_autotest_fresh').getOrElse('false')
             systemProperty 'tremor.autotest.structures', providers.gradleProperty('tremor_autotest_structures').getOrElse('false')
+            // Optional: join a server (host:port) instead of opening a world (the dedicated server check).
+            systemProperty 'tremor.autotest.server', providers.gradleProperty('tremor_autotest_server').getOrElse('')
             // Optional: trace how the lairs' small ones move, frame by frame (tremor.lair.MotionTrace).
             systemProperty 'tremor.autotest.minitrace', providers.gradleProperty('tremor_autotest_minitrace').getOrElse('false')
         }

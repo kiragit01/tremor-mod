@@ -1,0 +1,136 @@
+# The Forge port on a dedicated server (forge2-play): this client joins tools/forge-server-test.sh's server (the jar as
+# players run it: SRG names, no client classes) and runs each area's scenes there with a player in them; the server's
+# log must stay free of errors. The server: its folder run-prod/forge-1.20.1 as the script installs it, Dev an op,
+# commands fed to its console. The client:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=forge2-server-join.txt -Ptremor_autotest_server=127.0.0.1:25565
+# (by 127.0.0.1: through localhost the dev client took IPv6's ::1 and never answered the server's login, timed out)
+cmd gamerule sendCommandFeedback true
+cmd tremor status on
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd weather clear
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 110 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+wait 20
+log --- the creature: spawned, hunting, its ambush
+cmd tremor spawn 512 100 500
+cmd tremor stage hunting
+cmd tremor ambush
+wait 120
+screenshot j1_ambush
+cmd tremor despawn all
+log --- the awakening and its swallow
+cmd tremor awaken
+wait 100
+cmd tremor awaken swallow
+wait 120
+screenshot j2_swallow
+cmd tremor awaken stop
+cmd tremor despawn all
+wait 40
+log --- the sleuths (sent by a tremor near)
+cmd tremor spawn 490 100 520 add
+cmd execute positioned 490 101 520 run tremor ai off
+wait 20
+cmd execute positioned 500.5 101 510.5 run tremor sleuths 4 3
+wait 100
+screenshot j3_sleuths
+cmd tremor despawn all
+cmd kill @e[type=!player,distance=..80]
+log --- the trap: a node, a thumper beating on it, a geophone, a tremor called in
+cmd setblock 505 100 512 tremor:node
+cmd setblock 505 101 512 tremor:thumper
+cmd setblock 505 102 512 tremor:geophone
+cmd setblock 506 101 512 minecraft:redstone_block
+cmd tremor spawn 490 100 515 add
+wait 300
+screenshot j4_trap
+cmd tremor info
+cmd tremor despawn all
+log --- the belly's shore and a cache
+cmd gamemode survival
+cmd tremor belly fill
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 100
+screenshot j5_shore
+cmd tremor belly ending cache
+wait 20
+cmd tremor belly ending status
+cmd tp @s -1590.5 64 1600.5 90 -25
+wait 10
+press forward
+waitfor 300 belly: HOME
+release
+wait 100
+cmd tremor belly clear
+log --- the hollow's entry and its time
+cmd gamemode survival
+cmd tremor hollow enter
+wait 300
+screenshot j6_hollow
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 100
+log --- the Depth: the hole, the route, into the tunnels, left
+cmd gamemode survival
+cmd tremor depth tunnels 1
+waitfor 600 depth: ROUTE
+wait 20
+screenshot j7_hole
+cmd tremor depth way 6
+wait 100
+screenshot j8_tunnels
+cmd tremor depth status
+cmd tremor depth leave
+wait 100
+log --- the wasteland: the run, the wave, left
+cmd gamemode creative
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 3
+waitfor 300 wasteland: CALM
+wait 100
+screenshot j9_wasteland
+waitfor 900 wasteland: WAVE
+wait 60
+screenshot j10_wave
+cmd tremor wasteland leave
+wait 60
+cmd tremor depth autopilot off
+log --- a lair: made, its raid, its node
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd tp @s 545.5 112 600.5 0 40
+wait 40
+screenshot j11_lair
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+wait 20
+cmd tremor worldlair skip 99
+wait 200
+screenshot j12_raid
+cmd tremor worldlair list
+cmd tremor worldlair clear
+cmd forceload remove all
+wait 40
+quit
