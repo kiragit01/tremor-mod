@@ -59,35 +59,35 @@ Items lying on the ground get pulled under too when it crawls over them (when it
 
 ## Its rings and its call
 
-The rings it sends while it listens aren't just for show. A ring runs over the ground for up to 32 blocks, and whoever stands on the ground where it passes gives an echo back: a player clearly, a mob faintly. If it found you, something knocks from below and your screen jolts, and now it knows where you are. It doesn't see you in the air at that moment (a jump), in water, or on wool or a carpet. While the rings find nobody and it hears nothing, it sends up to three in a row.
+The rings it sends while it listens aren't just for show. A ring runs over the ground at 6 blocks a second for up to 32 blocks, and whoever stands on the ground where it passes gives an echo back: a player clearly, a mob faintly. Before each ring it draws in for a second with a low hum: that's your cue. If it found you, something knocks from below and your screen jolts, and now it knows where you are. It doesn't see you in the air at that moment (a jump), in water, or on wool or a carpet. While the rings find nobody and it hears nothing, it sends up to three in a row.
 
 If it hunts for 45 seconds in a row and catches nobody, it calls. It stops for a second, a long low rumble, one wide slow ring over the ground, and another creature comes: the nearest one around, or a new one rises somewhere behind you. It catches up with the first and flows into it on the move. After as long again it calls again, until it's huge. The count only runs while it hears something: go quiet for 8 seconds and it stops.
 
 ## Merging and the huge ones
 
-Two creatures hunting the same player go to each other and flow together into one: the heavier one grows, the other crawls into it and shrinks to nothing. The merged one has a bigger hill and reaches farther, and it can take up to nine. When it has been calm for a while, it splits again.
+Two creatures hunting the same player within 16 blocks of each other go to each other and flow together into one: the heavier one grows, the other crawls into it and shrinks to nothing. The merged one has a bigger hill and reaches farther, and up to nine can be one. When it has been calm for a while, it splits again.
 
-From four merged on, it's huge. A huge one doesn't fit into places much narrower than its hill, so it doesn't go there itself: it sends out small creatures, its police. They come out of its hill when it lost you, or when you're somewhere it can't get to, and comb the ground around it, each its own way. They hear and hunt like any creature. Calm, they crawl back and flow into it.
+From four merged on, it's huge: its hill is about 5 blocks high and 11 across when it hunts. A huge one doesn't fit into places much narrower than its hill, so it doesn't go there itself: it sends out small creatures, its police. They come out of its hill when it lost you, or when you're somewhere it can't get to, one every 0.75 seconds, at most 3 at a time, and comb the ground 6 to 12 blocks around it, each its own way. They hear and hunt like any creature. Calm, they crawl back and flow into it. If the huge one is gone, its police become ordinary creatures.
 
 A police that reaches you doesn't start an Awakening. A hill rises under you and holds you, the screen goes dark, and you're in front of the huge one, held halfway in the ground. It crawls straight at you. And a huge one doesn't take you into the hollow: it takes you into the trial.
 
 ## Sleuths
 
-A huge one that lost you also scatters sleuths around where it last heard you, a hundred or so within 32 blocks: points of dust that crawl over floors, walls and ceilings, the ground bulging slightly over each one. If one gets under your feet (sneaking or standing still doesn't help) or one on a wall or a ceiling touches you, it squeaks, bursts into dust, and the huge one knows the place: its police come there. Watch your feet.
+A huge one that lost you also scatters sleuths around where it last heard you, 96 to 128 of them within 32 blocks: points of dust that crawl over floors, walls and ceilings (floors three times as often), the ground bulging slightly over each one. Each wanders its own small patch on ragged paths at about a block a second. If one gets under your feet (sneaking or standing still doesn't help) or one on a wall or a ceiling touches you, it squeaks, bursts into dust, and the huge one knows the place: the nearest free police comes there, or a new one comes out. Watch your feet and step between them.
 
 ## Ambush
 
-When it's wary or hunting and senses a player walking towards it who can't see it, it may lie in wait instead (about a third of the time). It spreads into a wide, low mound under the floor and breathes. It only does this where there are at least four blocks of earth or stone under the floor.
+When it's wary or hunting and senses a player walking towards it who can't see it (within 20 blocks), it may lie in wait instead (about a third of the time). It spreads into a wide, low mound under the floor and breathes. It only does this where there are at least four blocks of earth or stone under the floor.
 
-Step on it and the ground turns into quicksand. You have about 2 seconds to get out onto solid ground. After that it holds you tight, and in about 5 seconds it pulls you straight into the hollow.
+Step within 3.5 blocks of its middle and the ground turns into quicksand. You have about 2 seconds to get out onto solid ground. After that it holds you tight, and in about 5 seconds it pulls you straight into the hollow.
 
 If you dig up the spot where it lies in wait, it goes into a rage and comes for whoever dug. If you got out of the quicksand in time, it starts hunting. It waits for up to 40 seconds and can lie in wait again after 90.
 
 ## Listeners and stalactite crawlers
 
-Where a hunting creature searched and found nobody, it may leave one to three listeners: small still mounds, like a baby monitor. Each one listens around it, and when it hears you (or something lands near it), it sends a signal along the ground to its creature, a small fast bump you can see go. Once it gets there, the creature heard you where you were. A listener breathes now and then and puffs a little dust, so you can spot it. Wool or a carpet over it makes it deaf, wool or a carpet in the signal's way soaks it up, a gap in the ground loses it, and breaking the block it sits in kills it. It sinks away after 4 minutes, or along with its creature.
+Where a hunting creature searched and found nobody, it may leave one to three listeners: small still mounds, like a baby monitor. Each one listens 12 blocks around it, one and a half times better than the creature, and when it hears you (or something lands near it), it sends a signal along the ground to its creature, a small fast bump you can see go, 7 blocks a second: that's the time you have to stop it. Once it gets there, the creature heard you where you were. A listener breathes now and then and puffs a little dust, so you can spot it. Wool or a carpet over it makes it deaf, wool or a carpet in the signal's way soaks it up, a gap in the ground loses it, and breaking the block it sits in kills it. It sinks away after 4 minutes, or along with its creature.
 
-Stalactite crawlers are something else, not the creature: they hang on the ceilings of dark caves, nearly flat, breathing. One that hears you creeps along the ceiling until it's over you, crackles for a moment (you can still jump away) and drops stalactites: they hit hard (3 hearts), knock you away and break through a block or two where they land, and it drops one more each time it tries. Then it hangs there bulging for a while, easy to see. Light drives it off: it never goes onto a lit ceiling and sinks into the rock where a light comes on, so a lit mine is safe. Breaking the block it's in kills it.
+Stalactite crawlers are something else, not the creature: they hang on the ceilings of dark caves, nearly flat, breathing. They come only underground, near players: a 3% chance every 5 seconds, and no more while one is within 48 blocks of you. One hears 24 blocks around, twice as well as the creature. When it hears you, it creeps along the ceiling at 2 blocks a second until it's over you, crackles for under a second (you can still jump away) and drops stalactites: they hit hard (3 hearts), knock you away and break through a block or two where they land, and it drops one more each time it tries, up to five. Then it hangs there bulging and deaf for 8 seconds, easy to see. Light from level 8 drives it off: it never goes onto a lit ceiling and sinks into the rock where a light comes on, so a lit mine is safe. Breaking the block it's in kills it.
 
 Resonance arrows destroy both (more on them below).
 
@@ -122,8 +122,8 @@ In all this it never touches the world border or blocks tagged `#tremor:protecte
 
 This is when it reached you at the peak of its anger (or almost at once after a thrown shard, more on that below).
 
-1. The build-up. The whole area within 32 blocks of where you stood becomes the creature. Sounds go quiet, the ground breathes, and every step there spreads across the ground in rings. You have 7 seconds to get out of the circle. The ground grabs at your feet: the longer it goes, the slower you are and the weaker your jumps, and for the last third your vision goes dark. Got out — that's it, you got away.
-2. The swallow. If you didn't escape in time, a hill rises under you, holds you in place and closes over you. The screen goes dark. If you're in water, you get pulled down to the bottom, and if you're on leaves, they crumble away under you. You can look around freely the whole time.
+1. The build-up. The whole area within 32 blocks of where you stood becomes the creature. Sounds go quiet, the ground breathes, and every step there spreads across the ground in rings. You have 7 seconds to get out of the circle. The ground grabs at your feet: the longer it goes, the slower you are and the weaker your jumps (by up to 60% at the end), and for the last third your vision goes dark. Got out — that's it, you got away.
+2. The swallow. If you didn't escape in time, a hill rises under you for 2.5 seconds, holds you in place and closes over you. The screen goes dark. If you're in water, you get pulled down to the bottom, and if you're on leaves, they crumble away under you. You can look around freely the whole time.
 
 However it ends, after an Awakening the creature itself is gone: it goes deep.
 
@@ -131,37 +131,40 @@ However it ends, after an Awakening the creature itself is gone: it goes deep.
 
 You end up in a copy of the place you were taken from, in this creature's own dimension. Other players see none of it; for them the ground where you stood is flat again, and you vanished without a trace.
 
-- It's dark there. Black fog, you see about 5 blocks, you can't sprint. A placed torch gives light, but the fog doesn't go anywhere.
+- It's dark there. Black fog, you see about 5 blocks, you can't sprint. A placed torch gives light, but the fog doesn't go anywhere. A faint light around you is just enough to make out the walls next to you.
+- Sneak, or stand still for a moment, and your eyes adjust: the fog draws back to 14 blocks, and comes back within half a second once you walk on. The price is the clock: sneaking is slow, and standing still softens the ground (below). The fog thickens as the walls close in.
 - You have 60 seconds. The bar at the top of the screen shows how much is left. Time's up — the ground takes you.
-- Somewhere 40–60 steps away, through tunnels dug in this place, is its heart, the node. There are dead ends too.
+- Somewhere 40–60 steps away, through tunnels dug in this place, is its heart, the node. There are 3 to 5 dead ends too.
 - The heart beats. Every beat sends a ring through the ground (you hear a dull thud and see dust), and the more the walls have closed, the faster the beats. Go the way the pulses come from.
 - The creature's web lies over the passages, thicker near a heart, and every beat runs out along the passages from the heart. Walk against the beats.
 - To break the heart, break the block: a pickaxe is faster, but you can do it by hand.
 - If several creatures had merged into the one that took you, there are as many hearts as creatures, up to four, each at the end of its own way in a different end of the hollow, and you have to break them all. Every heart you break while others are left adds time (the bar fills up a little) and gives you its shard right away. Small hearts next to the bar show how many are left, and the beats come from each of them in turn.
-- After 10 seconds the edges start closing in. The more noise you make, the faster. They stop a few blocks from where you arrived, and the way to the node always stays open.
-- Don't stand still. After 3 seconds in one spot the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again.
-- You can dig, but it's very slow there.
+- After 10 seconds the edges start closing in. In silence they creep at less than a tenth of a block a second, and your noise adds to that: walking on stone makes them about two and a half times faster, and the noise fades over 3 seconds. Sneaking adds nothing. They stop 6 blocks from where you arrived, and the way to the node always stays open.
+- Throw something (an item, an arrow, a snowball) so it lands at least 4 blocks from you, and the closing stops for 4 seconds. It works once in 8 seconds.
+- The walls 5 to 14 blocks from you bulge and draw back every couple of seconds, so the passages never look quite the same.
+- Don't stand still. After 3 seconds in one spot (within a quarter of a block) the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again 4 seconds later.
+- You can dig, but about seven times slower than usual.
 - There's a ceiling over you, so you can't escape over the top.
 - The coordinates in F3 won't help you there: random characters flicker in their place, and now and then something readable comes through. The same during the Awakening, while you're being pulled in, and in the trial.
 
-There's one more way out: a narrow tunnel that starts a few blocks from where you arrived (or right at your feet, if there's no way to walk to it) and leads to the edge. It isn't marked in any way. You only see the light at its end once you're already in it, and when the walls close in, it's just a dark hole in one of them. Only the dust knows: it drifts toward it on a faint draught.
+There's one more way out: a narrow tunnel that starts a few blocks from where you arrived (or right at your feet, if there's no way to walk to it) and leads to the edge. It isn't marked in any way. You only see the light at its end once you're already in it (it shows through the fog from up to 16 blocks), and when the walls close in, it's just a dark hole in one of them. The dust gives it away: it drifts toward its mouth on a faint draught. Look around right where you arrive.
 
 ## On the way to the heart
 
-The hollow doesn't just let you walk to the heart. There's one thing on the way for every mark you have (up to five), plus one for every extra heart. Whatever blocks the way is tied by a thick cord to what opens it: follow the cord. What you may meet:
+The hollow doesn't just let you walk to the heart. There's one thing on the way for every mark you have (up to five), plus one for every extra heart; on the mod's Nightmare difficulty the hardest ones come first. Each adds its own few seconds to your time, as long as it takes to deal with it, so only a mistake costs you. Whatever blocks the way is tied by a thick cord to what opens it: follow the cord. What you may meet:
 
-- A passage overgrown with flesh, a plug across it. A cord runs back along the wall to a boil: a few blows burst it, and the plug withers open.
-- A membrane over a short way through the rock. Two cuts with a sword or an axe and the way is shorter. Without a blade, take the long way round.
-- A mouth in the floor. Step on it and it bites hard. Throw any thing onto it and it snaps shut for good, and if a plug ahead is tied to it, the plug opens. What you threw goes into its belly.
-- An ear on the floor, and a throat of flesh ahead. Any step that isn't sneaking (walking, running, jumping) and the throat closes, and opens again after a few seconds of quiet. Sneak through.
-- An ear and a knot on the wall. Heard, the knot bursts and lets out ticks that bite for a while, then go under. Sneak, or break the ear first.
-- A stalactite crawler on the vault of a hall over the way. It doesn't hear sneaking and hides from a torch.
-- A heart held by tentacles from two boils on the walls. While they hold, the heart can't be broken: burst both boils.
-- Twin hearts with a cord between them. Break one and you have about ten seconds to break the other, or the first grows back. The other one isn't always next to it: it may be behind a wall of flesh you break by hand, round an obstacle, or down a tunnel.
+- A passage overgrown with flesh, a plug across it. A cord runs back along the wall to a boil some steps before it: three blows burst the boil, and the plug withers open for good.
+- A membrane over a short way through the rock, where the passage comes close to itself. Two cuts with a sword or an axe from its edge and the way is 8 or more steps shorter. Without a blade, take the long way round: nobody gets locked in.
+- A mouth in the floor. Step on it and it bites for 6 hearts and stays shut for 3 seconds. Throw any thing onto it and it snaps shut for good, and if a plug 4 steps ahead is tied to it, the plug opens. What you threw goes into its belly.
+- An ear on the floor, and a throat of flesh ahead. Any step that isn't sneaking (walking, running, jumping) and the throat closes; the throat itself also hears such a step within 4.5 blocks. It opens again after 5 seconds of quiet. Sneak through. Breaking the ear kills it.
+- An ear and a knot on the wall or the ceiling. Heard, the knot bursts and three ticks drop out; they bite for 10 seconds, then go under. Sneak past, or break the ear first and the knot never stirs.
+- A stalactite crawler on the vault of a hall over the way, the same as in caves. It doesn't hear sneaking and sinks into the rock from a torch. Its stalactites don't break through the hollow's floor.
+- A heart held by tentacles from two boils on the walls of the last steps. While they hold, the heart can't be broken: three blows on each boil.
+- Twin hearts with a cord between them. Break one and signals run along the cord: you have about 10 seconds to break the other (13 when it's round an obstacle), or the first grows back. Break both in time and they both go. The other one isn't always next to it: it may be in a room apart, behind a wall of flesh you break by hand, round an obstacle, or down a tunnel 5 to 7 blocks long. The first of the pair gives no time; the pair gives as much as one heart.
 
-From the second mark there are also sleepers in the walls: a bulge of the wall breathing slowly. A step from a few blocks away makes it flinch, a step close or anything loud wakes it, and it swells across the way, shutting it for a few seconds. Sneaking is never heard.
+From the second mark there are also sleepers in the walls: a bulge of the wall breathing slowly, dust trickling off it. A walking step 4 to 7 blocks away makes it flinch (a jerk, a dry click, a puff of dust: start sneaking), a step within 4 blocks or anything loud (a landing, a broken block) wakes it, and it swells across the way, shutting it for about 4 seconds. Then it sinks back and stays deaf for 3 seconds, so you can walk past. Sneaking is never heard. Asleep, it gives way under your shoulder when you brush past.
 
-From the first mark there are side pockets with things from the creature's belly, and from the fourth, the dark closes in around you when you make noise.
+From the first mark there are side pockets off the way with things from the creature's belly (one pocket, two from the third mark), and from the fourth, the dark closes in around you when you make noise and draws back when you're quiet.
 
 ## How it ends
 
@@ -173,23 +176,23 @@ The crater takes everything: chests, furnaces, beds and everything else break an
 
 ## Marks
 
-The creature learns you. Every time it takes you into the hollow, you get a mark ("The creature has learned your steps"), and the more you have, the harder your hollow: the heart farther, the walls faster, more things on the way. The marks are shown under the time bar and stay with you even after a death. A hushing charm takes two off. They can be turned off: `marks.enabled`.
+The creature learns you. Every time it takes you into the hollow, you get a mark ("The creature has learned your steps"), and the more you have, the harder your hollow: the heart 8% farther per mark (up to one and a half times as far), the walls 10% faster per mark (up to 1.8 times), one more thing on the way per mark (up to five), and from the first, second and fourth marks the pockets, the sleepers and the dark (see above). The marks are shown under the time bar and stay with you even after a death. A hushing charm takes two off. They can be turned off: `marks.enabled`.
 
 ## Lairs under the ground
 
 Rare places deep under the ground, made with the world, in ground nobody has been to yet. On top you'll see a torn mouth in the ground with black around it, and above the caves the grass withers here and there, the ground sags, and black oil seeps down the walls of nearby caves. With no creature near, the seismograph points to the nearest lair's mouth.
 
-Down the mouth is a long ragged descent and a string of caves joined by winding passages, dark, the oil thicker on the walls the deeper you go. Ticks sleep in nests on the floors, walls and ceilings: knots of the creature's web, breathing. A nest that hears you lets a tick out. Veins run from every nest through the passages to the last cave, the deepest and the largest, and there, in its one light, sits the lair's heart, held on its socket by tentacles. In a few dead-end pockets off the passages lie caches with what earlier victims carried.
+Down the mouth is a long ragged descent and a string of 5 caves joined by winding passages, dark, the oil thicker on the walls the deeper you go. Ticks sleep in nests on the floors, walls and ceilings: knots of the creature's web, breathing. There are 2 nests in each cave beside the way through and 5 round the heart. A nest that hears you stirs, swells and lets a tick out. Veins run from every nest through the passages to the last cave, the deepest and the largest, a pulse running along them on every beat, and there, in its one faint light, sits the lair's heart, a beating clump of flesh held on its socket by three or four tentacles. In 3 dead-end pockets off the passages lie caches (rubble you dig with a shovel) with what earlier victims carried, up to diamond and netherite gear.
 
-A tick is a small creature. In the ground it's just a bump crawling your way; near you it comes up for a moment and bites. Its body is stone: a blow only kills it while its heart is open, which is while it strikes, and while it clings to a tentacle mending it. Then a full swing of a sword or an axe kills it (a fist glances off). The resonant helmet shows that moment; without it you strike blind. A resonance arrow kills the ticks around where it lands.
+A tick is a small creature. In the ground it's just a bump crawling your way; near you (within 3 blocks) it comes up for a moment as a clump of stone and bites: a heart on Easy, a heart and a half on Normal, more on Hard. Its body is stone: a blow only kills it while its heart is open, which is from its wind-up through its bite, and all the while it clings to a tentacle mending it. Then any blow of 4 damage or more kills it at once: a full swing of a sword or an axe, an iron pickaxe, an arrow (a fist or a half-charged swing glances off). The resonant helmet shows its heart opening; without it you strike blind and hope for the moment. A resonance arrow kills the ticks around where it lands.
 
 Sneak. Get to the heart and touch it.
 
 ## The raid
 
-The heart thumps, the lair wakes, and a while later the first wave comes: ticks let out of the nests one after another. When the wave is over, a crack opens down one of the tentacles, its glowing spots in a column. Break them with a pickaxe, top to bottom: an iron pickaxe or better, a weaker one only glances off. The ticks crawl to the crack and mend it from the bottom up, so kill them or be faster. The last spot gone, the tentacle breaks away, and the next wave comes. A wave a tentacle, three or four of them, and when the last one is gone, the node falls out. While the raid is on, no other creature comes near.
+The heart thumps, the lair wakes, a bar with the lair's heart shows at the top of the screen, and a while later the first wave comes: ticks let out of the nests one after another, three in the first wave and one more in each next one (half as many again for each extra player), at most 7 out at once. When the wave's last tick is out, a crack opens down one of the tentacles, its glowing spots in a column, the top one lit. Break the lit one with a pickaxe and the next lights below: top to bottom. It takes an iron pickaxe or better; a wooden or stone one only glances off (a knock and some dust). The ticks crawl to the crack and mend it point by point from the bottom up, and at last shut it, so kill them or be faster. The bottom spot gone, the tentacle breaks away and dies into stone, and the next wave comes. A wave a tentacle, and when the last one is gone, the node falls out. Nothing goes on while you wait but the ticks already out, and one more now and then while a crack stands open. The heart beats faster and its light grows brighter with every tentacle. While the raid is on, no other creature comes within 48 blocks.
 
-Take the node and run. The lair closes behind you from its deepest part outward like an avalanche: a rumble at your back, dust from the ceiling, the screen shaking the closer it gets. The veins pulse toward the way out. Don't stop: whoever it catches goes into the trial (and if you were carrying the node and you win, it's yours again at home).
+Take the node and run. The lair closes behind you from its deepest part outward like an avalanche, a little faster than you walk, so sprint: a rumble at your back, dust from the ceiling, the screen shaking once it's within 12 blocks. The veins pulse toward the way out. Don't stop: whoever it catches goes into the trial (and if you were carrying the node and you win, it's yours again at home). If the lair is shut for good by then, they come home at its mouth on the surface, not in the rock.
 
 Out alive: the lair is shut for good, and no creature rises within 96 blocks of it for 10 days. The node is yours (it's a trap now, more on that below).
 
@@ -206,50 +209,62 @@ Not everything ends in the hollow. You go into the trial when:
 
 It's three places one after another: the wasteland, the Depth and the belly's shore. Where you were taken, a pool of black oil stays in the world.
 
-The rules there are harsh. Being taken (by the wave, by the creature of the Depth, by the oil, or drowning) is a real death: what you carried goes into the creature's belly, and on your next run it waits for you in the lamp room. A totem of undying still saves you and puts you back at the start of the place you were in. Whatever you drop there sinks and goes into the belly too. Your hunger stays full the whole way, so you can always sprint. If you leave the game in the middle, you come back at home, but the run counts as lost.
+The rules there are harsh. Being taken (by the wave, by the creature of the Depth, by the oil, or drowning) is a real death, with its own death message: you respawn at your spawn point, and what you carried goes into the creature's belly (unless `keepInventory` is on); on your next run it waits for you in the lamp room. A totem of undying still saves you: it's spent as usual and puts you back at the start of the place you were in. Whatever you drop there sinks and goes into the belly too. Your hunger stays full the whole way, so you can always sprint. If you leave the game in the middle, you come back at home, but the run counts as lost.
 
 ## The wasteland
 
-A silent plain under a soft sky, a different ground each time. You wander. Then a wave of the creature's hills comes out of the haze behind you, and far ahead a lit hole opens in a wide pool of black oil. Run for it and into the oil: its middle gives way under you and you sink.
+A silent plain under a soft blue sky, its ground different each time (petals, ash, a dried bed). You wander. After 30 seconds, or once you've walked 40 blocks from where you arrived, a wave of the creature's hills comes out of the haze behind you, its blocks always changing, and far ahead a lit hole forms: a ragged funnel going down almost to the bottom of the world, a pillar of light over it, and around it a wide shallow pool of black oil spreading out. Run for it and into the oil: its inner part gives way under you and you sink into the deep black water.
 
-- Don't stop and don't turn back. The wave takes whoever isn't in the oil.
-- Sleeping hills stand on the way, three ahead and three on the sides, with a way between them. Come too close and one wakes: it shakes for a moment and throws itself where you'll be if you don't turn. Turn sharply.
-- Pieces of your own world flicker at the sides as you run. You'll never get to them.
-- Ender pearls don't help: the ground eats them, unless one lands in the oil.
+- Don't stop and don't turn back. The wave is slower than it looks: keep sprinting and jumping and it never reaches you, and a lost second or two won't doom you.
+- Sleeping hills rise from the plain as the wave appears: three on the way (the first almost on the straight line to the light, the others further to the sides, always a way between them) and three on the sides. They breathe slowly, and a dark stain on the ground shows how far each one reaches. Come within it (some 9 to 11 blocks from its middle) and it wakes: it shudders for about a second, then throws itself up to 8 blocks toward where you'll be if you don't turn, and its ground catches you just like the wave. Turn sharply and it misses. A woken hill stays where it fell, and the wave swallows it later.
+- When the wave reaches the pool, it closes round it in a ring. Whoever is outside the ring then (flown off, pearled away) is taken by the oil coming along the ground, and so is whoever stands on the beach inside it and not in the oil.
+- Pieces of your own world flicker at the sides as you run: six chunks from around where you were taken, with everything that stood on them, upside down, jerking. You'll never get to them.
+- Ender pearls don't help: one that lands anywhere but in the oil is eaten by a small hill of ground rising under it, with no teleport. One that lands in the oil works as usual.
+- Whatever you drop sinks into the ground and goes into the belly. Blocks you break there are just eaten.
 
 ## The Depth
 
-Under the oil there's water with no bottom and no sky. A lamp floats lit in front of you: take it, it's the only light you'll have. Something lives in that water. It's too big to see whole. (You can hold R to skip that scene.)
+Under the oil there's water with no bottom and no sky. A lamp floats lit a few blocks in front of you: swim to it and take it, it's the only light you'll have (it shines from either hand). For the first moments the Depth keeps you breathing. Then a creature too big to ever see whole comes out of the dark beside you: a body of shifting blocks that slides past, opens one eye on you and goes back into the dark. You can hold R to skip that scene; a small button in the corner fills while you hold it.
 
-Then the way goes on: lamps hanging on a rope, and along it shelters, small dark shells with air inside, got into from below. Each leg is 10–13 seconds of sprint-swimming, and you have 15 seconds of air. Breathe in a shelter and swim on, because once you reach the first shelter, the thing comes back along the route after you and swallows every shelter it reaches. Every second you spend breathing is ground you lose.
+Then the route lights up: lamps hanging on a rope, and along it 7 shelters, small rough dark shells with a pocket of air for one (2 by 2 blocks, a lamp in its roof), got into from below. Each leg is 10–13 seconds of sprint-swimming, and you have 15 seconds of air. The route wanders a little to the sides and up and down, but it never doubles back. Once you reach the first shelter, the creature sets off along the route after you, its head 36 blocks back in the fog, at 3.2 blocks a second against your 3.9 of sprint-swimming: you only gain on it while you swim, and every second you spend breathing is ground you lose. It swallows every shelter its head reaches and takes whoever is within 3 blocks of its front. Breathe only as long as you need, and you'll see it behind you, 20–30 blocks off, swallowing the shelter you just left.
 
-Don't swim up. Rise too fast or too high and you get the bends: the edges of the screen go red, your ears ring, your heart pounds, and then it hurts. Swim too far up and the Depth takes you from below.
+Don't swim up. Your body is used to the depth you've been at: it follows you down at once, but up only at a block a second, and never more than 8 blocks over the highest point of the route. Rise faster or higher than that and you get the bends: the edges of the screen go red with veins, your ears ring, your heart pounds, and once it's full, it hurts. Go 30 blocks above the route and the Depth takes you from below.
 
-The route ends at a huge wall with a lit hole one block wide. Behind it:
+The route ends at a huge wall of rough dark stone with a hole one block wide, faintly lit from inside. Behind it:
 
-- The lamp room. In a barrel on a shelf by its pool is the Ultraviolet Lamp. Take it. If the trial killed you before, your things wait in barrels on the other side of the room, but the dark comes from there first, and every stack you take out is time it gains.
-- The tunnels: one block wide, flooded, winding, about 45 seconds of sprint-swimming. Air pockets now and then, faintly lit, up a short neck. At a fork, the way is the one where you can make out the light of a pocket.
-- The oil comes after you. It always takes the shortest way to you, through a block or two of rock if it has to, and lurks while you breathe. Only the ultraviolet holds it back: hold attack with the lamp in hand to shine it, hold use to wind its charge (you swim slower meanwhile). A full charge buys you a crossing or a few blocks, never safety. When your plain lamp starts to flicker, the oil is close. Sometimes the oil also lies across the way, and you have to shine it off.
-- At the end a shaft goes up into a cave with air. Climb out, through the black.
+- The lamp room: a small cave with a shallow pool and air over it. In the barrel on a rock shelf at its side is the Ultraviolet Lamp. Take it. If the trial killed you before, your things wait in barrels set in the wall across the pool, at head height, on the side the dark comes from first, and every stack you take out is time it gains. From the moment you come in, the dark spreads over the room to the far tunnel's mouth in 11 seconds (6 on the game's Hard): time to look round once. The way on goes down a hole in the pool's floor at the far end.
+- The tunnels: one block wide and one high, flooded, about 170 blocks long (some 45 seconds of sprint-swimming), winding gently up, down and sideways. Air pockets, small rough chambers over the way up a neck one block high with room for your head and a faint light: the first about 15 blocks in, then every 30 to 40. Forks a few blocks before some pockets: the way is the branch where you can make out the pocket's light, the other is a notch one block deep where an oil may lie. Loops, where the tunnel comes back close to itself.
+- The oil: a body of black oil some 20 blocks long. Its head always takes the quickest way to you at 2.8 blocks a second (your sprint-swimming makes about 3.3 in these tunnels). Rock one block thick between two tunnels costs it half a second, two blocks two and a half, three it can't take; rock it once turned to oil stays open. So at the loops it comes through the rock. It keeps a breath behind you, lurks under a pocket's neck while your head is in the air, and takes whoever is within about a block of its head.
+- The ultraviolet holds it back. Hold attack with the lamp in hand to shine it: while it's lit, the oil draws back at 2.6 blocks a second (2 on Hard). A full charge is 5 seconds of light (3.2 on Hard), shown by a bar on its slot; hold use to wind it back, a second of winding for a second of light, and you swim slower meanwhile. A full charge buys you a crossing or a few blocks, never safety. Your plain lamp flickers and dims the closer the oil is: when it does, turn and shine. In one place (three on Hard) an oil also lies across the way, and you have to shine it off to get through.
+- At the end the tunnel comes up a short shaft into a cave with air. A stair of six steps climbs out of it, and as you climb, the oil closes over your eyes.
+
+These Depth numbers follow the game's own difficulty: Easy and Normal play the same, Hard is harder.
 
 ## The belly's shore
 
-The creature gives back what it couldn't digest. You come out on the shore of a calm pool of oil, with the light hanging over the abyss.
+The creature gives back what it couldn't digest. You come up a stair onto the shore of a calm pool of oil, with a light hanging over the abyss in its middle.
 
-- Your things lie in caches around you: everything it swallowed of yours, and whatever you lost in the trial. A few more caches hold what earlier victims carried.
-- The mobs it swallowed rise out of the oil along the shore and stay there, harmless: named and tamed ones and villagers.
-- You get a Rope from the Depth with three uses. Use it on a mob and the oil takes it: it'll come home with you.
-- Walk into the light to go home. You come back where you were taken, rising out of the oil, and the mobs you tied come up after you.
+- Your things lie in caches around you: stains of oil on the ground, one of your things standing half out of each. Step onto a stain and the oil gives up the rest one after another: everything of yours it swallowed. Three more stains hold what earlier victims carried.
+- The mobs it swallowed rise out of the oil along the shore one after another and stay about it, harmless and unharmed: mobs with a name, tamed ones with an owner, villagers and other traders (a modpack can add more with the tag `#tremor:belly_keeps`). A world's belly holds at most 64 mobs and 256 stacks of things, and the oldest go first when it's full.
+- You get a Rope from the Depth with three uses (a bar shows what's left). Use it on a mob and the oil takes it: it'll come home with you. Anywhere else the rope does nothing, and it stays behind when you leave.
+- Walk into the light to go home. The screen goes black, and you're back where you were taken: the oil spreads over the ground, you rise out of it, then the mobs you tied one after another at its rim, and the stain draws back.
 
-A win cleans the place: the pool draws back, and for 3 days no creature rises within 160 blocks of it.
+A win cleans the place: the pool draws back, and for 3 days no creature rises within 160 blocks of it, and one that comes that near sinks away.
 
 ## The pool and its lair
 
-If the trial killed you, the pool where you were taken doesn't go away. It grows into a lair over four Minecraft days: the black spreads, the ground sinks into a crater with heaps of earth round its rim, plants wither, and creatures gather and keep around it. At the end a huge one sits in its middle and doesn't split there.
+If the trial killed you (or you left mid-run), the pool where you were taken doesn't go away. It grows into a lair through four stages of a Minecraft day each:
 
-The deep middle of its pool is a way back into the trial: walk in and stop, and you sink. Only a win of a run that started there ends the lair: its oil goes, its creatures scatter, the place is cleaned. The crater stays.
+1. The pool spreads and becomes a way back into the trial.
+2. From the second stage the ground sinks into a crater, dug wider and deeper at each stage (at the end its radius is 8 blocks and it's 8 deep), and the earth lies round its rim in a few uneven heaps with gaps between them (up to 5 high), which show a lair from far off. Creatures rise out of its black, one every 40 seconds while a player is within 96 blocks, and calm creatures within 96 blocks wander to it and keep around it.
+3. More of them gather, up to 3 at the end.
+4. Full-grown: a huge one keeps to its middle and doesn't split there.
 
-A world holds at most 3 such lairs at once, and past that a death leaves none (`lair.maxLairs`, `lair.pastLimit`). If you don't want them at all, there's `lair.enabled`.
+The black reaches about 28 blocks at its longest tongues: the oil itself in the middle, the ground soaked dark around it, only damp toward the edge. Plants in it wither.
+
+The deep middle of its pool is the way back: a player whose feet sink 2 blocks under its surface is taken into the trial. Walk into the middle and stop; walking along its shallow edge or sprinting across doesn't take you. Only a win of a run that started there, or coming home from a won run onto its stain, ends the lair: its oil is put back, its stain draws back, its creatures scatter, the place is cleaned. The crater stays as the land now is.
+
+A world holds at most 3 such lairs at once (`lair.maxLairs`). Past that, by default a death leaves no new lair; `lair.pastLimit` can make the oldest one end instead. If you don't want them at all, there's `lair.enabled`.
 
 ## Shards and what they make
 
@@ -273,10 +288,30 @@ And eight shards thrown in a row, each within a second and a half of the one bef
 
 The node you carry out of a lair is a trap for creatures. It works with a thumper: 6 polished deepslate, a piston, a copper ingot and an iron block.
 
-- A thumper strikes the ground while it has a redstone signal. Every blow is loud, so the creatures around hear it and come.
-- Set the node in the ground and the thumper on it. When a creature presses against the node, a blow passes through it and pulls it in: its hill sinks into the node and it's gone. A merged one loses one creature per blow; a huge one breaks the thumper instead.
+- A thumper strikes the ground every 2 seconds while it has a redstone signal. Every blow is loud, heard even by a calm creature, so the creatures around come to it.
+- Set the node in the ground and the thumper on it. When a creature presses against the node (within 2.5 blocks of it), a blow passes through it and pulls it in: its hill sinks into the node over 2.5 seconds and it's gone. A merged one loses one creature per blow; a huge one breaks the thumper instead.
 - A node holds 8. The fuller, the faster it beats, oil and cracks creep over the ground around it, and a comparator reads how full it is. Overfull, it bursts.
 - Broken, it lets out everything it holds, and they come out angry. Silk Touch digs it out whole, with them inside. Carry a nearly full one and it hums, and creatures hear whoever carries it; die with it and it bursts right there.
+
+## Advancements
+
+15 of them, in a tab of their own. Their descriptions are hints too. What gives each:
+
+- Tremor: a creature comes near enough to hear or see its hill.
+- The Hollow: an Awakening begins on you.
+- Tremor Shard: get a shard.
+- A Pulse Not Yours: get a resonant helmet.
+- The Horde Answers: call the ritual.
+- Hush, They Sleep: walk into a living lair.
+- The Lair Wakes: be in a lair when its raid begins.
+- The Grip Loosens: be in the raid when a tentacle tears away.
+- Don't Look Back: take a lair's node.
+- Out Alive (a challenge): get out of the lair with its node.
+- The Hunter Hunted: be within 48 blocks of a node under a thumper when it catches a creature.
+- The Lair Closes: a lair closes on you and the trial takes you.
+- The Wasteland: the trial takes you, any way.
+- Down into the Depth: reach the Depth.
+- The Belly's Shore (a goal): reach the belly's shore.
 
 ## Difficulty
 
