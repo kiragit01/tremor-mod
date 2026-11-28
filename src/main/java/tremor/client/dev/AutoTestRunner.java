@@ -203,7 +203,7 @@ final class AutoTestRunner {
     private boolean sounds;
 
     /** A sound the client is asked to play: reported while {@code sounds on} (heard or not: the runs are muted). */
-    private void onSound(net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) {
+    private void onSound(net.minecraftforge.client.event.sound.PlaySoundEvent event) {
         net.minecraft.client.resources.sounds.SoundInstance sound = event.getOriginalSound();
         if (!sounds || sound == null || sound.resolve(Minecraft.getInstance().getSoundManager()) == null) {
             return; // (resolved first: its volume and pitch are its sound's, unknown until then)
@@ -252,8 +252,9 @@ final class AutoTestRunner {
         bus.addListener(EventPriority.NORMAL, false, GameShuttingDownEvent.class, this::onGameShuttingDown);
         bus.addListener(EventPriority.NORMAL, false, net.minecraftforge.client.event.sound.PlaySoundEvent.class,
                 this::onSound);
-        bus.addListener(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent.class,
-                e -> e.setDistance(cameraDistance));
+        // After the Depth's film camera, as 1.21.1's distance event has it (Forge has none: DetachedCamera).
+        bus.addListener(EventPriority.NORMAL, false, net.minecraftforge.client.event.ViewportEvent.ComputeCameraAngles.class,
+                e -> tremor.client.DetachedCamera.distance(cameraDistance));
     }
 
     /** The third-person camera's distance ({@code view}), vanilla's 4 unless a script asked for another. */
@@ -814,7 +815,7 @@ final class AutoTestRunner {
                         mc.player.getXRot() + net.minecraft.util.Mth.clamp((steer == 2 ? pitch : pitch * 0.7f)
                                 - mc.player.getXRot(), -6, 6));
                 if (steer != 2 && mc.player.horizontalCollision && mc.player.onGround()) {
-                    mc.player.jumpFromGround(); // up a step, as a player taps jump (the harness keeps auto-jump off)
+                    jump(mc.player); // up a step, as a player taps jump (the harness keeps auto-jump off)
                 }
             }
         }
@@ -1064,7 +1065,7 @@ final class AutoTestRunner {
                 for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
                     // Up at that tick and within a blow's reach (one a step beyond it was missed).
                     if (e instanceof tremor.lair.MiniTremor m && mc.player != null && m.state() == tremor.lair.MiniTremor.UP
-                            && m.stateAge() >= age && m.stateAge() <= age + 1 && mc.player.canInteractWithEntity(m, -0.3)
+                            && m.stateAge() >= age && m.stateAge() <= age + 1 && mc.player.canReach(m, -0.3)
                             && (near == null || m.distanceTo(mc.player) < near.distanceTo(mc.player))) {
                         near = m;
                     }
@@ -1166,7 +1167,7 @@ final class AutoTestRunner {
         // The game's own held attack asks its click event first, and mines nothing if a listener takes the click (a
         // finger of a lair's grip before the block: GripTouch). Without it the test mined the block behind a finger
         // (the heart, its stalk), a hit at the heart that began a raid and closed the crack it was striking.
-        var input = net.neoforged.neoforge.client.ClientHooks.onClickInput(0, mc.options.keyAttack,
+        var input = net.minecraftforge.client.ForgeHooksClient.onClickInput(0, mc.options.keyAttack,
                 net.minecraft.world.InteractionHand.MAIN_HAND);
         if (input.isCanceled()) {
             if (input.shouldSwingHand()) {
@@ -1297,14 +1298,24 @@ final class AutoTestRunner {
         }
     }
 
-    /** The {@code still} step's screen: it pauses the game as any screen does, and draws nothing over it. */
+    /**
+     * The {@code still} step's screen: it pauses the game as any screen does, and draws nothing over it (1.20.1 draws
+     * no background behind a screen unless it asks for one).
+     */
     private static final class Still extends Screen {
         Still() {
             super(net.minecraft.network.chat.Component.empty());
         }
+    }
 
-        @Override
-        public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+    /** {@code LivingEntity.jumpFromGround}, protected on 1.20.1: by its Mojang name (autotests run in development). */
+    private static void jump(LocalPlayer player) {
+        try {
+            java.lang.reflect.Method m = net.minecraft.world.entity.LivingEntity.class.getDeclaredMethod("jumpFromGround");
+            m.setAccessible(true);
+            m.invoke(player);
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("cannot jump", e);
         }
     }
 
