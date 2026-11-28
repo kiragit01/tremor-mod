@@ -1,0 +1,78 @@
+# shaderpass, the Depth at the pack's quality profiles (the owner, 2026-11-17: «космос», all black but the creature
+# and the pockets; "the Depth under the pack must look right at any settings"): run under the pack once per profile
+# (the profile's options written to shaderpacks/<pack>.txt before the run). Seed 7, visibility 48:
+#   p_open   the open water level and up, after the view has gone round the sky (the pack loads its light)
+#   p_route  the first shelter of the route from 34 blocks
+#   p_cr_    the creature coming up out of the dark, a frame a second
+#   p_eye    the creature near, its eye on the swimmer
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=shaderpass-depth.txt -Ptremor_shaders=true
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd clear @s
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd effect give @s minecraft:water_breathing 600 0 true
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 45 0
+wait 20
+look 225 0
+wait 20
+look 180 -2
+wait 60
+cmd tremor depth at 79
+wait 3
+cmd tremor depth breathe 600
+wait 60
+look -150 -14
+wait 40
+screenshot p_route
+look -150 30
+wait 10
+screenshot p_route_up
+cmd tremor depth leave
+wait 100
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks 2400
+cmd tp @s 0.5 110 0.5
+look 120 0
+wait 40
+screenshot p_open
+look 120 -50
+wait 10
+screenshot p_open_up
+look 120 0
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 40
+every 20 p_cr_
+wait 300
+every 0 p_cr_
+waitfor 600 depth: EYE
+wait 30
+screenshot p_eye
+cmd tremor depth leave
+wait 100
+quit
