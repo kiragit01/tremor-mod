@@ -65,6 +65,15 @@ final class BogReturn {
         TAKEN.remove(player);
     }
 
+    /**
+     * The server stops (after {@link Quicksand#stopAll}, which has put the puddles' mud back): nothing is kept for the
+     * next world, neither a puddle holding this one's level nor a player who would come out of one there.
+     */
+    static void clear() {
+        TAKEN.clear();
+        ALL.clear();
+    }
+
     /** {@code player} has just arrived in a level: out of the hollow after the bog took them, into a puddle. */
     static void arrived(ServerPlayer player) {
         if (HollowDimension.is(player.level()) || !player.isAlive() || !TAKEN.remove(player.getUUID())) {
