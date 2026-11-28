@@ -94,8 +94,11 @@ public final class Sleuths {
      * up as a sleuth at once, so the crowd comes up over a few ticks.
      */
     static final long SLICE_NANOS = 3_000_000;
-    /** Between looks at the clock: this many draws of a face, or this many nodes of an island's walk. */
-    private static final int DRAWS_AT_ONCE = 50, NODES_AT_ONCE = 64;
+    /**
+     * Between looks at the clock: this many draws of a face, or this many nodes of an island's walk (at 50 and 64 the
+     * first scatter after the game starts, on code not yet compiled, ran a tick 4 ms past {@link #SLICE_NANOS}).
+     */
+    private static final int DRAWS_AT_ONCE = 10, NODES_AT_ONCE = 16;
 
     /** A scatter under way ({@link #SLICE_NANOS}). */
     private static final class Laying {

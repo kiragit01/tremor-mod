@@ -2,9 +2,16 @@
 # they send each player near a lot; "they need not all spawn in one tick"). The same two caves as sleuths2-bench.txt:
 # the boxy one, then the ragged one of the film from its tunnel toward the chamber (most of them in sight, the worst
 # view). In each: no sleuths, then 128 scattered by command with a short bench over the scatter (the server's ticks),
-# then the frames with them, then a wait for the line 'Sleuths in ...' (autotest runs tally their words: bytes a
+# then the frames with them, then a wait for the line 'Sleuths: ...' (autotest runs tally their words: bytes a
 # second to each player). The scatter's own time is in its log line ('scatters N sleuths ... ms').
 # Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sleuthsperf.txt -Ptremor_autotest_timeout=1500
+# Measured 2026-11-28 (not alone: other agents' games ran too). Before (run 20261128-222641, 8ead0d7e): the scatter
+# in one go, 59.6 ms in the boxy cave (126, the first scatter after the game started), 17.5 ms in the ragged cave (128);
+# 63.0 and 64.0 KB/s to the player (50 bytes a word, a word for each sleuth every other tick); frames 0.58 and 0.93 ms.
+# After (run 20261128-223716): the scatter over 21 ticks (64.8 ms of work, the longest tick of it 5.7 ms) and over 7
+# (19.2 ms, the longest 3.1 ms); the server's longest tick over the scatter 8.1 and 5.4 ms, against up to 12.1 with no
+# sleuths at all in the same run; 8.7 and 8.9 KB/s (one word a player every other tick for all of them); frames 0.59
+# and 0.87 ms (run 20261128-223426: 0.51 and 0.85): the same within the noise.
 cmd tremor status on
 cmd gamerule commandModificationBlockLimit 2147483647
 cmd gamerule doDaylightCycle false
