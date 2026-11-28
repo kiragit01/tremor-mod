@@ -40,9 +40,10 @@ import tremor.hollow.parts.SurfacePath;
  * Draws the hollow's parts (a mock of the look, {@link HollowParts}; {@link HollowPart}) as they stand: each one's
  * shape in its family ({@link Looks}) worked out once, then every frame each texel's height and look from what has
  * happened to the part ({@link Poses}: its breath, a stroke's flinch, its bursting, the slack running along its cord,
- * its withering), drawn as the web is: hard texels of the creature's own flesh textures on the rock's faces, a hair off them or raised
- * out of them in steps with their sides, in the place's own light; what is lit from within at full brightness, seen a
- * little farther through the black fog, as the heart's light is. Nothing is drawn by the game for these entities.
+ * its withering), drawn as the web is: hard texels of the creature's own flesh textures flat on the rock's faces, a hair
+ * off them, in the place's own light; what is lit from within at full brightness, seen a little farther through the
+ * black fog, as the heart's light is; what has a body, real blocks ({@link EventLooks}). Nothing is drawn by the game
+ * for these entities.
  * Render thread.
  */
 public final class PartsRenderer {
@@ -307,8 +308,7 @@ public final class PartsRenderer {
                 emit(out, level, tile, cam, false, -0.5f, skin); // over the web, under a cord
             }
         }
-        // Every tile of the body stands as it is now before any is drawn: a texel at a tile's edge is drawn down to the
-        // texel of the next tile (left open, the dark showed through the plug's steps there: the owner, 2026-11-27).
+        // Every tile of the body is posed before any is drawn.
         for (Tile tile : built.body) {
             if (kind == HollowPart.BUD && self) {
                 // The burrow's flesh dries once its tick is out and away.
@@ -402,11 +402,8 @@ public final class PartsRenderer {
 
     /**
      * The texels of {@code tile} whose look is lit from within ({@code lit}) or not, as they stand now
-     * ({@link Tile#nowHigh}, {@link Tile#nowLook}): each texel's top at its height in whole texels, those of one height
-     * and look as few rectangles, and its sides down to the texel beside it, in this tile or the next, where that is
-     * lower; tops and sides step together, a whole texel at a time (the owner, 2026-11-27: the tops stepped by quarters
-     * while the sides went smoothly, and they parted). {@code order}: what is drawn over what where two lie flat on one
-     * face (a hair farther off it).
+     * ({@link Tile#nowLook}), flat on its face, those of one look as few rectangles; none past where this pass's fog is
+     * whole. {@code order}: what is drawn over what where two lie flat on one face (a hair farther off it).
      */
     private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, float order,
                              boolean skin) {
@@ -428,7 +425,7 @@ public final class PartsRenderer {
             return;
         }
         // A face turned away from the eye shows nothing of itself (a plug's far skin; its near one hides it).
-        if (!tile.twoSided && nx * (ox + 0.5 * (a[0] + b[0])) + ny * (oy + 0.5 * (a[1] + b[1])) + nz * (oz + 0.5 * (a[2] + b[2])) > 0.5) {
+        if (nx * (ox + 0.5 * (a[0] + b[0])) + ny * (oy + 0.5 * (a[1] + b[1])) + nz * (oz + 0.5 * (a[2] + b[2])) > 0.5) {
             return;
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -498,14 +495,7 @@ public final class PartsRenderer {
                     vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h, grown, colour, sprite.getU(u), sprite.getV(v), light,
                             nx, ny, nz);
                 }
-                if (tile.twoSided) {
-                    for (int j = 3; j >= 0; j--) {
-                        float u = (j == 1 || j == 2 ? u1 : u0) / 16f, v = (j >= 2 ? v1 : v0) / 16f;
-                        vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h - 2 * lift, grown, colour, sprite.getU(u),
-                                sprite.getV(v), light, -nx, -ny, -nz);
-                    }
-                }
-                quads += tile.twoSided ? 2 : 1;
+                quads++;
             }
         }
         // At the tile's edge on a copy standing out past the block beside it, down past the face to that block's

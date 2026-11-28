@@ -56,10 +56,10 @@ final class EventLooks {
     /**
      * The dev switch of the looks (the client config {@code effects.hollowLook}, bits): {@link #CUBES} nothing
      * stretched (every block of the earlier pieces kept to a cube's shape, the ear's membrane of small cubes; the
-     * owner, 2026-11-28: В«РєСѓР±С‹ РѕР±С‹С‡РЅРѕ Сѓ РЅР°СЃ РЅРёРіРґРµ РЅРµ СЂР°СЃСЃС‚СЏРіРёРІР°Р»РёСЃСЊ С‡РµСЂРµСЃС‡СѓСЂ Рё СЃРѕС…СЂР°РЅСЏР»Рё С„РѕСЂРјСѓ РєСѓР±Р°В»);
+     * owner, 2026-11-28: «кубы обычно у нас нигде не расстягивались чересчур и сохраняли форму куба»);
      * {@link #ROCK} what shuts a way drawn in the blocks of the rock round it in place of flesh; {@link #SWEEP} what
      * shuts a way moving another way, round its middle as a hand goes round a clock, each block swinging in from its
-     * rock (his: В«С‡РёСЃС‚ РЅР° С‚РµРєСЃС‚СѓСЂСѓ РёР»Рё СЃР»РµРіРєР° Р»РѕРіРёРєСѓ СЃРґРІРёРіРѕРІ РґРІРёР¶РµРЅРёР№В»). 0: as first made.
+     * rock (his: «чист на текстуру или слегка логику сдвигов движений»). 0: as first made.
      */
     static final int CUBES = 1, ROCK = 2, SWEEP = 4;
     private static int look;
