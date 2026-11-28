@@ -1,0 +1,98 @@
+# Too many shards tear the ground (proto/trapfix, the owner 2026-11-20). Three rituals by command on three fields:
+# 8 shards (it holds, no rift), 16 (a rift 20 long) and 24 (44 long). Each time the huge one takes the player into
+# the wasteland, they leave it at once (a loss: home where they were taken), and the rift, opened along the way the
+# huge one came and moved aside to spare the trial's pool, is seen from above and from the ground. The game log has
+# "Ritual: N shards given, ..." for each.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=trapfix-ritual-rift.txt -Ptremor_autotest_timeout=1800
+cmd tremor status on
+cmd gamerule sendCommandFeedback false
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty peaceful
+cmd difficulty normal
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+config ambush.enabled false
+config spawn.baseChance 0
+hud off
+log --- a: 8 shards, at 500 500
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 60 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+wait 20
+cmd tremor ritual shards 8
+waitfor 1200 ritual: TAKING
+waitfor 1200 wasteland: CALM
+wait 20
+cmd tremor wasteland leave
+wait 300
+cmd gamemode spectator
+cmd tp @s 500.5 150.0 500.5 0 90
+wait 20
+screenshot a_above
+cmd tremor despawn all
+cmd tremor lair clear
+log --- b: 16 shards, at 700 500
+cmd execute in minecraft:overworld run tp @s 700.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 640 40 440 760 99 560 minecraft:stone
+cmd fill 640 100 440 760 100 560 minecraft:grass_block
+cmd fill 640 101 440 760 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 700.5 101 500.5 0 18
+wait 20
+cmd tremor ritual shards 16
+waitfor 1200 ritual: TAKING
+waitfor 1200 wasteland: CALM
+wait 20
+cmd tremor wasteland leave
+wait 400
+cmd gamemode spectator
+cmd tp @s 700.5 165.0 500.5 0 90
+wait 20
+screenshot b_above
+cmd tp @s 712.5 104.0 512.5
+lookat 700.5 92.0 500.5
+wait 20
+screenshot b_ground
+cmd tremor despawn all
+cmd tremor lair clear
+log --- c: 24 shards, at 900 500
+cmd execute in minecraft:overworld run tp @s 900.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 840 40 440 960 99 560 minecraft:stone
+cmd fill 840 100 440 960 100 560 minecraft:grass_block
+cmd fill 840 101 440 960 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 900.5 101 500.5 0 18
+wait 20
+cmd tremor ritual shards 24
+waitfor 1200 ritual: TAKING
+waitfor 1200 wasteland: CALM
+wait 20
+cmd tremor wasteland leave
+wait 500
+cmd gamemode spectator
+cmd tp @s 900.5 175.0 500.5 0 90
+wait 20
+screenshot c_above
+cmd tp @s 914.5 104.0 514.5
+lookat 900.5 92.0 500.5
+wait 20
+screenshot c_ground
+cmd tremor despawn all

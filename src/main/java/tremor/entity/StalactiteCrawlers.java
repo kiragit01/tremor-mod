@@ -369,6 +369,32 @@ public final class StalactiteCrawlers {
         return c.instance;
     }
 
+    /** Crawler {@code instance} of {@code level} sinks into the rock (a hollow's event that laid it ended). */
+    public static void sink(ServerLevel level, int instance) {
+        List<Creature> creatures = CRAWLERS.get(level);
+        if (creatures != null) {
+            for (Creature c : creatures) {
+                if (c.instance == instance && c.state != State.SINK) {
+                    c.sink(level, "its hollow's event ended");
+                }
+            }
+        }
+    }
+
+    /** Where crawler {@code instance} of {@code level} is, or null if it is gone. */
+    public static net.minecraft.world.phys.Vec3 at(ServerLevel level, int instance) {
+        List<Creature> creatures = CRAWLERS.get(level);
+        if (creatures != null) {
+            for (Creature c : creatures) {
+                if (c.instance == instance) {
+                    Vec3 p = c.crawler.position();
+                    return new net.minecraft.world.phys.Vec3(p.x(), p.y(), p.z());
+                }
+            }
+        }
+        return null;
+    }
+
     /** Removes every crawler of {@code level}; how many there were. */
     public static int clear(ServerLevel level) {
         List<Due> due = DUE.remove(level);
@@ -473,7 +499,7 @@ public final class StalactiteCrawlers {
     }
 
     private static SurfaceGraph graph(ServerLevel level) {
-        return new SurfaceGraph(new LevelVoxelView(level), TremorConfig.COMMON.maxDiveDepth.get(),
+        return new SurfaceGraph(WorldTerrain.of(level).cache(), TremorConfig.COMMON.maxDiveDepth.get(),
                 TremorConfig.COMMON.minGroundWidth.get(), true);
     }
 
@@ -940,11 +966,6 @@ public final class StalactiteCrawlers {
         return true;
     }
 
-    /**
-     * Where one lands it breaks through the block under it, and at {@value #SMASH_DEEPER} the one under that (the
-     * user: through a block or two), dropping them as a pickaxe would; never one that cannot be broken, a fluid or one
-     * of {@code #tremor:protected}.
-     */
     /** Whether {@code p} lies in the spawn protection the config spares ({@code awakening.spawnProtection}). */
     private static boolean spawnProtected(net.minecraft.world.level.Level level, BlockPos p) {
         int radius = tremor.config.TremorConfig.spawnProtection(level);
@@ -952,13 +973,26 @@ public final class StalactiteCrawlers {
         return radius > 0 && Math.max(Math.abs(p.getX() - spawn.getX()), Math.abs(p.getZ() - spawn.getZ())) <= radius;
     }
 
+    /**
+     * Where one lands it breaks through the block under it, and at {@value #SMASH_DEEPER} the one under that (the
+     * user: through a block or two), dropping them as a pickaxe would; never one that cannot be broken, a fluid or one
+     * of {@code #tremor:protected}.
+     */
     private static void smash(ServerLevel level, BlockPos landed) {
+        if (HollowDimension.is(level)) {
+            return; // the hollow's ways are its own: a pit knocked in one could shut a player in
+        }
         BlockPos p = landed.below();
         for (int i = 0; i < 2; i++, p = p.below()) {
             BlockState state = level.getBlockState(p);
             if (state.isAir() || !state.getFluidState().isEmpty() || state.getDestroySpeed(level, p) < 0
                     || state.is(tremor.world.TremorTags.PROTECTED) || !level.getWorldBorder().isWithinBounds(p)
                     || spawnProtected(level, p)) {
+                return;
+            }
+            if (tremor.lair.LairMend.guarded(level, p, state)) {
+                // A lair's guarded floor comes back at once, as after a pickaxe (the owner, 2026-11-24).
+                tremor.lair.LairMend.regrow(level, p, state, net.minecraft.world.phys.Vec3.atCenterOf(landed));
                 return;
             }
             level.destroyBlock(p, true);

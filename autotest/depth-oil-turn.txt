@@ -1,0 +1,148 @@
+# One block's turn to oil, close and slowed (/tick rate 5): the wall head-on, the view's middle on one block, a frame
+# every tick through its turn.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-turn.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 0 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor depth enter 48 scene
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+waitchunks
+wait 60
+cmd tremor depth at 2
+cmd tp @s 0.5 160 0.5
+look 0 4
+wait 10
+cmd tremor depth wall
+wait 4
+cmd tick rate 5
+screenshot tu000
+wait 1
+screenshot tu001
+wait 1
+screenshot tu002
+wait 1
+screenshot tu003
+wait 1
+screenshot tu004
+wait 1
+screenshot tu005
+wait 1
+screenshot tu006
+wait 1
+screenshot tu007
+wait 1
+screenshot tu008
+wait 1
+screenshot tu009
+wait 1
+screenshot tu010
+wait 1
+screenshot tu011
+wait 1
+screenshot tu012
+wait 1
+screenshot tu013
+wait 1
+screenshot tu014
+wait 1
+screenshot tu015
+wait 1
+screenshot tu016
+wait 1
+screenshot tu017
+wait 1
+screenshot tu018
+wait 1
+screenshot tu019
+wait 1
+screenshot tu020
+wait 1
+screenshot tu021
+wait 1
+screenshot tu022
+wait 1
+screenshot tu023
+wait 1
+screenshot tu024
+wait 1
+screenshot tu025
+wait 1
+screenshot tu026
+wait 1
+screenshot tu027
+wait 1
+screenshot tu028
+wait 1
+screenshot tu029
+wait 1
+screenshot tu030
+wait 1
+screenshot tu031
+wait 1
+screenshot tu032
+wait 1
+screenshot tu033
+wait 1
+screenshot tu034
+wait 1
+screenshot tu035
+wait 1
+screenshot tu036
+wait 1
+screenshot tu037
+wait 1
+screenshot tu038
+wait 1
+screenshot tu039
+wait 1
+screenshot tu040
+wait 1
+screenshot tu041
+wait 1
+screenshot tu042
+wait 1
+screenshot tu043
+wait 1
+screenshot tu044
+wait 1
+screenshot tu045
+wait 1
+screenshot tu046
+wait 1
+screenshot tu047
+wait 1
+screenshot tu048
+wait 1
+screenshot tu049
+wait 1
+screenshot tu050
+wait 1
+screenshot tu051
+wait 1
+screenshot tu052
+wait 1
+screenshot tu053
+wait 1
+screenshot tu054
+wait 1
+screenshot tu055
+wait 1
+screenshot tu056
+wait 1
+screenshot tu057
+wait 1
+screenshot tu058
+wait 1
+screenshot tu059
+wait 1
+cmd tick rate 20
+cmd tremor depth leave
+wait 40
+hud on
+quit

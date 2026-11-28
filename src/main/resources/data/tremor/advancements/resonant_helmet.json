@@ -1,0 +1,29 @@
+{
+  "parent": "tremor:shard",
+  "display": {
+    "icon": {
+      "id": "tremor:resonant_helmet"
+    },
+    "title": {
+      "translate": "advancements.tremor.resonant_helmet.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.resonant_helmet.description"
+    },
+    "frame": "task"
+  },
+  "criteria": {
+    "has_helmet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "tremor:resonant_helmet"
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

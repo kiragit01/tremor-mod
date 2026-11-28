@@ -1,0 +1,37 @@
+# The plain lamp faltering as the oil comes up behind: the tunnels alone on easy, seed 2, the player still at way cell
+# 22 of the straight stretch (no niche over it, where the head would come up), looking on along it at the first
+# pocket's bubbles with the plain lamp held in the off hand, at the game's own brightness, the hud on so that the lamp
+# is seen in the hand (the view set on the server first: the way's teleport keeps it). From 8 seconds in the scene is
+# slowed to /tick rate 5 and frames lf<number> are shot every 2 ticks (a tenth of a second of the scene) until the oil
+# takes the player: the beam ahead and the lens flicker and dim the nearer it comes.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lamp-falter.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth autopilot off
+cmd tremor depth quiet on
+cmd tremor depth tunnels 2
+wait 40
+waitchunks
+hud on
+cmd tremor depth breathe 120
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tp @s ~ ~ ~ 180 2
+cmd tremor depth way 22
+wait 10
+look 180 2
+wait 20
+screenshot lf_still
+cmd tick rate 5
+every 2 lf
+waitfor 900 taken by the oil|depth: CAUGHT
+wait 4
+every 0 lf
+cmd tick rate 20
+wait 40
+quit

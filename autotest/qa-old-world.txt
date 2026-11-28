@@ -1,0 +1,59 @@
+# Old data (the 1.4.1 jar, branch main): Alice on a dedicated server of main makes a world for the 2.0 jar to open.
+# A platform over the spawn, a chest of the mod's things, a mire and a quicksand block, the mod's things in her
+# inventory, an Awakening won in the hollow (the hill), another lost (the crater and its rubble cache), a tremor left
+# alive. Run with main's client and server (see tools/qa-old-world.sh); qa-old-world-check.txt opens it with 2.0.
+waitchunks
+wait 40
+cmd gamemode creative
+cmd fill -20 176 -20 19 187 19 minecraft:stone
+cmd fill -20 188 -20 19 199 19 minecraft:stone
+cmd fill -20 200 -20 19 215 19 minecraft:air
+cmd tp @s 0.5 200 0.5 0 10
+wait 40
+waitchunks
+cmd setblock 6 200 6 minecraft:chest{Items:[{Slot:0b,id:"tremor:tremor_shard",count:7},{Slot:1b,id:"tremor:seismograph",count:1},{Slot:2b,id:"tremor:hush_charm",count:1},{Slot:3b,id:"tremor:resonance_arrow",count:12},{Slot:4b,id:"tremor:geophone",count:2},{Slot:5b,id:"tremor:debug_probe",count:1},{Slot:6b,id:"tremor:quicksand",count:3},{Slot:7b,id:"tremor:mire",count:4},{Slot:8b,id:"tremor:heart_node",count:1},{Slot:9b,id:"tremor:rubble_cache",count:1}]}
+cmd setblock 8 199 6 tremor:mire
+cmd setblock 10 199 6 tremor:quicksand
+cmd data get block 6 200 6
+cmd tremor marks @s set 3
+log --- 1. awakened, won
+cmd gamemode survival
+cmd clear @s
+cmd give @s minecraft:iron_pickaxe
+cmd give @s tremor:tremor_shard 3
+cmd give @s tremor:hush_charm 1
+cmd give @s tremor:seismograph 1
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 40
+cmd tremor awaken
+wait 300
+waitchunks
+cmd tremor hollow status
+screenshot o10_hollow
+cmd tremor hollow tonode
+wait 10
+hold attack 120
+wait 120
+cmd data get entity @s Dimension
+screenshot o20_out
+log --- 2. awakened, lost
+cmd tp @s 0.5 200 0.5 0 10
+cmd give @s minecraft:diamond 5
+wait 20
+cmd tremor awaken
+wait 300
+waitchunks
+cmd tremor hollow outcome defeat
+wait 500
+screenshot o30_after_defeat
+log --- 3. a tremor left alive
+cmd gamemode creative
+cmd tp @s 0.5 200 0.5 0 10
+wait 40
+cmd execute positioned 30 0 30 positioned over world_surface run tremor spawn ~ ~ ~
+cmd execute positioned -30 0 -30 positioned over world_surface run tremor spawn ~ ~ ~ add
+cmd tremor info
+cmd tremor marks
+cmd data get entity @s Inventory
+wait 100
+quit

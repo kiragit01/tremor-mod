@@ -1,6 +1,7 @@
 package tremor.client.render;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import net.minecraft.core.Direction;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.world.phys.AABB;
 import tremor.core.deform.SurfacePoint;
@@ -69,9 +70,12 @@ final class ZoneColumns {
         double distanceSq;
         /** Whether every column the ground is going to raise has been baked ({@link #prebake}). */
         boolean baked;
+        /** The ways its columns' copies go ({@link Column#axis}), as bits of the directions' ordinals. */
+        int axes;
 
         void add(Column col) {
             columns.add(col);
+            axes |= 1 << col.axis.ordinal();
             minX = Math.min(minX, col.x);
             minY = Math.min(minY, col.y);
             minZ = Math.min(minZ, col.z);
@@ -80,10 +84,19 @@ final class ZoneColumns {
             maxZ = Math.max(maxZ, col.z);
         }
 
-        /** The voxels' box grown by {@code margin} on every side. */
+        /**
+         * The voxels' box grown by {@code margin} on each side its columns' copies go out to, and by a block on the
+         * others: the copies of the wasteland's plain go only up, and a box grown all round took in cells far beside
+         * and below the view, whose heights were worked out for nothing.
+         */
         AABB bounds(double margin) {
-            return new AABB(minX - margin, minY - margin, minZ - margin, maxX + 1 + margin, maxY + 1 + margin,
-                    maxZ + 1 + margin);
+            return new AABB(minX - out(Direction.WEST, margin), minY - out(Direction.DOWN, margin),
+                    minZ - out(Direction.NORTH, margin), maxX + 1 + out(Direction.EAST, margin),
+                    maxY + 1 + out(Direction.UP, margin), maxZ + 1 + out(Direction.SOUTH, margin));
+        }
+
+        private double out(Direction side, double margin) {
+            return (axes & 1 << side.ordinal()) != 0 ? margin : Math.min(1, margin);
         }
 
         /** Squared distance from the point to the nearest voxel centre the box of this cell could hold. */
@@ -116,6 +129,16 @@ final class ZoneColumns {
     private boolean zoneFollows;
     /** Scan in progress, null if none. */
     private ZoneScan scan;
+    /**
+     * The cells of a complete scan being put together a slice a frame, within the scan's time ({@link #SCAN_NANOS}):
+     * a hundred thousand columns at once held the frame some 50 to 80 ms, and the wave jumped on in the hitch. The old
+     * cells are drawn until the new ones are whole. Null when none is being put together.
+     */
+    private List<SurfacePoint> building;
+    private int buildAt;
+    private Map<Long, Cell> buildCells;
+    /** The voxels of the cells now drawn, and of those being put together, to tell the columns a scan found anew. */
+    private LongOpenHashSet known = new LongOpenHashSet(), buildKnown;
     /** Terrain box the scans of this zone read, for dropping it from the cache. */
     private int boxMinX, boxMinY, boxMinZ, boxMaxX, boxMaxY, boxMaxZ;
     private long scanTick;
@@ -129,6 +152,8 @@ final class ZoneColumns {
      * the columns new to a bump do. Nothing of the ground comes at once.
      */
     private final Map<Column, double[]> rising = new HashMap<>();
+    /** Columns whose height the last {@link #evaluate} worked out (frame statistics). */
+    int evaluated;
     /** The game time of the last {@link #evaluate}, for the rise; NaN before the first. */
     private double fadeAt = Double.NaN;
 
@@ -197,11 +222,39 @@ final class ZoneColumns {
     }
 
     /**
+     * The ground sank from under {@code old} since the scan (the wasteland's way out, still settling): {@code now}, the
+     * voxel the floor is at now in the same column, takes its place in the drawn ground at once instead of when the
+     * next scan is complete, and goes on as what stood there did, a little lower (no rise from nothing). False, and
+     * {@code old} only taken out, if the drawn ground has a column at that voxel already, or none of {@code old}.
+     */
+    boolean resettle(Column old, Column now) {
+        for (int c = 0, nc = cells.size(); c < nc; c++) {
+            Cell cell = cells.get(c);
+            int i = old.x < cell.minX || old.x > cell.maxX || old.y < cell.minY || old.y > cell.maxY
+                    || old.z < cell.minZ || old.z > cell.maxZ ? -1 : cell.columns.indexOf(old);
+            if (i < 0) {
+                continue;
+            }
+            rising.remove(old);
+            known.remove(VoxelPos.pack(old.x, old.y, old.z));
+            if (!known.add(VoxelPos.pack(now.x, now.y, now.z))) {
+                cell.columns.remove(i);
+                return false;
+            }
+            cell.columns.set(i, now);
+            cell.minY = Math.min(cell.minY, now.y);
+            return true;
+        }
+        return false;
+    }
+
+    /**
      * Adds this frame's heights of {@code ground} to the columns of the cells in view, nearest cells first: a column
      * {@code frame} already holds for this {@code stamp} (the bump's) gets the height added, others are set and
-     * appended. {@code now} is the game time of the frame.
+     * appended. {@code now} is the game time of the frame; the camera at {@code camX, camY, camZ}.
      */
-    void evaluate(GroundField ground, Frustum frustum, int stamp, List<Column> frame, double now) {
+    void evaluate(GroundField ground, Frustum frustum, int stamp, List<Column> frame, double now, double camX,
+                  double camY, double camZ) {
         // By the game time passed, never backwards (the server sets the client's clock back) nor more than all of it.
         double step = Double.isNaN(fadeAt) ? 0 : Math.max(0, Math.min(DeformationRenderer.COLUMN_FADE_TICKS,
                 now - fadeAt)) / DeformationRenderer.COLUMN_FADE_TICKS;
@@ -209,16 +262,23 @@ final class ZoneColumns {
         if (!rising.isEmpty()) {
             rising.values().removeIf(share -> (share[0] += step) >= 1);
         }
+        evaluated = 0;
         double margin = ground.maxHeight() + 1; // the copies move up to maxHeight; a plant rides one block out
+        boolean awakening = ground instanceof tremor.core.shape.AwakeningField;
         for (int c = 0, nc = cells.size(); c < nc; c++) {
             Cell cell = cells.get(c);
-            if (!frustum.isVisible(cell.bounds(margin))) {
-                continue;
+            if (!frustum.isVisible(cell.bounds(margin))
+                    || !ground.mayRaise(cell.minX + 0.5, cell.minZ + 0.5, cell.maxX + 0.5, cell.maxZ + 0.5)) {
+                continue; // out of view, or the field lifts nothing into sight there (column centres are half a block in)
             }
             List<Column> columns = cell.columns;
+            evaluated += columns.size();
             for (int i = 0, n = columns.size(); i < n; i++) {
                 Column col = columns.get(i);
                 double h = ground.at(col.cx, col.cy, col.cz);
+                if (awakening) {
+                    h *= nearHead(col.cx - camX, col.cy - camY, col.cz - camZ);
+                }
                 if (!rising.isEmpty()) {
                     double[] share = rising.get(col);
                     h *= share == null ? 1 : share[0];
@@ -236,16 +296,46 @@ final class ZoneColumns {
         }
     }
 
+    /** An Awakening's block within this of the camera (blocks to its middle) quivers only; whole from the far one. */
+    private static final double HEAD_NEAR = 1.0, HEAD_FAR = 2.5, HEAD_LEAST = 0.12;
+
+    /**
+     * The share of its swell an Awakening's block {@code dx, dy, dz} off the camera breathes: the roof and walls right
+     * at the head barely quiver and keep out of the view (the owner, 2026-11-24: in a tunnel a block wide and two high
+     * they breathed into the camera), the whole swell from {@link #HEAD_FAR} out, eased between.
+     */
+    static double nearHead(double dx, double dy, double dz) {
+        double t = Math.max(0, Math.min(1, (Math.sqrt(dx * dx + dy * dy + dz * dz) - HEAD_NEAR) / (HEAD_FAR - HEAD_NEAR)));
+        return HEAD_LEAST + (1 - HEAD_LEAST) * t * t * (3 - 2 * t);
+    }
+
     /**
      * Picks up to {@code slots} unbaked columns the ground is going to raise ({@link GroundField#ahead}), nearest cells
      * first, whether in view or not, into {@code out}, for baking right away: the zone gets baked ahead in the frames
      * before it first rises, and the ground behind the camera is ready when it turns, instead of rising patch by
-     * patch as it is baked.
+     * patch as it is baked. The cells the ground may lift into sight now ({@link GroundField#mayRaise}) come first: the
+     * wasteland's whole plain is going to rise, and baked nearest first it left the wave's foot and the carpet ahead of
+     * it unbaked behind a player looking away, so that they came up patch by patch when the player turned back.
+     * {@code stamp}: the frame's number; its later calls go on from where the one before stopped.
      */
-    void prebake(GroundField ground, int slots, List<Column> out) {
-        for (int c = 0, nc = cells.size(); c < nc && slots > 0; c++) {
-            Cell cell = cells.get(c);
-            if (cell.baked) {
+    void prebake(GroundField ground, int slots, List<Column> out, int stamp) {
+        if (stamp != prebakeStamp) {
+            prebakeStamp = stamp;
+            prebakePass = 0;
+            prebakeAt = 0;
+        }
+        // Each call of a frame goes on where the one before stopped: begun again from the nearest cell every time,
+        // a frame's slices looked again and again at every cell not baked yet.
+        while (prebakePass < 2 && slots > 0) {
+            if (prebakeAt >= cells.size()) {
+                prebakePass++;
+                prebakeAt = 0;
+                continue;
+            }
+            Cell cell = cells.get(prebakeAt);
+            if (cell.baked || prebakePass == 0
+                    && !ground.mayRaise(cell.minX + 0.5, cell.minZ + 0.5, cell.maxX + 0.5, cell.maxZ + 0.5)) {
+                prebakeAt++;
                 continue;
             }
             boolean all = true;
@@ -262,8 +352,14 @@ final class ZoneColumns {
                 slots--;
             }
             cell.baked = all;
+            if (all) {
+                prebakeAt++;
+            }
         }
     }
+
+    /** Where {@link #prebake} stopped in the frame {@code prebakeStamp}: its pass and the cell. */
+    private int prebakeStamp, prebakePass, prebakeAt;
 
     /**
      * Collects into {@code out} the columns on the front of a ring (a step's, the node's): centres within
@@ -319,6 +415,14 @@ final class ZoneColumns {
                 columns.get(i).lastUsed = tick;
             }
         }
+        if (buildCells != null) {
+            // Being put together over frames: kept as well, or a slow frame rate would drop them before they are drawn.
+            for (Cell cell : buildCells.values()) {
+                for (Column col : cell.columns) {
+                    col.lastUsed = tick;
+                }
+            }
+        }
     }
 
     /** Forgets the zone and drops its terrain from the cache: the Awakening is over, or far from the camera. */
@@ -333,6 +437,10 @@ final class ZoneColumns {
     void clear() {
         cells.clear();
         scan = null;
+        building = null;
+        buildCells = null;
+        buildKnown = null;
+        known = new LongOpenHashSet();
         zoneCenter = null;
         rescanRequested = false;
         coverage = null;
@@ -379,28 +487,37 @@ final class ZoneColumns {
     private void advanceScan(long tick) {
         voxels.setTime(tick);
         long start = System.nanoTime();
-        while (!scan.advance(SCAN_STEP)) {
-            if (System.nanoTime() - start >= SCAN_NANOS) {
+        if (building == null) {
+            while (!scan.advance(SCAN_STEP)) {
+                if (System.nanoTime() - start >= SCAN_NANOS) {
+                    return;
+                }
+            }
+            building = scan.points();
+            buildAt = 0;
+            buildCells = new HashMap<>();
+            buildKnown = new LongOpenHashSet(building.size());
+        }
+        for (int n = building.size(); buildAt < n; buildAt++) {
+            if ((buildAt & (SCAN_STEP - 1)) == 0 && System.nanoTime() - start >= SCAN_NANOS) {
                 return;
             }
-        }
-        LongOpenHashSet before = new LongOpenHashSet();
-        for (Cell cell : cells) {
-            for (Column col : cell.columns) {
-                before.add(VoxelPos.pack(col.x, col.y, col.z));
-            }
-        }
-        cells.clear();
-        Map<Long, Cell> byKey = new HashMap<>();
-        for (SurfacePoint p : scan.points()) {
+            SurfacePoint p = building.get(buildAt);
             Column col = factory.column(p, tick);
-            if (!before.isEmpty() && !before.contains(VoxelPos.pack(p.x(), p.y(), p.z()))) {
+            long voxel = VoxelPos.pack(p.x(), p.y(), p.z());
+            buildKnown.add(voxel);
+            if (!known.isEmpty() && !known.contains(voxel)) {
                 rising.put(col, new double[]{0}); // found by a scan again: comes up, as a column new to a bump
             }
             long key = VoxelPos.pack(p.x() >> CELL_SHIFT, p.y() >> CELL_SHIFT, p.z() >> CELL_SHIFT);
-            byKey.computeIfAbsent(key, k -> new Cell()).add(col);
+            buildCells.computeIfAbsent(key, k -> new Cell()).add(col);
         }
-        cells.addAll(byKey.values());
+        cells.clear();
+        cells.addAll(buildCells.values());
+        known = buildKnown;
+        building = null;
+        buildCells = null;
+        buildKnown = null;
         scan = null;
     }
 }

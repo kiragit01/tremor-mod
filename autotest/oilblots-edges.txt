@@ -1,0 +1,95 @@
+# proto/oilblots: bright pixels along the blocks' edges under the oil (the owner, 2026-11-27: "на гранях блоков всех
+# где мазут видны яркие пиксели типа просвечивающие текстуру"). The test bed lair (seed 21, mouth 545 101 610): the
+# mouth's stain on the bowl and the throat (e_*), the blots deeper in (d_*), close up and looking along the faces, with
+# night vision (the bare stone bright behind any gap) and without. The same spots before and after a fix.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=oilblots-edges.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+log --- the mouth's stain
+cmd tremor worldlair go entrance
+wait 80
+screenshot e_entrance
+cmd tremor worldlair go mouth
+wait 40
+screenshot e_mouth
+cmd tremor worldlair go way 230 in
+wait 40
+screenshot e_way230
+cmd tremor worldlair go way 226 in
+wait 40
+screenshot e_way226
+look 110 25
+wait 10
+screenshot e_way226_w
+look 290 25
+wait 10
+screenshot e_way226_e
+cmd tremor worldlair go way 222 in
+wait 40
+screenshot e_way222
+look 20 -30
+wait 10
+screenshot e_way222_up
+cmd tremor worldlair go way 218 in
+wait 40
+screenshot e_way218
+log --- the blots deeper in
+cmd tremor worldlair go way 100 in
+wait 60
+screenshot d_way100
+cmd tremor worldlair go cave 4
+wait 40
+screenshot d_cave4
+cmd tremor worldlair go way 150 in
+wait 40
+screenshot d_way150
+cmd tremor worldlair go way 50 in
+lookat 615.8 60.0 616.6
+wait 40
+screenshot d_cubes
+log --- the same without night vision
+cmd effect clear @s
+cmd tremor worldlair go entrance
+wait 40
+screenshot e_entrance_dark
+cmd tremor worldlair go way 226 in
+wait 40
+screenshot e_way226_dark
+quit

@@ -56,4 +56,40 @@ class PulseClockTest {
         assertEquals(3, clock.advance(3, 0), "a pace below one tick counts as one");
         assertEquals(0.5, clock.phase(), 1e-12);
     }
+
+    /**
+     * Several hearts beat in turn, evenly through the period: as many beats to a period as hearts are left, each heart
+     * once; a broken one drops out and the turn goes round the rest.
+     */
+    @Test
+    void severalHeartsBeatInTurnAndABrokenOneDropsOut() {
+        PulseClock clock = new PulseClock();
+        int period = 30;
+        int living = 3;
+        clock.start(period / living);
+        List<Integer> hearts = new ArrayList<>();
+        List<Integer> at = new ArrayList<>();
+        int count = 0;
+        for (int t = 1; t <= 150; t++) {
+            if (t == 61) {
+                living = 2; // one broken
+            }
+            if (clock.advance(1, period / (double) living) > 0) {
+                at.add(t);
+                hearts.add(PulseClock.turn(count++, living));
+            }
+        }
+        // Three hearts: a beat every 10 ticks, three to a period, in turn.
+        assertEquals(List.of(10, 20, 30, 40, 50, 60), at.subList(0, 6));
+        assertEquals(List.of(0, 1, 2, 0, 1, 2), hearts.subList(0, 6));
+        // Two left: a beat every 15 ticks, two to a period, the two in turn.
+        List<Integer> later = at.subList(7, at.size());
+        for (int i = 1; i < later.size(); i++) {
+            assertEquals(15, later.get(i) - later.get(i - 1));
+        }
+        List<Integer> turns = hearts.subList(7, hearts.size());
+        for (int i = 1; i < turns.size(); i++) {
+            assertTrue(turns.get(i) != turns.get(i - 1) && turns.get(i) < 2);
+        }
+    }
 }

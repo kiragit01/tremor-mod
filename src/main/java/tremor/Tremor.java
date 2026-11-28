@@ -55,7 +55,12 @@ public final class Tremor {
         TremorSounds.register(modBus);
         tremor.effect.TremorEffects.register(modBus);
         TremorBlocks.register(modBus);
+        tremor.lair.LairEntities.register(modBus);
+        tremor.lair.LairGen.register(modBus); // the lair as a structure of the world's generation
+        tremor.hollow.HollowEntities.register(modBus);
+        tremor.fluid.TremorFluids.register(modBus);
         tremor.item.TremorItems.register(modBus);
+        tremor.advancement.TremorTriggers.register(modBus); // the moments the hints (advancements) open at
         modBus.addListener((net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent event) ->
                 event.enqueueWork(tremor.item.ResonanceArrowItem::registerDispenser));
         tremor.hollow.HollowDrops.register(modBus);
@@ -70,6 +75,14 @@ public final class Tremor {
         game.addListener(tremor.hollow.HollowLight::onChangedDimension);
         game.addListener(tremor.hollow.HollowLight::onPlayerLoggedOut);
         game.addListener(tremor.hollow.HollowLight::onServerStopped);
+        // The trial (the wasteland, the Depth, the belly's ending): what holds for its player.
+        game.addListener(tremor.depth.TrialRules::onLivingDamage);
+        game.addListener(tremor.depth.TrialRules::onUseTotem);
+        game.addListener(EventPriority.HIGHEST, LivingDropsEvent.class, tremor.depth.TrialRules::onLivingDrops);
+        game.addListener(tremor.depth.TrialRules::onExperienceDrop);
+        game.addListener(tremor.depth.TrialRules::onPlayerTick);
+        game.addListener(tremor.depth.TrialRules::onPlace);
+        game.addListener(tremor.depth.TrialRules::onBreakSpeed);
 
         game.addListener(TremorManager::onLevelLoad);
         game.addListener(TremorManager::onLevelUnload);
@@ -83,12 +96,15 @@ public final class Tremor {
         game.addListener(tremor.entity.Devour::onDrops);
         // Lowest priority: marks what a dead player's drops are once every other listener has had them.
         game.addListener(EventPriority.LOWEST, false, LivingDropsEvent.class, tremor.entity.Devour::onPlayerDrops);
-        game.addListener(tremor.entity.Devour::onDeadToss);
+        game.addListener(tremor.entity.Devour::onToss);
         game.addListener(tremor.entity.Devour::onEntityJoin);
+        game.addListener(tremor.entity.Gnaw::onEntityJoin);
         game.addListener(tremor.entity.Devour::onServerStopped);
         game.addListener(tremor.entity.Frenzy::onItemToss);
         game.addListener(tremor.entity.Frenzy::onLevelTick);
         game.addListener(tremor.entity.Frenzy::onServerStopped);
+        game.addListener(tremor.entity.Ritual::onLevelTick);
+        game.addListener(tremor.entity.Ritual::onServerStopped);
         game.addListener(tremor.entity.StalactiteCrawlers::onLevelTick);
         game.addListener(EventPriority.LOWEST, tremor.entity.StalactiteCrawlers::onBlockBreak); // a cancel wins
         game.addListener(tremor.entity.StalactiteCrawlers::onServerStopped);
@@ -101,6 +117,13 @@ public final class Tremor {
         game.addListener(tremor.entity.ResonanceArrows::onUseItem);
         game.addListener(tremor.hollow.Marks::onClone);
         game.addListener(tremor.entity.ResonanceArrows::onServerStopped);
+        game.addListener(tremor.entity.Traps::onLevelTick);
+        game.addListener(tremor.entity.Traps::onPlayerTick);
+        game.addListener(tremor.entity.Traps::onLivingDeath);
+        game.addListener(EventPriority.LOWEST, tremor.entity.Traps::onItemExpire); // after any that gives it more time
+        game.addListener(tremor.entity.Traps::onServerStopped);
+        tremor.lair.WorldLairs.register(game);
+        tremor.lair.LairGen.registerGame(game);
         game.addListener(tremor.hearing.Voices::onLevelTick);
         game.addListener(tremor.hearing.Voices::onPlayerLoggedIn);
         // Lowest priority, cancelled ones included: what matters is the final state of the world.
@@ -128,6 +151,43 @@ public final class Tremor {
         game.addListener(tremor.debug.DebugProbe::onServerStopped);
         // The hollow (SPEC 9, 12): its events, and the rules inside it.
         game.addListener(HollowManager::onServerTick);
+        // The wasteland, a prototype of 1.5.0's opening act, entered by a debug command.
+        game.addListener(tremor.wasteland.Wasteland::onServerTick);
+        game.addListener(tremor.wasteland.Wasteland::onPlayerLoggedOut);
+        game.addListener(tremor.wasteland.Wasteland::onLivingDeath);
+        game.addListener(tremor.wasteland.Wasteland::onChangedDimension);
+        game.addListener(tremor.wasteland.Wasteland::onServerStopping);
+        game.addListener(tremor.wasteland.Wasteland::onServerStopped);
+        game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
+        game.addListener(tremor.wasteland.WastelandScene::onChunkLoadOld);
+        game.addListener(EventPriority.LOW, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class,
+                tremor.wasteland.Swallowing::onEntityJoin);
+        game.addListener(tremor.wasteland.Swallowing::onPearlLand);
+        game.addListener(tremor.wasteland.Swallowing::onServerTick);
+        game.addListener(tremor.wasteland.Swallowing::onServerStopped);
+        game.addListener(tremor.wasteland.BellyEnding::onServerTick);
+        game.addListener(tremor.wasteland.BellyEnding::onPlayerLoggedOut);
+        game.addListener(tremor.wasteland.BellyEnding::onLivingDeath);
+        game.addListener(tremor.wasteland.BellyEnding::onChangedDimension);
+        game.addListener(tremor.wasteland.BellyEnding::onServerStopping);
+        game.addListener(tremor.wasteland.BellyEnding::onEntityJoin);
+        game.addListener(tremor.wasteland.BellyEnding::onEntityInteract);
+        // The Depth, a prototype of the first frame of 1.5.0's second act, entered by a debug command.
+        game.addListener(tremor.depth.Depth::onServerTick);
+        game.addListener(tremor.depth.TrialRuns::onServerTick);
+        game.addListener(tremor.depth.TrialRuns::onServerStopped);
+        game.addListener(tremor.depth.Depth::onItemToss);
+        game.addListener(tremor.depth.Depth::onEntityJoin);
+        game.addListener(tremor.depth.Depth::onBlockDrops);
+        game.addListener(tremor.depth.Slides::onBlockBreak);
+        game.addListener(tremor.depth.Slides::onServerTick);
+        game.addListener(tremor.depth.Slides::onServerStopped);
+        game.addListener(tremor.depth.Depth::onPlayerLoggedOut);
+        game.addListener(tremor.depth.Depth::onLivingDeath);
+        game.addListener(tremor.depth.Depth::onChangedDimension);
+        game.addListener(tremor.depth.Depth::onServerStopping);
+        // The oil's own drops and sounds (client side of the tick), instead of water's.
+        game.addListener(tremor.fluid.OilEffects::onPlayerTick);
         game.addListener(TremorSwitch::onServerTick);
         game.addListener(HollowManager::onPlayerLoggedOut);
         game.addListener(HollowManager::onServerStopped);
@@ -160,6 +220,13 @@ public final class Tremor {
         game.addListener(EventPriority.HIGH, false, PlayerEvent.PlayerLoggedOutEvent.class, HollowRules::onPlayerLoggedOut);
         // No running in the hollow, whatever the client sends.
         game.addListener(SprintLock::onPlayerTick);
+        // The careful pull out of a cache (a mock, easy to remove with its class).
+        game.addListener(tremor.hollow.CarefulPull::onLeftClickBlock);
+        game.addListener(tremor.hollow.CarefulPull::onBreakSpeed);
+        game.addListener(tremor.hollow.CarefulPull::onPlayerTick);
+        // The membranes of flesh cut open with a blade (a mock, easy to remove with its package).
+        game.addListener(tremor.hollow.cut.Membranes::onLevelTick);
+        game.addListener(tremor.hollow.cut.Membranes::onServerStopping);
         // The Awakening (SPEC 9, stage 4b). Its tick comes after TremorManager's: it sees the stage of this tick.
         game.addListener(AwakeningManager::onLevelTick);
         game.addListener(AwakeningManager::onLevelUnload);
@@ -189,6 +256,8 @@ public final class Tremor {
         HollowManager.addEndListener(Outcomes::onHollowEnded);
         HollowManager.addEndListener(AwakeningManager::onHollowEnded);
         HollowManager.addEndListener(HollowLevels::onHollowEnded);
+        // What a death in the trial leaves in the world: the pool, the lair, the way back.
+        tremor.lair.Lairs.register(game);
 
         if (FMLEnvironment.dist == Dist.CLIENT) {
             TremorClient.init(modBus);

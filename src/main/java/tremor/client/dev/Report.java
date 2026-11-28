@@ -28,7 +28,8 @@ import tremor.Tremor;
  */
 final class Report {
     static final String CSV_HEADER = "label,ticks,frames,seconds,avg_fps,mean_ms,p50_ms,p95_ms,p99_ms,max_ms,"
-            + "renderer_frames,renderer_avg_ms,renderer_avg_copies,renderer_avg_vertices";
+            + "renderer_frames,renderer_avg_ms,renderer_avg_copies,renderer_avg_vertices,server_ticks,server_mean_ms,"
+            + "server_max_ms";
     static final String LATEST = "latest.txt";
     private static final long LOCK_TIMEOUT_MS = 2000;
 

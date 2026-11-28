@@ -1,0 +1,33 @@
+# Nothing of the trial's furniture in the pack: two whole pilot runs on normal (seeds 1 and 2) from the hole to the cave and home, then the pack is checked for a lantern.
+render 6
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd tremor depth pilot
+log --- proof fast normal seed 1
+cmd difficulty normal
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 120
+cmd execute if items entity @s container.* minecraft:lantern run say LANTERN in the pack after the run
+cmd execute if items entity @s weapon.offhand minecraft:lantern run say LANTERN in the off hand after the run
+wait 100
+log --- proof fast normal seed 2
+cmd difficulty normal
+cmd clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 120
+cmd execute if items entity @s container.* minecraft:lantern run say LANTERN in the pack after the run
+cmd execute if items entity @s weapon.offhand minecraft:lantern run say LANTERN in the off hand after the run
+wait 100

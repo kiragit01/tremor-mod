@@ -1,0 +1,33 @@
+# A lair in the world (proto/worldlair): one of its sleepers seen low from the side over two of its breaths (s*, a
+# frame every 8 ticks), with night vision; the lair made as in worldlair-place.txt.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=worldlair-sleeper.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd fill 540 60 540 660 69 660 minecraft:stone
+cmd fill 540 70 540 660 79 660 minecraft:stone
+cmd fill 540 80 540 660 89 660 minecraft:stone
+cmd fill 540 90 540 660 99 660 minecraft:stone
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+wait 20
+cmd tremor worldlair make 600 75 600 7
+cmd kill @e[type=item]
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go sleeper
+hud off
+wait 60
+cmd tremor worldlair list
+screenshot s_side
+every 8 s
+wait 150
+every 0 s

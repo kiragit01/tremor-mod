@@ -1,0 +1,188 @@
+# The home lair's heaps as they come at each stage (proto/lairheap): the owner (2026-11-20) saw them spawn abruptly.
+# On a flat meadow a lair is made and grown through its four stages, no tremors: stage 1's heave and stage 2's crater
+# and heaps filmed from above (o_*, the heaps' displays glowing red), stage 3's from 8 blocks at eye level (b_*), stage
+# 4's measured (bench rise, tick query) with nobody filming. NoAI cows stand on the ring of stage 4's heaps: none may
+# end in a block (BURIED said by one that does).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairheap-film.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 560 560 640 640
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 570 90 570 630 99 630 minecraft:dirt
+cmd fill 570 100 570 630 100 630 minecraft:grass_block
+cmd fill 570 101 570 630 120 630 minecraft:air
+config lair.tremors 0
+config lair.bigMass 0
+cmd team add heap
+cmd team modify heap color red
+cmd summon minecraft:cow 611.0 101 600.5 {NoAI:1b}
+cmd summon minecraft:cow 590.0 101 600.5 {NoAI:1b}
+cmd summon minecraft:cow 600.5 101 611.0 {NoAI:1b}
+cmd summon minecraft:cow 600.5 101 590.0 {NoAI:1b}
+cmd summon minecraft:cow 608.0 101 608.0 {NoAI:1b}
+cmd summon minecraft:cow 593.0 101 593.0 {NoAI:1b}
+cmd summon minecraft:cow 608.0 101 593.0 {NoAI:1b}
+cmd summon minecraft:cow 593.0 101 608.0 {NoAI:1b}
+cmd tp @s 600.5 101 600.5
+cmd tremor lair make 7
+wait 20
+hud off
+log --- stage 1 and 2 from above, the displays glowing
+cmd tp @s 600.5 119 611.5 180 64
+wait 40
+every 1 o_
+cmd tremor lair grow
+wait 2
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 60
+cmd tremor lair grow
+waitfor 1200 lair: DUG 2
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 4
+cmd execute as @e[type=minecraft:block_display] run team join heap @s
+cmd execute as @e[type=minecraft:block_display] run data merge entity @s {Glowing:1b}
+wait 60
+every 0 o_
+cmd tremor lair list
+log --- stage 3 from 8 blocks at eye level
+cmd tp @s 604.5 101 616.5 166 8
+wait 60
+cmd tick query
+every 1 b_
+cmd tremor lair grow
+waitfor 1200 lair: DUG 3
+wait 150
+every 0 b_
+cmd tick query
+cmd tremor lair list
+log --- stage 4 measured
+cmd tp @s 604.5 101 622.5 170 8
+wait 60
+cmd tremor lair grow
+waitfor 1200 lair: DUG 4
+cmd tick query
+bench rise 90
+cmd tick query
+wait 60
+cmd tick query
+cmd tremor lair list
+cmd execute as @e[type=minecraft:cow] at @s unless block ~ ~ ~ #minecraft:replaceable unless block ~ ~ ~ minecraft:air run say BURIED
+cmd execute as @e[type=minecraft:cow] at @s run say standing
+cmd execute as @e[type=minecraft:block_display] run say display left
+screenshot end_eye
+cmd tp @s 600.5 119 611.5 180 64
+wait 40
+screenshot end_above
+quit

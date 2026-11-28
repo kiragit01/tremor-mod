@@ -1,0 +1,16 @@
+{
+  "type": "tremor:depth",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "tremor:depth",
+      "features": false,
+      "lakes": false,
+      "layers": [
+        { "block": "minecraft:bedrock", "height": 1 },
+        { "block": "minecraft:water", "height": 199 }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

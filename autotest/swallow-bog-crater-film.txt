@@ -1,0 +1,500 @@
+# The edge escape's return out of the bog with the default crater radius (12): the crater opens at the swallow point,
+# the player comes out at a safe spot outside it, into a pit and a puddle of the bog there. From in front (third person,
+# 12 blocks away, without the Darkness) and from the eyes; at the end a look down at the crater and the exit from high
+# above. Frames <pass>_<n>.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=swallow-bog-crater-film.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 201.0 -884.5 180 10
+wait 40
+waitchunks
+cmd fill 240 194 -960 480 199 -840 minecraft:stone
+cmd fill 240 200 -960 480 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 480 240 -840 minecraft:air
+cmd fill 426 200 -960 426 199 -840 minecraft:stone
+cmd fill 426 200 -960 426 200 -840 minecraft:grass_block
+cmd fill 427 200 -960 427 199 -840 minecraft:stone
+cmd fill 427 200 -960 427 200 -840 minecraft:grass_block
+cmd fill 428 200 -960 428 199 -840 minecraft:stone
+cmd fill 428 200 -960 428 200 -840 minecraft:grass_block
+cmd fill 429 200 -960 429 200 -840 minecraft:stone
+cmd fill 429 201 -960 429 201 -840 minecraft:grass_block
+cmd fill 430 200 -960 430 200 -840 minecraft:stone
+cmd fill 430 201 -960 430 201 -840 minecraft:grass_block
+cmd fill 431 200 -960 431 200 -840 minecraft:stone
+cmd fill 431 201 -960 431 201 -840 minecraft:grass_block
+cmd fill 432 200 -960 432 201 -840 minecraft:stone
+cmd fill 432 202 -960 432 202 -840 minecraft:grass_block
+cmd fill 433 200 -960 433 201 -840 minecraft:stone
+cmd fill 433 202 -960 433 202 -840 minecraft:grass_block
+cmd fill 434 200 -960 434 201 -840 minecraft:stone
+cmd fill 434 202 -960 434 202 -840 minecraft:grass_block
+cmd fill 435 200 -960 435 202 -840 minecraft:stone
+cmd fill 435 203 -960 435 203 -840 minecraft:grass_block
+cmd fill 436 200 -960 436 202 -840 minecraft:stone
+cmd fill 436 203 -960 436 203 -840 minecraft:grass_block
+cmd fill 437 200 -960 437 202 -840 minecraft:stone
+cmd fill 437 203 -960 437 203 -840 minecraft:grass_block
+cmd fill 438 200 -960 438 203 -840 minecraft:stone
+cmd fill 438 204 -960 438 204 -840 minecraft:grass_block
+cmd fill 439 200 -960 439 203 -840 minecraft:stone
+cmd fill 439 204 -960 439 204 -840 minecraft:grass_block
+cmd fill 440 200 -960 440 203 -840 minecraft:stone
+cmd fill 440 204 -960 440 204 -840 minecraft:grass_block
+cmd fill 441 200 -960 441 204 -840 minecraft:stone
+cmd fill 441 205 -960 441 205 -840 minecraft:grass_block
+cmd fill 442 200 -960 442 204 -840 minecraft:stone
+cmd fill 442 205 -960 442 205 -840 minecraft:grass_block
+cmd fill 443 200 -960 443 204 -840 minecraft:stone
+cmd fill 443 205 -960 443 205 -840 minecraft:grass_block
+cmd fill 444 200 -960 444 205 -840 minecraft:stone
+cmd fill 444 206 -960 444 206 -840 minecraft:grass_block
+cmd fill 445 200 -960 445 205 -840 minecraft:stone
+cmd fill 445 206 -960 445 206 -840 minecraft:grass_block
+cmd fill 446 200 -960 446 205 -840 minecraft:stone
+cmd fill 446 206 -960 446 206 -840 minecraft:grass_block
+cmd fill 447 200 -960 447 206 -840 minecraft:stone
+cmd fill 447 207 -960 447 207 -840 minecraft:grass_block
+cmd fill 448 200 -960 448 206 -840 minecraft:stone
+cmd fill 448 207 -960 448 207 -840 minecraft:grass_block
+cmd fill 449 200 -960 449 206 -840 minecraft:stone
+cmd fill 449 207 -960 449 207 -840 minecraft:grass_block
+cmd fill 450 200 -960 450 207 -840 minecraft:stone
+cmd fill 450 208 -960 450 208 -840 minecraft:grass_block
+cmd fill 451 200 -960 451 207 -840 minecraft:stone
+cmd fill 451 208 -960 451 208 -840 minecraft:grass_block
+cmd fill 452 200 -960 452 207 -840 minecraft:stone
+cmd fill 452 208 -960 452 208 -840 minecraft:grass_block
+cmd fill 453 200 -960 453 208 -840 minecraft:stone
+cmd fill 453 209 -960 453 209 -840 minecraft:grass_block
+cmd fill 454 200 -960 454 208 -840 minecraft:stone
+cmd fill 454 209 -960 454 209 -840 minecraft:grass_block
+cmd fill 455 200 -960 455 209 -840 minecraft:stone
+cmd fill 455 210 -960 455 210 -840 minecraft:grass_block
+cmd fill 456 200 -960 456 209 -840 minecraft:stone
+cmd fill 456 210 -960 456 210 -840 minecraft:grass_block
+cmd fill 457 200 -960 457 209 -840 minecraft:stone
+cmd fill 457 210 -960 457 210 -840 minecraft:grass_block
+cmd fill 458 200 -960 458 209 -840 minecraft:stone
+cmd fill 458 210 -960 458 210 -840 minecraft:grass_block
+cmd fill 459 200 -960 459 209 -840 minecraft:stone
+cmd fill 459 210 -960 459 210 -840 minecraft:grass_block
+cmd fill 460 200 -960 460 209 -840 minecraft:stone
+cmd fill 460 210 -960 460 210 -840 minecraft:grass_block
+cmd fill 461 200 -960 461 209 -840 minecraft:stone
+cmd fill 461 210 -960 461 210 -840 minecraft:grass_block
+cmd fill 462 200 -960 462 209 -840 minecraft:stone
+cmd fill 462 210 -960 462 210 -840 minecraft:grass_block
+cmd fill 463 200 -960 463 209 -840 minecraft:stone
+cmd fill 463 210 -960 463 210 -840 minecraft:grass_block
+cmd fill 464 200 -960 464 209 -840 minecraft:stone
+cmd fill 464 210 -960 464 210 -840 minecraft:grass_block
+cmd fill 465 200 -960 465 209 -840 minecraft:stone
+cmd fill 465 210 -960 465 210 -840 minecraft:grass_block
+cmd fill 466 200 -960 466 209 -840 minecraft:stone
+cmd fill 466 210 -960 466 210 -840 minecraft:grass_block
+cmd fill 467 200 -960 467 209 -840 minecraft:stone
+cmd fill 467 210 -960 467 210 -840 minecraft:grass_block
+cmd fill 468 200 -960 468 209 -840 minecraft:stone
+cmd fill 468 210 -960 468 210 -840 minecraft:grass_block
+cmd fill 469 200 -960 469 209 -840 minecraft:stone
+cmd fill 469 210 -960 469 210 -840 minecraft:grass_block
+cmd fill 470 200 -960 470 209 -840 minecraft:stone
+cmd fill 470 210 -960 470 210 -840 minecraft:grass_block
+cmd fill 471 200 -960 471 209 -840 minecraft:stone
+cmd fill 471 210 -960 471 210 -840 minecraft:grass_block
+cmd fill 472 200 -960 472 209 -840 minecraft:stone
+cmd fill 472 210 -960 472 210 -840 minecraft:grass_block
+cmd fill 473 200 -960 473 209 -840 minecraft:stone
+cmd fill 473 210 -960 473 210 -840 minecraft:grass_block
+cmd fill 474 200 -960 474 209 -840 minecraft:stone
+cmd fill 474 210 -960 474 210 -840 minecraft:grass_block
+cmd fill 475 200 -960 475 209 -840 minecraft:stone
+cmd fill 475 210 -960 475 210 -840 minecraft:grass_block
+cmd fill 476 200 -960 476 209 -840 minecraft:stone
+cmd fill 476 210 -960 476 210 -840 minecraft:grass_block
+cmd fill 477 200 -960 477 209 -840 minecraft:stone
+cmd fill 477 210 -960 477 210 -840 minecraft:grass_block
+cmd fill 478 200 -960 478 209 -840 minecraft:stone
+cmd fill 478 210 -960 478 210 -840 minecraft:grass_block
+cmd fill 479 200 -960 479 209 -840 minecraft:stone
+cmd fill 479 210 -960 479 210 -840 minecraft:grass_block
+cmd fill 480 200 -960 480 209 -840 minecraft:stone
+cmd fill 480 210 -960 480 210 -840 minecraft:grass_block
+config ambush.enabled false
+config awakening.lethal false
+hud off
+cmd tremor swallow look bog
+cmd tremor swallow inside eaten
+log --- crater_f
+cmd tremor swallow dark off
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -884.5 180 -15
+view front 12
+wait 30
+cmd tremor awaken
+cmd tremor awaken swallow
+wait 120
+cmd tick rate 20
+wait 200
+cmd tremor hollow outcome edge
+wait 100
+cmd tick rate 5
+screenshot crater_f_000
+screenshot crater_f_001
+screenshot crater_f_002
+screenshot crater_f_003
+screenshot crater_f_004
+screenshot crater_f_005
+screenshot crater_f_006
+screenshot crater_f_007
+screenshot crater_f_008
+screenshot crater_f_009
+screenshot crater_f_010
+screenshot crater_f_011
+screenshot crater_f_012
+screenshot crater_f_013
+screenshot crater_f_014
+screenshot crater_f_015
+screenshot crater_f_016
+screenshot crater_f_017
+screenshot crater_f_018
+screenshot crater_f_019
+screenshot crater_f_020
+screenshot crater_f_021
+screenshot crater_f_022
+screenshot crater_f_023
+screenshot crater_f_024
+screenshot crater_f_025
+screenshot crater_f_026
+screenshot crater_f_027
+screenshot crater_f_028
+screenshot crater_f_029
+screenshot crater_f_030
+screenshot crater_f_031
+screenshot crater_f_032
+screenshot crater_f_033
+screenshot crater_f_034
+screenshot crater_f_035
+screenshot crater_f_036
+screenshot crater_f_037
+screenshot crater_f_038
+screenshot crater_f_039
+screenshot crater_f_040
+screenshot crater_f_041
+screenshot crater_f_042
+screenshot crater_f_043
+screenshot crater_f_044
+screenshot crater_f_045
+screenshot crater_f_046
+screenshot crater_f_047
+screenshot crater_f_048
+screenshot crater_f_049
+screenshot crater_f_050
+screenshot crater_f_051
+screenshot crater_f_052
+screenshot crater_f_053
+screenshot crater_f_054
+screenshot crater_f_055
+screenshot crater_f_056
+screenshot crater_f_057
+screenshot crater_f_058
+screenshot crater_f_059
+screenshot crater_f_060
+screenshot crater_f_061
+screenshot crater_f_062
+screenshot crater_f_063
+screenshot crater_f_064
+screenshot crater_f_065
+screenshot crater_f_066
+screenshot crater_f_067
+screenshot crater_f_068
+screenshot crater_f_069
+screenshot crater_f_070
+screenshot crater_f_071
+screenshot crater_f_072
+screenshot crater_f_073
+screenshot crater_f_074
+screenshot crater_f_075
+screenshot crater_f_076
+screenshot crater_f_077
+screenshot crater_f_078
+screenshot crater_f_079
+screenshot crater_f_080
+screenshot crater_f_081
+screenshot crater_f_082
+screenshot crater_f_083
+screenshot crater_f_084
+screenshot crater_f_085
+screenshot crater_f_086
+screenshot crater_f_087
+screenshot crater_f_088
+screenshot crater_f_089
+screenshot crater_f_090
+screenshot crater_f_091
+screenshot crater_f_092
+screenshot crater_f_093
+screenshot crater_f_094
+screenshot crater_f_095
+screenshot crater_f_096
+screenshot crater_f_097
+screenshot crater_f_098
+screenshot crater_f_099
+screenshot crater_f_100
+screenshot crater_f_101
+screenshot crater_f_102
+screenshot crater_f_103
+screenshot crater_f_104
+screenshot crater_f_105
+screenshot crater_f_106
+screenshot crater_f_107
+screenshot crater_f_108
+screenshot crater_f_109
+screenshot crater_f_110
+screenshot crater_f_111
+screenshot crater_f_112
+screenshot crater_f_113
+screenshot crater_f_114
+screenshot crater_f_115
+screenshot crater_f_116
+screenshot crater_f_117
+screenshot crater_f_118
+screenshot crater_f_119
+screenshot crater_f_120
+screenshot crater_f_121
+screenshot crater_f_122
+screenshot crater_f_123
+screenshot crater_f_124
+screenshot crater_f_125
+screenshot crater_f_126
+screenshot crater_f_127
+screenshot crater_f_128
+screenshot crater_f_129
+screenshot crater_f_130
+screenshot crater_f_131
+screenshot crater_f_132
+screenshot crater_f_133
+screenshot crater_f_134
+screenshot crater_f_135
+screenshot crater_f_136
+screenshot crater_f_137
+screenshot crater_f_138
+screenshot crater_f_139
+screenshot crater_f_140
+screenshot crater_f_141
+screenshot crater_f_142
+screenshot crater_f_143
+screenshot crater_f_144
+screenshot crater_f_145
+screenshot crater_f_146
+screenshot crater_f_147
+screenshot crater_f_148
+screenshot crater_f_149
+screenshot crater_f_150
+screenshot crater_f_151
+screenshot crater_f_152
+screenshot crater_f_153
+screenshot crater_f_154
+screenshot crater_f_155
+screenshot crater_f_156
+screenshot crater_f_157
+screenshot crater_f_158
+screenshot crater_f_159
+cmd tick rate 20
+view first
+cmd gamemode spectator
+cmd tremor hollow leave
+cmd tremor awaken stop
+wait 120
+log --- crater_ed
+cmd tremor swallow dark on
+cmd gamemode survival
+cmd tp @s 260.5 201.0 -930.5 180 10
+view first
+wait 30
+cmd tremor awaken
+cmd tremor awaken swallow
+wait 120
+cmd tick rate 20
+wait 200
+cmd tremor hollow outcome edge
+wait 100
+cmd tick rate 5
+screenshot crater_ed_000
+screenshot crater_ed_001
+screenshot crater_ed_002
+screenshot crater_ed_003
+screenshot crater_ed_004
+screenshot crater_ed_005
+screenshot crater_ed_006
+screenshot crater_ed_007
+screenshot crater_ed_008
+screenshot crater_ed_009
+screenshot crater_ed_010
+screenshot crater_ed_011
+screenshot crater_ed_012
+screenshot crater_ed_013
+screenshot crater_ed_014
+screenshot crater_ed_015
+screenshot crater_ed_016
+screenshot crater_ed_017
+screenshot crater_ed_018
+screenshot crater_ed_019
+screenshot crater_ed_020
+screenshot crater_ed_021
+screenshot crater_ed_022
+screenshot crater_ed_023
+screenshot crater_ed_024
+screenshot crater_ed_025
+screenshot crater_ed_026
+screenshot crater_ed_027
+screenshot crater_ed_028
+screenshot crater_ed_029
+screenshot crater_ed_030
+screenshot crater_ed_031
+screenshot crater_ed_032
+screenshot crater_ed_033
+screenshot crater_ed_034
+screenshot crater_ed_035
+screenshot crater_ed_036
+screenshot crater_ed_037
+screenshot crater_ed_038
+screenshot crater_ed_039
+screenshot crater_ed_040
+screenshot crater_ed_041
+screenshot crater_ed_042
+screenshot crater_ed_043
+screenshot crater_ed_044
+screenshot crater_ed_045
+screenshot crater_ed_046
+screenshot crater_ed_047
+screenshot crater_ed_048
+screenshot crater_ed_049
+screenshot crater_ed_050
+screenshot crater_ed_051
+screenshot crater_ed_052
+screenshot crater_ed_053
+screenshot crater_ed_054
+screenshot crater_ed_055
+screenshot crater_ed_056
+screenshot crater_ed_057
+screenshot crater_ed_058
+screenshot crater_ed_059
+screenshot crater_ed_060
+screenshot crater_ed_061
+screenshot crater_ed_062
+screenshot crater_ed_063
+screenshot crater_ed_064
+screenshot crater_ed_065
+screenshot crater_ed_066
+screenshot crater_ed_067
+screenshot crater_ed_068
+screenshot crater_ed_069
+screenshot crater_ed_070
+screenshot crater_ed_071
+screenshot crater_ed_072
+screenshot crater_ed_073
+screenshot crater_ed_074
+screenshot crater_ed_075
+screenshot crater_ed_076
+screenshot crater_ed_077
+screenshot crater_ed_078
+screenshot crater_ed_079
+screenshot crater_ed_080
+screenshot crater_ed_081
+screenshot crater_ed_082
+screenshot crater_ed_083
+screenshot crater_ed_084
+screenshot crater_ed_085
+screenshot crater_ed_086
+screenshot crater_ed_087
+screenshot crater_ed_088
+screenshot crater_ed_089
+screenshot crater_ed_090
+screenshot crater_ed_091
+screenshot crater_ed_092
+screenshot crater_ed_093
+screenshot crater_ed_094
+screenshot crater_ed_095
+screenshot crater_ed_096
+screenshot crater_ed_097
+screenshot crater_ed_098
+screenshot crater_ed_099
+screenshot crater_ed_100
+screenshot crater_ed_101
+screenshot crater_ed_102
+screenshot crater_ed_103
+screenshot crater_ed_104
+screenshot crater_ed_105
+screenshot crater_ed_106
+screenshot crater_ed_107
+screenshot crater_ed_108
+screenshot crater_ed_109
+screenshot crater_ed_110
+screenshot crater_ed_111
+screenshot crater_ed_112
+screenshot crater_ed_113
+screenshot crater_ed_114
+screenshot crater_ed_115
+screenshot crater_ed_116
+screenshot crater_ed_117
+screenshot crater_ed_118
+screenshot crater_ed_119
+screenshot crater_ed_120
+screenshot crater_ed_121
+screenshot crater_ed_122
+screenshot crater_ed_123
+screenshot crater_ed_124
+screenshot crater_ed_125
+screenshot crater_ed_126
+screenshot crater_ed_127
+screenshot crater_ed_128
+screenshot crater_ed_129
+screenshot crater_ed_130
+screenshot crater_ed_131
+screenshot crater_ed_132
+screenshot crater_ed_133
+screenshot crater_ed_134
+screenshot crater_ed_135
+screenshot crater_ed_136
+screenshot crater_ed_137
+screenshot crater_ed_138
+screenshot crater_ed_139
+screenshot crater_ed_140
+screenshot crater_ed_141
+screenshot crater_ed_142
+screenshot crater_ed_143
+screenshot crater_ed_144
+screenshot crater_ed_145
+screenshot crater_ed_146
+screenshot crater_ed_147
+screenshot crater_ed_148
+screenshot crater_ed_149
+screenshot crater_ed_150
+screenshot crater_ed_151
+screenshot crater_ed_152
+screenshot crater_ed_153
+screenshot crater_ed_154
+screenshot crater_ed_155
+screenshot crater_ed_156
+screenshot crater_ed_157
+screenshot crater_ed_158
+screenshot crater_ed_159
+cmd tick rate 20
+view first
+cmd gamemode spectator
+cmd tremor hollow leave
+cmd tremor awaken stop
+wait 120
+log --- crater_top
+cmd gamemode spectator
+cmd tp @s 300.5 240 -884.5 180 90
+wait 40
+screenshot crater_top_000
+cmd tremor swallow look plain
+quit

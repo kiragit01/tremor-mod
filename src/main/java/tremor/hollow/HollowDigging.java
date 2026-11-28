@@ -14,7 +14,7 @@ import tremor.config.TremorConfig;
  * packs know it, where they drop the fog of {@code tremor.client.hollow.HollowFog}), and
  * the ground of the hollow resists the pickaxe (SPEC 9: the hollow is the entity's body, not a place to dig out of):
  * in the hollow dimension a survival or adventure player breaks every block {@code hollow.level.digFactor} times as
- * fast as elsewhere, the node excepted. No effect is put on the player: the blocks are only slow to give. Runs on both
+ * fast as elsewhere, the node and a cache excepted. No effect is put on the player: the blocks are only slow to give. Runs on both
  * sides (the client predicts the breaking from the same speed). Registered by {@link tremor.Tremor}.
  */
 public final class HollowDigging {
@@ -56,17 +56,22 @@ public final class HollowDigging {
     /** On the way out of the hollow the blindness it gave goes at once (the way out is to be seen). */
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
         Player player = event.getEntity();
-        var blind = player.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
-        if (event.getFrom() == HollowDimension.KEY && blind != null && blind.getDuration() <= BLIND_TICKS
-                && blind.isAmbient()) {
+        if (event.getFrom() == HollowDimension.KEY && ownBlindness(player)) {
             player.removeEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
         }
+    }
+
+    /** Whether {@code player}'s blindness is the one the hollow gives (ambient, short), not one of another source. */
+    public static boolean ownBlindness(Player player) {
+        var blind = player.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
+        return blind != null && blind.getDuration() <= BLIND_TICKS && blind.isAmbient();
     }
 
     public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
         Player player = event.getEntity();
         if (player.isCreative() || player.isSpectator() || !HollowDimension.is(player.level())
-                || event.getState().is(TremorBlocks.HEART_NODE.get())) {
+                || event.getState().is(TremorBlocks.HEART_NODE.get())
+                || event.getState().is(TremorBlocks.RUBBLE_CACHE.get())) { // a cache is there to be broken open
             return;
         }
         event.setNewSpeed(event.getNewSpeed() * TremorConfig.COMMON.hollow.level.digFactor.get().floatValue());

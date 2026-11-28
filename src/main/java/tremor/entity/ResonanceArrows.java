@@ -33,7 +33,9 @@ import tremor.network.TremorNetwork;
  * {@link tremor.item.ResonanceArrowItem}). Flying, one rings: small rings of light around it. Where it strikes it bursts
  * into a pulse, a small ring of copies running out over the surface it struck, and is gone: every listener's signal within {@value #SIGNAL_RADIUS} blocks is soaked up (the user: a
  * running signal is too small to hit, the pulse has a reach), every listener and stalactite crawler within
- * {@value #CREATURE_RADIUS} dissolves (bigger and still, a smaller reach). One that struck a block and none of them
+ * {@value #CREATURE_RADIUS} dissolves (bigger and still, a smaller reach), every small one of a lair within
+ * {@value tremor.lair.MiniTremor#RESONANCE_REACH} bursts, under the ground too (the owner: an area strike that kills
+ * several at once; {@link tremor.lair.MiniTremor#resonate}). One that struck a block and none of them
  * rings through the ground there, {@value #LOUDNESS} loud: it may bring the tremor (a miss is a risk, or a lure). The
  * tremor itself it does not touch.
  */
@@ -105,7 +107,8 @@ public final class ResonanceArrows {
         net.minecraft.world.phys.Vec3 at = hit.getLocation();
         Vec3 where = new Vec3(at.x, at.y, at.z);
         boolean struck = Listeners.resonate(level, where, SIGNAL_RADIUS, CREATURE_RADIUS)
-                | StalactiteCrawlers.resonate(level, where, CREATURE_RADIUS);
+                | StalactiteCrawlers.resonate(level, where, CREATURE_RADIUS)
+                | tremor.lair.MiniTremor.resonate(level, at);
         // The pulse runs out over the surface struck as a small ring of copies (the user), not of light.
         if (hit instanceof BlockHitResult block && hit.getType() == HitResult.Type.BLOCK) {
             net.minecraft.core.BlockPos b = block.getBlockPos();
@@ -178,17 +181,29 @@ public final class ResonanceArrows {
         final int lasts;
         int ticks;
 
-        Pulse(Vec3 center, Vec3 normal) {
-            this.instance = MinorIds.nextPulse();
+        Pulse(Vec3 center, Vec3 normal, boolean call) {
+            this.instance = call ? MinorIds.nextCall() : MinorIds.nextPulse();
             this.center = center;
             this.normal = normal;
-            this.lasts = PULSE_TICKS;
+            this.lasts = call ? (int) Math.ceil(tremor.core.shape.RippleParams.call().duration() * 20) : PULSE_TICKS;
         }
     }
 
-    /** A pulse at the voxel {@code center} of the surface struck, its face {@code normal}. */
-    static void pulse(ServerLevel level, Vec3 center, Vec3 normal) {
-        Pulse p = new Pulse(center, normal);
+    /**
+     * A pulse at the voxel {@code center} of the surface struck, its face {@code normal}; also the ground trembling
+     * under a player at a sign of the young tremor ({@code tremor.spawn.NaturalSpawner}).
+     */
+    public static void pulse(ServerLevel level, Vec3 center, Vec3 normal) {
+        pulse(level, center, normal, false);
+    }
+
+    /** The wide slow ring of a tremor's call ({@link Summons}) from {@code center}, as a pulse is sent. */
+    static void callRing(ServerLevel level, Vec3 center, Vec3 normal) {
+        pulse(level, center, normal, true);
+    }
+
+    private static void pulse(ServerLevel level, Vec3 center, Vec3 normal, boolean call) {
+        Pulse p = new Pulse(center, normal, call);
         PULSES.computeIfAbsent(level, l -> new java.util.ArrayList<>()).add(p);
         sendPulse(level, p, true);
     }

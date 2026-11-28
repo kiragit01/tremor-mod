@@ -109,6 +109,10 @@ public final class HollowEvent {
      * ({@link BlockPos#asLong}), with the block placed there.
      */
     private final Long2ObjectOpenHashMap<Block> placed = new Long2ObjectOpenHashMap<>();
+    /** Hearts of its level (1 to 3: the mass of the tremor that took the player), all to be broken to win. */
+    private int hearts = 1;
+    /** Hearts broken so far (the level's own record is runtime; this one is told by it, and saved). */
+    private int heartsBroken;
 
     // Progress of the running phase; not saved.
     long phaseStartTick;
@@ -307,6 +311,28 @@ public final class HollowEvent {
         placed.clear();
     }
 
+    /** Hearts of the level, 1 to 3 ({@link HollowManager#enter}). */
+    public int hearts() {
+        return hearts;
+    }
+
+    void setHearts(int hearts) {
+        this.hearts = Math.max(1, Math.min(MAX_HEARTS, hearts));
+    }
+
+    /** Most hearts a hollow has. */
+    public static final int MAX_HEARTS = tremor.hollow.level.HeartClock.MAX_HEARTS;
+
+    /** Hearts broken so far. */
+    public int heartsBroken() {
+        return heartsBroken;
+    }
+
+    /** The level says one more heart is broken ({@link HollowManager#heartBroken}). */
+    void heartBroken() {
+        heartsBroken++;
+    }
+
     /** Why the player part ended, once the event is {@link Phase#CLEARING}; null before. */
     public End end() {
         return end;
@@ -330,6 +356,8 @@ public final class HollowEvent {
         tag.putInt("offsetZ", offsetZ);
         tag.putLong("created", createdGameTime);
         tag.putString("phase", phase.name());
+        tag.putInt("hearts", hearts);
+        tag.putInt("heartsBroken", heartsBroken);
         if (end != null) {
             tag.putString("end", end.name());
         }
@@ -363,6 +391,8 @@ public final class HollowEvent {
                 Origin.load(tag.getCompound("origin")), tag.getInt("slot"),
                 new HollowBox(b[0], b[1], b[2], b[3], b[4], b[5]), tag.getInt("offsetX"), tag.getInt("offsetZ"),
                 tag.getLong("created"), Phase.valueOf(tag.getString("phase")));
+        event.setHearts(tag.contains("hearts", Tag.TAG_INT) ? tag.getInt("hearts") : 1);
+        event.heartsBroken = tag.getInt("heartsBroken");
         if (tag.contains("exit", Tag.TAG_COMPOUND)) {
             event.exit = Origin.load(tag.getCompound("exit"));
         }

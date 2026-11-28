@@ -1,0 +1,92 @@
+# The wasteland's rules of 2026-11-17 (proto/wasteland3), one scene after another, each with its own log lines:
+# A. a pearl thrown onto the plain is eaten by a small hill (no teleport), and a thing dropped sinks into the ground
+#    and goes into the belly; B. one put past the ring's far side is taken by the oil once the ring has closed, lifted
+#    and moved meanwhile so the oil crawls after them; C. the sprint-jump autopilot's run, the gap each second in the
+#    'wasteland front' lines; D. a thing dropped in the Depth sinks into the dark water.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland3-check.txt -Ptremor_autotest_timeout=6000
+cmd tremor status on
+cmd gamerule sendCommandFeedback true
+render 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth autopilot off
+log --- A. a pearl and a dropped thing in the calm
+cmd tremor wasteland enter 7
+waitfor 300 wasteland: CALM
+wait 40
+cmd data get entity @s Pos
+cmd item replace entity @s weapon.mainhand with minecraft:ender_pearl 4
+hud off
+look 0 15
+wait 5
+hold use 1
+look 0 45
+every 2 pearl_
+wait 60
+every 0 -
+cmd data get entity @s Pos
+cmd item replace entity @s weapon.mainhand with minecraft:diamond 3
+look 0 50
+wait 5
+every 2 drop_
+hold drop 1
+wait 70
+every 0 -
+hud on
+cmd tremor belly list
+cmd tremor wasteland leave
+wait 60
+log --- B. past the ring's far side once the wave has begun
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd tremor wasteland enter 5
+waitfor 300 wasteland: CALM
+waitfor 900 wasteland: WAVE
+wait 20
+cmd tremor wasteland beyond
+look 0 60
+waitfor 1800 wasteland: BORDER
+cmd effect give @s minecraft:levitation 2 1 true
+screenshot border_start
+wait 10
+cmd tp @s ~10 ~ ~
+every 4 border_
+waitfor 400 wasteland: SINKING
+wait 40
+every 0 -
+cmd effect clear @s
+wait 100
+log --- C. the sprint-jump autopilot's run on normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect give @s minecraft:instant_health 1 10 true
+wait 20
+cmd tremor depth autopilot jump
+cmd tremor wasteland enter 3
+waitfor 300 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 120
+cmd tremor depth autopilot off
+log --- D. a thing dropped in the Depth
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 300 0 true
+cmd item replace entity @s weapon.mainhand with minecraft:gold_ingot 2
+look 0 30
+hud off
+wait 20
+every 3 deep_
+hold drop 1
+wait 90
+every 0 -
+hud on
+cmd tremor belly list
+wait 20
+quit

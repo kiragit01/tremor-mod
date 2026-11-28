@@ -1,0 +1,149 @@
+# The see-through patches in the Depth's creature (the owner, 2026-11-27, a shot under Complementary in creative: the
+# camera in front of him in the chase, the creature 10 to 14 blocks behind him with its maw open, the morning sun's
+# shafts in the water: only its pale teeth showed, the water seemed to show through the rest). Route seed 7 on normal,
+# visibility 48, eaten skin, the maw as teeth with the whirl inside (the default); the route laid west (the player faced
+# yaw 60 at the first frame), so the creature comes from the east, the sun's side, as his did; the player put under the
+# first shelter's throat (its pocket at -32 120 1) in creative, the creature set off: it comes and holds off beside the
+# throat's foot, some 15 blocks off him. Run plain and with the pack (-Ptremor_shaders=true). Frames:
+#   a000-a031  the camera four blocks in front of him (F5 twice), he facing west and looking down 20 (the camera east
+#              and up 20): the creature coming and holding off, a frame every eight ticks at /tick rate 5 (0.4 s)
+#   p0-p3      held off: the same at his pitch 0, 10, 20, 35; p4 from his eyes, looking at it
+#   t0-t4      the same five, the creature's copies tinted red and lit (film light 10), told from the water
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-holes.txt [-Ptremor_shaders=true]
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+hud off
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 60 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth seed 7
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+look 60 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+wait 40
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd gamemode creative
+cmd tp @s -32.0 112.5 1.0 90 20
+view front
+cmd tremor depth chase 0.00
+wait 40
+cmd tick rate 5
+screenshot a000
+wait 8
+screenshot a001
+wait 8
+screenshot a002
+wait 8
+screenshot a003
+wait 8
+screenshot a004
+wait 8
+screenshot a005
+wait 8
+screenshot a006
+wait 8
+screenshot a007
+wait 8
+screenshot a008
+wait 8
+screenshot a009
+wait 8
+screenshot a010
+wait 8
+screenshot a011
+wait 8
+screenshot a012
+wait 8
+screenshot a013
+wait 8
+screenshot a014
+wait 8
+screenshot a015
+wait 8
+screenshot a016
+wait 8
+screenshot a017
+wait 8
+screenshot a018
+wait 8
+screenshot a019
+wait 8
+screenshot a020
+wait 8
+screenshot a021
+wait 8
+screenshot a022
+wait 8
+screenshot a023
+wait 8
+screenshot a024
+wait 8
+screenshot a025
+wait 8
+screenshot a026
+wait 8
+screenshot a027
+wait 8
+screenshot a028
+wait 8
+screenshot a029
+wait 8
+screenshot a030
+wait 8
+screenshot a031
+wait 8
+cmd tick rate 20
+wait 20
+look 90 0
+wait 4
+screenshot p0
+look 90 10
+wait 4
+screenshot p1
+look 90 20
+wait 4
+screenshot p2
+look 90 35
+wait 4
+screenshot p3
+view first
+look -90 0
+wait 4
+screenshot p4
+view front
+cmd tremor depth film light 10
+tint on
+wait 4
+look 90 0
+wait 4
+screenshot t0
+look 90 10
+wait 4
+screenshot t1
+look 90 20
+wait 4
+screenshot t2
+look 90 35
+wait 4
+screenshot t3
+view first
+look -90 0
+wait 4
+screenshot t4
+view front
+tint off
+cmd tremor depth film light 0
+view first
+cmd tremor depth leave
+wait 40
+hud on
+quit

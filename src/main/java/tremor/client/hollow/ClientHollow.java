@@ -6,6 +6,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.event.TickEvent;
+import tremor.Tremor;
 import tremor.config.TremorConfig;
 import tremor.core.shape.HollowShape;
 import tremor.hollow.HollowDimension;
@@ -36,6 +37,8 @@ public final class ClientHollow {
      * is queued a frame after it comes.
      */
     private static final int DRAWN_TICKS = 10;
+    /** Client ticks in this level of the hollow before the server was told it is drawn: a warning says what is missing. */
+    private static int waitedTicks;
 
     private ClientHollow() {
     }
@@ -70,29 +73,52 @@ public final class ClientHollow {
             return;
         }
         adopt(mc.level);
-        if (toldDrawn || mc.level == null || mc.player == null || !HollowDimension.is(mc.level)
-                || mc.screen instanceof ReceivingLevelScreen) {
+        if (toldDrawn || mc.level == null || mc.player == null || !HollowDimension.is(mc.level)) {
             return;
         }
         BlockPos feet = mc.player.blockPosition();
-        boolean drawn = (mc.level.isOutsideBuildHeight(feet) || mc.levelRenderer.isChunkCompiled(feet))
-                && mc.levelRenderer.hasRenderedAllChunks();
-        for (int dz = -1; dz <= 1 && drawn; dz++) {
-            for (int dx = -1; dx <= 1 && drawn; dx++) {
-                drawn = mc.level.getChunkSource().hasChunk((feet.getX() >> 4) + dx, (feet.getZ() >> 4) + dz);
+        boolean loading = mc.screen instanceof ReceivingLevelScreen;
+        boolean own = mc.level.isOutsideBuildHeight(feet) || mc.levelRenderer.isChunkCompiled(feet);
+        boolean idle = mc.levelRenderer.hasRenderedAllChunks();
+        int round = 0;
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                round += mc.level.getChunkSource().hasChunk((feet.getX() >> 4) + dx, (feet.getZ() >> 4) + dz) ? 1 : 0;
             }
         }
-        drawnTicks = drawn ? drawnTicks + 1 : 0;
+        if (++waitedTicks % 200 == 100) { // 5 s in, then every 10 s: the server waits 30 s at most
+            Tremor.LOGGER.warn("Hollow: not drawn {} s after the move in: loading screen {}, screen {}, own section at "
+                            + "{} {} (light {}), mesher {}, {} of 9 chunks round, {} visible sections meshed",
+                    waitedTicks / 20, loading ? "UP" : "gone", mc.screen == null ? "none"
+                            : mc.screen.getClass().getSimpleName(), feet.toShortString(), own ? "meshed" : "NOT MESHED",
+                    mc.level.getLightEngine().lightOnInSection(net.minecraft.core.SectionPos.of(feet)) ? "on" : "OFF",
+                    idle ? "idle" : "BUSY", round, mc.levelRenderer.countRenderedSections());
+        }
+        drawnTicks = HollowArrival.drawn(waitedTicks, loading, own, idle, round) ? drawnTicks + 1 : 0;
         if (drawnTicks < DRAWN_TICKS) {
             return;
         }
         toldDrawn = true;
+        if (loading || !own || !idle) {
+            Tremor.LOGGER.warn("Hollow: told the server the hollow is drawn {} s in, though the loading screen is {}, "
+                    + "own section {}, mesher {}", waitedTicks / 20, loading ? "up (closed now)" : "gone",
+                    own ? "meshed" : "not meshed", idle ? "idle" : "busy");
+        }
+        if (loading) {
+            mc.screen.onClose(); // as vanilla does once it gives up waiting, after 30 s
+        }
         TremorNetwork.sendToServer(TremorHollowDrawnPayload.INSTANCE);
     }
 
     public static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
         owner = null;
         forget();
+    }
+
+    /** Whether the server was told that the hollow is drawn round the player, this arrival ({@link #onClientTick}). */
+    static boolean toldDrawn() {
+        adopt(Minecraft.getInstance().level);
+        return toldDrawn;
     }
 
     /** The hollow the local player is in, or null. */
@@ -139,6 +165,7 @@ public final class ClientHollow {
         heardOf = false;
         toldDrawn = false;
         drawnTicks = 0;
+        waitedTicks = 0;
         widest = Double.NaN;
     }
 }

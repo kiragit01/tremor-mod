@@ -1,0 +1,52 @@
+{
+  "variants": {
+    "crack=0,kind=0": {
+      "model": "tremor:block/lair_grip_whole"
+    },
+    "crack=0,kind=1": {
+      "model": "tremor:block/lair_grip_whole"
+    },
+    "crack=0,kind=2": {
+      "model": "tremor:block/lair_grip_whole"
+    },
+    "crack=0,kind=3": {
+      "model": "tremor:block/lair_grip_whole"
+    },
+    "crack=1,kind=0": {
+      "model": "tremor:block/lair_grip_marked"
+    },
+    "crack=1,kind=1": {
+      "model": "tremor:block/lair_grip_marked"
+    },
+    "crack=1,kind=2": {
+      "model": "tremor:block/lair_grip_marked"
+    },
+    "crack=1,kind=3": {
+      "model": "tremor:block/lair_grip_marked"
+    },
+    "crack=2,kind=0": {
+      "model": "tremor:block/lair_grip_lit"
+    },
+    "crack=2,kind=1": {
+      "model": "tremor:block/lair_grip_lit"
+    },
+    "crack=2,kind=2": {
+      "model": "tremor:block/lair_grip_lit"
+    },
+    "crack=2,kind=3": {
+      "model": "tremor:block/lair_grip_lit"
+    },
+    "crack=3,kind=0": {
+      "model": "tremor:block/lair_grip_burst"
+    },
+    "crack=3,kind=1": {
+      "model": "tremor:block/lair_grip_burst"
+    },
+    "crack=3,kind=2": {
+      "model": "tremor:block/lair_grip_burst"
+    },
+    "crack=3,kind=3": {
+      "model": "tremor:block/lair_grip_burst"
+    }
+  }
+}

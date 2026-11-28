@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "": [
+      {"model": "tremor:block/oiled_stone"},
+      {"model": "tremor:block/oiled_stone", "y": 90},
+      {"model": "tremor:block/oiled_stone", "y": 180},
+      {"model": "tremor:block/oiled_stone", "y": 270}
+    ]
+  }
+}

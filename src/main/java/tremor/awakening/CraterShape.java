@@ -24,10 +24,13 @@ import java.util.SplittableRandom;
  * that would be wider than the rim is far takes the whole radius (a narrow, deep crater: a steep cone). The bottom and
  * the foot of the wall are covered by loose rubble ({@link #rubbleAt}: one or two layers, uneven).
  * <p>
+ * The ground caves in from the middle out: a column waits {@value #CENTRE_LEAD} of a layer for every block it lies from
+ * the middle, and 0 to {@value #JITTER} more at random ({@link #delayAt}), so no front of it is a straight line.
+ * <p>
  * The noise follows from the seed: the same seed gives the same crater. No column lies farther than {@link #reach}
  * from the centre on either axis.
  */
-public final class CraterShape {
+public final class CraterShape implements CraterRules.Shape {
     /** How far (relative to the radius) the rim lies nearer or farther, by direction, at most. */
     static final double RIM_ROUGHNESS = 0.25;
     /** Blocks the wall drops per block towards the middle, on average across it. */
@@ -60,9 +63,13 @@ public final class CraterShape {
     private static final double RUBBLE_FREQUENCY = 0.45;
     /** Above this rubble noise a column of the bottom gets a second layer. */
     private static final double SECOND_LAYER = 0.1;
+    /** Layers a column waits for every block it lies from the middle, and at most this many more at random. */
+    static final double CENTRE_LEAD = 0.25;
+    static final int JITTER = 3;
 
     private final int radius;
     private final int depth;
+    private final long seed;
     /** Offsets into the (unseeded, 256-periodic) noise, from the seed. */
     private final double rimX, rimZ, footX, footZ, rubbleX, rubbleZ, layer;
 
@@ -78,6 +85,7 @@ public final class CraterShape {
         }
         this.radius = radius;
         this.depth = depth;
+        this.seed = seed;
         SplittableRandom random = new SplittableRandom(seed);
         rimX = random.nextDouble(256);
         rimZ = random.nextDouble(256);
@@ -99,11 +107,13 @@ public final class CraterShape {
         return radius;
     }
 
+    @Override
     public int depth() {
         return depth;
     }
 
     /** No column lies farther than this from the centre on either axis (the rim at its farthest). */
+    @Override
     public int reach() {
         return reach(radius);
     }
@@ -118,6 +128,7 @@ public final class CraterShape {
      * rim, {@code depth} in the middle, never more): its lowest open block is that many blocks lower than the block the
      * player's feet were in.
      */
+    @Override
     public int depthAt(int dx, int dz) {
         if (dx == 0 && dz == 0) {
             return depth;
@@ -142,6 +153,7 @@ public final class CraterShape {
      * Layers of loose rubble on the column at {@code dx, dz} (0, 1 or 2): one or two on the bottom and up to
      * {@value #TALUS} blocks up the foot of the wall, uneven by noise; none elsewhere, nor outside the crater.
      */
+    @Override
     public int rubbleAt(int dx, int dz) {
         // Never so much that the column is less than the rim's drop deep.
         int room = depthAt(dx, dz) - Math.min(depth, RIM_DROP);
@@ -155,6 +167,28 @@ public final class CraterShape {
         double noise = PerlinNoise.noise(rubbleX + RUBBLE_FREQUENCY * dx, rubbleZ + RUBBLE_FREQUENCY * dz,
                 layer + 0.75);
         return Math.min(room, noise > SECOND_LAYER ? 2 : 1);
+    }
+
+    /** {@value #CENTRE_LEAD} of a layer for every block from the middle, and 0 to {@value #JITTER} at random. */
+    @Override
+    public int delayAt(int dx, int dz) {
+        return (int) Math.round(Math.sqrt(dx * dx + dz * dz) * CENTRE_LEAD) + jitter(seed, dx, dz);
+    }
+
+    /**
+     * 0 to {@value #JITTER} layers for the column {@code dx, dz}, by a hash of it and {@code seed}: no pattern from one to
+     * the next, so the ground caves in raggedly, and the step between two chunks dug a pass apart is lost in it.
+     */
+    static int jitter(long seed, int dx, int dz) {
+        long mix = seed ^ (dx * 0x9E3779B97F4A7C15L) ^ (dz * 0xC2B2AE3D27D4EB4FL);
+        mix = (mix ^ (mix >>> 31)) * 0xBF58476D1CE4E5B9L;
+        mix = (mix ^ (mix >>> 27)) * 0x94D049BB133111EBL;
+        return (int) ((mix ^ (mix >>> 31)) >>> 62);
+    }
+
+    @Override
+    public String toString() {
+        return "radius " + radius + ", depth " + depth;
     }
 
     /** Every column that goes down at all, the centre first and then outwards (the nearest first). */

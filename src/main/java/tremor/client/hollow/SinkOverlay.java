@@ -31,6 +31,8 @@ public final class SinkOverlay {
     private static final double BEYOND = 1.1;
     /** Opacity below which nothing is drawn (it would round to nothing). */
     private static final double INVISIBLE = 1 / 255.0;
+    /** How far the shade closes in on one whole sick with decompression (the sink it is drawn as). */
+    private static final double BENDS_SHADE = 0.7;
 
     private static final float[] COS = new float[SEGMENTS + 1];
     private static final float[] SIN = new float[SEGMENTS + 1];
@@ -50,10 +52,29 @@ public final class SinkOverlay {
     public static void onRegisterGuiOverlays(RegisterGuiOverlaysEvent event) {
         event.registerAbove(VanillaGuiOverlay.PORTAL.id(), ID.getPath(),
                 (gui, graphics, partialTick, width, height) -> render(graphics, partialTick));
+        event.registerAbove(ID, tremor.client.depth.BendsOverlay.ID.getPath(),
+                (gui, graphics, partialTick, width, height) -> tremor.client.depth.BendsOverlay.render(graphics,
+                        partialTick));
     }
 
     private static void render(GuiGraphics graphics, float partialTick) {
-        double sink = HollowSink.at(partialTick);
+        net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+        if (mc.player != null && mc.options.getCameraType().isFirstPerson()) {
+            // Going under a bog or coming out of it: black over everything as the eyes near its surface.
+            float pt = partialTick;
+            double black = HollowSink.black(net.minecraft.util.Mth.lerp(pt, mc.player.yo, mc.player.getY())
+                    + mc.player.getEyeHeight());
+            if (black > 0) {
+                graphics.fill(0, 0, graphics.guiWidth(), graphics.guiHeight(),
+                        (int) Math.round(255 * black) << 24);
+                if (black >= 1) {
+                    return;
+                }
+            }
+        }
+        // The same shade closes in on a swimmer sick with decompression in the Depth, never as far as a hole closing.
+        double sink = Math.max(HollowSink.at(partialTick),
+                BENDS_SHADE * tremor.client.depth.BendsOverlay.shown()); // eased: no jump at a shelter
         if (SinkCurve.edge(sink) < INVISIBLE) {
             return;
         }

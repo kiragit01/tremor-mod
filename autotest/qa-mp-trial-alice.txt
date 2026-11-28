@@ -1,0 +1,67 @@
+# Server QA, two players (tools/neo-server.sh + tools/neo-client.sh, qa-mp-trial-bob.txt beside it), Alice: the
+# shards' ritual by command on a field, the wasteland (runner autopilot), the Depth's first minute, out. Then she
+# stays on the field while Bob goes in. Chat marks (say MARK ...) keep Bob in step. Ambush and natural spawns are off
+# in the server's config (the client's config steps do not reach a dedicated server).
+cmd tremor status on
+render 10
+cmd gamemode creative
+waitchunks
+waitfor 12000 Bob joined the game
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty normal
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor depth quiet off
+cmd tremor depth autopilot run
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+hud on
+cmd say MARK field
+wait 100
+log --- Alice: /tremor ritual
+cmd say MARK ritual
+cmd tremor ritual
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+screenshot a10_taking
+waitfor 1200 wasteland: CALM
+cmd say MARK wasteland
+wait 40
+screenshot a20_wasteland
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+waitfor 600 depth: VOID
+cmd say MARK depth
+wait 100
+screenshot a30_depth
+wait 600
+screenshot a31_depth
+cmd tremor depth status
+cmd tremor depth leave
+wait 120
+cmd say MARK out
+screenshot a40_out
+cmd data get entity @s Dimension
+log --- Alice watches Bob's ritual
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 500.5 110 470.5 0 30
+waitfor 2400 MARK bob-ritual
+wait 200
+screenshot a50_bob_rising
+waitfor 2400 MARK bob-wasteland
+screenshot a51_bob_gone
+waitfor 3600 MARK bob-done
+wait 40
+quit

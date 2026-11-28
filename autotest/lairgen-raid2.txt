@@ -1,0 +1,59 @@
+# proto/lairgen: the raid's end and the run out on the second lair of seed 1337 (world lairgen, after lairgen-proof.txt).
+cmd tremor status on
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 680 170 260 0 60
+cmd forceload add 576 176 671 351
+cmd forceload add 672 176 767 351
+wait 200
+waitchunks
+cmd gamerule sendCommandFeedback false
+hud off
+cmd tremor worldlair go way 192
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 176
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 160
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 140
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 120
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 100
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 80
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 60
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 46
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 36
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd tremor worldlair go way 24
+cmd execute at @s run setblock ~ ~ ~ minecraft:torch
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 60
+log --- the raid's end
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 281
+every 4 f_
+waitfor 900 worldlair: LOOSE
+wait 56
+every 0 f_
+log --- the node, and out
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 14
+every 6 g_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+wait 20
+release
+lookat lair off
+every 0 g_
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list

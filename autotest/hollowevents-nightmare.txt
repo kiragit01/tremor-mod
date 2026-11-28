@@ -1,0 +1,50 @@
+# proto/hollowevents, the coordinator's check: a nightmare hollow of two hearts, the real draw (the hardest first),
+# entered on the real terrain of the default world (seed 1337) by a player of three marks carrying a sword, sticks
+# and dirt; status tells the clock and the events; each way walked through as in hollowevents-draw.txt.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowevents-nightmare.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled true
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+hud on
+cmd spreadplayers -200 300 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:iron_sword
+cmd give @s minecraft:stick 8
+cmd give @s minecraft:dirt 8
+cmd tremor marks @s set 3
+cmd tremor hollow events force draw
+cmd tremor hollow enter nightmare hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+# The chat's lines fade in ten seconds: the film starts on a clean screen.
+wait 220
+cmd gamerule sendCommandFeedback false
+hud on
+every 2 f_
+cmd tremor hollow events walkthrough 1
+wait 500
+every 0 -
+cmd gamerule sendCommandFeedback true
+cmd tremor hollow status
+cmd tremor hollow events walkthrough 2
+wait 600
+cmd tremor hollow events
+cmd tremor hollow status

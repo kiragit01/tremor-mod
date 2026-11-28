@@ -77,7 +77,7 @@ public final class AutoTest {
         Tremor.LOGGER.info("[autotest] enabled, script {}, report {}", config.script(), created.reportDir());
     }
 
-    record Config(Path script, String world, long seed, long timeoutSeconds, boolean fresh) {
+    record Config(Path script, String world, long seed, long timeoutSeconds, boolean fresh, boolean structures) {
         static Config fromSystemProperties() {
             Path script = Path.of(System.getProperty(PROPERTY).strip()).toAbsolutePath().normalize();
             String world = System.getProperty(PROPERTY + ".world", DEFAULT_WORLD).strip();
@@ -87,7 +87,9 @@ public final class AutoTest {
             long seed = longProperty(PROPERTY + ".seed", DEFAULT_SEED);
             long timeout = Math.max(1, longProperty(PROPERTY + ".timeout", DEFAULT_TIMEOUT));
             boolean fresh = Boolean.parseBoolean(System.getProperty(PROPERTY + ".fresh", "false").strip());
-            return new Config(script, world, seed, timeout, fresh);
+            // A new world with the world's structures (villages, the lairs of tremor:lair): off by default.
+            boolean structures = Boolean.parseBoolean(System.getProperty(PROPERTY + ".structures", "false").strip());
+            return new Config(script, world, seed, timeout, fresh, structures);
         }
 
         private static long longProperty(String name, long fallback) {

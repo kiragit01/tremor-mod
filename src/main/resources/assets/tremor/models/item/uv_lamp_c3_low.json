@@ -1,0 +1,21 @@
+{
+  "parent": "tremor:item/lamp_held",
+  "loader": "neoforge:item_layers",
+  "textures": {
+    "layer0": "tremor:item/uv_lamp_crank3",
+    "layer1": "tremor:item/uv_lamp_lens_low"
+  },
+  "render_types": {
+    "tremor:item_lens": [
+      1
+    ]
+  },
+  "neoforge_data": {
+    "layers": {
+      "1": {
+        "block_light": 15,
+        "sky_light": 15
+      }
+    }
+  }
+}

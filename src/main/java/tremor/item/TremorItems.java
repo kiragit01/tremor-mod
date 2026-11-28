@@ -26,6 +26,8 @@ import tremor.Tremor;
 public final class TremorItems {
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, Tremor.MODID);
     private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, Tremor.MODID);
+    private static final DeferredRegister<net.minecraft.world.item.CreativeModeTab> TABS =
+            DeferredRegister.create(net.minecraft.core.registries.Registries.CREATIVE_MODE_TAB, Tremor.MODID);
 
     public static final RegistryObject<Item> SHARD = ITEMS.register("tremor_shard",
             () -> new Item(new Item.Properties().rarity(Rarity.UNCOMMON)));
@@ -40,6 +42,7 @@ public final class TremorItems {
                     .strength(3.0F, 6.0F)
                     .requiresCorrectToolForDrops()
                     .lightLevel(state -> state.getValue(GeophoneBlock.POWER) > 0 ? 3 : 0)
+                    .noOcclusion() // a low instrument: its neighbours keep their faces
                     .sound(SoundType.DEEPSLATE)));
     private static final DeferredRegister<Enchantment> ENCHANTMENTS =
             DeferredRegister.create(ForgeRegistries.ENCHANTMENTS, Tremor.MODID);
@@ -54,6 +57,45 @@ public final class TremorItems {
     public static final RegistryObject<Item> HUSH_CHARM = ITEMS.register("hush_charm",
             () -> new HushCharmItem(new Item.Properties().stacksTo(16).rarity(Rarity.RARE)));
 
+    /** The Depth's ultraviolet lamp, found in its tunnels ({@link UvLampItem}); not in any creative tab. */
+    public static final DeferredItem<UvLampItem> UV_LAMP = ITEMS.registerItem("uv_lamp", UvLampItem::new,
+            new Item.Properties().stacksTo(1));
+
+    /** The belly's ending: chooses which of the mobs on the shore come home ({@link BellyLureItem}). */
+    public static final DeferredItem<BellyLureItem> BELLY_LURE = ITEMS.registerItem("belly_lure",
+            BellyLureItem::new, new Item.Properties().durability(BellyLureItem.USES).rarity(Rarity.RARE));
+
+    /** The Depth's plain hand lamp, given on arrival: the ordinary beam shines while a lamp is in hand. */
+    public static final DeferredItem<Item> LAMP = ITEMS.registerSimpleItem("lamp", new Item.Properties().stacksTo(1));
+
+    /** Shows a lair's small ones' hearts ({@link ResonantHelmetItem}). */
+    public static final DeferredItem<ResonantHelmetItem> RESONANT_HELMET = ITEMS.registerItem("resonant_helmet",
+            ResonantHelmetItem::new, new Item.Properties());
+
+    /**
+     * The mod's own creative tab, all its things in one place, the node too (the owner, 2026-11-26); the debug probe
+     * stays in the operators' tab, as vanilla keeps its debug stick there.
+     */
+    public static final net.neoforged.neoforge.registries.DeferredHolder<net.minecraft.world.item.CreativeModeTab,
+            net.minecraft.world.item.CreativeModeTab> TAB = TABS.register("tremor", () ->
+            net.minecraft.world.item.CreativeModeTab.builder()
+                    .title(net.minecraft.network.chat.Component.translatable("itemGroup.tremor"))
+                    .icon(() -> new net.minecraft.world.item.ItemStack(SHARD.get()))
+                    .displayItems((parameters, out) -> {
+                        out.accept(SHARD);
+                        out.accept(SEISMOGRAPH);
+                        out.accept(HUSH_CHARM);
+                        out.accept(RESONANT_HELMET);
+                        out.accept(RESONANCE_ARROW);
+                        out.accept(UV_LAMP);
+                        out.accept(LAMP);
+                        out.accept(BELLY_LURE);
+                        out.accept(GEOPHONE_ITEM);
+                        out.accept(tremor.block.TremorBlocks.THUMPER_ITEM);
+                        out.accept(tremor.block.TremorBlocks.NODE_ITEM);
+                    })
+                    .build());
+
     private TremorItems() {
     }
 
@@ -61,20 +103,12 @@ public final class TremorItems {
         BLOCKS.register(modBus);
         ITEMS.register(modBus);
         ENCHANTMENTS.register(modBus);
+        TABS.register(modBus);
         modBus.addListener(TremorItems::onCreativeTabs);
     }
 
     private static void onCreativeTabs(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.INGREDIENTS) {
-            event.accept(SHARD);
-        } else if (event.getTabKey() == CreativeModeTabs.TOOLS_AND_UTILITIES) {
-            event.accept(SEISMOGRAPH);
-            event.accept(HUSH_CHARM.get());
-        } else if (event.getTabKey() == CreativeModeTabs.COMBAT) {
-            event.accept(RESONANCE_ARROW.get());
-        } else if (event.getTabKey() == CreativeModeTabs.REDSTONE_BLOCKS) {
-            event.accept(GEOPHONE_ITEM);
-        } else if (event.getTabKey() == CreativeModeTabs.OP_BLOCKS && event.hasPermissions()) {
+        if (event.getTabKey() == CreativeModeTabs.OP_BLOCKS && event.hasPermissions()) {
             event.accept(DEBUG_PROBE);
         }
     }

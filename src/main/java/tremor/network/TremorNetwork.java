@@ -1,5 +1,6 @@
 package tremor.network;
 
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -14,7 +15,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
 import tremor.Tremor;
 
 public final class TremorNetwork {
-    private static final String PROTOCOL = "13";
+    // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage;
+    // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock); 48: a sleeping
+    // hill's last touch in the wasteland payload; 49: the shaft out of the Depth's cave, the oil painted on its rock;
+    // 50: the Depth's oil word tells its body and stains only when they change (same); 51: the Depth's looks the game
+    // does not use gone (the 1:8 model's payload, the eye's width, the skins', maws' and oil's looks)
+    private static final String PROTOCOL = "51";
 
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(Tremor.MODID, "main"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
@@ -29,6 +35,8 @@ public final class TremorNetwork {
                 payload -> tremor.client.ClientTremor.acceptState(payload));
         clientbound(id++, TremorShapePayload.class, TremorShapePayload::read,
                 payload -> tremor.client.ClientTremor.acceptShape(payload));
+        clientbound(id++, TremorHollowDarkPayload.class, TremorHollowDarkPayload::read,
+                payload -> tremor.client.hollow.HollowHush.accept(payload));
         clientbound(id++, TremorBlackoutPayload.class, TremorBlackoutPayload::read,
                 payload -> tremor.client.ClientBlackout.accept(payload));
         clientbound(id++, TremorAwakeningPayload.class, TremorAwakeningPayload::read,
@@ -37,18 +45,54 @@ public final class TremorNetwork {
                 payload -> tremor.client.awakening.ClientAwakening.acceptRipple(payload));
         clientbound(id++, TremorHollowStatePayload.class, TremorHollowStatePayload::read,
                 payload -> tremor.client.hollow.ClientHollow.accept(payload));
+        clientbound(id++, TremorHollowDraughtPayload.class, TremorHollowDraughtPayload::read,
+                payload -> tremor.client.hollow.HollowDraught.accept(payload));
         clientbound(id++, TremorMarksPayload.class, TremorMarksPayload::read,
                 payload -> tremor.client.MarksCounter.accept(payload));
+        clientbound(id++, TremorWastelandPayload.class, TremorWastelandPayload::read,
+                payload -> tremor.client.wasteland.WastelandGround.accept(payload));
+        clientbound(id++, TremorMiragePayload.class, TremorMiragePayload::read,
+                payload -> tremor.client.render.MirageRenderer.accept(payload));
+        clientbound(id++, TremorBellyPayload.class, TremorBellyPayload::read,
+                payload -> tremor.client.wasteland.BellyEndingClient.accept(payload));
+        clientbound(id++, TremorBellyStainPayload.class, TremorBellyStainPayload::read,
+                payload -> tremor.client.wasteland.BellyStainPaint.accept(payload));
+        clientbound(id++, TremorShaftPayload.class, TremorShaftPayload::read,
+                payload -> tremor.client.lair.ShaftBlots.accept(payload));
+        clientbound(id++, TremorDepthPayload.class, TremorDepthPayload::read,
+                payload -> tremor.client.depth.DepthClient.accept(payload));
+        clientbound(id++, TremorOilPayload.class, TremorOilPayload::read,
+                payload -> tremor.client.depth.DepthClient.acceptOil(payload));
+        clientbound(id++, TremorHuntPayload.class, TremorHuntPayload::read,
+                payload -> tremor.client.depth.DepthClient.acceptHunt(payload));
+        clientbound(id++, TremorRitualPayload.class, TremorRitualPayload::read,
+                payload -> tremor.client.sound.WorldSilence.ritualStill(payload.still()));
+        clientbound(id++, TremorLairPayload.class, TremorLairPayload::read,
+                payload -> tremor.client.lair.LairClient.accept(payload));
+        clientbound(id++, TremorCuePayload.class, TremorCuePayload::read,
+                payload -> tremor.client.sound.TrialSounds.accept(payload));
         clientbound(id++, TremorDebugPayload.class, TremorDebugPayload::read,
                 payload -> tremor.client.DebugProbeHud.accept(payload));
+        serverbound(id++, TremorUvPayload.class, TremorUvPayload::read,
+                (payload, player) -> tremor.depth.Depth.onUvKey(player, payload.held()));
+        serverbound(id++, TremorDepthSkipPayload.class, TremorDepthSkipPayload::read,
+                (payload, player) -> tremor.depth.Depth.onSkip(player));
+        clientbound(id++, TremorSleuthPayload.class, TremorSleuthPayload::read,
+                payload -> tremor.client.render.SleuthRenderer.accept(payload));
+        clientbound(id++, TremorPuddlePayload.class, TremorPuddlePayload::read,
+                payload -> tremor.client.awakening.ClientPuddles.accept(payload));
         clientbound(id++, TremorReportPayload.class, TremorReportPayload::read,
                 payload -> tremor.client.ProbeReport.accept(payload));
-        CHANNEL.messageBuilder(TremorHollowDrawnPayload.class, id, NetworkDirection.PLAY_TO_SERVER)
-                .encoder(TremorPayload::write)
-                .decoder(TremorHollowDrawnPayload::read)
-                .consumerMainThread((payload, context) -> tremor.hollow.HollowManager.clientDrawn(
-                        context.get().getSender()))
-                .add();
+        serverbound(id++, TremorHollowDrawnPayload.class, TremorHollowDrawnPayload::read,
+                (payload, player) -> tremor.hollow.HollowManager.clientDrawn(player));
+        // The careful pull out of a cache (a mock, easy to remove with tremor.hollow.CarefulPull).
+        clientbound(id++, TremorCachePullPayload.class, TremorCachePullPayload::read,
+                payload -> tremor.client.hollow.CachePullClient.accept(payload));
+        // The membranes of flesh cut open with a blade (a mock, easy to remove with tremor.hollow.cut).
+        clientbound(id++, TremorMembranePayload.class, TremorMembranePayload::read,
+                payload -> tremor.client.hollow.cut.MembraneClient.accept(payload));
+        serverbound(id++, TremorCutPayload.class, TremorCutPayload::read,
+                (payload, player) -> tremor.hollow.cut.Membranes.onCut(player, payload));
     }
 
     /** Sends a message of the client's to the server. */
@@ -70,6 +114,16 @@ public final class TremorNetwork {
                 .encoder(TremorPayload::write)
                 .decoder(read)
                 .consumerMainThread((payload, context) -> handler.accept(payload))
+                .add();
+    }
+
+    /** A message of the client's; the handler gets the player who sent it. */
+    private static <T extends TremorPayload> void serverbound(int id, Class<T> type, Function<FriendlyByteBuf, T> read,
+                                                              BiConsumer<T, ServerPlayer> handler) {
+        CHANNEL.messageBuilder(type, id, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(TremorPayload::write)
+                .decoder(read)
+                .consumerMainThread((payload, context) -> handler.accept(payload, context.get().getSender()))
                 .add();
     }
 }

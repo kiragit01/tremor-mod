@@ -1,0 +1,51 @@
+# proto/polish2 (2026-11-21): polish2-film.txt's part C alone, the home lair's pits caving in (p_ stage 2, q_ stage 3).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=polish2-pit.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty peaceful
+cmd difficulty easy
+cmd tremor worldlair clear
+config spawn.baseChance 0
+config ambush.enabled false
+log --- C: the home lair's pit
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 560 560 640 640
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd fill 570 90 570 630 99 630 minecraft:dirt
+cmd fill 570 100 570 630 100 630 minecraft:grass_block
+cmd fill 570 101 570 630 120 630 minecraft:air
+config lair.tremors 0
+config lair.bigMass 0
+cmd tp @s 600.5 101 600.5
+cmd tremor lair make 7
+wait 20
+cmd tremor lair grow
+wait 1400
+cmd tp @s 600.5 107 610.5 180 36
+hud off
+wait 20
+every 1 p_
+cmd tremor lair grow
+waitfor 1200 lair: DUG 2
+wait 90
+every 0 p_
+wait 200
+every 1 q_
+cmd tremor lair grow
+waitfor 1200 lair: DUG 3
+wait 90
+every 0 q_
+hud on
+cmd tremor lair clear
+quit

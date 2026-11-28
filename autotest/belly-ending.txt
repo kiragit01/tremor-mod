@@ -1,0 +1,711 @@
+# The belly's ending as a film. The store filled with the test set (/tremor belly fill), then /tremor belly ending
+# from a meadow (short grass, a few flowers). The biggest of the store (the horse) comes up first. Stills (01..) and sequences, named <letter><number>:
+#   a  from the eyes: arriving on the calm shore, a stillness, the first mobs coming up out of the oil close by
+#      (/tick rate 10, a frame every 2 client ticks)
+#   s  from the side: the creeper's whole rise, the specks dripping off it (/tick rate 5, every client tick)
+#   b  HUD on, the lure in the hand: the wolf, sitting on the pink ground, clicked with it from close; the stain
+#      welling up under it and its sinking (/tick rate 5, every client tick: a game tick or two a frame)
+#   c, d  the cat and the horse clicked with it; the hotbar after each use (02.., 03.., 04..)
+#   e  walking into the light
+#   f  home from the eyes: rising out of the oil as the stain spreads round (/tick rate 10, every 2 client ticks)
+#   g  from behind: the three coming up through the stain at its rim, the stain drawing back to whole ground
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=belly-ending.txt
+cmd tremor status on
+render 14
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd setblock 502 101 499 minecraft:poppy
+cmd setblock 498 101 502 minecraft:dandelion
+cmd setblock 503 101 503 minecraft:cornflower
+cmd setblock 497 101 498 minecraft:azure_bluet
+cmd setblock 501 101 503 minecraft:oxeye_daisy
+cmd setblock 499 101 497 minecraft:dandelion
+cmd kill @e[type=!player,distance=..80]
+wait 40
+cmd kill @e[type=item,distance=..80]
+cmd tp @s 500.5 101 500.5 0 10
+cmd clear @s
+wait 10
+cmd tremor belly fill
+cmd gamemode survival
+hud off
+log --- arriving
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd kill @e[type=item,distance=..60]
+cmd tick rate 10
+screenshot a000
+wait 2
+screenshot a001
+wait 2
+screenshot a002
+wait 2
+screenshot a003
+wait 2
+screenshot a004
+wait 2
+screenshot a005
+wait 2
+screenshot a006
+wait 2
+screenshot a007
+wait 2
+screenshot a008
+wait 2
+screenshot a009
+wait 2
+screenshot a010
+wait 2
+screenshot a011
+wait 2
+screenshot a012
+wait 2
+screenshot a013
+wait 2
+screenshot a014
+wait 2
+screenshot a015
+wait 2
+screenshot a016
+wait 2
+screenshot a017
+wait 2
+screenshot a018
+wait 2
+screenshot a019
+wait 2
+screenshot a020
+wait 2
+screenshot a021
+wait 2
+screenshot a022
+wait 2
+screenshot a023
+wait 2
+screenshot a024
+wait 2
+screenshot a025
+wait 2
+screenshot a026
+wait 2
+screenshot a027
+wait 2
+log --- the creeper's rise from the side
+cmd tick rate 20
+waitfor 600 belly: RISE Sparky
+cmd execute at @e[tag=tremor.belly_shade,type=creeper,limit=1] run tp @p ~-3.4 ~2.6 ~-0.6 facing ~ ~2.4 ~
+cmd tick rate 5
+screenshot s000
+wait 1
+screenshot s001
+wait 1
+screenshot s002
+wait 1
+screenshot s003
+wait 1
+screenshot s004
+wait 1
+screenshot s005
+wait 1
+screenshot s006
+wait 1
+screenshot s007
+wait 1
+screenshot s008
+wait 1
+screenshot s009
+wait 1
+screenshot s010
+wait 1
+screenshot s011
+wait 1
+screenshot s012
+wait 1
+screenshot s013
+wait 1
+screenshot s014
+wait 1
+screenshot s015
+wait 1
+screenshot s016
+wait 1
+screenshot s017
+wait 1
+screenshot s018
+wait 1
+screenshot s019
+wait 1
+screenshot s020
+wait 1
+screenshot s021
+wait 1
+screenshot s022
+wait 1
+screenshot s023
+wait 1
+screenshot s024
+wait 1
+screenshot s025
+wait 1
+screenshot s026
+wait 1
+screenshot s027
+wait 1
+screenshot s028
+wait 1
+screenshot s029
+wait 1
+screenshot s030
+wait 1
+screenshot s031
+wait 1
+screenshot s032
+wait 1
+screenshot s033
+wait 1
+screenshot s034
+wait 1
+screenshot s035
+wait 1
+screenshot s036
+wait 1
+screenshot s037
+wait 1
+screenshot s038
+wait 1
+screenshot s039
+wait 1
+screenshot s040
+wait 1
+screenshot s041
+wait 1
+screenshot s042
+wait 1
+screenshot s043
+wait 1
+screenshot s044
+wait 1
+screenshot s045
+wait 1
+screenshot s046
+wait 1
+screenshot s047
+wait 1
+screenshot s048
+wait 1
+screenshot s049
+wait 1
+screenshot s050
+wait 1
+screenshot s051
+wait 1
+screenshot s052
+wait 1
+screenshot s053
+wait 1
+screenshot s054
+wait 1
+screenshot s055
+wait 1
+screenshot s056
+wait 1
+screenshot s057
+wait 1
+screenshot s058
+wait 1
+screenshot s059
+wait 1
+screenshot s060
+wait 1
+screenshot s061
+wait 1
+screenshot s062
+wait 1
+screenshot s063
+wait 1
+screenshot s064
+wait 1
+screenshot s065
+wait 1
+screenshot s066
+wait 1
+screenshot s067
+wait 1
+screenshot s068
+wait 1
+screenshot s069
+wait 1
+cmd tick rate 20
+wait 40
+log --- the wolf taken with the lure, from close
+cmd execute at @e[tag=tremor.belly_shade,type=wolf,limit=1] run tp @p ~1.9 ~0.1 ~1.9 facing ~ ~-1.2 ~
+wait 6
+hud on
+wait 4
+screenshot 01_lure_in_hand
+cmd tick rate 5
+screenshot b000
+wait 1
+screenshot b001
+wait 1
+screenshot b002
+wait 1
+hold use 6
+screenshot b1000
+wait 1
+screenshot b1001
+wait 1
+screenshot b1002
+wait 1
+screenshot b1003
+wait 1
+screenshot b1004
+wait 1
+screenshot b1005
+wait 1
+screenshot b1006
+wait 1
+screenshot b1007
+wait 1
+screenshot b1008
+wait 1
+screenshot b1009
+wait 1
+screenshot b1010
+wait 1
+screenshot b1011
+wait 1
+screenshot b1012
+wait 1
+screenshot b1013
+wait 1
+screenshot b1014
+wait 1
+screenshot b1015
+wait 1
+screenshot b1016
+wait 1
+screenshot b1017
+wait 1
+screenshot b1018
+wait 1
+screenshot b1019
+wait 1
+screenshot b1020
+wait 1
+screenshot b1021
+wait 1
+screenshot b1022
+wait 1
+screenshot b1023
+wait 1
+screenshot b1024
+wait 1
+screenshot b1025
+wait 1
+screenshot b1026
+wait 1
+screenshot b1027
+wait 1
+screenshot b1028
+wait 1
+screenshot b1029
+wait 1
+screenshot b1030
+wait 1
+screenshot b1031
+wait 1
+screenshot b1032
+wait 1
+screenshot b1033
+wait 1
+screenshot b1034
+wait 1
+screenshot b1035
+wait 1
+screenshot b1036
+wait 1
+screenshot b1037
+wait 1
+screenshot b1038
+wait 1
+screenshot b1039
+wait 1
+screenshot b1040
+wait 1
+screenshot b1041
+wait 1
+screenshot b1042
+wait 1
+screenshot b1043
+wait 1
+screenshot b1044
+wait 1
+screenshot b1045
+wait 1
+screenshot b1046
+wait 1
+screenshot b1047
+wait 1
+screenshot b1048
+wait 1
+screenshot b1049
+wait 1
+screenshot b1050
+wait 1
+screenshot b1051
+wait 1
+screenshot b1052
+wait 1
+screenshot b1053
+wait 1
+screenshot b1054
+wait 1
+screenshot b1055
+wait 1
+screenshot b1056
+wait 1
+screenshot b1057
+wait 1
+screenshot b1058
+wait 1
+screenshot b1059
+wait 1
+screenshot b1060
+wait 1
+screenshot b1061
+wait 1
+screenshot b1062
+wait 1
+screenshot b1063
+wait 1
+screenshot b1064
+wait 1
+screenshot b1065
+wait 1
+screenshot b1066
+wait 1
+screenshot b1067
+wait 1
+screenshot b1068
+wait 1
+screenshot b1069
+wait 1
+cmd tick rate 20
+wait 30
+screenshot 02_after_wolf
+cmd tremor belly ending status
+log --- the cat and the horse
+cmd execute at @e[tag=tremor.belly_shade,type=cat,limit=1] run tp @p ~1.8 ~0.1 ~1.8 facing ~ ~-1.25 ~
+wait 6
+hold use 6
+cmd tick rate 10
+screenshot c000
+wait 2
+screenshot c001
+wait 2
+screenshot c002
+wait 2
+screenshot c003
+wait 2
+screenshot c004
+wait 2
+screenshot c005
+wait 2
+screenshot c006
+wait 2
+screenshot c007
+wait 2
+screenshot c008
+wait 2
+screenshot c009
+wait 2
+screenshot c010
+wait 2
+screenshot c011
+wait 2
+screenshot c012
+wait 2
+screenshot c013
+wait 2
+screenshot c014
+wait 2
+screenshot c015
+wait 2
+screenshot c016
+wait 2
+screenshot c017
+wait 2
+screenshot c018
+wait 2
+screenshot c019
+wait 2
+cmd tick rate 20
+wait 30
+screenshot 03_after_cat
+cmd execute at @e[tag=tremor.belly_shade,type=horse,limit=1] run tp @p ~2 ~0.1 ~2 facing ~ ~-0.8 ~
+wait 6
+hold use 6
+cmd tick rate 10
+screenshot d000
+wait 2
+screenshot d001
+wait 2
+screenshot d002
+wait 2
+screenshot d003
+wait 2
+screenshot d004
+wait 2
+screenshot d005
+wait 2
+screenshot d006
+wait 2
+screenshot d007
+wait 2
+screenshot d008
+wait 2
+screenshot d009
+wait 2
+screenshot d010
+wait 2
+screenshot d011
+wait 2
+screenshot d012
+wait 2
+screenshot d013
+wait 2
+screenshot d014
+wait 2
+screenshot d015
+wait 2
+screenshot d016
+wait 2
+screenshot d017
+wait 2
+screenshot d018
+wait 2
+screenshot d019
+wait 2
+cmd tick rate 20
+wait 30
+screenshot 04_after_horse
+cmd tremor belly ending status
+hud off
+log --- into the light
+cmd tp @s -1591.5 64 1600.5 90 -28
+wait 20
+screenshot 05_the_light
+press forward
+cmd tick rate 10
+screenshot e000
+wait 2
+screenshot e001
+wait 2
+screenshot e002
+wait 2
+screenshot e003
+wait 2
+screenshot e004
+wait 2
+screenshot e005
+wait 2
+screenshot e006
+wait 2
+screenshot e007
+wait 2
+waitfor 400 belly: HOME
+release
+screenshot f000
+wait 2
+screenshot f001
+wait 2
+screenshot f002
+wait 2
+screenshot f003
+wait 2
+screenshot f004
+wait 2
+screenshot f005
+wait 2
+screenshot f006
+wait 2
+screenshot f007
+wait 2
+screenshot f008
+wait 2
+screenshot f009
+wait 2
+screenshot f010
+wait 2
+screenshot f011
+wait 2
+screenshot f012
+wait 2
+screenshot f013
+wait 2
+screenshot f014
+wait 2
+screenshot f015
+wait 2
+screenshot f016
+wait 2
+screenshot f017
+wait 2
+screenshot f018
+wait 2
+screenshot f019
+wait 2
+screenshot f020
+wait 2
+screenshot f021
+wait 2
+screenshot f022
+wait 2
+screenshot f023
+wait 2
+screenshot f024
+wait 2
+screenshot f025
+wait 2
+screenshot f026
+wait 2
+screenshot f027
+wait 2
+screenshot f028
+wait 2
+screenshot f029
+wait 2
+screenshot f030
+wait 2
+screenshot f031
+wait 2
+screenshot f032
+wait 2
+screenshot f033
+wait 2
+screenshot f034
+wait 2
+screenshot f035
+wait 2
+screenshot f036
+wait 2
+screenshot f037
+wait 2
+screenshot f038
+wait 2
+screenshot f039
+wait 2
+screenshot f040
+wait 2
+screenshot f041
+wait 2
+screenshot f042
+wait 2
+screenshot f043
+wait 2
+screenshot f044
+wait 2
+view back
+screenshot g000
+wait 3
+screenshot g001
+wait 3
+screenshot g002
+wait 3
+screenshot g003
+wait 3
+screenshot g004
+wait 3
+screenshot g005
+wait 3
+screenshot g006
+wait 3
+screenshot g007
+wait 3
+screenshot g008
+wait 3
+screenshot g009
+wait 3
+screenshot g010
+wait 3
+screenshot g011
+wait 3
+screenshot g012
+wait 3
+screenshot g013
+wait 3
+screenshot g014
+wait 3
+screenshot g015
+wait 3
+screenshot g016
+wait 3
+screenshot g017
+wait 3
+screenshot g018
+wait 3
+screenshot g019
+wait 3
+screenshot g020
+wait 3
+screenshot g021
+wait 3
+screenshot g022
+wait 3
+screenshot g023
+wait 3
+screenshot g024
+wait 3
+screenshot g025
+wait 3
+screenshot g026
+wait 3
+screenshot g027
+wait 3
+screenshot g028
+wait 3
+screenshot g029
+wait 3
+screenshot g030
+wait 3
+screenshot g031
+wait 3
+screenshot g032
+wait 3
+screenshot g033
+wait 3
+screenshot g034
+wait 3
+screenshot g035
+wait 3
+screenshot g036
+wait 3
+screenshot g037
+wait 3
+screenshot g038
+wait 3
+screenshot g039
+wait 3
+cmd tick rate 20
+wait 30
+screenshot 06_ground_whole
+view first
+cmd tremor belly list
+cmd execute if block 500 100 500 minecraft:grass_block
+quit

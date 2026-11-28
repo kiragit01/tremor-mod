@@ -1,0 +1,135 @@
+# basefix B2: a hunting tremor (held) comes from the north to a sealed bedrock house (5x5 inside, nothing it can eat)
+# with the player inside; he jumps for 3 s, then keeps still until its search runs out. It must leave its listener
+# outside the house (x 278..284, z -904..-898), never on the floor inside (x 279..283, z -903..-899). Frames every 2 s
+# from behind the player, the copies tinted (i*).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=basefix-island.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -900.5 180 38
+wait 40
+waitchunks
+cmd fill 240 175 -960 360 199 -840 minecraft:stone
+cmd fill 240 200 -960 360 200 -840 minecraft:grass_block
+cmd fill 240 201 -960 360 230 -840 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.giveWayDistance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+config awakening.buildupSeconds 600
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:regeneration 99999 2 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd effect give @s minecraft:invisibility 99999 0 true
+cmd clear @s
+hud off
+log --- i: bedrock house walls x 278..284 z -904..-898, roof to y 205
+cmd fill 278 201 -904 284 205 -898 minecraft:bedrock
+cmd fill 279 201 -903 283 204 -899 minecraft:air
+cmd tp @s 281.5 201.0 -900.5 180 10
+cmd gamemode survival
+wait 20
+cmd tremor spawn 281 200 -912
+cmd tremor stage hunting
+cmd tremor hold on
+wait 10
+hold jump 60
+view back
+tint on
+every 40 i
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+wait 40
+cmd tremor info
+every 0 i
+tint off
+view first
+cmd gamemode spectator
+cmd tremor despawn all
+quit

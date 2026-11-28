@@ -1,7 +1,7 @@
 # Stage 4d REACH (SPEC 8 AWAKENING: "Затаиться и переждать пик — рабочая стратегия"): a player who keeps quiet
 # while the entity seeks at the top of its anger is not found by chance. With nothing heard the seeking entity roams,
 # and its roam must keep away from the player (behavior.minWanderDistance, as DORMANT does, and its way passes the
-# player nowhere within awakening.reachDistance), so that no Awakening starts and after awakening.seekSeconds (35) it
+# player nowhere within awakening.catchDistance), so that no Awakening starts and after awakening.seekSeconds (35) it
 # calms down to HUNTING. 1. The player hides in a closed stone hut and sees none of the roam targets (until
 # 2026-10-03 the roam then fell back to the point nearest to the player, which kept the bump at the edge of the 24
 # blocks and, calmed down to HUNTING, led it to the hut). 2. The player stands in the open 20 blocks from
@@ -248,7 +248,7 @@ wait 160
 cmd tremor info
 screenshot 20_open_after_seeking
 
-# ---- 3. Noise, then quietly 14 blocks away from it (more than searchRadius 4 + reachDistance 8) ----
+# ---- 3. Noise, then quietly 14 blocks away from it (more than searchRadius 4 + catchDistance 8) ----
 log --- 3. a sprint tops the anger out, then the player is quietly 14 blocks north of the noise and keeps still
 cmd tremor awaken stop
 cmd tremor despawn

@@ -1,0 +1,20 @@
+{
+  "parent": "tremor:escape",
+  "display": {
+    "icon": {
+      "id": "tremor:node"
+    },
+    "title": {
+      "translate": "advancements.tremor.out.title"
+    },
+    "description": {
+      "translate": "advancements.tremor.out.description"
+    },
+    "frame": "challenge"
+  },
+  "criteria": {
+    "out": {
+      "trigger": "tremor:out"
+    }
+  }
+}

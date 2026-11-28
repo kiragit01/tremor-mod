@@ -1,0 +1,15 @@
+# proto/review-lair: the lairs' shapes on the server with many lairs in a world, part 1 of 2. A fresh world keeps 60
+# lairs far out east (/tremor worldlair fake 60: kept as formed, nothing carved, as a world with many adopted lairs keeps
+# them; nobody near any of them), then the heap and the shapes held; the game quits. review-lair-load-b.txt loads it.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-lair-load-a.txt -Ptremor_autotest_timeout=1500 -Ptremor_autotest_fresh=true
+cmd tremor status on
+waitchunks
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair clear
+config spawn.baseChance 0
+wait 40
+cmd tremor worldlair fake 60
+wait 100
+cmd tremor worldlair heap
+cmd tremor worldlair cost
+quit

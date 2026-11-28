@@ -588,6 +588,49 @@ class BrainTest {
     }
 
     @Test
+    void seekingAimsAheadOfASourceHeardMovingAndBackAtTheLastPlaceWhenItFallsSilent() {
+        brain = new Brain(params(100), 1);
+        // A player running +x at 4 blocks a second, a step heard every 0.25 s (one tick).
+        Vec3 s0 = new Vec3(10, 64, 0), s1 = new Vec3(11, 64, 0), s2 = new Vec3(12, 64, 0), s3 = new Vec3(13, 64, 0);
+        brain.hear(s0, 0.3);
+        assertGo(tick(AWAKENING, false), s0, "hunt"); // one sound: no way, no lead
+        brain.hear(s1, 0.3);
+        assertGo(tick(AWAKENING, false), s1, "hunt"); // two: not yet
+        brain.hear(s2, 0.3);
+        // Three over 0.5 s: 4 b/s for LEAD_SECONDS, capped at MAX_LEAD.
+        assertGo(tick(AWAKENING, false), s2.add(Brain.MAX_LEAD, 0, 0), "hunt");
+        brain.hear(s3, 0.3);
+        assertGo(tick(AWAKENING, false), s3.add(Brain.MAX_LEAD, 0, 0), "hunt");
+        // Silence: after LEAD_HOLD it goes for the last heard place itself, never on along the line.
+        assertStays(3, AWAKENING, false, "hunt");
+        assertGo(tick(AWAKENING, false), s3, "hunt");
+        assertStay(tick(AWAKENING, false), "hunt");
+        // A sound after a long silence starts a new way (no lead from the old one).
+        for (int i = 0; i < 4; i++) {
+            tick(AWAKENING, false);
+        }
+        brain.hear(new Vec3(14, 64, 0), 0.3);
+        assertGo(tick(AWAKENING, false), new Vec3(14, 64, 0), "hunt");
+
+        // Hunting (not seeking) never leads.
+        brain = new Brain(params(100), 1);
+        for (Vec3 s : new Vec3[]{s0, s1, s2}) {
+            brain.hear(s, 0.3);
+            assertGo(tick(HUNTING, false), s, "hunt");
+        }
+        // A slow walk leads by LEAD_SECONDS of its speed: 1 block every 0.5 s.
+        brain = new Brain(params(100), 1);
+        for (int i = 0; i < 3; i++) {
+            brain.hear(new Vec3(10 + i, 64, 0), 0.3);
+            tick(AWAKENING, false);
+            if (i < 2) {
+                tick(AWAKENING, false);
+            }
+        }
+        assertEquals(new Vec3(12 + Brain.LEAD_SECONDS * 2, 64, 0), brain.aim());
+    }
+
+    @Test
     void wanderDistanceByStageAndTheKeepAwaySwitch() {
         // SPEC 5.6: DORMANT and AWAKENING keep minWanderDistance; ALERT and HUNTING wander at random (as a warden
         // roams) unless wanderKeepAway keeps them away too.

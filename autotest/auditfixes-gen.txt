@@ -1,0 +1,52 @@
+# proto/auditfixes, two checks in one new world with the world's structures. (1) Old config files: run with
+# run-autotest/config/tremor-common.toml holding spacing = 500 and crowdDistance = 100 under [spawn], as a file of 1.4
+# does: the renamed keys spawn.distanceBetween and spawn.giveWayDistance come up at 0 (each config line below tells what
+# the game held before it is set), and the file has the old keys dropped afterwards. (2) A lair of the world's
+# generation: no oiled stone round its heart (turned to obsidian and back), its heart's mound the ground's own rock with
+# the oil painted on it, from the heart's usual spot (g1), closer (g2), from above (g3), with night vision.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=auditfixes-gen.txt
+#      -Ptremor_autotest_world=auditfixes-gen -Ptremor_autotest_fresh=true -Ptremor_autotest_structures=true
+#      -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd gamemode spectator
+log --- the renamed settings as the game holds them (the file gave 500 and 100 under the old keys)
+config spawn.distanceBetween 0
+config spawn.giveWayDistance 0
+config spawn.baseChance 0
+log --- a lair of the world's generation, adopted
+cmd tremor lairgen go
+wait 300
+waitchunks
+wait 100
+cmd tremor worldlair list
+cmd tremor worldlair go
+wait 100
+waitchunks
+log --- the oiled stone round its heart
+cmd execute at @s run fill ~-16 ~-8 ~-16 ~16 ~10 ~16 minecraft:obsidian replace tremor:oiled_stone
+cmd execute at @s run fill ~-16 ~-8 ~-16 ~16 ~10 ~16 tremor:oiled_stone replace minecraft:obsidian
+cmd gamerule sendCommandFeedback false
+cmd kill @e[type=!player,type=!tremor:sleeper]
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+cmd tremor worldlair go
+wait 100
+screenshot g1_heart
+cmd execute as @s at @s run tp @s ^ ^ ^2.5
+wait 40
+screenshot g2_close
+cmd execute as @s at @s run tp @s ~ ~1.6 ~ ~ 50
+wait 40
+screenshot g3_above
+wait 20
+quit

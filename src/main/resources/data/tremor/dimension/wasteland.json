@@ -1,0 +1,17 @@
+{
+  "type": "tremor:wasteland",
+  "generator": {
+    "type": "minecraft:flat",
+    "settings": {
+      "biome": "tremor:wasteland",
+      "features": false,
+      "lakes": false,
+      "layers": [
+        { "block": "minecraft:bedrock", "height": 1 },
+        { "block": "minecraft:deepslate", "height": 58 },
+        { "block": "tremor:wasteland_ground", "height": 5 }
+      ],
+      "structure_overrides": []
+    }
+  }
+}

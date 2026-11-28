@@ -1,0 +1,110 @@
+# proto/polish2 (2026-11-21), the owner's polish list, before and after (the same script on each). A: the first frame
+# from 52 s, the body going by (its sound: TREMOR_CUE_LOG=<file> in the environment), then the route without a lamp,
+# rising too fast for the bends (b_) and sinking back. D: the tunnels' oil coming down the tunnel at the eyes (o_),
+# as in polish2-bends.txt, until it catches them.
+# C: a home lair on a flat meadow grown to stages 2 and 3, each pit caving in seen from ten blocks off and seven up
+# (p_ stage 2, q_ stage 3).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=polish2-film.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty peaceful
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+wait 20
+cmd gamemode survival
+log --- A: the first frame's pass
+cmd tremor depth enter
+waitfor 300 depth: VOID
+wait 60
+cmd tremor depth at 52
+hud off
+every 20 a_
+wait 560
+every 0 a_
+cmd tremor depth breathe 600
+wait 20
+log --- A: the bends, rising too fast in the dark
+every 4 b_
+hold jump 140
+wait 140
+wait 300
+every 0 b_
+hud on
+cmd tremor depth leave
+wait 80
+log --- D: the tunnels' oil coming down the tunnel, from the eyes (seed 7)
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth tunnels 7
+waitfor 400 depth: ROUTE
+waitchunks
+wait 10
+cmd tremor depth way 4
+wait 30
+cmd tremor depth way 12
+look 0 0
+hud off
+every 2 o_
+wait 160
+every 0 o_
+hud on
+wait 80
+log --- C: the home lair's pit
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 560 560 640 640
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd fill 570 90 570 630 99 630 minecraft:dirt
+cmd fill 570 100 570 630 100 630 minecraft:grass_block
+cmd fill 570 101 570 630 120 630 minecraft:air
+config lair.tremors 0
+config lair.bigMass 0
+cmd tp @s 600.5 101 600.5
+cmd tremor lair make 7
+wait 20
+cmd tremor lair grow
+wait 1400
+cmd tp @s 600.5 107 610.5 180 36
+hud off
+wait 20
+every 1 p_
+cmd tremor lair grow
+waitfor 1200 lair: DUG 2
+wait 90
+every 0 p_
+wait 200
+every 1 q_
+cmd tremor lair grow
+waitfor 1200 lair: DUG 3
+wait 90
+every 0 q_
+hud on
+cmd tremor lair clear
+quit

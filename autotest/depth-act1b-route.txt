@@ -1,0 +1,461 @@
+# The first act's route dressed and seen better (second pass), on normal, route seed 7, visibility 48, eaten skin.
+# Frame sequences at /tick rate 5 (a wait counts game ticks), named <sequence><number>:
+#   ra  just after the route is laid, from the eyes at the game's own brightness, turning slowly all the way round
+#       (12 degrees a frame, a frame every 0.2 s): the first shelter's lantern must be found in the turn
+#   rb  the first shelter dressed, the autopilot in its pocket, a free camera circling under it: the chain down into
+#       the dark, the line tied to it under the shell with the lamp, the line's sparse pixel lights going on, the
+#       snow on its one current (a frame every 0.4 s)
+#   rc  the lunge from below from the player's eyes, looking down: its whole rise (a frame every 0.1 s)
+#   rd  the lunge again from a free camera 24 blocks to the player's side and 10 above, looking at them (a frame every 0.1 s)
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1b-route.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth film light 0
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth quiet on
+cmd tremor depth at 79
+cmd effect give @s minecraft:water_breathing 120 0 true
+look -150 -2
+wait 4
+cmd tick rate 5
+look -150 -2
+screenshot ra000
+wait 1
+look -138 -2
+screenshot ra001
+wait 1
+look -126 -2
+screenshot ra002
+wait 1
+look -114 -2
+screenshot ra003
+wait 1
+look -102 -2
+screenshot ra004
+wait 1
+look -90 -2
+screenshot ra005
+wait 1
+look -78 -2
+screenshot ra006
+wait 1
+look -66 -2
+screenshot ra007
+wait 1
+look -54 -2
+screenshot ra008
+wait 1
+look -42 -2
+screenshot ra009
+wait 1
+look -30 -2
+screenshot ra010
+wait 1
+look -18 -2
+screenshot ra011
+wait 1
+look -6 -2
+screenshot ra012
+wait 1
+look 6 -2
+screenshot ra013
+wait 1
+look 18 -2
+screenshot ra014
+wait 1
+look 30 -2
+screenshot ra015
+wait 1
+look 42 -2
+screenshot ra016
+wait 1
+look 54 -2
+screenshot ra017
+wait 1
+look 66 -2
+screenshot ra018
+wait 1
+look 78 -2
+screenshot ra019
+wait 1
+look 90 -2
+screenshot ra020
+wait 1
+look 102 -2
+screenshot ra021
+wait 1
+look 114 -2
+screenshot ra022
+wait 1
+look 126 -2
+screenshot ra023
+wait 1
+look 138 -2
+screenshot ra024
+wait 1
+look 150 -2
+screenshot ra025
+wait 1
+look 162 -2
+screenshot ra026
+wait 1
+look 174 -2
+screenshot ra027
+wait 1
+look -174 -2
+screenshot ra028
+wait 1
+look -162 -2
+screenshot ra029
+wait 1
+look -150 -2
+screenshot ra030
+wait 1
+cmd tick rate 20
+cmd tremor depth quiet off
+cmd tremor depth autopilot flawless
+waitfor 900 depth: CHASE
+cmd tremor depth autopilot off
+wait 10
+view back
+cmd tremor depth film camera 11 -9 7
+wait 30
+cmd tick rate 5
+cmd tremor depth film camera 11 -9 7
+screenshot rb000
+wait 2
+screenshot rb001
+wait 2
+screenshot rb002
+wait 2
+screenshot rb003
+wait 2
+screenshot rb004
+wait 2
+screenshot rb005
+wait 2
+screenshot rb006
+wait 2
+screenshot rb007
+wait 2
+cmd tremor depth film camera 9 -10 -9
+screenshot rb008
+wait 2
+screenshot rb009
+wait 2
+screenshot rb010
+wait 2
+screenshot rb011
+wait 2
+screenshot rb012
+wait 2
+screenshot rb013
+wait 2
+screenshot rb014
+wait 2
+screenshot rb015
+wait 2
+cmd tremor depth film camera -10 -9 -8
+screenshot rb016
+wait 2
+screenshot rb017
+wait 2
+screenshot rb018
+wait 2
+screenshot rb019
+wait 2
+screenshot rb020
+wait 2
+screenshot rb021
+wait 2
+screenshot rb022
+wait 2
+screenshot rb023
+wait 2
+cmd tremor depth film camera -10 -8 8
+screenshot rb024
+wait 2
+screenshot rb025
+wait 2
+screenshot rb026
+wait 2
+screenshot rb027
+wait 2
+screenshot rb028
+wait 2
+screenshot rb029
+wait 2
+screenshot rb030
+wait 2
+screenshot rb031
+wait 2
+cmd tremor depth film camera 0 -14 12
+screenshot rb032
+wait 2
+screenshot rb033
+wait 2
+screenshot rb034
+wait 2
+screenshot rb035
+wait 2
+screenshot rb036
+wait 2
+screenshot rb037
+wait 2
+screenshot rb038
+wait 2
+screenshot rb039
+wait 2
+cmd tick rate 20
+cmd tremor depth film camera off
+view first
+cmd tremor depth leave
+wait 80
+log --- the lunge from below, from the eyes
+cmd tremor depth seed 7
+cmd tremor depth quiet off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+look 0 0
+cmd tremor depth at 78
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 80
+wait 70
+cmd tick rate 5
+screenshot rc000
+wait 2
+screenshot rc001
+wait 2
+screenshot rc002
+wait 2
+screenshot rc003
+wait 2
+screenshot rc004
+wait 2
+screenshot rc005
+wait 2
+screenshot rc006
+wait 2
+screenshot rc007
+wait 2
+screenshot rc008
+wait 2
+screenshot rc009
+wait 2
+screenshot rc010
+wait 2
+screenshot rc011
+wait 2
+screenshot rc012
+wait 2
+screenshot rc013
+wait 2
+screenshot rc014
+wait 2
+screenshot rc015
+wait 2
+screenshot rc016
+wait 2
+screenshot rc017
+wait 2
+screenshot rc018
+wait 2
+screenshot rc019
+wait 2
+screenshot rc020
+wait 2
+screenshot rc021
+wait 2
+screenshot rc022
+wait 2
+screenshot rc023
+wait 2
+screenshot rc024
+wait 2
+screenshot rc025
+wait 2
+screenshot rc026
+wait 2
+screenshot rc027
+wait 2
+screenshot rc028
+wait 2
+screenshot rc029
+wait 2
+screenshot rc030
+wait 2
+screenshot rc031
+wait 2
+screenshot rc032
+wait 2
+screenshot rc033
+wait 2
+screenshot rc034
+wait 2
+screenshot rc035
+wait 2
+screenshot rc036
+wait 2
+screenshot rc037
+wait 2
+screenshot rc038
+wait 2
+screenshot rc039
+wait 2
+screenshot rc040
+wait 2
+screenshot rc041
+wait 2
+screenshot rc042
+wait 2
+screenshot rc043
+wait 2
+screenshot rc044
+wait 2
+screenshot rc045
+wait 2
+screenshot rc046
+wait 2
+screenshot rc047
+wait 2
+screenshot rc048
+wait 2
+screenshot rc049
+wait 2
+cmd tick rate 20
+wait 80
+log --- the lunge from below, from the side
+cmd tremor depth seed 7
+cmd tremor depth quiet off
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+cmd tremor depth quiet on
+look 0 0
+cmd tremor depth at 78
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tp @s 120.5 110 0.5 0 10
+view back
+cmd tremor depth film camera 24 10 0
+wait 70
+cmd tick rate 5
+screenshot rd000
+wait 2
+screenshot rd001
+wait 2
+screenshot rd002
+wait 2
+screenshot rd003
+wait 2
+screenshot rd004
+wait 2
+screenshot rd005
+wait 2
+screenshot rd006
+wait 2
+screenshot rd007
+wait 2
+screenshot rd008
+wait 2
+screenshot rd009
+wait 2
+screenshot rd010
+wait 2
+screenshot rd011
+wait 2
+screenshot rd012
+wait 2
+screenshot rd013
+wait 2
+screenshot rd014
+wait 2
+screenshot rd015
+wait 2
+screenshot rd016
+wait 2
+screenshot rd017
+wait 2
+screenshot rd018
+wait 2
+screenshot rd019
+wait 2
+screenshot rd020
+wait 2
+screenshot rd021
+wait 2
+screenshot rd022
+wait 2
+screenshot rd023
+wait 2
+screenshot rd024
+wait 2
+screenshot rd025
+wait 2
+screenshot rd026
+wait 2
+screenshot rd027
+wait 2
+screenshot rd028
+wait 2
+screenshot rd029
+wait 2
+screenshot rd030
+wait 2
+screenshot rd031
+wait 2
+screenshot rd032
+wait 2
+screenshot rd033
+wait 2
+screenshot rd034
+wait 2
+screenshot rd035
+wait 2
+screenshot rd036
+wait 2
+screenshot rd037
+wait 2
+screenshot rd038
+wait 2
+screenshot rd039
+wait 2
+screenshot rd040
+wait 2
+screenshot rd041
+wait 2
+screenshot rd042
+wait 2
+screenshot rd043
+wait 2
+screenshot rd044
+wait 2
+screenshot rd045
+wait 2
+screenshot rd046
+wait 2
+screenshot rd047
+wait 2
+screenshot rd048
+wait 2
+screenshot rd049
+wait 2
+cmd tick rate 20
+cmd tremor depth film camera off
+view first
+wait 80
+cmd gamerule sendCommandFeedback true
+quit

@@ -1,0 +1,88 @@
+# The trap (proto/trap): a node in the ground, a thumper on it, a geophone on top, no wiring. A tremor summoned twelve
+# blocks off: the geophone hears it and powers the thumper, whose strikes lure it to the column; a strike through it
+# pulls it in (c*, from the south-east, a frame every half second). Then three tremors merged into one: each strike
+# tears one off it (m*). Then the node filled to 8 of 8 by command: its oil, cracks and beat (f*); a tremor summoned
+# beside it is caught and the node bursts (b*, from farther off and higher). Last, a player carrying a node holding 7
+# stands still with a tremor near: it hears the hum (the info line's last heard); the player dies with it and it
+# bursts there. The game log has a line for every pull, tear, hold, spill and burst ("The node at ...").
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=trap-check.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -890.5 180 38
+wait 40
+waitchunks
+cmd fill 260 194 -940 340 199 -840 minecraft:stone
+cmd fill 260 200 -940 340 200 -840 minecraft:grass_block
+cmd fill 260 201 -940 340 240 -840 minecraft:air
+config ambush.enabled false
+config spawn.giveWayDistance 0
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd clear @s
+log --- the column: node in the ground, thumper on it, geophone on top
+cmd setblock 300 200 -900 tremor:node
+cmd setblock 300 201 -900 tremor:thumper
+cmd setblock 300 202 -900 tremor:geophone
+cmd tp @s 306.5 205.0 -893.5 135 25
+hud off
+wait 20
+screenshot column
+log --- c: one tremor twelve blocks west
+cmd tremor spawn 288 200 -900 add
+every 10 c
+wait 900
+every 0 c
+cmd tremor info
+log --- m: three tremors merged into one
+cmd tremor spawn 284 200 -896 add
+cmd tremor spawn 284 200 -904 add
+cmd tremor spawn 280 200 -900 add
+wait 10
+cmd execute positioned 283 201 -900 run tremor merge
+every 10 m
+wait 1400
+every 0 m
+cmd tremor info
+log --- f: the node filled to 8 of 8
+cmd tremor despawn all
+cmd tremor trap fill 300 200 -900 8
+wait 120
+screenshot f_close
+cmd tp @s 300.5 209.0 -893.5 180 50
+wait 10
+screenshot f_above
+every 10 f
+wait 60
+every 0 f
+log --- b: one more caught: it bursts
+cmd tp @s 300.5 216.0 -878.5 180 32
+cmd tremor spawn 297 200 -900 add
+every 10 b
+wait 500
+every 0 b
+screenshot b_after
+cmd tremor info
+log --- carried: a node holding 7 hums, the tremors hear the one who carries it; dying with it bursts it
+cmd tremor despawn all
+cmd tp @s 300.5 201.0 -852.5 0 10
+cmd gamemode survival
+cmd tremor trap node 7
+cmd tremor spawn 300 200 -862 add
+wait 400
+cmd tremor info
+cmd kill @s
+wait 60
+cmd gamemode spectator
+cmd tp @s 300.5 214.0 -840.5 180 45
+wait 100
+screenshot carried_burst
+cmd tremor despawn all
+hud on
+quit

@@ -1,0 +1,36 @@
+# QA: quit in the middle of the tunnels (then qa-save-resume.txt).
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd time set noon
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor belly clear
+config ambush.enabled false
+config spawn.baseChance 0
+cmd effect give @s minecraft:slow_falling 20 0 true
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 40
+waitchunks
+cmd fill 480 90 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 130 520 minecraft:air
+cmd tp @s 500.5 101 500.5 0 18
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth quiet off
+cmd tremor depth autopilot off
+hud on
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth tunnels 5
+waitfor 400 depth: ROUTE
+wait 20
+cmd tremor depth way 8
+waitfor 400 depth: TUNNELS
+wait 100
+cmd tremor depth status
+screenshot q_before
+quit

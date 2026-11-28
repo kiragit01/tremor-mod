@@ -7,7 +7,7 @@ import java.util.List;
 /**
  * Where the natural spawn of a dimension pauses (SPEC 11, with several entities to a dimension): around the place a
  * naturally spawned entity left ({@code spawn.cooldownSeconds}) and the place one went deep after an Awakening
- * ({@code awakening.cooldownSeconds}, SPEC 9), within {@code spawn.spacing} of it, so a player far off is not kept
+ * ({@code awakening.cooldownSeconds}, SPEC 9), within {@code TremorManager.REGION} of it, so a player far off is not kept
  * waiting by what happened to another. A pause read from a save of before 1.1.0 has no place: it holds everywhere.
  * Kept with the dimension's saved data; free of the game, so it is unit-tested directly.
  */

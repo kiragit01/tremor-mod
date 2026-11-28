@@ -1,0 +1,163 @@
+# The Depth's cost, for the review (proto/review-depth): frame times (FPS) with the renderer's own parts, and the
+# server's whole ticks (the bench's "server" line), at the five moments the review measures. No frame captures inside
+# the windows (they skew the frame time); a still after each. Render distance 10, unlimited fps, the HUD on.
+# A. the first act, normal, route seed 7, the plain lamp held, the eye stare, played from 29 s (before the creature
+#    first moves): the opening (the creature swimming up, its flank closing in, 45-50 s), the eye open in the lamp's
+#    beam (53-56 s), the body going by (56-68 s), the moment the route is laid (75-80 s, laid at 77 s).
+# B. the chase with the default maw (the teeth with the whirl inside), the head coming within 15 to 9 blocks.
+# C. the oil tunnels, seed 1, normal: the first second and a half in the tunnels (the client works out their shape),
+#    then cell 132 looking back down the straight: the pursuer coming, then lit by the ultraviolet with its ink in
+#    view, then after.
+# D. the climb out, seed 5, easy: at the foot of the way out looking back at the cave closing, then up the oil shaft
+#    with the game's keys (the window ends before the oil closes over the eyes and the move to the shore), then the
+#    move itself. The cave's ticks hold the belly's shore made ready meanwhile (wasteland/BellyEnding, not the Depth's).
+# Run it alone on the machine (mc-client.sh exclusive):
+# tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-depth-perf.txt -Ptremor_autotest_timeout=1500
+render 10
+fps 260
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+config spawn.baseChance 0
+config ambush.enabled false
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tp @s 500.5 101 500.5 160 0
+cmd difficulty normal
+# The film's 'at' sets the scene's start to now less the seconds: on a fresh world the game's time must be past them.
+wait 500
+cmd gamemode survival
+cmd effect clear @s
+hud on
+cmd tremor depth autopilot off
+# As in play: the pop counter (a film's check, on in an autotest by default) off. Before proto/review-depth 4af7b613
+# it had no switch and always ran (the first runs of this script, 20261128-010732 and -012026).
+cmd tremor depth film pops off
+cmd tremor depth film light 0
+log --- A. the first act, seed 7
+cmd tremor depth seed 7
+cmd tremor status on
+cmd tremor depth enter
+waitfor 200 depth: VOID
+cmd tremor status off
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tp @s 0.5 110 0.5
+look 120 0
+cmd tremor depth at 29
+wait 320
+bench A-opening 100
+screenshot A_opening
+wait 55
+bench A-eye 60
+screenshot A_eye
+bench A-flank 240
+screenshot A_flank
+wait 142
+bench A-route 100
+screenshot A_route
+cmd tremor depth leave
+wait 60
+log --- B. the chase, the teeth with the whirl inside
+cmd tremor depth seed 7
+cmd tremor status on
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 160 0
+cmd tremor depth at 76
+waitfor 100 depth: ROUTE
+cmd tremor status off
+cmd effect give @s minecraft:water_breathing 600 0 true
+wait 100
+# The player stays where the route was laid (0.5 110.9 0.5 for seed 7 with the view at yaw 160): a fixed place off it
+# is out of its bounds and the Depth comes up from below instead (perf-creature.txt's places no longer aim right). The
+# creature sets off from behind, back along the route's first legs (0.25 0 0.97 from the player), and comes at its pace.
+lookat 4.2 110.9 15.0
+cmd tremor depth chase 0.00
+wait 190
+bench B-chase 40
+screenshot B_chase
+cmd tremor depth leave
+wait 60
+log --- C. the oil tunnels with the ultraviolet, seed 1
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+cmd give @s tremor:uv_lamp
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+bench C-into 30
+cmd tremor depth way 132
+look 0.00 4.00
+wait 560
+bench C-pursuer 20
+cmd tremor depth uv
+wait 4
+bench C-uv-lit 60
+screenshot C_uv_lit
+cmd tremor depth uv
+bench C-after 20
+cmd tremor depth leave
+wait 60
+log --- D. the climb out, seed 5, easy
+cmd difficulty easy
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor belly clear
+cmd tremor belly fill
+cmd tremor belly ending seed 5
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor status on
+cmd tremor depth tunnels 5
+waitfor 2400 depth: ROUTE
+cmd tremor status off
+waitchunks
+wait 20
+cmd tremor depth breathe 600
+cmd tremor depth way 24
+wait 40
+cmd tremor depth way 96
+wait 40
+cmd tremor depth way 173
+wait 12
+cmd tremor depth climb
+wait 4
+cmd tp @s ~ ~ ~ ~180 12
+bench D-cave-closing 100
+screenshot D_cave
+wait 30
+cmd tp @s ~ ~ ~ ~180 -18
+wait 6
+press forward+jump
+bench D-climb 60
+release
+screenshot D_climb
+# The oil over the eyes, the move to the shore under it (the run put away, logged as "depth: the run put away in")
+# and the shore's first seconds: its frames hold the change of world, its server line the move's tick.
+press forward+jump
+bench D-out 100
+release
+wait 60
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+wait 20
+cmd difficulty normal
+cmd gamerule sendCommandFeedback true
+quit

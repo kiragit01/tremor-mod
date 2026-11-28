@@ -1,0 +1,43 @@
+# The catch from below on normal on the merged branch: the Depth in play, the opening skipped, the route laid, then
+# the player put 70 blocks off it, out of bounds; the lunge from the eyes looking down (u, a frame every 2 ticks), and
+# a second time in third person from behind (v).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-lunge.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty peaceful
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd tremor depth autopilot off
+cmd tremor depth seed 5
+hud on
+cmd tremor depth enter
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 400 depth: ROUTE
+wait 20
+cmd execute at @s run tp @s ~70 ~ ~ ~ 60
+look 0 60
+every 2 u
+waitfor 600 depth: CAUGHT
+wait 40
+every 0 u
+wait 160
+cmd tremor depth enter
+waitfor 200 depth: VOID
+cmd tremor depth at 76
+waitfor 400 depth: ROUTE
+wait 20
+view back
+cmd execute at @s run tp @s ~70 ~ ~ ~ 20
+look 0 20
+every 2 v
+waitfor 600 depth: CAUGHT
+wait 40
+every 0 v
+view first
+wait 160
+quit

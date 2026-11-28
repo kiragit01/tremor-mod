@@ -1,0 +1,138 @@
+# On easy: one death and its barrel, then the whole trial by the pilots.
+#   1. A player carrying a few things (a pick, cobblestone, steak, torches) stands still before the wave and is caught
+#      (w_ every 4 ticks): "Dev was caught by the wave", nothing left on them, their things in the belly's list.
+#   2. The next run, the tunnels alone on seed 5: in the lamp room the first barrel of their own things (214 114 -267)
+#      holds them (b_ every 4 ticks looking at it; its Items printed), then the run is left.
+#   2b. The wave on seed 3 (it comes from yaw 116, so it goes toward yaw -64) looked back at as it comes (it should
+#      fill the horizon on its side), then run off from at 45 degrees to its way (yaw -19) by a sprint-jump held (v_ every 4 ticks): the runner should be caught.
+#   3. The whole trial, the store filled: the wasteland by the sprint-jump autopilot, the first act (autopilot
+#      flawless, seed 5) to the wall, the hole, the lamp room, the tunnels (the second act's pilot), the cave, the
+#      shore, the light (walked into from a teleport beside it), home. s: a frame every 5 seconds; h1 to h4 the
+#      hand-overs as in depth-all-run.txt.
+# The runner counts the death in part 1 as an error of the run: one is expected.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-easy-death.txt -Ptremor_autotest_timeout=3600
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn false
+cmd gamerule keepInventory false
+cmd difficulty peaceful
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth quiet off
+cmd tremor depth autopilot off
+wait 20
+hud on
+log --- 1. caught by the wave with a few things
+cmd give @s minecraft:diamond_pickaxe
+cmd give @s minecraft:cobblestone 32
+cmd give @s minecraft:cooked_beef 8
+cmd give @s minecraft:torch 12
+cmd tremor wasteland enter 7
+waitfor 300 wasteland: CALM
+waitfor 1200 wasteland: WAVE
+look 0 0
+every 4 w_
+waitfor 1200 was caught by the wave
+wait 60
+every 0 w_
+cmd data get entity @s Inventory
+cmd tremor belly list
+log --- 2. the next run: the barrel of their things in the lamp room
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 40
+cmd tremor depth tunnels 5
+waitfor 600 depth: ROUTE
+wait 40
+cmd tp @s 211.5 114 -266.5 -90 15
+wait 20
+every 4 b_
+wait 60
+every 0 b_
+cmd data get block 214 114 -267 Items
+cmd tremor depth leave
+wait 120
+log --- 2b. the wave seen coming, then running off at 45 degrees by a sprint-jump (v_ every 4 ticks)
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 20
+cmd tremor wasteland enter 3
+waitfor 300 wasteland: CALM
+cmd tremor wasteland status
+waitfor 1200 wasteland: WAVE
+look 116 -2
+every 4 v_
+wait 100
+look -19 0
+press forward
+press sprint
+press jump
+waitfor 1200 wasteland: (SINKING|CAUGHT)|was caught
+release
+wait 60
+every 0 v_
+cmd tremor wasteland leave
+wait 60
+log --- 3. the whole trial on easy
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamerule sendCommandFeedback false
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor belly clear
+cmd tremor belly fill
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd tremor depth autopilot jump
+log --- the wasteland
+every 100 s
+cmd tremor wasteland enter 1 depth
+waitfor 300 wasteland: CALM
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)|was caught
+log --- hand-over 1: the oil pool into the Depth
+cmd tremor depth autopilot flawless
+every 4 h1_
+waitfor 600 depth: VOID
+wait 160
+every 100 s
+log --- the first act
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|was swallowed|swam too far
+log --- hand-over 2: the hole into the lamp room
+every 4 h2_
+wait 400
+every 100 s
+log --- the tunnels
+waitfor 12000 depth: (OUT|CAUGHT)|drowned|died|was taken|swam into
+log --- hand-over 3: the cave into the belly's ending
+every 4 h3_
+waitfor 600 belly: SHORE
+wait 120
+every 100 s
+log --- the belly's ending
+wait 400
+cmd tremor belly ending take
+wait 200
+cmd tremor belly ending status
+log --- hand-over 4: the light into home
+cmd tp @s -1591.5 64 1600.5 90 -10
+every 4 h4_
+press forward
+waitfor 600 belly: HOME
+release
+wait 300
+every 0 s
+cmd tremor belly list
+quit

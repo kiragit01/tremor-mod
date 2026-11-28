@@ -1,0 +1,157 @@
+package tremor.client.lair;
+
+import java.util.HashMap;
+import java.util.Map;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import tremor.core.lair.LairRules;
+import tremor.core.lair.LairStain;
+import tremor.network.TremorLairPayload;
+
+/**
+ * The pools and lairs this client has been told of ({@link TremorLairPayload}), drawn by {@link LairPaint}, and the
+ * sinking into a lair's oil: while the server says so the player's own client pulls them down, eased in, and nothing
+ * lifts them (the player's motion is the client's: pushed from the server it jerks, and the server never moves a view
+ * or a body). Main thread only.
+ */
+public final class LairClient {
+    /**
+     * Pulled down toward this speed (blocks a tick), eased in over PULL_EASE ticks; sideways motion loses this share
+     * of itself every tick.
+     */
+    private static final double PULL = 0.065, HOLD = 0.85;
+    private static final int PULL_EASE = 12, PULL_MOST = 200;
+
+    /** A pool or a lair as this client knows it, with what its painter keeps of it. */
+    static final class Seen {
+        TremorLairPayload p;
+        final ClientLevel level;
+        final LairStain stain;
+        final LairPaint.Kept kept = new LairPaint.Kept();
+
+        Seen(TremorLairPayload p, ClientLevel level) {
+            this.p = p;
+            this.level = level;
+            this.stain = new LairStain(p.x(), p.z(), p.seed());
+        }
+
+        /** How far its stain reaches at game time {@code now} (blocks), before its breath. */
+        double radius(double now) {
+            return LairRules.radiusAt(p.r0(), p.t0(), p.r1(), p.t1(), now);
+        }
+    }
+
+    static final Map<Integer, Seen> LAIRS = new HashMap<>();
+    private static boolean sinking;
+    private static int sinkTicks;
+    /** The level the sinking began in: it is over once the player is anywhere else. */
+    private static ClientLevel sinkLevel;
+
+    private LairClient() {
+    }
+
+    public static void register(IEventBus game) {
+        game.addListener(LairClient::onLoggingOut);
+        game.addListener(LairClient::onClientTick);
+        game.addListener(LairClient::onPlayerTickPre);
+        game.addListener(LairClient::onMovementInput);
+        game.addListener(LairPaint::onRenderLevelStage);
+        game.addListener(WorldLairClient::onClientTick);
+        game.addListener(LairBlots::onRenderLevelStage); // the oil on the rock, under the web
+        game.addListener(ShaftBlots::onRenderLevelStage); // the same oil on the shaft out of the Depth's cave
+        game.addListener(LairVeins::onRenderLevelStage);
+        game.addListener(LairBar::onBossBar);
+        game.addListener(LairKnots::onRenderLevelStage);
+        game.addListener(AvalancheClient::onClientTick);
+        game.addListener(AvalancheClient::onCameraAngles);
+        game.addListener(GripTouch::onPlayerTickPost);
+        game.addListener(GripTouch::onInteraction);
+        game.addListener(GripTouch::onHighlight);
+        game.addListener(GripTouch::onClientTick);
+    }
+
+    public static void accept(TremorLairPayload p) {
+        ClientLevel level = Minecraft.getInstance().level;
+        switch (p.kind()) {
+            case TremorLairPayload.STATE -> {
+                Seen old = LAIRS.get(p.id());
+                if (old != null && old.level == level && old.p.seed() == p.seed() && old.p.x() == p.x()
+                        && old.p.z() == p.z()) {
+                    old.p = p; // the same one: what its painter has worked out of it stays
+                } else if (level != null) {
+                    LAIRS.put(p.id(), new Seen(p, level));
+                }
+            }
+            case TremorLairPayload.GONE -> {
+                LAIRS.remove(p.id());
+                WorldLairClient.KNOWN.remove(p.id()); // a lair in the world forgotten: its veins, heart and grip go
+            }
+            case TremorLairPayload.HEART -> WorldLairClient.accept(p);
+            case TremorLairPayload.SINK -> {
+                sinking = true;
+                sinkTicks = 0;
+                sinkLevel = level;
+            }
+            default -> sinking = false;
+        }
+    }
+
+    private static void onLoggingOut(ClientPlayerNetworkEvent.LoggingOut event) {
+        LAIRS.clear();
+        WorldLairClient.forget();
+        AvalancheClient.forget();
+        sinking = false;
+    }
+
+    /** The lairs of a level left behind are forgotten; those of this one are heard breathing. */
+    private static void onClientTick(ClientTickEvent.Post event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (LAIRS.isEmpty() || mc.level == null || mc.isPaused()) {
+            return;
+        }
+        LAIRS.values().removeIf(seen -> seen.level != mc.level);
+        for (Seen seen : LAIRS.values()) {
+            // Heard breathing as its stain is seen to.
+            double breath = seen.stain.breath(mc.level.getGameTime() / 20.0) / LairStain.BREATH;
+            tremor.client.sound.TrialSoundscape.lair(seen.p, seen.radius(mc.level.getGameTime()), breath);
+            // The stain of a lair in the world is of no stage (silent above): the lair itself is heard over all its
+            // reach while it lives, its heart in its socket and its stain not drawing back (spent).
+            WorldLairClient.Known known = (seen.p.flags() & TremorLairPayload.WORLD) != 0 && seen.p.r1() > 0
+                    ? WorldLairClient.KNOWN.get(seen.p.id()) : null;
+            if (known != null && known.stage >= 0 && known.level == seen.level) {
+                tremor.client.sound.TrialSoundscape.worldLair(known.box(), known.stage, breath);
+            }
+        }
+    }
+
+    /** While sinking, nothing lifts the player: no jumping or swimming up. */
+    private static void onMovementInput(MovementInputUpdateEvent event) {
+        if (sinking && event.getEntity() instanceof LocalPlayer) {
+            event.getInput().jumping = false;
+        }
+    }
+
+    private static void onPlayerTickPre(PlayerTickEvent.Pre event) {
+        if (!sinking || !(event.getEntity() instanceof LocalPlayer player)) {
+            return;
+        }
+        if (++sinkTicks > PULL_MOST || !player.isAlive() || player.level() != sinkLevel) {
+            sinking = false; // moved on into the trial long since, or let go without a word
+            return;
+        }
+        double ease = Math.min(1, sinkTicks / (double) PULL_EASE);
+        ease = ease * ease * (3 - 2 * ease);
+        Vec3 v = player.getDeltaMovement();
+        // The oil holds what it has: sideways they all but stop (at half, one swimming across was out of the deep
+        // again before their eyes were under, and never taken).
+        player.setDeltaMovement(v.x * (1 - HOLD * ease), Math.min(v.y, v.y + (-PULL - v.y) * ease), v.z * (1 - HOLD * ease));
+    }
+}

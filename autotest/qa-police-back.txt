@@ -1,0 +1,46 @@
+# QA (proto/qa-base), police going back to their huge tremor: four tremors merged into one of mass 4 (by command, only to
+# have a huge one), the player out of the way in spectator 40 blocks off; /tremor police 3; watched 2 min. Before the fix
+# of qa-base the police on their way back were called off and sent back every 2 s ("heard something on its way back:
+# it hunts again", then "goes back to tremor"), all the way; count those lines in the game log.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=qa-police-back.txt -Ptremor_autotest_timeout=900
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 215.0 -880.5 180 38
+wait 40
+waitchunks
+cmd fill 250 194 -940 350 199 -820 minecraft:stone
+cmd fill 250 200 -940 350 200 -820 minecraft:grass_block
+cmd fill 250 201 -940 350 214 -820 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config spawn.giveWayDistance 0
+hud off
+log --- four tremors merged into a huge one at 300 -900
+cmd tremor spawn 300 200 -904 add
+cmd tremor spawn 304 200 -900 add
+cmd tremor spawn 300 200 -896 add
+cmd tremor spawn 296 200 -900 add
+wait 10
+cmd execute positioned 300 201 -900 run tremor merge
+wait 300
+cmd execute positioned 300 201 -900 run tremor info
+cmd tp @s 300.5 230.0 -860.5 180 40
+log --- three police out
+cmd execute positioned 300 201 -900 run tremor police 3
+every 40 p
+wait 800
+cmd execute positioned 300 201 -900 run tremor info
+wait 800
+cmd execute positioned 300 201 -900 run tremor info
+every 0 p
+cmd tremor despawn all
+quit

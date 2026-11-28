@@ -1,0 +1,376 @@
+package tremor.client.hollow.parts;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.model.data.ModelData;
+import org.joml.Quaternionf;
+import tremor.block.LairVeinBlock;
+import tremor.block.TremorBlocks;
+import tremor.hollow.parts.HollowPart;
+import tremor.hollow.parts.PartRules;
+import tremor.hollow.parts.SurfacePath;
+
+/**
+ * What stands out of the rock in the hollow's events, by the owner's look rule (2026-11-28: «меня напрягают эти ровные
+ * пиксели везде... щупальца крутые фактом того чтобы там реальные типа блоки используются визуально в свободном виде»):
+ * no shape sculpted of little cubes on a texel grid; a thing with a body is real blocks of the creature's flesh (the
+ * lair's own, their own textures) in free poses, each offset, turned, leaned and scaled its own way by the part's seed
+ * and breathing its own breath, as the lair's knots and its grip's tentacles are ({@code tremor.client.lair.LairKnots},
+ * {@code LairGrip}). The throat squeezing a way shut from all four sides, the burrow a tick drops out of, the ear's
+ * drum, the plate's two lips. What is flat on them (the hole, the rings, the smear) is drawn as tiles by
+ * {@link PartsRenderer}. Where each lump lies at rest is worked out once a part; each frame only its pose. Render
+ * thread.
+ */
+final class EventLooks {
+    /** A knot's tick lands this many ticks after it drops ({@code tremor.hollow.events.Knot#LANDS}). */
+    private static final double LANDS = 14;
+    /** A throat's lumps lie this far apart at rest (blocks). */
+    private static final double APART = 0.4;
+    private static final PoseStack POSE = new PoseStack();
+    private static final RandomSource RANDOM = RandomSource.create(42);
+    /** The turn that lays a lump's own up along each side's way out of its rock. */
+    private static final Quaternionf[] ONTO = new Quaternionf[6];
+    private static BlockState flesh, lit, dim, dark;
+    private static final BlockState[] pale = new BlockState[4];
+    private static VertexConsumer out;
+    private static boolean glow;
+    private static float[] shade;
+    static int quads;
+
+    static {
+        for (int s = 0; s < 6; s++) {
+            ONTO[s] = new Quaternionf().rotationTo(0, 1, 0, SurfacePath.DX[s], SurfacePath.DY[s], SurfacePath.DZ[s]);
+        }
+    }
+
+    private EventLooks() {
+    }
+
+    /** What the lumps are drawn into from now on, whether this is the pass of what is lit from within, the sides' shade. */
+    static void begin(VertexConsumer to, boolean lit, float[] shades) {
+        out = to;
+        glow = lit;
+        shade = shades;
+        if (flesh == null) {
+            // The flesh most lumps are of is the web's own dim red, which the hollow's light shows; the lair's own
+            // flesh is all but black there and only darkens a lump here and there (as the parts' texels: Poses).
+            dim = TremorBlocks.LAIR_VEIN.get().defaultBlockState();
+            EventLooks.lit = dim.setValue(LairVeinBlock.PULSE, 1);
+            flesh = dim.setValue(LairVeinBlock.PULSE, 2);
+            dark = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
+            for (int k = 0; k < 4; k++) {
+                pale[k] = TremorBlocks.DEPTH_TEETH.get(k).get().defaultBlockState();
+            }
+        }
+    }
+
+    /** The lumps of {@code part}, if it is one of the events' pieces with a body. */
+    static void draw(ClientLevel level, HollowPart part, PartsRenderer.Built built, double now, Vec3 cam) {
+        CompoundTag geom = part.geom();
+        switch (part.kind()) {
+            case HollowPart.PLUG -> {
+                if (built.lumps != null) {
+                    throat(level, part, built, now, cam);
+                }
+            }
+            case HollowPart.BUD -> {
+                if (geom.getBoolean("self")) {
+                    knot(level, part, now, cam);
+                }
+            }
+            case HollowPart.EAR -> ear(level, part, now, cam);
+            case HollowPart.PLATE -> plate(level, part, now, cam);
+            default -> {
+            }
+        }
+    }
+
+    // ---- the throat ----
+
+    /**
+     * A throat's lumps at rest over the open cells {@code cells} of the way's section across {@code way}: one every
+     * {@value #APART} blocks or so, each {where it lies across the way, its height, the same two of the nearest point
+     * of the rock round the section, how far that is, its size, its three sides' shares of it, its turn, its lean, its
+     * own moment of the breath, how far along the way off the middle, which flesh}.
+     */
+    static float[][] throat(int[] cells, int way, long seed) {
+        boolean alongX = SurfacePath.DX[way] != 0;
+        Set<Long> open = new HashSet<>();
+        int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE, low = Integer.MAX_VALUE, top = Integer.MIN_VALUE;
+        for (int i = 0; i + 2 < cells.length; i += 3) {
+            int a = alongX ? cells[i + 2] : cells[i], b = cells[i + 1];
+            open.add((long) a << 32 ^ b & 0xFFFFFFFFL);
+            min = Math.min(min, a);
+            max = Math.max(max, a);
+            low = Math.min(low, b);
+            top = Math.max(top, b);
+        }
+        Random random = new Random(seed ^ 0x54485254L);
+        List<float[]> lumps = new ArrayList<>();
+        int[] da = {1, -1, 0, 0}, db = {0, 0, 1, -1};
+        for (double a = min + APART / 2; a < max + 1; a += APART) {
+            for (double b = low + APART / 2; b < top + 1; b += APART) {
+                double pa = a + (random.nextDouble() - 0.5) * 0.26, pb = b + (random.nextDouble() - 0.5) * 0.26;
+                int ca = (int) Math.floor(pa), cb = (int) Math.floor(pb);
+                if (!open.contains((long) ca << 32 ^ cb & 0xFFFFFFFFL)) {
+                    continue;
+                }
+                double best = 99, ra = pa, rb = pb;
+                for (int e = 0; e < 4; e++) {
+                    // How far that way the rock is: to this cell's edge and over every open cell beyond it.
+                    double far = da[e] > 0 ? ca + 1 - pa : da[e] < 0 ? pa - ca : db[e] > 0 ? cb + 1 - pb : pb - cb;
+                    for (int k = 1; open.contains((long) (ca + k * da[e]) << 32 ^ (cb + k * db[e]) & 0xFFFFFFFFL); k++) {
+                        far += 1;
+                    }
+                    if (far < best) {
+                        best = far;
+                        ra = pa + da[e] * far;
+                        rb = pb + db[e] * far;
+                    }
+                }
+                lumps.add(new float[]{(float) pa, (float) pb, (float) ra, (float) rb, (float) best,
+                        (float) (0.5 + 0.24 * random.nextDouble()), 0.85f + 0.4f * random.nextFloat(),
+                        0.85f + 0.4f * random.nextFloat(), 0.85f + 0.4f * random.nextFloat(), random.nextFloat() * 6.283f,
+                        (random.nextFloat() - 0.5f) * 1.1f, random.nextFloat() * 6.283f, (random.nextFloat() - 0.5f) * 0.22f,
+                        random.nextFloat()});
+            }
+        }
+        return lumps.toArray(new float[0][]);
+    }
+
+    /**
+     * The throat at {@code now}: open, a ragged ring of small lumps against the rock round the way; shutting, the
+     * flesh comes out of the rock on all four sides, the lumps nearest it first, each sliding from the rock to its own
+     * place and swelling as it comes, until they press together over the whole way and squeeze; opening, back the same
+     * way, the middle first.
+     */
+    private static void throat(ClientLevel level, HollowPart part, PartsRenderer.Built built, double now, Vec3 cam) {
+        CompoundTag geom = part.geom();
+        boolean alongX = SurfacePath.DX[geom.getInt("way")] != 0;
+        double ticks = part.openTicks(now), open = ticks < 0 ? 0 : Math.min(1, ticks / PartRules.PLUG_OPEN_TICKS);
+        double front = (1 - open) * (built.reach + 0.5), middle = alongX ? part.getX() : part.getZ();
+        int light = light(level, part.getX(), part.getY(), part.getZ());
+        for (float[] l : built.lumps) {
+            double shut = smooth((front - l[4] + 0.25) / 0.5);
+            shut = Math.max(shut, l[4] < 0.35 ? 0.62 - l[4] : 0); // what stays round the open way
+            if (shut < 0.02) {
+                continue;
+            }
+            double a = l[2] + (l[0] - l[2]) * shut, b = l[3] + (l[1] - l[3]) * shut;
+            double size = l[5] * (0.3 + 0.7 * shut) * (1 + 0.05 * Math.sin(now / 30 + l[11])
+                    + 0.06 * (1 - open) * Math.sin(now / 9 - 3 * l[4] + l[11]));
+            double along = middle + l[12];
+            BlockState state = l[13] < 0.6 ? flesh : l[13] < 0.86 ? dim : dark;
+            lump(state, (alongX ? along : a) - cam.x, b - cam.y, (alongX ? a : along) - cam.z, 1, 0, 0, 0, size * l[6],
+                    size * l[7], size * l[8], l[9] + 0.1f * (float) Math.sin(now / 40 + l[11]), l[10], light);
+        }
+    }
+
+    // ---- the knot ----
+
+    /**
+     * A knot at {@code now}: a burrow, lips of flesh in a ring round a dark hole in the rock, pursing: the hole opens
+     * and closes with their breath. Heard, the lips light and spread wide and its tick pushes out of the hole and
+     * drops to the floor under it, the lair's small one as it comes out of a lair's knot (a lit lump with two bits of
+     * flesh beside it), sinking into the floor where it comes up; the lips slacken, dim and stay.
+     */
+    private static void knot(ClientLevel level, HollowPart part, double now, Vec3 cam) {
+        CompoundTag geom = part.geom();
+        int side = SurfacePath.side(geom.getLong("face"));
+        double px = part.getX(), py = part.getY(), pz = part.getZ();
+        double gone = part.gone() ? part.sinceGone(now) : -1;
+        Random random = new Random(geom.getLong("seed") ^ 0x4B4E4F54L);
+        int light = light(level, px + 0.3 * SurfacePath.DX[side], py + 0.3 * SurfacePath.DY[side], pz + 0.3 * SurfacePath.DZ[side]);
+        double wide = gone < 0 ? 0 : smooth(gone / PartRules.BURST_TICKS);
+        double slack = gone < 0 ? 0 : smooth((gone - PartRules.BURST_TICKS - LANDS) / 50);
+        double ring = 0.14 + 0.07 * (0.5 + 0.5 * Math.sin(now / 34 + part.getId()));
+        ring += (0.34 - ring) * wide - 0.05 * slack;
+        int lips = 7;
+        for (int i = 0; i < lips; i++) {
+            double angle = 2 * Math.PI * (i + 0.5 * (random.nextDouble() - 0.5)) / lips, size = 0.21 + 0.09 * random.nextDouble();
+            float lean = (random.nextFloat() - 0.5f) * 0.7f;
+            double breath = 1 + 0.07 * Math.sin(now / 22 + i * 1.9), up = 0.06 + 0.04 * random.nextDouble();
+            BlockState state = gone >= 0 && slack < 0.05 ? lit : slack > 0.5 ? (i % 2 == 0 ? dark : dim) : i % 3 == 0 ? dim : flesh;
+            size *= breath * (1 - 0.35 * slack);
+            lump(state, px - cam.x, py - cam.y, pz - cam.z, side, ring * Math.cos(angle), up, ring * Math.sin(angle),
+                    size * 1.3, size * 0.8, size, (float) -(angle + Math.PI / 2) + 0.3f * lean, lean, light);
+        }
+        for (int i = 0; i < 5; i++) {
+            // Smaller ones farther out, where the burrow's flesh runs into the rock.
+            double angle = random.nextDouble() * 6.283, r = 0.36 + 0.1 * random.nextDouble(), size = 0.12 + 0.07 * random.nextDouble();
+            lump(i % 2 == 0 ? dim : dark, px - cam.x, py - cam.y, pz - cam.z, side, r * Math.cos(angle), 0.03, r * Math.sin(angle),
+                    size * 1.2, size * 0.7 * (1 + 0.08 * Math.sin(now / 26 + i)), size, random.nextFloat() * 6.283f,
+                    (random.nextFloat() - 0.5f) * 0.6f, light);
+        }
+        if (gone < 0 || !geom.contains("under")) {
+            return;
+        }
+        // Its tick: out of the hole along the rock's way out, down to the floor under it, into the floor.
+        BlockPos under = BlockPos.of(geom.getLong("under"));
+        double t = gone - PartRules.BURST_TICKS, pushed = 0.45 * smooth(gone / PartRules.BURST_TICKS);
+        double sx = px + SurfacePath.DX[side] * pushed, sy = py + SurfacePath.DY[side] * pushed, sz = pz + SurfacePath.DZ[side] * pushed;
+        double lx = under.getX() + 0.5, ly = under.getY() + 0.21, lz = under.getZ() + 0.5;
+        double u = Math.max(0, Math.min(1, t / LANDS)), landed = Math.max(0, t - LANDS);
+        double x = sx + (lx - sx) * smooth(u), z = sz + (lz - sz) * smooth(u);
+        double y = sy + (ly - sy) * u * u - 0.32 * smooth(landed / 6);
+        double top = smooth(gone / 6) * (1 - smooth((landed - 2) / 6));
+        if (top < 0.02) {
+            return;
+        }
+        double heading = 0.3 * t + part.getId(), size = 0.46 * top * (1 + 0.06 * Math.sin(now * 1.4));
+        int at = light(level, x, y + 0.3, z);
+        lump(lit, x - cam.x, y - cam.y, z - cam.z, 1, 0, 0, 0, size, 0.42 * top, size * 1.15, (float) (Math.PI / 2 - heading), 0.25f, at);
+        for (int i = -1; i <= 1; i += 2) {
+            lump(i < 0 ? dim : flesh, x - cam.x, y - cam.y, z - cam.z, 1, -Math.sin(heading) * i * 0.22, -0.08,
+                    Math.cos(heading) * i * 0.22, 0.27 * top, 0.24 * top, 0.32 * top, (float) (Math.PI / 2 - heading) + i * 0.5f,
+                    0.1f * i, at);
+        }
+    }
+
+    // ---- the ear ----
+
+    /**
+     * An ear at {@code now}: a drum, a pale membrane lying in a frame of lumps of flesh on the floor. Hearing, the
+     * frame twitches (and rings run over the membrane: {@link Poses#drum}); dead, the membrane sinks and the frame
+     * shrinks and dims.
+     */
+    private static void ear(ClientLevel level, HollowPart part, double now, Vec3 cam) {
+        double px = part.getX(), py = part.getY(), pz = part.getZ();
+        double dead = part.gone() ? smooth(part.sinceGone(now) / 24) : 0;
+        double heard = part.since() ? part.sinceHit(now) : 1e9;
+        double twitch = heard < 34 ? Math.sin(heard * 0.9) * Math.exp(-heard / 12) : 0;
+        Random random = new Random(part.geom().getLong("seed") ^ 0x454152L);
+        int light = light(level, px, py + 0.5, pz);
+        int frame = 8;
+        for (int i = 0; i < frame; i++) {
+            double angle = 2 * Math.PI * (i + 0.6 * (random.nextDouble() - 0.5)) / frame, r = 0.33 + 0.05 * random.nextDouble();
+            double size = (0.23 + 0.1 * random.nextDouble()) * (1 - 0.3 * dead);
+            double high = (0.25 + 0.11 * random.nextDouble()) * (1 - 0.45 * dead) * (1 + 0.05 * Math.sin(now / 28 + i * 2.3)
+                    + 0.18 * twitch * (i % 2 == 0 ? 1 : -1));
+            float lean = (random.nextFloat() - 0.5f) * 0.6f;
+            BlockState state = dead > 0.5 ? (i % 2 == 0 ? dark : dim) : i % 4 == 1 ? dark : i % 3 == 0 ? dim : flesh;
+            lump(state, px - cam.x, py - cam.y, pz - cam.z, 1, r * Math.cos(angle), high / 2 - 0.02, r * Math.sin(angle),
+                    size * 1.25, high, size, (float) -(angle + Math.PI / 2) + 0.4f * lean, lean, light);
+        }
+        double thick = 0.07 * (1 - 0.6 * dead);
+        lump(pale[(int) Math.floorMod(part.geom().getLong("seed"), 4L)], px - cam.x, py - cam.y, pz - cam.z, 1, 0,
+                PartsRenderer.DRUM_TOP - thick / 2 - 0.2 * dead, 0, 0.625, thick, 0.625, 0, 0, light);
+    }
+
+    // ---- the plate ----
+
+    /** Which way a plate's mouth lies on its floor (radians, from +x toward +z), by its seed. */
+    static double mouthTurn(long seed) {
+        return new Random(seed ^ 0x4D4F5554L).nextDouble() * Math.PI;
+    }
+
+    /** How far open a plate's mouth is at {@code now}, 0 to 1 ({@link #plate}). */
+    static double mouthOpen(HollowPart part, double now) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        double near = 0;
+        if (player != null && !(player.getMainHandItem().isEmpty() && player.getOffhandItem().isEmpty())) {
+            near = smooth((5.5 - Math.sqrt(part.distanceToSqr(player))) / 3.5);
+        }
+        double open = 0.12 + 0.05 * Math.sin(now / 30 + part.getId()) + 0.78 * near;
+        if (part.gone() && part.sinceGone(now) < PartRules.SWALLOW_TICKS) {
+            double share = part.sinceGone(now) / PartRules.SWALLOW_TICKS; // chewing what it swallows, then shut over it
+            open = 0.1 + (0.5 + 0.25 * Math.sin(now * 0.45)) * (1 - smooth((share - 0.7) / 0.3));
+        }
+        return open;
+    }
+
+    /**
+     * A plate at {@code now}: a mouth in the floor, two lips of lumps of flesh either side of a dark slit, all but
+     * shut and breathing. It opens wide as a player comes near with a thing in hand (and the thing lies dark in it:
+     * {@link PlateThings}); pressed, its lips light from within one after another; swallowing, it chews and shuts.
+     */
+    private static void plate(ClientLevel level, HollowPart part, double now, Vec3 cam) {
+        long face = part.geom().getLong("face"), seed = part.geom().getLong("seed");
+        double px = SurfacePath.x(face) + 0.5, py = SurfacePath.y(face) + 1, pz = SurfacePath.z(face) + 0.5;
+        double turn = mouthTurn(seed), cos = Math.cos(turn), sin = Math.sin(turn), open = mouthOpen(part, now);
+        boolean pressed = part.since();
+        Random random = new Random(seed ^ 0x4C495053L);
+        int light = light(level, px, py + 0.5, pz);
+        for (int lip = -1; lip <= 1; lip += 2) {
+            for (int i = 0; i < 5; i++) {
+                double t = (i - 2 + 0.5 * (random.nextDouble() - 0.5)) / 2;
+                double along = 0.4 * t, off = lip * (0.09 + (0.02 + 0.27 * open) * (1 - 0.8 * t * t));
+                double size = 0.22 + 0.06 * random.nextDouble() - 0.05 * Math.abs(t);
+                double high = (0.13 + 0.05 * random.nextDouble() + 0.05 * open) * (1 + 0.06 * Math.sin(now / 24 + i * 2.1 + lip));
+                float lean = (random.nextFloat() - 0.5f) * 0.3f;
+                BlockState state = pressed && Math.floorMod(i + lip + (long) (now / 5), 3) == 0 ? lit : (i + lip) % 2 == 0 ? flesh : dim;
+                lump(state, px - cam.x, py - cam.y, pz - cam.z, 1, along * cos - off * sin, high / 2 - 0.03, along * sin + off * cos,
+                        size * 1.3, high, size * 0.62, (float) (-turn - lip * t * 0.6 * open) + lean,
+                        (float) (lip * (0.12 + 0.4 * open)) + lean, light);
+            }
+        }
+    }
+
+    // ---- a lump ----
+
+    /**
+     * One real block of {@code state} in a free pose: its middle ({@code lx, ly, lz}) off the point ({@code x, y, z},
+     * from the camera) in the frame of a rock's {@code side} ({@code ly} out of it), {@code w} by {@code h} (out) by
+     * {@code l}, turned {@code yaw} about its way out and leaned {@code tilt}. The lit flesh is drawn in the pass of
+     * what is lit from within, at full brightness; the rest in the place's light, its faces shaded a little.
+     */
+    private static void lump(BlockState state, double x, double y, double z, int side, double lx, double ly, double lz,
+                             double w, double h, double l, float yaw, float tilt, int light) {
+        if (state == lit != glow || w < 0.02 || h < 0.02 || l < 0.02) {
+            return;
+        }
+        POSE.pushPose();
+        POSE.translate(x, y, z);
+        POSE.mulPose(ONTO[side]);
+        POSE.translate(lx, ly, lz);
+        POSE.mulPose(Axis.YP.rotation(yaw));
+        POSE.mulPose(Axis.XP.rotation(tilt));
+        POSE.scale((float) w, (float) h, (float) l);
+        POSE.translate(-0.5, -0.5, -0.5);
+        BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+        PoseStack.Pose last = POSE.last();
+        for (int f = 0; f <= 6; f++) {
+            RANDOM.setSeed(42);
+            float tone = glow ? 1 : f == 6 ? 1 : 0.55f + 0.45f * shade[f];
+            for (BakedQuad quad : model.getQuads(state, f < 6 ? Direction.from3DDataValue(f) : null, RANDOM, ModelData.EMPTY,
+                    RenderType.solid())) {
+                out.putBulkData(last, quad, tone, tone, tone, 1, glow ? LightTexture.FULL_BRIGHT : light, OverlayTexture.NO_OVERLAY);
+                quads++;
+            }
+        }
+        POSE.popPose();
+    }
+
+    /** The place's light at a point, never under the parts' floor ({@link PartsRenderer#LIGHT_FLOOR}). */
+    private static int light(ClientLevel level, double x, double y, double z) {
+        int packed = LevelRenderer.getLightColor(level, BlockPos.containing(x, y, z));
+        return LightTexture.pack(Math.max(LightTexture.block(packed), PartsRenderer.LIGHT_FLOOR), LightTexture.sky(packed));
+    }
+
+    static double smooth(double x) {
+        x = Math.max(0, Math.min(1, x));
+        return x * x * (3 - 2 * x);
+    }
+}

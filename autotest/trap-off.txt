@@ -1,0 +1,55 @@
+# The server switch items.trap (proto/servertoggles): off, the trap catches nothing. The column of trap-check.txt (a
+# node in the ground, a thumper on it, a geophone on top) and a tremor summoned twelve blocks off: the geophone hears
+# it and powers the thumper, whose strikes still lure it to the column, but no strike passes into the node: it stays
+# pressed against it, alive (tremor info), the node holding none (data get: no Held) (c*, a frame every half second).
+# Then the switch on: the next strikes pull it in (p*), the node holds one. The game log has "pulls tremor" only after
+# "--- on again".
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=trap-off.txt -Ptremor_autotest_timeout=1500
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule sendCommandFeedback true
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -890.5 180 38
+cmd forceload add 260 -940 340 -840
+wait 100
+waitchunks
+cmd fill 260 194 -940 340 199 -840 minecraft:stone
+cmd fill 260 200 -940 340 200 -840 minecraft:grass_block
+cmd fill 260 201 -940 340 240 -840 minecraft:air
+config ambush.enabled false
+config spawn.giveWayDistance 0
+config spawn.baseChance 0
+config items.trap false
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd clear @s
+log --- off: the column, one tremor twelve blocks west
+cmd setblock 300 200 -900 tremor:node
+cmd setblock 300 201 -900 tremor:thumper
+cmd setblock 300 202 -900 tremor:geophone
+cmd tp @s 306.5 205.0 -893.5 135 25
+hud off
+wait 20
+cmd tremor spawn 288 200 -900 add
+every 10 c
+wait 900
+every 0 c
+cmd tremor info
+cmd data get block 300 200 -900
+screenshot c_after
+log --- on again: the strikes pull it in
+config items.trap true
+every 10 p
+wait 600
+every 0 p
+cmd tremor info
+cmd data get block 300 200 -900
+screenshot p_after
+cmd tremor despawn all
+hud on
+quit

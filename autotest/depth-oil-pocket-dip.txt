@@ -1,0 +1,231 @@
+# The pocket with the dipping tried (the reviewer's D3: dipping the head out of the air every few seconds kept the
+# oil lurking for ever), a film on normal (seed 1), HUD on, frames pd<number> every half second: the player's head in
+# the air of the first pocket (cell 32), looking down its neck with the plain lamp, dipping out of the air for a third
+# of a second every four seconds. The grace (6 s on normal) now runs only while the oil lurks under the neck and is a
+# total for the pocket, so the oil comes up anyway about six seconds after it arrived. The server logs each second.
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor depth way 2
+cmd tremor depth breathe 30
+cmd tremor depth way 32
+cmd tp @s 34.5 164.0 -353.5
+press jump
+look 0.00 80.00
+screenshot pd000
+wait 10
+screenshot pd001
+wait 10
+screenshot pd002
+wait 10
+screenshot pd003
+wait 10
+screenshot pd004
+wait 10
+screenshot pd005
+wait 10
+log pd: dip at frame 6
+release
+wait 7
+press jump
+wait 3
+screenshot pd006
+screenshot pd007
+wait 10
+screenshot pd008
+wait 10
+screenshot pd009
+wait 10
+screenshot pd010
+wait 10
+screenshot pd011
+wait 10
+screenshot pd012
+wait 10
+screenshot pd013
+wait 10
+log pd: dip at frame 14
+release
+wait 7
+press jump
+wait 3
+screenshot pd014
+screenshot pd015
+wait 10
+screenshot pd016
+wait 10
+screenshot pd017
+wait 10
+screenshot pd018
+wait 10
+screenshot pd019
+wait 10
+screenshot pd020
+wait 10
+screenshot pd021
+wait 10
+log pd: dip at frame 22
+release
+wait 7
+press jump
+wait 3
+screenshot pd022
+screenshot pd023
+wait 10
+screenshot pd024
+wait 10
+screenshot pd025
+wait 10
+screenshot pd026
+wait 10
+screenshot pd027
+wait 10
+screenshot pd028
+wait 10
+screenshot pd029
+wait 10
+log pd: dip at frame 30
+release
+wait 7
+press jump
+wait 3
+screenshot pd030
+screenshot pd031
+wait 10
+screenshot pd032
+wait 10
+screenshot pd033
+wait 10
+screenshot pd034
+wait 10
+screenshot pd035
+wait 10
+screenshot pd036
+wait 10
+screenshot pd037
+wait 10
+log pd: dip at frame 38
+release
+wait 7
+press jump
+wait 3
+screenshot pd038
+screenshot pd039
+wait 10
+screenshot pd040
+wait 10
+screenshot pd041
+wait 10
+screenshot pd042
+wait 10
+screenshot pd043
+wait 10
+screenshot pd044
+wait 10
+screenshot pd045
+wait 10
+log pd: dip at frame 46
+release
+wait 7
+press jump
+wait 3
+screenshot pd046
+screenshot pd047
+wait 10
+screenshot pd048
+wait 10
+screenshot pd049
+wait 10
+screenshot pd050
+wait 10
+screenshot pd051
+wait 10
+screenshot pd052
+wait 10
+screenshot pd053
+wait 10
+log pd: dip at frame 54
+release
+wait 7
+press jump
+wait 3
+screenshot pd054
+screenshot pd055
+wait 10
+screenshot pd056
+wait 10
+screenshot pd057
+wait 10
+screenshot pd058
+wait 10
+screenshot pd059
+wait 10
+screenshot pd060
+wait 10
+screenshot pd061
+wait 10
+log pd: dip at frame 62
+release
+wait 7
+press jump
+wait 3
+screenshot pd062
+screenshot pd063
+wait 10
+screenshot pd064
+wait 10
+screenshot pd065
+wait 10
+screenshot pd066
+wait 10
+screenshot pd067
+wait 10
+screenshot pd068
+wait 10
+screenshot pd069
+wait 10
+log pd: dip at frame 70
+release
+wait 7
+press jump
+wait 3
+screenshot pd070
+screenshot pd071
+wait 10
+screenshot pd072
+wait 10
+screenshot pd073
+wait 10
+screenshot pd074
+wait 10
+screenshot pd075
+wait 10
+screenshot pd076
+wait 10
+screenshot pd077
+wait 10
+log pd: dip at frame 78
+release
+wait 7
+press jump
+wait 3
+screenshot pd078
+screenshot pd079
+wait 10
+release
+cmd tremor depth leave
+wait 80

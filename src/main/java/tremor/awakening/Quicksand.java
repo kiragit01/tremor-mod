@@ -123,6 +123,12 @@ public final class Quicksand {
     private final double startRadius;
     private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>();
 
+    /**
+     * A bog's (the swallow's look bog): no burst of the ground's dust when the mud goes back to ground, which is wrong
+     * for oil (the owner).
+     */
+    boolean quiet;
+
     /** Whether the block at {@code pos} is mud of this quicksand. */
     boolean owns(BlockPos pos) {
         return cells.containsKey(pos.asLong());
@@ -267,6 +273,52 @@ public final class Quicksand {
     }
 
     /**
+     * One tick of a bog that holds a player and is nobody's ambush ({@link Bog}, the shards' ritual): the columns
+     * under the player's feet give way to {@code depth}, wherever they stand; nothing else of the ground changes, and
+     * it has no victims, so {@link #close} puts all of it back.
+     */
+    void hold(ServerPlayer player, double depth) {
+        releasedAt = -1;
+        int nearY = Mth.floor(center.y() - EPSILON);
+        AABB body = player.getBoundingBox();
+        for (int z = Mth.floor(body.minZ + EPSILON); z <= Mth.floor(body.maxZ - EPSILON); z++) {
+            for (int x = Mth.floor(body.minX + EPSILON); x <= Mth.floor(body.maxX - EPSILON); x++) {
+                soften(x, z, nearY, Math.min(MAX_DEPTH, depth));
+            }
+        }
+    }
+
+    /**
+     * A pit for a player to rise out of (a victor taken by the bog, held by {@code victim}): every column within
+     * {@code radius} gives way at once, {@code deepest} in the middle, as at the end of a pull.
+     */
+    void pit(Awakening victim, double radius, double deepest) {
+        victims.put(victim, Hold.PULLING);
+        releasedAt = -1;
+        int nearY = Mth.floor(center.y() - EPSILON);
+        int r = (int) Math.ceil(radius) + 1;
+        int cx = Mth.floor(center.x());
+        int cz = Mth.floor(center.z());
+        for (int z = cz - r; z <= cz + r; z++) {
+            for (int x = cx - r; x <= cx + r; x++) {
+                double depth = depth(Math.hypot(x + 0.5 - center.x(), z + 0.5 - center.z()), radius, deepest);
+                if (depth > 0) {
+                    soften(x, z, nearY, depth);
+                }
+            }
+        }
+    }
+
+    /**
+     * A bog ({@link #hold}) is over: its ground goes back to what it was, the columns somebody still stands in once
+     * they are out (or lifted out after {@value #SETTLE_LIMIT_TICKS} ticks, {@link #tick}).
+     */
+    void close() {
+        releasedAt = level.getGameTime();
+        settle(false);
+    }
+
+    /**
      * Whether the whole of the player is under the ground where they stepped in ({@code focus}), the head too, so that
      * whoever watches sees them go under before the hollow takes them.
      */
@@ -318,6 +370,20 @@ public final class Quicksand {
     }
 
     /**
+     * {@code victim}'s victor is out of the pit ({@link #pit}), standing on its top: all of it goes back to ground now,
+     * their column too (they stand at its top already, so the lift onto it is nothing to see).
+     */
+    void closePit(Awakening victim) {
+        if (victims.remove(victim) == null) {
+            return;
+        }
+        if (victims.isEmpty()) {
+            releasedAt = level.getGameTime();
+        }
+        settle(true);
+    }
+
+    /**
      * Puts back what nobody needs: nothing while a target is pulled in; else every changed block but those of the
      * columns under a target swallowed and not moved into the hollow yet, and (unless {@code force}) those a creature is
      * in or on, which wait for it to leave. Forced, a creature in the way is lifted out onto the ground first.
@@ -355,7 +421,7 @@ public final class Quicksand {
             }
             if (level.getBlockState(pos).is(TremorBlocks.QUICKSAND.get())) {
                 level.setBlock(pos, cell.original, FLAGS);
-                if (pos.getY() == cell.surface - 1) {
+                if (pos.getY() == cell.surface - 1 && !quiet) {
                     level.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, cell.original),
                             pos.getX() + 0.5, cell.surface + 0.1, pos.getZ() + 0.5, 6, 0.3, 0.05, 0.3, 0);
                 }

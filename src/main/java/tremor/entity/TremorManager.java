@@ -27,7 +27,7 @@ import java.util.Map;
 
 /**
  * Keeps one {@link TremorRuntime} per entity of each server level (several to a level since 1.1.0: one for each part
- * of the world where players are, {@code spawn.spacing} apart; two that come near each other do not stay so,
+ * of the world where players are, {@code spawn.distanceBetween} apart; two that come near each other do not stay so,
  * {@link #crowd}), and routes game events to them. Event handlers are registered on the game bus by
  * {@link tremor.Tremor}. Server thread only.
  */
@@ -36,6 +36,13 @@ public final class TremorManager {
     private static final int PISTON_REACH = 13;
     /** Game ticks between two looks for entities too near each other ({@link #crowd}). */
     private static final int CROWD_INTERVAL = 20;
+    /**
+     * The part of the world one entity keeps (blocks, horizontally): the one an Awakening near a player is of, the ones
+     * a frenzy gathers, and how far round where one left its natural spawn pause holds. It was spawn.spacing, which now
+     * (spawn.distanceBetween since 2.0) only keeps natural spawns apart and is 0 by default (the owner, 2026-11-22:
+     * several are about at once now).
+     */
+    public static final double REGION = 500;
 
     private static final Map<ResourceKey<Level>, List<TremorRuntime>> RUNTIMES = new HashMap<>();
 
@@ -94,7 +101,7 @@ public final class TremorManager {
 
     /**
      * Spawns a new entity on the node for {@code requested} ({@link TremorRuntime#snap}). If {@code replace}, it
-     * replaces the nearest entity within {@code spawn.spacing} of that place (horizontally), unless an Awakening has
+     * replaces the nearest entity within {@code spawn.distanceBetween} of that place (horizontally), unless an Awakening has
      * taken that one; else it is one more in the level. Returns null (and changes nothing) if there is no node there.
      *
      * @param natural spawned by the world, not by a command: it despawns by itself (SPEC 11)
@@ -106,7 +113,7 @@ public final class TremorManager {
             return null; // the mod is switched off (doTremor)
         }
         TremorRuntime runtime = null;
-        double best = replace ? TremorConfig.COMMON.spawn.spacing.get() : 0;
+        double best = replace ? TremorConfig.COMMON.spawn.distanceBetween.get() : 0; // 0 by default: a command adds one
         for (TremorRuntime near : runtimes(level)) {
             TremorEntity entity = near.entity();
             if (entity != null && !entity.absorbed()) {
@@ -153,7 +160,7 @@ public final class TremorManager {
     /**
      * An Awakening at {@code x, z} ended: its entity, number {@code instance}, goes deep (SPEC 9: "сущность уходит
      * глубоко, долгий кулдаун"), removed as by {@link #despawn} if it is still there (0: the Awakening had none), and
-     * natural spawns within {@code spawn.spacing} of the place wait {@code awakening.cooldownSeconds} from now
+     * natural spawns within {@link #REGION} of the place wait {@code awakening.cooldownSeconds} from now
      * ({@link TremorSavedData#awakeningEnded}). Returns whether the entity was there.
      */
     public static boolean goDeep(ServerLevel level, int instance, double x, double z) {
@@ -218,6 +225,10 @@ public final class TremorManager {
             if (runtimes != null && (runtimes.isEmpty() || runtimes.get(0).level() == level)) {
                 RUNTIMES.remove(level.dimension());
             }
+            Joining.forget(level); // joins are not saved
+            Summons.forget(level); // nor are calls
+            Police.forget(level);
+            Sleuths.clear(level); // nor are the sleuths
         }
     }
 
@@ -226,18 +237,44 @@ public final class TremorManager {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
-        if (!RUNTIMES.isEmpty() && event.level instanceof ServerLevel level) {
+        if (event.level instanceof ServerLevel level) {
+            WorldTerrain.tick(level); // before its users
             for (TremorRuntime runtime : runtimes(level)) {
                 runtime.tick();
             }
+            Joining.tick(level);
+            Summons.tick(level);
+            Police.tick(level);
+            Sleuths.tick(level);
             if (level.getGameTime() % CROWD_INTERVAL == 0) {
                 crowd(runtimes(level));
+            }
+            if (level.getGameTime() % 20 == 0) {
+                heard(level);
+            }
+        }
+    }
+
+    /** A tremor is heard (its rustle carries this far, blocks) or seen: the advancements' first hint opens. */
+    static final double HEARD = 40;
+
+    private static void heard(ServerLevel level) {
+        for (TremorRuntime runtime : runtimes(level)) {
+            TremorEntity entity = runtime.entity();
+            if (entity == null) {
+                continue;
+            }
+            Vec3 at = entity.crawler().position();
+            for (ServerPlayer player : level.players()) {
+                if (!player.isSpectator() && player.distanceToSqr(at.x(), at.y(), at.z()) <= HEARD * HEARD) {
+                    tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.TREMOR_NEAR, player);
+                }
             }
         }
     }
 
     /**
-     * Entities do not stay near each other: of two within {@code spawn.crowdDistance} of each other (horizontally),
+     * Entities do not stay near each other: of two within {@code spawn.giveWayDistance} of each other (horizontally),
      * one gives way, turning away and sinking into the ground ({@link Crowding}, {@link TremorRuntime#yieldTo}). Held
      * by something else, one stays: an Awakening took it, a frenzy drives it, its brain is off or it follows a
      * {@code goto}.
@@ -259,50 +296,48 @@ public final class TremorManager {
                 byInstance.put(entity.instance(), runtime);
             }
         }
-        for (Crowding.Yield yield : Crowding.yields(entities, TremorConfig.COMMON.spawn.crowdDistance.get())) {
+        // Two joining into one, or about to, do not keep apart (Joining).
+        for (Crowding.Yield yield : Crowding.yields(entities, TremorConfig.COMMON.spawn.giveWayDistance.get(),
+                (a, b) -> Joining.together(byInstance.get(a.instance()), byInstance.get(b.instance()))
+                        // ...nor do a caller and its answer (Summons).
+                        || Summons.together(byInstance.get(a.instance()), byInstance.get(b.instance()))
+                        // ...nor do the tremors gathered at one lair.
+                        || tremor.lair.Lairs.gathered(runtimes.get(0).level(), a.x(), a.z(), b.x(), b.z()))) {
             byInstance.get(yield.instance()).yieldTo(byInstance.get(yield.to()).entity());
         }
     }
 
     /** Every block update in the level; registered to see cancelled ones too (the block has changed anyway). */
     public static void onNeighborNotify(BlockEvent.NeighborNotifyEvent event) {
-        if (!RUNTIMES.isEmpty() && event.getLevel() instanceof ServerLevel level) {
-            for (TremorRuntime runtime : runtimes(level)) {
-                runtime.blockChanged(event.getPos());
-            }
+        if (event.getLevel() instanceof ServerLevel level) {
+            WorldTerrain.blockChanged(level, event.getPos());
         }
     }
 
     /** No block event reports the terrain of a chunk that loads; the runtimes read what they cached of it again. */
     public static void onChunkLoad(ChunkEvent.Load event) {
-        if (!RUNTIMES.isEmpty() && event.getLevel() instanceof ServerLevel level) {
+        if (event.getLevel() instanceof ServerLevel level) {
             ChunkPos pos = event.getChunk().getPos();
-            for (TremorRuntime runtime : runtimes(level)) {
-                runtime.chunkLoaded(pos.x, pos.z);
-            }
+            WorldTerrain.chunkLoaded(level, pos.x, pos.z);
         }
     }
 
     public static void onExplosion(ExplosionEvent.Detonate event) {
-        if (!RUNTIMES.isEmpty() && event.getLevel() instanceof ServerLevel level) {
-            for (TremorRuntime runtime : runtimes(level)) {
-                for (BlockPos pos : event.getAffectedBlocks()) {
-                    runtime.blockChanged(pos);
-                }
+        if (event.getLevel() instanceof ServerLevel level) {
+            for (BlockPos pos : event.getAffectedBlocks()) {
+                WorldTerrain.blockChanged(level, pos);
             }
         }
     }
 
     /** The blocks in front of the piston, as far as it can push. */
     public static void onPistonMoved(PistonEvent.Post event) {
-        if (!RUNTIMES.isEmpty() && event.getLevel() instanceof ServerLevel level) {
+        if (event.getLevel() instanceof ServerLevel level) {
             Direction direction = event.getDirection();
-            for (TremorRuntime runtime : runtimes(level)) {
-                BlockPos.MutableBlockPos pos = event.getPos().mutable();
-                for (int i = 0; i <= PISTON_REACH; i++) {
-                    runtime.blockChanged(pos);
-                    pos.move(direction);
-                }
+            BlockPos.MutableBlockPos pos = event.getPos().mutable();
+            for (int i = 0; i <= PISTON_REACH; i++) {
+                WorldTerrain.blockChanged(level, pos);
+                pos.move(direction);
             }
         }
     }
@@ -330,5 +365,10 @@ public final class TremorManager {
     public static void onServerStopping(ServerStoppingEvent event) {
         RUNTIMES.values().forEach(runtimes -> runtimes.forEach(TremorRuntime::markDirty));
         RUNTIMES.clear();
+        Joining.clear();
+        Summons.clear();
+        Police.clear();
+        Sleuths.clearAll();
+        WorldTerrain.clearAll();
     }
 }

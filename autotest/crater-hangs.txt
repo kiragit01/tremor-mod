@@ -1,0 +1,58 @@
+# A crater leaves what it may not break hanging in the air, no pillar of ground under it (the owner, 2026-11-20:
+# "у кратеров тоже столбы убери"). /tremor crater at 1500 201 300 (radius 12, depth 20) on a block of ground in the sky
+# (x 1475..1525, z 275..325, y 160..200: stone, dirt, grass on top). Reinforced deepslate (#tremor:protected) in the
+# grass at dx 3 dz -2 and bedrock (unbreakable) in the stone at dx -2 dz 3, y 193: both kept, air under and beside them.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=crater-hangs.txt
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doMobSpawning false
+cmd gamerule doDaylightCycle false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd kill @e[type=!player]
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 1500.5 230 300.5 0 60
+wait 40
+waitchunks
+cmd fill 1475 160 275 1525 196 325 minecraft:stone
+cmd fill 1475 197 275 1525 199 325 minecraft:dirt
+cmd fill 1475 200 275 1525 200 325 minecraft:grass_block
+cmd fill 1475 201 275 1525 250 325 minecraft:air
+cmd setblock 1503 200 298 minecraft:reinforced_deepslate
+cmd setblock 1498 193 303 minecraft:bedrock
+cmd kill @e[type=item]
+wait 10
+hud off
+cmd tp @s 1485.5 212 300.5 270 30
+wait 20
+screenshot 00_before
+
+log --- the crater
+cmd tp @s 1500.5 201 300.5 0 0
+cmd tremor crater
+cmd tp @s 1485.5 212 300.5 270 30
+wait 60
+screenshot 10_digging
+wait 300
+cmd tremor info
+screenshot 11_after
+
+log --- 1. the protected block hangs: air under it and beside it
+cmd execute if block 1503 200 298 minecraft:reinforced_deepslate
+cmd execute if block 1503 199 298 minecraft:air
+cmd execute if block 1503 195 298 minecraft:air
+cmd execute if block 1504 199 298 minecraft:air
+log --- 2. the bedrock hangs: air under it and beside it
+cmd execute if block 1498 193 303 minecraft:bedrock
+cmd execute if block 1498 192 303 minecraft:air
+cmd execute if block 1498 189 303 minecraft:air
+cmd execute if block 1497 193 303 minecraft:air
+cmd tp @s 1491.5 196 290.5 330 15
+wait 20
+screenshot 20_hanging
+cmd tp @s 1500.5 240 300.5 0 89.9
+wait 20
+screenshot 21_above
+hud on
+quit

@@ -1,6 +1,7 @@
 package tremor.block;
 
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -99,6 +100,253 @@ public final class TremorBlocks {
                     .isValidSpawn((state, level, pos, type) -> false)
                     .isViewBlocking((state, level, pos) -> true)
                     .isSuffocating((state, level, pos) -> false)));
+
+    /**
+     * The tender pink ground of the wasteland ({@code tremor.wasteland}): it only lies in that dimension, so it drops
+     * nothing and is very hard to dig; its steps are as quiet as the plain is silent.
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND =
+            BLOCKS.registerSimpleBlock("wasteland_ground", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PINK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.WOOL)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /**
+     * The wasteland's ground where its pool's oil lay and drained away ({@code WastelandScene.Drain}): dark and wet,
+     * clumps of the black left in it; it squelches underfoot.
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_SOAKED =
+            BLOCKS.registerSimpleBlock("wasteland_ground_soaked", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.MUD)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** The drained lake's bed next to its oil, where it went last: nearly black, still wet. */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_SOAKED_WET =
+            BLOCKS.registerSimpleBlock("wasteland_ground_soaked_wet", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.MUD)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** The drained lake's bed toward its old shore, where it went first: the pink coming back, the oil a grey crust. */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_SOAKED_DRY =
+            BLOCKS.registerSimpleBlock("wasteland_ground_soaked_dry", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_GRAY)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.PACKED_MUD)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** The paler patches of the wasteland's ground: the same ground, another look. */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_PALE =
+            BLOCKS.registerSimpleBlock("wasteland_ground_pale", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_PINK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.WOOL)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** Layers of the pink ground for the plain's soft relief ({@link WastelandLayerBlock}). */
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER = BLOCKS.registerBlock("wasteland_layer",
+            WastelandLayerBlock::new, BlockBehaviour.Properties.of()
+                    // Solid for fluids, however thin: the oil never washes a layer away.
+                    .forceSolidOn()
+                    .mapColor(MapColor.COLOR_PINK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.WOOL)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** Layers of the pale ground. */
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER_PALE = BLOCKS.registerBlock(
+            "wasteland_layer_pale", WastelandLayerBlock::new, BlockBehaviour.Properties.of()
+                    // Solid for fluids, however thin: the oil never washes a layer away.
+                    .forceSolidOn()
+                    .mapColor(MapColor.COLOR_PINK)
+                    .strength(50.0F, BLAST_PROOF)
+                    .sound(SoundType.WOOL)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** Layers of the drained lake's bed, for its slopes as soft as the plain's relief, in its three tide bands. */
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER_SOAKED = soakedLayer("wasteland_layer_soaked",
+            MapColor.COLOR_BLACK, SoundType.MUD);
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER_SOAKED_WET = soakedLayer(
+            "wasteland_layer_soaked_wet", MapColor.COLOR_BLACK, SoundType.MUD);
+    public static final DeferredBlock<WastelandLayerBlock> WASTELAND_LAYER_SOAKED_DRY = soakedLayer(
+            "wasteland_layer_soaked_dry", MapColor.COLOR_GRAY, SoundType.PACKED_MUD);
+
+    private static DeferredBlock<WastelandLayerBlock> soakedLayer(String name, MapColor color, SoundType sound) {
+        return BLOCKS.registerBlock(name, WastelandLayerBlock::new, BlockBehaviour.Properties.of()
+                .forceSolidOn()
+                .mapColor(color)
+                .strength(50.0F, BLAST_PROOF)
+                .sound(sound)
+                .noLootTable()
+                .isValidSpawn((state, level, pos, type) -> false));
+    }
+
+    /**
+     * The black oil around the hole of the wasteland ({@link OilBedBlock}): a bed sunk a little into the plain, always
+     * holding the oil. Nothing breaks it by hand, it drops nothing, its steps are thick and wet.
+     */
+    public static final DeferredBlock<OilBedBlock> OIL_BED = BLOCKS.registerBlock("oil_bed", OilBedBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(-1.0F, BLAST_PROOF)
+                    .sound(tremor.fluid.OilEffects.BED_SOUND)
+                    .noLootTable()
+                    .pushReaction(PushReaction.BLOCK)
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /**
+     * The creature's oil as a whole block: never placed in the world, only there to give the renderer a model for the
+     * body of the wasteland's wave under its crust of ground.
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> OIL_MASS = BLOCKS.registerSimpleBlock(
+            "oil_mass", BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK).strength(-1.0F, BLAST_PROOF)
+                    .noLootTable());
+
+    static {
+        // The rock in running oil the shafts out of the Depth's cave were walled in (2026-11-21) is gone: the oil is
+        // painted on their own rock now. One left in a world saved meanwhile loads as that rock.
+        BLOCKS.addAlias(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "oil_wall"),
+                ResourceLocation.withDefaultNamespace("cobbled_deepslate"));
+    }
+
+    /**
+     * The teeth of the Depth's creature: never placed, only drawn round its maw. Their own textures, vanilla's bone,
+     * calcite and dripstone palettes noised pixel by pixel (tools/depth-tooth-texture.py), since vanilla's own pale
+     * blocks read as smooth cream cubes or as the bone block one knows.
+     */
+    public static final java.util.List<DeferredBlock<net.minecraft.world.level.block.Block>> DEPTH_TEETH =
+            java.util.stream.IntStream.rangeClosed(1, 4)
+                    .mapToObj(n -> BLOCKS.registerSimpleBlock("depth_tooth_" + n, BlockBehaviour.Properties.of()
+                            .mapColor(MapColor.QUARTZ).strength(-1.0F, BLAST_PROOF).noLootTable()))
+                    .toList();
+
+    /** The black oil as a liquid in the level ({@link tremor.fluid.TremorFluids}). */
+    public static final DeferredBlock<net.minecraft.world.level.block.LiquidBlock> OIL = BLOCKS.registerBlock("oil",
+            properties -> new net.minecraft.world.level.block.LiquidBlock(tremor.fluid.TremorFluids.OIL.get(),
+                    properties), BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .replaceable()
+                    .noCollission()
+                    .strength(100.0F)
+                    .pushReaction(PushReaction.DESTROY)
+                    .noLootTable()
+                    .liquid()
+                    .sound(SoundType.EMPTY));
+
+    /**
+     * The trap's thumper ({@link ThumperBlock}): strikes the ground on a redstone signal. An iron rod with a copper plate
+     * and a heavy collar of an anvil's iron, as heavy as an anvil to dig; pistons do not move it (a block entity draws
+     * its collar).
+     */
+    public static final DeferredBlock<ThumperBlock> THUMPER = BLOCKS.registerBlock("thumper", ThumperBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.DEEPSLATE)
+                    .strength(3.5F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    // Not solid: no oil of a node's pool lies on it (the pool takes the node under it for its middle).
+                    .noOcclusion()
+                    .sound(SoundType.HEAVY_CORE));
+    public static final DeferredItem<BlockItem> THUMPER_ITEM = ITEMS.registerSimpleBlockItem(THUMPER);
+    /** When its last stroke began ({@link ThumperBlockEntity}): its collar is drawn from it. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<ThumperBlockEntity>> THUMPER_ENTITY =
+            BLOCK_ENTITIES.register("thumper",
+                    () -> BlockEntityType.Builder.of(ThumperBlockEntity::new, THUMPER.get()).build(null));
+
+    /**
+     * The trap's node ({@link NodeBlock}): given by command for now ({@code /tremor trap node}), later by a lair. No
+     * loot table (dug out with Silk Touch it drops itself with what it holds, else it bursts); pistons do not move it.
+     */
+    public static final DeferredBlock<NodeBlock> NODE = BLOCKS.registerBlock("node", NodeBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(2.5F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(SoundType.SCULK_CATALYST)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+    public static final DeferredItem<BlockItem> NODE_ITEM = ITEMS.registerItem("node", properties ->
+            new BlockItem(NODE.get(), properties) {
+                /** Burnt, blown up or pricked on the ground, it bursts there ({@code Traps#lost}). */
+                @Override
+                public void onDestroyed(net.minecraft.world.entity.item.ItemEntity entity) {
+                    super.onDestroyed(entity);
+                    tremor.entity.Traps.lost(entity);
+                }
+            });
+    /** What a {@link #NODE} holds. */
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<NodeBlockEntity>> NODE_ENTITY =
+            BLOCK_ENTITIES.register("node", () -> BlockEntityType.Builder.of(NodeBlockEntity::new, NODE.get()).build(null));
+
+    /**
+     * The walls of a lair in the world ({@code tremor.lair.WorldLairs}): stone black with the creature's oil. Dug as
+     * deepslate, it gives cobbled deepslate (the oil is the creature's, not a thing to carry off).
+     */
+    public static final DeferredBlock<net.minecraft.world.level.block.Block> OILED_STONE = BLOCKS.registerSimpleBlock(
+            "oiled_stone", BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_BLACK)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .sound(tremor.fluid.OilEffects.BED_SOUND));
+
+    /** The creature's flesh in a lair's socket ({@link LairVeinBlock}), flashing with each beat of the heart. */
+    public static final DeferredBlock<LairVeinBlock> LAIR_VEIN = BLOCKS.registerBlock("lair_vein", LairVeinBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .strength(3.0F, 6.0F)
+                    .requiresCorrectToolForDrops()
+                    .lightLevel(LairVeinBlock::light)
+                    .emissiveRendering((state, level, pos) -> state.getValue(LairVeinBlock.PULSE) % 2 == 1)
+                    .sound(SoundType.SCULK));
+
+    /** The heart of a lair in the world ({@link LairHeartBlock}): only touched, never broken. */
+    public static final DeferredBlock<LairHeartBlock> LAIR_HEART = BLOCKS.registerBlock("lair_heart",
+            LairHeartBlock::new, BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.COLOR_RED)
+                    .strength(-1.0F, BLAST_PROOF)
+                    .lightLevel(LairHeartBlock::light)
+                    .noOcclusion()
+                    .sound(SoundType.SCULK_CATALYST)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /**
+     * The grip on a lair's heart ({@link LairGripBlock}): drawn by the client; only its lit points burst, struck with
+     * a pickaxe; never broken as a block. The break sound of a point bursting is wet flesh (its crunch is played with it).
+     */
+    public static final DeferredBlock<LairGripBlock> LAIR_GRIP = BLOCKS.registerBlock("lair_grip", LairGripBlock::new,
+            BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .strength(-1.0F, BLAST_PROOF)
+                    .lightLevel(LairGripBlock::light)
+                    .noOcclusion()
+                    .sound(SoundType.SCULK)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /** The ear of the hollow's events ({@link HollowEarBlock}): broken by hand in a moment, drops nothing. */
+    public static final DeferredBlock<HollowEarBlock> HOLLOW_EAR = BLOCKS.registerBlock("hollow_ear",
+            HollowEarBlock::new, BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .strength(1.5F)
+                    .noOcclusion()
+                    .sound(SoundType.SCULK)
+                    .pushReaction(PushReaction.DESTROY)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
 
     /** What a {@link #QUICKSAND} was. */
     public static final RegistryObject<BlockEntityType<QuicksandBlockEntity>> QUICKSAND_ENTITY = BLOCK_ENTITIES.register(

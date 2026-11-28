@@ -46,4 +46,12 @@ class CrowdingTest {
                 at(1, 0, 50, true, false, false), at(2, 40, 10, true, false, false),
                 at(3, 80, 5, true, false, false)), 100));
     }
+
+    @Test
+    void twoJoiningStayTogetherAndAThirdStillGivesWay() {
+        List<Crowding.Entity> three = List.of(at(1, 0, 50, true, false, false), at(2, 40, 10, true, false, false),
+                at(3, 80, 5, true, false, false));
+        assertEquals(List.of(new Crowding.Yield(3, 1)), Crowding.yields(three, 100,
+                (a, b) -> a.instance() + b.instance() == 3), "1 and 2 join");
+    }
 }

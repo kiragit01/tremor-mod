@@ -1,0 +1,166 @@
+# The first act's first light (third pass), on normal, route seed 7, visibility 48, eaten skin, at the game's own
+# brightness. Frame sequences at /tick rate 5 (a wait counts game ticks):
+#   la  just after the route is laid, from the eyes, turning slowly all the way round (12 degrees a frame, a frame
+#       every 0.2 s): the first shelter must be found at once, a warm patch in the dark
+#   lb  in the first shelter's pocket with the autopilot, from the eyes looking round and up: the lantern in its niche
+#       in the roof, out of the head's way
+#   lc  the first shelter from a free camera under it and to the side: its lanterns at their different lengths
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1c-light.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth film light 0
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth quiet on
+cmd tremor depth at 79
+cmd effect give @s minecraft:water_breathing 120 0 true
+look -150 -2
+wait 4
+cmd tick rate 5
+look -150 -2
+screenshot la000
+wait 1
+look -138 -2
+screenshot la001
+wait 1
+look -126 -2
+screenshot la002
+wait 1
+look -114 -2
+screenshot la003
+wait 1
+look -102 -2
+screenshot la004
+wait 1
+look -90 -2
+screenshot la005
+wait 1
+look -78 -2
+screenshot la006
+wait 1
+look -66 -2
+screenshot la007
+wait 1
+look -54 -2
+screenshot la008
+wait 1
+look -42 -2
+screenshot la009
+wait 1
+look -30 -2
+screenshot la010
+wait 1
+look -18 -2
+screenshot la011
+wait 1
+look -6 -2
+screenshot la012
+wait 1
+look 6 -2
+screenshot la013
+wait 1
+look 18 -2
+screenshot la014
+wait 1
+look 30 -2
+screenshot la015
+wait 1
+look 42 -2
+screenshot la016
+wait 1
+look 54 -2
+screenshot la017
+wait 1
+look 66 -2
+screenshot la018
+wait 1
+look 78 -2
+screenshot la019
+wait 1
+look 90 -2
+screenshot la020
+wait 1
+look 102 -2
+screenshot la021
+wait 1
+look 114 -2
+screenshot la022
+wait 1
+look 126 -2
+screenshot la023
+wait 1
+look 138 -2
+screenshot la024
+wait 1
+look 150 -2
+screenshot la025
+wait 1
+look 162 -2
+screenshot la026
+wait 1
+look 174 -2
+screenshot la027
+wait 1
+look -174 -2
+screenshot la028
+wait 1
+look -162 -2
+screenshot la029
+wait 1
+look -150 -2
+screenshot la030
+wait 1
+cmd tick rate 20
+cmd tremor depth quiet off
+cmd tremor depth autopilot flawless
+waitfor 900 depth: CHASE
+cmd tremor depth autopilot off
+wait 10
+cmd tick rate 5
+look 0 -30
+wait 1
+screenshot lb000
+look 90 -50
+wait 1
+screenshot lb001
+look 180 -70
+wait 1
+screenshot lb002
+look 270 -89
+wait 1
+screenshot lb003
+look 0 -10
+wait 1
+screenshot lb004
+view back
+cmd tremor depth film camera 11 -9 7
+wait 2
+screenshot lc000
+cmd tremor depth film camera 9 -6 -9
+wait 2
+screenshot lc001
+cmd tremor depth film camera -10 -4 -8
+wait 2
+screenshot lc002
+cmd tremor depth film camera 0 -12 12
+wait 2
+screenshot lc003
+cmd tick rate 20
+cmd tremor depth film camera off
+view first
+cmd tremor depth leave
+wait 80
+cmd gamerule sendCommandFeedback true
+quit

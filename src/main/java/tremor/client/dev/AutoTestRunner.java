@@ -129,7 +129,9 @@ final class AutoTestRunner {
     private static final int LOADING_ERROR_POLLS = 2;
     private static final String SCREENSHOT_FAILURE_KEY = "screenshot.failure";
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    private static final int RENDER_DISTANCE = 12;
+    /** Chunks drawn around the player; TREMOR_AUTOTEST_RD sets more (benchmarks of giants seen from far). */
+    private static final int RENDER_DISTANCE = System.getenv("TREMOR_AUTOTEST_RD") != null
+            ? Integer.parseInt(System.getenv("TREMOR_AUTOTEST_RD")) : 12;
     /** Mojang name of {@code LocalPlayer}'s protected double-tap sprint window, see {@link #suppressDoubleTapSprint}. */
     private static final String SPRINT_TRIGGER_FIELD = "sprintTriggerTime";
     /** Button labels that mean "go ahead" on screens that can interrupt world loading, in order of preference. */
@@ -178,6 +180,17 @@ final class AutoTestRunner {
     private String pendingShot;
     private int shotSerial;
     private volatile int shotSaved;
+    /** {@code lookat lair}: the camera is kept turned along the nearest lair's way, inward (1) or out (-1); 0: not. */
+    private int steer;
+    /** Ticks the lair's walker has been walking into something; over 100: making for the way's next point, so long. */
+    private int pinned;
+    /** {@code pitch}: the camera's pitch held every frame, or NaN. */
+    private volatile float heldPitch = Float.NaN;
+    /** The {@code every} step's period in ticks (0: off), and its prefix. */
+    private int everyTicks;
+    private String everyPrefix;
+    /** The next frame's number by prefix, so a film paused for a burst under another prefix goes on, not over. */
+    private final java.util.Map<String, Integer> everyCount = new java.util.HashMap<>();
     /** The running hold step, client thread only. */
     private Hold hold;
     /** The running waitfor step, client thread only. */
@@ -185,6 +198,22 @@ final class AutoTestRunner {
     /** {@code LocalPlayer.sprintTriggerTime}, or {@code null} if it cannot be reached; client thread only. */
     private Field sprintTriggerTime;
     private boolean sprintTriggerResolved;
+
+    /** Whether every sound the client is asked to play is reported ({@code sounds on}). */
+    private boolean sounds;
+
+    /** A sound the client is asked to play: reported while {@code sounds on} (heard or not: the runs are muted). */
+    private void onSound(net.neoforged.neoforge.client.event.sound.PlaySoundEvent event) {
+        net.minecraft.client.resources.sounds.SoundInstance sound = event.getOriginalSound();
+        if (!sounds || sound == null || sound.resolve(Minecraft.getInstance().getSoundManager()) == null) {
+            return; // (resolved first: its volume and pitch are its sound's, unknown until then)
+        }
+        net.minecraft.world.phys.Vec3 cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+        report.line(String.format(Locale.ROOT, "SOUND %s at %.1f %.1f %.1f, %.1f blocks off, volume %.2f, pitch %.2f",
+                sound.getLocation(), sound.getX(), sound.getY(), sound.getZ(),
+                sound.isRelative() ? 0 : cam.distanceTo(new net.minecraft.world.phys.Vec3(sound.getX(), sound.getY(),
+                        sound.getZ())), sound.getVolume(), sound.getPitch()));
+    }
 
     private AutoTestRunner(AutoTest.Config config, Script script, Report report) {
         this.config = config;
@@ -213,12 +242,22 @@ final class AutoTestRunner {
         modBus.addListener(EventPriority.NORMAL, false, FMLClientSetupEvent.class, e -> e.enqueueWork(this::prepareClient));
         bus.addListener(EventPriority.NORMAL, false, TickEvent.ClientTickEvent.class, this::onClientTickPre);
         bus.addListener(EventPriority.NORMAL, false, TickEvent.ClientTickEvent.class, this::onClientTick);
+        // The integrated server's whole ticks for the bench: the first of a tick's start listeners, the last of its end's.
+        bus.addListener(EventPriority.HIGHEST, false, TickEvent.ServerTickEvent.class, ServerTicks::onStart);
+        bus.addListener(EventPriority.LOWEST, true, TickEvent.ServerTickEvent.class, ServerTicks::onEnd);
         bus.addListener(EventPriority.NORMAL, false, TickEvent.RenderTickEvent.class, this::onFrameStart);
         bus.addListener(EventPriority.NORMAL, false, TickEvent.RenderTickEvent.class, this::onFrameEnd);
         bus.addListener(EventPriority.NORMAL, false, ScreenEvent.Opening.class, this::onScreenOpening);
         bus.addListener(EventPriority.LOWEST, true, ClientChatReceivedEvent.class, this::onChat);
         bus.addListener(EventPriority.NORMAL, false, GameShuttingDownEvent.class, this::onGameShuttingDown);
+        bus.addListener(EventPriority.NORMAL, false, net.minecraftforge.client.event.sound.PlaySoundEvent.class,
+                this::onSound);
+        bus.addListener(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent.class,
+                e -> e.setDistance(cameraDistance));
     }
+
+    /** The third-person camera's distance ({@code view}), vanilla's 4 unless a script asked for another. */
+    private float cameraDistance = 4;
 
     // ---- startup failure ---------------------------------------------------------------------------------------
 
@@ -366,6 +405,12 @@ final class AutoTestRunner {
         if (event.phase != TickEvent.Phase.END) {
             return;
         }
+        keepOffTheMouse();
+        FrameBench b = bench;
+        if (b != null) {
+            b.onTickEnd(System.nanoTime());
+            b.onServer(System.nanoTime());
+        }
         tick++;
         if (state == State.FINISHED) {
             return;
@@ -424,6 +469,10 @@ final class AutoTestRunner {
         if (event.phase != TickEvent.Phase.START) {
             return;
         }
+        keepOffTheMouse();
+        if (bench != null) {
+            bench.onTickStart(System.nanoTime());
+        }
         Hold h = hold;
         if (h == null) {
             return;
@@ -468,6 +517,11 @@ final class AutoTestRunner {
         if (event.phase != TickEvent.Phase.START) {
             return;
         }
+        LocalPlayer held = mc.player;
+        if (!Float.isNaN(heldPitch) && held != null) {
+            held.setXRot(heldPitch);
+            held.xRotO = heldPitch;
+        }
         FrameBench b = bench;
         if (b != null && state == State.RUNNING) {
             try {
@@ -482,6 +536,9 @@ final class AutoTestRunner {
     private void onFrameEnd(TickEvent.RenderTickEvent event) {
         if (event.phase != TickEvent.Phase.END) {
             return;
+        }
+        if (bench != null) {
+            bench.onFrameEnd(System.nanoTime());
         }
         if (pendingShot == null) {
             return;
@@ -633,10 +690,10 @@ final class AutoTestRunner {
                 mc.createWorldOpenFlows().loadLevel(new TitleScreen(), name);
             } else {
                 report.line("creating world " + source.getBaseDir().resolve(name).toAbsolutePath() + ": creative, peaceful, "
-                        + "commands on, normal preset, seed " + config.seed() + ", no structures, "
+                        + "commands on, normal preset, seed " + config.seed() + (config.structures() ? ", structures, " : ", no structures, ")
                         + "doDaylightCycle/doWeatherCycle/doMobSpawning false");
                 mc.createWorldOpenFlows().createFreshLevel(name, levelSettings(name),
-                        new WorldOptions(config.seed(), false, false), WorldPresets::createNormalWorldDimensions);
+                        new WorldOptions(config.seed(), config.structures(), false), WorldPresets::createNormalWorldDimensions);
             }
         } catch (Throwable t) {
             launchFailed = true;
@@ -714,6 +771,8 @@ final class AutoTestRunner {
         }
         if (++settleExtra >= SETTLE_EXTRA_TICKS && advance(State.SETTLING, State.RUNNING)) {
             report.line("running script: " + script.steps().size() + " steps");
+            // Told here, not in the header: a pack's pipeline exists only once a world is being drawn.
+            report.line("shader pack: " + (tremor.client.render.ShaderPack.active() ? "in use" : "none"));
         }
     }
 
@@ -722,6 +781,48 @@ final class AutoTestRunner {
             return;
         }
         releaseMouse();
+        if (steer != 0 && mc.player != null && mc.level != null) {
+            // A walker's eyes along the lair's way: toward a point a few steps on, turned to it a part of the way a tick.
+            // Against something for a while (its jump did not take it over), it makes for the way's very next point
+            // for a little, as a player steps back onto the way.
+            pinned = mc.player.horizontalCollision ? pinned + 1 : pinned > 0 && pinned < 100 ? pinned - 1 : pinned;
+            if (pinned == 8) {
+                pinned = 115;
+            }
+            double[] to = steer == 2 ? null : tremor.client.lair.WorldLairClient.ahead(mc.level, mc.player.getX(),
+                    mc.player.getY(), mc.player.getZ(), steer > 0, pinned > 100 ? 1 : 4);
+            if (pinned > 100 && --pinned == 100) {
+                pinned = 0;
+            }
+            if (steer == 2) {
+                // The nearest small one of a lair: where a player turns when one comes up beside them.
+                net.minecraft.world.entity.Entity mini = null;
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    if (e instanceof tremor.lair.MiniTremor && (mini == null || e.distanceToSqr(mc.player)
+                            < mini.distanceToSqr(mc.player))) {
+                        mini = e;
+                    }
+                }
+                to = mini == null ? null : new double[]{mini.getX(), mini.getY() + 0.5, mini.getZ()};
+            }
+            if (to != null) {
+                double dx = to[0] - mc.player.getX(), dy = to[1] - mc.player.getEyeY(), dz = to[2] - mc.player.getZ();
+                float yaw = (float) Math.toDegrees(Math.atan2(-dx, dz));
+                float pitch = (float) Math.toDegrees(-Math.atan2(dy, Math.sqrt(dx * dx + dz * dz)));
+                float turn = net.minecraft.util.Mth.wrapDegrees(yaw - mc.player.getYRot());
+                look(mc.player, mc.player.getYRot() + net.minecraft.util.Mth.clamp(turn, -14, 14),
+                        mc.player.getXRot() + net.minecraft.util.Mth.clamp((steer == 2 ? pitch : pitch * 0.7f)
+                                - mc.player.getXRot(), -6, 6));
+                if (steer != 2 && mc.player.horizontalCollision && mc.player.onGround()) {
+                    mc.player.jumpFromGround(); // up a step, as a player taps jump (the harness keeps auto-jump off)
+                }
+            }
+        }
+        // A frame of the sparse film, unless a screenshot step's own frame is waiting (it is never displaced).
+        if (everyTicks > 0 && tick % everyTicks == 0 && pendingShot == null) {
+            int n = everyCount.merge(everyPrefix, 1, Integer::sum) - 1;
+            pendingShot = everyPrefix + String.format(java.util.Locale.ROOT, "%04d", n);
+        }
         if (current != null) {
             stepTicks++;
             boolean done;
@@ -775,19 +876,59 @@ final class AutoTestRunner {
             case CMD -> player.connection.sendCommand(step.text());
             case TINT -> tremor.client.render.DeformationRenderer.tintCopies(step.number() == 1);
             case PROBE -> report.line(tremor.client.ProbeTool.dev(step.text()));
+            case SOUNDS -> {
+                sounds = step.number() == 1;
+                report.line("sounds: " + (sounds ? "reported" : "no longer reported"));
+            }
             case POPS -> {
                 String totals = tremor.client.render.DeformationRenderer.watchPops(
                         step.number() == 1 ? report::line : null);
                 report.line(step.number() == 1 ? "pops: watching" : "pops: " + totals);
             }
+            case STILL -> mc.setScreen(step.number() == 1 ? new Still() : null);
+            case WHOLE -> tremor.core.depth.DepthFilm.whole = step.number() == 1;
             case HUD -> {
                 mc.options.hideGui = step.number() == 0;
                 mc.options.renderDebug = step.number() == 2;
             }
-            case VIEW -> mc.options.setCameraType(net.minecraft.client.CameraType.values()[(int) step.number()]);
+            case VIEW -> {
+                mc.options.setCameraType(net.minecraft.client.CameraType.values()[(int) step.number()]);
+                cameraDistance = step.yaw();
+            }
             case LOOK -> look(player, step.yaw(), step.pitch());
+            case PITCH -> heldPitch = step.text().equals("off") ? Float.NaN : step.pitch();
             case LOOKAT -> {
                 String[] xyz = step.text().split(" ");
+                if (step.text().startsWith("lair ")) {
+                    steer = step.text().endsWith(" in") ? 1 : step.text().endsWith("out") ? -1
+                            : step.text().endsWith("mini") ? 2 : 0;
+                    report.line("lookat " + step.text() + "; " + tremor.client.lair.WorldLairClient.cost());
+                    break;
+                }
+                if (step.text().equals("mirage")) {
+                    // A film's camera on the wasteland's mirage piece nearest the player (its places are random).
+                    double[] at = tremor.client.render.MirageRenderer.nearest(player.getX(), player.getZ());
+                    if (at == null) {
+                        report.line("lookat mirage: none shown");
+                        break;
+                    }
+                    xyz = new String[]{String.valueOf(at[0]), String.valueOf(at[1]), String.valueOf(at[2])};
+                }
+                if (step.text().equals("tremor")) {
+                    // A film's camera on a tremor whose way the script cannot know (the ritual's huge one).
+                    tremor.client.ClientTremor.RenderState biggest = null;
+                    for (tremor.client.ClientTremor.RenderState state : tremor.client.ClientTremor.renderStates(mc.level, 0)) {
+                        if (biggest == null || state.params().amplitude() > biggest.params().amplitude()) {
+                            biggest = state;
+                        }
+                    }
+                    if (biggest == null) {
+                        break;
+                    }
+                    tremor.core.math.Vec3 c = biggest.frame().center();
+                    xyz = new String[]{String.valueOf(c.x()), String.valueOf(c.y() + biggest.params().amplitude() / 2),
+                            String.valueOf(c.z())};
+                }
                 double dx = Double.parseDouble(xyz[0]) - player.getX();
                 double dy = Double.parseDouble(xyz[1]) - player.getEyeY();
                 double dz = Double.parseDouble(xyz[2]) - player.getZ();
@@ -820,6 +961,10 @@ final class AutoTestRunner {
                 mc.levelRenderer.allChanged();
                 report.line("graphics: " + mc.options.graphicsMode().get());
             }
+            case RENDER -> {
+                mc.options.renderDistance().set(step.number());
+                report.line("render distance: " + mc.options.getEffectiveRenderDistance() + " chunks");
+            }
             case FPS -> {
                 // The option stores steps of 10 and maps anything else (Script only lets multiples of 10 through)
                 // down; the window's limit is what the render loop uses, so report that one.
@@ -843,6 +988,10 @@ final class AutoTestRunner {
                 pendingShot = step.text();
                 return false;
             }
+            case EVERY -> {
+                everyTicks = step.number();
+                everyPrefix = step.text();
+            }
             case LOG -> report.line("LOG: " + step.text());
             case CONFIG -> {
                 try {
@@ -850,6 +999,9 @@ final class AutoTestRunner {
                 } catch (IllegalArgumentException e) {
                     report.error("script line " + step.line() + ": " + e.getMessage() + " [" + step.source() + "]");
                 }
+            }
+            case WAITMINI -> {
+                return false;
             }
             case WAITFOR -> {
                 // Script.parse has compiled the regex once already, so this cannot fail.
@@ -906,6 +1058,33 @@ final class AutoTestRunner {
                 }
                 return false;
             }
+            case WAITMINI -> {
+                int age = Integer.parseInt(step.text());
+                tremor.lair.MiniTremor near = null;
+                for (net.minecraft.world.entity.Entity e : mc.level.entitiesForRendering()) {
+                    // Up at that tick and within a blow's reach (one a step beyond it was missed).
+                    if (e instanceof tremor.lair.MiniTremor m && mc.player != null && m.state() == tremor.lair.MiniTremor.UP
+                            && m.stateAge() >= age && m.stateAge() <= age + 1 && mc.player.canInteractWithEntity(m, -0.3)
+                            && (near == null || m.distanceTo(mc.player) < near.distanceTo(mc.player))) {
+                        near = m;
+                    }
+                }
+                if (near != null) {
+                    // Eyes on it, so that a blow struck next lands on it (a turning camera missed it).
+                    double dx = near.getX() - mc.player.getX(), dz = near.getZ() - mc.player.getZ();
+                    double dy = near.getY() + 0.5 - mc.player.getEyeY();
+                    look(mc.player, (float) Math.toDegrees(Math.atan2(-dx, dz)),
+                            (float) Math.toDegrees(-Math.atan2(dy, Math.sqrt(dx * dx + dz * dz))));
+                    report.line("PASS waitmini " + age + " after " + stepTicks + " ticks: a small one up at tick "
+                            + near.stateAge() + " of its rise");
+                    return true;
+                }
+                if (stepTicks >= step.number()) {
+                    report.error("FAIL waitmini " + age + " after " + step.number() + " ticks");
+                    return true;
+                }
+                return false;
+            }
             case WAITFOR -> {
                 WaitFor w = waitFor;
                 if (w.match != null) {
@@ -953,6 +1132,10 @@ final class AutoTestRunner {
 
     private void pressKeys(Set<Script.HoldKey> keys) {
         for (Script.HoldKey key : keys) {
+            if (key == Script.HoldKey.SWAP && !mapping(key).isDown()) {
+                // The game acts on a click of this key, not on its being held: one press, one click.
+                KeyMapping.click(mapping(key).getKey());
+            }
             mapping(key).setDown(true);
         }
     }
@@ -972,12 +1155,28 @@ final class AutoTestRunner {
      * one only mines while the window holds the mouse, which an unattended test window usually does not.
      */
     private void mine(LocalPlayer player) {
-        if (mc.gameMode != null && mc.level != null && mc.screen == null
-                && mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit
-                && hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK
-                && !mc.level.getBlockState(hit.getBlockPos()).isAir()
-                && mc.gameMode.continueDestroyBlock(hit.getBlockPos(), hit.getDirection())) {
-            mc.particleEngine.crack(hit.getBlockPos(), hit.getDirection());
+        if (mc.gameMode == null || mc.level == null || mc.screen != null
+                || tremor.client.depth.DepthClient.here() && tremor.depth.Depth.lampInHand(player) // the lamp shines, never mines
+                || !(mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit)
+                || hit.getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
+                || mc.level.getBlockState(hit.getBlockPos()).isAir()
+                || tremor.client.hollow.cut.MembraneClient.aimed()) { // a membrane before it is cut, never mined
+            return;
+        }
+        // The game's own held attack asks its click event first, and mines nothing if a listener takes the click (a
+        // finger of a lair's grip before the block: GripTouch). Without it the test mined the block behind a finger
+        // (the heart, its stalk), a hit at the heart that began a raid and closed the crack it was striking.
+        var input = net.neoforged.neoforge.client.ClientHooks.onClickInput(0, mc.options.keyAttack,
+                net.minecraft.world.InteractionHand.MAIN_HAND);
+        if (input.isCanceled()) {
+            if (input.shouldSwingHand()) {
+                mc.particleEngine.addBlockHitEffects(hit.getBlockPos(), hit);
+                player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            }
+            return;
+        }
+        if (mc.gameMode.continueDestroyBlock(hit.getBlockPos(), hit.getDirection()) && input.shouldSwingHand()) {
+            mc.particleEngine.addBlockHitEffects(hit.getBlockPos(), hit); // as the game's own held attack does
             player.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         }
     }
@@ -996,6 +1195,7 @@ final class AutoTestRunner {
             case DROP -> options.keyDrop;
             case USE -> options.keyUse;
             case PROBE_ADD -> tremor.client.ProbeTool.ADD;
+            case SWAP -> options.keySwapOffhand;
         };
     }
 
@@ -1097,6 +1297,17 @@ final class AutoTestRunner {
         }
     }
 
+    /** The {@code still} step's screen: it pauses the game as any screen does, and draws nothing over it. */
+    private static final class Still extends Screen {
+        Still() {
+            super(net.minecraft.network.chat.Component.empty());
+        }
+
+        @Override
+        public void renderBackground(net.minecraft.client.gui.GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
+        }
+    }
+
     /** A running {@code waitfor} step: its regex and the first chat line, as reported, that matched it. */
     private static final class WaitFor {
         final Pattern pattern;
@@ -1134,6 +1345,11 @@ final class AutoTestRunner {
                 r.renderer().frames(), r.renderer().avgMillis(), RenderStats.avgPrepareMillis(),
                 RenderStats.avgUploadMillis(),
                 r.renderer().avgCopies(), r.renderer().avgVertices()));
+        report.raw(String.format(Locale.ROOT, "  columns     avg %.0f heights evaluated | avg %.0f drawn raised",
+                RenderStats.avgEvaluated(), RenderStats.avgRaised()));
+        report.raw("  parts       " + RenderStats.breakdown());
+        report.raw("  worst       " + r.worst());
+        report.raw("  server      " + r.server());
         RenderStats.Motion motion = r.renderer().motion();
         if (motion.frames() > 0) {
             report.raw(String.format(Locale.ROOT,
@@ -1186,6 +1402,15 @@ final class AutoTestRunner {
         return "chunks " + mc.level.getChunkSource().getLoadedChunksCount()
                 + ", meshed visible sections " + mc.levelRenderer.countRenderedChunks()
                 + ", mesher " + (mc.levelRenderer.hasRenderedAllChunks() ? "idle" : "busy");
+    }
+
+    /**
+     * The test client never takes the mouse: the game grabs it only while it believes its window has the focus
+     * (entering a world, a change of dimension), and every grab and every release throws the cursor to the
+     * window's middle, into the hand of whoever is working at the same machine. The script moves the player itself.
+     */
+    private void keepOffTheMouse() {
+        mc.setWindowActive(false);
     }
 
     /** Without a grabbed mouse, someone touching the mouse cannot turn the camera mid-benchmark. */

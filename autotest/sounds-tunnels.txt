@@ -1,0 +1,38 @@
+# The trial's sounds through the second act alone, on easy, from the wall's hole (seed 5) by the tunnels' pilot: for
+# the cue log (TREMOR_CUE_LOG=<file> in the environment; tools/sounds/cue_log.py reads it). Heard on the way: the
+# wall's blow, the lamp room's air, the lamps taken and switched, the oil let loose and coming by its nearness, the ink,
+# the ultraviolet struck, shining, searing, spent, the crank, an oil welling out to bar a crossing, the breath at a
+# pocket, the cave's fall; then the belly's shore for a few seconds, and home.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sounds-tunnels.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty peaceful
+cmd difficulty easy
+# Home on a meadow built for it (the autotest world's spawn stands by a river, and the oil cannot rise out of water).
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor belly clear
+cmd tremor lair clear
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+log --- the tunnels from the hole, easy, seed 5
+cmd tremor depth tunnels 5
+waitfor 6000 depth: (OUT|CAUGHT)|drowned|died
+log --- the belly's shore
+waitfor 600 belly: SHORE
+wait 100
+cmd tremor belly ending leave
+wait 100
+cmd tremor lair clear
+quit

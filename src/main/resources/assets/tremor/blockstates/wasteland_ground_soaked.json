@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "": [
+      { "model": "tremor:block/wasteland_ground_soaked" },
+      { "model": "tremor:block/wasteland_ground_soaked", "y": 90 },
+      { "model": "tremor:block/wasteland_ground_soaked", "y": 180 },
+      { "model": "tremor:block/wasteland_ground_soaked", "y": 270 }
+    ]
+  }
+}

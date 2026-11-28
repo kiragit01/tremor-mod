@@ -109,34 +109,42 @@ public final class HollowWake {
             return;
         }
         TremorHollowStatePayload state = ClientHollow.state();
-        if (state == null || state.node() == null) {
+        if (state == null || state.nodes().isEmpty()) {
             return;
         }
-        BlockPos at = state.node();
-        Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
+        if (HollowPaths.ready()) {
+            if (HollowPaths.wave()) {
+                alongWays(level, player, state); // no wave, no crest to pass under the player
+            }
+            return;
+        }
         Vec3 chest = new Vec3(player.getX(), player.getY() + player.getBbHeight() / 2, player.getZ());
-        double distance = chest.distance(node);
-        if (distance < 1e-6) {
-            return;
-        }
-        Vec3 way = chest.sub(node).scale(1 / distance);
-        Vec3 across = way.anyPerpendicular();
-        Vec3 up = way.cross(across);
-        // The floor around the player: its height and where the player stands on it as seen from the node.
-        double feet = player.getY(), aboveNode = feet - node.y();
-        double toPlayerX = player.getX() - node.x(), toPlayerZ = player.getZ() - node.z();
-        double toPlayer = Math.sqrt(toPlayerX * toPlayerX + toPlayerZ * toPlayerZ);
-        double facing = Math.atan2(toPlayerZ, toPlayerX);
         RippleParams ring = HollowShape.nodeRing(PARAMS, ClientHollow.closeness(state));
         double sight = HollowFog.far();
         double share = dustShare(mc);
         RandomSource random = level.random;
         long now = level.getGameTime();
-        for (long beat : HollowPulse.beats()) {
+        for (HollowPulse.Beat pulse : HollowPulse.pulses()) {
+            long beat = pulse.time();
             double age = (now - beat) * TICK_SECONDS;
             if (!Ripple.active(ring, age)) {
                 continue;
             }
+            // From the heart that beat (several beat in turn).
+            BlockPos at = pulse.node();
+            Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
+            double distance = chest.distance(node);
+            if (distance < 1e-6) {
+                continue;
+            }
+            Vec3 way = chest.sub(node).scale(1 / distance);
+            Vec3 across = way.anyPerpendicular();
+            Vec3 up = way.cross(across);
+            // The floor around the player: its height and where the player stands on it as seen from the node.
+            double feet = player.getY(), aboveNode = feet - node.y();
+            double toPlayerX = player.getX() - node.x(), toPlayerZ = player.getZ() - node.z();
+            double toPlayer = Math.sqrt(toPlayerX * toPlayerX + toPlayerZ * toPlayerZ);
+            double facing = Math.atan2(toPlayerZ, toPlayerX);
             double strength = strength(ring, age);
             if (beat > passedBeat && WakeCurve.passes(ring, age - TICK_SECONDS, age, distance)) {
                 passedBeat = beat;
@@ -166,6 +174,60 @@ public final class HollowWake {
                 stir(level, node.add(dir.scale(crest)), chest);
             }
         }
+    }
+
+    /**
+     * The wake of rings that run along the open ways ({@link HollowPaths}): each beat's ring runs out along the ways
+     * from the heart that beat, and as its crest passes the player the puff at the feet drifts on the way it runs. The
+     * beat's light on the floor is {@link HollowPulseFloor}'s.
+     */
+    private static void alongWays(ClientLevel level, LocalPlayer player, TremorHollowStatePayload state) {
+        RippleParams ring = HollowPaths.ring(HollowShape.nodeRing(PARAMS, ClientHollow.closeness(state)));
+        double share = dustShare(Minecraft.getInstance());
+        RandomSource random = level.random;
+        long now = level.getGameTime();
+        for (HollowPulse.Beat pulse : HollowPulse.pulses()) {
+            long beat = pulse.time();
+            double age = (now - beat) * TICK_SECONDS;
+            if (beat <= passedBeat || !Ripple.active(ring, age)) {
+                continue;
+            }
+            BlockPos at = pulse.node();
+            Vec3 node = Vec3.voxelCenter(at.getX(), at.getY(), at.getZ());
+            double here = HollowPaths.at(node, player.getX(), player.getY() + 0.5, player.getZ());
+            if (!Double.isNaN(here) && WakeCurve.passes(ring, age - TICK_SECONDS, age, here)) {
+                passedBeat = beat;
+                passes++;
+                passStrength = strength(ring, age);
+                double[] on = onward(node, player.getX(), player.getY() + 0.5, player.getZ());
+                puff(level, player, new Vec3(on[0], 0, on[1]),
+                        WakeCurve.puffCount(passStrength, share, random.nextDouble()));
+            }
+        }
+    }
+
+    /**
+     * The way a ring along the ways runs at {@code x, y, z}, on the level: towards the neighbour farther from the
+     * node along them, by the neighbours on both sides ({@code (dirX, dirZ)}, a unit vector, or zero if flat).
+     */
+    private static double[] onward(Vec3 node, double x, double y, double z) {
+        double gx = 0, gz = 0;
+        for (int k = 0; k < 4; k++) {
+            int ox = k == 0 ? 1 : k == 1 ? -1 : 0, oz = k == 2 ? 1 : k == 3 ? -1 : 0;
+            double d = HollowPaths.at(node, x + ox, y, z + oz);
+            double here = HollowPaths.at(node, x, y, z);
+            if (!Double.isNaN(d) && !Double.isNaN(here) && open(x + ox, y, z + oz)) {
+                gx += ox * (d - here);
+                gz += oz * (d - here);
+            }
+        }
+        double len = Math.sqrt(gx * gx + gz * gz);
+        return len > 1e-6 ? new double[] {gx / len, gz / len} : new double[] {0, 0};
+    }
+
+    private static boolean open(double x, double y, double z) {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null && open(level, BlockPos.containing(x, y, z));
     }
 
     /** Rings that ran under the local player so far: changes with every one. */

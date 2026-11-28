@@ -107,7 +107,6 @@ public final class ClientEmerge {
         clock.update(dark, now);
     }
 
-    /** Whether the local player is the one coming out of the hill. */
     /**
      * Whether this client is the victor's and the hill it comes out of is not drawn yet (its ground still being
      * scanned after the move back): the screen stays dark meanwhile (the user: the world showed first, then the hill
@@ -120,6 +119,7 @@ public final class ClientEmerge {
         return emerging && victor(mc.player, current) && !tremor.client.render.DeformationRenderer.groundShown();
     }
 
+    /** Whether the local player is the one coming out of the hill. */
     private static boolean victor(LocalPlayer player, TremorAwakeningPayload state) {
         return player != null && player.getUUID().equals(state.target());
     }

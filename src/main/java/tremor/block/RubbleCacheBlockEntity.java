@@ -49,6 +49,10 @@ public final class RubbleCacheBlockEntity extends BlockEntity implements Clearab
 
     /** Throws what the cache holds out at {@code pos}, as a container that is broken does, and empties it. */
     void spill(Level level, BlockPos pos) {
+        if (!stacks.isEmpty() && level instanceof net.minecraft.server.level.ServerLevel server) {
+            tremor.sound.TrialCues.cacheOpened(server, pos); // heard breaking open, with what it held tumbling out
+            tremor.hollow.level.HollowLevels.cacheSpilled(server, pos); // one of the hollow's: out of the belly
+        }
         for (ItemStack stack : stacks) {
             Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
         }

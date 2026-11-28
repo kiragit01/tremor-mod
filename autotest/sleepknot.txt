@@ -1,0 +1,150 @@
+# proto/sleepknot: a world lair's sleepers as knots of the creature's web, on floors, walls and roofs (the owner,
+# 2026-11-21). The lair of seed 275 made on the flat world of lairweb.txt (its stone reaching farther east for it): in
+# its heart's cave knot 1 lies on the floor, knot 2 on the roof, knot 3 on a wall (`/tremor worldlair go knot <n>`
+# stands a few blocks off one, facing it), so its raid's first wave lets a small one out of each in turn.
+#   a_     knot 1 (floor) still and breathing, the strands into it, the beats coming in along them (night vision)
+#   w_ r_  knot 3 (wall) and knot 2 (roof) the same; d_*: the three in the heart's own light
+#   BENCH  the frame time standing by the heart among its cave's knots (and the "Lair knots:" lines of the game log)
+#   b_     the raid's first small one out of knot 1 (floor); c_ the second out of knot 2 (roof), dropping; e_ the third
+#          out of knot 3 (wall)
+#   h_     a small one out of a sentry's knot on the roof of the cave before the heart's, which heard the player walk
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=sleepknot.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 700 96 660 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 275
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd tremor worldlair list
+hud off
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- a: knot 1 on the floor
+cmd tremor worldlair go knot 1
+wait 100
+screenshot a_still
+every 1 a_
+wait 160
+every 0 -
+log --- w: knot 3 on a wall
+cmd tremor worldlair go knot 3
+wait 10
+screenshot w_still
+every 2 w_
+wait 80
+every 0 -
+log --- r: knot 2 on the roof, seen from a little up off the floor with the floor under it
+cmd tremor worldlair go knot 2
+cmd execute at @s run tp @s ~ ~2 ~
+wait 2
+lookat 682.4 51.5 609.5
+wait 8
+screenshot r_still
+every 2 r_
+wait 80
+every 0 -
+log --- d: the three in the heart's own light
+cmd effect clear @s
+cmd tremor worldlair go knot 1
+wait 5
+screenshot d_floor
+cmd tremor worldlair go knot 3
+wait 5
+screenshot d_wall
+cmd tremor worldlair go knot 2
+wait 5
+screenshot d_roof
+cmd effect give @s minecraft:night_vision infinite 0 true
+log --- bench by the heart among its cave's knots
+cmd tremor worldlair go
+wait 20
+bench knots 400
+log --- the raid's first wave: b knot 1's small one, c knot 2's off the roof, e knot 3's off a wall
+cmd gamemode creative
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go knot 1
+wait 10
+cmd tremor worldlair raid
+waitfor 400 WAVE 1
+every 1 b_
+wait 18
+every 0 -
+cmd tremor worldlair go knot 2
+cmd execute at @s run tp @s ~ ~2 ~
+lookat 682.4 51.5 609.5
+every 1 c_
+wait 30
+every 0 -
+cmd tremor worldlair go knot 3
+wait 1
+every 1 e_
+wait 60
+every 0 -
+cmd tremor worldlair reset
+cmd gamemode spectator
+wait 60
+log --- h: a sentry's knot on the roof of the cave before the heart's hears the player walk
+cmd tremor worldlair go knot 12
+wait 40
+cmd gamemode survival
+every 1 h_
+hold forward 12
+wait 110
+every 0 -
+cmd gamemode spectator
+cmd tremor worldlair list
+log --- g: digging into knot 1 (floor, the heart's cave): the rock comes back at once, the knot wakes
+cmd tremor worldlair reset
+cmd gamemode spectator
+cmd tremor worldlair go knot 1
+wait 40
+cmd gamemode survival
+cmd clear @s
+cmd give @s minecraft:diamond_pickaxe[minecraft:enchantments={levels:{"minecraft:efficiency":5}}]
+cmd effect give @s minecraft:haste infinite 2 true
+lookat 678.5 46.98 604.5
+every 1 g_
+hold attack 40
+wait 70
+every 0 -
+log --- k: digging into knot 9 (a wall's, the second cave's): the rock comes back, the knot wakes
+cmd gamemode spectator
+cmd tremor worldlair go knot 9
+wait 40
+cmd gamemode survival
+lookat 611.5 69.55 579.98
+every 1 k_
+hold attack 40
+wait 70
+every 0 -
+cmd gamemode spectator
+cmd tremor worldlair list
+quit

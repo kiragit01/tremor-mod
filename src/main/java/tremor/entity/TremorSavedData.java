@@ -21,7 +21,7 @@ import tremor.spawn.SpawnPauses;
 
 /**
  * Per-dimension saved state ({@code data/tremor.dat} of the dimension): its entities (SPEC 4; several since 1.1.0,
- * one for each part of the world where players are, {@code spawn.spacing} apart), the counter their instance numbers
+ * one for each part of the world where players are, {@code spawn.distanceBetween} apart), the counter their instance numbers
  * come from, which only ever grows so clients can tell a respawned entity from the old one, and where the natural
  * spawn pauses ({@link SpawnPauses}): around where a naturally spawned entity left (SPEC 11) and where one went deep
  * after an Awakening (the long cooldown of SPEC 9). A save of before 1.1.0 (one entity, pauses without a place) is
@@ -95,7 +95,7 @@ public final class TremorSavedData extends SavedData {
         return lastInstance;
     }
 
-    /** Where natural spawns pause; changes go through {@link #remove} and {@link #awakeningEnded}. */
+    /** Where natural spawns pause; changes go through {@link #remove}, {@link #awakeningEnded} and {@link #signGiven}. */
     public SpawnPauses pauses() {
         return pauses;
     }
@@ -115,16 +115,25 @@ public final class TremorSavedData extends SavedData {
     }
 
     /**
-     * A new entity with the next instance number.
-     *
-     * @param natural spawned by the world (SPEC 11) rather than by a command
+     * The young entity gave a sign at {@code x, z} at {@code gameTime} in place of coming (spawn.smoothStart): natural
+     * spawns around it pause as after one left.
      */
+    public void signGiven(double x, double z, long gameTime) {
+        pauses.add(new SpawnPauses.Pause(SpawnPauses.Kind.LEFT, x, z, gameTime));
+        setDirty();
+    }
+
     /** A new instance number for something drawn as a bump of its own (the small bump of a {@link Perch}). */
     public int newInstance() {
         setDirty();
         return ++lastInstance;
     }
 
+    /**
+     * A new entity with the next instance number.
+     *
+     * @param natural spawned by the world (SPEC 11) rather than by a command
+     */
     public TremorEntity spawn(Vec3 position, Vec3 normal, boolean natural, long gameTime) {
         TremorEntity entity = new TremorEntity(++lastInstance, position, normal, natural);
         entities.add(entity);

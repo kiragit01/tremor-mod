@@ -2,7 +2,9 @@ package tremor.awakening;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -14,17 +16,19 @@ import java.util.function.BooleanSupplier;
  * without updating the neighbours (nothing next to the crater pops off, falls or flows because of it) and sees what it
  * carved as air and what it filled as a whole block.
  * <p>
- * The crater is a set of {@link Column}s (from a {@link CraterShape}, planned a place at a time by a {@link Plan}),
- * each carved from its {@link #carveTop top} down to its bottom: a column of open ground from the swallow point's
- * height, a hill, a tree or the thin roof of a cave from its top within {@code reachUp} blocks over that height,
- * anything under a thicker roof (a tunnel, a cave, a cliff) from that height, under the roof. The {@link Dig} goes
- * layer by layer from the highest down, each layer from the centre out, so the ground caves in from the top. The plan
- * and the dig are spread over ticks a step at a time by a {@link Digging}, which stops only between two steps.
+ * The crater is a set of {@link Column}s (from a {@link Shape}: the funnel of a {@link CraterShape}, or a
+ * {@link RiftShape}; planned a place at a time by a {@link Plan}), each carved from its {@link #carveTop top} down to its
+ * bottom: a column of open ground from the swallow point's height, a hill, a tree or the thin roof of a cave from its
+ * top within {@code reachUp} blocks over that height, anything under a thicker roof (a tunnel, a cave, a cliff) from
+ * that height, under the roof; a column the shape leaves a lip over ({@link Shape#roofAt}: an overhang of a rift) that
+ * many blocks under its top. The {@link Dig} goes from the highest layer down, the columns the shape wants sooner
+ * sooner ({@link Shape#delayAt}), a chunk of 16 by 16 blocks at a time in passes of {@value Dig#PASS} layers, so the
+ * ground caves in from the top while each tick changes blocks in few chunk sections. The plan and the dig are spread
+ * over ticks a step at a time by a {@link Digging}, which stops only between two steps.
  * <p>
  * A kept block (a block entity, {@code #tremor:protected}, an unbreakable or burning block, the spawn protection, what
- * is not loaded) is never carved, nor is a block fixed to it (a whole block or anything to bump into touching it): it
- * ends its column for good (nothing below it is carved either), so a kept block stands on a pillar of the ground under
- * it. A fluid in the crater (a pond, a stream, the edge of a lake, the water the player stood in) is carved like the
+ * is not loaded) is never carved: it hangs in the air, its column goes on under it and the blocks touching it go like
+ * any others, so no pillar of ground is left under it (the owner, 2026-11-19 and 11-20: such pillars cheapen it). A fluid in the crater (a pond, a stream, the edge of a lake, the water the player stood in) is carved like the
  * rest, no column stops at it: the fluid around is plugged at its own blocks (below), and the walls of the crater keep
  * their shape.
  * <p>
@@ -82,6 +86,35 @@ public final class CraterRules {
     public interface Tops {
         /** The highest block the crater carves in the column at {@code x, z} ({@link Column#top}). */
         int at(int x, int z);
+    }
+
+    /**
+     * What a dig carves under the swallow point, column by column: the funnel of a crater ({@link CraterShape}) or a
+     * rift ({@link RiftShape}).
+     */
+    public interface Shape {
+        /** No column lies farther than this from the swallow point on either axis. */
+        int reach();
+
+        /** Blocks its deepest column goes down below the swallow point's height. */
+        int depth();
+
+        /** Blocks the column {@code dx, dz} from the swallow point goes down below its height; 0 where none is dug. */
+        int depthAt(int dx, int dz);
+
+        /** Layers of rubble put on the bottom of the column. */
+        int rubbleAt(int dx, int dz);
+
+        /**
+         * Blocks under its top ({@link Tops}) the column begins: the ground over it is left standing as a lip (an
+         * overhang). 0 for none.
+         */
+        default int roofAt(int dx, int dz) {
+            return 0;
+        }
+
+        /** Layers the column waits after the first ones begin: the order the ground caves in ({@link Dig}). */
+        int delayAt(int dx, int dz);
     }
 
     /** What the dig does to the world; the world must see each change at once. */
@@ -144,13 +177,6 @@ public final class CraterRules {
         return true;
     }
 
-    /** Whether a kept block lies on any of the six faces of the block. */
-    static boolean touchesKeep(Cells cells, int x, int y, int z) {
-        return cells.at(x, y + 1, z) == Cell.KEEP || cells.at(x, y - 1, z) == Cell.KEEP
-                || cells.at(x + 1, y, z) == Cell.KEEP || cells.at(x - 1, y, z) == Cell.KEEP
-                || cells.at(x, y, z + 1) == Cell.KEEP || cells.at(x, y, z - 1) == Cell.KEEP;
-    }
-
     /** A column of the crater: carved from {@link #top} down to {@link #bottom}, unless something stops it first. */
     public static final class Column {
         public final int x;
@@ -159,10 +185,10 @@ public final class CraterRules {
         public final int top;
         /** The lowest block carved: the block under it is the floor. */
         public final int bottom;
+        /** Layers it waits after the first columns begin ({@link Shape#delayAt}). */
+        public final int delay;
         /** The next height to carve, the highest first; below {@link #bottom} once the column is through. */
         private int next;
-        /** Something that may not go stopped the column at {@link #next}. */
-        private boolean ended;
         /**
          * The blocks of the column from the swallow point's height down to the last one carved were all air or plants
          * before the dig: what lies under them is open to where the player stood, not a cavity.
@@ -170,10 +196,15 @@ public final class CraterRules {
         private boolean open = true;
 
         public Column(int x, int z, int top, int bottom) {
+            this(x, z, top, bottom, 0);
+        }
+
+        public Column(int x, int z, int top, int bottom, int delay) {
             this.x = x;
             this.z = z;
             this.top = top;
             this.bottom = bottom;
+            this.delay = delay;
             this.next = top;
         }
 
@@ -182,26 +213,21 @@ public final class CraterRules {
             return y > next && y <= top;
         }
 
-        /** Whether something that may not go stopped the column. */
-        public boolean ended() {
-            return ended;
-        }
-
         /** Whether the column is carved down to its bottom. */
         public boolean through() {
-            return !ended && next < bottom;
+            return next < bottom;
         }
     }
 
     /**
-     * The columns of a crater under the swallow point: those of its {@link CraterShape}, in the order of
-     * {@link CraterShape#columns} (the nearest to the centre first), each from the top the world gives it
-     * ({@link Tops}). Planned a place of the shape's square at a time ({@link #step}), so that a large crater, or one
-     * under a roof (where the top of each column is looked for block by block), is planned over as many ticks as it
-     * takes.
+     * The columns of a crater under the swallow point: those of its {@link Shape}, the nearest to the centre first (in
+     * the order of {@link CraterShape#columns}), each from the top the world gives it ({@link Tops}), or that many blocks
+     * under it as the shape leaves a lip ({@link Shape#roofAt}). Planned a place of the shape's square at a time
+     * ({@link #step}), so that a large crater, or one under a roof (where the top of each column is looked for block by
+     * block), is planned over as many ticks as it takes.
      */
     public static final class Plan {
-        private final CraterShape shape;
+        private final Shape shape;
         private final int x;
         private final int y;
         private final int z;
@@ -218,7 +244,7 @@ public final class CraterRules {
         private int next;
 
         /** The plan of the columns of {@code shape} under the swallow point {@code x, y, z} (the player's feet). */
-        public Plan(CraterShape shape, int x, int y, int z) {
+        public Plan(Shape shape, int x, int y, int z) {
             this.shape = shape;
             this.x = x;
             this.y = y;
@@ -247,7 +273,10 @@ public final class CraterRules {
             int dz = index / side - shape.reach();
             int depth = shape.depthAt(dx, dz);
             if (depth > 0) {
-                columns.add(new Column(x + dx, z + dz, tops.at(x + dx, z + dz), y - depth));
+                int top = tops.at(x + dx, z + dz) - shape.roofAt(dx, dz);
+                if (top >= y - depth) {
+                    columns.add(new Column(x + dx, z + dz, top, y - depth, shape.delayAt(dx, dz)));
+                }
             }
             return true;
         }
@@ -306,6 +335,13 @@ public final class CraterRules {
             return true;
         }
 
+        /** The dig goes on in the next chunk ({@link Dig#nextChunk}); nothing while the columns are planned. */
+        public void nextChunk() {
+            if (dig != null) {
+                dig.nextChunk();
+            }
+        }
+
         public Plan plan() {
             return plan;
         }
@@ -317,18 +353,33 @@ public final class CraterRules {
     }
 
     /**
-     * The dig of a crater: its columns (the nearest to the centre first), layer by layer from the highest top down to
-     * the lowest bottom, each layer in the columns' order, a block at a time ({@link #step}).
+     * The dig of a crater: its columns, each from its top down to its bottom. A block's layer is how far it lies under
+     * the highest top, plus the delay of its column ({@link Column#delay}): the ground caves in from the top down, and
+     * sooner where the shape wants it sooner. It goes a chunk (16 by 16 blocks) at a time, in a chunk a layer at a time,
+     * its columns in their order (the nearest to the centre first), on in the next chunk when asked ({@link #nextChunk}),
+     * the chunks whose blocks begin first first: so the blocks dug between two asks lie in one chunk while it has any
+     * (the client rebuilds every chunk section a changed block is in, and those beside it it touches; a crater dug a
+     * layer at a time across its whole width changed blocks in some four sections a tick). A chunk goes no further than
+     * the pass ({@value #PASS} layers) all of them are in; once none has a block left in it, the next pass begins: no
+     * chunk is more than a pass ahead of another. A block at a time ({@link #step}).
      */
     public static final class Dig {
+        /** Layers of a pass: a chunk gets as many ahead of the next for a moment. */
+        public static final int PASS = 4;
         private final int top;
         private final List<Column> columns;
         private final Map<Long, Column> byPosition = new HashMap<>();
+        /** The columns by the chunk they lie in, the chunk whose blocks begin first first. */
+        private final List<List<Column>> chunks;
         private final int lowest;
         private final int highest;
-        /** The layer being carved, and the index of the next column in it. */
-        private int layer;
-        private int index;
+        private final int passes;
+        /** The pass: the blocks of layers below {@code (pass + 1) * PASS} may go. */
+        private int pass;
+        /** The chunk being dug, and in each chunk the next layer and the next of its columns to look at. */
+        private int chunk;
+        private final int[] layers;
+        private final int[] indices;
 
         /**
          * @param top     the swallow point's height (the block the player's feet were in)
@@ -339,19 +390,47 @@ public final class CraterRules {
             this.columns = List.copyOf(columns);
             int low = Integer.MAX_VALUE;
             int high = Integer.MIN_VALUE;
+            Map<Long, List<Column>> byChunk = new LinkedHashMap<>();
             for (Column column : this.columns) {
                 byPosition.put(key(column.x, column.z), column);
+                byChunk.computeIfAbsent(key(column.x >> 4, column.z >> 4), k -> new ArrayList<>()).add(column);
                 low = Math.min(low, column.bottom);
                 high = Math.max(high, column.top);
             }
             lowest = low;
             highest = high;
-            layer = high;
+            int last = -1;
+            for (Column column : this.columns) {
+                last = Math.max(last, layerOf(column, column.bottom));
+            }
+            passes = this.columns.isEmpty() ? 0 : last / PASS + 1;
+            chunks = new ArrayList<>(byChunk.values());
+            chunks.sort(Comparator.comparingInt(this::firstLayer));
+            layers = new int[chunks.size()];
+            indices = new int[chunks.size()];
         }
 
-        /** The layer being carved (lower and lower; below {@link #lowest} once the dig is over). */
-        public int layer() {
-            return layer;
+        /** The layer of the block at height {@code y} of {@code column}: when it goes. */
+        public int layerOf(Column column, int y) {
+            return highest - y + column.delay;
+        }
+
+        /** The first layer of any column of {@code chunk}. */
+        private int firstLayer(List<Column> chunk) {
+            int first = Integer.MAX_VALUE;
+            for (Column column : chunk) {
+                first = Math.min(first, layerOf(column, column.top));
+            }
+            return first;
+        }
+
+        /** The pass being dug (from 0; {@link #passes} once the dig is over). */
+        public int pass() {
+            return pass;
+        }
+
+        public int passes() {
+            return passes;
         }
 
         /** The lowest block any column goes down to. */
@@ -375,7 +454,7 @@ public final class CraterRules {
 
         /** Whether every column is through or stopped. */
         public boolean done() {
-            return layer < lowest;
+            return pass >= passes;
         }
 
         /**
@@ -383,18 +462,42 @@ public final class CraterRules {
          * once there is nothing left to look at.
          */
         public boolean step(Cells cells, Works works) {
-            while (layer >= lowest) {
-                while (index < columns.size()) {
-                    Column column = columns.get(index++);
-                    if (!column.ended && layer <= column.top && layer >= column.bottom) {
-                        dig(cells, works, column, layer);
+            // The chunks one after another, from this one, none with a block left in the pass.
+            int idle = 0;
+            while (pass < passes) {
+                if (step(cells, works, chunk)) {
+                    return true;
+                }
+                chunk = (chunk + 1) % chunks.size();
+                if (++idle >= chunks.size()) {
+                    pass++;
+                    idle = 0;
+                }
+            }
+            return false;
+        }
+
+        /** Digs the next block of chunk {@code c} in this pass; false if it has none left. */
+        private boolean step(Cells cells, Works works, int c) {
+            List<Column> in = chunks.get(c);
+            for (; layers[c] < (pass + 1) * PASS; layers[c]++, indices[c] = 0) {
+                while (indices[c] < in.size()) {
+                    Column column = in.get(indices[c]++);
+                    int y = highest + column.delay - layers[c];
+                    if (y <= column.top && y >= column.bottom) {
+                        dig(cells, works, column, y);
                         return true;
                     }
                 }
-                layer--;
-                index = 0;
             }
             return false;
+        }
+
+        /** The dig goes on in the next chunk. */
+        public void nextChunk() {
+            if (!chunks.isEmpty()) {
+                chunk = (chunk + 1) % chunks.size();
+            }
         }
 
         private void dig(Cells cells, Works works, Column column, int y) {
@@ -402,8 +505,12 @@ public final class CraterRules {
             int z = column.z;
             Cell cell = cells.at(x, y, z);
             boolean ground = cell != Cell.AIR && cell != Cell.PLANT;
-            if (cell == Cell.KEEP || ground && touchesKeep(cells, x, y, z)) {
-                column.ended = true;
+            if (cell == Cell.KEEP) {
+                // It hangs in the air, no pillar of ground under it (the owner, 2026-11-19 and 11-20).
+                if (y <= top) {
+                    column.open = false;
+                }
+                column.next = y - 1;
                 return;
             }
             if (cell != Cell.AIR) {
@@ -458,11 +565,12 @@ public final class CraterRules {
         /**
          * Whether the block at {@code x, y, z} (air or a plant, below the swallow point's height, not carved) was open to
          * where the player stood before the dig: if it lies in a column of the crater that has not got there yet, that
-         * column's blocks above it were all air or plants; otherwise the blocks above it are now.
+         * column's blocks above it were all air or plants: those it carved (its {@code open}) and those it has not got
+         * to yet, as they are (a column of another chunk may be a pass behind); otherwise the blocks above it are now.
          */
         private boolean open(Cells cells, Column column, int x, int y, int z) {
-            if (column != null && !column.ended && y <= column.top && y >= column.bottom) {
-                return column.open;
+            if (column != null && y <= column.top && y >= column.bottom) {
+                return column.open && openFromTop(cells, x, y + 1, z, Math.min(column.next, top));
             }
             return openFromTop(cells, x, y, z, top);
         }

@@ -1,0 +1,26 @@
+# The wasteland's plain as the scene paints new chunks and puts it back round the way out, for the review
+# (proto/review-wasteland: the plain's noise worked out once a column): "Wasteland check" counts the neighbouring
+# columns whose surfaces differ by more than two layers (the abyss left out; none on this plain), at arrival round the
+# player (chunks painted as they are made) and round the way out once it has formed (the plain put back, the shore
+# settled). Seed 3, a creative camera (the wave takes nobody). At arrival the stale chunks loaded from disk (a world
+# of earlier runs) are still being put back, a few a tick: their old pools count there.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-wasteland-check.txt -Ptremor_autotest_timeout=600
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback true
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitchunks
+cmd tremor wasteland check 150
+# Forty blocks off the arrival the calm ends at once (its WAVE comes before a waitfor on the next line could start):
+# the way out forms the tick after, its pool and shore within some fifteen seconds; stale chunks are put back by then.
+cmd tp @s ~41 ~3 ~
+wait 500
+cmd tremor wasteland check 120
+cmd tremor wasteland leave
+wait 40
+quit

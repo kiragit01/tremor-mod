@@ -1,0 +1,189 @@
+# raidnode, stage A: the grip round a world lair's heart, a crack down one finger, its points struck with a pickaxe,
+# the finger breaking away. The test bed of lairlook-end.txt (the lair of seed 21, its mouth at 545 101 610; the heart
+# at 651 54 632 since its shape changed (647 54 630 before), the cave's floor at 52; fingers at the corners 652 _ 633
+# (three points), 652 _ 631 (four) and 650 _ 631 (four)). The grip from the open side, by two fingers and from the
+# door in the heart's own light (a_*); finger 1 from 3.5 blocks: a crack opening and running down it, a sword at its
+# lit point (nothing), then an iron pickaxe point by point, three strokes each, until it breaks away and sinks (b_*,
+# every tick); finger 2 from the east, the heart behind it (c_*, every other tick); finger 3 from the west, still by
+# still, with night vision too (d_*). No raid: cracks open by command. Each stroke aims at its point's gash as the finger is drawn
+# now (Grip.Finger.side at the point's place along it): the old aims at the cells' corners missed the drawn tentacles.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidnode-grip.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+hud off
+log --- the grip round the heart in its own light: from the open side, by finger 1, from the door
+cmd tp @s 647.5 52 636.5 facing 651.5 54 632.5
+wait 80
+screenshot a_open_side
+cmd tp @s 652.5 52 637.5 facing 651.8 53.8 632.5
+wait 20
+screenshot a_finger1
+cmd tp @s 656.5 52 631.5 facing 651.5 54 632
+wait 20
+screenshot a_finger2
+cmd tp @s 641.5 53 629.5 facing 651.5 54 632.5
+wait 20
+screenshot a_from_the_door
+log --- finger 1 from 3.5 blocks: a crack opens and runs down it, a sword at its lit point (nothing), a pickaxe point by point, it breaks away
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+cmd tp @s 652.5 52 636.5 facing 652.1 53.6 633.4
+wait 20
+every 1 b_
+wait 10
+cmd tremor worldlair crack
+wait 30
+lookat 652.173 54.781 633.173
+wait 6
+hold attack 3
+wait 14
+cmd item replace entity @s weapon.mainhand with minecraft:iron_pickaxe
+wait 10
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 24
+lookat 652.519 53.789 633.519
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 24
+lookat 652.640 52.579 633.640
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 10
+cmd tp @s 652.5 52 636.5 facing 651.8 53.4 632.5
+wait 46
+every 0 b_
+screenshot b_finger1_gone
+log --- finger 2 from the east, the heart behind it: four points
+cmd tp @s 655.5 52 631.5 facing 652.4 53.8 631.8
+wait 10
+every 2 c_
+wait 6
+cmd tremor worldlair crack
+wait 24
+lookat 652.107 55.231 631.893
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 20
+lookat 652.423 54.520 631.577
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 20
+lookat 652.583 53.503 631.417
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 20
+lookat 652.646 52.453 631.354
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+cmd tp @s 655.5 52 631.5 facing 651.8 53.6 632
+wait 50
+every 0 c_
+log --- finger 3 from the west, as finger 2 from the east: open, the stills of each look; with night vision too
+cmd tp @s 647.5 52 631.5 facing 650.6 53.8 631.6
+wait 10
+cmd tremor worldlair crack
+wait 24
+screenshot d_open
+lookat 650.893 55.231 631.893
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 10
+screenshot d_one_burst
+lookat 650.577 54.520 631.577
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 10
+screenshot d_two_burst
+cmd effect give @s minecraft:night_vision infinite 0 true
+wait 4
+screenshot d_two_burst_nightvision
+lookat 650.417 53.503 631.417
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 10
+screenshot d_three_burst_nightvision
+cmd effect clear @s minecraft:night_vision
+lookat 650.354 52.453 631.354
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 6
+hold attack 2
+wait 60
+cmd tp @s 647.5 52 636.5 facing 651.5 54 632.5
+wait 10
+screenshot d_all_gone
+cmd tremor worldlair list

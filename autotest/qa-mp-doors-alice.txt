@@ -1,0 +1,55 @@
+# Trialfix, one answer at every door (qa-mp-doors-bob.txt beside it), Alice: she goes through the three stages of the
+# trial in turn (the wasteland, the Depth, the belly's ending), holding still in each while Bob knocks at the doors.
+cmd tremor status on
+render 10
+cmd gamemode creative
+waitchunks
+waitfor 12000 Bob joined the game
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd kill @e[type=!player,distance=..120]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor depth autopilot run
+cmd tp @s 500.5 101 500.5 0 18
+wait 400
+cmd say MARK field
+wait 200
+log --- Alice: the wasteland
+cmd tremor wasteland enter depth
+waitfor 1200 wasteland: CALM
+cmd say MARK a-wasteland
+waitfor 600 MARK b-tried-wasteland
+wait 120
+cmd tremor wasteland beyond
+log --- Alice: the Depth
+waitfor 2400 depth: VOID
+wait 100
+cmd say MARK a-depth
+waitfor 1800 MARK b-tried-depth
+screenshot a20_depth
+cmd tremor depth leave
+wait 160
+log --- Alice: the ending
+cmd tremor belly ending
+waitfor 1800 belly ending: SHORE
+wait 60
+cmd say MARK a-ending
+waitfor 1800 MARK b-tried-ending
+screenshot a30_shore
+cmd tremor belly ending leave
+wait 200
+cmd say MARK a-out
+cmd data get entity @s Dimension
+waitfor 3600 MARK b-done
+quit

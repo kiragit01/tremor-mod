@@ -1,0 +1,9 @@
+{
+  "variants": {
+    "beat=0": {"model": "tremor:block/node_0"},
+    "beat=1": {"model": "tremor:block/node_1"},
+    "beat=2": {"model": "tremor:block/node_2"},
+    "beat=3": {"model": "tremor:block/node_3"},
+    "beat=4": {"model": "tremor:block/node_4"}
+  }
+}

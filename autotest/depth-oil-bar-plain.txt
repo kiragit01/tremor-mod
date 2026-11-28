@@ -1,0 +1,106 @@
+# A barred crossing approached with the plain lamp only (the reviewer's A4: is the oil standing in the junction seen
+# as a thing in the way from several cells off?), a film on normal (seed 1), HUD on, frames bp<number>: the player put
+# at cells 52, 55, 58, 61 and 63 of the way short of crossing 64 (the way turns up there, the dead end runs straight on),
+# each time looking at the junction, the plain lamp in the main hand, no ultraviolet.
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd item replace entity @s weapon.mainhand with tremor:lamp
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+wait 40
+log bp: cell 52 from frame 0
+cmd tremor depth way 52
+lookat 33.5 157.5 -373.5
+wait 6
+lookat 33.5 157.5 -373.5
+screenshot bp000
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp001
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp002
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp003
+wait 5
+log bp: cell 55 from frame 4
+cmd tremor depth way 55
+lookat 33.5 157.5 -373.5
+wait 6
+lookat 33.5 157.5 -373.5
+screenshot bp004
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp005
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp006
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp007
+wait 5
+log bp: cell 58 from frame 8
+cmd tremor depth way 58
+lookat 33.5 157.5 -373.5
+wait 6
+lookat 33.5 157.5 -373.5
+screenshot bp008
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp009
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp010
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp011
+wait 5
+log bp: cell 61 from frame 12
+cmd tremor depth way 61
+lookat 33.5 157.5 -373.5
+wait 6
+lookat 33.5 157.5 -373.5
+screenshot bp012
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp013
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp014
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp015
+wait 5
+log bp: cell 63 from frame 16
+cmd tremor depth way 63
+lookat 33.5 157.5 -373.5
+wait 6
+lookat 33.5 157.5 -373.5
+screenshot bp016
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp017
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp018
+wait 5
+lookat 33.5 157.5 -373.5
+screenshot bp019
+wait 5
+cmd tremor depth leave
+wait 60

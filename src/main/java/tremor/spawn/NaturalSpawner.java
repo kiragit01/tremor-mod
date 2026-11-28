@@ -8,6 +8,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.level.Level;
@@ -18,15 +19,18 @@ import net.minecraftforge.event.TickEvent;
 import tremor.Tremor;
 import tremor.awakening.AwakeningManager;
 import tremor.config.TremorConfig;
+import tremor.core.behavior.SmoothStart;
 import tremor.core.behavior.SpawnRules;
 import tremor.core.behavior.SurfacePicker;
 import tremor.core.graph.SurfaceGraph;
 import tremor.core.math.Vec3;
 import tremor.core.math.VoxelPos;
+import tremor.entity.ResonanceArrows;
 import tremor.entity.TremorEntity;
 import tremor.entity.TremorManager;
 import tremor.entity.TremorRuntime;
 import tremor.entity.TremorSavedData;
+import tremor.sound.TremorSounds;
 import tremor.world.LevelVoxelView;
 
 import java.util.ArrayList;
@@ -47,7 +51,7 @@ import java.util.function.Predicate;
  * In each level of the configured dimensions every player gets a spawn check every {@code checkIntervalSeconds},
  * the players spread over that time, the first check {@code graceSeconds} after the player entered the level
  * ({@link CheckSchedule}). A check rolls only for a living player in survival or adventure mode, outside peaceful
- * difficulty (unless allowed), with no entity within {@code spawn.spacing} (horizontally; the level may have several,
+ * difficulty (unless allowed), with no entity within {@code spawn.distanceBetween} (horizontally; the level may have several,
  * one for each part of the world where players are), fewer than {@code spawn.maxEntities} in the level, no Awakening
  * running within the spacing ({@link AwakeningManager#runsNear}: it would take a new entity at once), and past the
  * pauses around the player ({@link #pauseLeft}): the cooldown after a natural one left within the spacing and the long
@@ -58,6 +62,11 @@ import java.util.function.Predicate;
  * A point the player only sees must lie in the player's view distance: the server keeps chunks loaded beyond it,
  * which the client does not draw. The point search runs only after a successful roll; it reads only loaded chunks,
  * through a fresh {@link SurfaceGraph} that is dropped afterwards.
+ * <p>
+ * With {@code spawn.smoothStart} the entity is young in a young world ({@link SmoothStart}): no spawn point lies above
+ * the height it has risen to ({@link #youngCeiling}), a player above it gets a {@link #sign} in place of a roll's
+ * spawn, and one that comes up is {@link TremorEntity#young young}: reluctant to climb above that height
+ * ({@link #reluctance}).
  * <p>
  * Spawns are logged at INFO, failed checks (and why) at DEBUG, a too narrow distance band ({@link #maxDistance}) as a
  * warning.
@@ -158,11 +167,18 @@ public final class NaturalSpawner {
     /**
      * {@code /tremor spawn natural}: the spawn point search for the player at once and, if it finds one, a natural
      * entity there. Ignores the chance, the pauses, the game mode, the difficulty, the dimension list, the number of
-     * entities and one within {@code spawn.spacing} of the point (it is replaced, as by {@code /tremor spawn}); the
-     * distances, the protection zones and the view distance apply.
+     * entities and one within {@code spawn.distanceBetween} of the point (it is replaced, as by {@code /tremor spawn}); the
+     * distances, the protection zones and the view distance apply, and so does the smooth start: a player above the
+     * height the young entity has risen to gets its {@link #sign} instead.
      */
     public static Outcome spawnNow(ServerPlayer player) {
         ServerLevel level = player.serverLevel();
+        double ceiling = youngCeiling(level);
+        if (player.getY() > ceiling) {
+            return new Outcome(null, String.format(Locale.ROOT, "The tremor is young (day %.1f): it comes up only to "
+                    + "y %.0f yet, so %s gets a sign instead: %s", days(level), ceiling, player.getScoreboardName(),
+                    sign(level, player, ceiling)));
+        }
         Vec3 feet = feet(player);
         LevelChecks checks = LEVELS.get(level.dimension());
         Vec3 previous = checks != null && checks.level() == level
@@ -188,27 +204,38 @@ public final class NaturalSpawner {
         if (entity == null) {
             return new Outcome(null, "Found " + pos.toShortString() + ", but it is no surface node any more");
         }
+        entity.setYoung(Double.isFinite(ceiling));
         return new Outcome(entity, String.format(Locale.ROOT,
-                "Tremor #%d spawned naturally at %s, %.1f blocks away (%s; way from %s); %s; search %.2f ms",
+                "Tremor #%d spawned naturally at %s, %.1f blocks away (%s; way from %s); %s; search %.2f ms%s",
                 entity.instance(), pos.toShortString(), pick.position().distance(feet), seen(pick),
-                search.heading().source().id(), chance, search.millis()));
+                search.heading().source().id(), chance, search.millis(), young(ceiling)));
     }
 
     /**
      * Ticks left at {@code x, z} of the natural spawn pause of {@code kind} ({@link SpawnPauses}): after a natural
-     * entity left within {@code spawn.spacing} ({@code spawn.cooldownSeconds}), or after an Awakening ended within it
+     * entity left within {@link TremorManager#REGION} ({@code spawn.cooldownSeconds}), or after an Awakening ended within it
      * (SPEC 9: the entity went deep, a long cooldown; {@code awakening.cooldownSeconds}); 0 if there is none.
      */
     public static long pauseLeft(ServerLevel level, double x, double z, SpawnPauses.Kind kind) {
-        return TremorSavedData.get(level).pauses().left(kind, x, z, TremorConfig.COMMON.spawn.spacing.get(),
+        return TremorSavedData.get(level).pauses().left(kind, x, z, TremorManager.REGION,
                 level.getGameTime(), pauseTicks(kind));
     }
 
-    /** How long a pause of {@code kind} lasts (ticks). */
+    /** How long a pause of {@code kind} lasts (ticks); a third of it in horror mode. */
     private static long pauseTicks(SpawnPauses.Kind kind) {
         return (long) (kind == SpawnPauses.Kind.LEFT ? TremorConfig.COMMON.spawn.cooldownSeconds.get()
-                : TremorConfig.COMMON.awakening.cooldownSeconds.get()) * TICKS_PER_SECOND;
+                : TremorConfig.COMMON.awakening.cooldownSeconds.get()) * TICKS_PER_SECOND / horror();
     }
+
+    /**
+     * How many times as often the entity comes: {@link #HORROR} in horror mode (spawn.horror, the owner, 2026-11-25/26:
+     * a mode for content makers, not for long survival, just the entity coming more often), else 1.
+     */
+    static int horror() {
+        return TremorConfig.COMMON.spawn.horror.get() ? HORROR : 1;
+    }
+
+    static final int HORROR = 3;
 
     /**
      * For the debug probe ({@code tremor.debug.DebugProbe}): whether the natural spawn checks of {@code player} roll
@@ -224,8 +251,10 @@ public final class NaturalSpawner {
             return "Natural spawn: none (" + skipped + ")";
         }
         SpawnRules.Conditions conditions = conditions(level, player);
-        return String.format(Locale.ROOT, "Natural spawn: chance %.3f every %d s (%s)", chance(conditions),
-                TremorConfig.COMMON.spawn.checkIntervalSeconds.get(), names(conditions));
+        double ceiling = youngCeiling(level);
+        return String.format(Locale.ROOT, "Natural spawn: chance %.3f every %d s (%s)%s%s", chance(conditions),
+                TremorConfig.COMMON.spawn.checkIntervalSeconds.get(), names(conditions), young(ceiling),
+                player.getY() > ceiling ? ", only signs here" : "");
     }
 
     /** One due check of a player at {@code now}; {@code previous} is where it was at the last one (or null). */
@@ -243,6 +272,13 @@ public final class NaturalSpawner {
                     names(conditions)));
             return;
         }
+        double ceiling = youngCeiling(level);
+        if (player.getY() > ceiling) {
+            Tremor.LOGGER.info(String.format(Locale.ROOT, "The young tremor in %s (day %.1f, up to y %.0f) gives %s a "
+                    + "sign: %s", level.dimension().location(), days(level), ceiling, player.getScoreboardName(),
+                    sign(level, player, ceiling)));
+            return;
+        }
         Search search = search(level, player, feet, previous == null ? null : feet.sub(previous));
         SurfacePicker.SpawnPick pick = search.pick();
         if (pick == null) {
@@ -258,11 +294,63 @@ public final class NaturalSpawner {
             debug(level, player, "spawn point " + pos.toShortString() + " is no surface node any more");
             return;
         }
+        entity.setYoung(Double.isFinite(ceiling));
         Tremor.LOGGER.info(String.format(Locale.ROOT,
                 "Tremor #%d spawned naturally in %s at %s, %.1f blocks from %s (%s; way from %s); chance %.3f (%s), "
-                        + "search %.2f ms", entity.instance(), level.dimension().location(), pos.toShortString(),
+                        + "search %.2f ms%s", entity.instance(), level.dimension().location(), pos.toShortString(),
                 pick.position().distance(feet), player.getScoreboardName(), seen(pick),
-                search.heading().source().id(), chance, names(conditions), search.millis()));
+                search.heading().source().id(), chance, names(conditions), search.millis(), young(ceiling)));
+    }
+
+    /**
+     * The smooth start ({@code spawn.smoothStart}, {@link SmoothStart}): the highest y the entity comes up at by itself
+     * in {@code level} now, by the world's day; +infinity while the option is off or the entity is grown.
+     */
+    public static double youngCeiling(Level level) {
+        return TremorConfig.COMMON.spawn.smoothStart.get()
+                ? SmoothStart.ceiling(days(level), level.getMinBuildHeight()) : Double.POSITIVE_INFINITY;
+    }
+
+    /**
+     * How much of a sound from height {@code y} reaches {@code entity}: one that came up young
+     * ({@link TremorEntity#young}) hears what is above the height the entity has risen to at
+     * {@link SmoothStart#RELUCTANCE} of its loudness; nothing else holds it there.
+     */
+    public static double reluctance(Level level, TremorEntity entity, double y) {
+        return entity.young() && y > youngCeiling(level) ? SmoothStart.RELUCTANCE : 1;
+    }
+
+    /** The world's day with its fraction, as F3 counts days (the Nether and the End share the overworld's time). */
+    private static double days(Level level) {
+        return (double) level.getDayTime() / Level.TICKS_PER_DAY;
+    }
+
+    /** {@code ; young, up to y <ceiling>}, or nothing while the entity is grown. */
+    private static String young(double ceiling) {
+        return Double.isFinite(ceiling) ? String.format(Locale.ROOT, "; young, up to y %.0f", ceiling) : "";
+    }
+
+    /**
+     * A sign of the young entity in place of its coming, for {@code player} above the height {@code ceiling} it has
+     * risen to (the lead: "сначала давать только признаки (гул, дрожь под ногами, звуки снизу)"): a low rumble from
+     * straight below ({@link SmoothStart#signDepth}), heard by whoever is near; and once that height is near
+     * ({@link SmoothStart#trembles}), the ground trembles under the player if they stand on it: the small ring of a
+     * pulse runs out from the block under their feet. Then natural spawns around pause as after one left. Returns
+     * what it was, for the log.
+     */
+    private static String sign(ServerLevel level, ServerPlayer player, double ceiling) {
+        double depth = SmoothStart.signDepth(player.getY(), ceiling);
+        level.playSound(null, player.getX(), player.getY() - depth, player.getZ(), TremorSounds.RUMBLE.get(),
+                SoundSource.HOSTILE, SmoothStart.SIGN_VOLUME, SmoothStart.SIGN_PITCH);
+        boolean trembles = SmoothStart.trembles(player.getY(), ceiling) && player.onGround();
+        if (trembles) {
+            BlockPos under = player.getOnPos();
+            ResonanceArrows.pulse(level, new Vec3(under.getX() + 0.5, under.getY() + 0.5, under.getZ() + 0.5),
+                    Vec3.UNIT_Y);
+        }
+        TremorSavedData.get(level).signGiven(player.getX(), player.getZ(), level.getGameTime());
+        return String.format(Locale.ROOT, "a rumble %.0f blocks below%s", depth,
+                trembles ? ", the ground trembling" : "");
     }
 
     /** Why the player's check does not roll, or null if it does. */
@@ -280,14 +368,14 @@ public final class NaturalSpawner {
         if (level.getDifficulty() == Difficulty.PEACEFUL && !config.allowPeaceful.get()) {
             return "peaceful difficulty";
         }
-        double spacing = config.spacing.get();
+        double spacing = config.distanceBetween.get();
         List<TremorRuntime> runtimes = TremorManager.runtimes(level);
         for (TremorRuntime runtime : runtimes) {
             TremorEntity entity = runtime.entity();
             double away = entity == null ? Double.POSITIVE_INFINITY
                     : TremorManager.horizontal(entity, player.getX(), player.getZ());
             if (away < spacing) {
-                return String.format(Locale.ROOT, "tremor #%d is %.0f blocks away (spawn.spacing %.0f)",
+                return String.format(Locale.ROOT, "tremor #%d is %.0f blocks away (spawn.distanceBetween %.0f)",
                         entity.instance(), away, spacing);
             }
         }
@@ -308,8 +396,8 @@ public final class NaturalSpawner {
                 pauseTicks(SpawnPauses.Kind.AWAKENING));
         long left = pauseLeft(level, player.getX(), player.getZ(), SpawnPauses.Kind.LEFT);
         if (left > 0) {
-            return String.format(Locale.ROOT, "cooldown after a tremor left within %.0f blocks, %.0f s left",
-                    spacing, (double) left / TICKS_PER_SECOND);
+            return String.format(Locale.ROOT, "cooldown after a tremor left or gave a sign within %.0f blocks, %.0f s "
+                    + "left", spacing, (double) left / TICKS_PER_SECOND);
         }
         long deep = pauseLeft(level, player.getX(), player.getZ(), SpawnPauses.Kind.AWAKENING);
         if (deep > 0) {
@@ -359,7 +447,7 @@ public final class NaturalSpawner {
 
     private static double chance(SpawnRules.Conditions conditions) {
         TremorConfig.Spawn config = TremorConfig.COMMON.spawn;
-        return SpawnRules.chance(tremor.config.Difficulty.current().spawnChance(config.baseChance.get()), conditions,
+        return SpawnRules.chance(tremor.config.Difficulty.current().spawnChance(config.baseChance.get() * horror()), conditions,
                 new SpawnRules.Multipliers(
                 config.caveMultiplier.get(), config.darkMultiplier.get(), config.deepMultiplier.get(),
                 config.nightMultiplier.get()));
@@ -384,8 +472,11 @@ public final class NaturalSpawner {
         double halfWidth = config.routeHalfWidth.get();
         boolean sky = level.dimensionType().hasSkyLight(); // the Nether, the End: neither applies
         boolean cavesOnly = sky && config.undergroundOnly.get(), darkOnly = sky && config.darkOnly.get();
-        int minY = config.minY.get(), maxY = config.maxY.get();
+        int minY = config.minY.get();
+        double maxY = Math.min(config.maxY.get(), youngCeiling(level)); // young: not above the height it has risen to
         Predicate<Vec3> allowed = p -> p.y() >= minY && p.y() <= maxY && protection.test(p)
+                && tremor.lair.Lairs.mayRise(level, p.x(), p.z()) // not in a place a win cleansed
+                && tremor.lair.WorldLairs.mayRise(level, p.x(), p.z()) // nor in a lair, nor where its raid cleansed
                 && (inView(view, p) || heading.passes(feet, p, halfWidth))
                 && (!cavesOnly || inCave(level, BlockPos.containing(p.x(), p.y() + 0.5, p.z())))
                 && (!darkOnly || Monster.isDarkEnoughToSpawn(level, BlockPos.containing(p.x(), p.y() + 0.5, p.z()),

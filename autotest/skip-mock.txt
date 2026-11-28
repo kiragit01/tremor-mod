@@ -1,0 +1,24 @@
+# 1126i: the Depth scene's skip button, his word: a bigger key overgrown by flesh, ragged outside; three ways of growing (A round, B from the corners, C up the sides): frames at 0, 35,
+# 70 and 100 % held (probe skipmock-<percent>), the hud on; 1 key cap with a white outline, 2 the same with a flesh
+# cord, 3 the letters lighting, 4 (his) the outline round [Q].
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=skip-mock.txt -Ptremor_autotest_timeout=600
+waitchunks
+cmd time set noon
+cmd gamemode creative
+cmd tp @s 500.5 140 500.5 0 0
+wait 40
+hud on
+probe skipmock-0
+wait 5
+screenshot k_0
+probe skipmock-35
+wait 5
+screenshot k_35
+probe skipmock-70
+wait 5
+screenshot k_70
+probe skipmock-100
+wait 5
+screenshot k_100
+probe skipmock-off
+quit

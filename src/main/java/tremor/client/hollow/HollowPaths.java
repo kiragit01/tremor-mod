@@ -1,0 +1,291 @@
+package tremor.client.hollow;
+
+import net.minecraft.Util;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import tremor.config.TremorConfig;
+import tremor.core.math.Vec3;
+import tremor.core.path.PathMap;
+import tremor.core.shape.RippleParams;
+import tremor.network.TremorHollowStatePayload;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * The pulse that leads to the hearts: how far each cell of the hollow the local player is in lies from each living
+ * heart along its open ways ({@link PathMap}, one per heart), walked over the client's own copy of the blocks. The
+ * hearts' rings run by it instead of straight out through the rock ({@link HollowGround}, {@link HollowWake}), and the
+ * beat's light is painted on the floor by it ({@link HollowPulseFloor}). Walked again {@value #REWALK_TICKS} ticks
+ * after the last walk is done, as the closing fills the ways. Off the render thread: the blocks are read a few layers
+ * a tick within {@link #READ_NANOS} (the client's blocks belong to the main thread), and the walks themselves run on a
+ * worker; the old maps stay until the new ones are done. Off with {@code hollowSigns} off. Main thread only.
+ */
+public final class HollowPaths {
+    /** Ticks between the end of one walk and the start of the next: the closing changes the ways slowly. */
+    static final int REWALK_TICKS = 40;
+    /** Time the blocks are read for in one tick, at most (one layer at least). */
+    static final long READ_NANOS = 600_000;
+    /**
+     * Speed of a ring and of the beat's light along the ways (blocks per second): slow enough that the band of light
+     * shows a head and a tail within the few blocks the fog lets one see.
+     */
+    static final double SPEED = 5;
+    /** How long a ring along the ways runs (seconds): far enough along the longest ways at {@link #SPEED}. */
+    static final double DURATION = 24;
+
+    private static ClientLevel owner;
+    /** The walked maps by heart, swapped whole when a walk is done. */
+    private static Map<BlockPos, PathMap> maps = Map.of();
+    private static int event;
+    private static int age;
+    private static int walks;
+    /** The blocks being read for the next walk (open cells), or null; the next layer to read, and the box. */
+    private static boolean[] reading;
+    private static int readLayer, minX, minY, minZ, sx, sy, sz;
+    private static List<BlockPos> readNodes = List.of();
+    private static long readNanos, readMost;
+    /** The walk running on a worker, or null. */
+    private static CompletableFuture<Map<BlockPos, PathMap>> walking;
+    private static long walkStarted;
+    /** When the hollow became known and when its first maps were walked (System.nanoTime). */
+    private static long knownNanos, readyNanos;
+    /** Changes whenever the maps do: the vein is traced again then. */
+    private static int version;
+    /** The open cells the maps were walked over, the caches found among them, and where the player arrived. */
+    private static PathMap.Cells walkedCells, pendingCells;
+    /** The box of those cells: x, y, z and the sizes along them. */
+    private static int[] walkedBox, pendingBox;
+    private static List<int[]> caches = List.of(), pendingCaches = List.of();
+    private static final List<int[]> readCaches = new java.util.ArrayList<>();
+    private static int[] arrival;
+    /** The waves along the ways come in over this long once the first maps are walked (seconds). */
+    static final double COME_IN_SECONDS = 0.4;
+
+    private HollowPaths() {
+    }
+
+    public static void onClientTick(ClientTickEvent.Post tick) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        TremorHollowStatePayload state = ClientHollow.state();
+        List<BlockPos> nodes = state == null ? List.of() : nodes(state);
+        if (level != owner || nodes.isEmpty() || !on() || state.event() != event) {
+            knownNanos = System.nanoTime();
+            owner = level;
+            maps = Map.of();
+            walkedCells = null;
+            walkedBox = null;
+            arrival = null;
+            reading = null;
+            walking = null;
+            event = state == null ? 0 : state.event();
+            age = REWALK_TICKS;
+            if (level == null || nodes.isEmpty() || !on()) {
+                return;
+            }
+        }
+        if (!nodes.containsAll(maps.keySet())) {
+            // A heart broken: its map goes, the others stand.
+            Map<BlockPos, PathMap> kept = new HashMap<>(maps);
+            kept.keySet().retainAll(nodes);
+            maps = Map.copyOf(kept);
+            version++;
+        }
+        if (walking != null) {
+            if (!walking.isDone()) {
+                return;
+            }
+            try {
+                Map<BlockPos, PathMap> walked = new HashMap<>(walking.join());
+                walked.keySet().retainAll(nodes);
+                if (maps.isEmpty()) {
+                    readyNanos = System.nanoTime();
+                    // The place the player arrived at: where they are once the hollow's blocks are first read.
+                    arrival = mc.player == null ? null : new int[]{mc.player.getBlockX(), mc.player.getBlockY(),
+                            mc.player.getBlockZ()};
+                    tremor.Tremor.LOGGER.info("Hollow paths: first walk done {} ms after the hollow was known",
+                            String.format(Locale.ROOT, "%.0f", (readyNanos - knownNanos) / 1e6));
+                }
+                maps = Map.copyOf(walked);
+                walkedCells = pendingCells;
+                walkedBox = pendingBox;
+                caches = pendingCaches;
+                version++;
+            } catch (RuntimeException e) {
+                tremor.Tremor.LOGGER.warn("Hollow paths: the walk failed", e);
+            }
+            if (walks++ % 15 == 0) {
+                tremor.Tremor.LOGGER.info("Hollow paths walked from {} heart(s): blocks read in {} ms over ticks "
+                                + "(at most {} ms in one), walked on a worker, {} ms from start to done",
+                        readNodes.size(), String.format(Locale.ROOT, "%.2f", readNanos / 1e6),
+                        String.format(Locale.ROOT, "%.2f", readMost / 1e6),
+                        String.format(Locale.ROOT, "%.0f", (System.nanoTime() - walkStarted) / 1e6));
+            }
+            walking = null;
+            age = 0;
+        }
+        if (reading == null) {
+            if (++age < REWALK_TICKS && maps.keySet().containsAll(nodes)) {
+                return;
+            }
+            int r = (int) Math.ceil(state.boxRadius());
+            int cx = (int) Math.floor(state.center().x()), cy = (int) Math.floor(state.center().y());
+            int cz = (int) Math.floor(state.center().z());
+            int below = TremorConfig.COMMON.hollow.below.get(), above = TremorConfig.COMMON.hollow.above.get();
+            minX = cx - r;
+            minZ = cz - r;
+            minY = Math.max(level.getMinBuildHeight(), cy - below);
+            sx = 2 * r + 1;
+            sz = 2 * r + 1;
+            sy = Math.min(level.getMaxBuildHeight() - 1, cy + above) - minY + 1;
+            reading = new boolean[sx * sy * sz];
+            readLayer = 0;
+            readNanos = 0;
+            readMost = 0;
+            readNodes = List.copyOf(nodes);
+            readCaches.clear();
+            walkStarted = System.nanoTime();
+        }
+        long started = System.nanoTime();
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        do {
+            int y = minY + readLayer;
+            int base = readLayer * sx * sz;
+            for (int z = 0; z < sz; z++) {
+                for (int x = 0; x < sx; x++) {
+                    pos.set(minX + x, y, minZ + z);
+                    net.minecraft.world.level.block.state.BlockState block = level.getBlockState(pos);
+                    reading[base + z * sx + x] = block.getCollisionShape(level, pos).isEmpty();
+                    if (block.is(tremor.block.TremorBlocks.RUBBLE_CACHE.get())) {
+                        readCaches.add(new int[]{minX + x, y, minZ + z});
+                    }
+                }
+            }
+            readLayer++;
+        } while (readLayer < sy && System.nanoTime() - started < READ_NANOS);
+        long spent = System.nanoTime() - started;
+        readNanos += spent;
+        readMost = Math.max(readMost, spent);
+        if (readLayer < sy) {
+            return;
+        }
+        boolean[] open = reading;
+        int x0 = minX, y0 = minY, z0 = minZ, wx = sx, wy = sy, wz = sz;
+        List<BlockPos> walkNodes = readNodes;
+        reading = null;
+        PathMap.Cells cells = (x, y, z) -> x >= x0 && y >= y0 && z >= z0 && x < x0 + wx && y < y0 + wy
+                && z < z0 + wz && open[((y - y0) * wz + (z - z0)) * wx + (x - x0)];
+        pendingCells = cells;
+        pendingBox = new int[]{x0, y0, z0, wx, wy, wz};
+        pendingCaches = List.copyOf(readCaches);
+        walking = CompletableFuture.supplyAsync(() -> {
+            Map<BlockPos, PathMap> walked = new HashMap<>();
+            for (BlockPos node : walkNodes) {
+                walked.put(node, PathMap.walk(cells, x0, y0, z0, x0 + wx - 1, y0 + wy - 1, z0 + wz - 1,
+                        node.getX(), node.getY(), node.getZ()));
+            }
+            return walked;
+        }, Util.backgroundExecutor());
+    }
+
+    /** The hearts whose rings run along the ways: every living one, in the order they beat in. */
+    static List<BlockPos> nodes(TremorHollowStatePayload state) {
+        return state.nodes();
+    }
+
+    /** Whether the signs of the way are on (the client config {@code hollowSigns}). */
+    public static boolean on() {
+        return TremorConfig.CLIENT.hollowSigns.get();
+    }
+
+    /**
+     * Whether the ground's ring wave runs along the ways (the client config {@code hollowWave}, off by default: the
+     * owner wants to try the hollow without the swelling; the vein is the sign).
+     */
+    public static boolean wave() {
+        return TremorConfig.CLIENT.hollowWave.get();
+    }
+
+    /** Changes whenever the maps do. */
+    static int version() {
+        return version;
+    }
+
+    /** The open cells the maps were walked over (false outside their box), or null. */
+    static PathMap.Cells cells() {
+        return walkedCells;
+    }
+
+    /** The box of {@link #cells}: x, y, z and the sizes along them; null with them. */
+    static int[] box() {
+        return walkedBox;
+    }
+
+    /** The caches among the cells the maps were walked over, block x, y, z each. */
+    static List<int[]> caches() {
+        return caches;
+    }
+
+    /** Where the player arrived (block x, y, z), or null before the first maps. */
+    static int[] arrival() {
+        return arrival;
+    }
+
+    /** Whether the rings run along the ways now: on, and walked for at least one heart. */
+    public static boolean ready() {
+        return !maps.isEmpty();
+    }
+
+    /**
+     * The crest and trough of a ring along the ways (blocks): a narrower crest stands sharper against the still ground
+     * than the open ring's.
+     */
+    static final double WAVELENGTH = 4;
+
+    /** A ring of a heart as it runs along the ways when they are walked ({@link #SPEED}, {@link #DURATION}). */
+    public static RippleParams ring(RippleParams ring) {
+        return ready() ? new RippleParams(ring.amplitude(), SPEED, WAVELENGTH, ring.waves(), DURATION,
+                ring.fadePower()) : ring;
+    }
+
+    /**
+     * Share of their height the hearts' waves show now, 0..1: with the signs on they run along the ways only, so none
+     * shows until the first maps are walked (half a second or so after arrival), and they come in smoothly then
+     * instead of jumping from straight rings to rings along the ways; with the signs off, all of it (straight rings).
+     */
+    public static double shown() {
+        if (!on()) {
+            return 1;
+        }
+        if (!ready() || !wave()) {
+            return 0;
+        }
+        double s = Math.min(1, (System.nanoTime() - readyNanos) / 1e9 / COME_IN_SECONDS);
+        return s * s * (3 - 2 * s);
+    }
+
+    /** Seconds since the hollow became known to the client. */
+    static double sinceKnown() {
+        return (System.nanoTime() - knownNanos) / 1e9;
+    }
+
+    /** The walked map of the heart at {@code node}, or null. */
+    static PathMap map(BlockPos node) {
+        return maps.get(node);
+    }
+
+    /**
+     * Distance in blocks along the open ways from the heart whose centre is {@code node} to the cell at {@code x, y,
+     * z}; NaN if not known.
+     */
+    public static double at(Vec3 node, double x, double y, double z) {
+        PathMap m = maps.get(BlockPos.containing(node.x(), node.y(), node.z()));
+        return m == null ? Double.NaN : m.at(x, y, z);
+    }
+}

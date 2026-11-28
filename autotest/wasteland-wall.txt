@@ -1,0 +1,388 @@
+# The wave as the owner judges it, in the three looks of its body (plain ground; a crust of ground over the
+# creature's oil; chaos, every copy a random block changing all the time): the stills of each trio shot at one frozen
+# moment, from the player's eye with the crest about 100 and 30 blocks behind and from the side, a spectator standing
+# where the player was as the wave began (seed 7: it comes from +z along -z at 14 blocks a second); then, entering again
+# with the same seed, one sequence per look shot every tick at a tick rate of 5 from the same place at the same moments.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-wall.txt
+render 14
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 65.6 -40.5 0 4
+wait 3
+cmd tremor wasteland status
+wait 137
+cmd tick freeze
+cmd tremor wasteland look plain
+wait 3
+screenshot look_plain_1_crest_100_behind
+cmd tremor wasteland look oil
+wait 3
+screenshot look_oil_1_crest_100_behind
+cmd tremor wasteland look chaos
+wait 3
+screenshot look_chaos_1_crest_100_behind
+cmd tick unfreeze
+wait 80
+cmd tick freeze
+cmd tremor wasteland look plain
+wait 3
+screenshot look_plain_2_crest_30_behind
+bench wall_30_plain 20
+cmd tremor wasteland look oil
+wait 3
+screenshot look_oil_2_crest_30_behind
+bench wall_30_oil 20
+cmd tremor wasteland look chaos
+wait 3
+screenshot look_chaos_2_crest_30_behind
+bench wall_30_chaos 20
+cmd tick unfreeze
+cmd tp @s -29.5 65.6 -40.5 0 4
+cmd tick freeze
+cmd tremor wasteland look plain
+wait 3
+screenshot look_plain_2x_crest_30_behind_left
+cmd tremor wasteland look oil
+wait 3
+screenshot look_oil_2x_crest_30_behind_left
+cmd tremor wasteland look chaos
+wait 3
+screenshot look_chaos_2x_crest_30_behind_left
+cmd tick unfreeze
+cmd tp @s 30.5 65.6 -40.5 0 4
+cmd tick freeze
+cmd tremor wasteland look plain
+wait 3
+screenshot look_plain_2y_crest_30_behind_right
+cmd tremor wasteland look oil
+wait 3
+screenshot look_oil_2y_crest_30_behind_right
+cmd tremor wasteland look chaos
+wait 3
+screenshot look_chaos_2y_crest_30_behind_right
+cmd tick unfreeze
+cmd tp @s 118.5 66 -160.5 90 2
+waitchunks
+wait 80
+cmd tick freeze
+cmd tremor wasteland look plain
+wait 3
+screenshot look_plain_5_side
+bench wall_side_plain 20
+cmd tremor wasteland look oil
+wait 3
+screenshot look_oil_5_side
+bench wall_side_oil 20
+cmd tremor wasteland look chaos
+wait 3
+screenshot look_chaos_5_side
+bench wall_side_chaos 20
+cmd tick unfreeze
+cmd tp @s 30.5 75 -150.5 60 10
+wait 20
+cmd tick freeze
+cmd tremor wasteland look plain
+wait 3
+screenshot look_plain_6_side_nearer
+cmd tremor wasteland look oil
+wait 3
+screenshot look_oil_6_side_nearer
+cmd tremor wasteland look chaos
+wait 3
+screenshot look_chaos_6_side_nearer
+cmd tick unfreeze
+cmd tremor wasteland leave
+wait 60
+cmd gamemode survival
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 65.6 -40.5 0 4
+wait 3
+cmd tremor wasteland status
+cmd tremor wasteland look plain
+wait 197
+cmd tick rate 5
+screenshot seq_plain_000
+screenshot seq_plain_001
+screenshot seq_plain_002
+screenshot seq_plain_003
+screenshot seq_plain_004
+screenshot seq_plain_005
+screenshot seq_plain_006
+screenshot seq_plain_007
+screenshot seq_plain_008
+screenshot seq_plain_009
+screenshot seq_plain_010
+screenshot seq_plain_011
+screenshot seq_plain_012
+screenshot seq_plain_013
+screenshot seq_plain_014
+screenshot seq_plain_015
+screenshot seq_plain_016
+screenshot seq_plain_017
+screenshot seq_plain_018
+screenshot seq_plain_019
+screenshot seq_plain_020
+screenshot seq_plain_021
+screenshot seq_plain_022
+screenshot seq_plain_023
+screenshot seq_plain_024
+screenshot seq_plain_025
+screenshot seq_plain_026
+screenshot seq_plain_027
+screenshot seq_plain_028
+screenshot seq_plain_029
+screenshot seq_plain_030
+screenshot seq_plain_031
+screenshot seq_plain_032
+screenshot seq_plain_033
+screenshot seq_plain_034
+screenshot seq_plain_035
+screenshot seq_plain_036
+screenshot seq_plain_037
+screenshot seq_plain_038
+screenshot seq_plain_039
+screenshot seq_plain_040
+screenshot seq_plain_041
+screenshot seq_plain_042
+screenshot seq_plain_043
+screenshot seq_plain_044
+screenshot seq_plain_045
+screenshot seq_plain_046
+screenshot seq_plain_047
+screenshot seq_plain_048
+screenshot seq_plain_049
+screenshot seq_plain_050
+screenshot seq_plain_051
+screenshot seq_plain_052
+screenshot seq_plain_053
+screenshot seq_plain_054
+screenshot seq_plain_055
+screenshot seq_plain_056
+screenshot seq_plain_057
+screenshot seq_plain_058
+screenshot seq_plain_059
+screenshot seq_plain_060
+screenshot seq_plain_061
+screenshot seq_plain_062
+screenshot seq_plain_063
+screenshot seq_plain_064
+screenshot seq_plain_065
+screenshot seq_plain_066
+screenshot seq_plain_067
+screenshot seq_plain_068
+screenshot seq_plain_069
+screenshot seq_plain_070
+screenshot seq_plain_071
+screenshot seq_plain_072
+screenshot seq_plain_073
+screenshot seq_plain_074
+screenshot seq_plain_075
+screenshot seq_plain_076
+screenshot seq_plain_077
+screenshot seq_plain_078
+screenshot seq_plain_079
+cmd tick rate 20
+cmd tremor wasteland leave
+wait 60
+cmd gamemode survival
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 65.6 -40.5 0 4
+wait 3
+cmd tremor wasteland status
+cmd tremor wasteland look oil
+wait 197
+cmd tick rate 5
+screenshot seq_oil_000
+screenshot seq_oil_001
+screenshot seq_oil_002
+screenshot seq_oil_003
+screenshot seq_oil_004
+screenshot seq_oil_005
+screenshot seq_oil_006
+screenshot seq_oil_007
+screenshot seq_oil_008
+screenshot seq_oil_009
+screenshot seq_oil_010
+screenshot seq_oil_011
+screenshot seq_oil_012
+screenshot seq_oil_013
+screenshot seq_oil_014
+screenshot seq_oil_015
+screenshot seq_oil_016
+screenshot seq_oil_017
+screenshot seq_oil_018
+screenshot seq_oil_019
+screenshot seq_oil_020
+screenshot seq_oil_021
+screenshot seq_oil_022
+screenshot seq_oil_023
+screenshot seq_oil_024
+screenshot seq_oil_025
+screenshot seq_oil_026
+screenshot seq_oil_027
+screenshot seq_oil_028
+screenshot seq_oil_029
+screenshot seq_oil_030
+screenshot seq_oil_031
+screenshot seq_oil_032
+screenshot seq_oil_033
+screenshot seq_oil_034
+screenshot seq_oil_035
+screenshot seq_oil_036
+screenshot seq_oil_037
+screenshot seq_oil_038
+screenshot seq_oil_039
+screenshot seq_oil_040
+screenshot seq_oil_041
+screenshot seq_oil_042
+screenshot seq_oil_043
+screenshot seq_oil_044
+screenshot seq_oil_045
+screenshot seq_oil_046
+screenshot seq_oil_047
+screenshot seq_oil_048
+screenshot seq_oil_049
+screenshot seq_oil_050
+screenshot seq_oil_051
+screenshot seq_oil_052
+screenshot seq_oil_053
+screenshot seq_oil_054
+screenshot seq_oil_055
+screenshot seq_oil_056
+screenshot seq_oil_057
+screenshot seq_oil_058
+screenshot seq_oil_059
+screenshot seq_oil_060
+screenshot seq_oil_061
+screenshot seq_oil_062
+screenshot seq_oil_063
+screenshot seq_oil_064
+screenshot seq_oil_065
+screenshot seq_oil_066
+screenshot seq_oil_067
+screenshot seq_oil_068
+screenshot seq_oil_069
+screenshot seq_oil_070
+screenshot seq_oil_071
+screenshot seq_oil_072
+screenshot seq_oil_073
+screenshot seq_oil_074
+screenshot seq_oil_075
+screenshot seq_oil_076
+screenshot seq_oil_077
+screenshot seq_oil_078
+screenshot seq_oil_079
+cmd tick rate 20
+cmd tremor wasteland leave
+wait 60
+cmd gamemode survival
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 65.6 -40.5 0 4
+wait 3
+cmd tremor wasteland status
+cmd tremor wasteland look chaos
+wait 197
+cmd tick rate 5
+screenshot seq_chaos_000
+screenshot seq_chaos_001
+screenshot seq_chaos_002
+screenshot seq_chaos_003
+screenshot seq_chaos_004
+screenshot seq_chaos_005
+screenshot seq_chaos_006
+screenshot seq_chaos_007
+screenshot seq_chaos_008
+screenshot seq_chaos_009
+screenshot seq_chaos_010
+screenshot seq_chaos_011
+screenshot seq_chaos_012
+screenshot seq_chaos_013
+screenshot seq_chaos_014
+screenshot seq_chaos_015
+screenshot seq_chaos_016
+screenshot seq_chaos_017
+screenshot seq_chaos_018
+screenshot seq_chaos_019
+screenshot seq_chaos_020
+screenshot seq_chaos_021
+screenshot seq_chaos_022
+screenshot seq_chaos_023
+screenshot seq_chaos_024
+screenshot seq_chaos_025
+screenshot seq_chaos_026
+screenshot seq_chaos_027
+screenshot seq_chaos_028
+screenshot seq_chaos_029
+screenshot seq_chaos_030
+screenshot seq_chaos_031
+screenshot seq_chaos_032
+screenshot seq_chaos_033
+screenshot seq_chaos_034
+screenshot seq_chaos_035
+screenshot seq_chaos_036
+screenshot seq_chaos_037
+screenshot seq_chaos_038
+screenshot seq_chaos_039
+screenshot seq_chaos_040
+screenshot seq_chaos_041
+screenshot seq_chaos_042
+screenshot seq_chaos_043
+screenshot seq_chaos_044
+screenshot seq_chaos_045
+screenshot seq_chaos_046
+screenshot seq_chaos_047
+screenshot seq_chaos_048
+screenshot seq_chaos_049
+screenshot seq_chaos_050
+screenshot seq_chaos_051
+screenshot seq_chaos_052
+screenshot seq_chaos_053
+screenshot seq_chaos_054
+screenshot seq_chaos_055
+screenshot seq_chaos_056
+screenshot seq_chaos_057
+screenshot seq_chaos_058
+screenshot seq_chaos_059
+screenshot seq_chaos_060
+screenshot seq_chaos_061
+screenshot seq_chaos_062
+screenshot seq_chaos_063
+screenshot seq_chaos_064
+screenshot seq_chaos_065
+screenshot seq_chaos_066
+screenshot seq_chaos_067
+screenshot seq_chaos_068
+screenshot seq_chaos_069
+screenshot seq_chaos_070
+screenshot seq_chaos_071
+screenshot seq_chaos_072
+screenshot seq_chaos_073
+screenshot seq_chaos_074
+screenshot seq_chaos_075
+screenshot seq_chaos_076
+screenshot seq_chaos_077
+screenshot seq_chaos_078
+screenshot seq_chaos_079
+cmd tick rate 20
+cmd tremor wasteland leave
+wait 60
+cmd gamemode survival
+cmd tremor wasteland look oil
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+hud on
+quit

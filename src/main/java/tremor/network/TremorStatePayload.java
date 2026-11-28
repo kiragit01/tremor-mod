@@ -53,6 +53,14 @@ public record TremorStatePayload(int instance, boolean present, long gameTime, V
         return instance <= PULSE_BASE && instance > CRAWLER_BASE - CRAWLER_RANGE;
     }
 
+    /** The last quarter of that range: the rings of tremors' calls, drawn as pulses with {@code RippleParams.call}. */
+    public static final int CALL_BASE = PULSE_BASE - CRAWLER_RANGE / 4;
+
+    /** Whether {@code instance} is the ring of a tremor's call ({@link #CALL_BASE}); a {@link #pulse} too. */
+    public static boolean call(int instance) {
+        return instance <= CALL_BASE && pulse(instance);
+    }
+
     /** Whether {@code instance} is a small creature's (or a pulse's), not a tremor's. */
     public static boolean crawler(int instance) {
         return instance <= CRAWLER_BASE && instance > CRAWLER_BASE - CRAWLER_RANGE;

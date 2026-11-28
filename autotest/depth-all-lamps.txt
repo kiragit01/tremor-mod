@@ -1,0 +1,117 @@
+# The two lamps through the playable branch, on easy with seed 5, by the pilots.
+#   1. The whole trial, the store filled: the wasteland by the sprint-jump autopilot; in the Depth the plain lamp
+#      floating at the arrival (a1_ every 4 ticks from the arrival) and picked up into the off hand by the first act's
+#      pilot once the route is laid (p1_); the first act to the wall; the hole and the lamp room, where the tunnels'
+#      pilot takes the ultraviolet lamp into the main hand, the plain one staying in the off hand (h2_); the tunnels to
+#      the cave; the shore, then left; at home neither lamp is carried any more.
+#   2. A death by the oil in the lamp room with both lamps held and two stacks of their own: the next run's barrel of
+#      their things (214 114 -267) holds the two stacks and neither lamp.
+# The runner counts the death in part 2 as an error of the run: one is expected.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-all-lamps.txt -Ptremor_autotest_timeout=3000
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn false
+cmd gamerule keepInventory false
+cmd difficulty peaceful
+cmd difficulty easy
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor belly clear
+cmd tremor belly fill
+cmd tremor depth quiet off
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd tremor depth autopilot jump
+hud on
+log --- 1. the whole trial: the wasteland
+every 100 s
+cmd tremor wasteland enter 1 depth
+waitfor 300 wasteland: CALM
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)|was caught
+cmd tremor depth autopilot flawless
+waitfor 600 depth: VOID
+log --- the arrival: the plain lamp floating
+every 4 a1_
+wait 120
+every 100 s
+waitfor 2400 depth: ROUTE
+log --- the route laid: the pilot fetches the lamp
+every 4 p1_
+wait 120
+every 100 s
+cmd gamerule sendCommandFeedback true
+cmd execute if items entity @s weapon.offhand tremor:lamp
+cmd gamerule sendCommandFeedback false
+log --- the first act
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|was swallowed|swam too far
+log --- the hole and the lamp room
+every 4 h2_
+wait 400
+every 100 s
+cmd gamerule sendCommandFeedback true
+cmd execute if items entity @s weapon.mainhand tremor:uv_lamp
+cmd execute if items entity @s weapon.offhand tremor:lamp
+cmd gamerule sendCommandFeedback false
+log --- the tunnels
+waitfor 12000 depth: (OUT|CAUGHT)|drowned|died|was taken|swam into
+every 10 e_
+waitfor 900 belly: SHORE
+wait 200
+every 100 s
+cmd tremor belly ending leave
+waitfor 900 belly: HOME
+wait 200
+every 0 s
+cmd gamerule sendCommandFeedback true
+cmd data get entity @s Inventory
+cmd execute unless items entity @s container.* tremor:lamp
+cmd execute unless items entity @s container.* tremor:uv_lamp
+cmd execute unless items entity @s weapon.offhand tremor:lamp
+log --- 2. killed by the oil with both lamps held
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 40
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+cmd tremor belly clear
+cmd clear @s
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+wait 20
+cmd item replace entity @s weapon.mainhand with tremor:uv_lamp
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd give @s minecraft:cooked_beef 8
+cmd give @s minecraft:torch 12
+cmd tremor depth way 6
+wait 10
+cmd damage @s 1000 tremor:oil
+wait 80
+cmd data get entity @s Inventory
+cmd tremor belly list
+log --- the next run: the barrel holds their things and no lamp
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+wait 40
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+wait 40
+cmd tp @s 211.5 114 -266.5 -90 15
+wait 20
+every 4 b_
+wait 40
+every 0 b_
+cmd data get block 214 114 -267 Items
+cmd tremor depth leave
+wait 120
+quit

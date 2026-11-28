@@ -51,9 +51,51 @@ final class VertexList implements VertexConsumer {
     /** What is being emitted, for the tint; the renderer sets it back to {@link #STACK}. */
     static int kind = STACK;
 
-    /** The colour {@code argb}, tinted by {@link #kind} if {@link #tinted}. */
+    /**
+     * The copies emitted now keep this much of their colour (0..255; 255: all of it): what darkens the ground darkens
+     * a hill's copies of it too (a lair's stain; {@link DeformationRenderer} sets it column by column).
+     */
+    static int dim = 255;
+
+    /** The colour {@code argb}, darkened by {@link #dim}, tinted by {@link #kind} if {@link #tinted}. */
     private static int tint(int argb) {
+        if (dim != 255) {
+            argb = argb & 0xFF000000 | (argb >> 16 & 0xFF) * dim / 255 << 16 | (argb >> 8 & 0xFF) * dim / 255 << 8
+                    | (argb & 0xFF) * dim / 255;
+        }
         return tinted ? tint(argb, kind) : argb;
+    }
+
+    /** The highest y of any vertex (block-local), worked out again if vertices were recorded since. */
+    float top() {
+        if (topped != size) {
+            top = 0;
+            for (int i = 0; i < size; i++) {
+                top = Math.max(top, data[i * STRIDE + 1]);
+            }
+            topped = size;
+        }
+        return top;
+    }
+
+    private float top;
+    private int topped = -1;
+
+    /**
+     * {@link #emit}, stretched upward by {@code sy} from the bottom of the voxel: a copy of a thin layer drawn as a whole
+     * block, under the top copy of a stack that would otherwise be a ladder of thin slabs with gaps between them.
+     */
+    void emitStretched(VertexConsumer out, float dx, float dy, float dz, float grow, float sy) {
+        float[] d = data;
+        float s = 1 + 2 * grow, c = 0.5f - 0.5f * s;
+        dx += c;
+        dy += c;
+        dz += c;
+        for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
+            out.addVertex(d[o] * s + dx, d[o + 1] * sy * s + dy, d[o + 2] * s + dz,
+                    tint(Float.floatToRawIntBits(d[o + 8])), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                    Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+        }
     }
 
     private static int tint(int argb, int kind) {
@@ -87,15 +129,27 @@ final class VertexList implements VertexConsumer {
      * front frame after frame instead of flickering between them (the user).
      */
     void emit(VertexConsumer out, float dx, float dy, float dz, float grow) {
+        emit(out, dx, dy, dz, grow, 1);
+    }
+
+    /** {@link #emit(VertexConsumer, float, float, float, float)} with every colour darkened to {@code factor}. */
+    void emit(VertexConsumer out, float dx, float dy, float dz, float grow, float factor) {
         float[] d = data;
         float s = 1 + 2 * grow, c = 0.5f - 0.5f * s;
         dx += c;
         dy += c;
         dz += c;
         for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
-            put(out, d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz, tint(Float.floatToRawIntBits(d[o + 8])), d[o + 3],
-                    d[o + 4], Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+            int colour = Float.floatToRawIntBits(d[o + 8]);
+            put(out, d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
+                    tint(factor < 1 ? scale(colour, factor) : colour), d[o + 3], d[o + 4],
+                    Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
         }
+    }
+
+    /** The packed light of the first vertex (a copy is lit evenly, {@code ProbeLevel}); 0 if there is none. */
+    int light() {
+        return size > 0 ? Float.floatToRawIntBits(data[9]) : 0;
     }
 
     /**
@@ -122,6 +176,69 @@ final class VertexList implements VertexConsumer {
             for (int i = q, o = q * STRIDE; i < q + 4; i++, o += STRIDE) {
                 put(out, d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz, tint(Float.floatToRawIntBits(d[o + 8])), d[o + 3],
                         d[o + 4], Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+            }
+            emitted += 4;
+        }
+        return emitted;
+    }
+
+    /**
+     * {@link #emitCulled} at the light {@code light} (packed) instead of the light it was baked with: a copy that takes
+     * the light of the place it is drawn at (the Depth's creature, black in the dark, lit where the lantern falls),
+     * its colour times {@code shade}.
+     */
+    int emitLit(VertexConsumer out, float dx, float dy, float dz, int hidden, int light, float shade) {
+        byte[] face = hidden == 0 ? null : faces();
+        float[] d = data;
+        int emitted = 0;
+        for (int q = 0; q + 4 <= size; q += 4) {
+            if (face != null) {
+                int f = face[q >> 2];
+                if (f >= 0 && (hidden >> f & 1) != 0) {
+                    continue;
+                }
+            }
+            for (int i = q, o = q * STRIDE; i < q + 4; i++, o += STRIDE) {
+                int colour = Float.floatToRawIntBits(d[o + 8]);
+                out.addVertex(d[o] + dx, d[o + 1] + dy, d[o + 2] + dz, tint(shade < 1 ? scale(colour, shade) : colour),
+                        d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY, light, d[o + 5], d[o + 6], d[o + 7]);
+            }
+            emitted += 4;
+        }
+        return emitted;
+    }
+
+    /** The light and shade at a corner of a copy, given where it is drawn (from the camera). */
+    interface Corners {
+        /** Packed light at {@code (x, y, z)}. */
+        int light(float x, float y, float z);
+
+        /** The colour's factor at {@code (x, y, z)}. */
+        float shade(float x, float y, float z);
+    }
+
+    /**
+     * {@link #emitLit}, each corner taking its own light and shade from {@code corners} where it is drawn: smooth light
+     * eased across blocks, and darkening that runs over many blocks without steps.
+     */
+    int emitCorners(VertexConsumer out, float dx, float dy, float dz, int hidden, Corners corners, float shade) {
+        byte[] face = hidden == 0 ? null : faces();
+        float[] d = data;
+        int emitted = 0;
+        for (int q = 0; q + 4 <= size; q += 4) {
+            if (face != null) {
+                int f = face[q >> 2];
+                if (f >= 0 && (hidden >> f & 1) != 0) {
+                    continue;
+                }
+            }
+            for (int i = q, o = q * STRIDE; i < q + 4; i++, o += STRIDE) {
+                float x = d[o] + dx, y = d[o + 1] + dy, z = d[o + 2] + dz;
+                // Taken a little out along the face, so a corner's light is the water's in front of it.
+                float lx = x + d[o + 5] * 0.5f, ly = y + d[o + 6] * 0.5f, lz = z + d[o + 7] * 0.5f;
+                int colour = scale(Float.floatToRawIntBits(d[o + 8]), shade * corners.shade(lx, ly, lz));
+                out.addVertex(x, y, z, tint(colour), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                        corners.light(lx, ly, lz), d[o + 5], d[o + 6], d[o + 7]);
             }
             emitted += 4;
         }
@@ -160,21 +277,97 @@ final class VertexList implements VertexConsumer {
      * outward normal. Quads only (4 vertices each, as the chunk layers are).
      */
     void emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade) {
+        emitInside(out, dx, dy, dz, shade, 1f, 0);
+    }
+
+    /** {@link #emitInside}, stretched upward by {@code sy} as {@link #emitStretched} does. */
+    void emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade, float sy) {
+        emitInside(out, dx, dy, dz, shade, sy, 0);
+    }
+
+    /**
+     * {@link #emitInside(VertexConsumer, float, float, float, float[])} but for the quads on a face of the voxel whose
+     * bit is set in {@code hidden} (by {@link Direction} ordinal); returns how many vertices it emitted.
+     */
+    int emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade, int hidden) {
+        return emitInside(out, dx, dy, dz, shade, 1f, hidden);
+    }
+
+    /** Both: stretched upward by {@code sy}, without the quads on the faces {@code hidden}; the vertices emitted. */
+    private int emitInside(VertexConsumer out, float dx, float dy, float dz, float[] shade, float sy, int hidden) {
         float[] d = data;
         float pull = 2 * INSET_HALF;
+        byte[] face = hidden == 0 ? null : faces();
+        int emitted = 0;
         for (int q = 0; q + 4 <= size; q += 4) {
+            if (face != null && face[q >> 2] >= 0 && (hidden >> face[q >> 2] & 1) != 0) {
+                continue;
+            }
+            emitted += 4;
             int first = q * STRIDE;
             float factor = shade[Direction.getNearest(d[first + 5], d[first + 6], d[first + 7]).ordinal()];
             for (int j = 3; j >= 0; j--) {
                 int o = (q + j) * STRIDE;
                 float x = d[o] + (0.5f - d[o]) * pull;
-                float y = d[o + 1] + (0.5f - d[o + 1]) * pull;
+                float y = d[o + 1] * sy + (0.5f - d[o + 1] * sy) * pull;
                 float z = d[o + 2] + (0.5f - d[o + 2]) * pull;
                 int colour = scale(Float.floatToRawIntBits(d[o + 8]), factor);
                 put(out, x + dx, y + dy, z + dz, tinted ? tint(colour, INSIDE) : colour, d[o + 3],
                         d[o + 4], Float.floatToRawIntBits(d[o + 9]), -d[o + 5], -d[o + 6], -d[o + 7]);
             }
         }
+        return emitted;
+    }
+
+    /**
+     * {@link #emitInside} lit as {@link #emitLit} is, at {@code light} and every face's colour times {@code shade}: for
+     * copies that take the light where they are, not the light they were baked with (the Depth's creature).
+     */
+    int emitInsideLit(VertexConsumer out, float dx, float dy, float dz, int light, float shade) {
+        float[] d = data;
+        float pull = 2 * INSET_HALF;
+        for (int q = 0; q + 4 <= size; q += 4) {
+            for (int j = 3; j >= 0; j--) {
+                int o = (q + j) * STRIDE;
+                int colour = Float.floatToRawIntBits(d[o + 8]);
+                out.addVertex(d[o] + (0.5f - d[o]) * pull + dx, d[o + 1] + (0.5f - d[o + 1]) * pull + dy,
+                        d[o + 2] + (0.5f - d[o + 2]) * pull + dz, tint(shade < 1 ? scale(colour, shade) : colour),
+                        d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY, light, -d[o + 5], -d[o + 6], -d[o + 7]);
+            }
+        }
+        return size;
+    }
+
+    /**
+     * {@link #emit(VertexConsumer, float, float, float, float)}, its colour times {@code shade} (0: black, whatever the
+     * light: the Depth's oil creature, which reflects none).
+     */
+    void emitShaded(VertexConsumer out, float dx, float dy, float dz, float grow, float shade) {
+        float[] d = data;
+        float s = 1 + 2 * grow, c = 0.5f - 0.5f * s;
+        dx += c;
+        dy += c;
+        dz += c;
+        for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
+            out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
+                    tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                    Float.floatToRawIntBits(d[o + 9]), d[o + 5], d[o + 6], d[o + 7]);
+        }
+    }
+
+    /** {@link #emitShaded} at the light {@code light} (packed) instead of the light it was baked with. */
+    int emitLitGrown(VertexConsumer out, float dx, float dy, float dz, float grow, int light, float shade) {
+        float[] d = data;
+        float s = 1 + 2 * grow, c = 0.5f - 0.5f * s;
+        dx += c;
+        dy += c;
+        dz += c;
+        for (int i = 0, o = 0; i < size; i++, o += STRIDE) {
+            out.addVertex(d[o] * s + dx, d[o + 1] * s + dy, d[o + 2] * s + dz,
+                    tint(scale(Float.floatToRawIntBits(d[o + 8]), shade)), d[o + 3], d[o + 4], OverlayTexture.NO_OVERLAY,
+                    light, d[o + 5], d[o + 6], d[o + 7]);
+        }
+        return size;
     }
 
     /** An ARGB colour with red, green and blue times {@code factor} (clamped), alpha kept. */

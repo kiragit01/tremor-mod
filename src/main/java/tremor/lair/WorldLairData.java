@@ -1,0 +1,215 @@
+package tremor.lair;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/**
+ * The lairs in the world of a level ({@link WorldLairs}), kept with it: where each is, its seed and sizes (its shape
+ * follows from them, {@link tremor.core.lair.LairShape}), and whether its raid is over. A raid itself is not kept: a
+ * lair is asleep again after a restart.
+ */
+public final class WorldLairData extends SavedData {
+    private static final String NAME = "tremor_world_lairs";
+    private static final SavedData.Factory<WorldLairData> FACTORY = new SavedData.Factory<>(WorldLairData::new,
+            WorldLairData::load);
+
+    /**
+     * One lair: its mouth at {@code x, z}, the first air over the ground there at {@code y}; everything else of it lies
+     * where its shape puts it from there.
+     */
+    static final class Lair {
+        int id;
+        int x, y, z;
+        long seed;
+        /** Its sizes, as the config had them when it was made: caves, sleepers round the heart and in each other cave, caches. */
+        int chambers, sleepers, sentries, caches;
+        /** It is carved (a lair whose carving a restart cut short is carved again from the start). */
+        boolean formed;
+        /** Its raid is over: the heart is gone, the way shut. */
+        boolean spent;
+        /**
+         * Spent by a win (its runner out with the node: it stays shut for good) rather than a loss (it comes alive again
+         * once its cleansed days are over); {@code wonKnown}: kept so (a lair spent before it was is judged by its
+         * mouth once it is next in: shut all the way, a win).
+         */
+        boolean won, wonKnown;
+        /** No tremor rises near it before this game time. */
+        long cleansedUntil;
+        /** When its raid was last over (game time): a won one's web dries away round its mouth from then. */
+        long wonAt;
+        /** How many raids on it failed, nobody left at its heart, since its heart was last taken: it grows stronger. */
+        int failed;
+        /** The fingers of its grip broken away, a bit each by their place in {@code Grip.fingers}: its stone claws. */
+        int gone;
+        /** Of those, the stone claws that have crumbled away in it spent (struck, or the floor dug from under them). */
+        int crumbled;
+        /**
+         * Its grip is kept here, not in blocks (a lair kept before has its grip's blocks read once when it is next near:
+         * a finger with none standing was broken away; then they go).
+         */
+        boolean gripRead;
+        long since;
+        /**
+         * What is asked of it while nobody is near, out of its shape ({@link WorldLairs#outline}): the box of its air
+         * (min x, y, z, max x, y, z, from its mouth), its heart's cell (x, y, z) and its heart cave's middle column
+         * (x, z). Kept with it, so its shape is worked out only when someone comes near; null in one kept before (worked
+         * out once, off the server's thread, then kept).
+         */
+        int[] outline;
+        /** Its outline was worked out since it was last saved. */
+        transient boolean outlined;
+        /**
+         * Its shape, worked out from the above while it is wanted ({@link WorldLairs#shape}: let go once nobody is near),
+         * being worked out on a worker ({@link WorldLairs#prepare}), and its socket's blocks (LairMend).
+         */
+        transient tremor.core.lair.LairShape shape;
+        transient java.util.concurrent.CompletableFuture<tremor.core.lair.LairShape> building;
+        transient java.util.Set<Long> socket;
+
+        /** How far {@code px, pz} is from its mouth (blocks, across). */
+        double distance(double px, double pz) {
+            return Math.hypot(px - (x + 0.5), pz - (z + 0.5));
+        }
+    }
+
+    private final List<Lair> lairs = new ArrayList<>();
+    private int lastId;
+    /**
+     * Who a lair of this world put into the trial (which lair, carrying its node or not), and who won theirs carrying it
+     * and is owed the node once home ({@code WorldLairs#trialOver}, {@code WorldLairs#reward}): kept with the world, so
+     * a restart between the win and coming home keeps the node owed, and another world opened in the same game never
+     * sees them. The overworld's data holds them.
+     */
+    final tremor.core.lair.LairClaims claims = new tremor.core.lair.LairClaims();
+
+    static WorldLairData get(ServerLevel level) {
+        return level.getDataStorage().computeIfAbsent(FACTORY, NAME);
+    }
+
+    List<Lair> lairs() {
+        return lairs;
+    }
+
+    Lair add(int x, int y, int z, long seed, tremor.core.lair.LairShape shape, int chambers, int sleepers, int sentries,
+             int caches, long now) {
+        Lair lair = new Lair();
+        lair.id = ++lastId;
+        lair.x = x;
+        lair.y = y;
+        lair.z = z;
+        lair.seed = seed;
+        lair.shape = shape;
+        lair.chambers = chambers;
+        lair.sleepers = sleepers;
+        lair.sentries = sentries;
+        lair.caches = caches;
+        lair.since = now;
+        lair.outline = WorldLairs.outline(shape);
+        lair.gripRead = true;
+        lair.wonKnown = true;
+        lairs.add(lair);
+        setDirty();
+        return lair;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        tag.putInt("lastId", lastId);
+        ListTag list = new ListTag();
+        for (Lair l : lairs) {
+            CompoundTag t = new CompoundTag();
+            t.putInt("id", l.id);
+            t.putInt("x", l.x);
+            t.putInt("y", l.y);
+            t.putInt("z", l.z);
+            t.putLong("seed", l.seed);
+            t.putInt("chambers", l.chambers);
+            t.putInt("sleepers", l.sleepers);
+            t.putInt("sentries", l.sentries);
+            t.putInt("caches", l.caches);
+            t.putBoolean("formed", l.formed);
+            t.putBoolean("spent", l.spent);
+            t.putLong("cleansedUntil", l.cleansedUntil);
+            t.putLong("wonAt", l.wonAt);
+            t.putInt("failed", l.failed);
+            t.putLong("since", l.since);
+            t.putInt("gone", l.gone);
+            t.putInt("crumbled", l.crumbled);
+            t.putBoolean("gripRead", l.gripRead);
+            if (l.outline != null) {
+                t.putIntArray("outline", l.outline);
+            }
+            if (l.wonKnown) {
+                t.putBoolean("won", l.won);
+            }
+            list.add(t);
+        }
+        tag.put("lairs", list);
+        ListTag taken = new ListTag();
+        claims.claims().forEach((player, claim) -> {
+            CompoundTag t = new CompoundTag();
+            t.putUUID("player", player);
+            t.putInt("lair", claim.lair());
+            t.putBoolean("carried", claim.carried());
+            taken.add(t);
+        });
+        tag.put("caught", taken);
+        ListTag due = new ListTag();
+        claims.owed().forEach(player -> due.add(net.minecraft.nbt.NbtUtils.createUUID(player)));
+        tag.put("owed", due);
+        return tag;
+    }
+
+    private static WorldLairData load(CompoundTag tag, HolderLookup.Provider registries) {
+        WorldLairData data = new WorldLairData();
+        data.lastId = tag.getInt("lastId");
+        for (Tag raw : tag.getList("lairs", Tag.TAG_COMPOUND)) {
+            CompoundTag t = (CompoundTag) raw;
+            if (!t.contains("chambers")) {
+                continue; // of the first kind (one small cave): its blocks stay, the lair is forgotten
+            }
+            Lair l = new Lair();
+            l.id = t.getInt("id");
+            l.x = t.getInt("x");
+            l.y = t.getInt("y");
+            l.z = t.getInt("z");
+            l.seed = t.getLong("seed");
+            l.chambers = t.getInt("chambers");
+            l.sleepers = t.getInt("sleepers");
+            l.sentries = t.getInt("sentries");
+            l.caches = t.getInt("caches");
+            l.formed = t.getBoolean("formed");
+            l.spent = t.getBoolean("spent");
+            l.cleansedUntil = t.getLong("cleansedUntil");
+            // Kept before it was: as its cleansed days were counted from it.
+            l.wonAt = t.contains("wonAt") ? t.getLong("wonAt") : l.cleansedUntil
+                    - (long) (tremor.config.TremorConfig.COMMON.worldLair.cleansedDays.get() * 24000);
+            l.failed = t.getInt("failed");
+            l.since = t.getLong("since");
+            l.gone = t.getInt("gone");
+            l.crumbled = t.getInt("crumbled");
+            l.gripRead = t.getBoolean("gripRead");
+            int[] outline = t.getIntArray("outline");
+            l.outline = outline.length == WorldLairs.OUTLINE ? outline : null;
+            l.won = t.getBoolean("won");
+            l.wonKnown = t.contains("won");
+            data.lairs.add(l);
+        }
+        for (Tag raw : tag.getList("caught", Tag.TAG_COMPOUND)) {
+            CompoundTag t = (CompoundTag) raw;
+            // Kept without it for a day before the owner's «Только нёсшему»: those were all the node's carriers.
+            data.claims.caught(t.getUUID("player"), t.getInt("lair"), !t.contains("carried") || t.getBoolean("carried"));
+        }
+        for (Tag raw : tag.getList("owed", Tag.TAG_INT_ARRAY)) {
+            data.claims.owed().add(net.minecraft.nbt.NbtUtils.loadUUID(raw));
+        }
+        return data;
+    }
+}

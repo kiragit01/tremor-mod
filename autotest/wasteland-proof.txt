@@ -1,0 +1,860 @@
+# The wasteland's proof: the runner autopilot sprinting and then walking straight for the oil, seeds 1 to 10 on
+# each difficulty, at the normal tick rate, nothing filmed. Each run ends with a 'wasteland report' line in the log.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-proof.txt -Ptremor_autotest_timeout=6000
+cmd tremor status on
+render 8
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud on
+cmd tremor depth quiet off
+
+cmd difficulty easy
+log proof wasteland easy run seed 1
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 1
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy run seed 2
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 2
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy run seed 3
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy run seed 4
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 4
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy run seed 5
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 5
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy run seed 6
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 6
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy run seed 7
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 7
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy run seed 8
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 8
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy run seed 9
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 9
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy run seed 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 10
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 1
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 1
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 2
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 2
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 3
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 4
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 4
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 5
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 5
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 6
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 6
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 7
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 7
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 8
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 8
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 9
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 9
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland easy walk seed 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 10
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+cmd difficulty normal
+log proof wasteland normal run seed 1
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 1
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal run seed 2
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 2
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal run seed 3
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal run seed 4
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 4
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal run seed 5
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 5
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal run seed 6
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 6
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal run seed 7
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 7
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal run seed 8
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 8
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal run seed 9
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 9
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal run seed 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 10
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 1
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 1
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 2
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 2
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 3
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 4
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 4
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 5
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 5
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 6
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 6
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 7
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 7
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 8
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 8
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 9
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 9
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland normal walk seed 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 10
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+cmd difficulty hard
+log proof wasteland hard run seed 1
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 1
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard run seed 2
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 2
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard run seed 3
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard run seed 4
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 4
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard run seed 5
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 5
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard run seed 6
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 6
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard run seed 7
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 7
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard run seed 8
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 8
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard run seed 9
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 9
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard run seed 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot run
+cmd tremor wasteland enter 10
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 1
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 1
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 2
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 2
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 3
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 4
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 4
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 5
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 5
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 6
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 6
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 7
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 7
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 8
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 8
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 9
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 9
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+log proof wasteland hard walk seed 10
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot walk
+cmd tremor wasteland enter 10
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+wait 140
+cmd tremor wasteland leave
+wait 40
+cmd tremor depth autopilot off
+cmd gamerule sendCommandFeedback true
+quit

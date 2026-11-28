@@ -1,0 +1,56 @@
+# A shelter's pocket lantern in its niche (third pass), on normal, route seed 7: the autopilot swims into the first
+# shelter's pocket, then frames from the eyes looking up round the pocket (pa): the lantern hangs in a niche in the
+# roof over one corner, above the pocket, where a head coming up cannot catch on it.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-act1c-pocket.txt
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth film light 0
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd tremor depth quiet on
+cmd tremor depth at 79
+cmd effect give @s minecraft:water_breathing 120 0 true
+cmd tremor depth quiet off
+cmd tremor depth autopilot flawless
+waitfor 900 depth: CHASE
+cmd tremor depth autopilot off
+wait 4
+cmd tick rate 5
+look -135 -55
+wait 1
+screenshot pa000
+look -135 -75
+wait 1
+screenshot pa001
+look -45 -60
+wait 1
+screenshot pa002
+look 45 -60
+wait 1
+screenshot pa003
+look 135 -60
+wait 1
+screenshot pa004
+look -90 -89
+wait 1
+screenshot pa005
+look -135 -20
+wait 1
+screenshot pa006
+cmd tick rate 20
+cmd tremor depth leave
+wait 80
+cmd gamerule sendCommandFeedback true
+quit

@@ -29,6 +29,7 @@ import tremor.core.behavior.ContactZone;
 import tremor.core.behavior.Decision;
 import tremor.core.behavior.DespawnClock;
 import tremor.core.behavior.KeepAway;
+import tremor.core.behavior.Mass;
 import tremor.core.behavior.Seeking;
 import tremor.core.behavior.Stage;
 import tremor.core.behavior.SurfacePicker;
@@ -36,6 +37,7 @@ import tremor.core.math.Vec3;
 import tremor.core.motion.Crawler;
 import tremor.core.motion.MotionParams;
 import tremor.core.path.Path;
+import tremor.core.surface.Room;
 import tremor.core.voxel.LineOfSight;
 import tremor.network.TremorStatePayload;
 import tremor.sound.TremorSounds;
@@ -128,9 +130,11 @@ final class TremorMind {
     static final int WANDER_ATTEMPTS = 48;
     /** Candidates tried for a search target: each a column scan. */
     static final int SEARCH_ATTEMPTS = 24;
+    /** A huge tremor draws a roam or search target this many times at most before it finds one with room. */
+    static final int ROOMY_PICKS = 4;
     /**
      * While the entity seeks, the way of a roam leg passes no player who can be taken nearer than
-     * {@code awakening.reachDistance} plus this horizontally ({@link #keepAway}): the bump's route through the node
+     * {@code awakening.catchDistance} plus this horizontally ({@link #keepAway}): the bump's route through the node
      * centres is smoothed, and it is tested at points up to {@value KeepAway#STEP} blocks apart...
      */
     static final double PASS_MARGIN = 2;
@@ -229,12 +233,15 @@ final class TremorMind {
     private final Map<UUID, Vec3> feetBefore = new HashMap<>();
     /** A player out of reach on a pillar: guarded from below, stalactites dropped from the ceiling. */
     private final Perch perch;
+    /** A player walled in: it eats its way to them. */
+    private final Gnaw gnaw;
 
     TremorMind(TremorRuntime runtime, TremorEntity entity) {
         this.runtime = runtime;
         this.level = runtime.level();
         this.entity = entity;
         this.perch = new Perch(runtime, entity, this);
+        this.gnaw = new Gnaw(runtime, entity);
         this.params = configParams();
         if (entity.stage() == Stage.AWAKENING && !entity.absorbed()) {
             // Loaded while seeking (a new entity is DORMANT): the seeking is not saved, it calms down at once.
@@ -277,8 +284,18 @@ final class TremorMind {
 
     /** {@code player} made a sound at {@code at} that the entity heard. */
     void heardPlayer(UUID player, Vec3 at, long now) {
+        quarry = player;
         perch.heard(player, at, now);
+        gnaw.heard(player, at, now);
     }
+
+    /** The player it heard last, the one it is after when it hunts (two after the same may join, Joining); or null. */
+    UUID quarry() {
+        return quarry;
+    }
+
+    /** {@link #quarry}. Not saved. */
+    private UUID quarry;
 
     /**
      * {@code /tremor spawn near}: it comes for {@code player}, sensing where they are every second (kept at least
@@ -310,6 +327,16 @@ final class TremorMind {
         felt(new Vec3(player.getX(), player.getY(), player.getZ()));
     }
 
+    /** Whether it eats its way to a player, or is about to ({@link Gnaw}): what it would build up to them waits. */
+    boolean gnawing() {
+        return gnaw.holds() || gnaw.presses();
+    }
+
+    /** Whether its bump is down under the ground while it builds up to a player ({@link Perch#hidden}). */
+    boolean buildsHidden() {
+        return perch.hidden();
+    }
+
     /** The guarded player came down at {@code at} ({@link Perch}): the brain is sure where they are. */
     void felt(Vec3 at) {
         brain.hear(at, STRIKE_LOUDNESS);
@@ -323,6 +350,7 @@ final class TremorMind {
     /** The entity is gone: what it sent out goes with it. */
     void discard() {
         perch.discard();
+        gnaw.discard();
     }
 
     /**
@@ -435,11 +463,14 @@ final class TremorMind {
             // A route for filming: its look stays as it was set.
         } else if (meter.stage() == Stage.AWAKENING) {
             seeking.stage(Stage.AWAKENING); // running since the entity got there (settle)
-            if (seeking.tick(TremorRuntime.TICK_SECONDS, TremorConfig.COMMON.awakening.seekSeconds.get())) {
+            // Gnawing its way to a player walled in, the seeking does not run out: once through, the Awakening.
+            if (!gnaw.holds() && seeking.tick(TremorRuntime.TICK_SECONDS,
+                    TremorConfig.COMMON.awakening.seekSeconds.get())) {
                 calmDown();
             }
-        } else if (!perch.guarding()) {
-            // Guarding a player up a pillar the anger holds (the user: it calmed down and forgot them up there).
+        } else if (!perch.guarding() && !gnaw.holds()) {
+            // Guarding a player up a pillar the anger holds (the user: it calmed down and forgot them up there), and
+            // gnawing its way to one walled in (walls delay, they do not save).
             meter.tick(TremorRuntime.TICK_SECONDS, secondsSinceHeard(now));
         }
         settle(before);
@@ -453,10 +484,14 @@ final class TremorMind {
             }
             stopLurking(now, over);
         }
-        boolean free = entity.aiEnabled() && !entity.frenzy()
-                && entity.targetKind() != TremorEntity.TargetKind.MANUAL;
+        // A frenzy builds up to its player too (the owner), its route after them a goto of its own.
+        boolean free = entity.aiEnabled()
+                && (entity.frenzy() || entity.targetKind() != TremorEntity.TargetKind.MANUAL);
         if (perch.guard(now, meter.stage(), free)) {
             return; // guarding a player out of reach on a pillar: the brain waits
+        }
+        if (gnaw.holds()) {
+            return; // eating its way to a player walled in: the brain waits
         }
         if (!entity.aiEnabled() || entity.frenzy()) {
             return;
@@ -475,13 +510,22 @@ final class TremorMind {
         Decision decision = brain.tick(TremorRuntime.TICK_SECONDS, meter.stage(), entity.crawler().position(), idle,
                 world);
         if (brain.takeGivenUp()) {
-            Listeners.lost(runtime, brain.lastHeard()); // lost the one it hunted: it leaves listeners there
-            // ...and sends its echo out to find them again (the user: hunting it was more helpless than alert).
-            if (!entity.crawler().diving() && ripple.freeze(now, false)) {
-                Vec3 at = entity.crawler().position(), ahead = entity.crawler().forward();
-                runtime.freeze(entity, new Vec3(at.x() + ahead.x(), at.y() + ahead.y(), at.z() + ahead.z()));
-                charge(now);
-                tremor.Tremor.LOGGER.info("Tremor #{}: lost the one it hunted, it sends its echo out", entity.instance());
+            if (entity.parent() != 0) {
+                Police.searchedOut(runtime); // a police that found nothing goes back to its huge one
+            } else {
+                if (Mass.huge(entity.mass())) {
+                    Police.lost(runtime, brain.lastHeard()); // a huge one sends its police out instead
+                } else {
+                    Listeners.lost(runtime, brain.lastHeard()); // lost the one it hunted: it leaves listeners there
+                }
+                // ...and sends its echo out to find them again (the user: hunting it was more helpless than alert).
+                if (!entity.crawler().diving() && ripple.freeze(now, false)) {
+                    Vec3 at = entity.crawler().position(), ahead = entity.crawler().forward();
+                    runtime.freeze(entity, new Vec3(at.x() + ahead.x(), at.y() + ahead.y(), at.z() + ahead.z()));
+                    charge(now);
+                    tremor.Tremor.LOGGER.info("Tremor #{}: lost the one it hunted, it sends its echo out",
+                            entity.instance());
+                }
             }
         }
         BrainOrders.Order order = orders.next(decision, brain.lastHeardLoudness(), manual,
@@ -489,7 +533,7 @@ final class TremorMind {
         switch (order.type()) {
             case GO -> {
                 if (ringAt == NO_RING || now >= ringAt) { // drawing in before its ring it stays where it is
-                    runtime.brainGo(entity, order.point(),
+                    runtime.brainGo(entity, order.point(), order.sound() ? brain.lastHeard() : null,
                             order.sound() ? TremorEntity.TargetKind.SOUND : TremorEntity.TargetKind.ROAM,
                             order.perceived(), order.wander());
                 }
@@ -514,26 +558,36 @@ final class TremorMind {
         MotionParams base = entity.params().motionParams();
         Stage stage = meter.stage();
         boolean yielding = yieldTicks >= 0;
+        // A heavier tremor is higher (Mass), at the size its hill is drawn at while it grows or shrinks.
         double amplitude = entity.absorbed() ? (ambushLook ? Ambush.HEIGHT : 0) : entity.leaving() && !yielding ? 0
-                : base.amplitude() * TremorConfig.COMMON.amplitudeFactor(stage) * (yielding ? yieldShare() : 1);
+                : Mass.height(base.amplitude(), entity.shownMass()) * TremorConfig.COMMON.amplitudeFactor(stage)
+                * (yielding ? yieldShare() : 1);
         if (lurkAt != null) {
             amplitude = Math.min(amplitude, Ambush.HEIGHT); // lying in wait: low (the clients draw it wide)
         }
         if (perch.hidden()) {
             amplitude = 0; // under the ground while it builds up to a player out of reach
         }
+        amplitude *= gnaw.swell(level.getGameTime()); // gnawing: swollen against the wall, breathing
         // Giving way, it hurries off whatever its stage.
         double speed = base.maxSpeed() * TremorConfig.COMMON.speedFactor(yielding ? Stage.HUNTING : stage)
                 * (level.dimension() == net.minecraft.world.level.Level.NETHER
                 ? TremorConfig.COMMON.netherSpeedFactor.get() : 1)
                 * TremorConfig.COMMON.depth(level, entity.crawler().position().y(),
-                TremorConfig.COMMON.depthSpeedFactor);
+                TremorConfig.COMMON.depthSpeedFactor) * Mass.speedScale(entity.shownMass());
         double acceleration = base.acceleration();
         if (entity.frenzy()) {
             amplitude *= TremorConfig.COMMON.frenzyAmplitudeFactor.get();
             speed *= TremorConfig.COMMON.frenzySpeedFactor.get();
             acceleration *= TremorConfig.COMMON.frenzySpeedFactor.get();
         }
+        double answer = Summons.answerSpeed(runtime, speed);
+        if (answer > speed) {
+            // Answering a call it catches its caller up, which never waits for it.
+            acceleration *= answer / Math.max(speed, 1e-6);
+            speed = answer;
+        }
+        speed = Math.min(speed, entity.speedCap);
         return new MotionParams(speed, acceleration,
                 base.normalSmoothingSeconds(), amplitude, base.amplitudeSmoothingSeconds());
     }
@@ -545,6 +599,7 @@ final class TremorMind {
      */
     boolean afterMove(long now) {
         perch.tick(now, motion());
+        gnaw.tick(now, meter.stage(), perch.hidden() || lurkAt != null || Ritual.holds(entity));
         boolean heard = heardSinceTick;
         heardSinceTick = false;
         if (ambushLook && !AwakeningManager.pullingWith(level, entity.instance())) {
@@ -567,8 +622,8 @@ final class TremorMind {
             return Math.abs(entity.crawler().amplitude()) < SUNK || ++leavingTicks >= MAX_LEAVING_TICKS;
         }
         Stage stage = meter.stage();
-        if (stage == Stage.HUNTING || stage == Stage.AWAKENING) {
-            strike(now);
+        if ((stage == Stage.HUNTING || stage == Stage.AWAKENING) && !Ritual.holds(entity)) {
+            strike(now); // the ritual's multitude only takes, under the huge one
         }
         if (stage != Stage.DORMANT
                 && (TremorConfig.COMMON.devourMobs.get() || TremorConfig.COMMON.devourItems.get())) {
@@ -767,7 +822,7 @@ final class TremorMind {
         TremorConfig.Awakening config = TremorConfig.COMMON.awakening;
         Vec3 sound = brain.lastHeard();
         return String.format(Locale.ROOT, "; seeking a player (reach %.0f blocks), calms down in %.0f s; %s",
-                config.reachDistance.get(), Math.ceil(seeking.secondsLeft(config.seekSeconds.get())),
+                config.catchDistance.get(), Math.ceil(seeking.secondsLeft(config.seekSeconds.get())),
                 sound == null ? "no sound heard yet" : String.format(Locale.ROOT, "the sound at (%.2f, %.2f, %.2f)",
                         sound.x(), sound.y(), sound.z()));
     }
@@ -998,7 +1053,7 @@ final class TremorMind {
     }
 
     /**
-     * Another entity came too near ({@code spawn.crowdDistance}, {@link TremorManager}): this one gives way. As when
+     * Another entity came too near ({@code spawn.giveWayDistance}, {@link TremorManager}): this one gives way. As when
      * leaving, it drops what it was after, hears nothing more and strikes nobody, and the ground sighs; it turns away
      * from {@code other} (entity number {@code instance}) and hurries off, its bump going down over
      * {@value #YIELD_SECONDS} s until it is under the ground, and is gone. Not saved as such: one saved meanwhile is
@@ -1051,7 +1106,7 @@ final class TremorMind {
      * The players a wander leg keeps away from (SPEC 5.6, 8; {@link KeepAway#of}): while the entity seeks
      * (AWAKENING), every player who can be taken ({@link AwakeningManager#takeable}; one who cannot, in creative mode
      * for one, takes none of that care away from the others), the leg ending {@code minDistance} from each and its way
-     * passing none of them within reach ({@code awakening.reachDistance} plus {@value #PASS_MARGIN} horizontally,
+     * passing none of them within reach ({@code awakening.catchDistance} plus {@value #PASS_MARGIN} horizontally,
      * {@link AwakeningRules#REACH_HEIGHT} plus {@value #PASS_MARGIN_HEIGHT} in height); in another stage (DORMANT,
      * ALERT, HUNTING) every player who is not a spectator, only its end {@code minDistance} away (nobody for 0).
      */
@@ -1065,7 +1120,7 @@ final class TremorMind {
             players.add(new KeepAway.Player(vec(player.position()), AwakeningManager.takeable(player),
                     player.isSpectator()));
         }
-        return KeepAway.of(stage, minDistance, players, TremorConfig.COMMON.awakening.reachDistance.get() + PASS_MARGIN,
+        return KeepAway.of(stage, minDistance, players, TremorConfig.COMMON.awakening.catchDistance.get() + PASS_MARGIN,
                 AwakeningRules.REACH_HEIGHT + PASS_MARGIN_HEIGHT);
     }
 
@@ -1099,6 +1154,9 @@ final class TremorMind {
         }
         if (meter.stage() == Stage.AWAKENING) {
             return "it seeks a player at the top of its anger (AWAKENING)";
+        }
+        if (tremor.core.behavior.Mass.huge(entity.mass())) {
+            return "it is huge (mass " + entity.mass() + "): too big to lie in wait";
         }
         if (!Ambush.mayLurk(Stage.HUNTING, entity.crawler().normal())) {
             return "it is not on a floor (a wall or a ceiling)";
@@ -1181,6 +1239,9 @@ final class TremorMind {
         if (meter.stage() != Stage.ALERT && meter.stage() != Stage.HUNTING) {
             return "only when alert or hunting";
         }
+        if (tremor.core.behavior.Mass.huge(entity.mass())) {
+            return "never: it is huge (mass " + entity.mass() + ")";
+        }
         if (!Ambush.mayLurk(meter.stage(), entity.crawler().normal())) {
             return "not on a wall or a ceiling";
         }
@@ -1243,13 +1304,13 @@ final class TremorMind {
     /**
      * Lies in wait right here as the trap at a pillar's foot ({@link Perch}, the user's idea): the quicksand of an
      * ambush for whoever comes down, for as long as the perch says ({@link Perch#trapOver}), whatever the stage.
-     * Returns its middle, or null where it cannot (ambushes switched off, not on a floor, ground that cannot turn to
-     * mud, lying in wait already).
+     * Returns its middle, or null where it cannot (ambushes switched off, a huge one, not on a floor, ground that cannot
+     * turn to mud, lying in wait already).
      */
     Vec3 setTrap(long now) {
         Crawler crawler = entity.crawler();
         if (!TremorConfig.COMMON.ambush.enabled.get() || lurkAt != null || crawler.diving()
-                || crawler.normal().y() < Ambush.FLOOR_NORMAL_Y
+                || tremor.core.behavior.Mass.huge(entity.mass()) || crawler.normal().y() < Ambush.FLOOR_NORMAL_Y
                 || !tremor.awakening.Quicksand.fits(level, skin(), TremorConfig.COMMON.ambush.triggerRadius.get())) {
             return null;
         }
@@ -1268,7 +1329,7 @@ final class TremorMind {
     private boolean mayLurkNow(long now) {
         Crawler crawler = entity.crawler();
         return TremorConfig.COMMON.ambush.enabled.get() && lurkAt == null && now >= lurkAgain
-                && Ambush.mayLurk(meter.stage(), crawler.normal()) && entity.aiEnabled() && !entity.frenzy()
+                && Ambush.mayLurk(meter.stage(), crawler.normal(), entity.mass()) && entity.aiEnabled() && !entity.frenzy()
                 && !entity.leaving() && !entity.absorbed() && !angerHeld && !crawler.diving()
                 && entity.targetKind() != TremorEntity.TargetKind.MANUAL;
     }
@@ -1384,13 +1445,40 @@ final class TremorMind {
             TremorConfig.Common config = TremorConfig.COMMON;
             double min = config.wanderMinRadius.get();
             double max = Math.max(min, config.wanderMaxRadius.get());
-            return SurfacePicker.wanderTarget(runtime.graph(), from, min, max, WANDER_VERTICAL_RANGE, viewerEye(from),
-                    params.minWanderDistance(), keepAway(minDistanceToPlayer), random, WANDER_ATTEMPTS);
+            // A lair draws a calm one: its legs end round the lair (a big one's in its middle) rather than round itself.
+            double[] home = meter.stage() == Stage.DORMANT ? tremor.lair.Lairs.home(level, from, entity.mass()) : null;
+            Vec3 round = home == null ? null : roomy(() -> SurfacePicker.wanderTarget(runtime.graph(), new Vec3(home[0],
+                    home[1], home[2]), home[3], home[4], WANDER_VERTICAL_RANGE, viewerEye(from),
+                    params.minWanderDistance(), keepAway(minDistanceToPlayer), random, WANDER_ATTEMPTS));
+            if (round != null) {
+                return round;
+            }
+            return roomy(() -> SurfacePicker.wanderTarget(runtime.graph(), from, min, max, WANDER_VERTICAL_RANGE,
+                    viewerEye(from), params.minWanderDistance(), keepAway(minDistanceToPlayer), random,
+                    WANDER_ATTEMPTS));
         }
 
         @Override
         public Vec3 searchTarget(Vec3 center, double radius, RandomGenerator random) {
-            return SurfacePicker.searchTarget(runtime.graph(), center, radius, random, SEARCH_ATTEMPTS);
+            return roomy(() -> SurfacePicker.searchTarget(runtime.graph(), center, radius, random, SEARCH_ATTEMPTS));
+        }
+
+        /**
+         * A target {@code pick} draws; for a huge tremor only one with room for its hill ({@link Room}), drawn again up
+         * to {@value #ROOMY_PICKS} times: it does not roam or search into narrow places.
+         */
+        private Vec3 roomy(java.util.function.Supplier<Vec3> pick) {
+            if (!Mass.huge(entity.mass())) {
+                return pick.get();
+            }
+            for (int i = 0; i < ROOMY_PICKS; i++) {
+                Vec3 p = pick.get();
+                if (p == null || Room.roomy(runtime.graph().view(), (int) Math.floor(p.x()), (int) Math.floor(p.y()),
+                        (int) Math.floor(p.z()), Room.HUGE)) {
+                    return p;
+                }
+            }
+            return null;
         }
 
         /** Eye of the nearest player (not a spectator) within {@value #VIEWER_RANGE} blocks of {@code from}, or null. */

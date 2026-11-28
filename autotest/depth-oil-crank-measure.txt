@@ -1,0 +1,76 @@
+# The swim's speed with and without cranking the lamp (seed 1, normal), along the straight from cell 122: positions by /tremor depth status
+render 10
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+cmd give @s tremor:uv_lamp
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+cmd tremor depth uv
+wait 100
+cmd tremor depth way 122
+look 180.00 0.00
+wait 15
+log measure forward+sprint start
+cmd tremor depth status
+hold forward+sprint 40
+cmd tremor depth status
+log measure forward+sprint end
+wait 10
+cmd tremor depth way 122
+look 180.00 0.00
+wait 15
+log measure forward+sprint+use start
+cmd tremor depth status
+hold forward+sprint+use 40
+cmd tremor depth status
+log measure forward+sprint+use end
+wait 10
+cmd tremor depth way 122
+look 180.00 0.00
+wait 15
+log measure forward start
+cmd tremor depth status
+hold forward 40
+cmd tremor depth status
+log measure forward end
+wait 10
+cmd tremor depth way 122
+look 180.00 0.00
+wait 15
+log measure forward+use start
+cmd tremor depth status
+hold forward+use 40
+cmd tremor depth status
+log measure forward+use end
+wait 10
+cmd tremor depth way 122
+look 180.00 0.00
+wait 15
+log measure forward+sprint start
+cmd tremor depth status
+hold forward+sprint 40
+cmd tremor depth status
+log measure forward+sprint end
+wait 10
+cmd tremor depth way 122
+look 180.00 0.00
+wait 15
+log measure forward+sprint+use start
+cmd tremor depth status
+hold forward+sprint+use 40
+cmd tremor depth status
+log measure forward+sprint+use end
+wait 10
+cmd tremor depth leave
+cmd gamerule sendCommandFeedback false
+wait 60

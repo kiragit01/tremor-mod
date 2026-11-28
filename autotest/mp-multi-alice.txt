@@ -1,5 +1,5 @@
 # Several tremors on a server (1.1.0), Alice (tools/mp-test.sh mp-multi-alice.txt mp-multi-bob.txt): she and Bob are
-# 700 blocks apart, more than spawn.spacing, and each gets a tremor of their own. Hers hears her and Bob's does not;
+# 700 blocks apart, more than spawn.distanceBetween, and each gets a tremor of their own. Hers hears her and Bob's does not;
 # an Awakening for her takes her tremor only, which goes deep, while Bob's goes on. Chat marks keep them in step: each
 # side is waiting for a mark before the other one says it.
 waitchunks

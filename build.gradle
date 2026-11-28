@@ -47,6 +47,15 @@ legacyForge {
             gameDirectory = project.file('run-forge-autotest')
             programArguments.addAll '--width', '1600', '--height', '900'
             systemProperty 'tremor.autotest', project.file("autotest/${providers.gradleProperty('tremor_autotest_script').getOrElse('stage0.txt')}").absolutePath
+            // A long script (a proof of many runs) may ask for more than the runner's default 900 s.
+            systemProperty 'tremor.autotest.timeout', providers.gradleProperty('tremor_autotest_timeout').getOrElse('900')
+            // Optional: another world (-Ptremor_autotest_world), its seed, made anew, with the world's structures.
+            systemProperty 'tremor.autotest.world', providers.gradleProperty('tremor_autotest_world').getOrElse('')
+            systemProperty 'tremor.autotest.seed', providers.gradleProperty('tremor_autotest_seed').getOrElse('')
+            systemProperty 'tremor.autotest.fresh', providers.gradleProperty('tremor_autotest_fresh').getOrElse('false')
+            systemProperty 'tremor.autotest.structures', providers.gradleProperty('tremor_autotest_structures').getOrElse('false')
+            // Optional: trace how the lairs' small ones move, frame by frame (tremor.lair.MotionTrace).
+            systemProperty 'tremor.autotest.minitrace', providers.gradleProperty('tremor_autotest_minitrace').getOrElse('false')
         }
 
         server {
@@ -68,6 +77,28 @@ legacyForge {
     mods {
         "${mod_id}" {
             sourceSet(sourceSets.main)
+        }
+    }
+}
+
+// -Ptremor_shaders=true runs the scripted client with a shader mod (on Forge 1.20.1: Oculus, with Embeddium) and a
+// shader pack, to see the mod's drawing under one; without it the same script runs plain. Nothing is downloaded: the
+// jars are put by hand into run-forge-autotest/shader-mods (never tracked), the pack into
+// run-forge-autotest/shaderpacks, and the shader mod's config there names it (docs/DEVELOPMENT.md). The jars go
+// through the game's own mods folder, as a player's do: copied in before a run with the switch, taken out before a
+// run without.
+def shaderMods = providers.gradleProperty('tremor_shaders').map { it.toBoolean() }.getOrElse(false)
+tasks.matching { it.name == 'runClientAutotest' }.configureEach {
+    def from = file('run-forge-autotest/shader-mods'), into = file('run-forge-autotest/mods')
+    doFirst {
+        (from.listFiles() ?: []).findAll { it.name.endsWith('.jar') }.each { jar ->
+            def there = new File(into, jar.name)
+            if (shaderMods) {
+                into.mkdirs()
+                java.nio.file.Files.copy(jar.toPath(), there.toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+            } else {
+                there.delete()
+            }
         }
     }
 }

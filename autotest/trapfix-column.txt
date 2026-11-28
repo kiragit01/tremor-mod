@@ -1,0 +1,100 @@
+# A hill leaves the trap's column alone (proto/trapfix, the owner 2026-11-20: the geophone rose apart from the node
+# when tremors came to the trap). The column: node flush with the grass, thumper on it, geophone on top. p*: a tremor
+# parked 3 blocks east of it, hunting, held, its hill at its highest, seen from the south-east and the north-west.
+# c*/d*: one summoned 12 blocks west is drawn to the strikes and pulled in (from the south-east, then again from the
+# north-west). s*: one walked past 4 blocks off, not caught. Then a lone geophone on plain grass with a hill on it
+# (g*): lifted as before.
+# Run: gradlew runClientAutotest -Ptremor_autotest_script=trapfix-column.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+cmd tp @s 300.5 212.0 -890.5 180 38
+wait 40
+waitchunks
+cmd fill 260 194 -940 340 199 -840 minecraft:stone
+cmd fill 260 200 -940 340 200 -840 minecraft:grass_block
+cmd fill 260 201 -940 340 240 -840 minecraft:air
+config ambush.enabled false
+config spawn.giveWayDistance 0
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd clear @s
+log --- the column: node in the ground, thumper on it, geophone on top
+cmd setblock 300 200 -900 tremor:node
+cmd setblock 300 201 -900 tremor:thumper
+cmd setblock 300 202 -900 tremor:geophone
+hud off
+log --- p: a tremor parked 3 blocks east of the column, hunting, held
+cmd tremor spawn 303 200 -900
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold
+wait 100
+cmd tp @s 306.5 204.0 -893.5
+lookat 300.5 201.0 -899.5
+wait 20
+screenshot p_se
+cmd tp @s 296.5 204.0 -906.5
+lookat 301.0 201.0 -899.5
+wait 20
+screenshot p_nw
+cmd tp @s 300.5 204.5 -893.0
+lookat 301.5 201.0 -899.5
+wait 20
+screenshot p_s
+cmd tremor despawn all
+wait 40
+log --- c: one tremor twelve blocks west, drawn in and pulled in, from the south-east
+cmd tp @s 306.5 204.0 -893.5
+lookat 300.5 201.0 -899.5
+cmd tremor spawn 288 200 -900 add
+every 5 c
+wait 700
+every 0 c
+cmd tremor info
+cmd tremor despawn all
+wait 40
+log --- d: again, from the north-west
+cmd tp @s 294.5 204.0 -906.5
+lookat 300.5 201.0 -899.5
+cmd tremor spawn 312 200 -900 add
+every 5 d
+wait 700
+every 0 d
+cmd tremor info
+cmd tremor despawn all
+wait 40
+log --- s: one walked past four blocks west of the column, not caught
+cmd tp @s 306.5 204.0 -896.5
+lookat 298.5 201.0 -900.5
+cmd tremor spawn 296 200 -914
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold
+wait 60
+cmd tremor goto 296 200 -884
+every 5 s
+wait 500
+every 0 s
+cmd tremor info
+cmd tremor despawn all
+wait 40
+log --- g: a lone geophone on plain grass, a hill parked by it
+cmd setblock 320 201 -880 tremor:geophone
+cmd tremor spawn 322 200 -880
+cmd tremor ai off
+cmd tremor stage hunting
+cmd tremor hold
+wait 100
+cmd tp @s 325.5 204.0 -874.5
+lookat 320.5 201.0 -879.5
+wait 20
+screenshot g_se
+cmd tremor despawn all

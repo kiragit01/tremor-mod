@@ -1,0 +1,4 @@
+waitchunks 400
+wait 40
+cmd tremor info
+quit

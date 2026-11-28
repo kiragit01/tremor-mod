@@ -1,0 +1,14 @@
+# proto/lairgen: the second lair of seed 1337 (world lairgen, made by lairgen-proof.txt) against its shape.
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 680 170 260 0 60
+cmd forceload add 576 176 671 351
+cmd forceload add 672 176 767 351
+wait 200
+waitchunks
+wait 100
+cmd tremor lairgen check
+cmd effect give @s minecraft:night_vision infinite 0 true
+hud off
+cmd tremor worldlair go cave 2
+wait 60
+screenshot b_second_cave2_nightvision

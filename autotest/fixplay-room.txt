@@ -1,0 +1,30 @@
+# The lamp room on normal (proto/fix-play), seed 5, by the pilot from in front of the hole: through the hole, the
+# barrel, out into the tunnel; the oil sets off the moment the player leaves the room (the log). First person, a frame
+# every 4 ticks for 25 s (m), then the rest of the tunnels unfilmed to the end.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixplay-room.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth autopilot off
+cmd tremor depth pilot
+hud on
+cmd tremor depth tunnels 5
+waitfor 300 depth: ROUTE
+every 4 m_
+wait 500
+every 0 m_
+waitfor 2400 depth: (OUT|CAUGHT)|drowned|died
+wait 100
+cmd tremor depth pilot
+release
+cmd tremor depth leave
+wait 100
+quit

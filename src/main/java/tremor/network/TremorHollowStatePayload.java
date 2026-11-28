@@ -6,6 +6,8 @@ import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 import tremor.core.math.Vec3;
 
+import java.util.List;
+
 /**
  * State of the hollow (SPEC 9, phase 2) for the player inside it: the copy, how far it has closed, the node and the
  * heartbeat, and how deep the ground has pulled the player in. Sent to that player a few times a second while they
@@ -16,23 +18,32 @@ import tremor.core.math.Vec3;
  * @param center      centre of the copy in the hollow's coordinates (where the player was swallowed)
  * @param boxRadius   horizontal radius of the copy: its edge, which is the way out (SPEC 9 "Побег")
  * @param closeRadius horizontal radius the copy has closed down to so far (SPEC 9 "Смыкание"), {@code <= boxRadius}
- * @param node        position of the node ({@code tremor:heart_node}), or null while there is none
+ * @param nodes       positions of the hearts ({@code tremor:heart_node}) not yet broken, in the order they beat in;
+ *                    empty while there is none
+ * @param hearts      hearts the hollow has, the broken ones included (1, or up to 3 for merged tremors)
  * @param beatTicks   game ticks between two beats of the node (its pulse quickens as the hollow closes)
  * @param sink        how deep the soft ground has pulled the player in, 0 (free) .. 1 (fully pulled in)
- * @param breath      the time the player has left in the hollow, 1 (on arrival) .. 0 (run out: the defeat);
- *                    1 for a hollow without the limit
+ * @param breath      the time the player has left in the hollow, 1 (on arrival) .. 0 (run out: the defeat), as a
+ *                    share of the time given: over 1 while a broken heart added more than was used; 1 for a hollow
+ *                    without the limit
  * @param exit        how near the player is to the light at the end of the escape tunnel, while in it: 0 .. 1 (at it)
  * @param marks       the player's marks, this one counted ({@code tremor.hollow.Marks}); 0 with the marks off
  * @param gameTime    level game time of this state
  */
 public record TremorHollowStatePayload(int event, boolean active, Vec3 center, float boxRadius, float closeRadius,
-                                       BlockPos node, int beatTicks, float sink, float breath, float exit,
+                                       java.util.List<BlockPos> nodes, int hearts, int beatTicks, float sink, float breath, float exit,
                                        int marks, long gameTime)
         implements TremorPayload {
 
     /** The player has left the hollow of {@code event}. */
     public static TremorHollowStatePayload inactive(int event, long gameTime) {
-        return new TremorHollowStatePayload(event, false, Vec3.ZERO, 0, 0, null, 0, 0, 1, 0, 0, gameTime);
+        return new TremorHollowStatePayload(event, false, Vec3.ZERO, 0, 0, java.util.List.of(), 0, 0, 0, 1, 0, 0,
+                gameTime);
+    }
+
+    /** The first heart not yet broken, or null while there is none. */
+    public BlockPos node() {
+        return nodes.isEmpty() ? null : nodes.get(0);
     }
 
     @Override
@@ -48,10 +59,11 @@ public record TremorHollowStatePayload(int event, boolean active, Vec3 center, f
         buf.writeDouble(center.z());
         buf.writeFloat(boxRadius);
         buf.writeFloat(closeRadius);
-        buf.writeBoolean(node != null);
-        if (node != null) {
+        buf.writeVarInt(nodes.size());
+        for (BlockPos node : nodes) {
             buf.writeBlockPos(node);
         }
+        buf.writeVarInt(hearts);
         buf.writeVarInt(beatTicks);
         buf.writeFloat(sink);
         buf.writeFloat(breath);
@@ -69,13 +81,19 @@ public record TremorHollowStatePayload(int event, boolean active, Vec3 center, f
         Vec3 center = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
         float boxRadius = buf.readFloat();
         float closeRadius = buf.readFloat();
-        BlockPos node = buf.readBoolean() ? buf.readBlockPos() : null;
+        int count = Math.min(buf.readVarInt(), 16);
+        java.util.List<BlockPos> nodes = new java.util.ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            nodes.add(buf.readBlockPos());
+        }
+        int hearts = buf.readVarInt();
         int beatTicks = buf.readVarInt();
         float sink = buf.readFloat();
         float breath = buf.readFloat();
         float exit = buf.readFloat();
         int marks = buf.readVarInt();
-        return new TremorHollowStatePayload(event, true, center, boxRadius, closeRadius, node, beatTicks, sink,
+        return new TremorHollowStatePayload(event, true, center, boxRadius, closeRadius, List.copyOf(nodes), hearts,
+                beatTicks, sink,
                 breath, exit, marks, gameTime);
     }
 }

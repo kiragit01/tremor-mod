@@ -1,0 +1,23 @@
+# The scenes' status words are off for a player by default: the wasteland entered without /tremor status on shows no
+# "wasteland: ..." line (shot o1 in the wave), then with it on the line comes (waitfor) and shows (shot o2).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=status-off-check.txt
+render 8
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor status off
+hud on
+cmd tremor wasteland enter 1
+wait 300
+screenshot o1
+cmd tremor wasteland leave
+wait 100
+cmd tremor status on
+cmd tremor wasteland enter 1
+waitfor 400 wasteland: CALM
+wait 40
+screenshot o2
+cmd tremor wasteland leave
+wait 60
+quit

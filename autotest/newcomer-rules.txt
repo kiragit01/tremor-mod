@@ -1,0 +1,100 @@
+# The trial's rules for hunger and blocks (TrialRules), on normal, HUD on. Every "execute if|unless" line must answer
+# "Test passed".
+#   1. Hunger: a player starved to nothing at home (the hunger effect) arrives in the wasteland with a full bar
+#      ("foodLevel" 0, then 20), and it is still 20 after fifteen seconds of sprint-jumping; starved again at home, they
+#      arrive in the Depth with a full bar, still 20 after fifteen seconds of sprint-swimming (h_).
+#   2. Blocks in the Depth, in a stone box of air built round the arrival by command (and put back to water after):
+#      cobblestone used on the floor is not placed (where it would stand there is only the lantern's own light
+#      block) and the stack stays 64 (p_); stone under a diamond pick is whole
+#      after a second (6 ticks break it anywhere else) and broken after three (38 ticks at the hollow's digFactor of
+#      0.15).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=newcomer-rules.txt
+render 12
+cmd gamerule doImmediateRespawn false
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd fill 480 101 480 520 101 520 minecraft:short_grass
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd clear @s
+cmd tremor belly clear
+cmd tremor depth quiet off
+cmd tremor depth autopilot off
+wait 20
+hud on
+log --- 1. hunger: starved at home, full on arrival in the wasteland, held while sprint-jumping
+cmd effect give @s minecraft:hunger 6 255 true
+wait 130
+cmd effect clear @s
+cmd data get entity @s foodLevel
+screenshot h_home_starved
+cmd tremor wasteland enter 7
+waitfor 300 wasteland: CALM
+cmd data get entity @s foodLevel
+wait 30
+screenshot h_wasteland_arrival
+look 180 0
+press forward+sprint+jump
+wait 300
+release
+cmd data get entity @s foodLevel
+cmd data get entity @s foodSaturationLevel
+screenshot h_wasteland_after
+cmd tremor wasteland leave
+wait 60
+log --- starved again at home, full on arrival in the Depth, held while sprint-swimming
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:hunger 6 255 true
+wait 130
+cmd effect clear @s
+cmd data get entity @s foodLevel
+cmd tremor depth enter
+waitfor 300 depth: VOID
+cmd data get entity @s foodLevel
+wait 30
+screenshot h_depth_arrival
+look 0 0
+press forward+sprint
+wait 300
+release
+cmd data get entity @s foodLevel
+screenshot h_depth_after
+cmd tremor depth leave
+wait 60
+log --- 2. blocks in the Depth: a box of air round the arrival
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor depth enter 48 scene
+waitfor 300 depth: VOID
+cmd fill -2 109 -2 2 113 2 minecraft:stone hollow
+wait 20
+cmd item replace entity @s weapon.mainhand with minecraft:cobblestone 64
+look 0 60
+wait 5
+hold use 5
+wait 10
+cmd execute unless block 0 110 1 minecraft:cobblestone
+cmd execute if items entity @s weapon.mainhand minecraft:cobblestone
+screenshot p_refused
+log --- digging: stone under a diamond pick
+cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe
+look 0 0
+wait 5
+hold attack 20
+cmd execute if block 0 111 2 minecraft:stone
+screenshot p_dig_whole
+hold attack 40
+wait 5
+cmd execute unless block 0 111 2 minecraft:stone
+screenshot p_dig_broken
+cmd fill -2 109 -2 2 113 2 minecraft:water
+cmd tremor depth leave
+wait 60
+quit

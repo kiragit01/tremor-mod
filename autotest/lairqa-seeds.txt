@@ -1,0 +1,144 @@
+# lairqa: a runner who runs at once on the lairs of seeds 7, 3 and 11 (the coordinator, 2026-11-22: with the closing as
+# it was, raidparty's walker was caught on these even with no small ones; on seed 7 the heart's cave shut on it). Each
+# lair on raidparty's stone slab (mouth 600 101 600), raided to its node by steps, the node taken and the autotest's
+# walker off along the way at once, sprinting, never striking (small ones come up ahead as in play; resistance, so a
+# bite only knocks). Out or caught, the closing's every second in the game log; a frame a second (s7_, s3_, s11_).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=lairqa-seeds.txt -Ptremor_autotest_world=lairqa-slab
+#      -Ptremor_autotest_fresh=true -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+log --- SEED 7: one who runs at once
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd tremor worldlair clear
+cmd kill @e[type=!player]
+cmd fill 470 30 470 730 96 730 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 600 101 600 7
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 400 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+every 20 s7_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 s7_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+log --- SEED 3: one who runs at once
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd tremor worldlair clear
+cmd kill @e[type=!player]
+cmd fill 470 30 470 730 96 730 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 600 101 600 3
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 400 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+every 20 s3_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 s3_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+log --- SEED 11: one who runs at once
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd tremor worldlair clear
+cmd kill @e[type=!player]
+cmd fill 470 30 470 730 96 730 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 600 101 600 11
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 20
+cmd tremor worldlair skip 99
+waitfor 400 worldlair: LOOSE
+wait 50
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 2
+every 20 s11_
+lookat lair out
+press forward+sprint
+waitfor 2400 worldlair: (OUT|CAUGHT)
+release
+lookat lair off
+every 0 s11_
+wait 60
+cmd tremor wasteland leave
+cmd tremor depth leave
+wait 60
+cmd tremor worldlair list
+quit

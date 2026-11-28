@@ -1,0 +1,92 @@
+# vinelife: the lair web's very rare stir (the owner, 2026-11-27: «очень редкое движение у лозы ... чуть удлиниться,
+# либо чуть шевельнуться»), in the lair's own light (no night vision), the hud off, on the lairlook test bed (seed 21).
+# Close up at the real speed, a frame every 2 ticks, over a passage's floor (the way's point 140, looking down): A, a
+# free end grows on and draws back (a1_ in the lair's own light, a2_ with night vision); B, a ripple (b1_, b2_ the
+# same), each started at once on the face within 5 blocks nearest the middle of the view (probe vine-now). Then a whole stretch
+# of the heart cave's wall and floor for two minutes, night vision on, with both on as they would come (probe vine-ab), a frame every
+# 10 ticks (w_): one stir in 20 to 40 s. The log says each stir ("Lair web stir").
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=vinelife-stir.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+hud off
+log --- A close up
+probe vine-a
+cmd effect clear @s minecraft:night_vision
+cmd tremor worldlair go way 140 in
+cmd tp @s ~ ~0.6 ~ ~ 62
+wait 100
+probe vine-now
+every 2 a1_
+wait 260
+every 0 a1_
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go way 140 in
+cmd tp @s ~ ~0.6 ~ ~ 62
+wait 100
+probe vine-now
+every 2 a2_
+wait 260
+every 0 a2_
+log --- B close up
+probe vine-b
+cmd effect clear @s minecraft:night_vision
+cmd tremor worldlair go way 140 in
+cmd tp @s ~ ~0.6 ~ ~ 62
+wait 100
+probe vine-now
+every 2 b1_
+wait 80
+every 0 b1_
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go way 140 in
+cmd tp @s ~ ~0.6 ~ ~ 62
+wait 100
+probe vine-now
+every 2 b2_
+wait 80
+every 0 b2_
+log --- two minutes of a stretch of the cave, both, as they come
+probe vine-off
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 656.5 54.6 636.5 facing 649.5 53 629.5
+wait 100
+probe vine-ab
+every 10 w_
+wait 2400
+every 0 w_
+probe vine-off

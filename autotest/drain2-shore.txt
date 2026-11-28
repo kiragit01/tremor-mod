@@ -1,0 +1,64 @@
+# proto/drain2 (2026-11-20): the lake seen draining. The belly's ending alone (store filled, seed 5): from the player's
+# eyes as the black lifts, a frame every 4 ticks for 16 s (s); the bed from above once settled (s_over_*); then a second
+# ending watched from above while it drains (o, a frame every 10 ticks).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=drain2-shore.txt
+render 12
+hud off
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+cmd time set 5000
+cmd weather clear
+cmd difficulty easy
+config spawn.baseChance 0
+config ambush.enabled false
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor belly clear
+cmd tp @s 500.5 101 500.5 180 0
+wait 20
+cmd gamemode survival
+cmd clear @s
+cmd tremor belly fill
+cmd tremor belly ending seed 5
+cmd tremor belly ending
+log --- the shore, from the player's eyes
+waitfor 1200 belly: SHORE
+every 4 s
+wait 320
+every 0 s
+cmd gamemode spectator
+cmd execute in tremor:wasteland run tp @s -1600.5 92 1658.5
+lookat -1600 60 1600
+waitchunks
+wait 20
+screenshot s_over_south
+cmd execute in tremor:wasteland run tp @s -1542.5 80 1600.5
+lookat -1600 59 1600
+wait 20
+screenshot s_over_east
+cmd gamemode survival
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+wait 40
+log --- a second ending, watched from above while it drains
+cmd tremor belly ending seed 5
+cmd tremor belly ending
+waitfor 1200 belly: SHORE
+cmd gamemode spectator
+cmd execute in tremor:wasteland run tp @s -1600.5 88 1648.5
+lookat -1600 59 1600
+every 10 o
+wait 240
+every 0 o
+cmd gamemode survival
+cmd tremor belly ending leave
+waitfor 600 belly: HOME
+wait 20
+quit

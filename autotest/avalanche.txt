@@ -1,0 +1,101 @@
+# The world lair's closing behind the runner as an avalanche (proto/avalanche): the lair of lairpop-raid.txt, night
+# vision, the raid skipped on to the finale. The node taken, the runner stands at the way's point 50 looking back in as
+# the closing sets out 13 points behind, the way plain to see back to there (k_*, every tick: the rumble, the dust and the slides swell in), turns and
+# sprints on (g_*); a frame bench while it closes behind; a look back while going on backward a moment, then standing
+# as the front comes on (m_*: the shake grows, the dust thickens); sprinting on away from it (n_*: the shake eases);
+# out, five blocks off the mouth they look back at it as the closing ends (h_*: the shake and the rumble die away).
+# Frames every tick. (Walking backward steered along the way stalls at once: the walker steers only forward.)
+# The client logs the avalanche every second ("Avalanche:" in the game log: the front's distance, the swell, the
+# shake, each clip started with its pitch, volume and distance, the dust, the cost).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=avalanche.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd gamerule sendCommandFeedback false
+hud off
+log --- the raid begun and run on to the finale
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+wait 30
+cmd tremor worldlair skip 281
+waitfor 900 worldlair: LOOSE
+wait 36
+log --- the node; out at the way's point 50, looking back in as the closing sets out behind
+cmd execute at @s run tp @s @e[type=item,limit=1,sort=nearest,distance=..16]
+wait 12
+cmd tremor worldlair go way 50 in
+lookat 615.8 60.0 616.6
+every 1 k_
+wait 56
+every 0 k_
+log --- turned, sprinting on
+cmd tp @s ~ ~ ~ ~180 0
+lookat lair out
+press forward+sprint
+every 1 g_
+wait 60
+every 0 g_
+log --- the frame cost while it closes behind
+bench avalanche 100
+wait 200
+log --- looking back while going on backward, then standing
+release
+lookat lair off
+every 1 m_
+cmd tp @s ~ ~ ~ ~180 12
+press back
+wait 24
+release
+wait 20
+every 0 m_
+log --- turned, sprinting on away from it
+cmd tp @s ~ ~ ~ ~180 0
+lookat lair out
+press forward+sprint
+every 1 n_
+wait 80
+every 0 n_
+waitfor 1800 worldlair: (OUT|CAUGHT)
+log --- out: five blocks off the mouth, looking back at it as the closing ends
+release
+lookat lair off
+cmd tp @s 545.5 101 615.5 180 28
+every 1 h_
+wait 120
+every 0 h_
+cmd tremor worldlair list
+quit

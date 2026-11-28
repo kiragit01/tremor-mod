@@ -1,0 +1,102 @@
+# proto/raidparty: a death in a world lair's raid is no free retry (the owner, 2026-11-21: «пустой игрок ничего не
+# теряет если проиграл»; «Да, все три»). The test bed of lairlook-end.txt (seed 21: 3 fingers). keepInventory off. Raid 1:
+# Dev with a pickaxe and apples dies in it: all he carried goes into the belly (his inventory empty after, the belly
+# lists them), the raid fails: failed once. Raid 2: the grip a finger more (4), wave 1 a quarter bigger (4 small ones);
+# Dev walks off (to his spawn point outside the raid's zone): failed twice. Raid 3: 5 fingers (a still of the grip, s_),
+# wave 1 of 5 small ones; on by steps to the node, then Dev leaves it (spent by a loss, its stone claws kept, the count
+# too) and comes back: put back alive by command (as a lost lair comes alive again after its days), the count is gone.
+# Raid 4: 3 fingers and 3 small ones, as a lair never failed.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidparty-fail.txt -Ptremor_autotest_timeout=1200
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory false
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor worldlair standin clear
+cmd tremor belly clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd spawnpoint @s 600 101 680
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+log --- RAID 1: Dev with a pickaxe and apples dies in the raid
+cmd give @s minecraft:iron_pickaxe 1
+cmd give @s minecraft:apple 5
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+waitfor 400 worldlair: WAVE 1
+wait 40
+cmd kill @s
+waitfor 100 worldlair: ASLEEP
+wait 20
+cmd data get entity @s Inventory
+cmd tremor belly list
+cmd tremor worldlair list
+log --- RAID 2: a finger more, a quarter more small ones; Dev walks off
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+waitfor 400 worldlair: CRACK 1
+cmd tremor worldlair list
+cmd tp @s 600.5 101 680.5
+waitfor 100 worldlair: ASLEEP
+wait 20
+cmd tremor worldlair list
+log --- RAID 3: two fingers more (5), half again as many small ones
+cmd tremor worldlair go
+wait 60
+screenshot s_grip_five_fingers
+cmd tremor worldlair raid
+waitfor 400 worldlair: CRACK 1
+cmd tremor worldlair list
+cmd tremor worldlair skip 99
+waitfor 200 worldlair: LOOSE
+wait 20
+cmd tremor worldlair list
+log --- Dev leaves it with its heart torn off (spent by a loss: its five stone claws stay); back, it is put back alive
+cmd tp @s 470.5 101 470.5
+wait 60
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair list
+cmd tremor worldlair reset
+wait 40
+log --- RAID 4: alive again after its heart was taken: a lair never failed
+cmd tremor worldlair raid
+waitfor 400 worldlair: CRACK 1
+cmd tremor worldlair list
+cmd tremor worldlair reset
+cmd gamerule keepInventory true
+wait 20

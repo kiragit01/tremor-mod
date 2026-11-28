@@ -1,0 +1,490 @@
+# Barred crossings passed straight on, a film shot at /tick rate 5 by the pilot (a player's own keys): coming on with
+# the view along the way, the ultraviolet on while the oil in the junction is in sight; it draws back into its side
+# way, the pilot swims past without stopping, and it wells out again behind. One take for each kind of side way:
+# frames pa<n>: normal, seed 1, crossing 64 (the side way runs straight on where the way turns up).
+# frames pb<n>: normal, seed 1, crossing 96 (the side way drops straight down from the junction).
+# frames pc<n>: hard, seed 10, crossing 100 (the side way rises straight up from the junction).
+render 10
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+log --- pa: normal seed 1 crossing 64
+cmd difficulty easy
+cmd difficulty normal
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd give @s tremor:uv_lamp
+wait 20
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+cmd tremor depth way 50
+wait 4
+cmd tremor depth pilot
+cmd tick rate 5
+screenshot pa000
+wait 2
+screenshot pa001
+wait 2
+screenshot pa002
+wait 2
+screenshot pa003
+wait 2
+screenshot pa004
+wait 2
+screenshot pa005
+wait 2
+screenshot pa006
+wait 2
+screenshot pa007
+wait 2
+screenshot pa008
+wait 2
+screenshot pa009
+wait 2
+screenshot pa010
+wait 2
+screenshot pa011
+wait 2
+screenshot pa012
+wait 2
+screenshot pa013
+wait 2
+screenshot pa014
+wait 2
+screenshot pa015
+wait 2
+screenshot pa016
+wait 2
+screenshot pa017
+wait 2
+screenshot pa018
+wait 2
+screenshot pa019
+wait 2
+screenshot pa020
+wait 2
+screenshot pa021
+wait 2
+screenshot pa022
+wait 2
+screenshot pa023
+wait 2
+screenshot pa024
+wait 2
+screenshot pa025
+wait 2
+screenshot pa026
+wait 2
+screenshot pa027
+wait 2
+screenshot pa028
+wait 2
+screenshot pa029
+wait 2
+screenshot pa030
+wait 2
+screenshot pa031
+wait 2
+screenshot pa032
+wait 2
+screenshot pa033
+wait 2
+screenshot pa034
+wait 2
+screenshot pa035
+wait 2
+screenshot pa036
+wait 2
+screenshot pa037
+wait 2
+screenshot pa038
+wait 2
+screenshot pa039
+wait 2
+screenshot pa040
+wait 2
+screenshot pa041
+wait 2
+screenshot pa042
+wait 2
+screenshot pa043
+wait 2
+screenshot pa044
+wait 2
+screenshot pa045
+wait 2
+screenshot pa046
+wait 2
+screenshot pa047
+wait 2
+screenshot pa048
+wait 2
+screenshot pa049
+wait 2
+screenshot pa050
+wait 2
+screenshot pa051
+wait 2
+screenshot pa052
+wait 2
+screenshot pa053
+wait 2
+screenshot pa054
+wait 2
+screenshot pa055
+wait 2
+screenshot pa056
+wait 2
+screenshot pa057
+wait 2
+screenshot pa058
+wait 2
+screenshot pa059
+wait 2
+screenshot pa060
+wait 2
+screenshot pa061
+wait 2
+screenshot pa062
+wait 2
+screenshot pa063
+wait 2
+screenshot pa064
+wait 2
+screenshot pa065
+wait 2
+screenshot pa066
+wait 2
+screenshot pa067
+wait 2
+screenshot pa068
+wait 2
+screenshot pa069
+wait 2
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+log --- pb: normal seed 1 crossing 96
+cmd difficulty easy
+cmd difficulty normal
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd give @s tremor:uv_lamp
+wait 20
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+cmd tremor depth way 82
+wait 4
+cmd tick rate 5
+screenshot pb000
+wait 2
+screenshot pb001
+wait 2
+screenshot pb002
+wait 2
+screenshot pb003
+wait 2
+screenshot pb004
+wait 2
+screenshot pb005
+wait 2
+screenshot pb006
+wait 2
+screenshot pb007
+wait 2
+screenshot pb008
+wait 2
+screenshot pb009
+wait 2
+screenshot pb010
+wait 2
+screenshot pb011
+wait 2
+screenshot pb012
+wait 2
+screenshot pb013
+wait 2
+screenshot pb014
+wait 2
+screenshot pb015
+wait 2
+screenshot pb016
+wait 2
+screenshot pb017
+wait 2
+screenshot pb018
+wait 2
+screenshot pb019
+wait 2
+screenshot pb020
+wait 2
+screenshot pb021
+wait 2
+screenshot pb022
+wait 2
+screenshot pb023
+wait 2
+screenshot pb024
+wait 2
+screenshot pb025
+wait 2
+screenshot pb026
+wait 2
+screenshot pb027
+wait 2
+screenshot pb028
+wait 2
+screenshot pb029
+wait 2
+screenshot pb030
+wait 2
+screenshot pb031
+wait 2
+screenshot pb032
+wait 2
+screenshot pb033
+wait 2
+screenshot pb034
+wait 2
+screenshot pb035
+wait 2
+screenshot pb036
+wait 2
+screenshot pb037
+wait 2
+screenshot pb038
+wait 2
+screenshot pb039
+wait 2
+screenshot pb040
+wait 2
+screenshot pb041
+wait 2
+screenshot pb042
+wait 2
+screenshot pb043
+wait 2
+screenshot pb044
+wait 2
+screenshot pb045
+wait 2
+screenshot pb046
+wait 2
+screenshot pb047
+wait 2
+screenshot pb048
+wait 2
+screenshot pb049
+wait 2
+screenshot pb050
+wait 2
+screenshot pb051
+wait 2
+screenshot pb052
+wait 2
+screenshot pb053
+wait 2
+screenshot pb054
+wait 2
+screenshot pb055
+wait 2
+screenshot pb056
+wait 2
+screenshot pb057
+wait 2
+screenshot pb058
+wait 2
+screenshot pb059
+wait 2
+screenshot pb060
+wait 2
+screenshot pb061
+wait 2
+screenshot pb062
+wait 2
+screenshot pb063
+wait 2
+screenshot pb064
+wait 2
+screenshot pb065
+wait 2
+screenshot pb066
+wait 2
+screenshot pb067
+wait 2
+screenshot pb068
+wait 2
+screenshot pb069
+wait 2
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+log --- pc: hard seed 10 crossing 100
+cmd difficulty easy
+cmd difficulty hard
+cmd tremor depth tunnels 10
+wait 60
+waitchunks
+wait 10
+hud on
+cmd give @s tremor:uv_lamp
+wait 20
+cmd tremor depth breathe 200
+cmd tremor depth way 2
+cmd tremor depth way 86
+wait 4
+cmd tick rate 5
+screenshot pc000
+wait 2
+screenshot pc001
+wait 2
+screenshot pc002
+wait 2
+screenshot pc003
+wait 2
+screenshot pc004
+wait 2
+screenshot pc005
+wait 2
+screenshot pc006
+wait 2
+screenshot pc007
+wait 2
+screenshot pc008
+wait 2
+screenshot pc009
+wait 2
+screenshot pc010
+wait 2
+screenshot pc011
+wait 2
+screenshot pc012
+wait 2
+screenshot pc013
+wait 2
+screenshot pc014
+wait 2
+screenshot pc015
+wait 2
+screenshot pc016
+wait 2
+screenshot pc017
+wait 2
+screenshot pc018
+wait 2
+screenshot pc019
+wait 2
+screenshot pc020
+wait 2
+screenshot pc021
+wait 2
+screenshot pc022
+wait 2
+screenshot pc023
+wait 2
+screenshot pc024
+wait 2
+screenshot pc025
+wait 2
+screenshot pc026
+wait 2
+screenshot pc027
+wait 2
+screenshot pc028
+wait 2
+screenshot pc029
+wait 2
+screenshot pc030
+wait 2
+screenshot pc031
+wait 2
+screenshot pc032
+wait 2
+screenshot pc033
+wait 2
+screenshot pc034
+wait 2
+screenshot pc035
+wait 2
+screenshot pc036
+wait 2
+screenshot pc037
+wait 2
+screenshot pc038
+wait 2
+screenshot pc039
+wait 2
+screenshot pc040
+wait 2
+screenshot pc041
+wait 2
+screenshot pc042
+wait 2
+screenshot pc043
+wait 2
+screenshot pc044
+wait 2
+screenshot pc045
+wait 2
+screenshot pc046
+wait 2
+screenshot pc047
+wait 2
+screenshot pc048
+wait 2
+screenshot pc049
+wait 2
+screenshot pc050
+wait 2
+screenshot pc051
+wait 2
+screenshot pc052
+wait 2
+screenshot pc053
+wait 2
+screenshot pc054
+wait 2
+screenshot pc055
+wait 2
+screenshot pc056
+wait 2
+screenshot pc057
+wait 2
+screenshot pc058
+wait 2
+screenshot pc059
+wait 2
+screenshot pc060
+wait 2
+screenshot pc061
+wait 2
+screenshot pc062
+wait 2
+screenshot pc063
+wait 2
+screenshot pc064
+wait 2
+screenshot pc065
+wait 2
+screenshot pc066
+wait 2
+screenshot pc067
+wait 2
+screenshot pc068
+wait 2
+screenshot pc069
+wait 2
+cmd tick rate 20
+cmd tremor depth leave
+wait 100
+cmd tremor depth pilot

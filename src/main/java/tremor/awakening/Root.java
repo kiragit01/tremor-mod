@@ -344,6 +344,21 @@ final class Root {
                 -Mth.clamp(share, 0, 1), AttributeModifier.Operation.MULTIPLY_TOTAL));
     }
 
+    /**
+     * The root's modifiers alone, put on or taken off {@code player} and sent to them at once when that changes: a
+     * hold that never puts the player back (the oil bog of the shards' ritual, {@link Bog}). The player's own client
+     * stops walking, jumping and steering in the air as for a root ({@code tremor.client.awakening.ClientRoot}, which
+     * knows the modifier), and nothing the server does moves them.
+     */
+    static void grip(ServerPlayer player, boolean on) {
+        AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
+        if (speed == null || speed.hasModifier(ID) == on) {
+            return;
+        }
+        still(player, on);
+        sync(player);
+    }
+
     /** Puts {@code modifier} (with {@code id}) on the movement speed and jump strength of {@code entity}; null removes. */
     private static void modify(Entity entity, UUID id, AttributeModifier modifier) {
         if (!(entity instanceof LivingEntity living)) {

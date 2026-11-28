@@ -1,0 +1,195 @@
+# proto/raidparty: a world lair's raid with several players (the owner, 2026-11-21: a death among the small ones resets
+# the run, but not while others are still at the heart; more players, more small ones). One client, so the other
+# players are stand-ins (/tremor worldlair standin <name> [die]: fake players standing where they were put, in a raid
+# as players are, bitten to no harm; only this command makes them). The test bed of lairlook-end.txt (seed 21, heart
+# 651 54 632); Dev respawns at 600 101 680, outside the raid's zone (68 blocks from the heart cave's middle, off the way)
+# but near enough for the lair to stay awake.
+# Raid A: Dev alone: wave 1's size, as ever (3); a small one mends the crack: the heart gains strength (a harder beat,
+# one more small one out of a sleeper, 4 about); Dev up a pillar of three by the grip, the small ones under its foot and
+# in its rock; a resonance arrow shot into the floor at its foot: every small one within 4 blocks bursts, under the
+# floor and in the rock too (frames z_, every tick, looking down from the pillar). Raid B:
+# Dev and Ally: wave 1 (5); Dev dies: Ally goes on with the raid, the small ones go for Ally, the crack opens by Ally;
+# Dev comes back, Ally dies: Dev goes on with it; wave 2 with Dev alone (4); Dev dies alone: the raid fails and the
+# lair sleeps again. Raid C: Dev, Ally and Bea: wave 1 (6), then on by steps, each wave counted as it begins (8, 10,
+# 12); since raidparty-fail's change raid B's end counts as a failed raid, so raid C's lair is a quarter stronger and a
+# finger more (8, 10, 13, and a fourth wave). The game log says each wave's size and who is in the raid.
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=raidparty.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd gamerule sendCommandFeedback true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd tremor worldlair standin clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+config spawn.baseChance 0
+config ambush.enabled false
+config awakening.lethal false
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+cmd tremor worldlair list
+cmd spawnpoint @s 600 101 680
+cmd gamemode survival
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+log --- RAID A: Dev alone, as ever: wave 1 of 3 small ones
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair raid
+waitfor 600 worldlair: CRACK 1
+cmd tremor worldlair list
+log --- a small one mends the crack: the heart gains strength, a harder beat and one more small one out of a sleeper
+waitfor 900 worldlair: STRONGER
+cmd tremor worldlair list
+wait 100
+log --- up a pillar of three by the grip: the small ones can only wait under the floor at its foot or come into its rock
+cmd fill 656 52 629 656 54 629 minecraft:stone
+cmd tp @s 656.5 55 629.5 facing 654.5 52 630.5
+pitch 55
+wait 80
+cmd tremor worldlair list
+log --- a resonance arrow into the floor at the pillar's foot: each small one within 4 blocks bursts, under the floor and in the rock too
+every 1 z_
+cmd summon minecraft:arrow 655.5 53.4 630.5 {Tags:["tremor_resonance"],Motion:[0.0,-1.5,0.0]}
+wait 30
+every 0 z_
+pitch off
+cmd tremor worldlair list
+cmd fill 656 52 629 656 54 629 minecraft:cave_air
+cmd tremor worldlair go
+cmd tremor worldlair reset
+wait 60
+log --- RAID B: Dev and Ally (in the heart's cave beyond its first sleeper): wave 1 of 5
+cmd tremor worldlair go sleeper
+wait 10
+cmd execute at @s run tremor worldlair standin Ally
+cmd tremor worldlair go
+wait 20
+cmd tremor worldlair raid
+waitfor 400 worldlair: WAVE 1
+wait 50
+cmd tremor worldlair list
+log --- Dev dies: Ally goes on with the raid
+cmd kill @s
+waitfor 100 worldlair: RUNNER Ally
+wait 20
+cmd data get entity @s Pos
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+waitfor 600 worldlair: CRACK 1
+cmd tremor worldlair list
+wait 100
+log --- Dev comes back; Ally dies: Dev goes on with it
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair standin Ally die
+wait 20
+log --- finger 1 broken away by steps (points mended meanwhile burst again): wave 2 with Dev alone (4)
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 40
+cmd tremor worldlair list
+log --- Dev dies alone: nobody left, the raid fails and the lair sleeps again
+cmd kill @s
+waitfor 100 worldlair: ASLEEP
+wait 20
+cmd data get entity @s Pos
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd tremor worldlair go
+wait 40
+cmd tremor worldlair list
+log --- RAID C: Dev, Ally (beyond the first sleeper) and Bea (by the way out of the heart's cave): wave 1 of 6
+cmd tremor worldlair go sleeper
+wait 10
+cmd execute at @s run tremor worldlair standin Ally
+cmd tremor worldlair go way 6
+wait 10
+cmd execute at @s run tremor worldlair standin Bea
+cmd tremor worldlair go
+wait 20
+cmd tremor worldlair raid
+waitfor 600 worldlair: CRACK 1
+cmd tremor worldlair list
+log --- on by steps, each wave counted as it begins (8, 10, 12)
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 5
+cmd tremor worldlair skip 1
+wait 40
+cmd tremor worldlair list
+cmd tremor worldlair reset
+cmd tremor worldlair standin clear
+wait 40
+cmd tremor worldlair list

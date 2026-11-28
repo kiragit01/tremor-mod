@@ -31,23 +31,43 @@ import java.util.stream.Collectors;
  *                              stack's red, a seam's green, a swelling's yellow, faces turned inside out blue)
  * pops &lt;on|off&gt;               report every frame in which a copy of a bump came or went at a height, or the ground
  *                              jumped (POPS lines); off writes the totals: nothing may pop, it rises and sinks
- * view &lt;first|back|front&gt;     camera: first person, third person from behind or from the front (F5)
+ * sounds &lt;on|off&gt;             report every sound the client is asked to play (SOUND lines: its event, where, how far
+ *                              from the camera, its volume and pitch), heard or not: the runs are muted
+ * still &lt;on|off&gt;              hold the game still, paused with nothing drawn over it: shots taken meanwhile are of
+ *                              one and the same frame, down to the light's flicker
+ * whole &lt;on|off&gt;              draw the Depth's creature as it was drawn before its frame-time pass: every face and
+ *                              copy, those the camera cannot see too, the light looked up block by block; and a world
+ *                              lair's web at rest on the CPU every frame, not from its cells kept on the GPU (the
+ *                              picture must be the same either way)
+ * view &lt;first|back|front&gt; [distance]  camera: first person, third person from behind or from the front (F5), in
+ *                              third person this many blocks away (default 4, vanilla's)
  * look &lt;yaw&gt; &lt;pitch&gt;          set the camera rotation, pitch in [-90, 90]
+ * pitch &lt;degrees|off&gt;         from now on hold the camera's pitch every frame, whatever turns it (a teleport's
+ *                              facing: films of a walk with the eyes on the floor); off lets go
  * hold &lt;keys&gt; &lt;ticks&gt;          hold movement keys for that many client ticks (at least 1), then release them; keys
  *                              are forward back left right jump sneak sprint attack drop use joined with '+', e.g.
  *                              forward+sprint (vanilla rules: sprint only works together with forward and not while
  *                              sneaking); attack keeps mining the block under the crosshair like a held left button
  * lookat &lt;x&gt; &lt;y&gt; &lt;z&gt;           turn the camera toward a point (from the player's eyes)
+ * lookat tremor                turn the camera toward the middle of the biggest tremor's hill drawn now (none: stay)
+ * lookat lair &lt;in|out|mini|off&gt;  from now on keep the camera turned along the way of the nearest lair in the
+ *                              world, inward to its heart or out to its mouth (with forward held: a walk through it),
+ *                              or (mini) on the nearest of its small ones; off stops
  * press &lt;keys&gt;                 press movement keys (as for hold) and go on at once: they stay down while the steps
  *                              after it run (shots of a player who keeps sneaking), until release or the next hold ends
  * release                      release all movement keys now and stop sprinting
  * graphics &lt;fast|fancy|fabulous&gt;  switch the graphics mode (rebuilds the level renderer, follow with waitchunks)
  * fps &lt;limit&gt;                  frame rate limit: a multiple of 10 in 10..260, 260 = unlimited (vanilla's option only
  *                              stores steps of 10 and would silently round anything else down)
+ * render &lt;chunks&gt;              render distance in chunks, 2..32 (follow with waitchunks)
  * bench &lt;label&gt; &lt;ticks&gt;       measure frame times over that many client ticks
  * screenshot &lt;name&gt;            save the next frame as screenshots/&lt;name&gt;.png in the report directory
+ * every &lt;ticks&gt; &lt;prefix&gt;      from now on save a frame every that many client ticks as &lt;prefix&gt;NNNN.png, beside
+ *                              the steps that run meanwhile (a sparse film of a long run); every 0 - stops it
  * log &lt;text&gt;                   write a line to the report
  * config &lt;path&gt; &lt;value&gt;        set a value of the mod's config until the run ends, see below
+ * waitmini &lt;age&gt; &lt;maxTicks&gt;   wait until the nearest small one of a lair within a blow's reach is up out of the
+ *                              ground at tick age (or one past) of its rise: a blow's moment; a timeout is a FAIL
  * waitfor &lt;maxTicks&gt; &lt;regex&gt;   wait until a chat line received after this step started matches the regex, at most
  *                              maxTicks client ticks (at least 1); a timeout is a FAIL that counts as an error, and
  *                              the script goes on either way
@@ -79,14 +99,14 @@ record Script(Path path, List<Step> steps) {
     static final int FPS_UNLIMITED = 260;
 
     enum Kind {
-        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, VIEW, LOOK, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, BENCH, SCREENSHOT, LOG, CONFIG, WAITFOR, QUIT,
+        WAIT, WAITCHUNKS, CMD, HUD, TINT, POPS, SOUNDS, STILL, WHOLE, VIEW, LOOK, PITCH, LOOKAT, HOLD, PRESS, RELEASE, GRAPHICS, FPS, RENDER, BENCH, SCREENSHOT, EVERY, LOG, CONFIG, WAITFOR, WAITMINI, QUIT,
         PROBE,
         INVALID
     }
 
     /** Movement keys for {@code hold}, named in scripts by their lower-case names. */
     enum HoldKey {
-        FORWARD, BACK, LEFT, RIGHT, JUMP, SNEAK, SPRINT, ATTACK, DROP, USE, PROBE_ADD;
+        FORWARD, BACK, LEFT, RIGHT, JUMP, SNEAK, SPRINT, ATTACK, DROP, USE, PROBE_ADD, SWAP;
 
         final String id = name().toLowerCase(Locale.ROOT);
 
@@ -159,6 +179,7 @@ record Script(Path path, List<Step> steps) {
      *               canonical {@link ConfigPath#toString() form} / waitfor regex, or the error message of an invalid
      *               step
      * @param number ticks (wait, waitchunks timeout, hold, bench, waitfor limit), {@code 1}/{@code 0} for hud on/off, the camera for view (0 first, 1 back, 2 front)
+     * @param yaw    the yaw of a look; for view, the third-person camera's distance
      * @param keys   the keys of a hold, empty for every other step
      * @param value  the value of a config step as written, empty for every other step
      */
@@ -251,13 +272,23 @@ record Script(Path path, List<Step> steps) {
                     }
                     yield Step.of(line, source, Kind.TINT, value, value.equals("on") ? 1 : 0);
                 }
-                case "pops" -> {
-                    expectArgs(args, 1, 1, "pops <on|off>");
+                case "pops", "sounds" -> {
+                    expectArgs(args, 1, 1, keyword + " <on|off>");
                     String value = args[0].toLowerCase(Locale.ROOT);
                     if (!value.equals("on") && !value.equals("off")) {
-                        throw new IllegalArgumentException("usage: pops <on|off>");
+                        throw new IllegalArgumentException("usage: " + keyword + " <on|off>");
                     }
-                    yield Step.of(line, source, Kind.POPS, value, value.equals("on") ? 1 : 0);
+                    yield Step.of(line, source, keyword.equals("pops") ? Kind.POPS : Kind.SOUNDS, value,
+                            value.equals("on") ? 1 : 0);
+                }
+                case "still", "whole" -> {
+                    expectArgs(args, 1, 1, keyword + " <on|off>");
+                    String value = args[0].toLowerCase(Locale.ROOT);
+                    if (!value.equals("on") && !value.equals("off")) {
+                        throw new IllegalArgumentException("usage: " + keyword + " <on|off>");
+                    }
+                    yield Step.of(line, source, keyword.equals("still") ? Kind.STILL : Kind.WHOLE, value,
+                            value.equals("on") ? 1 : 0);
                 }
                 case "hud" -> {
                     expectArgs(args, 1, 1, "hud <on|off|debug>");
@@ -268,15 +299,19 @@ record Script(Path path, List<Step> steps) {
                     yield Step.of(line, source, Kind.HUD, value, value.equals("debug") ? 2 : value.equals("on") ? 1 : 0);
                 }
                 case "view" -> {
-                    expectArgs(args, 1, 1, "view <first|back|front>");
+                    expectArgs(args, 1, 2, "view <first|back|front> [distance]");
                     String value = args[0].toLowerCase(Locale.ROOT);
                     int camera = switch (value) {
                         case "first" -> 0;
                         case "back" -> 1;
                         case "front" -> 2;
-                        default -> throw new IllegalArgumentException("usage: view <first|back|front>");
+                        default -> throw new IllegalArgumentException("usage: view <first|back|front> [distance]");
                     };
-                    yield Step.of(line, source, Kind.VIEW, value, camera);
+                    float distance = args.length > 1 ? parseFloat(args[1]) : 4;
+                    if (!(distance > 0) || distance > 64) {
+                        throw new IllegalArgumentException("distance must be within (0, 64]: " + args[1]);
+                    }
+                    yield new Step(line, source, Kind.VIEW, value, camera, distance, 0, Set.of(), "");
                 }
                 case "look" -> {
                     expectArgs(args, 2, 2, "look <yaw> <pitch>");
@@ -287,8 +322,27 @@ record Script(Path path, List<Step> steps) {
                     }
                     yield new Step(line, source, Kind.LOOK, "", 0, yaw, pitch, Set.of(), "");
                 }
+                case "pitch" -> {
+                    expectArgs(args, 1, 1, "pitch <degrees|off>");
+                    if (args[0].equalsIgnoreCase("off")) {
+                        yield Step.of(line, source, Kind.PITCH, "off", 0);
+                    }
+                    float pitch = parseFloat(args[0]);
+                    if (pitch < -90 || pitch > 90) {
+                        throw new IllegalArgumentException("pitch must be within [-90, 90]: " + args[0]);
+                    }
+                    yield new Step(line, source, Kind.PITCH, "", 0, 0, pitch, Set.of(), "");
+                }
                 case "lookat" -> {
-                    expectArgs(args, 3, 3, "lookat <x> <y> <z>");
+                    if (args.length == 1 && (args[0].equalsIgnoreCase("tremor") || args[0].equalsIgnoreCase("mirage"))) {
+                        yield Step.of(line, source, Kind.LOOKAT, args[0].toLowerCase(Locale.ROOT), 0);
+                    }
+                    if (args.length == 2 && args[0].equalsIgnoreCase("lair") && (args[1].equalsIgnoreCase("in")
+                            || args[1].equalsIgnoreCase("out") || args[1].equalsIgnoreCase("off")
+                            || args[1].equalsIgnoreCase("mini"))) {
+                        yield Step.of(line, source, Kind.LOOKAT, "lair " + args[1].toLowerCase(Locale.ROOT), 0);
+                    }
+                    expectArgs(args, 3, 3, "lookat <x> <y> <z> | lookat tremor | lookat mirage | lookat lair <in|out|mini|off>");
                     for (String a : args) {
                         parseDouble(a);
                     }
@@ -326,6 +380,14 @@ record Script(Path path, List<Step> steps) {
                     }
                     yield Step.of(line, source, Kind.FPS, "", limit);
                 }
+                case "render" -> {
+                    expectArgs(args, 1, 1, "render <chunks: 2..32>");
+                    int chunks = parseInt(args[0], 2);
+                    if (chunks > 32) {
+                        throw new IllegalArgumentException("render distance must be within [2, 32]: " + args[0]);
+                    }
+                    yield Step.of(line, source, Kind.RENDER, "", chunks);
+                }
                 case "bench" -> {
                     expectArgs(args, 2, 2, "bench <label> <ticks>");
                     yield Step.of(line, source, Kind.BENCH, args[0], parseInt(args[1], 1));
@@ -333,6 +395,10 @@ record Script(Path path, List<Step> steps) {
                 case "screenshot" -> {
                     expectArgs(args, 1, 1, "screenshot <name>");
                     yield Step.of(line, source, Kind.SCREENSHOT, screenshotName(args[0]), 0);
+                }
+                case "every" -> {
+                    expectArgs(args, 2, 2, "every <ticks> <prefix>");
+                    yield Step.of(line, source, Kind.EVERY, screenshotName(args[1]), parseInt(args[0], 0));
                 }
                 case "log" -> Step.of(line, source, Kind.LOG, rest, 0);
                 case "config" -> {
@@ -351,6 +417,10 @@ record Script(Path path, List<Step> steps) {
                     String regex = rest.substring(args[0].length()).strip();
                     waitforPattern(regex);
                     yield Step.of(line, source, Kind.WAITFOR, regex, maxTicks);
+                }
+                case "waitmini" -> {
+                    expectArgs(args, 2, 2, "waitmini <age> <maxTicks>");
+                    yield Step.of(line, source, Kind.WAITMINI, String.valueOf(parseInt(args[0], 0)), parseInt(args[1], 1));
                 }
                 case "quit" -> {
                     expectArgs(args, 0, 0, "quit");

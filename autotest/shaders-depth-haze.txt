@@ -1,0 +1,65 @@
+# The Depth under a shader pack, the haze the mod lays over the pack's frame (PackFog), from the swimmer's eyes. First
+# the view is turned round the whole sky and held, so the pack has loaded what its shafts of light need (the owner:
+# they fall only after that). Then the creature coming up out of the dark from the edge of sight, a frame every half
+# second (cr_: its far edge must never be seen appearing), its eye open and looking at the swimmer (eye_a, eye_b: it
+# must stand out as in the plain game), and looking up (up_a, up_b: the pack's light from above). Run with the owner's
+# pack, and plain for comparison.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=shaders-depth-haze.txt [-Ptremor_shaders=true]
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd difficulty easy
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 500.5 112 500.5 180 0
+waitchunks
+cmd gamemode creative
+cmd effect clear @s
+cmd tremor depth autopilot off
+hud off
+cmd tremor depth seed 7
+cmd tremor depth enter
+waitfor 200 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd tp @s 0.5 110 0.5
+look 0 -60
+wait 20
+look 90 -60
+wait 20
+look 180 -60
+wait 20
+look 270 -60
+wait 20
+look 0 -89
+wait 20
+look 45 0
+wait 20
+look 135 0
+wait 20
+look 225 0
+wait 20
+look 315 0
+wait 20
+look 120 0
+cmd tremor depth at 29
+waitfor 200 depth: APPROACH
+wait 60
+every 10 cr_
+wait 340
+every 0 cr_
+waitfor 600 depth: EYE
+wait 30
+screenshot eye_a
+wait 30
+screenshot eye_b
+look 120 -70
+wait 5
+screenshot up_a
+look 300 -50
+wait 5
+screenshot up_b
+look 120 0
+cmd tremor depth leave
+wait 100
+quit

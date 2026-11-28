@@ -8,9 +8,10 @@ import tremor.config.TremorConfig;
 
 /**
  * The marks (1.4.0, as the comments asked: the creature learns you): every time a tremor takes a player into the
- * hollow they get a mark, and their hollow is harder the more they have: the node farther, the walls closing faster,
- * less time ({@link #nodeFactor}, {@link #closeFactor}, {@link #breathFactor}, each to a limit), and A hushing charm takes one off. Kept with
- * the player (its persistent data, over a death too).
+ * hollow they get a mark, and their hollow is harder the more they have: the node farther, the walls closing faster
+ * ({@link #nodeFactor}, {@link #closeFactor}, each to a limit), more of the hollow's events (they no longer cut its
+ * time: 2026-11-27, the events' pool), and a hushing charm takes one off. Kept with the player (its persistent data,
+ * over a death too).
  */
 public final class Marks {
     private static final String KEY = "tremor_marks";
@@ -20,9 +21,15 @@ public final class Marks {
     /** The walls close this much faster per mark after the first, at most {@value #CLOSE_MAX} times as fast. */
     static final double CLOSE_PER = 0.1;
     static final double CLOSE_MAX = 1.8;
-    /** This much less time per mark after the first, at least {@value #BREATH_MIN} of it. */
-    static final double BREATH_PER = 0.07;
-    static final double BREATH_MIN = 0.6;
+    /**
+     * The hollow's complications come one at a time, in this order, so that a player learns them one by one (the
+     * owner, 2026-11-20: the hollow answers the marks with more variety; provisional): side pockets with things out
+     * of the creature's belly from the first mark, sleepers in the walls from the second, the dark answering noise
+     * from the fourth.
+     */
+    public static final int CACHES_FROM = 1;
+    public static final int SLEEPERS_FROM = 2;
+    public static final int DARKNESS_FROM = 4;
     private Marks() {
     }
 
@@ -61,10 +68,6 @@ public final class Marks {
 
     public static double closeFactor(int marks) {
         return Math.min(CLOSE_MAX, 1 + CLOSE_PER * extra(marks));
-    }
-
-    public static double breathFactor(int marks) {
-        return Math.max(BREATH_MIN, 1 - BREATH_PER * extra(marks));
     }
 
     /** The marks go with the player over a death (a new player entity). */

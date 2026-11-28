@@ -22,6 +22,17 @@ public final class HeartNodeBlock extends Block {
         super(properties);
     }
 
+    /**
+     * Held by tentacles (a hollow's event, the heart in tentacles), it cannot be mined: no progress on either side, so
+     * the client shows no cracks and never takes it for broken.
+     */
+    @Override
+    public float getDestroyProgress(BlockState state, Player player, net.minecraft.world.level.BlockGetter level,
+                                    BlockPos pos) {
+        return level instanceof Level world && tremor.hollow.events.HollowEvents.heartHeld(world, pos) ? 0
+                : super.getDestroyProgress(state, player, level, pos);
+    }
+
     /** Called by {@code ServerPlayerGameMode.destroyBlock} (creative players included) to remove the block. */
     @Override
     public boolean onDestroyedByPlayer(BlockState state, Level level, BlockPos pos, Player player, boolean willHarvest,

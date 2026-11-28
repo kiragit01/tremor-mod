@@ -1,0 +1,78 @@
+# The wasteland's and the shore's cost, for the review (proto/review-wasteland): frame times (FPS) and the server's
+# tick times over each stretch (the bench's "server" line), no frame captures in the windows (they skew the frame
+# time). Seed 3 on normal, render distance 12, unlimited fps.
+# A. the run (autopilot dodge: sprint-jumping round the sleeping hills, just outside their stains): from the wave, four
+#    stretches of 5 s, to the oil (the sinking comes some 23 s in); the way out forms at its start (one server tick,
+#    before the first window opens: its time is the log's), the hills rise and their stains spread in the first two,
+#    the mirage's pieces come from 2 s on, one more every 3.5 s.
+# B. the belly's shore with its caches (the store: /tremor belly fill, eight stacks and six mobs, so three caches of
+#    the player's own and the config's three old ones), seed 7: standing up the shore from the nearest cache looking at
+#    it and the oil while the mobs come up, then along the shore both ways.
+# "wasteland: the way out begun", "Hill reach paint", "wasteland mirage", "Wasteland check" and "belly ending:" lines in
+# the game log tell the parts.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-wasteland-perf.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+render 12
+fps 260
+cmd gamerule sendCommandFeedback false
+# Earlier runs leave a pool or a lair on the meadow (every taking lays one): clear them, or one takes the player first.
+cmd tremor lair clear
+cmd gamerule doImmediateRespawn true
+cmd gamerule naturalRegeneration true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+hud off
+cmd tremor depth quiet off
+cmd difficulty normal
+log --- A. seed 3, the run past the sleeping hills and their stains
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+wait 20
+cmd tremor depth autopilot dodge
+cmd tremor wasteland enter 3
+waitfor 200 wasteland: CALM
+waitfor 900 wasteland: WAVE
+bench A-run-0-5s 100
+bench A-run-5-10s 100
+bench A-run-10-15s 100
+bench A-run-15-20s 100
+# The plain round the way out, once formed: no neighbouring columns more than two layers apart but at the abyss.
+cmd gamerule sendCommandFeedback true
+cmd tremor wasteland check 100
+cmd gamerule sendCommandFeedback false
+waitfor 600 wasteland: (SINKING|CAUGHT)
+wait 160
+cmd tremor wasteland leave
+cmd tremor depth autopilot off
+# The run's chunks are saved and let go in the server's spare time of each tick, which a bench counts as its ticks':
+# the shore is measured once they are gone.
+wait 900
+log --- B. the belly's shore with its caches, seed 7
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly clear
+cmd tremor belly fill
+cmd tremor belly ending seed 7
+wait 20
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 20
+cmd tremor belly ending cache far
+wait 10
+# The nearest cache's stain drawn (worked out off the render thread before it is first shown).
+screenshot B_cache
+bench B-shore-cache 200
+bench B-shore-mobs 200
+cmd tp @s ~ ~ ~ ~-80 ~5
+bench B-shore-left 100
+cmd tp @s ~ ~ ~ ~160 ~
+bench B-shore-right 100
+cmd tremor belly ending leave
+waitfor 300 belly: HOME
+waitfor 600 belly: DONE
+wait 20
+quit

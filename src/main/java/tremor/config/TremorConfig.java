@@ -74,6 +74,8 @@ public final class TremorConfig {
         public final ForgeConfigSpec.DoubleValue mobAngerFactor;
         public final ForgeConfigSpec.DoubleValue geophoneRange;
         public final ForgeConfigSpec.DoubleValue seismographRange;
+        public final ForgeConfigSpec.BooleanValue trap;
+        public final ForgeConfigSpec.IntValue nodeCapacity;
         public final ForgeConfigSpec.DoubleValue muffledStepsFactor;
         public final ForgeConfigSpec.IntValue shardsMin;
         public final ForgeConfigSpec.IntValue shardsMax;
@@ -82,6 +84,7 @@ public final class TremorConfig {
         public final ForgeConfigSpec.DoubleValue frenzyAmplitudeFactor;
         public final ForgeConfigSpec.IntValue frenzyBuildupTicks;
         public final ForgeConfigSpec.IntValue frenzySeconds;
+        public final ForgeConfigSpec.IntValue bellyOldCaches;
         public final ForgeConfigSpec.DoubleValue waterFactor;
         public final ForgeConfigSpec.DoubleValue rustlingFactor;
         public final ForgeConfigSpec.DoubleValue conductivityInsulating;
@@ -134,6 +137,8 @@ public final class TremorConfig {
         public final ForgeConfigSpec.BooleanValue spareTamed;
         public final ForgeConfigSpec.BooleanValue contactStalactites;
         public final ForgeConfigSpec.BooleanValue contactBuildUp;
+        public final ForgeConfigSpec.BooleanValue eatBlocks;
+        public final ForgeConfigSpec.BooleanValue eatContainers;
         public final ForgeConfigSpec.DoubleValue despawnPlayerDistance;
         public final ForgeConfigSpec.DoubleValue despawnFarSeconds;
         public final ForgeConfigSpec.DoubleValue despawnQuietSeconds;
@@ -145,8 +150,12 @@ public final class TremorConfig {
         public final Stalactites stalactites;
         public final Listeners listeners;
         public final Echo echo;
+        public final Summon summon;
         public final Marks marks;
         public final Voice voice;
+        public final Trial trial;
+        public final LairConfig lair;
+        public final WorldLairConfig worldLair;
 
         Common(ForgeConfigSpec.Builder b) {
             BumpParams d = BumpParams.defaults();
@@ -159,17 +168,17 @@ public final class TremorConfig {
             b.comment("Shape of the bump the entity pushes through the ground. Lengths are in blocks.")
                     .translation(KEY + "shape").push("shape");
             amplitude = b.comment("A: height of the bump")
-                    .translation(KEY + "shape.amplitude").defineInRange("amplitude", d.amplitude(), 0.1, 8.0);
+                    .translation(KEY + "shape.amplitude").defineInRange("amplitude", d.amplitude(), 0.1, 128.0);
             sigmaFront = b.comment("Half-length ahead of the bump (smaller = steeper front)")
-                    .translation(KEY + "shape.sigmaFront").defineInRange("sigmaFront", d.sigmaFront(), 0.25, 16.0);
+                    .translation(KEY + "shape.sigmaFront").defineInRange("sigmaFront", d.sigmaFront(), 0.25, 256.0);
             sigmaBack = b.comment("Half-length behind the bump")
-                    .translation(KEY + "shape.sigmaBack").defineInRange("sigmaBack", d.sigmaBack(), 0.25, 16.0);
+                    .translation(KEY + "shape.sigmaBack").defineInRange("sigmaBack", d.sigmaBack(), 0.25, 256.0);
             sigmaSide = b.comment("Half-width of the bump")
-                    .translation(KEY + "shape.sigmaSide").defineInRange("sigmaSide", d.sigmaSide(), 0.25, 16.0);
+                    .translation(KEY + "shape.sigmaSide").defineInRange("sigmaSide", d.sigmaSide(), 0.25, 256.0);
             trailLag = b.comment("L: how far behind the bump the trailing depression sits")
-                    .translation(KEY + "shape.trailLag").defineInRange("trailLag", d.trailLag(), 0.0, 32.0);
+                    .translation(KEY + "shape.trailLag").defineInRange("trailLag", d.trailLag(), 0.0, 512.0);
             trailSigma = b.comment("Length of the trailing depression")
-                    .translation(KEY + "shape.trailSigma").defineInRange("trailSigma", d.trailSigma(), 0.25, 16.0);
+                    .translation(KEY + "shape.trailSigma").defineInRange("trailSigma", d.trailSigma(), 0.25, 256.0);
             trailDepth = b.comment("k: depth of the trailing depression relative to A")
                     .translation(KEY + "shape.trailDepth").defineInRange("trailDepth", d.trailDepth(), 0.0, 1.0);
             jitter = b.comment("epsilon: amplitude of the fine tremble relative to A")
@@ -336,7 +345,7 @@ public final class TremorConfig {
             minWanderDistance = b.comment("A DORMANT entity wanders no closer than this to any player (not a",
                             "spectator); nor does one seeking at the top of its anger (AWAKENING) with no sound to go",
                             "for, to any player it could take (alive, in survival mode), and its way there passes none",
-                            "of them within awakening.reachDistance. ALERT and HUNTING wandering keeps this distance",
+                            "of them within awakening.catchDistance. ALERT and HUNTING wandering keeps this distance",
                             "only with wanderKeepAway. In every stage a wander point counts as seen by the nearest",
                             "player (and is preferred, so that the bump is seen) only this far or farther from the",
                             "eye; a nearer one is not preferred and can only be picked at random among the others.",
@@ -428,6 +437,16 @@ public final class TremorConfig {
             contactBuildUp = b.comment("After 3 stalactites missed such a player (or after 10 s without a ceiling) it builds the",
                             "pillar up to them out of the ground around it, a rough heap at least 3 wide, and comes up")
                     .translation(KEY + "behavior.contact.buildUp").define("buildUp", true);
+            eatBlocks = b.comment("Whether it eats its way through blocks to a player it heard behind them (walled in, in a",
+                            "house; a frenzy's player up on sand): a few blocks at a time, never one a player cannot break,",
+                            "the mod's own or in the spawn protection. Off: it eats nothing; at a wall it goes round or",
+                            "waits, as at bedrock")
+                    .translation(KEY + "behavior.contact.eatBlocks").define("eatBlocks", true);
+            eatContainers = b.comment("Whether that eating takes blocks that hold things too (a chest, a barrel, a furnace, a",
+                            "hopper, a shulker box: any block with a block entity, other mods' storage and machines too):",
+                            "the block as Silk Touch takes it and all it held go into the belly. Off: such a block stands",
+                            "in its way as bedrock does, and only the blocks round it are eaten")
+                    .translation(KEY + "behavior.contact.eatContainers").define("eatContainers", true);
             b.pop();
 
             b.comment("A naturally spawned entity leaves (sinks and disappears) when no player was near for",
@@ -452,6 +471,14 @@ public final class TremorConfig {
             seismographRange = b.comment("The needle of a seismograph points at the entity within this many blocks",
                             "(as far as the client knows of it); beyond, it turns idly")
                     .translation(KEY + "items.seismographRange").defineInRange("seismographRange", 64.0, 8.0, 160.0);
+            trap = b.comment("Whether the trap catches tremors: a thumper's strike over a node passes into it through a",
+                            "tremor pressed against the node and pulls it in (tears one off a merged one, breaks on a huge",
+                            "one). Off: a strike only goes into the ground, as one beside no node (still heard, still",
+                            "calling tremors up), and a node catches nothing; one holding some already keeps them")
+                    .translation(KEY + "items.trap").define("trap", true);
+            nodeCapacity = b.comment("How many tremors a node of the trap holds, counted by mass (a merged one of three",
+                            "takes three places); one more and it bursts")
+                    .translation(KEY + "items.nodeCapacity").defineInRange("nodeCapacity", 8, 1, 64);
             muffledStepsFactor = b.comment("Loudness of the steps and landings of a player whose boots have the",
                             "\"muffled steps\" enchantment, as a share of the usual")
                     .translation(KEY + "items.muffledStepsFactor")
@@ -476,6 +503,13 @@ public final class TremorConfig {
                     .translation(KEY + "items.frenzySeconds").defineInRange("frenzySeconds", 90, 5, 3600);
             b.pop();
 
+            b.comment("The belly's ending: the shore of the oil after the Depth").translation(KEY + "belly").push("belly");
+            bellyOldCaches = b.comment("Caches of old loot on the shore at every ending, beside those holding the",
+                            "player's own things: stains of the oil with what earlier victims carried in them (invented",
+                            "loot, never a real player's things); 0 = none")
+                    .translation(KEY + "belly.oldCaches").defineInRange("oldCaches", 3, 0, 8);
+            b.pop();
+
             spawn = new Spawn(b);
             hollow = new Hollow(b);
             awakening = new Awakening(b);
@@ -483,8 +517,12 @@ public final class TremorConfig {
             stalactites = new Stalactites(b);
             listeners = new Listeners(b);
             echo = new Echo(b);
+            summon = new Summon(b);
             marks = new Marks(b);
             voice = new Voice(b);
+            trial = new Trial(b);
+            lair = new LairConfig(b);
+            worldLair = new WorldLairConfig(b);
         }
 
         private static ForgeConfigSpec.DoubleValue conductivity(ForgeConfigSpec.Builder b, String name, String comment,
@@ -586,6 +624,8 @@ public final class TremorConfig {
         public final ForgeConfigSpec.ConfigValue<List<? extends String>> dimensions;
         public final ForgeConfigSpec.IntValue checkIntervalSeconds;
         public final ForgeConfigSpec.DoubleValue baseChance;
+        public final ForgeConfigSpec.BooleanValue horror;
+        public final ForgeConfigSpec.BooleanValue smoothStart;
         public final ForgeConfigSpec.DoubleValue caveMultiplier;
         public final ForgeConfigSpec.DoubleValue darkMultiplier;
         public final ForgeConfigSpec.DoubleValue deepMultiplier;
@@ -598,9 +638,9 @@ public final class TremorConfig {
         public final ForgeConfigSpec.IntValue maxY;
         public final ForgeConfigSpec.IntValue attempts;
         public final ForgeConfigSpec.IntValue cooldownSeconds;
-        public final ForgeConfigSpec.IntValue spacing;
+        public final ForgeConfigSpec.IntValue distanceBetween;
         public final ForgeConfigSpec.IntValue maxEntities;
-        public final ForgeConfigSpec.IntValue crowdDistance;
+        public final ForgeConfigSpec.IntValue giveWayDistance;
         public final ForgeConfigSpec.IntValue graceSeconds;
         public final ForgeConfigSpec.IntValue protectionRadius;
         public final ForgeConfigSpec.BooleanValue allowPeaceful;
@@ -622,6 +662,17 @@ public final class TremorConfig {
                     .defineInRange("checkIntervalSeconds", 30, 1, 3600);
             baseChance = b.comment("Chance that a check spawns the entity, before the multipliers below")
                     .translation(KEY + "spawn.baseChance").defineInRange("baseChance", 0.04, 0.0, 1.0);
+            horror = b.comment("Horror mode, for filming and short play: the entity comes three times as often (the",
+                            "chance three times higher, the pauses after it left or went deep a third as long)")
+                    .translation(KEY + "spawn.horror").define("horror", false);
+            smoothStart = b.comment("Smooth start of its development: in a young world it appears by itself only near the",
+                            "bottom of the world (on day 0 within 16 blocks of it), and that height rises 16 blocks a",
+                            "day until on day 7 it is grown and appears anywhere. A player above the height it has",
+                            "risen to gets only signs of it: a low rumble from below, and once it is near, the ground",
+                            "trembling underfoot. One that came up down there is reluctant to climb: what it hears from",
+                            "above that height reaches it a third as loud, so only a lot of noise up there draws it, and",
+                            "once it comes it attacks as anywhere. The days are the world's, as F3 shows them")
+                    .translation(KEY + "spawn.smoothStart").define("smoothStart", false);
             caveMultiplier = b.comment("Chance multiplier when the player cannot see the sky (in a cave or under a",
                             "roof; leaves and water are no roof)")
                     .translation(KEY + "spawn.caveMultiplier").defineInRange("caveMultiplier", 2.5, 0.0, 100.0);
@@ -651,21 +702,21 @@ public final class TremorConfig {
                     .translation(KEY + "spawn.verticalRange").defineInRange("verticalRange", 24, 0, 128);
             attempts = b.comment("Candidate points tried per spawn (each costs a column scan and a line of sight)")
                     .translation(KEY + "spawn.attempts").defineInRange("attempts", 48, 1, 1024);
-            cooldownSeconds = b.comment("No natural spawn within spacing of where a naturally spawned entity left, for",
-                            "this long after (seconds)")
+            cooldownSeconds = b.comment("No natural spawn within 500 blocks of where a naturally spawned entity left,",
+                            "for this long after (seconds)")
                     .translation(KEY + "spawn.cooldownSeconds").defineInRange("cooldownSeconds", 600, 0, 86400);
-            spacing = b.comment("A dimension can have several entities, one for each part of the world where players",
-                            "are: none appears by itself within this distance (blocks) of another one, nor of where",
-                            "one has just left or gone deep after an Awakening. A command spawn this near another",
-                            "replaces it")
-                    .translation(KEY + "spawn.spacing").defineInRange("spacing", 500, 64, 100000);
+            // was spacing until 2.0: files of 1.4 hold 500 under that key, it is dropped on load and all get 0
+            distanceBetween = b.comment("None appears by itself within this distance (blocks) of another one, and a",
+                            "command spawn this near another replaces it; 0 = off: several may be about together")
+                    .translation(KEY + "spawn.distanceBetween").defineInRange("distanceBetween", 0, 0, 100000);
             maxEntities = b.comment("At most this many entities appear by themselves in a dimension at once (1: one",
                             "for the whole dimension, as before 1.1.0)")
                     .translation(KEY + "spawn.maxEntities").defineInRange("maxEntities", 4, 1, 64);
-            crowdDistance = b.comment("Two entities that come this near each other (blocks, horizontally) do not stay",
+            // was crowdDistance until 2.0: files of 1.4 hold 100 under that key, it is dropped on load and all get 0
+            giveWayDistance = b.comment("Two entities that come this near each other (blocks, horizontally) do not stay",
                             "so: the calmer one gives way, turning away, calming down and sinking into the ground;",
                             "0 = off")
-                    .translation(KEY + "spawn.crowdDistance").defineInRange("crowdDistance", 100, 0, 10000);
+                    .translation(KEY + "spawn.giveWayDistance").defineInRange("giveWayDistance", 0, 0, 10000);
             graceSeconds = b.comment("A player's first spawn check comes this long after the player enters the",
                             "dimension: joining, the server starting, changing dimension (seconds)")
                     .translation(KEY + "spawn.graceSeconds").defineInRange("graceSeconds", 60, 0, 3600);
@@ -700,6 +751,8 @@ public final class TremorConfig {
         public final ForgeConfigSpec.IntValue settleTicks;
         public final ForgeConfigSpec.IntValue maxEvents;
         public final ForgeConfigSpec.IntValue playerLight;
+        public final ForgeConfigSpec.BooleanValue heartsByMass;
+        public final ForgeConfigSpec.DoubleValue heartBonusSeconds;
         public final HollowLevel level;
 
         Hollow(ForgeConfigSpec.Builder b) {
@@ -727,6 +780,11 @@ public final class TremorConfig {
                             "walls next to them without one; 0 for none. Shader packs show a faint light each their own",
                             "way, some far darker than vanilla")
                     .translation(KEY + "hollow.playerLight").defineInRange("playerLight", 3, 0, 15);
+            heartsByMass = b.comment("A hollow has as many hearts as tremors merged into the one that took the player",
+                            "(1 to 4), all to be broken; false: always one")
+                    .translation(KEY + "hollow.heartsByMass").define("heartsByMass", true);
+            heartBonusSeconds = b.comment("Each heart broken while others are left adds this much time (seconds)")
+                    .translation(KEY + "hollow.heartBonusSeconds").defineInRange("heartBonusSeconds", 20.0, 0.0, 600.0);
             level = new HollowLevel(b);
             b.pop();
         }
@@ -852,7 +910,7 @@ public final class TremorConfig {
      */
     public static final class Awakening {
         public final ForgeConfigSpec.IntValue seekSeconds;
-        public final ForgeConfigSpec.DoubleValue reachDistance;
+        public final ForgeConfigSpec.DoubleValue catchDistance;
         public final ForgeConfigSpec.DoubleValue searchRadius;
         public final ForgeConfigSpec.DoubleValue radius;
         public final ForgeConfigSpec.IntValue buildupSeconds;
@@ -864,6 +922,7 @@ public final class TremorConfig {
         public final ForgeConfigSpec.IntValue craterDepth;
         public final ForgeConfigSpec.IntValue craterBlocksPerTick;
         public final ForgeConfigSpec.DoubleValue craterBudgetMillis;
+        public final ForgeConfigSpec.IntValue craterSendTicks;
         public final ForgeConfigSpec.BooleanValue lethal;
         public final ForgeConfigSpec.BooleanValue spawnProtection;
 
@@ -877,13 +936,15 @@ public final class TremorConfig {
                             "it got there, it calms down to HUNTING (halfway between behavior.huntAt and awakenAt) and",
                             "the anger decays again (seconds)")
                     .translation(KEY + "awakening.seekSeconds").defineInRange("seekSeconds", 35, 1, 600);
-            reachDistance = b.comment("The Awakening starts once the bump of the seeking entity is this close to a",
+            // was reachDistance until 2.0: files of 1.4 hold 8 under that key, it is dropped on load and all get 3
+            catchDistance = b.comment("The Awakening starts once the bump of the seeking entity is this close to a",
                             "player in survival mode (blocks, horizontally, and at most 5 blocks above or below the",
-                            "feet); the zone is around that player")
-                    .translation(KEY + "awakening.reachDistance").defineInRange("reachDistance", 8.0, 1.0, 32.0);
+                            "feet) with nothing solid between them: its hill touches the player (a merged one's as",
+                            "much farther as its hill is wider); the zone is around that player")
+                    .translation(KEY + "awakening.catchDistance").defineInRange("catchDistance", 3.0, 1.0, 32.0);
             searchRadius = b.comment("The seeking entity searches only this far around the last sound it heard",
                             "(blocks; behavior.huntSearchRadius applies while hunting). So a player who makes a noise,",
-                            "then gets quietly a little more than searchRadius + reachDistance (12) blocks away from",
+                            "then gets quietly a little more than searchRadius + catchDistance (7) blocks away from",
                             "it before the entity is there, not toward the entity coming for it, and keeps still, is",
                             "not found; with nothing to go for the entity roams away from the players",
                             "(behavior.minWanderDistance)")
@@ -899,8 +960,8 @@ public final class TremorConfig {
             swallowTicks = b.comment("How long the hill rises under the rooted player before the screen goes dark",
                             "(ticks)")
                     .translation(KEY + "awakening.swallowTicks").defineInRange("swallowTicks", 50, 1, 600);
-            cooldownSeconds = b.comment("After an Awakening the entity has gone deep: no natural spawn within",
-                            "spawn.spacing of it for this long (seconds)")
+            cooldownSeconds = b.comment("After an Awakening the entity has gone deep: no natural spawn within 500",
+                            "blocks of it for this long (seconds)")
                     .translation(KEY + "awakening.cooldownSeconds")
                     .defineInRange("cooldownSeconds", 3600, 0, 604800);
             emergeTicks = b.comment("After a victory: how long the hill at the swallow point rises (the first fifth)",
@@ -926,6 +987,11 @@ public final class TremorConfig {
                             "is (milliseconds)")
                     .translation(KEY + "awakening.craterBudgetMillis")
                     .defineInRange("craterBudgetMillis", 2.0, 0.1, 50.0);
+            craterSendTicks = b.comment("The players see a crater cave in this many ticks at a time: what it changed in",
+                            "them reaches them at once, in one place of it, so their game redraws each piece of the",
+                            "world there once, not every tick (their FPS while it is dug). 1: every tick")
+                    .translation(KEY + "awakening.craterSendTicks")
+                    .defineInRange("craterSendTicks", 2, 1, 10);
             lethal = b.comment("A defeat kills the player, whose things are hidden on the bottom of the crater (in",
                             "caches of rubble, some of them buried); false: the player comes out there alive,",
                             "keeping everything, but badly weakened")
@@ -1032,6 +1098,28 @@ public final class TremorConfig {
         }
     }
 
+    /** The call: a tremor long hunting calls one more ({@code tremor.entity.Summons}). */
+    public static final class Summon {
+        public final ForgeConfigSpec.BooleanValue enabled;
+        public final ForgeConfigSpec.DoubleValue afterSeconds;
+        public final ForgeConfigSpec.DoubleValue quietSeconds;
+
+        Summon(ForgeConfigSpec.Builder b) {
+            b.comment("The call: a tremor that has hunted (or sought) this long in a row without taking anyone stands,",
+                            "calls with a long low sound and a wide slow ring, and one more tremor comes and flows into",
+                            "it; again after as long, until it is huge")
+                    .translation(KEY + "summon").push("summon");
+            enabled = b.comment("Whether a tremor long hunting calls")
+                    .translation(KEY + "summon.enabled").define("enabled", true);
+            afterSeconds = b.comment("Seconds at HUNTING or above in a row before it calls (and between calls)")
+                    .translation(KEY + "summon.afterSeconds").defineInRange("afterSeconds", 45.0, 5.0, 3600.0);
+            quietSeconds = b.comment("The count holds (not lost) while the tremor has heard nothing for longer than this,",
+                            "and runs on when it hears again: slipping away quietly stops the call")
+                    .translation(KEY + "summon.quietSeconds").defineInRange("quietSeconds", 8.0, 1.0, 600.0);
+            b.pop();
+        }
+    }
+
     /** The listeners ({@link tremor.entity.Listeners}). */
     public static final class Listeners {
         public final ForgeConfigSpec.BooleanValue enabled;
@@ -1106,6 +1194,22 @@ public final class TremorConfig {
         }
     }
 
+    /** The trial: the wasteland, the Depth and its tunnels, the belly's ending ({@code tremor.depth.TrialRules}). */
+    public static final class Trial {
+        public final ForgeConfigSpec.BooleanValue realDeath;
+
+        Trial(ForgeConfigSpec.Builder b) {
+            b.comment("The trial: the wasteland, the Depth and its tunnels, the belly's ending")
+                    .translation(KEY + "trial").push("trial");
+            realDeath = b.comment("Whether being taken in the trial (by the wave, the Depth's creature, the oil) is the",
+                            "game's own death of the player: what they carry goes into the belly's store and waits for",
+                            "them in the lamp room on their next run, and only a totem of undying saves. Off (for",
+                            "testing): being taken sends the player home unharmed, running out of air too")
+                    .translation(KEY + "trial.realDeath").define("realDeath", true);
+            b.pop();
+        }
+    }
+
     /** Players speaking in Simple Voice Chat, if it is installed ({@link tremor.hearing.Voices}). */
     public static final class Voice {
         public final ForgeConfigSpec.BooleanValue enabled;
@@ -1148,6 +1252,21 @@ public final class TremorConfig {
         }
     }
 
+    /** How a finger of the grip on a world lair's heart ends once it is broken away (a switch to compare the two). */
+    public enum GripEnding implements TranslatableEnum {
+        /** It dies into the cave's own stone where it stands, its tip snapping off the heart; the stone claw stays. */
+        PETRIFY,
+        /** It convulses, lets go of the heart, whips back and is dragged slowly into its root; the floor tears and settles over a wound oozing oil. */
+        RECOIL,
+        /** Its light dies, it dries from the tip down, cracks, and falls apart in pieces that the oil floor swallows. */
+        WITHER;
+
+        @Override
+        public Component getTranslatedName() {
+            return Component.translatable(KEY + "effects.gripEnding." + name().toLowerCase(Locale.ROOT));
+        }
+    }
+
     /** One switch for weaker computers: scales the work of the client's effects (see {@link Client#quality}). */
     public enum Quality {
         /** A third of the block copies, half the distance, no fine tremble, no dust. */
@@ -1178,18 +1297,29 @@ public final class TremorConfig {
         public final ForgeConfigSpec.IntValue maxDeformedBlocks;
         public final ForgeConfigSpec.IntValue awakeningMaxBlocks;
         public final ForgeConfigSpec.IntValue renderDistance;
+        public final ForgeConfigSpec.IntValue depthCreatureDistance;
         public final ForgeConfigSpec.BooleanValue jitter;
         public final ForgeConfigSpec.EnumValue<Style> style;
         public final ForgeConfigSpec.BooleanValue ripple;
         public final ForgeConfigSpec.DoubleValue rippleAmplitude;
         public final ForgeConfigSpec.BooleanValue rippleDust;
         public final ForgeConfigSpec.DoubleValue hollowFogDistance;
+        public final ForgeConfigSpec.BooleanValue hollowSigns;
+        public final ForgeConfigSpec.BooleanValue hollowPulsePaint;
+        public final ForgeConfigSpec.BooleanValue hollowWave;
+        public final ForgeConfigSpec.BooleanValue hollowVein;
+        public final ForgeConfigSpec.BooleanValue hints;
+        public final ForgeConfigSpec.BooleanValue skipButton;
+        public final ForgeConfigSpec.EnumValue<GripEnding> gripEnding;
+        public final ForgeConfigSpec.BooleanValue packWaterFog;
         public final ForgeConfigSpec.DoubleValue rustleVolume;
         public final ForgeConfigSpec.DoubleValue silenceFloor;
         public final ForgeConfigSpec.DoubleValue heartbeatVolume;
         public final ForgeConfigSpec.DoubleValue humVolume;
         public final ForgeConfigSpec.DoubleValue pullVolume;
         public final ForgeConfigSpec.EnumValue<Quality> quality;
+        public final ForgeConfigSpec.IntValue filmFogDistance;
+        public final ForgeConfigSpec.IntValue filmRopeDistance;
 
         /** Block copies drawn per frame at most, by the quality. */
         public int deformedBlocks() {
@@ -1206,6 +1336,16 @@ public final class TremorConfig {
             return renderDistance.get() * quality.get().distance;
         }
 
+        /** How far round the player the wasteland's wave is drawn, of {@code full} (its reach on HIGH), by the quality. */
+        public double wastelandReach(double full) {
+            return full * quality.get().distance;
+        }
+
+        /** Block copies the wasteland's wave may draw in a frame, of {@code full} (its bound on HIGH), by the quality. */
+        public int wastelandBlocks(int full) {
+            return (int) Math.round(full * quality.get().blocks);
+        }
+
         /** Whether the fine tremble of the ground is drawn (never on LOW). */
         public boolean drawJitter() {
             return jitter.get() && quality.get().jitter;
@@ -1220,10 +1360,12 @@ public final class TremorConfig {
             b.comment("Rendering quality of the ground deformation").translation(KEY + "render").push("render");
             quality = b.comment("One switch for weaker computers: LOW draws a third of the block copies within half the",
                             "distance, with no fine tremble and no dust; MEDIUM two thirds within three quarters;",
-                            "HIGH everything as set below")
+                            "HIGH everything as set below. So too the wasteland's wave and the ring round its lake:",
+                            "drawn within half or three quarters of the distance HIGH draws them at, with a third or",
+                            "two thirds of the copies")
                     .translation(KEY + "render.quality").defineEnum("quality", Quality.HIGH);
             maxDeformedBlocks = b.comment("Upper bound of block copies drawn per frame; the rest is skipped")
-                    .translation(KEY + "render.maxDeformedBlocks").defineInRange("maxDeformedBlocks", 1500, 0, 20000);
+                    .translation(KEY + "render.maxDeformedBlocks").defineInRange("maxDeformedBlocks", 1500, 0, 500000);
             awakeningMaxBlocks = b.comment("The same bound while the ground of an Awakening zone is drawn,",
                             "where all of it in view breathes; the nearest is kept, and it lowers smoothly towards",
                             "where the bound cuts it off")
@@ -1231,6 +1373,11 @@ public final class TremorConfig {
                     .defineInRange("awakeningMaxBlocks", 4000, 0, 40000);
             renderDistance = b.comment("Deformation further than this from the camera (blocks) is not drawn")
                     .translation(KEY + "render.renderDistance").defineInRange("renderDistance", 128, 16, 512);
+            depthCreatureDistance = b.comment("How far off the Depth's creature is drawn (blocks): 0 = as far as one",
+                            "sees in its water (twice that in a shader pack's own fog); nearer for weaker computers,",
+                            "farther for a film (far costs frames)")
+                    .translation(KEY + "render.depthCreatureDistance")
+                    .defineInRange("depthCreatureDistance", 0, 0, 1000);
             jitter = b.comment("Draw the fine tremble of the ground (noise term of the shape)")
                     .translation(KEY + "render.jitter").define("jitter", true);
             style = b.comment("blocks: whole block copies pushed out, the gap filled with more copies;",
@@ -1257,6 +1404,39 @@ public final class TremorConfig {
                             "drawn only about as far as this (at most 20 blocks)")
                     .translation(KEY + "effects.hollowFogDistance")
                     .defineInRange("hollowFogDistance", 5.5, 2.0, 32.0);
+            hollowSigns = b.comment("In the hollow, signs of the ways out for one who pays attention: the beats of the",
+                            "node run along the passages from it (walk against them to reach it), and the dust drifts",
+                            "into the mouth of the escape tunnel on a faint draught. Off: the hollow as it was before",
+                            "2.0, every beat's ring moving all the ground round straight out from its heart")
+                    .translation(KEY + "effects.hollowSigns").define("hollowSigns", true);
+            hollowPulsePaint = b.comment("With the signs on, each beat's light is also painted on the floor of the passages",
+                            "as red pixels (off: the wave of the ground alone shows the way)")
+                    .translation(KEY + "effects.hollowPulsePaint").define("hollowPulsePaint", false);
+            hollowWave = b.comment("With the signs on, each beat also sends a wave of the ground along the passages",
+                            "(the blocks lift and settle as it passes; off: the ground only heaves slowly by itself)")
+                    .translation(KEY + "effects.hollowWave").define("hollowWave", false);
+            hints = b.comment("Short hints over the hotbar the first time in a game one meets the hollow, a lair's raid and",
+                            "its escape, for a player who has read nothing about the mod")
+                    .translation(KEY + "effects.hints").define("hints", false);
+            skipButton = b.comment("Show the button of the key that skips the Depth's first frame (shown two seconds as the",
+                            "skip becomes there, and while the key is held); off, the key still skips")
+                    .translation(KEY + "effects.skipButton").define("skipButton", true);
+            hollowVein = b.comment("With the signs on, the creature's web lies over every passage of the hollow, denser",
+                            "near a heart; each heart's beat runs out through it, so the way shows only in where the",
+                            "light comes from")
+                    .translation(KEY + "effects.hollowVein").define("hollowVein", true);
+            gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
+                            "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
+                            "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",
+                            "whips back and is dragged slowly down into its root, the floor round it tearing up and",
+                            "settling over a raw wound that oozes oil; wither (a spare): its light dies, it dries from the",
+                            "tip down, cracks along its length and falls apart in pieces that sink into the oil floor")
+                    .translation(KEY + "effects.gripEnding").defineEnum("gripEnding", GripEnding.PETRIFY);
+            packWaterFog = b.comment("Under a shader pack, lay the mod's own fog over the Depth's water as well: none close",
+                            "by, all of it toward the edge of sight, so the creature's far side is never seen being drawn",
+                            "in. Off: only the pack's own water fog. The black inside the oil is laid either way; without",
+                            "a shader pack this changes nothing")
+                    .translation(KEY + "effects.packWaterFog").define("packWaterFog", false);
             b.pop();
 
             b.comment("Sounds of the entity").translation(KEY + "sound").push("sound");
@@ -1282,6 +1462,16 @@ public final class TremorConfig {
             pullVolume = b.comment("Volume of the squelch of the soft ground of the hollow pulling you in; it starts",
                             "at 40% of this and grows to all of it the deeper you sink (0 = off)")
                     .translation(KEY + "sound.pullVolume").defineInRange("pullVolume", 0.8, 0.0, 1.0);
+            b.pop();
+
+            b.comment("For filming the Depth, a replay's playback too; 0 leaves each as it is in play")
+                    .translation(KEY + "film").push("film");
+            filmFogDistance = b.comment("How far one sees in the Depth's water (blocks); 0 = as far as the scene",
+                            "itself lets one see. The creature and the rope are drawn at least this far")
+                    .translation(KEY + "film.fogDistance").defineInRange("fogDistance", 0, 0, 1000);
+            filmRopeDistance = b.comment("How far off the route's rope and its lanterns are drawn (blocks); 0 = a",
+                            "little past where one sees")
+                    .translation(KEY + "film.ropeDistance").defineInRange("ropeDistance", 0, 0, 1000);
             b.pop();
         }
     }

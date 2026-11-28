@@ -1,0 +1,28 @@
+# Frame cost of the wasteland's wall in full view, from a fixed spectator's place in front of it (seed 7, the wave
+# comes from yaw 0). Two moments: the wall far off, and nearer. Change the render line for other distances.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=wasteland-bench.txt
+cmd tremor status on
+render 14
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+hud off
+cmd tremor wasteland enter 7
+wait 80
+waitchunks
+cmd gamemode spectator
+cmd tp @s 0.5 66 -40.5 0 2
+waitfor 100 wasteland: WAVE
+cmd tremor wasteland status
+wait 40
+bench wall_far 40
+screenshot bench_far
+wait 20
+bench wall_near 40
+screenshot bench_near
+cmd tremor wasteland status
+cmd gamemode survival
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5
+hud on
+quit

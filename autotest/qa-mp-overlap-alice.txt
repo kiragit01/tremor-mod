@@ -1,0 +1,33 @@
+# Server QA, the trial's two places shared, Alice (see qa-mp-overlap-bob.txt): she goes into the Depth by command
+# while Bob is in the wasteland, and stays there until he has sunk.
+cmd tremor status on
+cmd gamemode creative
+render 10
+waitchunks
+cmd gamerule doDaylightCycle false
+cmd time set noon
+cmd tremor despawn all
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd tp @s 500.5 101 500.5 0 18
+waitfor 12000 Bob joined the game
+wait 600
+cmd say MARK alice-ready
+waitfor 12000 MARK bob-in
+wait 160
+cmd gamemode survival
+cmd tremor depth enter
+waitfor 600 depth: VOID
+cmd say MARK alice-depth
+waitfor 2400 MARK bob-sinking
+wait 200
+screenshot a10_depth
+cmd tremor depth status
+waitfor 2400 MARK bob-done
+cmd tremor depth leave
+wait 100
+quit

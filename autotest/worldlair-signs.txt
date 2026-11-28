@@ -1,0 +1,103 @@
+# A lair in the world (proto/worldlair, milestone 4): the signs and the eating. A block of stone under a meadow with a
+# small cave of its own in it beside where the lair will be; the lair made. From high over the cave (a_*): withered
+# patches and sags in the meadow. In the side cave: black streaks of oil seeping down its walls (s_*). On the meadow
+# 30 blocks off with a seismograph in hand, facing two ways (g_*): its needle points to the hole. In the lair, in
+# survival: a block of cobblestone put down while it sleeps, then the raid begun, then obsidian and a chest put down:
+# each cracks and is gone into the belly (b*, a frame every half second). The log has "eats ..." lines.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=worldlair-signs.txt
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule sendCommandFeedback false
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd difficulty normal
+cmd tremor despawn all
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 540 540 660 660
+wait 100
+waitchunks
+cmd fill 540 60 540 660 69 660 minecraft:stone
+cmd fill 540 70 540 660 79 660 minecraft:stone
+cmd fill 540 80 540 660 89 660 minecraft:stone
+cmd fill 540 90 540 660 99 660 minecraft:stone
+cmd fill 540 100 540 660 100 660 minecraft:grass_block
+cmd fill 540 101 540 660 120 660 minecraft:air
+cmd fill 540 101 540 660 101 660 minecraft:short_grass
+cmd fill 621 72 582 630 76 590 minecraft:air
+wait 20
+cmd tremor worldlair make 600 75 600 7
+cmd kill @e[type=item]
+wait 20
+log --- over the cave: withered patches and sags
+cmd tp @s 600.5 128 600.5 0 90
+wait 40
+screenshot a_over
+cmd tp @s 588.5 108 588.5 -45 40
+wait 20
+screenshot a_side
+log --- the side cave: oil seeping
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd tp @s 625.5 73 586.5 0 10
+wait 20
+screenshot s_cave1
+cmd tp @s 625.5 73 586.5 180 10
+wait 10
+screenshot s_cave2
+cmd tp @s 625.5 73 586.5 90 10
+wait 10
+screenshot s_cave3
+cmd tp @s 625.5 73 586.5 -90 10
+wait 10
+screenshot s_cave4
+log --- the seismograph on the meadow
+cmd gamemode survival
+cmd clear @s
+cmd give @s tremor:seismograph
+cmd tremor worldlair go entrance
+cmd tp @s ~30 101 ~ 0 0
+hud on
+wait 40
+screenshot g_north
+cmd tp @s ~ ~ ~ 90 0
+wait 20
+screenshot g_west
+hud off
+log --- in the lair: blocks put down are eaten in the raid
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd clear @s
+cmd give @s minecraft:cobblestone 4
+cmd tremor worldlair go
+wait 20
+look 0 45
+press use
+wait 3
+release
+wait 10
+cmd clear @s minecraft:cobblestone 0
+cmd clear @s
+cmd give @s minecraft:obsidian 4
+cmd tremor worldlair raid
+wait 10
+look 90 45
+press use
+wait 3
+release
+wait 10
+cmd clear @s minecraft:obsidian 0
+cmd item replace entity @s hotbar.0 with minecraft:chest
+look 200 45
+press use
+wait 3
+release
+wait 10
+look 120 40
+every 10 b
+wait 260
+every 0 b
+cmd gamerule sendCommandFeedback true
+cmd tremor worldlair list

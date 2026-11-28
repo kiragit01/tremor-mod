@@ -1,0 +1,1172 @@
+# summon proof in one run: summon-timeline.txt, then summon-film.txt, back to back (summon-hunt2.txt was run before).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=summon-proof.txt -Ptremor_autotest_timeout=1500
+# summon: a tremor long hunting calls one more (Summons). A flat field 180 x 180 at y 200 round 290, -900. The player
+# sprint-jumps in a wide loop (radius ~30, a turn every 27 s) round a tremor spawned 15 blocks off and keeps it hunting
+# without being caught. Case a: 5 minutes of it (the first call after 45 s of hunting, the answer, the merge, again,
+# up to a huge one). Case b: a fresh tremor, the loop for 75 s (past the first call), then sneaks 8 s aside (outward) and stands
+# silent for 150 s. Everything is in the game log (Summon: lines).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=summon-timeline.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+cmd tp @s 230.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 200 194 -990 259 199 -810 minecraft:stone
+cmd fill 200 200 -990 259 200 -810 minecraft:grass_block
+cmd fill 200 201 -990 259 214 -810 minecraft:air
+cmd tp @s 290.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 260 194 -990 319 199 -810 minecraft:stone
+cmd fill 260 200 -990 319 200 -810 minecraft:grass_block
+cmd fill 260 201 -990 319 214 -810 minecraft:air
+cmd tp @s 350.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 320 194 -990 380 199 -810 minecraft:stone
+cmd fill 320 200 -990 380 200 -810 minecraft:grass_block
+cmd fill 320 201 -990 380 214 -810 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd clear @s
+hud off
+log --- case a start
+cmd tp @s 260.5 201.0 -900.5 180 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 275 200 -900
+cmd say SUMMON case a start
+look 180 0
+press forward+sprint+jump
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+release
+cmd say SUMMON case a end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 40
+log --- case b start
+cmd tp @s 260.5 201.0 -900.5 180 0
+cmd gamemode survival
+wait 20
+cmd tremor spawn 275 200 -900
+cmd say SUMMON case b start
+look 180 0
+press forward+sprint+jump
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+wait 15
+look 110 0
+wait 15
+look 120 0
+wait 15
+look 130 0
+wait 15
+look 140 0
+wait 15
+look 150 0
+wait 15
+look 160 0
+wait 15
+look 170 0
+wait 15
+look 180 0
+wait 15
+look 190 0
+wait 15
+look 200 0
+wait 15
+look 210 0
+wait 15
+look 220 0
+wait 15
+look 230 0
+wait 15
+look 240 0
+wait 15
+look 250 0
+wait 15
+look 260 0
+wait 15
+look 270 0
+wait 15
+look 280 0
+wait 15
+look 290 0
+wait 15
+look 300 0
+wait 15
+look 310 0
+wait 15
+look 320 0
+wait 15
+look 330 0
+wait 15
+look 340 0
+wait 15
+look 350 0
+wait 15
+look 0 0
+wait 15
+look 10 0
+wait 15
+look 20 0
+wait 15
+look 30 0
+wait 15
+look 40 0
+wait 15
+look 50 0
+wait 15
+look 60 0
+wait 15
+look 70 0
+wait 15
+look 80 0
+wait 15
+look 90 0
+wait 15
+look 100 0
+release
+cmd say SUMMON case b silent
+hold sneak+left 160
+wait 3000
+cmd say SUMMON case b end
+cmd tremor info
+cmd tremor awaken stop
+cmd tremor despawn all
+cmd gamemode spectator
+wait 40
+
+# summon film: the call seen from a height (third person 26 blocks back, looking down, hills tinted), then once more
+# in first person. The tremor is held at HUNTING (/tremor hold) and calls after 5 s; the player stands still, so the
+# answer rises 40 blocks behind them and comes past them to the caller, 14 blocks in front.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=summon-film.txt -Ptremor_autotest_timeout=900
+cmd gamerule sendCommandFeedback true
+cmd difficulty normal
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamemode spectator
+cmd time set noon
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd kill @e[type=!player]
+render 12
+cmd tp @s 230.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 200 194 -990 259 199 -810 minecraft:stone
+cmd fill 200 200 -990 259 200 -810 minecraft:grass_block
+cmd fill 200 201 -990 259 214 -810 minecraft:air
+cmd tp @s 290.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 260 194 -990 319 199 -810 minecraft:stone
+cmd fill 260 200 -990 319 200 -810 minecraft:grass_block
+cmd fill 260 201 -990 319 214 -810 minecraft:air
+cmd tp @s 350.5 215.0 -900.5 -90 30
+wait 40
+waitchunks
+cmd fill 320 194 -990 380 199 -810 minecraft:stone
+cmd fill 320 200 -990 380 200 -810 minecraft:grass_block
+cmd fill 320 201 -990 380 214 -810 minecraft:air
+config ambush.enabled false
+config spawn.baseChance 0
+config awakening.craterRadius 0
+config awakening.lethal false
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd effect give @s minecraft:resistance 99999 4 true
+cmd effect give @s minecraft:saturation 99999 0 true
+cmd clear @s
+hud off
+log --- film high
+cmd tremor despawn all
+cmd gamemode spectator
+cmd tp @s 290.5 201.0 -914.5 0 0
+wait 20
+cmd gamemode survival
+view back 26
+look 0 40
+tint on
+config summon.afterSeconds 3600
+wait 20
+cmd tremor spawn 290 200 -900
+wait 10
+cmd tremor stage hunting
+cmd tremor hold on
+wait 40
+every 4 high-
+config summon.afterSeconds 5
+wait 700
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+wait 20
+log --- film first
+cmd tremor despawn all
+cmd gamemode spectator
+cmd tp @s 290.5 201.0 -914.5 0 0
+wait 20
+cmd gamemode survival
+view first
+look 0 15
+tint off
+config summon.afterSeconds 3600
+wait 20
+cmd tremor spawn 290 200 -900
+wait 10
+cmd tremor stage hunting
+cmd tremor hold on
+wait 40
+every 4 first-
+config summon.afterSeconds 5
+wait 700
+every 0 -
+cmd tremor info
+cmd tremor despawn all
+wait 20
+
+quit

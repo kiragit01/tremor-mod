@@ -1,0 +1,586 @@
+package tremor.client.hollow.parts;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.entity.NoopRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import org.joml.Matrix4fStack;
+import tremor.Tremor;
+import tremor.client.render.DeformationRenderer;
+import tremor.core.shape.SwallowBlots;
+import tremor.hollow.HollowEntities;
+import tremor.hollow.parts.HollowPart;
+import tremor.core.shape.WallSmear;
+import tremor.hollow.parts.HollowParts;
+import tremor.hollow.parts.PartRules;
+import tremor.hollow.parts.SurfacePath;
+
+/**
+ * Draws the hollow's parts (a mock of the look, {@link HollowParts}; {@link HollowPart}) as they stand: each one's
+ * shape in its family ({@link Looks}) worked out once, then every frame each texel's height and look from what has
+ * happened to the part ({@link Poses}: its breath, a stroke's flinch, its bursting, the slack running along its cord,
+ * its withering), drawn as the web is: hard texels of the creature's own flesh textures on the rock's faces, a hair off them or raised
+ * out of them in steps with their sides, in the place's own light; what is lit from within at full brightness, seen a
+ * little farther through the black fog, as the heart's light is. Nothing is drawn by the game for these entities.
+ * Render thread.
+ */
+public final class PartsRenderer {
+    /**
+     * A part is lit at least as a block light this bright would light it. In the hollow's own dim (its sky gives four
+     * tenths of full light whatever the block light) the game's light curve leaves a low block light all but nothing:
+     * 4 adds a twentieth, this an eighth.
+     */
+    static final int LIGHT_FLOOR = 8;
+    /** An ear's membrane lies this high over its floor (blocks). */
+    static final double DRUM_TOP = 0.3;
+    /** Paint lies this far off its face (blocks), more far off; what is lit from within shows this much farther in the fog. */
+    private static final float LIFT = 0.004f, LIFT_DISTANCE = 16, LIGHT_REACH = 1.3f;
+    private static final double FAR = 48;
+    /** A plug's smear is laid anew on the rock as it stands this often (ticks): the hollow moves its walls. */
+    private static final int SMEAR_TICKS = 5;
+    /** New faces of a smear laid in one frame at most: the rest the frames after (it is first built some 48 blocks off). */
+    private static final int SMEAR_FACES = 16;
+    /** A part's shape as last worked out: for which telling of where it lies, which family and its cord's. */
+    static final class Built {
+        CompoundTag geom;
+        int family, cordFamily;
+        List<Tile> body = List.of(), cord = List.of();
+        /** A plug's smear kept in step with the rock, its faces' tiles, and the game time it was last looked at. */
+        WallSmear.Kept kept;
+        Map<WallSmear.Face, Tile> smear = new java.util.IdentityHashMap<>();
+        long smearAt = Long.MIN_VALUE / 2; // never: far enough back not to overflow
+        /** Its cord's length (blocks), and how far its body's texels lie from its middle at most (texels). */
+        double length, reach;
+        /** An events' throat: its lumps at rest ({@link EventLooks#throat}). */
+        float[][] lumps;
+        /** The twins' skin on the floor between them, and how far apart they stand (blocks). */
+        List<Tile> skin = List.of();
+        double span;
+        /** A held heart's web: when this client saw each of its boils burst (game time), and how many so far. */
+        final double[] hitAt = new double[8];
+        int hitsSeen;
+    }
+
+    private static final Map<Integer, Built> BUILT = new HashMap<>();
+    private static final List<HollowPart> SEEN = new ArrayList<>();
+    private static long scanned = Long.MIN_VALUE;
+    private static ClientLevel scannedLevel;
+    private static final int[] STEP = new int[256], ROWS = new int[16], RECTS = new int[4 * 256];
+    private static final boolean[] DONE = new boolean[256];
+    private static final float[] shade = new float[6];
+    private static final TextureAtlasSprite[] sprites = new TextureAtlasSprite[Poses.TEXTURES.length];
+    private static long logNanos, logMost, logQuads, logFrames;
+    private static int quads;
+
+    private PartsRenderer() {
+    }
+
+    public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerEntityRenderer(HollowEntities.PART.get(), NoopRenderer::new);
+    }
+
+    public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || level == null) {
+            return;
+        }
+        Vec3 cam = event.getCamera().getPosition();
+        long tick = level.getGameTime();
+        if (tick != scanned || level != scannedLevel) {
+            scanned = tick;
+            scannedLevel = level;
+            SEEN.clear();
+            SEEN.addAll(level.getEntitiesOfClass(HollowPart.class, AABB.ofSize(cam, 2 * FAR, 2 * FAR, 2 * FAR)));
+            BUILT.keySet().removeIf(id -> !(level.getEntity(id) instanceof HollowPart));
+        }
+        if (SEEN.isEmpty()) {
+            return;
+        }
+        long began = System.nanoTime();
+        double now = tick + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        var atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
+        for (int i = 0; i < Poses.TEXTURES.length; i++) {
+            sprites[i] = atlas.getSprite(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/" + Poses.TEXTURES[i]));
+        }
+        for (Direction d : Direction.values()) {
+            shade[d.ordinal()] = level.getShade(d, true);
+        }
+        float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
+        Matrix4fStack view = RenderSystem.getModelViewStack();
+        view.pushMatrix();
+        view.set(event.getModelViewMatrix());
+        RenderSystem.applyModelViewMatrix();
+        MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
+        RenderSystem.enablePolygonOffset();
+        RenderSystem.polygonOffset(0f, -4f);
+        quads = 0;
+        for (int pass = 0; pass < 2; pass++) {
+            if (pass == 1) {
+                // What is lit from within shows through the black fog farther than the rock does, as the heart's light.
+                RenderSystem.setShaderFogStart(fogStart * LIGHT_REACH);
+                RenderSystem.setShaderFogEnd(fogEnd * LIGHT_REACH);
+            }
+            VertexConsumer out = buffers.getBuffer(RenderType.solid());
+            EventLooks.begin(out, pass == 1, shade);
+            for (HollowPart part : SEEN) {
+                if (!part.isRemoved() && part.distanceToSqr(cam) < FAR * FAR) {
+                    draw(out, level, part, now, cam, pass == 1);
+                }
+            }
+            quads += EventLooks.quads;
+            EventLooks.quads = 0;
+            buffers.endBatch(RenderType.solid());
+        }
+        outline(buffers, cam);
+        PlateThings.draw(SEEN, level, now, cam);
+        RenderSystem.setShaderFogStart(fogStart);
+        RenderSystem.setShaderFogEnd(fogEnd);
+        RenderSystem.polygonOffset(0f, 0f);
+        RenderSystem.disablePolygonOffset();
+        view.popMatrix();
+        RenderSystem.applyModelViewMatrix();
+        long spent = System.nanoTime() - began;
+        logNanos += spent;
+        logMost = Math.max(logMost, spent);
+        logQuads += quads;
+        if (++logFrames == 300) {
+            Tremor.LOGGER.info("Hollow parts: {} ms a frame on average, {} ms at most, {} quads a frame, {} parts",
+                    String.format(java.util.Locale.ROOT, "%.3f", logNanos / 300e6),
+                    String.format(java.util.Locale.ROOT, "%.3f", logMost / 1e6), logQuads / 300, SEEN.size());
+            logNanos = logMost = logQuads = logFrames = 0;
+        }
+    }
+
+    /** The part's shape, worked out again when it is told anew where it lies or of which family it or its cord is. */
+    private static Built built(ClientLevel level, HollowPart part) {
+        Built built = BUILT.computeIfAbsent(part.getId(), id -> new Built());
+        CompoundTag geom = part.geom();
+        if (built.geom == geom && built.family == part.family() && built.cordFamily == part.cordFamily()) {
+            return built;
+        }
+        built.geom = geom;
+        built.family = part.family();
+        built.cordFamily = part.cordFamily();
+        built.body = List.of();
+        built.cord = List.of();
+        built.kept = null;
+        built.smear = new java.util.IdentityHashMap<>();
+        built.smearAt = Long.MIN_VALUE / 2;
+        built.lumps = null;
+        built.skin = List.of();
+        built.hitsSeen = 0;
+        long seed = geom.getLong("seed");
+        int kind = part.kind();
+        boolean self = geom.getBoolean("self");
+        if (kind != HollowPart.PLUG && kind != HollowPart.HOLD && geom.contains("face")
+                && geom.getLongArray("cord").length > 0) {
+            long face = geom.getLong("face");
+            double cu = geom.getDouble("cu"), cv = geom.getDouble("cv");
+            long[] faces = geom.getLongArray("cord");
+            double[] line = SurfacePath.line(faces, SurfacePath.point(face, cu, cv),
+                    new double[]{geom.getDouble("ex"), geom.getDouble("ey"), geom.getDouble("ez")}, seed);
+            if (!self) { // a knot has no cord of its own: its ear's runs to it
+                built.cord = Looks.cord(faces, line, built.cordFamily, seed, geom.contains("swell") ? geom.getDouble("swell") : 0.7);
+            }
+            built.length = SurfacePath.length(line);
+            if (kind == HollowPart.BUD) {
+                built.body = List.of(self ? Looks.pit(face, cu, cv, seed, 4.4, 1, 0)
+                        : Looks.bud(face, cu, cv, built.family, seed, geom.contains("size") ? geom.getDouble("size") : 1));
+            } else if (kind == HollowPart.PLATE) {
+                // Its mouth's length on the face's grid, as its lips lie in the world.
+                Tile on = Tile.on(face);
+                double turn = EventLooks.mouthTurn(seed);
+                double[] a = on.uv(0, 0, 0), b = on.uv(Math.cos(turn), 0, Math.sin(turn));
+                built.body = List.of(Looks.pit(face, 8, 8, seed, 6.2, 0.62, Math.atan2(b[1] - a[1], b[0] - a[0])));
+            } else if (kind == HollowPart.EAR) {
+                built.body = List.of(Looks.drum(SurfacePath.x(face), SurfacePath.y(face) + 1, SurfacePath.z(face), DRUM_TOP));
+            } else if (kind == HollowPart.TWIN && geom.contains("a")) {
+                BlockPos a = BlockPos.of(geom.getLong("a")), b = BlockPos.of(geom.getLong("b"));
+                BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+                // Their one skin on the floor between them where they stand close; apart, the cord alone ties them.
+                if (a.distManhattan(b) <= 5 && Math.abs(a.getY() - b.getY()) <= 1) {
+                    built.skin = Looks.skin((x, y, z) -> level.getBlockState(pos.set(x, y, z)).isSolidRender(level, pos),
+                            new int[]{a.getX(), a.getY(), a.getZ()}, new int[]{b.getX(), b.getY(), b.getZ()}, seed);
+                }
+                built.span = Math.hypot(b.getX() - a.getX(), b.getZ() - a.getZ());
+            }
+        } else if (kind == HollowPart.PLUG && geom.contains("cells")) {
+            if (geom.getBoolean("throat")) {
+                built.lumps = EventLooks.throat(geom.getIntArray("cells"), geom.getInt("way"), seed);
+            } else {
+                built.body = Looks.plug(geom.getIntArray("cells"), geom.getInt("way"), built.family, seed);
+            }
+        } else if (kind == HollowPart.HOLD && geom.contains("heart")) {
+            BlockPos heart = part.heart();
+            built.body = Looks.wrap(heart.getX(), heart.getY(), heart.getZ(), geom.getInt("holds"), seed ^ heart.asLong());
+        }
+        built.reach = Looks.reach(built.body);
+        if (built.lumps != null) {
+            for (float[] lump : built.lumps) {
+                built.reach = Math.max(built.reach, lump[4]); // how far its middle lies from the rock (blocks)
+            }
+        }
+        return built;
+    }
+
+    private static void draw(VertexConsumer out, ClientLevel level, HollowPart part, double now, Vec3 cam, boolean lit) {
+        Built built = built(level, part);
+        boolean skin = built.family == Looks.SKIN;
+        int kind = part.kind();
+        EventLooks.draw(level, part, built, now, cam);
+        if (!lit && !built.skin.isEmpty()) {
+            double left = part.secondsLeft(now), all = part.geom().getDouble("seconds");
+            for (Tile tile : built.skin) {
+                Poses.skin(tile, now, part.brokenTwin(), left < 0 || all <= 0 ? -1 : 1 - left / all, built.span,
+                        part.gone() ? part.sinceGone(now) : -1, tile.nowHigh, tile.nowLook);
+                emit(out, level, tile, cam, false, -1, false);
+            }
+        }
+        if (lit && !built.skin.isEmpty()) {
+            for (Tile tile : built.skin) {
+                emit(out, level, tile, cam, true, -1, false); // as it stands since the pass before
+            }
+        }
+        if (kind == HollowPart.HOLD) {
+            built.hitsSeen = Math.min(built.hitsSeen, part.hits()); // mended
+            while (built.hitsSeen < Math.min(part.hits(), built.hitAt.length)) {
+                built.hitAt[built.hitsSeen++] = now;
+            }
+        }
+        boolean self = part.geom().getBoolean("self");
+        double gone = part.gone() && kind != HollowPart.PLATE ? part.sinceGone(now) : -1;
+        double signal = signal(part, now);
+        double left = kind == HollowPart.TWIN ? part.secondsLeft(now) : -1, all = part.geom().getDouble("seconds");
+        double share = left < 0 || all <= 0 ? -1 : 1 - left / all;
+        if (kind == HollowPart.TWIN && !part.gone()) {
+            // The beat from one to the other and back; counting, from where the dark has come to the one still standing.
+            double front = Math.max(0, share) * built.length, turn = now % (share > 0.66 ? 9 : 18) / (share > 0.66 ? 9 : 18);
+            signal = share < 0 ? Poses.beat(now, built.length, part.getId()) : part.brokenTwin() == 1
+                    ? front + turn * (built.length - front) : built.length - front - turn * (built.length - front) + 0.9;
+        }
+        for (Tile tile : built.cord) {
+            Poses.cord(tile, built.cordFamily, now, gone, signal, tile.nowHigh, tile.nowLook);
+            if (share >= 0) {
+                Poses.count(tile, part.brokenTwin(), share, built.length, tile.nowLook);
+            }
+            emit(out, level, tile, cam, lit, 0, built.cordFamily == Looks.SKIN);
+        }
+        if (!lit && part.kind() == HollowPart.PLUG) { // nothing of the smear is lit from within
+            smear(level, built, part.geom(), (long) now);
+            for (Tile tile : built.smear.values()) {
+                Poses.smear(tile, built.family, tile.nowHigh, tile.nowLook);
+                emit(out, level, tile, cam, false, -0.5f, skin); // over the web, under a cord
+            }
+        }
+        // Every tile of the body stands as it is now before any is drawn: a texel at a tile's edge is drawn down to the
+        // texel of the next tile (left open, the dark showed through the plug's steps there: the owner, 2026-11-27).
+        for (Tile tile : built.body) {
+            if (kind == HollowPart.BUD && self) {
+                // The burrow's flesh dries once its tick is out and away.
+                Poses.pit(tile, now, gone < 0 ? -1 : gone - PartRules.BURST_TICKS - 14, false, tile.nowHigh, tile.nowLook);
+            } else if (kind == HollowPart.BUD) {
+                Poses.bud(tile, built.family, built.reach, now, part.getId(), part.hits(), part.sinceHit(now), gone,
+                        tile.nowHigh, tile.nowLook);
+            } else if (kind == HollowPart.PLATE) {
+                Poses.pit(tile, now, -1, part.since(), tile.nowHigh, tile.nowLook);
+            } else if (kind == HollowPart.EAR) {
+                Poses.drum(tile, part.since() && !part.gone() ? part.sinceHit(now) : -1, tile.nowHigh, tile.nowLook);
+            } else if (kind == HollowPart.HOLD) {
+                Poses.wrap(tile, now, part.gone() ? built.hitAt.length : built.hitsSeen, built.hitAt, tile.nowHigh, tile.nowLook);
+            } else {
+                Poses.plug(tile, built.family, built.reach, now, part.getId(), part.openTicks(now), tile.nowHigh,
+                        tile.nowLook);
+            }
+        }
+        for (Tile tile : built.body) {
+            emit(out, level, tile, cam, lit, 1, skin);
+        }
+    }
+
+    /**
+     * Where the signal along a part's cord is ({@link PartRules#signal}; negative: none): an ear's runs once from it
+     * when it hears; a pressed plate's over and over to its plug; a broken twin's over and over to the other, faster
+     * in the last third of its while.
+     */
+    private static double signal(HollowPart part, double now) {
+        if (!part.since()) {
+            return -1;
+        }
+        double since = part.sinceHit(now);
+        return switch (part.kind()) {
+            case HollowPart.EAR -> PartRules.signal(since);
+            case HollowPart.PLATE -> PartRules.signal(since % 24);
+            case HollowPart.TWIN -> -1; // its own beat and count: draw()
+            default -> -1;
+        };
+    }
+
+    /**
+     * A plug's smear on the rock round it as the blocks stand now ({@link WallSmear.Kept}), looked at again every
+     * {@value #SMEAR_TICKS} ticks: a block the hollow's walls push out takes it where it stands, and the face it left
+     * bare too. Laid once by the server, the smear went from a block the walls moved (the owner, 2026-11-27: «когда
+     * стены вздуваются, то плоть на них не рендерится»).
+     */
+    private static void smear(ClientLevel level, Built built, CompoundTag geom, long tick) {
+        if (tick - built.smearAt < SMEAR_TICKS && (built.kept == null || !built.kept.pending()) || !geom.contains("cells")) {
+            return;
+        }
+        built.smearAt = tick;
+        if (built.kept == null) {
+            built.kept = new WallSmear.Kept(geom.getIntArray("cells"), SurfacePath.DX[geom.getInt("way")] != 0 ? 0 : 2,
+                    PartRules.SMEAR_REACH, geom.getLong("seed"), SMEAR_FACES);
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        if (built.kept.update((x, y, z) -> level.getBlockState(pos.set(x, y, z)).isSolidRender(level, pos))) {
+            Map<WallSmear.Face, Tile> now = new java.util.IdentityHashMap<>();
+            for (WallSmear.Face face : built.kept.faces()) {
+                Tile tile = built.smear.get(face);
+                now.put(face, tile != null ? tile : Looks.smear(face));
+            }
+            built.smear = now;
+        }
+    }
+
+    /**
+     * The box of the boil the crosshair rests on, in the game's own lines of a block looked at: it can be struck.
+     * Drawn once the parts are, under the same matrix.
+     */
+    private static void outline(MultiBufferSource.BufferSource buffers, Vec3 cam) {
+        if (!(Minecraft.getInstance().crosshairPickEntity instanceof HollowPart part) || !part.isPickable()) {
+            return;
+        }
+        AABB box = part.getBoundingBox().move(-cam.x, -cam.y, -cam.z);
+        VertexConsumer lines = buffers.getBuffer(RenderType.lines());
+        double[] x = {box.minX, box.maxX}, y = {box.minY, box.maxY}, z = {box.minZ, box.maxZ};
+        for (int axis = 0; axis < 3; axis++) {
+            for (int k = 0; k < 4; k++) {
+                int i = k & 1, j = k >> 1;
+                float ax = (float) (axis == 0 ? x[0] : x[i]), ay = (float) (axis == 1 ? y[0] : axis == 0 ? y[i] : y[j]);
+                float az = (float) (axis == 2 ? z[0] : z[j]);
+                float bx = (float) (axis == 0 ? x[1] : x[i]), by = (float) (axis == 1 ? y[1] : axis == 0 ? y[i] : y[j]);
+                float bz = (float) (axis == 2 ? z[1] : z[j]);
+                lines.addVertex(ax, ay, az).setColor(0, 0, 0, 102).setNormal(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+                lines.addVertex(bx, by, bz).setColor(0, 0, 0, 102).setNormal(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+            }
+        }
+        buffers.endBatch(RenderType.lines());
+    }
+
+    // ---- drawing a tile as it stands now ----
+
+    /**
+     * The texels of {@code tile} whose look is lit from within ({@code lit}) or not, as they stand now
+     * ({@link Tile#nowHigh}, {@link Tile#nowLook}): each texel's top at its height in whole texels, those of one height
+     * and look as few rectangles, and its sides down to the texel beside it, in this tile or the next, where that is
+     * lower; tops and sides step together, a whole texel at a time (the owner, 2026-11-27: the tops stepped by quarters
+     * while the sides went smoothly, and they parted). {@code order}: what is drawn over what where two lie flat on one
+     * face (a hair farther off it).
+     */
+    private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, float order,
+                             boolean skin) {
+        emit(out, level, tile, cam, lit, order, skin, null);
+    }
+
+    /**
+     * As above; on {@code shift}, a copy of the seam of its block ({@link DeformationRenderer#seams}) instead of the
+     * block's own copy, or (null) on its own and then on each of its seam's copies.
+     */
+    private static void emit(VertexConsumer out, ClientLevel level, Tile tile, Vec3 cam, boolean lit, float order,
+                             boolean skin, DeformationRenderer.Copy shift) {
+        int side = tile.side;
+        int[] o = SwallowBlots.ORIGIN[side], a = SwallowBlots.AXIS_U[side], b = SwallowBlots.AXIS_V[side];
+        int nx = SurfacePath.DX[side], ny = SurfacePath.DY[side], nz = SurfacePath.DZ[side];
+        double ox = tile.x + o[0] - cam.x, oy = tile.y + o[1] - cam.y, oz = tile.z + o[2] - cam.z;
+        double far = Math.sqrt(sq(ox + 0.5 * (a[0] + b[0])) + sq(oy + 0.5 * (a[1] + b[1])) + sq(oz + 0.5 * (a[2] + b[2])));
+        if (far > FAR) {
+            return;
+        }
+        // A face turned away from the eye shows nothing of itself (a plug's far skin; its near one hides it).
+        if (!tile.twoSided && nx * (ox + 0.5 * (a[0] + b[0])) + ny * (oy + 0.5 * (a[1] + b[1])) + nz * (oz + 0.5 * (a[2] + b[2])) > 0.5) {
+            return;
+        }
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        float grown = 1;
+        float[] proud = null; // how far its copy stands out past the blocks beside it (the ground breathing)
+        TextureAtlasSprite rock = null;
+        if (tile.free) {
+            pos.set(Math.floor(tile.x + 0.5), Math.floor(tile.y + 0.5), Math.floor(tile.z + 0.5));
+            rock = skin ? rockNear(level, pos) : null;
+        } else {
+            int bx = (int) tile.x, by = (int) tile.y, bz = (int) tile.z;
+            net.minecraft.world.level.block.state.BlockState host = level.getBlockState(pos.set(bx, by, bz));
+            if (!host.isSolidRender(level, pos)
+                    || level.getBlockState(pos.set(bx + nx, by + ny, bz + nz)).isSolidRender(level, pos)) {
+                return; // its rock is gone, or grown over
+            }
+            rock = skin ? Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(host) : null;
+            // Where the ground heaves, on the copy of its block, moved and grown as the copy is; and on its seam's.
+            DeformationRenderer.Copy copy = shift != null ? shift : DeformationRenderer.copy(bx, by, bz);
+            if (copy != null && shift == null) {
+                for (DeformationRenderer.Copy seam : DeformationRenderer.seams(bx, by, bz)) {
+                    emit(out, level, tile, cam, lit, order, skin, seam);
+                }
+            }
+            if (copy != null) {
+                ox += copy.dx();
+                oy += copy.dy();
+                oz += copy.dz();
+                grown = 1 + 2 * copy.grow();
+                proud = shift != null ? null : DeformationRenderer.proud(bx, by, bz, side, copy);
+            }
+        }
+        int packed = LevelRenderer.getLightColor(level, pos);
+        int light = lit ? LightTexture.FULL_BRIGHT
+                : LightTexture.pack(Math.max(LightTexture.block(packed), LIGHT_FLOOR), LightTexture.sky(packed));
+        float lift = (LIFT + 0.0015f * order) * Math.max(1f, (float) far / LIFT_DISTANCE);
+        float[] high = tile.nowHigh;
+        int[] looks = tile.nowLook;
+        for (int c = 0; c < 256; c++) {
+            DONE[c] = looks[c] < 0 || Poses.GLOWS[looks[c]] != lit;
+            STEP[c] = looks[c] < 0 ? Math.round(tile.floor) : Math.round(high[c]);
+        }
+        // The tops: all texels of one look and height at once.
+        for (int c = 0; c < 256; c++) {
+            if (DONE[c]) {
+                continue;
+            }
+            int look = looks[c], step = STEP[c];
+            java.util.Arrays.fill(ROWS, 0);
+            for (int k = c; k < 256; k++) {
+                if (!DONE[k] && looks[k] == look && STEP[k] == step) {
+                    ROWS[k >> 4] |= 1 << (k & 15);
+                    DONE[k] = true;
+                }
+            }
+            int count = SwallowBlots.rects(ROWS, 0, RECTS);
+            float h = step / 16f + lift;
+            TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
+            // Flesh as the hollow's web is drawn: by its texture and the place's light alone, with no shade of its face
+            // (shaded, it was all but black there); the rock's own surface takes its face's shade, as the rock beside it.
+            int colour = tone(Poses.SPRITE[look] < 0 ? Poses.TONE[look] * shade[side] : Poses.TONE[look]);
+            for (int r = 0; r < count; r++) {
+                int u0 = RECTS[4 * r], v0 = RECTS[4 * r + 1], u1 = RECTS[4 * r + 2], v1 = RECTS[4 * r + 3];
+                for (int j = 0; j < 4; j++) {
+                    // Corners in order: (u0, v0), (u1, v0), (u1, v1), (u0, v1).
+                    float u = (j == 1 || j == 2 ? u1 : u0) / 16f, v = (j >= 2 ? v1 : v0) / 16f;
+                    vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h, grown, colour, sprite.getU(u), sprite.getV(v), light,
+                            nx, ny, nz);
+                }
+                if (tile.twoSided) {
+                    for (int j = 3; j >= 0; j--) {
+                        float u = (j == 1 || j == 2 ? u1 : u0) / 16f, v = (j >= 2 ? v1 : v0) / 16f;
+                        vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h - 2 * lift, grown, colour, sprite.getU(u),
+                                sprite.getV(v), light, -nx, -ny, -nz);
+                    }
+                }
+                quads += tile.twoSided ? 2 : 1;
+            }
+        }
+        // The sides: down to the texel beside it, in this tile or the next, or to what the tile stands on.
+        for (int c = 0; c < 256; c++) {
+            int look = looks[c];
+            if (look < 0 || Poses.GLOWS[look] != lit) {
+                continue;
+            }
+            int u = c & 15, v = c >> 4, top = STEP[c];
+            for (int e = 0; e < 4; e++) {
+                int eu = e == 0 ? -1 : e == 1 ? 1 : 0, ev = e == 2 ? -1 : e == 3 ? 1 : 0, bu = u + eu, bv = v + ev;
+                int low;
+                boolean edge = bu < 0 || bu > 15 || bv < 0 || bv > 15;
+                if (edge) {
+                    Tile next = tile.next[e];
+                    int nc = (bv & 15) * 16 + (bu & 15);
+                    low = next == null ? Math.round(tile.floor)
+                            : next.nowLook[nc] < 0 ? Math.round(next.floor) : Math.round(next.nowHigh[nc]);
+                } else {
+                    low = STEP[bv * 16 + bu];
+                }
+                // At the tile's edge on a copy standing out past the block beside it, down past the face to that block's
+                // (the owner, 2026-11-27: gaps in the flesh where the blocks breathe).
+                float down = edge && proud != null ? proud[e] : 0;
+                if (top <= low && down < 0.002f) {
+                    continue;
+                }
+                // Its side toward (eu, ev): a strip one texel long from low to top, facing that way.
+                int sx = a[0] * eu + b[0] * ev, sy = a[1] * eu + b[1] * ev, sz = a[2] * eu + b[2] * ev;
+                int facing = SurfacePath.side(sx, sy, sz);
+                TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
+                int colour = tone(Poses.TONE[look] * (Poses.SPRITE[look] < 0 ? 0.85f * shade[facing] : 0.5f + 0.35f * shade[facing]));
+                float tu = sprite.getU((u + 0.5f) / 16), tv = sprite.getV((v + 0.5f) / 16);
+                float hi = top / 16f + lift, lo = down >= 0.002f ? -down : low / 16f + (low == 0 && !tile.free ? 0 : lift);
+                float p0 = eu != 0 ? (eu > 0 ? u + 1 : u) / 16f : u / 16f, p1 = eu != 0 ? p0 : (u + 1) / 16f;
+                float q0 = ev != 0 ? (ev > 0 ? v + 1 : v) / 16f : v / 16f, q1 = ev != 0 ? q0 : (v + 1) / 16f;
+                // Counter-clockwise seen from where it faces: along the edge one way for +u and -v, the other for the rest.
+                boolean flip = e == 0 || e == 3;
+                float au = flip ? p1 : p0, av = flip ? q1 : q0, cu = flip ? p0 : p1, cv = flip ? q0 : q1;
+                vertex(out, ox, oy, oz, a, b, nx, ny, nz, au, av, lo, grown, colour, tu, tv, light, sx, sy, sz);
+                vertex(out, ox, oy, oz, a, b, nx, ny, nz, cu, cv, lo, grown, colour, tu, tv, light, sx, sy, sz);
+                vertex(out, ox, oy, oz, a, b, nx, ny, nz, cu, cv, hi, grown, colour, tu, tv, light, sx, sy, sz);
+                vertex(out, ox, oy, oz, a, b, nx, ny, nz, au, av, hi, grown, colour, tu, tv, light, sx, sy, sz);
+                quads++;
+            }
+        }
+    }
+
+    /** A corner at (u, v) of the face (blocks) and {@code h} blocks out of it, from the camera; on a copy, grown as it. */
+    private static void vertex(VertexConsumer out, double ox, double oy, double oz, int[] a, int[] b, int nx, int ny,
+                               int nz, float u, float v, float h, float grown, int colour, float tu, float tv, int light,
+                               int fx, int fy, int fz) {
+        double x = a[0] * u + b[0] * v + nx * h, y = a[1] * u + b[1] * v + ny * h, z = a[2] * u + b[2] * v + nz * h;
+        if (grown != 1) {
+            // About the block's middle: the face's origin is a corner of it.
+            x = (x - 0.5 * (a[0] + b[0]) + 0.5 * nx) * grown + 0.5 * (a[0] + b[0]) - 0.5 * nx;
+            y = (y - 0.5 * (a[1] + b[1]) + 0.5 * ny) * grown + 0.5 * (a[1] + b[1]) - 0.5 * ny;
+            z = (z - 0.5 * (a[2] + b[2]) + 0.5 * nz) * grown + 0.5 * (a[2] + b[2]) - 0.5 * nz;
+        }
+        out.addVertex((float) (ox + x), (float) (oy + y), (float) (oz + z), colour, tu, tv, OverlayTexture.NO_OVERLAY, light,
+                fx, fy, fz);
+    }
+
+    /** The texture of the rock nearest {@code at} (a free tile's cell): the skin a plug across a way is drawn in. */
+    private static TextureAtlasSprite rockNear(ClientLevel level, BlockPos at) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int reach = 1; reach <= 3; reach++) {
+            for (Direction d : Direction.values()) {
+                net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos.setWithOffset(at,
+                        d.getStepX() * reach, d.getStepY() * reach, d.getStepZ() * reach));
+                if (state.isSolidRender(level, pos)) {
+                    return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(state);
+                }
+            }
+        }
+        return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(
+                net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+    }
+
+    private static int tone(float tone) {
+        int g = Math.max(0, Math.min(255, Math.round(255 * tone)));
+        return 0xFF000000 | g << 16 | g << 8 | g;
+    }
+
+    private static double sq(double d) {
+        return d * d;
+    }
+}

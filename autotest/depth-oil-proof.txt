@@ -1,0 +1,556 @@
+# The proof that the Depth's second act can be won and lost (no films): the pilot plays it from the hole to the cave
+# at the normal tick rate, 10 seeds on each difficulty as a flawless player and as a slow one (60% of the swim,
+# breathing twice as long as needed). Each run ends OUT or CAUGHT; the server logs the time and the pursuer's least
+# and mean distance behind ("depth: out; ..." or "depth: ... caught ..."). Resistance III keeps drowning damage from
+# killing the slow player outright (a death would stop the script on the respawn screen).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=depth-oil-proof.txt
+cmd tremor status on
+render 6
+cmd gamerule sendCommandFeedback false
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd tremor depth quiet off
+cmd tremor depth pilot
+log --- proof fast easy seed 1
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast easy seed 2
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast easy seed 3
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast easy seed 4
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast easy seed 5
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 5
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast easy seed 6
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 6
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast easy seed 7
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 7
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast easy seed 8
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 8
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast easy seed 9
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 9
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast easy seed 10
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 10
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 1
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 2
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 3
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 4
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 5
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 5
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 6
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 6
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 7
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 7
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 8
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 8
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 9
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 9
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast normal seed 10
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 10
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 1
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 2
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 3
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 4
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 5
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 5
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 6
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 6
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 7
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 7
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 8
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 8
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 9
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 9
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof fast hard seed 10
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 10
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+cmd tremor depth pilot slow
+log --- proof slow easy seed 1
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 2
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 3
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 4
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 5
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 5
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 6
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 6
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 7
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 7
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 8
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 8
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 9
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 9
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow easy seed 10
+cmd difficulty easy
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 10
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 1
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 2
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 3
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 4
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 5
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 5
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 6
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 6
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 7
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 7
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 8
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 8
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 9
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 9
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow normal seed 10
+cmd difficulty normal
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 10
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 1
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 2
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 2
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 3
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 3
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 4
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 4
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 5
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 5
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 6
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 6
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 7
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 7
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 8
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 8
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 9
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 9
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+log --- proof slow hard seed 10
+cmd difficulty hard
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd tremor depth tunnels 10
+wait 60
+waitchunks
+waitfor 5000 depth: (OUT|CAUGHT)
+wait 100
+cmd tremor depth pilot

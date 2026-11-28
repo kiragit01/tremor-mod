@@ -1,0 +1,163 @@
+# Trialmulti, two runs of the trial at once (tools/neo-server.sh + tools/neo-mp.sh, qa-mp-runs-bob.txt beside it),
+# Alice. First round: she is taken by the shards' ritual, Bob a few seconds later by command; both go through the whole
+# trial piloted (the wasteland's runner, the Depth's first act, the tunnels' pilot, the shore walked into the funnel)
+# at the same time, each in a run of their own, each letting a diamond go on the plain and a gold ingot in the Depth,
+# then opening the caches of their own shore. Second round: both taken again by command; Bob dies in the Depth, comes
+# back in, and quits mid-run, while Alice goes on to her home. Ambush and natural spawns are off in the server's config.
+cmd tremor status on
+render 10
+cmd gamemode creative
+waitchunks
+waitfor 12000 MARK b-joined
+cmd gamerule sendCommandFeedback true
+cmd gamerule doImmediateRespawn true
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd difficulty normal
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor lair clear
+cmd effect give @s minecraft:slow_falling 20 0 true
+cmd execute in minecraft:overworld run tp @s 500.5 130 500.5 0 18
+wait 60
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+# Once more after the chunks have come (the first server run's field was missing and she fell).
+wait 40
+waitchunks
+cmd fill 440 90 440 560 99 560 minecraft:stone
+cmd fill 440 100 440 560 100 560 minecraft:grass_block
+cmd fill 440 101 440 560 140 560 minecraft:air
+cmd execute if block 500 100 500 minecraft:grass_block run say field ready
+cmd kill @e[type=!player,distance=..140]
+wait 40
+waitchunks
+cmd say MARK field
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd item replace entity @s hotbar.0 with minecraft:diamond 1
+cmd item replace entity @s hotbar.1 with minecraft:iron_sword 1
+cmd item replace entity @s hotbar.2 with minecraft:bread 12
+cmd item replace entity @s hotbar.3 with minecraft:gold_ingot 1
+cmd item replace entity @s inventory.0 with minecraft:oak_log 32
+cmd item replace entity @s armor.chest with minecraft:iron_chestplate 1
+cmd tremor belly list
+cmd tremor depth quiet off
+cmd tremor depth seed 5
+cmd tremor depth pilot
+cmd tremor depth autopilot jump
+cmd effect give @s minecraft:slow_falling 10 0 true
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+log --- inventory before
+cmd data get entity @s Inventory
+hud on
+every 100 s
+waitfor 2400 MARK b-ready
+
+log --- round 1: the ritual
+cmd tremor ritual
+waitfor 600 ritual: RISING
+waitfor 1200 ritual: TAKING
+cmd say MARK a-taking
+waitfor 1200 wasteland: CALM
+screenshot a1_calm
+log --- a diamond let go on the plain
+hold drop 2
+wait 100
+cmd tremor wasteland status
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+cmd tremor depth seed 5
+log --- into the Depth
+cmd tremor depth autopilot flawless
+waitfor 600 depth: VOID
+log --- a gold ingot let go in the Depth
+cmd item replace entity @s weapon.mainhand with minecraft:gold_ingot 1
+hold drop 2
+wait 60
+cmd tremor depth status
+log --- the first act
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|swallowed
+screenshot a1_tunnels
+log --- the tunnels
+waitfor 12000 belly: SHORE|depth: CAUGHT|drowned|died|swallowed
+screenshot a1_shore
+cmd tremor belly ending status
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 30
+cmd tremor belly ending cache
+wait 60
+log --- inventory on the shore, after her caches
+cmd data get entity @s Inventory
+log --- walk into the funnel
+press forward+jump
+waitfor 2400 belly: HOME
+release
+wait 100
+screenshot a1_home
+log --- home, round 1
+cmd data get entity @s Inventory
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor lair list
+cmd tremor wasteland status
+cmd say MARK a-home-1
+# A mark said before the other is listening is lost (the proof run lost both here and went on after the 5 min
+# waits): round 2 starts 30 s after she is home, its mark said twice.
+wait 600
+
+log --- round 2: both taken by command; Bob dies in the Depth and quits mid-run, Alice goes on
+# A lost round 1 leaves lairs where they were taken: away, so nobody is taken by one at the start.
+cmd tremor lair clear
+cmd tremor depth seed 5
+cmd tremor depth autopilot jump
+cmd execute in minecraft:overworld run tp @s 500.5 101 500.5 0 18
+wait 40
+cmd say MARK a-round2
+wait 100
+cmd say MARK a-round2
+cmd tremor wasteland enter depth
+waitfor 1200 wasteland: CALM
+cmd tremor wasteland status
+waitfor 1200 wasteland: WAVE
+waitfor 2400 wasteland: (SINKING|CAUGHT)
+cmd tremor depth seed 5
+cmd tremor depth autopilot flawless
+waitfor 600 depth: VOID
+cmd tremor depth status
+log --- the first act, round 2
+waitfor 12000 depth: (TUNNELS|CAUGHT)|drowned|died|swallowed
+cmd tremor wasteland status
+log --- the tunnels, round 2
+waitfor 12000 belly: SHORE|depth: CAUGHT|drowned|died|swallowed
+cmd tremor belly ending status
+log --- walk into the funnel, round 2
+press forward+jump
+waitfor 2400 belly: HOME
+release
+wait 100
+screenshot a2_home
+log --- home, round 2
+cmd data get entity @s Pos
+cmd data get entity @s Dimension
+cmd tremor wasteland status
+cmd say MARK a-home-2
+wait 200
+every 0 s
+quit

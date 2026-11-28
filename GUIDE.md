@@ -43,7 +43,7 @@ It has an anger level from 0 to 100. Everything it hears adds to it, and the ang
 - Calm (below 25). It wanders around its area. It reacts only to louder sounds.
 - Wary (from 25). At the first sound it freezes and sends waves across the ground: that's it listening, three times better than usual. Then it crawls to where the noise was and listens there again. New sounds on the way turn it toward them. If you freeze, it loses interest after a while.
 - Hunting (from 60). Fast, goes for everything it hears. If it comes to where the sound was and finds no one, it searches the area around for a while.
-- Peak (100). It goes for sounds even faster and more aggressively, and while it searches, its anger stays at the maximum. If its mound gets closer than 8 blocks to you (and not much higher or lower than you), the Awakening begins. If it reaches no one in 35 seconds, it cools down to hunting. How to shake it off: stop making noise and quietly walk more than 12 blocks away from where it heard you, or freeze and hope it doesn't reach you.
+- Peak (100). It goes for sounds even faster and more aggressively, and while it searches, its anger stays at the maximum. If its mound reaches you (its middle within 3 blocks of you, a merged one's a little farther; not much higher or lower than you, and with nothing between you), the Awakening begins. If it reaches no one in 35 seconds, it cools down to hunting. How to shake it off: stop making noise and quietly walk more than 7 blocks away from where it heard you, or freeze and hope it doesn't reach you.
 
 It remembers what angered it the most, and that cools down over time. So a mob walking nearby is less likely to lure it away from a player running and jumping, and an explosion draws it even when it's calm.
 
@@ -67,11 +67,16 @@ It doesn't crawl on raised ground narrower than 3 blocks (`movement.minGroundWid
 
 - If there's a ceiling, it sends a small mound up. It crawls across the ceiling over you, shakes and drops a stalactite. At that moment the creature turns into quicksand for a second, and the hit knocks you into it.
 - If there's no ceiling, or three stalactites missed, after 10 seconds it sinks underground and builds a heap up to you out of the ground around: a crooked trunk with holes and growths. Pits stay around where it took the ground. The longer it builds, the faster. Once it's done, it comes up right beside you.
-- Build higher and it builds higher. Walk off sideways along a bridge or up a staircase and it follows, growing blocks around your path, even if you break the bridge behind you.
+- Build higher and it builds higher. Walk off sideways along a bridge or up a staircase and it follows, growing blocks around your path, even if you break the bridge behind you. However you leave, down or with a jump to another spot too, what it built grows on toward you out of its nearest part, at any angle: while it's after you it never starts a new pillar.
+- A frenzied one drops no stalactites and doesn't wait: it builds at once, faster than any and wilder, its blocks catching on corners and climbing on diagonals. If what you stand on is sand or gravel, it may eat it out from under you instead.
 - Pillars of doors and trapdoors don't help, and neither does sand (it packs it into sandstone).
 - If it knocked you down, it comes down after you.
 
 Stalactites and building can be turned off: `contact.stalactites` and `contact.buildUp`.
+
+## Walling yourself in
+
+A box of blocks doesn't save you, it only buys time. If the creature is hunting you and gets stuck at your wall, after a couple of seconds it starts eating through. Even at the peak of its anger the Awakening doesn't start through a wall: it eats through first. Its hill swells against the wall, and it tears at a few blocks at once around the spot nearest you: they crack as if someone were digging them, give one after another at uneven moments, sag and get dragged down into its hill, crumbling. The hole comes out ragged. Then the next few, until there's nothing between you, and it swells in through the hole. Until then its hill stays on its side of the wall: the floor under you doesn't stir. If it can't find its way to you, it first comes up to the wall. The harder the block, the longer it takes: cobblestone holds it for about 12 seconds a block, obsidian for a minute and a half. While it eats, it doesn't calm down. A frenzied one eats three times faster and wider. If you're up high on sand or gravel, it eats it out from under you and the rest comes down with you; on anything else it builds up to you instead. It doesn't touch what you can't break yourself (bedrock, barriers, portal frames). Whatever was in a chest or barrel it eats is swallowed along with it.
 
 ## Climbing a tree
 
@@ -101,6 +106,7 @@ You end up in a copy of the place you were taken from, in this creature's own di
 - Somewhere 40–60 steps away, through tunnels dug in this place, is its heart, the node. There are dead ends too.
 - The heart beats. Every beat sends a ring through the ground (you hear a dull thud and see dust), and the more the walls have closed, the faster the beats. Go the way the pulses come from.
 - To break the heart, break the block: a pickaxe is faster, but you can do it by hand.
+- If several creatures had merged into the one that took you, there are as many hearts as creatures, up to four, each at the end of its own way in a different end of the hollow, and you have to break them all. Every heart you break while others are left adds time (the bar fills up a little) and gives you its shard right away. Small hearts next to the bar show how many are left, and the beats come from each of them in turn.
 - After 10 seconds the edges start closing in. The more noise you make, the faster. They stop a few blocks from where you arrived, and the way to the node always stays open.
 - Don't stand still. After 3 seconds in one spot the ground under you softens and starts pulling you in; stay on it for 10 seconds and the ground swallows you. Step off and it sets again.
 - You can dig, but it's very slow there.

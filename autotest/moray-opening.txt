@@ -1,0 +1,196 @@
+# The moray in the trial (proto/moray): the first act's creature reshaped into the moray the owner chose among the
+# forms, seen at the game's own brightness in the Depth's fog (film light 0), on normal, route seed 7, visibility 48,
+# eaten skin, the stare and the teeth-whirl maw (the defaults). Frame sequences at /tick rate 5 (a wait counts game
+# ticks, 20 to a second of the scene), named <sequence><number>:
+#   mo  the opening from the swimmer's eyes, the plain lamp held: it swims up out of the dark ahead (a frame a second,
+#       29 to 49 s); turned to its flank on the left, the eye (50 to 55 s); looking along it, the long body going by (a
+#       frame a second to 69 s), its tail narrowing to its end and passing (a frame every 0.15 s to 74.5 s) and its
+#       loose blocks behind (every half second to 77 s)
+# The pop counter runs over it. The opening alone of moray-film.txt, to shoot it again (or on an older build, beside).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=moray-opening.txt
+cmd tremor status on
+render 10
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd difficulty normal
+cmd effect clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+hud off
+cmd tremor depth seed 7
+cmd tremor depth autopilot off
+cmd tremor depth film camera off
+cmd tremor depth film light 0
+log --- the opening
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+cmd effect give @s minecraft:water_breathing 600 0 true
+cmd item replace entity @s weapon.offhand with tremor:lamp
+look 135 -4
+cmd tremor depth at 28
+cmd tremor depth quiet on
+wait 20
+pops on
+cmd tick rate 5
+screenshot mo000
+wait 19
+screenshot mo001
+wait 19
+screenshot mo002
+wait 19
+screenshot mo003
+wait 19
+screenshot mo004
+wait 19
+screenshot mo005
+wait 19
+screenshot mo006
+wait 19
+screenshot mo007
+wait 19
+screenshot mo008
+wait 19
+screenshot mo009
+wait 19
+screenshot mo010
+wait 19
+screenshot mo011
+wait 19
+screenshot mo012
+wait 19
+screenshot mo013
+wait 19
+screenshot mo014
+wait 19
+screenshot mo015
+wait 19
+screenshot mo016
+wait 19
+screenshot mo017
+wait 19
+screenshot mo018
+wait 19
+screenshot mo019
+wait 19
+screenshot mo020
+wait 19
+look 65 -2
+screenshot mo021
+wait 19
+screenshot mo022
+wait 19
+screenshot mo023
+wait 19
+screenshot mo024
+wait 19
+screenshot mo025
+wait 19
+screenshot mo026
+wait 19
+look 115 0
+screenshot mo027
+wait 19
+screenshot mo028
+wait 19
+screenshot mo029
+wait 19
+screenshot mo030
+wait 19
+screenshot mo031
+wait 19
+screenshot mo032
+wait 19
+screenshot mo033
+wait 19
+screenshot mo034
+wait 19
+screenshot mo035
+wait 19
+screenshot mo036
+wait 19
+screenshot mo037
+wait 19
+screenshot mo038
+wait 19
+screenshot mo039
+wait 19
+screenshot mo040
+wait 19
+screenshot mo041
+wait 2
+screenshot mo042
+wait 2
+screenshot mo043
+wait 2
+screenshot mo044
+wait 2
+screenshot mo045
+wait 2
+screenshot mo046
+wait 2
+screenshot mo047
+wait 2
+screenshot mo048
+wait 2
+screenshot mo049
+wait 2
+screenshot mo050
+wait 2
+screenshot mo051
+wait 2
+screenshot mo052
+wait 2
+screenshot mo053
+wait 2
+screenshot mo054
+wait 2
+screenshot mo055
+wait 2
+screenshot mo056
+wait 2
+screenshot mo057
+wait 2
+screenshot mo058
+wait 2
+screenshot mo059
+wait 2
+screenshot mo060
+wait 2
+screenshot mo061
+wait 2
+screenshot mo062
+wait 2
+screenshot mo063
+wait 2
+screenshot mo064
+wait 2
+screenshot mo065
+wait 2
+screenshot mo066
+wait 2
+screenshot mo067
+wait 2
+screenshot mo068
+wait 2
+screenshot mo069
+wait 2
+screenshot mo070
+wait 2
+screenshot mo071
+wait 9
+screenshot mo072
+wait 9
+screenshot mo073
+wait 9
+screenshot mo074
+wait 9
+screenshot mo075
+wait 9
+pops off
+cmd tick rate 20
+cmd tremor depth quiet off
+wait 40
+quit

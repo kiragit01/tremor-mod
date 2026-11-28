@@ -1,0 +1,133 @@
+# A pocket's lantern, a film on normal (seed 1), frames pl<number>: the player's head in the air of the first pocket
+# (cell 32), looking at the lantern hung from the pocket's roof, then turning round slowly.
+render 10
+cmd gamerule sendCommandFeedback false
+cmd difficulty easy
+cmd difficulty normal
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode survival
+cmd effect clear @s
+cmd effect give @s minecraft:resistance infinite 2 true
+cmd tremor depth quiet on
+cmd tremor depth tunnels 1
+wait 60
+waitchunks
+wait 10
+hud on
+cmd give @s tremor:uv_lamp
+cmd tremor depth way 2
+cmd tremor depth breathe 60
+cmd tremor depth way 32
+cmd tp @s 34.5 163.6 -352.6
+wait 5
+lookat 35.5 164.4 -354.5
+wait 3
+screenshot pl000
+lookat 35.5 164.3 -354.5
+wait 3
+screenshot pl001
+lookat 35.5 164.2 -354.5
+wait 3
+screenshot pl002
+lookat 35.5 164.1 -354.5
+wait 3
+screenshot pl003
+lookat 35.5 164.0 -354.5
+wait 3
+screenshot pl004
+lookat 35.5 163.9 -354.5
+wait 3
+screenshot pl005
+lookat 35.5 163.8 -354.5
+wait 3
+screenshot pl006
+lookat 35.5 163.7 -354.5
+wait 3
+screenshot pl007
+lookat 35.5 163.6 -354.5
+wait 3
+screenshot pl008
+lookat 35.5 163.5 -354.5
+wait 3
+screenshot pl009
+lookat 35.5 163.4 -354.5
+wait 3
+screenshot pl010
+lookat 35.5 163.3 -354.5
+wait 3
+screenshot pl011
+look 0.00 -10.00
+wait 3
+screenshot pl012
+look 15.00 -10.00
+wait 3
+screenshot pl013
+look 30.00 -10.00
+wait 3
+screenshot pl014
+look 45.00 -10.00
+wait 3
+screenshot pl015
+look 60.00 -10.00
+wait 3
+screenshot pl016
+look 75.00 -10.00
+wait 3
+screenshot pl017
+look 90.00 -10.00
+wait 3
+screenshot pl018
+look 105.00 -10.00
+wait 3
+screenshot pl019
+look 120.00 -10.00
+wait 3
+screenshot pl020
+look 135.00 -10.00
+wait 3
+screenshot pl021
+look 150.00 -10.00
+wait 3
+screenshot pl022
+look 165.00 -10.00
+wait 3
+screenshot pl023
+look 180.00 -10.00
+wait 3
+screenshot pl024
+look 195.00 -10.00
+wait 3
+screenshot pl025
+look 210.00 -10.00
+wait 3
+screenshot pl026
+look 225.00 -10.00
+wait 3
+screenshot pl027
+look 240.00 -10.00
+wait 3
+screenshot pl028
+look 255.00 -10.00
+wait 3
+screenshot pl029
+look 270.00 -10.00
+wait 3
+screenshot pl030
+look 285.00 -10.00
+wait 3
+screenshot pl031
+look 300.00 -10.00
+wait 3
+screenshot pl032
+look 315.00 -10.00
+wait 3
+screenshot pl033
+look 330.00 -10.00
+wait 3
+screenshot pl034
+look 345.00 -10.00
+wait 3
+screenshot pl035
+cmd tremor depth leave
+wait 100

@@ -85,7 +85,8 @@ import java.util.WeakHashMap;
  *   dug (or none further), the player is neither killed nor weakened, and comes out at the swallow point the same way,
  *   let down onto what is under it.</li>
  * </ul>
- * After a victory no crater opens.
+ * After a victory no crater opens. Where a huge tremor swallowed the player, its rift opens instead of the crater
+ * ({@link Craters#opensRift}).
  * While a decided event is still inside (the fade, the digging, the search for the exit), the level reads
  * {@link HollowEvent#outcome} and stops.
  */
@@ -174,6 +175,18 @@ public final class Outcomes {
     }
 
     /**
+     * A heart broken while others are left (a hollow of merged tremors): its shard at once, as the victory gives one
+     * ({@link #reward}); a nightmare gives none. Whatever happens to the player afterwards happens to it too.
+     */
+    public static void heart(ServerPlayer player) {
+        HollowEvent event = HollowManager.event(player);
+        if (event == null || tremor.hollow.Nightmare.is(player.getUUID())) {
+            return;
+        }
+        reward(player, player.server.getLevel(event.origin().dimension()), event.origin().position());
+    }
+
+    /**
      * The node's reward (SPEC 15, stage 5): {@code items.shardsMin}..{@code shardsMax} shards of the entity, into the
      * victor's inventory (it goes out of the hollow with the player), or dropped at the swallow point if it is full.
      */
@@ -222,9 +235,10 @@ public final class Outcomes {
         UUID id = player.getUUID();
         float yRot = player.getYRot();
         float xRot = player.getXRot();
-        EdgeExits.find(real, event, reached, Craters.footprint(TremorConfig.COMMON.awakening.craterRadius.get()),
-                exit -> getOut(server, id, event, exit == null ? null
-                        : new Origin(event.origin().dimension(), exit, yRot, xRot)));
+        tremor.entity.TremorRuntime swallower = AwakeningManager.swallower(event);
+        EdgeExits.find(real, event, reached, Craters.footprint(real, event.origin().blockPos(), riftYaw(event),
+                swallower), exit -> getOut(server, id, event, swallower, exit == null ? null
+                : new Origin(event.origin().dimension(), exit, yRot, xRot)));
         return reached;
     }
 
@@ -254,7 +268,8 @@ public final class Outcomes {
                         new TremorSavedData.WaitingDrops(at.x, at.y, at.z, List.copyOf(waiting)));
                 return true;
             });
-            Craters.dig(real, event.origin().blockPos(), "defeat of " + event.playerName(), () -> {
+            Craters.open(real, event.origin().blockPos(), riftYaw(event), AwakeningManager.swallower(event),
+                    "defeat of " + event.playerName(), () -> {
                 if (stillWanted(event)) {
                     return true;
                 }
@@ -291,7 +306,8 @@ public final class Outcomes {
      * crater opens there (the exit lies outside its footprint). A player gone meanwhile (a logout, a death, a command)
      * comes back at the swallow point later, so no crater opens then.
      */
-    private static void getOut(MinecraftServer server, UUID id, HollowEvent event, Origin exit) {
+    private static void getOut(MinecraftServer server, UUID id, HollowEvent event,
+                               tremor.entity.TremorRuntime swallower, Origin exit) {
         ServerPlayer player = server.getPlayerList().getPlayer(id);
         if (player == null || HollowManager.event(player) != event || !inside(event) || !player.isAlive()) {
             // Logged out, died, restored or brought out otherwise meanwhile: that ended (or ends) it.
@@ -315,9 +331,16 @@ public final class Outcomes {
             }
             return;
         }
-        Craters.dig(real, event.origin().blockPos(), "edge escape of " + event.playerName(), () -> true,
-                crater -> {
-                });
+        Craters.open(real, event.origin().blockPos(), riftYaw(event), swallower, "edge escape of "
+                + event.playerName(), () -> true, crater -> {
+        });
+    }
+
+    /** The way a rift at the swallow point of {@code event} would run (as a yaw). */
+    private static float riftYaw(HollowEvent event) {
+        // shortcut: the way the player faced when swallowed stands for the way the huge tremor came; take its heading
+        // when huge tremors (proto/merge, proto/police) are here.
+        return event.origin().yRot();
     }
 
     /**

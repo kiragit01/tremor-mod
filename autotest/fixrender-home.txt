@@ -1,0 +1,57 @@
+# The homecoming's stain: the belly's ending entered from a place in the ordinary world (the store filled with the
+# test set, nobody taken along), the walk into the light from a teleport beside it, then home: the player rising out
+# of the oil as the stain spreads round them on the ground and draws back. h_: a frame every 2 client ticks at a
+# tick rate of 10, from the eyes for the first 50 ticks, then from behind. The stain must lie on the ground round
+# the player in every frame.
+# With Iris among the mods (run-autotest/mods) the game's own buffers are drawn late, at the game's own time: there
+# this stain, drawn by the same means as a lair's, hung in the air.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=fixrender-home.txt
+cmd tremor status on
+render 12
+cmd gamemode creative
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd effect give @s minecraft:saturation 1 10 true
+cmd execute in minecraft:overworld run tp @s 464.5 120 605.5
+wait 100
+waitchunks
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd weather clear
+cmd difficulty easy
+cmd gamerule sendCommandFeedback false
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd tremor lair clear
+cmd kill @e[type=!player,distance=..80]
+wait 40
+cmd kill @e[type=item,distance=..80]
+cmd execute positioned 464 0 605 positioned over motion_blocking_no_leaves run tp @s ~0.5 ~ ~0.5 0 10
+cmd clear @s
+wait 10
+cmd tremor belly fill
+cmd gamemode survival
+hud off
+log --- into the belly's ending, and through it into the light
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+# Not at once: the screen of the level loading closes a moment after the arrival and lets every key go.
+wait 160
+cmd kill @e[type=item,distance=..60]
+cmd tp @s -1591.5 64 1600.5 90 -28
+wait 20
+press forward
+waitfor 400 belly: HOME
+release
+log --- home: rising out of the oil as the stain spreads round (from the eyes, then from behind)
+cmd tick rate 10
+every 2 h_
+wait 50
+view back
+wait 110
+every 0 h_
+cmd tick rate 20
+view first
+cmd tremor belly list
+quit

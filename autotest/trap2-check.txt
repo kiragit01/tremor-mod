@@ -1,0 +1,97 @@
+# proto/trap2, in a fresh world (its game time still low). The Depth's debug commands first: /tremor depth autopilot
+# back, jump, naive answer (no exception); /tremor depth at 72 while the world is younger than 72 s still shows the
+# scene: the status line "at 7x s", and the client's own mark "depth: first frame", not "depth: dark", in the cue log
+# (TREMOR_CUE_LOG=<file> in the environment of the run). Then node items lost on the ground burst
+# where they are lost (the log's "A node bursts at ..."): one holding 5 thrown into lava (a crater of radius 3, 5 out),
+# one holding 3 despawning on the grass (3 out, no crater), one holding 2 blown up by TNT (2 out). Then the thumper's
+# recipe: in the book once a tremor shard is had (r_toast, the advancement test), and a crafter fed its pattern
+# crafts one (c_crafted, the item test).
+# Run: TREMOR_CUE_LOG=<file> tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=trap2-check.txt, the
+# world new (no run-autotest/saves/tremor-autotest).
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd time set noon
+cmd difficulty normal
+log --- the autopilot's names
+cmd tremor depth autopilot back
+cmd tremor depth autopilot jump
+cmd tremor depth autopilot naive
+cmd tremor depth autopilot off
+log --- the Depth moved on in a young world
+cmd gamemode survival
+cmd effect clear @s
+hud on
+cmd tremor depth enter 48
+waitfor 200 depth: VOID
+waitchunks
+look 180 0
+cmd time query gametime
+cmd tremor depth at 72
+wait 20
+cmd tremor depth status
+screenshot d_at72
+cmd tremor depth leave
+wait 80
+log --- node items lost on the ground
+config ambush.enabled false
+cmd gamemode spectator
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd execute in minecraft:overworld run tp @s 300.5 212.0 -886.5 180 30
+wait 40
+waitchunks
+cmd fill 280 194 -920 320 199 -880 minecraft:stone
+cmd fill 280 200 -920 320 200 -880 minecraft:grass_block
+cmd fill 280 201 -920 320 240 -880 minecraft:air
+cmd kill @e[type=!player]
+cmd effect give @s minecraft:night_vision 99999 0 true
+cmd fill 298 200 -902 302 200 -898 minecraft:lava
+wait 20
+log --- a node holding 5 into lava
+cmd summon item 300.5 204 -900.5 {Item:{id:"tremor:node",count:1,components:{"minecraft:block_entity_data":{id:"tremor:node",Held:5}}}}
+wait 8
+screenshot l_falling
+wait 30
+screenshot l_burst
+wait 60
+screenshot l_after
+log --- a node holding 3 despawning on the grass
+cmd summon item 312.5 201 -896.5 {Age:5980s,Item:{id:"tremor:node",count:1,components:{"minecraft:block_entity_data":{id:"tremor:node",Held:3}}}}
+wait 50
+log --- a node holding 2 blown up
+cmd summon item 288.5 201 -896.5 {Item:{id:"tremor:node",count:1,components:{"minecraft:block_entity_data":{id:"tremor:node",Held:2}}}}
+cmd summon tnt 288.5 201 -896.5 {fuse:30}
+wait 70
+screenshot e_after
+cmd tremor despawn all
+log --- the thumper's recipe
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -912.5 0 20
+cmd recipe take @s tremor:thumper
+cmd advancement revoke @s only tremor:recipes/thumper
+cmd clear @s
+wait 10
+cmd give @s tremor:tremor_shard
+wait 10
+screenshot r_toast
+cmd execute if entity @s[advancements={tremor:recipes/thumper=true}]
+log --- a crafter fed the pattern
+cmd gamemode spectator
+cmd setblock 300 201 -908 minecraft:crafter[orientation=north_up]
+cmd item replace block 300 201 -908 container.0 with minecraft:polished_deepslate
+cmd item replace block 300 201 -908 container.1 with minecraft:piston
+cmd item replace block 300 201 -908 container.2 with minecraft:polished_deepslate
+cmd item replace block 300 201 -908 container.3 with minecraft:polished_deepslate
+cmd item replace block 300 201 -908 container.4 with minecraft:copper_ingot
+cmd item replace block 300 201 -908 container.5 with minecraft:polished_deepslate
+cmd item replace block 300 201 -908 container.6 with minecraft:polished_deepslate
+cmd item replace block 300 201 -908 container.7 with minecraft:iron_block
+cmd item replace block 300 201 -908 container.8 with minecraft:polished_deepslate
+cmd setblock 300 201 -907 minecraft:redstone_block
+wait 20
+cmd execute positioned 300.5 201 -909.5 if entity @e[type=item,distance=..3,nbt={Item:{id:"tremor:thumper"}}]
+screenshot c_crafted
+quit

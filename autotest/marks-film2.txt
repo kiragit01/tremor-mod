@@ -1,0 +1,245 @@
+# proto/marks, the second take: the dark (at its final strength), a cache found and emptied plainly with its detour
+# measured (twice), and the careful pull with the autopilot's one slip. Run: gradlew runClientAutotest -Ptremor_autotest_script=marks-film2.txt
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamemode spectator
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+hud off
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 40
+waitchunks
+cmd fill 266 186 -934 334 199 -866 minecraft:stone
+cmd fill 266 200 -934 334 200 -866 minecraft:grass_block
+cmd fill 266 201 -934 334 215 -866 minecraft:air
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 20
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor hollow complication caches off
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication sleepers off
+cmd tremor hollow complication darkness on
+log --- film 2: the dark answers noise
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+every 2 dark_
+wait 60
+screenshot dk_01_quiet
+hold jump 40
+screenshot dk_02_after_jumps
+cmd tremor hollow status
+wait 30
+screenshot dk_03_closing_open
+wait 50
+cmd tremor hollow status
+wait 60
+screenshot dk_04_opened
+every 0 -
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor hollow complication darkness off
+cmd tremor hollow complication caches on
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly list
+log --- film 3, take 1: a cache, plain
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- cache measure: steps to the heart from the start, to the cache, then from the cache to the heart
+cmd tremor hollow walk
+cmd tremor hollow walk cache
+every 2 cache_
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 1000
+wait 10
+screenshot ca_01_cache
+hold attack 30
+wait 10
+screenshot ca_02_broken
+hold forward 6
+wait 20
+screenshot ca_03_taken
+every 0 -
+log --- cache measure: from the cache to the heart
+cmd tremor hollow walk
+cmd tremor hollow status
+cmd tremor belly list
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly list
+log --- film 3, take 2: a cache, plain
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+log --- cache measure: steps to the heart from the start, to the cache, then from the cache to the heart
+cmd tremor hollow walk
+cmd tremor hollow walk cache
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 3
+wait 14
+cmd tremor hollow walk cache 1000
+wait 10
+hold attack 30
+wait 10
+hold forward 6
+wait 20
+log --- cache measure: from the cache to the heart
+cmd tremor hollow walk
+cmd tremor hollow status
+cmd tremor belly list
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly list
+log --- film 4: the careful pull, autopilot, one slip
+cmd clear @s
+cmd effect clear @s
+cmd tremor hollow enter
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow caches careful autopilot
+cmd tremor hollow walk cache 1000
+wait 10
+every 2 pull_
+wait 10
+hold use 300
+wait 30
+screenshot pu_02_out
+every 0 -
+cmd tremor hollow status
+cmd tremor belly list
+cmd tremor hollow caches plain
+cmd tremor hollow leave
+wait 60
+cmd tp @s 300.5 201.0 -899.5 0 10
+wait 30
+cmd tremor hollow complication caches marks
+cmd tremor hollow complication darkness marks
+cmd tremor hollow complication sleepers marks
+quit

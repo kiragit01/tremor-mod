@@ -38,11 +38,16 @@ import tremor.sound.TremorSounds;
  * <p>
  * The way out over the edge of the hollow ({@link TremorBlackoutPayload#white}) is white instead: the player runs into
  * the light with a rush of air ({@link TremorSounds#ESCAPE}) and comes back into the real world as from a bright day.
+ * The climb out of the Depth's cave is the oil closing over the eyes instead ({@link #oil}).
  */
 public final class ClientBlackout {
     private static final BlackoutFade fade = new BlackoutFade();
     /** The blackout is the white of the way out, not black; set by every fade out, kept by the fade back. */
     private static boolean white;
+    /** The oil's colour when the cover is the oil closing over the eyes ({@link TremorBlackoutPayload#colour}); 0: not. */
+    private static int oil;
+    /** The oil's grid: this many rows of cells over the screen's height, square cells. */
+    private static final int OIL_ROWS = 54;
     /**
      * A lift held back while the victor's hill is not drawn yet: its fade (ticks), or -1; and since when. It is let go
      * once the hill shows, or after {@link #HOLD_NANOS} at most.
@@ -62,13 +67,14 @@ public final class ClientBlackout {
                 rush(mc);
             }
             white = payload.white();
+            oil = payload.white() ? 0 : payload.colour();
             heldLift = -1;
         } else if (tremor.client.awakening.ClientEmerge.awaitsHill()) {
             heldLift = payload.fadeTicks(); // lifted once the hill shows ({@link #advance})
             heldSince = System.nanoTime();
             return;
         }
-        fade.set(payload.dark(), payload.fadeTicks());
+        fade.set(payload.dark() ? payload.level() : 0, payload.fadeTicks());
     }
 
     /**
@@ -185,7 +191,34 @@ public final class ClientBlackout {
         return mc.screen instanceof ReceivingLevelScreen;
     }
 
+    /**
+     * The oil closing over the eyes ({@link tremor.core.depth.OilEdge}): hard-edged square cells of the screen, from its
+     * edges in as far as the opacity says, in the oil's colour and a shade lighter here and there, a few cells of its
+     * front catching the light; whole, the screen is the oil.
+     */
+    private static void oil(GuiGraphics graphics, double o) {
+        float cell = graphics.guiHeight() / (float) OIL_ROWS;
+        int cols = (int) Math.ceil(graphics.guiWidth() / cell);
+        double t = net.minecraft.Util.getMillis() / 1000.0;
+        int r = oil >> 16 & 255, g = oil >> 8 & 255, b = oil & 255;
+        int[] tones = {0, 0xFF000000 | oil, 0xFF000000 | Math.min(255, r + 5) << 16 | Math.min(255, g + 5) << 8
+                | Math.min(255, b + 7), 0xFF2B2E3A};
+        for (int x = 0; x < cols; x++) {
+            for (int y = 0; y < OIL_ROWS; y++) {
+                int tone = tremor.core.depth.OilEdge.at(x, y, cols, OIL_ROWS, o, t);
+                if (tone != tremor.core.depth.OilEdge.CLEAR) {
+                    graphics.fill(RenderType.guiOverlay(), Math.round(x * cell), Math.round(y * cell),
+                            Math.round((x + 1) * cell), Math.round((y + 1) * cell), tones[tone]);
+                }
+            }
+        }
+    }
+
     private static void draw(GuiGraphics graphics) {
+        if (oil != 0 && fade.opacity() > 0) {
+            oil(graphics, fade.opacity());
+            return;
+        }
         int alpha = (int) Math.round(fade.opacity() * 255);
         if (alpha > 0) {
             // As vanilla's sleep overlay: no depth test, so it covers whatever was drawn before it.

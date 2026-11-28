@@ -1,0 +1,84 @@
+# proto/resohelm (the owner, 2026-11-22): a small one dies of a blow landing while its heart is open that takes 4 or
+# more (by the blow's weight, not its quickness: a bare hand never kills); and a diamond pickaxe's first stroke on a lit
+# point of the grip must show it cracking. The test bed of lairmend-grip.txt (seed 21; finger 2's lit top point's gash
+# at 652.11 55.23 631.89), the player in survival by the grip, the raid begun.
+#   blows    a bare hand's full blow at a small one's bite: glances off (1); an iron sword's: breaks it (6) (game log:
+#            "a blow of ... at a small one"); k_ that kill, every tick (its blocks cracking as they fly apart)
+#   c_       the lit top point struck twice with a diamond pickaxe, every tick (game log: "cracked 3 of 6" on the server,
+#            "Lair grip: a lit point cracked 3 of 6, drawn at the game's cracking stage ..." on this client)
+# Run plain, and with -Ptremor_shaders=true for Iris, Sodium and the pack:
+#   tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=resohelm-crack.txt -Ptremor_autotest_timeout=1500
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd gamerule keepInventory true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+config client:effects.gripEnding PETRIFY
+cmd gamemode survival
+cmd effect give @s minecraft:resistance infinite 4 true
+cmd effect give @s minecraft:night_vision infinite 0 true
+cmd effect give @s minecraft:saturation infinite 0 true
+cmd attribute @s minecraft:generic.knockback_resistance base set 1
+cmd tremor worldlair go
+wait 40
+cmd tp @s 654.5 52 630.5
+cmd tremor worldlair raid
+waitfor 600 WAVE 1
+log --- blows: a bare hand at a small one's bite, then an iron sword
+cmd item replace entity @s weapon.mainhand with minecraft:air
+waitmini 6 600
+hold attack 1
+wait 30
+cmd item replace entity @s weapon.mainhand with minecraft:iron_sword
+wait 20
+waitmini 6 600
+every 1 k_
+hold attack 1
+wait 12
+every 0 -
+wait 8
+waitfor 900 worldlair: CRACK 1
+cmd kill @e[type=tremor:mini_tremor]
+log --- c: the lit top point struck twice with a diamond pickaxe
+cmd tp @s 654.5 52 630.5
+cmd item replace entity @s weapon.mainhand with minecraft:diamond_pickaxe
+wait 10
+lookat 652.11 55.23 631.89
+wait 4
+hud off
+screenshot c_before
+every 1 c_
+wait 6
+hold attack 1
+wait 30
+hold attack 1
+wait 20
+every 0 -
+cmd tremor worldlair reset
+quit
