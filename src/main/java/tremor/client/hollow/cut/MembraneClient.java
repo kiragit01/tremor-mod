@@ -24,14 +24,13 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.InputEvent;
-import net.neoforged.neoforge.client.event.RenderHighlightEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.RenderHighlightEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import tremor.network.TremorNetwork;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.client.hollow.HollowPulse;
 import tremor.client.render.DeformationRenderer;
@@ -339,7 +338,7 @@ public final class MembraneClient {
     }
 
     private static ResourceLocation texture(String name) {
-        return ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/" + name);
+        return new ResourceLocation(Tremor.MODID, "block/" + name);
     }
 
     public static void accept(TremorMembranePayload p) {
@@ -369,7 +368,7 @@ public final class MembraneClient {
         HitResult hit = mc.hitResult;
         double first = hit == null || hit.getType() == HitResult.Type.MISS ? Double.MAX_VALUE
                 : hit.getLocation().distanceTo(eye);
-        double reach = Math.min(first, player.blockInteractionRange());
+        double reach = Math.min(first, player.getBlockReach());
         Aim best = null;
         for (Shown s : SHOWN.values()) {
             if (s.level != mc.level || s.passable(mc.level.getGameTime())) {
@@ -402,7 +401,10 @@ public final class MembraneClient {
     }
 
     /** The attack key as it is at the end of each tick (let go, the next click is a new blow); none shown out of a world. */
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
             SHOWN.clear();
@@ -433,7 +435,7 @@ public final class MembraneClient {
         LocalPlayer player = mc.player;
         if (event.isAttack() && blowAt < upAt && !player.isSpectator()) {
             blowAt = mc.level.getGameTime();
-            PacketDistributor.sendToServer(new TremorCutPayload(aim.shown.id, aim.u, aim.v));
+            TremorNetwork.sendToServer(new TremorCutPayload(aim.shown.id, aim.u, aim.v));
             player.swing(InteractionHand.MAIN_HAND);
             player.resetAttackStrengthTicker();
         }
@@ -441,7 +443,7 @@ public final class MembraneClient {
 
     /** No outline on a block behind a membrane the crosshair rests on: its flesh is what is there. */
     public static void onHighlight(RenderHighlightEvent.Block event) {
-        if (aim(Minecraft.getInstance(), event.getDeltaTracker().getGameTimeDeltaPartialTick(false)) != null) {
+        if (aim(Minecraft.getInstance(), event.getPartialTick()) != null) {
             event.setCanceled(true);
         }
     }
@@ -450,8 +452,11 @@ public final class MembraneClient {
      * Each tick, after the player has moved: out of any membrane not yet open that they have come into or through,
      * back to the side they came from, their motion into it gone (it does not give). Nothing of this is the server's.
      */
-    public static void onPlayerTickPost(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof LocalPlayer player) || player.isSpectator() || player.noPhysics
+    public static void onPlayerTickPost(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!(event.player instanceof LocalPlayer player) || player.isSpectator() || player.noPhysics
                 || SHOWN.isEmpty()) {
             return;
         }
@@ -485,15 +490,15 @@ public final class MembraneClient {
             return;
         }
         Vec3 cam = event.getCamera().getPosition();
-        double time = level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double time = level.getGameTime() + event.getPartialTick();
         var atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.identity();
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.setIdentity();
         RenderSystem.applyModelViewMatrix();
         // The mod's own buffers, drawn at once while the matrix above stands (as the lair's web is).
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
-        Pen pen = new Pen(buffers.getBuffer(RenderType.solid()), event.getModelViewMatrix(), cam, level,
+        Pen pen = new Pen(buffers.getBuffer(RenderType.solid()), event.getPoseStack().last().pose(), cam, level,
                 new TextureAtlasSprite[] {atlas.getSprite(FLESH), atlas.getSprite(DARK), atlas.getSprite(CREASE),
                         atlas.getSprite(DIM), atlas.getSprite(RAW), atlas.getSprite(LIT)});
         // The smear on the rock round each, whether or not the membrane itself is in sight, with the depth bias the
@@ -529,7 +534,7 @@ public final class MembraneClient {
         buffers.endBatch(RenderType.solid());
         RenderSystem.setShaderFogStart(fogStart);
         RenderSystem.setShaderFogEnd(fogEnd);
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
     }
 
@@ -612,7 +617,7 @@ public final class MembraneClient {
                         int tone = rects[r];
                         TextureAtlasSprite tex = sprites[tone == WallSmear.DARK ? DARKER : tone == WallSmear.LIGHT ? DIMMER : BASE];
                         float u0 = rects[r + 1] / 16f, v0 = rects[r + 2] / 16f, u1 = rects[r + 3] / 16f, v1 = rects[r + 4] / 16f;
-                        float su0 = tex.getU(u0), su1 = tex.getU(u1), sv0 = tex.getV(1 - v0), sv1 = tex.getV(1 - v1);
+                        float su0 = tex.getU(u0 * 16), su1 = tex.getU(u1 * 16), sv0 = tex.getV((1 - v0) * 16), sv1 = tex.getV((1 - v1) * 16);
                         flat(bx, by, bz, a, b, u0 * grown, v0 * grown, su0, sv0, colour, light, d);
                         flat(bx, by, bz, a, b, u1 * grown, v0 * grown, su1, sv0, colour, light, d);
                         flat(bx, by, bz, a, b, u1 * grown, v1 * grown, su1, sv1, colour, light, d);
@@ -629,12 +634,12 @@ public final class MembraneClient {
                             int[] axis = e < 2 ? a : b;
                             int sign = e % 2 == 0 ? -1 : 1;
                             for (int k = 0; k < 8; k++) {
-                                out.addVertex(m, (float) (x + copy.dx() + SKIRT[3 * k] - cam.x),
+                                out.vertex(m, (float) (x + copy.dx() + SKIRT[3 * k] - cam.x),
                                                 (float) (y + copy.dy() + SKIRT[3 * k + 1] - cam.y),
                                                 (float) (z + copy.dz() + SKIRT[3 * k + 2] - cam.z))
-                                        .setColor(colour).setUv(tex.getU(SKIRT_UV[2 * k]), tex.getV(1 - SKIRT_UV[2 * k + 1]))
-                                        .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-                                        .setNormal(sign * axis[0], sign * axis[1], sign * axis[2]);
+                                        .color(colour).uv(tex.getU(SKIRT_UV[2 * k] * 16), tex.getV((1 - SKIRT_UV[2 * k + 1]) * 16))
+                                        .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+                                        .normal(sign * axis[0], sign * axis[1], sign * axis[2]).endVertex();
                             }
                         }
                     }
@@ -647,10 +652,10 @@ public final class MembraneClient {
         /** A corner of a rectangle of the smear: (u, v) blocks along a face's axes from its corner. */
         void flat(double bx, double by, double bz, int[] a, int[] b, float u, float v, float su, float sv, int colour,
                   int light, Direction d) {
-            out.addVertex(m, (float) (bx + a[0] * u + b[0] * v - cam.x), (float) (by + a[1] * u + b[1] * v - cam.y),
+            out.vertex(m, (float) (bx + a[0] * u + b[0] * v - cam.x), (float) (by + a[1] * u + b[1] * v - cam.y),
                             (float) (bz + a[2] * u + b[2] * v - cam.z))
-                    .setColor(colour).setUv(su, sv).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-                    .setNormal(d.getStepX(), d.getStepY(), d.getStepZ());
+                    .color(colour).uv(su, sv).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+                    .normal(d.getStepX(), d.getStepY(), d.getStepZ()).endVertex();
         }
 
         /** The slabs of {@code shown} that are lit by their own light at the full ({@code own}), or the others. */
@@ -787,7 +792,7 @@ public final class MembraneClient {
                 tv = keep;
             }
             TextureAtlasSprite tex = sprites[sprite];
-            float su = tex.getU((tu + 0.5f) / 16), sv = tex.getV(1 - (tv + 0.5f) / 16);
+            float su = tex.getU(tu + 0.5f), sv = tex.getV(16 - (tv + 0.5f));
             float lo = s.lo[i], hi = s.hi[i];
             // toward +through and -through
             quad(u, v, hi, u + 1, v, hi, u + 1, v + 1, hi, u, v + 1, hi, 0, su, sv, tone, light);
@@ -846,10 +851,10 @@ public final class MembraneClient {
                     float nz) {
             double along = u / Membrane.PIXELS, across = 0.5 + through / Membrane.PIXELS;
             double x = s.corner.getX() + (s.alongX ? along : across), z = s.corner.getZ() + (s.alongX ? across : along);
-            out.addVertex(m, (float) (x - cam.x), (float) (s.corner.getY() + v / Membrane.PIXELS - cam.y),
+            out.vertex(m, (float) (x - cam.x), (float) (s.corner.getY() + v / Membrane.PIXELS - cam.y),
                             (float) (z - cam.z))
-                    .setColor(colour).setUv(su, sv).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light)
-                    .setNormal(nx, ny, nz);
+                    .color(colour).uv(su, sv).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
+                    .normal(nx, ny, nz).endVertex();
         }
     }
 }

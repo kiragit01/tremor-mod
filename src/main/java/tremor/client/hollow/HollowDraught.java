@@ -14,7 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraftforge.event.TickEvent;
 import tremor.network.TremorHollowDraughtPayload;
 import tremor.network.TremorHollowStatePayload;
 import tremor.sound.TremorSounds;
@@ -50,7 +50,10 @@ public final class HollowDraught {
         cells = payload.cells();
     }
 
-    public static void onClientTick(ClientTickEvent.Post tick) {
+    public static void onClientTick(TickEvent.ClientTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         LocalPlayer player = mc.player;
@@ -118,7 +121,7 @@ public final class HollowDraught {
             super(level, x, y, z);
             setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager()
                     .getTexture(TextureAtlas.LOCATION_PARTICLES))
-                    .getSprite(ResourceLocation.withDefaultNamespace("generic_0")));
+                    .getSprite(new ResourceLocation("generic_0")));
             this.path = path;
             this.height = y - path.get(0).getY();
             lifetime = 400;

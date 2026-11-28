@@ -23,9 +23,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.client.render.DeformationRenderer;
 import tremor.core.shape.SwallowBlots;
@@ -119,18 +119,18 @@ public final class PartsRenderer {
             return;
         }
         long began = System.nanoTime();
-        double now = tick + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = tick + event.getPartialTick();
         var atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
         for (int i = 0; i < Poses.TEXTURES.length; i++) {
-            sprites[i] = atlas.getSprite(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/" + Poses.TEXTURES[i]));
+            sprites[i] = atlas.getSprite(new ResourceLocation(Tremor.MODID, "block/" + Poses.TEXTURES[i]));
         }
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = level.getShade(d, true);
         }
         float fogStart = RenderSystem.getShaderFogStart(), fogEnd = RenderSystem.getShaderFogEnd();
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.set(event.getModelViewMatrix());
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.last().pose().set(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         RenderSystem.enablePolygonOffset();
@@ -159,7 +159,7 @@ public final class PartsRenderer {
         RenderSystem.setShaderFogEnd(fogEnd);
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
         long spent = System.nanoTime() - began;
         logNanos += spent;
@@ -381,8 +381,8 @@ public final class PartsRenderer {
                 float az = (float) (axis == 2 ? z[0] : z[j]);
                 float bx = (float) (axis == 0 ? x[1] : x[i]), by = (float) (axis == 1 ? y[1] : axis == 0 ? y[i] : y[j]);
                 float bz = (float) (axis == 2 ? z[1] : z[j]);
-                lines.addVertex(ax, ay, az).setColor(0, 0, 0, 102).setNormal(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
-                lines.addVertex(bx, by, bz).setColor(0, 0, 0, 102).setNormal(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
+                lines.vertex(ax, ay, az).color(0, 0, 0, 102).normal(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0).endVertex();
+                lines.vertex(bx, by, bz).color(0, 0, 0, 102).normal(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0).endVertex();
             }
         }
         buffers.endBatch(RenderType.lines());
@@ -485,14 +485,14 @@ public final class PartsRenderer {
                 for (int j = 0; j < 4; j++) {
                     // Corners in order: (u0, v0), (u1, v0), (u1, v1), (u0, v1).
                     float u = (j == 1 || j == 2 ? u1 : u0) / 16f, v = (j >= 2 ? v1 : v0) / 16f;
-                    vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h, grown, colour, sprite.getU(u), sprite.getV(v), light,
+                    vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h, grown, colour, sprite.getU(u * 16), sprite.getV(v * 16), light,
                             nx, ny, nz);
                 }
                 if (tile.twoSided) {
                     for (int j = 3; j >= 0; j--) {
                         float u = (j == 1 || j == 2 ? u1 : u0) / 16f, v = (j >= 2 ? v1 : v0) / 16f;
-                        vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h - 2 * lift, grown, colour, sprite.getU(u),
-                                sprite.getV(v), light, -nx, -ny, -nz);
+                        vertex(out, ox, oy, oz, a, b, nx, ny, nz, u, v, h - 2 * lift, grown, colour, sprite.getU(u * 16),
+                                sprite.getV(v * 16), light, -nx, -ny, -nz);
                     }
                 }
                 quads += tile.twoSided ? 2 : 1;
@@ -528,7 +528,7 @@ public final class PartsRenderer {
                 int facing = SurfacePath.side(sx, sy, sz);
                 TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
                 int colour = tone(Poses.TONE[look] * (Poses.SPRITE[look] < 0 ? 0.85f * shade[facing] : 0.5f + 0.35f * shade[facing]));
-                float tu = sprite.getU((u + 0.5f) / 16), tv = sprite.getV((v + 0.5f) / 16);
+                float tu = sprite.getU(u + 0.5f), tv = sprite.getV(v + 0.5f);
                 float hi = top / 16f + lift, lo = down >= 0.002f ? -down : low / 16f + (low == 0 && !tile.free ? 0 : lift);
                 float p0 = eu != 0 ? (eu > 0 ? u + 1 : u) / 16f : u / 16f, p1 = eu != 0 ? p0 : (u + 1) / 16f;
                 float q0 = ev != 0 ? (ev > 0 ? v + 1 : v) / 16f : v / 16f, q1 = ev != 0 ? q0 : (v + 1) / 16f;
@@ -555,7 +555,7 @@ public final class PartsRenderer {
             y = (y - 0.5 * (a[1] + b[1]) + 0.5 * ny) * grown + 0.5 * (a[1] + b[1]) - 0.5 * ny;
             z = (z - 0.5 * (a[2] + b[2]) + 0.5 * nz) * grown + 0.5 * (a[2] + b[2]) - 0.5 * nz;
         }
-        out.addVertex((float) (ox + x), (float) (oy + y), (float) (oz + z), colour, tu, tv, OverlayTexture.NO_OVERLAY, light,
+        put(out, (float) (ox + x), (float) (oy + y), (float) (oz + z), colour, tu, tv, OverlayTexture.NO_OVERLAY, light,
                 fx, fy, fz);
     }
 
@@ -582,5 +582,12 @@ public final class PartsRenderer {
 
     private static double sq(double d) {
         return d * d;
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

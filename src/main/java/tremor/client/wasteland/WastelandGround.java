@@ -4,9 +4,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.Input;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
+import net.minecraftforge.event.TickEvent;
 import tremor.core.shape.FrontField;
 import tremor.core.shape.FrontTrajectory;
 import tremor.network.TremorWastelandPayload;
@@ -178,8 +178,11 @@ public final class WastelandGround {
      * the petals in the air live out their time. While sinking, the player is pulled down, the pull eased in so that
      * nothing jerks.
      */
-    public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
-        if (!(event.getEntity() instanceof LocalPlayer player) || player.level().dimension() != Wasteland.KEY) {
+    public static void onPlayerTickPre(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) {
+            return;
+        }
+        if (!(event.player instanceof LocalPlayer player) || player.level().dimension() != Wasteland.KEY) {
             return;
         }
         if (state.phase() != TremorWastelandPayload.CALM && calmLeft > 0) {

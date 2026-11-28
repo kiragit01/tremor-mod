@@ -9,9 +9,9 @@ import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.client.render.ShaderPack;
 import tremor.network.TremorWastelandPayload;
 import tremor.wasteland.Wasteland;
@@ -81,6 +81,8 @@ public final class AbyssLight {
     /** Under a shader pack, the haze the terrain was drawn with this frame, for the light drawn after the pack's frame. */
     private static float hazeStart, hazeEnd;
     private static FogShape hazeShape = FogShape.SPHERE;
+    /** The camera's turn this frame, as the weather was drawn with it (1.20.1 hands the last stage another matrix). */
+    private static final org.joml.Matrix4f camera = new org.joml.Matrix4f();
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
         // Under a shader pack the light went through the pack's lightning program and then its bloom and smoothing,
@@ -92,12 +94,13 @@ public final class AbyssLight {
             hazeStart = RenderSystem.getShaderFogStart();
             hazeEnd = RenderSystem.getShaderFogEnd();
             hazeShape = RenderSystem.getShaderFogShape();
+            camera.set(event.getPoseStack().last().pose());
             return;
         }
         if (event.getStage() != (pack ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_WEATHER)) {
             return;
         }
-        double age = age(event.getPartialTick().getGameTimeDeltaPartialTick(false));
+        double age = age(event.getPartialTick());
         if (!(age > 0)) {
             return;
         }
@@ -134,9 +137,9 @@ public final class AbyssLight {
         // The camera's turn goes to the shader, the vertices stay in world axes about the camera: the haze measures
         // its cylinder from those, and with the turn baked into the vertices it was measured along the view, so the
         // pillar faded and brightened in other places as the head went up and down.
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.set(event.getModelViewMatrix());
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.last().pose().set(pack ? camera : event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         // The mod's own buffers, drawn at once, while the haze is pushed out: the game's own Iris holds back to the next
         // frame's time (its shaders on or off), when the haze is as it was and the camera has moved on.
@@ -152,14 +155,14 @@ public final class AbyssLight {
                 float a0 = (float) (alpha * fade(f0)), a1 = (float) (alpha * fade(f1));
                 float x0 = (float) x - rx * w, z0 = (float) z - rz * w, x1 = (float) x + rx * w, z1 = (float) z + rz * w;
                 // Both windings: whichever faces the camera is drawn, the other is culled.
-                out.addVertex(x0, y0, z0).setColor(RED, GREEN, BLUE, a0);
-                out.addVertex(x1, y0, z1).setColor(RED, GREEN, BLUE, a0);
-                out.addVertex(x1, y1, z1).setColor(RED, GREEN, BLUE, a1);
-                out.addVertex(x0, y1, z0).setColor(RED, GREEN, BLUE, a1);
-                out.addVertex(x0, y1, z0).setColor(RED, GREEN, BLUE, a1);
-                out.addVertex(x1, y1, z1).setColor(RED, GREEN, BLUE, a1);
-                out.addVertex(x1, y0, z1).setColor(RED, GREEN, BLUE, a0);
-                out.addVertex(x0, y0, z0).setColor(RED, GREEN, BLUE, a0);
+                out.vertex(x0, y0, z0).color(RED, GREEN, BLUE, a0).endVertex();
+                out.vertex(x1, y0, z1).color(RED, GREEN, BLUE, a0).endVertex();
+                out.vertex(x1, y1, z1).color(RED, GREEN, BLUE, a1).endVertex();
+                out.vertex(x0, y1, z0).color(RED, GREEN, BLUE, a1).endVertex();
+                out.vertex(x0, y1, z0).color(RED, GREEN, BLUE, a1).endVertex();
+                out.vertex(x1, y1, z1).color(RED, GREEN, BLUE, a1).endVertex();
+                out.vertex(x1, y0, z1).color(RED, GREEN, BLUE, a0).endVertex();
+                out.vertex(x0, y0, z0).color(RED, GREEN, BLUE, a0).endVertex();
             }
         }
         buffers.endBatch(RenderType.lightning());
@@ -169,7 +172,7 @@ public final class AbyssLight {
         if (pack) {
             RenderSystem.restoreProjectionMatrix();
         }
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
     }
 
@@ -206,7 +209,10 @@ public final class AbyssLight {
      * Now and then a soft mote rising slowly from the pillar's foot; nothing bright at the surface. Petals drifting in
      * on a slow air toward the light and down into the abyss.
      */
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         double age = age(0);
         if (!(age > GROW_SECONDS) || mc.player == null || mc.isPaused()) {

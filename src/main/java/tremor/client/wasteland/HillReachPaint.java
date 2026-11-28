@@ -8,9 +8,7 @@ import java.util.concurrent.CompletableFuture;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
@@ -30,9 +28,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.client.render.DeformationRenderer;
 import tremor.core.shape.HillReach;
@@ -53,9 +51,9 @@ import tremor.core.shape.WaveHills;
 public final class HillReachPaint {
     /** The tones' textures: the oil, the soaked ground, the soaked ground drying ({@link HillReach#OIL} and on). */
     private static final ResourceLocation[] TONES = {
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still"),
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/wasteland_ground_soaked"),
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/wasteland_ground_soaked_dry")};
+            new ResourceLocation(Tremor.MODID, "block/oil_still"),
+            new ResourceLocation(Tremor.MODID, "block/wasteland_ground_soaked"),
+            new ResourceLocation(Tremor.MODID, "block/wasteland_ground_soaked_dry")};
     /** A stain farther than this from the camera is not drawn (blocks): the hills ahead read from well off. */
     private static final double FAR = 96;
     /** Ground a copy lifts higher than this is a hill's body, its own look: the stain is left off it (blocks). */
@@ -130,7 +128,7 @@ public final class HillReachPaint {
     private static final Map<Key, Stain> STAINS = new HashMap<>();
     private static final int[] rows = new int[16], out = new int[4 * 256];
     private static final float[] shade = new float[6];
-    private static ByteBufferBuilder building;
+    private static BufferBuilder building;
     private static int frame;
     private static long logNanos, logMost, logKept, logFoot, logFrames, logBuilds;
 
@@ -206,8 +204,8 @@ public final class HillReachPaint {
         if (nearest != null) {
             build(nearest, step(shares.get(drawn.indexOf(nearest))), sprites);
         }
-        int kept = drawKept(drawn, event.getModelViewMatrix(), cam);
-        int foot = drawFoot(drawn, event.getModelViewMatrix(), cam, sprites);
+        int kept = drawKept(drawn, event.getPoseStack().last().pose(), cam);
+        int foot = drawFoot(drawn, event.getPoseStack().last().pose(), cam, sprites);
         STAINS.values().removeIf(s -> (frame - s.seen > 200 || s.level != mc.level) && close(s));
         long spent = System.nanoTime() - began;
         if (!drawn.isEmpty()) {
@@ -363,15 +361,16 @@ public final class HillReachPaint {
     /** Builds the stain's buffer at {@code step} of its spreading, in its own origin's blocks. */
     private static void build(Stain s, int step, TextureAtlasSprite[] sprites) {
         if (building == null) {
-            building = new ByteBufferBuilder(1 << 18);
+            building = new BufferBuilder(1 << 18);
         }
-        BufferBuilder buffer = new BufferBuilder(building, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+        BufferBuilder buffer = building;
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
         s.quads = 0;
         for (Face f : s.faces) {
             runs(f, step);
             s.quads += emit(buffer, null, f, f.x - s.ox, f.y - s.oy, f.z - s.oz, LIFT, sprites, null);
         }
-        MeshData mesh = buffer.build();
+        BufferBuilder.RenderedBuffer mesh = buffer.endOrDiscardIfEmpty();
         if (mesh == null) {
             s.close();
         } else {
@@ -417,9 +416,9 @@ public final class HillReachPaint {
      * on the copies, moved and grown as each copy is (the kept stain under them is hidden by them); quads drawn.
      */
     private static int drawFoot(List<Stain> drawn, Matrix4f view, Vec3 cam, TextureAtlasSprite[] sprites) {
-        Matrix4fStack stack = RenderSystem.getModelViewStack();
-        stack.pushMatrix();
-        stack.identity();
+        PoseStack stack = RenderSystem.getModelViewStack();
+        stack.pushPose();
+        stack.setIdentity();
         RenderSystem.applyModelViewMatrix();
         // The mod's own buffers, drawn at once while the matrix above stands (as the belly's stain).
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
@@ -445,7 +444,7 @@ public final class HillReachPaint {
         buffers.endBatch(RenderType.solid());
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
-        stack.popMatrix();
+        stack.popPose();
         RenderSystem.applyModelViewMatrix();
         return quads;
     }
@@ -485,12 +484,12 @@ public final class HillReachPaint {
                     float px = ox + 0.5f + (o[0] + a[0] * sa + b[0] * sb - 0.5f) * grown + nx * lift;
                     float py = oy + 0.5f + (o[1] + a[1] * sa + b[1] * sb - drop - 0.5f) * grown + ny * lift;
                     float pz = oz + 0.5f + (o[2] + a[2] * sa + b[2] * sb - 0.5f) * grown + nz * lift;
-                    float u = sprite.getU(ca), v = sprite.getV(1 - cb);
+                    float u = sprite.getU(ca * 16), v = sprite.getV((1 - cb) * 16);
                     if (m == null) {
-                        to.addVertex(px, py, pz, colour, u, v, OverlayTexture.NO_OVERLAY, f.light, nx, ny, nz);
+                        put(to, px, py, pz, colour, u, v, OverlayTexture.NO_OVERLAY, f.light, nx, ny, nz);
                     } else {
-                        to.addVertex(m, px, py, pz).setColor(colour).setUv(u, v).setOverlay(OverlayTexture.NO_OVERLAY)
-                                .setLight(f.light).setNormal(nx, ny, nz);
+                        to.vertex(m, px, py, pz).color(colour).uv(u, v).overlayCoords(OverlayTexture.NO_OVERLAY)
+                                .uv2(f.light).normal(nx, ny, nz).endVertex();
                     }
                 }
                 quads++;
@@ -513,5 +512,12 @@ public final class HillReachPaint {
             }
         }
         return Double.NaN;
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

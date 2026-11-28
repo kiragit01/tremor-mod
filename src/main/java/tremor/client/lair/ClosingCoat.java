@@ -68,7 +68,9 @@ final class ClosingCoat {
      * cell's under {@code pose}; -1 if too little to tell.
      */
     private static int from(Display.BlockDisplay shown, PoseStack pose, Vec3 cam) {
-        Vector3f mid = pose.last().pose().transformPosition(0.5f, 0.5f, 0.5f, new Vector3f());
+        // 1.20.1's pose holds the camera's turn (1.21.1's model-view held it): back to the world's axes.
+        Vector3f mid = pose.last().pose().transformPosition(0.5f, 0.5f, 0.5f, new Vector3f())
+                .mul(com.mojang.blaze3d.systems.RenderSystem.getInverseViewRotationMatrix());
         double dx = mid.x - (shown.getBlockX() + 0.5 - cam.x), dy = mid.y - (shown.getBlockY() + 0.5 - cam.y);
         double dz = mid.z - (shown.getBlockZ() + 0.5 - cam.z);
         double ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz), most = Math.max(ax, Math.max(ay, az));

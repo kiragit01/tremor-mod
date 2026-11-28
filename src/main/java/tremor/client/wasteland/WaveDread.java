@@ -6,8 +6,8 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.material.FogType;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import tremor.block.TremorBlocks;
 import tremor.core.shape.FrontField;
 import tremor.network.TremorWastelandPayload;
@@ -166,7 +166,10 @@ public final class WaveDread {
     }
 
     /** The air streaming past the way the wave goes, and the ground thrown up along its foot. */
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (!active() || mc.player == null || mc.isPaused() || field == null) {
             return;

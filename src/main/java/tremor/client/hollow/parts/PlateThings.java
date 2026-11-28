@@ -93,39 +93,54 @@ final class PlateThings {
     /** Passes vertices on all but black: a thing's dark shape. */
     private record Dark(com.mojang.blaze3d.vertex.VertexConsumer to) implements com.mojang.blaze3d.vertex.VertexConsumer {
         @Override
-        public com.mojang.blaze3d.vertex.VertexConsumer addVertex(float x, float y, float z) {
-            to.addVertex(x, y, z);
+        public com.mojang.blaze3d.vertex.VertexConsumer vertex(double x, double y, double z) {
+            to.vertex(x, y, z);
             return this;
         }
 
         @Override
-        public com.mojang.blaze3d.vertex.VertexConsumer setColor(int r, int g, int b, int a) {
-            to.setColor(r / 9, g / 12, b / 12, a);
+        public com.mojang.blaze3d.vertex.VertexConsumer color(int r, int g, int b, int a) {
+            to.color(r / 9, g / 12, b / 12, a);
             return this;
         }
 
         @Override
-        public com.mojang.blaze3d.vertex.VertexConsumer setUv(float u, float v) {
-            to.setUv(u, v);
+        public com.mojang.blaze3d.vertex.VertexConsumer uv(float u, float v) {
+            to.uv(u, v);
             return this;
         }
 
         @Override
-        public com.mojang.blaze3d.vertex.VertexConsumer setUv1(int u, int v) {
-            to.setUv1(u, v);
+        public com.mojang.blaze3d.vertex.VertexConsumer overlayCoords(int u, int v) {
+            to.overlayCoords(u, v);
             return this;
         }
 
         @Override
-        public com.mojang.blaze3d.vertex.VertexConsumer setUv2(int u, int v) {
-            to.setUv2(u, v);
+        public com.mojang.blaze3d.vertex.VertexConsumer uv2(int u, int v) {
+            to.uv2(u, v);
             return this;
         }
 
         @Override
-        public com.mojang.blaze3d.vertex.VertexConsumer setNormal(float x, float y, float z) {
-            to.setNormal(x, y, z);
+        public com.mojang.blaze3d.vertex.VertexConsumer normal(float x, float y, float z) {
+            to.normal(x, y, z);
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+            to.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+            to.defaultColor(r / 9, g / 12, b / 12, a);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            to.unsetDefaultColor();
         }
     }
 

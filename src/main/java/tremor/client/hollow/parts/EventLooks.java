@@ -24,7 +24,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.client.model.data.ModelData;
 import org.joml.Quaternionf;
 import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
@@ -356,7 +356,7 @@ final class EventLooks {
             float tone = glow ? 1 : f == 6 ? 1 : 0.55f + 0.45f * shade[f];
             for (BakedQuad quad : model.getQuads(state, f < 6 ? Direction.from3DDataValue(f) : null, RANDOM, ModelData.EMPTY,
                     RenderType.solid())) {
-                out.putBulkData(last, quad, tone, tone, tone, 1, glow ? LightTexture.FULL_BRIGHT : light, OverlayTexture.NO_OVERLAY);
+                out.putBulkData(last, quad, tone, tone, tone, glow ? LightTexture.FULL_BRIGHT : light, OverlayTexture.NO_OVERLAY);
                 quads++;
             }
         }

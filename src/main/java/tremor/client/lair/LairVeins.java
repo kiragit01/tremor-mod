@@ -10,9 +10,7 @@ import java.util.concurrent.CompletableFuture;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.ByteBufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -39,10 +37,9 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
 import org.lwjgl.opengl.GL11;
 import tremor.Tremor;
 import tremor.block.LairHeartBlock;
@@ -70,9 +67,9 @@ import tremor.client.hollow.VeinWeb;
  * clock: the node in a clump of flesh, swelling with each beat. Render thread.
  */
 public final class LairVeins {
-    private static final ResourceLocation FLESH = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein"),
-            DIM = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_dim"),
-            LIT = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_lit");
+    private static final ResourceLocation FLESH = new ResourceLocation(Tremor.MODID, "block/lair_vein"),
+            DIM = new ResourceLocation(Tremor.MODID, "block/lair_vein_dim"),
+            LIT = new ResourceLocation(Tremor.MODID, "block/lair_vein_lit");
     /** The pulse runs out along the veins this fast (blocks a second). */
     public static final double SPEED = 8;
     /** A beat's light, its head and its tail, is this long (blocks). */
@@ -131,7 +128,7 @@ public final class LairVeins {
     /** Whether the faces on the ground's copies are drawn from the cells this frame, each under its own matrix. */
     private static boolean moving;
     /** Where the cells are built, and the flesh's sprite they were built in (another after a resource reload). */
-    private static ByteBufferBuilder building;
+    private static BufferBuilder building;
     private static TextureAtlasSprite builtWith;
     /** A cell is built once the camera is this much farther than {@link #REST_FAR} from it (blocks): before it shows. */
     private static final double BUILD_AHEAD = 12;
@@ -236,7 +233,7 @@ public final class LairVeins {
             return;
         }
         frame++;
-        double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = mc.level.getGameTime() + event.getPartialTick();
         var atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
         TextureAtlasSprite flesh = atlas.getSprite(FLESH), dim = atlas.getSprite(DIM), lit = atlas.getSprite(LIT);
         if (flesh != builtWith) { // the atlas made anew: every cell built again in its pixels
@@ -260,13 +257,13 @@ public final class LairVeins {
         look = event.getCamera().getLookVector();
         Frustum frustum = event.getFrustum();
         // The web drawn as it is under the frame's matrix; the hearts below under their own (as the lair's stain is).
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.set(event.getModelViewMatrix());
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.last().pose().set(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         // The mod's own buffers, drawn at once while the matrix above stands (as the lair's stain is, and why).
         MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
-        Matrix4f m = event.getModelViewMatrix();
+        Matrix4f m = event.getPoseStack().last().pose();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         long began = System.nanoTime(), collections = collections();
@@ -313,7 +310,7 @@ public final class LairVeins {
         drawKept(m, cam);
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
-        view.identity();
+        view.setIdentity();
         RenderSystem.applyModelViewMatrix();
         out = buffers.getBuffer(RenderType.solid());
         for (WorldLairClient.Known known : WorldLairClient.KNOWN.values()) {
@@ -324,7 +321,7 @@ public final class LairVeins {
         }
         buffers.endBatch(RenderType.solid());
         LairGrip.drawCracking(); // over the grip just drawn
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
         if (!whole) {
             buildNearest(mc.level, cam, flesh, pos);
@@ -561,7 +558,7 @@ public final class LairVeins {
             return Double.NaN;
         }
         for (net.minecraft.world.entity.player.Player p : mc.level.players()) {
-            boolean has = p == mc.player ? p.getInventory().contains(s -> s.is(TremorBlocks.NODE_ITEM.get()))
+            boolean has = p == mc.player ? p.getInventory().hasAnyMatching(s -> s.is(TremorBlocks.NODE_ITEM.get()))
                     : p.getMainHandItem().is(TremorBlocks.NODE_ITEM.get()) || p.getOffhandItem().is(TremorBlocks.NODE_ITEM.get());
             double d = has ? mesh.mouth.at(p.getX() - known.x, Math.floor(p.getY()) - known.y + 0.5, p.getZ() - known.z)
                     : Double.NaN;
@@ -658,8 +655,7 @@ public final class LairVeins {
                 if (cell.known != at) {
                     at = cell.known;
                     lair.set(view).translate((float) (at.x - cam.x), (float) (at.y - cam.y), (float) (at.z - cam.z));
-                    shader.setDefaultUniforms(VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix(),
-                            Minecraft.getInstance().getWindow());
+                    LairType.setDefaultUniforms(shader, VertexFormat.Mode.QUADS, lair, RenderSystem.getProjectionMatrix());
                     shader.apply();
                 }
                 cell.gpu.bind();
@@ -732,9 +728,10 @@ public final class LairVeins {
             return;
         }
         if (building == null) {
-            building = new ByteBufferBuilder(1 << 18);
+            building = new BufferBuilder(1 << 18);
         }
-        BufferBuilder buffer = new BufferBuilder(building, VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
+        BufferBuilder buffer = building;
+        buffer.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.BLOCK);
         List<VeinMesh.Face> faces = nearest.faces;
         int n = faces.size(), quads = 0;
         for (VeinMesh.Face face : faces) {
@@ -750,7 +747,7 @@ public final class LairVeins {
             quads += rest(buffer, faces.get(i), faces.get(i).restRim, RIM, flesh);
         }
         nearest.rim[n] = quads;
-        MeshData mesh = buffer.build();
+        BufferBuilder.RenderedBuffer mesh = buffer.endOrDiscardIfEmpty();
         if (mesh == null && nearest.gpu != null) {
             nearest.gpu.close();
             nearest.gpu = null;
@@ -852,7 +849,7 @@ public final class LairVeins {
             double x = 0.5 + (o[0] + a[0] * pu + b[0] * pv - 0.5) * grown + nx * off;
             double y = 0.5 + (o[1] + a[1] * pu + b[1] * pv - 0.5) * grown + ny * off;
             double z = 0.5 + (o[2] + a[2] * pu + b[2] * pv - 0.5) * grown + nz * off;
-            out.addVertex((float) (ox + x), (float) (oy + y), (float) (oz + z), colour, sprite.getU(u), sprite.getV(v),
+            put(out, (float) (ox + x), (float) (oy + y), (float) (oz + z), colour, sprite.getU(u * 16), sprite.getV(v * 16),
                     OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
         }
     }
@@ -882,9 +879,9 @@ public final class LairVeins {
                 int colour = 0xFF000000 | g << 16 | g << 8 | g;
                 double bx = ox + copy.dx(), by = oy + copy.dy(), bz = oz + copy.dz();
                 for (int k = 0; k < 8; k++) {
-                    out.addVertex((float) (bx + SKIRT[3 * k]), (float) (by + SKIRT[3 * k + 1]),
-                            (float) (bz + SKIRT[3 * k + 2]), colour, sprite.getU(SKIRT_UV[2 * k]),
-                            sprite.getV(SKIRT_UV[2 * k + 1]), OverlayTexture.NO_OVERLAY, light, sign * axis[0],
+                    put(out, (float) (bx + SKIRT[3 * k]), (float) (by + SKIRT[3 * k + 1]),
+                            (float) (bz + SKIRT[3 * k + 2]), colour, sprite.getU(SKIRT_UV[2 * k] * 16),
+                            sprite.getV(SKIRT_UV[2 * k + 1] * 16), OverlayTexture.NO_OVERLAY, light, sign * axis[0],
                             sign * axis[1], sign * axis[2]);
                 }
                 quads += 2;
@@ -953,10 +950,10 @@ public final class LairVeins {
         int colour = 0xFF000000 | g << 16 | g << 8 | g;
         for (int j = 0; j < 4; j++) {
             float u = (j == 1 || j == 2 ? r[i + 2] : r[i]) / 16f, v = (j >= 2 ? r[i + 3] : r[i + 1]) / 16f;
-            out.addVertex(pose, o[0] + a[0] * u + b[0] * v + nx * lift, o[1] + a[1] * u + b[1] * v + ny * lift,
+            out.vertex(pose.pose(), o[0] + a[0] * u + b[0] * v + nx * lift, o[1] + a[1] * u + b[1] * v + ny * lift,
                             o[2] + a[2] * u + b[2] * v + nz * lift)
-                    .setColor(colour).setUv(sprite.getU(u), sprite.getV(v)).setOverlay(OverlayTexture.NO_OVERLAY)
-                    .setLight(light).setNormal(pose, nx, ny, nz);
+                    .color(colour).uv(sprite.getU(u * 16), sprite.getV(v * 16)).overlayCoords(OverlayTexture.NO_OVERLAY)
+                    .uv2(light).normal(pose.normal(), nx, ny, nz).endVertex();
         }
     }
 
@@ -1056,7 +1053,8 @@ public final class LairVeins {
         boolean twice = known.period >= 24;
         var dispatcher = Minecraft.getInstance().getBlockRenderer();
         PoseStack pose = new PoseStack();
-        pose.mulPose(m);
+        pose.mulPoseMatrix(m);
+        pose.last().normal().mul(new org.joml.Matrix3f(m)); // 1.21.1's mulPose turns the normals by m (a turn) too
         double[] sag = LairGrip.sag(known, now); // toward the gaps the grip's broken fingers left
         pose.translate(pos.getX() + 0.5 - cam.x + sag[0], pos.getY() - cam.y + sag[1], pos.getZ() + 0.5 - cam.z + sag[2]);
         pose.mulPose(Axis.YP.rotation((known.seed & 255) / 255f * 6.283f)); // each lair's turned its own way
@@ -1093,8 +1091,15 @@ public final class LairVeins {
             float tone = d == null ? 1 : shade[f];
             random.setSeed(42);
             for (var quad : model.getQuads(state, d, random, ModelData.EMPTY, RenderType.solid())) {
-                out.putBulkData(pose, quad, tone, tone, tone, 1, light, OverlayTexture.NO_OVERLAY);
+                out.putBulkData(pose, quad, tone, tone, tone, light, OverlayTexture.NO_OVERLAY);
             }
         }
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

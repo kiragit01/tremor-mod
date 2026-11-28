@@ -21,9 +21,9 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.core.path.PathMap;
 import tremor.core.shape.HollowField;
@@ -44,7 +44,7 @@ import java.util.List;
  * with the hollow's ground ({@link HollowGround#lastFrame}). Off with {@code hollowSigns} off. Render thread only.
  */
 public final class HollowPulseFloor {
-    private static final ResourceLocation HEART = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/heart_node");
+    private static final ResourceLocation HEART = new ResourceLocation(Tremor.MODID, "block/heart_node");
     /** The tail of a band (blocks behind its front), at most, and as a share of the way between two beats of a heart. */
     static final double TAIL_MOST = 3.5, TAIL_SHARE = 0.55;
     /** The front is ragged by this much (blocks), either way, texel by texel. */
@@ -125,7 +125,10 @@ public final class HollowPulseFloor {
     }
 
     /** Looks for the floor near the player now and then. */
-    public static void onClientTick(ClientTickEvent.Post tick) {
+    public static void onClientTick(TickEvent.ClientTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         LocalPlayer player = mc.player;
@@ -233,7 +236,7 @@ public final class HollowPulseFloor {
         }
         long started = System.nanoTime();
         budget = NEW_FACES;
-        double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = mc.level.getGameTime() + event.getPartialTick();
         List<Band> bands = bands(state, now, mc.player.position());
         if (bands.isEmpty()) {
             warm();
@@ -254,10 +257,10 @@ public final class HollowPulseFloor {
         RenderSystem.setShaderFogEnd(fogEnd * LIGHT_REACH);
         // Past nine tenths of the way to its end the fog is all but black (a smoothstep): nothing there is painted.
         double shown = fogEnd * LIGHT_REACH * 0.92 + 0.9, shownSq = shown * shown;
-        Matrix4fStack view = RenderSystem.getModelViewStack();
+        PoseStack view = RenderSystem.getModelViewStack();
         // The view's turn done by the shader, not vertex by vertex here.
-        view.pushMatrix();
-        view.set(event.getModelViewMatrix());
+        view.pushPose();
+        view.last().pose().set(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         MultiBufferSource.BufferSource buffers = tremor.client.render.DeformationRenderer.buffers();
         VertexConsumer out = buffers.getBuffer(RenderType.solid());
@@ -292,7 +295,7 @@ public final class HollowPulseFloor {
         buffers.endBatch(RenderType.solid());
         RenderSystem.setShaderFogStart(fogStart);
         RenderSystem.setShaderFogEnd(fogEnd);
-        view.popMatrix();
+        view.popPose();
         warm();
         RenderSystem.applyModelViewMatrix();
         long spent = System.nanoTime() - started;
@@ -500,7 +503,7 @@ public final class HollowPulseFloor {
         double h = field == null ? 0 : field.at(bx + 0.5, by + 0.5, bz + 0.5);
         float lift = (float) h + LIFT * Math.max(1f, (float) Math.sqrt(ox * ox + oy * oy + oz * oz) / LIFT_DISTANCE);
         float nx = d.getStepX(), ny = d.getStepY(), nz = d.getStepZ();
-        float cu = sprite.getU(CORE_U), cv = sprite.getV(CORE_V);
+        float cu = sprite.getU(CORE_U * 16), cv = sprite.getV(CORE_V * 16);
         for (int level = 0; level < COLOURS.length; level++) {
             int colour = ARGB[level];
             int count = SwallowBlots.rects(rows[level], 0, rects);
@@ -511,7 +514,7 @@ public final class HollowPulseFloor {
                     float px = o[0] + a[0] * ca + b[0] * cb + nx * lift, py = o[1] + a[1] * ca + b[1] * cb + ny * lift;
                     float pz = o[2] + a[2] * ca + b[2] * cb + nz * lift;
                     // The whole vertex in one call: the block buffer's fast way.
-                    out.addVertex(px + ox, py + oy, pz + oz, colour, cu, cv, OverlayTexture.NO_OVERLAY,
+                    put(out, px + ox, py + oy, pz + oz, colour, cu, cv, OverlayTexture.NO_OVERLAY,
                             LightTexture.FULL_BRIGHT, nx, ny, nz);
                 }
             }
@@ -541,5 +544,12 @@ public final class HollowPulseFloor {
             }
         }
         return most;
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

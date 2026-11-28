@@ -7,11 +7,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
 import tremor.core.lair.LairRules;
 import tremor.core.lair.LairStain;
 import tremor.network.TremorLairPayload;
@@ -112,7 +111,10 @@ public final class LairClient {
     }
 
     /** The lairs of a level left behind are forgotten; those of this one are heard breathing. */
-    private static void onClientTick(ClientTickEvent.Post event) {
+    private static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (LAIRS.isEmpty() || mc.level == null || mc.isPaused()) {
             return;
@@ -139,8 +141,11 @@ public final class LairClient {
         }
     }
 
-    private static void onPlayerTickPre(PlayerTickEvent.Pre event) {
-        if (!sinking || !(event.getEntity() instanceof LocalPlayer player)) {
+    private static void onPlayerTickPre(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) {
+            return;
+        }
+        if (!sinking || !(event.player instanceof LocalPlayer player)) {
             return;
         }
         if (++sinkTicks > PULL_MOST || !player.isAlive() || player.level() != sinkLevel) {

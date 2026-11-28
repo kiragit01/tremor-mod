@@ -33,10 +33,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.model.data.ModelData;
 import org.joml.Matrix3f;
-import org.joml.Matrix4fStack;
 import org.joml.Quaternionf;
 import tremor.Tremor;
 import tremor.block.LairVeinBlock;
@@ -61,9 +60,9 @@ import tremor.lair.SleeperEntity;
  * of its rock as its sleeper comes and sinks back into it as it goes, its strands fading texel by texel. Render thread.
  */
 public final class LairKnots {
-    private static final ResourceLocation FLESH = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein"),
-            DIM = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_dim"),
-            LIT = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/lair_vein_lit");
+    private static final ResourceLocation FLESH = new ResourceLocation(Tremor.MODID, "block/lair_vein"),
+            DIM = new ResourceLocation(Tremor.MODID, "block/lair_vein_dim"),
+            LIT = new ResourceLocation(Tremor.MODID, "block/lair_vein_lit");
     /** A knot breathes this slowly (seconds a breath, as the sleeper's swelling did) and swings its lumps by this share. */
     private static final double BREATH_SECONDS = 3.6, BREATH = 0.22;
     /** Stirred, its middle swells by this share of its height, its body by this, its cords by this. */
@@ -255,7 +254,7 @@ public final class LairKnots {
         }
         frame++;
         long began = System.nanoTime();
-        float partial = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        float partial = event.getPartialTick();
         double now = level.getGameTime() + partial;
         var atlas = mc.getModelManager().getAtlas(TextureAtlas.LOCATION_BLOCKS);
         TextureAtlasSprite fleshTex = atlas.getSprite(FLESH), dimTex = atlas.getSprite(DIM), litTex = atlas.getSprite(LIT);
@@ -269,9 +268,9 @@ public final class LairKnots {
             dark = TremorBlocks.LAIR_GRIP.get().defaultBlockState(); // the grip's own darker flesh, here and there
         }
         Frustum frustum = event.getFrustum();
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.set(event.getModelViewMatrix());
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.last().pose().set(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         // The mod's own buffers, drawn at once while the matrix above stands (as the web's).
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
@@ -324,7 +323,7 @@ public final class LairKnots {
         buffers.endBatch(RenderType.solid());
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
         long spent = System.nanoTime() - began;
         if (quads > 0) {
@@ -667,7 +666,7 @@ public final class LairKnots {
             }
             float tone = f == 6 ? 1 : shade[f];
             for (BakedQuad quad : cached.faces()[f]) {
-                out.putBulkData(last, quad, tone, tone, tone, 1, light, OverlayTexture.NO_OVERLAY);
+                out.putBulkData(last, quad, tone, tone, tone, light, OverlayTexture.NO_OVERLAY);
             }
         }
         pose.popPose();
@@ -704,7 +703,7 @@ public final class LairKnots {
             double x = 0.5 + (o[0] + a[0] * u + b[0] * v - 0.5) * grown + nx * off;
             double y = 0.5 + (o[1] + a[1] * u + b[1] * v - 0.5) * grown + ny * off;
             double z = 0.5 + (o[2] + a[2] * u + b[2] * v - 0.5) * grown + nz * off;
-            out.addVertex((float) (ox + x), (float) (oy + y), (float) (oz + z), colour, sprite.getU(u), sprite.getV(v),
+            put(out, (float) (ox + x), (float) (oy + y), (float) (oz + z), colour, sprite.getU(u * 16), sprite.getV(v * 16),
                     OverlayTexture.NO_OVERLAY, light, nx, ny, nz);
         }
     }
@@ -714,5 +713,12 @@ public final class LairKnots {
     private static double thump(double ticks) {
         // Soft both ways, not long (the owner, 2026-11-22: the knots blinked; they should glow as if breathing).
         return ticks < 0 ? 0 : ticks < 5 ? SleeperEntity.smooth(ticks / 5) : Math.exp(-(ticks - 5) / 7);
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

@@ -4,7 +4,7 @@ import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.minecraftforge.event.TickEvent;
 import tremor.config.TremorConfig;
 import tremor.core.math.Vec3;
 import tremor.core.path.PathMap;
@@ -70,7 +70,10 @@ public final class HollowPaths {
     private HollowPaths() {
     }
 
-    public static void onClientTick(ClientTickEvent.Post tick) {
+    public static void onClientTick(TickEvent.ClientTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         TremorHollowStatePayload state = ClientHollow.state();

@@ -20,10 +20,10 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
-import org.joml.Matrix4fStack;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.core.shape.SwallowBlots;
 import tremor.client.render.DeformationRenderer;
@@ -42,7 +42,7 @@ import tremor.network.TremorBellyStainPayload;
  * paint does). Render thread only.
  */
 public final class BellyStainPaint {
-    private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
+    private static final ResourceLocation OIL = new ResourceLocation(Tremor.MODID, "block/oil_still");
     /** How far round its middle the stain is looked for (blocks: it reaches 6.3 at most, a tongue), and up and down. */
     private static final int REACH = 7, UP = 3, DOWN = 4;
     /**
@@ -121,7 +121,7 @@ public final class BellyStainPaint {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || STAINS.isEmpty() || mc.level == null) {
             return;
         }
-        double now = mc.level.getGameTime() + event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        double now = mc.level.getGameTime() + event.getPartialTick();
         STAINS.values().removeIf(s -> s.level != mc.level || s.p.recede() >= 0 && now >= s.p.recede() + s.p.recedeTicks());
         if (STAINS.isEmpty()) {
             return;
@@ -131,9 +131,9 @@ public final class BellyStainPaint {
             shade[d.ordinal()] = mc.level.getShade(d, true);
         }
         Vec3 cam = event.getCamera().getPosition();
-        Matrix4fStack view = RenderSystem.getModelViewStack();
-        view.pushMatrix();
-        view.identity();
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.setIdentity();
         RenderSystem.applyModelViewMatrix();
         // The mod's own buffers, drawn at once while the matrix above stands (as the lair's stain: put into the game's
         // own, with Iris among the mods the stain was drawn later in the frame, turned by the camera a second time).
@@ -148,7 +148,7 @@ public final class BellyStainPaint {
                 share = 1;
             }
             if (seconds > 0 && ready(s, seconds, share, cam, sprite)) {
-                draw(out, buffers, event.getModelViewMatrix(), mc.level, s, seconds, share, cam, sprite, null);
+                draw(out, buffers, event.getPoseStack().last().pose(), mc.level, s, seconds, share, cam, sprite, null);
             }
         }
         // The copies' own depth bias (DeformationRenderer's polygon offset): on a copy far off, the stain's lift alone
@@ -160,7 +160,7 @@ public final class BellyStainPaint {
         }
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
-        view.popMatrix();
+        view.popPose();
         RenderSystem.applyModelViewMatrix();
     }
 
@@ -369,9 +369,9 @@ public final class BellyStainPaint {
                 float px = 0.5f + (o[0] + a[0] * sa + b[0] * sb - 0.5f) * s + nx * lift;
                 float py = 0.5f + (o[1] + a[1] * sa + b[1] * sb - drop - 0.5f) * s + ny * lift;
                 float pz = 0.5f + (o[2] + a[2] * sa + b[2] * sb - 0.5f) * s + nz * lift;
-                out.addVertex(m, px + ox, py + oy, pz + oz).setColor(colour)
-                        .setUv(sprite.getU(ca), sprite.getV(1 - cb)).setOverlay(OverlayTexture.NO_OVERLAY)
-                        .setLight(light).setNormal(nx, ny, nz);
+                out.vertex(m, px + ox, py + oy, pz + oz).color(colour)
+                        .uv(sprite.getU(ca * 16), sprite.getV((1 - cb) * 16)).overlayCoords(OverlayTexture.NO_OVERLAY)
+                        .uv2(light).normal(nx, ny, nz).endVertex();
             }
         }
     }
@@ -396,7 +396,8 @@ public final class BellyStainPaint {
             return;
         }
         com.mojang.blaze3d.vertex.PoseStack pose = new com.mojang.blaze3d.vertex.PoseStack();
-        pose.mulPose(m);
+        pose.mulPoseMatrix(m);
+        pose.last().normal().mul(new org.joml.Matrix3f(m)); // 1.21.1's mulPose turns the normals by m (a turn) too
         // Drawn after the plants themselves (the stage), a hair toward the camera so the dark copy wins over them.
         double dx = pos.getX() + 0.5 - cam.x, dy = pos.getY() + 0.5 - cam.y, dz = pos.getZ() + 0.5 - cam.z;
         if (copy != null) { // lifted with the block it stands on, as the copy's own plant is
@@ -410,45 +411,60 @@ public final class BellyStainPaint {
         VertexConsumer dark = new Dimmed(buffers.getBuffer(type), (float) (1 - covered));
         Minecraft.getInstance().getBlockRenderer().renderBatched(state, pos, level, pose, dark, false,
                 net.minecraft.util.RandomSource.create(state.getSeed(pos)),
-                net.neoforged.neoforge.client.model.data.ModelData.EMPTY, type);
+                net.minecraftforge.client.model.data.ModelData.EMPTY, type);
     }
 
     /** Passes vertices on with their colour taken down by a factor (a plant going black with the stain). */
     private record Dimmed(VertexConsumer to, float dim) implements VertexConsumer {
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
-            to.addVertex(x, y, z);
+        public VertexConsumer vertex(double x, double y, double z) {
+            to.vertex(x, y, z);
             return this;
         }
 
         @Override
-        public VertexConsumer setColor(int r, int g, int b, int a) {
-            to.setColor(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
+        public VertexConsumer color(int r, int g, int b, int a) {
+            to.color(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
-            to.setUv(u, v);
+        public VertexConsumer uv(float u, float v) {
+            to.uv(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
-            to.setUv1(u, v);
+        public VertexConsumer overlayCoords(int u, int v) {
+            to.overlayCoords(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
-            to.setUv2(u, v);
+        public VertexConsumer uv2(int u, int v) {
+            to.uv2(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float x, float y, float z) {
-            to.setNormal(x, y, z);
+        public VertexConsumer normal(float x, float y, float z) {
+            to.normal(x, y, z);
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+            to.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+            to.defaultColor(Math.round(r * dim), Math.round(g * dim), Math.round(b * dim), a);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            to.unsetDefaultColor();
         }
     }
 

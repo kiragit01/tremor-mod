@@ -49,7 +49,7 @@ final class TrialSound extends AbstractTickableSoundInstance {
      * @param at      where it is heard from, or null: all round the listener
      */
     TrialSound(TrialCue cue, char variant, boolean looping, Vec3 at, float loudness, float pitch, int life) {
-        super(SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, cue.event(variant))),
+        super(SoundEvent.createVariableRangeEvent(new ResourceLocation(Tremor.MODID, cue.event(variant))),
                 SoundSource.valueOf(cue.mix.name()), SoundInstance.createUnseededRandom());
         this.cue = cue;
         this.variant = variant;

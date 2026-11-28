@@ -9,7 +9,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.EntityRenderersEvent;
 import tremor.client.ClientTremor;
 import tremor.config.TremorConfig;
 import tremor.core.behavior.Stage;

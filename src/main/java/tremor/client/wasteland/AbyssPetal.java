@@ -50,7 +50,7 @@ final class AbyssPetal extends TextureSheetParticle {
         this.holeZ = holeZ;
         // The particles' atlas is the particle engine's own, registered with the texture manager (not a model atlas).
         TextureAtlas atlas = (TextureAtlas) Minecraft.getInstance().getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES);
-        setSprite(atlas.getSprite(ResourceLocation.withDefaultNamespace("cherry_" + random.nextInt(12))));
+        setSprite(atlas.getSprite(new ResourceLocation("cherry_" + random.nextInt(12))));
         rotSpeed = (float) Math.toRadians(random.nextBoolean() ? -30 : 30);
         sway = random.nextFloat() * 100;
         lifetime = LIFE - random.nextInt(LIFE / 3);

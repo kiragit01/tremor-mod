@@ -21,8 +21,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import org.joml.Matrix4fStack;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import com.mojang.blaze3d.vertex.PoseStack;
 import tremor.Tremor;
 import tremor.client.hollow.VeinWeb;
 import tremor.client.render.DeformationRenderer;
@@ -43,7 +43,7 @@ import tremor.network.TremorShaftPayload;
  * faces. Render thread but for the working out.
  */
 public final class ShaftBlots {
-    private static final ResourceLocation OIL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
+    private static final ResourceLocation OIL = new ResourceLocation(Tremor.MODID, "block/oil_still");
     /** The faces are told again this often (ticks). */
     private static final int EVERY = 2;
     /** Drawn while the camera is this near the shaft's first cell (blocks). */
@@ -205,9 +205,9 @@ public final class ShaftBlots {
         for (Direction d : Direction.values()) {
             shade[d.ordinal()] = level.getShade(d, true);
         }
-        Matrix4fStack stack = RenderSystem.getModelViewStack();
-        stack.pushMatrix();
-        stack.set(event.getModelViewMatrix());
+        PoseStack stack = RenderSystem.getModelViewStack();
+        stack.pushPose();
+        stack.last().pose().set(event.getPoseStack().last().pose());
         RenderSystem.applyModelViewMatrix();
         MultiBufferSource.BufferSource buffers = DeformationRenderer.buffers();
         RenderSystem.enablePolygonOffset();
@@ -233,7 +233,7 @@ public final class ShaftBlots {
         }
         RenderSystem.polygonOffset(0f, 0f);
         RenderSystem.disablePolygonOffset();
-        stack.popMatrix();
+        stack.popPose();
         RenderSystem.applyModelViewMatrix();
     }
 
@@ -257,11 +257,18 @@ public final class ShaftBlots {
         float v1 = r[i + 3] == 16 && (round & 8) != 0 ? 1 + 2 * off : r[i + 3] / 16f + hair;
         for (int j = 0; j < 4; j++) {
             float u = j == 1 || j == 2 ? u1 : u0, v = j >= 2 ? v1 : v0;
-            out.addVertex((float) (ox + o[0] + a[0] * u + b[0] * v + nx * off),
+            put(out, (float) (ox + o[0] + a[0] * u + b[0] * v + nx * off),
                     (float) (oy + o[1] + a[1] * u + b[1] * v + ny * off),
                     (float) (oz + o[2] + a[2] * u + b[2] * v + nz * off), colour,
-                    sprite.getU(Mth.clamp(u, INSET, 1 - INSET)), sprite.getV(1 - Mth.clamp(v, INSET, 1 - INSET)),
+                    sprite.getU(Mth.clamp(u, INSET, 1 - INSET) * 16), sprite.getV((1 - Mth.clamp(v, INSET, 1 - INSET)) * 16),
                     OverlayTexture.NO_OVERLAY, face.light, nx, ny, nz);
         }
+    }
+
+    /** One whole vertex through the bulk call of 1.20.1 (the fast path of a {@code BufferBuilder} in the block format). */
+    private static void put(VertexConsumer out, float x, float y, float z, int argb, float u, float v, int overlay,
+                            int light, float nx, float ny, float nz) {
+        out.vertex(x, y, z, (argb >> 16 & 0xFF) / 255f, (argb >> 8 & 0xFF) / 255f, (argb & 0xFF) / 255f,
+                (argb >>> 24) / 255f, u, v, overlay, light, nx, ny, nz);
     }
 }

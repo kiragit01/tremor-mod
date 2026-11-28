@@ -175,7 +175,8 @@ public final class LairGrip {
                 mini -> mini.state() == MiniTremor.MEND);
         BlockRenderDispatcher blocks = Minecraft.getInstance().getBlockRenderer();
         PoseStack pose = new PoseStack();
-        pose.mulPose(m);
+        pose.mulPoseMatrix(m);
+        pose.last().normal().mul(new org.joml.Matrix3f(m)); // 1.21.1's mulPose turns the normals by m (a turn) too
         BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
         for (int f = 0; f < held.fingers.size(); f++) {
             Grip.Finger finger = held.fingers.get(f);
@@ -822,7 +823,7 @@ public final class LairGrip {
     /** A strand of a small one reaching into the crack: a few small lumps of its flesh from its body to the crack. */
     private static void strand(VertexConsumer out, PoseStack pose, BlockRenderDispatcher blocks, BlockState flesh,
                                MiniTremor mender, double[] to, double now, Vec3 cam) {
-        float pt = Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        float pt = Minecraft.getInstance().getPartialTick();
         net.minecraft.world.phys.Vec3 from = mender.getPosition(pt).add(0, 0.3, 0);
         double grow = Math.max(0, Math.min(1, (mender.stateAge() + pt - RaidRules.LATCH_TICKS * 0.6) / 6.0));
         for (int s = 1; s <= 6; s++) {
@@ -851,9 +852,17 @@ public final class LairGrip {
         var model = blocks.getBlockModel(state);
         LairVeins.cube(out, pose.last(), model, state, light);
         if (cracking > 0) {
-            CRACKED.add(new Cracked(pose.last().copy(), cracking));
+            CRACKED.add(new Cracked(copy(pose.last()), cracking));
         }
         pose.popPose();
+    }
+
+    /** A copy of {@code p} (1.20.1's pose has no {@code copy()}). */
+    private static PoseStack.Pose copy(PoseStack.Pose p) {
+        PoseStack stack = new PoseStack();
+        stack.last().pose().set(p.pose());
+        stack.last().normal().set(p.normal());
+        return stack.last();
     }
 
     /** Which finger of {@code known}'s grip {@code finger} is (its place in the list the state is told by). */

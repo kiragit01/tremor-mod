@@ -2,7 +2,6 @@ package tremor.client.wasteland;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.List;
-import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.LightTexture;
@@ -10,8 +9,8 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import org.joml.Matrix4f;
 import tremor.Tremor;
 import tremor.core.wasteland.PetalGust;
@@ -25,7 +24,7 @@ import tremor.core.wasteland.PetalGust;
  * moves the player's view.
  */
 public final class ArrivalPetals {
-    private static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "arrival_petals");
+    private static final ResourceLocation ID = new ResourceLocation(Tremor.MODID, "arrival_petals");
     /** The black counts as down above this opacity: its lifting from there starts the petals. */
     private static final double DARK = 0.97;
     /** How near the arrival place (blocks) the lifting black must find the player: an arrival, not some other black. */
@@ -41,11 +40,14 @@ public final class ArrivalPetals {
     }
 
     /** Mod bus: above every layer of the game's, under the black. */
-    public static void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
-        event.registerAboveAll(ID, ArrivalPetals::render);
+    public static void onRegisterGuiOverlays(RegisterGuiOverlaysEvent event) {
+        event.registerAboveAll(ID.getPath(), (gui, graphics, partialTick, width, height) -> render(graphics, partialTick));
     }
 
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.level.dimension() != tremor.wasteland.Wasteland.KEY
                 || mc.player.isDeadOrDying()) {
@@ -76,12 +78,12 @@ public final class ArrivalPetals {
         }
     }
 
-    private static void render(GuiGraphics graphics, DeltaTracker delta) {
+    private static void render(GuiGraphics graphics, float partialTick) {
         List<PetalGust.Petal> now = petals;
         if (now == null) {
             return;
         }
-        double t = timeBefore + (time - timeBefore) * delta.getGameTimeDeltaPartialTick(false);
+        double t = timeBefore + (time - timeBefore) * partialTick;
         float w = graphics.guiWidth(), h = graphics.guiHeight();
         TextureAtlas atlas = (TextureAtlas) Minecraft.getInstance().getTextureManager()
                 .getTexture(TextureAtlas.LOCATION_PARTICLES);
@@ -89,7 +91,7 @@ public final class ArrivalPetals {
         VertexConsumer out = graphics.bufferSource().getBuffer(RenderType.text(TextureAtlas.LOCATION_PARTICLES));
         TextureAtlasSprite[] sprites = new TextureAtlasSprite[12];
         for (int i = 0; i < sprites.length; i++) {
-            sprites[i] = atlas.getSprite(ResourceLocation.withDefaultNamespace("cherry_" + i));
+            sprites[i] = atlas.getSprite(new ResourceLocation("cherry_" + i));
         }
         for (PetalGust.Petal p : now) {
             double[] at = PetalGust.at(p, t, side);
@@ -110,6 +112,6 @@ public final class ArrivalPetals {
     }
 
     private static void corner(VertexConsumer out, Matrix4f pose, float x, float y, float u, float v, int color) {
-        out.addVertex(pose, x, y, 0).setColor(color).setUv(u, v).setLight(LightTexture.FULL_BRIGHT);
+        out.vertex(pose, x, y, 0).color(color).uv(u, v).uv2(LightTexture.FULL_BRIGHT).endVertex();
     }
 }
