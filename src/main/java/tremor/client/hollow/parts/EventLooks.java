@@ -54,15 +54,13 @@ final class EventLooks {
     private static final Quaternionf[] ONTO = new Quaternionf[6];
     private static BlockState flesh, lit, dim, dark, hot;
     /**
-     * The dev switch of the looks (the client config {@code effects.hollowLook}, bits): {@link #CUBES} nothing
-     * stretched (every block of the earlier pieces kept to a cube's shape, the ear's membrane of small cubes; the
-     * owner, 2026-11-28: «кубы обычно у нас нигде не расстягивались чересчур и сохраняли форму куба»);
-     * {@link #SWEEP} what shuts a way moving another way, round its middle as a hand goes round a clock, each block
-     * swinging in from its rock (his: «чист на текстуру или слегка логику сдвигов движений»). 0: as first made. (2,
-     * what shuts a way drawn in the rock's own blocks, is gone: his «ну второй точно нет».) {@link #EAR_HORN} and
-     * {@link #EAR_SHELL}: the ear's two other looks, to compare ({@link #ear}).
+     * The dev switch of the looks (the client config {@code effects.hollowLook}): {@link #DOOR_CORDS} the cord to each
+     * door (a wall, the throat) also of small blocks in free poses, as a grip's tentacle is but smaller (the owner,
+     * 2026-11-28, of a shut wall red on red: «как у щупалец чтобы сплетение было из произвольных блоков, но наверное
+     * не такое большое... надо попробовать в игре пощупать»). 0: as made. (The other looks are gone: his «разницу
+     * между 0 и 1 не заметил», and of the closing round the middle «убирай».)
      */
-    static final int CUBES = 1, SWEEP = 4, EAR_HORN = 8, EAR_SHELL = 16;
+    static final int DOOR_CORDS = 1;
     private static int look;
     private static final BlockState[] pale = new BlockState[4];
     private static VertexConsumer out;
@@ -113,9 +111,6 @@ final class EventLooks {
                     knot(level, part, now, cam);
                 } else if (geom.contains("face")) {
                     boil(level, part, now, cam);
-                    if (built.chain != null) {
-                        tentacle(level, part, built, now, cam);
-                    }
                 }
             }
             case HollowPart.EAR -> ear(level, part, now, cam);
@@ -123,6 +118,15 @@ final class EventLooks {
             default -> {
             }
         }
+        if (built.chain != null && (geom.getBoolean("tentacle") || door(level, part))) {
+            tentacle(level, part, built, now, cam);
+        }
+    }
+
+    /** Whether {@code part}'s cord runs to a door (a wall or the throat) and the switch draws such cords in blocks. */
+    static boolean door(ClientLevel level, HollowPart part) {
+        return (look & DOOR_CORDS) != 0 && level.getEntity(part.geom().getInt("target")) instanceof HollowPart to
+                && to.kind() == HollowPart.PLUG;
     }
 
     // ---- the throat ----
@@ -205,27 +209,17 @@ final class EventLooks {
         double across = alongX ? part.getZ() : part.getX();
         int light = light(level, part.getX(), part.getY(), part.getZ());
         for (float[] l : built.lumps) {
-            double shut, swing = 0, far = Math.hypot(l[0] - across, l[1] - part.getY());
-            boolean slides = squeeze;
-            if ((look & SWEEP) != 0) {
-                // Round the middle as a hand goes round a clock, each swinging in from its rock.
-                double turn = (Math.atan2(l[1] - part.getY(), l[0] - across) / (2 * Math.PI) + 1.25 + 0.2 * l[13]) % 1;
-                shut = smooth(((1 - open) * 1.5 - turn) / 0.5);
-                swing = 0.45 * shut * (1 - shut);
-                slides = true;
-            } else if (squeeze) {
-                shut = smooth((front - l[4] + 0.25) / 0.5);
-            } else {
-                // A plug withers open from its middle out, each lump shrinking where it sits.
-                shut = 1 - smooth((open * (built.span + 0.5) - far + 0.25) / 0.5);
-            }
+            double far = Math.hypot(l[0] - across, l[1] - part.getY());
+            // A throat squeezes in from its rock; a plug withers open from its middle out, each lump shrinking where it
+            // sits.
+            double shut = squeeze ? smooth((front - l[4] + 0.25) / 0.5) : 1 - smooth((open * (built.span + 0.5) - far + 0.25) / 0.5);
             shut = Math.max(shut, l[4] < 0.35 ? 0.62 - l[4] : 0); // what stays round the open way
             if (shut < 0.02) {
                 continue;
             }
-            double at = slides ? shut : 1;
-            double a = l[2] + (l[0] - l[2]) * at - swing * (l[1] - l[3]), b = l[3] + (l[1] - l[3]) * at + swing * (l[0] - l[2]);
-            double size = l[5] * (slides ? 0.3 + 0.7 * shut : shut) * (1 + 0.05 * Math.sin(now / 30 + l[11])
+            double at = squeeze ? shut : 1;
+            double a = l[2] + (l[0] - l[2]) * at, b = l[3] + (l[1] - l[3]) * at;
+            double size = l[5] * (squeeze ? 0.3 + 0.7 * shut : shut) * (1 + 0.05 * Math.sin(now / 30 + l[11])
                     + 0.06 * (1 - open) * Math.sin(now / 9 - 3 * (squeeze ? l[4] : far) + l[11]));
             double along = middle + l[12];
             // A veil is of the lair's darker flesh: of the heart's own red, as a plug is, the twin behind it did not
@@ -279,16 +273,19 @@ final class EventLooks {
     /**
      * A tentacle of the grip on a heart at rest (the owner, 2026-11-28: «было бы круто всё же произвольными блоками
      * этот визуал тоже сделать»; as the lair's own, {@code tremor.client.lair.LairGrip}): a chain of real blocks of
-     * flesh along its cord's {@code line} over {@code faces} from its boil, thick at its foot and thinner on, each a
-     * cube turned and leaned its own way and sitting on the rock a little off the line, then over an edge of the
-     * heart ({@code geom}'s {@code heart}, {@code over}) onto its next side, holding it. Each block {the point of the
-     * line it sits by (3), the side of the rock there, off the line across (2), its size, its turn, its lean, its
-     * blocks along the tentacle, its own moment of the breath, which flesh}.
+     * flesh along its cord's {@code line} over {@code faces} from the rim of its boil, {@code thin} there and
+     * {@code thick} at its end, so that it never hides its boil (his: «его ближе к надрывам делать меньше... они
+     * буквально перекрывают визуально надрывы»), each a cube turned and leaned its own way and sitting on the rock a
+     * little off the line, then over an edge of the heart ({@code geom}'s {@code heart}, {@code over}) onto its next
+     * side, holding it. A cord to a door has no heart: it ends where its line does. Each block {the point of the line
+     * it sits by (3), the side of the rock there, off the line across (2), its size, its turn, its lean, its blocks
+     * along the tentacle, its own moment of the breath, which flesh}.
      */
-    static float[][] tentacle(long[] faces, double[] line, CompoundTag geom, long seed) {
+    static float[][] tentacle(long[] faces, double[] line, CompoundTag geom, long seed, double thin, double thick) {
         Random random = new Random(seed ^ 0x54454E54L);
         int n = line.length / 3, front = SurfacePath.side(faces[faces.length - 1]), over = geom.getInt("over");
-        double[] points = java.util.Arrays.copyOf(line, line.length + (over >> 1 != front >> 1 ? 6 : 0));
+        boolean holds = geom.contains("heart");
+        double[] points = java.util.Arrays.copyOf(line, line.length + (holds && over >> 1 != front >> 1 ? 6 : 0));
         int[] sides = new int[points.length / 3 - 1];
         for (int i = 0; i < sides.length; i++) {
             sides[i] = i < faces.length ? SurfacePath.side(faces[i]) : i == n - 1 ? front : over;
@@ -307,13 +304,14 @@ final class EventLooks {
         }
         double total = SurfacePath.length(points);
         List<float[]> blocks = new ArrayList<>();
-        double from = 0, s = 0.1;
+        // From the rim of its boil (a boil's blocks reach some 0.3 out from its middle at its size 1).
+        double from = 0, s = 0.3 * (geom.contains("size") ? geom.getDouble("size") : 1);
         for (int i = 0; i < sides.length; i++) {
             double ax = points[3 * i], ay = points[3 * i + 1], az = points[3 * i + 2];
             double dx = points[3 * i + 3] - ax, dy = points[3 * i + 4] - ay, dz = points[3 * i + 5] - az;
             double length = Math.sqrt(dx * dx + dy * dy + dz * dz);
             while (s < from + length) {
-                double t = (s - from) / length, size = (0.42 - 0.2 * s / total) * (0.85 + 0.3 * random.nextDouble());
+                double t = (s - from) / length, size = (thin + (thick - thin) * s / total) * (0.85 + 0.3 * random.nextDouble());
                 blocks.add(new float[]{(float) (ax + t * dx), (float) (ay + t * dy), (float) (az + t * dz), sides[i],
                         (float) ((random.nextDouble() - 0.5) * 0.16), (float) ((random.nextDouble() - 0.5) * 0.16), (float) size,
                         random.nextFloat() * 6.283f, (random.nextFloat() - 0.5f) * 0.9f, (float) s, random.nextFloat() * 6.283f,
@@ -327,14 +325,18 @@ final class EventLooks {
 
     /**
      * A grip's tentacle at {@code now}: still, breathing. Its boil burst, the slack runs along it from the boil: each
-     * block lit as it passes, then dark and shrinking away where it sits, the tip on the heart last.
+     * block lit as it passes, then dark and shrinking away where it sits, the tip on the heart last. A door's cord
+     * the same (a trap's stays, as its flat cord does), and the signal along its flat cord lights its blocks too.
      */
     private static void tentacle(ClientLevel level, HollowPart part, PartsRenderer.Built built, double now, Vec3 cam) {
-        double front = part.gone() ? Math.max(0, part.sinceGone(now) - PartRules.BURST_TICKS) / 20 * PartRules.SLACK_SPEED : -1;
+        double front = part.gone() && part.kind() != HollowPart.PLATE
+                ? Math.max(0, part.sinceGone(now) - PartRules.BURST_TICKS) / 20 * PartRules.SLACK_SPEED : -1;
+        double signal = PartsRenderer.signal(part, now);
         int light = light(level, part.getX(), part.getY(), part.getZ());
         for (float[] b : built.chain) {
             double size = b[6] * (1 + 0.04 * Math.sin(now / 30 + b[10]));
-            BlockState state = b[11] < 0.15 ? dark : b[11] < 0.45 ? dim : flesh;
+            BlockState state = signal >= 0 && Math.abs(b[9] - signal) < 0.4 ? lit
+                    : b[11] < 0.15 ? dark : b[11] < 0.45 ? dim : flesh;
             if (front >= 0 && b[9] <= front + 0.35) {
                 double behind = (front - b[9]) / PartRules.SLACK_SPEED * 20 / PartRules.WITHER_TICKS;
                 state = behind < 0 ? lit : dark;
@@ -414,9 +416,7 @@ final class EventLooks {
      * it, each a stalk of a few small blocks, swaying slowly, each its own way, and leaning toward the player when
      * they are near: it listens for them (as the sculk sensor's feelers, which every player knows for a thing that
      * hears). Hearing, the feelers shiver and their tips light (and rings run over the floor under it:
-     * {@link Poses#drum}); dead, they droop into the knot and dim. Two other looks to compare, behind the dev switch:
-     * {@link #EAR_HORN} a funnel of blocks leaning out round a dark middle, {@link #EAR_SHELL} a shell standing on its
-     * edge, a curl of blocks round a dark middle.
+     * {@link Poses#drum}); dead, they droop into the knot and dim.
      */
     private static void ear(ClientLevel level, HollowPart part, double now, Vec3 cam) {
         double px = part.getX(), py = part.getY(), pz = part.getZ();
@@ -434,33 +434,6 @@ final class EventLooks {
             lump(i % 2 == 0 ? dark : dim, x, y, z, 1, r * Math.cos(angle), 0.32 * size, r * Math.sin(angle), size, size, size,
                     random.nextFloat() * 6.283f, (random.nextFloat() - 0.5f) * 0.7f, light);
         }
-        if ((look & EAR_HORN) != 0) {
-            // A funnel: two rings of blocks leaning out, the outer higher, round a dark block sunk in the middle.
-            for (int i = 0; i < 13; i++) {
-                boolean outer = i >= 5;
-                double angle = 2 * Math.PI * (i + 0.5 * (random.nextDouble() - 0.5)) / (outer ? 8 : 5);
-                double r = (outer ? 0.34 : 0.2) + 0.04 * random.nextDouble() + 0.03 * shiver * (i % 2 == 0 ? 1 : -1);
-                double size = ((outer ? 0.19 : 0.14) + 0.04 * random.nextDouble()) * (1 - 0.35 * dead);
-                double high = ((outer ? 0.36 : 0.2) + 0.05 * random.nextDouble()) * (1 - 0.6 * dead);
-                lump(lights && !outer ? lit : i % 3 == 0 ? dim : flesh, x, y, z, 1, r * Math.cos(angle), high,
-                        r * Math.sin(angle), size, size, size, (float) -angle, (float) (0.6 + 0.2 * random.nextDouble()), light);
-            }
-            lump(dark, x, y, z, 1, 0, 0.1, 0, 0.24, 0.24, 0.24, random.nextFloat(), 0, light);
-            return;
-        }
-        if ((look & EAR_SHELL) != 0) {
-            // A shell on its edge: a curl of blocks winding in round a dark middle, thinner as it winds.
-            double turn = random.nextDouble() * Math.PI, cos = Math.cos(turn), sin = Math.sin(turn);
-            for (int i = 0; i < 11; i++) {
-                double angle = -0.6 + 0.52 * i, r = (0.34 - 0.017 * i) * (1 - 0.5 * dead);
-                double size = (0.2 - 0.008 * i) * (1 + 0.1 * shiver * (i % 2 == 0 ? 1 : -1)) * (1 - 0.3 * dead);
-                double along = r * Math.cos(angle), high = 0.42 * (1 - 0.5 * dead) + r * Math.sin(angle);
-                lump(lights && i > 7 ? lit : i % 3 == 1 ? dim : flesh, x, y, z, 1, along * cos, high, along * sin, size, size, size,
-                        (float) -turn + (random.nextFloat() - 0.5f) * 0.5f, (float) angle, light);
-            }
-            lump(dark, x, y, z, 1, 0, 0.4 * (1 - 0.5 * dead), 0, 0.17, 0.17, 0.17, (float) -turn, 0.4f, light);
-            return;
-        }
         // The feelers: toward the player a little, when they are near.
         LocalPlayer player = Minecraft.getInstance().player;
         double tx = 0, tz = 0;
@@ -472,19 +445,23 @@ final class EventLooks {
         }
         for (int f = 0; f < 4; f++) {
             double angle = 2 * Math.PI * (f + 0.7 * (random.nextDouble() - 0.5)) / 4, r = 0.08 + 0.06 * random.nextDouble();
-            double out = 0.18 + 0.2 * random.nextDouble(), tall = (0.7 + 0.35 * random.nextDouble()) * (1 - 0.7 * dead);
+            double out = 0.18 + 0.2 * random.nextDouble(), rest = 0.7 + 0.35 * random.nextDouble(), tall = rest * (1 - 0.7 * dead);
             double sway = 0.05 * Math.sin(now / (17 + 3 * f) + f * 1.7), own = random.nextDouble() * 6.283;
-            int blocks = 6 + random.nextInt(2);
-            for (int k = 0; k < blocks; k++) {
-                // Up its stalk: farther out, swayed and shivering more toward its tip, drooping out once dead.
-                double t = (k + 0.5) / blocks, bend = t * t;
+            // Up its stalk: farther out, swayed and shivering more toward its tip, drooping out once dead. Each block
+            // lies over the one below by near half of itself (spaced along the stalk as it stands at rest, so as many
+            // every frame), so it is whole to its lit tip (the owner, 2026-11-28, of seven blocks spaced apart, the lit
+            // one floating at the end: «наконечники леветируют... пусть всё же оно цельным будет»).
+            int k = 0;
+            for (double t = 0; t <= 1; k++) {
+                double bend = t * t, grown = (0.115 - 0.05 * t) * (0.9 + 0.2 * random.nextDouble());
                 double off = r + out * (bend + dead * t) + 0.09 * shiver * bend * Math.sin(own + 5 * f);
-                double size = (0.115 - 0.05 * t) * (1 - 0.3 * dead) * (0.9 + 0.2 * random.nextDouble());
-                boolean tip = k == blocks - 1;
+                double size = grown * (1 - 0.3 * dead);
+                boolean tip = t > 0.86;
                 lump(tip && lights ? lit : dead > 0.5 ? dark : tip ? flesh : k % 2 == 0 ? dim : flesh, x, y, z, 1,
                         off * Math.cos(angle) + bend * (tx + sway * Math.cos(own)), 0.1 + tall * t,
                         off * Math.sin(angle) + bend * (tz + sway * Math.sin(own)), size, size, size,
                         random.nextFloat() * 6.283f + (float) sway, (random.nextFloat() - 0.5f) * 0.6f, light);
+                t += 0.55 * grown / Math.hypot(rest, 2 * t * out); // the stalk's way at rest there, per t
             }
         }
     }
@@ -581,12 +558,6 @@ final class EventLooks {
                              double w, double h, double l, float yaw, float tilt, int light) {
         if ((state == lit || state == hot) != glow || w < 0.02 || h < 0.02 || l < 0.02) {
             return;
-        }
-        if ((look & CUBES) != 0) {
-            double even = Math.cbrt(w * h * l);
-            w = Math.max(0.92 * even, Math.min(1.08 * even, w));
-            h = Math.max(0.92 * even, Math.min(1.08 * even, h));
-            l = Math.max(0.92 * even, Math.min(1.08 * even, l));
         }
         POSE.pushPose();
         POSE.translate(x, y, z);

@@ -164,7 +164,10 @@ public final class HollowPaths {
                 for (int x = 0; x < sx; x++) {
                     pos.set(minX + x, y, minZ + z);
                     net.minecraft.world.level.block.state.BlockState block = level.getBlockState(pos);
-                    reading[base + z * sx + x] = block.getCollisionShape(level, pos).isEmpty();
+                    // An event's ear is no rock but a thing standing in the way, stepped over: no web on its cell's
+                    // sides in the air (the owner, 2026-11-28: «усики распознаются как блок и на них лоза проявляется»).
+                    reading[base + z * sx + x] = block.getCollisionShape(level, pos).isEmpty()
+                            || block.is(tremor.block.TremorBlocks.HOLLOW_EAR.get());
                     if (block.is(tremor.block.TremorBlocks.RUBBLE_CACHE.get())) {
                         readCaches.add(new int[]{minX + x, y, minZ + z});
                     }

@@ -1,0 +1,166 @@
+# proto/hollowfix5: the owner's notes on round four's films, checked in the game (the default world, survival, the
+# hollow's own light, a clean screen, the game's sound recorded: a note-block pling 1.5 s before each take). Hollow A
+# (overgrown, tied trap, throat with its ear): e_still, e_near (the ear: no vines in the air on its cell, its
+# feelers whole to their lit tips); the doors at look 0 (d0_*) and with their cords of blocks (look 1, d1_*); the film
+# ear_ (look 1: the ear swaying, a jump: it hears with its wet sound, the throat beyond it shuts, the cord of blocks
+# between them); walked at a wall and its cords (look 1): pushed off sideways, never held. Hollow B (the grip):
+# g_heart, g_boil1, g_boil2 (the tentacles thin at their boils), walked into the heart: kept off its tentacles (g_touch).
+# Record: TREMOR_AUTOTEST_SOUND=1 ALSOFT_DRIVERS=wave ALSOFT_CONF=<ini with drivers = wave, file = <wav>>
+# bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowfix5.txt -Ptremor_autotest_timeout=1500 --no-configuration-cache
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+config client:effects.hollowLook 0
+hud off
+sounds on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd effect give @s minecraft:saturation 1200 0 true
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 40
+cmd tremor hollow events boils 2
+log --- hollow A: the overgrown passage, the trap tied to a wall, the throat and its ear
+cmd tremor hollow events force overgrown plate throat
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+log --- 1. the ear, look 0
+cmd tremor hollow events go 3 sense 2
+cmd tremor hollow events face 3 sense
+wait 60
+screenshot e_still
+cmd tremor hollow events go 3 sense 1
+cmd tremor hollow events face 3 sense
+wait 40
+screenshot e_near
+log --- 2. the doors at look 0, then with their cords of blocks (look 1)
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 40
+screenshot d0_overgrown
+config client:effects.hollowLook 1
+wait 10
+screenshot d1_overgrown
+config client:effects.hollowLook 0
+cmd tremor hollow events go 2 answer 3
+cmd tremor hollow events face 2 answer
+wait 40
+screenshot d0_tied
+config client:effects.hollowLook 1
+wait 10
+screenshot d1_tied
+config client:effects.hollowLook 0
+cmd tremor hollow events go 3 answer 3
+cmd tremor hollow events face 3 answer
+wait 40
+screenshot d0_throat
+config client:effects.hollowLook 1
+wait 10
+screenshot d1_throat
+cmd tremor hollow events go 3 answer 6
+cmd tremor hollow events face 3 answer
+wait 20
+screenshot d1_throat_far
+log --- 3. film ear_: look 1, the ear swaying, sneaked up to, a jump: it hears, the throat shuts beyond it
+cmd tremor hollow events go 3 sense 2
+cmd tremor hollow events face 3 sense
+wait 100
+cmd playsound minecraft:block.note_block.pling master @s ~ ~ ~ 0.4 2
+wait 30
+every 1 ear_
+wait 30
+pitch 35
+hold forward+sneak 10
+wait 30
+hold jump 2
+wait 30
+cmd tremor hollow events face 3 answer 10
+cmd tremor hollow events face 3 answer 10
+cmd tremor hollow events face 3 answer 10
+cmd tremor hollow events face 3 answer 10
+cmd tremor hollow events face 3 answer
+wait 60
+pitch off
+every 0 -
+log --- 4. the soft cords (look 1): walked along the way at each wall, pushed off sideways, never held
+cmd tremor hollow events go 1 answer 4
+cmd tremor hollow events face 1 answer
+wait 20
+cmd data get entity @s Pos
+hold forward 50
+wait 4
+cmd data get entity @s Pos
+screenshot s_overgrown
+cmd tremor hollow events go 2 answer 4
+cmd tremor hollow events face 2 answer
+wait 20
+cmd data get entity @s Pos
+hold forward 50
+wait 4
+cmd data get entity @s Pos
+screenshot s_tied
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+waitchunks
+config client:effects.hollowLook 0
+cmd gamemode survival
+cmd tremor hollow events force grip
+log --- hollow B: the grip
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+wait 100
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 50
+screenshot g_heart
+cmd tremor hollow events go 1 boil1 1
+cmd tremor hollow events face 1 boil1
+wait 40
+screenshot g_boil1
+cmd tremor hollow events go 1 boil2 1
+cmd tremor hollow events face 1 boil2
+wait 40
+screenshot g_boil2
+log --- 5. walked into the heart: kept off its tentacles
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 20
+cmd data get entity @s Pos
+hold forward 50
+wait 4
+cmd data get entity @s Pos
+screenshot g_touch
+cmd tremor hollow events
+cmd tremor hollow leave
+wait 60
+cmd tremor hollow events force draw

@@ -80,7 +80,7 @@ import java.util.function.IntUnaryOperator;
  *   given back at the drop site at once, in any phase;</li>
  *   <li>LEAVING and RETURNING: the same in reverse, back to the origin (or another exit), next to it if somebody built
  *   over it meanwhile ({@link StandSpots}), onto the nearest ground beside it if the ground there is gone (a crater),
- *   down onto what is under it if none is near;</li>
+ *   down onto what is under it if none is near or if it is the player's own crater of a defeat;</li>
  *   <li>CLEARING: what is the player's in the slot (the blocks the player placed, items, experience, pets) is given
  *   back at the exit, or where the player was swallowed if the player died (the bottom of the crater after a
  *   defeat, its items in the caches there, {@link #setDeathDrops}); then the slot (the copy's chunk columns and a
@@ -576,11 +576,12 @@ public final class HollowManager {
      * lava or fire and has ground at most {@value #SAFE_DROP} blocks under it (let down onto it, {@link #landing}),
      * else at the first such place close by ({@link StandSpots}). Over a drop (a crater dug under the swallow point
      * meanwhile, another player's after a defeat, SPEC 9) that is the nearest ground beside it (the owner, 2026-11-28:
-     * «чуть сместить»); with none near, the first place the player fits is let down onto what is under it, so nobody
+     * «чуть сместить»); with none near, or over the player's own crater of a defeat ({@code own},
+     * {@link StandSpots#ownCrater}), the first place the player fits is let down onto what is under it, so nobody
      * is put out in mid-air; one over a drop into lava or fire, or deeper than {@value #MAX_DROP} blocks, is no place;
      * else there all the same.
      */
-    private static Vec3 standSpot(ServerLevel level, ServerPlayer player, Vec3 pos) {
+    private static Vec3 standSpot(ServerLevel level, ServerPlayer player, Vec3 pos, boolean own) {
         EntityDimensions size = player.getDimensions(Pose.SWIMMING);
         Vec3 down = null; // the first place let down further, should no ground be near
         for (StandSpots.Offset offset : StandSpots.offsets()) {
@@ -589,9 +590,12 @@ public final class HollowManager {
             AABB box = size.makeBoundingBox(at);
             if (level.noCollision(player, box) && level.getBlockStatesIfLoaded(box).noneMatch(HollowManager::burns)) {
                 Vec3 landed = landing(level, player, size, at, down == null ? MAX_DROP : SAFE_DROP);
-                if (landed != null && at.y - landed.y <= SAFE_DROP) {
+                if (landed != null && (own || at.y - landed.y <= SAFE_DROP)) {
                     if (down != null) {
                         Tremor.LOGGER.info("Hollow: {}'s way out {} is over a drop: out on the ground beside it, at {}",
+                                player.getGameProfile().getName(), text(pos), text(landed));
+                    } else if (at.y - landed.y > SAFE_DROP) {
+                        Tremor.LOGGER.info("Hollow: {}'s way out {} is over their own crater: let down to {}",
                                 player.getGameProfile().getName(), text(pos), text(landed));
                     }
                     return landed;
@@ -1287,7 +1291,10 @@ public final class HollowManager {
                     pearl.discard();
                 }
             }
-            Vec3 pos = standSpot(level, player, to.position());
+            HollowEvent last = data.latest(player.getUUID());
+            Vec3 pos = standSpot(level, player, to.position(), last != null && last.origin().dimension() == to.dimension()
+                    && StandSpots.ownCrater(last.outcome() == HollowOutcome.DEFEAT, last.origin().position().x,
+                    last.origin().position().z, to.position().x, to.position().z));
             // Looking where it looks now: the camera is not set back to where it looked when swallowed (the user).
             move(player, () -> player.teleportTo(level, pos.x, pos.y, pos.z, Set.of(), player.getYRot(),
                     player.getXRot()));

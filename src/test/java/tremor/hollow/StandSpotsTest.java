@@ -1,6 +1,7 @@
 package tremor.hollow;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
@@ -46,5 +47,12 @@ class StandSpotsTest {
             assertTrue(Math.abs(offset.dx()) <= StandSpots.RADIUS && Math.abs(offset.dz()) <= StandSpots.RADIUS);
             assertTrue(offset.dy() >= -StandSpots.DOWN && offset.dy() <= StandSpots.UP);
         }
+    }
+    @Test
+    void ownCraterOnlyAfterADefeatAndAtItsSwallowPointOrBottom() {
+        assertTrue(StandSpots.ownCrater(true, 100.5, -40.5, 100.5, -40.5)); // the swallow point itself
+        assertTrue(StandSpots.ownCrater(true, 100.5, -40.5, 101.5, -39.5)); // its bottom, by the column nearest it
+        assertFalse(StandSpots.ownCrater(false, 100.5, -40.5, 100.5, -40.5)); // a victory, an escape, none decided
+        assertFalse(StandSpots.ownCrater(true, 100.5, -40.5, 108.5, -40.5)); // another's crater, 8 blocks off
     }
 }
