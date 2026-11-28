@@ -63,6 +63,25 @@ final class DepthFilmCommand {
                             DepthFilm.light = IntegerArgumentType.getInteger(ctx, "level");
                             return 1;
                         })))
+                .then(Commands.literal("clock")
+                        .then(Commands.literal("off").executes(ctx -> {
+                            DepthFilm.clock = -1;
+                            return 1;
+                        }))
+                        .then(Commands.argument("tick", com.mojang.brigadier.arguments.LongArgumentType.longArg(0))
+                                .executes(ctx -> {
+                                    DepthFilm.clock = com.mojang.brigadier.arguments.LongArgumentType.getLong(ctx, "tick");
+                                    return 1;
+                                })))
+                .then(Commands.literal("snow")
+                        .then(Commands.literal("on").executes(ctx -> {
+                            DepthFilm.snow = true;
+                            return 1;
+                        }))
+                        .then(Commands.literal("off").executes(ctx -> {
+                            DepthFilm.snow = false;
+                            return 1;
+                        })))
                 .then(Commands.literal("pops")
                         .then(Commands.literal("on").executes(ctx -> {
                             DepthFilm.pops = true;

@@ -9,12 +9,11 @@ waitchunks
 cmd gamemode survival
 cmd effect clear @s
 hud off
-cmd tremor depth enter 48 slick scene
+cmd tremor depth enter 48 scene
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
 waitchunks
 wait 60
-cmd tremor depth oil veins trail
 cmd tremor depth at 2
 cmd tp @s 0.5 160 0.5
 look 0 4

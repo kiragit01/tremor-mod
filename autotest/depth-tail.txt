@@ -21,11 +21,9 @@ waitchunks
 cmd gamemode survival
 cmd effect clear @s
 hud off
-cmd tremor depth enter 48 slick scene
+cmd tremor depth enter 48 scene
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
-cmd tremor depth glint on
-cmd tremor depth smooth on
 cmd tremor depth tail on
 waitchunks
 # The skin is worked out once on the client, away from the render thread: give it time.
@@ -865,7 +863,7 @@ cmd tremor depth leave
 wait 80
 cmd tremor depth seed 7
 cmd tremor depth quiet off
-cmd tremor depth enter 48 slick
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
 waitchunks

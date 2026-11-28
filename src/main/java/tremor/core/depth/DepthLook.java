@@ -1,80 +1,19 @@
 package tremor.core.depth;
 
 /**
- * How the dark skins of the Depth's creature look, cell by cell (the renderer draws what this decides): which way a
- * cell's tile is turned, where the scars of what it ate lie (rare ragged clumps of vanilla's darkest blocks), how much
- * of the lantern's glint it catches, where its faint specks are, how it breathes, and its eye: the hide caving into a
- * funnel that follows the player.
+ * How the Depth's creature looks, cell by cell (the renderer draws what this decides): how its hide is mottled and
+ * breathes, its eye (the hide caving into a funnel that follows the player, the staring eye's black and pupils in
+ * it), and the oil's stain over the rock: its veins, trails and blots.
  */
 public final class DepthLook {
-    /** How wide the scars' clumps are (blocks between the noise's points). */
-    private static final double CLUMP = 7;
-    /** The noise above which a cell is scar, give or take its own jitter: a few percent of the skin. */
-    private static final double SCAR_ABOVE = 0.9, JITTER = 0.12;
-    /**
-     * The glint's steps of brightness: the skin's own in the beam, and the two brighter ones of the band, by how near
-     * the cell's normal turns to the lantern (the camera): cosines of about 7 and 4 degrees.
-     */
-    public static final double BASE = 0.85, MID = 0.93, TOP = 1.0;
-    private static final double MID_COS = 0.9925, TOP_COS = 0.9976;
-    /** One cell in this many carries a speck. */
-    public static final int SPECK_EVERY = 40;
-
     private DepthLook() {
-    }
-
-    /**
-     * Which way cell {@code (i, j, k)}'s tile is turned and mirrored, of {@code tiles} (a family's one seamless tile in
-     * its eight orientations): at random, so no grid shows and no cell differs from its neighbour in brightness.
-     */
-    public static int tile(int i, int j, int k, int tiles) {
-        return Math.min(tiles - 1, (int) (unit(i, j, k, 11) * tiles));
-    }
-
-    /**
-     * The scar at cell {@code (i, j, k)}: which of a family's {@code kinds} scar blocks (vanilla's, of the skin's own
-     * brightness), or -1 where there is none.
-     */
-    public static int scar(int i, int j, int k, int kinds) {
-        double s = Math.atan2(j + 0.5, k + 0.5) * DepthBody.RADIUS;
-        double n = noise((i + 0.5) / CLUMP, s / CLUMP) + (unit(i, j, k, 13) - 0.5) * JITTER;
-        if (n < SCAR_ABOVE) {
-            return -1;
-        }
-        // Each clump mostly of one block.
-        double pick = 0.7 * unit((int) Math.floor((i + 0.5) / CLUMP), (int) Math.floor(s / CLUMP), 0, 14)
-                + 0.3 * unit(i, j, k, 15);
-        return Math.min(kinds - 1, (int) (pick * kinds));
-    }
-
-    /**
-     * The glint at a cell whose smooth normal is {@code (nu, nv, nw)} (unit), the camera (and so the lantern) lying
-     * along {@code (tu, tv, tw)} (unit) from it: a band of two steps where the normal turns to the light, the band's
-     * edge hashed a little so it is never neat. A shade factor, never above {@link #TOP}.
-     */
-    public static double glint(int i, int j, int k, double nu, double nv, double nw, double tu, double tv, double tw) {
-        double c = nu * tu + nv * tv + nw * tw + (unit(i, j, k, 16) - 0.5) * 0.0012;
-        return c > TOP_COS ? TOP : c > MID_COS ? MID : BASE;
-    }
-
-    /** Whether cell {@code (i, j, k)} carries a speck. */
-    public static boolean speck(int i, int j, int k) {
-        return unit(i, j, k, 17) < 1.0 / SPECK_EVERY;
-    }
-
-    /**
-     * How bright the speck at {@code u} along the body is at {@code t} seconds: dim, a slow wave running along the body
-     * from head to tail, never quite out.
-     */
-    public static double speckGlow(double u, double t, int i, int j, int k) {
-        double wave = Math.sin(2 * Math.PI * (u / 48 - t / 7) + unit(i, j, k, 18));
-        return 0.12 + 0.3 * Math.max(0, wave) * Math.max(0, wave);
     }
 
     // ---- the skin breathing ----
 
     /**
      * How far the skin stands out of its rest at {@code u} along the body and {@code s} round it (blocks of arc) at
+
      * {@code t} seconds: a slow swell about half a block high and some 25 blocks long travelling along the body, a
      * breath every seven seconds or so, its phase wandering over the body, and smaller uneven heaves over it.
      */
@@ -97,25 +36,15 @@ public final class DepthLook {
 
     /**
      * The eyes to choose among: {@code black}, the third pass's (the hide sinking into a funnel that follows the player,
-     * a lens of pure unlit black in it and on the lens a white pupil that always looks at the player), the mocks
-     * after it, and last the three staring ones ({@link DepthGaze}; {@code stare} is the one a run opens), all drawn by
-     * the client's {@code DepthEyes}.
-     */
-    public static final String[] EYES = {"black", "eyeshine", "guardian", "slit", "bar", "cluster", "blind", "lids",
-            "dilated", "pit", "many", "compound", "aperture", "swarm", "swarm-vast", "swarm-cluster", "swarm-many",
-            "swarm-breath", "maelstrom", "swarm-cluster-old", "swarm-cluster-big", "stare", "stare-swarm", "stare-ring"};
-    /** The eye a run opens unless another is asked for: {@code stare}. */
-    public static final int EYE = 21;
+
     /** The funnel: how far across its rim (radius, blocks), its throat (radius, wide and tight in the beam), its depth. */
     public static final double FUNNEL_R = 7.5, THROAT_WIDE = 1.5, THROAT_TIGHT = 0.8, FUNNEL_DEEP = 14;
+
     /** The lens: half its width (along the body) and height, how far under the rim its middle floats. */
     public static final double LENS_A = 2, LENS_B = 2.5, LENS_UNDER = 2.5;
-    /** The pupil: how wide it is, and how much of that it keeps in the lantern's beam. */
-    public static final double PUPIL = 1.2, PUPIL_SHRUNK = 0.5;
+
     /** The lip's swelling round the rim: how far out of the rim it reaches (blocks) and how high it stands. */
     private static final double LIP = 2.5, LIP_HIGH = 0.45;
-    /** It opens over this long (seconds) and fills back slower. */
-    public static final double FUNNEL_OPENING = 0.15, FUNNEL_CLOSING = 0.8;
 
     /**
      * How far the hide is pushed in (blocks, negative: out) at {@code r} blocks from the funnel's middle, the funnel
@@ -138,14 +67,6 @@ public final class DepthLook {
             return -LIP_HIGH * open * Math.sin(Math.PI * (r - FUNNEL_R) / LIP);
         }
         return 0;
-    }
-
-    /** How far open the funnel is at {@code t} seconds into the scene: opening at its time, filling back as it leaves. */
-    public static double funnelOpen(double t) {
-        double opened = Math.max(0, Math.min(1, (t - DepthMotion.OPEN_AT) / FUNNEL_OPENING));
-        double closed = Math.max(0, Math.min(1, (t - DepthMotion.LEAVE_AT) / FUNNEL_CLOSING));
-        double o = opened * (1 - closed);
-        return o * o * (3 - 2 * o);
     }
 
     /**
@@ -193,39 +114,11 @@ public final class DepthLook {
         return new double[]{u, r * Math.sin(theta), r * Math.cos(theta)};
     }
 
-    /**
-     * The lens's cubes, their middles across it (along the body, up): cubes of a block at half-block steps over an
-     * ellipse shrunk by half a block, so their union's outline is smooth (pure black: where they overlap nothing shows).
-     */
-    public static java.util.List<double[]> lens() {
-        double a = LENS_A - 0.5, b = LENS_B - 0.5;
-        java.util.List<double[]> out = new java.util.ArrayList<>();
-        for (double y = -b; y <= b + 1e-9; y += 0.5) {
-            double half = a * Math.sqrt(Math.max(0, 1 - y * y / (b * b)));
-            for (double x = -half; x < half - 1e-9; x += 0.5) {
-                out.add(new double[]{x, y});
-            }
-            out.add(new double[]{half, y});
-        }
-        return out;
-    }
-
-    /**
-     * Where the pupil lies on the lens's face (along the body, across), the camera {@code (tu, tv)} along those axes and
-     * {@code tn} out from the lens: the point of the lens nearest the player, never off its face.
-     */
-    public static double[] pupilOn(double tu, double tv, double tn, double pupil) {
-        double reachA = LENS_A - pupil / 2 - 0.15, reachB = LENS_B - pupil / 2 - 0.15;
-        double len = Math.max(1e-6, Math.sqrt(tu * tu + tv * tv + tn * tn));
-        double a = tu / len * reachA * 1.6, b = tv / len * reachB * 1.6;
-        double e = Math.sqrt(a * a / (reachA * reachA) + b * b / (reachB * reachB));
-        return e > 1 ? new double[]{a / e, b / e} : new double[]{a, b};
-    }
-
     // ---- the swarm-cluster eye ----
 
     /**
      * How far the swarm-cluster's void reaches at the angle {@code round} round its middle at {@code t} seconds, as a
+
      * share of the lens (about 0.7 to 1.2): two octaves of noise round it, each drifting at its own slow pace, so the
      * outline is ragged and never still and never on a loop.
      */
@@ -235,39 +128,17 @@ public final class DepthLook {
         return 0.95 + 0.38 * (a - 0.5) + 0.2 * (b - 0.5);
     }
 
-    /**
-     * The swarm-cluster's {@code count} pupils, for an eye {@code s} times across the plain one: each one's place round
-     * where the eye looks (along, round, blocks) and its size (about 0.75 to 1.25 times, scaled with the eye), laid out
-     * as a sunflower's seeds, jittered, so they lie apart and uneven and never in a row.
-     */
-    public static double[][] pupilPlaces(int count, double s) {
-        double[][] out = new double[count][3];
-        double reach = 0.7 * Math.sqrt(count);
-        for (int n = 0; n < count; n++) {
-            double r = reach * Math.sqrt((n + 0.5) / count), a = n * 2.39996 + 0.15 * (unit(n, 1, 0, 150) - 0.5);
-            out[n][0] = r * Math.cos(a);
-            out[n][1] = r * Math.sin(a) * 1.15;
-            out[n][2] = (0.75 + 0.5 * unit(n, 2, 0, 150)) * Math.pow(s, 0.3);
-        }
-        return out;
+    /** The staring eye's pupils as they lie once they hold on the player: a knot of seven, one big in its middle. */
+    public static double[][] starePupils() {
+        return pupilKnot(7, 1.6, 0.9, 0.52, 0.3, 1);
     }
 
     /**
-     * A staring eye's pupils as they lie once they hold on the player, by its {@code kind}: 0 ({@code stare}) a knot
-     * of seven, one big in its middle; 1 ({@code stare-swarm}) two dozen small ones packed into one ball; 2
-     * ({@code stare-ring}) eleven in a ragged ring round a middle left black.
+     * How far a pupil of the staring eye that holds on the player may be turned off the body's own lines (radians):
+     * nearly level, as the game's pixels stand.
      */
-    public static double[][] starePupils(int kind) {
-        return kind == 1 ? pupilKnot(24, 0.62, 0.62, 0.36, 0.14, 2) : kind == 2 ? pupilRing(11, 0.78, 0.42, 0.16, 3)
-                : pupilKnot(7, 1.6, 0.9, 0.52, 0.3, 1);
-    }
-
-    /**
-     * How far a pupil of a staring eye of {@code kind} that holds on the player may be turned off the body's own
-     * lines (radians): the knot's and the ring's stand nearly level, as the game's pixels do; the swarm's any way.
-     */
-    public static double stareRoll(int kind) {
-        return Math.toRadians(kind == 1 ? 45 : 8);
+    public static double stareRoll() {
+        return Math.toRadians(8);
     }
 
     /**
@@ -298,61 +169,11 @@ public final class DepthLook {
         return out;
     }
 
-    /**
-     * A staring eye's pupils laid as a ragged ring instead of a knot: {@code count} white blocks round a middle left
-     * black, the biggest ({@code biggest} across) on one side and the sizes falling away from it both ways round to
-     * {@code smallest} opposite; each lies its own way nearer the middle or farther, with uneven gaps of about
-     * {@code gap} between them: the ring is as wide as that takes. Each one's place (along, round, out of the black)
-     * and size, the biggest first.
-     */
-    public static double[][] pupilRing(int count, double biggest, double smallest, double gap, int salt) {
-        // Round the ring in order: the even ones one way from the biggest, the odd ones the other way.
-        int[] order = new int[count];
-        double[] width = new double[count];
-        double[][] out = new double[count][];
-        double round = 0;
-        for (int n = 0; n < count; n++) {
-            int at = n % 2 == 0 ? n / 2 : count - 1 - n / 2;
-            order[at] = n;
-            double size = smallest + (biggest - smallest) * Math.pow(1 - (double) n / Math.max(1, count - 1), 1.5);
-            out[n] = new double[]{0, 0, 0.45 * unit(n, 5, salt, 162), size};
-            width[at] = size + gap * (0.5 + unit(n, 3, salt, 162));
-            round += width[at];
-        }
-        // As wide as the blocks and their gaps take round it (and a fifth over: each lies in or out).
-        double radius = 1.2 * round / (2 * Math.PI), a = -Math.PI * width[0] / round;
-        for (int at = 0; at < count; at++) {
-            int n = order[at];
-            double middle = a + Math.PI * width[at] / round, r = radius * (1 + 0.3 * (unit(n, 4, salt, 162) - 0.5));
-            out[n][0] = r * Math.cos(middle);
-            out[n][1] = 1.15 * r * Math.sin(middle);
-            a += 2 * Math.PI * width[at] / round;
-        }
-        return out;
-    }
-
-    // ---- the oil creature's eyes ----
-
-    /**
-     * Whether oil eye {@code eye} (0 or 1) is shut at {@code seconds} of game time: each blinks on its own now and then,
-     * for a moment, at uneven times (the server puts out its light by the same rule).
-     */
-    public static boolean oilEyeShut(int eye, double seconds) {
-        double period = eye == 0 ? 3.7 : 4.9, cycle = Math.floor(seconds / period), local = seconds - cycle * period;
-        double at = 0.3 + (period - 0.6) * unit((int) cycle, eye, 0, 31);
-        return local > at && local < at + 0.13;
-    }
-
-    /** How far oil eye {@code eye} has wandered from its place at {@code seconds}, in texels across and up (-1..1). */
-    public static int[] oilEyeWander(int eye, double seconds) {
-        int slot = (int) Math.floor(seconds / (0.6 + 0.25 * eye));
-        return new int[]{(int) Math.floor(unit(slot, eye, 1, 32) * 3) - 1, (int) Math.floor(unit(slot, eye, 2, 33) * 3) - 1};
-    }
-
     // ---- the oil's stain on the rock: veins running ahead, patches after, dabs over each face ----
 
     /**
      * Whether rock block {@code (x, y, z)} lies on one of the oil's veins in run {@code seed}: thin wandering paths a
+
      * block wide along walls, floor and roof, branching where they meet (where a slow noise crosses its middle).
      */
     public static boolean vein(int x, int y, int z, long seed) {

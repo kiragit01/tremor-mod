@@ -74,7 +74,7 @@ cmd tremor depth autopilot off
 log --- D. a thing dropped in the Depth
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
 cmd tremor depth seed 7
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 waitchunks
 cmd effect give @s minecraft:water_breathing 300 0 true

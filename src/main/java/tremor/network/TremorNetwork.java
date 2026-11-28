@@ -7,8 +7,9 @@ public final class TremorNetwork {
     // 44: a won world lair's time in its heart message (its web dries away); 45: the wasteland's mirage;
     // 46: the wasteland's sleeping hills; 47: the membranes of flesh and the cutting of them (a mock); 48: a sleeping
     // hill's last touch in the wasteland payload; 49: the shaft out of the Depth's cave, the oil painted on its rock;
-    // 50: the Depth's oil word tells its body and stains only when they change (same)
-    private static final String PROTOCOL = "50";
+    // 50: the Depth's oil word tells its body and stains only when they change (same); 51: the Depth's looks the game
+    // does not use gone (the 1:8 model's payload, the eye's width, the skins', maws' and oil's looks)
+    private static final String PROTOCOL = "51";
 
     private TremorNetwork() {
     }
@@ -50,8 +51,6 @@ public final class TremorNetwork {
                 (payload, context) -> tremor.client.depth.DepthClient.acceptOil(payload));
         registrar.playToClient(TremorHuntPayload.TYPE, TremorHuntPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.depth.DepthClient.acceptHunt(payload));
-        registrar.playToClient(TremorDepthModelPayload.TYPE, TremorDepthModelPayload.STREAM_CODEC,
-                (payload, context) -> tremor.client.render.DepthModelRenderer.accept(payload));
         registrar.playToClient(TremorRitualPayload.TYPE, TremorRitualPayload.STREAM_CODEC,
                 (payload, context) -> tremor.client.sound.WorldSilence.ritualStill(payload.still()));
         registrar.playToClient(TremorLairPayload.TYPE, TremorLairPayload.STREAM_CODEC,

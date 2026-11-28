@@ -11,7 +11,7 @@ cmd gamemode survival
 cmd difficulty normal
 cmd effect clear @s
 cmd tremor depth seed 7
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 waitchunks
 cmd effect give @s minecraft:water_breathing 300 0 true

@@ -18,7 +18,7 @@ cmd tremor depth seed 7
 cmd tremor depth autopilot off
 cmd tremor depth film camera off
 cmd tremor depth film light 0
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 waitchunks
 cmd tremor depth quiet on

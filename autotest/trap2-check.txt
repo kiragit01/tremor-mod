@@ -24,7 +24,7 @@ log --- the Depth moved on in a young world
 cmd gamemode survival
 cmd effect clear @s
 hud on
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 waitchunks
 look 180 0

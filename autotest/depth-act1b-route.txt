@@ -23,7 +23,7 @@ cmd tremor depth seed 7
 cmd tremor depth autopilot off
 cmd tremor depth film camera off
 cmd tremor depth film light 0
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 waitchunks
 cmd tremor depth quiet on
@@ -228,7 +228,7 @@ wait 80
 log --- the lunge from below, from the eyes
 cmd tremor depth seed 7
 cmd tremor depth quiet off
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
 look 0 0
@@ -342,7 +342,7 @@ wait 80
 log --- the lunge from below, from the side
 cmd tremor depth seed 7
 cmd tremor depth quiet off
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
 look 0 0

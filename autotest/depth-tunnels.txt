@@ -8,7 +8,7 @@
 #   td   the oil coming down a straight stretch in the ordinary beam, then ultraviolet: its eyes narrow and tremble, its
 #        front fluoresces violet, it draws back; the charge runs out, the light comes back, the eyes wide, it comes
 #        (HUD on: the charge bar)
-#   tdn  the same with the glow off (/tremor depth glow off), to compare
+#   tdn  the same again (it was with the glow off; the glow switch is gone with the oil's other looks)
 #   te   (seed 19) eight cells along the far leg of a loop, the beam back along it: the roof two blocks thick going black
 #        and the oil welling out of it, the dots as it clears the rock, coming to the catch
 #   tf   the last stretch swum by the pilot: up the shaft into the cave, out onto its floor, turned to the pool, and the
@@ -24,7 +24,6 @@ cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
 waitchunks
 cmd gamemode survival
 cmd tremor depth quiet on
-cmd tremor depth glow on
 log --- ta: into the hole and down the tunnel
 cmd tremor depth tunnels 7
 wait 60
@@ -353,7 +352,6 @@ cmd tremor depth tunnels 7
 wait 60
 waitchunks
 wait 10
-cmd tremor depth glow on
 hud on
 cmd tremor depth breathe 120
 cmd tremor depth way 2
@@ -591,12 +589,11 @@ wait 2
 cmd tick rate 20
 cmd tremor depth leave
 wait 100
-log --- tdn: the ultraviolet, glow off
+log --- tdn: the ultraviolet, again
 cmd tremor depth tunnels 7
 wait 60
 waitchunks
 wait 10
-cmd tremor depth glow off
 hud on
 cmd tremor depth breathe 120
 cmd tremor depth way 2
@@ -834,7 +831,6 @@ wait 2
 cmd tick rate 20
 cmd tremor depth leave
 wait 100
-cmd tremor depth glow on
 log --- te: the oil coming through two blocks of rock
 cmd tremor depth tunnels 19
 wait 60
