@@ -29,6 +29,8 @@ public final class HollowEvents {
     private List<BlockPos> hearts = List.of();
     /** What the events' ticks cost the server: in all, at most in one tick, and the ticks counted. */
     private long tickNanos, worstNanos, ticks;
+    /** One event's tick longer than this is told in the log, by name (5 ms: a tenth of a tick). */
+    private static final long SLOW_NANOS = 5_000_000;
 
     /**
      * {@code /tremor hollow events}: what the player's level laid; {@code events force <kind,...>|draw}: the next
@@ -378,11 +380,18 @@ public final class HollowEvents {
     public void tick(ServerLevel level, ServerPlayer player, long now) {
         glide(player);
         Walkthrough.tick(level, player);
-        long began = System.nanoTime();
+        long began = System.nanoTime(), last = began;
         for (Placed event : placed) {
             event.tick(level, player, now);
+            long at = System.nanoTime();
+            event.worstNanos = Math.max(event.worstNanos, at - last);
+            if (at - last > SLOW_NANOS) {
+                Tremor.LOGGER.info("Hollow events: {} took {} ms of one tick", event.kind.id(),
+                        String.format(Locale.ROOT, "%.1f", (at - last) / 1e6));
+            }
+            last = at;
         }
-        long spent = System.nanoTime() - began;
+        long spent = last - began;
         tickNanos += spent;
         worstNanos = Math.max(worstNanos, spent);
         ticks++;
@@ -431,8 +440,8 @@ public final class HollowEvents {
         for (int i = 0; i < placed.size(); i++) {
             Placed event = placed.get(i);
             text.append("\n  ").append(i + 1).append(". ").append(event.describe()).append(String.format(Locale.ROOT,
-                    " [way %d, steps %d to %d of %d]", ways.indexOf(event.path) + 1, event.senseStep, event.answerStep,
-                    event.path.size()));
+                    " [way %d, steps %d to %d of %d; its tick %.3f ms at most]", ways.indexOf(event.path) + 1,
+                    event.senseStep, event.answerStep, event.path.size(), event.worstNanos / 1e6));
         }
         return text.toString();
     }
