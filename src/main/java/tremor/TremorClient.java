@@ -43,8 +43,6 @@ public final class TremorClient {
         modBus.addListener(tremor.client.depth.DepthClient::onRegisterParticles);
         modBus.addListener(tremor.client.depth.DepthClient::onClientSetup);
         modBus.addListener(tremor.client.depth.DepthClient::onModelBakingCompleted);
-        modBus.addListener(tremor.client.OilClient::onRegisterClientExtensions);
-        modBus.addListener(tremor.client.hollow.CachePullClient::onRegisterClientExtensions); // the careful pull
         modBus.addListener(tremor.client.render.LensType::onRegisterNamedRenderTypes);
 
         IEventBus game = MinecraftForge.EVENT_BUS;
@@ -110,7 +108,7 @@ public final class TremorClient {
                 tremor.client.hollow.HollowFog::onRenderFog);
         game.addListener(EventPriority.LOWEST, tremor.client.hollow.HollowFog::onComputeFogColor);
         // The wasteland prototype: its haze, and the pull into the black water.
-        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
+        game.addListener(EventPriority.LOWEST, true, net.minecraftforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.wasteland.WastelandSky::onRenderFog);
         game.addListener(tremor.client.wasteland.WastelandGround::onMovementInput);
         game.addListener(tremor.client.wasteland.WastelandGround::onPlayerTickPre);
@@ -125,7 +123,7 @@ public final class TremorClient {
         game.addListener(tremor.client.wasteland.AbyssLight::onClientTick);
         game.addListener(tremor.client.wasteland.WastelandPilot::onClientTick);
         // After the haze above: the wave darkens and closes it as it comes, moves the air and shakes the view.
-        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
+        game.addListener(EventPriority.LOWEST, true, net.minecraftforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.wasteland.WaveDread::onRenderFog);
         game.addListener(EventPriority.LOWEST, tremor.client.wasteland.WaveDread::onComputeFogColor);
         game.addListener(tremor.client.wasteland.WaveDread::onComputeCameraAngles);
@@ -136,12 +134,13 @@ public final class TremorClient {
         game.addListener(tremor.client.render.MirageRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.MirageRenderer::onLoggingOut);
         // The Depth prototype: its water's fog, the marine snow, the push away from the creature, the creature.
-        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
+        game.addListener(EventPriority.LOWEST, true, net.minecraftforge.client.event.ViewportEvent.RenderFog.class,
                 tremor.client.depth.DepthClient::onRenderFog);
         game.addListener(EventPriority.LOWEST, tremor.client.depth.DepthClient::onComputeFogColor);
         game.addListener(tremor.client.depth.DepthClient::onClientTick);
         game.addListener(tremor.client.depth.DepthClient::onCameraAngles);
-        game.addListener(tremor.client.depth.DepthClient::onCameraDistance);
+        // Last of the camera's angles: the detached view's distance asked for (Forge has no event of its own for it).
+        game.addListener(EventPriority.LOWEST, tremor.client.DetachedCamera::onCameraAngles);
         game.addListener(tremor.client.depth.DepthClient::onPlayerTickPre);
         game.addListener(tremor.client.depth.DepthClient::onMovementInput);
         game.addListener(tremor.client.depth.DepthClient::onLoggingOut);
@@ -168,9 +167,6 @@ public final class TremorClient {
         game.addListener(tremor.client.sound.WorldSilence::onClientTick);
         // Lowest priority: the silence wraps the sound other mods settled on.
         game.addListener(EventPriority.LOWEST, tremor.client.sound.WorldSilence::onPlaySound);
-        // Lowest too: no other mod's pick of a track plays in the mod's own places.
-        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.SelectMusicEvent.class,
-                tremor.client.sound.WorldSilence::onSelectMusic);
         game.addListener(tremor.client.sound.WorldSilence::onLoggingOut);
         game.addListener(tremor.client.sound.WorldSilence::onLevelUnload);
         // Fired on the sound engine's thread.

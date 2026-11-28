@@ -13,7 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
 import tremor.client.depth.DepthClient;
 import tremor.core.depth.DepthBody;
@@ -73,10 +73,13 @@ public final class DepthRenderer {
     }
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
-            return;
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES) {
+            DeformationRenderer.withCamera(event, DepthRenderer::render);
         }
-        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+    }
+
+    private static void render(RenderLevelStageEvent event) {
+        float partialTick = event.getPartialTick();
         double t = DepthClient.time(partialTick);
         if (!(t >= 0)) {
             funnelAt = Double.NaN;
@@ -139,7 +142,7 @@ public final class DepthRenderer {
         double[] f = pose.f();
         slideAxis = Math.abs(f[0]) >= Math.abs(f[1]) && Math.abs(f[0]) >= Math.abs(f[2]) ? 0
                 : Math.abs(f[2]) >= Math.abs(f[1]) ? 2 : 1;
-        view(event.getProjectionMatrix(), event.getModelViewMatrix());
+        view(event.getProjectionMatrix(), event.getPoseStack().last().pose());
         pool = DeformationRenderer.chaosPool(level);
         tick = tremor.core.depth.DepthFilm.clock >= 0 ? tremor.core.depth.DepthFilm.clock : level.getGameTime();
         copies = 0;
@@ -379,7 +382,7 @@ public final class DepthRenderer {
     static final ResourceLocation GLOW = tex("glow");
 
     private static ResourceLocation tex(String name) {
-        return ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "textures/entity/depth/" + name + ".png");
+        return new ResourceLocation(tremor.Tremor.MODID, "textures/entity/depth/" + name + ".png");
     }
     /** The shelters' light: warm, faint. */
     private static final float WARM_R = 1.0f, WARM_G = 0.68f, WARM_B = 0.36f;
@@ -567,7 +570,7 @@ public final class DepthRenderer {
                              Vector3f left, Vector3f up, double eaten) {
         double reach = DepthClient.ropeReach(), reach2 = reach * reach;
         VertexConsumer rope = buffers.getBuffer(RenderType.lines());
-        int ropeColour = net.minecraft.util.FastColor.ARGB32.colorFromFloat((float) (0.5 * show), 0.5f, 0.47f, 0.4f);
+        int ropeColour = colorFromFloat((float) (0.5 * show), 0.5f, 0.47f, 0.4f);
         double[] p = new double[3], q = new double[3];
         // From the first shelter on: the player is shown only its light far off, and the line begins there.
         for (int leg = 1; leg + 1 < r.count(); leg++) {
@@ -582,9 +585,10 @@ public final class DepthRenderer {
                 if (along - len / steps >= eaten && px * px + py * py + pz * pz < reach2) {
                     float nx = (float) (q[0] - p[0]), ny = (float) (q[1] - p[1]), nz = (float) (q[2] - p[2]);
                     float nl = (float) Math.max(1e-6, Math.sqrt(nx * nx + ny * ny + nz * nz));
-                    rope.addVertex((float) px, (float) py, (float) pz).setColor(ropeColour).setNormal(nx / nl, ny / nl, nz / nl);
-                    rope.addVertex((float) (q[0] - camX), (float) (q[1] - camY), (float) (q[2] - camZ)).setColor(ropeColour)
-                            .setNormal(nx / nl, ny / nl, nz / nl);
+                    rope.vertex((float) px, (float) py, (float) pz).color(ropeColour).normal(nx / nl, ny / nl, nz / nl)
+                            .endVertex();
+                    rope.vertex((float) (q[0] - camX), (float) (q[1] - camY), (float) (q[2] - camZ)).color(ropeColour)
+                            .normal(nx / nl, ny / nl, nz / nl).endVertex();
                 }
                 double[] swap = p;
                 p = q;
@@ -700,7 +704,7 @@ public final class DepthRenderer {
         float h = (float) size / 2;
         float lx = left.x() * h, ly = left.y() * h, lz = left.z() * h, ux = up.x() * h, uy = up.y() * h, uz = up.z() * h;
         // Added, not blended: the strength goes into the colour.
-        int colour = net.minecraft.util.FastColor.ARGB32.colorFromFloat(1, r * a, g * a, b * a);
+        int colour = colorFromFloat(1, r * a, g * a, b * a);
         float cx = (float) x, cy = (float) y, cz = (float) z;
         glowVertex(out, cx + lx + ux, cy + ly + uy, cz + lz + uz, colour, 0, 0);
         glowVertex(out, cx + lx - ux, cy + ly - uy, cz + lz - uz, colour, 0, 1);
@@ -709,8 +713,13 @@ public final class DepthRenderer {
     }
 
     private static void glowVertex(VertexConsumer out, float x, float y, float z, int colour, float u, float v) {
-        out.addVertex(x, y, z, colour, u, v, net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY, 0xF000F0,
-                0, 1, 0);
+        VertexList.put(out, x, y, z, colour, u, v, 0xF000F0, 0, 1, 0);
+    }
+
+    /** 1.21.1's {@code FastColor.ARGB32.colorFromFloat}, which 1.20.1 lacks. */
+    static int colorFromFloat(float alpha, float red, float green, float blue) {
+        return net.minecraft.util.Mth.floor(alpha * 255.0F) << 24 | net.minecraft.util.Mth.floor(red * 255.0F) << 16
+                | net.minecraft.util.Mth.floor(green * 255.0F) << 8 | net.minecraft.util.Mth.floor(blue * 255.0F);
     }
 
     private static double dot(Vector3f a, double[] b) {

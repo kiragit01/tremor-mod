@@ -7,12 +7,11 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.Sheets;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
-import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.event.ModelEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.model.data.ModelData;
 import tremor.Tremor;
 import tremor.block.ThumperBlockEntity;
 import tremor.block.TremorBlocks;
@@ -24,8 +23,7 @@ import tremor.core.behavior.TrapRules;
  * the rod and the plate are the block's own model. Lit as the block is, as a block display would be. Render thread only.
  */
 public final class ThumperRenderer implements BlockEntityRenderer<ThumperBlockEntity> {
-    private static final ModelResourceLocation COLLAR = ModelResourceLocation.standalone(
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/thumper_collar"));
+    private static final ResourceLocation COLLAR = new ResourceLocation(Tremor.MODID, "block/thumper_collar");
     /** Seen from this far (blocks): no collar lost off a rod still seen. */
     private static final int VIEW_DISTANCE = 256;
 

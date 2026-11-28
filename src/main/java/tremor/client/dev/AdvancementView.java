@@ -1,7 +1,6 @@
 package tremor.client.dev;
 
-import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.advancements.AdvancementNode;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
@@ -30,7 +29,7 @@ public final class AdvancementView {
     public static String show(String what) {
         Minecraft mc = Minecraft.getInstance();
         ClientAdvancements all = mc.player.connection.getAdvancements();
-        AdvancementHolder root = all.get(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "root"));
+        Advancement root = all.getAdvancements().get(new ResourceLocation(Tremor.MODID, "root"));
         if (root == null) {
             return "probe: the mod's advancement tab is not open to this player yet";
         }
@@ -40,13 +39,13 @@ public final class AdvancementView {
         AdvancementsScreen screen = (AdvancementsScreen) mc.screen;
         all.setSelectedTab(root, true);
         String name = what.startsWith("advancements-") ? what.substring("advancements-".length()) : null;
-        AdvancementNode node = name == null ? null : all.getTree().get(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, name));
+        Advancement node = name == null ? null : all.getAdvancements().get(new ResourceLocation(Tremor.MODID, name));
         AdvancementWidget widget = node == null ? null : screen.getAdvancementWidget(node);
         double guiX = 1, guiY = 1; // off the tree
         if (widget != null) {
             // The tab as it centres itself on its first frame (AdvancementTab.drawContents), nothing dragged since.
             int[] box = {Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE};
-            bounds(screen, all.getTree().get(root), box);
+            bounds(screen, root, box);
             int scrollX = 117 - (box[1] + box[0]) / 2, scrollY = 56 - (box[3] + box[2]) / 2;
             guiX = (screen.width - AdvancementsScreen.WINDOW_WIDTH) / 2 + 9 + scrollX + widget.getX() + 13;
             guiY = (screen.height - AdvancementsScreen.WINDOW_HEIGHT) / 2 + 18 + scrollY + widget.getY() + 13;
@@ -62,7 +61,7 @@ public final class AdvancementView {
     }
 
     /** The tab's tree as its widgets fill it: {minX, maxX, minY, maxY}, as AdvancementTab adds them up. */
-    private static void bounds(AdvancementsScreen screen, AdvancementNode node, int[] box) {
+    private static void bounds(AdvancementsScreen screen, Advancement node, int[] box) {
         AdvancementWidget widget = screen.getAdvancementWidget(node);
         if (widget != null) {
             box[0] = Math.min(box[0], widget.getX());
@@ -70,7 +69,7 @@ public final class AdvancementView {
             box[2] = Math.min(box[2], widget.getY());
             box[3] = Math.max(box[3], widget.getY() + 27);
         }
-        for (AdvancementNode child : node.children()) {
+        for (Advancement child : node.getChildren()) {
             bounds(screen, child, box);
         }
     }

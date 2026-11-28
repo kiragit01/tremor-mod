@@ -29,10 +29,10 @@ import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
-import net.neoforged.neoforge.client.model.data.ModelData;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.event.TickEvent;
 import tremor.client.wasteland.WastelandGround;
 import tremor.network.TremorMiragePayload;
 import tremor.network.TremorWastelandPayload;
@@ -136,7 +136,10 @@ public final class MirageRenderer {
     }
 
     /** The glitches, a tick at a time: more pieces as the avalanche goes on, each jerking, turning, jumping. */
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.level.dimension() != Wasteland.KEY) {
             pieces = List.of(); // out of the wasteland: the next arrival brings them again
@@ -327,9 +330,12 @@ public final class MirageRenderer {
     }
 
     public static void onRenderLevelStage(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES || pieces.isEmpty()) {
-            return;
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !pieces.isEmpty()) {
+            DeformationRenderer.withCamera(event, MirageRenderer::render);
         }
+    }
+
+    private static void render(RenderLevelStageEvent event) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || level.dimension() != Wasteland.KEY) {
             return;
@@ -523,8 +529,8 @@ public final class MirageRenderer {
         }
 
         @Override
-        public void addVertex(float x, float y, float z, int color, float u, float v, int overlay, int light,
-                              float nx, float ny, float nz) {
+        public void vertex(float x, float y, float z, float red, float green, float blue, float alpha, float u, float v,
+                           int overlay, int light, float nx, float ny, float nz) {
             float lx = x - mx, ly = flipped ? my - y : y - my, lz = flipped ? mz - z : z - mz;
             float fy = flipped ? -ny : ny, fz = flipped ? -nz : nz;
             float rx = nx * cos - fz * sin, rz = nx * sin + fz * cos;
@@ -536,46 +542,69 @@ public final class MirageRenderer {
                 factor = Math.max(Math.abs(nx), Math.max(Math.abs(ny), Math.abs(nz))) < 0.9 ? 1
                         : shade[Direction.getNearest(rx, fy, rz).ordinal()] / shade[Direction.getNearest(nx, ny, nz).ordinal()];
             }
-            to.addVertex(lx * cos - lz * sin + tx, ly + ty, lx * sin + lz * cos + tz, factor == 1 ? color : scale(color, factor),
-                    u, v, overlay, light, rx, fy, rz);
+            if (factor != 1) {
+                // The colour comes as floats on 1.20.1: its bytes, scaled as 1.21.1 scales the packed colour.
+                int c = scale((int) (red * 255) << 16 | (int) (green * 255) << 8 | (int) (blue * 255), factor);
+                red = (c >> 16 & 0xFF) / 255f;
+                green = (c >> 8 & 0xFF) / 255f;
+                blue = (c & 0xFF) / 255f;
+            }
+            to.vertex(lx * cos - lz * sin + tx, ly + ty, lx * sin + lz * cos + tz, red, green, blue, alpha, u, v, overlay,
+                    light, rx, fy, rz);
         }
 
         @Override
-        public VertexConsumer addVertex(float x, float y, float z) {
+        public VertexConsumer vertex(double dx, double dy, double dz) {
+            float x = (float) dx, y = (float) dy, z = (float) dz;
             float lx = x - mx, ly = flipped ? my - y : y - my, lz = flipped ? mz - z : z - mz;
-            to.addVertex(lx * cos - lz * sin + tx, ly + ty, lx * sin + lz * cos + tz);
+            to.vertex(lx * cos - lz * sin + tx, ly + ty, lx * sin + lz * cos + tz);
             return this;
         }
 
         @Override
-        public VertexConsumer setColor(int red, int green, int blue, int alpha) {
-            to.setColor(red, green, blue, alpha);
+        public VertexConsumer color(int red, int green, int blue, int alpha) {
+            to.color(red, green, blue, alpha);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv(float u, float v) {
-            to.setUv(u, v);
+        public VertexConsumer uv(float u, float v) {
+            to.uv(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv1(int u, int v) {
-            to.setUv1(u, v);
+        public VertexConsumer overlayCoords(int u, int v) {
+            to.overlayCoords(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setUv2(int u, int v) {
-            to.setUv2(u, v);
+        public VertexConsumer uv2(int u, int v) {
+            to.uv2(u, v);
             return this;
         }
 
         @Override
-        public VertexConsumer setNormal(float nx, float ny, float nz) {
+        public VertexConsumer normal(float nx, float ny, float nz) {
             float fy = flipped ? -ny : ny, fz = flipped ? -nz : nz;
-            to.setNormal(nx * cos - fz * sin, fy, nx * sin + fz * cos);
+            to.normal(nx * cos - fz * sin, fy, nx * sin + fz * cos);
             return this;
+        }
+
+        @Override
+        public void endVertex() {
+            to.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int red, int green, int blue, int alpha) {
+            to.defaultColor(red, green, blue, alpha);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            to.unsetDefaultColor();
         }
 
         private static int scale(int argb, float factor) {

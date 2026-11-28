@@ -9,7 +9,7 @@ import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
 
@@ -43,6 +43,8 @@ public final class PackFog {
     private static boolean wanted, water;
     private static float start, end;
     private static final float[] color = new float[3];
+    /** The camera's turn this frame, as the weather was drawn with it (1.20.1 hands the last stage another matrix). */
+    private static final Matrix4f view = new Matrix4f();
 
     private PackFog() {
     }
@@ -58,10 +60,11 @@ public final class PackFog {
                 start = RenderSystem.getShaderFogStart();
                 end = RenderSystem.getShaderFogEnd();
                 System.arraycopy(RenderSystem.getShaderFogColor(), 0, color, 0, 3);
+                view.set(event.getPoseStack().last().pose());
             }
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL && wanted) {
             wanted = false;
-            draw(event.getModelViewMatrix(), event.getProjectionMatrix());
+            draw(view, event.getProjectionMatrix());
         }
     }
 
@@ -92,8 +95,9 @@ public final class PackFog {
         RenderSystem.disableBlend();
     }
 
-    private static com.mojang.blaze3d.vertex.MeshData unitSphere() {
-        BufferBuilder b = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
+    private static BufferBuilder.RenderedBuffer unitSphere() {
+        BufferBuilder b = Tesselator.getInstance().getBuilder();
+        b.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION);
         for (int i = 0; i < STACKS; i++) {
             double a0 = Math.PI * i / STACKS - Math.PI / 2, a1 = Math.PI * (i + 1) / STACKS - Math.PI / 2;
             for (int j = 0; j < SLICES; j++) {
@@ -104,10 +108,11 @@ public final class PackFog {
                 corner(b, a1, b0);
             }
         }
-        return b.buildOrThrow();
+        return b.end();
     }
 
     private static void corner(BufferBuilder b, double lat, double lon) {
-        b.addVertex((float) (Math.cos(lat) * Math.cos(lon)), (float) Math.sin(lat), (float) (Math.cos(lat) * Math.sin(lon)));
+        b.vertex((float) (Math.cos(lat) * Math.cos(lon)), (float) Math.sin(lat), (float) (Math.cos(lat) * Math.sin(lon)))
+                .endVertex();
     }
 }

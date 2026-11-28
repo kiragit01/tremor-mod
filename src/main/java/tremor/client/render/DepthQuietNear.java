@@ -335,10 +335,10 @@ final class DepthQuietNear {
             float y0 = (float) (veilY + row - cam.y), y1 = y0 + 1;
             float x0 = (float) (ox + veilAcross[0] * from), z0 = (float) (oz + veilAcross[2] * from),
                     x1 = (float) (ox + veilAcross[0] * to), z1 = (float) (oz + veilAcross[2] * to);
-            out.addVertex(x0, y0, z0).setColor(red, green, blue, 255);
-            out.addVertex(x1, y0, z1).setColor(red, green, blue, 255);
-            out.addVertex(x1, y1, z1).setColor(red, green, blue, 255);
-            out.addVertex(x0, y1, z0).setColor(red, green, blue, 255);
+            out.vertex(x0, y0, z0).color(red, green, blue, 255).endVertex();
+            out.vertex(x1, y0, z1).color(red, green, blue, 255).endVertex();
+            out.vertex(x1, y1, z1).color(red, green, blue, 255).endVertex();
+            out.vertex(x0, y1, z0).color(red, green, blue, 255).endVertex();
         }
         buffers.endBatch(RenderType.debugQuads());
     }
@@ -566,13 +566,15 @@ final class DepthQuietNear {
                 for (int corner = 0; corner < 4; corner++) {
                     // Round the face against the clock seen from outside: the far side's the other way round.
                     int k = sign > 0 ? corner : 3 - corner, ca = k == 1 || k == 2 ? 1 : -1, cb = k >= 2 ? 1 : -1;
-                    out.addVertex((float) (x + n[0] * hn * sign + a[0] * ha * ca + b[0] * hb * cb),
+                    out.vertex((float) (x + n[0] * hn * sign + a[0] * ha * ca + b[0] * hb * cb),
                                     (float) (y + n[1] * hn * sign + a[1] * ha * ca + b[1] * hb * cb),
                                     (float) (z + n[2] * hn * sign + a[2] * ha * ca + b[2] * hb * cb))
-                            .setColor(shade, shade, shade, 255)
-                            .setUv(d.skin.getU((u + (ca > 0 ? wide : 0)) / 16f), d.skin.getV((d.v + (cb > 0 ? tall : 0)) / 16f))
-                            .setLight(light)
-                            .setNormal((float) (n[0] * sign), (float) (n[1] * sign), (float) (n[2] * sign));
+                            .color(shade, shade, shade, 255)
+                            // 1.20.1's sprites take texels (0..16), 1.21.1's a share (0..1).
+                            .uv(d.skin.getU(u + (ca > 0 ? wide : 0)), d.skin.getV(d.v + (cb > 0 ? tall : 0)))
+                            .uv2(light)
+                            .normal((float) (n[0] * sign), (float) (n[1] * sign), (float) (n[2] * sign))
+                            .endVertex();
                 }
             }
         }

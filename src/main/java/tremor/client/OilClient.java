@@ -6,8 +6,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.resources.ResourceLocation;
-import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
+import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
 import org.joml.Vector3f;
 import tremor.Tremor;
 import tremor.fluid.TremorFluids;
@@ -17,8 +16,8 @@ import tremor.fluid.TremorFluids;
  * another layer), and inside it a black fog about a block deep, as lava's.
  */
 public final class OilClient {
-    private static final ResourceLocation STILL = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_still");
-    private static final ResourceLocation FLOW = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "block/oil_flow");
+    private static final ResourceLocation STILL = new ResourceLocation(Tremor.MODID, "block/oil_still");
+    private static final ResourceLocation FLOW = new ResourceLocation(Tremor.MODID, "block/oil_flow");
     /** The fog inside the oil: black, all of it within a block of the eyes. */
     public static final float FOG_RED = 0.01F, FOG_GREEN = 0.01F, FOG_BLUE = 0.012F, FOG_START = -0.5F, FOG_END = 1.0F;
     /** The oil's tint under a shader pack (ARGB): 0.55 red and green, 0.70 blue. */
@@ -27,9 +26,9 @@ public final class OilClient {
     private OilClient() {
     }
 
-    /** Mod bus. */
-    public static void onRegisterClientExtensions(RegisterClientExtensionsEvent event) {
-        event.registerFluidType(new IClientFluidTypeExtensions() {
+    /** The oil's looks, which {@code OilType.initializeClient} hands Forge (on the client only). */
+    public static IClientFluidTypeExtensions extensions() {
+        return new IClientFluidTypeExtensions() {
             @Override
             public ResourceLocation getStillTexture() {
                 return STILL;
@@ -63,7 +62,7 @@ public final class OilClient {
                 RenderSystem.setShaderFogEnd(FOG_END);
                 RenderSystem.setShaderFogShape(FogShape.SPHERE);
             }
-        }, TremorFluids.OIL_TYPE.get());
+        };
     }
 
     /** Whether the camera is inside the oil (below its surface in the block it is in). */

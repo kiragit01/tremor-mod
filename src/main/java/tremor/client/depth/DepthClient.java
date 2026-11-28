@@ -15,11 +15,10 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RegisterDimensionSpecialEffectsEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent;
+import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
 import org.joml.Matrix4f;
 import tremor.Tremor;
 import tremor.core.depth.DepthBody;
@@ -38,7 +37,7 @@ import tremor.network.TremorHuntPayload;
  * the creature itself is drawn by {@link tremor.client.render.DepthRenderer}.
  */
 public final class DepthClient {
-    public static final ResourceLocation EFFECTS = ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth");
+    public static final ResourceLocation EFFECTS = new ResourceLocation(Tremor.MODID, "depth");
     /** The fog's colour looking straight down, level and straight up. */
     private static final float[] DOWN = {0.0f, 0.002f, 0.006f}, LEVEL = {0.010f, 0.030f, 0.055f},
             UP = {0.075f, 0.165f, 0.250f}, SHALLOW = {0.20f, 0.38f, 0.52f};
@@ -372,7 +371,7 @@ public final class DepthClient {
      * 2026-11-14: the big flakes he saw were these, not the mod's marine snow); anywhere else the game's maker of them
      * makes them as ever. The mods' makers are registered after the game's, so this one is the one asked.
      */
-    public static void onRegisterParticles(net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent event) {
+    public static void onRegisterParticles(net.minecraftforge.client.event.RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(net.minecraft.core.particles.ParticleTypes.UNDERWATER, sprites -> {
             net.minecraft.client.particle.ParticleProvider<net.minecraft.core.particles.SimpleParticleType> game =
                     new net.minecraft.client.particle.SuspendedParticle.UnderwaterProvider(sprites);
@@ -483,7 +482,10 @@ public final class DepthClient {
     }
 
     /** A few new specks of marine snow every tick round the camera. */
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.isPaused()) {
             return;
@@ -566,7 +568,7 @@ public final class DepthClient {
         boolean held = mc.screen == null && Depth.lampInHand(mc.player) && mc.options.keyAttack.isDown();
         if (held != uvHeld) {
             uvHeld = held;
-            net.neoforged.neoforge.network.PacketDistributor.sendToServer(new tremor.network.TremorUvPayload(held));
+            tremor.network.TremorNetwork.sendToServer(new tremor.network.TremorUvPayload(held));
         }
     }
 
@@ -606,7 +608,7 @@ public final class DepthClient {
      * The attack key with the lamp in hand shines the ultraviolet (told to the server each tick it changes), so it
      * neither strikes nor mines, and the arm does not swing: the lamp is held out.
      */
-    public static void onInteraction(net.neoforged.neoforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
+    public static void onInteraction(net.minecraftforge.client.event.InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
         if (event.isAttack() && mc.player != null && here() && Depth.lampInHand(mc.player)) {
             event.setCanceled(true);
@@ -648,7 +650,7 @@ public final class DepthClient {
             super(level, x, y, z);
             setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager()
                     .getTexture(TextureAtlas.LOCATION_PARTICLES))
-                    .getSprite(ResourceLocation.withDefaultNamespace("bubble")));
+                    .getSprite(new ResourceLocation("bubble")));
             setSize(0.02f, 0.02f);
             full = quadSize * (0.2f + random.nextFloat() * 0.6f);
             gravity = -0.125f;
@@ -687,7 +689,7 @@ public final class DepthClient {
             super(level, x, y, z);
             setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager()
                     .getTexture(TextureAtlas.LOCATION_PARTICLES))
-                    .getSprite(ResourceLocation.withDefaultNamespace("generic_0")));
+                    .getSprite(new ResourceLocation("generic_0")));
             lifetime = 10 + random.nextInt(14);
             quadSize = 0.02f + random.nextFloat() * 0.03f;
             setColor(0.62f + random.nextFloat() * 0.1f, 0.3f + random.nextFloat() * 0.1f, 1.0f);
@@ -723,18 +725,18 @@ public final class DepthClient {
      * there was read as a cheap add-on): {@code tremor:charge} picks its lens, bright to spent, and {@code tremor:crank}
      * turns its crank a quarter every two ticks while the use key winds it (as a bow is seen drawn).
      */
-    public static void onClientSetup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent event) {
+    public static void onClientSetup(net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
             net.minecraft.client.renderer.item.ItemProperties.register(tremor.item.TremorItems.UV_LAMP.get(),
-                    ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "charge"),
+                    new ResourceLocation(Tremor.MODID, "charge"),
                     (stack, level, entity, seed) -> tremor.item.UvLampItem.charge(stack));
             net.minecraft.client.renderer.item.ItemProperties.register(tremor.item.TremorItems.UV_LAMP.get(),
-                    ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "crank"),
+                    new ResourceLocation(Tremor.MODID, "crank"),
                     (stack, level, entity, seed) -> entity != null && entity.isUsingItem() && entity.getUseItem() == stack
                             ? (entity.getTicksUsingItem() / 2 % 4) / 4f : 0f);
             // The plain lamp's lens flickers with its beam as the oil closes in (DepthLampFalter, sent with the oil).
             net.minecraft.client.renderer.item.ItemProperties.register(tremor.item.TremorItems.LAMP.get(),
-                    ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "falter"),
+                    new ResourceLocation(Tremor.MODID, "falter"),
                     (stack, level, entity, seed) -> here() ? oil.falter() : 0f);
         });
     }
@@ -748,7 +750,7 @@ public final class DepthClient {
      * that here). On the client, as input: the server never pushes the player. The generator's whir is
      * {@code tremor.client.sound.TrialSoundscape}'s. The swim key still swims meanwhile ({@link #onPlayerTickPre}).
      */
-    public static void onMovementInput(net.neoforged.neoforge.client.event.MovementInputUpdateEvent event) {
+    public static void onMovementInput(net.minecraftforge.client.event.MovementInputUpdateEvent event) {
         if (tremor.client.Subject.replayCamera(event.getEntity())) {
             return;
         }
@@ -802,16 +804,9 @@ public final class DepthClient {
     /** Seconds the wall's blow shakes the view. */
     static final double BLOW_SHAKE = 1.8;
 
-    /** The film's camera backs the detached view off to where it hangs ({@link DepthFilmCamera}); never a replay's. */
-    public static void onCameraDistance(net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent event) {
-        if (!tremor.client.Subject.replayCamera(Minecraft.getInstance().player)) {
-            DepthFilmCamera.onCameraDistance(event);
-        }
-    }
-
     /** The player is never let into the creature: near its side they are pushed gently out across it. */
-    public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
-        if (!(event.getEntity() instanceof LocalPlayer player) || player.isSpectator()
+    public static void onPlayerTickPre(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.START || !(event.player instanceof LocalPlayer player) || player.isSpectator()
                 || tremor.client.Subject.replayCamera(player)) {
             return;
         }
@@ -907,7 +902,7 @@ public final class DepthClient {
         return bakes;
     }
 
-    public static void onModelBakingCompleted(net.neoforged.neoforge.client.event.ModelEvent.BakingCompleted event) {
+    public static void onModelBakingCompleted(net.minecraftforge.client.event.ModelEvent.BakingCompleted event) {
         bakes++;
     }
 
@@ -944,7 +939,7 @@ public final class DepthClient {
             light = 0.72 + 0.56 * random.nextDouble();
             setSprite(((TextureAtlas) Minecraft.getInstance().getTextureManager()
                     .getTexture(TextureAtlas.LOCATION_PARTICLES))
-                    .getSprite(ResourceLocation.withDefaultNamespace("generic_0")));
+                    .getSprite(new ResourceLocation("generic_0")));
             lifetime = brought ? 40 + random.nextInt(30) : 160 + random.nextInt(200);
             // What a current brings is larger and plainer to see (a speck is one pixel of its sprite's eight: the
             // drifting ones are a pixel on the screen or less, and gone by this fast such are not seen at all).
@@ -1015,7 +1010,7 @@ public final class DepthClient {
         }
 
         @Override
-        public boolean renderSky(ClientLevel level, int ticks, float partialTick, Matrix4f modelViewMatrix,
+        public boolean renderSky(ClientLevel level, int ticks, float partialTick, PoseStack poseStack,
                                  Camera camera, Matrix4f projectionMatrix, boolean isFoggy, Runnable setupFog) {
             return true;
         }
@@ -1063,7 +1058,7 @@ public final class DepthClient {
 
         @Override
         public boolean renderClouds(ClientLevel level, int ticks, float partialTick, PoseStack poseStack, double camX,
-                                    double camY, double camZ, Matrix4f modelViewMatrix, Matrix4f projectionMatrix) {
+                                    double camY, double camZ, Matrix4f projectionMatrix) {
             return true;
         }
 

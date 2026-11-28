@@ -3,8 +3,7 @@ package tremor.client.depth;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
-import net.neoforged.neoforge.client.event.ViewportEvent;
+import net.minecraftforge.client.event.ViewportEvent;
 import tremor.core.depth.DepthFilm;
 
 /**
@@ -21,8 +20,6 @@ final class DepthFilmCamera {
 
     /** Where the camera was a tick ago and is now (eased toward where it should be). */
     private static double[] before, now;
-    /** How far from the eyes the camera hangs this frame, or -1 if the film's camera is off. */
-    private static float distance = -1;
 
     private DepthFilmCamera() {
     }
@@ -48,7 +45,6 @@ final class DepthFilmCamera {
     }
 
     static void onCameraAngles(ViewportEvent.ComputeCameraAngles event) {
-        distance = -1;
         LocalPlayer p = Minecraft.getInstance().player;
         double[] a = before, b = now;
         if (a == null || b == null || p == null || DepthFilm.camera == null) {
@@ -61,13 +57,7 @@ final class DepthFilmCamera {
         event.setYaw((float) Math.toDegrees(Math.atan2(-dx, dz)));
         event.setPitch((float) -Math.toDegrees(Math.atan2(dy, Math.hypot(dx, dz))));
         event.setRoll(0);
-        distance = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
-    }
-
-    /** The detached view backed off from the eyes as far as the camera hangs (no farther than blocks let it). */
-    static void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
-        if (distance > 0 && DepthFilm.camera != null) {
-            event.setDistance(distance);
-        }
+        // Backed off from the eyes as far as the camera hangs (no farther than blocks let it).
+        tremor.client.DetachedCamera.distance(Math.sqrt(dx * dx + dy * dy + dz * dz));
     }
 }

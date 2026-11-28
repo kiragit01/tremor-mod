@@ -983,6 +983,23 @@ public final class DeformationRenderer {
         }
     }
 
+    /**
+     * Runs a stage's drawing with the camera's rotation on the model-view matrix the draws use, where 1.21.1 has it
+     * (1.20.1 keeps it in the event's pose stack). Not for the weather's stage, which has it there already.
+     */
+    public static void withCamera(RenderLevelStageEvent event, java.util.function.Consumer<RenderLevelStageEvent> draw) {
+        PoseStack view = RenderSystem.getModelViewStack();
+        view.pushPose();
+        view.mulPoseMatrix(event.getPoseStack().last().pose());
+        RenderSystem.applyModelViewMatrix();
+        try {
+            draw.accept(event);
+        } finally {
+            view.popPose();
+            RenderSystem.applyModelViewMatrix();
+        }
+    }
+
     /** Counts the time since {@code from} as the part {@code name} of the frame (a bench's breakdown); returns now. */
     private static long lap(String name, long from) {
         long now = System.nanoTime();

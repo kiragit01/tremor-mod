@@ -1,6 +1,6 @@
 package tremor.client.dev;
 
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.event.TickEvent;
 
 /**
  * The integrated server's whole ticks for the bench ({@link FrameBench}): from the first listener of a tick's start to
@@ -18,12 +18,17 @@ final class ServerTicks {
     }
 
     /** The first listener of a tick's start (highest priority). */
-    static void onStart(ServerTickEvent.Pre tick) {
-        started = System.nanoTime();
+    static void onStart(TickEvent.ServerTickEvent tick) {
+        if (tick.phase == TickEvent.Phase.START) {
+            started = System.nanoTime();
+        }
     }
 
     /** The last listener of a tick's end (lowest priority). */
-    static void onEnd(ServerTickEvent.Post tick) {
+    static void onEnd(TickEvent.ServerTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         long took = System.nanoTime() - started;
         synchronized (TIMES) {
             TIMES[ended++ % KEPT] = took;

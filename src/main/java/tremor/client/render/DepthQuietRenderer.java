@@ -18,12 +18,11 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.util.FastColor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.client.event.ClientTickEvent;
-import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.TickEvent;
 import org.joml.Quaternionf;
 import tremor.Tremor;
 import tremor.client.depth.DepthClient;
@@ -154,7 +153,10 @@ public final class DepthQuietRenderer {
 
     // ---- the clock and the events' ticks ----
 
-    public static void onClientTick(ClientTickEvent.Post event) {
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.isPaused()) {
             return;
@@ -441,7 +443,11 @@ public final class DepthQuietRenderer {
                 || kind < 0 && pieces.isEmpty() && !DepthQuietNear.live() || !DepthClient.here()) {
             return;
         }
-        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
+        DeformationRenderer.withCamera(event, DepthQuietRenderer::render);
+    }
+
+    private static void render(RenderLevelStageEvent event) {
+        float partialTick = event.getPartialTick();
         double t = DepthClient.time(partialTick);
         if (!(t >= 0)) {
             return;
@@ -499,7 +505,7 @@ public final class DepthQuietRenderer {
             return FULL;
         }
         lantern = new double[]{x, y, z}; // it sways on the line
-        double ticks = (lastT - began) * 20 + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
+        double ticks = (lastT - began) * 20 + Minecraft.getInstance().getPartialTick();
         int n = (int) Math.floor(ticks);
         double a = flame(n), b = flame(n + 1), level = a + (b - a) * (ticks - n);
         return LightTexture.pack((int) Math.round(level), 0);
@@ -525,7 +531,7 @@ public final class DepthQuietRenderer {
         SPINE.offsets(pose, t, BEND_V, BEND_W);
         double k = drawn / farR;
         float[] fog = RenderSystem.getShaderFogColor();
-        int colour = FastColor.ARGB32.colorFromFloat(1, (float) (fog[0] * (1 - dark)), (float) (fog[1] * (1 - dark)),
+        int colour = DepthRenderer.colorFromFloat(1, (float) (fog[0] * (1 - dark)), (float) (fog[1] * (1 - dark)),
                 (float) (fog[2] * (1 - dark)));
         double[] f = pose.f(), up = pose.up(), side = pose.side();
         VertexConsumer out = buffers.getBuffer(RenderType.debugQuads());
@@ -537,9 +543,9 @@ public final class DepthQuietRenderer {
                 int slice = Math.max(0, Math.min(DepthBody.LENGTH - 1, (int) u));
                 v += BEND_V[slice];
                 x += BEND_W[slice];
-                out.addVertex((float) ((head[0] - u * f[0] + v * up[0] + x * side[0]) * k),
+                out.vertex((float) ((head[0] - u * f[0] + v * up[0] + x * side[0]) * k),
                         (float) ((head[1] - u * f[1] + v * up[1] + x * side[1]) * k),
-                        (float) ((head[2] - u * f[2] + v * up[2] + x * side[2]) * k)).setColor(colour);
+                        (float) ((head[2] - u * f[2] + v * up[2] + x * side[2]) * k)).color(colour).endVertex();
             }
         }
         buffers.endBatch(RenderType.debugQuads());
@@ -567,7 +573,7 @@ public final class DepthQuietRenderer {
             }
             b = Math.min(1, b);
             float core = cloud[n + 7];
-            int colour = FastColor.ARGB32.colorFromFloat(1, mix(fog[0], PLANKTON[0] + (PLANKTON_CORE[0] - PLANKTON[0]) * core, b),
+            int colour = DepthRenderer.colorFromFloat(1, mix(fog[0], PLANKTON[0] + (PLANKTON_CORE[0] - PLANKTON[0]) * core, b),
                     mix(fog[1], PLANKTON[1] + (PLANKTON_CORE[1] - PLANKTON[1]) * core, b),
                     mix(fog[2], PLANKTON[2] + (PLANKTON_CORE[2] - PLANKTON[2]) * core, b));
             texel(out, cloud[n] * k, cloud[n + 1] * k, cloud[n + 2] * k, cloud[n + 3] * k / 2, arcB, viewUp, colour);
@@ -604,7 +610,7 @@ public final class DepthQuietRenderer {
                 // A texel's own shade, as the game's are, and darker at the almond's rim.
                 double grain = 0.88 + 0.24 * (((col * 73856093) ^ (row * 19349663)) & 255) / 255.0;
                 double b = EYE_DIM * grain * (Math.abs(col) == half || Math.abs(row) == rows ? 0.72 : 1);
-                int colour = FastColor.ARGB32.colorFromFloat(1, mix(fog[0], EYE_COLOUR[0] * b, shown),
+                int colour = DepthRenderer.colorFromFloat(1, mix(fog[0], EYE_COLOUR[0] * b, shown),
                         mix(fog[1], EYE_COLOUR[1] * b, shown), mix(fog[2], EYE_COLOUR[2] * b, shown));
                 texel(out, dir[0] * drawn + (right[0] * col + up[0] * row) * texel,
                         dir[1] * drawn + (right[1] * col + up[1] * row) * texel,
@@ -645,10 +651,10 @@ public final class DepthQuietRenderer {
                               int colour) {
         double ax = across[0] * half, ay = across[1] * half, az = across[2] * half;
         double ux = up[0] * half, uy = up[1] * half, uz = up[2] * half;
-        out.addVertex((float) (x - ax + ux), (float) (y - ay + uy), (float) (z - az + uz)).setColor(colour);
-        out.addVertex((float) (x - ax - ux), (float) (y - ay - uy), (float) (z - az - uz)).setColor(colour);
-        out.addVertex((float) (x + ax - ux), (float) (y + ay - uy), (float) (z + az - uz)).setColor(colour);
-        out.addVertex((float) (x + ax + ux), (float) (y + ay + uy), (float) (z + az + uz)).setColor(colour);
+        out.vertex((float) (x - ax + ux), (float) (y - ay + uy), (float) (z - az + uz)).color(colour).endVertex();
+        out.vertex((float) (x - ax - ux), (float) (y - ay - uy), (float) (z - az - uz)).color(colour).endVertex();
+        out.vertex((float) (x + ax - ux), (float) (y + ay - uy), (float) (z + az - uz)).color(colour).endVertex();
+        out.vertex((float) (x + ax + ux), (float) (y + ay + uy), (float) (z + az + uz)).color(colour).endVertex();
     }
 
     private static float mix(float from, double to, double k) {

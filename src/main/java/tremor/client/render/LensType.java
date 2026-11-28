@@ -4,11 +4,9 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderType;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.neoforged.neoforge.client.ClientHooks;
-import net.neoforged.neoforge.client.event.RegisterNamedRenderTypesEvent;
-import tremor.Tremor;
+import net.minecraftforge.client.ForgeHooksClient;
+import net.minecraftforge.client.event.RegisterNamedRenderTypesEvent;
 
 /**
  * The lamps' lens ({@code tremor:item_lens} in their item models): drawn unlit as NeoForge's own {@code item_unlit} draws
@@ -27,7 +25,7 @@ public final class LensType extends RenderType {
             256, true, false, CompositeState.builder()
                     .setShaderState(new ShaderStateShard(() -> ShaderPack.active()
                             ? GameRenderer.getRendertypeEntityTranslucentEmissiveShader()
-                            : ClientHooks.ClientEvents.getEntityTranslucentUnlitShader()))
+                            : ForgeHooksClient.ClientEvents.getEntityTranslucentUnlitShader()))
                     .setTextureState(new TextureStateShard(InventoryMenu.BLOCK_ATLAS, false, false))
                     .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                     .setCullState(NO_CULL)
@@ -35,8 +33,8 @@ public final class LensType extends RenderType {
                     .setOverlayState(OVERLAY)
                     .createCompositeState(true));
 
-    /** Mod bus. */
+    /** Mod bus; Forge puts the name in the mod's own namespace: {@code tremor:item_lens}. */
     public static void onRegisterNamedRenderTypes(RegisterNamedRenderTypesEvent event) {
-        event.register(ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "item_lens"), RenderType.translucent(), LENS);
+        event.register("item_lens", RenderType.translucent(), LENS);
     }
 }
