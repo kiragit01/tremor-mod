@@ -330,47 +330,4 @@ public final class Poses {
             }
         }
     }
-
-    /**
-     * A plug at {@code now}: shut, its lips swell and sink against each other and purse, the hole in their middle
-     * opening and shutting a little; let go ({@code gone}: the ticks since, negative while it is shut) it withers open
-     * from its middle out, the flesh at the opening's edge dead and shrunk, shreds of its rim left on the rock.
-     */
-    public static void plug(Tile tile, int family, double reach, double now, int id, double gone, float[] high, int[] look) {
-        boolean raised = family != Looks.WEB;
-        double open = gone >= 0 ? Math.pow(Math.min(1.2, gone / PartRules.PLUG_OPEN_TICKS), 0.8) * (reach + 4) : -1;
-        double purse = Math.sin(now / 38 * 2 * Math.PI + id);
-        for (int c = 0; c < 256; c++) {
-            look[c] = -1;
-            if (!tile.has(c)) {
-                continue;
-            }
-            int role = tile.role[c];
-            double h = tile.h[c], edge = tile.arc[c] + (tile.n[c] - 0.5) * 4;
-            int l = open < 0 ? glint(tile, c, rest(role), now) : rest(role);
-            boolean rim = tile.group[c] >= Looks.RIM_GROUP;
-            if (raised && !rim) {
-                if (tile.arc[c] < 3.2 + 1.2 * purse + tile.n[c]) {
-                    continue; // the hole its blades purse round
-                }
-                h += 0.45 * Math.sin(now / 44 * 2 * Math.PI + tile.group[c] * 2.1) + 0.6 * purse * Math.max(0, 1 - tile.arc[c] / 7);
-            }
-            if (open >= 0) {
-                if (rim) {
-                    if (edge < open && tile.n[c] > 0.3) {
-                        continue;
-                    }
-                    l = edge < open + 5 ? DEAD : l;
-                    h = edge < open ? Math.min(h, 1) : h;
-                } else if (edge < open) {
-                    continue;
-                } else if (edge < open + 5) {
-                    h *= 0.4 + 0.12 * (edge - open);
-                    l = DEAD;
-                }
-            }
-            high[c] = (float) h;
-            look[c] = in(family, l);
-        }
-    }
 }

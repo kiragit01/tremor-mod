@@ -52,7 +52,17 @@ final class EventLooks {
     private static final RandomSource RANDOM = RandomSource.create(42);
     /** The turn that lays a lump's own up along each side's way out of its rock. */
     private static final Quaternionf[] ONTO = new Quaternionf[6];
-    private static BlockState flesh, lit, dim, dark;
+    private static BlockState flesh, lit, dim, dark, hot;
+    /**
+     * The dev switch of the looks (the client config {@code effects.hollowLook}, bits): {@link #CUBES} nothing
+     * stretched (every block of the earlier pieces kept to a cube's shape, the ear's membrane of small cubes; the
+     * owner, 2026-11-28: В«РєСѓР±С‹ РѕР±С‹С‡РЅРѕ Сѓ РЅР°СЃ РЅРёРіРґРµ РЅРµ СЂР°СЃСЃС‚СЏРіРёРІР°Р»РёСЃСЊ С‡РµСЂРµСЃС‡СѓСЂ Рё СЃРѕС…СЂР°РЅСЏР»Рё С„РѕСЂРјСѓ РєСѓР±Р°В»);
+     * {@link #ROCK} what shuts a way drawn in the blocks of the rock round it in place of flesh; {@link #SWEEP} what
+     * shuts a way moving another way, round its middle as a hand goes round a clock, each block swinging in from its
+     * rock (his: В«С‡РёСЃС‚ РЅР° С‚РµРєСЃС‚СѓСЂСѓ РёР»Рё СЃР»РµРіРєР° Р»РѕРіРёРєСѓ СЃРґРІРёРіРѕРІ РґРІРёР¶РµРЅРёР№В»). 0: as first made.
+     */
+    static final int CUBES = 1, ROCK = 2, SWEEP = 4;
+    private static int look;
     private static final BlockState[] pale = new BlockState[4];
     private static VertexConsumer out;
     private static boolean glow;
@@ -73,6 +83,7 @@ final class EventLooks {
         out = to;
         glow = lit;
         shade = shades;
+        look = tremor.config.TremorConfig.CLIENT.hollowLook.get();
         if (flesh == null) {
             // The flesh most lumps are of is the web's own dim red, which the hollow's light shows; the lair's own
             // flesh is all but black there and only darkens a lump here and there (as the parts' texels: Poses).
@@ -80,6 +91,7 @@ final class EventLooks {
             EventLooks.lit = dim.setValue(LairVeinBlock.PULSE, 1);
             flesh = dim.setValue(LairVeinBlock.PULSE, 2);
             dark = TremorBlocks.LAIR_GRIP.get().defaultBlockState();
+            hot = dark.setValue(tremor.block.LairGripBlock.CRACK, tremor.core.lair.Grip.LIT);
             for (int k = 0; k < 4; k++) {
                 pale[k] = TremorBlocks.DEPTH_TEETH.get(k).get().defaultBlockState();
             }
@@ -92,12 +104,14 @@ final class EventLooks {
         switch (part.kind()) {
             case HollowPart.PLUG -> {
                 if (built.lumps != null) {
-                    throat(level, part, built, now, cam);
+                    wall(level, part, built, now, cam);
                 }
             }
             case HollowPart.BUD -> {
                 if (geom.getBoolean("self")) {
                     knot(level, part, now, cam);
+                } else if (geom.contains("face")) {
+                    boil(level, part, now, cam);
                 }
             }
             case HollowPart.EAR -> ear(level, part, now, cam);
@@ -116,6 +130,14 @@ final class EventLooks {
      * own moment of the breath, how far along the way off the middle, which flesh}.
      */
     static float[][] throat(int[] cells, int way, long seed) {
+        return wall(cells, way, seed, false, 1);
+    }
+
+    /**
+     * As {@link #throat}, for a plug or a veil: {@code even}, every lump a cube but for a hair (the owner's look
+     * rule: a block keeps a cube's shape); of the lumps only {@code share} are kept (a veil: the way shows through).
+     */
+    static float[][] wall(int[] cells, int way, long seed, boolean even, double share) {
         boolean alongX = SurfacePath.DX[way] != 0;
         Set<Long> open = new HashSet<>();
         int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE, low = Integer.MAX_VALUE, top = Integer.MIN_VALUE;
@@ -150,11 +172,15 @@ final class EventLooks {
                         rb = pb + db[e] * far;
                     }
                 }
-                lumps.add(new float[]{(float) pa, (float) pb, (float) ra, (float) rb, (float) best,
-                        (float) (0.5 + 0.24 * random.nextDouble()), 0.85f + 0.4f * random.nextFloat(),
-                        0.85f + 0.4f * random.nextFloat(), 0.85f + 0.4f * random.nextFloat(), random.nextFloat() * 6.283f,
+                float wide = even ? 0.12f : 0.4f;
+                float[] lump = {(float) pa, (float) pb, (float) ra, (float) rb, (float) best,
+                        (float) (0.5 + 0.24 * random.nextDouble()), 1 - wide / 2 + wide * random.nextFloat(),
+                        1 - wide / 2 + wide * random.nextFloat(), 1 - wide / 2 + wide * random.nextFloat(), random.nextFloat() * 6.283f,
                         (random.nextFloat() - 0.5f) * 1.1f, random.nextFloat() * 6.283f, (random.nextFloat() - 0.5f) * 0.22f,
-                        random.nextFloat()});
+                        random.nextFloat()};
+                if (random.nextDouble() < share || best < 0.3) { // a veil keeps its rim whole
+                    lumps.add(lump);
+                }
             }
         }
         return lumps.toArray(new float[0][]);
@@ -166,26 +192,79 @@ final class EventLooks {
      * place and swelling as it comes, until they press together over the whole way and squeeze; opening, back the same
      * way, the middle first.
      */
-    private static void throat(ClientLevel level, HollowPart part, PartsRenderer.Built built, double now, Vec3 cam) {
+    private static void wall(ClientLevel level, HollowPart part, PartsRenderer.Built built, double now, Vec3 cam) {
         CompoundTag geom = part.geom();
-        boolean alongX = SurfacePath.DX[geom.getInt("way")] != 0;
+        boolean alongX = SurfacePath.DX[geom.getInt("way")] != 0, squeeze = geom.getBoolean("throat");
         double ticks = part.openTicks(now), open = ticks < 0 ? 0 : Math.min(1, ticks / PartRules.PLUG_OPEN_TICKS);
         double front = (1 - open) * (built.reach + 0.5), middle = alongX ? part.getX() : part.getZ();
+        double across = alongX ? part.getZ() : part.getX();
         int light = light(level, part.getX(), part.getY(), part.getZ());
+        BlockState rock = (look & ROCK) != 0 ? built.rock : null;
         for (float[] l : built.lumps) {
-            double shut = smooth((front - l[4] + 0.25) / 0.5);
+            double shut, swing = 0, far = Math.hypot(l[0] - across, l[1] - part.getY());
+            boolean slides = squeeze;
+            if ((look & SWEEP) != 0) {
+                // Round the middle as a hand goes round a clock, each swinging in from its rock.
+                double turn = (Math.atan2(l[1] - part.getY(), l[0] - across) / (2 * Math.PI) + 1.25 + 0.2 * l[13]) % 1;
+                shut = smooth(((1 - open) * 1.5 - turn) / 0.5);
+                swing = 0.45 * shut * (1 - shut);
+                slides = true;
+            } else if (squeeze) {
+                shut = smooth((front - l[4] + 0.25) / 0.5);
+            } else {
+                // A plug withers open from its middle out, each lump shrinking where it sits.
+                shut = 1 - smooth((open * (built.span + 0.5) - far + 0.25) / 0.5);
+            }
             shut = Math.max(shut, l[4] < 0.35 ? 0.62 - l[4] : 0); // what stays round the open way
             if (shut < 0.02) {
                 continue;
             }
-            double a = l[2] + (l[0] - l[2]) * shut, b = l[3] + (l[1] - l[3]) * shut;
-            double size = l[5] * (0.3 + 0.7 * shut) * (1 + 0.05 * Math.sin(now / 30 + l[11])
-                    + 0.06 * (1 - open) * Math.sin(now / 9 - 3 * l[4] + l[11]));
+            double at = slides ? shut : 1;
+            double a = l[2] + (l[0] - l[2]) * at - swing * (l[1] - l[3]), b = l[3] + (l[1] - l[3]) * at + swing * (l[0] - l[2]);
+            double size = l[5] * (slides ? 0.3 + 0.7 * shut : shut) * (1 + 0.05 * Math.sin(now / 30 + l[11])
+                    + 0.06 * (1 - open) * Math.sin(now / 9 - 3 * (squeeze ? l[4] : far) + l[11]));
             double along = middle + l[12];
-            BlockState state = l[13] < 0.6 ? flesh : l[13] < 0.86 ? dim : dark;
+            BlockState state = l[13] >= 0.86 || open > 0 && shut < 0.7 ? dark : rock != null ? rock : l[13] < 0.6 ? flesh : dim;
             lump(state, (alongX ? along : a) - cam.x, b - cam.y, (alongX ? a : along) - cam.z, 1, 0, 0, 0, size * l[6],
                     size * l[7], size * l[8], l[9] + 0.1f * (float) Math.sin(now / 40 + l[11]), l[10], light);
         }
+    }
+
+    // ---- the boil ----
+
+    /**
+     * A boil at {@code now} (over its flat stain and roots, {@link Looks#bud}): a knot of a few small blocks of flesh
+     * crowded round a hot one, each a cube turned and leaned its own way, breathing; the hot one beats. A stroke
+     * makes them all shrink for a moment and lights one more of them; bursting, they swell, fly apart along the rock
+     * and are gone into it, the dark pit left on the face.
+     */
+    private static void boil(ClientLevel level, HollowPart part, double now, Vec3 cam) {
+        CompoundTag geom = part.geom();
+        int side = SurfacePath.side(geom.getLong("face"));
+        double scale = geom.contains("size") ? geom.getDouble("size") : 1;
+        double burst = part.gone() ? Math.min(1, part.sinceGone(now) / PartRules.BURST_TICKS) : 0;
+        if (burst >= 1) {
+            return;
+        }
+        double beat = (now + part.getId() * 7) % 26, thump = beat < 3 ? beat / 3 : Math.exp(-(beat - 3) / 6);
+        double flinch = part.hits() > 0 ? part.sinceHit(now) / PartRules.FLINCH_TICKS : 2;
+        double grown = (flinch < 1 ? 1 - 0.3 * Math.sin(Math.PI * flinch) * (1 - flinch) : 1) * (1 + 0.5 * burst) * (1 - burst * burst);
+        double px = part.getX(), py = part.getY(), pz = part.getZ();
+        Random random = new Random(geom.getLong("seed") ^ 0x424F494CL);
+        int light = light(level, px + 0.3 * SurfacePath.DX[side], py + 0.3 * SurfacePath.DY[side], pz + 0.3 * SurfacePath.DZ[side]);
+        int count = 5 + random.nextInt(2);
+        for (int i = 0; i < count; i++) {
+            double angle = 2 * Math.PI * (i + 0.7 * (random.nextDouble() - 0.5)) / count;
+            double r = (0.15 + 0.05 * random.nextDouble()) * scale * (1 + 1.6 * burst);
+            double size = (0.17 + 0.08 * random.nextDouble()) * scale * grown * (1 + 0.06 * Math.sin(now / 23 + i * 2.3));
+            float lean = (random.nextFloat() - 0.5f) * 0.9f, yaw = random.nextFloat() * 6.283f;
+            BlockState state = i < part.hits() || burst > 0 ? lit : i % 3 == 0 ? dark : i % 3 == 1 ? dim : flesh;
+            lump(state, px - cam.x, py - cam.y, pz - cam.z, side, r * Math.cos(angle), 0.4 * size, r * Math.sin(angle),
+                    size, size, size, yaw, lean, light);
+        }
+        double core = 0.21 * scale * grown * (1 + 0.14 * thump);
+        lump(thump > 0.3 || part.hits() > 0 ? hot : lit, px - cam.x, py - cam.y, pz - cam.z, side, 0, 0.55 * core, 0, core, core,
+                core, random.nextFloat() * 6.283f + 0.05f * (float) Math.sin(now / 31), 0.3f, light);
     }
 
     // ---- the knot ----
@@ -274,6 +353,17 @@ final class EventLooks {
             lump(state, px - cam.x, py - cam.y, pz - cam.z, 1, r * Math.cos(angle), high / 2 - 0.02, r * Math.sin(angle),
                     size * 1.25, high, size, (float) -(angle + Math.PI / 2) + 0.4f * lean, lean, light);
         }
+        if ((look & CUBES) != 0) {
+            // Nothing stretched: the membrane nine small pale cubes side by side, each sunk and leaned a hair its own way.
+            for (int i = 0; i < 9; i++) {
+                double size = 0.2 + 0.02 * random.nextDouble();
+                lump(pale[(i + (int) Math.floorMod(part.geom().getLong("seed"), 4L)) % 4], px - cam.x, py - cam.y, pz - cam.z, 1,
+                        (i % 3 - 1) * 0.2, PartsRenderer.DRUM_TOP - size / 2 - 0.012 - 0.02 * random.nextDouble() - 0.2 * dead,
+                        (i / 3 - 1) * 0.2, size, size, size, (random.nextFloat() - 0.5f) * 0.3f, (random.nextFloat() - 0.5f) * 0.08f,
+                        light);
+            }
+            return;
+        }
         double thick = 0.07 * (1 - 0.6 * dead);
         lump(pale[(int) Math.floorMod(part.geom().getLong("seed"), 4L)], px - cam.x, py - cam.y, pz - cam.z, 1, 0,
                 PartsRenderer.DRUM_TOP - thick / 2 - 0.2 * dead, 0, 0.625, thick, 0.625, 0, 0, light);
@@ -340,8 +430,14 @@ final class EventLooks {
      */
     private static void lump(BlockState state, double x, double y, double z, int side, double lx, double ly, double lz,
                              double w, double h, double l, float yaw, float tilt, int light) {
-        if (state == lit != glow || w < 0.02 || h < 0.02 || l < 0.02) {
+        if ((state == lit || state == hot) != glow || w < 0.02 || h < 0.02 || l < 0.02) {
             return;
+        }
+        if ((look & CUBES) != 0) {
+            double even = Math.cbrt(w * h * l);
+            w = Math.max(0.92 * even, Math.min(1.08 * even, w));
+            h = Math.max(0.92 * even, Math.min(1.08 * even, h));
+            l = Math.max(0.92 * even, Math.min(1.08 * even, l));
         }
         POSE.pushPose();
         POSE.translate(x, y, z);
@@ -357,7 +453,7 @@ final class EventLooks {
             RANDOM.setSeed(42);
             float tone = glow ? 1 : f == 6 ? 1 : 0.55f + 0.45f * shade[f];
             for (BakedQuad quad : model.getQuads(state, f < 6 ? Direction.from3DDataValue(f) : null, RANDOM, ModelData.EMPTY,
-                    RenderType.solid())) {
+                    null)) { // any layer: a rock's own blocks too
                 out.putBulkData(last, quad, tone, tone, tone, 1, glow ? LightTexture.FULL_BRIGHT : light, OverlayTexture.NO_OVERLAY);
                 quads++;
             }
