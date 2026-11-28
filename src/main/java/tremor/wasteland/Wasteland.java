@@ -1,5 +1,7 @@
 package tremor.wasteland;
 
+import tremor.network.TremorNetwork;
+import net.minecraftforge.event.TickEvent;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,10 +26,8 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
 import tremor.core.shape.AbyssFunnel;
@@ -54,7 +54,7 @@ import tremor.network.TremorWastelandPayload;
  */
 public final class Wasteland {
     public static final ResourceKey<Level> KEY =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "wasteland"));
+            ResourceKey.create(Registries.DIMENSION, new ResourceLocation(Tremor.MODID, "wasteland"));
 
     /** Where the player arrives, facing a random way (slot 0's; a run's own is shifted by its slot). */
     public static final double ARRIVE_X = 0.5, ARRIVE_Z = 0.5;
@@ -534,7 +534,10 @@ public final class Wasteland {
 
     // ---- the timeline ----
 
-    public static void onServerTick(ServerTickEvent.Post tick) {
+    public static void onServerTick(TickEvent.ServerTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         if (events.isEmpty()) {
             return;
         }
@@ -627,7 +630,7 @@ public final class Wasteland {
             }
             player.setDeltaMovement(Vec3.ZERO);
             player.resetFallDistance();
-            PacketDistributor.sendToPlayer(player, e.mirage);
+            TremorNetwork.sendToPlayer(player, e.mirage);
         } else if (e.ticks >= FADE_IN_TICKS + ARRIVE_TICKS && e.oldHole == null) {
             // (The black holds on while the last way out is still being put back: its chunks were slow to come.)
             blackout(player, false, FADE_OUT_TICKS);
@@ -978,7 +981,7 @@ public final class Wasteland {
         } else if (e.ticks >= SINK_TICKS && e.toDepth && tremor.depth.Depth.enterFromDark(player, e.run)) {
             // On into the Depth while the screen is black, the run handed on, the way home where the player came from.
             events.remove(e.run.id);
-            PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
+            TremorNetwork.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
         } else if (e.ticks >= SINK_TICKS) {
             // Also if the Depth could not take them: home, not left in the black here.
             bringBack(player);
@@ -1003,7 +1006,7 @@ public final class Wasteland {
             case CAUGHT -> TremorWastelandPayload.CAUGHT;
             case OUT -> TremorWastelandPayload.WAVE; // the client's wave goes on under the black until home
         };
-        PacketDistributor.sendToPlayer(player, new TremorWastelandPayload(code, e.waveStart, e.originX, e.originZ,
+        TremorNetwork.sendToPlayer(player, new TremorWastelandPayload(code, e.waveStart, e.originX, e.originZ,
                 e.dirX, e.dirZ, e.trajectory.travelled(), e.trajectory.speed(), player.level().getGameTime(), e.seed, e.holeX + 0.5, WastelandScene.TOP + 1, e.holeZ + 0.5, look, chaosTicks,
                 ARRIVE_X + e.run.dx, ARRIVE_Z + e.run.dz, e.hills == null ? new long[0] : e.hillWoke.clone(),
                 e.hills == null ? new double[0] : e.hillAims.clone(), e.touchedAt));
@@ -1014,7 +1017,7 @@ public final class Wasteland {
     /** Ends the event and moves its player back where they came from, the screen left as it is. */
     private static void bringBack(ServerPlayer player) {
         Event e = remove(player.getUUID());
-        PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
+        TremorNetwork.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
         if (e == null) {
             return;
         }
@@ -1043,7 +1046,7 @@ public final class Wasteland {
     public static void onLivingDeath(LivingDeathEvent death) {
         if (remove(death.getEntity().getUUID()) != null) {
             if (death.getEntity() instanceof ServerPlayer player) {
-                PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
+                TremorNetwork.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
                 blackout(player, false, 0);
             }
         }
@@ -1082,7 +1085,7 @@ public final class Wasteland {
     public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent change) {
         if (!moving && change.getFrom() == KEY && change.getEntity() instanceof ServerPlayer player
                 && remove(player.getUUID()) != null) {
-            PacketDistributor.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
+            TremorNetwork.sendToPlayer(player, TremorWastelandPayload.INACTIVE);
             blackout(player, false, 0);
         }
     }
@@ -1092,7 +1095,7 @@ public final class Wasteland {
      * whoever is still in the wasteland goes home as at a logout. Saved there with no run, they came back to it at
      * their next login, with nothing going on and no way out.
      */
-    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent stopping) {
+    public static void onServerStopping(net.minecraftforge.event.server.ServerStoppingEvent stopping) {
         for (Event e : List.copyOf(events.values())) {
             ServerPlayer player = stopping.getServer().getPlayerList().getPlayer(e.m.player);
             if (player != null) {
@@ -1101,7 +1104,7 @@ public final class Wasteland {
         }
     }
 
-    public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) {
+    public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent stopped) {
         events.clear();
         lastHole.clear();
         lastCrawl.clear();
@@ -1109,6 +1112,6 @@ public final class Wasteland {
     }
 
     private static void blackout(ServerPlayer player, boolean dark, int fadeTicks) {
-        PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(dark, fadeTicks));
+        TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(dark, fadeTicks));
     }
 }

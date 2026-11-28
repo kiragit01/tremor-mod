@@ -1,5 +1,7 @@
 package tremor.hollow.cut;
 
+import tremor.network.TremorNetwork;
+import net.minecraftforge.event.TickEvent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -30,9 +32,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import tremor.Tremor;
 import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
@@ -250,8 +250,11 @@ public final class Membranes {
         return count;
     }
 
-    public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || LAID.isEmpty()) {
+    public static void onLevelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!(event.level instanceof ServerLevel level) || LAID.isEmpty()) {
             return;
         }
         long time = level.getGameTime();
@@ -289,7 +292,7 @@ public final class Membranes {
             healAts[k] = m.healAt(cuts[k]);
         }
         Vec3 middle = laid.at(m.w / 2f, m.h / 2f);
-        PacketDistributor.sendToPlayersNear(laid.level, null, middle.x, middle.y, middle.z, TOLD,
+        TremorNetwork.sendToPlayersNear(laid.level, null, middle.x, middle.y, middle.z, TOLD,
                 new TremorMembranePayload(laid.id, gone, laid.corner, laid.alongX, laid.wide, laid.high, laid.cells,
                         m.seed, m.look, laid.born, m.tornAt(), m.dentU(), m.dentV(), m.dentAt(), m.dentPush(), cuts,
                         cutAts, healAts));

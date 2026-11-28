@@ -1,5 +1,7 @@
 package tremor.depth;
 
+import tremor.network.TremorNetwork;
+import net.minecraftforge.event.TickEvent;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
@@ -30,10 +32,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LightBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
 import tremor.Tremor;
 import tremor.core.depth.DepthChase;
 import tremor.core.depth.DepthMotion;
@@ -57,7 +57,7 @@ import tremor.network.TremorOilPayload;
  */
 public final class Depth {
     public static final ResourceKey<Level> KEY =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "depth"));
+            ResourceKey.create(Registries.DIMENSION, new ResourceLocation(Tremor.MODID, "depth"));
 
     /** The water's surface (the flat world's 199 blocks of water over its bedrock). */
     public static final double SURFACE_Y = 200;
@@ -730,7 +730,7 @@ public final class Depth {
         if (ev != null) {
             sendHunt(ev, player);
         } else {
-            PacketDistributor.sendToPlayer(player, new tremor.network.TremorHuntPayload(false, 0, 0, 0, 1, 0, 0, new long[0],
+            TremorNetwork.sendToPlayer(player, new tremor.network.TremorHuntPayload(false, 0, 0, 0, 1, 0, 0, new long[0],
                     -1, 0, 0, 0, 0, 0, 1, 0, 1, mode, 3));
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: autopilot "
@@ -840,7 +840,10 @@ public final class Depth {
 
     // ---- the timeline ----
 
-    public static void onServerTick(ServerTickEvent.Post tick) {
+    public static void onServerTick(TickEvent.ServerTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         putAway(LAY_NANOS);
         for (Event e : java.util.List.copyOf(events.values())) {
             tick(e, tick.getServer());
@@ -1442,7 +1445,7 @@ public final class Depth {
         } else if (e.hunt != null) {
             p = e.hunt.pose();
         }
-        PacketDistributor.sendToPlayer(player, new tremor.network.TremorHuntPayload(p != null,
+        TremorNetwork.sendToPlayer(player, new tremor.network.TremorHuntPayload(p != null,
                 p == null ? 0 : p.x(), p == null ? 0 : p.y(), p == null ? 0 : p.z(),
                 p == null ? 1 : (float) p.f()[0], p == null ? 0 : (float) p.f()[1], p == null ? 0 : (float) p.f()[2],
                 e.eaten.clone(), e.lunge, e.routeX, e.routeY, e.routeZ, (float) e.routeYaw, (float) e.routeFirst,
@@ -2546,7 +2549,7 @@ public final class Depth {
         }
         double aim = tremor.core.depth.OilEdge.climb(e.stood, head[5]);
         if (aim >= tremor.core.depth.OilEdge.HALF) {
-            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, tremor.core.depth.OilEdge.FINISH_TICKS,
+            TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(true, tremor.core.depth.OilEdge.FINISH_TICKS,
                     TremorBlackoutPayload.OIL, 1));
             e.cutAt = now + (long) Math.ceil((1 - e.oilLevel) * tremor.core.depth.OilEdge.FINISH_TICKS) + 3;
             Tremor.LOGGER.info("depth: up the way out {} s into the closing, half way the oil goes on over the eyes",
@@ -2557,7 +2560,7 @@ public final class Depth {
             e.oilAim = aim;
             Tremor.LOGGER.info("depth: on step {} of {} of the way out, the oil over the eyes to {}", e.stood, head[5],
                     String.format(java.util.Locale.ROOT, "%.2f", aim));
-            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(aim > 0, tremor.core.depth.OilEdge.CLOSE_TICKS,
+            TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(aim > 0, tremor.core.depth.OilEdge.CLOSE_TICKS,
                     TremorBlackoutPayload.OIL, (float) aim));
         }
         // How far the client's oil has come (its fade's pace), so the move waits until it is whole.
@@ -2571,7 +2574,7 @@ public final class Depth {
      * block of running oil).
      */
     private static void shaft(Event e, ServerPlayer player) {
-        PacketDistributor.sendToPlayer(player, new tremor.network.TremorShaftPayload(e.tunnels().climb().stream()
+        TremorNetwork.sendToPlayer(player, new tremor.network.TremorShaftPayload(e.tunnels().climb().stream()
                 .mapToLong(c -> e.cell(c[0], c[1], c[2]).asLong()).toArray(), e.seed));
     }
 
@@ -2595,7 +2598,7 @@ public final class Depth {
         status(player, "OUT");
         // Put away as when brought home, but where the player stands: the shore's move is the only one.
         events.remove(e.run.id);
-        PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
+        TremorNetwork.sendToPlayer(player, TremorDepthPayload.INACTIVE);
         clearBeam(e, level);
         unbuild(e, level);
         player.removeEffect(MobEffects.WATER_BREATHING);
@@ -2854,7 +2857,7 @@ public final class Depth {
      * A lamp of a finished run is never met again: one left floating in a chunk that unloaded outlived the run in the
      * save, out of the cleanup's reach; when its chunk loads, a lamp that belongs to no running run is discarded.
      */
-    public static void onEntityJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent join) {
+    public static void onEntityJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent join) {
         var tags = join.getEntity().getTags();
         if (!join.getLevel().isClientSide() && tags.contains(LAMP_TAG) && events.values().stream().noneMatch(e -> tags.contains(e.runTag))) {
             join.setCanceled(true);
@@ -2872,19 +2875,22 @@ public final class Depth {
 
     /**
      * Nothing of the trial's own furniture ends up in the player's pack: no block in the Depth drops anything (a
-     * lantern whose support has gone, broken by hand, or anything the run unbuilds).
+     * lantern whose support has gone, broken by hand, or anything the run unbuilds). Asked by the mod's loot modifier
+     * ({@link tremor.hollow.HollowDrops}: Forge 1.20.1 has no block drops event) with what the block would drop.
      */
-    public static void onBlockDrops(net.neoforged.neoforge.event.level.BlockDropsEvent drops) {
-        if (drops.getLevel().dimension() == KEY) {
-            if (!drops.getDrops().isEmpty()) {
-                Tremor.LOGGER.info("depth: {} at {} dropped nothing", drops.getState(), drops.getPos());
-            }
-            drops.setCanceled(true);
+    public static boolean dropsNothing(ServerLevel level, net.minecraft.world.level.block.state.BlockState state,
+                                       BlockPos pos, java.util.List<net.minecraft.world.item.ItemStack> drops) {
+        if (level.dimension() != KEY) {
+            return false;
         }
+        if (!drops.isEmpty()) {
+            Tremor.LOGGER.info("depth: {} at {} dropped nothing", state, pos);
+        }
+        return true;
     }
 
     /** A lamp dropped during a run floats where it was let go and can be picked up again. */
-    public static void onItemToss(net.neoforged.neoforge.event.entity.item.ItemTossEvent toss) {
+    public static void onItemToss(net.minecraftforge.event.entity.item.ItemTossEvent toss) {
         var stack = toss.getEntity().getItem();
         Event e = of(toss.getPlayer().getUUID());
         if (e != null && (stack.is(tremor.item.TremorItems.LAMP.get()) || stack.is(tremor.item.TremorItems.UV_LAMP.get()))) {
@@ -3272,7 +3278,7 @@ public final class Depth {
         stainDue(e, level);
         // Where the oil comes from: off the wall's left edge, at its middle height, in front of it.
         BlockPos from = w.left().offset(-w.right()[0] * 2, w.height() / 2, -w.right()[1] * 2);
-        PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
+        TremorNetwork.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
                 from.getZ() + 0.5, false, e.m.uv, false, (float) e.m.charge, -1, new long[0], pilot,
                 stainPairs(e, player.blockPosition(), 24), false, Long.MIN_VALUE, 0f, false));
         e.sentBody = null; // what the client keeps is now this film's: the next word tells all
@@ -3351,12 +3357,12 @@ public final class Depth {
         }
         long[] told = same ? NOTHING : body, toldStains = same ? NOTHING : stains;
         if (e.oil == null) {
-            PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.m.uv, false,
+            TremorNetwork.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.m.uv, false,
                     (float) e.m.charge, e.collapse, told, pilot, toldStains, slowPilot, e.searAt, (float) e.falter, same));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
-        PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.m.uv,
+        TremorNetwork.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.m.uv,
                 e.m.held, (float) e.m.charge, e.collapse, told, pilot, toldStains, slowPilot, e.searAt, (float) e.falter,
                 same));
     }
@@ -3480,7 +3486,7 @@ public final class Depth {
 
     private static void send(Event e, ServerPlayer player) {
         e.sentBody = null; // a word of the scene may clear the client's oil: the next tells all of it
-        PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : TremorDepthPayload.NO_SCENE,
+        TremorNetwork.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : TremorDepthPayload.NO_SCENE,
                 visibility, lookFlags, e.arriveX, ARRIVE_Y, e.arriveZ, e.play, e.seed, e.chase, e.inTunnels));
     }
 
@@ -3489,7 +3495,7 @@ public final class Depth {
     /** Ends the event and moves its player back where they came from, the screen left as it is. */
     private static void bringBack(ServerPlayer player) {
         Event e = remove(player.getUUID());
-        PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
+        TremorNetwork.sendToPlayer(player, TremorDepthPayload.INACTIVE);
         if (e == null) {
             return;
         }
@@ -3524,7 +3530,7 @@ public final class Depth {
             clearBeam(e, level);
             unbuild(e, level);
         }
-        PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
+        TremorNetwork.sendToPlayer(player, TremorDepthPayload.INACTIVE);
         blackout(player, false, 0);
         dropLamp(player);
     }
@@ -3578,7 +3584,7 @@ public final class Depth {
         clearBeam(e, level);
         unbuild(e, level);
         dropLamp(player);
-        PacketDistributor.sendToPlayer(player, TremorDepthPayload.INACTIVE);
+        TremorNetwork.sendToPlayer(player, TremorDepthPayload.INACTIVE);
         nextSeed = e.seed;
         nextDirect = e.inTunnels >= 0 || e.direct;
         nextPlay = true;
@@ -3618,7 +3624,7 @@ public final class Depth {
         }
     }
 
-    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent stopping) {
+    public static void onServerStopping(net.minecraftforge.event.server.ServerStoppingEvent stopping) {
         // Before the players are saved (a dedicated server's stop, or the guests of a world open to LAN as its host
         // quits): whoever is still in a run goes home as at a logout. Saved in the Depth's water with no run, they came
         // back there at their next login, held under the surface by its drag, and drowned.
@@ -3641,6 +3647,6 @@ public final class Depth {
     }
 
     private static void blackout(ServerPlayer player, boolean dark, int fadeTicks) {
-        PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(dark, fadeTicks));
+        TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(dark, fadeTicks));
     }
 }

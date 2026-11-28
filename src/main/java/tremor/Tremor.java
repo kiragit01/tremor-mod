@@ -78,7 +78,7 @@ public final class Tremor {
         // The trial (the wasteland, the Depth, the belly's ending): what holds for its player.
         game.addListener(tremor.depth.TrialRules::onLivingDamage);
         game.addListener(tremor.depth.TrialRules::onUseTotem);
-        game.addListener(EventPriority.HIGHEST, LivingDropsEvent.class, tremor.depth.TrialRules::onLivingDrops);
+        game.addListener(EventPriority.HIGHEST, false, LivingDropsEvent.class, tremor.depth.TrialRules::onLivingDrops);
         game.addListener(tremor.depth.TrialRules::onExperienceDrop);
         game.addListener(tremor.depth.TrialRules::onPlayerTick);
         game.addListener(tremor.depth.TrialRules::onPlace);
@@ -160,7 +160,7 @@ public final class Tremor {
         game.addListener(tremor.wasteland.Wasteland::onServerStopped);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoadOld);
-        game.addListener(EventPriority.LOW, net.neoforged.neoforge.event.entity.EntityJoinLevelEvent.class,
+        game.addListener(EventPriority.LOW, false, net.minecraftforge.event.entity.EntityJoinLevelEvent.class,
                 tremor.wasteland.Swallowing::onEntityJoin);
         game.addListener(tremor.wasteland.Swallowing::onPearlLand);
         game.addListener(tremor.wasteland.Swallowing::onServerTick);
@@ -178,7 +178,6 @@ public final class Tremor {
         game.addListener(tremor.depth.TrialRuns::onServerStopped);
         game.addListener(tremor.depth.Depth::onItemToss);
         game.addListener(tremor.depth.Depth::onEntityJoin);
-        game.addListener(tremor.depth.Depth::onBlockDrops);
         game.addListener(tremor.depth.Slides::onBlockBreak);
         game.addListener(tremor.depth.Slides::onServerTick);
         game.addListener(tremor.depth.Slides::onServerStopped);

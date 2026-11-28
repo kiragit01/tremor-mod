@@ -1,5 +1,7 @@
 package tremor.wasteland;
 
+import tremor.network.TremorNetwork;
+import net.minecraftforge.event.TickEvent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -30,12 +32,10 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import tremor.Tremor;
 import tremor.block.TremorBlocks;
 import tremor.core.shape.BellyLayout;
@@ -111,9 +111,8 @@ public final class BellyEnding {
     /** About this many stacks to a cache, at most CACHES_MAX. */
     static final int CACHE_STACKS = 3, CACHES_MAX = 4;
     /** What the caches of old loot hold (how many: the config's {@code belly.oldCaches}; where: {@link #layCaches}). */
-    static final ResourceKey<net.minecraft.world.level.storage.loot.LootTable> OLD_LOOT = ResourceKey.create(
-            net.minecraft.core.registries.Registries.LOOT_TABLE,
-            net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "chests/belly_cache"));
+    static final net.minecraft.resources.ResourceLocation OLD_LOOT = new net.minecraft.resources.ResourceLocation(
+            Tremor.MODID, "chests/belly_cache");
     /** Stepping this near the abyss's centre is walking into the light (blocks): over the funnel's rim, as it goes down. */
     static final double LIGHT_REACH = tremor.core.shape.AbyssFunnel.RIM - 1;
     /**
@@ -547,7 +546,10 @@ public final class BellyEnding {
 
     // ---- the timeline ----
 
-    public static void onServerTick(ServerTickEvent.Post tick) {
+    public static void onServerTick(TickEvent.ServerTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         for (Event e : List.copyOf(events.values())) {
             tick(e, tick.getServer());
         }
@@ -708,12 +710,12 @@ public final class BellyEnding {
             moving = false;
         }
         // The shaft's rock to be painted with the oil, as the cave's way out was.
-        PacketDistributor.sendToPlayer(player, new tremor.network.TremorShaftPayload(f.open(), BellyLayout.mix(e.seed, 7)));
+        TremorNetwork.sendToPlayer(player, new tremor.network.TremorShaftPayload(f.open(), BellyLayout.mix(e.seed, 7)));
         if (e.pose != null) {
             // The climb goes on: the oil draws back off the eyes, on the far side at once.
             player.setDeltaMovement(new Vec3(0, Math.max(0, motion.y), 0));
             player.hurtMarked = true;
-            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, 30, TremorBlackoutPayload.OIL, 1));
+            TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(false, 30, TremorBlackoutPayload.OIL, 1));
             e.phase = Phase.SHORE;
             e.ticks = 0;
             Tremor.LOGGER.info("belly ending: climbed in from the cave, in the shaft on the shore, the oil drawing back");
@@ -721,7 +723,7 @@ public final class BellyEnding {
         player.setDeltaMovement(Vec3.ZERO);
         player.resetFallDistance();
         tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.SHORE, player);
-        PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.SHORE, e.holeX + 0.5,
+        TremorNetwork.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.SHORE, e.holeX + 0.5,
                 WastelandScene.TOP + 1, e.holeZ + 0.5, level.getGameTime() - 40));
         e.waiting.addAll(Belly.mobsOf(player.server, player.getUUID()));
         // The biggest first, right in front of the player: a horse or a villager reads where a cat is a speck.
@@ -753,7 +755,7 @@ public final class BellyEnding {
      * gear, food, torches, a few ingots, bones). Invented: no real player's things are ever given. Seeded per cache.
      */
     private static List<ItemStack> oldLoot(ServerLevel level, long seed) {
-        var table = level.getServer().reloadableRegistries().getLootTable(OLD_LOOT);
+        var table = level.getServer().getLootData().getLootTable(OLD_LOOT);
         return table.getRandomItems(new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN,
                         new Vec3(HOLE_X + 0.5, WastelandScene.TOP + 1, HOLE_Z + 0.5)) // slot 0's: only a loot origin
@@ -1140,7 +1142,7 @@ public final class BellyEnding {
      * a pool of oil about to spread there.
      */
     private static void goHome(Event e, ServerPlayer player, ServerLevel wasteland) {
-        PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);
+        TremorNetwork.sendToPlayer(player, TremorBellyPayload.INACTIVE);
         endShore(e, player, wasteland);
         ServerLevel home = player.server.getLevel(e.m.fromLevel);
         if (home == null) {
@@ -1206,7 +1208,7 @@ public final class BellyEnding {
             tremor.sound.TrialCues.stain(level, e.m.homeX, e.m.homeY, e.m.homeZ, false);
         }
         if (e.ticks == LIFT_AT && !e.m.up) {
-            PacketDistributor.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.RISE, 0, e.m.target, 0, 0));
+            TremorNetwork.sendToPlayer(player, new TremorBellyPayload(TremorBellyPayload.RISE, 0, e.m.target, 0, 0));
         }
         // Up once the feet are clear of the column's top block, so the ground can come back under them.
         boolean clear = e.m.centre != null && player.getY() >= e.m.centre.top.getY() + 1 - 0.005;
@@ -1216,7 +1218,7 @@ public final class BellyEnding {
             if (clear) {
                 e.m.pool.restoreNow(); // the column as it was: only the stain is left round them
             }
-            PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);
+            TremorNetwork.sendToPlayer(player, TremorBellyPayload.INACTIVE);
             status(player, "UP");
         }
         if (e.m.up && e.m.nextHome < e.taken.size() && e.ticks >= Math.max(e.m.upAt, STAIN_AT + 20) + HOME_FIRST
@@ -1259,7 +1261,7 @@ public final class BellyEnding {
     /** Tells the player's client of a stain of the oil on the ground ({@link TremorBellyStainPayload}). */
     private static void stain(ServerPlayer player, int id, double x, double y, double z, long start, long recede,
                               int recedeTicks, float hold) {
-        PacketDistributor.sendToPlayer(player, new TremorBellyStainPayload(id, x, y, z, start, recede, recedeTicks,
+        TremorNetwork.sendToPlayer(player, new TremorBellyStainPayload(id, x, y, z, start, recede, recedeTicks,
                 hold));
     }
 
@@ -1394,7 +1396,7 @@ public final class BellyEnding {
             }
         }
         if (player != null) {
-            PacketDistributor.sendToPlayer(player, TremorBellyPayload.INACTIVE);
+            TremorNetwork.sendToPlayer(player, TremorBellyPayload.INACTIVE);
         }
     }
 
@@ -1448,7 +1450,7 @@ public final class BellyEnding {
      * The lure used on a mob: before the mob's own answer to a click (a villager's trades, a horse's saddle, a pet
      * sitting), so the oil takes it whatever it is; in the wasteland the mob's own answer is always held back.
      */
-    public static void onEntityInteract(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract use) {
+    public static void onEntityInteract(net.minecraftforge.event.entity.player.PlayerInteractEvent.EntityInteract use) {
         ItemStack held = use.getItemStack();
         if (!held.is(TremorItems.BELLY_LURE.get()) || !(use.getTarget() instanceof Mob mob)
                 || !Wasteland.is(use.getLevel())) {
@@ -1475,6 +1477,6 @@ public final class BellyEnding {
     }
 
     private static void blackout(ServerPlayer player, boolean dark, int fadeTicks) {
-        PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(dark, fadeTicks));
+        TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(dark, fadeTicks));
     }
 }

@@ -1,5 +1,6 @@
 package tremor.depth;
 
+import net.minecraftforge.event.TickEvent;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -172,13 +173,16 @@ public final class TrialRuns {
         }
     }
 
-    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post tick) {
+    public static void onServerTick(TickEvent.ServerTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         if (!RUNS.isEmpty()) {
             sweep(tick.getServer());
         }
     }
 
-    public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) {
+    public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent stopped) {
         RUNS.clear();
         builder = lastBuilder = 0;
     }

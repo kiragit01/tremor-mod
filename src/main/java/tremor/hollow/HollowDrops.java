@@ -48,8 +48,10 @@ public final class HollowDrops extends LootModifier {
     protected ObjectArrayList<ItemStack> doApply(ObjectArrayList<ItemStack> loot, LootContext context) {
         Vec3 origin = context.getParamOrNull(LootContextParams.ORIGIN);
         ServerLevel level = context.getLevel();
-        if (context.hasParam(LootContextParams.BLOCK_STATE) && origin != null && HollowDimension.is(level)
-                && !HollowManager.isPlayerPlaced(level, BlockPos.containing(origin))) {
+        if (context.hasParam(LootContextParams.BLOCK_STATE) && origin != null && (HollowDimension.is(level)
+                && !HollowManager.isPlayerPlaced(level, BlockPos.containing(origin))
+                || tremor.depth.Depth.dropsNothing(level, context.getParam(LootContextParams.BLOCK_STATE),
+                BlockPos.containing(origin), loot))) {
             loot.clear();
         }
         return loot;

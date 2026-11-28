@@ -1,5 +1,6 @@
 package tremor.wasteland;
 
+import net.minecraftforge.event.TickEvent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
@@ -19,10 +20,9 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
-import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityTeleportEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import tremor.Tremor;
@@ -109,7 +109,10 @@ public final class Swallowing {
         return Wasteland.inLake(x, z);
     }
 
-    public static void onServerTick(ServerTickEvent.Post tick) {
+    public static void onServerTick(TickEvent.ServerTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         LOOSE.removeIf(item -> {
             if (item.isRemoved() || !TrialRules.in(item.level())) {
                 return true;
@@ -161,7 +164,7 @@ public final class Swallowing {
         // change from the thing to its display is not a turn.
         float tilt = (level.random.nextFloat() - 0.5f) * 0.6f;
         Shown s = show(level, EntityType.ITEM_DISPLAY, item.getX(), item.getY() + 0.2, item.getZ(), tag -> {
-            tag.put("item", stack.save(level.registryAccess()));
+            tag.put("item", stack.save(new CompoundTag()));
             tag.putString("item_display", "ground");
             tag.putString("billboard", "vertical");
         }, pose(0, 0, new Quaternionf(), 1));
@@ -242,7 +245,7 @@ public final class Swallowing {
         // The pearl as it lay, facing the eye as a thrown one is drawn: lifted on the middle block, then drawn into it.
         float up = (float) (middleTop - py);
         Shown pearl = show(level, EntityType.ITEM_DISPLAY, px, py, pz, tag -> {
-            tag.put("item", new ItemStack(net.minecraft.world.item.Items.ENDER_PEARL).save(level.registryAccess()));
+            tag.put("item", new ItemStack(net.minecraft.world.item.Items.ENDER_PEARL).save(new CompoundTag()));
             tag.putString("item_display", "ground");
             tag.putString("billboard", "center");
         }, pose(0, 0, new Quaternionf(), 1));
@@ -281,7 +284,7 @@ public final class Swallowing {
     }
 
     private static void pose(CompoundTag tag, Transformation pose, int ticks) {
-        tag.put("transformation", Transformation.EXTENDED_CODEC.encodeStart(NbtOps.INSTANCE, pose).getOrThrow());
+        tag.put("transformation", Transformation.EXTENDED_CODEC.encodeStart(NbtOps.INSTANCE, pose).getOrThrow(false, e -> { }));
         tag.putInt("interpolation_duration", ticks);
         tag.putInt("start_interpolation", 0);
     }

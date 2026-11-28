@@ -5,9 +5,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.server.ServerStoppingEvent;
 import tremor.block.LairVeinBlock;
 import tremor.block.TremorBlocks;
 import tremor.core.lair.LairShape;
@@ -68,9 +68,9 @@ public final class LairMend {
      * owner, 2026-11-24: creepers and TNT blew away what he could not dig and the nests, the heart and its grip hung in
      * the air; then: let it blow, and the blocks come back by themselves): nothing of it drops.
      */
-    private static void onExplosion(net.neoforged.neoforge.event.level.ExplosionEvent.Detonate detonate) {
+    private static void onExplosion(net.minecraftforge.event.level.ExplosionEvent.Detonate detonate) {
         if (detonate.getLevel() instanceof ServerLevel level) {
-            net.minecraft.world.phys.Vec3 from = detonate.getExplosion().center();
+            net.minecraft.world.phys.Vec3 from = detonate.getExplosion().getPosition();
             detonate.getAffectedBlocks().removeIf(pos -> {
                 BlockState state = level.getBlockState(pos);
                 if (!guarded(level, pos, state)) {
@@ -83,7 +83,7 @@ public final class LairMend {
     }
 
     /** ...nor does a piston push or pull it (or break it in passing): the piston does not move at all. */
-    private static void onPiston(net.neoforged.neoforge.event.level.PistonEvent.Pre pre) {
+    private static void onPiston(net.minecraftforge.event.level.PistonEvent.Pre pre) {
         net.minecraft.world.level.block.piston.PistonStructureResolver moves = pre.getStructureHelper();
         if (!(pre.getLevel() instanceof ServerLevel level) || moves == null || !moves.resolve()) {
             return;

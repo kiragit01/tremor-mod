@@ -5,7 +5,6 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
@@ -42,8 +41,7 @@ public final class Belly extends SavedData {
     static final String NAME = Tremor.MODID + "_belly";
     /** Entity types kept whatever they are, for modpack authors (shipped empty). */
     public static final TagKey<EntityType<?>> KEEPS = TagKey.create(Registries.ENTITY_TYPE,
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "belly_keeps"));
-    private static final SavedData.Factory<Belly> FACTORY = new SavedData.Factory<>(Belly::new, Belly::load);
+            new ResourceLocation(Tremor.MODID, "belly_keeps"));
 
     /** A kept mob: its type, its data without the id, its owner and name if any, where and when it was taken. */
     public record KeptMob(String type, CompoundTag data, UUID owner, String name, String dimension, Vec3 at,
@@ -76,9 +74,9 @@ public final class Belly extends SavedData {
 
     /** A kept stack: the stack, the player who dropped it (null for a death drop stamped before its player was), when. */
     public record KeptItem(ItemStack stack, UUID player, long time) {
-        CompoundTag save(HolderLookup.Provider registries) {
+        CompoundTag save() {
             CompoundTag tag = new CompoundTag();
-            tag.put("stack", stack.save(registries));
+            tag.put("stack", stack.save(new CompoundTag()));
             if (player != null) {
                 tag.putUUID("player", player);
             }
@@ -86,9 +84,11 @@ public final class Belly extends SavedData {
             return tag;
         }
 
-        static KeptItem load(CompoundTag tag, HolderLookup.Provider registries) {
-            ItemStack stack = ItemStack.parse(registries, tag.getCompound("stack"))
-                    .orElseThrow(() -> new IllegalArgumentException("unreadable stack"));
+        static KeptItem load(CompoundTag tag) {
+            ItemStack stack = ItemStack.of(tag.getCompound("stack"));
+            if (stack.isEmpty()) {
+                throw new IllegalArgumentException("unreadable stack");
+            }
             return new KeptItem(stack, tag.hasUUID("player") ? tag.getUUID("player") : null, tag.getLong("time"));
         }
     }
@@ -125,7 +125,7 @@ public final class Belly extends SavedData {
 
     /** The server's belly, created empty (and not written until something is kept) if there is none yet. */
     private static Belly get(MinecraftServer server) {
-        return server.overworld().getDataStorage().computeIfAbsent(FACTORY, NAME);
+        return server.overworld().getDataStorage().computeIfAbsent(Belly::load, Belly::new, NAME);
     }
 
     /** Whether the tremor keeps {@code mob} when it devours it, rather than digesting it ({@link BellyRules#keepsMob}). */
@@ -142,7 +142,7 @@ public final class Belly extends SavedData {
     static void keep(ServerLevel level, Mob mob) {
         CompoundTag data = mob.saveWithoutId(new CompoundTag());
         data.remove(Entity.PASSENGERS_TAG);
-        data.remove(net.minecraft.world.entity.Leashable.LEASH_TAG);
+        data.remove(net.minecraft.world.entity.Mob.LEASH_TAG);
         Belly belly = get(level.getServer());
         BellyRules.add(belly.mobs, new KeptMob(BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).toString(), data,
                 mob instanceof OwnableEntity pet ? pet.getOwnerUUID() : null,
@@ -348,18 +348,18 @@ public final class Belly extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         ListTag mobList = new ListTag();
         for (KeptMob mob : mobs) {
             mobList.add(mob.save());
         }
         ListTag itemList = new ListTag();
         for (KeptItem item : items) {
-            itemList.add(item.save(registries));
+            itemList.add(item.save());
         }
         ListTag thingList = new ListTag();
         for (KeptItem item : things) {
-            thingList.add(item.save(registries));
+            thingList.add(item.save());
         }
         tag.put("mobs", mobList);
         tag.put("items", itemList);
@@ -367,7 +367,7 @@ public final class Belly extends SavedData {
         return tag;
     }
 
-    private static Belly load(CompoundTag tag, HolderLookup.Provider registries) {
+    private static Belly load(CompoundTag tag) {
         Belly belly = new Belly();
         for (Tag entry : tag.getList("mobs", Tag.TAG_COMPOUND)) {
             belly.mobs.add(KeptMob.load((CompoundTag) entry));
@@ -375,7 +375,7 @@ public final class Belly extends SavedData {
         for (String kind : new String[]{"items", "things"}) {
             for (Tag entry : tag.getList(kind, Tag.TAG_COMPOUND)) {
                 try {
-                    (kind.equals("items") ? belly.items : belly.things).add(KeptItem.load((CompoundTag) entry, registries));
+                    (kind.equals("items") ? belly.items : belly.things).add(KeptItem.load((CompoundTag) entry));
                 } catch (RuntimeException e) {
                     Tremor.LOGGER.error("Dropping an unreadable stack of the belly {}", entry, e); // its mod is gone
                 }

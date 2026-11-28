@@ -1,5 +1,6 @@
 package tremor.depth;
 
+import net.minecraftforge.event.TickEvent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -143,7 +144,7 @@ public final class Slides {
      * shaft on the shore) comes back at once ({@link #refill}): the break is turned into the barrier and the slide,
      * nothing dropped. A cell coming back keeps its barrier. A block holding things is left to break as ever.
      */
-    public static void onBlockBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent broken) {
+    public static void onBlockBreak(net.minecraftforge.event.level.BlockEvent.BreakEvent broken) {
         if (!(broken.getLevel() instanceof ServerLevel level) || !(broken.getPlayer() instanceof ServerPlayer player)
                 || player.isSpectator()) {
             return;
@@ -204,7 +205,10 @@ public final class Slides {
     }
 
     /** Each tick: every slide on. */
-    public static void onServerTick(net.neoforged.neoforge.event.tick.ServerTickEvent.Post tick) {
+    public static void onServerTick(TickEvent.ServerTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
         SLIDES.removeIf(Slides::step);
     }
 
@@ -309,7 +313,7 @@ public final class Slides {
         return true;
     }
 
-    public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) {
+    public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent stopped) {
         SLIDES.clear(); // each place dropped its own slides as it was put back (the Depth's runs, the shore)
     }
 

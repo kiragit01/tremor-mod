@@ -1,5 +1,7 @@
 package tremor.lair;
 
+import tremor.network.TremorNetwork;
+import net.minecraftforge.event.TickEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -31,11 +33,9 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import tremor.Tremor;
 import tremor.awakening.Craters;
 import tremor.block.TremorBlocks;
@@ -415,7 +415,10 @@ public final class Lairs {
 
     // ---- the tick ----
 
-    private static void onServerTick(ServerTickEvent.Post event) {
+    private static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         COLUMNS.removeIf(Lairs::step);
         if (COLUMNS.isEmpty()) {
             CAVING.clear();
@@ -424,7 +427,7 @@ public final class Lairs {
         sink();
         for (ServerLevel level : event.getServer().getAllLevels()) {
             LairData data = LairData.get(level);
-            if (level.tickRateManager().runsNormally() && !(data.lairs().isEmpty() && data.cleansed().isEmpty())) {
+            if (!(data.lairs().isEmpty() && data.cleansed().isEmpty())) {
                 tick(level, data);
             }
         }
@@ -1074,7 +1077,7 @@ public final class Lairs {
         if (crust(level, lair, false)) {
             data.setDirty();
         }
-        List<BlockPos> due = new ArrayList<>();
+        it.unimi.dsi.fastutil.objects.ObjectArrayList<BlockPos> due = new it.unimi.dsi.fastutil.objects.ObjectArrayList<>();
         for (Map.Entry<Long, BlockState> e : List.copyOf(lair.want.entrySet())) {
             BlockPos pos = BlockPos.of(e.getKey());
             if (!level.isLoaded(pos)) {
@@ -1214,8 +1217,7 @@ public final class Lairs {
             }
         }
         ItemStack pick = new ItemStack(net.minecraft.world.item.Items.NETHERITE_PICKAXE);
-        pick.enchant(level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                .getHolderOrThrow(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH), 1);
+        pick.enchant(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH, 1);
         into.addAll(Block.getDrops(state, level, pos, entity, null, pick));
     }
 
@@ -1224,7 +1226,7 @@ public final class Lairs {
             PLACED = new HashMap<>();
 
     /** A player sets a block on a pool or a lair: remembered, so that what it swallows of it is theirs. */
-    private static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent place) {
+    private static void onPlace(net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent place) {
         if (place.getEntity() instanceof ServerPlayer player && place.getLevel() instanceof ServerLevel level) {
             long at = place.getPos().asLong();
             for (Lair lair : LairData.get(level).lairs()) {
@@ -1260,7 +1262,7 @@ public final class Lairs {
     }
 
     /** What drops as the pool closes over a block it swallows is the belly's, never let into the world. */
-    private static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
+    private static void onJoin(net.minecraftforge.event.entity.EntityJoinLevelEvent event) {
         if (!event.getLevel().isClientSide() && catching != null
                 && event.getEntity() instanceof net.minecraft.world.entity.item.ItemEntity item) {
             catching.add(item.getItem());
@@ -1523,7 +1525,7 @@ public final class Lairs {
                         continue;
                     }
                     SINKING.put(id, new int[]{lair.id, 0});
-                    PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.SINK, lair.id));
+                    TremorNetwork.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.SINK, lair.id));
                     tremor.sound.TrialCues.grip(level, player.getX(), player.getY(), player.getZ());
                     status(level, "lair: SINK");
                 }
@@ -1568,7 +1570,7 @@ public final class Lairs {
     private static void release(ServerPlayer player, long now, int again) {
         SINKING.remove(player.getUUID());
         NOT_BEFORE.put(player.getUUID(), now + again);
-        PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.RELEASE, 0));
+        TremorNetwork.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.RELEASE, 0));
     }
 
     // ---- the tremors ----
@@ -1728,7 +1730,7 @@ public final class Lairs {
         for (ServerPlayer player : level.players()) {
             Sent sent = SENT.get(player.getUUID());
             if (sent != null && sent.versions.remove(lair.id) != null) {
-                PacketDistributor.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.GONE, lair.id));
+                TremorNetwork.sendToPlayer(player, TremorLairPayload.of(TremorLairPayload.GONE, lair.id));
             }
         }
         Tremor.LOGGER.info("Lair #{} is gone, the ground whole", lair.id);
@@ -1749,7 +1751,7 @@ public final class Lairs {
                 if (lair.distance(player.getX(), player.getZ()) <= TRACK && !Integer.valueOf(lair.version)
                         .equals(sent.versions.get(lair.id))) {
                     sent.versions.put(lair.id, lair.version);
-                    PacketDistributor.sendToPlayer(player, new TremorLairPayload(TremorLairPayload.STATE, lair.id,
+                    TremorNetwork.sendToPlayer(player, new TremorLairPayload(TremorLairPayload.STATE, lair.id,
                             lair.x, lair.y, lair.z, lair.seed, lair.r0, lair.t0, lair.r1, lair.t1, lair.stage,
                             lair.oil.isEmpty() ? 0 : (float) LairRules.core(lair.craterRadius),
                             lair.digging ? TremorLairPayload.DIGGING : 0));

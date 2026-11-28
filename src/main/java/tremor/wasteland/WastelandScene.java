@@ -152,7 +152,7 @@ public final class WastelandScene {
      * lays one block only): straight into its sections, no neighbour updates, then the heightmaps are primed again.
      * The relief only adds ground over sky-lit air, so the light stays right.
      */
-    public static void onChunkLoad(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+    public static void onChunkLoad(net.minecraftforge.event.level.ChunkEvent.Load event) {
         if (!event.isNewChunk() || !(event.getLevel() instanceof ServerLevel level) || level.dimension() != Wasteland.KEY
                 || !(event.getChunk() instanceof net.minecraft.world.level.chunk.LevelChunk chunk)) {
             return;
@@ -188,7 +188,7 @@ public final class WastelandScene {
     private static final Set<Long> checked = new HashSet<>();
 
     /** A chunk of the wasteland loaded from disk: to be checked against the plain ({@link #repaint}). */
-    public static void onChunkLoadOld(net.neoforged.neoforge.event.level.ChunkEvent.Load event) {
+    public static void onChunkLoadOld(net.minecraftforge.event.level.ChunkEvent.Load event) {
         if (!event.isNewChunk() && event.getLevel() instanceof ServerLevel level && level.dimension() == Wasteland.KEY
                 && checked.add(event.getChunk().getPos().toLong())) {
             stale.add(event.getChunk().getPos().toLong());

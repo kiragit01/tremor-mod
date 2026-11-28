@@ -1,12 +1,12 @@
 package tremor.entity;
 
+import tremor.network.TremorNetwork;
+import net.minecraftforge.event.TickEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.awakening.Bog;
 import tremor.core.behavior.Mass;
@@ -218,7 +218,7 @@ public final class Ritual {
                 runtime.stop(); // the stillness: nothing moves
             }
         }
-        PacketDistributor.sendToPlayer(player, new TremorRitualPayload(true));
+        TremorNetwork.sendToPlayer(player, new TremorRitualPayload(true));
         tremor.advancement.TremorTriggers.fire(tremor.advancement.TremorTriggers.RITUAL, player);
         tremor.sound.TrialCues.ritualHush(player);
         Tremor.LOGGER.info("Ritual: called for {} at {} {} by {} shards; {} tremors will rise",
@@ -261,8 +261,11 @@ public final class Ritual {
         return false;
     }
 
-    public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !level.tickRateManager().runsNormally()) {
+    public static void onLevelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!(event.level instanceof ServerLevel level)) {
             return;
         }
         long now = level.getGameTime();
@@ -339,7 +342,7 @@ public final class Ritual {
                 enlist(state, runtime);
             }
         }
-        PacketDistributor.sendToPlayer(player, new TremorRitualPayload(false));
+        TremorNetwork.sendToPlayer(player, new TremorRitualPayload(false));
         tremor.sound.TrialCues.ritualCall(level, p.x, p.y, p.z); // the multitude rising far round the place
         tell(player, "ritual: RISING");
     }
@@ -539,7 +542,7 @@ public final class Ritual {
         state.phase = Phase.TAKEN;
         state.coveredAt = now;
         state.place = BlockPos.containing(state.at(player));
-        PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(true, RitualRules.CLOSE_TICKS));
+        TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(true, RitualRules.CLOSE_TICKS));
         Tremor.LOGGER.info("Ritual: {} is taken ({}), {} s after the call", player.getGameProfile().getName(), why,
                 String.format(Locale.ROOT, "%.1f", (now - state.started) / 20.0));
     }
@@ -553,7 +556,7 @@ public final class Ritual {
         boolean taken = player != null && player.isAlive() && player.level() == level
                 && tremor.wasteland.Wasteland.enter(player, null, true);
         if (player != null && !taken) {
-            PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(false, RitualRules.CLOSE_TICKS));
+            TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(false, RitualRules.CLOSE_TICKS));
         }
         if (taken) {
             tear(level, state, stood); // they are gone under the black: nobody falls into it
@@ -801,7 +804,7 @@ public final class Ritual {
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(state.player);
         state.bog.close(player); // the oil lets go and draws back, the ground it softened comes back
         if (player != null) {
-            PacketDistributor.sendToPlayer(player, new TremorRitualPayload(false));
+            TremorNetwork.sendToPlayer(player, new TremorRitualPayload(false));
             tell(player, "ritual: OVER");
         }
         Tremor.LOGGER.info("Ritual: over ({}), {} of the multitude left", why, state.members.size());
@@ -812,7 +815,7 @@ public final class Ritual {
         tremor.command.ScriptStatus.bar(player, text);
     }
 
-    public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent event) {
+    public static void onServerStopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
         RITUALS.clear();
         TAKES.clear();
         WAITING.clear();

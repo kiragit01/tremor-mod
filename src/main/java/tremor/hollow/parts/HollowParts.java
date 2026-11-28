@@ -426,7 +426,7 @@ public final class HollowParts {
     public static boolean sees(ServerLevel level, Vec3 eye, Vec3 at) {
         net.minecraft.world.phys.BlockHitResult hit = level.clip(new net.minecraft.world.level.ClipContext(eye, at,
                 net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE,
-                net.minecraft.world.phys.shapes.CollisionContext.empty()));
+                null)); // null: an empty collision context
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceToSqr(at) < 0.09;
     }
 

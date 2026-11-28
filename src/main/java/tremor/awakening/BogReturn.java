@@ -1,8 +1,8 @@
 package tremor.awakening;
 
+import tremor.network.TremorNetwork;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.core.math.Vec3;
 import tremor.hollow.HollowDimension;
@@ -120,7 +120,7 @@ final class BogReturn {
         TremorPuddlePayload payload = new TremorPuddlePayload(id, player, focus.x(), focus.y(), focus.z(), start, end);
         for (ServerPlayer near : level.players()) {
             if (near.distanceToSqr(focus.x(), focus.y(), focus.z()) < SEND * SEND) {
-                PacketDistributor.sendToPlayer(near, payload);
+                TremorNetwork.sendToPlayer(near, payload);
             }
         }
     }

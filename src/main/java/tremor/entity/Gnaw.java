@@ -27,7 +27,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import tremor.Tremor;
 import tremor.awakening.AwakeningManager;
 import tremor.config.TremorConfig;
@@ -454,8 +454,7 @@ public final class Gnaw {
                 }
             }
             ItemStack pick = new ItemStack(Items.NETHERITE_PICKAXE);
-            pick.enchant(level.registryAccess().registryOrThrow(Registries.ENCHANTMENT)
-                    .getHolderOrThrow(Enchantments.SILK_TOUCH), 1);
+            pick.enchant(Enchantments.SILK_TOUCH, 1);
             into.addAll(Block.getDrops(state, level, pos, holds, null, pick));
         }
         catching = into;

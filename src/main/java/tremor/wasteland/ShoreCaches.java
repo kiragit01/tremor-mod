@@ -1,5 +1,6 @@
 package tremor.wasteland;
 
+import tremor.network.TremorNetwork;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -21,7 +22,6 @@ import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.ProjectileWeaponItem;
 import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.TieredItem;
@@ -29,7 +29,6 @@ import net.minecraft.world.item.TridentItem;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import tremor.block.TremorBlocks;
@@ -106,7 +105,7 @@ final class ShoreCaches {
             ItemStack first = entries.get(i).stack();
             List<Belly.KeptItem> pile = new ArrayList<>();
             for (int j = i; j < entries.size(); j++) {
-                if (!laid[j] && ItemStack.isSameItemSameComponents(entries.get(j).stack(), first)) {
+                if (!laid[j] && ItemStack.isSameItemSameTags(entries.get(j).stack(), first)) {
                     laid[j] = true;
                     pile.add(entries.get(j));
                 }
@@ -276,7 +275,7 @@ final class ShoreCaches {
         }
         var pack = player.getInventory();
         // In creative a pack with no room would swallow the stack and keep none of it.
-        if (player.hasInfiniteMaterials() && pack.getFreeSlot() < 0 && pack.getSlotWithRemainingSpace(t.left) < 0) {
+        if (player.getAbilities().instabuild && pack.getFreeSlot() < 0 && pack.getSlotWithRemainingSpace(t.left) < 0) {
             return false;
         }
         Item item = t.left.getItem();
@@ -348,7 +347,7 @@ final class ShoreCaches {
         d.moveTo(t.x, t.y, t.z, 0, 0);
         d.addTag(BellyEnding.SHADE);
         retag(d, tag -> {
-            tag.put("item", t.left.save(level.registryAccess()));
+            tag.put("item", t.left.save(new CompoundTag()));
             tag.putString("item_display", "fixed");
             bright(tag);
             pose(tag, pose, 0);
@@ -369,7 +368,7 @@ final class ShoreCaches {
             return lying(t, 0.02f);
         }
         Item item = t.left.getItem();
-        boolean tool = item instanceof TieredItem || item instanceof TridentItem || item instanceof MaceItem;
+        boolean tool = item instanceof TieredItem || item instanceof TridentItem;
         // A tool's picture runs corner to corner: an eighth of a turn stands it on its handle.
         float roll = (float) Math.toRadians((tool ? 45 : 0) + 24 * (unit(t.seed, 3) - 0.5));
         float lean = (float) Math.toRadians(22 * (unit(t.seed, 4) - 0.5));
@@ -405,7 +404,7 @@ final class ShoreCaches {
 
     /** Writes a display's place into its data, to be reached over {@code ticks} from where it is drawn now. */
     private static void pose(CompoundTag tag, Transformation pose, int ticks) {
-        tag.put("transformation", Transformation.EXTENDED_CODEC.encodeStart(NbtOps.INSTANCE, pose).getOrThrow());
+        tag.put("transformation", Transformation.EXTENDED_CODEC.encodeStart(NbtOps.INSTANCE, pose).getOrThrow(false, e -> { }));
         tag.putInt("interpolation_duration", ticks);
         tag.putInt("start_interpolation", 0);
     }
@@ -432,7 +431,7 @@ final class ShoreCaches {
     }
 
     private static void stain(ServerPlayer player, Cache c, long recede, int recedeTicks) {
-        PacketDistributor.sendToPlayer(player, new TremorBellyStainPayload(c.stain, c.x, c.y, c.z, c.stainStart, recede,
+        TremorNetwork.sendToPlayer(player, new TremorBellyStainPayload(c.stain, c.x, c.y, c.z, c.stainStart, recede,
                 recedeTicks, c.hold));
     }
 
@@ -468,7 +467,7 @@ final class ShoreCaches {
     /** What stands out of a cache first: a tool or a weapon, then armour, then anything that does not stack. */
     private static int showy(ItemStack stack) {
         Item item = stack.getItem();
-        int kind = item instanceof TieredItem || item instanceof TridentItem || item instanceof MaceItem ? 3
+        int kind = item instanceof TieredItem || item instanceof TridentItem ? 3
                 : item instanceof ArmorItem || item instanceof ProjectileWeaponItem || item instanceof ShieldItem ? 2
                 : stack.getMaxStackSize() == 1 ? 1 : 0;
         return kind * 8 + stack.getRarity().ordinal() * 2 + (stack.isEnchanted() ? 1 : 0);

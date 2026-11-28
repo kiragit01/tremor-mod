@@ -1,6 +1,6 @@
 package tremor.config;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 import tremor.core.lair.LairRules;
 
 /**
@@ -10,25 +10,25 @@ import tremor.core.lair.LairRules;
 public final class LairConfig {
     private static final String KEY = "tremor.configuration.lair";
 
-    public final ModConfigSpec.BooleanValue enabled;
-    public final ModConfigSpec.DoubleValue stainRadius;
-    public final ModConfigSpec.BooleanValue crater;
-    public final ModConfigSpec.IntValue craterRadius;
-    public final ModConfigSpec.IntValue craterDepth;
-    public final ModConfigSpec.IntValue moundHeight;
-    public final ModConfigSpec.IntValue stages;
-    public final ModConfigSpec.DoubleValue stageMinutes;
-    public final ModConfigSpec.IntValue tremors;
-    public final ModConfigSpec.IntValue riseSeconds;
-    public final ModConfigSpec.DoubleValue drawDistance;
-    public final ModConfigSpec.IntValue bigMass;
-    public final ModConfigSpec.IntValue maxLairs;
-    public final ModConfigSpec.EnumValue<LairRules.Past> pastLimit;
-    public final ModConfigSpec.DoubleValue cleansedDistance;
-    public final ModConfigSpec.DoubleValue cleansedMinutes;
-    public final ModConfigSpec.DoubleValue sinkDepth;
+    public final ForgeConfigSpec.BooleanValue enabled;
+    public final ForgeConfigSpec.DoubleValue stainRadius;
+    public final ForgeConfigSpec.BooleanValue crater;
+    public final ForgeConfigSpec.IntValue craterRadius;
+    public final ForgeConfigSpec.IntValue craterDepth;
+    public final ForgeConfigSpec.IntValue moundHeight;
+    public final ForgeConfigSpec.IntValue stages;
+    public final ForgeConfigSpec.DoubleValue stageMinutes;
+    public final ForgeConfigSpec.IntValue tremors;
+    public final ForgeConfigSpec.IntValue riseSeconds;
+    public final ForgeConfigSpec.DoubleValue drawDistance;
+    public final ForgeConfigSpec.IntValue bigMass;
+    public final ForgeConfigSpec.IntValue maxLairs;
+    public final ForgeConfigSpec.EnumValue<LairRules.Past> pastLimit;
+    public final ForgeConfigSpec.DoubleValue cleansedDistance;
+    public final ForgeConfigSpec.DoubleValue cleansedMinutes;
+    public final ForgeConfigSpec.DoubleValue sinkDepth;
 
-    LairConfig(ModConfigSpec.Builder b) {
+    LairConfig(ForgeConfigSpec.Builder b) {
         b.comment("Lairs. Where a player is taken into the trial a pool of black oil stays in the world. If the player",
                         "wins, it draws back into the ground and the place is cleansed of tremors for a while. If the",
                         "player dies there, it stays and grows into a lair, stage by stage: the black spreads, the",

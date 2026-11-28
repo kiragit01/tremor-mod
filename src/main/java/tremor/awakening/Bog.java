@@ -1,9 +1,9 @@
 package tremor.awakening;
 
+import tremor.network.TremorNetwork;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
-import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.core.math.Vec3;
 import tremor.network.TremorBellyStainPayload;
@@ -155,7 +155,7 @@ public final class Bog {
 
     /** Tells the clients near of the stain, holding ({@code recede} -1) or drawing back from {@code recede}. */
     private void tell(long recede) {
-        PacketDistributor.sendToPlayersNear(level, null, at.x(), at.y(), at.z(), TOLD,
+        TremorNetwork.sendToPlayersNear(level, null, at.x(), at.y(), at.z(), TOLD,
                 new TremorBellyStainPayload(stain, at.x(), at.y(), at.z(), stainStart, recede, RECEDE_TICKS, 0));
     }
 

@@ -3,7 +3,6 @@ package tremor.lair;
 import java.util.ArrayList;
 import java.util.List;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -17,8 +16,6 @@ import net.minecraft.world.level.saveddata.SavedData;
  */
 public final class WorldLairData extends SavedData {
     private static final String NAME = "tremor_world_lairs";
-    private static final SavedData.Factory<WorldLairData> FACTORY = new SavedData.Factory<>(WorldLairData::new,
-            WorldLairData::load);
 
     /**
      * One lair: its mouth at {@code x, z}, the first air over the ground there at {@code y}; everything else of it lies
@@ -90,7 +87,7 @@ public final class WorldLairData extends SavedData {
     final tremor.core.lair.LairClaims claims = new tremor.core.lair.LairClaims();
 
     static WorldLairData get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(FACTORY, NAME);
+        return level.getDataStorage().computeIfAbsent(WorldLairData::load, WorldLairData::new, NAME);
     }
 
     List<Lair> lairs() {
@@ -120,7 +117,7 @@ public final class WorldLairData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         tag.putInt("lastId", lastId);
         ListTag list = new ListTag();
         for (Lair l : lairs) {
@@ -167,7 +164,7 @@ public final class WorldLairData extends SavedData {
         return tag;
     }
 
-    private static WorldLairData load(CompoundTag tag, HolderLookup.Provider registries) {
+    private static WorldLairData load(CompoundTag tag) {
         WorldLairData data = new WorldLairData();
         data.lastId = tag.getInt("lastId");
         for (Tag raw : tag.getList("lairs", Tag.TAG_COMPOUND)) {

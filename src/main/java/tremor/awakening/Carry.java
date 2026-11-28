@@ -1,5 +1,6 @@
 package tremor.awakening;
 
+import tremor.network.TremorNetwork;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -12,7 +13,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.config.TremorConfig;
 import tremor.core.graph.SurfaceGraph;
@@ -153,7 +153,7 @@ public final class Carry {
                 to(thenHeight, thenTicks, now);
             }
             if (to <= 0 && now - since >= ticks) {
-                PacketDistributor.sendToPlayersInDimension(level, TremorStatePayload.absent(instance, now));
+                TremorNetwork.sendToPlayersInDimension(level, TremorStatePayload.absent(instance, now));
                 return true;
             }
             if (!synced || now % TremorConfig.COMMON.syncInterval.get() == 0) {
@@ -242,8 +242,8 @@ public final class Carry {
         p.setLeaving(true);
         police.setAi(false);
         SINKING.add(new Sinking(police, now));
-        level.playSound(null, player.getX(), player.getY(), player.getZ(), TremorSounds.PULL, SoundSource.HOSTILE,
-                (float) TremorConfig.COMMON.transitionVolume.getAsDouble(), 0.9f);
+        level.playSound(null, player.getX(), player.getY(), player.getZ(), TremorSounds.PULL.get(), SoundSource.HOSTILE,
+                TremorConfig.COMMON.transitionVolume.get().floatValue(), 0.9f);
         Tremor.LOGGER.info(String.format(Locale.ROOT, "Police #%d of tremor #%d grabs %s at %.1f %.1f %.1f: the carry "
                         + "begins", p.instance(), carry.parent, carry.name, player.getX(), player.getY(),
                 player.getZ()));
@@ -530,7 +530,7 @@ public final class Carry {
 
     private void blackout(ServerPlayer player, boolean dark) {
         black = dark;
-        PacketDistributor.sendToPlayer(player, new TremorBlackoutPayload(dark, FADE_TICKS));
+        TremorNetwork.sendToPlayer(player, new TremorBlackoutPayload(dark, FADE_TICKS));
     }
 
     /** Keeps the player in the Darkness, as the Awakening does: a short one, renewed. */

@@ -1,5 +1,6 @@
 package tremor.hollow.level;
 
+import tremor.network.TremorNetwork;
 import it.unimi.dsi.fastutil.longs.Long2ObjectMap;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.objects.ObjectIterator;
@@ -12,7 +13,6 @@ import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.block.QuicksandBlockEntity;
 import tremor.block.TremorBlocks;
 import tremor.network.TremorBellyStainPayload;
@@ -152,7 +152,7 @@ final class Mire {
             return;
         }
         if (!giving) {
-            PacketDistributor.sendToPlayer(player, new TremorBellyStainPayload(stain, stainX, stainY, stainZ, stainStart,
+            TremorNetwork.sendToPlayer(player, new TremorBellyStainPayload(stain, stainX, stainY, stainZ, stainStart,
                     now, STAIN_RECEDE, stainHold));
             stainX = Double.NaN;
             return;
@@ -160,7 +160,7 @@ final class Mire {
         float hold = (float) (STAIN_START + STAIN_OUT * (STAIN_LEAST + STAIN_MORE * sink));
         if (hold > stainHold + 0.02f) {
             stainHold = hold;
-            PacketDistributor.sendToPlayer(player, new TremorBellyStainPayload(stain, stainX, stainY, stainZ, stainStart,
+            TremorNetwork.sendToPlayer(player, new TremorBellyStainPayload(stain, stainX, stainY, stainZ, stainStart,
                     -1, 0, stainHold));
         }
     }

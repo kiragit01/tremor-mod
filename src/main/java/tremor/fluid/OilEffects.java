@@ -1,5 +1,6 @@
 package tremor.fluid;
 
+import net.minecraftforge.event.TickEvent;
 import java.util.Map;
 import java.util.WeakHashMap;
 
@@ -9,7 +10,6 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.SoundType;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 /**
  * What the oil gives off instead of water's splashes, bubbles and sounds (which only water's tag brings): a few black
@@ -32,8 +32,11 @@ public final class OilEffects {
     private OilEffects() {
     }
 
-    public static void onPlayerTick(PlayerTickEvent.Post event) {
-        Player player = event.getEntity();
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        Player player = event.player;
         Level level = player.level();
         if (!level.isClientSide || player.isSpectator()) {
             return;

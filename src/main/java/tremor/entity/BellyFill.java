@@ -84,7 +84,7 @@ final class BellyFill {
         creeper.setCustomName(Component.literal("Sparky"));
         var horse = make(level, player, EntityType.HORSE);
         horse.tameWithName(player);
-        horse.equipSaddle(new ItemStack(Items.SADDLE), null);
+        horse.equipSaddle(null);
         for (Mob mob : new Mob[]{cat, wolf, farmer, librarian, creeper, horse}) {
             Belly.keep(level, mob);
         }
@@ -94,7 +94,7 @@ final class BellyFill {
         T mob = type.create(level);
         mob.moveTo(player.getX(), player.getY(), player.getZ(), level.random.nextFloat() * 360, 0);
         mob.finalizeSpawn(level, level.getCurrentDifficultyAt(BlockPos.containing(player.position())),
-                MobSpawnType.COMMAND, null);
+                MobSpawnType.COMMAND, null, null);
         return mob;
     }
 }

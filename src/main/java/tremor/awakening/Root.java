@@ -352,7 +352,7 @@ final class Root {
      */
     static void grip(ServerPlayer player, boolean on) {
         AttributeInstance speed = player.getAttribute(Attributes.MOVEMENT_SPEED);
-        if (speed == null || speed.hasModifier(ID) == on) {
+        if (speed == null || (speed.getModifier(ID) != null) == on) {
             return;
         }
         still(player, on);

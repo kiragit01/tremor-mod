@@ -1253,7 +1253,7 @@ public final class TremorConfig {
     }
 
     /** How a finger of the grip on a world lair's heart ends once it is broken away (a switch to compare the two). */
-    public enum GripEnding implements TranslatableEnum {
+    public enum GripEnding {
         /** It dies into the cave's own stone where it stands, its tip snapping off the heart; the stone claw stays. */
         PETRIFY,
         /** It convulses, lets go of the heart, whips back and is dragged slowly into its root; the floor tears and settles over a wound oozing oil. */
@@ -1261,7 +1261,6 @@ public final class TremorConfig {
         /** Its light dies, it dries from the tip down, cracks, and falls apart in pieces that the oil floor swallows. */
         WITHER;
 
-        @Override
         public Component getTranslatedName() {
             return Component.translatable(KEY + "effects.gripEnding." + name().toLowerCase(Locale.ROOT));
         }

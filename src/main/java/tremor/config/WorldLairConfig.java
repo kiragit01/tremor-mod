@@ -1,6 +1,6 @@
 package tremor.config;
 
-import net.neoforged.neoforge.common.ModConfigSpec;
+import net.minecraftforge.common.ForgeConfigSpec;
 
 /**
  * The lairs as places in the world ({@code tremor.lair.WorldLairs}), section {@code worldLair} of COMMON: rare places
@@ -10,18 +10,18 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class WorldLairConfig {
     private static final String KEY = "tremor.configuration.worldLair";
 
-    public final ModConfigSpec.BooleanValue enabled;
-    public final ModConfigSpec.DoubleValue checkMinutes;
-    public final ModConfigSpec.DoubleValue chance;
-    public final ModConfigSpec.IntValue spacing;
-    public final ModConfigSpec.IntValue chambers;
-    public final ModConfigSpec.IntValue sleepers;
-    public final ModConfigSpec.IntValue sentries;
-    public final ModConfigSpec.IntValue caches;
-    public final ModConfigSpec.DoubleValue cleansedDays;
-    public final ModConfigSpec.IntValue cleansedDistance;
+    public final ForgeConfigSpec.BooleanValue enabled;
+    public final ForgeConfigSpec.DoubleValue checkMinutes;
+    public final ForgeConfigSpec.DoubleValue chance;
+    public final ForgeConfigSpec.IntValue spacing;
+    public final ForgeConfigSpec.IntValue chambers;
+    public final ForgeConfigSpec.IntValue sleepers;
+    public final ForgeConfigSpec.IntValue sentries;
+    public final ForgeConfigSpec.IntValue caches;
+    public final ForgeConfigSpec.DoubleValue cleansedDays;
+    public final ForgeConfigSpec.IntValue cleansedDistance;
 
-    WorldLairConfig(ModConfigSpec.Builder b) {
+    WorldLairConfig(ForgeConfigSpec.Builder b) {
         b.comment("Lairs in the world. They come with the world's generation, deep under ground nobody has been to",
                         "(/locate structure tremor:lair finds them): a torn mouth, a long descent, and a string of caves joined by winding passages,",
                         "nests of ticks on their floors, walls and roofs; in the last and deepest cave its heart,",

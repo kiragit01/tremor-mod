@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -25,7 +24,6 @@ import tremor.core.lair.LairRules;
  */
 final class LairData extends SavedData {
     static final String NAME = Tremor.MODID + "_lairs";
-    private static final SavedData.Factory<LairData> FACTORY = new SavedData.Factory<>(LairData::new, LairData::load);
 
     /** One pool of oil where a player was taken, or the lair it grew into. */
     static final class Lair {
@@ -112,7 +110,7 @@ final class LairData extends SavedData {
 
     /** The level's lairs, created empty (and not written until something changes) if there are none yet. */
     static LairData get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(FACTORY, NAME);
+        return level.getDataStorage().computeIfAbsent(LairData::load, LairData::new, NAME);
     }
 
     List<Lair> lairs() {
@@ -131,7 +129,7 @@ final class LairData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+    public CompoundTag save(CompoundTag tag) {
         tag.putInt("lastId", lastId);
         ListTag list = new ListTag();
         for (Lair l : lairs) {
@@ -191,7 +189,7 @@ final class LairData extends SavedData {
         return tag;
     }
 
-    private static LairData load(CompoundTag tag, HolderLookup.Provider registries) {
+    private static LairData load(CompoundTag tag) {
         LairData data = new LairData();
         data.lastId = tag.getInt("lastId");
         for (Tag raw : tag.getList("lairs", Tag.TAG_COMPOUND)) {

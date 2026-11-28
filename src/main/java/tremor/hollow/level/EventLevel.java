@@ -733,7 +733,7 @@ final class EventLevel {
             hush.tick(loud);
             float dark = (float) hush.level();
             if (Math.abs(dark - sentDark) >= 0.04 || dark == 0 && sentDark != 0 || dark == 1 && sentDark != 1) {
-                PacketDistributor.sendToPlayer(player, new tremor.network.TremorHollowDarkPayload(dark));
+                TremorNetwork.sendToPlayer(player, new tremor.network.TremorHollowDarkPayload(dark));
                 sentDark = dark;
             }
         }
@@ -880,7 +880,7 @@ final class EventLevel {
         events.end(hollow);
         ServerPlayer gone = hollow.getServer().getPlayerList().getPlayer(event.player());
         if (darkness && gone != null && sentDark != 0) {
-            PacketDistributor.sendToPlayer(gone, new tremor.network.TremorHollowDarkPayload(0));
+            TremorNetwork.sendToPlayer(gone, new tremor.network.TremorHollowDarkPayload(0));
         }
         ServerPlayer player = hollow.getServer().getPlayerList().getPlayer(event.player());
         if (player != null && sentTick > Long.MIN_VALUE / 2) {
@@ -1280,7 +1280,7 @@ final class EventLevel {
                 TremorConfig.COMMON.marks.enabled.get() ? marks : 0, hollow.getGameTime()));
         java.util.List<BlockPos> mouth = tunnel();
         if (!mouth.isEmpty()) {
-            PacketDistributor.sendToPlayer(player, new tremor.network.TremorHollowDraughtPayload(id,
+            TremorNetwork.sendToPlayer(player, new tremor.network.TremorHollowDraughtPayload(id,
                     mouth.subList(0, Math.min(DRAUGHT_CELLS, mouth.size()))));
         }
         sentTick = ticks;

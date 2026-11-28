@@ -1,5 +1,7 @@
 package tremor.hollow;
 
+import tremor.network.TremorNetwork;
+import net.minecraftforge.event.TickEvent;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -16,10 +18,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import tremor.Tremor;
 import tremor.block.RubbleCacheBlockEntity;
 import tremor.block.TremorBlocks;
@@ -120,8 +120,11 @@ public final class CarefulPull {
     }
 
     /** Each tick of a player pulling: the cut goes on, the aim is checked, a stage is won or lost. */
-    public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || !(player.level() instanceof ServerLevel level)) {
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!(event.player instanceof ServerPlayer player) || !(player.level() instanceof ServerLevel level)) {
             return;
         }
         Pull pull = PULLS.get(player.getUUID());
@@ -183,7 +186,7 @@ public final class CarefulPull {
     }
 
     private static void send(ServerPlayer player, Pull pull, boolean active) {
-        PacketDistributor.sendToPlayer(player, new TremorCachePullPayload(active, pull.pos, pull.face.get3DDataValue(),
+        TremorNetwork.sendToPlayer(player, new TremorCachePullPayload(active, pull.pos, pull.face.get3DDataValue(),
                 pull.seed, pull.stage, pull.stageStart, autopilot));
     }
 

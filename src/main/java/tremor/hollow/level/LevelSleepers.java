@@ -215,8 +215,8 @@ final class LevelSleepers {
             if (eye.distanceTo(middle) <= blocks + 0.5 && hollow.clip(new net.minecraft.world.level.ClipContext(eye,
                     middle.add(Vec3.atLowerCornerOf(sleepers.get(n).facing().getNormal()).scale(0.4)),
                     net.minecraft.world.level.ClipContext.Block.COLLIDER,
-                    net.minecraft.world.level.ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes
-                    .CollisionContext.empty())).getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, null)) // null: an empty collision context
+                    .getType() == net.minecraft.world.phys.HitResult.Type.MISS) {
                 return new BlockPos[] {cell, to};
             }
         }

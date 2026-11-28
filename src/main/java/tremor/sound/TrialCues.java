@@ -1,5 +1,6 @@
 package tremor.sound;
 
+import tremor.network.TremorNetwork;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -26,7 +27,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.Tremor;
 import tremor.core.depth.DepthBar;
 import tremor.core.depth.DepthOil;
@@ -49,7 +49,7 @@ public final class TrialCues {
      * any block's step, the client swaps in the variant picked.
      */
     public static final SoundEvent OIL_STEP = SoundEvent.createVariableRangeEvent(
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, TrialCue.OIL_STEP.event(TrialCue.OIL_STEP.pick)));
+            new ResourceLocation(Tremor.MODID, TrialCue.OIL_STEP.event(TrialCue.OIL_STEP.pick)));
     /** A player is moved out of the level this many ticks after the trial takes them ({@code Wasteland.FADE_IN_TICKS}). */
     private static final int TAKEN_TICKS = 18;
     /** Shards the ground took within this long of each other count as one giving (ticks). */
@@ -70,7 +70,7 @@ public final class TrialCues {
     /** From a place, to every player near enough to hear it, but {@code not} that one. */
     public static void near(ServerLevel level, TrialCue cue, double x, double y, double z, float volume, float pitch,
                             ServerPlayer not) {
-        PacketDistributor.sendToPlayersNear(level, not, x, y, z, cue.range + 8,
+        TremorNetwork.sendToPlayersNear(level, not, x, y, z, cue.range + 8,
                 new TremorCuePayload(TremorCuePayload.AT, cue.ordinal(), x, y, z, volume, pitch, 0));
     }
 
@@ -80,7 +80,7 @@ public final class TrialCues {
 
     /** All round one player, let go after {@code life} ticks (0: played out). */
     public static void own(ServerPlayer player, TrialCue cue, int life) {
-        PacketDistributor.sendToPlayer(player, new TremorCuePayload(TremorCuePayload.OWN, cue.ordinal(), 0, 0, 0, 1, 1, life));
+        TremorNetwork.sendToPlayer(player, new TremorCuePayload(TremorCuePayload.OWN, cue.ordinal(), 0, 0, 0, 1, 1, life));
     }
 
     // ---- the ritual (only the shard is hooked: the ritual is being built anew, the rest wait for it)
@@ -285,12 +285,12 @@ public final class TrialCues {
                     : cue.id + " has the variants " + String.join(", ", cue.variants.split(""))));
             return 0;
         }
-        PacketDistributor.sendToPlayer(player, new TremorCuePayload(op, cue.ordinal(), 0, 0, 0, volume, 1, arg));
+        TremorNetwork.sendToPlayer(player, new TremorCuePayload(op, cue.ordinal(), 0, 0, 0, volume, 1, arg));
         return 1;
     }
 
     private static int tell(CommandContext<CommandSourceStack> ctx, int op) throws CommandSyntaxException {
-        PacketDistributor.sendToPlayer(ctx.getSource().getPlayerOrException(), new TremorCuePayload(op, 0, 0, 0, 0, 1, 1, 0));
+        TremorNetwork.sendToPlayer(ctx.getSource().getPlayerOrException(), new TremorCuePayload(op, 0, 0, 0, 0, 1, 1, 0));
         return 1;
     }
 }

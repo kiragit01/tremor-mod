@@ -1,12 +1,12 @@
 package tremor.entity;
 
+import net.minecraftforge.event.TickEvent;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -16,11 +16,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
-import net.neoforged.neoforge.event.entity.item.ItemExpireEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.LevelTickEvent;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.minecraftforge.event.entity.item.ItemExpireEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import tremor.Tremor;
 import tremor.block.NodeBlock;
 import tremor.block.NodeBlockEntity;
@@ -286,8 +284,11 @@ public final class Traps {
     // ---- events ----
 
     /** The pulled tremors go on sinking; one sunk (or long enough) is gone into its node. */
-    public static void onLevelTick(LevelTickEvent.Post event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || PULLED.isEmpty()) {
+    public static void onLevelTick(TickEvent.LevelTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!(event.level instanceof ServerLevel level) || PULLED.isEmpty()) {
             return;
         }
         long now = level.getGameTime();
@@ -311,8 +312,11 @@ public final class Traps {
     }
 
     /** A nearly full node carried hums, and the tremors hear whoever carries it. */
-    public static void onPlayerTick(PlayerTickEvent.Post event) {
-        if (!(event.getEntity() instanceof ServerPlayer player) || player.tickCount % HUM_TICKS != 0) {
+    public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (!(event.player instanceof ServerPlayer player) || player.tickCount % HUM_TICKS != 0) {
             return;
         }
         int held = 0;
@@ -359,7 +363,7 @@ public final class Traps {
         ItemStack stack = item.getItem();
         int held = stack.is(TremorBlocks.NODE_ITEM.get()) ? NodeBlock.held(stack) * stack.getCount() : 0;
         if (held > 0 && item.level() instanceof ServerLevel level) {
-            stack.remove(DataComponents.BLOCK_ENTITY_DATA); // it bursts once
+            stack.removeTagKey(net.minecraft.world.item.BlockItem.BLOCK_ENTITY_TAG); // it bursts once
             burst(level, item.blockPosition(), held);
         }
     }

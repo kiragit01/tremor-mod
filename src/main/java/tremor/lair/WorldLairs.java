@@ -1,5 +1,7 @@
 package tremor.lair;
 
+import tremor.network.TremorNetwork;
+import net.minecraftforge.event.TickEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -18,7 +20,6 @@ import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -33,19 +34,16 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.common.Tags;
-import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
-import net.neoforged.neoforge.event.level.BlockEvent;
-import net.neoforged.neoforge.event.server.ServerStoppedEvent;
-import net.neoforged.neoforge.event.tick.ServerTickEvent;
-import net.neoforged.neoforge.network.PacketDistributor;
+import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.common.Tags;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
 import tremor.Tremor;
 import tremor.block.LairGripBlock;
 import tremor.block.LairHeartBlock;
@@ -102,11 +100,10 @@ public final class WorldLairs {
     static final int CARVE_BLOCKS = 700, CARVE_WAIT = 1200;
     static final long CARVE_NANOS = 3_000_000;
     /** What the caches in a lair's pockets hold: the pack one the creature swallowed carried (the belly's old loot). */
-    static final ResourceKey<net.minecraft.world.level.storage.loot.LootTable> CACHE_LOOT = ResourceKey.create(
-            Registries.LOOT_TABLE, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "chests/belly_cache"));
+    static final ResourceLocation CACHE_LOOT = new ResourceLocation(Tremor.MODID, "chests/belly_cache");
     /** The damage type of a small one's bite ({@code data/tremor/damage_type/mini_bite.json}). */
     public static final ResourceKey<DamageType> BITE = ResourceKey.create(Registries.DAMAGE_TYPE,
-            ResourceLocation.fromNamespaceAndPath(Tremor.MODID, "mini_bite"));
+            new ResourceLocation(Tremor.MODID, "mini_bite"));
 
     /** Asleep; the raid's waves and the grip; the node lying loose; the way out; the tunnel shutting; over. */
     enum Phase { ASLEEP, RAID, LOOSE, ESCAPE, CLOSING, SPENT }
@@ -257,16 +254,23 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onServerTick);
         // The whole tick, from the first thing in it to the last ({@code worldlair cost}): vanilla's own count of a
         // tick (tick query) ends before ServerTickEvent.Post, so it never sees the lairs.
-        game.addListener(net.neoforged.bus.api.EventPriority.HIGHEST, ServerTickEvent.Pre.class,
-                event -> tickBegan = System.nanoTime());
-        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ServerTickEvent.Post.class, event -> {
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.HIGHEST, false, TickEvent.ServerTickEvent.class,
+                event -> {
+                    if (event.phase == TickEvent.Phase.START) {
+                        tickBegan = System.nanoTime();
+                    }
+                });
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false, TickEvent.ServerTickEvent.class, event -> {
+            if (event.phase != TickEvent.Phase.END) {
+                return;
+            }
             long took = System.nanoTime() - tickBegan;
             tickSum += took;
             tickMost = Math.max(tickMost, took);
             ticksCounted++;
         });
         game.addListener(WorldLairs::onServerStopped);
-        game.addListener((net.neoforged.neoforge.event.level.LevelEvent.Unload event) -> WAITING.removeIf(
+        game.addListener((net.minecraftforge.event.level.LevelEvent.Unload event) -> WAITING.removeIf(
                 w -> w.level == event.getLevel()));
         game.addListener(WorldLairs::onRightClickBlock);
         game.addListener(WorldLairs::onLeftClickBlock);
@@ -274,7 +278,7 @@ public final class WorldLairs {
         game.addListener(WorldLairs::onDrops);
         LairMend.register(game);
         // Lowest priority: a placing is the player's once everyone else let it be.
-        game.addListener(net.neoforged.bus.api.EventPriority.LOWEST, BlockEvent.EntityPlaceEvent.class,
+        game.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST, false, BlockEvent.EntityPlaceEvent.class,
                 WorldLairs::onPlaced);
     }
 
@@ -305,7 +309,7 @@ public final class WorldLairs {
         if (state.is(TremorBlocks.LAIR_HEART.get())) {
             touch(level, event.getPos(), player);
         } else if (state.is(TremorBlocks.LAIR_GRIP.get()) || gripCell(level, event.getPos())) {
-            if (player.canInteractWithBlock(event.getPos(), 1.0) && !strike(level, event.getPos(), player)) {
+            if (player.canReach(event.getPos(), 1.0) && !strike(level, event.getPos(), player)) {
                 crumbleAt(level, event.getPos(), player);
             }
             event.setCanceled(true); // never broken as a block (a creative hand would)
@@ -795,7 +799,7 @@ public final class WorldLairs {
      * dug out, the pack of one the creature swallowed (the belly's old loot; invented, never a real player's things).
      */
     private static void caches(ServerLevel level, Lair lair, LairShape shape, Random random) {
-        var table = level.getServer().reloadableRegistries().getLootTable(CACHE_LOOT);
+        var table = level.getServer().getLootData().getLootTable(CACHE_LOOT);
         int laid = 0, things = 0;
         for (int i = 0; i < shape.caches.size(); i++) {
             int[] c = shape.caches.get(i);
@@ -902,7 +906,10 @@ public final class WorldLairs {
     private static long tickBegan, tickSum, tickMost, lairSum, lairMost;
     private static int ticksCounted;
 
-    private static void onServerTick(ServerTickEvent.Post event) {
+    private static void onServerTick(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         long began = System.nanoTime();
         tickLairs(event);
         long took = System.nanoTime() - began;
@@ -910,7 +917,10 @@ public final class WorldLairs {
         lairMost = Math.max(lairMost, took);
     }
 
-    private static void tickLairs(ServerTickEvent.Post event) {
+    private static void tickLairs(TickEvent.ServerTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) {
+            return;
+        }
         slides();
         forming();
         if (event.getServer().getTickCount() % 20 == 0) {
@@ -1209,8 +1219,8 @@ public final class WorldLairs {
                 RaidRules.moreFingers(lair.failed), lair.spent && lair.won ? lair.wonAt : Long.MIN_VALUE);
         for (ServerPlayer player : level.players()) {
             if (about(lair, player.getX(), player.getZ(), STAIN_TRACK)) {
-                PacketDistributor.sendToPlayer(player, stain);
-                PacketDistributor.sendToPlayer(player, heart);
+                TremorNetwork.sendToPlayer(player, stain);
+                TremorNetwork.sendToPlayer(player, heart);
             }
         }
     }
@@ -1877,7 +1887,7 @@ public final class WorldLairs {
                     // Glances off: a dull knock, a puff of dust off it, not a crack.
                     level.playSound(null, at[0], at[1], at[2], net.minecraft.sounds.SoundEvents.SHIELD_BLOCK,
                             SoundSource.HOSTILE, 0.8F, 0.5F + 0.1F * level.random.nextFloat());
-                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.DUST_PLUME, at[0], at[1], at[2], 5, 0.06,
+                    level.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, at[0], at[1], at[2], 5, 0.06, // 1.20.1: no dust plume
                             0.06, 0.06, 0.02);
                     Tremor.LOGGER.info("Lair #{}: {} strikes point {} of {} of finger {} with {}: it glances off (iron at "
                                     + "least cracks it)", lair.id, player.getGameProfile().getName(), was + 1, crack.points,
@@ -2404,13 +2414,13 @@ public final class WorldLairs {
     /** The node a lair lets go: an empty trap node, marked as the lair's. */
     static ItemStack node(Lair lair) {
         ItemStack stack = tremor.block.NodeBlock.item(0);
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putInt(NODE_TAG, lair.id));
+        stack.getOrCreateTag().putInt(NODE_TAG, lair.id);
         return stack;
     }
 
     static boolean isNode(ItemStack stack, int id) {
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return stack.is(TremorBlocks.NODE_ITEM.get()) && data != null && data.copyTag().getInt(NODE_TAG) == id;
+        CompoundTag data = stack.getTag();
+        return stack.is(TremorBlocks.NODE_ITEM.get()) && data != null && data.getInt(NODE_TAG) == id;
     }
 
     /** Whether {@code player} carries the node of lair {@code id}. */
@@ -2505,7 +2515,7 @@ public final class WorldLairs {
      * A runner who logs out with the heart torn off: the node stays the creature's (this comes before the player is
      * saved), and the run is over there and then (a server stopping with them is a logout too).
      */
-    private static void onLoggedOut(net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
+    private static void onLoggedOut(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
             ServerLevel[] level = new ServerLevel[1];
             Live live = heldBy(level, player);
@@ -2523,7 +2533,7 @@ public final class WorldLairs {
      * 2026-11-21: a death in the raid is no free retry): all they carried is swallowed whole, into the belly (as their
      * things), nothing left lying for a run back. With keepInventory nothing is dropped, so nothing is taken.
      */
-    private static void onDrops(net.neoforged.neoforge.event.entity.living.LivingDropsEvent event) {
+    private static void onDrops(net.minecraftforge.event.entity.living.LivingDropsEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer player) || event.getDrops().isEmpty()) {
             return;
         }
@@ -4365,7 +4375,7 @@ public final class WorldLairs {
     private static int standIn(CommandContext<CommandSourceStack> ctx, boolean alive) {
         String name = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "name");
         ServerLevel level = ctx.getSource().getLevel();
-        ServerPlayer s = net.neoforged.neoforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
+        ServerPlayer s = net.minecraftforge.common.util.FakePlayerFactory.get(level, new com.mojang.authlib.GameProfile(
                 UUID.nameUUIDFromBytes(("tremor-standin:" + name).getBytes(java.nio.charset.StandardCharsets.UTF_8)), name));
         STAND_INS.put(name, s);
         if (alive) {
@@ -4561,7 +4571,7 @@ public final class WorldLairs {
         for (Lair lair : data.lairs()) {
             // The clients forget it too: one made again in the same place is not drawn twice (its grip is told, not
             // read off blocks any more).
-            PacketDistributor.sendToPlayersInDimension(level,
+            TremorNetwork.sendToPlayersInDimension(level,
                     TremorLairPayload.of(TremorLairPayload.GONE, -1_000_000 - lair.id));
         }
         data.lairs().clear();

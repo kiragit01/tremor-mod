@@ -1,5 +1,6 @@
 package tremor.depth;
 
+import net.minecraftforge.event.TickEvent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -12,10 +13,10 @@ import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
-import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
-import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
-import net.neoforged.neoforge.event.entity.living.LivingExperienceDropEvent;
-import net.neoforged.neoforge.event.entity.living.LivingUseTotemEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.living.LivingDropsEvent;
+import net.minecraftforge.event.entity.living.LivingExperienceDropEvent;
+import net.minecraftforge.event.entity.living.LivingUseTotemEvent;
 import tremor.Tremor;
 import tremor.config.TremorConfig;
 import tremor.entity.Belly;
@@ -58,7 +59,7 @@ public final class TrialRules {
     }
 
     private static ResourceKey<DamageType> blow(String name) {
-        return ResourceKey.create(Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(Tremor.MODID, name));
+        return ResourceKey.create(Registries.DAMAGE_TYPE, new ResourceLocation(Tremor.MODID, name));
     }
 
     /**
@@ -147,8 +148,11 @@ public final class TrialRules {
      * would take a point off it: so the bar never moves, and healing stays the slow kind a full bar gives (holding
      * the saturation up instead would heal as fast as drowning hurts).
      */
-    public static void onPlayerTick(net.neoforged.neoforge.event.tick.PlayerTickEvent.Post tick) {
-        if (tick.getEntity() instanceof ServerPlayer player && !player.isCreative() && !player.isSpectator()
+    public static void onPlayerTick(TickEvent.PlayerTickEvent tick) {
+        if (tick.phase != TickEvent.Phase.END) {
+            return;
+        }
+        if (tick.player instanceof ServerPlayer player && !player.isCreative() && !player.isSpectator()
                 && in(player.level())) {
             net.minecraft.world.food.FoodData food = player.getFoodData();
             if (food.getFoodLevel() < 20) {
@@ -161,7 +165,7 @@ public final class TrialRules {
     }
 
     /** A survival or adventure player places no block in the Depth; the stack stays theirs. */
-    public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent place) {
+    public static void onPlace(net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent place) {
         if (place.getEntity() instanceof ServerPlayer player && !player.isCreative() && !player.isSpectator()
                 && Depth.is(player.level())) {
             place.setCanceled(true);
@@ -170,7 +174,7 @@ public final class TrialRules {
     }
 
     /** The Depth's blocks are as slow to give as the hollow's. Both sides: the client predicts the breaking. */
-    public static void onBreakSpeed(net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed dig) {
+    public static void onBreakSpeed(net.minecraftforge.event.entity.player.PlayerEvent.BreakSpeed dig) {
         net.minecraft.world.entity.player.Player player = dig.getEntity();
         if (!player.isCreative() && !player.isSpectator() && Depth.is(player.level())) {
             dig.setNewSpeed(dig.getNewSpeed() * TremorConfig.COMMON.hollow.level.digFactor.get().floatValue());
@@ -182,12 +186,12 @@ public final class TrialRules {
      * and they are taken home unharmed instead, as when the creature catches them then. After armour and effects,
      * before the health changes: the one place every blow passes, {@code /kill} too.
      */
-    public static void onLivingDamage(LivingDamageEvent.Pre hit) {
+    public static void onLivingDamage(LivingDamageEvent hit) {
         if (!TremorConfig.COMMON.trial.realDeath.get() && hit.getEntity() instanceof ServerPlayer player
-                && hit.getNewDamage() >= player.getHealth() + player.getAbsorptionAmount()
+                && hit.getAmount() >= player.getHealth() + player.getAbsorptionAmount()
                 && (Wasteland.taken(player) || Depth.taken(player, hit.getSource().getMsgId())
                 || BellyEnding.taken(player))) {
-            hit.setNewDamage(0);
+            hit.setAmount(0);
             // Whole, too: the blows before this one were dealt (drowning's, two a second), and a player sent home at a
             // heart died there of the next small hurt (a fall 11 s after, in trialedge's run).
             player.setHealth(player.getMaxHealth());

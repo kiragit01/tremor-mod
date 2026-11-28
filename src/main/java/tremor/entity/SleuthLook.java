@@ -1,5 +1,6 @@
 package tremor.entity;
 
+import tremor.network.TremorNetwork;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
@@ -12,7 +13,6 @@ import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.network.PacketDistributor;
 import tremor.config.TremorConfig;
 import tremor.core.behavior.PoliceRules;
 import tremor.core.math.Vec3;
@@ -204,7 +204,7 @@ final class SleuthLook {
             fades.removeIf(f -> {
                 f.amplitude[0] *= 0.7;
                 if (f.amplitude[0] < 0.02) {
-                    PacketDistributor.sendToPlayersInDimension(level, TremorStatePayload.absent(f.instance, now));
+                    TremorNetwork.sendToPlayersInDimension(level, TremorStatePayload.absent(f.instance, now));
                     return true;
                 }
                 Listeners.sync(level, f.instance, f.shape, f.at, Vec3.UNIT_Y, Vec3.UNIT_X, Vec3.ZERO, f.amplitude[0], 0,
@@ -226,7 +226,7 @@ final class SleuthLook {
         }
         List<Fade> fades = FADES.remove(level);
         if (fades != null) {
-            fades.forEach(f -> PacketDistributor.sendToPlayersInDimension(level,
+            fades.forEach(f -> TremorNetwork.sendToPlayersInDimension(level,
                     TremorStatePayload.absent(f.instance, level.getGameTime())));
         }
     }
@@ -252,7 +252,7 @@ final class SleuthLook {
         double range = TremorConfig.COMMON.syncRange.get();
         for (net.minecraft.server.level.ServerPlayer player : level.players()) {
             if (player.distanceToSqr(d.x(), d.floor() + 1, d.z()) <= range * range) {
-                PacketDistributor.sendToPlayer(player, payload);
+                TremorNetwork.sendToPlayer(player, payload);
             }
         }
     }
