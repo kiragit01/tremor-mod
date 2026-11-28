@@ -38,6 +38,15 @@ public final class SpawnRules {
     }
 
     /**
+     * Whether no tremor may be about at all (the owner, 2026-11-28: on peaceful none, «Да, полностью»): on peaceful
+     * difficulty, unless the server lets them come there too ({@code spawn.allowPeaceful}). Then none comes by any way
+     * and those about go down into the ground.
+     */
+    public static boolean none(boolean peaceful, boolean allowPeaceful) {
+        return peaceful && !allowPeaceful;
+    }
+
+    /**
      * {@code base} times the multiplier of every condition that holds, clamped to [0, 1] (NaN gives 0).
      */
     public static double chance(double base, Conditions c, Multipliers m) {

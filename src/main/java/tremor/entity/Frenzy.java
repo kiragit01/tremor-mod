@@ -125,7 +125,8 @@ public final class Frenzy {
         ItemEntity item = event.getEntity();
         if (!(item.level() instanceof ServerLevel level) || !(event.getPlayer() instanceof ServerPlayer player)
                 || !item.getItem().is(TremorItems.SHARD.get()) || HollowDimension.is(level) || player.isSpectator()
-                || item.getOwner() != player || tremor.TremorSwitch.off(level)) {
+                || item.getOwner() != player || tremor.TremorSwitch.off(level)
+                || tremor.TremorSwitch.peaceful(level)) { // on peaceful a shard is an item like any other
             return; // not thrown by the player: the show item of /give (the test of 1.3.1 started a frenzy)
         }
         if (tremor.depth.TrialRuns.of(player) != null) {
@@ -144,8 +145,9 @@ public final class Frenzy {
      * level already; also {@code /tremor frenzy [shards]}. Returns whether it started.
      */
     public static boolean begin(ServerLevel level, ServerPlayer player, int shards) {
-        if (FRENZIES.containsKey(level) || !player.isAlive() || player.isSpectator() || player.level() != level) {
-            return false; // one frenzy at a time
+        if (FRENZIES.containsKey(level) || !player.isAlive() || player.isSpectator() || player.level() != level
+                || tremor.TremorSwitch.peaceful(level)) {
+            return false; // one frenzy at a time; none on peaceful
         }
         TremorRuntime runtime = TremorManager.nearest(level, player.getX(), player.getY(), player.getZ());
         TremorEntity entity = runtime == null ? null : runtime.entity();

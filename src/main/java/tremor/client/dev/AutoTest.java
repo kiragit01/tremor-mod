@@ -51,6 +51,8 @@ public final class AutoTest {
             return;
         }
         started = true;
+        // The harness's worlds are peaceful: the scripts keep their tremors there (probe peaceful-on: the rule).
+        tremor.TremorSwitch.keptOnPeaceful = true;
         // The report comes first: everything after this point that fails ends up in it.
         Path root = FMLPaths.GAMEDIR.get().resolve(REPORT_ROOT);
         Report report;

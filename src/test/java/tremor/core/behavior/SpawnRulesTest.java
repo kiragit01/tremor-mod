@@ -1,7 +1,9 @@
 package tremor.core.behavior;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,5 +43,13 @@ class SpawnRulesTest {
         assertThrows(IllegalArgumentException.class, () -> new SpawnRules.Multipliers(1, Double.NaN, 1, 1));
         assertThrows(IllegalArgumentException.class,
                 () -> new SpawnRules.Multipliers(1, 1, Double.POSITIVE_INFINITY, 1));
+    }
+
+    @Test
+    void onPeacefulNoneAtAllUnlessTheServerLetsThemComeThere() {
+        assertTrue(SpawnRules.none(true, false), "peaceful: none comes and those about go down");
+        assertFalse(SpawnRules.none(true, true), "spawn.allowPeaceful: as on any difficulty");
+        assertFalse(SpawnRules.none(false, false));
+        assertFalse(SpawnRules.none(false, true));
     }
 }

@@ -500,6 +500,14 @@ public final class TremorRuntime {
         return entity == null ? null : mind(entity).quarry();
     }
 
+    /** The entity leaves, sinking into the ground, as by its despawn clock ({@code why}: peaceful difficulty). */
+    public void leave(String why) {
+        TremorEntity entity = this.entity;
+        if (entity != null) {
+            mind(entity).leave(why);
+        }
+    }
+
     /** Another entity came too near: this one gives way to {@code other} ({@link TremorMind#yieldTo}). */
     void yieldTo(TremorEntity other) {
         TremorEntity entity = this.entity;

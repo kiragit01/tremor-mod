@@ -127,6 +127,9 @@ public final class AwakeningManager {
         if (tremor.TremorSwitch.off(level)) {
             throw new Refusal("Tremor is switched off (/tremor system on)");
         }
+        if (tremor.TremorSwitch.peaceful(level)) {
+            throw new Refusal("No tremors on peaceful difficulty (spawn.allowPeaceful)");
+        }
         if (HollowDimension.is(level)) {
             throw new Refusal("No Awakening in the hollow");
         }

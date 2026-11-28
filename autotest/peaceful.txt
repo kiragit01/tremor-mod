@@ -1,0 +1,121 @@
+# Peaceful: no tremors at all (the owner, 2026-11-28: «Да, полностью»). The rule is on here (probe peaceful-on: the
+# harness keeps tremors on its peaceful worlds for the other scripts). Two scenes switched to peaceful midway:
+# B, a world lair's raid with its ticks out (the test bed of raidnode-raid.txt, seed 21, heart 651 54 632): the raid
+# stops as a failed one (asleep again), its ticks sink, no failure counted ("raid(s) on it failed" absent from the
+# list), the raid command refused; A, a hunting tremor, another in an Awakening and a stalactite crawler in a dark box:
+# the Awakening called off, the tremor sinks, the crawler goes into the rock; then nothing comes by command, Awakening,
+# frenzy, crawler, and a thrown shard stays an item. Back on normal a tremor spawns again. The player's health is told
+# before and after each switch: nothing hurts them on peaceful.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=peaceful.txt -Ptremor_autotest_timeout=1500
+probe peaceful-on
+cmd tremor status on
+waitchunks
+cmd gamerule commandModificationBlockLimit 2147483647
+cmd gamerule doDaylightCycle false
+cmd gamerule doMobSpawning false
+cmd gamerule doImmediateRespawn true
+cmd time set noon
+cmd weather clear
+cmd difficulty normal
+cmd effect clear @s
+cmd clear @s
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor crawler clear
+cmd tremor lair clear
+cmd tremor worldlair clear
+cmd gamemode spectator
+cmd execute in minecraft:overworld run tp @s 600.5 112 600.5
+cmd forceload add 464 464 591 735
+cmd forceload add 592 464 735 735
+wait 100
+waitchunks
+cmd kill @e[type=!player]
+cmd fill 525 44 536 672 96 655 minecraft:stone
+cmd fill 470 97 470 730 99 730 minecraft:dirt
+cmd fill 470 100 470 730 100 730 minecraft:grass_block
+cmd fill 470 101 470 730 126 730 minecraft:air
+cmd kill @e[type=item]
+wait 20
+cmd tremor worldlair make 545 101 610 21
+waitfor 2400 worldlair: FORMED
+cmd kill @e[type=item]
+log --- B: the raid, its ticks out
+cmd gamemode survival
+cmd tp @s 652.5 52 636.5 facing 651.5 54.4 632.5
+wait 60
+cmd tremor worldlair raid
+waitfor 400 worldlair: WAVE 1
+wait 80
+cmd tremor worldlair list
+cmd data get entity @s Health
+screenshot b1_raid
+log --- B: peaceful
+cmd difficulty peaceful
+wait 10
+screenshot b2_peaceful_0s5
+wait 30
+screenshot b3_peaceful_2s
+cmd tremor worldlair list
+cmd tremor worldlair raid
+lookat 651.6 54.4 632.9
+wait 4
+hold use 2
+wait 100
+cmd tremor worldlair list
+cmd data get entity @s Health
+cmd difficulty normal
+cmd gamemode spectator
+cmd forceload remove 464 464 591 735
+cmd forceload remove 592 464 735 735
+log --- A: a hunting tremor, an Awakening, a crawler
+cmd tp @s 860.5 210.0 285.5
+wait 40
+waitchunks
+cmd fill 830 188 270 900 199 330 minecraft:dirt
+cmd fill 830 200 270 900 200 330 minecraft:grass_block
+cmd fill 830 201 270 900 260 330 minecraft:air
+cmd fill 865 201 305 873 207 313 minecraft:stone hollow
+cmd kill @e[type=item]
+wait 40
+cmd tremor crawler spawn 869 202 309
+cmd tp @s 860.5 201.0 300.5 -90 20
+cmd gamemode survival
+cmd tremor spawn 876 200 292
+cmd tremor stage hunting
+cmd tremor spawn 866 200 300 add
+cmd tremor awaken
+wait 40
+cmd data get entity @s Health
+screenshot a1_before
+log --- A: peaceful
+cmd difficulty peaceful
+wait 10
+screenshot a2_peaceful_0s5
+wait 30
+screenshot a3_peaceful_2s
+wait 60
+screenshot a4_peaceful_5s
+wait 140
+screenshot a5_peaceful_12s
+cmd tremor info
+cmd tremor spawn 875 200 300
+cmd tremor spawn natural
+cmd tremor awaken
+cmd tremor frenzy
+cmd tremor crawler spawn 869 202 309
+log --- A: a thrown shard stays an item
+cmd item replace entity @s weapon.mainhand with tremor:tremor_shard
+wait 5
+hold drop 1
+wait 70
+cmd execute positioned 860.5 201 300.5 if entity @e[type=item,nbt={Item:{id:"tremor:tremor_shard"}},distance=..8]
+cmd kill @e[type=item]
+cmd data get entity @s Health
+log --- back on normal: a tremor spawns again
+cmd difficulty normal
+cmd tremor spawn 875 200 300
+cmd tremor info
+cmd tremor despawn all
+cmd gamemode spectator
+quit

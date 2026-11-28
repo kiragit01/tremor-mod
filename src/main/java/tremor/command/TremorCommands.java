@@ -90,6 +90,8 @@ public final class TremorCommands {
             Component.literal("No dark ceiling there (or another crawler too near)"));
     private static final SimpleCommandExceptionType OFF = new SimpleCommandExceptionType(
             Component.literal("Tremor is switched off (/tremor system on)"));
+    private static final SimpleCommandExceptionType PEACEFUL = new SimpleCommandExceptionType(
+            Component.literal("No tremors on peaceful difficulty (spawn.allowPeaceful)"));
     private static final SimpleCommandExceptionType NO_ENTITY = new SimpleCommandExceptionType(
             Component.literal("No tremor in this dimension (/tremor spawn)"));
     private static final SimpleCommandExceptionType OFF_SURFACE = new SimpleCommandExceptionType(
@@ -196,7 +198,8 @@ public final class TremorCommands {
                                 net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3()).executes(ctx -> ritual(
                                 ctx, net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(ctx, "pos")))))
                         .then(Commands.literal("stop").executes(ctx -> {
-                            boolean stopped = tremor.entity.Ritual.stop(ctx.getSource().getLevel());
+                            boolean stopped = tremor.entity.Ritual.stop(ctx.getSource().getLevel(),
+                                    "stopped by a command");
                             answer(ctx.getSource(), () -> Component.literal(stopped ? "The ritual is over"
                                     : "No ritual here"));
                             return stopped ? 1 : 0;
@@ -725,6 +728,16 @@ public final class TremorCommands {
         return off ? 0 : 1;
     }
 
+    /** Fails unless the mod runs in the source's level: not switched off, not on peaceful. */
+    private static void running(CommandSourceStack source) throws CommandSyntaxException {
+        if (tremor.TremorSwitch.off(source.getLevel())) {
+            throw OFF.create();
+        }
+        if (tremor.TremorSwitch.peaceful(source.getLevel())) {
+            throw PEACEFUL.create();
+        }
+    }
+
     /**
      * {@code /tremor spawn [pos [add]]}: a tremor at the block (looked at, by default), in place of the nearest one
      * within {@code spawn.distanceBetween}; with {@code add}, one more whatever is near (the debug probe's Alt+click).
@@ -732,9 +745,7 @@ public final class TremorCommands {
     private static int spawn(CommandContext<CommandSourceStack> ctx, BlockPos requested, boolean replace)
             throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        if (tremor.TremorSwitch.off(source.getLevel())) {
-            throw OFF.create();
-        }
+        running(source);
         TremorEntity entity = TremorManager.spawn(source.getLevel(), requested != null ? requested : lookTarget(source),
                 false, replace);
         if (entity == null) {
@@ -758,9 +769,7 @@ public final class TremorCommands {
     private static int spawnCrawler(CommandContext<CommandSourceStack> ctx, BlockPos requested)
             throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        if (tremor.TremorSwitch.off(source.getLevel())) {
-            throw OFF.create();
-        }
+        running(source);
         BlockPos pos = requested != null ? requested : lookTarget(source);
         Integer instance = tremor.entity.StalactiteCrawlers.spawn(source.getLevel(), pos,
                 "spawned by " + source.getTextName());
@@ -779,9 +788,7 @@ public final class TremorCommands {
     private static int spawnListener(CommandContext<CommandSourceStack> ctx, BlockPos requested)
             throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        if (tremor.TremorSwitch.off(source.getLevel())) {
-            throw OFF.create();
-        }
+        running(source);
         BlockPos pos = requested != null ? requested : lookTarget(source);
         Integer instance = tremor.entity.Listeners.spawn(source.getLevel(), pos, "spawned by " + source.getTextName());
         if (instance == null) {
@@ -822,9 +829,7 @@ public final class TremorCommands {
     /** {@code /tremor spawn natural}: {@link NaturalSpawner#spawnNow} for the executing player. */
     private static int spawnNatural(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        if (tremor.TremorSwitch.off(source.getLevel())) {
-            throw OFF.create();
-        }
+        running(source);
         NaturalSpawner.Outcome outcome = NaturalSpawner.spawnNow(source.getPlayerOrException());
         if (outcome.entity() == null) {
             source.sendFailure(Component.literal(outcome.message()));
@@ -841,9 +846,7 @@ public final class TremorCommands {
      */
     private static int spawnNear(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
         CommandSourceStack source = ctx.getSource();
-        if (tremor.TremorSwitch.off(source.getLevel())) {
-            throw OFF.create();
-        }
+        running(source);
         ServerPlayer target = net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx, "player");
         NaturalSpawner.Outcome outcome = NaturalSpawner.spawnNow(target);
         TremorRuntime runtime = outcome.entity() == null ? null
