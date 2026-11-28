@@ -225,6 +225,8 @@ public final class BellyEnding {
         Phase phase = Phase.ENTERING;
         int ticks;
         WastelandScene.Forming forming;
+        /** The pool drained a few rows a tick once formed ({@link WastelandScene.Drain}); null before and after. */
+        WastelandScene.Drain drain;
         boolean formed;
         /**
          * Made ready while the player is still in the Depth's cave ({@link #prepare}): the shore formed and waiting for
@@ -657,14 +659,16 @@ public final class BellyEnding {
             while (BUDGET.hasTime()) {
                 if (!e.forming.tick(level)) {
                     e.forming = null;
-                    e.formed = true;
                     // The oil that chased the player through the tunnels was this pool draining down into them.
-                    long t0 = System.nanoTime();
-                    WastelandScene.drain(level, e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2));
-                    Tremor.LOGGER.info("belly ending: the pool formed and drained in {} server ticks (the drain {} ms)",
-                            e.ticks - FADE_TICKS, (System.nanoTime() - t0) / 1_000_000);
-                    break; // the tide bands a tick after (next branch)
+                    e.drain = new WastelandScene.Drain(level, e.holeX, e.holeZ, BellyLayout.mix(e.seed, 2));
+                    Tremor.LOGGER.info("belly ending: the pool formed in {} server ticks", e.ticks - FADE_TICKS);
+                    break;
                 }
+            }
+        } else if (e.drain != null) {
+            if (e.drain.step(level, BUDGET)) { // a few rows a tick, as the rest; the tide bands a tick after
+                e.drain = null;
+                e.formed = true;
             }
         } else if (e.formed && !e.banded) {
             long t0 = System.nanoTime();

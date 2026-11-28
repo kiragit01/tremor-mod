@@ -1,7 +1,7 @@
 package tremor.core.shape;
 
 /**
- * The shape of the wasteland's lake drained into the Depth's tunnels ({@code tremor.wasteland.WastelandScene.drain}):
+ * The shape of the wasteland's lake drained into the Depth's tunnels ({@code tremor.wasteland.WastelandScene.Drain}):
  * where its oil still reaches and the three terraces of the bed it left. Pure numbers, so they can be tested without
  * the game.
  */
