@@ -173,6 +173,19 @@ abstract class Placed {
         return 3.2 * noise - (side == 1 ? 5 : side == 0 ? 1.5 : 0);
     }
 
+    /** The damage type of a bite of a mouth in the floor ({@code data/tremor/damage_type/floor_bite.json}). */
+    static final net.minecraft.resources.ResourceKey<net.minecraft.world.damagesource.DamageType> FLOOR_BITE =
+            net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DAMAGE_TYPE,
+                    net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(tremor.Tremor.MODID, "floor_bite"));
+
+    /** The mouth in the floor at {@code at} bites {@code player}: the hurt and its sound; nothing moves them. */
+    static void bite(ServerLevel level, ServerPlayer player, BlockPos at, float amount) {
+        player.hurt(new net.minecraft.world.damagesource.DamageSource(level.registryAccess()
+                .registryOrThrow(net.minecraft.core.registries.Registries.DAMAGE_TYPE).getHolderOrThrow(FLOOR_BITE)), amount);
+        level.playSound(null, at, net.minecraft.sounds.SoundEvents.EVOKER_FANGS_ATTACK,
+                net.minecraft.sounds.SoundSource.HOSTILE, 1.0f, 0.7f);
+    }
+
     static String text(BlockPos pos) {
         return pos.getX() + " " + pos.getY() + " " + pos.getZ();
     }

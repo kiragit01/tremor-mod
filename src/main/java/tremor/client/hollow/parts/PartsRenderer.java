@@ -72,8 +72,10 @@ public final class PartsRenderer {
         long smearAt = Long.MIN_VALUE / 2; // never: far enough back not to overflow
         /** Its cord's length (blocks), and how far its body's texels lie from its middle at most (texels). */
         double length, reach;
-        /** An events' throat: its lumps at rest ({@link EventLooks#throat}). */
+        /** What shuts a way (a throat, a plug, a veil): its lumps at rest ({@link EventLooks#wall}). */
         float[][] lumps;
+        /** The rock nearest it: what its lumps are drawn in under the dev switch ({@link EventLooks#ROCK}). */
+        net.minecraft.world.level.block.state.BlockState rock;
         /** The twins' skin on the floor between them, and how far apart they stand (blocks). */
         List<Tile> skin = List.of();
         double span;
@@ -86,7 +88,7 @@ public final class PartsRenderer {
     private static final List<HollowPart> SEEN = new ArrayList<>();
     private static long scanned = Long.MIN_VALUE;
     private static ClientLevel scannedLevel;
-    private static final int[] STEP = new int[256], ROWS = new int[16], RECTS = new int[4 * 256];
+    private static final int[] ROWS = new int[16], RECTS = new int[4 * 256];
     private static final boolean[] DONE = new boolean[256];
     private static final float[] shade = new float[6];
     private static final TextureAtlasSprite[] sprites = new TextureAtlasSprite[Poses.TEXTURES.length];
@@ -190,6 +192,7 @@ public final class PartsRenderer {
         built.smearAt = Long.MIN_VALUE / 2;
         built.lumps = null;
         built.skin = List.of();
+        built.span = 0;
         built.hitsSeen = 0;
         long seed = geom.getLong("seed");
         int kind = part.kind();
@@ -226,11 +229,20 @@ public final class PartsRenderer {
                 }
                 built.span = Math.hypot(b.getX() - a.getX(), b.getZ() - a.getZ());
             }
+        } else if (kind == HollowPart.PLATE && geom.getBoolean("trap")) {
+            long face = geom.getLong("face"); // a trap: the dark slit its lips lie round, no cord
+            Tile on = Tile.on(face);
+            double turn = EventLooks.mouthTurn(seed);
+            double[] a = on.uv(0, 0, 0), b = on.uv(Math.cos(turn), 0, Math.sin(turn));
+            built.body = List.of(Looks.pit(face, 8, 8, seed, 5.6, 0.5, Math.atan2(b[1] - a[1], b[0] - a[0])));
         } else if (kind == HollowPart.PLUG && geom.contains("cells")) {
-            if (geom.getBoolean("throat")) {
-                built.lumps = EventLooks.throat(geom.getIntArray("cells"), geom.getInt("way"), seed);
-            } else {
-                built.body = Looks.plug(geom.getIntArray("cells"), geom.getInt("way"), built.family, seed);
+            built.lumps = geom.getBoolean("throat") ? EventLooks.throat(geom.getIntArray("cells"), geom.getInt("way"), seed)
+                    : EventLooks.wall(geom.getIntArray("cells"), geom.getInt("way"), seed, true, geom.getBoolean("veil") ? 0.6 : 1,
+                    geom.getBoolean("veil") ? 0.5 : 1);
+            built.rock = rockNear(level, part.blockPosition());
+            boolean alongX = SurfacePath.DX[geom.getInt("way")] != 0;
+            for (float[] lump : built.lumps) { // how far from its middle it reaches: it withers open that far
+                built.span = Math.max(built.span, Math.hypot(lump[0] - (alongX ? part.getZ() : part.getX()), lump[1] - part.getY()));
             }
         } else if (kind == HollowPart.HOLD && geom.contains("heart")) {
             BlockPos heart = part.heart();
@@ -287,7 +299,8 @@ public final class PartsRenderer {
             }
             emit(out, level, tile, cam, lit, 0, built.cordFamily == Looks.SKIN);
         }
-        if (!lit && part.kind() == HollowPart.PLUG) { // nothing of the smear is lit from within
+        // Nothing of the smear is lit from within; a veil has none (its twin must show through it and past it).
+        if (!lit && part.kind() == HollowPart.PLUG && !part.geom().getBoolean("veil")) {
             smear(level, built, part.geom(), (long) now);
             for (Tile tile : built.smear.values()) {
                 Poses.smear(tile, built.family, tile.nowHigh, tile.nowLook);
@@ -309,9 +322,6 @@ public final class PartsRenderer {
                 Poses.drum(tile, part.since() && !part.gone() ? part.sinceHit(now) : -1, tile.nowHigh, tile.nowLook);
             } else if (kind == HollowPart.HOLD) {
                 Poses.wrap(tile, now, part.gone() ? built.hitAt.length : built.hitsSeen, built.hitAt, tile.nowHigh, tile.nowLook);
-            } else {
-                Poses.plug(tile, built.family, built.reach, now, part.getId(), part.openTicks(now), tile.nowHigh,
-                        tile.nowLook);
             }
         }
         for (Tile tile : built.body) {
@@ -427,7 +437,7 @@ public final class PartsRenderer {
         TextureAtlasSprite rock = null;
         if (tile.free) {
             pos.set(Math.floor(tile.x + 0.5), Math.floor(tile.y + 0.5), Math.floor(tile.z + 0.5));
-            rock = skin ? rockNear(level, pos) : null;
+            rock = skin ? Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(rockNear(level, pos)) : null;
         } else {
             int bx = (int) tile.x, by = (int) tile.y, bz = (int) tile.z;
             net.minecraft.world.level.block.state.BlockState host = level.getBlockState(pos.set(bx, by, bz));
@@ -455,27 +465,27 @@ public final class PartsRenderer {
         int light = lit ? LightTexture.FULL_BRIGHT
                 : LightTexture.pack(Math.max(LightTexture.block(packed), LIGHT_FLOOR), LightTexture.sky(packed));
         float lift = (LIFT + 0.0015f * order) * Math.max(1f, (float) far / LIFT_DISTANCE);
-        float[] high = tile.nowHigh;
         int[] looks = tile.nowLook;
+        // Flat on its face, every texel (the owner's look rule, 2026-11-28: pixels only as flat overlays; no little
+        // cubes stepping out of the rock): what stands out of the rock is EventLooks' blocks.
         for (int c = 0; c < 256; c++) {
             DONE[c] = looks[c] < 0 || Poses.GLOWS[looks[c]] != lit;
-            STEP[c] = looks[c] < 0 ? Math.round(tile.floor) : Math.round(high[c]);
         }
         // The tops: all texels of one look and height at once.
         for (int c = 0; c < 256; c++) {
             if (DONE[c]) {
                 continue;
             }
-            int look = looks[c], step = STEP[c];
+            int look = looks[c];
             java.util.Arrays.fill(ROWS, 0);
             for (int k = c; k < 256; k++) {
-                if (!DONE[k] && looks[k] == look && STEP[k] == step) {
+                if (!DONE[k] && looks[k] == look) {
                     ROWS[k >> 4] |= 1 << (k & 15);
                     DONE[k] = true;
                 }
             }
             int count = SwallowBlots.rects(ROWS, 0, RECTS);
-            float h = step / 16f + lift;
+            float h = lift;
             TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
             // Flesh as the hollow's web is drawn: by its texture and the place's light alone, with no shade of its face
             // (shaded, it was all but black there); the rock's own surface takes its face's shade, as the rock beside it.
@@ -498,47 +508,33 @@ public final class PartsRenderer {
                 quads += tile.twoSided ? 2 : 1;
             }
         }
-        // The sides: down to the texel beside it, in this tile or the next, or to what the tile stands on.
-        for (int c = 0; c < 256; c++) {
+        // At the tile's edge on a copy standing out past the block beside it, down past the face to that block's
+        // (the owner, 2026-11-27: gaps in the flesh where the blocks breathe): a flat strip a texel long.
+        for (int c = 0; proud != null && c < 256; c++) {
             int look = looks[c];
             if (look < 0 || Poses.GLOWS[look] != lit) {
                 continue;
             }
-            int u = c & 15, v = c >> 4, top = STEP[c];
+            int u = c & 15, v = c >> 4;
             for (int e = 0; e < 4; e++) {
-                int eu = e == 0 ? -1 : e == 1 ? 1 : 0, ev = e == 2 ? -1 : e == 3 ? 1 : 0, bu = u + eu, bv = v + ev;
-                int low;
-                boolean edge = bu < 0 || bu > 15 || bv < 0 || bv > 15;
-                if (edge) {
-                    Tile next = tile.next[e];
-                    int nc = (bv & 15) * 16 + (bu & 15);
-                    low = next == null ? Math.round(tile.floor)
-                            : next.nowLook[nc] < 0 ? Math.round(next.floor) : Math.round(next.nowHigh[nc]);
-                } else {
-                    low = STEP[bv * 16 + bu];
-                }
-                // At the tile's edge on a copy standing out past the block beside it, down past the face to that block's
-                // (the owner, 2026-11-27: gaps in the flesh where the blocks breathe).
-                float down = edge && proud != null ? proud[e] : 0;
-                if (top <= low && down < 0.002f) {
+                int eu = e == 0 ? -1 : e == 1 ? 1 : 0, ev = e == 2 ? -1 : e == 3 ? 1 : 0;
+                if ((eu < 0 ? u != 0 : eu > 0 ? u != 15 : ev < 0 ? v != 0 : v != 15) || proud[e] < 0.002f) {
                     continue;
                 }
-                // Its side toward (eu, ev): a strip one texel long from low to top, facing that way.
                 int sx = a[0] * eu + b[0] * ev, sy = a[1] * eu + b[1] * ev, sz = a[2] * eu + b[2] * ev;
                 int facing = SurfacePath.side(sx, sy, sz);
                 TextureAtlasSprite sprite = Poses.SPRITE[look] < 0 ? rock : sprites[Poses.SPRITE[look]];
                 int colour = tone(Poses.TONE[look] * (Poses.SPRITE[look] < 0 ? 0.85f * shade[facing] : 0.5f + 0.35f * shade[facing]));
                 float tu = sprite.getU((u + 0.5f) / 16), tv = sprite.getV((v + 0.5f) / 16);
-                float hi = top / 16f + lift, lo = down >= 0.002f ? -down : low / 16f + (low == 0 && !tile.free ? 0 : lift);
                 float p0 = eu != 0 ? (eu > 0 ? u + 1 : u) / 16f : u / 16f, p1 = eu != 0 ? p0 : (u + 1) / 16f;
                 float q0 = ev != 0 ? (ev > 0 ? v + 1 : v) / 16f : v / 16f, q1 = ev != 0 ? q0 : (v + 1) / 16f;
                 // Counter-clockwise seen from where it faces: along the edge one way for +u and -v, the other for the rest.
                 boolean flip = e == 0 || e == 3;
                 float au = flip ? p1 : p0, av = flip ? q1 : q0, cu = flip ? p0 : p1, cv = flip ? q0 : q1;
-                vertex(out, ox, oy, oz, a, b, nx, ny, nz, au, av, lo, grown, colour, tu, tv, light, sx, sy, sz);
-                vertex(out, ox, oy, oz, a, b, nx, ny, nz, cu, cv, lo, grown, colour, tu, tv, light, sx, sy, sz);
-                vertex(out, ox, oy, oz, a, b, nx, ny, nz, cu, cv, hi, grown, colour, tu, tv, light, sx, sy, sz);
-                vertex(out, ox, oy, oz, a, b, nx, ny, nz, au, av, hi, grown, colour, tu, tv, light, sx, sy, sz);
+                vertex(out, ox, oy, oz, a, b, nx, ny, nz, au, av, -proud[e], grown, colour, tu, tv, light, sx, sy, sz);
+                vertex(out, ox, oy, oz, a, b, nx, ny, nz, cu, cv, -proud[e], grown, colour, tu, tv, light, sx, sy, sz);
+                vertex(out, ox, oy, oz, a, b, nx, ny, nz, cu, cv, lift, grown, colour, tu, tv, light, sx, sy, sz);
+                vertex(out, ox, oy, oz, a, b, nx, ny, nz, au, av, lift, grown, colour, tu, tv, light, sx, sy, sz);
                 quads++;
             }
         }
@@ -560,19 +556,18 @@ public final class PartsRenderer {
     }
 
     /** The texture of the rock nearest {@code at} (a free tile's cell): the skin a plug across a way is drawn in. */
-    private static TextureAtlasSprite rockNear(ClientLevel level, BlockPos at) {
+    static net.minecraft.world.level.block.state.BlockState rockNear(ClientLevel level, BlockPos at) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         for (int reach = 1; reach <= 3; reach++) {
             for (Direction d : Direction.values()) {
                 net.minecraft.world.level.block.state.BlockState state = level.getBlockState(pos.setWithOffset(at,
                         d.getStepX() * reach, d.getStepY() * reach, d.getStepZ() * reach));
-                if (state.isSolidRender(level, pos)) {
-                    return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(state);
+                if (state.isSolidRender(level, pos) && !state.hasBlockEntity()) {
+                    return state;
                 }
             }
         }
-        return Minecraft.getInstance().getBlockRenderer().getBlockModelShaper().getParticleIcon(
-                net.minecraft.world.level.block.Blocks.STONE.defaultBlockState());
+        return net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
     }
 
     private static int tone(float tone) {

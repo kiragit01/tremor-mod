@@ -338,12 +338,27 @@ public final class TremorBlocks {
 
     /** The ear of the hollow's events ({@link HollowEarBlock}): broken by hand in a moment, drops nothing. */
     public static final DeferredBlock<HollowEarBlock> HOLLOW_EAR = BLOCKS.registerBlock("hollow_ear",
-            HollowEarBlock::new, BlockBehaviour.Properties.of()
+            properties -> new HollowEarBlock(properties, false), BlockBehaviour.Properties.of()
                     .mapColor(MapColor.CRIMSON_HYPHAE)
                     .strength(1.5F)
                     .noOcclusion()
                     .sound(SoundType.SCULK)
                     .pushReaction(PushReaction.DESTROY)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false));
+
+    /**
+     * The veil between twin hearts of the hollow's events ({@code tremor.hollow.events.Twins}): the hollow's own flesh
+     * in the way, broken by hand in about a second, drops nothing. Drawn by the clients
+     * ({@code tremor.client.hollow.parts.EventLooks}).
+     */
+    public static final DeferredBlock<HollowEarBlock> HOLLOW_VEIL = BLOCKS.registerBlock("hollow_veil",
+            properties -> new HollowEarBlock(properties, true), BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .strength(0.6F)
+                    .noOcclusion()
+                    .sound(SoundType.SCULK)
+                    .pushReaction(PushReaction.BLOCK)
                     .noLootTable()
                     .isValidSpawn((state, level, pos, type) -> false));
 

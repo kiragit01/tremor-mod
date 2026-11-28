@@ -114,48 +114,6 @@ class LooksTest {
         }
     }
 
-    @Test
-    void aPlugShutsItsWayWithTheDarkShowingThroughIt() throws IOException {
-        int[] cells = {5, 1, 0, 5, 2, 0, 5, 3, 0, 5, 1, 1, 5, 2, 1, 5, 3, 1};
-        for (int family : new int[]{Looks.WEB, Looks.FLESH}) {
-            List<Tile> tiles = Looks.plug(cells, 5, family, 3);
-            draw(tiles.stream().filter(t -> t.side == 4).toList(), "plug-" + family);
-            int front = 0, texels = 0;
-            for (Tile tile : tiles) {
-                if (tile.side != 4) {
-                    continue;
-                }
-                front++;
-                for (int c = 0; c < 256; c++) {
-                    texels += tile.has(c) ? 1 : 0;
-                }
-            }
-            assertEquals(6, front);
-            double share = texels / (6 * 256.0);
-            if (family == Looks.FLESH) {
-                assertTrue(share > 0.97, "the blades fill the way but for the hole in their middle: " + share);
-                // As it stands, the hole its blades purse round is always there, now smaller, now wider.
-                int[] shown = new int[2];
-                float[] high = new float[256];
-                int[] look = new int[256];
-                for (int k = 0; k < 2; k++) {
-                    for (Tile tile : tiles) {
-                        if (tile.side == 4) {
-                            Poses.plug(tile, family, Looks.reach(tiles), k == 0 ? 28.5 : 9.5, 0, -1, high, look);
-                            for (int c = 0; c < 256; c++) {
-                                shown[k] += look[c] >= 0 ? 1 : 0;
-                            }
-                        }
-                    }
-                }
-                assertTrue(texels - shown[0] >= 4, "pursed tight, texels of the hole: " + (texels - shown[0]));
-                assertTrue(shown[1] < shown[0] - 10, "pursed wide it shows fewer: " + shown[1] + " against " + shown[0]);
-            } else {
-                assertTrue(share > 0.2 && share < 0.7, "strands with the dark between them: " + share);
-            }
-        }
-    }
-
     /**
      * No test of anything ({@code tremor.core.shape.WallSmearTest} tests the smear): writes {@code scene-smear-<plain|
      * hollow>}, the rock smeared round a plug across the way at x 20: the way's south wall and under it its north wall,
@@ -203,11 +161,8 @@ class LooksTest {
         // Each moment of the boil and its cord: {now, strokes, ticks since the last, ticks since it burst}.
         double[][] moments = {{4, 0, 1e6, -1}, {40, 1, 3, -1}, {60, 2, 30, -1}, {70, 3, 5, 5}, {100, 3, half, half},
                 {300, 3, 200, 200}};
-        // Each moment of the plug: {now, ticks since it let go}.
-        double[][] opening = {{28.5, -1}, {9.5, -1}, {9.5, 6}, {9.5, 13}, {9.5, 21}, {9.5, 40}};
-        int[] cells = {5, 1, 0, 5, 2, 0, 5, 3, 0, 5, 1, 1, 5, 2, 1, 5, 3, 1};
         for (double dim : new double[]{1, 0.5}) {
-            List<BufferedImage> walls = new java.util.ArrayList<>(), plugs = new java.util.ArrayList<>();
+            List<BufferedImage> walls = new java.util.ArrayList<>();
             for (int family : new int[]{Looks.WEB, Looks.FLESH, Looks.SKIN}) {
                 List<Tile> cord = Looks.cord(faces, line, family, 5);
                 Tile bud = Looks.bud(from, 8, 8, family, 5);
@@ -222,20 +177,8 @@ class LooksTest {
                     strips.add(wall.add(bud, high, look).image());
                 }
                 walls.add(Preview.join(strips, false));
-                List<Tile> plug = Looks.plug(cells, 5, family, 3).stream().filter(t -> t.side == 4).toList();
-                List<BufferedImage> row = new java.util.ArrayList<>();
-                for (double[] m : opening) {
-                    Preview across = new Preview(4, -1, 5, 4, 5, 6, dim).hole(1, 1, 3, 4);
-                    for (Tile tile : plug) {
-                        Poses.plug(tile, family, Looks.reach(plug), m[0], 0, m[1], high, look);
-                        across.add(tile, high, look);
-                    }
-                    row.add(across.image());
-                }
-                plugs.add(Preview.join(row, true));
             }
             Preview.write(Preview.join(walls, true), "scene-wall-" + (dim == 1 ? "plain" : "hollow"));
-            Preview.write(Preview.join(plugs, false), "scene-plug-" + (dim == 1 ? "plain" : "hollow"));
         }
     }
 

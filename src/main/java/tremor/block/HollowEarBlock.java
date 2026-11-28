@@ -16,8 +16,12 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public final class HollowEarBlock extends Block {
     private static final VoxelShape SHAPE = Block.box(2, 0, 2, 14, 7, 14);
 
-    public HollowEarBlock(Properties properties) {
+    /** A whole block (the veil between twin hearts, {@code TremorBlocks#HOLLOW_VEIL}), not the ear's low one. */
+    private final boolean whole;
+
+    public HollowEarBlock(Properties properties, boolean whole) {
         super(properties);
+        this.whole = whole;
     }
 
     @Override
@@ -27,6 +31,6 @@ public final class HollowEarBlock extends Block {
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPE;
+        return whole ? net.minecraft.world.phys.shapes.Shapes.block() : SHAPE;
     }
 }

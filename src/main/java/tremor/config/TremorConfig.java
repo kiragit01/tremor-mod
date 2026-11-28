@@ -754,6 +754,7 @@ public final class TremorConfig {
         public final ModConfigSpec.IntValue fadeTicks;
         public final ModConfigSpec.IntValue settleTicks;
         public final ModConfigSpec.IntValue maxEvents;
+        public final ModConfigSpec.BooleanValue trap;
         public final ModConfigSpec.IntValue playerLight;
         public final ModConfigSpec.BooleanValue heartsByMass;
         public final ModConfigSpec.DoubleValue heartBonusSeconds;
@@ -780,6 +781,9 @@ public final class TremorConfig {
                     .translation(KEY + "hollow.settleTicks").defineInRange("settleTicks", 10, 0, 200);
             maxEvents = b.comment("Events in the hollow at the same time (one player each)")
                     .translation(KEY + "hollow.maxEvents").defineInRange("maxEvents", 8, 1, 64);
+            trap = b.comment("The trap may come up among a hollow's events: a mouth lying in the floor of a way that",
+                            "bites one who steps on it and shuts for good on a thing thrown onto it")
+                    .translation(KEY + "hollow.trap").define("trap", true);
             playerLight = b.comment("Light level around a player in the hollow (a torch gives 14): enough to make out the",
                             "walls next to them without one; 0 for none. Shader packs show a faint light each their own",
                             "way, some far darker than vanilla")
@@ -1314,6 +1318,7 @@ public final class TremorConfig {
         public final ModConfigSpec.BooleanValue hollowPulsePaint;
         public final ModConfigSpec.BooleanValue hollowWave;
         public final ModConfigSpec.BooleanValue hollowVein;
+        public final ModConfigSpec.IntValue hollowLook;
         public final ModConfigSpec.BooleanValue hints;
         public final ModConfigSpec.BooleanValue skipButton;
         public final ModConfigSpec.EnumValue<GripEnding> gripEnding;
@@ -1431,6 +1436,11 @@ public final class TremorConfig {
                             "near a heart; each heart's beat runs out through it, so the way shows only in where the",
                             "light comes from")
                     .translation(KEY + "effects.hollowVein").define("hollowVein", true);
+            hollowLook = b.comment("For comparing the looks of the hollow's events side by side (a sum): 1: no block of them",
+                            "is stretched, each keeps a cube's shape; 2: what shuts a passage is drawn in the rock's own",
+                            "blocks in place of flesh; 4: what shuts a passage closes and opens round its middle, block",
+                            "after block, in place of from its rim or its middle. 0: as first made")
+                    .translation(KEY + "effects.hollowLook").defineInRange("hollowLook", 0, 0, 7);
             gripEnding = b.comment("How a tentacle of the grip on a world lair's heart ends once it is broken away: petrify:",
                             "it dies into the cave's own stone where it stands, its light going out, its tip snapping off",
                             "the heart, and the stone claw stays; recoil (a spare): it convulses, lets go of the heart,",
