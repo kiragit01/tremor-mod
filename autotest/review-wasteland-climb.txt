@@ -1,0 +1,78 @@
+# The belly's shore made ready on the climb path, for the review (proto/review-wasteland round three): the oil tunnels
+# of seed 5, easy, from their end: the cave closing (its ticks build the shore meanwhile, 8 ms a tick: the plain put
+# back, the way out laid out and formed, drained, its tide bands, the caches), the climb up the oil shaft with the
+# game's keys and the move to the shore, the server's whole ticks over each (the bench's "server" line), as
+# review-depth-perf.txt's part D measures them. The belly's seed is 7, as review-wasteland-drain.txt's, so the drained
+# bed made at this pace can be checked against the one made by command (the plain's check at the end).
+# Run it alone on the machine (mc-client.sh exclusive):
+# tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-wasteland-climb.txt -Ptremor_autotest_timeout=1200
+render 10
+fps 260
+cmd gamerule sendCommandFeedback false
+cmd gamerule doImmediateRespawn true
+cmd gamerule doDaylightCycle false
+cmd gamerule doWeatherCycle false
+cmd gamerule doMobSpawning false
+config spawn.baseChance 0
+config ambush.enabled false
+cmd gamemode creative
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 100 480 520 100 520 minecraft:grass_block
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tremor despawn all
+cmd tremor lair clear
+cmd tp @s 500.5 101 500.5 160 0
+wait 100
+cmd gamemode survival
+cmd effect clear @s
+hud on
+cmd tremor depth autopilot off
+cmd tremor depth film pops off
+cmd difficulty easy
+cmd clear @s
+cmd effect give @s minecraft:instant_health 1 10 true
+cmd tremor belly clear
+cmd tremor belly fill
+cmd tremor belly ending seed 7
+cmd item replace entity @s weapon.offhand with tremor:lamp
+cmd tremor status on
+cmd tremor depth tunnels 5
+waitfor 2400 depth: ROUTE
+cmd tremor status off
+waitchunks
+wait 20
+cmd tremor depth breathe 600
+cmd tremor depth way 24
+wait 40
+cmd tremor depth way 96
+wait 40
+cmd tremor depth way 173
+wait 12
+cmd tremor depth climb
+wait 4
+cmd tp @s ~ ~ ~ ~180 12
+bench D-cave-closing 160
+screenshot D_cave
+wait 30
+cmd tp @s ~ ~ ~ ~180 -18
+wait 6
+press forward+jump
+bench D-climb 60
+release
+press forward+jump
+bench D-out 100
+release
+wait 60
+cmd gamerule sendCommandFeedback true
+cmd tremor wasteland check 120
+cmd gamerule sendCommandFeedback false
+cmd tremor status on
+cmd tremor belly ending leave
+waitfor 600 belly: DONE
+wait 20
+cmd difficulty normal
+cmd gamerule sendCommandFeedback true
+quit
