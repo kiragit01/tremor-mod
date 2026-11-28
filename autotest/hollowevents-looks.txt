@@ -1,0 +1,173 @@
+# proto/hollowlooks3: the pieces redone in blocks (the owner's look rule, 2026-11-28) and the dev switch of the looks,
+# in one real hollow with the overgrown passage, the plate and the throat forced (the default world, seed 1337): the
+# plug a wall of cubes of flesh, the boils knots of small cubes round a hot one, the throat, the ear, the plate's
+# mouth. Each still taken as made (look 0: _0), with nothing stretched (1: _1), in the rock's blocks with the other
+# motion (6: _6) and all three (7: _7). The dev switch: config client:effects.hollowLook <0..7> (1 no stretch, 2 what
+# shuts a way in the rock's own blocks, 4 what shuts a way closing round its middle; a sum). Stills: s_plug (the
+# overgrown passage's plug), s_boil (its first boil), s_plate (the plate's mouth from a step before it), s_plateplug
+# (its plug), s_ear (the throat's ear), s_throat (the throat shut after a noise), s_root (its root boil).
+# Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowevents-looks.txt -Ptremor_autotest_timeout=1500
+cmd gamerule sendCommandFeedback true
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd weather clear
+cmd tremor despawn all
+cmd tremor awaken stop
+config marks.enabled false
+config awakening.lethal false
+config hollow.level.stillSeconds 60
+config hollow.level.sinkSeconds 120
+config hollow.level.breathSeconds 600
+config hollow.level.graceSeconds 300
+hud on
+cmd spreadplayers 40 40 0 5 false @s
+wait 40
+waitchunks
+cmd kill @e[type=!player]
+cmd gamemode survival
+cmd clear @s
+cmd effect clear @s
+cmd tremor belly clear
+cmd give @s minecraft:stick 4
+cmd tremor hollow events force overgrown plate throat
+log --- hollow 1 of 1
+cmd tremor hollow enter hearts 3
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+config client:effects.hollowLook 0
+cmd tremor hollow events go 1 answer 3
+cmd tremor hollow events face 1 answer
+wait 70
+screenshot s_plug_0
+config client:effects.hollowLook 1
+wait 12
+screenshot s_plug_1
+config client:effects.hollowLook 6
+wait 12
+screenshot s_plug_6
+config client:effects.hollowLook 7
+wait 12
+screenshot s_plug_7
+config client:effects.hollowLook 0
+config client:effects.hollowLook 0
+cmd tremor hollow events go 1 boil1 1
+cmd tremor hollow events face 1 boil1
+wait 70
+screenshot s_boil_0
+config client:effects.hollowLook 1
+wait 12
+screenshot s_boil_1
+config client:effects.hollowLook 6
+wait 12
+screenshot s_boil_6
+config client:effects.hollowLook 7
+wait 12
+screenshot s_boil_7
+config client:effects.hollowLook 0
+config client:effects.hollowLook 0
+cmd tremor hollow events go 2 sense 1
+cmd tremor hollow events face 2 sense
+wait 70
+screenshot s_plate_0
+config client:effects.hollowLook 1
+wait 12
+screenshot s_plate_1
+config client:effects.hollowLook 6
+wait 12
+screenshot s_plate_6
+config client:effects.hollowLook 7
+wait 12
+screenshot s_plate_7
+config client:effects.hollowLook 0
+config client:effects.hollowLook 0
+cmd tremor hollow events go 2 answer 3
+cmd tremor hollow events face 2 answer
+wait 70
+screenshot s_plateplug_0
+config client:effects.hollowLook 1
+wait 12
+screenshot s_plateplug_1
+config client:effects.hollowLook 6
+wait 12
+screenshot s_plateplug_6
+config client:effects.hollowLook 7
+wait 12
+screenshot s_plateplug_7
+config client:effects.hollowLook 0
+config client:effects.hollowLook 0
+cmd tremor hollow events go 3 sense 2
+cmd tremor hollow events face 3 sense
+wait 70
+screenshot s_ear_0
+config client:effects.hollowLook 1
+wait 12
+screenshot s_ear_1
+config client:effects.hollowLook 6
+wait 12
+screenshot s_ear_6
+config client:effects.hollowLook 7
+wait 12
+screenshot s_ear_7
+config client:effects.hollowLook 0
+log --- a noise: the throat shuts
+cmd tremor hollow events go 3 sense 1
+hold jump 2
+wait 50
+cmd tremor hollow events go 3 answer 3
+cmd tremor hollow events face 3 answer
+config client:effects.hollowLook 0
+wait 70
+screenshot s_throat_0
+config client:effects.hollowLook 1
+wait 12
+screenshot s_throat_1
+config client:effects.hollowLook 6
+wait 12
+screenshot s_throat_6
+config client:effects.hollowLook 7
+wait 12
+screenshot s_throat_7
+config client:effects.hollowLook 0
+config client:effects.hollowLook 0
+cmd tremor hollow events face 3 root
+wait 70
+screenshot s_root_0
+config client:effects.hollowLook 1
+wait 12
+screenshot s_root_1
+config client:effects.hollowLook 6
+wait 12
+screenshot s_root_6
+config client:effects.hollowLook 7
+wait 12
+screenshot s_root_7
+config client:effects.hollowLook 0
+log --- the plate's plug opening in each motion (stood on the plate a second, then off)
+cmd gamemode survival
+cmd tremor hollow events go 2 answer 4
+cmd tremor hollow events face 2 answer
+wait 14
+screenshot s_plateplug_opening_0
+cmd tremor hollow events go 2 answer 6
+cmd tremor hollow events face 2 answer
+wait 40
+config client:effects.hollowLook 6
+cmd tremor hollow events go 2 answer 4
+cmd tremor hollow events face 2 answer
+wait 14
+screenshot s_plateplug_opening_6
+config client:effects.hollowLook 0
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+cmd tremor hollow events force draw

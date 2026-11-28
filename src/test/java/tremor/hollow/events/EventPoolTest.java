@@ -49,10 +49,10 @@ class EventPoolTest {
     }
 
     @Test
-    void theEventNeedingAThingNeverComesUpForOneWhoCarriesNothing() {
+    void thePlateComesUpForOneWhoCarriesNothingToo() {
         for (long seed = 0; seed < 50; seed++) {
-            assertFalse(EventPool.order(ALL, false, false, seed).contains(EventKind.PLATE));
-            assertFalse(EventPool.order(ALL, true, false, seed).contains(EventKind.PLATE));
+            assertTrue(EventPool.order(ALL, false, false, seed).contains(EventKind.PLATE));
+            assertTrue(EventPool.order(ALL, true, false, seed).contains(EventKind.PLATE));
             assertTrue(EventPool.order(ALL, false, true, seed).contains(EventKind.PLATE));
         }
     }

@@ -342,7 +342,22 @@ public final class TremorBlocks {
                     .sound(SoundType.SCULK)
                     .pushReaction(PushReaction.DESTROY)
                     .noLootTable()
-                    .isValidSpawn((state, level, pos, type) -> false)));
+                    .isValidSpawn((state, level, pos, type) -> false), false));
+
+    /**
+     * The veil between twin hearts of the hollow's events ({@code tremor.hollow.events.Twins}): the hollow's own flesh
+     * in the way, broken by hand in about a second, drops nothing. Drawn by the clients
+     * ({@code tremor.client.hollow.parts.EventLooks}).
+     */
+    public static final RegistryObject<HollowEarBlock> HOLLOW_VEIL = BLOCKS.register("hollow_veil",
+            () -> new HollowEarBlock(BlockBehaviour.Properties.of()
+                    .mapColor(MapColor.CRIMSON_HYPHAE)
+                    .strength(0.6F)
+                    .noOcclusion()
+                    .sound(SoundType.SCULK)
+                    .pushReaction(PushReaction.BLOCK)
+                    .noLootTable()
+                    .isValidSpawn((state, level, pos, type) -> false), true));
 
     /** What a {@link #QUICKSAND} was. */
     public static final RegistryObject<BlockEntityType<QuicksandBlockEntity>> QUICKSAND_ENTITY = BLOCK_ENTITIES.register(

@@ -71,6 +71,7 @@ public final class HollowDigging {
         Player player = event.getEntity();
         if (player.isCreative() || player.isSpectator() || !HollowDimension.is(player.level())
                 || event.getState().is(TremorBlocks.HEART_NODE.get())
+                || event.getState().is(TremorBlocks.HOLLOW_VEIL.get()) // the block between twin hearts: broken in time
                 || event.getState().is(TremorBlocks.RUBBLE_CACHE.get())) { // a cache is there to be broken open
             return;
         }

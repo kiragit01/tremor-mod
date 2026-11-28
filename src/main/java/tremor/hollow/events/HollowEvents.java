@@ -35,7 +35,8 @@ public final class HollowEvents {
      * levels lay these, in order, wherever they find a place (a test's), or are drawn again; {@code events go <n>
      * <sense|answer> [back]}: stands the player that many steps of its way before the event's sense or answer, facing
      * it; {@code events face <n> <sense|answer>}: turns them where they stand to face it; {@code events boils
-     * <2..4>|draw}: the next plugs of event 1 are held by that many boils (a test's), or drawn again.
+     * <2..4>|draw}: the next plugs of event 1 are held by that many boils (a test's), or drawn again; {@code events
+     * twins <apart|wall|round|tunnel|draw>}: the next twins are laid that way first (a test's), or by the seed again.
      */
     public static com.mojang.brigadier.builder.LiteralArgumentBuilder<net.minecraft.commands.CommandSourceStack> command() {
         var force = net.minecraft.commands.Commands.argument("kinds",
@@ -86,6 +87,17 @@ public final class HollowEvents {
                         .then(net.minecraft.commands.Commands.literal("draw").executes(ctx -> {
                             Overgrown.forcedBoils = null;
                             return say(ctx, "The boils are drawn again");
+                        })))
+                .then(net.minecraft.commands.Commands.literal("twins").then(net.minecraft.commands.Commands
+                        .argument("way", com.mojang.brigadier.arguments.StringArgumentType.word()).executes(ctx -> {
+                            String way = com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "way");
+                            try {
+                                Twins.forcedWay = way.equals("draw") ? null : TwinWays.Way.valueOf(way.toUpperCase(Locale.ROOT));
+                            } catch (IllegalArgumentException e) {
+                                return say(ctx, "No way " + way + " (apart, wall, round, tunnel, draw)");
+                            }
+                            return say(ctx, Twins.forcedWay == null ? "The twins' way is by the hollow's seed again"
+                                    : "The next twins are laid " + way + " (if the rock takes it)");
                         })))
                 .then(net.minecraft.commands.Commands.literal("walkthrough").then(net.minecraft.commands.Commands
                         .argument("way", com.mojang.brigadier.arguments.IntegerArgumentType.integer(1, 8))
@@ -301,7 +313,10 @@ public final class HollowEvents {
         Ways along = new Ways(level, ways, List.copyOf(hearts), start, open, seed, nightmare);
         this.ways = ways;
         this.hearts = List.copyOf(hearts);
-        List<EventKind> order = forced != null ? forced : EventPool.order(EventPool.POOL, nightmare, carries, seed);
+        // The trap may be turned off on the server (hollow.trap).
+        List<EventKind> pool = tremor.config.TremorConfig.COMMON.hollow.trap.get() ? EventPool.POOL
+                : EventPool.POOL.stream().filter(kind -> kind != EventKind.TRAP).toList();
+        List<EventKind> order = forced != null ? forced : EventPool.order(pool, nightmare, carries, seed);
         int count = forced != null ? forced.size() : EventPool.count(marks, hearts.size());
         boolean[] heartTaken = new boolean[ways.size()];
         long began = System.nanoTime();
@@ -346,6 +361,7 @@ public final class HollowEvents {
             case TEETH -> Teeth.lay(ways, w);
             case GRIP -> HeartGrip.lay(ways, w);
             case TWINS -> Twins.lay(ways, w, addHeart);
+            case TRAP -> Trap.lay(ways, w);
         };
     }
 

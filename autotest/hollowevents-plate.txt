@@ -5,6 +5,8 @@
 # the plate, facing it), s_down (a step before it, looking down at it), s_on (on it, facing the plug: open). The film
 # (f_): onto the plate, the plug opens ahead; off it, the plug shuts; back on, a stick dropped at the feet, off it,
 # the plug stays open while the stick sinks, a walk to it and through.
+# Then a second hollow (b_, s_before_bite, s_bitten, s_let_through): the player with nothing stands on the plate 3 s,
+# is bitten and the plug stays open.
 # Run: bash tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=hollowevents-plate.txt -Ptremor_autotest_timeout=1500
 cmd gamerule sendCommandFeedback true
 waitchunks
@@ -51,7 +53,7 @@ wait 70
 screenshot s_down
 cmd tremor hollow events go 1 answer 4
 cmd tremor hollow events face 1 answer
-wait 70
+wait 30
 screenshot s_on
 log --- 2. the film
 cmd tremor hollow events go 1 sense 2
@@ -64,31 +66,19 @@ hold forward 4
 cmd tremor hollow events face 1 sense
 hold forward 4
 wait 6
-cmd tremor hollow events face 1 answer 8
+cmd tremor hollow events face 1 answer 15
 wait 1
-cmd tremor hollow events face 1 answer 8
+cmd tremor hollow events face 1 answer 15
 wait 1
-cmd tremor hollow events face 1 answer 8
+cmd tremor hollow events face 1 answer 15
 wait 1
-cmd tremor hollow events face 1 answer 8
+cmd tremor hollow events face 1 answer 15
 wait 1
-cmd tremor hollow events face 1 answer 8
+cmd tremor hollow events face 1 answer 15
 wait 1
-cmd tremor hollow events face 1 answer 8
+cmd tremor hollow events face 1 answer 15
 wait 1
-cmd tremor hollow events face 1 answer 8
-wait 1
-cmd tremor hollow events face 1 answer 8
-wait 1
-cmd tremor hollow events face 1 answer 8
-wait 1
-cmd tremor hollow events face 1 answer 8
-wait 1
-cmd tremor hollow events face 1 answer 8
-wait 1
-cmd tremor hollow events face 1 answer 8
-wait 2
-wait 40
+wait 24
 hold back 6
 wait 30
 cmd tremor hollow events face 1 sense
@@ -141,5 +131,33 @@ hold forward 5
 wait 20
 every 0 -
 cmd gamerule sendCommandFeedback true
+cmd tremor hollow events
+cmd tremor hollow status
+cmd tremor hollow leave
+wait 60
+waitchunks
+cmd gamemode survival
+log --- hollow 2 of 2: the bite (the owner, 2026-11-28): one with nothing stands on the plate 3 s, is bitten (8 of health) and let through
+cmd clear @s
+cmd tremor hollow enter hearts 2
+wait 140
+waitchunks
+wait 40
+cmd tremor hollow status
+cmd tremor hollow events
+wait 60
+waitchunks
+cmd tremor hollow events go 1 answer 4
+cmd tremor hollow events face 1 sense
+every 2 b_
+wait 50
+screenshot s_before_bite
+wait 20
+screenshot s_bitten
+wait 30
+cmd tremor hollow events face 1 answer
+wait 20
+screenshot s_let_through
+every 0 -
 cmd tremor hollow events
 cmd tremor hollow status
