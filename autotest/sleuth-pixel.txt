@@ -1,6 +1,6 @@
 # Film of the pixel sleuths (the user's drawing and words: a small bump travelling over a fixed grid of mini blocks a
-# quarter of a block across, each pushed out of its floor block and sinking back as the tremor's copies do; /tremor
-# sleuths look pixel, and pixel2 with mini blocks an eighth across for comparison):
+# quarter of a block across, each pushed out of its floor block and sinking back as the tremor's copies do; a second
+# pass was pixel2's, mini blocks an eighth across, a mock since removed with the other looks):
 # on grass (g), stone (s), sand (a) in daylight and in a torchlit cave (c), from the player's eye height at 3, 6 and 15
 # blocks, ten frames three ticks apart each; x: a few put on the line between grass and stone, crossing it; t: ten at
 # once in front of the player for 15 s (the client logs the frame cost, 'Pixel sleuths:'); u: a survival player walks
@@ -32,7 +32,6 @@ config ambush.enabled false
 hud off
 cmd tremor spawn 250 200 -848 add
 cmd execute positioned 250 201 -848 run tremor ai off
-cmd tremor sleuths look pixel
 wait 20
 cmd execute positioned 260.5 201 -900.5 run tremor sleuths 3 1
 cmd tp @s 260.5 201.0 -897.5 180 28
@@ -311,7 +310,6 @@ screenshot pixel_c15_008
 wait 3
 screenshot pixel_c15_009
 log --- pixel2: mini blocks an eighth of a block across, for comparison
-cmd tremor sleuths look pixel2
 cmd execute positioned 260.5 201 -900.5 run tremor sleuths 3 1
 cmd tp @s 260.5 201.0 -897.5 180 28
 wait 12
@@ -404,7 +402,6 @@ wait 3
 screenshot pixel2_s06_008
 wait 3
 screenshot pixel2_s06_009
-cmd tremor sleuths look pixel
 log --- x: crossing from grass onto stone
 cmd execute positioned 278.0 201 -893.5 run tremor sleuths 4 1.2
 cmd tp @s 278.0 201.0 -890.0 180 30

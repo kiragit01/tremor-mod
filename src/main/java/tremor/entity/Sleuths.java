@@ -1,7 +1,6 @@
 package tremor.entity;
 
 import com.mojang.brigadier.arguments.IntegerArgumentType;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -33,8 +32,8 @@ import java.util.SplittableRandom;
  * over the ground and squeak when they come under a player's feet, calling the big tremor. A huge tremor that lost the
  * player scatters {@value #MIN}..{@value #MAX} of them on floors around where it last heard them
  * ({@link PoliceRules#scatter}: at random, no two nearer than {@value #SPACING}); each wanders its own small area on
- * ragged, random paths at about a block a second ({@link PoliceRules.Dust}); how it looks (and the rhythm of its crawl) is
- * one of several mocks to choose from ({@link SleuthLook}, {@code /tremor sleuths look <kind>}). Whenever one comes under the feet of a player
+ * ragged, random paths at about a block a second ({@link PoliceRules.Dust}), the floor bulging over it ({@link SleuthLook}).
+ * Whenever one comes under the feet of a player
  * who could be taken ({@link AwakeningManager#takeable}), crouching or standing still makes no difference, it squeaks,
  * bursts into dust and is gone, and the place is marked for its tremor: a huge one's police answer it
  * ({@link Police#answer}), any other hears it there as from a listener. They cannot be disarmed: neither a carpet nor
@@ -125,14 +124,12 @@ public final class Sleuths {
 
     /** Removes every sleuth of {@code level}; how many there were. */
     public static int clear(ServerLevel level) {
-        SleuthLook.clear(level);
         List<Sleuth> all = SLEUTHS.remove(level);
         return all == null ? 0 : all.size();
     }
 
     /** Forgets every sleuth (the server stops). */
     static void clearAll() {
-        SleuthLook.clearAll();
         SLEUTHS.clear();
         RANDOMS.clear();
     }
@@ -140,7 +137,6 @@ public final class Sleuths {
     /** Each tick (from {@link TremorManager}): the sleuths crawl, kick up dust, go off under feet, or go. */
     static void tick(ServerLevel level) {
         long now = level.getGameTime();
-        SleuthLook.tickWorld(level, now); // what the gone ones left heals on
         List<Sleuth> all = SLEUTHS.get(level);
         if (all == null || all.isEmpty()) {
             return;
@@ -226,29 +222,12 @@ public final class Sleuths {
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("sleuths")
                 .executes(ctx -> scatter(ctx, 0, RADIUS))
-                .then(Commands.literal("look").then(Commands.argument("kind", StringArgumentType.word())
-                        .suggests((ctx, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(
-                                java.util.Arrays.stream(SleuthLook.Kind.values()).map(SleuthLook.Kind::id), builder))
-                        .executes(ctx -> look(ctx, StringArgumentType.getString(ctx, "kind")))))
                 .then(Commands.argument("count", IntegerArgumentType.integer(1, 32))
                         .executes(ctx -> scatter(ctx, IntegerArgumentType.getInteger(ctx, "count"), RADIUS))
                         .then(Commands.argument("radius", com.mojang.brigadier.arguments.DoubleArgumentType.doubleArg(0,
                                         64))
                                 .executes(ctx -> scatter(ctx, IntegerArgumentType.getInteger(ctx, "count"),
                                         com.mojang.brigadier.arguments.DoubleArgumentType.getDouble(ctx, "radius")))));
-    }
-
-    /** {@code /tremor sleuths look <kind>}: every sleuth takes that look ({@link SleuthLook}). */
-    private static int look(CommandContext<CommandSourceStack> ctx, String name) {
-        for (SleuthLook.Kind kind : SleuthLook.Kind.values()) {
-            if (kind.id().equals(name)) {
-                SleuthLook.kind = kind;
-                ctx.getSource().sendSuccess(() -> Component.literal("Sleuths look: " + kind.id()), false);
-                return kind.ordinal();
-            }
-        }
-        ctx.getSource().sendFailure(Component.literal("No such look: " + name));
-        return 0;
     }
 
     private static int scatter(CommandContext<CommandSourceStack> ctx, int count, double radius) {

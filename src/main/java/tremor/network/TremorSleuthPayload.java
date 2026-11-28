@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 import tremor.Tremor;
 
 /**
- * Where a pixel sleuth is ({@code tremor.entity.SleuthLook}, the look {@code pixel}): the clients draw it as the floor
+ * Where a sleuth is ({@code tremor.entity.SleuthLook}): the clients draw it as the floor
  * bulging in texel cuboids ({@code tremor.client.render.SleuthRenderer}), moving smoothly between these.
  *
  * @param id       which sleuth
