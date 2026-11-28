@@ -508,6 +508,7 @@ public final class WorldLairs {
         }
         Lair lair = WorldLairData.get(level).add(x, y, z, seed, shape, chambers, sleepers, sentries, caches,
                 level.getGameTime());
+        lair.natural = !force;
         begin(level, lair, force);
         return lair;
     }
@@ -933,7 +934,9 @@ public final class WorldLairs {
             for (Lair lair : List.copyOf(data.lairs())) {
                 if (!lair.formed) {
                     if (FORMING.stream().noneMatch(f -> f.lair == lair)) {
-                        begin(level, lair, true); // a restart cut its carving short: again from the start
+                        // A restart cut its carving short: again from the start, its ground checked as the first time
+                        // (review-lair: a natural one was carved into whatever was there).
+                        begin(level, lair, !lair.natural);
                     }
                     continue;
                 }
