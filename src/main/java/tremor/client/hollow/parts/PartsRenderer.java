@@ -229,6 +229,12 @@ public final class PartsRenderer {
                 }
                 built.span = Math.hypot(b.getX() - a.getX(), b.getZ() - a.getZ());
             }
+        } else if (kind == HollowPart.PLATE && geom.getBoolean("trap")) {
+            long face = geom.getLong("face"); // a trap: the dark slit its lips lie round, no cord
+            Tile on = Tile.on(face);
+            double turn = EventLooks.mouthTurn(seed);
+            double[] a = on.uv(0, 0, 0), b = on.uv(Math.cos(turn), 0, Math.sin(turn));
+            built.body = List.of(Looks.pit(face, 8, 8, seed, 5.6, 0.5, Math.atan2(b[1] - a[1], b[0] - a[0])));
         } else if (kind == HollowPart.PLUG && geom.contains("cells")) {
             built.lumps = geom.getBoolean("throat") ? EventLooks.throat(geom.getIntArray("cells"), geom.getInt("way"), seed)
                     : EventLooks.wall(geom.getIntArray("cells"), geom.getInt("way"), seed, true, geom.getBoolean("veil") ? 0.5 : 1);

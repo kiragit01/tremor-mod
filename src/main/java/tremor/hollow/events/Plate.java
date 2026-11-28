@@ -26,7 +26,8 @@ import tremor.hollow.parts.SurfacePath;
  * it holds the plug open: stood on, the plug opens and shuts again as soon as one steps off, too soon to get to it; a
  * thing laid on it (any thing: the things sunk in it say so) sinks into it over {@link PartRules#SWALLOW_TICKS} ticks,
  * holding it down meanwhile, and goes into the creature's belly (the owner's rule for what is put into the creature,
- * 2026-11-14). For a player who carries nothing too (the owner, 2026-11-28: they get a thing there). Once the player has been past the
+ * 2026-11-14). One who stands on it {@link BiteRules#PLATE_STAND_TICKS} ticks with nothing given is bitten
+ * ({@link BiteRules#PLATE_BITE}) and then let through for good. For a player who carries nothing too (the owner, 2026-11-28: they get a thing there). Once the player has been past the
  * plug it stays open: nobody is shut in beyond it. Server thread.
  */
 final class Plate extends Placed {
@@ -38,7 +39,8 @@ final class Plate extends Placed {
     private Direction heading;
     private BlockPos plugCell;
     private UUID owner;
-    private boolean pressed, passed;
+    private boolean pressed, passed, bitten;
+    private int stoodTicks;
 
     private Plate() {
         super(EventKind.PLATE);
@@ -113,6 +115,16 @@ final class Plate extends Placed {
         // Past the plug (on its far side), the way back is never shut.
         Vec3 off = player.position().subtract(Vec3.atCenterOf(plugCell));
         passed |= off.x * heading.getStepX() + off.z * heading.getStepZ() > 0.6;
+        // One who stands on it with nothing to give is bitten, and then let through (the owner, 2026-11-28).
+        stoodTicks = BiteRules.stood(stoodTicks, stood);
+        if (BiteRules.plateBites(stoodTicks, bitten, sinking)) {
+            bitten = true;
+            bite(level, player, at, BiteRules.PLATE_BITE);
+            plate.swallow(ItemStack.EMPTY); // it chews, as on a thing
+            sinking = true;
+            tremor.Tremor.LOGGER.info("Hollow events: the plate at {} bit the one who stood on it", text(at));
+        }
+        passed |= bitten;
         boolean now2 = stood || sinking || passed;
         if (now2 != pressed) {
             pressed = now2;
@@ -127,7 +139,7 @@ final class Plate extends Placed {
 
     @Override
     String describe() {
-        return super.describe() + (plate == null ? "" : String.format(" (%s, %d swallowed%s)", pressed ? "pressed" : "up",
-                plate.hits(), passed ? ", passed" : ""));
+        return super.describe() + (plate == null ? "" : String.format(" (%s, %d swallowed%s%s)", pressed ? "pressed" : "up",
+                plate.hits() - (bitten ? 1 : 0), bitten ? ", it bit" : "", passed ? ", passed" : ""));
     }
 }

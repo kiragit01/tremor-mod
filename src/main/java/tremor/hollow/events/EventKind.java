@@ -24,7 +24,9 @@ public enum EventKind {
     /** 6: tentacles hold a heart; the boils round it, burst, let it go. */
     GRIP(4, 9, false, true),
     /** 8: a twin heart beside a heart, a cord between them: both broken within a while, or the first grows back. */
-    TWINS(5, 8, false, true);
+    TWINS(5, 8, false, true),
+    /** 9: a mouth lying in the floor of the way bites one who steps on it; a thing thrown onto it springs it for good. */
+    TRAP(2, 2, false, false);
 
     /** How hard it is, 1 to 5. */
     public final int hardness;

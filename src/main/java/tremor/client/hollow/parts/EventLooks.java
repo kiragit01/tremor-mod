@@ -400,6 +400,10 @@ final class EventLooks {
      */
     private static void plate(ClientLevel level, HollowPart part, double now, Vec3 cam) {
         long face = part.geom().getLong("face"), seed = part.geom().getLong("seed");
+        if (part.geom().getBoolean("trap")) {
+            trap(level, part, now, cam);
+            return;
+        }
         double px = SurfacePath.x(face) + 0.5, py = SurfacePath.y(face) + 1, pz = SurfacePath.z(face) + 0.5;
         double turn = mouthTurn(seed), cos = Math.cos(turn), sin = Math.sin(turn), open = mouthOpen(part, now);
         boolean pressed = part.since();
@@ -416,6 +420,49 @@ final class EventLooks {
                 lump(state, px - cam.x, py - cam.y, pz - cam.z, 1, along * cos - off * sin, high / 2 - 0.03, along * sin + off * cos,
                         size * 1.3, high, size * 0.62, (float) (-turn - lip * t * 0.6 * open) + lean,
                         (float) (lip * (0.12 + 0.4 * open)) + lean, light);
+            }
+        }
+    }
+
+    /**
+     * A trap at {@code now} (the owner's idea, 2026-11-28): a mouth lying flush in the floor, two rows of small cubes
+     * of flesh sunk into it to their tops either side of a dark slit, a few pale teeth along the slit. Open at rest.
+     * It snaps shut on one who steps on it, its lips lit for a moment and lifting, holds, and opens again slowly; on
+     * a thing thrown onto it it snaps, chews and stays shut, drying dark.
+     */
+    private static void trap(ClientLevel level, HollowPart part, double now, Vec3 cam) {
+        long face = part.geom().getLong("face"), seed = part.geom().getLong("seed");
+        double px = SurfacePath.x(face) + 0.5, py = SurfacePath.y(face) + 1, pz = SurfacePath.z(face) + 0.5;
+        double turn = mouthTurn(seed), cos = Math.cos(turn), sin = Math.sin(turn), shut = 0, dead = 0;
+        boolean bit = false;
+        if (part.gone()) {
+            double t = part.sinceGone(now);
+            shut = smooth(t / 2) - (t < 60 ? 0.3 * Math.abs(Math.sin(t * 0.45)) * (1 - t / 60) : 0);
+            dead = smooth((t - 60) / 60);
+        } else if (part.since()) {
+            double t = part.sinceHit(now);
+            shut = smooth(t / 2) * (1 - smooth((t - tremor.hollow.events.BiteRules.TRAP_REST_TICKS + 22) / 20));
+            bit = t < 8;
+        }
+        Random random = new Random(seed ^ 0x54524150L);
+        int light = light(level, px, py + 0.5, pz);
+        for (int lip = -1; lip <= 1; lip += 2) {
+            for (int i = 0; i < 4; i++) {
+                double t = (i - 1.5 + 0.3 * (random.nextDouble() - 0.5)) / 1.5, along = 0.3 * t;
+                double size = (0.19 + 0.04 * random.nextDouble()) * (1 + 0.04 * Math.sin(now / 26 + i * 2.1 + lip)) * (1 - 0.15 * dead);
+                double off = lip * (0.085 + 0.2 * (1 - shut) + 0.03 * random.nextDouble()) * (1 - 0.25 * t * t);
+                double top = 0.05 + 0.02 * random.nextDouble() + 0.07 * shut * (1 - dead);
+                float lean = (random.nextFloat() - 0.5f) * 0.25f;
+                BlockState state = dead > 0.5 ? dark : bit ? lit : (i + lip) % 2 == 0 ? flesh : dim;
+                lump(state, px - cam.x, py - cam.y, pz - cam.z, 1, along * cos - off * sin, top - size / 2, along * sin + off * cos,
+                        size, size, size, (float) -turn + lean, (float) (lip * 0.25 * shut) + lean, light);
+                if (i < 3) {
+                    // A tooth between two of the lip's cubes, on the slit's edge, leaning in.
+                    double tooth = 0.1 * (1 - 0.5 * dead), ta = along + 0.1, to = off - lip * (size / 2 - 0.02);
+                    lump(pale[(i + (lip + 1) / 2) % 4], px - cam.x, py - cam.y, pz - cam.z, 1, ta * cos - to * sin,
+                            top + 0.03 - tooth / 2 - 0.05 * dead, ta * sin + to * cos, tooth, tooth, tooth,
+                            (float) -turn + 2 * lean, (float) (-lip * 0.5), light);
+                }
             }
         }
     }

@@ -49,7 +49,8 @@ final class PlateThings {
             double x = SurfacePath.x(face) + 0.5, y = SurfacePath.y(face) + 1, z = SurfacePath.z(face) + 0.5;
             int light = LevelRenderer.getLightColor(level, BlockPos.containing(x, y + 0.1, z));
             Random random = new Random(part.geom().getLong("seed"));
-            for (int k = 0; k < SUNK; k++) {
+            boolean trap = part.geom().getBoolean("trap"); // nothing lies round a trap, nothing shows in it
+            for (int k = 0; k < SUNK && !trap; k++) {
                 // Apart round the mouth, each seen for what it is (close together they read as one heap: 20261127-173745).
                 // Round the mouth's lips, not in them.
                 double angle = 2 * Math.PI * (k + 0.4 * random.nextDouble()) / SUNK, r = 0.5 + 0.14 * random.nextDouble();
@@ -63,7 +64,7 @@ final class PlateThings {
             ItemStack held = player == null ? ItemStack.EMPTY : player.getMainHandItem().isEmpty() ? player.getOffhandItem()
                     : player.getMainHandItem();
             double open = EventLooks.mouthOpen(part, now);
-            if (!held.isEmpty() && open > 0.3 && !(part.gone() && part.sinceGone(now) < PartRules.SWALLOW_TICKS)) {
+            if (!trap && !held.isEmpty() && open > 0.3 && !(part.gone() && part.sinceGone(now) < PartRules.SWALLOW_TICKS)) {
                 MultiBufferSource into = buffers;
                 MultiBufferSource darkened = type -> new Dark(into.getBuffer(type));
                 pose.pushPose();
