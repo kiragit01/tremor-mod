@@ -18,13 +18,12 @@ cmd difficulty normal
 hud off
 cmd tremor depth autopilot off
 cmd tremor depth film camera off
-cmd tremor depth maw teeth-whirl
 cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 60 0
 waitchunks
 cmd gamemode survival
 cmd effect clear @s
 cmd tremor depth seed 7
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 waitchunks
 look 60 0

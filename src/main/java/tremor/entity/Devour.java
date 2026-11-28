@@ -49,8 +49,10 @@ public final class Devour {
     private static final Map<ServerLevel, Map<Mob, Integer>> TAKEN = new WeakHashMap<>();
     /** The age of an item that never despawns ({@code ItemEntity.setUnlimitedLifetime}). */
     private static final int UNLIMITED_AGE = -32768;
-    /** The tag of a mob being pulled under, saved with it if its chunk unloads meanwhile. */
-    /** On a mob being pulled under, or a display of a block on its way ({@link PerchBuild}): it does not come back. */
+    /**
+     * The tag of a mob being pulled under, saved with it if its chunk unloads meanwhile, or of a display of a block on
+     * its way ({@link PerchBuild}): it does not come back.
+     */
     public static final String TAG = "tremor_devoured";
     /**
      * Persistent data of an item a player dropped by dying, saved with it: the game time of the death. The bump leaves

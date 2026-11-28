@@ -154,10 +154,6 @@ public final class TremorClient {
         game.addListener(tremor.client.render.DepthQuietRenderer::onRenderLevelStage);
         // Under a shader pack the Depth's water fog and the oil's, laid over the pack's finished frame.
         game.addListener(tremor.client.render.PackFog::onRenderLevelStage);
-        // The creature as a model to look at whole: after the Depth's own fog, which it pushes out past the model.
-        game.addListener(EventPriority.LOWEST, true, net.neoforged.neoforge.client.event.ViewportEvent.RenderFog.class,
-                tremor.client.render.DepthModelRenderer::onRenderFog);
-        game.addListener(tremor.client.render.DepthModelRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.OilRenderer::onRenderLevelStage);
         game.addListener(tremor.client.render.OilRenderer::onClientTick);
         // No running in the hollow: the sprint key is let go before the player's tick, a sprint stopped after it

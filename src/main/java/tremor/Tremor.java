@@ -153,6 +153,7 @@ public final class Tremor {
         game.addListener(tremor.wasteland.Wasteland::onPlayerLoggedOut);
         game.addListener(tremor.wasteland.Wasteland::onLivingDeath);
         game.addListener(tremor.wasteland.Wasteland::onChangedDimension);
+        game.addListener(tremor.wasteland.Wasteland::onServerStopping);
         game.addListener(tremor.wasteland.Wasteland::onServerStopped);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoad);
         game.addListener(tremor.wasteland.WastelandScene::onChunkLoadOld);
@@ -168,8 +169,6 @@ public final class Tremor {
         game.addListener(tremor.wasteland.BellyEnding::onServerStopping);
         game.addListener(tremor.wasteland.BellyEnding::onEntityJoin);
         game.addListener(tremor.wasteland.BellyEnding::onEntityInteract);
-        game.addListener(tremor.wasteland.BellyEnding::onLeftClickBlock);
-        game.addListener(tremor.wasteland.BellyEnding::onRightClickBlock);
         // The Depth, a prototype of the first frame of 1.5.0's second act, entered by a debug command.
         game.addListener(tremor.depth.Depth::onServerTick);
         game.addListener(tremor.depth.TrialRuns::onServerTick);

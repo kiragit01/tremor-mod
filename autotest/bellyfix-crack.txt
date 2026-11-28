@@ -33,7 +33,6 @@ cmd tremor belly fill pieces
 cmd gamerule sendCommandFeedback true
 cmd tremor belly list
 cmd gamerule sendCommandFeedback false
-cmd tremor belly ending look oil
 cmd tremor belly ending seed -9044515370397788243
 cmd tremor belly ending
 waitfor 1200 belly: SHORE

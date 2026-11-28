@@ -22,7 +22,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 1
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
@@ -36,7 +36,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 2
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
@@ -50,7 +50,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 3
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
@@ -64,7 +64,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 4
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
@@ -78,7 +78,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 5
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
@@ -92,7 +92,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 6
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
@@ -106,7 +106,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 7
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
@@ -120,7 +120,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 8
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
@@ -134,7 +134,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 9
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died
@@ -148,7 +148,7 @@ cmd effect give @s minecraft:saturation 1 10 true
 wait 20
 cmd tremor depth seed 10
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth at 76
 waitfor 6000 depth: (TUNNELS|CAUGHT)|drowned|died

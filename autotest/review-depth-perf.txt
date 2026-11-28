@@ -43,8 +43,6 @@ cmd tremor depth autopilot off
 # it had no switch and always ran (the first runs of this script, 20261128-010732 and -012026).
 cmd tremor depth film pops off
 cmd tremor depth film light 0
-cmd tremor depth maw teeth-whirl
-cmd tremor depth eye stare
 log --- A. the first act, seed 7
 cmd tremor depth seed 7
 cmd tremor status on
@@ -97,7 +95,6 @@ log --- C. the oil tunnels with the ultraviolet, seed 1
 cmd clear @s
 cmd effect clear @s
 cmd effect give @s minecraft:resistance infinite 2 true
-cmd tremor depth glow on
 cmd tremor depth tunnels 1
 wait 60
 waitchunks

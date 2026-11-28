@@ -91,7 +91,7 @@ public final class Depth {
     private static final Map<Integer, Event> events = new java.util.LinkedHashMap<>();
     /** True while this class moves its player across dimensions, so that the move does not end the event. */
     private static boolean moving;
-    private static int visibility = 48, skin = TremorDepthPayload.EATEN;
+    private static int visibility = 48;
     /**
      * Whether the next scene goes on into play (the default): the player breathes only until the route begins, then
      * vanilla's air runs down as always. {@code scene} on the command keeps the first frame alone, breathing to its
@@ -108,16 +108,8 @@ public final class Depth {
     private static boolean pilot;
     /** Whether the pilot plays a slow player ({@code /tremor depth pilot slow}): for the proof that the act can be lost. */
     private static boolean slowPilot;
-    /** Whether the oil fluoresces faintly under the ultraviolet ({@code /tremor depth glow on|off}), for the owner to
-     * compare. */
-    private static boolean glow = true;
-    /** The oil creature's eyes and the light on it ({@code /tremor depth oil eyes|glint <name>}), for the owner to compare. */
-    private static int oilEyes = tremor.core.depth.DepthOilLook.DEFAULT_EYES, oilGlint = tremor.core.depth.DepthOilLook.DEFAULT_GLINT;
     /** Whether the next run starts at the wall's hole, the first frame and the route skipped ({@code tunnels}). */
     private static boolean nextDirect;
-    /** The eye's width ({@code /tremor depth eye <width>}, the old eye's, kept for the older films) and look ({@code /tremor depth eye <name>}; a run opens the staring one unless another is asked for). */
-    private static double eyeWidth = tremor.core.depth.DepthBody.EYE_WIDTH;
-    private static int eyeLook = tremor.core.depth.DepthLook.EYE;
     /**
      * Whether the next run's first frame is the creature swimming up out of the dark ({@code /tremor depth opening up},
      * the default) or the old one, its flank found beside the player ({@code old}).
@@ -477,15 +469,13 @@ public final class Depth {
 
     // ---- commands ----
 
-    /** {@code /tremor depth enter [visibility] [flesh|eaten] | leave | status | look <visibility> [skin] | at <seconds>} */
+    /** {@code /tremor depth enter [visibility] [scene] | leave | status | look <visibility> | at <seconds>} ... */
     public static LiteralArgumentBuilder<CommandSourceStack> command() {
         return Commands.literal("depth")
                 .then(Commands.literal("enter").executes(ctx -> enter(ctx, true)).then(settings(Depth::enterCommand, true)))
                 .then(Commands.literal("look").then(settings(Depth::lookCommand, false)))
                 .then(Commands.literal("at").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 200))
                         .executes(Depth::atCommand)))
-                .then(eyeLooks(Commands.literal("eye").then(Commands.argument("width", DoubleArgumentType.doubleArg(4, 32))
-                        .executes(Depth::eyeCommand))))
                 .then(Commands.literal("chase").then(Commands.argument("seconds", DoubleArgumentType.doubleArg(0, 600))
                         .executes(Depth::chaseCommand)))
                 .then(Commands.literal("autopilot")
@@ -545,34 +535,6 @@ public final class Depth {
                             tremor.command.ScriptStatus.set(true);
                             return 1;
                         })))
-                .then(Commands.literal("smooth")
-                        .then(Commands.literal("on").executes(ctx -> lookFlag(ctx, TremorDepthPayload.VOXEL, false, "smooth skin on")))
-                        .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.VOXEL, true, "smooth skin off"))))
-                .then(Commands.literal("glint")
-                        .then(Commands.literal("on").executes(ctx -> lookFlag(ctx, TremorDepthPayload.GLINT, true, "glint on")))
-                        .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.GLINT, false, "glint off"))))
-                .then(Commands.literal("specks")
-                        .then(Commands.literal("on").executes(ctx -> lookFlag(ctx, TremorDepthPayload.SPECKS, true, "specks on")))
-                        .then(Commands.literal("off").executes(ctx -> lookFlag(ctx, TremorDepthPayload.SPECKS, false, "specks off"))))
-                .then(Commands.literal("maw")
-                        .then(Commands.literal("teeth").executes(ctx -> mawLook(ctx, 0, "the maw as teeth")))
-                        .then(Commands.literal("teeth-whirl").executes(ctx -> mawLook(ctx,
-                                TremorDepthPayload.MAW_TEETH | TremorDepthPayload.MAW_WHIRL, "the maw as teeth with a whirl inside")))
-                        .then(Commands.literal("maelstrom").executes(ctx -> mawLook(ctx, TremorDepthPayload.MAW_WHIRL, "the maw as a maelstrom")))
-                        .then(Commands.literal("plates").executes(ctx -> mawLook(ctx, TremorDepthPayload.MAW_PLATES, "the maw as plates of the hide")))
-                        .then(Commands.literal("whirl").executes(ctx -> mawLook(ctx,
-                                TremorDepthPayload.MAW_PLATES | TremorDepthPayload.MAW_WHIRL, "the maw as plates with a whirl inside"))))
-                .then(Commands.literal("glow")
-                        .then(Commands.literal("on").executes(ctx -> glowCommand(ctx, true)))
-                        .then(Commands.literal("off").executes(ctx -> glowCommand(ctx, false))))
-                .then(Commands.literal("oil").then(Commands.literal("veins")
-                        .then(Commands.literal("trail").executes(ctx -> veinsCommand(ctx, true)))
-                        .then(Commands.literal("blocks").executes(ctx -> veinsCommand(ctx, false))))
-                        .then(Commands.literal("fill")
-                                .then(Commands.literal("loose").executes(ctx -> fillCommand(ctx, false)))
-                                .then(Commands.literal("full").executes(ctx -> fillCommand(ctx, true))))
-                        .then(oilLooks(Commands.literal("eyes"), tremor.core.depth.DepthOilLook.EYES, true))
-                        .then(oilLooks(Commands.literal("glint"), tremor.core.depth.DepthOilLook.GLINTS, false)))
                 .then(Commands.literal("wall").executes(ctx -> wallCommand(ctx, false))
                         .then(Commands.literal("lantern").executes(ctx -> wallCommand(ctx, true))))
                 .then(Commands.literal("pilot").executes(ctx -> {
@@ -595,7 +557,6 @@ public final class Depth {
                             return lookFlag(ctx, blocks << 17, true, "the tail sheds " + blocks + " blocks a second");
                         })))
                 .then(Commands.literal("leave").executes(Depth::leaveCommand))
-                .then(DepthModelCommand.command())
                 .then(Commands.literal("status").executes(Depth::statusCommand));
     }
 
@@ -604,33 +565,21 @@ public final class Depth {
     }
 
     /**
-     * {@code <visibility> [flesh|eaten]}, kept for the next scene too, then {@code run}; with {@code modes}, a last
-     * {@code scene} may follow (the first frame alone, as the older films want it).
+     * {@code <visibility>}, kept for the next scene too, then {@code run}; with {@code modes}, a last {@code scene} may
+     * follow (the first frame alone, as the older films want it).
      */
     private static ArgumentBuilder<CommandSourceStack, ?> settings(Run run, boolean modes) {
         ArgumentBuilder<CommandSourceStack, ?> vis = Commands.argument("visibility", IntegerArgumentType.integer(8, 160))
-                .executes(ctx -> settings(ctx, -1, run, true));
-        for (int sk = 0; sk < TremorDepthPayload.SKIN_NAMES.length; sk++) {
-            int s = sk;
-            ArgumentBuilder<CommandSourceStack, ?> skinArg = Commands.literal(TremorDepthPayload.SKIN_NAMES[s])
-                    .executes(ctx -> settings(ctx, s, run, true));
-            if (modes) {
-                skinArg.then(Commands.literal("scene").executes(ctx -> settings(ctx, s, run, false)));
-            }
-            vis.then(skinArg);
-        }
+                .executes(ctx -> settings(ctx, run, true));
         if (modes) {
-            vis.then(Commands.literal("scene").executes(ctx -> settings(ctx, -1, run, false)));
+            vis.then(Commands.literal("scene").executes(ctx -> settings(ctx, run, false)));
         }
         return vis;
     }
 
-    private static int settings(CommandContext<CommandSourceStack> ctx, int skinTo, Run run, boolean play)
+    private static int settings(CommandContext<CommandSourceStack> ctx, Run run, boolean play)
             throws CommandSyntaxException {
         visibility = IntegerArgumentType.getInteger(ctx, "visibility");
-        if (skinTo >= 0) {
-            skin = skinTo;
-        }
         nextPlay = play;
         return run.run(ctx);
     }
@@ -657,8 +606,8 @@ public final class Depth {
         }
         events.put(run.id, new Event(player, run));
         blackout(player, true, FADE_IN_TICKS);
-        ctx.getSource().sendSuccess(() -> Component.literal("Into the Depth: visibility " + visibility + ", "
-                + skinName() + (play ? ", play" : ", the scene alone")), false);
+        ctx.getSource().sendSuccess(() -> Component.literal("Into the Depth: visibility " + visibility
+                + (play ? ", play" : ", the scene alone")), false);
         return 1;
     }
 
@@ -684,37 +633,7 @@ public final class Depth {
         if (ev != null) {
             send(ev, player);
         }
-        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: visibility " + visibility + ", " + skinName()),
-                false);
-        return 1;
-    }
-
-    private static LiteralArgumentBuilder<CommandSourceStack> eyeLooks(LiteralArgumentBuilder<CommandSourceStack> eye) {
-        for (int n = 0; n < tremor.core.depth.DepthLook.EYES.length; n++) {
-            int look = n;
-            eye.then(Commands.literal(tremor.core.depth.DepthLook.EYES[n]).executes(ctx -> {
-                eyeLook = look;
-                ServerPlayer player = ctx.getSource().getPlayerOrException();
-                Event ev = of(player.getUUID());
-                if (ev != null) {
-                    send(ev, player);
-                }
-                ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the eye "
-                        + tremor.core.depth.DepthLook.EYES[look]), false);
-                return 1;
-            }));
-        }
-        return eye;
-    }
-
-    private static int eyeCommand(CommandContext<CommandSourceStack> ctx) throws CommandSyntaxException {
-        eyeWidth = DoubleArgumentType.getDouble(ctx, "width");
-        ServerPlayer player = ctx.getSource().getPlayerOrException();
-        Event ev = of(player.getUUID());
-        if (ev != null) {
-            send(ev, player);
-        }
-        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the eye " + eyeWidth + " blocks wide"), false);
+        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: visibility " + visibility), false);
         return 1;
     }
 
@@ -874,12 +793,12 @@ public final class Depth {
         }
         String text;
         if (e == null) {
-            text = "Depth: no event; visibility " + visibility + ", " + skinName();
+            text = "Depth: no event; visibility " + visibility;
         } else {
             double t = e.phase != Phase.INSIDE && e.start < 0 ? 0 : (ctx.getSource().getLevel().getGameTime() - e.start) / 20.0;
             Vec3 at = ctx.getSource().getPosition();
-            text = String.format(java.util.Locale.ROOT, "Depth: %s, %s at %.1f s, visibility %d, %s, lantern %d lights, player at %.1f %.2f %.1f",
-                    e.phase, part(e, t), t, visibility, skinName(), e.m.lights.size(), at.x, at.y, at.z);
+            text = String.format(java.util.Locale.ROOT, "Depth: %s, %s at %.1f s, visibility %d, lantern %d lights, player at %.1f %.2f %.1f",
+                    e.phase, part(e, t), t, visibility, e.m.lights.size(), at.x, at.y, at.z);
             if (e.play) {
                 StringBuilder route = new StringBuilder(String.format(java.util.Locale.ROOT, "; route %d, %.0f blocks:",
                         e.seed, e.route.length()));
@@ -917,10 +836,6 @@ public final class Depth {
             return DepthMotion.phase(t, e.up);
         }
         return e.chase < 0 ? "ROUTE" : "CHASE";
-    }
-
-    private static String skinName() {
-        return TremorDepthPayload.SKIN_NAMES[skin];
     }
 
     // ---- the timeline ----
@@ -1144,7 +1059,6 @@ public final class Depth {
         }
         floatingLampLights(e, level, wanted);
         eyeLights(e, player, level, wanted);
-        oilEyeLights(e, player, level, wanted);
         for (Map.Entry<BlockPos, Integer> old : e.m.lights.entrySet()) {
             if (!wanted.containsKey(old.getKey())) {
                 unlight(e, level, old.getKey());
@@ -1185,51 +1099,6 @@ public final class Depth {
             double[] b = pose.body(p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
             return tremor.core.depth.DepthBody.outside(b[0], b[1], b[2]) < -1;
         });
-    }
-
-    /** The oil creature's eyes' light: weak, one block each just ahead of its head toward the player. */
-    private static final int OIL_EYE_LIGHT = 5;
-
-    /**
-     * The oil creature's eyes give a little real light: two weak light blocks just ahead of its head in the water,
-     * moving with it, each out while that eye blinks, so the tunnel's walls near its head are faintly lit and the lit
-     * patch is seen coming.
-     */
-    private static void oilEyeLights(Event e, ServerPlayer player, ServerLevel level, Map<BlockPos, Integer> wanted) {
-        // No eyes, no light of theirs (a light with nothing that gives it is a false glow); the pair's is steady.
-        boolean pair = oilEyes == tremor.core.depth.DepthOilLook.EYES_TWO;
-        if (e.oil == null || e.oil.inRock() || oilEyes != tremor.core.depth.DepthOilLook.EYES_OLD && !pair) {
-            return;
-        }
-        Vec3 head = e.world(e.oil.headPosition()), to = player.getEyePosition().subtract(head);
-        if (to.lengthSqr() < 1e-6) {
-            return;
-        }
-        to = to.normalize();
-        Vec3 side = to.cross(new Vec3(0, 1, 0));
-        side = side.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : side.normalize();
-        double seconds = level.getGameTime() / 20.0;
-        for (int which = 0; which < 2; which++) {
-            if (!pair && tremor.core.depth.DepthLook.oilEyeShut(which, seconds)) {
-                continue;
-            }
-            // Shared between the cell the eye is in and the next one along the way it goes, by how far it is through
-            // the cell, so the lit patch on the walls slides instead of stepping a whole cell.
-            Vec3 at = head.add(to.scale(0.9)).add(side.scale(which == 0 ? -0.45 : 0.45));
-            int axis = Math.abs(to.x) >= Math.abs(to.y) && Math.abs(to.x) >= Math.abs(to.z) ? 0 : Math.abs(to.y) >= Math.abs(to.z) ? 1 : 2;
-            double c = axis == 0 ? at.x : axis == 1 ? at.y : at.z, frac = c - Math.floor(c);
-            BlockPos here = BlockPos.containing(at);
-            int step = frac >= 0.5 ? 1 : -1;
-            BlockPos next = here.relative(net.minecraft.core.Direction.Axis.values()[axis], step);
-            double share = Math.abs(frac - 0.5);
-            int toNext = (int) Math.round(OIL_EYE_LIGHT * share), toHere = OIL_EYE_LIGHT - toNext / 2;
-            if (!e.keep.contains(here)) {
-                wanted.merge(here, toHere, Math::max);
-            }
-            if (toNext > 0 && !e.keep.contains(next)) {
-                wanted.merge(next, toNext, Math::max);
-            }
-        }
     }
 
     /** The block at a point of the body's space. */
@@ -3077,8 +2946,8 @@ public final class Depth {
         tremor.command.ScriptStatus.bar(player, "depth: " + part);
     }
 
-    /** The look's switches over the skin ({@link TremorDepthPayload#VOXEL}, ...), for the owner to compare; the maw teeth with the whirl inside by default (his choice). */
-    private static int lookFlags = TremorDepthPayload.MAW_TEETH | TremorDepthPayload.MAW_WHIRL;
+    /** The tail's switches ({@link TremorDepthPayload#TAIL_OFF}, its rate): a film's. */
+    private static int lookFlags;
 
     private static int lookFlag(CommandContext<CommandSourceStack> ctx, int flag, boolean on, String said)
             throws CommandSyntaxException {
@@ -3089,19 +2958,6 @@ public final class Depth {
             send(ev, player);
         }
         ctx.getSource().sendSuccess(() -> Component.literal("The Depth: " + said), false);
-        return 1;
-    }
-
-    /** The maw's look: its two switches set together (none: the teeth). */
-    private static int mawLook(CommandContext<CommandSourceStack> ctx, int flags, String said) throws CommandSyntaxException {
-        lookFlags &= ~(TremorDepthPayload.MAW_WHIRL | TremorDepthPayload.MAW_PLATES | TremorDepthPayload.MAW_TEETH);
-        return lookFlag(ctx, flags, true, said);
-    }
-
-    private static int glowCommand(CommandContext<CommandSourceStack> ctx, boolean on) {
-        glow = on;
-        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's glow under ultraviolet " + (on ? "on" : "off")),
-                false);
         return 1;
     }
 
@@ -3294,63 +3150,10 @@ public final class Depth {
         }
     }
 
-    /**
-     * Whether the oil's veins run ahead of it as trails of smears over the rock ({@code /tremor depth oil veins trail},
-     * the default) or as whole blocks going black ahead of it ({@code blocks}, the first way, perhaps for a fright in
-     * the chase).
-     */
-    private static boolean veinTrails = true;
 
-    private static int veinsCommand(CommandContext<CommandSourceStack> ctx, boolean trails) {
-        veinTrails = trails;
-        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's veins as " + (trails ? "trails" : "blocks")),
-                false);
-        return 1;
-    }
 
-    /**
-     * Whether the stain inks every texel of a block before the block turns ({@code /tremor depth oil fill full}, the
-     * default) or lands loose, in big splats, the block turning once about three quarters of it is inked
-     * ({@code loose}, tried and kept as an option). The client draws it; the times are the same.
-     */
-    private static boolean fullFill = true;
-
-    private static int fillCommand(CommandContext<CommandSourceStack> ctx, boolean full) {
-        fullFill = full;
-        ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's stain " + (full ? "filling every pixel" : "landing loose")),
-                false);
-        return 1;
-    }
-
-    /**
-     * {@code /tremor depth oil eyes old|none|two|reach} and {@code /tremor depth oil glint old|none|wet}: the oil
-     * creature's looks to compare in the running game ({@link tremor.core.depth.DepthOilLook}); the client is told with
-     * the creature's next tick.
-     */
-    private static LiteralArgumentBuilder<CommandSourceStack> oilLooks(LiteralArgumentBuilder<CommandSourceStack> to,
-                                                                       String[] names, boolean eyes) {
-        for (int n = 0; n < names.length; n++) {
-            int look = n;
-            to.then(Commands.literal(names[n]).executes(ctx -> {
-                if (eyes) {
-                    oilEyes = look;
-                } else {
-                    oilGlint = look;
-                }
-                ctx.getSource().sendSuccess(() -> Component.literal("The Depth: the oil's " + (eyes ? "eyes " : "glint ")
-                        + names[look]), false);
-                return 1;
-            }));
-        }
-        return to;
-    }
-
-    /** Rock on a vein ahead of the oil: a trail marked over it, or the block scheduled to go black, by the veins' way. */
+    /** Rock on a vein ahead of the oil: a trail marked over it (false: nothing scheduled to go black; {@code at} unused). */
     private static boolean vein(Event e, ServerLevel level, BlockPos b, long at) {
-        if (!veinTrails) {
-            schedule(e, level, b, at);
-            return true;
-        }
         e.trails.putIfAbsent(b.immutable(), level.getGameTime());
         return false;
     }
@@ -3470,9 +3273,8 @@ public final class Depth {
         // Where the oil comes from: off the wall's left edge, at its middle height, in front of it.
         BlockPos from = w.left().offset(-w.right()[0] * 2, w.height() / 2, -w.right()[1] * 2);
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, from.getX() + 0.5, from.getY() + 0.5,
-                from.getZ() + 0.5, false, e.m.uv, false, (float) e.m.charge, -1, new long[0], pilot, glow,
-                stainPairs(e, player.blockPosition(), 24), fullFill, false, Long.MIN_VALUE,
-                tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), 0f, false));
+                from.getZ() + 0.5, false, e.m.uv, false, (float) e.m.charge, -1, new long[0], pilot,
+                stainPairs(e, player.blockPosition(), 24), false, Long.MIN_VALUE, 0f, false));
         e.sentBody = null; // what the client keeps is now this film's: the next word tells all
     }
 
@@ -3550,14 +3352,13 @@ public final class Depth {
         long[] told = same ? NOTHING : body, toldStains = same ? NOTHING : stains;
         if (e.oil == null) {
             PacketDistributor.sendToPlayer(player, new TremorOilPayload(false, 0, 0, 0, false, e.m.uv, false,
-                    (float) e.m.charge, e.collapse, told, pilot, glow, toldStains, fullFill, slowPilot, e.searAt,
-                    tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter, same));
+                    (float) e.m.charge, e.collapse, told, pilot, toldStains, slowPilot, e.searAt, (float) e.falter, same));
             return;
         }
         Vec3 head = e.world(e.oil.headPosition());
         PacketDistributor.sendToPlayer(player, new TremorOilPayload(true, head.x, head.y, head.z, e.oil.inRock(), e.m.uv,
-                e.m.held, (float) e.m.charge, e.collapse, told, pilot, glow, toldStains, fullFill, slowPilot, e.searAt,
-                tremor.core.depth.DepthOilLook.pack(oilEyes, oilGlint), (float) e.falter, same));
+                e.m.held, (float) e.m.charge, e.collapse, told, pilot, toldStains, slowPilot, e.searAt, (float) e.falter,
+                same));
     }
 
     private static final long[] NOTHING = new long[0];
@@ -3680,7 +3481,7 @@ public final class Depth {
     private static void send(Event e, ServerPlayer player) {
         e.sentBody = null; // a word of the scene may clear the client's oil: the next tells all of it
         PacketDistributor.sendToPlayer(player, new TremorDepthPayload(e.phase == Phase.INSIDE ? e.start : TremorDepthPayload.NO_SCENE,
-                visibility, skin | lookFlags | eyeLook << 8, e.arriveX, ARRIVE_Y, e.arriveZ, eyeWidth, e.play, e.seed, e.chase, e.inTunnels));
+                visibility, lookFlags, e.arriveX, ARRIVE_Y, e.arriveZ, e.play, e.seed, e.chase, e.inTunnels));
     }
 
     // ---- the end ----

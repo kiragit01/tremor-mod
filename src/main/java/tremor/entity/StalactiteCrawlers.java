@@ -966,11 +966,6 @@ public final class StalactiteCrawlers {
         return true;
     }
 
-    /**
-     * Where one lands it breaks through the block under it, and at {@value #SMASH_DEEPER} the one under that (the
-     * user: through a block or two), dropping them as a pickaxe would; never one that cannot be broken, a fluid or one
-     * of {@code #tremor:protected}.
-     */
     /** Whether {@code p} lies in the spawn protection the config spares ({@code awakening.spawnProtection}). */
     private static boolean spawnProtected(net.minecraft.world.level.Level level, BlockPos p) {
         int radius = tremor.config.TremorConfig.spawnProtection(level);
@@ -978,6 +973,11 @@ public final class StalactiteCrawlers {
         return radius > 0 && Math.max(Math.abs(p.getX() - spawn.getX()), Math.abs(p.getZ() - spawn.getZ())) <= radius;
     }
 
+    /**
+     * Where one lands it breaks through the block under it, and at {@value #SMASH_DEEPER} the one under that (the
+     * user: through a block or two), dropping them as a pickaxe would; never one that cannot be broken, a fluid or one
+     * of {@code #tremor:protected}.
+     */
     private static void smash(ServerLevel level, BlockPos landed) {
         if (HollowDimension.is(level)) {
             return; // the hollow's ways are its own: a pit knocked in one could shut a player in

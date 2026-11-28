@@ -1,0 +1,34 @@
+# The belly's drain over ticks, for the review (proto/review-wasteland): the shore built by command (seed 7, the store
+# holding /tremor belly fill things, three old caches), the whole server ticks over its building (the bench's server
+# line: the drain was one call of 61-92 ms), then on the shore the plain's check of the drained bed and a still from
+# the nearest cache, the same in every run for the bed's blocks to be compared.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=review-wasteland-drain.txt -Ptremor_autotest_timeout=900
+cmd tremor status on
+render 12
+cmd gamerule sendCommandFeedback false
+cmd tremor lair clear
+cmd execute in minecraft:overworld run tp @s 0.5 80 0.5 180 0
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd execute if items entity @s container.* * run clear @s
+cmd tremor belly clear
+cmd tremor belly fill things
+cmd tremor belly ending seed 7
+wait 20
+cmd tremor belly ending
+bench C-shore-built 200
+wait 200
+hud off
+cmd tremor belly ending cache near
+wait 20
+screenshot drained_bed
+cmd gamerule sendCommandFeedback true
+cmd tremor wasteland check 120
+cmd gamerule sendCommandFeedback false
+wait 10
+hud on
+cmd tremor belly ending leave
+waitfor 400 belly: DONE
+wait 20
+quit

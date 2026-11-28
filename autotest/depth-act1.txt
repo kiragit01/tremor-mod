@@ -26,7 +26,7 @@ cmd effect give @s minecraft:instant_health 1 10 true
 hud on
 cmd tremor depth seed 7
 cmd tremor depth autopilot off
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 waitchunks
 look 180 -4
@@ -448,7 +448,7 @@ cmd tremor depth leave
 wait 80
 log --- swimming straight up, from 60 under the surface
 cmd tremor depth seed 7
-cmd tremor depth enter 48 eaten scene
+cmd tremor depth enter 48 scene
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
 cmd tp @s 0.5 140 0.5 0 -90
@@ -543,7 +543,7 @@ cmd tremor depth leave
 wait 80
 log --- the lunge from below, from the eyes
 cmd tremor depth seed 7
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
 look 0 0
@@ -667,7 +667,7 @@ cmd tick rate 20
 wait 80
 log --- the lunge from below, from the side
 cmd tremor depth seed 7
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 cmd tremor depth quiet on
 look 0 0

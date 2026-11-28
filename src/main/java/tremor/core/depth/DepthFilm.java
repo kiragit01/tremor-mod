@@ -27,6 +27,13 @@ public final class DepthFilm {
      * hide within its reach from being left out where the camera cannot see it.
      */
     public static volatile boolean pops = !System.getProperty("tremor.autotest", "").isBlank();
+    /**
+     * For two runs' frames to be compared one for one ({@code /tremor depth film clock <tick>|off}, {@code snow on|off}):
+     * the game tick the eaten hide's blocks are chosen by instead of the world's (-1: the world's), and whether the
+     * marine snow falls (its specks are random).
+     */
+    public static volatile long clock = -1;
+    public static volatile boolean snow = true;
 
     private DepthFilm() {
     }

@@ -23,9 +23,9 @@ hud off
 whole off
 cmd tremor depth autopilot off
 cmd tremor depth film pops off
+cmd tremor depth film clock 0
+cmd tremor depth film snow off
 cmd tremor depth film light 0
-cmd tremor depth maw teeth
-cmd tremor depth eye stare
 log --- the first act, frozen
 cmd tremor depth seed 7
 cmd tremor status on
@@ -257,7 +257,6 @@ cmd gamemode survival
 cmd tremor depth leave
 wait 60
 log --- the chase, teeth
-cmd tremor depth maw teeth
 cmd tremor depth seed 7
 cmd tremor status on
 cmd tremor depth enter
@@ -294,7 +293,6 @@ cmd tick unfreeze
 cmd tremor depth leave
 wait 60
 log --- the chase, whirl
-cmd tremor depth maw teeth-whirl
 cmd tremor depth seed 7
 cmd tremor status on
 cmd tremor depth enter
@@ -331,5 +329,7 @@ cmd tick unfreeze
 cmd tremor depth leave
 wait 60
 cmd tremor depth film pops on
+cmd tremor depth film clock off
+cmd tremor depth film snow on
 cmd gamerule sendCommandFeedback true
 quit

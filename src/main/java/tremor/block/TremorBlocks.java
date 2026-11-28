@@ -113,7 +113,7 @@ public final class TremorBlocks {
                     .isValidSpawn((state, level, pos, type) -> false));
 
     /**
-     * The wasteland's ground where its pool's oil lay and drained away ({@code WastelandScene.drain}): dark and wet,
+     * The wasteland's ground where its pool's oil lay and drained away ({@code WastelandScene.Drain}): dark and wet,
      * clumps of the black left in it; it squelches underfoot.
      */
     public static final DeferredBlock<net.minecraft.world.level.block.Block> WASTELAND_GROUND_SOAKED =
@@ -220,10 +220,6 @@ public final class TremorBlocks {
     }
 
     /**
-     * The flesh of the Depth's creature (four kinds) and its scars: never placed in the world, only there to give the
-     * renderer models for the creature's skin in its {@code flesh} look ({@code tremor.client.render.DepthRenderer}).
-     */
-    /**
      * The teeth of the Depth's creature: never placed, only drawn round its maw. Their own textures, vanilla's bone,
      * calcite and dripstone palettes noised pixel by pixel (tools/depth-tooth-texture.py), since vanilla's own pale
      * blocks read as smooth cream cubes or as the bone block one knows.
@@ -232,25 +228,6 @@ public final class TremorBlocks {
             java.util.stream.IntStream.rangeClosed(1, 4)
                     .mapToObj(n -> BLOCKS.registerSimpleBlock("depth_tooth_" + n, BlockBehaviour.Properties.of()
                             .mapColor(MapColor.QUARTZ).strength(-1.0F, BLAST_PROOF).noLootTable()))
-                    .toList();
-
-    public static final java.util.List<DeferredBlock<net.minecraft.world.level.block.Block>> DEPTH_FLESH =
-            java.util.stream.Stream.of("depth_flesh_1", "depth_flesh_2", "depth_flesh_3", "depth_flesh_4", "depth_scar")
-                    .map(name -> BLOCKS.registerSimpleBlock(name, BlockBehaviour.Properties.of()
-                            .mapColor(MapColor.COLOR_RED).strength(-1.0F, BLAST_PROOF).noLootTable()))
-                    .toList();
-
-    /**
-     * The Depth creature's dark skins (slick, basalt, hide, glass; one seamless tile each in its eight orientations, drawn by
-     * {@code tools/depth_skin_textures.py}): as the flesh, never placed, only models for the renderer.
-     */
-    public static final java.util.List<java.util.List<DeferredBlock<net.minecraft.world.level.block.Block>>> DEPTH_SKINS =
-            java.util.stream.Stream.of("slick", "basalt", "hide", "glass")
-                    .map(family -> java.util.stream.IntStream.rangeClosed(1, 8)
-                            .mapToObj(n -> BLOCKS.registerSimpleBlock("depth_" + family + "_" + n,
-                                    BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK)
-                                            .strength(-1.0F, BLAST_PROOF).noLootTable()))
-                            .toList())
                     .toList();
 
     /** The black oil as a liquid in the level ({@link tremor.fluid.TremorFluids}). */

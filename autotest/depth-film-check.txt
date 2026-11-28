@@ -20,7 +20,7 @@ cmd tremor depth film camera off
 cmd tremor depth film light 10
 config client:render.depthCreatureDistance 600
 config client:film.fogDistance 400
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 waitchunks
 cmd effect give @s minecraft:water_breathing 600 0 true

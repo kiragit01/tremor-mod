@@ -12,7 +12,7 @@ cmd effect clear @s
 hud on
 cmd tremor depth seed 7
 cmd tremor depth autopilot flawless
-cmd tremor depth enter 48 eaten
+cmd tremor depth enter 48
 waitfor 200 depth: VOID
 waitchunks
 look 180 0

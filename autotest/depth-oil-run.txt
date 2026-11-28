@@ -11,7 +11,6 @@ cmd clear @s
 cmd effect clear @s
 cmd effect give @s minecraft:resistance infinite 2 true
 cmd tremor depth quiet on
-cmd tremor depth glow on
 cmd tremor depth tunnels 1
 wait 60
 waitchunks

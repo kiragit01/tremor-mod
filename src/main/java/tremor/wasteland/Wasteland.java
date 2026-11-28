@@ -1087,6 +1087,20 @@ public final class Wasteland {
         }
     }
 
+    /**
+     * Before the players are saved (a dedicated server's stop, or the guests of a world open to LAN as its host quits):
+     * whoever is still in the wasteland goes home as at a logout. Saved there with no run, they came back to it at
+     * their next login, with nothing going on and no way out.
+     */
+    public static void onServerStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent stopping) {
+        for (Event e : List.copyOf(events.values())) {
+            ServerPlayer player = stopping.getServer().getPlayerList().getPlayer(e.m.player);
+            if (player != null) {
+                bringBack(player);
+            }
+        }
+    }
+
     public static void onServerStopped(net.neoforged.neoforge.event.server.ServerStoppedEvent stopped) {
         events.clear();
         lastHole.clear();

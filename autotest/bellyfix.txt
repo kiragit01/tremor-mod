@@ -8,7 +8,7 @@
 #   openN, overN    the same opened (by command, as stepping onto it would), all its things come up: side, above
 # Checks: how many things lie about, any over nothing (air or running oil under where it lies), any block display;
 #   over_nothing    the first thing over nothing, if any, from beside it (else the view stays as it was)
-# Counts (the log): each cache's things as laid ("belly ending: own OIL cache at ... with [...]"); then, in survival,
+# Counts (the log): each cache's things as laid ("belly ending: own cache at ... with [...]"); then, in survival,
 # every thing of the own caches walked over: the pack holds the store's totals (93 torches, 20 cobblestone,
 # 20 granite, 19 cobbled deepslate, 1 iron pickaxe, 7 bread, 3 diamonds, 16 oak logs, 2 ender pearls, 1 shield,
 # 5 gold ingots) and "tremor belly list" none of them.
@@ -43,7 +43,6 @@ cmd tremor belly fill pieces
 cmd gamerule sendCommandFeedback true
 cmd tremor belly list
 cmd gamerule sendCommandFeedback false
-cmd tremor belly ending look oil
 cmd tremor belly ending seed -9044515370397788243
 cmd tremor belly ending
 waitfor 1200 belly: SHORE
