@@ -1,0 +1,37 @@
+# The light into home on a fixed seed, a frame every tick (forge2-play): on Forge one frame of the trial's walk into
+# the belly's light showed hard black squares over the world (depth-all-run h4_0003); this looks for them again.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=forge2-light-home.txt
+cmd tremor status on
+render 12
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 0 0
+wait 10
+cmd tremor belly fill
+cmd tremor belly list
+cmd gamemode survival
+hud off
+cmd tremor belly ending seed 7
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+wait 100
+cmd tp @s -1591.5 64 1600.5 90 -10
+wait 10
+every 1 h_
+press forward
+waitfor 600 belly: HOME
+release
+wait 60
+every 0 h_
+cmd tremor belly clear
+quit

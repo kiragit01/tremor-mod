@@ -1,0 +1,91 @@
+# belly-ending-check.txt on a fixed seed (forge2-play): the same shore, caches and shades on Forge and NeoForge, for
+# pictures side by side (the meadow's grass left out: its block has another name on each).
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=forge2-belly-seed.txt
+cmd tremor status on
+render 12
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 0 0
+wait 10
+cmd tremor belly fill
+cmd tremor belly list
+cmd gamemode survival
+hud off
+cmd tremor belly ending seed 7
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd tremor belly ending status
+screenshot 01_arrival
+wait 60
+screenshot 02_rising
+wait 100
+screenshot 03_more
+wait 100
+screenshot 04_all
+cmd tremor belly ending status
+log --- a cache opened
+cmd tremor belly ending cache
+wait 10
+screenshot 05_cache_open
+log --- three taken
+cmd execute at @e[tag=tremor.belly_shade,type=villager,nbt={VillagerData:{profession:"minecraft:librarian"}},limit=1] run tp @p ~2.5 ~0.3 ~2.5 facing entity @e[tag=tremor.belly_shade,type=villager,nbt={VillagerData:{profession:"minecraft:librarian"}},limit=1] feet
+wait 2
+cmd tremor belly ending take
+wait 8
+screenshot 06_sinking_a
+wait 10
+screenshot 06_sinking_b
+wait 20
+screenshot 06_sinking_c
+cmd execute at @e[tag=tremor.belly_shade,type=cat,limit=1] run tp @p ~2.5 ~0.3 ~2.5 facing entity @e[tag=tremor.belly_shade,type=cat,limit=1] feet
+wait 2
+cmd tremor belly ending take
+cmd execute at @e[tag=tremor.belly_shade,type=horse,limit=1] run tp @p ~3 ~0.3 ~3 facing entity @e[tag=tremor.belly_shade,type=horse,limit=1] feet
+wait 2
+cmd tremor belly ending take
+wait 60
+cmd tremor belly ending status
+cmd execute if entity @e[tag=tremor.belly_shade]
+screenshot 07_after_taking
+log --- into the light
+cmd tp @s -1590.5 64 1600.5 90 -25
+wait 10
+screenshot 08_light
+press forward
+waitfor 200 belly: LEAVING
+release
+waitfor 200 belly: HOME
+screenshot 09_home_dark
+wait 20
+screenshot 10_rising
+waitfor 200 belly: UP
+screenshot 11_up
+view back
+wait 30
+screenshot 12_first_mob
+wait 50
+screenshot 13_mobs
+waitfor 400 belly: RECEDE
+screenshot 14_recede
+wait 25
+screenshot 15_receding
+waitfor 300 belly: DONE
+wait 5
+screenshot 16_done
+view first
+cmd tremor belly list
+cmd execute if entity @e[type=villager,distance=..10]
+cmd execute if entity @e[type=cat,distance=..10]
+cmd execute if entity @e[type=horse,distance=..10]
+cmd execute if block 500 101 500 minecraft:air
+quit

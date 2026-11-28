@@ -1,0 +1,46 @@
+# The shore's arrival on a fixed seed seen four ways (forge2-play): the player's turn as the server set it, then a
+# frame looking north, east, south and west from the same place, Forge against NeoForge.
+# Run: tools/gradle-locked.sh runClientAutotest -Ptremor_autotest_script=forge2-belly-look.txt
+cmd tremor status on
+render 12
+cmd execute in minecraft:overworld run tp @s 500.5 110 500.5
+waitchunks
+cmd gamemode creative
+cmd time set noon
+cmd gamerule doDaylightCycle false
+cmd difficulty easy
+cmd tremor despawn all
+cmd tremor awaken stop
+cmd tremor belly clear
+cmd fill 480 96 480 520 99 520 minecraft:stone
+cmd fill 480 101 480 520 106 520 minecraft:air
+cmd kill @e[type=!player,distance=..80]
+cmd tp @s 500.5 101 500.5 0 0
+wait 10
+cmd tremor belly fill
+cmd tremor belly list
+cmd gamemode survival
+hud off
+cmd tremor belly ending seed 7
+cmd tremor belly ending
+waitfor 900 belly: SHORE
+cmd tremor belly ending status
+screenshot 01_arrival
+cmd data get entity @s Rotation
+cmd data get entity @s Pos
+wait 100
+screenshot 02_as_set
+cmd tp @s ~ ~ ~ 0 5
+wait 10
+screenshot y000
+cmd tp @s ~ ~ ~ 90 5
+wait 10
+screenshot y090
+cmd tp @s ~ ~ ~ 180 5
+wait 10
+screenshot y180
+cmd tp @s ~ ~ ~ 270 5
+wait 10
+screenshot y270
+cmd tremor belly clear
+quit
