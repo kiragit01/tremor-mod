@@ -44,7 +44,6 @@ log === the film
 cmd execute if items entity @s container.* * run clear @s
 cmd tremor belly clear
 cmd tremor belly fill things
-cmd tremor belly ending look oil
 cmd tremor belly ending seed 7
 wait 5
 cmd tremor belly ending

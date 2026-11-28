@@ -78,18 +78,6 @@ public final class BellyLayout {
     }
 
     /**
-     * {@code n} places beyond {@code inner} on either side of 0, reaching {@code width} further, scattered as
-     * {@link #spread} scatters them over both sides together (so in a shuffled order, the sides mixed).
-     */
-    public static double[] flanks(long seed, int n, double inner, double width) {
-        double[] at = spread(seed, n, 2 * width);
-        for (int i = 0; i < n; i++) {
-            at[i] = Math.signum(at[i]) * (inner + Math.abs(at[i]));
-        }
-        return at;
-    }
-
-    /**
      * Where the caches of the belly's ending lie before the place the player arrives at, each as {along the shore,
      * beyond the oil's edge} in blocks (the arrival is {0, arrive}, looking at the oil): the player's own on the
      * shore between the player and the oil, in sight as the black lifts, the first of them straight ahead four or

@@ -169,8 +169,6 @@ public final class Tremor {
         game.addListener(tremor.wasteland.BellyEnding::onServerStopping);
         game.addListener(tremor.wasteland.BellyEnding::onEntityJoin);
         game.addListener(tremor.wasteland.BellyEnding::onEntityInteract);
-        game.addListener(tremor.wasteland.BellyEnding::onLeftClickBlock);
-        game.addListener(tremor.wasteland.BellyEnding::onRightClickBlock);
         // The Depth, a prototype of the first frame of 1.5.0's second act, entered by a debug command.
         game.addListener(tremor.depth.Depth::onServerTick);
         game.addListener(tremor.depth.TrialRuns::onServerTick);

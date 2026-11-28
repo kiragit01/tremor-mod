@@ -56,7 +56,6 @@ cmd effect give @s minecraft:instant_health 1 10 true
 cmd execute if items entity @s container.* * run clear @s
 cmd tremor belly clear
 cmd tremor belly fill
-cmd tremor belly ending look oil
 cmd tremor belly ending seed 7
 wait 20
 cmd tremor belly ending
