@@ -78,7 +78,8 @@ import java.util.function.IntUnaryOperator;
  *   ({@link HollowLevels#tick}); what of the player's flies or falls out of the copy (items, arrows, experience) is
  *   given back at the drop site at once, in any phase;</li>
  *   <li>LEAVING and RETURNING: the same in reverse, back to the origin (or another exit), next to it if somebody built
- *   over it meanwhile ({@link StandSpots}), down onto what is under it if the ground there is gone (a crater);</li>
+ *   over it meanwhile ({@link StandSpots}), onto the nearest ground beside it if the ground there is gone (a crater),
+ *   down onto what is under it if none is near;</li>
  *   <li>CLEARING: what is the player's in the slot (the blocks the player placed, items, experience, pets) is given
  *   back at the exit, or where the player was swallowed if the player died (the bottom of the crater after a
  *   defeat, its items in the caches there, {@link #setDeathDrops}); then the slot (the copy's chunk columns and a
@@ -116,6 +117,8 @@ public final class HollowManager {
     private static final String WAY_BACK = Tremor.MODID + ":hollow_way_back";
     /** A player put out over a drop is let down this many blocks at most (deeper than the deepest crater). */
     private static final int MAX_DROP = 64;
+    /** Ground at most this many blocks under the way out is ground there, as a fall that hurts nobody (blocks). */
+    private static final int SAFE_DROP = 3;
     /** A block at most this far under the feet holds a player standing on it (blocks). */
     private static final double GROUND_GAP = 0.05;
 
@@ -553,35 +556,53 @@ public final class HollowManager {
 
     /**
      * Where the player is put at {@code pos} of {@code level}: there if the player fits (crawling at least) with no
-     * lava or fire, else at the first such place close by ({@link StandSpots}), else there all the same. A place with
-     * nothing to hold the player (a crater dug under the swallow point meanwhile, SPEC 9) is let down onto what is
-     * under it ({@link #landing}), so nobody is put out in mid-air; one over a drop into lava or fire, or deeper than
-     * {@value #MAX_DROP} blocks, is no place.
+     * lava or fire and has ground at most {@value #SAFE_DROP} blocks under it (let down onto it, {@link #landing}),
+     * else at the first such place close by ({@link StandSpots}). Over a drop (a crater dug under the swallow point
+     * meanwhile, another player's after a defeat, SPEC 9) that is the nearest ground beside it (the owner, 2026-11-28:
+     * «чуть сместить»); with none near, the first place the player fits is let down onto what is under it, so nobody
+     * is put out in mid-air; one over a drop into lava or fire, or deeper than {@value #MAX_DROP} blocks, is no place;
+     * else there all the same.
      */
     private static Vec3 standSpot(ServerLevel level, ServerPlayer player, Vec3 pos) {
         EntityDimensions size = player.getDimensions(Pose.SWIMMING);
+        Vec3 down = null; // the first place let down further, should no ground be near
         for (StandSpots.Offset offset : StandSpots.offsets()) {
             Vec3 at = pos.add(offset.dx(), offset.dy(), offset.dz());
             level.getChunkAt(BlockPos.containing(at));
             AABB box = size.makeBoundingBox(at);
             if (level.noCollision(player, box) && level.getBlockStatesIfLoaded(box).noneMatch(HollowManager::burns)) {
-                Vec3 landed = landing(level, player, size, at);
-                if (landed != null) {
+                Vec3 landed = landing(level, player, size, at, down == null ? MAX_DROP : SAFE_DROP);
+                if (landed != null && at.y - landed.y <= SAFE_DROP) {
+                    if (down != null) {
+                        Tremor.LOGGER.info("Hollow: {}'s way out {} is over a drop: out on the ground beside it, at {}",
+                                player.getGameProfile().getName(), text(pos), text(landed));
+                    }
                     return landed;
+                }
+                if (down == null) {
+                    down = landed;
                 }
             }
         }
-        return pos;
+        if (down != null) {
+            Tremor.LOGGER.info("Hollow: {}'s way out {} is over a drop with no ground near: let down to {}",
+                    player.getGameProfile().getName(), text(pos), text(down));
+        }
+        return down != null ? down : pos;
+    }
+
+    private static String text(Vec3 v) {
+        return String.format(Locale.ROOT, "%.1f %.1f %.1f", v.x, v.y, v.z);
     }
 
     /**
      * Where a player put at {@code at} (who fits there) comes to rest without a fall: there if something holds the
      * player ({@link #held}), else the first such place straight below (or the place within the block above it where
      * the player lands, a fall of less than a block); null for a drop into lava or fire, or deeper than
-     * {@value #MAX_DROP} blocks.
+     * {@code maxDrop} blocks.
      */
-    private static Vec3 landing(ServerLevel level, ServerPlayer player, EntityDimensions size, Vec3 at) {
-        for (int drop = 0; drop <= MAX_DROP; drop++) {
+    private static Vec3 landing(ServerLevel level, ServerPlayer player, EntityDimensions size, Vec3 at, int maxDrop) {
+        for (int drop = 0; drop <= maxDrop; drop++) {
             Vec3 here = at.subtract(0, drop, 0);
             AABB box = size.makeBoundingBox(here);
             if (level.getBlockStatesIfLoaded(box).anyMatch(HollowManager::burns)) {
