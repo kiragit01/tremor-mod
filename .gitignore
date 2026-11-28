@@ -42,7 +42,7 @@ run-server/
 run-autotest/
 run-gametest/
 run-data/
-run-mp/
+run-mp*/
 run-forge/
 run-forge-autotest/
 run-forge-server/
