@@ -89,6 +89,16 @@ class TwinsTest {
         }
         Integer walked = steps.get(key(new int[]{t[0] - 1, 0, 0}));
         assertEquals(round.steps(), walked, "the count goes by the real walk");
+        // Its walk, cell by cell (a test's walk round): that shortest way, ending beside the twin.
+        java.util.List<int[]> walk = round.walk();
+        assertEquals(round.steps(), walk.size());
+        for (int k = 0; k < walk.size(); k++) {
+            int[] c = walk.get(k);
+            assertTrue(dug.contains(key(c)) && dug.contains(key(new int[]{c[0], c[1], 1})), "walked over cell " + k);
+            int[] last = k == 0 ? new int[]{0, 0, 0} : walk.get(k - 1);
+            assertEquals(1, Math.abs(c[0] - last[0]) + Math.abs(c[1] - last[1]), "a step to cell " + k);
+        }
+        assertEquals(key(new int[]{t[0] - 1, 0, 0}), key(walk.get(walk.size() - 1)));
     }
 
     @Test
@@ -96,5 +106,6 @@ class TwinsTest {
         assertEquals(8, TwinWays.seconds(7));
         assertEquals(10, TwinWays.seconds(13));
         assertTrue(TwinWays.seconds(9 + TwinWays.ROUND_STEPS) > TwinWays.seconds(9 + 1));
+        assertTrue(TwinWays.TURNS >= 2, "the way round's turns and the look down at its twin are given time");
     }
 }
