@@ -306,12 +306,12 @@ The node you carry out of a lair is a trap for creatures. It works with a thumpe
 - The Lair Wakes: be in a lair when its raid begins.
 - The Grip Loosens: be in the raid when a tentacle tears away.
 - Don't Look Back: take a lair's node.
-- Out Alive (a challenge): get out of the lair with its node.
+- Out Alive: get out of the lair with its node.
 - The Hunter Hunted: be within 48 blocks of a node under a thumper when it catches a creature.
 - The Lair Closes: a lair closes on you and the trial takes you.
 - The Wasteland: the trial takes you, any way.
 - Down into the Depth: reach the Depth.
-- The Belly's Shore (a goal): reach the belly's shore.
+- The Belly's Shore: reach the belly's shore.
 
 ## Difficulty
 
